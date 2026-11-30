@@ -118,6 +118,75 @@ func TestSeedAppliesIdentityWhenEmpty(t *testing.T) {
 	if len(feragameMemberships) < 5 {
 		t.Fatalf("org memberships = %d, want platform admin + 4 org operators", len(feragameMemberships))
 	}
+
+	wantOrgAdmin := map[string]bool{
+		"admin@attesta.com":         true,
+		demoOrgAdminUserEmail:       true,
+		demoAdministrationUserEmail: false,
+		demoLogisticUserEmail:       false,
+		demoLineUserEmail:           false,
+	}
+	for email, wantAdmin := range wantOrgAdmin {
+		user, err := identity.GetUserByEmail(t.Context(), email)
+		if err != nil {
+			t.Fatalf("user %s: %v", email, err)
+		}
+		if user.IsOrgAdmin != wantAdmin {
+			t.Fatalf("%s IsOrgAdmin = %v, want %v (labels=%v)", email, user.IsOrgAdmin, wantAdmin, user.Labels)
+		}
+	}
+	for _, m := range feragameMemberships {
+		wantAdmin, ok := wantOrgAdmin[strings.ToLower(strings.TrimSpace(m.Email))]
+		if !ok {
+			continue
+		}
+		if m.IsOrgAdmin != wantAdmin {
+			t.Fatalf("membership %s IsOrgAdmin = %v, want %v roles=%v", m.Email, m.IsOrgAdmin, wantAdmin, m.RoleSlugs)
+		}
+	}
+}
+
+func TestSeedDemoIdentityMemberWithoutOrgAdmin(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	identity := newSeedFakeIdentity()
+	fixture := demoFixture{
+		Orgs: []demoFixtureOrg{{
+			Name:  "Feragame",
+			Roles: []IdentityRole{{Slug: "logistic", Name: "Logistic"}},
+		}},
+		Users: []demoFixtureUser{{
+			Email:    demoLogisticUserEmail,
+			Password: demoLogisticUserEmail,
+			Name:     "Living Logistic",
+			MembershipRoles: map[string][]string{
+				demoFeragameOrgSlug: {"logistic"},
+			},
+		}},
+	}
+	if err := seedDemoIdentity(ctx, identity, fixture, false); err != nil {
+		t.Fatalf("seedDemoIdentity: %v", err)
+	}
+	user, err := identity.GetUserByEmail(ctx, demoLogisticUserEmail)
+	if err != nil {
+		t.Fatalf("GetUserByEmail: %v", err)
+	}
+	if user.IsOrgAdmin {
+		t.Fatalf("operator must not be org-admin, labels=%v", user.Labels)
+	}
+	memberships, err := identity.ListOrganizationMemberships(ctx, demoFeragameOrgSlug)
+	if err != nil {
+		t.Fatalf("ListOrganizationMemberships: %v", err)
+	}
+	if len(memberships) != 1 {
+		t.Fatalf("memberships = %d, want 1", len(memberships))
+	}
+	if memberships[0].IsOrgAdmin {
+		t.Fatal("membership must not be org-admin")
+	}
+	if len(memberships[0].RoleSlugs) != 1 || memberships[0].RoleSlugs[0] != "logistic" {
+		t.Fatalf("RoleSlugs = %v, want [logistic]", memberships[0].RoleSlugs)
+	}
 }
 
 func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
