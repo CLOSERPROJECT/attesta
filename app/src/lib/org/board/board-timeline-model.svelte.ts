@@ -321,6 +321,14 @@ export class BoardTimelineModel {
 		return !!this.view && this.chrome.showAllFilterVisible;
 	}
 
+	get passportsAsideAutoVisible(): boolean {
+		return this.chrome.passportsAsideAutoVisible;
+	}
+
+	get dppRevealButtonVisible(): boolean {
+		return !!this.view && this.chrome.dppRevealButtonVisible;
+	}
+
 	get visibleSteps(): VisibleStep[] {
 		const view = this.view;
 		if (!view) return [];
