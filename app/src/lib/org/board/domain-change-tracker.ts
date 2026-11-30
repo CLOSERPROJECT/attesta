@@ -5,8 +5,17 @@
  * and the Commit response arrive in.
  */
 export type DomainChangeTracker = {
-	/** Snapshot now on screen: everything up to `revision` is painted. Clears held. */
+	/**
+	 * Successful paint baseline: advances snapshot accounting without rewinding
+	 * past an already-accounted tip (noteOwn / commitSettled / prior remote).
+	 * Clears held.
+	 */
 	reset(revision: number): void;
+	/**
+	 * Failed reload re-arm: sets known back to the painted view revision so the
+	 * same tip can fire onForeign again. Clears held.
+	 */
+	rearm(revision: number): void;
 	/**
 	 * Own Commit follow intent accounts for `revision` so SSE echo of the same tip
 	 * is not foreign. Idempotent with commitSettled for the same tip; does not
@@ -30,6 +39,10 @@ export function createDomainChangeTracker(
 
 	return {
 		reset(revision) {
+			known = known === null ? revision : Math.max(known, revision);
+			held = [];
+		},
+		rearm(revision) {
 			known = revision;
 			held = [];
 		},

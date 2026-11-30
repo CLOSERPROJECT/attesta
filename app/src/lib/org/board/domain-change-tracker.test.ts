@@ -166,7 +166,20 @@ describe('domain change tracker', () => {
 		expect(onForeign).toHaveBeenLastCalledWith(7);
 	});
 
-	test('reset to a lower revision re-allows that tip as foreign', () => {
+	test('successful reset does not rewind past an already-accounted tip', () => {
+		const onForeign = vi.fn();
+		const tracker = createDomainChangeTracker(onForeign);
+
+		tracker.reset(5);
+		tracker.noteOwn(6);
+		tracker.reset(5);
+
+		expect(tracker.known).toBe(6);
+		tracker.remote(6);
+		expect(onForeign).not.toHaveBeenCalled();
+	});
+
+	test('rearm to a lower revision re-allows that tip as foreign', () => {
 		const onForeign = vi.fn();
 		const tracker = createDomainChangeTracker(onForeign);
 
@@ -174,7 +187,7 @@ describe('domain change tracker', () => {
 		tracker.remote(6);
 		expect(onForeign).toHaveBeenCalledTimes(1);
 
-		tracker.reset(5);
+		tracker.rearm(5);
 		tracker.remote(6);
 		expect(onForeign).toHaveBeenCalledTimes(2);
 		expect(onForeign).toHaveBeenLastCalledWith(6);

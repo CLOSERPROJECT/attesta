@@ -158,7 +158,7 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 				model.setView(null);
 				error = e instanceof Error ? e.message : String(e);
 			} else {
-				tracker.reset(view?.revision ?? 0);
+				tracker.rearm(view?.revision ?? 0);
 			}
 		} finally {
 			if (myGen === gen && mode === 'load') {

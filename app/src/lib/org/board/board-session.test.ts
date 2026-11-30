@@ -1157,6 +1157,94 @@ describe('BoardSession', () => {
 		expect(h.session.view?.label).toBe('After own');
 	});
 
+	test('own stay submitMany: lagging timeline reset must not make SSE echo mark form stale', async () => {
+		// Pesa bancale path: stay+many remount, body still open (done-band / reopen Add).
+		// If reload paints an older revision than noteOwn, reset must not rewind known
+		// or the Commit's own SSE becomes "another operator" stale.
+		const first = instanceView('recycling', '261102-1', 1);
+		const lagging = { ...first, label: 'Lagging', revision: 1 };
+		const remountBundle: TaskFormBundle = {
+			stream: 'recycling',
+			jobId: 'intake',
+			taskId: 'register',
+			title: 'Pesa remount',
+			schema: { type: 'object', properties: {} },
+			uiSchema: {},
+			bindings: {},
+			catalogs: {},
+			links: { self: '/forms/intake/register' }
+		};
+		const formFetch = vi.fn(async () => remountBundle);
+		let n = 0;
+		const timeline = fakeTimeline(async () => {
+			const views = [first, lagging];
+			const next = views[Math.min(n, views.length - 1)]!;
+			n += 1;
+			return next;
+		});
+		let onRevision: ((revision: number) => void) | undefined;
+		const events: DomainEventsPort = {
+			subscribe(_stream, handler) {
+				onRevision = handler;
+				return () => {
+					onRevision = undefined;
+				};
+			}
+		};
+		const formCache = createBoardFormCache({ taskForm: { fetch: formFetch } });
+		const recapCache = createBoardRecapCache({
+			taskRecap: {
+				fetch: vi.fn(async () => ({
+					mode: 'submission' as const,
+					columns: [],
+					rows: []
+				}))
+			}
+		});
+		const model = testModel();
+		const session = createBoardSession({
+			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			timeline,
+			model,
+			formCache,
+			recapCache,
+			events,
+			commits: { observeCommits: () => () => {} },
+			navigateToInstance: vi.fn(async () => {}),
+			hydrate: vi.fn(),
+			dropSeededDraft: vi.fn()
+		});
+		const addr = normalizeTaskAddress({
+			stream: 'recycling',
+			instance: '261102-1',
+			jobId: 'intake',
+			jobInstanceId: '261102-1',
+			taskId: 'register'
+		});
+		await session.load();
+		session.connect();
+		formCache.putReady(addr, { ...remountBundle, title: 'Before' });
+		model.setBodyOpen(addr, true);
+
+		const moved = session.ownCommitMoved({
+			addr,
+			follow: 'stay',
+			submitMany: true,
+			revision: 2
+		});
+		await moved;
+		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+
+		onRevision!(2);
+		await vi.waitFor(() => {
+			expect(timeline.loads.length).toBeGreaterThanOrEqual(2);
+		});
+		await new Promise((r) => setTimeout(r, 0));
+
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+	});
+
 	test('connect: foreign write during own Commit refreshes once after settle', async () => {
 		const first = instanceView('recycling', '261102-1', 1);
 		const second = { ...first, label: 'After gap', revision: 3 };
