@@ -123,7 +123,7 @@ describe('domain change tracker', () => {
 		expect(tracker.known).toBe(5);
 	});
 
-	test('scope reload mid-Commit resets the baseline without emitting', () => {
+	test('reset mid-Commit resets the baseline without emitting', () => {
 		const onForeign = vi.fn();
 		const tracker = createDomainChangeTracker(onForeign);
 
@@ -134,5 +134,49 @@ describe('domain change tracker', () => {
 
 		expect(onForeign).not.toHaveBeenCalled();
 		expect(tracker.known).toBe(10);
+	});
+
+	test('noteOwn advances known so the same tip is not foreign', () => {
+		const onForeign = vi.fn();
+		const tracker = createDomainChangeTracker(onForeign);
+
+		tracker.reset(5);
+		tracker.noteOwn(6);
+		tracker.remote(6);
+
+		expect(onForeign).not.toHaveBeenCalled();
+		expect(tracker.known).toBe(6);
+	});
+
+	test('noteOwn then commitSettled same tip stays idempotent and clears flight', () => {
+		const onForeign = vi.fn();
+		const tracker = createDomainChangeTracker(onForeign);
+
+		tracker.reset(5);
+		tracker.commitStarted();
+		tracker.noteOwn(6);
+		tracker.remote(6);
+		tracker.commitSettled(6);
+
+		expect(onForeign).not.toHaveBeenCalled();
+		expect(tracker.known).toBe(6);
+
+		tracker.remote(7);
+		expect(onForeign).toHaveBeenCalledTimes(1);
+		expect(onForeign).toHaveBeenLastCalledWith(7);
+	});
+
+	test('reset to a lower revision re-allows that tip as foreign', () => {
+		const onForeign = vi.fn();
+		const tracker = createDomainChangeTracker(onForeign);
+
+		tracker.reset(5);
+		tracker.remote(6);
+		expect(onForeign).toHaveBeenCalledTimes(1);
+
+		tracker.reset(5);
+		tracker.remote(6);
+		expect(onForeign).toHaveBeenCalledTimes(2);
+		expect(onForeign).toHaveBeenLastCalledWith(6);
 	});
 });

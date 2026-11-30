@@ -157,34 +157,40 @@ export class BoardFormCache {
 	 * scope may hold stale bindings.domain. Drop ready/error/loading entries to
 	 * loading (skeleton, not stale paint), refetch via TaskFormPort, and advance
 	 * draftGeneration when each becomes ready so Form remounts on a cleared draft
-	 * + fresh chrome bindings.
+	 * + fresh chrome bindings. Resolves when every fetch in the wave settles
+	 * (including abort / gen-discard).
 	 */
-	refreshAllAfterDomainCommit(): void {
+	refreshAllAfterDomainCommit(): Promise<void> {
 		const targets = Object.values(this.entries).filter(
 			(e) => e.status === 'ready' || e.status === 'error' || e.status === 'loading'
 		);
+		const pending: Promise<void>[] = [];
 		for (const entry of targets) {
 			this.#bumpDraftOnReady.add(entry.key);
-			this.#restartFetch(entry.address);
+			pending.push(this.#restartFetch(entry.address));
 		}
+		return Promise.all(pending).then(() => undefined);
 	}
 
 	/**
 	 * Background refetch of ready bundles; nothing drops to a skeleton. When a fetch
 	 * lands, hold(entry) decides: held → keep the mounted bundle, stash the new one,
-	 * mark stale; otherwise swap the bundle in and call onSwap.
+	 * mark stale; otherwise swap the bundle in and call onSwap. Resolves when every
+	 * fetch in the wave settles (including abort / gen-discard).
 	 */
 	revalidateAll(opts: {
 		hold: (entry: BoardFormEntry) => boolean;
 		onSwap?: (addr: TaskAddress) => void;
-	}): void {
+	}): Promise<void> {
+		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				void this.#revalidateOne(entry.address, entry.key, opts);
+				pending.push(this.#revalidateOne(entry.address, entry.key, opts));
 			} else if (entry.status === 'error' || entry.status === 'loading') {
-				this.#restartFetch(entry.address);
+				pending.push(this.#restartFetch(entry.address));
 			}
 		}
+		return Promise.all(pending).then(() => undefined);
 	}
 
 	/** Operator accepted the stale notice: swap the stashed bundle or refetch. */
@@ -246,7 +252,7 @@ export class BoardFormCache {
 	}
 
 	/** Abort in-flight work for addr and start a fresh fetch (skeleton immediately). */
-	#restartFetch(addr: TaskAddress): void {
+	#restartFetch(addr: TaskAddress): Promise<void> {
 		const key = taskAddressKey(addr);
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
@@ -263,12 +269,9 @@ export class BoardFormCache {
 			error: null,
 			draftGeneration
 		});
-		if (this.#inflight < this.concurrency) {
-			void this.#fetchOne(addr, key);
-			return;
-		}
-		this.#queued.add(key);
-		this.#queue.push(addr);
+		// Domain-change waves await completion; allow a brief concurrency overrun
+		// rather than parking behind the preload queue without a joinable Promise.
+		return this.#fetchOne(addr, key);
 	}
 
 	#pump(): void {

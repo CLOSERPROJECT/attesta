@@ -6,6 +6,7 @@ import type { CommitObserver } from '../session.svelte.js';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import type { TimelineLoadQuery, TimelinePort } from '../timeline/timeline-port.js';
 import type { TimelineView } from '../timeline/types.js';
+import { BoardEmbedOpen } from './board-embed-open.svelte.js';
 import { createBoardFormCache } from './board-form-cache.svelte.js';
 import { createBoardRecapCache } from './board-recap-cache.svelte.js';
 import { boardScopeKey, createBoardSession, type BoardScope } from './board-session.svelte.js';
@@ -109,7 +110,10 @@ function harness(
 				}))
 			}
 	});
-	const model = new BoardTimelineModel({ syncUrl: () => {} });
+	const model = new BoardTimelineModel({
+		syncUrl: () => {},
+		embedOpen: new BoardEmbedOpen()
+	});
 	const navigateToInstance = vi.fn(async () => {});
 	const hydrate = vi.fn();
 	const dropSeededDraft = extras.dropSeededDraft ?? vi.fn();
@@ -133,6 +137,13 @@ function harness(
 		dropSeededDraft,
 		formFetch
 	};
+}
+
+function testModel() {
+	return new BoardTimelineModel({
+		syncUrl: () => {},
+		embedOpen: new BoardEmbedOpen()
+	});
 }
 
 describe('boardScopeKey', () => {
@@ -359,7 +370,7 @@ describe('BoardSession', () => {
 		const recapCache = createBoardRecapCache({
 			taskRecap: { fetch: vi.fn(async () => []) }
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
@@ -399,10 +410,9 @@ describe('BoardSession', () => {
 			follow: 'stay',
 			submitMany: true
 		});
-		await vi.waitFor(() => {
-			expect(formCache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
-			expect(formCache.get(taskAddressKey(readyAddr))?.bundle?.title).toBe('Register refreshed');
-		});
+		expect(formCache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(readyAddr))?.bundle?.title).toBe('Register refreshed');
+		expect(formCache.get(taskAddressKey(readyAddr))?.draftGeneration).toBe(1);
 		expect(formFetch).toHaveBeenCalled();
 	});
 
@@ -464,7 +474,7 @@ describe('BoardSession', () => {
 		const recapCache = createBoardRecapCache({
 			taskRecap: { fetch: recapFetch }
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
@@ -498,9 +508,7 @@ describe('BoardSession', () => {
 
 		resolveRecap(nextTable);
 		await changed;
-		await vi.waitFor(() => {
-			expect(recapCache.get(taskAddressKey(addr))?.table.rows).toHaveLength(2);
-		});
+		expect(recapCache.get(taskAddressKey(addr))?.table.rows).toHaveLength(2);
 		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
 	});
 
@@ -572,7 +580,7 @@ describe('BoardSession', () => {
 		const recapCache = createBoardRecapCache({
 			taskRecap: { fetch: recapFetch }
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
@@ -600,10 +608,8 @@ describe('BoardSession', () => {
 			follow: 'advance',
 			submitMany: false
 		});
-		await vi.waitFor(() => {
-			expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
-			expect(recapCache.get(taskAddressKey(addr))?.table.rows[0]?.cells.n).toBe(2);
-		});
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(recapCache.get(taskAddressKey(addr))?.table.rows[0]?.cells.n).toBe(2);
 		expect(recapFetch).toHaveBeenCalled();
 	});
 
@@ -634,7 +640,7 @@ describe('BoardSession', () => {
 		const recapCache = createBoardRecapCache({
 			taskRecap: { fetch: recapFetch }
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const hydrate = vi.fn();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
@@ -665,10 +671,8 @@ describe('BoardSession', () => {
 			submitMany: false
 		});
 
-		await vi.waitFor(() => {
-			expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
-			expect(recapCache.get(taskAddressKey(addr))?.table.rows[0]?.cells.n).toBe(2);
-		});
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(recapCache.get(taskAddressKey(addr))?.table.rows[0]?.cells.n).toBe(2);
 		expect(recapFetch).toHaveBeenCalled();
 		expect(timeline.loads).toHaveLength(1);
 		expect(hydrate).not.toHaveBeenCalled();
@@ -703,7 +707,7 @@ describe('BoardSession', () => {
 		const recapCache = createBoardRecapCache({
 			taskRecap: { fetch: recapFetch }
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
@@ -740,10 +744,8 @@ describe('BoardSession', () => {
 			submitMany: false
 		});
 
-		await vi.waitFor(() => {
-			expect(recapCache.get(taskAddressKey(weigh))?.table.rows[0]?.cells.n).toBe(2);
-			expect(recapCache.get(taskAddressKey(register))?.table.rows[0]?.cells.n).toBe(2);
-		});
+		expect(recapCache.get(taskAddressKey(weigh))?.table.rows[0]?.cells.n).toBe(2);
+		expect(recapCache.get(taskAddressKey(register))?.table.rows[0]?.cells.n).toBe(2);
 		expect(recapCache.get(taskAddressKey(register))?.status).toBe('ready');
 		expect(recapCache.get(taskAddressKey(register))?.table).not.toBe(oldRegister);
 	});
@@ -861,10 +863,9 @@ describe('BoardSession', () => {
 
 		resolveForm(freshBundle);
 		await changed;
-		await vi.waitFor(() => {
-			expect(formCache.get(taskAddressKey(addr))?.stale).toBe(true);
-		});
+		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(true);
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(staleBundle);
+		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(0);
 		expect(session.view?.label).toBe('After foreign');
 		expect(hydrate).toHaveBeenCalledWith({
 			stream: 'pv-recovery',
@@ -876,6 +877,56 @@ describe('BoardSession', () => {
 		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(false);
+		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(1);
+	});
+
+	test('domainChanged foreign on closed body soft-swaps without stale', async () => {
+		const staleBundle: TaskFormBundle = {
+			jobId: 'intake',
+			taskId: 'register',
+			jobInstanceId: '261102-1',
+			title: 'Register',
+			surface: 'live',
+			schema: { type: 'object' },
+			uiSchema: {},
+			initialData: {},
+			chrome: [],
+			chromeFieldIds: [],
+			sealFieldIds: [],
+			bindings: { domain: {} }
+		};
+		const freshBundle: TaskFormBundle = { ...staleBundle, title: 'Register foreign' };
+		const formFetch = vi.fn(async () => freshBundle);
+		const first = instanceView('pv-recovery', '261102-1', 1);
+		const second = { ...first, label: 'After foreign', revision: 2 };
+		let n = 0;
+		const timeline = fakeTimeline(async () => {
+			n += 1;
+			return n === 1 ? first : second;
+		});
+		const dropSeededDraft = vi.fn();
+		const { session, formCache } = harness(
+			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+			timeline,
+			{ formFetch, dropSeededDraft }
+		);
+		await session.load();
+
+		const addr = normalizeTaskAddress({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'intake',
+			jobInstanceId: '261102-1',
+			taskId: 'register'
+		});
+		formCache.putReady(addr, staleBundle);
+
+		await session.domainChanged({ origin: 'foreign', revision: 2 });
+
+		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
 	});
 
 	test('domainChanged foreign on boot only reloads the timeline', async () => {
@@ -974,7 +1025,7 @@ describe('BoardSession', () => {
 				}))
 			}
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
 			timeline,
@@ -1036,6 +1087,33 @@ describe('BoardSession', () => {
 		expect(h.timeline.loads).toHaveLength(1);
 	});
 
+	test('connect: ownCommitMoved plus SSE echo reloads timeline once', async () => {
+		const first = instanceView('recycling', '261102-1', 1);
+		const second = { ...first, label: 'After own', revision: 2 };
+		const h = connectHarness([first, second]);
+		await h.session.load();
+		h.session.connect();
+
+		const addr = normalizeTaskAddress({
+			stream: 'recycling',
+			instance: '261102-1',
+			jobId: 'intake',
+			jobInstanceId: '261102-1',
+			taskId: 'register'
+		});
+		const moved = h.session.ownCommitMoved({
+			addr,
+			follow: 'stay',
+			submitMany: false,
+			revision: 2
+		});
+		h.onRevision!(2);
+		await moved;
+
+		expect(h.timeline.loads).toHaveLength(2);
+		expect(h.session.view?.label).toBe('After own');
+	});
+
 	test('connect: foreign write during own Commit refreshes once after settle', async () => {
 		const first = instanceView('recycling', '261102-1', 1);
 		const second = { ...first, label: 'After gap', revision: 3 };
@@ -1063,9 +1141,75 @@ describe('BoardSession', () => {
 		expect(h.unsubscribedCommits).toBe(true);
 	});
 
+	test('failed reload re-arms so the same tip can foreign-refresh again', async () => {
+		const first = instanceView('recycling', '261102-1', 1);
+		const ok = { ...first, label: 'Recovered', revision: 2 };
+		let n = 0;
+		const timeline = fakeTimeline(async () => {
+			n += 1;
+			if (n === 1) return first;
+			if (n === 2) throw new Error('reload failed');
+			return ok;
+		});
+		let onRevision: ((revision: number) => void) | undefined;
+		const events: DomainEventsPort = {
+			subscribe(_stream, handler) {
+				onRevision = handler;
+				return () => {};
+			}
+		};
+		const formCache = createBoardFormCache({
+			taskForm: {
+				fetch: vi.fn(async () => {
+					throw new Error('unexpected form fetch');
+				})
+			}
+		});
+		const recapCache = createBoardRecapCache({
+			taskRecap: {
+				fetch: vi.fn(async () => ({
+					mode: 'submission' as const,
+					columns: [],
+					rows: []
+				}))
+			}
+		});
+		const model = testModel();
+		const session = createBoardSession({
+			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			timeline,
+			model,
+			formCache,
+			recapCache,
+			navigateToInstance: vi.fn(async () => {}),
+			events,
+			commits: {
+				observeCommits() {
+					return () => {};
+				}
+			}
+		});
+		await session.load();
+		session.connect();
+
+		onRevision!(2);
+		await vi.waitFor(() => {
+			expect(timeline.loads).toHaveLength(2);
+		});
+		expect(session.view?.revision).toBe(1);
+		expect(session.view?.label).toBe(first.label);
+
+		onRevision!(2);
+		await vi.waitFor(() => {
+			expect(timeline.loads).toHaveLength(3);
+		});
+		expect(session.view?.label).toBe('Recovered');
+		expect(session.view?.revision).toBe(2);
+	});
+
 	test('own and foreign domainChanged in the same tick run as one batch', async () => {
 		const first = instanceView('recycling', '261102-1', 1);
-		const second = { ...first, label: 'Batched', revision: 2 };
+		const second = { ...first, label: 'Batched', revision: 3 };
 		let n = 0;
 		const timeline = fakeTimeline(async () => {
 			n += 1;
@@ -1089,20 +1233,6 @@ describe('BoardSession', () => {
 		const freshBundle: TaskFormBundle = { ...staleBundle, title: 'Register next' };
 		const formFetch = vi.fn(async () => freshBundle);
 
-		let onRevision: ((revision: number) => void) | undefined;
-		const events: DomainEventsPort = {
-			subscribe(_stream, handler) {
-				onRevision = handler;
-				return () => {};
-			}
-		};
-		const commits = {
-			observeCommits(_obs: CommitObserver) {
-				void _obs;
-				return () => {};
-			}
-		};
-
 		const formCache = createBoardFormCache({ taskForm: { fetch: formFetch } });
 		const recapCache = createBoardRecapCache({
 			taskRecap: {
@@ -1113,20 +1243,17 @@ describe('BoardSession', () => {
 				}))
 			}
 		});
-		const model = new BoardTimelineModel({ syncUrl: () => {} });
+		const model = testModel();
 		const session = createBoardSession({
 			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
 			timeline,
 			model,
 			formCache,
 			recapCache,
-			navigateToInstance: vi.fn(async () => {}),
-			events,
-			commits
+			navigateToInstance: vi.fn(async () => {})
 		});
 
 		await session.load();
-		session.connect();
 
 		const addr = normalizeTaskAddress({
 			stream: 'recycling',
@@ -1138,20 +1265,18 @@ describe('BoardSession', () => {
 		formCache.putReady(addr, staleBundle);
 		model.setBodyOpen(addr, true);
 
-		const own = session.domainChanged({
-			origin: 'own',
-			revision: 2,
+		const own = session.ownCommitMoved({
 			addr,
 			follow: 'stay',
-			submitMany: false
+			submitMany: false,
+			revision: 2
 		});
-		onRevision!(2);
-		await own;
-		await vi.waitFor(() => {
-			expect(timeline.loads).toHaveLength(2);
-		});
+		const foreign = session.domainChanged({ origin: 'foreign', revision: 3 });
+		await Promise.all([own, foreign]);
 
+		expect(timeline.loads).toHaveLength(2);
 		expect(session.view?.label).toBe('Batched');
 		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 	});
 });

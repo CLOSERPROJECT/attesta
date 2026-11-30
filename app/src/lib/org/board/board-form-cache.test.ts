@@ -147,7 +147,7 @@ describe('BoardFormCache', () => {
 		cache.putReady(a, stale);
 		expect(cache.get(taskAddressKey(a))?.draftGeneration).toBe(0);
 
-		cache.refreshAllAfterDomainCommit();
+		const wave = cache.refreshAllAfterDomainCommit();
 
 		const loading = cache.get(taskAddressKey(a));
 		expect(loading?.status).toBe('loading');
@@ -156,10 +156,9 @@ describe('BoardFormCache', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		resolveFetch(fresh);
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
-		});
+		await wave;
 		const ready = cache.get(taskAddressKey(a));
+		expect(ready?.status).toBe('ready');
 		expect(ready?.bundle).toBe(fresh);
 		expect(ready?.draftGeneration).toBe(1);
 		cache.dispose();
@@ -177,17 +176,16 @@ describe('BoardFormCache', () => {
 		cache.putReady(addr('c'), bundle('c'));
 		expect(fetch).toHaveBeenCalledTimes(0);
 
-		cache.refreshAllAfterDomainCommit();
+		const wave = cache.refreshAllAfterDomainCommit();
 
 		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('loading');
 		expect(cache.get(taskAddressKey(addr('b')))?.status).toBe('loading');
 		expect(cache.get(taskAddressKey(addr('c')))?.status).toBe('loading');
 
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
-			expect(cache.get(taskAddressKey(addr('b')))?.status).toBe('ready');
-			expect(cache.get(taskAddressKey(addr('c')))?.status).toBe('ready');
-		});
+		await wave;
+		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
+		expect(cache.get(taskAddressKey(addr('b')))?.status).toBe('ready');
+		expect(cache.get(taskAddressKey(addr('c')))?.status).toBe('ready');
 		expect(fetch).toHaveBeenCalledTimes(3);
 		expect(cache.get(taskAddressKey(addr('a')))?.draftGeneration).toBe(1);
 		expect(cache.get(taskAddressKey(addr('b')))?.draftGeneration).toBe(1);
@@ -214,7 +212,7 @@ describe('BoardFormCache', () => {
 		const a = addr('a');
 		cache.putReady(a, stale);
 
-		cache.revalidateAll({ hold: () => false });
+		const wave = cache.revalidateAll({ hold: () => false });
 
 		const mid = cache.get(taskAddressKey(a));
 		expect(mid?.status).toBe('ready');
@@ -222,9 +220,8 @@ describe('BoardFormCache', () => {
 		expect(mid?.stale).toBeFalsy();
 
 		resolveFetch(fresh);
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
-		});
+		await wave;
+		expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		cache.dispose();
 	});
@@ -243,10 +240,8 @@ describe('BoardFormCache', () => {
 		const a = addr('a');
 		cache.putReady(a, stale);
 
-		cache.revalidateAll({ hold: () => false, onSwap });
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
-		});
+		await cache.revalidateAll({ hold: () => false, onSwap });
+		expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
 		expect(onSwap).toHaveBeenCalledTimes(1);
 		expect(onSwap).toHaveBeenCalledWith(a);
 		expect(cache.get(taskAddressKey(a))?.stale).toBe(false);
@@ -267,10 +262,8 @@ describe('BoardFormCache', () => {
 		const a = addr('a');
 		cache.putReady(a, stale);
 
-		cache.revalidateAll({ hold: () => true, onSwap });
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.stale).toBe(true);
-		});
+		await cache.revalidateAll({ hold: () => true, onSwap });
+		expect(cache.get(taskAddressKey(a))?.stale).toBe(true);
 		expect(cache.get(taskAddressKey(a))?.bundle).toBe(stale);
 		expect(onSwap).not.toHaveBeenCalled();
 		expect(cache.get(taskAddressKey(a))?.draftGeneration).toBe(0);
@@ -300,10 +293,8 @@ describe('BoardFormCache', () => {
 		const stale = bundle('a');
 		cache.putReady(a, stale);
 
-		cache.revalidateAll({ hold: () => true });
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.stale).toBe(true);
-		});
+		await cache.revalidateAll({ hold: () => true });
+		expect(cache.get(taskAddressKey(a))?.stale).toBe(true);
 		expect(cache.get(taskAddressKey(a))?.bundle).toBe(stale);
 		expect(cache.get(taskAddressKey(a))?.draftGeneration).toBe(0);
 
@@ -341,12 +332,11 @@ describe('BoardFormCache', () => {
 		const a = addr('a');
 		cache.putReady(a, stale);
 
-		cache.revalidateAll({ hold: () => holdOpen });
+		const wave = cache.revalidateAll({ hold: () => holdOpen });
 		holdOpen = true;
 		resolveFetch(fresh);
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.stale).toBe(true);
-		});
+		await wave;
+		expect(cache.get(taskAddressKey(a))?.stale).toBe(true);
 		expect(cache.get(taskAddressKey(a))?.bundle).toBe(stale);
 		cache.dispose();
 	});
@@ -370,11 +360,10 @@ describe('BoardFormCache', () => {
 		const a = addr('a');
 		cache.putReady(a, stale);
 
-		cache.revalidateAll({ hold: () => false });
+		const wave = cache.revalidateAll({ hold: () => false });
 		cache.beginScope('s2');
 		resolveFetch(fresh);
-		await Promise.resolve();
-		await Promise.resolve();
+		await wave;
 		// putReady carries across beginScope; the in-flight revalidate must not swap.
 		expect(cache.get(taskAddressKey(a))?.bundle?.title).toBe('old');
 		cache.dispose();
@@ -397,11 +386,10 @@ describe('BoardFormCache', () => {
 
 		const fresh = bundle('a');
 		fetch.mockImplementation(async () => fresh);
-		cache.revalidateAll({ hold: () => false });
+		const wave = cache.revalidateAll({ hold: () => false });
 		expect(cache.get(taskAddressKey(a))?.status).toBe('loading');
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
-		});
+		await wave;
+		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
 		expect(fetch).toHaveBeenCalledTimes(2);
 		cache.dispose();

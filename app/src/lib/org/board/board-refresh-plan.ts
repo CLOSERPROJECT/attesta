@@ -1,7 +1,10 @@
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
 import { stayAftermath } from './commit-stay-recap.js';
 
-/** Own Commit (or other local write) told to BoardSession.domainChanged. */
+/**
+ * Own Commit (or other local write) as BoardSession Domain-change ingress payload.
+ * Not an OrgBoard GUI type — callers use ownCommitMoved / domainChanged.
+ */
 export type OwnDomainChange = {
 	origin: 'own';
 	/** Revision the Commit wrote; null when unknown. */
@@ -13,7 +16,7 @@ export type OwnDomainChange = {
 	submitMany: boolean;
 };
 
-/** What happened to the Domain, as told to BoardSession.domainChanged. */
+/** Domain moved, as told to BoardSession.domainChanged (ingress payload, not GUI). */
 export type DomainChange = OwnDomainChange | { origin: 'foreign'; revision: number };
 
 /** Board facts the policy needs. */
@@ -22,19 +25,20 @@ export type BoardRefreshFacts = {
 	hasView: boolean;
 };
 
+/** One form-refresh decision per drain batch (remount wins over soft when both apply). */
+export type FormRefreshMode = 'none' | 'remount' | 'revalidate';
+
 export type BoardRefreshPlan = {
 	/** Reload the timeline (also hydrates the Worklist on instance scope). */
 	timeline: boolean;
 	/** Hydrate the Worklist without a timeline reload. */
 	worklistOnly: boolean;
-	/** Skeleton + refetch every cached form bundle (own submitMany stay). */
-	remountForms: boolean;
+	/** Remount vs soft-revalidate vs none — one mode per batch. */
+	formMode: FormRefreshMode;
+	/** Own Commit keys in this batch; hold-exempt under soft revalidate. */
+	ownKeys: string[];
 	/** Recaps that must refresh after this Commit (soft if ready; hard if missing/error). */
 	recapRefresh: TaskAddress[];
-	/** Refetch ready form bundles in place; open forms get a stale marker instead of a swap. */
-	revalidateForms: boolean;
-	/** Committed addresses in this batch: never marked stale (their own refresh covers them). */
-	holdExempt: string[];
 	/** Refetch ready recaps in place. */
 	revalidateRecaps: boolean;
 	/** Worklist hydrate keeps the prior result if the Load fails. */
@@ -51,7 +55,7 @@ export function planBoardRefresh(
 	let revalidateForms = false;
 	let revalidateRecaps = false;
 	let background = false;
-	const holdExempt: string[] = [];
+	const ownKeys: string[] = [];
 	const recaps = new Map<string, TaskAddress>();
 
 	for (const change of changes) {
@@ -65,7 +69,7 @@ export function planBoardRefresh(
 			continue;
 		}
 
-		holdExempt.push(taskAddressKey(change.addr));
+		ownKeys.push(taskAddressKey(change.addr));
 
 		if (change.follow === 'stay') {
 			timeline = true;
@@ -80,17 +84,18 @@ export function planBoardRefresh(
 		revalidateRecaps = true;
 	}
 
-	if (remountForms) {
-		revalidateForms = false;
-	}
+	const formMode: FormRefreshMode = remountForms
+		? 'remount'
+		: revalidateForms
+			? 'revalidate'
+			: 'none';
 
 	return {
 		timeline,
 		worklistOnly: timeline ? false : worklistOnly,
-		remountForms,
+		formMode,
+		ownKeys: formMode === 'revalidate' ? ownKeys : [],
 		recapRefresh: [...recaps.values()],
-		revalidateForms,
-		holdExempt: revalidateForms ? holdExempt : [],
 		revalidateRecaps,
 		background
 	};

@@ -5,7 +5,7 @@ import type { CommitObserver } from '../session.svelte.js';
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
 import type { TimelineLoadQuery, TimelinePort } from '../timeline/timeline-port.js';
 import type { TimelineView } from '../timeline/types.js';
-import type { DomainChange } from './board-refresh-plan.js';
+import type { DomainChange, OwnDomainChange } from './board-refresh-plan.js';
 import { planBoardRefresh, type BoardRefreshPlan } from './board-refresh-plan.js';
 import type { BoardFormCache } from './board-form-cache.svelte.js';
 import type { BoardRecapCache } from './board-recap-cache.svelte.js';
@@ -42,6 +42,13 @@ export type BoardSessionOptions = {
 	commits?: { observeCommits(observer: CommitObserver): () => void };
 };
 
+export type OwnCommitMoved = {
+	addr: TaskAddress;
+	follow: OwnDomainChange['follow'];
+	submitMany?: boolean;
+	revision: number | null;
+};
+
 export type BoardSession = {
 	readonly scope: BoardScope;
 	readonly scopeKey: string;
@@ -51,10 +58,15 @@ export type BoardSession = {
 	load(): Promise<void>;
 	reload(): Promise<void>;
 	/**
-	 * The Domain changed (own Commit today; remote writes later). Refreshes the
-	 * projections planBoardRefresh selects. Resolves when the refresh finished.
+	 * The Domain changed (own Commit or foreign tip). Refreshes the projections
+	 * planBoardRefresh selects. Resolves when form remount/revalidate, recap
+	 * revalidate, and timeline reload for that plan have settled.
 	 */
 	domainChanged(change: DomainChange): Promise<void>;
+	/**
+	 * Own Commit follow intent → same Domain-change ingress without exposing the union.
+	 */
+	ownCommitMoved(args: OwnCommitMoved): Promise<void>;
 	/** Listen to the stream's Domain revisions and own Commit lifecycle; returns dispose. */
 	connect(): () => void;
 	/** Operator accepted the stale notice: reseed prefill, swap in the newer bundle. */
@@ -84,7 +96,7 @@ function instanceOf(scope: BoardScope): string {
 
 /**
  * Owns scope key, timeline load/reload, Domain-change projection refresh
- * (domainChanged), cache beginScope, and Play→instance soft-nav.
+ * (domainChanged / ownCommitMoved), cache beginScope, and Play→instance soft-nav.
  * OrgBoard paints from session.view / model; GUI must not invent play via /streams.
  */
 export function createBoardSession(opts: BoardSessionOptions): BoardSession {
@@ -131,9 +143,7 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 			view = next;
 			model.setView(next);
 			error = '';
-			if (mode === 'load') {
-				tracker.reset(next.revision ?? 0);
-			}
+			tracker.reset(next.revision ?? 0);
 			if (scope.kind === 'instance') {
 				hydrate?.({
 					stream: scope.stream,
@@ -147,8 +157,9 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 				view = null;
 				model.setView(null);
 				error = e instanceof Error ? e.message : String(e);
+			} else {
+				tracker.reset(view?.revision ?? 0);
 			}
-			/* reload: keep prior view */
 		} finally {
 			if (myGen === gen && mode === 'load') {
 				loading = false;
@@ -157,9 +168,20 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 	}
 
 	async function executePlan(plan: BoardRefreshPlan): Promise<void> {
-		if (plan.remountForms) {
-			formCache.refreshAllAfterDomainCommit();
+		const waves: Promise<void>[] = [];
+
+		if (plan.formMode === 'remount') {
+			waves.push(formCache.refreshAllAfterDomainCommit());
+		} else if (plan.formMode === 'revalidate') {
+			const exempt = new Set(plan.ownKeys);
+			waves.push(
+				formCache.revalidateAll({
+					hold: (e) => model.isBodyOpen(e.address) && !exempt.has(e.key),
+					onSwap: (a) => dropSeededDraft?.(a)
+				})
+			);
 		}
+
 		// Hard-fetch only when missing/error. Ready rows stay painted so stay
 		// Commit → done-band does not wipe BoardManyRecap (height collapse flash).
 		// Soft refresh of ready targets is handled by revalidateRecaps below.
@@ -172,20 +194,15 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 			recapCache.invalidate(key);
 			recapCache.enqueue([addr]);
 		}
-		if (plan.revalidateForms) {
-			const exempt = plan.holdExempt;
-			formCache.revalidateAll({
-				hold: (e) => model.isBodyOpen(e.address) && !exempt.includes(e.key),
-				onSwap: (a) => dropSeededDraft?.(a)
-			});
-		}
 		if (plan.revalidateRecaps) {
-			recapCache.revalidateAll();
+			waves.push(recapCache.revalidateAll());
 		}
 		if (plan.timeline) {
-			await fetchView(timelineQueryForScope(scope), 'reload', {
-				background: plan.background
-			});
+			waves.push(
+				fetchView(timelineQueryForScope(scope), 'reload', {
+					background: plan.background
+				})
+			);
 		} else if (plan.worklistOnly && scope.kind === 'instance') {
 			hydrate?.({
 				stream: scope.stream,
@@ -193,15 +210,30 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 				...(plan.background ? { background: true } : {})
 			});
 		}
+
+		await Promise.all(waves);
 	}
 
 	function domainChanged(change: DomainChange): Promise<void> {
+		if (change.origin === 'own') {
+			tracker.noteOwn(change.revision);
+		}
 		return new Promise((resolve) => {
 			queue.push({ change, resolve });
 			if (!draining) {
 				draining = true;
 				setTimeout(() => void drain(), 0);
 			}
+		});
+	}
+
+	function ownCommitMoved(args: OwnCommitMoved): Promise<void> {
+		return domainChanged({
+			origin: 'own',
+			revision: args.revision,
+			addr: args.addr,
+			follow: args.follow,
+			submitMany: args.submitMany ?? false
 		});
 	}
 
@@ -256,6 +288,7 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 			await fetchView(timelineQueryForScope(scope), 'reload');
 		},
 		domainChanged,
+		ownCommitMoved,
 		connect() {
 			if (!opts.events) return () => {};
 			const unsubEvents = opts.events.subscribe(scope.stream, (r) => tracker.remote(r));

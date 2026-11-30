@@ -23,7 +23,6 @@
 	import { Label } from '#lib/shadcn/ui/label/index.js';
 	import { cn } from '#lib/shadcn/utils.js';
 	import { setBoardEmbed, type BoardEmbedApi } from './board-context.js';
-	import type { OwnDomainChange } from './board-refresh-plan.js';
 	import { createBoardSession, type BoardScope } from './board-session.svelte.js';
 	import { draftAddressForTask } from '../drafts.js';
 	import {
@@ -210,21 +209,6 @@
 		confirmRecapByKey = next;
 	}
 
-	function commitChanged(
-		addr: TaskAddress,
-		outcome: CommitOutcome,
-		follow: OwnDomainChange['follow'],
-		submitMany = false
-	) {
-		void session.domainChanged({
-			origin: 'own',
-			revision: outcome.revision ?? null,
-			addr,
-			follow,
-			submitMany
-		});
-	}
-
 	function pinAfterCommit(addr: TaskAddress, outcome: CommitOutcome) {
 		model.pinJustCompleted(addr, outcome.submissionId);
 	}
@@ -232,12 +216,18 @@
 	function onCommitted(addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) {
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
+		const revision = outcome.revision ?? null;
 		if (decision.kind === 'stay') {
 			const aftermath = stayAftermath(Boolean(opts?.submitMany));
 			if (aftermath.clearUnderFormLinks) {
 				orgSession.clearLinksStay();
 			}
-			commitChanged(addr, outcome, 'stay', Boolean(opts?.submitMany));
+			void session.ownCommitMoved({
+				addr,
+				follow: 'stay',
+				submitMany: Boolean(opts?.submitMany),
+				revision
+			});
 			markConfirmRecap(addr);
 			return;
 		}
@@ -251,7 +241,7 @@
 				boardFormCache.putReady(nextAddr, outcome.nextTaskFormBundle);
 			}
 			if (session.scope.kind === 'boot' && target.instance) {
-				commitChanged(addr, outcome, 'leaving');
+				void session.ownCommitMoved({ addr, follow: 'leaving', revision });
 				void session.adoptInstance(target.instance, {
 					focus: boardTaskFromAddress(nextAddr),
 					bundleAddr: nextAddr,
@@ -264,10 +254,10 @@
 				navigate: (t) => {
 					if (t.kind === 'task') {
 						setFocus(normalizeTaskAddress(t));
-						commitChanged(addr, outcome, 'advance');
+						void session.ownCommitMoved({ addr, follow: 'advance', revision });
 						return;
 					}
-					commitChanged(addr, outcome, 'leaving');
+					void session.ownCommitMoved({ addr, follow: 'leaving', revision });
 					navigateOrgTarget(t);
 				}
 			});
@@ -276,18 +266,18 @@
 
 		if (target.kind === 'home') {
 			if (session.scope.kind === 'boot') {
-				commitChanged(addr, outcome, 'leaving');
+				void session.ownCommitMoved({ addr, follow: 'leaving', revision });
 				void session.adoptInstance(target.instance, { focus: null });
 				orgSession.clearLinksStay();
 				return;
 			}
 			clearFocus();
 			orgSession.clearLinksStay();
-			commitChanged(addr, outcome, 'advance');
+			void session.ownCommitMoved({ addr, follow: 'advance', revision });
 			return;
 		}
 
-		commitChanged(addr, outcome, 'leaving');
+		void session.ownCommitMoved({ addr, follow: 'leaving', revision });
 		applyCommitFollowThrough(decision, {
 			clearLinksStay: () => orgSession.clearLinksStay(),
 			navigate: navigateOrgTarget

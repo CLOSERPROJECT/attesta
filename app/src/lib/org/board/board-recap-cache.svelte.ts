@@ -117,18 +117,29 @@ export class BoardRecapCache {
 
 	/**
 	 * Background refetch of ready tables; old rows stay visible until the new
-	 * table lands. Error entries are dropped and re-enqueued.
+	 * table lands. Error entries are dropped and re-enqueued. Resolves when every
+	 * fetch started in this wave settles (including abort / gen-discard).
 	 */
-	revalidateAll(): void {
+	revalidateAll(): Promise<void> {
+		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				void this.#revalidateOne(entry.address, entry.key);
+				pending.push(this.#revalidateOne(entry.address, entry.key));
 			} else if (entry.status === 'error') {
 				const addr = entry.address;
-				this.invalidate(entry.key);
-				this.enqueue([addr]);
+				const key = entry.key;
+				this.invalidate(key);
+				this.#setEntry({
+					key,
+					address: addr,
+					status: 'loading',
+					table: EMPTY_TASK_RECAP_TABLE,
+					error: null
+				});
+				pending.push(this.#fetchOne(addr, key));
 			}
 		}
+		return Promise.all(pending).then(() => undefined);
 	}
 
 	invalidate(key: string): void {

@@ -171,15 +171,14 @@ describe('BoardRecapCache', () => {
 		const oldTable = recap('a', 1);
 		cache.putReady(a, oldTable);
 
-		cache.revalidateAll();
+		const wave = cache.revalidateAll();
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table).toBe(oldTable);
 
 		const nextTable = recap('a', 2);
 		resolveFetch(nextTable);
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.table).toEqual(nextTable);
-		});
+		await wave;
+		expect(cache.get(taskAddressKey(a))?.table).toEqual(nextTable);
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		cache.dispose();
 	});
@@ -196,11 +195,8 @@ describe('BoardRecapCache', () => {
 		const oldTable = recap('a', 1);
 		cache.putReady(a, oldTable);
 
-		cache.revalidateAll();
-		await vi.waitFor(() => {
-			expect(fetch).toHaveBeenCalled();
-		});
-		await Promise.resolve();
+		await cache.revalidateAll();
+		expect(fetch).toHaveBeenCalled();
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table).toBe(oldTable);
 		cache.dispose();
@@ -222,10 +218,8 @@ describe('BoardRecapCache', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		fetch.mockImplementation(async () => recap('a', 2));
-		cache.revalidateAll();
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
-		});
+		await cache.revalidateAll();
+		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table.rows[0]?.cells.a).toBe(2);
 		expect(fetch).toHaveBeenCalledTimes(2);
 		cache.dispose();

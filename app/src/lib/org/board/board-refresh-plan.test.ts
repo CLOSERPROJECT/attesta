@@ -26,15 +26,15 @@ function change(
 }
 
 const ownDefaults = {
-	revalidateForms: false,
-	holdExempt: [] as string[],
+	formMode: 'none' as const,
+	ownKeys: [] as string[],
 	revalidateRecaps: true,
 	background: false
 };
 
 const idleDefaults = {
-	revalidateForms: false,
-	holdExempt: [] as string[],
+	formMode: 'none' as const,
+	ownKeys: [] as string[],
 	revalidateRecaps: false,
 	background: false
 };
@@ -44,23 +44,24 @@ const noViewInstance: BoardRefreshFacts = { scopeKind: 'instance', hasView: fals
 const noViewBoot: BoardRefreshFacts = { scopeKind: 'boot', hasView: false };
 
 describe('planBoardRefresh', () => {
-	test('stay reloads the timeline, remounts forms on submitMany, and refreshes the recap', () => {
+	test('stay remounts forms on submitMany and refreshes the recap', () => {
 		const addr = taskAddr();
 		expect(planBoardRefresh([change('stay', addr, true)], viewable)).toEqual({
 			timeline: true,
 			worklistOnly: false,
-			remountForms: true,
+			formMode: 'remount',
+			ownKeys: [],
 			recapRefresh: [addr],
-			...ownDefaults
+			revalidateRecaps: true,
+			background: false
 		});
 	});
 
-	test('stay without submitMany keeps form bundles', () => {
+	test('stay without submitMany keeps form mode none', () => {
 		const addr = taskAddr();
 		expect(planBoardRefresh([change('stay', addr)], viewable)).toEqual({
 			timeline: true,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -71,7 +72,6 @@ describe('planBoardRefresh', () => {
 		expect(planBoardRefresh([change('advance', addr)], viewable)).toEqual({
 			timeline: true,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -87,7 +87,6 @@ describe('planBoardRefresh', () => {
 		).toEqual({
 			timeline: true,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -98,7 +97,6 @@ describe('planBoardRefresh', () => {
 		expect(planBoardRefresh([change('advance', addr)], noViewInstance)).toEqual({
 			timeline: false,
 			worklistOnly: true,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -109,7 +107,6 @@ describe('planBoardRefresh', () => {
 		expect(planBoardRefresh([change('advance', addr)], noViewBoot)).toEqual({
 			timeline: false,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -120,7 +117,6 @@ describe('planBoardRefresh', () => {
 		expect(planBoardRefresh([change('leaving', addr)], viewable)).toEqual({
 			timeline: false,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -131,7 +127,6 @@ describe('planBoardRefresh', () => {
 		expect(planBoardRefresh([change('leaving', addr)], noViewBoot)).toEqual({
 			timeline: false,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [addr],
 			...ownDefaults
 		});
@@ -156,14 +151,13 @@ describe('planBoardRefresh', () => {
 		expect(plan.recapRefresh).toHaveLength(2);
 	});
 
-	test('foreign on instance scope revalidates forms and recaps in the background', () => {
+	test('foreign on instance scope soft-revalidates forms and recaps in the background', () => {
 		expect(planBoardRefresh([{ origin: 'foreign', revision: 2 }], viewable)).toEqual({
 			timeline: true,
 			worklistOnly: false,
-			remountForms: false,
+			formMode: 'revalidate',
+			ownKeys: [],
 			recapRefresh: [],
-			revalidateForms: true,
-			holdExempt: [],
 			revalidateRecaps: true,
 			background: true
 		});
@@ -173,36 +167,33 @@ describe('planBoardRefresh', () => {
 		expect(planBoardRefresh([{ origin: 'foreign', revision: 2 }], noViewBoot)).toEqual({
 			timeline: true,
 			worklistOnly: false,
-			remountForms: false,
 			recapRefresh: [],
 			...idleDefaults
 		});
 	});
 
-	test('own stay plus foreign holds the own key and turns both revalidations on', () => {
+	test('own stay plus foreign soft-revalidates with own key hold-exempt', () => {
 		const addr = taskAddr();
 		const plan = planBoardRefresh(
 			[change('stay', addr), { origin: 'foreign', revision: 2 }],
 			viewable
 		);
 		expect(plan.timeline).toBe(true);
-		expect(plan.remountForms).toBe(false);
-		expect(plan.revalidateForms).toBe(true);
+		expect(plan.formMode).toBe('revalidate');
+		expect(plan.ownKeys).toEqual([taskAddressKey(addr)]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(true);
-		expect(plan.holdExempt).toEqual([taskAddressKey(addr)]);
 		expect(plan.recapRefresh).toEqual([addr]);
 	});
 
-	test('own stay submitMany plus foreign remounts forms and skips revalidateForms', () => {
+	test('own stay submitMany plus foreign remounts (remount wins over soft)', () => {
 		const addr = taskAddr();
 		const plan = planBoardRefresh(
 			[change('stay', addr, true), { origin: 'foreign', revision: 2 }],
 			viewable
 		);
-		expect(plan.remountForms).toBe(true);
-		expect(plan.revalidateForms).toBe(false);
-		expect(plan.holdExempt).toEqual([]);
+		expect(plan.formMode).toBe('remount');
+		expect(plan.ownKeys).toEqual([]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(true);
 	});

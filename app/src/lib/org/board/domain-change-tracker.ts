@@ -5,8 +5,14 @@
  * and the Commit response arrive in.
  */
 export type DomainChangeTracker = {
-	/** The board loaded data at `revision`: everything up to it is on screen. */
+	/** Snapshot now on screen: everything up to `revision` is painted. Clears held. */
 	reset(revision: number): void;
+	/**
+	 * Own Commit follow intent accounts for `revision` so SSE echo of the same tip
+	 * is not foreign. Idempotent with commitSettled for the same tip; does not
+	 * clear in-flight or flush held (settle still owns that).
+	 */
+	noteOwn(revision: number | null): void;
 	commitStarted(): void;
 	commitSettled(revision: number | null): void;
 	/** Revision from the events stream, including the initial event of each connection. */
@@ -26,6 +32,10 @@ export function createDomainChangeTracker(
 		reset(revision) {
 			known = revision;
 			held = [];
+		},
+		noteOwn(revision) {
+			if (known === null || revision === null) return;
+			known = Math.max(known, revision);
 		},
 		commitStarted() {
 			inFlight = true;
