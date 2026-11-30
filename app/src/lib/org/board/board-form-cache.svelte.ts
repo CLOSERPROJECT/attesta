@@ -2,6 +2,7 @@ import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { createHttpTaskFormPort } from '../http-task-form-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
 import type { TaskFormPort } from '../task-form-port.js';
+import { FetchWaiters, joinFetches } from './fetch-waiters.js';
 
 export type BoardFormEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -53,8 +54,7 @@ export class BoardFormCache {
 	/** Keys that should advance draftGeneration when their next fetch becomes ready. */
 	#bumpDraftOnReady = new Set<string>();
 	#pendingBundles = new Map<string, TaskFormBundle>();
-	/** Joiners for queued skeleton fetches; taken by the `#fetchOne` that starts for that key. */
-	#waiters = new Map<string, Array<() => void>>();
+	#waiters = new FetchWaiters();
 
 	constructor(options: BoardFormCacheOptions = {}) {
 		this.taskFormPort = options.taskForm ?? createHttpTaskFormPort();
@@ -118,7 +118,7 @@ export class BoardFormCache {
 		this.#queued.delete(key);
 		this.#pendingBundles.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#settleWaiters(key);
+		this.#waiters.settle(key);
 		const priorGen = this.entries[key]?.draftGeneration ?? 0;
 		const entry: BoardFormEntry = {
 			key,
@@ -172,7 +172,7 @@ export class BoardFormCache {
 			this.#bumpDraftOnReady.add(entry.key);
 			pending.push(this.#restartFetch(entry.address));
 		}
-		return Promise.all(pending).then(() => undefined);
+		return joinFetches(pending);
 	}
 
 	/**
@@ -193,7 +193,7 @@ export class BoardFormCache {
 				pending.push(this.#restartFetch(entry.address));
 			}
 		}
-		return Promise.all(pending).then(() => undefined);
+		return joinFetches(pending);
 	}
 
 	/** Operator accepted the stale notice: swap the stashed bundle or refetch. */
@@ -226,7 +226,7 @@ export class BoardFormCache {
 		this.#bumpDraftOnReady.delete(key);
 		this.#pendingBundles.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#settleWaiters(key);
+		this.#waiters.settle(key);
 		const next = { ...this.entries };
 		delete next[key];
 		this.entries = next;
@@ -249,35 +249,11 @@ export class BoardFormCache {
 		}
 		this.#controllers.clear();
 		this.#inflight = 0;
-		this.#settleAllWaiters();
+		this.#waiters.settleAll();
 	}
 
 	#setEntry(entry: BoardFormEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
-	}
-
-	#waitForFetch(key: string): Promise<void> {
-		return new Promise((resolve) => {
-			const list = this.#waiters.get(key);
-			if (list) list.push(resolve);
-			else this.#waiters.set(key, [resolve]);
-		});
-	}
-
-	#takeWaiters(key: string): Array<() => void> {
-		const list = this.#waiters.get(key) ?? [];
-		this.#waiters.delete(key);
-		return list;
-	}
-
-	#settleWaiters(key: string): void {
-		for (const resolve of this.#takeWaiters(key)) resolve();
-	}
-
-	#settleAllWaiters(): void {
-		for (const key of [...this.#waiters.keys()]) {
-			this.#settleWaiters(key);
-		}
 	}
 
 	/**
@@ -303,7 +279,7 @@ export class BoardFormCache {
 		});
 		this.#queued.add(key);
 		this.#queue.push(addr);
-		const done = this.#waitForFetch(key);
+		const done = this.#waiters.wait(key);
 		this.#pump();
 		return done;
 	}
@@ -370,7 +346,7 @@ export class BoardFormCache {
 
 	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
 		const gen = this.#gen;
-		const waiters = this.#takeWaiters(key);
+		const waiters = this.#waiters.take(key);
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		this.#inflight += 1;

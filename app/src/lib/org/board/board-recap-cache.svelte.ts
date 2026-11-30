@@ -6,6 +6,7 @@ import {
 	type TaskRecapPort,
 	type TaskRecapTable
 } from '../task-recap-port.js';
+import { FetchWaiters, joinFetches } from './fetch-waiters.js';
 
 export type BoardRecapEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -44,8 +45,7 @@ export class BoardRecapCache {
 	#controllers = new Map<string, AbortController>();
 	/** Survives beginScope once (Play→instance soft-nav). */
 	#carryReady: BoardRecapEntry[] = [];
-	/** Joiners for queued skeleton fetches; taken by the `#fetchOne` that starts for that key. */
-	#waiters = new Map<string, Array<() => void>>();
+	#waiters = new FetchWaiters();
 
 	constructor(options: BoardRecapCacheOptions = {}) {
 		this.taskRecapPort = options.taskRecap ?? createHttpTaskRecapPort();
@@ -105,7 +105,7 @@ export class BoardRecapCache {
 		this.#controllers.delete(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#settleWaiters(key);
+		this.#waiters.settle(key);
 		const entry: BoardRecapEntry = {
 			key,
 			address: addr,
@@ -132,7 +132,7 @@ export class BoardRecapCache {
 				pending.push(this.#restartFetch(entry.address));
 			}
 		}
-		return Promise.all(pending).then(() => undefined);
+		return joinFetches(pending);
 	}
 
 	invalidate(key: string): void {
@@ -140,7 +140,7 @@ export class BoardRecapCache {
 		this.#controllers.delete(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#settleWaiters(key);
+		this.#waiters.settle(key);
 		const next = { ...this.entries };
 		delete next[key];
 		this.entries = next;
@@ -161,35 +161,11 @@ export class BoardRecapCache {
 		}
 		this.#controllers.clear();
 		this.#inflight = 0;
-		this.#settleAllWaiters();
+		this.#waiters.settleAll();
 	}
 
 	#setEntry(entry: BoardRecapEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
-	}
-
-	#waitForFetch(key: string): Promise<void> {
-		return new Promise((resolve) => {
-			const list = this.#waiters.get(key);
-			if (list) list.push(resolve);
-			else this.#waiters.set(key, [resolve]);
-		});
-	}
-
-	#takeWaiters(key: string): Array<() => void> {
-		const list = this.#waiters.get(key) ?? [];
-		this.#waiters.delete(key);
-		return list;
-	}
-
-	#settleWaiters(key: string): void {
-		for (const resolve of this.#takeWaiters(key)) resolve();
-	}
-
-	#settleAllWaiters(): void {
-		for (const key of [...this.#waiters.keys()]) {
-			this.#settleWaiters(key);
-		}
 	}
 
 	/**
@@ -212,7 +188,7 @@ export class BoardRecapCache {
 		});
 		this.#queued.add(key);
 		this.#queue.push(addr);
-		const done = this.#waitForFetch(key);
+		const done = this.#waiters.wait(key);
 		this.#pump();
 		return done;
 	}
@@ -263,7 +239,7 @@ export class BoardRecapCache {
 
 	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
 		const gen = this.#gen;
-		const waiters = this.#takeWaiters(key);
+		const waiters = this.#waiters.take(key);
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		this.#inflight += 1;
