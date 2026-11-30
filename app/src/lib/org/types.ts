@@ -1,6 +1,8 @@
 import type { TaskFormBundle } from './form/task-form-bundle.js';
+import type { TimelineRoleBadge } from './timeline/types.js';
 
 export type { TaskFormBundle };
+export type { TimelineRoleBadge as RoleBadge };
 
 export type LoadResult = {
 	org: string;
@@ -11,6 +13,8 @@ export type LoadResult = {
 	displayName: string;
 	/** Viewer Config role slugs (OperatorIdentity; board chrome, not Cerbos). */
 	roles: string[];
+	/** RoleDefs meta for roles (topbar chips; same shape as timeline role badges). */
+	roleBadges?: TimelineRoleBadge[];
 	worklist: Worklist;
 	/** Always empty on home Load (ADR-0006); Task mounts use addressed fetch. */
 	taskFormBundles: TaskFormBundle[];

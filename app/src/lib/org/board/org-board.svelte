@@ -50,6 +50,7 @@
 
 	import '../timeline/org-timeline.css';
 	import '../timeline/role-palette.css';
+	import '../timeline/role-pill.css';
 
 	type Props = {
 		scope: BoardScope;

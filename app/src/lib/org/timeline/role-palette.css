@@ -1,9 +1,10 @@
 /*
- * Role chroma for Org SPA timeline pills (ported from Formata role-palette + tokens).
- * Consumed via data-role-palette → --role-chroma. White-bg pill styles live in org-timeline.css.
+ * Role chroma for Org SPA pills (ported from Formata role-palette + tokens).
+ * Consumed via data-role-palette → --role-chroma. White-bg pill styles live in role-pill.css.
+ * Scope: timeline board (.org-timeline-page) and topbar (.role-chroma-scope).
  */
 
-.org-timeline-page {
+:is(.org-timeline-page, .role-chroma-scope) {
 	--role-red: light-dark(oklch(50.5% 0.213 27.518deg), oklch(88.5% 0.062 18.334deg));
 	--role-orange: light-dark(oklch(55.3% 0.195 38.402deg), oklch(90.1% 0.076 70.697deg));
 	--role-amber: light-dark(oklch(55.5% 0.163 48.998deg), oklch(92.4% 0.12 95.746deg));
@@ -23,58 +24,58 @@
 	--role-rose: light-dark(oklch(51.4% 0.222 16.935deg), oklch(89.2% 0.058 10.001deg));
 }
 
-.org-timeline-page [data-role-palette='red'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='red'] {
 	--role-chroma: var(--role-red);
 }
-.org-timeline-page [data-role-palette='orange'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='orange'] {
 	--role-chroma: var(--role-orange);
 }
-.org-timeline-page [data-role-palette='amber'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='amber'] {
 	--role-chroma: var(--role-amber);
 }
-.org-timeline-page [data-role-palette='yellow'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='yellow'] {
 	--role-chroma: var(--role-yellow);
 }
-.org-timeline-page [data-role-palette='lime'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='lime'] {
 	--role-chroma: var(--role-lime);
 }
-.org-timeline-page [data-role-palette='green'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='green'] {
 	--role-chroma: var(--role-green);
 }
-.org-timeline-page [data-role-palette='emerald'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='emerald'] {
 	--role-chroma: var(--role-emerald);
 }
-.org-timeline-page [data-role-palette='teal'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='teal'] {
 	--role-chroma: var(--role-teal);
 }
-.org-timeline-page [data-role-palette='cyan'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='cyan'] {
 	--role-chroma: var(--role-cyan);
 }
-.org-timeline-page [data-role-palette='sky'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='sky'] {
 	--role-chroma: var(--role-sky);
 }
-.org-timeline-page [data-role-palette='blue'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='blue'] {
 	--role-chroma: var(--role-blue);
 }
-.org-timeline-page [data-role-palette='indigo'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='indigo'] {
 	--role-chroma: var(--role-indigo);
 }
-.org-timeline-page [data-role-palette='violet'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='violet'] {
 	--role-chroma: var(--role-violet);
 }
-.org-timeline-page [data-role-palette='purple'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='purple'] {
 	--role-chroma: var(--role-purple);
 }
-.org-timeline-page [data-role-palette='fuchsia'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='fuchsia'] {
 	--role-chroma: var(--role-fuchsia);
 }
-.org-timeline-page [data-role-palette='pink'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='pink'] {
 	--role-chroma: var(--role-pink);
 }
-.org-timeline-page [data-role-palette='rose'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='rose'] {
 	--role-chroma: var(--role-rose);
 }
-.org-timeline-page [data-role-palette='fallback'],
-.org-timeline-page .timeline-role-pill:not([data-role-palette]) {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='fallback'],
+:is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill:not([data-role-palette]) {
 	--role-chroma: var(--muted-foreground);
 }
