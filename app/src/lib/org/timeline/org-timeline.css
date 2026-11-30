@@ -21,6 +21,13 @@
 .stream-timeline-row-accordion {
 	overflow: visible;
 	min-width: 0;
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.stream-timeline-step > [data-slot='collapsible-content'],
+.stream-timeline-row-accordion > [data-slot='collapsible-content'] {
+	min-width: 0;
 }
 
 .stream-timeline-row {
@@ -39,9 +46,13 @@
 .substep {
 	min-width: 0;
 	position: relative;
+	/* Contain absolute chevron + header/body paint inside the nest border box. */
+	width: 100%;
 }
 
-/* Pointer only on the header hit target — not inherited into embed/form body. */
+/* Pointer only on nest header hit targets — not inherited into card/embed bodies. */
+.org-timeline-page .stream-timeline-step-summary,
+.org-timeline-page .stream-timeline-row-summary,
 .org-timeline-page .substep-accordion-summary,
 .org-timeline-page .substep-card-link {
 	cursor: pointer;
@@ -55,6 +66,12 @@
 .substep-accordion {
 	display: grid;
 	gap: 0;
+	min-width: 0;
+	width: 100%;
+}
+
+.substep-accordion > [data-slot='collapsible-content'] {
+	min-width: 0;
 }
 
 .substep-details {
@@ -420,6 +437,9 @@
 	display: flex;
 	align-items: center;
 	gap: calc(var(--spacing) * 2);
+	min-width: 0;
+	max-width: 100%;
+	box-sizing: border-box;
 	min-height: 2.75rem;
 	padding-block: calc(var(--spacing) * 2);
 	padding-left: var(--org-pad-l);
@@ -650,10 +670,16 @@
 		z-index: 10;
 	}
 
+	/*
+	 * Yield sticky to an open substep header — but keep position:relative so the absolute
+	 * Lucide chevron still anchors to this summary (static made it escape to the page edge).
+	 */
 	.org-timeline-page
 		.stream-timeline-step[data-state='open']:has(.substep-accordion[data-state='open'])
 		> .stream-timeline-step-summary {
-		position: static;
+		position: relative;
+		top: auto;
+		z-index: auto;
 	}
 
 	.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
