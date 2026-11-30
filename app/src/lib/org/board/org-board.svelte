@@ -217,17 +217,19 @@
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
 		const revision = outcome.revision ?? null;
+		function notifyOwnMoved(
+			movedAddr: TaskAddress,
+			follow: 'stay' | 'leaving' | 'advance',
+			submitMany?: boolean
+		) {
+			void session.ownCommitMoved({ addr: movedAddr, follow, submitMany, revision });
+		}
 		if (decision.kind === 'stay') {
 			const aftermath = stayAftermath(Boolean(opts?.submitMany));
 			if (aftermath.clearUnderFormLinks) {
 				orgSession.clearLinksStay();
 			}
-			void session.ownCommitMoved({
-				addr,
-				follow: 'stay',
-				submitMany: Boolean(opts?.submitMany),
-				revision
-			});
+			notifyOwnMoved(addr, 'stay', Boolean(opts?.submitMany));
 			markConfirmRecap(addr);
 			return;
 		}
@@ -241,7 +243,7 @@
 				boardFormCache.putReady(nextAddr, outcome.nextTaskFormBundle);
 			}
 			if (session.scope.kind === 'boot' && target.instance) {
-				void session.ownCommitMoved({ addr, follow: 'leaving', revision });
+				notifyOwnMoved(addr, 'leaving');
 				void session.adoptInstance(target.instance, {
 					focus: boardTaskFromAddress(nextAddr),
 					bundleAddr: nextAddr,
@@ -254,10 +256,10 @@
 				navigate: (t) => {
 					if (t.kind === 'task') {
 						setFocus(normalizeTaskAddress(t));
-						void session.ownCommitMoved({ addr, follow: 'advance', revision });
+						notifyOwnMoved(addr, 'advance');
 						return;
 					}
-					void session.ownCommitMoved({ addr, follow: 'leaving', revision });
+					notifyOwnMoved(addr, 'leaving');
 					navigateOrgTarget(t);
 				}
 			});
@@ -266,18 +268,18 @@
 
 		if (target.kind === 'home') {
 			if (session.scope.kind === 'boot') {
-				void session.ownCommitMoved({ addr, follow: 'leaving', revision });
+				notifyOwnMoved(addr, 'leaving');
 				void session.adoptInstance(target.instance, { focus: null });
 				orgSession.clearLinksStay();
 				return;
 			}
 			clearFocus();
 			orgSession.clearLinksStay();
-			void session.ownCommitMoved({ addr, follow: 'advance', revision });
+			notifyOwnMoved(addr, 'advance');
 			return;
 		}
 
-		void session.ownCommitMoved({ addr, follow: 'leaving', revision });
+		notifyOwnMoved(addr, 'leaving');
 		applyCommitFollowThrough(decision, {
 			clearLinksStay: () => orgSession.clearLinksStay(),
 			navigate: navigateOrgTarget
