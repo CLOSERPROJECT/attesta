@@ -2035,6 +2035,82 @@ if (deptRoot) {
   }
 }
 
+const refreshStreamDashboardResults = () => {
+  const url = `${window.location.pathname}${window.location.search}`;
+  if (window.htmx?.ajax) {
+    window.htmx.ajax("GET", url, {
+      target: "#stream-dashboard-results",
+      select: "#stream-dashboard-results",
+      swap: "outerHTML",
+    });
+    return;
+  }
+  void (async () => {
+    try {
+      const response = await fetch(url, {
+        headers: { "HX-Request": "true" },
+      });
+      if (!response.ok) {
+        return;
+      }
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const next = doc.getElementById("stream-dashboard-results");
+      const current = document.getElementById("stream-dashboard-results");
+      if (next && current) {
+        current.replaceWith(next);
+        formatLocalDateTimes(next);
+      }
+    } catch (_err) {
+      // keep UI responsive even if SSE refresh fails
+    }
+  })();
+};
+
+const streamListRoot = document.getElementById("stream-dashboard-results");
+if (
+  streamListRoot instanceof HTMLElement &&
+  streamListRoot.dataset.streamListLive === "1"
+) {
+  const orgEventsStream = streamListRoot.dataset.orgEventsStream;
+  const listWorkflowKey = streamListRoot.dataset.workflowKey;
+  if (orgEventsStream) {
+    // Org Domain revisions (including /app mint); skip bootstrap event, refresh on bumps.
+    let knownRevision = null;
+    const orgListSource = new EventSource(
+      `/api/org/events?stream=${encodeURIComponent(orgEventsStream)}`,
+      { withCredentials: true },
+    );
+    orgListSource.addEventListener("domain-revision", (event) => {
+      let revision;
+      try {
+        const parsed = JSON.parse(String(event.data));
+        revision = parsed.revision;
+      } catch (_err) {
+        return;
+      }
+      if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 0) {
+        return;
+      }
+      if (knownRevision === null) {
+        knownRevision = revision;
+        return;
+      }
+      if (revision > knownRevision) {
+        knownRevision = revision;
+        refreshStreamDashboardResults();
+      }
+    });
+  } else if (listWorkflowKey) {
+    const listSource = new EventSource(
+      `/my/streams/${listWorkflowKey}/events?workflow=${encodeURIComponent(listWorkflowKey)}&list=1`,
+    );
+    listSource.addEventListener("list-updated", () => {
+      refreshStreamDashboardResults();
+    });
+  }
+}
+
 const initLandingCategorySidebar = () => {
   const root = document.querySelector("[data-landing-category-sidebar]");
   if (!(root instanceof HTMLElement)) {

@@ -12,6 +12,52 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
+func TestHandleStartProcessBroadcastsListUpdated(t *testing.T) {
+	store := NewMemoryStore()
+	now := time.Date(2026, 2, 2, 13, 0, 0, 0, time.UTC)
+	hub := newSSEHub()
+	server := &Server{
+		store:         store,
+		sse:           hub,
+		workflowDefID: primitive.NewObjectID(),
+		configProvider: func() (RuntimeConfig, error) {
+			return startableTestRuntimeConfig(), nil
+		},
+		now: func() time.Time { return now },
+	}
+
+	listCh := hub.Subscribe("list:workflow")
+	defer hub.Unsubscribe("list:workflow", listCh)
+	roleCh := hub.Subscribe("role:workflow:dep1")
+	defer hub.Unsubscribe("role:workflow:dep1", roleCh)
+
+	req := httptest.NewRequest(http.MethodPost, "/process/start", strings.NewReader("name=Pilot"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	addStartableSession(req, server, now)
+	rr := httptest.NewRecorder()
+	server.handleStartProcess(rr, req)
+
+	if rr.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusSeeOther)
+	}
+	select {
+	case msg := <-listCh:
+		if msg != "list-updated" {
+			t.Fatalf("list broadcast = %q, want list-updated", msg)
+		}
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("expected list-updated broadcast after start")
+	}
+	select {
+	case msg := <-roleCh:
+		if msg != "role-updated" {
+			t.Fatalf("role broadcast = %q, want role-updated", msg)
+		}
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("expected role-updated broadcast after start")
+	}
+}
+
 func TestHandleStartProcessMethodNotAllowed(t *testing.T) {
 	server := &Server{}
 	req := httptest.NewRequest(http.MethodGet, "/process/start", nil)
