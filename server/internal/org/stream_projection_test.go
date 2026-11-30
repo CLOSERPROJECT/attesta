@@ -6,17 +6,22 @@ import (
 
 func TestMapWorklistStatusToStreamState(t *testing.T) {
 	cases := []struct {
-		in   TaskStatus
-		want StreamSubstepState
+		name  string
+		in    TaskStatus
+		many  bool
+		count int
+		want  StreamSubstepState
 	}{
-		{TaskStatusActionable, StreamSubstepAvailable},
-		{TaskStatusAvailable, StreamSubstepPending},
-		{TaskStatusUnavailable, StreamSubstepLocked},
-		{TaskStatusDone, StreamSubstepDone},
+		{"actionable", TaskStatusActionable, false, 0, StreamSubstepAvailable},
+		{"available", TaskStatusAvailable, false, 0, StreamSubstepPending},
+		{"unavailable once", TaskStatusUnavailable, false, 0, StreamSubstepLocked},
+		{"unavailable many no subs", TaskStatusUnavailable, true, 0, StreamSubstepLocked},
+		{"unavailable many with subs", TaskStatusUnavailable, true, 2, StreamSubstepIdle},
+		{"done", TaskStatusDone, false, 0, StreamSubstepDone},
 	}
 	for _, tc := range cases {
-		if got := MapWorklistStatusToStreamState(tc.in); got != tc.want {
-			t.Fatalf("%q → %q, want %q", tc.in, got, tc.want)
+		if got := MapWorklistStatusToStreamState(tc.in, tc.many, tc.count); got != tc.want {
+			t.Fatalf("%s: %q → %q, want %q", tc.name, tc.in, got, tc.want)
 		}
 	}
 }

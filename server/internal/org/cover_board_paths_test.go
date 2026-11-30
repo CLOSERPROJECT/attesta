@@ -868,7 +868,7 @@ func TestEnsureDPPSnapshotChromeAndScopeFromConfig(t *testing.T) {
 }
 
 func TestMapApplyCommitErrorAndStreamDefaults(t *testing.T) {
-	if got := MapWorklistStatusToStreamState(TaskStatus("nope")); got != StreamSubstepLocked {
+	if got := MapWorklistStatusToStreamState(TaskStatus("nope"), false, 0); got != StreamSubstepLocked {
 		t.Fatalf("default map = %q", got)
 	}
 	instFocus, err := TimelineInstance("T1")

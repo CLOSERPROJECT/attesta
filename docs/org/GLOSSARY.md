@@ -54,6 +54,9 @@ _Avoid_: Substep (legacy experiment name); Form (when meaning this unit); modeli
 **submit cardinality**: Authored Task choice of `once` or `many`. **Once:** one successful Submission finishes the Task on that Job instance. **Many:** each Commit appends a Submission without finishing the Task from that Commit alone. See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
 _Avoid_: Repeatable Task groups for multi-submit; calling cardinality “repeatable” (that word remains Job-level)
 
+**idle** (timeline): Stream chrome for a `submit: many` Task that already has ≥1 Submission but is currently `unavailable` (`readyWhen` false). Distinct from **locked** (never started / gated) and **done** (`submit: once` finished). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
+_Avoid_: Calling idle “done”; treating idle as Worklist TaskStatus; conflating idle with locked
+
 **Job instance**: One occurrence of a repeatable Job within the Org stream Domain. Distinct from Domain entities the Config may mint for the same real-world beat.\
 _Avoid_: Step instance (legacy experiment name); whole-config execution instance; Formata Stream instance; Node (domain docs); treating the Job instance as a substitute for a Domain entity
 

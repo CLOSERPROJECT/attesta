@@ -240,6 +240,7 @@
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
 .org-timeline-page .substep-done,
+.org-timeline-page .substep-idle,
 .org-timeline-page .substep-locked,
 .org-timeline-page .substep-skipped {
 	background: var(--org-elev-3);
@@ -325,6 +326,7 @@
 .org-timeline-page .substep-available:hover,
 .org-timeline-page .substep-active:hover,
 .org-timeline-page .substep-done:hover,
+.org-timeline-page .substep-idle:hover,
 .org-timeline-page .substep-skipped:hover {
 	background: var(--org-elev-3);
 	border-color: var(--primary);
@@ -481,6 +483,11 @@
 .org-timeline-page .timeline-header-trail .status[data-status='done'] {
 	color: var(--stream-done);
 	background-color: color-mix(in srgb, var(--stream-done) 12%, transparent);
+}
+
+.org-timeline-page .timeline-header-trail .status[data-status='idle'] {
+	color: color-mix(in srgb, var(--stream-done) 55%, var(--foreground));
+	background-color: color-mix(in srgb, var(--stream-done) 16%, transparent);
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='locked'] {

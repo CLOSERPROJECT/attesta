@@ -61,6 +61,7 @@
 	"stream_status_available": "Available",
 	"stream_status_pending": "Pending",
 	"stream_status_locked": "Locked",
+	"stream_status_idle": "Idle",
 	"stream_status_done": "Done",
 	"stream_status_terminated": "Terminated",
 	"handoff_waiting_role_unknown": "Next work is waiting for another role.",

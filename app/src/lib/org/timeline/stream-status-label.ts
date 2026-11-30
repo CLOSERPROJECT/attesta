@@ -9,6 +9,8 @@ export function streamStatusLabel(status: string): string {
 			return m.stream_status_pending();
 		case 'locked':
 			return m.stream_status_locked();
+		case 'idle':
+			return m.stream_status_idle();
 		case 'done':
 			return m.stream_status_done();
 		case 'terminated':

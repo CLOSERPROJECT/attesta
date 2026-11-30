@@ -303,6 +303,14 @@ func TestTimelineAggregateStreamSubstepStates(t *testing.T) {
 	if !ok || got != StreamSubstepLocked {
 		t.Fatalf("locked over done = %q ok=%v", got, ok)
 	}
+	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepDone, StreamSubstepIdle})
+	if !ok || got != StreamSubstepIdle {
+		t.Fatalf("idle over done = %q ok=%v", got, ok)
+	}
+	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepLocked, StreamSubstepIdle})
+	if !ok || got != StreamSubstepLocked {
+		t.Fatalf("locked over idle = %q ok=%v", got, ok)
+	}
 	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepDone, StreamSubstepDone})
 	if !ok || got != StreamSubstepDone {
 		t.Fatalf("all done = %q ok=%v", got, ok)

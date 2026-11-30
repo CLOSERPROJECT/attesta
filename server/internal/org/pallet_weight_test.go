@@ -6,7 +6,7 @@ import (
 
 // Timeline after stay reload uses BuildOrgTimelineView: weigh (submit:many) stays
 // org-actionable while ≥1 unweighted pallet remains; after the last weigh it maps
-// readyWhen-false → unavailable → locked (never done — ADR-0008).
+// readyWhen-false → unavailable → idle (history present; never done — ADR-0008).
 func TestTimelineWeighStaysAvailableUntilLastUnweightedPallet(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID := plantIntakeOneLot(t, c)
@@ -36,7 +36,7 @@ func TestTimelineWeighStaysAvailableUntilLastUnweightedPallet(t *testing.T) {
 	_ = plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	assertWeigh("after first of two pallets", string(StreamSubstepAvailable), true)
 	_ = plantCommitWeigh(t, c, loadID, loadID+".2", 22)
-	assertWeigh("after last unweighted pallet", string(StreamSubstepLocked), false)
+	assertWeigh("after last unweighted pallet", string(StreamSubstepIdle), false)
 }
 
 func lotProcessingWeighSubstep(t *testing.T, view TimelineView, lotID string) TimelineSubstepDTO {
