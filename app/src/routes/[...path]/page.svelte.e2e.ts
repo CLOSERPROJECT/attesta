@@ -201,7 +201,7 @@ test('instance route auto-opens sole actionable and soft-focuses URL', async ({ 
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page.getByTestId('board-chrome-label')).toHaveText('Camion A');
 	await expect(page.locator('.js-show-all-filter')).toBeVisible();
-	await expect(page.getByTestId('board-nav-task-pane')).toBeVisible();
+	await expect(page.locator('[data-testid="board-nav-main"][data-main-kind="task"]')).toBeVisible();
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
 	await expect(page.locator('.substep-card-link[href]')).toHaveCount(0);
@@ -294,7 +294,7 @@ test('Play route shows board stack nav and start embed', async ({ page }) => {
 	await expect(back).toHaveAttribute('rel', 'external');
 	await expect(back).toHaveAttribute('target', '_self');
 	await expect(page.getByTestId('board-nav-stack')).toBeVisible();
-	await expect(page.getByTestId('board-nav-task-pane')).toBeVisible();
+	await expect(page.locator('[data-testid="board-nav-main"][data-main-kind="task"]')).toBeVisible();
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
 	await expect(page.getByTestId('play-embed')).toHaveCount(0);
@@ -341,7 +341,7 @@ test('Play Commit soft-navs to instance board without task route', async ({ page
 		'data-board-scope',
 		'boot'
 	);
-	await expect(page.getByTestId('board-nav-task-pane')).toBeVisible();
+	await expect(page.locator('[data-testid="board-nav-main"][data-main-kind="task"]')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
 	const hitsBefore = taskFormHits;
 	await page.locator('form button[type=submit]').click();
@@ -351,7 +351,7 @@ test('Play Commit soft-navs to instance board without task route', async ({ page
 		'data-board-scope',
 		'instance'
 	);
-	await expect(page.getByTestId('board-nav-task-pane')).toBeVisible();
+	await expect(page.locator('[data-testid="board-nav-main"][data-main-kind="task"]')).toBeVisible();
 	// Soft-nav must not bounce through a dedicated task route.
 	await expect(page).not.toHaveURL(new RegExp(`/i/${instance}/intake/`));
 	expect(taskFormHits).toBeGreaterThanOrEqual(hitsBefore);

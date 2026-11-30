@@ -12,11 +12,7 @@
 	} from './board-nav-stack.svelte.js';
 	import type { BoardFormEntry } from './board-form-cache.svelte.js';
 	import type { VisibleStep } from './board-timeline-model.svelte.js';
-	import {
-		findVisibleStep,
-		findVisibleSub,
-		frameTitle
-	} from './board-nav-title.js';
+	import { findVisibleStep, findVisibleSub } from './board-nav-title.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 
 	type Props = {
@@ -90,7 +86,14 @@
 	}
 </script>
 
-<div class="board-nav-main" data-testid="board-nav-main" data-main-kind={main === 'stream' ? 'stream' : main.kind}>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<div
+	class="board-nav-main"
+	data-testid="board-nav-main"
+	data-main-kind={main === 'stream' ? 'stream' : main.kind}
+	data-address-key={main !== 'stream' && main.kind === 'task' ? taskAddressKey(main.address) : undefined}
+	tabindex={main !== 'stream' && main.kind === 'task' ? -1 : undefined}
+>
 	{#if main === 'stream'}
 		<ul class="board-nav-list" data-testid="board-nav-step-list">
 			{#each visibleSteps as vs (vs.step.stepId)}
@@ -100,6 +103,7 @@
 						variant="outline"
 						class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
 						data-testid="board-nav-step"
+						data-nav-layer="step"
 						onclick={() => pushStep(vs.step.stepId)}
 					>
 						<span class="timeline-header-line min-w-0">
@@ -120,6 +124,7 @@
 							variant="outline"
 							class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
 							data-testid="board-nav-row"
+							data-nav-layer="row"
 							onclick={() => pushRow(main.stepId, entry.row.id)}
 						>
 							<span class="timeline-header-line min-w-0">
@@ -140,6 +145,7 @@
 								variant="outline"
 								class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
 								data-testid="board-nav-task"
+								data-nav-layer="task"
 								data-address-key={taskAddressKey(entry.address)}
 								onclick={() => entry.address && pushTask(entry.address)}
 							>
@@ -168,6 +174,7 @@
 							variant="outline"
 							class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
 							data-testid="board-nav-task"
+							data-nav-layer="task"
 							data-address-key={taskAddressKey(entry.address)}
 							onclick={() => entry.address && pushTask(entry.address)}
 						>
@@ -192,36 +199,20 @@
 			sub?.href != null
 				? (parseTaskHref(sub.href, view.stream, view.instance)?.seed ?? {})
 				: {}}
-		{@const t = frameTitle(main, view, visibleSteps)}
-		<section
-			class="board-nav-task-pane"
-			data-testid="board-nav-task-pane"
-			data-address-key={taskAddressKey(addr)}
-			tabindex="-1"
-		>
-			{#if t.mark || t.title}
-				<header class="timeline-header-line mb-3">
-					{#if t.mark}
-						<span class="timeline-header-index">{t.mark}</span>
-					{/if}
-					<span class="timeline-header-title">{t.title}</span>
-				</header>
-			{/if}
-			<EmbeddedTaskPanel
-				address={addr}
-				entry={getEntry(addr)}
-				{seed}
-				submitMany={!!sub?.submitMany}
-				submissions={sub?.submissions ?? []}
-				focused={true}
-				confirmRecap={confirmRecapFor(addr)}
-				orgActionable={sub ? !!sub.orgActionable : true}
-				open={true}
-				onOpenChange={() => {}}
-				onFocus={() => onFocus(addr)}
-				onCommitted={(outcome) => onCommitted(addr, outcome)}
-				onAcceptStale={() => onAcceptStale(addr)}
-			/>
-		</section>
+		<EmbeddedTaskPanel
+			address={addr}
+			entry={getEntry(addr)}
+			{seed}
+			submitMany={!!sub?.submitMany}
+			submissions={sub?.submissions ?? []}
+			focused={true}
+			confirmRecap={confirmRecapFor(addr)}
+			orgActionable={sub ? !!sub.orgActionable : true}
+			open={true}
+			onOpenChange={() => {}}
+			onFocus={() => onFocus(addr)}
+			onCommitted={(outcome) => onCommitted(addr, outcome)}
+			onAcceptStale={() => onAcceptStale(addr)}
+		/>
 	{/if}
 </div>

@@ -48,9 +48,9 @@
 				</span>
 				<Button
 					type="button"
-					variant="ghost"
+					variant="outline"
 					size="icon"
-					class="shrink-0 size-8"
+					class="board-nav-bar-close shrink-0 size-8 shadow-none"
 					aria-label={m.board_nav_close_frame()}
 					data-testid="board-nav-bar-close"
 					onclick={() => closeAt(index)}

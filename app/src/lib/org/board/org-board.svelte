@@ -414,7 +414,9 @@
 			const root = boardNavStackEl;
 			if (!root) return;
 			if (deeper) {
-				const pane = root.querySelector<HTMLElement>('[data-testid="board-nav-task-pane"]');
+				const pane = root.querySelector<HTMLElement>(
+					'[data-testid="board-nav-main"][data-main-kind="task"]'
+				);
 				if (pane) {
 					pane.focus();
 					return;
