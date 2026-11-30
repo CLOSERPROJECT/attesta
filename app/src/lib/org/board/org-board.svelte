@@ -27,6 +27,7 @@
 	} from './board-timeline-model.svelte.js';
 	import { boardFormCache, type BoardFormEntry } from './board-form-cache.svelte.js';
 	import { boardRecapCache } from './board-recap-cache.svelte.js';
+import { shouldApplyBareLoadPolicy } from './board-bare-load.js';
 	import {
 		BoardNavStack,
 		deepLinkGateClearsStack,
@@ -132,6 +133,8 @@
 	let shellPainted = $state(false);
 	/** After a deep-link gate deny, do not auto-focus first actionable. */
 	let suppressAutoFocus = $state(false);
+	/** Bare-load drill applied for this scopeKey — do not re-enter after pop/clearSelection. */
+	let bareLoadAppliedScopeKey = $state.raw<string | null>(null);
 
 	/** Stay Commit → land on once-recap / many-recap (keyed by address). */
 	let confirmRecapByKey = $state.raw<Record<string, true>>({});
@@ -483,15 +486,31 @@
 			}
 		});
 
-		if (!focusFromUrl && !model.selection && !suppressAutoFocus) {
+		if (
+			shouldApplyBareLoadPolicy({
+				focusFromUrl: Boolean(focusFromUrl),
+				hasSelection: Boolean(model.selection),
+				suppressAutoFocus,
+				scopeKey,
+				appliedScopeKey: bareLoadAppliedScopeKey
+			})
+		) {
 			untrack(() => {
-				model.applyLoadPolicy();
-				// Same policy as URL: stack path from selection. Skip select effect — seed already applied.
-				const sel = model.selection;
-				if (sel && view) {
-					nav.setView(view);
-					nav.setVisibleSteps(model.visibleSteps);
-					nav.dispatch({ type: 'restore', focus: sel });
+				const drill = model.applyLoadPolicy();
+				bareLoadAppliedScopeKey = scopeKey;
+				if (!view) return;
+				nav.setView(view);
+				nav.setVisibleSteps(model.visibleSteps);
+				// Sole actionable leaf: restore full path (seed already applied via select).
+				if (drill.select && model.selection) {
+					nav.dispatch({ type: 'restore', focus: model.selection });
+					return;
+				}
+				// Partial drill: only from stream root so manual stack browsing is not yanked.
+				if (nav.state.frames.length > 0 || drill.frames.length === 0) return;
+				for (const frame of drill.frames) {
+					if (frame.kind === 'task') break;
+					nav.dispatch({ type: 'push', frame });
 				}
 			});
 		}

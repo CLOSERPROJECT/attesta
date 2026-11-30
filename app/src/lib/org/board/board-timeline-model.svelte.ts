@@ -26,6 +26,10 @@ import {
 	boardJustCompleted
 } from './board-just-completed.svelte.js';
 import { boardChromePolicy, type BoardChromePolicy } from './board-chrome-policy.js';
+import {
+	deepestActionableDrill,
+	type ActionableDrill
+} from './board-actionable-drill.js';
 
 export type { BoardChromePolicy };
 
@@ -463,14 +467,16 @@ export class BoardTimelineModel {
 	}
 
 	/**
-	 * Bare load policy: sole actionable → select+open; many → no selection.
+	 * Bare load policy: drill until an orgActionable fork; sole leaf → select+open.
+	 * Returns frames for the host stack (partial path when the operator must choose).
 	 * Caller must skip when URL already carries focus.
 	 */
-	applyLoadPolicy(): void {
+	applyLoadPolicy(): ActionableDrill {
 		const view = this.view;
-		if (!view) return;
-		const sole = soleActionableSeededRef(view);
-		if (sole) this.select(sole.address, sole.seed);
+		if (!view) return { frames: [] };
+		const drill = deepestActionableDrill(this.visibleSteps);
+		if (drill.select) this.select(drill.select.address, drill.select.seed);
+		return drill;
 	}
 }
 

@@ -233,9 +233,11 @@ describe('BoardTimelineModel visibility', () => {
 		model.setView(soleActionableView());
 
 		expect(model.selection).toBeNull();
-		model.applyLoadPolicy();
+		const drill = model.applyLoadPolicy();
 
 		expect(model.selection?.taskId).toBe('register');
+		expect(drill.select?.address.taskId).toBe('register');
+		expect(drill.frames.map((f) => f.kind)).toEqual(['step', 'task']);
 		expect(syncUrl).toHaveBeenCalled();
 		const sole = model.soleActionable!;
 		expect(model.isBodyOpen(sole)).toBe(true);
@@ -271,7 +273,7 @@ describe('BoardTimelineModel visibility', () => {
 		).toBe(false);
 	});
 
-	test('many actionables → applyLoadPolicy leaves selection empty', () => {
+	test('many actionable rows → applyLoadPolicy drills to step only', () => {
 		const view = multiLotView();
 		view.steps[0]!.rows![1]!.substeps = [
 			lotSub('CO-1', { orgActionable: true, forMyRole: true })
@@ -283,11 +285,62 @@ describe('BoardTimelineModel visibility', () => {
 		});
 		model.setScope(stream, instance);
 		model.setView(view);
-		model.applyLoadPolicy();
+		const drill = model.applyLoadPolicy();
 		expect(model.selection).toBeNull();
+		expect(drill.select).toBeUndefined();
+		expect(drill.frames).toEqual([{ kind: 'step', stepId: '2' }]);
 		expect(syncUrl).not.toHaveBeenCalled();
 		expect(model.isEmpty).toBe(false);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
+	});
+
+	test('two actionable steps → applyLoadPolicy stays at stream', () => {
+		const view: TimelineView = {
+			...base,
+			steps: [
+				{
+					stepId: '1',
+					title: 'Intake',
+					substepCount: 1,
+					expanded: true,
+					substeps: [
+						{
+							substepId: 'intake.register',
+							title: 'Register',
+							status: 'available',
+							orgActionable: true,
+							forMyRole: true,
+							href: `/app/${stream}/i/${instance}/intake/${instance}/register`
+						}
+					]
+				},
+				{
+					stepId: '2',
+					title: 'Lots',
+					substepCount: 1,
+					expanded: true,
+					rows: [
+						{
+							id: 'lot_processing.DA-1',
+							label: 'DA-1',
+							expanded: true,
+							substeps: [lotSub('DA-1', { orgActionable: true, forMyRole: true })]
+						}
+					]
+				}
+			]
+		};
+		const syncUrl = vi.fn();
+		const model = new BoardTimelineModel({
+			syncUrl,
+			embedOpen: new BoardEmbedOpen()
+		});
+		model.setScope(stream, instance);
+		model.setView(view);
+		const drill = model.applyLoadPolicy();
+		expect(model.selection).toBeNull();
+		expect(drill).toEqual({ frames: [] });
+		expect(syncUrl).not.toHaveBeenCalled();
 	});
 
 	test('setFocusFromUrl selects and opens body', () => {
