@@ -20,10 +20,12 @@ type LoadResult struct {
 	UserID      string `json:"userId"`
 	DisplayName string `json:"displayName"`
 	// Roles are the caller's Config role slugs (OperatorIdentity; not Cerbos).
-	Roles    []string  `json:"roles"`
-	Domain   Domain    `json:"-"`
-	Config   OrgConfig `json:"-"`
-	Worklist Worklist  `json:"worklist"`
+	Roles []string `json:"roles"`
+	// RoleBadges are RoleDefs meta for Roles (SPA topbar chips; same as timeline pills).
+	RoleBadges []TimelineRoleBadgeDTO `json:"roleBadges,omitempty"`
+	Domain     Domain                 `json:"-"`
+	Config     OrgConfig              `json:"-"`
+	Worklist   Worklist               `json:"worklist"`
 	// Empty on home Load (ADR-0006). Kept on the wire as [] for stable JSON shape.
 	TaskFormBundles []*TaskFormBundle `json:"taskFormBundles"`
 }
@@ -84,13 +86,15 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 	if displayName == "" {
 		displayName = strings.TrimSpace(op.UserID)
 	}
+	roles := append([]string(nil), op.Roles...)
 	return LoadResult{
 		Org:                 scope.Org,
 		ActiveConfigVersion: version,
 		ConfigID:            cfg.ID,
 		UserID:              strings.TrimSpace(op.UserID),
 		DisplayName:         displayName,
-		Roles:               append([]string(nil), op.Roles...),
+		Roles:               roles,
+		RoleBadges:          roleBadgesForSlugs(cfg, roles),
 		Domain:              domain,
 		Config:              cfg,
 		Worklist:            wl,

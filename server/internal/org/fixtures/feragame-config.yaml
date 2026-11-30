@@ -465,7 +465,7 @@ steps:
                       set:
                         status: '"open"'
             - id: weigh
-              roles: [line]
+              roles: [logistic]
               submit: many
               title: Pesa bancale
               onCommit:
@@ -504,13 +504,14 @@ steps:
                     overridable: true
                     expr: |
                         (
-                          $avg := $data.averagePanelWeight;
+                          $asNum := function($v){ $type($v) = "number" ? $v : undefined };
+                          $avg := $asNum($data.averagePanelWeight);
                           $kind := $data.tareKind;
-                          $tare := $kind = 'custom'
-                            ? $data.customTareWeight
-                            : $lookup($catalogs.tareKinds, $kind);
-                          $w := $data.weight;
-                          $avg > 0 and $type($tare) = "number" and $type($w) = "number"
+                          $tare := $kind = "custom"
+                            ? $asNum($data.customTareWeight)
+                            : $asNum($lookup($catalogs.tareKinds, $kind));
+                          $w := $asNum($data.weight);
+                          $type($avg) = "number" and $avg > 0 and $type($tare) = "number" and $type($w) = "number"
                             ? $floor(($w - $tare) / $avg)
                             : undefined
                         )
@@ -530,10 +531,6 @@ steps:
                         title: Tara
                         enum: [industrial, euro, custom]
                         default: industrial
-                    customTareWeight:
-                        type: number
-                        exclusiveMinimum: 0
-                        title: Tara personalizzata (kg)
                     weight: {type: number, exclusiveMinimum: 0, title: Peso}
                     idoneita:
                         type: string
@@ -541,6 +538,20 @@ steps:
                         enum: [NIR, IR]
                         default: NIR
                     panelCount: {type: number, title: Pannelli}
+                dependencies:
+                    tareKind:
+                        oneOf:
+                            - properties:
+                                  tareKind:
+                                      enum: [industrial, euro]
+                            - properties:
+                                  tareKind:
+                                      enum: [custom]
+                                  customTareWeight:
+                                      type: number
+                                      exclusiveMinimum: 0
+                                      title: Tara personalizzata (kg)
+                              required: [customTareWeight]
               uiSchema:
                 ui:options:
                     order:

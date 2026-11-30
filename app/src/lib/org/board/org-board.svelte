@@ -50,6 +50,7 @@
 
 	import '../timeline/org-timeline.css';
 	import '../timeline/role-palette.css';
+	import '../timeline/role-pill.css';
 
 	type Props = {
 		scope: BoardScope;
@@ -122,6 +123,8 @@
 	let passports = $state.raw<InstancePassport[]>([]);
 	let passportsLoadedScopeKey = '';
 	let passportsAsideOpen = $state(true);
+	/** Active streams: aside stays hidden until the DPP chrome button toggles it on. */
+	let passportsUserRevealed = $state(false);
 
 	const scopeKey = $derived(session.scopeKey);
 
@@ -140,6 +143,21 @@
 	const orphanFocus = $derived(model.orphanFocus);
 	const showAll = $derived(model.effectiveShowAll);
 	const actionableOnlyEmpty = $derived(model.isEmpty);
+	const passportsAsideVisible = $derived(
+		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
+	);
+	const dppRevealButtonVisible = $derived(
+		passports.length > 0 && model.dppRevealButtonVisible
+	);
+
+	function togglePassportsAside() {
+		if (passportsUserRevealed) {
+			passportsUserRevealed = false;
+			return;
+		}
+		passportsUserRevealed = true;
+		passportsAsideOpen = true;
+	}
 
 	function setFocus(addr: TaskAddress) {
 		const prev = focusedAddress;
@@ -393,12 +411,14 @@
 		if (!instanceScope || !v || !inst) {
 			passports = [];
 			passportsLoadedScopeKey = '';
+			passportsUserRevealed = false;
 			return;
 		}
 
 		if (sk !== passportsLoadedScopeKey) {
 			passports = [];
 			passportsLoadedScopeKey = sk;
+			passportsUserRevealed = false;
 		}
 
 		let cancelled = false;
@@ -480,6 +500,19 @@
 						{m.show_all()}
 					</Label>
 				{/if}
+				{#if dppRevealButtonVisible}
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						data-testid="org-board-dpp-reveal"
+						aria-expanded={passportsAsideVisible}
+						aria-pressed={passportsAsideVisible}
+						onclick={togglePassportsAside}
+					>
+						{m.org_board_dpp_button({ count: passports.length })}
+					</Button>
+				{/if}
 				<Button
 					type="button"
 					variant="outline"
@@ -553,7 +586,7 @@
 				{/if}
 			</div>
 
-			{#if passports.length > 0}
+			{#if passportsAsideVisible}
 				<aside class="org-board-passports-aside" data-testid="org-board-passports">
 					<Collapsible.Root bind:open={passportsAsideOpen}>
 						<Collapsible.Trigger

@@ -6,6 +6,10 @@ export type BoardChromePolicy = {
 	roleBadges: boolean;
 	lockedFade: boolean;
 	instanceStatusChip: boolean;
+	/** Done/archive: show Passports aside when data exists. Active: hide until user reveals. */
+	passportsAsideAutoVisible: boolean;
+	/** Active only: DPP control next to Show-all that reveals the Passports aside. */
+	dppRevealButtonVisible: boolean;
 };
 
 const activeActionable: BoardChromePolicy = {
@@ -14,7 +18,9 @@ const activeActionable: BoardChromePolicy = {
 	nestStatusChips: true,
 	roleBadges: false,
 	lockedFade: true,
-	instanceStatusChip: false
+	instanceStatusChip: false,
+	passportsAsideAutoVisible: false,
+	dppRevealButtonVisible: true
 };
 
 const activeShowAll: BoardChromePolicy = {
@@ -23,7 +29,9 @@ const activeShowAll: BoardChromePolicy = {
 	nestStatusChips: true,
 	roleBadges: true,
 	lockedFade: true,
-	instanceStatusChip: false
+	instanceStatusChip: false,
+	passportsAsideAutoVisible: false,
+	dppRevealButtonVisible: true
 };
 
 const doneArchive: BoardChromePolicy = {
@@ -32,7 +40,9 @@ const doneArchive: BoardChromePolicy = {
 	nestStatusChips: false,
 	roleBadges: false,
 	lockedFade: false,
-	instanceStatusChip: true
+	instanceStatusChip: true,
+	passportsAsideAutoVisible: true,
+	dppRevealButtonVisible: false
 };
 
 /** Done = archive chrome; otherwise toggle picks actionable vs show-all. */

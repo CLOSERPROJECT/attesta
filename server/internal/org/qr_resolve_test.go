@@ -37,7 +37,7 @@ func TestResolveQROneCandidateSeedsPalletID(t *testing.T) {
 	_ = commitStartLot(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
-	op := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	palletID := loadID + ".1"
 
 	got := ResolveQR(cfg, domain, op, "https://plant.example/app?entityId="+palletID)
@@ -65,7 +65,7 @@ func TestResolveQRReturnsStreamInstanceWithinStreamAndColdScan(t *testing.T) {
 	_ = commitStartLot(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
-	op := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	palletID := loadID + ".1"
 
 	t.Run("within_stream_bare_id", func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestResolveQRCrossTruckReturnsOtherStreamInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	op := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 
 	domain := EmptyDomain()
 	domain.Entities = map[string]EntityMap{
@@ -153,7 +153,7 @@ func TestResolveQRIneligibleWhenPalletMissingOrWeighed(t *testing.T) {
 	_ = commitWeigh(t, c, loadID, loadID+".1", 11)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
-	op := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 
 	missing := ResolveQR(cfg, domain, op, "missing-pallet")
 	if missing.Error == nil || missing.Error.Code != "ineligible" {
@@ -175,7 +175,7 @@ func TestResolveQRZeroWhenViewerCannotActOnWeigh(t *testing.T) {
 	_ = commitStartLot(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
-	// administration is eligible on Domain but cannot Commit weigh (line role).
+	// administration is eligible on Domain but cannot Commit weigh (logistic role).
 	op := OperatorIdentity{UserID: "admin", Org: "feragame", Roles: []string{"administration"}}
 
 	got := ResolveQR(cfg, domain, op, loadID+".1")
@@ -193,7 +193,7 @@ func TestResolveQROpenLotIsSoleCandidate(t *testing.T) {
 	_ = commitStartLot(t, c, load1)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
-	op := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 
 	got := ResolveQR(cfg, domain, op, load1+".1")
 	if got.Error != nil || got.Navigate == nil {
@@ -214,7 +214,7 @@ func TestResolveQRWhenSkipsEmptyEntityID(t *testing.T) {
 	_ = commitStartLot(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
-	op := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 
 	got := ResolveQR(cfg, domain, op, "https://plant.example/app")
 	if got.Error == nil || got.Error.Code != "no-rule" {
@@ -230,7 +230,7 @@ func TestHandleQrResolveHTTPOneAndErrors(t *testing.T) {
 		DomainLoader:  loader,
 		TaskCommitter: c,
 		Gate: func(w http.ResponseWriter, r *http.Request) (OperatorIdentity, bool) {
-			return OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}, true
+			return OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}, true
 		},
 	}
 	palletID := loadID + ".1"

@@ -236,15 +236,37 @@ func seedDemoIdentity(ctx context.Context, identity seedIdentity, fixture demoFi
 		user.EmailVerified = true
 
 		labels := make([]string, 0, 8)
-		if len(userDef.OrgAdminSlugs) > 0 {
+		adminOrgs := make(map[string]struct{}, len(userDef.OrgAdminSlugs))
+		for _, orgSlug := range userDef.OrgAdminSlugs {
+			orgSlug = strings.TrimSpace(orgSlug)
+			if orgSlug == "" {
+				continue
+			}
+			adminOrgs[orgSlug] = struct{}{}
+		}
+		if len(adminOrgs) > 0 {
 			labels = append(labels, identityOrgAdminLabel)
 		}
-		for _, orgSlug := range userDef.OrgAdminSlugs {
+		// MembershipRoles alone must still create org membership; OrgAdminSlugs
+		// only gates isOrgAdmin + the org-admin identity label.
+		membershipOrgs := make(map[string]struct{}, len(adminOrgs)+len(userDef.MembershipRoles))
+		for orgSlug := range adminOrgs {
+			membershipOrgs[orgSlug] = struct{}{}
+		}
+		for orgSlug := range userDef.MembershipRoles {
+			orgSlug = strings.TrimSpace(orgSlug)
+			if orgSlug == "" {
+				continue
+			}
+			membershipOrgs[orgSlug] = struct{}{}
+		}
+		for orgSlug := range membershipOrgs {
 			if _, ok := orgBySlug[orgSlug]; !ok {
 				return fmt.Errorf("seed identity: unknown org slug %q for %s", orgSlug, userDef.Email)
 			}
+			_, isOrgAdmin := adminOrgs[orgSlug]
 			roleSlugs := append([]string(nil), userDef.MembershipRoles[orgSlug]...)
-			if err := ensureDemoOrgMembership(ctx, identity, orgSlug, user, roleSlugs, true); err != nil {
+			if err := ensureDemoOrgMembership(ctx, identity, orgSlug, user, roleSlugs, isOrgAdmin); err != nil {
 				return err
 			}
 			for _, roleSlug := range roleSlugs {

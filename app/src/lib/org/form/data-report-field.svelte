@@ -85,12 +85,16 @@
 	<ul class="data-report__rows">
 		{#each rowList as row, index (`${row.label}:${row.value ?? ''}:${row.error ?? ''}:${index}`)}
 			<li
-				class="data-report__row"
+				class={[
+					'data-report__row',
+					{
+						'data-report__row--info': row.tone === 'info',
+						'data-report__row--warning': row.tone === 'warning',
+						'data-report__row--danger': row.tone === 'danger',
+						'data-report__row--green': row.tone === 'green'
+					}
+				]}
 				data-tone={row.tone ?? undefined}
-				class:data-report__row--info={row.tone === 'info'}
-				class:data-report__row--warning={row.tone === 'warning'}
-				class:data-report__row--danger={row.tone === 'danger'}
-				class:data-report__row--green={row.tone === 'green'}
 			>
 				<span class="data-report__label">{row.label}</span>
 				{#if row.error}
@@ -152,6 +156,11 @@
 		border-radius: 0;
 		/* Same wash as many-recap Done band (`bg-muted/60`). */
 		background: color-mix(in srgb, var(--muted) 60%, transparent);
+		/* Shrink-wrap when narrow; never force nest cards past their border box. */
+		box-sizing: border-box;
+		width: fit-content;
+		max-width: 100%;
+		min-width: 0;
 		font-size: var(--text-sm, 0.875rem);
 		line-height: var(--text-sm--line-height, calc(1.25 / 0.875));
 	}
@@ -160,12 +169,12 @@
 		margin: 0 0 0.55rem;
 		font-size: inherit;
 		font-weight: 500;
-		color: oklch(0.35 0.02 250);
+		color: var(--foreground);
 	}
 
 	.data-report__empty {
 		margin: 0;
-		color: oklch(0.5 0.015 250);
+		color: var(--muted-foreground);
 		font-weight: 500;
 	}
 
@@ -181,12 +190,12 @@
 		margin: 0 0 0.25rem;
 		font-size: inherit;
 		font-weight: 600;
-		color: oklch(0.32 0.02 250);
+		color: var(--foreground);
 	}
 
 	.data-report__secondary {
 		margin: 0 0 0.4rem;
-		color: oklch(0.55 0.01 250);
+		color: var(--muted-foreground);
 		font-size: inherit;
 		font-weight: 400;
 	}
@@ -204,19 +213,24 @@
 		justify-content: space-between;
 		align-items: baseline;
 		gap: 1rem;
+		min-width: 0;
 		font-size: inherit;
 	}
 
 	.data-report__label {
-		color: oklch(0.48 0.015 250);
+		min-width: 0;
+		color: var(--muted-foreground);
+		overflow-wrap: anywhere;
 	}
 
 	.data-report__value {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
+		min-width: 0;
 		font-weight: 600;
-		color: oklch(0.32 0.02 250);
+		color: var(--foreground);
+		overflow-wrap: anywhere;
 	}
 
 	.data-report__icon {
@@ -225,24 +239,24 @@
 	}
 
 	.data-report__error {
-		color: oklch(0.52 0.2 25);
+		color: var(--destructive);
 		font-size: inherit;
 	}
 
 	.data-report__row--info .data-report__value {
-		color: oklch(0.5 0.04 250);
+		color: var(--muted-foreground);
 		font-weight: 500;
 	}
 
 	.data-report__row--warning .data-report__value {
-		color: oklch(0.58 0.15 75);
+		color: light-dark(oklch(0.58 0.15 75), oklch(0.78 0.12 75));
 	}
 
 	.data-report__row--danger .data-report__value {
-		color: oklch(0.52 0.2 25);
+		color: var(--destructive);
 	}
 
 	.data-report__row--green .data-report__value {
-		color: oklch(0.48 0.14 145);
+		color: var(--primary);
 	}
 </style>

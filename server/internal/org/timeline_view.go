@@ -334,7 +334,11 @@ func timelineSubmissionByViewer(subs []TimelineSubmissionDTO, viewerUserID strin
 
 // roleBadgesForPath projects task roles: through RoleDefs (Identity-seeded catalog meta).
 func roleBadgesForPath(cfg OrgConfig, ref TaskPathRef) []TimelineRoleBadgeDTO {
-	slugs := rolesAllowedForPath(cfg, ref)
+	return roleBadgesForSlugs(cfg, rolesAllowedForPath(cfg, ref))
+}
+
+// roleBadgesForSlugs projects slug→label/palette via RoleDefs (viewer chrome / timeline pills).
+func roleBadgesForSlugs(cfg OrgConfig, slugs []string) []TimelineRoleBadgeDTO {
 	if len(slugs) == 0 {
 		return nil
 	}

@@ -1360,8 +1360,8 @@ func TestReferencedStartsWhenAndRolesHelpers(t *testing.T) {
 	if len(flatRoles) == 0 {
 		t.Fatal("intake/register roles")
 	}
-	lineWeighRoles := rolesAllowedForPath(cfg, TaskPathRef{JobID: "lot_processing", TaskID: "weigh"})
-	if len(lineWeighRoles) == 0 {
+	weighRoles := rolesAllowedForPath(cfg, TaskPathRef{JobID: "lot_processing", TaskID: "weigh"})
+	if len(weighRoles) == 0 {
 		t.Fatal("lot_processing/weigh roles")
 	}
 }

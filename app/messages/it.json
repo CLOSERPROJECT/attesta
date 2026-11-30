@@ -79,6 +79,8 @@
 	"org_passports_load_failed": "caricamento passaporti org non riuscito ({status})",
 	"org_board_passports_heading": "Digital Product Passport",
 	"org_board_passport_open": "Apri DPP",
+	"org_board_dpp_button": "DPP ({count})",
+
 	"org_commit_failed": "commit org non riuscito ({status})",
 	"org_qr_resolve_failed": "risoluzione qr org non riuscita ({status})",
 	"org_task_form_failed": "caricamento modulo task non riuscito ({status})",

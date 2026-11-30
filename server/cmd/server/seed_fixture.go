@@ -78,28 +78,25 @@ func feragameLivingUsers() []demoFixtureUser {
 			},
 		},
 		{
-			Email:         demoAdministrationUserEmail,
-			Password:      demoAdministrationUserEmail,
-			Name:          "Living Administration",
-			OrgAdminSlugs: []string{demoFeragameOrgSlug},
+			Email:    demoAdministrationUserEmail,
+			Password: demoAdministrationUserEmail,
+			Name:     "Living Administration",
 			MembershipRoles: map[string][]string{
 				demoFeragameOrgSlug: {"administration"},
 			},
 		},
 		{
-			Email:         demoLogisticUserEmail,
-			Password:      demoLogisticUserEmail,
-			Name:          "Living Logistic",
-			OrgAdminSlugs: []string{demoFeragameOrgSlug},
+			Email:    demoLogisticUserEmail,
+			Password: demoLogisticUserEmail,
+			Name:     "Living Logistic",
 			MembershipRoles: map[string][]string{
 				demoFeragameOrgSlug: {"logistic"},
 			},
 		},
 		{
-			Email:         demoLineUserEmail,
-			Password:      demoLineUserEmail,
-			Name:          "Living Line",
-			OrgAdminSlugs: []string{demoFeragameOrgSlug},
+			Email:    demoLineUserEmail,
+			Password: demoLineUserEmail,
+			Name:     "Living Line",
 			MembershipRoles: map[string][]string{
 				demoFeragameOrgSlug: {"line"},
 			},

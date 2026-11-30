@@ -35,6 +35,19 @@ func TestLoaderEmptyDomainAndActiveConfig(t *testing.T) {
 	if _, ok := result.Config.Jobs.Get("intake"); !ok {
 		t.Fatal("missing intake job")
 	}
+	if len(result.RoleBadges) != 3 {
+		t.Fatalf("roleBadges = %#v, want 3 for FixtureAllRolesOp", result.RoleBadges)
+	}
+	want := []TimelineRoleBadgeDTO{
+		{ID: "administration", Label: "Administration", Palette: "blue"},
+		{ID: "logistic", Label: "Logistic", Palette: "cyan"},
+		{ID: "line", Label: "Line", Palette: "orange"},
+	}
+	for i, got := range result.RoleBadges {
+		if got != want[i] {
+			t.Fatalf("roleBadges[%d] = %#v, want %#v", i, got, want[i])
+		}
+	}
 }
 
 func TestLoaderMissingActiveConfig(t *testing.T) {

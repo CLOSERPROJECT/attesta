@@ -127,3 +127,44 @@ describe('containerReg leaf Ajv', () => {
 		expect(themeSrc).toContain('hiddenField: HiddenField');
 	});
 });
+
+describe('weigh leaf Ajv', () => {
+	const leaf = substepConfig(
+		loadFeragameConfig(feragameConfigYaml).jobs.lot_processing,
+		'weigh'
+	);
+	const schema = (leaf?.schema ?? null) as Schema | null;
+	const validator = createAjvFormValidator<Record<string, unknown>>();
+
+	const base = {
+		palletId: 'L1.1',
+		averagePanelWeight: 20,
+		weight: 415,
+		idoneita: 'NIR'
+	};
+
+	test('tareKind=custom gates customTareWeight via dependencies oneOf', () => {
+		expect(schema).toBeTruthy();
+		const props = (schema as { properties?: Record<string, unknown> }).properties ?? {};
+		expect(props).toHaveProperty('tareKind');
+		expect(props).not.toHaveProperty('customTareWeight');
+
+		const deps = (schema as { dependencies?: Record<string, unknown> }).dependencies ?? {};
+		const tareDep = deps.tareKind as { oneOf?: unknown[] } | undefined;
+		expect(tareDep?.oneOf).toHaveLength(2);
+
+		expect(
+			validator.isValid(schema!, schema!, { ...base, tareKind: 'industrial' })
+		).toBe(true);
+		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'custom' })).toBe(
+			false
+		);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'custom',
+				customTareWeight: 15
+			})
+		).toBe(true);
+	});
+});

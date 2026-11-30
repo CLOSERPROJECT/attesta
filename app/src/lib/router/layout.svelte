@@ -18,10 +18,11 @@
 		navPlaceKindFromRoute,
 		resolveNavPlace
 	} from '#lib/org/nav-place.js';
+	import { navRoleBadgesFromLoad } from '#lib/org/nav-role-badges.js';
+	import NavRoles from '#lib/org/nav-roles.svelte';
 	import { normalizeTaskAddress } from '#lib/org/task-address.js';
 	import { runQrScan } from '#lib/org/qr-scan-flow.js';
 	import { orgToast } from '#lib/org/toast.svelte.js';
-	import { Badge } from '#lib/shadcn/ui/badge/index.js';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 	import { navigateOrgTarget } from '#lib/router/navigate-target.js';
 	import { route } from '#lib/router/index.js';
@@ -54,7 +55,12 @@
 		})
 	);
 
-	const roles = $derived(orgSession.result?.roles ?? []);
+	const roleBadges = $derived(
+		navRoleBadgesFromLoad({
+			roles: orgSession.result?.roles,
+			roleBadges: orgSession.result?.roleBadges
+		})
+	);
 
 	const qrPort = createHttpQrResolvePort();
 	let scanOpen = $state(false);
@@ -150,12 +156,8 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-2">
-			{#if roles.length > 0}
-				<div class="hidden flex-wrap justify-end gap-1 md:flex" data-testid="nav-roles">
-					{#each roles as role (role)}
-						<Badge variant="outline" data-testid="nav-role-chip">{role}</Badge>
-					{/each}
-				</div>
+			{#if roleBadges.length > 0}
+				<NavRoles badges={roleBadges} />
 			{/if}
 			<Button
 				type="button"

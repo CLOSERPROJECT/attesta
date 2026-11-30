@@ -422,11 +422,11 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 	if adminInst.Tasks["weigh"] != TaskStatusAvailable {
 		t.Fatalf("admin weigh = %q, want available (wrong role)", adminInst.Tasks["weigh"])
 	}
-	if lineInst.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("line weigh = %q, want actionable (open lot)", lineInst.Tasks["weigh"])
+	if lineInst.Tasks["weigh"] != TaskStatusAvailable {
+		t.Fatalf("line weigh = %q, want available (wrong role)", lineInst.Tasks["weigh"])
 	}
-	if logInst.Tasks["weigh"] != TaskStatusAvailable {
-		t.Fatalf("logistic weigh = %q, want available (wrong role)", logInst.Tasks["weigh"])
+	if logInst.Tasks["weigh"] != TaskStatusActionable {
+		t.Fatalf("logistic weigh = %q, want actionable (open lot)", logInst.Tasks["weigh"])
 	}
 	if logInst.Tasks["containerReg"] != TaskStatusActionable {
 		t.Fatalf("logistic containerReg = %q, want actionable", logInst.Tasks["containerReg"])
@@ -450,12 +450,12 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 	}
 
 	adminRefs := CollectActionableTaskRefs(cfg, adminWL)
-	lineRefs := CollectActionableTaskRefs(cfg, lineWL)
+	logRefs := CollectActionableTaskRefs(cfg, logWL)
 	if hasActionableRef(adminRefs, "lot_processing", "weigh", loadID) {
 		t.Fatalf("administration Available affordances must exclude weigh: %#v", adminRefs)
 	}
-	if !hasActionableRef(lineRefs, "lot_processing", "weigh", loadID) {
-		t.Fatalf("line Available affordances must include weigh: %#v", lineRefs)
+	if !hasActionableRef(logRefs, "lot_processing", "weigh", loadID) {
+		t.Fatalf("logistic Available affordances must include weigh: %#v", logRefs)
 	}
 
 	adminLoaded, err := loader.Load(t.Context(), FeragameScope(), admin)
@@ -472,8 +472,8 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID); err == nil {
 		t.Fatal("administration addressed fetch must forbid weigh")
 	}
-	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), lineOp, "lot_processing", "weigh", loadID); err != nil {
-		t.Fatalf("line addressed fetch must allow weigh: %v", err)
+	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), logistic, "lot_processing", "weigh", loadID); err != nil {
+		t.Fatalf("logistic addressed fetch must allow weigh: %v", err)
 	}
 }
 

@@ -266,8 +266,8 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	}
 	weigh, _ := TaskByID(lp.Tasks, "weigh")
 	weighRoles, _ := weigh["roles"].([]any)
-	if len(weighRoles) != 1 || weighRoles[0] != "line" {
-		t.Fatalf("lot_processing/weigh roles = %#v, want [line]", weigh["roles"])
+	if len(weighRoles) != 1 || weighRoles[0] != "logistic" {
+		t.Fatalf("lot_processing/weigh roles = %#v, want [logistic]", weigh["roles"])
 	}
 	markProgress, _ := TaskByID(lp.Tasks, "markProgress")
 	markRoles, _ := markProgress["roles"].([]any)

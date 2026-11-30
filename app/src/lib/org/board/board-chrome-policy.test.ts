@@ -10,7 +10,9 @@ describe('boardChromePolicy', () => {
 			nestStatusChips: true,
 			roleBadges: false,
 			lockedFade: true,
-			instanceStatusChip: false
+			instanceStatusChip: false,
+			passportsAsideAutoVisible: false,
+			dppRevealButtonVisible: true
 		});
 	});
 
@@ -21,7 +23,9 @@ describe('boardChromePolicy', () => {
 			nestStatusChips: true,
 			roleBadges: true,
 			lockedFade: true,
-			instanceStatusChip: false
+			instanceStatusChip: false,
+			passportsAsideAutoVisible: false,
+			dppRevealButtonVisible: true
 		});
 	});
 
@@ -32,7 +36,9 @@ describe('boardChromePolicy', () => {
 			nestStatusChips: false,
 			roleBadges: false,
 			lockedFade: false,
-			instanceStatusChip: true
+			instanceStatusChip: true,
+			passportsAsideAutoVisible: true,
+			dppRevealButtonVisible: false
 		};
 		expect(boardChromePolicy('done', false)).toEqual(expected);
 		expect(boardChromePolicy('done', true)).toEqual(expected);
@@ -42,5 +48,7 @@ describe('boardChromePolicy', () => {
 		expect(boardChromePolicy(undefined, false).projectAll).toBe(false);
 		expect(boardChromePolicy(null, true).projectAll).toBe(true);
 		expect(boardChromePolicy('', false).instanceStatusChip).toBe(false);
+		expect(boardChromePolicy(undefined, false).passportsAsideAutoVisible).toBe(false);
+		expect(boardChromePolicy(undefined, false).dppRevealButtonVisible).toBe(true);
 	});
 });
