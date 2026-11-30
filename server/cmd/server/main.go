@@ -389,6 +389,8 @@ type HomeView struct {
 	ProcessGroups       []ProcessStatusGroup
 	Preview             StreamInstanceDetailView
 	ShowPreview         bool
+	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
+	OrgEventsStream     string // Org Config stream key for /api/org/events; empty → Formata list SSE
 }
 
 type LoginView struct {
@@ -5620,6 +5622,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		Preview:             preview,
 		ShowPreview:         true,
+		LiveUpdates:         true,
 	}
 	if streamIsStartable(user, cfg) {
 		view.Start = &StartStreamInstanceView{
@@ -5673,6 +5676,8 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		FilterOptions:       filterOptions,
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         false,
+		LiveUpdates:         true,
+		OrgEventsStream:     strings.TrimSpace(cfg.OrgStreamKey),
 	}
 	if orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
@@ -5784,9 +5789,7 @@ func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	for _, role := range s.roles(cfg) {
-		s.sse.Broadcast("role:"+workflowKey+":"+role, "role-updated")
-	}
+	s.broadcastWorkflowLive(workflowKey, cfg)
 	http.Redirect(w, r, streamInstancePath(workflowKey, id.Hex()), http.StatusSeeOther)
 }
 
@@ -6835,9 +6838,7 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	}
 
 	s.sse.Broadcast("process:"+workflowKey+":"+processID, "process-updated")
-	for _, role := range s.roles(cfg) {
-		s.sse.Broadcast("role:"+workflowKey+":"+role, "role-updated")
-	}
+	s.broadcastWorkflowLive(workflowKey, cfg)
 	nextReq := cloneRequestWithSelectedSubstep(r, "")
 	if isProcessContentTargetRequest(r) {
 		s.renderProcessContent(w, nextReq, process, actor, "")
@@ -6952,9 +6953,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	}
 
 	s.sse.Broadcast("process:"+workflowKey+":"+processID, "process-updated")
-	for _, role := range s.roles(cfg) {
-		s.sse.Broadcast("role:"+workflowKey+":"+role, "role-updated")
-	}
+	s.broadcastWorkflowLive(workflowKey, cfg)
 	nextReq := cloneRequestWithSelectedSubstep(r, "")
 	if isProcessContentTargetRequest(r) {
 		s.renderProcessContent(w, nextReq, process, actor, "")
@@ -7263,8 +7262,9 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	processID := r.URL.Query().Get("processId")
 	role := r.URL.Query().Get("role")
-	if processID == "" && role == "" {
-		http.Error(w, "processId or role required", http.StatusBadRequest)
+	list := r.URL.Query().Get("list") == "1"
+	if processID == "" && role == "" && !list {
+		http.Error(w, "processId, role, or list required", http.StatusBadRequest)
 		return
 	}
 	if role != "" && !s.isKnownRole(cfg, role) {
@@ -7279,8 +7279,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 
 	streamKey := "process:" + workflowKey + ":" + processID
-	if role != "" {
+	eventName := "process-updated"
+	switch {
+	case list:
+		streamKey = "list:" + workflowKey
+		eventName = "list-updated"
+	case role != "":
 		streamKey = "role:" + workflowKey + ":" + role
+		eventName = "role-updated"
 	}
 	ch := s.sse.Subscribe(streamKey)
 	defer s.sse.Unsubscribe(streamKey, ch)
@@ -7291,13 +7297,20 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case msg := <-ch:
-			eventName := "process-updated"
-			if role != "" {
-				eventName = "role-updated"
-			}
 			sse.WriteEvent(w, eventName, msg)
 			flusher.Flush()
 		}
+	}
+}
+
+// broadcastWorkflowLive notifies stream-list and role dashboards after instance create/update.
+func (s *Server) broadcastWorkflowLive(workflowKey string, cfg RuntimeConfig) {
+	if s.sse == nil {
+		return
+	}
+	s.sse.Broadcast("list:"+workflowKey, "list-updated")
+	for _, role := range s.roles(cfg) {
+		s.sse.Broadcast("role:"+workflowKey+":"+role, "role-updated")
 	}
 }
 

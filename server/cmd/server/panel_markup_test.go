@@ -277,6 +277,7 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 		FilterOptions: testHomeFilterOptions(),
 		ProcessGroups: testHomeActiveProcessGroups(nil, "all", "time_desc", 1),
 		ShowPreview:   true,
+		LiveUpdates:   true,
 		Start: &StartStreamInstanceView{
 			DialogID:    "new-instance-dialog",
 			StartAction: "/my/streams/workflow/instance/start",
@@ -290,6 +291,8 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 
 	for _, want := range []string{
 		`id="stream-dashboard-results"`,
+		`data-stream-list-live="1"`,
+		`data-workflow-key="workflow"`,
 		`class="rail-layout rail-layout-ready"`,
 		`class="panel panel-sticky"`,
 		`class="stream-status-filter-nav"`,
