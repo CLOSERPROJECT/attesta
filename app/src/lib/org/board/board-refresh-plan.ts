@@ -33,7 +33,7 @@ export type BoardRefreshPlan = {
 	timeline: boolean;
 	/** Hydrate the Worklist without a timeline reload. */
 	worklistOnly: boolean;
-	/** Remount vs soft-revalidate vs none — one mode per batch. */
+	/** Internal plan field for BoardSession (not a GUI contract): remount vs soft-revalidate vs none. */
 	formMode: FormRefreshMode;
 	/** Own Commit keys in this batch; hold-exempt under soft revalidate. */
 	ownKeys: string[];

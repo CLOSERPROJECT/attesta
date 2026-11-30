@@ -25,20 +25,6 @@ function change(
 	return { origin: 'own', revision: 7, addr, follow, submitMany };
 }
 
-const ownDefaults = {
-	formMode: 'none' as const,
-	ownKeys: [] as string[],
-	revalidateRecaps: true,
-	background: false
-};
-
-const idleDefaults = {
-	formMode: 'none' as const,
-	ownKeys: [] as string[],
-	revalidateRecaps: false,
-	background: false
-};
-
 const viewable: BoardRefreshFacts = { scopeKind: 'instance', hasView: true };
 const noViewInstance: BoardRefreshFacts = { scopeKind: 'instance', hasView: false };
 const noViewBoot: BoardRefreshFacts = { scopeKind: 'boot', hasView: false };
@@ -55,79 +41,78 @@ describe('planBoardRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('stay without submitMany keeps form mode none', () => {
+	test('stay without submitMany schedules timeline and recap refresh', () => {
+		// Form-hold / no-remount outcome is owned by BoardSession tests.
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('stay', addr)], viewable)).toEqual({
-			timeline: true,
-			worklistOnly: false,
-			recapRefresh: [addr],
-			...ownDefaults
-		});
+		const plan = planBoardRefresh([change('stay', addr)], viewable);
+		expect(plan.timeline).toBe(true);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('advance with a view reloads the timeline on instance scope', () => {
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('advance', addr)], viewable)).toEqual({
-			timeline: true,
-			worklistOnly: false,
-			recapRefresh: [addr],
-			...ownDefaults
-		});
+		const plan = planBoardRefresh([change('advance', addr)], viewable);
+		expect(plan.timeline).toBe(true);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('advance with a view reloads the timeline on boot scope', () => {
 		const addr = taskAddr();
-		expect(
-			planBoardRefresh([change('advance', addr)], {
-				scopeKind: 'boot',
-				hasView: true
-			})
-		).toEqual({
-			timeline: true,
-			worklistOnly: false,
-			recapRefresh: [addr],
-			...ownDefaults
+		const plan = planBoardRefresh([change('advance', addr)], {
+			scopeKind: 'boot',
+			hasView: true
 		});
+		expect(plan.timeline).toBe(true);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('advance without a view hydrates the Worklist on instance scope', () => {
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('advance', addr)], noViewInstance)).toEqual({
-			timeline: false,
-			worklistOnly: true,
-			recapRefresh: [addr],
-			...ownDefaults
-		});
+		const plan = planBoardRefresh([change('advance', addr)], noViewInstance);
+		expect(plan.timeline).toBe(false);
+		expect(plan.worklistOnly).toBe(true);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('advance without a view does nothing extra on boot scope', () => {
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('advance', addr)], noViewBoot)).toEqual({
-			timeline: false,
-			worklistOnly: false,
-			recapRefresh: [addr],
-			...ownDefaults
-		});
+		const plan = planBoardRefresh([change('advance', addr)], noViewBoot);
+		expect(plan.timeline).toBe(false);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('leaving only refreshes the recap on instance scope', () => {
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('leaving', addr)], viewable)).toEqual({
-			timeline: false,
-			worklistOnly: false,
-			recapRefresh: [addr],
-			...ownDefaults
-		});
+		const plan = planBoardRefresh([change('leaving', addr)], viewable);
+		expect(plan.timeline).toBe(false);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('leaving only refreshes the recap on boot scope without a view', () => {
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('leaving', addr)], noViewBoot)).toEqual({
-			timeline: false,
-			worklistOnly: false,
-			recapRefresh: [addr],
-			...ownDefaults
-		});
+		const plan = planBoardRefresh([change('leaving', addr)], noViewBoot);
+		expect(plan.timeline).toBe(false);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('two changes on the same address produce one recap refresh', () => {
@@ -160,12 +145,12 @@ describe('planBoardRefresh', () => {
 	});
 
 	test('foreign on boot scope only reloads the timeline', () => {
-		expect(planBoardRefresh([{ origin: 'foreign', revision: 2 }], noViewBoot)).toEqual({
-			timeline: true,
-			worklistOnly: false,
-			recapRefresh: [],
-			...idleDefaults
-		});
+		const plan = planBoardRefresh([{ origin: 'foreign', revision: 2 }], noViewBoot);
+		expect(plan.timeline).toBe(true);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([]);
+		expect(plan.revalidateRecaps).toBe(false);
+		expect(plan.background).toBe(false);
 	});
 
 	test('own stay plus foreign still batches timeline, recap, and background', () => {
