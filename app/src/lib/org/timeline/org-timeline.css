@@ -18,18 +18,18 @@
 }
 
 /*
- * Board elevation: elev-0 = page; ladder is steps → rows → tasks (stack bars / list buttons / main).
- * Light: primary mixed into white. Dark: Attesta gray lifts from --background/--card.
- * Mobile: block pad only. ≥640px: stream container pads on all sides.
+ * Board elevation: elev-0 = app --background; ladder steps → rows → tasks
+ * (list buttons preview the next layer; bars / open main use the same stops).
  */
 .org-timeline-page {
-	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page — light Attesta green */
-	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
-	--org-elev-2: color-mix(in srgb, var(--primary) 8%, #ffffff); /* rows/instances */
-	--org-elev-3: #ffffff; /* tasks / embed + passports */
-	--org-pad-l: calc(var(--spacing) * 3);
+	--org-elev-0: var(--background);
+	--org-elev-1: color-mix(in srgb, var(--primary) 14%, var(--background)); /* steps */
+	--org-elev-2: color-mix(in srgb, var(--primary) 7%, var(--background)); /* rows */
+	--org-elev-3: color-mix(in srgb, #ffffff 88%, var(--background)); /* tasks / embed */
+	/* Match layout nav chrome inset (spacing×4 ≈ Tailwind px-4). */
+	--org-pad-l: calc(var(--spacing) * 4);
 	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
-	--org-embed-pad-x: calc(var(--spacing) * 3);
+	--org-embed-pad-x: var(--org-pad-l);
 	/* Just-completed bar parked in band left pad (outside table). */
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
@@ -44,44 +44,48 @@
 	max-width: 80rem;
 	margin-inline: auto;
 	background: var(--org-elev-0);
-	/* Top inset only — bottom stays flush so the open layer can reach the viewport edge. */
-	padding-top: calc(var(--spacing) * 3);
-	padding-bottom: 0;
-	padding-inline: 0;
+	/* Flush to the merged org-nav — no page pad; content inset via --org-pad-l. */
+	padding: 0;
 }
 
-/* App Vite/Tailwind path does not expand @custom-media; use a plain query.
- * Horizontal pad stays 0 so stack headers can go edge-to-edge; chrome/main inset via --org-pad-l. */
+/* App Vite/Tailwind path does not expand @custom-media; use a plain query. */
 @media (width >= 640px) {
 	.org-timeline-page {
-		padding-top: calc(var(--spacing) * 3);
-		padding-bottom: 0;
-		padding-inline: 0;
+		padding: 0;
 	}
 }
 
 /* Mobile: board inset at 50% of desktop (*3 → *1.5). */
 @media (width < 640px) {
 	.org-timeline-page {
-		--org-pad-l: calc(var(--spacing) * 1.5);
-		--org-embed-pad-x: calc(var(--spacing) * 1.5);
+		--org-pad-l: calc(var(--spacing) * 2);
+		--org-embed-pad-x: calc(var(--spacing) * 2);
 	}
 }
 
-/* Dark: Attesta gray ladder (no slate / primary tint). */
+/* Dark: lift from the same --background base (no primary tint). */
 :is(.dark *) .org-timeline-page {
 	--org-elev-0: var(--background);
-	--org-elev-1: color-mix(in srgb, #fff 6%, var(--background));
-	--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
-	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
+	--org-elev-1: color-mix(in srgb, #fff 8%, var(--background));
+	--org-elev-2: color-mix(in srgb, #fff 12%, var(--background));
+	--org-elev-3: color-mix(in srgb, #fff 18%, var(--background));
 }
 
 /* Merged layout nav owns board chrome; stream status hue for the done chip. */
 nav[data-testid='org-nav'].org-nav--board {
+	--org-pad-l: calc(var(--spacing) * 4);
 	--stream-available: var(--primary);
 	--stream-active: light-dark(#5385d1, #7aa3e8);
 	--stream-done: light-dark(#b3b3b3, #6e6e6e);
 	--stream-terminated: light-dark(#dd8379, #c4786f);
+	/* Same inset as stack bars / board main (overrides utility px-4). */
+	padding-inline: var(--org-pad-l);
+}
+
+@media (width < 640px) {
+	nav[data-testid='org-nav'].org-nav--board {
+		--org-pad-l: calc(var(--spacing) * 2);
+	}
 }
 
 .org-timeline-header {
@@ -299,6 +303,11 @@ nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status::before
 	box-sizing: border-box;
 }
 
+/* First bar sits under org-nav `border-b` — drop top edge to avoid a double rule. */
+.org-timeline-page .board-nav-bar:first-child {
+	border-top-width: 0;
+}
+
 .org-timeline-page .board-nav-bar + .board-nav-bar {
 	border-top-width: 0;
 }
@@ -323,22 +332,31 @@ nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status::before
 	min-height: 0;
 }
 
-/* Stream step list only: keep page inset for the button column. */
-.org-timeline-page .board-nav-main[data-main-kind='stream'] {
-	margin-inline: var(--org-pad-l);
-}
-
-/* Open step/row/task layer: full-bleed like stack bars (no side gutter). */
+/*
+ * All mains share one content pad (--org-pad-l). At stream, org-nav is the chrome
+ * (no second surface/border). Deeper layers are full-bleed elev panels under stack bars.
+ */
+.org-timeline-page .board-nav-main[data-main-kind='stream'],
 .org-timeline-page .board-nav-main[data-main-kind='step'],
 .org-timeline-page .board-nav-main[data-main-kind='row'],
 .org-timeline-page .board-nav-main[data-main-kind='task'] {
 	width: 100%;
 	margin-inline: 0;
+	padding: var(--org-pad-l);
+	box-sizing: border-box;
+}
+
+.org-timeline-page .board-nav-main[data-main-kind='stream'] {
+	background: var(--org-elev-0);
+	border: none;
+}
+
+.org-timeline-page .board-nav-main[data-main-kind='step'],
+.org-timeline-page .board-nav-main[data-main-kind='row'],
+.org-timeline-page .board-nav-main[data-main-kind='task'] {
 	border: solid var(--border);
 	border-width: 1px 0;
 	border-radius: 0;
-	padding: calc(var(--spacing) * 2) var(--org-pad-l);
-	box-sizing: border-box;
 }
 
 .org-timeline-page .board-nav-bars + .board-nav-main[data-main-kind='step'],
@@ -382,21 +400,67 @@ nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status::before
 	list-style: none;
 }
 
-/* Outline controls: transparent fill; --border tracks light/dark (not hardcoded fg mix). */
-.org-timeline-page .board-nav-list-btn,
+/* Close: transparent on elev bars. */
 .org-timeline-page .board-nav-bar-close {
 	background: transparent;
 	border-color: var(--border);
 }
 
-.org-timeline-page .board-nav-list-btn:hover,
 .org-timeline-page .board-nav-bar-close:hover {
 	background: color-mix(in srgb, var(--foreground) 6%, transparent);
+	border-color: var(--border);
 }
 
-.org-timeline-page .board-nav-list-static {
-	display: flex;
-	padding: 0.5rem 0.75rem;
+/* List buttons already show the layer they open; hover → primary border.
+ * Block pad matches org-nav py-3 so root rows feel like chrome siblings. */
+.org-timeline-page .board-nav-list-btn {
+	border-color: var(--border);
+	padding-block: calc(var(--spacing) * 3);
+	padding-inline: calc(var(--spacing) * 3);
+	transition:
+		border-color 120ms ease,
+		background-color 120ms ease;
+}
+
+.org-timeline-page .board-nav-list-btn[data-nav-layer='step'] {
+	background: var(--org-elev-1);
+}
+
+.org-timeline-page .board-nav-list-btn[data-nav-layer='row'] {
+	background: var(--org-elev-2);
+}
+
+.org-timeline-page .board-nav-list-btn[data-nav-layer='task'] {
+	background: var(--org-elev-3);
+}
+
+.org-timeline-page .board-nav-list-btn:hover {
+	border-color: var(--primary);
+}
+
+.org-timeline-page .board-nav-list-btn[data-nav-layer='step']:hover {
+	background: var(--org-elev-1);
+}
+
+.org-timeline-page .board-nav-list-btn[data-nav-layer='row']:hover {
+	background: var(--org-elev-2);
+}
+
+.org-timeline-page .board-nav-list-btn[data-nav-layer='task']:hover {
+	background: var(--org-elev-3);
+}
+
+/* List rows: mark+title cluster left; status trail right (nav chrome keeps title flex:1). */
+.org-timeline-page .board-nav-list-btn .timeline-header-line {
+	width: 100%;
+}
+
+.org-timeline-page .board-nav-list-btn .timeline-header-title {
+	flex: 0 1 auto;
+}
+
+.org-timeline-page .board-nav-list-btn .timeline-header-trail {
+	margin-left: auto;
 }
 
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {

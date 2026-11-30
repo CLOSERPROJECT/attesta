@@ -18,16 +18,21 @@ export function streamStatusLabel(status: string): string {
 	}
 }
 
-/** Hide Available when the list is already filtered to actionable items. */
-export function streamStatusChipVisible(status: string, projectAll: boolean): boolean {
-	return !(status === 'available' && !projectAll);
+/** Any non-empty status code gets a chip (including Available in the role filter). */
+export function streamStatusChipVisible(status: string): boolean {
+	return status.length > 0;
 }
 
 /** Nest/step/row chip: board chrome may suppress all nest chips (done archive). */
 export function nestStatusChipVisible(
 	status: string | undefined | null,
-	opts: { nestStatusChips: boolean; projectAll: boolean }
+	opts: { nestStatusChips: boolean }
 ): boolean {
 	if (!opts.nestStatusChips || !status) return false;
-	return streamStatusChipVisible(status, opts.projectAll);
+	return streamStatusChipVisible(status);
+}
+
+/** Locked (Worklist unavailable) task rows stay visible but are not navigable (ADR-0005). */
+export function timelineTaskNavDisabled(status: string): boolean {
+	return status === 'locked';
 }

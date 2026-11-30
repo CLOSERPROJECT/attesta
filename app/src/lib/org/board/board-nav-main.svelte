@@ -3,6 +3,11 @@
 
 	import type { CommitOutcome } from '../commit-port.js';
 	import { displayStepTitle } from '../timeline/outline-label.js';
+	import {
+		nestStatusChipVisible,
+		streamStatusLabel,
+		timelineTaskNavDisabled
+	} from '../timeline/stream-status-label.js';
 	import type { TimelineView } from '../timeline/types.js';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { parseTaskHref } from './board-url.js';
@@ -11,7 +16,10 @@
 		type NavEffect
 	} from './board-nav-stack.svelte.js';
 	import type { BoardFormEntry } from './board-form-cache.svelte.js';
-	import type { VisibleStep } from './board-timeline-model.svelte.js';
+	import {
+		getBoardTimelineModel,
+		type VisibleStep
+	} from './board-timeline-model.svelte.js';
 	import { findVisibleStep, findVisibleSub } from './board-nav-title.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 
@@ -38,6 +46,7 @@
 	}: Props = $props();
 
 	const nav = getBoardNavStack();
+	const timelineModel = getBoardTimelineModel();
 
 	const main = $derived(nav.main);
 
@@ -84,6 +93,10 @@
 			nav.dispatch({ type: 'push', frame: { kind: 'task', address } }).effects
 		);
 	}
+
+	const chipOpts = $derived({
+		nestStatusChips: timelineModel.chrome.nestStatusChips
+	});
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -97,6 +110,7 @@
 	{#if main === 'stream'}
 		<ul class="board-nav-list" data-testid="board-nav-step-list">
 			{#each visibleSteps as vs (vs.step.stepId)}
+				{@const status = vs.step.status ?? ''}
 				<li>
 					<Button
 						type="button"
@@ -109,6 +123,11 @@
 						<span class="timeline-header-line min-w-0">
 							<span class="timeline-header-index">{vs.mark}</span>
 							<span class="timeline-header-title">{displayStepTitle(vs.step.title)}</span>
+							{#if nestStatusChipVisible(status, chipOpts)}
+								<span class="timeline-header-trail">
+									<span class="status" data-status={status} aria-label={streamStatusLabel(status)}>{streamStatusLabel(status)}</span>
+								</span>
+							{/if}
 						</span>
 					</Button>
 				</li>
@@ -118,6 +137,7 @@
 		{#if stepProjection.rows && stepProjection.rows.length > 0}
 			<ul class="board-nav-list" data-testid="board-nav-row-list">
 				{#each stepProjection.rows as entry (entry.row.id)}
+					{@const status = entry.row.status ?? ''}
 					<li>
 						<Button
 							type="button"
@@ -130,6 +150,11 @@
 							<span class="timeline-header-line min-w-0">
 								<span class="timeline-header-index">{entry.mark}</span>
 								<span class="timeline-header-title">{entry.row.label}</span>
+								{#if nestStatusChipVisible(status, chipOpts)}
+									<span class="timeline-header-trail">
+										<span class="status" data-status={status} aria-label={streamStatusLabel(status)}>{streamStatusLabel(status)}</span>
+									</span>
+								{/if}
 							</span>
 						</Button>
 					</li>
@@ -138,28 +163,28 @@
 		{:else}
 			<ul class="board-nav-list" data-testid="board-nav-task-list">
 				{#each stepProjection.substeps ?? [] as entry (entry.sub.substepId)}
+					{@const status = entry.sub.status}
 					<li>
-						{#if entry.address}
-							<Button
-								type="button"
-								variant="outline"
-								class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
-								data-testid="board-nav-task"
-								data-nav-layer="task"
-								data-address-key={taskAddressKey(entry.address)}
-								onclick={() => entry.address && pushTask(entry.address)}
-							>
-								<span class="timeline-header-line min-w-0">
-									<span class="timeline-header-index">{entry.mark}</span>
-									<span class="timeline-header-title">{entry.sub.title}</span>
-								</span>
-							</Button>
-						{:else}
-							<span class="board-nav-list-static timeline-header-line">
+						<Button
+							type="button"
+							variant="outline"
+							class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
+							data-testid="board-nav-task"
+							data-nav-layer="task"
+							data-address-key={entry.address ? taskAddressKey(entry.address) : undefined}
+							disabled={!entry.address || timelineTaskNavDisabled(status)}
+							onclick={() => entry.address && pushTask(entry.address)}
+						>
+							<span class="timeline-header-line min-w-0">
 								<span class="timeline-header-index">{entry.mark}</span>
 								<span class="timeline-header-title">{entry.sub.title}</span>
+								{#if nestStatusChipVisible(status, chipOpts)}
+									<span class="timeline-header-trail">
+										<span class="status" data-status={status} aria-label={streamStatusLabel(status)}>{streamStatusLabel(status)}</span>
+									</span>
+								{/if}
 							</span>
-						{/if}
+						</Button>
 					</li>
 				{/each}
 			</ul>
@@ -167,28 +192,28 @@
 	{:else if main.kind === 'row' && rowProjection}
 		<ul class="board-nav-list" data-testid="board-nav-task-list">
 			{#each rowProjection.substeps as entry (entry.sub.substepId)}
+				{@const status = entry.sub.status}
 				<li>
-					{#if entry.address}
-						<Button
-							type="button"
-							variant="outline"
-							class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
-							data-testid="board-nav-task"
-							data-nav-layer="task"
-							data-address-key={taskAddressKey(entry.address)}
-							onclick={() => entry.address && pushTask(entry.address)}
-						>
-							<span class="timeline-header-line min-w-0">
-								<span class="timeline-header-index">{entry.mark}</span>
-								<span class="timeline-header-title">{entry.sub.title}</span>
-							</span>
-						</Button>
-					{:else}
-						<span class="board-nav-list-static timeline-header-line">
+					<Button
+						type="button"
+						variant="outline"
+						class="board-nav-list-btn h-auto w-full justify-start gap-2 px-3 py-2"
+						data-testid="board-nav-task"
+						data-nav-layer="task"
+						data-address-key={entry.address ? taskAddressKey(entry.address) : undefined}
+						disabled={!entry.address || timelineTaskNavDisabled(status)}
+						onclick={() => entry.address && pushTask(entry.address)}
+					>
+						<span class="timeline-header-line min-w-0">
 							<span class="timeline-header-index">{entry.mark}</span>
 							<span class="timeline-header-title">{entry.sub.title}</span>
+							{#if nestStatusChipVisible(status, chipOpts)}
+								<span class="timeline-header-trail">
+									<span class="status" data-status={status} aria-label={streamStatusLabel(status)}>{streamStatusLabel(status)}</span>
+								</span>
+							{/if}
 						</span>
-					{/if}
+					</Button>
 				</li>
 			{/each}
 		</ul>
