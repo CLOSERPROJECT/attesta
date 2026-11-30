@@ -193,6 +193,42 @@ describe('BoardFormCache', () => {
 		cache.dispose();
 	});
 
+	test('refreshAllAfterDomainCommit respects concurrency across many remounts', async () => {
+		let inflight = 0;
+		let maxInflight = 0;
+		const fetch = vi.fn(async (req: { taskId: string }) => {
+			inflight += 1;
+			maxInflight = Math.max(maxInflight, inflight);
+			await new Promise((r) => setTimeout(r, 20));
+			inflight -= 1;
+			return bundle(req.taskId);
+		});
+		const cache = createBoardFormCache({
+			taskForm: { fetch } satisfies TaskFormPort,
+			concurrency: 2
+		});
+		cache.beginScope('pv-recovery|NIR-1');
+		const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+		for (const id of ids) {
+			cache.putReady(addr(id), bundle(id));
+		}
+
+		const wave = cache.refreshAllAfterDomainCommit();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		for (const id of ids) {
+			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('loading');
+		}
+
+		await wave;
+		expect(maxInflight).toBeLessThanOrEqual(2);
+		expect(fetch).toHaveBeenCalledTimes(6);
+		for (const id of ids) {
+			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('ready');
+			expect(cache.get(taskAddressKey(addr(id)))?.draftGeneration).toBe(1);
+		}
+		cache.dispose();
+	});
+
 	test('revalidateAll keeps ready status and old bundle while fetching', async () => {
 		const stale = bundle('a');
 		stale.title = 'old';

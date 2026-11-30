@@ -53,6 +53,8 @@ export class BoardFormCache {
 	/** Keys that should advance draftGeneration when their next fetch becomes ready. */
 	#bumpDraftOnReady = new Set<string>();
 	#pendingBundles = new Map<string, TaskFormBundle>();
+	/** Joiners for queued skeleton fetches; taken by the `#fetchOne` that starts for that key. */
+	#waiters = new Map<string, Array<() => void>>();
 
 	constructor(options: BoardFormCacheOptions = {}) {
 		this.taskFormPort = options.taskForm ?? createHttpTaskFormPort();
@@ -116,6 +118,7 @@ export class BoardFormCache {
 		this.#queued.delete(key);
 		this.#pendingBundles.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#settleWaiters(key);
 		const priorGen = this.entries[key]?.draftGeneration ?? 0;
 		const entry: BoardFormEntry = {
 			key,
@@ -213,7 +216,7 @@ export class BoardFormCache {
 			return;
 		}
 		this.#bumpDraftOnReady.add(key);
-		this.#restartFetch(current.address);
+		void this.#restartFetch(current.address);
 	}
 
 	invalidate(key: string): void {
@@ -223,6 +226,7 @@ export class BoardFormCache {
 		this.#bumpDraftOnReady.delete(key);
 		this.#pendingBundles.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#settleWaiters(key);
 		const next = { ...this.entries };
 		delete next[key];
 		this.entries = next;
@@ -245,13 +249,41 @@ export class BoardFormCache {
 		}
 		this.#controllers.clear();
 		this.#inflight = 0;
+		this.#settleAllWaiters();
 	}
 
 	#setEntry(entry: BoardFormEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
 	}
 
-	/** Abort in-flight work for addr and start a fresh fetch (skeleton immediately). */
+	#waitForFetch(key: string): Promise<void> {
+		return new Promise((resolve) => {
+			const list = this.#waiters.get(key);
+			if (list) list.push(resolve);
+			else this.#waiters.set(key, [resolve]);
+		});
+	}
+
+	#takeWaiters(key: string): Array<() => void> {
+		const list = this.#waiters.get(key) ?? [];
+		this.#waiters.delete(key);
+		return list;
+	}
+
+	#settleWaiters(key: string): void {
+		for (const resolve of this.#takeWaiters(key)) resolve();
+	}
+
+	#settleAllWaiters(): void {
+		for (const key of [...this.#waiters.keys()]) {
+			this.#settleWaiters(key);
+		}
+	}
+
+	/**
+	 * Skeleton remount via the preload queue so Domain-change waves stay joinable
+	 * without exceeding concurrency.
+	 */
 	#restartFetch(addr: TaskAddress): Promise<void> {
 		const key = taskAddressKey(addr);
 		this.#controllers.get(key)?.abort();
@@ -269,9 +301,11 @@ export class BoardFormCache {
 			error: null,
 			draftGeneration
 		});
-		// Domain-change waves await completion; allow a brief concurrency overrun
-		// rather than parking behind the preload queue without a joinable Promise.
-		return this.#fetchOne(addr, key);
+		this.#queued.add(key);
+		this.#queue.push(addr);
+		const done = this.#waitForFetch(key);
+		this.#pump();
+		return done;
 	}
 
 	#pump(): void {
@@ -336,6 +370,7 @@ export class BoardFormCache {
 
 	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
 		const gen = this.#gen;
+		const waiters = this.#takeWaiters(key);
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		this.#inflight += 1;
@@ -389,6 +424,7 @@ export class BoardFormCache {
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
 			this.#inflight = Math.max(0, this.#inflight - 1);
+			for (const resolve of waiters) resolve();
 			if (gen === this.#gen) this.#pump();
 		}
 	}
