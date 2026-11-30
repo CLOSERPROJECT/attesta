@@ -1,8 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import type { DomainEventsPort } from '../domain-events-port.js';
+import { draftAddressForTask } from '../drafts.js';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
-import type { CommitObserver } from '../session.svelte.js';
+import { OrgSession, type CommitObserver } from '../session.svelte.js';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import type { TimelineLoadQuery, TimelinePort } from '../timeline/timeline-port.js';
 import type { TimelineView } from '../timeline/types.js';
@@ -835,7 +836,21 @@ describe('BoardSession', () => {
 			n += 1;
 			return n === 1 ? first : second;
 		});
-		const dropSeededDraft = vi.fn();
+		const addr = normalizeTaskAddress({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'intake',
+			jobInstanceId: '261102-1',
+			taskId: 'register'
+		});
+		const orgSession = new OrgSession({ hydrate: false, flushOnHide: false, storage: null });
+		const draft = draftAddressForTask(addr);
+		orgSession.seedDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'seed' });
+		orgSession.setDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'dirty' });
+		const dropSeededDraft = vi.fn((a: typeof addr) => {
+			const d = draftAddressForTask(a);
+			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
+		});
 		const { session, model, formCache, hydrate } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
@@ -844,13 +859,6 @@ describe('BoardSession', () => {
 		await session.load();
 		hydrate.mockClear();
 
-		const addr = normalizeTaskAddress({
-			stream: 'pv-recovery',
-			instance: '261102-1',
-			jobId: 'intake',
-			jobInstanceId: '261102-1',
-			taskId: 'register'
-		});
 		formCache.putReady(addr, staleBundle);
 		model.setBodyOpen(addr, true);
 
@@ -874,10 +882,15 @@ describe('BoardSession', () => {
 		});
 
 		session.acceptStale(addr);
+		expect(dropSeededDraft).toHaveBeenCalledTimes(1);
 		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(false);
 		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(1);
+		expect(orgSession.getDraft(draft.taskPath, draft.draftBagInstanceKey)).toEqual({
+			client: 'dirty'
+		});
+		expect(orgSession.hasDirtyDraft(draft.taskPath, draft.draftBagInstanceKey)).toBe(true);
 	});
 
 	test('domainChanged foreign on closed body soft-swaps without stale', async () => {
@@ -1114,6 +1127,36 @@ describe('BoardSession', () => {
 		expect(h.session.view?.label).toBe('After own');
 	});
 
+	test('connect: SSE echo after own reload/reset stays one reload', async () => {
+		const first = instanceView('recycling', '261102-1', 1);
+		const second = { ...first, label: 'After own', revision: 2 };
+		const h = connectHarness([first, second]);
+		await h.session.load();
+		h.session.connect();
+
+		const addr = normalizeTaskAddress({
+			stream: 'recycling',
+			instance: '261102-1',
+			jobId: 'intake',
+			jobInstanceId: '261102-1',
+			taskId: 'register'
+		});
+		await h.session.ownCommitMoved({
+			addr,
+			follow: 'stay',
+			submitMany: false,
+			revision: 2
+		});
+		expect(h.timeline.loads).toHaveLength(2);
+		expect(h.session.view?.revision).toBe(2);
+
+		// Echo after successful reload/reset must not turn into a foreign refresh.
+		h.onRevision!(2);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(h.timeline.loads).toHaveLength(2);
+		expect(h.session.view?.label).toBe('After own');
+	});
+
 	test('connect: foreign write during own Commit refreshes once after settle', async () => {
 		const first = instanceView('recycling', '261102-1', 1);
 		const second = { ...first, label: 'After gap', revision: 3 };
@@ -1278,5 +1321,170 @@ describe('BoardSession', () => {
 		expect(session.view?.label).toBe('Batched');
 		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
+	});
+
+	test('same-tick own stay submitMany plus foreign remounts (loading→ready, not stale)', async () => {
+		const first = instanceView('recycling', '261102-1', 1);
+		const second = { ...first, label: 'Remount batch', revision: 3 };
+		let n = 0;
+		const timeline = fakeTimeline(async () => {
+			n += 1;
+			return n === 1 ? first : second;
+		});
+
+		const readyBundle: TaskFormBundle = {
+			jobId: 'intake',
+			taskId: 'register',
+			jobInstanceId: '261102-1',
+			title: 'Register',
+			surface: 'live',
+			schema: { type: 'object' },
+			uiSchema: {},
+			initialData: {},
+			chrome: [],
+			chromeFieldIds: [],
+			sealFieldIds: [],
+			bindings: { domain: {} }
+		};
+		const remounted: TaskFormBundle = { ...readyBundle, title: 'Register remounted' };
+		let resolveForm!: (b: TaskFormBundle) => void;
+		const formFetch = vi.fn(
+			() =>
+				new Promise<TaskFormBundle>((resolve) => {
+					resolveForm = resolve;
+				})
+		);
+
+		const formCache = createBoardFormCache({ taskForm: { fetch: formFetch } });
+		const recapCache = createBoardRecapCache({
+			taskRecap: {
+				fetch: vi.fn(async () => ({
+					mode: 'submission' as const,
+					columns: [],
+					rows: []
+				}))
+			}
+		});
+		const model = testModel();
+		const session = createBoardSession({
+			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			timeline,
+			model,
+			formCache,
+			recapCache,
+			navigateToInstance: vi.fn(async () => {})
+		});
+
+		await session.load();
+
+		const addr = normalizeTaskAddress({
+			stream: 'recycling',
+			instance: '261102-1',
+			jobId: 'intake',
+			jobInstanceId: '261102-1',
+			taskId: 'register'
+		});
+		formCache.putReady(addr, readyBundle);
+		model.setBodyOpen(addr, true);
+
+		const own = session.ownCommitMoved({
+			addr,
+			follow: 'stay',
+			submitMany: true,
+			revision: 2
+		});
+		const foreign = session.domainChanged({ origin: 'foreign', revision: 3 });
+
+		await vi.waitFor(() => {
+			expect(formCache.get(taskAddressKey(addr))?.status).toBe('loading');
+		});
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+
+		resolveForm(remounted);
+		await Promise.all([own, foreign]);
+
+		expect(timeline.loads).toHaveLength(2);
+		expect(session.view?.label).toBe('Remount batch');
+		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(addr))?.bundle?.title).toBe('Register remounted');
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(1);
+	});
+
+	test('newer timeline apply wins; stale completion does not rewind view or known', async () => {
+		const first = instanceView('recycling', '261102-1', 1);
+		const older = { ...first, label: 'Older reload', revision: 2 };
+		const newer = { ...first, label: 'Newer reload', revision: 3 };
+		let n = 0;
+		const pending: Array<(view: TimelineView) => void> = [];
+		const timeline = fakeTimeline(async () => {
+			n += 1;
+			if (n === 1) return first;
+			return new Promise<TimelineView>((resolve) => {
+				pending.push(resolve);
+			});
+		});
+
+		let onRevision: ((revision: number) => void) | undefined;
+		const events: DomainEventsPort = {
+			subscribe(_stream, handler) {
+				onRevision = handler;
+				return () => {};
+			}
+		};
+		const formCache = createBoardFormCache({
+			taskForm: {
+				fetch: vi.fn(async () => {
+					throw new Error('unexpected form fetch');
+				})
+			}
+		});
+		const recapCache = createBoardRecapCache({
+			taskRecap: {
+				fetch: vi.fn(async () => ({
+					mode: 'submission' as const,
+					columns: [],
+					rows: []
+				}))
+			}
+		});
+		const model = testModel();
+		const session = createBoardSession({
+			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			timeline,
+			model,
+			formCache,
+			recapCache,
+			navigateToInstance: vi.fn(async () => {}),
+			events,
+			commits: {
+				observeCommits() {
+					return () => {};
+				}
+			}
+		});
+
+		await session.load();
+		session.connect();
+
+		const foreign = session.domainChanged({ origin: 'foreign', revision: 2 });
+		await vi.waitFor(() => expect(pending).toHaveLength(1));
+
+		const reloaded = session.reload();
+		await vi.waitFor(() => expect(pending).toHaveLength(2));
+
+		// Older gen finishes after newer has started — must not paint or reset known backward.
+		pending[0]!(older);
+		pending[1]!(newer);
+		await Promise.all([foreign, reloaded]);
+
+		expect(session.view?.label).toBe('Newer reload');
+		expect(session.view?.revision).toBe(3);
+
+		const loadsAfter = timeline.loads.length;
+		onRevision!(3);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(timeline.loads).toHaveLength(loadsAfter);
+		expect(session.view?.label).toBe('Newer reload');
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
+import { normalizeTaskAddress, type TaskAddress } from '../task-address.js';
 import {
 	planBoardRefresh,
 	type BoardRefreshFacts,
@@ -44,17 +44,15 @@ const noViewInstance: BoardRefreshFacts = { scopeKind: 'instance', hasView: fals
 const noViewBoot: BoardRefreshFacts = { scopeKind: 'boot', hasView: false };
 
 describe('planBoardRefresh', () => {
-	test('stay remounts forms on submitMany and refreshes the recap', () => {
+	test('stay submitMany schedules timeline and recap refresh', () => {
+		// Form remount outcome is owned by BoardSession tests; plan only decides schedule.
 		const addr = taskAddr();
-		expect(planBoardRefresh([change('stay', addr, true)], viewable)).toEqual({
-			timeline: true,
-			worklistOnly: false,
-			formMode: 'remount',
-			ownKeys: [],
-			recapRefresh: [addr],
-			revalidateRecaps: true,
-			background: false
-		});
+		const plan = planBoardRefresh([change('stay', addr, true)], viewable);
+		expect(plan.timeline).toBe(true);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([addr]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(false);
 	});
 
 	test('stay without submitMany keeps form mode none', () => {
@@ -151,16 +149,14 @@ describe('planBoardRefresh', () => {
 		expect(plan.recapRefresh).toHaveLength(2);
 	});
 
-	test('foreign on instance scope soft-revalidates forms and recaps in the background', () => {
-		expect(planBoardRefresh([{ origin: 'foreign', revision: 2 }], viewable)).toEqual({
-			timeline: true,
-			worklistOnly: false,
-			formMode: 'revalidate',
-			ownKeys: [],
-			recapRefresh: [],
-			revalidateRecaps: true,
-			background: true
-		});
+	test('foreign on instance scope schedules timeline and background recap refresh', () => {
+		// Soft-revalidate / stale hold outcomes are owned by BoardSession tests.
+		const plan = planBoardRefresh([{ origin: 'foreign', revision: 2 }], viewable);
+		expect(plan.timeline).toBe(true);
+		expect(plan.worklistOnly).toBe(false);
+		expect(plan.recapRefresh).toEqual([]);
+		expect(plan.revalidateRecaps).toBe(true);
+		expect(plan.background).toBe(true);
 	});
 
 	test('foreign on boot scope only reloads the timeline', () => {
@@ -172,29 +168,29 @@ describe('planBoardRefresh', () => {
 		});
 	});
 
-	test('own stay plus foreign soft-revalidates with own key hold-exempt', () => {
+	test('own stay plus foreign still batches timeline, recap, and background', () => {
+		// Hold-exempt / not-stale outcomes are owned by BoardSession same-tick tests.
 		const addr = taskAddr();
 		const plan = planBoardRefresh(
 			[change('stay', addr), { origin: 'foreign', revision: 2 }],
 			viewable
 		);
 		expect(plan.timeline).toBe(true);
-		expect(plan.formMode).toBe('revalidate');
-		expect(plan.ownKeys).toEqual([taskAddressKey(addr)]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(true);
 		expect(plan.recapRefresh).toEqual([addr]);
 	});
 
-	test('own stay submitMany plus foreign remounts (remount wins over soft)', () => {
+	test('own stay submitMany plus foreign still batches timeline in background', () => {
+		// Remount-wins outcome is owned by BoardSession same-tick remount test.
 		const addr = taskAddr();
 		const plan = planBoardRefresh(
 			[change('stay', addr, true), { origin: 'foreign', revision: 2 }],
 			viewable
 		);
-		expect(plan.formMode).toBe('remount');
-		expect(plan.ownKeys).toEqual([]);
+		expect(plan.timeline).toBe(true);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(true);
+		expect(plan.recapRefresh).toEqual([addr]);
 	});
 });
