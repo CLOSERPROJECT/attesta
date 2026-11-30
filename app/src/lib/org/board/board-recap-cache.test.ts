@@ -171,15 +171,14 @@ describe('BoardRecapCache', () => {
 		const oldTable = recap('a', 1);
 		cache.putReady(a, oldTable);
 
-		cache.revalidateAll();
+		const wave = cache.revalidateAll();
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table).toBe(oldTable);
 
 		const nextTable = recap('a', 2);
 		resolveFetch(nextTable);
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.table).toEqual(nextTable);
-		});
+		await wave;
+		expect(cache.get(taskAddressKey(a))?.table).toEqual(nextTable);
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		cache.dispose();
 	});
@@ -196,11 +195,8 @@ describe('BoardRecapCache', () => {
 		const oldTable = recap('a', 1);
 		cache.putReady(a, oldTable);
 
-		cache.revalidateAll();
-		await vi.waitFor(() => {
-			expect(fetch).toHaveBeenCalled();
-		});
-		await Promise.resolve();
+		await cache.revalidateAll();
+		expect(fetch).toHaveBeenCalled();
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table).toBe(oldTable);
 		cache.dispose();
@@ -222,12 +218,54 @@ describe('BoardRecapCache', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		fetch.mockImplementation(async () => recap('a', 2));
-		cache.revalidateAll();
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
-		});
+		await cache.revalidateAll();
+		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table.rows[0]?.cells.a).toBe(2);
 		expect(fetch).toHaveBeenCalledTimes(2);
+		cache.dispose();
+	});
+
+	test('revalidateAll error restarts respect concurrency', async () => {
+		let n = 0;
+		let inflight = 0;
+		let maxInflight = 0;
+		const fetch = vi.fn(async (req: { taskId: string }): Promise<TaskRecapTable> => {
+			n += 1;
+			if (n <= 6) {
+				throw new TaskRecapError('bad request', 400);
+			}
+			inflight += 1;
+			maxInflight = Math.max(maxInflight, inflight);
+			await new Promise((r) => setTimeout(r, 20));
+			inflight -= 1;
+			return recap(req.taskId, 2);
+		});
+		const cache = createBoardRecapCache({
+			taskRecap: { fetch } satisfies TaskRecapPort,
+			concurrency: 2
+		});
+		cache.beginScope('s');
+		const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+		cache.enqueue(ids.map(addr));
+		await vi.waitFor(() => {
+			for (const id of ids) {
+				expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('error');
+			}
+		});
+		expect(fetch).toHaveBeenCalledTimes(6);
+
+		const wave = cache.revalidateAll();
+		expect(fetch).toHaveBeenCalledTimes(8);
+		for (const id of ids) {
+			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('loading');
+		}
+
+		await wave;
+		expect(maxInflight).toBeLessThanOrEqual(2);
+		expect(fetch).toHaveBeenCalledTimes(12);
+		for (const id of ids) {
+			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('ready');
+		}
 		cache.dispose();
 	});
 });

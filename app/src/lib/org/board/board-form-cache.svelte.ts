@@ -2,6 +2,7 @@ import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { createHttpTaskFormPort } from '../http-task-form-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
 import type { TaskFormPort } from '../task-form-port.js';
+import { FetchWaiters, joinFetches } from './fetch-waiters.js';
 
 export type BoardFormEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -53,6 +54,7 @@ export class BoardFormCache {
 	/** Keys that should advance draftGeneration when their next fetch becomes ready. */
 	#bumpDraftOnReady = new Set<string>();
 	#pendingBundles = new Map<string, TaskFormBundle>();
+	#waiters = new FetchWaiters();
 
 	constructor(options: BoardFormCacheOptions = {}) {
 		this.taskFormPort = options.taskForm ?? createHttpTaskFormPort();
@@ -116,6 +118,7 @@ export class BoardFormCache {
 		this.#queued.delete(key);
 		this.#pendingBundles.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#waiters.settle(key);
 		const priorGen = this.entries[key]?.draftGeneration ?? 0;
 		const entry: BoardFormEntry = {
 			key,
@@ -157,34 +160,40 @@ export class BoardFormCache {
 	 * scope may hold stale bindings.domain. Drop ready/error/loading entries to
 	 * loading (skeleton, not stale paint), refetch via TaskFormPort, and advance
 	 * draftGeneration when each becomes ready so Form remounts on a cleared draft
-	 * + fresh chrome bindings.
+	 * + fresh chrome bindings. Resolves when every fetch in the wave settles
+	 * (including abort / gen-discard).
 	 */
-	refreshAllAfterDomainCommit(): void {
+	refreshAllAfterDomainCommit(): Promise<void> {
 		const targets = Object.values(this.entries).filter(
 			(e) => e.status === 'ready' || e.status === 'error' || e.status === 'loading'
 		);
+		const pending: Promise<void>[] = [];
 		for (const entry of targets) {
 			this.#bumpDraftOnReady.add(entry.key);
-			this.#restartFetch(entry.address);
+			pending.push(this.#restartFetch(entry.address));
 		}
+		return joinFetches(pending);
 	}
 
 	/**
 	 * Background refetch of ready bundles; nothing drops to a skeleton. When a fetch
 	 * lands, hold(entry) decides: held → keep the mounted bundle, stash the new one,
-	 * mark stale; otherwise swap the bundle in and call onSwap.
+	 * mark stale; otherwise swap the bundle in and call onSwap. Resolves when every
+	 * fetch in the wave settles (including abort / gen-discard).
 	 */
 	revalidateAll(opts: {
 		hold: (entry: BoardFormEntry) => boolean;
 		onSwap?: (addr: TaskAddress) => void;
-	}): void {
+	}): Promise<void> {
+		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				void this.#revalidateOne(entry.address, entry.key, opts);
+				pending.push(this.#revalidateOne(entry.address, entry.key, opts));
 			} else if (entry.status === 'error' || entry.status === 'loading') {
-				this.#restartFetch(entry.address);
+				pending.push(this.#restartFetch(entry.address));
 			}
 		}
+		return joinFetches(pending);
 	}
 
 	/** Operator accepted the stale notice: swap the stashed bundle or refetch. */
@@ -207,7 +216,7 @@ export class BoardFormCache {
 			return;
 		}
 		this.#bumpDraftOnReady.add(key);
-		this.#restartFetch(current.address);
+		void this.#restartFetch(current.address);
 	}
 
 	invalidate(key: string): void {
@@ -217,6 +226,7 @@ export class BoardFormCache {
 		this.#bumpDraftOnReady.delete(key);
 		this.#pendingBundles.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#waiters.settle(key);
 		const next = { ...this.entries };
 		delete next[key];
 		this.entries = next;
@@ -239,14 +249,18 @@ export class BoardFormCache {
 		}
 		this.#controllers.clear();
 		this.#inflight = 0;
+		this.#waiters.settleAll();
 	}
 
 	#setEntry(entry: BoardFormEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
 	}
 
-	/** Abort in-flight work for addr and start a fresh fetch (skeleton immediately). */
-	#restartFetch(addr: TaskAddress): void {
+	/**
+	 * Skeleton remount via the preload queue so Domain-change waves stay joinable
+	 * without exceeding concurrency.
+	 */
+	#restartFetch(addr: TaskAddress): Promise<void> {
 		const key = taskAddressKey(addr);
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
@@ -263,12 +277,11 @@ export class BoardFormCache {
 			error: null,
 			draftGeneration
 		});
-		if (this.#inflight < this.concurrency) {
-			void this.#fetchOne(addr, key);
-			return;
-		}
 		this.#queued.add(key);
 		this.#queue.push(addr);
+		const done = this.#waiters.wait(key);
+		this.#pump();
+		return done;
 	}
 
 	#pump(): void {
@@ -333,6 +346,7 @@ export class BoardFormCache {
 
 	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
 		const gen = this.#gen;
+		const waiters = this.#waiters.take(key);
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		this.#inflight += 1;
@@ -386,6 +400,7 @@ export class BoardFormCache {
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
 			this.#inflight = Math.max(0, this.#inflight - 1);
+			for (const resolve of waiters) resolve();
 			if (gen === this.#gen) this.#pump();
 		}
 	}

@@ -6,6 +6,7 @@ import {
 	type TaskRecapPort,
 	type TaskRecapTable
 } from '../task-recap-port.js';
+import { FetchWaiters, joinFetches } from './fetch-waiters.js';
 
 export type BoardRecapEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -44,6 +45,7 @@ export class BoardRecapCache {
 	#controllers = new Map<string, AbortController>();
 	/** Survives beginScope once (Play→instance soft-nav). */
 	#carryReady: BoardRecapEntry[] = [];
+	#waiters = new FetchWaiters();
 
 	constructor(options: BoardRecapCacheOptions = {}) {
 		this.taskRecapPort = options.taskRecap ?? createHttpTaskRecapPort();
@@ -103,6 +105,7 @@ export class BoardRecapCache {
 		this.#controllers.delete(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#waiters.settle(key);
 		const entry: BoardRecapEntry = {
 			key,
 			address: addr,
@@ -117,18 +120,19 @@ export class BoardRecapCache {
 
 	/**
 	 * Background refetch of ready tables; old rows stay visible until the new
-	 * table lands. Error entries are dropped and re-enqueued.
+	 * table lands. Error entries restart through the preload queue. Resolves when
+	 * every fetch started in this wave settles (including abort / gen-discard).
 	 */
-	revalidateAll(): void {
+	revalidateAll(): Promise<void> {
+		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				void this.#revalidateOne(entry.address, entry.key);
+				pending.push(this.#revalidateOne(entry.address, entry.key));
 			} else if (entry.status === 'error') {
-				const addr = entry.address;
-				this.invalidate(entry.key);
-				this.enqueue([addr]);
+				pending.push(this.#restartFetch(entry.address));
 			}
 		}
+		return joinFetches(pending);
 	}
 
 	invalidate(key: string): void {
@@ -136,6 +140,7 @@ export class BoardRecapCache {
 		this.#controllers.delete(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#waiters.settle(key);
 		const next = { ...this.entries };
 		delete next[key];
 		this.entries = next;
@@ -156,10 +161,36 @@ export class BoardRecapCache {
 		}
 		this.#controllers.clear();
 		this.#inflight = 0;
+		this.#waiters.settleAll();
 	}
 
 	#setEntry(entry: BoardRecapEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
+	}
+
+	/**
+	 * Skeleton restart via the preload queue so revalidate waves stay joinable
+	 * without exceeding concurrency.
+	 */
+	#restartFetch(addr: TaskAddress): Promise<void> {
+		const key = taskAddressKey(addr);
+		this.#controllers.get(key)?.abort();
+		this.#controllers.delete(key);
+		this.#queued.delete(key);
+		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
+		this.#setEntry({
+			key,
+			address: addr,
+			status: 'loading',
+			table: EMPTY_TASK_RECAP_TABLE,
+			error: null
+		});
+		this.#queued.add(key);
+		this.#queue.push(addr);
+		const done = this.#waiters.wait(key);
+		this.#pump();
+		return done;
 	}
 
 	#pump(): void {
@@ -208,6 +239,7 @@ export class BoardRecapCache {
 
 	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
 		const gen = this.#gen;
+		const waiters = this.#waiters.take(key);
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		this.#inflight += 1;
@@ -258,6 +290,7 @@ export class BoardRecapCache {
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
 			this.#inflight = Math.max(0, this.#inflight - 1);
+			for (const resolve of waiters) resolve();
 			if (gen === this.#gen) this.#pump();
 		}
 	}

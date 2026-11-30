@@ -23,9 +23,11 @@ type LoadResult struct {
 	Roles []string `json:"roles"`
 	// RoleBadges are RoleDefs meta for Roles (SPA topbar chips; same as timeline pills).
 	RoleBadges []TimelineRoleBadgeDTO `json:"roleBadges,omitempty"`
-	Domain     Domain                 `json:"-"`
-	Config     OrgConfig              `json:"-"`
-	Worklist   Worklist               `json:"worklist"`
+	// Revision is the Domain revision this Load reflects (lower bound).
+	Revision int64     `json:"revision"`
+	Domain   Domain    `json:"-"`
+	Config   OrgConfig `json:"-"`
+	Worklist Worklist  `json:"worklist"`
 	// Empty on home Load (ADR-0006). Kept on the wire as [] for stable JSON shape.
 	TaskFormBundles []*TaskFormBundle `json:"taskFormBundles"`
 }
@@ -68,12 +70,9 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 		return LoadResult{}, err
 	}
 
-	domain, err := l.Domains.Get(ctx, scope)
+	domain, revision, err := domainSnapshot(ctx, l.Domains, scope)
 	if err != nil {
-		if !errors.Is(err, ErrNotFound) {
-			return LoadResult{}, err
-		}
-		domain = EmptyDomain()
+		return LoadResult{}, err
 	}
 
 	var wl Worklist
@@ -95,11 +94,30 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 		DisplayName:         displayName,
 		Roles:               roles,
 		RoleBadges:          roleBadgesForSlugs(cfg, roles),
+		Revision:            revision,
 		Domain:              domain,
 		Config:              cfg,
 		Worklist:            wl,
 		TaskFormBundles:     []*TaskFormBundle{},
 	}, nil
+}
+
+// domainSnapshot reads the revision before the Domain, so the reported revision
+// is never newer than the data returned. A stale report costs the client one extra
+// refresh; the opposite order could hide a write.
+func domainSnapshot(ctx context.Context, domains DomainStore, scope Scope) (Domain, int64, error) {
+	revision, err := domains.Revision(ctx, scope)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return Domain{}, 0, err
+	}
+	domain, err := domains.Get(ctx, scope)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			return Domain{}, 0, err
+		}
+		domain = EmptyDomain()
+	}
+	return domain, revision, nil
 }
 
 // LoadTaskBundle returns one Task form bundle for jobId+taskId+jobInstanceId

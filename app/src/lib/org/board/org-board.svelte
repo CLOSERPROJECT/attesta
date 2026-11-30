@@ -7,6 +7,7 @@
 	import type { CommitOutcome } from '../commit-port.js';
 	import { applyCommitFollowThrough, decideCommitFollowThrough } from '../commit-follow-through.js';
 	import { orgSession } from '../org-app.svelte.js';
+	import { createSseDomainEventsPort } from '../sse-domain-events-port.js';
 	import { fetchStreamTitle } from '../stream-meta.js';
 	import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { createHttpTimelinePort } from '../timeline/http-timeline-port.js';
@@ -22,7 +23,6 @@
 	import { Label } from '#lib/shadcn/ui/label/index.js';
 	import { cn } from '#lib/shadcn/utils.js';
 	import { setBoardEmbed, type BoardEmbedApi } from './board-context.js';
-	import type { OwnDomainChange } from './board-refresh-plan.js';
 	import { createBoardSession, type BoardScope } from './board-session.svelte.js';
 	import { draftAddressForTask } from '../drafts.js';
 	import {
@@ -81,6 +81,8 @@
 		// One-shot init; `$effect` below keeps scope in sync with route props.
 		scope: untrack(() => scope),
 		timeline: timelinePort,
+		events: createSseDomainEventsPort(),
+		commits: orgSession,
 		model,
 		formCache: boardFormCache,
 		recapCache: boardRecapCache,
@@ -207,21 +209,6 @@
 		confirmRecapByKey = next;
 	}
 
-	function commitChanged(
-		addr: TaskAddress,
-		outcome: CommitOutcome,
-		follow: OwnDomainChange['follow'],
-		submitMany = false
-	) {
-		void session.domainChanged({
-			origin: 'own',
-			revision: outcome.revision ?? null,
-			addr,
-			follow,
-			submitMany
-		});
-	}
-
 	function pinAfterCommit(addr: TaskAddress, outcome: CommitOutcome) {
 		model.pinJustCompleted(addr, outcome.submissionId);
 	}
@@ -229,12 +216,20 @@
 	function onCommitted(addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) {
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
+		const revision = outcome.revision ?? null;
+		function notifyOwnMoved(
+			movedAddr: TaskAddress,
+			follow: 'stay' | 'leaving' | 'advance',
+			submitMany?: boolean
+		) {
+			void session.ownCommitMoved({ addr: movedAddr, follow, submitMany, revision });
+		}
 		if (decision.kind === 'stay') {
 			const aftermath = stayAftermath(Boolean(opts?.submitMany));
 			if (aftermath.clearUnderFormLinks) {
 				orgSession.clearLinksStay();
 			}
-			commitChanged(addr, outcome, 'stay', Boolean(opts?.submitMany));
+			notifyOwnMoved(addr, 'stay', Boolean(opts?.submitMany));
 			markConfirmRecap(addr);
 			return;
 		}
@@ -248,7 +243,7 @@
 				boardFormCache.putReady(nextAddr, outcome.nextTaskFormBundle);
 			}
 			if (session.scope.kind === 'boot' && target.instance) {
-				commitChanged(addr, outcome, 'leaving');
+				notifyOwnMoved(addr, 'leaving');
 				void session.adoptInstance(target.instance, {
 					focus: boardTaskFromAddress(nextAddr),
 					bundleAddr: nextAddr,
@@ -261,10 +256,10 @@
 				navigate: (t) => {
 					if (t.kind === 'task') {
 						setFocus(normalizeTaskAddress(t));
-						commitChanged(addr, outcome, 'advance');
+						notifyOwnMoved(addr, 'advance');
 						return;
 					}
-					commitChanged(addr, outcome, 'leaving');
+					notifyOwnMoved(addr, 'leaving');
 					navigateOrgTarget(t);
 				}
 			});
@@ -273,18 +268,18 @@
 
 		if (target.kind === 'home') {
 			if (session.scope.kind === 'boot') {
-				commitChanged(addr, outcome, 'leaving');
+				notifyOwnMoved(addr, 'leaving');
 				void session.adoptInstance(target.instance, { focus: null });
 				orgSession.clearLinksStay();
 				return;
 			}
 			clearFocus();
 			orgSession.clearLinksStay();
-			commitChanged(addr, outcome, 'advance');
+			notifyOwnMoved(addr, 'advance');
 			return;
 		}
 
-		commitChanged(addr, outcome, 'leaving');
+		notifyOwnMoved(addr, 'leaving');
 		applyCommitFollowThrough(decision, {
 			clearLinksStay: () => orgSession.clearLinksStay(),
 			navigate: navigateOrgTarget
@@ -328,6 +323,12 @@
 	$effect(() => {
 		session.setScope(scope);
 		void session.load();
+	});
+
+	// One events subscription per stream; instance changes keep it (Domain is per stream).
+	$effect(() => {
+		void stream;
+		return untrack(() => session.connect());
 	});
 
 	// URL → selection (opens body only when focus changes — see setFocusFromUrl).
