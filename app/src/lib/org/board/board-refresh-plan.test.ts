@@ -135,7 +135,7 @@ describe('planBoardRefresh', () => {
 	});
 
 	test('foreign on instance scope schedules timeline and background recap refresh', () => {
-		// Soft-revalidate / stale hold outcomes are owned by BoardSession tests.
+		// Soft-revalidate outcomes are owned by BoardSession tests.
 		const plan = planBoardRefresh([{ origin: 'foreign', revision: 2 }], viewable);
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
@@ -154,7 +154,7 @@ describe('planBoardRefresh', () => {
 	});
 
 	test('own stay plus foreign still batches timeline, recap, and background', () => {
-		// Hold-exempt / not-stale outcomes are owned by BoardSession same-tick tests.
+		// Soft-swap / not-stale outcomes are owned by BoardSession same-tick tests.
 		const addr = taskAddr();
 		const plan = planBoardRefresh(
 			[change('stay', addr), { origin: 'foreign', revision: 2 }],

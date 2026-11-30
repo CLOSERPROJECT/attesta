@@ -35,7 +35,7 @@ export type BoardRefreshPlan = {
 	worklistOnly: boolean;
 	/** Internal plan field for BoardSession (not a GUI contract): remount vs soft-revalidate vs none. */
 	formMode: FormRefreshMode;
-	/** Own Commit keys in this batch; hold-exempt under soft revalidate. */
+	/** Own Commit keys in this batch (collected for the plan; BoardSession soft-swaps all on revalidate). */
 	ownKeys: string[];
 	/** Recaps that must refresh after this Commit (soft if ready; hard if missing/error). */
 	recapRefresh: TaskAddress[];
