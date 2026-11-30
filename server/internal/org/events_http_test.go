@@ -181,16 +181,113 @@ func TestHandleEventsRejectsNonGET(t *testing.T) {
 }
 
 func TestHandleEventsRequiresConfiguration(t *testing.T) {
+	tests := []struct {
+		name string
+		mut  func(*API)
+	}{
+		{name: "nil Changes", mut: func(api *API) { api.Changes = nil }},
+		{name: "nil Gate", mut: func(api *API) { api.Gate = nil }},
+		{name: "nil DomainLoader", mut: func(api *API) { api.DomainLoader = nil }},
+		{name: "nil Domains", mut: func(api *API) {
+			api.DomainLoader = &DomainLoader{Configs: api.DomainLoader.Configs}
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			api, _, _ := newEventsTestAPI(t)
+			tc.mut(api)
+			rec := httptest.NewRecorder()
+			api.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/events?stream=pv-recovery", nil))
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want 500", rec.Code)
+			}
+			if !strings.Contains(rec.Body.String(), "org events not configured") {
+				t.Fatalf("body = %q", rec.Body.String())
+			}
+		})
+	}
+}
+
+type nonFlusherEventsWriter struct {
+	header http.Header
+	body   strings.Builder
+	code   int
+}
+
+func (w *nonFlusherEventsWriter) Header() http.Header {
+	if w.header == nil {
+		w.header = make(http.Header)
+	}
+	return w.header
+}
+
+func (w *nonFlusherEventsWriter) Write(p []byte) (int, error) {
+	if w.code == 0 {
+		w.code = http.StatusOK
+	}
+	return w.body.Write(p)
+}
+
+func (w *nonFlusherEventsWriter) WriteHeader(code int) { w.code = code }
+
+func TestHandleEventsStreamingUnsupported(t *testing.T) {
 	api, _, _ := newEventsTestAPI(t)
-	api.Changes = nil
-	rec := httptest.NewRecorder()
-	api.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/events?stream=pv-recovery", nil))
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want 500", rec.Code)
+	rec := &nonFlusherEventsWriter{}
+	api.handleEvents(rec, httptest.NewRequest(http.MethodGet, "/api/org/events?stream=pv-recovery", nil))
+	if rec.code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.code)
 	}
-	if !strings.Contains(rec.Body.String(), "org events not configured") {
-		t.Fatalf("body = %q", rec.Body.String())
+	if !strings.Contains(rec.body.String(), "streaming unsupported") {
+		t.Fatalf("body = %q", rec.body.String())
 	}
+}
+
+type notFoundRevisionStore struct{ DomainStore }
+
+func (notFoundRevisionStore) Revision(context.Context, Scope) (int64, error) {
+	return 0, ErrNotFound
+}
+
+func TestHandleEventsRevisionNotFoundUsesZero(t *testing.T) {
+	api, _, _ := newEventsTestAPI(t)
+	api.DomainLoader = &DomainLoader{
+		Domains: notFoundRevisionStore{api.DomainLoader.Domains},
+		Configs: api.DomainLoader.Configs,
+	}
+	body, _, cancel := openDomainEvents(t, api, "?stream=pv-recovery")
+	defer cancel()
+	_ = readEventBlock(t, body) // retry
+	if got := readEventBlock(t, body); got != "event: domain-revision\ndata: {\"revision\":0}\n\n" {
+		t.Fatalf("first event = %q", got)
+	}
+}
+
+type closingChangeFeed struct{}
+
+func (closingChangeFeed) Subscribe(Scope) (<-chan int64, func()) {
+	ch := make(chan int64)
+	close(ch)
+	return ch, func() {}
+}
+
+func TestHandleEventsStopsWhenFeedCloses(t *testing.T) {
+	api, _, _ := newEventsTestAPI(t)
+	api.Changes = closingChangeFeed{}
+	body, resp, cancel := openDomainEvents(t, api, "?stream=pv-recovery")
+	defer cancel()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d", resp.StatusCode)
+	}
+	_ = readEventBlock(t, body) // retry
+	_ = readEventBlock(t, body) // revision 0
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := body.Peek(1); err != nil {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("expected events handler to return after feed close")
 }
 
 func TestHandleEventsGateFailurePassesThrough(t *testing.T) {

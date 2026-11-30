@@ -56,3 +56,8 @@ func TestSSEHubBroadcastDoesNotBlockOnFullBuffer(t *testing.T) {
 		t.Fatal("expected broadcast to drop overflow message without blocking")
 	}
 }
+
+func TestBroadcastWorkflowLiveNilSSEIsNoop(t *testing.T) {
+	server := &Server{}
+	server.broadcastWorkflowLive("workflow", testRuntimeConfig())
+}

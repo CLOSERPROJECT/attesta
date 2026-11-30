@@ -1,9 +1,12 @@
 package org
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -199,3 +202,256 @@ func TestHandlePassportsNilStoreReturnsEmpty(t *testing.T) {
 		t.Fatalf("got = %#v", got.Passports)
 	}
 }
+
+func TestHandlePassportsValidationAndErrors(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckA := commitTruckArrive(t, c)
+
+	t.Run("method not allowed", func(t *testing.T) {
+		h := &API{DomainLoader: loader, Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status = %d, want 405", rec.Code)
+		}
+	})
+
+	t.Run("not configured", func(t *testing.T) {
+		for _, mut := range []func(*API){
+			func(h *API) { h.Gate = nil },
+			func(h *API) { h.DomainLoader = nil },
+		} {
+			h := &API{
+				DomainLoader: loader,
+				Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+					return adminOp(), true
+				},
+			}
+			mut(h)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+			if rec.Code != http.StatusInternalServerError {
+				t.Fatalf("status = %d, want 500", rec.Code)
+			}
+		}
+	})
+
+	t.Run("empty org", func(t *testing.T) {
+		h := &API{
+			DomainLoader: loader,
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				op := adminOp()
+				op.Org = ""
+				return op, true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want 403", rec.Code)
+		}
+	})
+
+	t.Run("missing stream", func(t *testing.T) {
+		h := &API{
+			DomainLoader: loader,
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?instance="+truckA, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", rec.Code)
+		}
+	})
+
+	t.Run("blank instance", func(t *testing.T) {
+		h := &API{
+			DomainLoader: loader,
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance=%20", nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400", rec.Code)
+		}
+	})
+
+	t.Run("domain load failure", func(t *testing.T) {
+		h := &API{
+			DomainLoader: &DomainLoader{
+				Domains: getErrDomainStore{err: errors.New("boom")},
+				Configs: loader.Configs,
+			},
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d body=%s, want 500", rec.Code, rec.Body.String())
+		}
+		if !strings.Contains(rec.Body.String(), "failed to resolve instance") {
+			t.Fatalf("body = %q", rec.Body.String())
+		}
+	})
+
+	t.Run("head ok", func(t *testing.T) {
+		h := &API{
+			DomainLoader: loader,
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodHead, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rec.Code)
+		}
+		if rec.Body.Len() != 0 {
+			t.Fatalf("HEAD body = %q", rec.Body.String())
+		}
+	})
+
+	t.Run("gate denied", func(t *testing.T) {
+		h := &API{
+			DomainLoader: loader,
+			Gate: func(w http.ResponseWriter, _ *http.Request) (OperatorIdentity, bool) {
+				http.Error(w, "unauthorized", http.StatusUnauthorized)
+				return OperatorIdentity{}, false
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want 401", rec.Code)
+		}
+	})
+
+	t.Run("unknown stream", func(t *testing.T) {
+		h := &API{
+			DomainLoader: loader,
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=missing&instance="+truckA, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want 404", rec.Code)
+		}
+	})
+
+	t.Run("domain get fails after ensure", func(t *testing.T) {
+		h := &API{
+			DomainLoader: &DomainLoader{
+				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 2, err: errors.New("boom")},
+				Configs: loader.Configs,
+			},
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "failed to load passports") {
+			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("domain missing after ensure", func(t *testing.T) {
+		h := &API{
+			DomainLoader: &DomainLoader{
+				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 2, err: ErrNotFound},
+				Configs: loader.Configs,
+			},
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body=%s, want 200 with empty domain", rec.Code, rec.Body.String())
+		}
+	})
+
+	t.Run("collect passports failure", func(t *testing.T) {
+		c.DPPs = NewMemoryDPPStore()
+		loadA, _ := seedFullyProcessedLoad(t, c)
+		domain, err := c.Domains.Get(t.Context(), FeragameScope())
+		if err != nil {
+			t.Fatal(err)
+		}
+		truck, _ := domain.Kind("lot")[loadA]["truckId"].(string)
+		if truck == "" {
+			t.Fatal("expected truckId")
+		}
+		if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
+			TaskPath:         "lot_processing/lock",
+			JobInstanceID:    loadA,
+			Value:            map[string]any{"ack": true},
+			StreamInstanceID: truck,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h := &API{
+			DomainLoader: loader,
+			DPPs:         getErrDPPStore{err: errors.New("dpp boom")},
+			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+				return adminOp(), true
+			},
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truck, nil))
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "failed to load passports") {
+			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+		}
+	})
+}
+
+type getErrDomainStore struct {
+	DomainStore
+	err error
+}
+
+func (s getErrDomainStore) Get(context.Context, Scope) (Domain, error) {
+	return EmptyDomain(), s.err
+}
+
+type nthGetDomainStore struct {
+	DomainStore
+	n      int
+	failAt int
+	err    error
+}
+
+func (s *nthGetDomainStore) Get(ctx context.Context, scope Scope) (Domain, error) {
+	s.n++
+	if s.n == s.failAt {
+		return EmptyDomain(), s.err
+	}
+	return s.DomainStore.Get(ctx, scope)
+}
+
+type getErrDPPStore struct {
+	err error
+}
+
+func (s getErrDPPStore) Get(context.Context, Scope, string) (DPPRecord, error) {
+	return DPPRecord{}, s.err
+}
+
+func (getErrDPPStore) GetByIdentity(context.Context, string, string, string) (DPPRecord, error) {
+	return DPPRecord{}, ErrNotFound
+}
+
+func (getErrDPPStore) Create(context.Context, DPPRecord) error { return nil }
+
+func (getErrDPPStore) DeleteByOrg(context.Context, string) error { return nil }
