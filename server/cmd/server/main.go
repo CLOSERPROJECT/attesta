@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -7270,12 +7271,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown role", http.StatusBadRequest)
 		return
 	}
-	flusher, ok := w.(http.Flusher)
+	flusher, ok := sse.PrepareResponse(w)
 	if !ok {
-		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
@@ -7296,8 +7295,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			if role != "" {
 				eventName = "role-updated"
 			}
-			fmt.Fprintf(w, "event: %s\n", eventName)
-			fmt.Fprintf(w, "data: %s\n\n", msg)
+			sse.WriteEvent(w, eventName, msg)
 			flusher.Flush()
 		}
 	}

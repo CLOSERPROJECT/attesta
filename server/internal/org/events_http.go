@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
 )
 
 const defaultEventsHeartbeat = 25 * time.Second
@@ -40,9 +42,8 @@ func (h *API) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	flusher, ok := w.(http.Flusher)
+	flusher, ok := sse.RequireFlusher(w)
 	if !ok {
-		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
 		return
 	}
 
@@ -60,7 +61,7 @@ func (h *API) handleEvents(w http.ResponseWriter, r *http.Request) {
 		current = 0
 	}
 
-	w.Header().Set("Content-Type", "text/event-stream")
+	sse.SetContentType(w)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	_, _ = io.WriteString(w, "retry: 5000\n\n")
@@ -84,12 +85,12 @@ func (h *API) handleEvents(w http.ResponseWriter, r *http.Request) {
 			writeDomainRevisionEvent(w, revision)
 			flusher.Flush()
 		case <-ticker.C:
-			_, _ = io.WriteString(w, ": keepalive\n\n")
+			sse.WriteComment(w, "keepalive")
 			flusher.Flush()
 		}
 	}
 }
 
 func writeDomainRevisionEvent(w io.Writer, revision int64) {
-	_, _ = fmt.Fprintf(w, "event: domain-revision\ndata: {\"revision\":%d}\n\n", revision)
+	sse.WriteEvent(w, "domain-revision", fmt.Sprintf(`{"revision":%d}`, revision))
 }
