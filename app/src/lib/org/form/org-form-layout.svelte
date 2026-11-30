@@ -89,15 +89,11 @@
 		{@render children()}
 	</FieldLegend>
 {:else if type === 'object-properties'}
-	<div
-		{...attributes}
-		class={[
-			'org-object-properties group/field-group @container/field-group',
-			attributes.class
-		]}
-		data-slot="field-group"
-	>
-		{@render children()}
+	<!-- Safari zeros auto-fit tracks when @container shares the grid node (WebKit 256047 / 282326). -->
+	<div class="group/field-group @container/field-group w-full" data-slot="field-group">
+		<div {...attributes} class={['org-object-properties', attributes.class]}>
+			{@render children()}
+		</div>
 	</div>
 {:else if type === 'array-items' || type === 'multi-field' || type === 'multi-field-content'}
 	<FieldGroup {...attributes}>
