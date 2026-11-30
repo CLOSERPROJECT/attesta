@@ -24,13 +24,15 @@ const instance = base.instance;
 
 function lotSub(
 	lotId: string,
-	opts: { orgActionable?: boolean; status?: string } = {}
+	opts: { orgActionable?: boolean; forMyRole?: boolean; status?: string } = {}
 ): TimelineSubstep {
+	const orgActionable = opts.orgActionable ?? false;
 	return {
 		substepId: 'lot_processing.weigh',
 		title: 'Pesa',
-		status: opts.status ?? (opts.orgActionable ? 'available' : 'locked'),
-		orgActionable: opts.orgActionable ?? false,
+		status: opts.status ?? (orgActionable ? 'available' : 'locked'),
+		orgActionable,
+		forMyRole: opts.forMyRole ?? orgActionable,
 		href: `/app/${stream}/i/${instance}/lot_processing/${lotId}/weigh`
 	};
 }
@@ -49,13 +51,13 @@ function multiLotView(): TimelineView {
 						id: 'lot_processing.DA-1',
 						label: 'DA-1',
 						expanded: true,
-						substeps: [lotSub('DA-1', { orgActionable: true })]
+						substeps: [lotSub('DA-1', { orgActionable: true, forMyRole: true })]
 					},
 					{
 						id: 'lot_processing.CO-1',
 						label: 'CO-1',
 						expanded: true,
-						substeps: [lotSub('CO-1', { orgActionable: false })]
+						substeps: [lotSub('CO-1', { orgActionable: false, forMyRole: false })]
 					}
 				]
 			}
@@ -78,6 +80,7 @@ function soleActionableView(): TimelineView {
 						title: 'Register',
 						status: 'available',
 						orgActionable: true,
+						forMyRole: true,
 						href: `/app/${stream}/i/${instance}/intake/${instance}/register`
 					}
 				]
@@ -102,11 +105,10 @@ const addrDA = (): TaskAddress => ({
 });
 
 describe('BoardTimelineModel visibility', () => {
-	test('multi actionable + no selection → only actionable; locked sibling lot hidden', () => {
+	test('forMyRole filter: mine shown; other-role sibling hidden', () => {
 		const view = multiLotView();
-		// Add a second actionable so there is no sole auto-select
 		view.steps[0]!.rows![1]!.substeps = [
-			lotSub('CO-1', { orgActionable: true })
+			lotSub('CO-1', { orgActionable: true, forMyRole: true })
 		];
 
 		const projected = projectVisibleSteps(view, {
@@ -119,26 +121,80 @@ describe('BoardTimelineModel visibility', () => {
 		expect(projected[0]!.rows).toHaveLength(2);
 		expect(
 			projected[0]!.rows!.every((r) =>
-				r.substeps.every((s) => s.sub.orgActionable)
+				r.substeps.every((s) => s.sub.forMyRole)
 			)
 		).toBe(true);
 
-		const lockedSibling = multiLotView();
-		const lockedOnly = projectVisibleSteps(lockedSibling, {
+		const otherRoleSibling = multiLotView();
+		const mineOnly = projectVisibleSteps(otherRoleSibling, {
 			showAll: false,
 			focus: null,
 			stream,
 			instance
 		});
-		expect(lockedOnly[0]!.rows).toHaveLength(1);
-		expect(lockedOnly[0]!.rows![0]!.row.id).toBe('lot_processing.DA-1');
+		expect(mineOnly[0]!.rows).toHaveLength(1);
+		expect(mineOnly[0]!.rows![0]!.row.id).toBe('lot_processing.DA-1');
 	});
 
-	test('select DA weigh → that instance visible; CO sibling not', () => {
+	test('locked forMyRole true is shown; orgActionable alone is not', () => {
+		const lockedMine = lotSub('DA-1', {
+			orgActionable: false,
+			forMyRole: true,
+			status: 'locked'
+		});
+		expect(timelineSubstepShown(lockedMine, { showAll: false })).toBe(true);
+
+		const actionableNotMine = lotSub('CO-1', {
+			orgActionable: true,
+			forMyRole: false,
+			status: 'available'
+		});
+		expect(
+			timelineSubstepShown(actionableNotMine, { showAll: false })
+		).toBe(false);
+	});
+
+	test('forMyRole done (not doneByMe) is shown', () => {
+		const doneForRole = lotSub('DA-1', {
+			orgActionable: false,
+			forMyRole: true,
+			status: 'done'
+		});
+		expect(doneForRole.doneByMe).toBeUndefined();
+		expect(timelineSubstepShown(doneForRole, { showAll: false })).toBe(true);
+	});
+
+	test('multi-lot: both forMyRole appear even if only one orgActionable', () => {
 		const view = multiLotView();
-		// Make DA non-actionable so visibility depends on selection
+		view.steps[0]!.rows![1]!.substeps = [
+			lotSub('CO-1', {
+				orgActionable: false,
+				forMyRole: true,
+				status: 'locked'
+			})
+		];
+		const projected = projectVisibleSteps(view, {
+			showAll: false,
+			focus: null,
+			stream,
+			instance
+		});
+		expect(projected[0]!.rows).toHaveLength(2);
+		expect(projected[0]!.rows!.map((r) => r.row.id)).toEqual([
+			'lot_processing.DA-1',
+			'lot_processing.CO-1'
+		]);
+		expect(
+			projected[0]!.rows!.filter((r) =>
+				r.substeps.some((s) => s.sub.orgActionable)
+			)
+		).toHaveLength(1);
+	});
+
+	test('focus pins non-mine; CO sibling not', () => {
+		const view = multiLotView();
 		view.steps[0]!.rows![0]!.substeps = [
-			lotSub('DA-1', { orgActionable: false })
+			lotSub('DA-1', { orgActionable: false, forMyRole: false })
 		];
 
 		expect(
@@ -218,7 +274,7 @@ describe('BoardTimelineModel visibility', () => {
 	test('many actionables → applyLoadPolicy leaves selection empty', () => {
 		const view = multiLotView();
 		view.steps[0]!.rows![1]!.substeps = [
-			lotSub('CO-1', { orgActionable: true })
+			lotSub('CO-1', { orgActionable: true, forMyRole: true })
 		];
 		const syncUrl = vi.fn();
 		const model = new BoardTimelineModel({
@@ -305,6 +361,7 @@ describe('BoardTimelineModel visibility', () => {
 									title: 'Apri lotto',
 									status: 'available',
 									orgActionable: true,
+									forMyRole: true,
 									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L1`
 								}
 							]
@@ -319,6 +376,7 @@ describe('BoardTimelineModel visibility', () => {
 									title: 'Apri lotto',
 									status: 'available',
 									orgActionable: true,
+									forMyRole: true,
 									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L2`
 								}
 							]
@@ -344,10 +402,14 @@ describe('BoardTimelineModel just-completed pin', () => {
 	function doneOnlyView(): TimelineView {
 		const view = multiLotView();
 		view.steps[0]!.rows![0]!.substeps = [
-			lotSub('DA-1', { orgActionable: false, status: 'done' })
+			lotSub('DA-1', { orgActionable: false, forMyRole: false, status: 'done' })
 		];
 		view.steps[0]!.rows![1]!.substeps = [
-			lotSub('CO-1', { orgActionable: false, status: 'locked' })
+			lotSub('CO-1', {
+				orgActionable: false,
+				forMyRole: false,
+				status: 'locked'
+			})
 		];
 		return view;
 	}
@@ -364,9 +426,13 @@ describe('BoardTimelineModel just-completed pin', () => {
 		return { model, pin, syncUrl };
 	}
 
-	test('pin shows done under available-only; clear hides', () => {
+	test('pin shows done under role-filter; clear hides', () => {
 		const { model } = modelWithPin();
-		const done = lotSub('DA-1', { orgActionable: false, status: 'done' });
+		const done = lotSub('DA-1', {
+			orgActionable: false,
+			forMyRole: false,
+			status: 'done'
+		});
 
 		expect(
 			timelineSubstepShown(done, {
@@ -494,7 +560,7 @@ describe('done stream chrome policy', () => {
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
 	});
 
-	test('active view keeps actionable-only until toggle', () => {
+	test('active view keeps role-filter until Show all toggle', () => {
 		const model = new BoardTimelineModel({ syncUrl: vi.fn() });
 		model.setScope(stream, instance);
 		model.setView(multiLotView());

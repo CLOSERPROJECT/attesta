@@ -69,7 +69,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	}}
 
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
-	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "")
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil)
 	if len(steps) != 2 {
 		t.Fatalf("steps = %#v", steps)
 	}
@@ -82,7 +82,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if steps[0].Substeps[0].OrgActionable || !steps[0].Substeps[1].OrgActionable {
 		t.Fatalf("org actionable flags = done=%v available=%v", steps[0].Substeps[0].OrgActionable, steps[0].Substeps[1].OrgActionable)
 	}
-	stepsMine := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "ops@test")
+	stepsMine := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "ops@test", nil)
 	if !stepsMine[0].Substeps[0].DoneByMe {
 		t.Fatalf("arrive done by ops@test → DoneByMe, got %#v", stepsMine[0].Substeps[0])
 	}
@@ -250,7 +250,7 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 	}}
 
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
-	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "")
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil)
 	if len(steps) != 6 {
 		t.Fatalf("steps = %#v", steps)
 	}
@@ -441,5 +441,60 @@ func TestBuildOrgTimelineRoleBadgesFromRoleDefs(t *testing.T) {
 	}
 	if badges[1].ID != "logistic" || badges[1].Palette != "cyan" {
 		t.Fatalf("logistic badge = %#v", badges[1])
+	}
+}
+
+func TestBuildOrgTimelineStepsForMyRole(t *testing.T) {
+	cfg := OrgConfig{
+		Jobs: OrderedObject{
+			Keys: []string{"intake"},
+			Values: map[string]any{
+				"intake": Job{
+					Title: "Ingresso",
+					Tasks: []TaskConfig{
+						{"id": "mineLocked", "title": "Mine locked", "roles": []any{"ops"}},
+						{"id": "otherPending", "title": "Other pending", "roles": []any{"office"}},
+						{"id": "mineDone", "title": "Mine done", "roles": []any{"ops"}},
+						{"id": "mineAvailable", "title": "Mine available", "roles": []any{"ops"}},
+					},
+				},
+			},
+		},
+	}
+	domain := EmptyDomain()
+	domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1"}}
+	domain.Submissions = []Submission{
+		{JobID: "intake", TaskID: "mineDone", JobInstanceID: "T1", Timestamp: "2026-11-19T10:00:00Z", UserID: "someone-else"},
+	}
+	timeline := StreamTimeline{Steps: []StreamTimelineStep{{
+		JobID: "intake", Title: "Ingresso",
+		Tasks: []StreamTimelineTask{
+			{ID: "mineLocked", Title: "Mine locked", State: StreamSubstepLocked},
+			{ID: "otherPending", Title: "Other pending", State: StreamSubstepPending},
+			{ID: "mineDone", Title: "Mine done", State: StreamSubstepDone},
+			{ID: "mineAvailable", Title: "Mine available", State: StreamSubstepAvailable},
+		},
+	}}}
+	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "ops@test", []string{"ops"})
+	if len(steps) != 1 || len(steps[0].Substeps) != 4 {
+		t.Fatalf("steps = %#v", steps)
+	}
+	locked, other, done, available := steps[0].Substeps[0], steps[0].Substeps[1], steps[0].Substeps[2], steps[0].Substeps[3]
+
+	if !locked.ForMyRole {
+		t.Fatalf("my-role locked → forMyRole true, got %#v", locked)
+	}
+	if other.ForMyRole {
+		t.Fatalf("other-role pending → forMyRole false, got %#v", other)
+	}
+	if !done.ForMyRole {
+		t.Fatalf("my-role done → forMyRole true, got %#v", done)
+	}
+	if done.DoneByMe {
+		t.Fatalf("done by someone-else → DoneByMe false, got %#v", done)
+	}
+	if !available.OrgActionable || !available.ForMyRole {
+		t.Fatalf("actionable → orgActionable+forMyRole true, got %#v", available)
 	}
 }

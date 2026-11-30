@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { searchParams } from 'sv-router';
 
 	import * as m from '#lib/paraglide/messages.js';
@@ -10,12 +10,10 @@
 	import { fetchStreamTitle } from '../stream-meta.js';
 	import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { createHttpTimelinePort } from '../timeline/http-timeline-port.js';
-	import TimelineStep from '../timeline/timeline-step.svelte';
 	import { navigateOrgTarget, orgMyStreamDashboardPath } from '../../router/navigate-target.js';
 	import { navigate } from '../../router/index.js';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-	import ChevronsDownUpIcon from '@lucide/svelte/icons/chevrons-down-up';
 	import { Button, buttonVariants } from '#lib/shadcn/ui/button/index.js';
 	import { Checkbox } from '#lib/shadcn/ui/checkbox/index.js';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
@@ -32,7 +30,14 @@
 	} from './board-timeline-model.svelte.js';
 	import { boardFormCache, type BoardFormEntry } from './board-form-cache.svelte.js';
 	import { boardRecapCache } from './board-recap-cache.svelte.js';
-	import { BoardNestCollapse, setBoardNestCollapse } from './board-nest-collapse.svelte.js';
+	import {
+		BoardNavStack,
+		deepLinkGateClearsStack,
+		setBoardNavStack,
+		type NavEffect
+	} from './board-nav-stack.svelte.js';
+	import BoardNavBars from './board-nav-bars.svelte';
+	import BoardNavMain from './board-nav-main.svelte';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 	import { stayAftermath } from './commit-stay-recap.js';
 	import {
@@ -58,8 +63,13 @@
 
 	let { scope }: Props = $props();
 
-	const nestCollapse = new BoardNestCollapse();
-	setBoardNestCollapse(nestCollapse);
+	const nav = new BoardNavStack();
+	setBoardNavStack(nav);
+
+	/** Stack root for push/pop focus moves — only after depth changes (not every re-render). */
+	let boardNavStackEl: HTMLElement | undefined = $state();
+	let navFocusPrimed = false;
+	let lastNavDepth = 0;
 
 	function syncFocusToUrl(next: BoardTaskFocus | null) {
 		if (next) {
@@ -73,6 +83,16 @@
 
 	const model = new BoardTimelineModel({ syncUrl: syncFocusToUrl });
 	setBoardTimelineModel(model);
+
+	function applyNavEffects(effects: NavEffect[]) {
+		for (const effect of effects) {
+			if (effect.type === 'select') {
+				model.select(effect.address);
+			} else {
+				model.clearSelection();
+			}
+		}
+	}
 
 	const timelinePort = createHttpTimelinePort();
 	const passportsPort = createHttpPassportsPort();
@@ -165,18 +185,21 @@
 			clearConfirmRecap(prev);
 		}
 		model.select(addr);
+		// Commit advance / embed focus: rebuild stack path immediately (URL restore may no-op if ?task= unchanged).
+		const v = view;
+		if (v) {
+			nav.setView(v);
+			nav.setVisibleSteps(model.visibleSteps);
+			nav.dispatch({ type: 'restore', focus: boardTaskFromAddress(addr) });
+		}
 		const el = document.querySelector(`[data-address-key="${CSS.escape(taskAddressKey(addr))}"]`);
 		el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 	}
 
 	function clearFocus() {
 		clearConfirmRecap();
+		nav.dispatch({ type: 'leaveScope' });
 		model.clearSelection();
-	}
-
-	function collapseAllNests() {
-		nestCollapse.collapseAll();
-		model.collapseAllBodies();
 	}
 
 	function getEntry(addr: TaskAddress): BoardFormEntry | undefined {
@@ -330,12 +353,83 @@
 		void session.load();
 	});
 
-	// URL → selection (opens body only when focus changes — see setFocusFromUrl).
+	// Keep nav transition ctx in sync with the painted projection.
+	$effect(() => {
+		nav.setView(view ?? null);
+		nav.setVisibleSteps(view ? model.visibleSteps : null);
+	});
+
+	// Scope change: empty the stack. Skip clearSelection when ?task= arrived with the new scope
+	// so syncUrl(null) does not wipe the deep-link before restore runs.
+	$effect(() => {
+		void scopeKey;
+		untrack(() => {
+			const pending = focusFromUrl;
+			const result = nav.dispatch({ type: 'leaveScope' });
+			if (!pending) applyNavEffects(result.effects);
+		});
+	});
+
+	// URL / outline restore: restore builds the full path and emits select — do not also
+	// call setFocusFromUrl (avoids double-select). Orphan focus (not in outline) falls back.
 	$effect(() => {
 		const fromUrl = focusFromUrl;
-		if (fromUrl) {
-			model.setFocusFromUrl(fromUrl);
+		const v = view;
+		if (!fromUrl || !v) return;
+		untrack(() => {
+			nav.setView(v);
+			nav.setVisibleSteps(model.visibleSteps);
+			const result = nav.dispatch({ type: 'restore', focus: fromUrl });
+			if (result.ok) {
+				applyNavEffects(result.effects);
+			} else {
+				model.setFocusFromUrl(fromUrl);
+			}
+		});
+	});
+
+	// Show-all / projection change: clamp illegal path frames.
+	$effect(() => {
+		void model.effectiveShowAll;
+		const steps = model.visibleSteps;
+		untrack(() => {
+			nav.setVisibleSteps(view ? steps : null);
+			applyNavEffects(nav.dispatch({ type: 'clamp' }).effects);
+		});
+	});
+
+	// a11y: after push, focus main pane; after pop/popTo, focus top bar close or step list.
+	$effect(() => {
+		const depth = nav.state.frames.length;
+		if (!navFocusPrimed) {
+			navFocusPrimed = true;
+			lastNavDepth = depth;
+			return;
 		}
+		if (depth === lastNavDepth) return;
+		const deeper = depth > lastNavDepth;
+		lastNavDepth = depth;
+
+		void tick().then(() => {
+			const root = boardNavStackEl;
+			if (!root) return;
+			if (deeper) {
+				const pane = root.querySelector<HTMLElement>('[data-testid="board-nav-task-pane"]');
+				if (pane) {
+					pane.focus();
+					return;
+				}
+				root.querySelector<HTMLElement>('[data-testid="board-nav-main"] button')?.focus();
+				return;
+			}
+			const closes = root.querySelectorAll<HTMLElement>('[data-testid="board-nav-bar-close"]');
+			const topClose = closes[closes.length - 1];
+			if (topClose) {
+				topClose.focus();
+				return;
+			}
+			root.querySelector<HTMLElement>('[data-testid="board-nav-main"] button')?.focus();
+		});
 	});
 
 	// Orphan chrome: open once when the orphan address appears (not on every re-run).
@@ -374,11 +468,22 @@
 		});
 
 		if (!focusFromUrl && !model.selection && !suppressAutoFocus) {
-			model.applyLoadPolicy();
+			untrack(() => {
+				model.applyLoadPolicy();
+				// Same policy as URL: stack path from selection. Skip select effect — seed already applied.
+				const sel = model.selection;
+				if (sel && view) {
+					nav.setView(view);
+					nav.setVisibleSteps(model.visibleSteps);
+					nav.dispatch({ type: 'restore', focus: sel });
+				}
+			});
 		}
 	});
 
 	// Deep-link gate once Worklist is available (unauthorized / unknown → clear focus).
+	// Done/recap Tasks fail Worklist form-mount but stay on the timeline outline — do not
+	// leaveScope those (pushTask → select would otherwise dump back to stream).
 	$effect(() => {
 		const worklist = orgSession.result?.worklist;
 		const addr = focusedAddress;
@@ -392,7 +497,7 @@
 			addr.provisionalJob,
 			worklist
 		);
-		if (gate.kind === 'task') return;
+		if (!deepLinkGateClearsStack(gate.kind, model.addressVisible(addr))) return;
 		suppressAutoFocus = true;
 		clearFocus();
 		if (gate.kind !== 'home' || gate.instance !== instance) {
@@ -513,16 +618,6 @@
 						{m.org_board_dpp_button({ count: passports.length })}
 					</Button>
 				{/if}
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					data-testid="collapse-all"
-					onclick={collapseAllNests}
-				>
-					<ChevronsDownUpIcon data-icon="inline-start" />
-					{m.collapse_all()}
-				</Button>
 			</div>
 		{/if}
 	</div>
@@ -568,17 +663,33 @@
 									class="stream-show-all-filter-empty flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/60 p-4 text-center text-muted-foreground"
 								>
 									<p class="m-0 text-xs leading-5 font-medium text-muted-foreground">
-										No matching tasks
+										{m.board_empty_no_matching()}
 									</p>
 									<p class="m-0 text-xs leading-4 text-muted-foreground">
-										Turn on Show all to see the full stream timeline.
+										{m.board_empty_show_all_hint()}
 									</p>
 								</div>
 							{:else}
-								<div class="stream-timeline-list">
-									{#each model.visibleSteps as vs (vs.step.stepId)}
-										<TimelineStep projected={vs} {stream} {instance} />
-									{/each}
+								<div
+									class="stream-timeline-list board-nav-stack"
+									data-testid="board-nav-stack"
+									bind:this={boardNavStackEl}
+								>
+									<BoardNavBars
+										view={view}
+										visibleSteps={model.visibleSteps}
+										applyEffects={applyNavEffects}
+									/>
+									<BoardNavMain
+										view={view}
+										visibleSteps={model.visibleSteps}
+										applyEffects={applyNavEffects}
+										{getEntry}
+										{confirmRecapFor}
+										onCommitted={(addr, outcome) => onCommitted(addr, outcome)}
+										onAcceptStale={(addr) => session.acceptStale(addr)}
+										onFocus={setFocus}
+									/>
 								</div>
 							{/if}
 						</div>

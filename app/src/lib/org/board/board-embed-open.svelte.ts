@@ -29,7 +29,7 @@ export class BoardEmbedOpen {
 
 	/**
 	 * With seed: exact key. Without: address-only key or any seeded variant
-	 * (form-cache hold / collapse-all callers that only know the Task address).
+	 * (form-cache hold / close-all callers that only know the Task address).
 	 */
 	isOpen(addr: TaskAddress, seed?: EmbedSeed): boolean {
 		const opened = this.opened;

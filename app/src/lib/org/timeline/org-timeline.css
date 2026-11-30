@@ -17,103 +17,14 @@
 	min-width: 0;
 }
 
-.stream-timeline-step,
-.stream-timeline-row-accordion {
-	overflow: visible;
-	min-width: 0;
-	width: 100%;
-	box-sizing: border-box;
-}
-
-.stream-timeline-step > [data-slot='collapsible-content'],
-.stream-timeline-row-accordion > [data-slot='collapsible-content'] {
-	min-width: 0;
-}
-
-.stream-timeline-row {
-	min-width: 0;
-}
-
-.stream-timeline-rows,
-.stream-timeline-substeps {
-	list-style: none;
-	margin: 0;
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-}
-
-.substep {
-	min-width: 0;
-	position: relative;
-	/* Contain absolute chevron + header/body paint inside the nest border box. */
-	width: 100%;
-}
-
-/* Pointer only on nest header hit targets — not inherited into card/embed bodies. */
-.org-timeline-page .stream-timeline-step-summary,
-.org-timeline-page .stream-timeline-row-summary,
-.org-timeline-page .substep-accordion-summary,
-.org-timeline-page .substep-card-link {
-	cursor: pointer;
-}
-
-.substep:focus-visible {
-	outline: 2px solid var(--primary);
-	outline-offset: 2px;
-}
-
-.substep-accordion {
-	display: grid;
-	gap: 0;
-	min-width: 0;
-	width: 100%;
-}
-
-.substep-accordion > [data-slot='collapsible-content'] {
-	min-width: 0;
-}
-
-.substep-details {
-	padding: 0 calc(var(--spacing) * 3) calc(var(--spacing) * 3);
-	display: grid;
-	gap: calc(var(--spacing) * 3);
-}
-
-.substep-org-submissions {
-	margin: 0;
-	border: 1px solid var(--border);
-	border-radius: calc(var(--spacing) * 2);
-	background: var(--background);
-}
-
-.substep-org-submissions-list {
-	list-style: none;
-	margin: 0;
-	padding: 0 calc(var(--spacing) * 3) calc(var(--spacing) * 2);
-	display: grid;
-	gap: calc(var(--spacing) * 1);
-}
-
-.substep-org-submissions-item {
-	font-size: var(--text-sm);
-	display: flex;
-	flex-wrap: wrap;
-	gap: calc(var(--spacing) * 1);
-	align-items: baseline;
-	min-width: 0;
-}
-
 /*
- * Board elevation: elev-0 = page; ladder is steps → rows → substeps.
+ * Board elevation: elev-0 = page; elev-3 = task embed body + passports aside.
  * Light: primary mixed into white. Dark: Attesta gray lifts from --background/--card.
  * Mobile: block pad only. ≥640px: stream container pads on all sides.
  */
 .org-timeline-page {
 	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page — light Attesta green */
-	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
-	--org-elev-2: color-mix(in srgb, var(--primary) 8%, #ffffff); /* rows/instances */
-	--org-elev-3: #ffffff; /* substeps + tabs */
+	--org-elev-3: #ffffff; /* embed body + passports */
 	--org-pad-l: calc(var(--spacing) * 3);
 	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
 	--org-embed-pad-x: calc(var(--spacing) * 3);
@@ -121,9 +32,6 @@
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
 	--many-recap-wash-ms: 700ms;
-	/* Chevron column: same right edge + slot width at every nest level. */
-	--org-chevron-pad: calc(var(--spacing) * 3);
-	--org-chevron-slot: 1.25rem;
 
 	display: flex;
 	flex-direction: column;
@@ -145,7 +53,7 @@
 	}
 }
 
-/* Mobile: nest indent + embed/form/band horizontal pads at 50% of desktop (*3 → *1.5). */
+/* Mobile: toolbar inset at 50% of desktop (*3 → *1.5). */
 @media (width < 640px) {
 	.org-timeline-page {
 		--org-pad-l: calc(var(--spacing) * 1.5);
@@ -156,8 +64,6 @@
 /* Dark: Attesta gray ladder (no slate / primary tint). */
 :is(.dark *) .org-timeline-page {
 	--org-elev-0: var(--background);
-	--org-elev-1: color-mix(in srgb, #fff 6%, var(--background));
-	--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
 }
 
@@ -166,7 +72,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: calc(var(--spacing) * 3);
-	/* Mobile: page has no inline pad — match nest summary inset. */
+	/* Mobile: page has no inline pad — match board list inset. */
 	padding: 0 var(--org-pad-l);
 	margin-bottom: calc(var(--spacing) * 3);
 }
@@ -211,135 +117,8 @@
 
 /* --- Elevation surfaces (scoped; Formata /my keeps shared component defaults) --- */
 
-/*
- * Nest box: all sides match fill at rest (6px left is an invisible hover reserve).
- * Hover recolors the full border to primary.
- */
-.org-timeline-page .stream-timeline-step {
-	background: var(--org-elev-1);
-	border-width: 1px 1px 1px 6px;
-	border-color: var(--org-elev-1);
-}
-
-.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
-	background: var(--org-elev-1);
-}
-
-.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
-.org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
-	background: var(--org-elev-3);
-}
-
-.org-timeline-page .stream-timeline-row-accordion {
-	background: var(--org-elev-2);
-	border-width: 1px 1px 1px 6px;
-	border-color: var(--org-elev-2);
-}
-
-.org-timeline-page .substep,
-.org-timeline-page .substep-available,
-.org-timeline-page .substep-active,
-.org-timeline-page .substep-done,
-.org-timeline-page .substep-locked,
-.org-timeline-page .substep-skipped {
-	background: var(--org-elev-3);
-	border-width: 1px 1px 1px 6px;
-	border-color: var(--org-elev-3);
-	border-radius: var(--radius) 0 0 var(--radius);
-}
-
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
 	background: var(--org-elev-3);
-}
-
-/* Embed Form/Recap: compact segmented control in the substep header row */
-.org-timeline-page .substep-embed [data-slot='tabs-list'].embed-tabs-list {
-	margin-left: calc(var(--spacing) * 2);
-	/* Clear the absolute chevron column (same idea as .timeline-header-trail). */
-	margin-right: calc(var(--spacing) * 2);
-	width: auto;
-	height: auto;
-	min-width: 0;
-	flex-shrink: 0;
-	gap: calc(var(--spacing) * 1);
-	padding: 0;
-	border: none;
-	border-radius: var(--radius);
-	background: var(--org-elev-3);
-	justify-content: flex-start;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger {
-	flex: 0 0 auto;
-	/* Match default Button size (h-9 / gap-1.5 / px-2.5). */
-	height: calc(var(--spacing) * 9);
-	min-height: calc(var(--spacing) * 9);
-	gap: calc(var(--spacing) * 1.5);
-	padding: 0 calc(var(--spacing) * 2.5);
-	border: none;
-	border-radius: var(--radius);
-	box-shadow: none;
-	background: transparent;
-	color: var(--foreground);
-	justify-content: center;
-	text-align: center;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger svg {
-	width: 1rem;
-	height: 1rem;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger::after {
-	content: none;
-	display: none;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger:hover {
-	background: color-mix(in srgb, var(--foreground) 6%, transparent);
-	color: var(--foreground);
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger[data-state='active'],
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger[data-active] {
-	background: color-mix(in srgb, var(--primary) 12%, transparent);
-	color: var(--foreground);
-	box-shadow: none;
-}
-
-/*
- * Nest hover: recolor only. Child list :hover (incl. gaps) suppresses the parent nest
- * so pointer travel across gap does not flash the instance/step.
- */
-.org-timeline-page .stream-timeline-step:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)) {
-	background: var(--org-elev-1);
-	border-color: var(--primary);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:hover:not(:has(.stream-timeline-substeps:hover)) {
-	background: var(--org-elev-2);
-	border-color: var(--primary);
-}
-
-.org-timeline-page .substep:hover,
-.org-timeline-page .substep-available:hover,
-.org-timeline-page .substep-active:hover,
-.org-timeline-page .substep-done:hover,
-.org-timeline-page .substep-skipped:hover {
-	background: var(--org-elev-3);
-	border-color: var(--primary);
-	opacity: 1;
-}
-
-/* Locked: white elev (undo Formata card opacity); no primary hover — mark + title only.
- * Done archive drops the title fade (data-stream-status=done on the page root). */
-.org-timeline-page .substep-locked {
-	opacity: 1;
-}
-
-.org-timeline-page:not([data-stream-status='done']) .substep-locked .timeline-header-index,
-.org-timeline-page:not([data-stream-status='done']) .substep-locked .timeline-header-title {
-	opacity: 0.4;
 }
 
 /* Stream-level completed chip in the board header (nest done stays muted gray). */
@@ -352,7 +131,7 @@
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
 }
 
-/* --- One-line headers; Lucide chevrons share one absolute column from each row’s right edge --- */
+/* --- One-line headers (board chrome + board-nav lists) --- */
 
 .org-timeline-page .timeline-header-line {
 	display: flex;
@@ -391,47 +170,7 @@
 	/* Role group ↔ status: wider than pill↔pill inside .timeline-role-badges. */
 	gap: calc(var(--spacing) * 1.5);
 	margin-left: auto;
-	/* Clear the absolute chevron column. */
 	margin-right: calc(var(--spacing) * 2);
-}
-
-.org-timeline-page .timeline-header-count {
-	font-size: var(--text-sm);
-	font-weight: var(--font-weight-medium);
-	color: var(--muted-foreground);
-	font-variant-numeric: tabular-nums;
-}
-
-.org-timeline-page .stream-timeline-step-summary,
-.org-timeline-page .stream-timeline-row-summary,
-.org-timeline-page .substep-accordion-summary,
-.org-timeline-page .substep-card-link {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: calc(var(--spacing) * 2);
-	min-width: 0;
-	max-width: 100%;
-	box-sizing: border-box;
-	min-height: 2.75rem;
-	padding-block: calc(var(--spacing) * 2);
-	padding-left: var(--org-pad-l);
-	padding-right: calc(var(--org-chevron-pad) + var(--org-chevron-slot));
-	border-radius: 0;
-}
-
-/* Absolute column only — do not set display (would override Trigger’s hidden/shown Lucide pair). */
-.org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon'],
-.org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon'],
-.org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon'] {
-	position: absolute;
-	top: 50%;
-	right: var(--org-chevron-pad);
-	width: var(--org-chevron-slot);
-	height: var(--org-chevron-slot);
-	margin: 0 !important;
-	transform: translateY(-50%);
-	color: var(--muted-foreground);
 }
 
 /* Status: soft tint + dot (quieter than Formata bordered pills) */
@@ -498,37 +237,49 @@
 	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
 }
 
-/*
- * Sibling gaps: form 1px, substeps 4px (instance elev shows through), rows 13px, steps 17px.
- * Substep/row list boxes catch pointer in the gap so parent nest hover stays off.
- */
 .org-timeline-page .substep-org-body,
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
 	gap: 1px;
-}
-
-.org-timeline-page .stream-timeline-substeps {
-	gap: 4px;
-}
-
-.org-timeline-page .stream-timeline-rows {
-	gap: 13px;
 }
 
 .org-timeline-page .stream-timeline-list {
 	gap: 17px;
 }
 
-/* Nest: indent left, keep 100%−indent width so right edges match the parent */
-.org-timeline-page .stream-timeline-rows,
-.org-timeline-page .stream-timeline-substeps {
-	box-sizing: border-box;
-	width: calc(100% - var(--org-pad-l));
-	max-width: calc(100% - var(--org-pad-l));
-	margin-left: var(--org-pad-l);
-	margin-right: 0;
-	padding-block: 0;
-	padding-inline: 0;
+.org-timeline-page .board-nav-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.org-timeline-page .board-nav-bars {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.org-timeline-page .board-nav-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.org-timeline-page .board-nav-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.org-timeline-page .board-nav-list-static {
+	display: flex;
+	padding: 0.5rem 0.75rem;
 }
 
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
@@ -595,73 +346,6 @@
 
 .org-timeline-page .embed-many-recap-band tr[data-just-completed-fade] > .many-recap-cell {
 	color: var(--muted-foreground);
-}
-
-/* Open nest: space under the header before children (no hairline — card edges already outline). */
-.org-timeline-page .stream-timeline-step[data-state='open'] > [data-slot='collapsible-content'],
-.org-timeline-page
-	.stream-timeline-row-accordion[data-state='open']
-	> [data-slot='collapsible-content'],
-.org-timeline-page .substep-accordion[data-state='open'] > [data-slot='collapsible-content'],
-.org-timeline-page
-	.substep-embed-host[data-state='open']
-	.substep-accordion-summary
-	+ * {
-	padding-top: calc(var(--spacing) * 3);
-}
-
-/* Submissions trigger: Accordion-like muted text + Lucide via Collapsible.Trigger */
-.org-timeline-page .substep-org-submissions-summary {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: calc(var(--spacing) * 2);
-	font-size: var(--text-sm);
-	color: var(--muted-foreground);
-	border-radius: 0;
-}
-
-.org-timeline-page .substep-org-submissions-summary [data-slot='accordion-trigger-icon'] {
-	color: var(--muted-foreground);
-	margin-left: auto;
-}
-
-@media (width < 640px) {
-	.org-timeline-page .stream-timeline-rows,
-	.org-timeline-page .stream-timeline-substeps {
-		width: calc(100% - var(--org-pad-l));
-		margin-left: var(--org-pad-l);
-		padding-inline: 0;
-	}
-}
-
-@media (width < 768px) {
-	.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
-		position: sticky;
-		top: 0;
-		background: var(--org-elev-1);
-		z-index: 10;
-	}
-
-	/*
-	 * Yield sticky to an open substep header — but keep position:relative so the absolute
-	 * Lucide chevron still anchors to this summary (static made it escape to the page edge).
-	 */
-	.org-timeline-page
-		.stream-timeline-step[data-state='open']:has(.substep-accordion[data-state='open'])
-		> .stream-timeline-step-summary {
-		position: relative;
-		top: auto;
-		z-index: auto;
-	}
-
-	.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
-	.org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
-		position: sticky;
-		top: 0;
-		background: var(--org-elev-3);
-		z-index: 10;
-	}
 }
 
 /* Board main: timeline + deferred Passports aside */

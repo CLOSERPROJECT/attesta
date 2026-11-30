@@ -172,21 +172,22 @@ describe('recapAddressesFromTimeline', () => {
 describe('timelineSubstepShown', () => {
 	const stream = 'pv-recovery';
 	const instance = '261102-1';
-	const lockedOtherLot: TimelineSubstep = {
+	const notMine: TimelineSubstep = {
 		substepId: 'lot_processing.weigh',
 		title: 'Pesa',
 		status: 'locked',
 		orgActionable: false,
+		forMyRole: false,
 		href: `/app/${stream}/i/${instance}/lot_processing/CO-1/weigh`
 	};
-	const lockedFocusedLot: TimelineSubstep = {
-		...lockedOtherLot,
+	const lockedMine: TimelineSubstep = {
+		...notMine,
+		forMyRole: true,
 		href: `/app/${stream}/i/${instance}/lot_processing/DA-1/weigh`
 	};
-	const actionable: TimelineSubstep = {
-		...lockedFocusedLot,
-		status: 'available',
-		orgActionable: true
+	const lockedFocusedNonMine: TimelineSubstep = {
+		...notMine,
+		href: `/app/${stream}/i/${instance}/lot_processing/DA-1/weigh`
 	};
 	const focusDA = {
 		jobId: 'lot_processing',
@@ -194,12 +195,37 @@ describe('timelineSubstepShown', () => {
 		taskId: 'weigh'
 	} as const;
 
-	test('showAll and orgActionable; focus is instance-scoped', () => {
-		expect(timelineSubstepShown(lockedOtherLot, { showAll: true })).toBe(true);
-		expect(timelineSubstepShown(lockedOtherLot, { showAll: false })).toBe(false);
-		expect(timelineSubstepShown(actionable, { showAll: false })).toBe(true);
+	test('showAll true shows everything; forMyRole false hidden when showAll off', () => {
+		expect(timelineSubstepShown(notMine, { showAll: true })).toBe(true);
+		expect(timelineSubstepShown(notMine, { showAll: false })).toBe(false);
+	});
+
+	test('showAll false + forMyRole true locked → shown', () => {
+		expect(timelineSubstepShown(lockedMine, { showAll: false })).toBe(true);
+	});
+
+	test('showAll false + forMyRole true done (not doneByMe) → shown', () => {
+		const doneForRole: TimelineSubstep = {
+			...lockedMine,
+			status: 'done',
+			orgActionable: false
+		};
+		expect(doneForRole.doneByMe).toBeUndefined();
+		expect(timelineSubstepShown(doneForRole, { showAll: false })).toBe(true);
+	});
+
+	test('orgActionable alone does not show; focus/justCompleted pin non-mine', () => {
+		const actionableNotMine: TimelineSubstep = {
+			...notMine,
+			status: 'available',
+			orgActionable: true,
+			forMyRole: false
+		};
+		expect(timelineSubstepShown(actionableNotMine, { showAll: false })).toBe(
+			false
+		);
 		expect(
-			timelineSubstepShown(lockedFocusedLot, {
+			timelineSubstepShown(lockedFocusedNonMine, {
 				showAll: false,
 				focus: focusDA,
 				stream,
@@ -207,7 +233,7 @@ describe('timelineSubstepShown', () => {
 			})
 		).toBe(true);
 		expect(
-			timelineSubstepShown(lockedOtherLot, {
+			timelineSubstepShown(notMine, {
 				showAll: false,
 				focus: focusDA,
 				stream,
@@ -216,21 +242,20 @@ describe('timelineSubstepShown', () => {
 		).toBe(false);
 		expect(
 			timelineSubstepShown(
-				{ ...lockedOtherLot, href: undefined },
+				{ ...notMine, href: undefined },
 				{ showAll: false, focus: focusDA, stream, instance }
 			)
 		).toBe(false);
-	});
-
-	test('doneByMe stays visible when Show all is off', () => {
-		const doneByMe: TimelineSubstep = {
-			...lockedOtherLot,
-			status: 'done',
-			doneByMe: true
-		};
-		expect(timelineSubstepShown(doneByMe, { showAll: false })).toBe(true);
 		expect(
-			timelineSubstepShown({ ...doneByMe, doneByMe: false }, { showAll: false })
-		).toBe(false);
+			timelineSubstepShown(notMine, {
+				showAll: false,
+				stream,
+				instance,
+				justCompleted: {
+					has: (a) =>
+						a.jobInstanceId === 'CO-1' && a.taskId === 'weigh'
+				}
+			})
+		).toBe(true);
 	});
 });
