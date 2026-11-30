@@ -12,7 +12,7 @@ describe('streamStatusChipVisible', () => {
 	});
 
 	test('always shows other statuses', () => {
-		for (const status of ['pending', 'locked', 'done', 'terminated'] as const) {
+		for (const status of ['pending', 'locked', 'idle', 'done', 'terminated'] as const) {
 			expect(streamStatusChipVisible(status, false)).toBe(true);
 			expect(streamStatusChipVisible(status, true)).toBe(true);
 		}

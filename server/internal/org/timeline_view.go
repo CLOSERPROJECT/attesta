@@ -224,7 +224,8 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 	return rows
 }
 
-// aggregateStreamSubstepStates rolls up child states attention-first: available → pending → locked → done.
+// aggregateStreamSubstepStates rolls up child states attention-first:
+// available → pending → locked → idle → done.
 // ok is false when states is empty (no status / omit chip).
 func aggregateStreamSubstepStates(states []StreamSubstepState) (StreamSubstepState, bool) {
 	if len(states) == 0 {
@@ -232,6 +233,7 @@ func aggregateStreamSubstepStates(states []StreamSubstepState) (StreamSubstepSta
 	}
 	hasPending := false
 	hasLocked := false
+	hasIdle := false
 	allDone := true
 	for _, s := range states {
 		switch s {
@@ -243,6 +245,9 @@ func aggregateStreamSubstepStates(states []StreamSubstepState) (StreamSubstepSta
 		case StreamSubstepLocked:
 			hasLocked = true
 			allDone = false
+		case StreamSubstepIdle:
+			hasIdle = true
+			allDone = false
 		case StreamSubstepDone:
 		default:
 			allDone = false
@@ -253,6 +258,8 @@ func aggregateStreamSubstepStates(states []StreamSubstepState) (StreamSubstepSta
 		return StreamSubstepPending, true
 	case hasLocked:
 		return StreamSubstepLocked, true
+	case hasIdle:
+		return StreamSubstepIdle, true
 	case allDone:
 		return StreamSubstepDone, true
 	default:
@@ -313,7 +320,8 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 		case !provisional:
 			sub.Href = hrefs.TaskHref(jobID, jobInstanceID, task.ID)
 			sub.Submissions = OrgTimelineSubmissions(domain, jobID, jobInstanceID, task.ID)
-			sub.DoneByMe = task.State == StreamSubstepDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
+			sub.DoneByMe = (task.State == StreamSubstepDone || task.State == StreamSubstepIdle) &&
+				timelineSubmissionByViewer(sub.Submissions, viewerUserID)
 		}
 		out = append(out, sub)
 	}
