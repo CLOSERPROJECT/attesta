@@ -143,7 +143,11 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 			view = next;
 			model.setView(next);
 			error = '';
-			tracker.reset(next.revision ?? 0);
+			if (mode === 'load') {
+				tracker.reset(next.revision ?? 0);
+			} else {
+				tracker.advance(next.revision ?? 0);
+			}
 			if (scope.kind === 'instance') {
 				hydrate?.({
 					stream: scope.stream,

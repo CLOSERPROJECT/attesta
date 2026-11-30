@@ -6,11 +6,16 @@
  */
 export type DomainChangeTracker = {
 	/**
-	 * Successful paint baseline: advances snapshot accounting without rewinding
-	 * past an already-accounted tip (noteOwn / commitSettled / prior remote).
-	 * Clears held.
+	 * Successful load baseline: snapshot now on screen (absolute). Clears held.
+	 * Use across scope/stream loads so a lower revision is not stuck behind a
+	 * prior stream's high watermark.
 	 */
 	reset(revision: number): void;
+	/**
+	 * Successful reload paint: advances known without rewinding past an already-
+	 * accounted tip (noteOwn / commitSettled / prior remote). Clears held.
+	 */
+	advance(revision: number): void;
 	/**
 	 * Failed reload re-arm: sets known back to the painted view revision so the
 	 * same tip can fire onForeign again. Clears held.
@@ -39,6 +44,10 @@ export function createDomainChangeTracker(
 
 	return {
 		reset(revision) {
+			known = revision;
+			held = [];
+		},
+		advance(revision) {
 			known = known === null ? revision : Math.max(known, revision);
 			held = [];
 		},

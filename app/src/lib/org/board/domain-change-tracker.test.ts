@@ -166,13 +166,28 @@ describe('domain change tracker', () => {
 		expect(onForeign).toHaveBeenLastCalledWith(7);
 	});
 
-	test('successful reset does not rewind past an already-accounted tip', () => {
+	test('reset (load) establishes absolute snapshot baseline, even below prior known', () => {
 		const onForeign = vi.fn();
 		const tracker = createDomainChangeTracker(onForeign);
 
 		tracker.reset(5);
 		tracker.noteOwn(6);
+		tracker.reset(1);
+
+		expect(tracker.known).toBe(1);
+		tracker.remote(2);
+		expect(onForeign).toHaveBeenCalledTimes(1);
+		expect(onForeign).toHaveBeenLastCalledWith(2);
+		expect(tracker.known).toBe(2);
+	});
+
+	test('advance (reload) does not rewind past an already-accounted tip', () => {
+		const onForeign = vi.fn();
+		const tracker = createDomainChangeTracker(onForeign);
+
 		tracker.reset(5);
+		tracker.noteOwn(6);
+		tracker.advance(5);
 
 		expect(tracker.known).toBe(6);
 		tracker.remote(6);

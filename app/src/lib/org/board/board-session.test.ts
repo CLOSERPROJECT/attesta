@@ -1157,6 +1157,74 @@ describe('BoardSession', () => {
 		expect(h.session.view?.label).toBe('After own');
 	});
 
+	test('setScope + load with lower revision re-baselines so remote tips foreign-refresh', async () => {
+		// BoardSession is reused across streams; load must absolute-reset known so a
+		// lower revision on the new stream is not stuck behind the prior watermark.
+		const high = instanceView('recycling', '261102-1', 5);
+		const other = instanceView('recycling', '261102-2', 1);
+		const refreshed = { ...other, label: 'After foreign', revision: 2 };
+		let n = 0;
+		const timeline = fakeTimeline(async () => {
+			n += 1;
+			if (n === 1) return high;
+			if (n === 2) return other;
+			return refreshed;
+		});
+		let onRevision: ((revision: number) => void) | undefined;
+		const events: DomainEventsPort = {
+			subscribe(_stream, handler) {
+				onRevision = handler;
+				return () => {
+					onRevision = undefined;
+				};
+			}
+		};
+		const formCache = createBoardFormCache({
+			taskForm: {
+				fetch: vi.fn(async () => {
+					throw new Error('unexpected form fetch');
+				})
+			}
+		});
+		const recapCache = createBoardRecapCache({
+			taskRecap: {
+				fetch: vi.fn(async () => ({
+					mode: 'submission' as const,
+					columns: [],
+					rows: []
+				}))
+			}
+		});
+		const model = testModel();
+		const session = createBoardSession({
+			scope: { kind: 'instance', stream: 'recycling', instance: '261102-1' },
+			timeline,
+			model,
+			formCache,
+			recapCache,
+			events,
+			commits: { observeCommits: () => () => {} },
+			navigateToInstance: vi.fn(async () => {}),
+			hydrate: vi.fn()
+		});
+
+		await session.load();
+		expect(session.view?.revision).toBe(5);
+		session.connect();
+
+		session.setScope({ kind: 'instance', stream: 'recycling', instance: '261102-2' });
+		await session.load();
+		expect(session.view?.revision).toBe(1);
+		expect(timeline.loads).toHaveLength(2);
+
+		onRevision!(2);
+		await vi.waitFor(() => {
+			expect(timeline.loads).toHaveLength(3);
+		});
+		expect(session.view?.label).toBe('After foreign');
+		expect(session.view?.revision).toBe(2);
+	});
+
 	test('own stay submitMany: lagging timeline reset must not make SSE echo mark form stale', async () => {
 		// Pesa bancale path: stay+many remount, body still open (done-band / reopen Add).
 		// If reload paints an older revision than noteOwn, reset must not rewind known
