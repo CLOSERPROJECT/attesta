@@ -60,7 +60,7 @@
 	}
 }
 
-/* Mobile: toolbar inset at 50% of desktop (*3 → *1.5). */
+/* Mobile: board inset at 50% of desktop (*3 → *1.5). */
 @media (width < 640px) {
 	.org-timeline-page {
 		--org-pad-l: calc(var(--spacing) * 1.5);
@@ -76,15 +76,12 @@
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
 }
 
-.org-timeline-toolbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	flex-shrink: 0;
-	gap: calc(var(--spacing) * 3);
-	/* Page is full-bleed horizontally; toolbar keeps its own inset. */
-	padding: 0 var(--org-pad-l);
-	margin-bottom: calc(var(--spacing) * 3);
+/* Merged layout nav owns board chrome; stream status hue for the done chip. */
+nav[data-testid='org-nav'].org-nav--board {
+	--stream-available: var(--primary);
+	--stream-active: light-dark(#5385d1, #7aa3e8);
+	--stream-done: light-dark(#b3b3b3, #6e6e6e);
+	--stream-terminated: light-dark(#dd8379, #c4786f);
 }
 
 .org-timeline-header {
@@ -135,18 +132,21 @@
 }
 
 /* Stream-level completed chip in the board header (nest done stays muted gray). */
-.org-timeline-page .org-timeline-header .timeline-header-trail {
+.org-timeline-page .org-timeline-header .timeline-header-trail,
+nav[data-testid='org-nav'].org-nav--board .org-timeline-header .timeline-header-trail {
 	margin-right: 0;
 }
 
-.org-timeline-page .org-timeline-header .status[data-status='completed'] {
+.org-timeline-page .org-timeline-header .status[data-status='completed'],
+nav[data-testid='org-nav'].org-nav--board .org-timeline-header .status[data-status='completed'] {
 	color: var(--stream-available);
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
 }
 
-/* --- One-line headers (board chrome + board-nav lists) --- */
+/* --- One-line headers (merged nav chrome + board-nav lists) --- */
 
-.org-timeline-page .timeline-header-line {
+.org-timeline-page .timeline-header-line,
+nav[data-testid='org-nav'].org-nav--board .timeline-header-line {
 	display: flex;
 	align-items: center;
 	gap: calc(var(--spacing) * 2);
@@ -155,7 +155,8 @@
 	font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
 }
 
-.org-timeline-page .timeline-header-index {
+.org-timeline-page .timeline-header-index,
+nav[data-testid='org-nav'].org-nav--board .timeline-header-index {
 	flex-shrink: 0;
 	font-size: var(--text-sm);
 	font-weight: var(--font-weight-medium);
@@ -164,7 +165,8 @@
 	color: var(--secondary-foreground);
 }
 
-.org-timeline-page .timeline-header-title {
+.org-timeline-page .timeline-header-title,
+nav[data-testid='org-nav'].org-nav--board .timeline-header-title {
 	min-width: 0;
 	flex: 1 1 auto;
 	overflow: hidden;
@@ -176,7 +178,8 @@
 	color: var(--foreground);
 }
 
-.org-timeline-page .timeline-header-trail {
+.org-timeline-page .timeline-header-trail,
+nav[data-testid='org-nav'].org-nav--board .timeline-header-trail {
 	display: inline-flex;
 	align-items: center;
 	flex-shrink: 0;
@@ -187,7 +190,8 @@
 }
 
 /* Status: soft tint + dot (quieter than Formata bordered pills) */
-.org-timeline-page .timeline-header-trail .status {
+.org-timeline-page .timeline-header-trail .status,
+nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status {
 	display: inline-flex;
 	align-items: center;
 	justify-content: flex-start;
@@ -210,7 +214,8 @@
 	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
 }
 
-.org-timeline-page .timeline-header-trail .status::before {
+.org-timeline-page .timeline-header-trail .status::before,
+nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status::before {
 	content: '';
 	width: 0.375rem;
 	height: 0.375rem;

@@ -9,6 +9,7 @@
 
 	import attestaMark from '#lib/assets/attesta-mark.svg';
 	import * as m from '#lib/paraglide/messages.js';
+	import { boardShellChrome } from '#lib/org/board/board-shell-chrome.svelte.js';
 	import { orgSession } from '#lib/org/org-app.svelte.js';
 	import OrgToast from '#lib/org/org-toast.svelte';
 	import ScanDialog from '#lib/org/scan-dialog.svelte';
@@ -23,10 +24,15 @@
 	import { normalizeTaskAddress } from '#lib/org/task-address.js';
 	import { runQrScan } from '#lib/org/qr-scan-flow.js';
 	import { orgToast } from '#lib/org/toast.svelte.js';
-	import { Button } from '#lib/shadcn/ui/button/index.js';
+	import { Button, buttonVariants } from '#lib/shadcn/ui/button/index.js';
+	import { Checkbox } from '#lib/shadcn/ui/checkbox/index.js';
+	import { Label } from '#lib/shadcn/ui/label/index.js';
+	import { cn } from '#lib/shadcn/utils.js';
 	import { navigateOrgTarget } from '#lib/router/navigate-target.js';
 	import { route } from '#lib/router/index.js';
 	import { toggleTheme } from '#lib/theme.js';
+
+	import '#lib/org/timeline/org-timeline.css';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -61,6 +67,8 @@
 			roleBadges: orgSession.result?.roleBadges
 		})
 	);
+
+	const boardChrome = $derived(boardShellChrome.active);
 
 	const qrPort = createHttpQrResolvePort();
 	let scanOpen = $state(false);
@@ -110,10 +118,50 @@
 <div class="flex min-h-svh flex-col bg-background text-foreground">
 	<nav
 		class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm"
+		class:org-nav--board={boardChrome}
 		data-testid="org-nav"
+		data-board-chrome={boardChrome ? '1' : undefined}
 	>
 		<div class="flex min-w-0 items-center gap-2">
-			{#if place.showBack}
+			{#if boardChrome}
+				<header class="org-timeline-header flex min-w-0 items-center gap-2" data-testid="board-chrome">
+					<Button
+						href={boardShellChrome.dashboardHref}
+						variant="outline"
+						size="icon"
+						class="shrink-0"
+						aria-label={m.nav_back()}
+						data-testid="board-chrome-back"
+						data-sveltekit-reload
+						rel="external"
+						target="_self"
+					>
+						<ArrowLeft class="size-4" />
+					</Button>
+					<span class="timeline-header-line min-w-0">
+						<span class="timeline-header-index" data-testid="board-chrome-stream">
+							{boardShellChrome.streamTitle}
+						</span>
+						{#if boardShellChrome.instanceLabel}
+							<span class="timeline-header-title" data-testid="board-chrome-label">
+								{boardShellChrome.instanceLabel}
+							</span>
+						{/if}
+						{#if boardShellChrome.instanceStatusChip}
+							<span class="timeline-header-trail">
+								<span
+									class="status"
+									data-status="completed"
+									data-testid="board-chrome-status"
+									aria-label={m.stream_status_done()}
+								>
+									{m.stream_status_done()}
+								</span>
+							</span>
+						{/if}
+					</span>
+				</header>
+			{:else if place.showBack}
 				<Button
 					type="button"
 					variant="outline"
@@ -156,6 +204,35 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-2">
+			{#if boardChrome}
+				<div class="stream-show-all-filter">
+					{#if boardShellChrome.showAllFilterVisible}
+						<Label
+							class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}
+						>
+							<Checkbox
+								class="js-show-all-filter border-foreground/35 bg-background shadow-none"
+								bind:checked={() => boardShellChrome.showAll, (v) => boardShellChrome.setShowAll(!!v)}
+								data-testid="show-all-filter"
+							/>
+							{m.show_all()}
+						</Label>
+					{/if}
+					{#if boardShellChrome.dppRevealButtonVisible}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							data-testid="org-board-dpp-reveal"
+							aria-expanded={boardShellChrome.passportsAsideVisible}
+							aria-pressed={boardShellChrome.passportsAsideVisible}
+							onclick={() => boardShellChrome.togglePassportsAside()}
+						>
+							{m.org_board_dpp_button({ count: boardShellChrome.passportCount })}
+						</Button>
+					{/if}
+				</div>
+			{/if}
 			{#if roleBadges.length > 0}
 				<NavRoles badges={roleBadges} />
 			{/if}

@@ -199,8 +199,9 @@ test('instance route auto-opens sole actionable and soft-focuses URL', async ({ 
 		new RegExp(`${homePath}\\?task=intake%2F${instance}%2Fregister`)
 	);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
+	await expect(page.getByTestId('org-nav')).toHaveAttribute('data-board-chrome', '1');
 	await expect(page.getByTestId('board-chrome-label')).toHaveText('Camion A');
-	await expect(page.locator('.js-show-all-filter')).toBeVisible();
+	await expect(page.getByTestId('org-nav').locator('.js-show-all-filter')).toBeVisible();
 	await expect(page.locator('[data-testid="board-nav-main"][data-main-kind="task"]')).toBeVisible();
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
@@ -286,6 +287,7 @@ test('Play route shows board stack nav and start embed', async ({ page }) => {
 		'data-board-scope',
 		'boot'
 	);
+	await expect(page.getByTestId('org-nav')).toHaveAttribute('data-board-chrome', '1');
 	await expect(page.getByTestId('board-chrome')).toBeVisible();
 	await expect(page.getByTestId('board-chrome-stream')).toHaveText('Riciclo');
 	await expect(page.getByTestId('board-chrome-label')).toHaveCount(0);
@@ -293,6 +295,7 @@ test('Play route shows board stack nav and start embed', async ({ page }) => {
 	await expect(back).toHaveAttribute('href', `/my/streams/org-${stream}/`);
 	await expect(back).toHaveAttribute('rel', 'external');
 	await expect(back).toHaveAttribute('target', '_self');
+	await expect(page.getByTestId('nav-brand')).toHaveCount(0);
 	await expect(page.getByTestId('board-nav-stack')).toBeVisible();
 	await expect(page.locator('[data-testid="board-nav-main"][data-main-kind="task"]')).toBeVisible();
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();

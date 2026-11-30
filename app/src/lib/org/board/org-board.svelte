@@ -12,16 +12,13 @@
 	import { createHttpTimelinePort } from '../timeline/http-timeline-port.js';
 	import { navigateOrgTarget, orgMyStreamDashboardPath } from '../../router/navigate-target.js';
 	import { navigate } from '../../router/index.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-	import { Button, buttonVariants } from '#lib/shadcn/ui/button/index.js';
-	import { Checkbox } from '#lib/shadcn/ui/checkbox/index.js';
+	import { Button } from '#lib/shadcn/ui/button/index.js';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
-	import { Label } from '#lib/shadcn/ui/label/index.js';
-	import { cn } from '#lib/shadcn/utils.js';
 	import { setBoardEmbed, type BoardEmbedApi } from './board-context.js';
 	import type { OwnDomainChange } from './board-refresh-plan.js';
 	import { createBoardSession, type BoardScope } from './board-session.svelte.js';
+	import { boardShellChrome } from './board-shell-chrome.svelte.js';
 	import { draftAddressForTask } from '../drafts.js';
 	import {
 		BoardTimelineModel,
@@ -345,6 +342,23 @@
 		});
 		// Do not dispose the process-wide cache on unmount — Play→instance soft-nav
 		// remounts the board and must keep putReady / in-flight preload entries.
+		return () => boardShellChrome.deactivate();
+	});
+
+	$effect(() => {
+		boardShellChrome.publish({
+			streamTitle: streamTitle || stream,
+			instanceLabel: scope.kind === 'instance' ? view?.label || instance : '',
+			dashboardHref,
+			showAllFilterVisible: model.showAllFilterVisible,
+			showAll: model.showAll,
+			setShowAll: (next) => model.setShowAll(next),
+			dppRevealButtonVisible,
+			passportsAsideVisible,
+			togglePassportsAside,
+			passportCount: passports.length,
+			instanceStatusChip: model.chrome.instanceStatusChip
+		});
 	});
 
 	// Load via BoardSession (boot = { stream }; instance = { stream, instance }).
@@ -557,73 +571,6 @@
 	data-stream-status={view?.status ?? ''}
 	data-route-key={scopeKey}
 >
-	<div class="org-timeline-toolbar" data-testid="board-chrome">
-		<header class="org-timeline-header flex items-center gap-2">
-			<Button
-				href={dashboardHref}
-				variant="outline"
-				size="icon"
-				class="shrink-0"
-				aria-label={m.nav_back()}
-				data-testid="board-chrome-back"
-				data-sveltekit-reload
-				rel="external"
-				target="_self"
-			>
-				<ArrowLeft class="size-4" />
-			</Button>
-			<span class="timeline-header-line min-w-0">
-				<span class="timeline-header-index" data-testid="board-chrome-stream">
-					{streamTitle || stream}
-				</span>
-				{#if scope.kind === 'instance'}
-					<span class="timeline-header-title" data-testid="board-chrome-label">
-						{view?.label || instance}
-					</span>
-				{/if}
-				{#if model.chrome.instanceStatusChip}
-					<span class="timeline-header-trail">
-						<span
-							class="status"
-							data-status="completed"
-							data-testid="board-chrome-status"
-							aria-label={m.stream_status_done()}
-						>
-							{m.stream_status_done()}
-						</span>
-					</span>
-				{/if}
-			</span>
-		</header>
-		{#if view}
-			<div class="stream-show-all-filter">
-				{#if model.showAllFilterVisible}
-					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
-						<Checkbox
-							class="js-show-all-filter border-foreground/35 bg-background shadow-none"
-							bind:checked={() => model.showAll, (v) => model.setShowAll(!!v)}
-							data-testid="show-all-filter"
-						/>
-						{m.show_all()}
-					</Label>
-				{/if}
-				{#if dppRevealButtonVisible}
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						data-testid="org-board-dpp-reveal"
-						aria-expanded={passportsAsideVisible}
-						aria-pressed={passportsAsideVisible}
-						onclick={togglePassportsAside}
-					>
-						{m.org_board_dpp_button({ count: passports.length })}
-					</Button>
-				{/if}
-			</div>
-		{/if}
-	</div>
-
 	{#if orgSession.commitError}
 		<p class="text-sm text-red-700" data-testid="org-commit-error" role="alert">
 			{m.commit_denied()}: {orgSession.commitError}
