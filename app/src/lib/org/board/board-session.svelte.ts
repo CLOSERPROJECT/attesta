@@ -177,10 +177,9 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 		if (plan.formMode === 'remount') {
 			waves.push(formCache.refreshAllAfterDomainCommit());
 		} else if (plan.formMode === 'revalidate') {
-			const exempt = new Set(plan.ownKeys);
 			waves.push(
 				formCache.revalidateAll({
-					hold: (e) => model.isBodyOpen(e.address) && !exempt.has(e.key),
+					hold: () => false,
 					onSwap: (a) => dropSeededDraft?.(a)
 				})
 			);

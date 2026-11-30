@@ -719,7 +719,7 @@ describe('BoardSession', () => {
 		expect(hydrate).not.toHaveBeenCalled();
 	});
 
-	test('domainChanged foreign on instance revalidates open forms as stale', async () => {
+	test('domainChanged foreign on instance soft-swaps open forms without stale', async () => {
 		const staleBundle = formBundle();
 		const freshBundle = formBundle({ title: 'Register foreign' });
 		let resolveForm!: (b: TaskFormBundle) => void;
@@ -765,22 +765,17 @@ describe('BoardSession', () => {
 
 		resolveForm(freshBundle);
 		await changed;
-		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(true);
-		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(staleBundle);
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
 		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(0);
+		expect(dropSeededDraft).toHaveBeenCalledTimes(1);
+		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
 		expect(session.view?.label).toBe('After foreign');
 		expect(hydrate).toHaveBeenCalledWith({
 			stream: 'pv-recovery',
 			instance: '261102-1',
 			background: true
 		});
-
-		session.acceptStale(addr);
-		expect(dropSeededDraft).toHaveBeenCalledTimes(1);
-		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
-		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
-		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(false);
-		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(1);
 		expect(orgSession.getDraft(draft.taskPath, draft.draftFormInstanceKey)).toEqual({
 			client: 'dirty'
 		});
