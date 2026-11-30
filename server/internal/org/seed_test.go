@@ -496,11 +496,14 @@ func TestSeedDemoStagedDomainSplitRoleWorklists(t *testing.T) {
 	if hasActionableRef(logRefs, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("logistic must not see weightCheck: %#v", logRefs)
 	}
-	if !hasActionableRef(lineRefs, "lot_processing", "weigh", SeedLoadDAID) {
-		t.Fatalf("line must see weigh on open lot %s: %#v", SeedLoadDAID, lineRefs)
+	if !hasActionableRef(logRefs, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("logistic must see weigh on open lot %s: %#v", SeedLoadDAID, logRefs)
 	}
-	if hasActionableRef(lineRefs, "lot_processing", "weigh", SeedLoadCOID) {
-		t.Fatalf("line must not see weigh on finished lot: %#v", lineRefs)
+	if hasActionableRef(lineRefs, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("line must not see weigh: %#v", lineRefs)
+	}
+	if hasActionableRef(logRefs, "lot_processing", "weigh", SeedLoadCOID) {
+		t.Fatalf("logistic must not see weigh on finished lot: %#v", logRefs)
 	}
 	if _, ok := worklistJobByID(admin.Worklist, "passport"); ok {
 		t.Fatal("passport Job must not appear on Worklist")

@@ -12,12 +12,12 @@ func TestTimelineWeighStaysAvailableUntilLastUnweightedPallet(t *testing.T) {
 	truckID, loadID := plantIntakeOneLot(t, c)
 	_ = plantCommitStartLot(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
-	lineOp := OperatorIdentity{UserID: "line", Org: "feragame", Roles: []string{"line"}}
+	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	focus := mustTimelineInstance(t, truckID)
 
 	assertWeigh := func(when string, wantStatus string, wantActionable bool) {
 		t.Helper()
-		view := BuildOrgTimelineView(cfg, mustDomain(t, c), lineOp, "pv-recovery", focus)
+		view := BuildOrgTimelineView(cfg, mustDomain(t, c), logistic, "pv-recovery", focus)
 		weigh := lotProcessingWeighSubstep(t, view, loadID)
 		if weigh.Status != wantStatus {
 			t.Fatalf("weigh status %s = %q, want %q (submitMany=%v orgActionable=%v)",
@@ -99,14 +99,14 @@ func TestMarkProgressUnavailableUntilWeigh(t *testing.T) {
 	if !ok || startInst.Tasks["markProgress"] != TaskStatusUnavailable {
 		t.Fatalf("open lot without weigh: markProgress = %#v, want unavailable", startInst)
 	}
-	if startInst.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("weigh after startLot (line) = %#v", startInst)
+	if startInst.Tasks["weigh"] != TaskStatusAvailable {
+		t.Fatalf("weigh after startLot (line) = %#v, want available (wrong role)", startInst)
 	}
 	logWL := projectWorklistUnfiltered(cfg, started, OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}})
 	logLP, _ := worklistJobByID(logWL, "lot_processing")
 	logInst, ok := worklistInstance(logLP, loadID)
-	if !ok || logInst.Tasks["weigh"] != TaskStatusAvailable {
-		t.Fatalf("weigh after startLot (logistic) = %#v, want available", logInst)
+	if !ok || logInst.Tasks["weigh"] != TaskStatusActionable {
+		t.Fatalf("weigh after startLot (logistic) = %#v, want actionable", logInst)
 	}
 
 	_ = commitWeigh(t, c, loadID, loadID+".1", 11)

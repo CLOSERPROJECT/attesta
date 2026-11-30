@@ -43,7 +43,7 @@ describe('feragame plant fixture ($org-fixtures)', () => {
 		expect(taskRoles('intake', 'weightCheck')).toEqual(['administration']);
 
 		expect(taskRoles('lot_processing', 'startLot')).toEqual(['logistic']);
-		expect(taskRoles('lot_processing', 'weigh')).toEqual(['line']);
+		expect(taskRoles('lot_processing', 'weigh')).toEqual(['logistic']);
 		expect(taskRoles('lot_processing', 'markProgress')).toEqual(['line']);
 		expect(taskRoles('lot_processing', 'containerReg')).toEqual(['logistic']);
 		expect(taskRoles('lot_processing', 'closeLot')).toEqual(['logistic']);

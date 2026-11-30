@@ -294,7 +294,7 @@ func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs Conf
 	if startedDA.JobInstanceID != SeedLoadDAID {
 		return fmt.Errorf("org seed: lot_processing id %q, want %q", startedDA.JobInstanceID, SeedLoadDAID)
 	}
-	if _, err := seedCommit(ctx, c, scope, lineOp, CommitRequest{
+	if _, err := seedCommit(ctx, c, scope, logistic, CommitRequest{
 		TaskPath:      "lot_processing/weigh",
 		JobInstanceID: SeedLoadDAID,
 		Value:         weighValue(SeedLoadDAID+".1", 90.0),
@@ -345,7 +345,7 @@ func seedFinishLotWithDPP(ctx context.Context, c *TaskCommitter, scope Scope, lo
 	}
 	progress := map[string]any{}
 	for _, row := range pallets {
-		if _, err := seedCommit(ctx, c, scope, lineOp, CommitRequest{
+		if _, err := seedCommit(ctx, c, scope, logistic, CommitRequest{
 			TaskPath:      "lot_processing/weigh",
 			JobInstanceID: lotID,
 			Value:         weighValue(row.id, row.weight),

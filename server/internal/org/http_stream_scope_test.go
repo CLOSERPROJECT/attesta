@@ -175,7 +175,7 @@ func TestHandleQrResolveColdScanRequiresStreamOnly(t *testing.T) {
 		DomainLoader:  loader,
 		TaskCommitter: c,
 		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
-			return OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}, true
+			return OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}, true
 		},
 	}
 	palletID := loadID + ".1"

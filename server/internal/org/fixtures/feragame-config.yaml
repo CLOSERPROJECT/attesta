@@ -465,7 +465,7 @@ steps:
                       set:
                         status: '"open"'
             - id: weigh
-              roles: [line]
+              roles: [logistic]
               submit: many
               title: Pesa bancale
               onCommit:

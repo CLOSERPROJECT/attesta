@@ -77,13 +77,13 @@ func TestLoadTaskBundleDeniesRoleOutsideBoardScope(t *testing.T) {
 		t.Fatalf("admin weigh err = %v, want forbidden", err)
 	}
 
-	lineOp := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
-	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), lineOp, "lot_processing", "weigh", loadID)
+	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
+	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), logistic, "lot_processing", "weigh", loadID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bundle.TaskID != "weigh" {
-		t.Fatalf("line bundle = %s", bundleAddress(bundle))
+		t.Fatalf("logistic bundle = %s", bundleAddress(bundle))
 	}
 }
 
@@ -126,17 +126,17 @@ func TestHandleTaskFormHTTP(t *testing.T) {
 		t.Fatalf("admin weigh = %d, want 403", rec.Code)
 	}
 
-	lineH := &API{
+	logH := &API{
 		DomainLoader: loader, TaskCommitter: c,
 		Gate: func(w http.ResponseWriter, r *http.Request) (OperatorIdentity, bool) {
-			return OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}, true
+			return OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}, true
 		},
 	}
 	rec = httptest.NewRecorder()
-	lineH.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+	logH.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
 		"/api/org/task-form?stream=pv-recovery&instance="+truckID+"&jobId=lot_processing&taskId=weigh&jobInstanceId="+loadID, nil))
 	if rec.Code != http.StatusOK {
-		t.Fatalf("line weigh = %d body=%s", rec.Code, rec.Body.String())
+		t.Fatalf("logistic weigh = %d body=%s", rec.Code, rec.Body.String())
 	}
 
 	rec = httptest.NewRecorder()
@@ -193,8 +193,8 @@ func TestCommitNextTaskFormBundleAdvanceHandoffFinished(t *testing.T) {
 	}
 
 	_ = commitStartLot(t, c, loadID)
-	lineOp := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
-	pw, err := c.Commit(t.Context(), FeragameScope(), lineOp, CommitRequest{
+	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
+	pw, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
 		TaskPath:      "lot_processing/weigh",
 		JobInstanceID: loadID,
 		Value:         weighValue(loadID+".1", 11),
@@ -203,7 +203,7 @@ func TestCommitNextTaskFormBundleAdvanceHandoffFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 	if pw.Navigation != CommitNextStay && pw.Navigation != CommitNextHome && pw.Navigation != CommitNextTask {
-		t.Fatalf("line Navigation = %q", pw.Navigation)
+		t.Fatalf("logistic Navigation = %q", pw.Navigation)
 	}
 }
 
