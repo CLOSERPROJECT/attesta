@@ -73,11 +73,11 @@ func TestProjectStreamTimelineBootEmptyDomainAnchorAvailable(t *testing.T) {
 func streamProjectionCfg() OrgConfig {
 	cfg := streamWorklistCfg()
 	intake := cfg.Jobs.Values["intake"].(Job)
-	intake.Title = "Ingresso"
+	intake.Title = "Intake"
 	cfg.Jobs.Values["intake"] = intake
 	lp := cfg.Jobs.Values["lot_processing"].(Job)
-	lp.Title = "Lavorazione"
-	lp.Label = "'Lotto ' & $.lotId"
+	lp.Title = "Processing"
+	lp.Label = "'Lot ' & $.lotId"
 	cfg.Jobs.Values["lot_processing"] = lp
 	return cfg
 }
@@ -156,7 +156,7 @@ func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 	}
 	domain.JobInstances = []JobInstance{
 		{JobID: "intake", ID: "T1", Label: "T1"},
-		{JobID: "lot_processing", ID: "L1", Label: "Lotto L1"},
+		{JobID: "lot_processing", ID: "L1", Label: "Lot L1"},
 	}
 	domain.Submissions = []Submission{
 		sub("intake", "arrive", "T1"),
@@ -184,12 +184,12 @@ func TestProjectStreamTimelineOnceAndEachNotYetStarted(t *testing.T) {
 	lp := cfg.Jobs.Values["lot_processing"].(Job)
 	lp.Tasks = []TaskConfig{
 		{
-			"id": "start", "roles": []any{"ops"}, "title": "Apri lotto",
+			"id": "start", "roles": []any{"ops"}, "title": "Open lot",
 			"readyWhen":     `$count($domain.lot.*[truckId = $stream.id and $not(status = "open")]) >= 1`,
 			"blockedReason": `'no eligible lots on ' & $stream.id`,
 		},
 		{"id": "weigh", "roles": []any{"ops"}, "submit": "many", "title": "Pesa"},
-		{"id": "close", "roles": []any{"ops"}, "title": "Chiudi"},
+		{"id": "close", "roles": []any{"ops"}, "title": "Close"},
 	}
 	cfg.Jobs.Values["lot_processing"] = lp
 
@@ -236,7 +236,7 @@ func TestProjectStreamTimelineOnceAndEachNotYetStarted(t *testing.T) {
 		if row.Finished {
 			t.Fatalf("row %s should not be finished", row.ID)
 		}
-		wantLabel := "Lotto " + row.ID
+		wantLabel := "Lot " + row.ID
 		if row.Label != wantLabel {
 			t.Fatalf("label = %q, want %q", row.Label, wantLabel)
 		}
@@ -260,7 +260,7 @@ func TestProjectStreamTimelineNotYetStartedShowsBlockedReason(t *testing.T) {
 		{
 			"id": "start", "roles": []any{"ops"},
 			"readyWhen":     `$count($domain.lot.*[truckId = $stream.id and status = "open"]) = 0 and $count($domain.lot.*[truckId = $stream.id and $not(status = "fullyProcessed") and $not(status = "open")]) >= 1`,
-			"blockedReason": `'Linea occupata on ' & $stream.id`,
+			"blockedReason": `'Line busy on ' & $stream.id`,
 		},
 		{"id": "weigh", "roles": []any{"ops"}, "submit": "many"},
 		{"id": "close", "roles": []any{"ops"}},
@@ -276,7 +276,7 @@ func TestProjectStreamTimelineNotYetStartedShowsBlockedReason(t *testing.T) {
 	}
 	domain.JobInstances = []JobInstance{
 		{JobID: "intake", ID: "T-A", Label: "T-A"},
-		{JobID: "lot_processing", ID: "L-open", Label: "Lotto L-open"},
+		{JobID: "lot_processing", ID: "L-open", Label: "Lot L-open"},
 	}
 	domain.Submissions = []Submission{
 		sub("intake", "arrive", "T-A"),
@@ -299,7 +299,7 @@ func TestProjectStreamTimelineNotYetStartedShowsBlockedReason(t *testing.T) {
 	if start.State != StreamSubstepLocked {
 		t.Fatalf("start state = %q, want locked", start.State)
 	}
-	if start.BlockedReason != "Linea occupata on T-A" {
+	if start.BlockedReason != "Line busy on T-A" {
 		t.Fatalf("blockedReason = %q", start.BlockedReason)
 	}
 }
@@ -373,7 +373,7 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	}
 	domain.JobInstances = []JobInstance{
 		{JobID: "intake", ID: "T1", Label: "T1"},
-		{JobID: "lot_processing", ID: "L1", Label: "Lotto L1"},
+		{JobID: "lot_processing", ID: "L1", Label: "Lot L1"},
 	}
 	domain.Submissions = []Submission{
 		sub("intake", "arrive", "T1"),
@@ -387,7 +387,7 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	if row.ID != "L1" || !row.Finished {
 		t.Fatalf("row = %#v", row)
 	}
-	if row.Label != "Lotto L1" {
+	if row.Label != "Lot L1" {
 		t.Fatalf("label = %q", row.Label)
 	}
 	if row.Tasks[0].State != StreamSubstepDone || row.Tasks[2].State != StreamSubstepDone {

@@ -306,7 +306,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	if len(committed.Links) != 1 {
 		t.Fatalf("wired HttpPort links = %#v", committed.Links)
 	}
-	if committed.Links[0].Label != "Stampa etichette" || committed.Links[0].Action != org.HttpActionLink {
+	if committed.Links[0].Label != "Print labels" || committed.Links[0].Action != org.HttpActionLink {
 		t.Fatalf("link0 = %#v", committed.Links[0])
 	}
 	if !strings.HasPrefix(committed.Links[0].URL, "data:application/pdf;base64,") {
@@ -366,7 +366,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 		}
 	}
 	if intakeCanStart {
-		t.Fatal("intake canStart want false on instance Load (Play owns Nuovo camion)")
+		t.Fatal("intake canStart want false on instance Load (Play owns New truck)")
 	}
 }
 

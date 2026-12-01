@@ -128,7 +128,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	if loadSnap == nil || loadSnap["subjectId"] != loadID {
 		t.Fatalf("live snapshot = %#v", loadSnap)
 	}
-	if loadSnap["title"] != "DPP carico" {
+	if loadSnap["title"] != "Lot DPP" {
 		t.Fatalf("snapshot title = %#v", loadSnap["title"])
 	}
 	cfg, err := LoadFeragameConfigFixture()

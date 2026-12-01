@@ -1,5 +1,5 @@
 /**
- * Silent Invia: Ajv nested progress/<id> errors must become a visible path.
+ * Silent Submit: Ajv nested progress/<id> errors must become a visible path.
  */
 import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';

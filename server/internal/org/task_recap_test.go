@@ -42,7 +42,7 @@ func TestLoadTaskRecapFactsWithoutLinks(t *testing.T) {
 		t.Fatalf("truckArrive facts must omit turno: %#v", row.Cells)
 	}
 	col := columnByKey(table.Columns, "truckWeight")
-	if col == nil || col.Title != "Peso lordo camion" {
+	if col == nil || col.Title != "Gross truck weight" {
 		t.Fatalf("columns = %#v", table.Columns)
 	}
 	if len(row.Links) != 0 {
@@ -104,9 +104,9 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	}
 	wantCols := []TaskRecapCol{
 		{Key: "id", Title: "Id"},
-		{Key: "numeroFir", Title: "Numero FIR"},
-		{Key: "netWeight", Title: "Peso netto"},
-		{Key: "palletCount", Title: "Bancali"},
+		{Key: "numeroFir", Title: "FIR number"},
+		{Key: "netWeight", Title: "Net weight"},
+		{Key: "palletCount", Title: "Pallets"},
 	}
 	if len(table.Columns) != len(wantCols) {
 		t.Fatalf("columns = %#v", table.Columns)

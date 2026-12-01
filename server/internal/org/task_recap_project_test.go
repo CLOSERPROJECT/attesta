@@ -59,7 +59,7 @@ func TestProjectTaskRecapMintAndPatchSameEntityKeepsMinted(t *testing.T) {
 					"recap": map[string]any{
 						"entity": "lot",
 						"columns": []any{
-							map[string]any{"field": "client", "title": "Cliente"},
+							map[string]any{"field": "client", "title": "Customer"},
 							map[string]any{"field": "netWeight"},
 						},
 					},
@@ -104,7 +104,7 @@ func TestProjectTaskRecapMintAndPatchSameEntityKeepsMinted(t *testing.T) {
 	if row.Cells["client"] != "CO" || row.Cells["netWeight"] != 50.0 {
 		t.Fatalf("current cells = %#v", row.Cells)
 	}
-	if columnByKey(table.Columns, "client").Title != "Cliente" ||
+	if columnByKey(table.Columns, "client").Title != "Customer" ||
 		columnByKey(table.Columns, "netWeight").Title != "netWeight" {
 		t.Fatalf("columns = %#v", table.Columns)
 	}

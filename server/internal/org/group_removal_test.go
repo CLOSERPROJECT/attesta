@@ -21,7 +21,7 @@ func TestValidateTaskConfigsRejectsKindGroup(t *testing.T) {
 func TestValidateTaskConfigsRejectsGroupOnlyKeys(t *testing.T) {
 	cases := []TaskConfig{
 		{"id": "lots", "closeRequiresChildSubmission": true},
-		{"id": "lots", "closeLabel": "Chiudi"},
+		{"id": "lots", "closeLabel": "Close"},
 		{"id": "lots", "instanceLabelEntity": "lot"},
 		{"id": "lots", "tasks": []TaskConfig{{"id": "register"}}},
 		{"id": "lots", "substeps": []TaskConfig{{"id": "register"}}},

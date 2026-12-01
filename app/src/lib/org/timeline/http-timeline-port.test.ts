@@ -17,7 +17,7 @@ const instanceView: TimelineView = {
 	stream: 'pv-recovery',
 	instance: '261102-1',
 	mode: 'instance',
-	label: 'Camion',
+	label: 'Truck',
 	status: 'active',
 	steps: []
 };

@@ -154,8 +154,8 @@ func TestBuildTaskFormBundleDataReportChromeDisplay(t *testing.T) {
 	}
 	assertRow("Netto lotto", "500", nil)
 	assertRow("Massa netta pannelli", "185", nil)
-	assertRow("Plastica", "70", "info")
-	assertRow("Alluminio", "30", "info")
+	assertRow("Plastic", "70", "info")
+	assertRow("Aluminum", "30", "info")
 	assertRow("mystery", "5", "info")
 	assertRow("Totale estratto", "105", nil)
 	assertRow("Pannelli vs estratto", "80 kg (56.75675675675676%)", "danger")
@@ -228,7 +228,7 @@ func TestBuildTaskFormBundleWeightCheckRegisteredData(t *testing.T) {
 	if registered == nil || registered["kind"] != "dataReport" {
 		t.Fatalf("registeredData chrome = %#v", registered)
 	}
-	if registered["title"] != "Dati registrati" {
+	if registered["title"] != "Registered data" {
 		t.Fatalf("title = %#v", registered["title"])
 	}
 	expr, _ := registered["expr"].(string)
@@ -257,7 +257,7 @@ func TestBuildTaskFormBundleWeightCheckRegisteredData(t *testing.T) {
 	if display == nil {
 		t.Fatalf("bindings.chromeDisplay.registeredData missing: %#v", bindings["chromeDisplay"])
 	}
-	if display["title"] != "Dati registrati" {
+	if display["title"] != "Registered data" {
 		t.Fatalf("display title = %#v", display["title"])
 	}
 	if display["value"] != nil || display["error"] != nil {
@@ -279,8 +279,8 @@ func TestBuildTaskFormBundleWeightCheckRegisteredData(t *testing.T) {
 		byLabel[label] = row
 	}
 	wantOrder := []string{
-		"Peso lordo camion", "Lotto L1", "Lotto L2", "Tara camion",
-		"Netto atteso (lordo−tara)", "Σ netti lotti", "Δ (Σ − netto atteso)",
+		"Gross truck weight", "Lot L1", "Lot L2", "Truck tare",
+		"Expected net (gross−tare)", "Σ lot nets", "Δ (Σ − expected net)",
 	}
 	if len(labels) != len(wantOrder) {
 		t.Fatalf("row labels = %#v, want %#v", labels, wantOrder)
@@ -306,13 +306,13 @@ func TestBuildTaskFormBundleWeightCheckRegisteredData(t *testing.T) {
 			t.Fatalf("%s tone = %#v, want %#v", label, row["tone"], tone)
 		}
 	}
-	assertRow("Peso lordo camion", "1000", nil)
-	assertRow("Lotto L1", "500", nil)
-	assertRow("Lotto L2", "300", nil)
-	assertRow("Tara camion", "200", nil)
-	assertRow("Netto atteso (lordo−tara)", "800", nil)
-	assertRow("Σ netti lotti", "800", nil)
-	assertRow("Δ (Σ − netto atteso)", "0 kg", "green")
+	assertRow("Gross truck weight", "1000", nil)
+	assertRow("Lot L1", "500", nil)
+	assertRow("Lot L2", "300", nil)
+	assertRow("Truck tare", "200", nil)
+	assertRow("Expected net (gross−tare)", "800", nil)
+	assertRow("Σ lot nets", "800", nil)
+	assertRow("Δ (Σ − expected net)", "0 kg", "green")
 }
 
 func TestBuildTaskFormBundleDataReportBadExpr(t *testing.T) {

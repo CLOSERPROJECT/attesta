@@ -34,7 +34,7 @@ describe('feragame plant fixture ($org-fixtures)', () => {
 		expect(config.jobs.lot_processing.tasks.map((t) => t.id)).not.toContain('openTurno');
 		expect(config.jobs.lot_processing.tasks.map((t) => t.id)).not.toContain('closeTurno');
 		expect(config.jobs.lot_processing.instanceId).toBe('$.lotId');
-		expect(config.jobs.lot_processing.startLabel).toBe('Apri lotto');
+		expect(config.jobs.lot_processing.startLabel).toBe('Open lot');
 	});
 
 	test('role gates match LOCKED', () => {
@@ -61,17 +61,17 @@ describe('feragame plant fixture ($org-fixtures)', () => {
 		expect(String(lock.readyWhen)).not.toContain('select');
 		expect(String(lock.readyWhen)).toContain('fullyProcessed');
 		expect(String(lock.readyWhen)).toContain('locked');
-		expect(lock.title).toBe('Verifica dati e DPP');
+		expect(lock.title).toBe('Verify data and DPP');
 	});
 
-	test('parallel trucks: truckArrive open; startLot scopes lots + Linea occupata', () => {
+	test('parallel trucks: truckArrive open; startLot scopes lots + Line busy', () => {
 		const arrive = taskConfig(config.jobs.intake, 'truckArrive')!;
 		expect(arrive.readyWhen).toBeUndefined();
 		const startLot = taskConfig(config.jobs.lot_processing, 'startLot')!;
 		expect(String(startLot.readyWhen)).toContain('truckId = $stream.id');
 		const lotsWhere = String((startLot.reads as { lots?: { where?: string } })?.lots?.where ?? '');
 		expect(lotsWhere).toContain('truckId = $stream.id');
-		expect(String(startLot.blockedReason)).toContain('Linea occupata');
+		expect(String(startLot.blockedReason)).toContain('Line busy');
 		expect(String(startLot.blockedReason)).toContain('truckId = $stream.id');
 		const register = taskConfig(config.jobs.intake, 'register')!;
 		const http = (register.onSubmit as { http?: { body?: string }[] })?.http ?? [];

@@ -40,14 +40,14 @@ describe('interpretQrResolve', () => {
 			{
 				error: {
 					code: 'zero',
-					message: 'Nessuna pesatura disponibile per questo bancale'
+					message: 'No weighing available for this pallet'
 				}
 			},
 			'pv-recovery'
 		);
 		expect(got).toEqual({
 			kind: 'error',
-			message: 'Nessuna pesatura disponibile per questo bancale'
+			message: 'No weighing available for this pallet'
 		});
 	});
 });

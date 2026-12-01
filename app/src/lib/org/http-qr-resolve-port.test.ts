@@ -66,7 +66,7 @@ describe('HttpQrResolvePort', () => {
 					JSON.stringify({
 						error: {
 							code: 'ineligible',
-							message: 'Bancale non pesabile (assente o già pesato)'
+							message: 'Pallet not weighable (missing or already weighed)'
 						}
 					}),
 					{ status: 422, headers: { 'Content-Type': 'application/json' } }
@@ -76,7 +76,7 @@ describe('HttpQrResolvePort', () => {
 		const got = await port.resolve('missing', { stream: 'pv-recovery' });
 		expect(got.navigate).toBeUndefined();
 		expect(got.error?.code).toBe('ineligible');
-		expect(got.error?.message).toContain('non pesabile');
+		expect(got.error?.message).toContain('not weighable');
 	});
 
 	test('non-OK non-422 throws QrResolveHttpError', async () => {

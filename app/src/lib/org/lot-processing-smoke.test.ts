@@ -62,7 +62,7 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 					jobId: 'lot_processing',
 					canStart: canStartLotProcessing,
 					repeatable: true,
-					startLabel: 'Apri lotto',
+					startLabel: 'Open lot',
 					taskIds: lotProcessingTaskIds,
 					instances: []
 				}
@@ -115,7 +115,7 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 				jobId: 'lot_processing',
 				canStart: canStartLotProcessing,
 				repeatable: true,
-				startLabel: 'Apri lotto',
+				startLabel: 'Open lot',
 				taskIds: lotProcessingTaskIds,
 				instances: [
 					{
@@ -166,7 +166,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 							{
 								jobId: 'lot_processing',
 								id: req.jobInstanceId,
-								label: `Lotto ${req.jobInstanceId}`
+								label: `Lot ${req.jobInstanceId}`
 							}
 						],
 						submissions: [
@@ -197,7 +197,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 						container: {
 							'C-1': {
 								weight: 120,
-								material: 'Polvere di vetro',
+								material: 'Glass powder',
 								sourceLotId: loadId,
 								incomplete: false
 							},

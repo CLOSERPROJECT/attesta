@@ -156,7 +156,7 @@ func TestCommitSidecarHttpPortSuccessLinks(t *testing.T) {
 	if result.Links[0].URL != ArtifactProxyPathPrefix+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
 		t.Fatalf("link0 = %#v", result.Links[0])
 	}
-	if result.Links[0].Label != "Stampa etichette" || result.Links[0].Action != HttpActionLink {
+	if result.Links[0].Label != "Print labels" || result.Links[0].Action != HttpActionLink {
 		t.Fatalf("link0 = %#v", result.Links[0])
 	}
 	if n != 1 {

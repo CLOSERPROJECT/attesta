@@ -30,17 +30,17 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 			Keys: []string{"intake", "lot_processing"},
 			Values: map[string]any{
 				"intake": org.Job{
-					Title: "Ingresso",
+					Title: "Intake",
 					Tasks: []org.TaskConfig{
 						{"id": "arrive", "title": "Arrive"},
 						{"id": "check", "title": "Check", "submit": "many"},
 					},
 				},
 				"lot_processing": org.Job{
-					Title:      "Lavorazione",
+					Title:      "Processing",
 					InstanceID: "$.lotId",
 					Tasks: []org.TaskConfig{
-						{"id": "startLot", "title": "Apri lotto"},
+						{"id": "startLot", "title": "Open lot"},
 						{"id": "weigh", "title": "Pesa", "submit": "many"},
 					},
 				},
@@ -50,7 +50,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	domain := org.EmptyDomain()
 	domain.JobInstances = []org.JobInstance{
 		{JobID: "intake", ID: "T1", Label: "T1"},
-		{JobID: "lot_processing", ID: "L-open", Label: "Lotto L-open"},
+		{JobID: "lot_processing", ID: "L-open", Label: "Lot L-open"},
 	}
 	domain.Submissions = []org.Submission{
 		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "2026-11-19T10:00:00Z", UserID: "ops@test"},
@@ -60,27 +60,27 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	}
 	timeline := org.StreamTimeline{Steps: []org.StreamTimelineStep{
 		{
-			JobID: "intake", Title: "Ingresso",
+			JobID: "intake", Title: "Intake",
 			Tasks: []org.StreamTimelineTask{
 				{ID: "arrive", Title: "Arrive", State: org.StreamSubstepDone},
 				{ID: "check", Title: "Check", State: org.StreamSubstepAvailable},
 			},
 		},
 		{
-			JobID: "lot_processing", Title: "Lavorazione",
+			JobID: "lot_processing", Title: "Processing",
 			Rows: []org.StreamTimelineRow{
 				{
-					ID: "L-open", Label: "Lotto L-open",
+					ID: "L-open", Label: "Lot L-open",
 					Tasks: []org.StreamTimelineTask{
-						{ID: "startLot", Title: "Apri lotto", State: org.StreamSubstepDone},
+						{ID: "startLot", Title: "Open lot", State: org.StreamSubstepDone},
 						{ID: "weigh", Title: "Pesa", State: org.StreamSubstepAvailable},
 					},
 				},
 				{
-					ID: "L-wait", Label: "Lotto L-wait",
+					ID: "L-wait", Label: "Lot L-wait",
 					Tasks: []org.StreamTimelineTask{
 						{
-							ID: "startLot", Title: "Apri lotto", State: org.StreamSubstepAvailable,
+							ID: "startLot", Title: "Open lot", State: org.StreamSubstepAvailable,
 							BlockedReason: "",
 						},
 						{ID: "weigh", Title: "Pesa", State: org.StreamSubstepLocked},
@@ -94,7 +94,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if len(steps) != 2 {
 		t.Fatalf("steps = %#v", steps)
 	}
-	if steps[0].Summary.Title != "Ingresso" || len(steps[0].Substeps) != 2 || len(steps[0].Rows) != 0 {
+	if steps[0].Summary.Title != "Intake" || len(steps[0].Substeps) != 2 || len(steps[0].Rows) != 0 {
 		t.Fatalf("once step = %#v", steps[0])
 	}
 	if steps[0].Substeps[0].Href != "/app/pv-recovery/i/T1/intake/T1/arrive" {
@@ -115,7 +115,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if steps[0].Substeps[1].Submissions[0].Timestamp != "2026-11-19T11:00:00Z" {
 		t.Fatalf("many must be oldest-first, got %#v", steps[0].Substeps[1].Submissions)
 	}
-	if steps[1].Summary.Title != "Lavorazione ×2" || len(steps[1].Rows) != 2 {
+	if steps[1].Summary.Title != "Processing ×2" || len(steps[1].Rows) != 2 {
 		t.Fatalf("each step = %#v", steps[1])
 	}
 	open := steps[1].Rows[0]
@@ -156,18 +156,18 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 		Timeline: []TimelineStep{{
 			Summary: StepSummaryView{
 				StepID:       "2",
-				Title:        "Lavorazione ×2",
+				Title:        "Processing ×2",
 				HideOrgMark:  true,
 				SubstepCount: 2,
 			},
 			Expanded: true,
 			Rows: []TimelineRowGroup{{
-				ID: "L-wait", Label: "Lotto L-wait", Expanded: true,
+				ID: "L-wait", Label: "Lot L-wait", Expanded: true,
 				Substeps: []TimelineSubstep{{
 					SubstepID:     "lot_processing/startLot",
-					Title:         "Apri lotto",
+					Title:         "Open lot",
 					Status:        "locked",
-					BlockedReason: "Linea occupata: lotto L-open",
+					BlockedReason: "Line busy: lot L-open",
 					Href:          "/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L-wait",
 				}},
 			}},
@@ -181,9 +181,9 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 	for _, want := range []string{
 		`class="stream-timeline-rows"`,
 		`class="stream-timeline-row"`,
-		"Lavorazione ×2",
-		"Lotto L-wait",
-		"Linea occupata: lotto L-open",
+		"Processing ×2",
+		"Lot L-wait",
+		"Line busy: lot L-open",
 		`class="substep substep-locked"`,
 		`class="substep-accordion js-process-substep-panel"`,
 	} {

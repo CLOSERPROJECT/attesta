@@ -13,7 +13,7 @@ describe('outlineLetter', () => {
 
 describe('displayStepTitle', () => {
 	test('strips ×N suffix', () => {
-		expect(displayStepTitle('Lavorazione ×2')).toBe('Lavorazione');
-		expect(displayStepTitle('Lavorazione')).toBe('Lavorazione');
+		expect(displayStepTitle('Processing ×2')).toBe('Processing');
+		expect(displayStepTitle('Processing')).toBe('Processing');
 	});
 });

@@ -27,12 +27,12 @@ import {
 } from './worklist-home.js';
 const chrome = {
 	intake: [
-		{ id: 'register', title: 'Registrazione', roles: ['administration'] },
-		{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
+		{ id: 'register', title: 'FIR codes', roles: ['administration'] },
+		{ id: 'palletWeight', title: 'Weigh pallet', roles: ['logistic'] }
 	],
 	lot_processing: [
-		{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] },
-		{ id: 'markProgress', title: 'Segna avanzamento', roles: ['line'] }
+		{ id: 'startLot', title: 'Open lot', roles: ['logistic'] },
+		{ id: 'markProgress', title: 'Mark progress', roles: ['line'] }
 	]
 } as const;
 
@@ -43,8 +43,8 @@ const adminWorklist: Worklist = {
 			jobId: 'intake',
 			canStart: true,
 			repeatable: true,
-			title: 'Camion',
-			startLabel: 'Nuovo camion',
+			title: 'Intake',
+			startLabel: 'New truck',
 			taskIds: ['register', 'palletWeight'],
 			tasks: [...chrome.intake],
 			instances: [
@@ -55,7 +55,7 @@ const adminWorklist: Worklist = {
 				},
 				{
 					id: 'NIR-2',
-					label: 'Camion B',
+					label: 'Truck B',
 					tasks: { register: 'actionable', palletWeight: 'unavailable' }
 				}
 			]
@@ -64,14 +64,14 @@ const adminWorklist: Worklist = {
 			jobId: 'lot_processing',
 			canStart: false,
 			repeatable: true,
-			title: 'Lavorazione',
-			startLabel: 'Apri lotto',
+			title: 'Processing',
+			startLabel: 'Open lot',
 			taskIds: ['startLot', 'markProgress'],
 			tasks: [...chrome.lot_processing],
 			instances: [
 				{
 					id: 'CO-1',
-					label: 'Lotto CO-1',
+					label: 'Lot CO-1',
 					tasks: { startLot: 'done', markProgress: 'available' }
 				}
 			]
@@ -85,8 +85,8 @@ const logisticWorklist: Worklist = {
 			jobId: 'intake',
 			canStart: false,
 			repeatable: true,
-			title: 'Camion',
-			startLabel: 'Nuovo camion',
+			title: 'Intake',
+			startLabel: 'New truck',
 			taskIds: ['register', 'palletWeight'],
 			tasks: [...chrome.intake],
 			instances: [
@@ -97,7 +97,7 @@ const logisticWorklist: Worklist = {
 				},
 				{
 					id: 'NIR-2',
-					label: 'Camion B',
+					label: 'Truck B',
 					tasks: { register: 'available', palletWeight: 'unavailable' }
 				}
 			]
@@ -106,14 +106,14 @@ const logisticWorklist: Worklist = {
 			jobId: 'lot_processing',
 			canStart: false,
 			repeatable: true,
-			title: 'Lavorazione',
-			startLabel: 'Apri lotto',
+			title: 'Processing',
+			startLabel: 'Open lot',
 			taskIds: ['startLot', 'markProgress'],
 			tasks: [...chrome.lot_processing],
 			instances: [
 				{
 					id: 'CO-1',
-					label: 'Lotto CO-1',
+					label: 'Lot CO-1',
 					tasks: { startLot: 'done', markProgress: 'available' }
 				}
 			]
@@ -127,8 +127,8 @@ const lineWorklist: Worklist = {
 			jobId: 'intake',
 			canStart: false,
 			repeatable: true,
-			title: 'Camion',
-			startLabel: 'Nuovo camion',
+			title: 'Intake',
+			startLabel: 'New truck',
 			taskIds: ['register', 'palletWeight'],
 			tasks: [...chrome.intake],
 			instances: [
@@ -139,7 +139,7 @@ const lineWorklist: Worklist = {
 				},
 				{
 					id: 'NIR-2',
-					label: 'Camion B',
+					label: 'Truck B',
 					tasks: { register: 'available', palletWeight: 'unavailable' }
 				}
 			]
@@ -148,14 +148,14 @@ const lineWorklist: Worklist = {
 			jobId: 'lot_processing',
 			canStart: false,
 			repeatable: true,
-			title: 'Lavorazione',
-			startLabel: 'Apri lotto',
+			title: 'Processing',
+			startLabel: 'Open lot',
 			taskIds: ['startLot', 'markProgress'],
 			tasks: [...chrome.lot_processing],
 			instances: [
 				{
 					id: 'CO-1',
-					label: 'Lotto CO-1',
+					label: 'Lot CO-1',
 					tasks: { startLot: 'done', markProgress: 'actionable' }
 				}
 			]
@@ -169,8 +169,8 @@ const allRolesWorklist: Worklist = {
 			jobId: 'intake',
 			canStart: true,
 			repeatable: true,
-			title: 'Camion',
-			startLabel: 'Nuovo camion',
+			title: 'Intake',
+			startLabel: 'New truck',
 			taskIds: ['register', 'palletWeight'],
 			tasks: [...chrome.intake],
 			instances: [
@@ -181,7 +181,7 @@ const allRolesWorklist: Worklist = {
 				},
 				{
 					id: 'NIR-2',
-					label: 'Camion B',
+					label: 'Truck B',
 					tasks: { register: 'actionable', palletWeight: 'unavailable' }
 				}
 			]
@@ -190,14 +190,14 @@ const allRolesWorklist: Worklist = {
 			jobId: 'lot_processing',
 			canStart: false,
 			repeatable: true,
-			title: 'Lavorazione',
-			startLabel: 'Apri lotto',
+			title: 'Processing',
+			startLabel: 'Open lot',
 			taskIds: ['startLot', 'markProgress'],
 			tasks: [...chrome.lot_processing],
 			instances: [
 				{
 					id: 'CO-1',
-					label: 'Lotto CO-1',
+					label: 'Lot CO-1',
 					tasks: { startLot: 'done', markProgress: 'actionable' }
 				}
 			]
@@ -211,9 +211,9 @@ describe('worklist-home bands', () => {
 		expect(admin.map((r) => `${r.jobId}/${r.jobInstanceId}/${r.taskId}`)).toEqual([
 			'intake/NIR-2/register'
 		]);
-		expect(admin[0]?.title).toBe('Registrazione');
-		expect(admin[0]?.instanceLabel).toBe('Camion B');
-		expect(admin[0]?.jobTitle).toBe('Camion');
+		expect(admin[0]?.title).toBe('FIR codes');
+		expect(admin[0]?.instanceLabel).toBe('Truck B');
+		expect(admin[0]?.jobTitle).toBe('Intake');
 		expect(admin[0]?.tasksDone).toBe(0);
 		expect(admin[0]?.tasksTotal).toBe(2);
 
@@ -221,8 +221,8 @@ describe('worklist-home bands', () => {
 		expect(logistic.map((r) => `${r.jobId}/${r.jobInstanceId}/${r.taskId}`)).toEqual([
 			'intake/NIR-1/palletWeight'
 		]);
-		expect(logistic[0]?.title).toBe('Peso pallet');
-		expect(logistic[0]?.jobTitle).toBe('Camion');
+		expect(logistic[0]?.title).toBe('Weigh pallet');
+		expect(logistic[0]?.jobTitle).toBe('Intake');
 		expect(logistic[0]?.tasksDone).toBe(1);
 		expect(logistic[0]?.tasksTotal).toBe(2);
 
@@ -230,7 +230,7 @@ describe('worklist-home bands', () => {
 		expect(line.map((r) => `${r.jobId}/${r.jobInstanceId}/${r.taskId}`)).toEqual([
 			'lot_processing/CO-1/markProgress'
 		]);
-		expect(line[0]?.jobTitle).toBe('Lavorazione');
+		expect(line[0]?.jobTitle).toBe('Processing');
 		expect(line[0]?.tasksDone).toBe(1);
 		expect(line[0]?.tasksTotal).toBe(2);
 
@@ -256,8 +256,8 @@ describe('worklist-home bands', () => {
 		expect(canStartRowsFromWorklist(adminWorklist)).toEqual([
 			{
 				jobId: 'intake',
-				jobTitle: 'Camion',
-				startLabel: 'Nuovo camion',
+				jobTitle: 'Intake',
+				startLabel: 'New truck',
 				firstTaskId: 'register'
 			}
 		]);
@@ -276,12 +276,12 @@ describe('worklist-home bands', () => {
 			jobId: 'intake',
 			jobInstanceId: 'NIR-2',
 			taskId: 'register',
-			title: 'Registrazione'
+			title: 'FIR codes'
 		});
 		expect(rows[1]).toMatchObject({
 			kind: 'start',
 			jobId: 'intake',
-			startLabel: 'Nuovo camion',
+			startLabel: 'New truck',
 			firstTaskId: 'register'
 		});
 		expect(actNowRowKey(rows[0]!)).toBe('task:intake/NIR-2/register');
@@ -332,7 +332,7 @@ describe('worklist-home bands', () => {
 					jobId: 'intake',
 					canStart: false,
 					repeatable: true,
-					title: 'Camion',
+					title: 'Intake',
 					taskIds: ['register', 'palletWeight'],
 					tasks: [...chrome.intake],
 					instances: [
@@ -348,7 +348,7 @@ describe('worklist-home bands', () => {
 						},
 						{
 							id: 'NIR-2',
-							label: 'Camion B',
+							label: 'Truck B',
 							tasks: { register: 'actionable', palletWeight: 'unavailable' }
 						}
 					]
@@ -357,18 +357,18 @@ describe('worklist-home bands', () => {
 					jobId: 'lot_processing',
 					canStart: false,
 					repeatable: true,
-					title: 'Lavorazione',
+					title: 'Processing',
 					taskIds: ['startLot', 'markProgress'],
 					tasks: [...chrome.lot_processing],
 					instances: [
 						{
 							id: 'CO-1',
-							label: 'Lotto CO-1',
+							label: 'Lot CO-1',
 							tasks: { startLot: 'done', markProgress: 'available' }
 						},
 						{
 							id: 'CO-done',
-							label: 'Lotto CO-done',
+							label: 'Lot CO-done',
 							tasks: { startLot: 'done', markProgress: 'done' }
 						}
 					]
@@ -385,15 +385,15 @@ describe('worklist-home bands', () => {
 			jobId: 'intake',
 			jobInstanceId: 'NIR-done',
 			instanceLabel: 'Finished truck',
-			jobTitle: 'Camion',
+			jobTitle: 'Intake',
 			tasksDone: 2,
 			tasksTotal: 2
 		});
 		expect(rows[1]).toMatchObject({
 			jobId: 'lot_processing',
 			jobInstanceId: 'CO-done',
-			instanceLabel: 'Lotto CO-done',
-			jobTitle: 'Lavorazione',
+			instanceLabel: 'Lot CO-done',
+			jobTitle: 'Processing',
 			tasksDone: 2,
 			tasksTotal: 2
 		});
@@ -410,7 +410,7 @@ describe('worklist-home bands', () => {
 					jobId: 'intake',
 					canStart: true,
 					repeatable: true,
-					title: 'Camion',
+					title: 'Intake',
 					taskIds: ['register', 'palletWeight'],
 					tasks: [...chrome.intake],
 					instances: [

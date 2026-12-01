@@ -22,8 +22,8 @@ roles:
       palette: orange
 stream:
     key: pv-recovery
-    title: Recupero materiali da pannelli fotovoltaici
-    description: Ingresso camion, registrazione lotti FIR e recupero materiali da pannelli fotovoltaici a fine vita
+    title: Material recovery from photovoltaic panels
+    description: Truck intake, FIR lot registration, and material recovery from end-of-life photovoltaic panels
     categorySlug: recycling-and-recovery
     subCategorySlug: photovoltaic-panels
     instance:
@@ -68,14 +68,14 @@ catalogs:
         industrial: 25
         euro: 20
     materials:
-        - {key: polvereDiVetro, label: Polvere di vetro}
-        - {key: granellaDiVetro, label: Granella di vetro}
-        - {key: granellaDiVetro2, label: Granella di vetro 2}
-        - {key: polvereDiSilicio, label: Polvere di silicio}
-        - {key: plastica, label: Plastica}
-        - {key: alluminio, label: Alluminio}
-        - {key: sopravaglio, label: Sopravaglio}
-        - {key: polvereDiAspirazione, label: Polvere di aspirazione}
+        - {key: polvereDiVetro, label: Glass powder}
+        - {key: granellaDiVetro, label: Glass grit}
+        - {key: granellaDiVetro2, label: Glass grit 2}
+        - {key: polvereDiSilicio, label: Silicon powder}
+        - {key: plastica, label: Plastic}
+        - {key: alluminio, label: Aluminum}
+        - {key: sopravaglio, label: Overscreen}
+        - {key: polvereDiAspirazione, label: Aspiration dust}
 # QR resolve (topbar Scan / cold ?entityId=). Encode stays on intake/register http body.
 qr:
     rules:
@@ -95,9 +95,9 @@ qr:
           seed:
             palletId: $scan.entityId
           messages:
-            onZero: Nessuna pesatura disponibile per questo bancale
-            onMany: "Più destinazioni possibili: scegli il lotto giusto dalla lista lavori"
-            onIneligible: Bancale non pesabile (assente, già pesato, o lotto non aperto)
+            onZero: No weighing available for this pallet
+            onMany: "Multiple destinations possible: pick the right lot from the worklist"
+            onIneligible: Pallet not weighable (missing, already weighed, or lot not open)
 # Org DPP scheme (one shape per Config version). Lock leaf opts in via onSubmit.passport.
 # After YAML shape changes: task seed:feragame-config (empty Domain). Soft Config refresh: seed:feragame-config -- --keep-domain. Staged Domain: seed:feragame-domain. With Appwrite: seed:feragame-identity / seed:feragame-full. Full-stack: task seed -- --replace.
 dpp:
@@ -107,7 +107,7 @@ dpp:
         gtin: '"9506000134352"'
         lot: '$lookup($domain.lot, $subjectId).numeroFir'
         serial: '$subjectId'
-        productName: '"Carico Feragame"'
+        productName: '"Feragame lot"'
         description: >-
             (
               $lot := $lookup($domain.lot, $subjectId);
@@ -132,18 +132,18 @@ dpp:
               $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
               $palletRows := $count($pallets) = 0 ? [] : $map($pallets, function($p){(
                 $row(
-                  "Bancale " & $str($p.id),
+                  "Pallet " & $str($p.id),
                   $kg($p.weight) & ($exists($p.progress) ? " (" & $string($p.progress) & ")" : "")
                 )
               )});
               $containerRows := $count($containers) = 0 ? [] : $map($containers, function($c){(
                 $row(
-                  $str($c.material) ? $str($c.material) : "Contenitore",
-                  $kg($c.weight) & ($c.incomplete = true ? " (incompleto)" : "")
+                  $str($c.material) ? $str($c.material) : "Container",
+                  $kg($c.weight) & ($c.incomplete = true ? " (incomplete)" : "")
                 )
               )});
               {
-                "title": "DPP carico",
+                "title": "Lot DPP",
                 "subjectId": $subjectId,
                 "lot": $lot,
                 "truck": $truck,
@@ -151,13 +151,13 @@ dpp:
                 "containers": $containers,
                 "rows": $append(
                   [
-                    $row("Carico", $subjectId),
-                    $row("Cliente", $lookup($catalogs.clients, $lot.client)),
+                    $row("Lot", $subjectId),
+                    $row("Customer", $lookup($catalogs.clients, $lot.client)),
                     $row("FIR", $str($lot.numeroFir)),
                     $row("CER", $str($lot.wasteCode)),
-                    $row("Netto lotto (kg)", $kg($lot.netWeight)),
-                    $row("Camion", $str($lot.truckId)),
-                    $row("Peso lordo camion (kg)", $kg($truck.truckWeight))
+                    $row("Lot net (kg)", $kg($lot.netWeight)),
+                    $row("Truck", $str($lot.truckId)),
+                    $row("Gross truck weight (kg)", $kg($truck.truckWeight))
                   ],
                   $append($palletRows, $containerRows)
                 )
@@ -166,8 +166,8 @@ dpp:
 steps:
     intake:
         repeatable: true
-        title: Ingresso
-        startLabel: Nuovo camion
+        title: Intake
+        startLabel: New truck
         color: '#ea580c'
         instanceId: $truck.id
         label: $truck.id
@@ -176,10 +176,10 @@ steps:
               roles: [administration]
               schema:
                 type: object
-                title: Registrazione camion
+                title: Truck registration
                 required: [truckWeight]
                 properties:
-                    truckWeight: {type: number, exclusiveMinimum: 0, title: Peso lordo camion}
+                    truckWeight: {type: number, exclusiveMinimum: 0, title: Gross truck weight}
               uiSchema:
                 ui:options:
                     order: [truckWeight]
@@ -196,7 +196,7 @@ steps:
             - id: register
               roles: [administration]
               submit: many
-              title: Codici FIR
+              title: FIR codes
               onCommit:
                   navigation: stay
               readyWhen: >-
@@ -210,28 +210,28 @@ steps:
                       - field: id
                         title: Id
                       - field: numeroFir
-                        title: Numero FIR
+                        title: FIR number
                       - field: netWeight
-                        title: Peso netto
+                        title: Net weight
                       - field: palletCount
-                        title: Bancali
+                        title: Pallets
               schema:
                 type: object
                 required: [client, numeroFir, palletCount, truckWeightAfter]
                 properties:
                     client:
                         type: string
-                        title: Cliente
+                        title: Customer
                         enum: [CO, DA, DI, EC, EF, EM, ER, HI, MI, MO, NI, PR, RE, SA, SK]
                     wasteCode:
                         type: string
-                        title: Codice CER
+                        title: CER code
                         enum: ['160214']
                         default: '160214'
-                    numeroFir: {type: string, minLength: 1, title: Numero FIR}
-                    palletCount: {type: integer, minimum: 1, title: Numero di bancali}
-                    truckWeightAfter: {type: number, exclusiveMinimum: 0, title: Peso camion dopo scarico}
-                    notes: {type: string, title: Note}
+                    numeroFir: {type: string, minLength: 1, title: FIR number}
+                    palletCount: {type: integer, minimum: 1, title: Number of pallets}
+                    truckWeightAfter: {type: number, exclusiveMinimum: 0, title: Truck weight after unload}
+                    notes: {type: string, title: Notes}
               uiSchema:
                 ui:options:
                     order:
@@ -263,11 +263,11 @@ steps:
                         textWidget: textareaWidget
                     ui:options:
                         layoutSpan: true
-                        placeholder: Inserisci Note…
+                        placeholder: Enter notes…
               chrome:
                 progressiveNumber:
                     kind: readonly
-                    title: Progressivo cliente
+                    title: Customer sequence
                     after: client
                     expr: >-
                         (
@@ -277,16 +277,16 @@ steps:
                         )
                 truckWeightBefore:
                     kind: readonly
-                    title: Peso camion (prima)
+                    title: Truck weight (before)
                     before: truckWeightAfter
                     layoutNewRow: true
                     expr: >-
                         $lookup($domain.truck, $instance.id).lastScaleReading
                 lotNetWeight:
                     kind: readonly
-                    title: Peso netto lotto
+                    title: Lot net weight
                     after: truckWeightAfter
-                    placeholder: Calcolato dopo il peso camion…
+                    placeholder: Calculated after truck weight…
                     expr: >-
                         (
                           $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
@@ -333,7 +333,7 @@ steps:
                 http:
                     - method: '"POST"'
                       url: '"/effects/labels"'
-                      label: '"Stampa etichette"'
+                      label: '"Print labels"'
                       action: link
                       body: >-
                         (
@@ -366,12 +366,12 @@ steps:
                 )
               schema:
                 type: object
-                title: Controllo camion vs lotti
+                title: Truck vs lots check
                 properties: {}
               chrome:
                 registeredData:
                     kind: dataReport
-                    title: Dati registrati
+                    title: Registered data
                     expr: |-
                         (
                           $truck := $lookup($domain.truck, $instance.id);
@@ -388,20 +388,20 @@ steps:
                           $deltaLabel := $type($delta) != "number" ? null : ($delta > 0 ? "+" & $string($delta) : $string($delta)) & " kg";
                           $lotRows := $count($lotIds) = 0 ? [] : $map($lotIds, function($id){(
                             $lot := $lookup($domain.lot, $id);
-                            {"label": "Lotto " & $id, "value": $kg($lot.netWeight), "error": null, "tone": null}
+                            {"label": "Lot " & $id, "value": $kg($lot.netWeight), "error": null, "tone": null}
                           )});
                           {
                             "value": null,
                             "error": null,
                             "rows": $append(
-                              [{"label": "Peso lordo camion", "value": $kg($gross), "error": null, "tone": null}],
+                              [{"label": "Gross truck weight", "value": $kg($gross), "error": null, "tone": null}],
                               $append(
                                 $lotRows,
                                 [
-                                  {"label": "Tara camion", "value": $kg($tare), "error": null, "tone": null},
-                                  {"label": "Netto atteso (lordo−tara)", "value": $kg($expectedNet), "error": null, "tone": null},
-                                  {"label": "Σ netti lotti", "value": $kg($lotSum), "error": null, "tone": null},
-                                  {"label": "Δ (Σ − netto atteso)", "value": $deltaLabel, "error": null, "tone": $tone}
+                                  {"label": "Truck tare", "value": $kg($tare), "error": null, "tone": null},
+                                  {"label": "Expected net (gross−tare)", "value": $kg($expectedNet), "error": null, "tone": null},
+                                  {"label": "Σ lot nets", "value": $kg($lotSum), "error": null, "tone": null},
+                                  {"label": "Δ (Σ − expected net)", "value": $deltaLabel, "error": null, "tone": $tone}
                                 ]
                               )
                             )
@@ -409,18 +409,18 @@ steps:
                         )
                 currentOperator:
                     kind: readonly
-                    title: Operatore corrente
+                    title: Current operator
                     expr: $operator.displayName
                     after: registeredData
               onSubmit:
                 transform: []
     lot_processing:
         repeatable: true
-        title: Lavorazione
-        startLabel: Apri lotto
+        title: Processing
+        startLabel: Open lot
         color: '#0284c7'
         instanceId: $.lotId
-        label: "'Lotto ' & $.lotId"
+        label: "'Lot ' & $.lotId"
         substeps:
             - id: startLot
               roles: [logistic]
@@ -435,7 +435,7 @@ steps:
                 (
                   $openId := $keys($sift($domain.lot, function($v){$v.status = "open" and $v.truckId = $stream.id}))[0];
                   $exists($openId)
-                    ? 'Linea occupata: lotto ' & $openId & ' (camion ' & $lookup($domain.lot, $openId).truckId & ')'
+                    ? 'Line busy: lot ' & $openId & ' (truck ' & $lookup($domain.lot, $openId).truckId & ')'
                     : ''
                 )
               enumReads:
@@ -447,12 +447,12 @@ steps:
                     key: id
               schema:
                 type: object
-                title: Apri lotto
+                title: Open lot
                 required: [lotId]
                 properties:
                     lotId:
                         type: string
-                        title: Lotto
+                        title: Lot
               uiSchema:
                 lotId:
                     ui:components:
@@ -467,7 +467,7 @@ steps:
             - id: weigh
               roles: [logistic]
               submit: many
-              title: Pesa bancale
+              title: Weigh pallet
               onCommit:
                   navigation: stay
               readyWhen: >-
@@ -483,13 +483,13 @@ steps:
                   columns:
                       - field: lotId
                       - field: weight
-                        title: Peso
+                        title: Weight
                       - field: tareKind
-                        title: Tara
+                        title: Tare
                       - field: idoneita
                         title: IR / NIR
                       - field: panelCount
-                        title: Pannelli
+                        title: Panels
               reads:
                 pallets:
                     entity: pallet
@@ -517,27 +517,27 @@ steps:
                         )
               schema:
                 type: object
-                title: Pesa bancale
+                title: Weigh pallet
                 required: [palletId, averagePanelWeight, tareKind, weight, idoneita]
                 properties:
-                    palletId: {type: string, title: Bancale}
+                    palletId: {type: string, title: Pallet}
                     averagePanelWeight:
                         type: number
                         exclusiveMinimum: 0
-                        title: Peso medio pannello (kg)
+                        title: Average panel weight (kg)
                         default: 20
                     tareKind:
                         type: string
-                        title: Tara
+                        title: Tare
                         enum: [industrial, euro, custom]
                         default: industrial
-                    weight: {type: number, exclusiveMinimum: 0, title: Peso}
+                    weight: {type: number, exclusiveMinimum: 0, title: Weight}
                     idoneita:
                         type: string
                         title: IR / NIR
                         enum: [NIR, IR]
                         default: NIR
-                    panelCount: {type: number, title: Pannelli}
+                    panelCount: {type: number, title: Panels}
                 dependencies:
                     tareKind:
                         oneOf:
@@ -550,7 +550,7 @@ steps:
                                   customTareWeight:
                                       type: number
                                       exclusiveMinimum: 0
-                                      title: Tara personalizzata (kg)
+                                      title: Custom tare (kg)
                               required: [customTareWeight]
               uiSchema:
                 ui:options:
@@ -559,7 +559,7 @@ steps:
                     layout: cols-2
                 tareKind:
                     ui:options:
-                        enumNames: ['industriale (25 kg)', 'euro (20 kg)', 'personalizzato']
+                        enumNames: ['industrial (25 kg)', 'euro (20 kg)', 'custom']
                 idoneita:
                     ui:options:
                         enumNames: [NIR, IR]
@@ -580,7 +580,7 @@ steps:
             - id: markProgress
               roles: [line]
               submit: many
-              title: Segna avanzamento
+              title: Mark progress
               onCommit:
                   navigation: stay
               readyWhen: >-
@@ -596,9 +596,9 @@ steps:
                   entity: pallet
                   columns:
                       - field: id
-                        title: Bancale
+                        title: Pallet
                       - field: progress
-                        title: Avanzamento
+                        title: Progress
               dynamicProperties:
                 progress:
                     read: rows
@@ -612,7 +612,7 @@ steps:
                     key: id
               schema:
                 type: object
-                title: Segna avanzamento
+                title: Mark progress
                 properties:
                     progress:
                         type: object
@@ -623,10 +623,10 @@ steps:
                     ui:field: mapTable
                     ui:options:
                         expandable: false
-                        columns: {id: Bancale, value: Avanzamento}
+                        columns: {id: Pallet, value: Progress}
                     additionalProperties:
                         ui:options:
-                            enumNames: [Parziale, Fatto]
+                            enumNames: [Partial, Done]
                             # U+2013 — empty / stock-clearable trigger; Go expands to shadcn4*
                             placeholder: –
               onSubmit:
@@ -638,7 +638,7 @@ steps:
             - id: containerReg
               roles: [logistic]
               submit: many
-              title: Registrazione contenitori
+              title: Container registration
               onCommit:
                   navigation: stay
               readyWhen: >-
@@ -657,12 +657,12 @@ steps:
                         )
               schema:
                 type: object
-                title: Registrazione contenitori
+                title: Container registration
                 required: [material]
                 properties:
                     material:
                         type: string
-                        title: Materiale
+                        title: Material
                         enum: [polvereDiVetro, granellaDiVetro, granellaDiVetro2, polvereDiSilicio, plastica, alluminio, sopravaglio, polvereDiAspirazione]
                     continuesContainerId:
                         type: string
@@ -670,10 +670,10 @@ steps:
                     material:
                         required: [weight]
                         properties:
-                            weight: {type: number, exclusiveMinimum: 0, title: Peso}
+                            weight: {type: number, exclusiveMinimum: 0, title: Weight}
                             incomplete:
                                 type: boolean
-                                title: Incompleto
+                                title: Incomplete
                                 default: false
               uiSchema:
                 ui:options:
@@ -682,14 +682,14 @@ steps:
                     ui:components:
                         selectWidget: radioTilesWidget
                     ui:options:
-                        enumNames: [Polvere di vetro, Granella di vetro, Granella di vetro 2, Polvere di silicio, Plastica, Alluminio, Sopravaglio, Polvere di aspirazione]
+                        enumNames: [Glass powder, Glass grit, Glass grit 2, Silicon powder, Plastic, Aluminum, Overscreen, Aspiration dust]
                 continuesContainerId:
                     ui:components:
                         stringField: hiddenField
               chrome:
                 priorWeight:
                     kind: readonly
-                    title: Peso precedente
+                    title: Previous weight
                     after: material
                     hideIfNull: true
                     expr: >-
@@ -739,7 +739,7 @@ steps:
                         incomplete: false
             - id: closeLot
               roles: [logistic]
-              title: Chiudi lotto
+              title: Close lot
               onCommit:
                   navigation: stay
               readyWhen: >-
@@ -753,7 +753,7 @@ steps:
                 )
               schema:
                 type: object
-                title: Chiudi lotto
+                title: Close lot
                 properties: {}
               onSubmit:
                 transform:
@@ -764,17 +764,17 @@ steps:
                         status: '"fullyProcessed"'
             - id: lock
               roles: [administration]
-              title: Verifica dati e DPP
+              title: Verify data and DPP
               readyWhen: >-
                 $lookup($domain.lot, $instance.id).status = "fullyProcessed" and $not($lookup($domain.lot, $instance.id).locked = true)
               schema:
                 type: object
-                title: Verifica dati e DPP
+                title: Verify data and DPP
                 required: [ack]
                 properties:
                     ack:
                         type: boolean
-                        title: Confermo i dati del DPP
+                        title: I confirm the DPP data
                         const: true
               uiSchema:
                 ack:

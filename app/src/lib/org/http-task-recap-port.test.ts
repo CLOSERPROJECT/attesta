@@ -16,8 +16,8 @@ const sampleRow = {
 const sampleTable = {
 	mode: 'entity' as const,
 	columns: [
-		{ key: 'client', title: 'Cliente' },
-		{ key: 'numeroFir', title: 'Numero FIR' }
+		{ key: 'client', title: 'Customer' },
+		{ key: 'numeroFir', title: 'FIR number' }
 	],
 	rows: [sampleRow]
 };

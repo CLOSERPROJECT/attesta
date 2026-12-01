@@ -11,17 +11,17 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 			Keys: []string{"intake", "lot_processing"},
 			Values: map[string]any{
 				"intake": Job{
-					Title: "Ingresso",
+					Title: "Intake",
 					Tasks: []TaskConfig{
 						{"id": "arrive", "title": "Arrive"},
 						{"id": "check", "title": "Check", "submit": "many"},
 					},
 				},
 				"lot_processing": Job{
-					Title:      "Lavorazione",
+					Title:      "Processing",
 					InstanceID: "$.lotId",
 					Tasks: []TaskConfig{
-						{"id": "startLot", "title": "Apri lotto"},
+						{"id": "startLot", "title": "Open lot"},
 						{"id": "weigh", "title": "Pesa", "submit": "many"},
 					},
 				},
@@ -31,7 +31,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	domain := EmptyDomain()
 	domain.JobInstances = []JobInstance{
 		{JobID: "intake", ID: "T1", Label: "T1"},
-		{JobID: "lot_processing", ID: "L-open", Label: "Lotto L-open"},
+		{JobID: "lot_processing", ID: "L-open", Label: "Lot L-open"},
 	}
 	domain.Submissions = []Submission{
 		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "2026-11-19T10:00:00Z", UserID: "ops@test"},
@@ -41,26 +41,26 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	}
 	timeline := StreamTimeline{Steps: []StreamTimelineStep{
 		{
-			JobID: "intake", Title: "Ingresso",
+			JobID: "intake", Title: "Intake",
 			Tasks: []StreamTimelineTask{
 				{ID: "arrive", Title: "Arrive", State: StreamSubstepDone},
 				{ID: "check", Title: "Check", State: StreamSubstepAvailable},
 			},
 		},
 		{
-			JobID: "lot_processing", Title: "Lavorazione",
+			JobID: "lot_processing", Title: "Processing",
 			Rows: []StreamTimelineRow{
 				{
-					ID: "L-open", Label: "Lotto L-open",
+					ID: "L-open", Label: "Lot L-open",
 					Tasks: []StreamTimelineTask{
-						{ID: "startLot", Title: "Apri lotto", State: StreamSubstepDone},
+						{ID: "startLot", Title: "Open lot", State: StreamSubstepDone},
 						{ID: "weigh", Title: "Pesa", State: StreamSubstepAvailable},
 					},
 				},
 				{
-					ID: "L-wait", Label: "Lotto L-wait",
+					ID: "L-wait", Label: "Lot L-wait",
 					Tasks: []StreamTimelineTask{
-						{ID: "startLot", Title: "Apri lotto", State: StreamSubstepAvailable},
+						{ID: "startLot", Title: "Open lot", State: StreamSubstepAvailable},
 						{ID: "weigh", Title: "Pesa", State: StreamSubstepLocked},
 					},
 				},
@@ -73,7 +73,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if len(steps) != 2 {
 		t.Fatalf("steps = %#v", steps)
 	}
-	if steps[0].Title != "Ingresso" || len(steps[0].Substeps) != 2 || len(steps[0].Rows) != 0 {
+	if steps[0].Title != "Intake" || len(steps[0].Substeps) != 2 || len(steps[0].Rows) != 0 {
 		t.Fatalf("once step = %#v", steps[0])
 	}
 	if steps[0].Substeps[0].Href != "/app/pv-recovery/i/T1/intake/T1/arrive" {
@@ -104,7 +104,7 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if steps[0].Substeps[1].Submissions[0].Timestamp != "2026-11-19T11:00:00Z" {
 		t.Fatalf("many must be oldest-first, got %#v", steps[0].Substeps[1].Submissions)
 	}
-	if steps[1].Title != "Lavorazione ×2" || len(steps[1].Rows) != 2 {
+	if steps[1].Title != "Processing ×2" || len(steps[1].Rows) != 2 {
 		t.Fatalf("each step = %#v", steps[1])
 	}
 	open := steps[1].Rows[0]
@@ -425,7 +425,7 @@ func TestBuildOrgTimelineRoleBadgesFromRoleDefs(t *testing.T) {
 		Keys: []string{"intake"},
 		Values: map[string]any{
 			"intake": Job{
-				Title: "Ingresso",
+				Title: "Intake",
 				Tasks: []TaskConfig{
 					{"id": "weigh", "title": "Pesa", "roles": []any{"line", "logistic"}},
 				},

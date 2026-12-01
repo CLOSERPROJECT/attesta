@@ -706,7 +706,7 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		}
 	}
 	if each == nil || len(each.Rows) != 2 {
-		t.Fatalf("truck A Lavorazione rows = %#v, want 2 (finished + open)", tl.Steps)
+		t.Fatalf("truck A Processing rows = %#v, want 2 (finished + open)", tl.Steps)
 	}
 	var finishedRow, openRow bool
 	for _, row := range each.Rows {
@@ -727,7 +727,7 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatalf("truck A rows = %#v, want %s finished and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
 	}
 
-	// Truck B Apri lotto stays open while DA is open on truck A (per-truck line-busy).
+	// Truck B Open lot stays open while DA is open on truck A (per-truck line-busy).
 	tlBFocus, err := TimelineInstance(SeedTruckBID)
 	if err != nil {
 		t.Fatal(err)
@@ -751,9 +751,9 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		}
 	}
 	if startState == StreamSubstepLocked {
-		t.Fatalf("truck B Apri lotto state = %q, want not locked", startState)
+		t.Fatalf("truck B Open lot state = %q, want not locked", startState)
 	}
 	if startBlocked != "" {
-		t.Fatalf("truck B Apri lotto blockedReason = %q, want empty", startBlocked)
+		t.Fatalf("truck B Open lot blockedReason = %q, want empty", startBlocked)
 	}
 }

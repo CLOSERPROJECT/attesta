@@ -143,7 +143,7 @@ func TestLoadOmitsBulkWhileAddressedFetchServesAvailable(t *testing.T) {
 	if err != nil || provisional == nil {
 		t.Fatalf("addressed register: %v %#v", err, provisional)
 	}
-	// Parallel trucks: Nuovo camion / provisional truckArrive stays available.
+	// Parallel trucks: New truck / provisional truckArrive stays available.
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), all, "intake", "truckArrive", ""); err != nil {
 		t.Fatalf("provisional truckArrive while prior incomplete: %v", err)
 	}
@@ -345,8 +345,8 @@ func assertMarkProgressCellMapBundle(t *testing.T, bundle *TaskFormBundle) {
 			t.Fatalf("cell %q shadcn4Select.placeholder = %#v, want –", id, shadcn["placeholder"])
 		}
 		names := schemaStringList(cellOpts["enumNames"])
-		if len(names) != 2 || names[0] != "Parziale" || names[1] != "Fatto" {
-			t.Fatalf("cell %q enumNames = %#v, want [Parziale Fatto]", id, cellOpts["enumNames"])
+		if len(names) != 2 || names[0] != "Partial" || names[1] != "Done" {
+			t.Fatalf("cell %q enumNames = %#v, want [Partial Done]", id, cellOpts["enumNames"])
 		}
 	}
 	comps, _ := propUi["ui:components"].(map[string]any)
@@ -361,7 +361,7 @@ func assertMarkProgressCellMapBundle(t *testing.T, bundle *TaskFormBundle) {
 		t.Fatal("progress ui:options missing")
 	}
 	cols, _ := opts["columns"].(map[string]any)
-	if cols["id"] != "Bancale" || cols["value"] != "Avanzamento" {
+	if cols["id"] != "Pallet" || cols["value"] != "Progress" {
 		t.Fatalf("columns clobbered: %#v", cols)
 	}
 	if _, has := opts["valueType"]; has {
@@ -526,13 +526,13 @@ func flatSchemaDefaultsProbeConfig() OrgConfig {
 							"roles": []any{"logistic"},
 							"schema": map[string]any{
 								"type":     "object",
-								"title":    "Pesa bancale",
+								"title":    "Weigh pallet",
 								"required": []any{"palletId", "averagePanelWeight", "tareKind", "weight", "idoneita"},
 								"properties": map[string]any{
-									"palletId":           map[string]any{"type": "string", "title": "Bancale"},
-									"averagePanelWeight": map[string]any{"type": "number", "exclusiveMinimum": 0, "title": "Peso medio", "default": 20},
+									"palletId":           map[string]any{"type": "string", "title": "Pallet"},
+									"averagePanelWeight": map[string]any{"type": "number", "exclusiveMinimum": 0, "title": "Average panel weight", "default": 20},
 									"tareKind": map[string]any{
-										"type": "string", "title": "Tara",
+										"type": "string", "title": "Tare",
 										"enum": []any{"euro", "industrial", "custom"}, "default": "euro",
 									},
 									"customTareWeight": map[string]any{"type": "number", "exclusiveMinimum": 0},

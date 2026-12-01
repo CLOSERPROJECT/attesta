@@ -50,7 +50,7 @@ function instanceView(
 		stream,
 		instance,
 		mode: 'instance',
-		label: 'Camion',
+		label: 'Truck',
 		status: 'active',
 		...(revision !== undefined ? { revision } : {}),
 		steps: [
@@ -969,7 +969,7 @@ describe('BoardSession', () => {
 	});
 
 	test('own stay submitMany: lagging timeline reset must not make SSE echo mark form stale', async () => {
-		// Pesa bancale path: stay+many remount, body still open (done-band / reopen Add).
+		// Weigh pallet path: stay+many remount, body still open (done-band / reopen Add).
 		// If reload paints an older revision than noteOwn, reset must not rewind known
 		// or the Commit's own SSE becomes "another operator" stale.
 		const first = instanceView('recycling', '261102-1', 1);

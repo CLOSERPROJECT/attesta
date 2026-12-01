@@ -11,7 +11,7 @@ const worklist: Worklist = {
 			repeatable: true,
 			taskIds: ['startLot', 'weigh'],
 			tasks: [
-				{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] },
+				{ id: 'startLot', title: 'Open lot', roles: ['logistic'] },
 				{ id: 'weigh', title: 'Pesa', roles: ['logistic'] }
 			],
 			instances: [
@@ -20,7 +20,7 @@ const worklist: Worklist = {
 					label: 'L1',
 					tasks: { startLot: 'done', weigh: 'unavailable' },
 					blockedReasons: {
-						weigh: "Linea occupata: lotto L2 (camion T-A)"
+						weigh: "Line busy: lot L2 (truck T-A)"
 					}
 				}
 			]
@@ -31,7 +31,7 @@ const worklist: Worklist = {
 describe('taskBlockedReason', () => {
 	test('returns authored reason for unavailable leaf', () => {
 		expect(taskBlockedReason(worklist, 'lot_processing', 'L1', 'weigh')).toBe(
-			'Linea occupata: lotto L2 (camion T-A)'
+			'Line busy: lot L2 (truck T-A)'
 		);
 	});
 

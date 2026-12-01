@@ -29,7 +29,7 @@ describe('worklist helpers', () => {
 					canStart: true,
 					repeatable: true,
 					taskIds: ['register'],
-					tasks: [{ id: 'register', title: 'Registrazione', roles: ['administration'] }],
+					tasks: [{ id: 'register', title: 'FIR codes', roles: ['administration'] }],
 					instances: []
 				},
 				{
@@ -38,13 +38,13 @@ describe('worklist helpers', () => {
 					repeatable: true,
 					taskIds: ['startLot', 'markProgress'],
 					tasks: [
-						{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] },
-						{ id: 'markProgress', title: 'Segna avanzamento', roles: ['line'] }
+						{ id: 'startLot', title: 'Open lot', roles: ['logistic'] },
+						{ id: 'markProgress', title: 'Mark progress', roles: ['line'] }
 					],
 					instances: [
 						{
 							id: 'CO-1',
-							label: 'Lotto CO-1',
+							label: 'Lot CO-1',
 							tasks: { startLot: 'done', markProgress: 'available' }
 						}
 					]
@@ -68,8 +68,8 @@ describe('worklist helpers', () => {
 					repeatable: true,
 					taskIds: ['register', 'palletWeight'],
 					tasks: [
-						{ id: 'register', title: 'Registrazione', roles: ['administration'] },
-						{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
+						{ id: 'register', title: 'FIR codes', roles: ['administration'] },
+						{ id: 'palletWeight', title: 'Weigh pallet', roles: ['logistic'] }
 					],
 					instances: []
 				}
@@ -79,7 +79,7 @@ describe('worklist helpers', () => {
 		expect(intake?.tasks).toHaveLength(2);
 		expect(intake?.tasks[0]).toEqual({
 			id: 'register',
-			title: 'Registrazione',
+			title: 'FIR codes',
 			roles: ['administration']
 		});
 		expect(intake?.tasks[1]?.title).toBeTruthy();

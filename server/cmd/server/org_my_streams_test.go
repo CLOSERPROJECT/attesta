@@ -58,10 +58,10 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	}
 	ownerBody := ownerRec.Body.String()
 	wantHref := `href="/my/streams/org-pv-recovery/"`
-	if !strings.Contains(ownerBody, "Recupero materiali da pannelli fotovoltaici") || !strings.Contains(ownerBody, wantHref) {
+	if !strings.Contains(ownerBody, "Material recovery from photovoltaic panels") || !strings.Contains(ownerBody, wantHref) {
 		t.Fatalf("owner must see Org discovery card, got:\n%s", ownerBody)
 	}
-	if !strings.Contains(ownerBody, "Ingresso camion, registrazione lotti FIR e recupero materiali da pannelli fotovoltaici a fine vita") {
+	if !strings.Contains(ownerBody, "Truck intake, FIR lot registration, and material recovery from end-of-life photovoltaic panels") {
 		t.Fatalf("owner card must use stream description, got:\n%s", ownerBody)
 	}
 	if strings.Contains(ownerBody, `id="delete-workflow-org-pv-recovery"`) ||
@@ -77,7 +77,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 		t.Fatalf("other status = %d", otherRec.Code)
 	}
 	otherBody := otherRec.Body.String()
-	if strings.Contains(otherBody, "Recupero materiali da pannelli fotovoltaici") || strings.Contains(otherBody, "org-pv-recovery") {
+	if strings.Contains(otherBody, "Material recovery from photovoltaic panels") || strings.Contains(otherBody, "org-pv-recovery") {
 		t.Fatalf("other org must not see feragame Org stream, got:\n%s", otherBody)
 	}
 }

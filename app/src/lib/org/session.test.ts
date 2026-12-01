@@ -43,11 +43,11 @@ const sample: LoadResult = {
 				jobId: 'intake',
 				canStart: true,
 				repeatable: true,
-				startLabel: 'Nuovo camion',
+				startLabel: 'New truck',
 				taskIds: ['register', 'palletWeight'],
 				tasks: [
-					{ id: 'register', title: 'Registrazione', roles: ['administration'] },
-					{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
+					{ id: 'register', title: 'FIR codes', roles: ['administration'] },
+					{ id: 'palletWeight', title: 'Weigh pallet', roles: ['logistic'] }
 				],
 				instances: []
 			},
@@ -55,9 +55,9 @@ const sample: LoadResult = {
 				jobId: 'lot_processing',
 				canStart: false,
 				repeatable: true,
-				startLabel: 'Apri lotto',
+				startLabel: 'Open lot',
 				taskIds: ['startLot'],
-				tasks: [{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] }],
+				tasks: [{ id: 'startLot', title: 'Open lot', roles: ['logistic'] }],
 				instances: []
 			}
 		]
@@ -85,9 +85,9 @@ describe('OrgSession', () => {
 			roles: ['administration']
 		});
 		expect(session.jobIds).toEqual(['intake', 'lot_processing']);
-		expect(session.worklistJob('intake')?.startLabel).toBe('Nuovo camion');
+		expect(session.worklistJob('intake')?.startLabel).toBe('New truck');
 		const register = session.worklistJob('intake')?.tasks.find((t) => t.id === 'register');
-		expect(register?.title).toBe('Registrazione');
+		expect(register?.title).toBe('FIR codes');
 		expect(register?.roles).toEqual(['administration']);
 		const pallet = session.worklistJob('intake')?.tasks.find((t) => t.id === 'palletWeight');
 		expect(pallet?.title).toBeTruthy();

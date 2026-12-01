@@ -33,12 +33,12 @@ function adminWorklist(): Worklist {
 				jobId: 'intake',
 				canStart: true,
 				repeatable: true,
-				startLabel: 'Nuovo camion',
+				startLabel: 'New truck',
 				taskIds: ['register', 'codiceFir', 'palletWeight'],
 				tasks: [
-					{ id: 'register', title: 'Registrazione', roles: ['administration'] },
+					{ id: 'register', title: 'FIR codes', roles: ['administration'] },
 					{ id: 'codiceFir', title: 'Codice FIR', roles: ['administration'] },
-					{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
+					{ id: 'palletWeight', title: 'Weigh pallet', roles: ['logistic'] }
 				],
 				instances: []
 			}
@@ -195,7 +195,7 @@ describe('runTaskFormBeforeLoad', () => {
 							id: 'L1',
 							label: 'L1',
 							tasks: { register: 'done', codiceFir: 'done', palletWeight: 'unavailable' },
-							blockedReasons: { palletWeight: 'Linea occupata' }
+							blockedReasons: { palletWeight: 'Line busy' }
 						}
 					]
 				}
@@ -210,7 +210,7 @@ describe('runTaskFormBeforeLoad', () => {
 		});
 
 		expect(mount.status).toBe('blocked');
-		expect(mount.blockedReason).toBe('Linea occupata');
+		expect(mount.blockedReason).toBe('Line busy');
 		expect(fetch).not.toHaveBeenCalled();
 	});
 });

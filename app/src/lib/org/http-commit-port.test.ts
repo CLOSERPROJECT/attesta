@@ -52,7 +52,7 @@ const sampleResult = {
 		sealFieldIds: ['codiceFir'],
 		bindings: { domain: {} }
 	},
-	links: [{ label: 'Stampa etichette', url: 'blob:labels', action: 'link' as const }],
+	links: [{ label: 'Print labels', url: 'blob:labels', action: 'link' as const }],
 	httpErrors: [] as string[]
 };
 

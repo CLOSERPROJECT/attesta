@@ -8,7 +8,7 @@ describe('readColumns', () => {
 	test('reads ui:options.columns; defaults Id / Value from locale', () => {
 		expect(readColumns({})).toEqual({ id: m.column_id(), value: m.column_value() });
 		expect(
-			readColumns({ 'ui:options': { columns: { id: 'Bancale', value: 'Peso' } } })
-		).toEqual({ id: 'Bancale', value: 'Peso' });
+			readColumns({ 'ui:options': { columns: { id: 'Pallet', value: 'Peso' } } })
+		).toEqual({ id: 'Pallet', value: 'Peso' });
 	});
 });

@@ -22,17 +22,17 @@ const worklist: Worklist = {
 			jobId: 'intake',
 			canStart: true,
 			repeatable: true,
-			title: 'Camion',
-			startLabel: 'Nuovo camion',
+			title: 'Intake',
+			startLabel: 'New truck',
 			taskIds: ['register', 'palletWeight'],
 			tasks: [
-				{ id: 'register', title: 'Registrazione', roles: ['administration'] },
-				{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
+				{ id: 'register', title: 'FIR codes', roles: ['administration'] },
+				{ id: 'palletWeight', title: 'Weigh pallet', roles: ['logistic'] }
 			],
 			instances: [
 				{
 					id: 'NIR-2',
-					label: 'Camion B',
+					label: 'Truck B',
 					tasks: { register: 'actionable', palletWeight: 'unavailable' }
 				}
 			]
@@ -161,7 +161,7 @@ describe('§6 Routes table (pathname after /app base strip)', () => {
 	});
 
 	test('streamInstanceLabel reads anchor instance label from Worklist', () => {
-		expect(streamInstanceLabel(worklist, 'NIR-2')).toBe('Camion B');
+		expect(streamInstanceLabel(worklist, 'NIR-2')).toBe('Truck B');
 		expect(streamInstanceLabel(worklist, 'missing')).toBe('missing');
 	});
 });
@@ -222,8 +222,8 @@ describe('resolveNavPlace', () => {
 		).toEqual({
 			showBack: true,
 			backTarget: { kind: 'home', stream: 'pv-recovery', instance: 'T1' },
-			primaryLabel: 'Registrazione',
-			jobTitleLine: 'Camion'
+			primaryLabel: 'FIR codes',
+			jobTitleLine: 'Intake'
 		});
 	});
 
@@ -242,8 +242,8 @@ describe('resolveNavPlace', () => {
 		).toEqual({
 			showBack: true,
 			backTarget: { kind: 'home', stream: 'pv-recovery', instance: 'NIR-2' },
-			primaryLabel: 'Registrazione',
-			jobTitleLine: 'Camion · Camion B'
+			primaryLabel: 'FIR codes',
+			jobTitleLine: 'Intake · Truck B'
 		});
 	});
 

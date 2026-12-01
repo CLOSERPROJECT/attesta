@@ -17,7 +17,7 @@ func validStreamCfg() OrgConfig {
 		},
 		Stream: &StreamConfig{
 			Key:   "pv-recovery",
-			Title: "Recupero materiali da pannelli fotovoltaici",
+			Title: "Material recovery from photovoltaic panels",
 			Instance: StreamInstance{
 				Job: "intake",
 			},

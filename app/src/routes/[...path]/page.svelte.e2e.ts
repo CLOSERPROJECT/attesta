@@ -15,13 +15,13 @@ const bootTimelineStub = {
 	steps: [
 		{
 			stepId: '1',
-			title: 'Ingresso',
+			title: 'Intake',
 			substepCount: 1,
 			expanded: true,
 			substeps: [
 				{
 					substepId: 'intake.register',
-					title: 'Registrazione',
+					title: 'FIR codes',
 					status: 'available',
 					statusLabel: 'available',
 					orgActionable: true,
@@ -41,13 +41,13 @@ const timelineStub = {
 	steps: [
 		{
 			stepId: '1',
-			title: 'Ingresso',
+			title: 'Intake',
 			substepCount: 2,
 			expanded: true,
 			substeps: [
 				{
 					substepId: 'intake.register',
-					title: 'Registrazione',
+					title: 'FIR codes',
 					status: 'available',
 					statusLabel: 'available',
 					orgActionable: true,
@@ -58,7 +58,7 @@ const timelineStub = {
 					title: 'Peso pallet',
 					status: 'locked',
 					statusLabel: 'locked',
-					blockedReason: 'Linea occupata: lotto L2 (camion T-B)',
+					blockedReason: 'Line busy: lot L2 (truck T-B)',
 					href: `${homePath}/intake/${instance}/palletWeight`
 				}
 			]
@@ -80,11 +80,11 @@ const homeLoad = {
 				// Instance-scoped wire suppresses anchor canStart (#361).
 				canStart: false,
 				repeatable: true,
-				title: 'Ingresso',
-				startLabel: 'Nuovo camion',
+				title: 'Intake',
+				startLabel: 'New truck',
 				taskIds: ['register', 'palletWeight'],
 				tasks: [
-					{ id: 'register', title: 'Registrazione', roles: ['administration'] },
+					{ id: 'register', title: 'FIR codes', roles: ['administration'] },
 					{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
 				],
 				instances: [
@@ -93,7 +93,7 @@ const homeLoad = {
 						label: 'Camion A',
 						tasks: { register: 'actionable', palletWeight: 'unavailable' },
 						blockedReasons: {
-							palletWeight: 'Linea occupata: lotto L2 (camion T-B)'
+							palletWeight: 'Line busy: lot L2 (truck T-B)'
 						}
 					}
 				]
@@ -102,10 +102,10 @@ const homeLoad = {
 				jobId: 'lot_processing',
 				canStart: true,
 				repeatable: true,
-				title: 'Lavorazione',
-				startLabel: 'Apri lotto',
+				title: 'Processing',
+				startLabel: 'Open lot',
 				taskIds: ['startLot'],
-				tasks: [{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] }],
+				tasks: [{ id: 'startLot', title: 'Open lot', roles: ['logistic'] }],
 				instances: []
 			}
 		]
@@ -117,7 +117,7 @@ const registerBundle = {
 	jobId: 'intake',
 	taskId: 'register',
 	jobInstanceId: '',
-	title: 'Registrazione',
+	title: 'FIR codes',
 	surface: 'live',
 	schema: { type: 'object', properties: {} },
 	uiSchema: {},
@@ -174,9 +174,9 @@ async function stubOrgApis(page: Page) {
 		}
 		const title =
 			taskId === 'register'
-				? 'Registrazione'
+				? 'FIR codes'
 				: taskId === 'startLot'
-					? 'Apri lotto'
+					? 'Open lot'
 					: taskId;
 		await route.fulfill({
 			status: 200,
@@ -231,7 +231,7 @@ test('unavailable Task shows blockedReason on board', async ({ page }) => {
 	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=`));
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page.getByTestId('task-blocked-reason')).toHaveText(
-		'Linea occupata: lotto L2 (camion T-B)'
+		'Line busy: lot L2 (truck T-B)'
 	);
 });
 
@@ -315,7 +315,7 @@ test('Play Commit soft-navs to instance board without task route', async ({ page
 				jobId: url.searchParams.get('jobId') ?? 'intake',
 				taskId,
 				jobInstanceId: '',
-				title: taskId === 'register' ? 'Registrazione' : taskId
+				title: taskId === 'register' ? 'FIR codes' : taskId
 			})
 		});
 	});

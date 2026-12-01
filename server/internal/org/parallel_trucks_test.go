@@ -6,7 +6,7 @@ import (
 )
 
 // Parallel trucks on the pv-recovery stream: two intake trucks at once; line-busy
-// is per truck, so truck B can Apri lotto while truck A has an open lot.
+// is per truck, so truck B can Open lot while truck A has an open lot.
 func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, readyWhenGateAuthorizer{})
 	cfg := mustActiveConfig(t, c)
@@ -86,7 +86,7 @@ func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 				t.Fatalf("lot B timeline tasks = %#v", row.Tasks)
 			}
 			if row.Tasks[0].State == StreamSubstepLocked {
-				t.Fatalf("Apri lotto state = %q, want not locked (per-truck line-busy)", row.Tasks[0].State)
+				t.Fatalf("Open lot state = %q, want not locked (per-truck line-busy)", row.Tasks[0].State)
 			}
 			if row.Tasks[0].BlockedReason != "" {
 				t.Fatalf("blockedReason = %q, want empty", row.Tasks[0].BlockedReason)
@@ -129,8 +129,8 @@ func TestFeragameStartLotScopesLotsReadAndBlockedReason(t *testing.T) {
 		t.Fatalf("startLot.reads.lots.where = %q, want truckId = $stream.id", where)
 	}
 	br, _ := startLot["blockedReason"].(string)
-	if !strings.Contains(br, "Linea occupata") || !strings.Contains(br, "camion") {
-		t.Fatalf("startLot.blockedReason = %q, want Linea occupata naming lot and truck", br)
+	if !strings.Contains(br, "Line busy") || !strings.Contains(br, "truck") {
+		t.Fatalf("startLot.blockedReason = %q, want Line busy naming lot and truck", br)
 	}
 	if !strings.Contains(br, "truckId = $stream.id") {
 		t.Fatalf("startLot.blockedReason = %q, want truckId = $stream.id sift", br)

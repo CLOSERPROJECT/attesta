@@ -6,14 +6,14 @@ How to implement locale on the Org SvelteKit app. **Tracks and v1 policy:** [ADR
 
 | Piece | Path |
 | --- | --- |
-| Inlang project | [`app/project.inlang/settings.json`](../../app/project.inlang/settings.json) — `locales` `en` / `it`, **`baseLocale: it`** |
+| Inlang project | [`app/project.inlang/settings.json`](../../app/project.inlang/settings.json) — `locales` `en` / `it`, **`baseLocale: en`** |
 | Human-edited strings | [`app/messages/en.json`](../../app/messages/en.json), [`app/messages/it.json`](../../app/messages/it.json) |
 | Generated API | `app/src/lib/paraglide/` (Vite `paraglideVitePlugin`; gitignored — compile on `bun run build`) |
 
 **Strategy:** `cookie` → `globalVariable` → `baseLocale`. Cookie name **`PARAGLIDE_LOCALE`**. No Accept-Language in v1.
 
 - Shell chrome: `import * as m from '#lib/paraglide/messages.js'` in `app/src/lib/org/` and `app/src/lib/router/`.
-- **Engineering English:** hidden control in root layout calls **`setLocale('en')`** (persists cookie; avoid `localizeHref` / URL-prefix locales per ADR-0013).
+- **Locale control:** hidden buttons in root layout call **`setLocale('en' | 'it')`** (persists cookie; avoid `localizeHref` / URL-prefix locales per ADR-0013). Italian remains available via that control.
 
 ## Production static `/app`
 
@@ -43,7 +43,7 @@ Widget-only strings (combobox empty, date placeholders) use `extraUiOptions` / u
 | Plant copy | Display Worklist / form bundle / QR messages verbatim — edit YAML via [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md), not Paraglide. |
 | Platform errors | Show Go HTTP bodies as English v1; Paraglide prefixes only. Role slugs are ids, not copy. |
 
-**Verify:** e2e expects Italian chrome by default; CI must run `app` build so Paraglide compiles. Go Commit/Load/QR catalogs and dual-locale Config are out of scope for this wiring.
+**Verify:** e2e expects English chrome by default; CI must run `app` build so Paraglide compiles. Go Commit/Load/QR catalogs and dual-locale Config are out of scope for this wiring.
 
 ## Known post-v1 gaps
 

@@ -12,7 +12,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **Domain gates:** exclusivity and open/close use Task **`readyWhen`** over Domain (and `$domain.submissions` when bind-once matters). Encode those facts in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**).
 - **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
-- **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
+- **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant operator-facing labels in YAML are English.
 
 ## Roles catalog (`roles`)
 
@@ -32,7 +32,7 @@ Every Org Config has a required `stream` block ([ADR-0014](../adr/0014-org-confi
 ```yaml
 stream:
   key: pv-recovery            # slug; unique per org; not reserved /app segments i or new
-  title: Recupero materiali da pannelli fotovoltaici
+  title: Material recovery from photovoltaic panels
   description: …             # optional
   categorySlug: …             # optional /my discovery
   subCategorySlug: …

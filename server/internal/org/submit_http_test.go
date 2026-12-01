@@ -38,7 +38,7 @@ func TestRunSubmitHTTPEffectsSuccess(t *testing.T) {
 
 	result := runSubmitHTTPEffects(t.Context(), port, []SubmitHttpEffect{
 		{
-			Method: `"POST"`, URL: `"/effects/labels"`, Label: `"Stampa etichette"`, Action: "link",
+			Method: `"POST"`, URL: `"/effects/labels"`, Label: `"Print labels"`, Action: "link",
 			Body:    `{ "lotId": $lot.id, "labels": [$keys($sift($domain.pallet, function($v){$v.lotId = $lot.id}))] }`,
 			HasBody: true,
 		},
@@ -60,7 +60,7 @@ func TestRunSubmitHTTPEffectsSuccess(t *testing.T) {
 	if len(result.Links) != 1 {
 		t.Fatalf("links = %#v", result.Links)
 	}
-	if result.Links[0] != (HttpLinkItem{Label: "Stampa etichette", URL: "blob:labels", Action: HttpActionLink}) {
+	if result.Links[0] != (HttpLinkItem{Label: "Print labels", URL: "blob:labels", Action: HttpActionLink}) {
 		t.Fatalf("link0 = %#v", result.Links[0])
 	}
 }
@@ -103,7 +103,7 @@ func TestRunSubmitHTTPEffectsUsesQrEndpointBinding(t *testing.T) {
 
 	result := runSubmitHTTPEffects(t.Context(), port, []SubmitHttpEffect{
 		{
-			Method: `"POST"`, URL: `"/effects/labels"`, Label: `"Stampa etichette"`, Action: "link",
+			Method: `"POST"`, URL: `"/effects/labels"`, Label: `"Print labels"`, Action: "link",
 			Body: `{"labels": [$each(
 				$sift($domain.pallet, function($v){$v.lotId = "acme-1"}),
 				function($v, $id){{ "id": $id, "qr": $qrEndpoint & "?entityId=" & $id }}

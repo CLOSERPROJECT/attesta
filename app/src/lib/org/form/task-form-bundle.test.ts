@@ -136,13 +136,13 @@ describe('task-form-bundle', () => {
 								secondaryIds: ['L2'],
 								rows: [
 									{
-										label: 'Camion lordo',
+										label: 'Gross truck',
 										value: '1000',
 										error: null,
 										tone: null
 									},
 									{
-										label: 'Pannelli vs estratto',
+										label: 'Panels vs extracted',
 										value: '70 kg (60%)',
 										error: null,
 										tone: 'danger'
@@ -176,9 +176,9 @@ describe('task-form-bundle', () => {
 				id: 'L1',
 				secondaryIds: ['L2'],
 				rows: [
-					{ label: 'Camion lordo', value: '1000', error: null, tone: null },
+					{ label: 'Gross truck', value: '1000', error: null, tone: null },
 					{
-						label: 'Pannelli vs estratto',
+						label: 'Panels vs extracted',
 						value: '70 kg (60%)',
 						error: null,
 						tone: 'danger'
@@ -204,7 +204,7 @@ describe('task-form-bundle', () => {
 			jobId: 'line',
 			taskId: 'weightCheck',
 			jobInstanceId: 'NIR-1',
-			chrome: [{ id: 'registeredData', kind: 'dataReport', title: 'Dati registrati' }],
+			chrome: [{ id: 'registeredData', kind: 'dataReport', title: 'Registered data' }],
 			chromeFieldIds: ['registeredData'],
 			bindings: {
 				domain: {
@@ -217,16 +217,16 @@ describe('task-form-bundle', () => {
 					registeredData: {
 						value: null,
 						error: null,
-						title: 'Dati registrati',
+						title: 'Registered data',
 						rows: [
 							{
-								label: 'Peso camion live',
+								label: 'Truck weight live',
 								value: '1200',
 								error: null,
 								tone: null
 							},
 							{
-								label: 'Somma pesi bancali live',
+								label: 'Sum of pallet weights live',
 								value: '1180',
 								error: null,
 								tone: null
@@ -248,14 +248,14 @@ describe('task-form-bundle', () => {
 		const display = displayFromChromeDisplayBag(bag, {
 			id: 'registeredData',
 			kind: 'dataReport',
-			title: 'Dati registrati'
+			title: 'Registered data'
 		});
 		expect(display.error).toBeNull();
-		expect(display.title).toBe('Dati registrati');
+		expect(display.title).toBe('Registered data');
 		expect(display.sections).toEqual([]);
 		expect(display.rows).toEqual([
-			{ label: 'Peso camion live', value: '1200', error: null, tone: null },
-			{ label: 'Somma pesi bancali live', value: '1180', error: null, tone: null },
+			{ label: 'Truck weight live', value: '1200', error: null, tone: null },
+			{ label: 'Sum of pallet weights live', value: '1180', error: null, tone: null },
 			{ label: 'Match %', value: '98.33333333333333', error: null, tone: 'green' }
 		]);
 	});

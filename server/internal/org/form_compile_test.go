@@ -171,7 +171,7 @@ func TestWithDefaultPlaceholdersNestedItemsWeight(t *testing.T) {
 						},
 						"incomplete": map[string]any{
 							"type":  "boolean",
-							"title": "Incompleto",
+							"title": "Incomplete",
 						},
 					},
 				},

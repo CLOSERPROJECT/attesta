@@ -85,7 +85,7 @@ func TestCommitPersistsLinksAndReadableByAddressAndTimestamp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stored) != 1 || stored[0].Label != "Stampa etichette" || stored[0].URL != "blob:labels" {
+	if len(stored) != 1 || stored[0].Label != "Print labels" || stored[0].URL != "blob:labels" {
 		t.Fatalf("stored links = %#v", stored)
 	}
 

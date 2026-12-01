@@ -122,7 +122,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if !ok {
 		t.Fatalf("intake type %T", intakeAny)
 	}
-	if !intake.Repeatable || intake.Title != "Ingresso" || intake.StartLabel != "Nuovo camion" || intake.Color != "#ea580c" {
+	if !intake.Repeatable || intake.Title != "Intake" || intake.StartLabel != "New truck" || intake.Color != "#ea580c" {
 		t.Fatalf("intake = %#v", intake)
 	}
 	truckArrive, okArrive := TaskByID(intake.Tasks, "truckArrive")
@@ -175,11 +175,11 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 		t.Fatal("missing lot_processing")
 	}
 	lp := lpAny.(Job)
-	if lp.Title != "Lavorazione" {
-		t.Fatalf("lot_processing.Title = %q, want Lavorazione", lp.Title)
+	if lp.Title != "Processing" {
+		t.Fatalf("lot_processing.Title = %q, want Processing", lp.Title)
 	}
-	if lp.StartLabel != "Apri lotto" {
-		t.Fatalf("lot_processing.StartLabel = %q, want Apri lotto", lp.StartLabel)
+	if lp.StartLabel != "Open lot" {
+		t.Fatalf("lot_processing.StartLabel = %q, want Open lot", lp.StartLabel)
 	}
 	if lp.Color != "#0284c7" {
 		t.Fatalf("lot_processing.Color = %q, want #0284c7", lp.Color)
@@ -212,8 +212,8 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if !ok || !taskOnSubmitDPP(map[string]any(lock)) {
 		t.Fatalf("lock onSubmit.passport = %#v", lock)
 	}
-	if title, _ := lock["title"].(string); title != "Verifica dati e DPP" {
-		t.Fatalf("lock title = %#v, want Verifica dati e DPP", lock["title"])
+	if title, _ := lock["title"].(string); title != "Verify data and DPP" {
+		t.Fatalf("lock title = %#v, want Verify data and DPP", lock["title"])
 	}
 	lockRW, _ := lock["readyWhen"].(string)
 	if strings.Contains(lockRW, "select") || strings.Contains(lockRW, "passport") {
@@ -261,8 +261,8 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 		t.Fatalf("startLot.reads.lots.where = %q, want truckId = $stream.id", startWhere)
 	}
 	startBR, _ := startLot["blockedReason"].(string)
-	if !strings.Contains(startBR, "Linea occupata") {
-		t.Fatalf("startLot.blockedReason = %q, want Linea occupata", startBR)
+	if !strings.Contains(startBR, "Line busy") {
+		t.Fatalf("startLot.blockedReason = %q, want Line busy", startBR)
 	}
 	weigh, _ := TaskByID(lp.Tasks, "weigh")
 	weighRoles, _ := weigh["roles"].([]any)

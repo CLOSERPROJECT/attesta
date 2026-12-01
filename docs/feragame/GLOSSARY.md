@@ -14,7 +14,7 @@ _Avoid_: Treating truck as the Passport subject; conflating with Job instance
 **lot**: One FIR/intake lot. Owns pallets; is the Passport subject.\
 _Avoid_: load (former name); conflating with Job instance
 
-**pallet**: Bancale under a **lot**, with weigh fields and **progress**.
+**pallet**: Pallet under a **lot**, with weigh fields and **progress**.
 
 **container**: Booked material weight for a source lot; may stay **incomplete** while the physical bin continues on a later register.
 

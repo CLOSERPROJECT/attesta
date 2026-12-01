@@ -15,9 +15,9 @@ const stream = 'pv-recovery';
 const instance = 'NIR-1';
 
 const taskChrome = [
-	{ id: 'register', title: 'Registrazione', roles: ['administration'] },
+	{ id: 'register', title: 'FIR codes', roles: ['administration'] },
 	{ id: 'codiceFir', title: 'Codice FIR', roles: ['administration'] },
-	{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
+	{ id: 'palletWeight', title: 'Weigh pallet', roles: ['logistic'] }
 ];
 
 function worklistFor(viewer: 'admin' | 'logistic'): Worklist {
@@ -29,7 +29,7 @@ function worklistFor(viewer: 'admin' | 'logistic'): Worklist {
 				jobId: 'intake',
 				canStart: viewer === 'admin',
 				repeatable: true,
-				startLabel: 'Nuovo camion',
+				startLabel: 'New truck',
 				taskIds: ['register', 'codiceFir', 'palletWeight'],
 				tasks: taskChrome,
 				instances: [
@@ -158,7 +158,7 @@ describe('Task deep link + exit', () => {
 							id: 'NIR-1',
 							label: 'NIR-1',
 							tasks: { register: 'done', palletWeight: 'unavailable' },
-							blockedReasons: { palletWeight: 'Linea occupata' }
+							blockedReasons: { palletWeight: 'Line busy' }
 						}
 					]
 				}

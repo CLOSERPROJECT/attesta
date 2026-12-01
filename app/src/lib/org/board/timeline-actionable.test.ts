@@ -12,7 +12,7 @@ import {
 const base = {
 	stream: 'pv-recovery',
 	instance: '261102-1',
-	label: 'Camion',
+	label: 'Truck',
 	status: 'active'
 } as const;
 

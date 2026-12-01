@@ -44,7 +44,7 @@ function sealPlan() {
 		jobId: 'lot_processing',
 		taskId: 'markProgress',
 		jobInstanceId: 'CO-1',
-		title: 'Segna avanzamento',
+		title: 'Mark progress',
 		surface: 'live',
 		schema: markProgressProjectedSchema(rowIds),
 		uiSchema: {} as UiSchemaRoot,

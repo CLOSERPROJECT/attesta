@@ -15,7 +15,7 @@ import type { BoardTaskFocus } from './board-url.js';
 const base = {
 	stream: 'pv-recovery',
 	instance: '261102-1',
-	label: 'Camion',
+	label: 'Truck',
 	status: 'active'
 } as const;
 
@@ -291,18 +291,18 @@ describe('BoardTimelineModel visibility', () => {
 			steps: [
 				{
 					stepId: '2',
-					title: 'Lavorazione',
+					title: 'Processing',
 					substepCount: 2,
 					expanded: true,
 					rows: [
 						{
 							id: 'lot_processing.L1',
-							label: 'Lotto L1',
+							label: 'Lot L1',
 							expanded: true,
 							substeps: [
 								{
 									substepId: 'lot_processing.startLot',
-									title: 'Apri lotto',
+									title: 'Open lot',
 									status: 'available',
 									orgActionable: true,
 									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L1`
@@ -311,12 +311,12 @@ describe('BoardTimelineModel visibility', () => {
 						},
 						{
 							id: 'lot_processing.L2',
-							label: 'Lotto L2',
+							label: 'Lot L2',
 							expanded: true,
 							substeps: [
 								{
 									substepId: 'lot_processing.startLot',
-									title: 'Apri lotto',
+									title: 'Open lot',
 									status: 'available',
 									orgActionable: true,
 									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L2`

@@ -59,7 +59,7 @@ func TestCommitRegisterRunsOnSubmitHTTP(t *testing.T) {
 	if len(result.Links) != 1 {
 		t.Fatalf("links = %#v", result.Links)
 	}
-	if result.Links[0].Label != "Stampa etichette" || result.Links[0].Action != HttpActionLink || result.Links[0].URL != "blob:labels" {
+	if result.Links[0].Label != "Print labels" || result.Links[0].Action != HttpActionLink || result.Links[0].URL != "blob:labels" {
 		t.Fatalf("link0 = %#v", result.Links[0])
 	}
 	if len(result.HttpErrors) != 0 {
