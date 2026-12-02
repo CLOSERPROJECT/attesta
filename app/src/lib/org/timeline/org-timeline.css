@@ -359,9 +359,23 @@
 }
 
 /*
+ * Step / instance: green border on hover only (child list hover suppresses parent).
+ * Open state does not keep the border unless still hovered.
+ */
+.org-timeline-page .stream-timeline-step:hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	) {
+	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
+}
+
+.org-timeline-page .stream-timeline-row-accordion:hover:not(:has(.stream-timeline-substeps:hover)) {
+	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
+}
+
+/*
  * Substep opacity by status (whole card):
  * act-now 1 · resting history 0.5 · future 0.2 → 0.5 on hover/open.
- * Status-tinted border while hovered or open — substeps only (not step/row nests).
+ * Status-tinted border while hovered or open — substeps only.
  */
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
