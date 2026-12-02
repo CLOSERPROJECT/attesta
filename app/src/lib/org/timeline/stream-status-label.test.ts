@@ -2,11 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import * as m from '#lib/paraglide/messages.js';
 
-import {
-	nestStatusChipVisible,
-	streamStatusChipVisible,
-	streamStatusLabel
-} from './stream-status-label.js';
+import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 
 describe('streamStatusLabel', () => {
 	test('maps known statuses to plain paraglide labels', () => {
@@ -16,55 +12,33 @@ describe('streamStatusLabel', () => {
 		expect(streamStatusLabel('locked')).toBe(m.stream_status_locked());
 	});
 
+	test('uses done-by-me label when doneByMe is set on done', () => {
+		expect(streamStatusLabel('done', { doneByMe: true })).toBe(m.stream_status_done_me());
+		expect(streamStatusLabel('done', { doneByMe: false })).toBe(m.stream_status_done());
+		expect(streamStatusLabel('idle', { doneByMe: true })).toBe(m.stream_status_idle());
+	});
+
 	test('passes through unknown statuses', () => {
 		expect(streamStatusLabel('custom')).toBe('custom');
-	});
-});
-
-describe('streamStatusChipVisible', () => {
-	test('hides available when projectAll is off', () => {
-		expect(streamStatusChipVisible('available', false)).toBe(false);
-	});
-
-	test('shows available when projectAll is on', () => {
-		expect(streamStatusChipVisible('available', true)).toBe(true);
-	});
-
-	test('always shows other statuses', () => {
-		for (const status of ['pending', 'locked', 'idle', 'done', 'terminated'] as const) {
-			expect(streamStatusChipVisible(status, false)).toBe(true);
-			expect(streamStatusChipVisible(status, true)).toBe(true);
-		}
+		expect(streamStatusLabel('custom', { doneByMe: true })).toBe('custom');
 	});
 });
 
 describe('nestStatusChipVisible', () => {
 	test('suppresses all chips when nestStatusChips is off', () => {
 		for (const status of ['available', 'locked', 'done'] as const) {
-			expect(
-				nestStatusChipVisible(status, { nestStatusChips: false, projectAll: true })
-			).toBe(false);
+			expect(nestStatusChipVisible(status, { nestStatusChips: false })).toBe(false);
 		}
 	});
 
-	test('respects available-only when nest chips are on', () => {
-		expect(
-			nestStatusChipVisible('available', { nestStatusChips: true, projectAll: false })
-		).toBe(false);
-		expect(
-			nestStatusChipVisible('locked', { nestStatusChips: true, projectAll: false })
-		).toBe(true);
-		expect(
-			nestStatusChipVisible('available', { nestStatusChips: true, projectAll: true })
-		).toBe(true);
+	test('shows every status including available when nest chips are on', () => {
+		for (const status of ['available', 'pending', 'locked', 'idle', 'done', 'terminated'] as const) {
+			expect(nestStatusChipVisible(status, { nestStatusChips: true })).toBe(true);
+		}
 	});
 
 	test('empty status is hidden', () => {
-		expect(
-			nestStatusChipVisible(null, { nestStatusChips: true, projectAll: true })
-		).toBe(false);
-		expect(
-			nestStatusChipVisible('', { nestStatusChips: true, projectAll: true })
-		).toBe(false);
+		expect(nestStatusChipVisible(null, { nestStatusChips: true })).toBe(false);
+		expect(nestStatusChipVisible('', { nestStatusChips: true })).toBe(false);
 	});
 });

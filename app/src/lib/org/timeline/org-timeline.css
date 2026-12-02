@@ -58,12 +58,6 @@
 	cursor: pointer;
 }
 
-/* Locked / future: still openable for blocked copy, but not “act now” — keep default cursor. */
-.org-timeline-page .substep-locked .substep-accordion-summary,
-.org-timeline-page .substep-locked .substep-card-link {
-	cursor: default;
-}
-
 .substep:focus-visible {
 	outline: 2px solid var(--primary);
 	outline-offset: 2px;
@@ -118,7 +112,7 @@
 .org-timeline-page {
 	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page — light Attesta green */
 	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
-	--org-elev-2: color-mix(in srgb, var(--primary) 8%, #ffffff); /* rows/instances */
+	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff); /* rows/instances */
 	--org-elev-3: #ffffff; /* substeps + tabs */
 	--org-pad-l: calc(var(--spacing) * 3);
 	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
@@ -127,6 +121,9 @@
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
 	--many-recap-wash-ms: 700ms;
+	--org-chrome-opacity-ms: 180ms;
+	/* Dim defaults; open-act-now :has below overrides while a painted nest stays open. */
+	--org-chrome-title-opacity: 1;
 	/* Chevron column: same right edge + slot width at every nest level. */
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
@@ -162,9 +159,11 @@
 /* Dark: Attesta gray ladder (no slate / primary tint). */
 :is(.dark *) .org-timeline-page {
 	--org-elev-0: var(--background);
-	--org-elev-1: color-mix(in srgb, #fff 6%, var(--background));
-	--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
+	--org-elev-1: color-mix(in srgb, #fff 12%, var(--background));
+	--org-elev-2: color-mix(in srgb, #fff 15%, var(--background));
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
+	/* Act-now substeps (Active / pending): lift above history cards. */
+	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card));
 }
 
 .org-timeline-toolbar {
@@ -272,8 +271,31 @@
 	background: var(--org-elev-3);
 }
 
-.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary .timeline-header-trail .status,
-.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary .timeline-header-trail .status {
+/*
+ * Open act-now gate (available|active|pending + data-state=open).
+ * One :has sets dim vars — close restores with the painted nest (not page data-substep-open).
+ */
+.org-timeline-page:has(
+	[data-nest='substep'][data-state='open']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+) {
+	--org-chrome-title-opacity: 0.28;
+}
+
+/* Active chip on open step / instance — always quiet while the nest is expanded. */
+.org-timeline-page
+	[data-nest='step'][data-state='open']
+	> .stream-timeline-step-summary
+	.timeline-header-trail
+	.status:is([data-status='available'], [data-status='active'], [data-status='pending']),
+.org-timeline-page
+	[data-nest='row'][data-state='open']
+	> .stream-timeline-row-summary
+	.timeline-header-trail
+	.status:is([data-status='available'], [data-status='active'], [data-status='pending']) {
 	opacity: 0.2;
 }
 
@@ -298,11 +320,43 @@
 	border-radius: var(--radius) 0 0 var(--radius);
 }
 
+:is(.dark *) .org-timeline-page [data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	) {
+	background: var(--org-elev-act-now);
+	border-color: var(--org-elev-act-now);
+	/* Global --input (12% white) reads as a harsh inset on the lifted card — keep fields in-family. */
+	--input: color-mix(in srgb, #fff 8%, var(--org-elev-act-now));
+	--placeholder: color-mix(in srgb, var(--foreground) 10%, var(--input));
+}
+
+:is(.dark *)
+	.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(
+		.substep-accordion-summary,
+		.substep-embed [data-testid='embed-panel-body'],
+		.substep-embed [data-slot='tabs-list'].embed-tabs-list
+	) {
+	background: var(--org-elev-act-now);
+}
+
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
 	background: var(--org-elev-3);
 }
 
 /* Locked / Next: empty disabled form preview (gate copy stays opaque above). */
+.org-timeline-page .substep-embed [data-testid='embed-panel-body'],
+.org-timeline-page .substep-embed .substep-form-preview {
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'][data-preview-locked],
 .org-timeline-page .substep-embed .substep-form-preview {
 	opacity: 0.3;
@@ -365,136 +419,93 @@
 }
 
 /*
- * Closed nest hover: border only (status-tinted). Child list :hover suppresses parent.
- * Open nests keep elev fill; header wash is gated on [data-state=open] above.
+ * Chrome-state matrix — Svelte stamps data-nest / data-status / data-state;
+ * page data-substep-open (hasOpenSubstepBody) is for tests/chrome only.
+ * Fade var --org-chrome-title-opacity flips via the open-act-now :has above — not done / Next.
+ * Open step/row Active chips always go to 0.2 (independent of substep open).
+ *
+ * | nest    | green/status border            | card opacity                                      | header wash + hairline     | title opacity |
+ * |---------|--------------------------------|---------------------------------------------------|----------------------------|---------------|
+ * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | var 0.28; own summary :hover → 1 |
+ * | row     | green on :hover only*          | n/a                                               | same                       | same          |
+ * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | siblings var 0.28; own open stays 1; summary :hover → 1 |
+ *
+ * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
+ * Opacity tweens via --org-chrome-opacity-ms on nest / header / status / preview targets.
  */
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+.org-timeline-page [data-nest='substep'] {
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
+.org-timeline-page [data-nest='step']:hover:not(
 		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='available']),
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='pending']),
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='active']) {
+	) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='locked']) {
-	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='done']),
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='idle']) {
-	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='terminated']) {
-	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):not(:has(.status[data-status])) {
-	border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='available']),
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='pending']),
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='active']) {
+.org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='locked']) {
-	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='done']),
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='idle']) {
-	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='terminated']) {
-	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):not(:has(.status[data-status])) {
-	border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
-}
-
-/*
- * Substep opacity by status (whole card):
- * act-now 1 · resting history 0.5 · future 0.2 → 0.5 on hover/open.
- * Closed hover: status-tinted border only (no header/card bg wash).
- */
-.org-timeline-page .substep-available,
-.org-timeline-page .substep-active,
-.org-timeline-page .substep-pending {
+.org-timeline-page [data-nest='substep'][data-status='available'],
+.org-timeline-page [data-nest='substep'][data-status='active'],
+.org-timeline-page [data-nest='substep'][data-status='pending'] {
 	opacity: 1;
 }
 
-.org-timeline-page .substep-done,
-.org-timeline-page .substep-idle,
-.org-timeline-page .substep-skipped,
-.org-timeline-page .substep-terminated {
+.org-timeline-page [data-nest='substep'][data-status='done']:not([data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='idle']:not([data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='skipped']:not([data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='terminated']:not([data-state='open']) {
+	opacity: 0.45;
+}
+
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='done']:not([data-state='open']),
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='idle']:not([data-state='open']),
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='skipped']:not([data-state='open']),
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='terminated']:not([data-state='open']) {
 	opacity: 0.5;
 }
 
-.org-timeline-page .substep-locked {
+.org-timeline-page [data-nest='substep'][data-status='done'][data-state='open'] {
+	opacity: 0.8;
+}
+
+.org-timeline-page [data-nest='substep'][data-status='idle'][data-state='open'],
+.org-timeline-page [data-nest='substep'][data-status='skipped'][data-state='open'],
+.org-timeline-page [data-nest='substep'][data-status='terminated'][data-state='open'] {
+	opacity: 0.5;
+}
+
+.org-timeline-page [data-nest='substep'][data-status='locked'] {
 	opacity: 0.2;
 }
 
-.org-timeline-page .substep-locked:hover,
-.org-timeline-page .substep-locked:has(.substep-accordion[data-state='open']),
-.org-timeline-page .substep-locked:has(.substep-embed-host[data-state='open']) {
+.org-timeline-page [data-nest='substep'][data-status='locked']:is(:hover, [data-state='open']) {
 	opacity: 0.5;
 }
 
-.org-timeline-page[data-stream-status='done'] .substep-locked {
+.org-timeline-page[data-stream-status='done'] [data-nest='substep'][data-status='locked'] {
 	opacity: 1;
 }
 
-.org-timeline-page .substep-available:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-active:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-pending:hover:not(:has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='available']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='active']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='pending']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .substep-locked:hover:not(:has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='locked']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
 }
 
-.org-timeline-page .substep-done:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-idle:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-skipped:hover:not(:has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='done']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='idle']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='skipped']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
 }
 
-.org-timeline-page .substep-terminated:hover:not(:has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='terminated']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
 }
 
@@ -526,6 +537,8 @@
 	font-variant-numeric: tabular-nums;
 	line-height: 1.25;
 	color: var(--secondary-foreground);
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
 .org-timeline-page .timeline-header-title {
@@ -538,6 +551,42 @@
 	font-weight: var(--font-weight-semibold);
 	line-height: 1.25;
 	color: var(--foreground);
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
+/*
+ * Fade targets read --org-chrome-title-opacity (1 default; 0.28 under open-act-now gate).
+ * Open nest stays full (:not open). Own summary :hover restores; child hover does not.
+ */
+.org-timeline-page
+	[data-nest='step']
+	> .stream-timeline-step-summary
+	:is(.timeline-header-index, .timeline-header-title),
+.org-timeline-page
+	[data-nest='row']
+	> .stream-timeline-row-summary
+	:is(.timeline-header-index, .timeline-header-title),
+.org-timeline-page
+	[data-nest='substep']:not([data-state='open'])
+	.substep-accordion-summary
+	:is(.timeline-header-index, .timeline-header-title) {
+	opacity: var(--org-chrome-title-opacity);
+}
+
+.org-timeline-page
+	[data-nest='step']
+	> .stream-timeline-step-summary:hover
+	:is(.timeline-header-index, .timeline-header-title),
+.org-timeline-page
+	[data-nest='row']
+	> .stream-timeline-row-summary:hover
+	:is(.timeline-header-index, .timeline-header-title),
+.org-timeline-page
+	[data-nest='substep']:not([data-state='open'])
+	.substep-accordion-summary:hover
+	:is(.timeline-header-index, .timeline-header-title) {
+	opacity: 1;
 }
 
 .org-timeline-page .timeline-header-trail {
@@ -576,7 +625,11 @@
 	border-radius: 0;
 }
 
-/* Absolute column only — do not set display (would override Trigger’s hidden/shown Lucide pair). */
+/*
+ * Absolute chevron column. Visibility follows nest data-state (not aria/group
+ * display:inline — that pair went invisible on timeline, especially when open).
+ * First icon = down (closed); last = up (open).
+ */
 .org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon'],
 .org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon'],
 .org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon'] {
@@ -587,7 +640,53 @@
 	height: var(--org-chevron-slot);
 	margin: 0 !important;
 	transform: translateY(-50%);
-	color: var(--muted-foreground);
+	/* Global dark --muted-foreground is tuned for placeholders — too dim for chrome. */
+	color: color-mix(in srgb, var(--foreground) 58%, transparent);
+	display: block;
+}
+
+.org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon']:last-of-type {
+	display: none;
+}
+
+.org-timeline-page
+	.stream-timeline-step[data-state='open']
+	> .stream-timeline-step-summary
+	[data-slot='accordion-trigger-icon']:first-of-type,
+.org-timeline-page
+	.stream-timeline-row-accordion[data-state='open']
+	> .stream-timeline-row-summary
+	[data-slot='accordion-trigger-icon']:first-of-type,
+.org-timeline-page
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:first-of-type,
+.org-timeline-page
+	.substep-embed-host[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:first-of-type {
+	display: none;
+}
+
+.org-timeline-page
+	.stream-timeline-step[data-state='open']
+	> .stream-timeline-step-summary
+	[data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page
+	.stream-timeline-row-accordion[data-state='open']
+	> .stream-timeline-row-summary
+	[data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page
+	.substep-embed-host[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:last-of-type {
+	display: block;
 }
 
 /* Status: soft tint + dot (quieter than Formata bordered pills) */
@@ -612,6 +711,8 @@
 	white-space: nowrap;
 	color: var(--secondary-foreground);
 	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
 .org-timeline-page .timeline-header-trail .status::before {

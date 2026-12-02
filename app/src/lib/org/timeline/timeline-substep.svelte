@@ -3,7 +3,6 @@
 
 	import * as m from '#lib/paraglide/messages.js';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
-	import * as m from '#lib/paraglide/messages.js';
 
 	import { getBoardEmbed } from '../board/board-context.js';
 	import { getBoardTimelineModel } from '../board/board-timeline-model.svelte.js';
@@ -46,12 +45,10 @@
 	const embedBodyId = $derived(`substep-${domId}-embed`);
 	const status = $derived(substep.status);
 	const doneByMe = $derived(!!substep.doneByMe);
-	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
-	const statusChipAriaLabel = $derived(doneByMe ? m.stream_status_done_me() : statusChipLabel);
+	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips,
-			projectAll: timelineModel.chrome.projectAll
+			nestStatusChips: timelineModel.chrome.nestStatusChips
 		})
 	);
 	const roleBadges = $derived(
@@ -115,6 +112,7 @@
 	const bodyOpen = $derived(address ? timelineModel.isBodyOpen(address, seed) : false);
 
 	let detailsOpen = $state(false);
+	const nestOpen = $derived(address ? bodyOpen : detailsOpen);
 	$effect(() => {
 		const e = nestCollapse.epoch;
 		if (e === 0) return;
@@ -141,7 +139,7 @@
 			class="status"
 			data-status={status}
 			data-done-by-me={doneByMe ? 'true' : undefined}
-			aria-label={statusChipAriaLabel}
+			aria-label={statusChipLabel}
 		>
 			{#if doneByMe}
 				<User class="status-done-by-me-icon" fill="currentColor" strokeWidth={0} aria-hidden="true" />
@@ -153,6 +151,9 @@
 
 <li
 	class={['substep', statusClass]}
+	data-nest="substep"
+	data-status={status || undefined}
+	data-state={nestOpen ? 'open' : 'closed'}
 	data-org-actionable={substep.orgActionable ? 'true' : undefined}
 	data-board-focused={focused ? 'true' : undefined}
 >

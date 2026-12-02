@@ -328,6 +328,19 @@ describe('BoardTimelineModel visibility', () => {
 		expect(model.isBodyOpen(addrDA())).toBe(false);
 	});
 
+	test('hasOpenSubstepBody tracks embed body map', () => {
+		const syncUrl = vi.fn();
+		const embed = new BoardEmbedOpen();
+		const model = new BoardTimelineModel({ syncUrl, embedOpen: embed });
+		model.setScope(stream, instance);
+		model.setView(multiLotView());
+		expect(model.hasOpenSubstepBody).toBe(false);
+		model.setBodyOpen(addrDA(), true);
+		expect(model.hasOpenSubstepBody).toBe(true);
+		model.setBodyOpen(addrDA(), false);
+		expect(model.hasOpenSubstepBody).toBe(false);
+	});
+
 	test('seeded provisional Start open isolates accordion bodies', () => {
 		const syncUrl = vi.fn();
 		const embed = new BoardEmbedOpen();

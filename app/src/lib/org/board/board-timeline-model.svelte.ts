@@ -383,6 +383,12 @@ export class BoardTimelineModel {
 		return this.#embed.isOpen(addr, seed);
 	}
 
+	/** True when any embed substep body is open (page chrome: data-substep-open). */
+	get hasOpenSubstepBody(): boolean {
+		void this.#embed.opened;
+		return Object.keys(this.#embed.opened).length > 0;
+	}
+
 	addressVisible(addr: TaskAddress): boolean {
 		const view = this.view;
 		if (!view) return false;

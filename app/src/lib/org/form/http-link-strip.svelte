@@ -30,7 +30,7 @@
 				type="button"
 				variant="outline"
 				size="sm"
-				class="bg-[var(--input)]"
+				class="border-foreground/25 bg-[var(--input)] dark:border-foreground/30"
 				data-testid="task-http-link"
 				onclick={() => openLink(item)}
 			>

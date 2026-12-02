@@ -26,8 +26,7 @@
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips,
-			projectAll: timelineModel.chrome.projectAll
+			nestStatusChips: timelineModel.chrome.nestStatusChips
 		})
 	);
 	const visibleSubsteps = $derived(projected.substeps);
@@ -38,6 +37,8 @@
 <Collapsible.Root
 	class="stream-timeline-row-accordion"
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
+	data-nest="row"
+	data-status={status || undefined}
 	bind:open
 >
 	<Collapsible.Trigger class="stream-timeline-row-summary w-full items-center hover:no-underline">
