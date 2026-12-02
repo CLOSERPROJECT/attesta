@@ -108,4 +108,37 @@ describe('HttpTimelinePort', () => {
 			{ id: 'ops', label: 'Ops', palette: 'emerald' }
 		]);
 	});
+
+	test('preserves forMyRole from timeline JSON', async () => {
+		const withRole: TimelineView = {
+			...instanceView,
+			steps: [
+				{
+					stepId: 'intake',
+					title: 'Intake',
+					substepCount: 1,
+					expanded: true,
+					substeps: [
+						{
+							substepId: 'intake.truckArrive',
+							title: 'Truck arrive',
+							status: 'locked',
+							orgActionable: false,
+							forMyRole: true
+						}
+					]
+				}
+			]
+		};
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(JSON.stringify(withRole), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' }
+				})
+		);
+		const port = createHttpTimelinePort({ fetch: fetchFn });
+		const got = await port.load({ stream: 'pv-recovery', instance: '261102-1' });
+		expect(got.steps[0]?.substeps?.[0]?.forMyRole).toBe(true);
+	});
 });

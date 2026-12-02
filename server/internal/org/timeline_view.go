@@ -34,6 +34,7 @@ type TimelineSubstepDTO struct {
 	Status        string                  `json:"status"`
 	StatusLabel   string                  `json:"statusLabel,omitempty"`
 	OrgActionable bool                    `json:"orgActionable,omitempty"`
+	ForMyRole     bool                    `json:"forMyRole,omitempty"`
 	DoneByMe      bool                    `json:"doneByMe,omitempty"`
 	SubmitMany    bool                    `json:"submitMany,omitempty"`
 	BlockedReason string                  `json:"blockedReason,omitempty"`
@@ -133,7 +134,7 @@ func BuildOrgTimelineView(cfg OrgConfig, domain Domain, op OperatorIdentity, str
 			Instance: "",
 			Label:    label,
 			Status:   "",
-			Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID),
+			Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles),
 		}
 	}
 
@@ -157,13 +158,14 @@ func BuildOrgTimelineView(cfg OrgConfig, domain Domain, op OperatorIdentity, str
 		Instance: instanceID,
 		Label:    label,
 		Status:   status,
-		Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID),
+		Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles),
 	}
 }
 
 // BuildOrgTimelineSteps enriches a ProjectStreamTimeline with Href / submissions / flags.
 // viewerUserID stamps DoneByMe when the operator has a Submission on a done Task.
-func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline, hrefs TimelineHrefPolicy, viewerUserID string) []TimelineStepDTO {
+// viewerRoles stamps ForMyRole via rolesIntersect against Config rolesAllowed on the Task path.
+func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline, hrefs TimelineHrefPolicy, viewerUserID string, viewerRoles []string) []TimelineStepDTO {
 	out := make([]TimelineStepDTO, 0, len(timeline.Steps))
 	for i, step := range timeline.Steps {
 		jobVal, _ := cfg.Jobs.Get(step.JobID)
@@ -182,14 +184,14 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 		if len(step.Rows) > 0 {
 			tlStep.Title = fmt.Sprintf("%s ×%d", title, len(step.Rows))
 			tlStep.SubstepCount = len(step.Rows)
-			tlStep.Rows = buildOrgTimelineRows(cfg, job, step, domain, hrefs, viewerUserID)
+			tlStep.Rows = buildOrgTimelineRows(cfg, job, step, domain, hrefs, viewerUserID, viewerRoles)
 			if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromRows(tlStep.Rows)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		} else {
 			jobInstanceID := hrefs.streamInstanceID
-			tlStep.Substeps = buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, jobInstanceID, step.Tasks, hrefs, false, "", domain, viewerUserID)
+			tlStep.Substeps = buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, jobInstanceID, step.Tasks, hrefs, false, "", domain, viewerUserID, viewerRoles)
 			if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
@@ -200,7 +202,7 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 	return out
 }
 
-func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domain Domain, hrefs TimelineHrefPolicy, viewerUserID string) []TimelineRowDTO {
+func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domain Domain, hrefs TimelineHrefPolicy, viewerUserID string, viewerRoles []string) []TimelineRowDTO {
 	seedField := orgJobSeedField(job)
 	rows := make([]TimelineRowDTO, 0, len(step.Rows))
 	for _, row := range step.Rows {
@@ -213,7 +215,7 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 			ID:       row.ID,
 			Label:    label,
 			Expanded: true,
-			Substeps: buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, row.ID, row.Tasks, hrefs, !exists, seedField, domain, viewerUserID),
+			Substeps: buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, row.ID, row.Tasks, hrefs, !exists, seedField, domain, viewerUserID, viewerRoles),
 		}
 		if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
 			group.Status = string(status)
@@ -289,7 +291,7 @@ func timelineChildStatusesFromRows(rows []TimelineRowDTO) []StreamSubstepState {
 	return out
 }
 
-func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID string, tasks []StreamTimelineTask, hrefs TimelineHrefPolicy, provisional bool, seedField string, domain Domain, viewerUserID string) []TimelineSubstepDTO {
+func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID string, tasks []StreamTimelineTask, hrefs TimelineHrefPolicy, provisional bool, seedField string, domain Domain, viewerUserID string, viewerRoles []string) []TimelineSubstepDTO {
 	out := make([]TimelineSubstepDTO, 0, len(tasks))
 	ordered := OrderedTaskIDs(job.Tasks)
 	startTaskID := ""
@@ -302,6 +304,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 		if title == "" {
 			title = task.ID
 		}
+		ref := TaskPathRef{JobID: jobID, TaskID: task.ID}
 		sub := TimelineSubstepDTO{
 			SubstepID:     jobID + "." + task.ID,
 			Title:         title,
@@ -309,7 +312,8 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			StatusLabel:   timelineStatusLabel(status),
 			BlockedReason: strings.TrimSpace(task.BlockedReason),
 			OrgActionable: task.State == StreamSubstepAvailable,
-			RoleBadges:    roleBadgesForPath(cfg, TaskPathRef{JobID: jobID, TaskID: task.ID}),
+			ForMyRole:     rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, ref)),
+			RoleBadges:    roleBadgesForPath(cfg, ref),
 		}
 		if tc, ok := TaskByID(job.Tasks, task.ID); ok {
 			sub.SubmitMany = TaskSubmitMany(tc)
@@ -320,8 +324,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 		case !provisional:
 			sub.Href = hrefs.TaskHref(jobID, jobInstanceID, task.ID)
 			sub.Submissions = OrgTimelineSubmissions(domain, jobID, jobInstanceID, task.ID)
-			sub.DoneByMe = (task.State == StreamSubstepDone || task.State == StreamSubstepIdle) &&
-				timelineSubmissionByViewer(sub.Submissions, viewerUserID)
+			sub.DoneByMe = task.State == StreamSubstepDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
 		}
 		out = append(out, sub)
 	}

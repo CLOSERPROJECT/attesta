@@ -45,7 +45,7 @@ const doneArchive: BoardChromePolicy = {
 	dppRevealButtonVisible: false
 };
 
-/** Done = archive chrome; otherwise toggle picks actionable vs show-all. */
+/** Done = archive chrome; otherwise toggle picks forMyRole filter vs show-all. */
 export function boardChromePolicy(
 	status: string | undefined | null,
 	showAllToggle: boolean

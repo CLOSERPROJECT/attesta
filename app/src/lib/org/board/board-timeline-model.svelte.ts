@@ -177,15 +177,17 @@ export function soleActionableAddress(
 	return soleActionableSeededRef(view)?.address ?? null;
 }
 
-/** Whether a substep card belongs on the board under Show all / actionable-only. */
+/**
+ * Whether a substep card belongs on the board.
+ * Default filter is forMyRole (any status); orgActionable is act-now / auto-open only.
+ * Focus + justCompleted pin deep-links and post-commit cards outside the role filter.
+ */
 export function timelineSubstepShown(
 	sub: TimelineSubstep,
 	opts: TimelineShowFilter
 ): boolean {
 	if (opts.showAll) return true;
-	if (sub.orgActionable) return true;
-	// Done-by-me stays in the actionable-only board (badge is server-stamped).
-	if (sub.doneByMe) return true;
+	if (sub.forMyRole) return true;
 	if (!sub.href || opts.stream == null) return false;
 	// Instance-aware only — substepId is jobId.taskId and collides across lot rows.
 	const parsed = parseTaskHref(sub.href, opts.stream, opts.instance ?? '');
@@ -354,7 +356,7 @@ export class BoardTimelineModel {
 		return soleActionableAddress(view);
 	}
 
-	/** Available-only empty: no projected cards (actionable, focus, or pin). */
+	/** Role-filter empty: no forMyRole / focus / pin cards when not projectAll. */
 	get isEmpty(): boolean {
 		if (this.chrome.projectAll) return false;
 		if (!this.view) return false;

@@ -19,7 +19,9 @@ export type TimelineSubstep = {
 	status: string;
 	statusLabel?: string;
 	orgActionable?: boolean;
-	/** Operator has a Submission on this done or idle Task — stays visible when Show all is off. */
+	/** Substep matches at least one of the operator's roles (any status). Default board filter. */
+	forMyRole?: boolean;
+	/** Viewer has a submission on this done substep — modifies the Done chip label. */
 	doneByMe?: boolean;
 	submitMany?: boolean;
 	blockedReason?: string;

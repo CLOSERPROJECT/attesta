@@ -57,6 +57,9 @@ _Avoid_: Repeatable Task groups for multi-submit; calling cardinality “repeata
 **idle** (timeline): Stream chrome for a `submit: many` Task that already has ≥1 Submission but is currently `unavailable` (`readyWhen` false). Distinct from **locked** (never started / gated) and **done** (`submit: once` finished). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
 _Avoid_: Calling idle “done”; treating idle as Worklist TaskStatus; conflating idle with locked
 
+**forMyRole** (timeline): Server-stamped flag when the viewer’s Config roles intersect the Task’s allowed roles (any status). Default board Show-all-off filter; **orgActionable** remains act-now only.\
+_Avoid_: Filtering the default list on orgActionable alone; treating forMyRole as Commit eligibility
+
 **Job instance**: One occurrence of a repeatable Job within the Org stream Domain. Distinct from Domain entities the Config may mint for the same real-world beat.\
 _Avoid_: Step instance (legacy experiment name); whole-config execution instance; Formata Stream instance; Node (domain docs); treating the Job instance as a substitute for a Domain entity
 
