@@ -318,6 +318,9 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 		if tc, ok := TaskByID(job.Tasks, task.ID); ok {
 			sub.SubmitMany = TaskSubmitMany(tc)
 		}
+		// Href: existing instances always; provisional only the start Task (seeded).
+		// Locked non-start on provisional rows stay without href — form hydrate has
+		// no seed path that previews later Tasks without minting the Job instance.
 		switch {
 		case provisional && task.ID == startTaskID:
 			sub.Href = hrefs.SeededStartHref(jobID, task.ID, seedField, jobInstanceID)

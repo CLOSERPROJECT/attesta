@@ -1,0 +1,106 @@
+package org
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestLockedOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
+	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
+	_ = commitStartLot(t, c, loadID)
+
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	domain, err := domains.Get(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line", "administration"}}
+	view := BuildOrgTimelineView(cfg, domain, op, "pv-recovery", mustTimelineInstance(t, truckID))
+
+	var locked []TimelineSubstepDTO
+	for _, step := range view.Steps {
+		for _, sub := range step.Substeps {
+			if sub.Status == string(StreamSubstepLocked) {
+				locked = append(locked, sub)
+			}
+		}
+		for _, row := range step.Rows {
+			for _, sub := range row.Substeps {
+				if sub.Status == string(StreamSubstepLocked) {
+					locked = append(locked, sub)
+				}
+			}
+		}
+	}
+	if len(locked) == 0 {
+		t.Fatal("expected at least one locked substep after startLot")
+	}
+
+	hydrated := 0
+	for _, sub := range locked {
+		if strings.TrimSpace(sub.Href) == "" {
+			t.Fatalf("locked %s on started instance missing href (got empty)", sub.SubstepID)
+		}
+		jobID, taskID, ok := strings.Cut(sub.SubstepID, ".")
+		if !ok {
+			t.Fatalf("bad substep id %q", sub.SubstepID)
+		}
+		ji := loadID
+		if jobID == "intake" {
+			ji = truckID
+		}
+		bundle, err := loader.LoadTaskBundleForStreamInstance(t.Context(), FeragameScope(), op, jobID, taskID, ji, truckID)
+		if err != nil {
+			t.Fatalf("locked %s href=%q hydrate: %v", sub.SubstepID, sub.Href, err)
+		}
+		if bundle == nil || bundle.TaskID != taskID {
+			t.Fatalf("locked %s bundle = %#v", sub.SubstepID, bundle)
+		}
+		hydrated++
+	}
+	if hydrated == 0 {
+		t.Fatal("expected to hydrate at least one locked form")
+	}
+}
+
+func TestProvisionalLockedNonStartStillOmitsHref(t *testing.T) {
+	cfg := OrgConfig{
+		Jobs: OrderedObject{
+			Keys: []string{"lot_processing"},
+			Values: map[string]any{
+				"lot_processing": Job{
+					Title:      "Lavorazione",
+					InstanceID: "$.lotId",
+					Tasks: []TaskConfig{
+						{"id": "startLot", "title": "Apri lotto"},
+						{"id": "weigh", "title": "Pesa", "submit": "many"},
+					},
+				},
+			},
+		},
+	}
+	domain := EmptyDomain()
+	timeline := StreamTimeline{Steps: []StreamTimelineStep{{
+		JobID: "lot_processing", Title: "Lavorazione",
+		Rows: []StreamTimelineRow{{
+			ID: "L-wait", Label: "Lotto L-wait",
+			Tasks: []StreamTimelineTask{
+				{ID: "startLot", Title: "Apri lotto", State: StreamSubstepAvailable},
+				{ID: "weigh", Title: "Pesa", State: StreamSubstepLocked},
+			},
+		}},
+	}}}
+	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil)
+	weigh := steps[0].Rows[0].Substeps[1]
+	if weigh.Status != string(StreamSubstepLocked) {
+		t.Fatalf("status = %q", weigh.Status)
+	}
+	if weigh.Href != "" {
+		t.Fatalf("provisional non-start must omit href (no supported preview path), got %q", weigh.Href)
+	}
+}

@@ -491,15 +491,31 @@ func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string)
 }
 
 // ViewerMayMountTask reports whether addressed Task form hydrate is in board
-// scope for the viewer (same CollectActionableTaskRefs law as actionable chrome).
-func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef) bool {
+// scope: CollectActionableTaskRefs (act-now), or unavailable on an existing
+// instance when the viewer intersects Config roles (Next/locked schema preview).
+// Provisional non-start stays false — no supported seed path without minting.
+func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewerRoles []string) bool {
 	ref.JobInstanceID = NormalizeJobInstanceID(ref.JobInstanceID)
 	for _, got := range CollectActionableTaskRefs(cfg, wl) {
 		if got.JobID == ref.JobID && got.TaskID == ref.TaskID && got.JobInstanceID == ref.JobInstanceID {
 			return true
 		}
 	}
-	return false
+	if ref.JobInstanceID == "" {
+		return false
+	}
+	job, ok := worklistJobByID(wl, ref.JobID)
+	if !ok {
+		return false
+	}
+	inst, ok := worklistInstance(job, ref.JobInstanceID)
+	if !ok {
+		return false
+	}
+	if inst.Tasks[ref.TaskID] != TaskStatusUnavailable {
+		return false
+	}
+	return rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, TaskPathRef{JobID: ref.JobID, TaskID: ref.TaskID}))
 }
 
 func containsString(ss []string, want string) bool {

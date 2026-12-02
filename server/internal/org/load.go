@@ -181,7 +181,7 @@ func (l *DomainLoader) LoadTaskBundleForStreamInstance(
 		JobInstanceID:    jobInstanceID,
 		StreamInstanceID: strings.TrimSpace(streamInstanceID),
 	}
-	if !ViewerMayMountTask(cfg, wl, ref) {
+	if !ViewerMayMountTask(cfg, wl, ref, op.Roles) {
 		return nil, ErrTaskBundleForbidden
 	}
 	return BuildTaskFormBundle(cfg, domain, ref)

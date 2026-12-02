@@ -32,6 +32,7 @@
 	"embed_stale_notice": "Un altro operatore ha aggiornato questa attività.",
 	"embed_stale_reload": "Ricarica",
 	"no_data_yet": "Ancora nessun dato",
+	"substep_nothing_to_preview": "Ancora niente da visualizzare",
 	"embed_composer_add": "Nuovo",
 	"embed_composer_discard": "Annulla",
 	"embed_many_already_registered": "Fatto",

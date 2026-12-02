@@ -305,6 +305,13 @@
 	background: var(--org-elev-3);
 }
 
+/* Locked / Next: empty disabled form preview (gate copy stays opaque above). */
+.org-timeline-page .substep-embed [data-testid='embed-panel-body'][data-preview-locked],
+.org-timeline-page .substep-embed .substep-form-preview {
+	opacity: 0.3;
+	pointer-events: none;
+}
+
 /* Embed Form/Recap: compact segmented control in the substep header row */
 .org-timeline-page .substep-embed [data-slot='tabs-list'].embed-tabs-list {
 	margin-left: calc(var(--spacing) * 2);
@@ -647,13 +654,13 @@
 	padding: calc(var(--spacing) * 3) calc(var(--org-embed-pad-x) * 2);
 }
 
-/* th semibold vs td normal — literal weights so theme tokens cannot flatten the contrast. */
+/* th semibold vs td normal — theme tokens so dark can step one weight lighter. */
 .org-timeline-page .embed-many-recap-band th {
-	font-weight: 600;
+	font-weight: var(--font-weight-semibold);
 }
 
 .org-timeline-page .embed-many-recap-band td {
-	font-weight: 400;
+	font-weight: var(--font-weight-normal);
 }
 
 /*
