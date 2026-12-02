@@ -119,8 +119,9 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if !wait.Substeps[0].OrgActionable {
 		t.Fatalf("provisional can-start must be org-actionable")
 	}
-	if wait.Substeps[1].Href != "" {
-		t.Fatalf("provisional non-start must not link, got %q", wait.Substeps[1].Href)
+	wantWeigh := "/app/pv-recovery/i/T1/lot_processing/new/weigh?seed.lotId=L-wait"
+	if wait.Substeps[1].Href != wantWeigh {
+		t.Fatalf("provisional non-start href = %q, want %q", wait.Substeps[1].Href, wantWeigh)
 	}
 }
 

@@ -29,6 +29,7 @@
 	--border: #dde2e0;
 	/* Lighter than board elev-0 (9%) so fields stay soft on the page. */
 	--input: color-mix(in srgb, var(--primary) 4%, #ffffff);
+	--placeholder: color-mix(in srgb, var(--foreground) 18%, var(--input));
 	--ring: #1e6f5c;
 	--radius: 4px;
 	--input-radius: 2px;
@@ -37,6 +38,13 @@
 /* Attesta dark grays (mirror web/src/styles/tokens.css [data-theme=dark]). */
 .dark {
 	color-scheme: dark;
+	letter-spacing: 0.01em;
+	/* One step lighter than the default scale — light-on-dark reads heavier at the same weight. */
+	--font-weight-normal: 300;
+	--font-weight-medium: 400;
+	--font-weight-semibold: 500;
+	--font-weight-bold: 600;
+	--font-weight-extrabold: 700;
 	--background: #1f242e;
 	--foreground: #ebf5f4;
 	--card: #1d1f2b;
@@ -48,12 +56,15 @@
 	--secondary: #0d3235;
 	--secondary-foreground: #a8bfc0;
 	--muted: color-mix(in srgb, #fff 4%, #1d1f2b);
-	--muted-foreground: #c1cac8;
+	/* Dim vs values/placeholders; keep well below body foreground. */
+	--muted-foreground: color-mix(in srgb, #c1cac8 32%, #1d1f2b);
 	--accent: color-mix(in srgb, #fff 4%, #1d1f2b);
 	--accent-foreground: #ebf5f4;
 	--destructive: #ff6b5f;
 	--border: rgb(255 255 255 / 10%);
 	--input: color-mix(in srgb, #fff 8%, var(--card));
+	/* Barely lifted off the field fill so placeholders don't read as values. */
+	--placeholder: color-mix(in srgb, var(--foreground) 9%, var(--input));
 	--ring: #1cc195;
 }
 
@@ -75,6 +86,7 @@
 	--color-destructive: var(--destructive);
 	--color-border: var(--border);
 	--color-input: var(--input);
+	--color-placeholder: var(--placeholder);
 	--color-ring: var(--ring);
 	--radius-sm: calc(var(--radius) - 2px);
 	--radius-md: var(--radius);

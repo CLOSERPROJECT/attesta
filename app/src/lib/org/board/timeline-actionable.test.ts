@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { TimelineSubstep, TimelineView } from '../timeline/types.js';
 import {
+	actionableAddressesFromTimeline,
 	actionableSeededRefsFromTimeline,
 	firstActionableAddress,
 	recapAddressesFromTimeline,
@@ -125,6 +126,39 @@ describe('soleActionableAddress', () => {
 			taskId: 'truckArrive',
 			provisionalJob: true
 		});
+	});
+});
+
+describe('actionableAddressesFromTimeline', () => {
+	test('excludes locked Next; does not bulk-preload non-actionable forms', () => {
+		const view: TimelineView = {
+			...base,
+			steps: [
+				{
+					stepId: '1',
+					title: 'Step',
+					substepCount: 2,
+					expanded: true,
+					substeps: [
+						{
+							substepId: 'intake.register',
+							title: 'Register',
+							status: 'available',
+							orgActionable: true,
+							href: '/app/pv-recovery/i/261102-1/intake/261102-1/register'
+						},
+						{
+							substepId: 'intake.photos',
+							title: 'Photos',
+							status: 'locked',
+							orgActionable: false,
+							href: '/app/pv-recovery/i/261102-1/intake/261102-1/photos'
+						}
+					]
+				}
+			]
+		};
+		expect(actionableAddressesFromTimeline(view).map((a) => a.taskId)).toEqual(['register']);
 	});
 });
 

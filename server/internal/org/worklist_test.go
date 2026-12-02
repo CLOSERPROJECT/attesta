@@ -624,8 +624,11 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		if refs := CollectActionableTaskRefs(cfg, wl); hasActionableRef(refs, "gateJob", "gated", "I1") {
 			t.Fatalf("unavailable must not be CollectActionable: %#v", refs)
 		}
-		if ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}) {
-			t.Fatal("unavailable must not mount")
+		if !ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, op.Roles) {
+			t.Fatal("unavailable + eligible role → mount for Next/locked schema preview")
+		}
+		if ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, other.Roles) {
+			t.Fatal("unavailable + ineligible role must not mount")
 		}
 	})
 

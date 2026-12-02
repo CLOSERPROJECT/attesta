@@ -193,10 +193,20 @@ func readFormColumns(propUi any) *FormColumns {
 }
 
 func injectEnumOnSchemaProperty(schemaProperties map[string]any, property string, ids []string) bool {
-	if prop, ok := schemaProperties[property].(map[string]any); ok {
+	// Ajv rejects empty enum arrays as invalid schema ("enum undefined") and
+	// crashes the SPA form mount — omit the keyword when the read is empty
+	// (provisional / locked preview with no instance rows).
+	stamp := func(prop map[string]any) map[string]any {
 		next := cloneMapJSON(prop)
-		next["enum"] = ids
-		schemaProperties[property] = next
+		if len(ids) == 0 {
+			delete(next, "enum")
+		} else {
+			next["enum"] = append([]string(nil), ids...)
+		}
+		return next
+	}
+	if prop, ok := schemaProperties[property].(map[string]any); ok {
+		schemaProperties[property] = stamp(prop)
 		return true
 	}
 	found := false
@@ -223,9 +233,7 @@ func injectEnumOnSchemaProperty(schemaProperties map[string]any, property string
 		nextArr := cloneMapJSON(arr)
 		nextItems := cloneMapJSON(items)
 		nextProps := cloneMapJSON(itemProps)
-		nextNested := cloneMapJSON(nested)
-		nextNested["enum"] = ids
-		nextProps[property] = nextNested
+		nextProps[property] = stamp(nested)
 		nextItems["properties"] = nextProps
 		nextArr["items"] = nextItems
 		schemaProperties[key] = nextArr

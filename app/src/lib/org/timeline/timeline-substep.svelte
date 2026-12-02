@@ -1,6 +1,7 @@
 <script lang="ts">
 	import User from '@lucide/svelte/icons/user';
 
+	import * as m from '#lib/paraglide/messages.js';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -19,7 +20,10 @@
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
 	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
-	import { timelineSubstepShowsTaskPanel } from './timeline-substep-embed.js';
+	import {
+		timelineSubstepPreviewLocked,
+		timelineSubstepShowsTaskPanel
+	} from './timeline-substep-embed.js';
 	import { timelineSubstepTrailVisible } from './timeline-substep-trail.js';
 	import type { TimelineSubstep } from './types.js';
 
@@ -94,7 +98,18 @@
 			orgActionable: !!substep.orgActionable,
 			confirmRecap,
 			justCompleted,
-			submissionCount: submissions.length
+			submissionCount: submissions.length,
+			streamStatus: status
+		})
+	);
+	const previewLocked = $derived(
+		timelineSubstepPreviewLocked({
+			hasAddress: !!address,
+			orgActionable: !!substep.orgActionable,
+			confirmRecap,
+			justCompleted,
+			submissionCount: submissions.length,
+			streamStatus: status ?? ''
 		})
 	);
 	const bodyOpen = $derived(address ? timelineModel.isBodyOpen(address, seed) : false);
@@ -160,6 +175,16 @@
 			</Collapsible.Trigger>
 			<Collapsible.Content>
 				{#if showTaskPanel}
+					{#if previewLocked && substep.blockedReason}
+						<div class="substep-details">
+							<p
+								class="m-0 whitespace-pre-line text-secondary-foreground"
+								data-testid="task-blocked-reason"
+							>
+								{substep.blockedReason}
+							</p>
+						</div>
+					{/if}
 					<EmbeddedTaskPanel
 						{address}
 						{entry}
@@ -169,6 +194,8 @@
 						{focused}
 						{confirmRecap}
 						orgActionable={!!substep.orgActionable}
+						{previewLocked}
+						disabled={previewLocked}
 						open={bodyOpen}
 						bodyId={embedBodyId}
 						onOpenChange={(next) => timelineModel.setBodyOpen(address, next, seed)}
@@ -188,7 +215,7 @@
 								{substep.blockedReason}
 							</p>
 						{:else}
-							<p class="text-secondary-foreground">No data form configured for this substep</p>
+							<p class="text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
 						{/if}
 					</div>
 				{/if}
@@ -219,7 +246,7 @@
 							{substep.blockedReason}
 						</p>
 					{:else}
-						<p class="text-secondary-foreground">No data form configured for this substep</p>
+						<p class="text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
 					{/if}
 				</div>
 			</Collapsible.Content>

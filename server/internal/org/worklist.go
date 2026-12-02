@@ -491,15 +491,37 @@ func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string)
 }
 
 // ViewerMayMountTask reports whether addressed Task form hydrate is in board
-// scope for the viewer (same CollectActionableTaskRefs law as actionable chrome).
-func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef) bool {
+// scope: CollectActionableTaskRefs (act-now); unavailable on an existing
+// instance when the viewer intersects Config roles (Next/locked schema preview);
+// or provisional empty/"new" JobInstanceID for a non-start Task when role-eligible
+// (seeded schema preview — BuildTaskFormBundle with empty bindings, no mint).
+func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewerRoles []string) bool {
 	ref.JobInstanceID = NormalizeJobInstanceID(ref.JobInstanceID)
 	for _, got := range CollectActionableTaskRefs(cfg, wl) {
 		if got.JobID == ref.JobID && got.TaskID == ref.TaskID && got.JobInstanceID == ref.JobInstanceID {
 			return true
 		}
 	}
-	return false
+	pathRef := TaskPathRef{JobID: ref.JobID, TaskID: ref.TaskID}
+	if !rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, pathRef)) {
+		return false
+	}
+	job, ok := worklistJobByID(wl, ref.JobID)
+	if !ok {
+		return false
+	}
+	if ref.JobInstanceID == "" {
+		// Provisional seeded preview: start Task stays CollectActionable-only.
+		if len(job.TaskIDs) == 0 || job.TaskIDs[0] == ref.TaskID {
+			return false
+		}
+		return containsString(job.TaskIDs, ref.TaskID)
+	}
+	inst, ok := worklistInstance(job, ref.JobInstanceID)
+	if !ok {
+		return false
+	}
+	return inst.Tasks[ref.TaskID] == TaskStatusUnavailable
 }
 
 func containsString(ss []string, want string) bool {
