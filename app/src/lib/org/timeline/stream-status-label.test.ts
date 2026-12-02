@@ -42,9 +42,8 @@ describe('nestStatusChipVisible', () => {
 });
 
 describe('timelineTaskNavDisabled', () => {
-	test('only locked is disabled', () => {
-		expect(timelineTaskNavDisabled('locked')).toBe(true);
-		for (const status of ['available', 'pending', 'done', 'terminated', ''] as const) {
+	test('status alone never disables (locked+href is preview-navigable)', () => {
+		for (const status of ['locked', 'available', 'pending', 'done', 'terminated', ''] as const) {
 			expect(timelineTaskNavDisabled(status)).toBe(false);
 		}
 	});

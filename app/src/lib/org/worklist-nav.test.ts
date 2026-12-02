@@ -193,7 +193,7 @@ describe('Task deep link + exit', () => {
 		).toEqual({ kind: 'task' });
 	});
 
-	test('provisional Start mounts only when canStart and first Task', () => {
+	test('provisional Start mounts only when canStart; non-start mounts for locked preview', () => {
 		const blocked: Worklist = {
 			jobs: [{ ...adminWorklist.jobs[0]!, canStart: false }]
 		};
@@ -202,6 +202,9 @@ describe('Task deep link + exit', () => {
 		).toEqual({ kind: 'home', stream, instance });
 		expect(
 			resolveTaskDeepLink(stream, instance, 'intake', 'new', 'codiceFir', true, adminWorklist)
+		).toEqual({ kind: 'task' });
+		expect(
+			resolveTaskDeepLink(stream, instance, 'intake', 'new', 'unknownTask', true, adminWorklist)
 		).toEqual({ kind: 'home', stream, instance });
 	});
 

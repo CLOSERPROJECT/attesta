@@ -35,6 +35,11 @@
 		open?: boolean;
 		/** When false, stay land shows Done-band / once-recap only (no Add / live form). */
 		orgActionable?: boolean;
+		/**
+		 * Locked / Next preview: empty disabled TaskForm instead of
+		 * once-recap-only / no-composer when !orgActionable.
+		 */
+		previewLocked?: boolean;
 		/** `?seed.*` from timeline href — locks those fields for this embed open. */
 		seed?: Record<string, string>;
 		/** Optional id for the embed body region (aria-controls). */
@@ -55,6 +60,7 @@
 		confirmRecap = false,
 		open = true,
 		orgActionable = true,
+		previewLocked = false,
 		seed = {},
 		bodyId,
 		onOpenChange,
@@ -62,6 +68,8 @@
 		onFocus,
 		onAcceptStale
 	}: Props = $props();
+
+	const formDisabled = $derived(disabled || previewLocked);
 
 	const status = $derived(entry?.status ?? 'idle');
 	const bundle = $derived(entry?.bundle ?? null);
@@ -178,7 +186,7 @@
 				{bundle}
 				provisionalJob={address.provisionalJob}
 				{seed}
-				{disabled}
+				disabled={formDisabled}
 				submitStart={submitMany && manySurface === 'composing' ? discardAction : undefined}
 				onCommitted={onFormCommitted}
 			/>
@@ -197,12 +205,14 @@
 	data-composer={submitMany ? (composerVisible ? 'open' : 'closed') : undefined}
 	data-open={open ? '1' : '0'}
 	data-confirm-recap={confirmRecap ? '1' : '0'}
+	data-preview-locked={previewLocked ? '1' : undefined}
 >
 	{#if open}
 		<div
 			id={bodyId}
 			class="substep-org-body w-full min-w-0 gap-2"
 			data-testid="embed-panel-body"
+			data-preview-locked={previewLocked ? '1' : undefined}
 		>
 			{#if submitMany}
 				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
@@ -242,8 +252,12 @@
 							</div>
 						{/if}
 					</div>
+				{:else if previewLocked}
+					<div class="outline-none" data-testid="embed-form-pane">
+						{@render formPane()}
+					</div>
 				{/if}
-			{:else if !orgActionable}
+			{:else if !orgActionable && !previewLocked}
 				<BoardOnceRecap {address} data-testid="embed-once-recap" />
 			{:else}
 				<div class="outline-none" data-testid="embed-form-pane">

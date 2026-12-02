@@ -103,7 +103,8 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 }
 
 // LoadTaskBundle returns one Task form bundle for jobId+taskId+jobInstanceId
-// (empty or "new" = provisional start). Denied when outside viewer Worklist scope.
+// (empty or "new" = provisional start or locked Next schema preview).
+// Denied when outside viewer Worklist / ViewerMayMountTask scope.
 func (l *DomainLoader) LoadTaskBundle(
 	ctx context.Context,
 	scope Scope,
@@ -163,7 +164,7 @@ func (l *DomainLoader) LoadTaskBundleForStreamInstance(
 		JobInstanceID:    jobInstanceID,
 		StreamInstanceID: strings.TrimSpace(streamInstanceID),
 	}
-	if !ViewerMayMountTask(cfg, wl, ref) {
+	if !ViewerMayMountTask(cfg, wl, ref, op.Roles) {
 		return nil, ErrTaskBundleForbidden
 	}
 	return BuildTaskFormBundle(cfg, domain, ref)

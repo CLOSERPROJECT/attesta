@@ -8,6 +8,7 @@
 		streamStatusLabel,
 		timelineTaskNavDisabled
 	} from '../timeline/stream-status-label.js';
+	import { timelineSubstepPreviewLocked } from '../timeline/timeline-substep-embed.js';
 	import type { TimelineView } from '../timeline/types.js';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { parseTaskHref } from './board-url.js';
@@ -21,6 +22,7 @@
 		type VisibleStep
 	} from './board-timeline-model.svelte.js';
 	import { findVisibleStep, findVisibleSub } from './board-nav-title.js';
+	import { boardJustCompleted } from './board-just-completed.svelte.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 
 	type Props = {
@@ -224,6 +226,15 @@
 			sub?.href != null
 				? (parseTaskHref(sub.href, view.stream, view.instance)?.seed ?? {})
 				: {}}
+		{@const confirmRecap = confirmRecapFor(addr)}
+		{@const previewLocked = timelineSubstepPreviewLocked({
+			hasAddress: true,
+			orgActionable: !!sub?.orgActionable,
+			confirmRecap,
+			justCompleted: boardJustCompleted.has(addr),
+			submissionCount: sub?.submissions?.length ?? 0,
+			streamStatus: sub?.status ?? ''
+		})}
 		<EmbeddedTaskPanel
 			address={addr}
 			entry={getEntry(addr)}
@@ -231,8 +242,9 @@
 			submitMany={!!sub?.submitMany}
 			submissions={sub?.submissions ?? []}
 			focused={true}
-			confirmRecap={confirmRecapFor(addr)}
+			{confirmRecap}
 			orgActionable={sub ? !!sub.orgActionable : true}
+			{previewLocked}
 			open={true}
 			onOpenChange={() => {}}
 			onFocus={() => onFocus(addr)}

@@ -32,7 +32,10 @@ export function nestStatusChipVisible(
 	return streamStatusChipVisible(status);
 }
 
-/** Locked (Worklist unavailable) task rows stay visible but are not navigable (ADR-0005). */
-export function timelineTaskNavDisabled(status: string): boolean {
-	return status === 'locked';
+/**
+ * Row without an address stays non-navigable. Locked + href opens schema preview
+ * (master locked-Next preview); address presence is gated separately in the list.
+ */
+export function timelineTaskNavDisabled(_status: string): boolean {
+	return false;
 }
