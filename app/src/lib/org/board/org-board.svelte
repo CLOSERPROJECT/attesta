@@ -145,7 +145,7 @@
 	const orphanFocus = $derived(model.orphanFocus);
 	const showAll = $derived(model.effectiveShowAll);
 	const actionableOnlyEmpty = $derived(model.isEmpty);
-	/** Page chrome: dim ancestors only while an embed substep body is open. */
+	/** Page attr for tests/chrome; fade gate is CSS :has(open act-now nest), not this. */
 	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
 	const passportsAsideVisible = $derived(
 		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
