@@ -114,23 +114,34 @@
 	});
 
 	let formPaneEl = $state<HTMLElement | null>(null);
-	/** One-shot scroll after Add opens the composer (cleared once pane is laid out). */
-	let pendingComposerScroll = $state(false);
+	/**
+	 * One-shot scroll after: opening once, opening many empty-compose (first
+	 * submission), or Add → composing. Cleared once the pane is laid out.
+	 */
+	let pendingFormScroll = $state(false);
+	let prevOpen = $state(false);
 
 	function openComposer() {
 		manySurface = reduceManyLand(manySurface, { type: 'openComposer' });
 		onOpenChange?.(true);
 		onFocus?.();
-		pendingComposerScroll = true;
+		pendingFormScroll = true;
 	}
 
+	$effect.pre(() => {
+		// Nest open edge: once form, or many with composer already visible (empty-compose).
+		if (open && !prevOpen) pendingFormScroll = true;
+		prevOpen = open;
+	});
+
 	$effect(() => {
-		if (!pendingComposerScroll || !composerVisible) return;
+		if (!pendingFormScroll || !open) return;
+		if (submitMany && !composerVisible) return;
 		const el = formPaneEl;
 		if (!el) return;
 		// Wait for form height (skeleton → ready) before measuring.
 		if (status === 'idle' || status === 'loading') return;
-		pendingComposerScroll = false;
+		pendingFormScroll = false;
 		// Double rAF: first paint, then post-layout (widgets/fonts) before measure.
 		requestAnimationFrame(() => {
 			requestAnimationFrame(() => {
@@ -280,14 +291,14 @@
 						{/if}
 					</div>
 				{:else if previewLocked}
-					<div class="outline-none" data-testid="embed-form-pane">
+					<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
 						{@render formPane()}
 					</div>
 				{/if}
 			{:else if !orgActionable && !previewLocked}
 				<BoardOnceRecap {address} data-testid="embed-once-recap" />
 			{:else}
-				<div class="outline-none" data-testid="embed-form-pane">
+				<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
 					{@render formPane()}
 				</div>
 			{/if}

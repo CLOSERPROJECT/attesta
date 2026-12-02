@@ -173,8 +173,8 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: calc(var(--spacing) * 3);
-	/* Mobile: page has no inline pad — match nest summary inset. */
-	padding: 0 var(--org-pad-l);
+	/* Mobile: match org-nav `px-4` (not nest --org-pad-l). */
+	padding: 0 1rem;
 	margin-bottom: calc(var(--spacing) * 3);
 }
 
@@ -607,10 +607,18 @@
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
 }
 
-/* Board chrome: ellipsize stream title; keep instance label fully visible. */
+/*
+ * Board chrome: pack stream + instance flush after the back button (no grow gap).
+ * Stream may shrink/ellipsis; instance stays fully visible.
+ */
+.org-timeline-page .org-timeline-header .timeline-header-line {
+	flex: 0 1 auto;
+	gap: calc(var(--spacing) * 1.5);
+}
+
 .org-timeline-page .org-timeline-header .timeline-header-index {
 	min-width: 0;
-	flex: 1 1 auto;
+	flex: 0 1 auto;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
