@@ -160,6 +160,8 @@
 	--org-elev-1: color-mix(in srgb, #fff 6%, var(--background));
 	--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
+	/* Act-now substeps (Active / pending): lift above history cards. */
+	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card));
 }
 
 .org-timeline-toolbar {
@@ -300,6 +302,33 @@
 	border-width: 1px 1px 1px 6px;
 	border-color: var(--org-elev-3);
 	border-radius: var(--radius) 0 0 var(--radius);
+}
+
+:is(.dark *) .org-timeline-page [data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	) {
+	background: var(--org-elev-act-now);
+	border-color: var(--org-elev-act-now);
+	/* Global --input (12% white) reads as a harsh inset on the lifted card — keep fields in-family. */
+	--input: color-mix(in srgb, #fff 8%, var(--org-elev-act-now));
+	--placeholder: color-mix(in srgb, var(--foreground) 10%, var(--input));
+}
+
+:is(.dark *)
+	.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(
+		.substep-accordion-summary,
+		.substep-embed [data-testid='embed-panel-body'],
+		.substep-embed [data-slot='tabs-list'].embed-tabs-list
+	) {
+	background: var(--org-elev-act-now);
 }
 
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
