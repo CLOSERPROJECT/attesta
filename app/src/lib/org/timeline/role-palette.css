@@ -2,80 +2,145 @@
  * Role chroma for Org SPA pills (ported from Formata role-palette + tokens).
  * Consumed via data-role-palette → --role-chroma. White-bg pill styles live in role-pill.css.
  * Scope: timeline board (.org-timeline-page) and topbar (.role-chroma-scope).
+ * Palette may sit on a descendant or on the scope element itself.
+ * --role-*-bar is the light-scheme (deeper) leg for solid strips like the org nav accent.
  */
 
 :is(.org-timeline-page, .role-chroma-scope) {
-	--role-red: light-dark(oklch(50.5% 0.213 27.518deg), oklch(88.5% 0.062 18.334deg));
-	--role-orange: light-dark(oklch(55.3% 0.195 38.402deg), oklch(90.1% 0.076 70.697deg));
-	--role-amber: light-dark(oklch(55.5% 0.163 48.998deg), oklch(92.4% 0.12 95.746deg));
-	--role-yellow: light-dark(oklch(55.4% 0.135 66.442deg), oklch(94.5% 0.129 101.54deg));
-	--role-lime: light-dark(oklch(53.2% 0.157 131.589deg), oklch(93.8% 0.127 124.321deg));
-	--role-green: light-dark(oklch(52.7% 0.154 150.069deg), oklch(92.5% 0.084 155.995deg));
-	--role-emerald: light-dark(oklch(50.8% 0.118 165.612deg), oklch(90.5% 0.093 164.15deg));
-	--role-teal: light-dark(oklch(51.1% 0.096 186.391deg), oklch(91% 0.096 180.426deg));
-	--role-cyan: light-dark(oklch(52% 0.105 223.128deg), oklch(91.7% 0.08 205.041deg));
-	--role-sky: light-dark(oklch(50% 0.134 242.749deg), oklch(90.1% 0.058 230.902deg));
-	--role-blue: light-dark(oklch(48.8% 0.243 264.376deg), oklch(88.2% 0.059 254.128deg));
-	--role-indigo: light-dark(oklch(45.7% 0.24 277.023deg), oklch(87% 0.065 274.039deg));
-	--role-violet: light-dark(oklch(49.1% 0.27 292.581deg), oklch(89.4% 0.057 293.283deg));
-	--role-purple: light-dark(oklch(49.6% 0.265 301.924deg), oklch(90.2% 0.063 306.703deg));
-	--role-fuchsia: light-dark(oklch(51.8% 0.253 323.949deg), oklch(90.3% 0.076 319.62deg));
-	--role-pink: light-dark(oklch(50.5% 0.213 350.534deg), oklch(89.9% 0.061 343.231deg));
-	--role-rose: light-dark(oklch(51.4% 0.222 16.935deg), oklch(89.2% 0.058 10.001deg));
+	--role-red-bar: oklch(50.5% 0.213 27.518deg);
+	--role-orange-bar: oklch(55.3% 0.195 38.402deg);
+	--role-amber-bar: oklch(55.5% 0.163 48.998deg);
+	--role-yellow-bar: oklch(55.4% 0.135 66.442deg);
+	--role-lime-bar: oklch(53.2% 0.157 131.589deg);
+	--role-green-bar: oklch(52.7% 0.154 150.069deg);
+	--role-emerald-bar: oklch(50.8% 0.118 165.612deg);
+	--role-teal-bar: oklch(51.1% 0.096 186.391deg);
+	--role-cyan-bar: oklch(52% 0.105 223.128deg);
+	--role-sky-bar: oklch(50% 0.134 242.749deg);
+	--role-blue-bar: oklch(48.8% 0.243 264.376deg);
+	--role-indigo-bar: oklch(45.7% 0.24 277.023deg);
+	--role-violet-bar: oklch(49.1% 0.27 292.581deg);
+	--role-purple-bar: oklch(49.6% 0.265 301.924deg);
+	--role-fuchsia-bar: oklch(51.8% 0.253 323.949deg);
+	--role-pink-bar: oklch(50.5% 0.213 350.534deg);
+	--role-rose-bar: oklch(51.4% 0.222 16.935deg);
+
+	--role-red: light-dark(var(--role-red-bar), oklch(88.5% 0.062 18.334deg));
+	--role-orange: light-dark(var(--role-orange-bar), oklch(90.1% 0.076 70.697deg));
+	--role-amber: light-dark(var(--role-amber-bar), oklch(92.4% 0.12 95.746deg));
+	--role-yellow: light-dark(var(--role-yellow-bar), oklch(94.5% 0.129 101.54deg));
+	--role-lime: light-dark(var(--role-lime-bar), oklch(93.8% 0.127 124.321deg));
+	--role-green: light-dark(var(--role-green-bar), oklch(92.5% 0.084 155.995deg));
+	--role-emerald: light-dark(var(--role-emerald-bar), oklch(90.5% 0.093 164.15deg));
+	--role-teal: light-dark(var(--role-teal-bar), oklch(91% 0.096 180.426deg));
+	--role-cyan: light-dark(var(--role-cyan-bar), oklch(91.7% 0.08 205.041deg));
+	--role-sky: light-dark(var(--role-sky-bar), oklch(90.1% 0.058 230.902deg));
+	--role-blue: light-dark(var(--role-blue-bar), oklch(88.2% 0.059 254.128deg));
+	--role-indigo: light-dark(var(--role-indigo-bar), oklch(87% 0.065 274.039deg));
+	--role-violet: light-dark(var(--role-violet-bar), oklch(89.4% 0.057 293.283deg));
+	--role-purple: light-dark(var(--role-purple-bar), oklch(90.2% 0.063 306.703deg));
+	--role-fuchsia: light-dark(var(--role-fuchsia-bar), oklch(90.3% 0.076 319.62deg));
+	--role-pink: light-dark(var(--role-pink-bar), oklch(89.9% 0.061 343.231deg));
+	--role-rose: light-dark(var(--role-rose-bar), oklch(89.2% 0.058 10.001deg));
 }
 
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='red'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='red'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='red'] {
 	--role-chroma: var(--role-red);
+	--role-chroma-bar: var(--role-red-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='orange'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='orange'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='orange'] {
 	--role-chroma: var(--role-orange);
+	--role-chroma-bar: var(--role-orange-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='amber'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='amber'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='amber'] {
 	--role-chroma: var(--role-amber);
+	--role-chroma-bar: var(--role-amber-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='yellow'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='yellow'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='yellow'] {
 	--role-chroma: var(--role-yellow);
+	--role-chroma-bar: var(--role-yellow-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='lime'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='lime'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='lime'] {
 	--role-chroma: var(--role-lime);
+	--role-chroma-bar: var(--role-lime-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='green'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='green'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='green'] {
 	--role-chroma: var(--role-green);
+	--role-chroma-bar: var(--role-green-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='emerald'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='emerald'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='emerald'] {
 	--role-chroma: var(--role-emerald);
+	--role-chroma-bar: var(--role-emerald-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='teal'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='teal'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='teal'] {
 	--role-chroma: var(--role-teal);
+	--role-chroma-bar: var(--role-teal-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='cyan'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='cyan'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='cyan'] {
 	--role-chroma: var(--role-cyan);
+	--role-chroma-bar: var(--role-cyan-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='sky'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='sky'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='sky'] {
 	--role-chroma: var(--role-sky);
+	--role-chroma-bar: var(--role-sky-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='blue'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='blue'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='blue'] {
 	--role-chroma: var(--role-blue);
+	--role-chroma-bar: var(--role-blue-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='indigo'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='indigo'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='indigo'] {
 	--role-chroma: var(--role-indigo);
+	--role-chroma-bar: var(--role-indigo-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='violet'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='violet'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='violet'] {
 	--role-chroma: var(--role-violet);
+	--role-chroma-bar: var(--role-violet-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='purple'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='purple'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='purple'] {
 	--role-chroma: var(--role-purple);
+	--role-chroma-bar: var(--role-purple-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='fuchsia'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='fuchsia'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='fuchsia'] {
 	--role-chroma: var(--role-fuchsia);
+	--role-chroma-bar: var(--role-fuchsia-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='pink'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='pink'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='pink'] {
 	--role-chroma: var(--role-pink);
+	--role-chroma-bar: var(--role-pink-bar);
 }
-:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='rose'] {
+:is(.org-timeline-page, .role-chroma-scope) [data-role-palette='rose'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='rose'] {
 	--role-chroma: var(--role-rose);
+	--role-chroma-bar: var(--role-rose-bar);
 }
 :is(.org-timeline-page, .role-chroma-scope) [data-role-palette='fallback'],
+:is(.org-timeline-page, .role-chroma-scope)[data-role-palette='fallback'],
 :is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill:not([data-role-palette]) {
 	--role-chroma: var(--muted-foreground);
+	--role-chroma-bar: var(--muted-foreground);
+}
+
+/*
+ * Org topbar accent: dedicated border-top so Tailwind `border-border` (all-sides
+ * border-color) cannot paint the top edge. Uses --role-chroma-bar (light-scheme
+ * chroma) so the strip stays saturated in dark mode.
+ */
+[data-testid='org-nav'].role-chroma-scope[data-role-palette] {
+	border-top: 3px solid var(--role-chroma-bar);
 }

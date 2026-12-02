@@ -58,6 +58,12 @@
 	cursor: pointer;
 }
 
+/* Locked / future: still openable for blocked copy, but not “act now” — keep default cursor. */
+.org-timeline-page .substep-locked .substep-accordion-summary,
+.org-timeline-page .substep-locked .substep-card-link {
+	cursor: default;
+}
+
 .substep:focus-visible {
 	outline: 2px solid var(--primary);
 	outline-offset: 2px;
@@ -225,9 +231,53 @@
 	background: var(--org-elev-1);
 }
 
+/* Accordion headers: hairline only when open + quiet hover wash (darker in light, lighter in dark). */
+.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
+	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-1) 92%, var(--foreground));
+}
+
+.org-timeline-page .stream-timeline-step-summary:hover,
+.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary:hover {
+	background: light-dark(
+		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-1)),
+		color-mix(in srgb, #fff 5%, var(--org-elev-1))
+	);
+}
+
+.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary {
+	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-2) 92%, var(--foreground));
+}
+
+.org-timeline-page .stream-timeline-row-summary:hover,
+.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary:hover {
+	background: light-dark(
+		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-2)),
+		color-mix(in srgb, #fff 5%, var(--org-elev-2))
+	);
+}
+
+.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
+.org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
+	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-3) 92%, var(--foreground));
+}
+
+.org-timeline-page .substep-accordion-summary:hover,
+.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary:hover,
+.org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary:hover {
+	background: light-dark(
+		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-3)),
+		color-mix(in srgb, #fff 5%, var(--org-elev-3))
+	);
+}
+
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
 	background: var(--org-elev-3);
+}
+
+.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary .timeline-header-trail .status,
+.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary .timeline-header-trail .status {
+	opacity: 0.2;
 }
 
 .org-timeline-page .stream-timeline-row-accordion {
@@ -239,10 +289,12 @@
 .org-timeline-page .substep,
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
+.org-timeline-page .substep-pending,
 .org-timeline-page .substep-done,
 .org-timeline-page .substep-idle,
 .org-timeline-page .substep-locked,
-.org-timeline-page .substep-skipped {
+.org-timeline-page .substep-skipped,
+.org-timeline-page .substep-terminated {
 	background: var(--org-elev-3);
 	border-width: 1px 1px 1px 6px;
 	border-color: var(--org-elev-3);
@@ -322,26 +374,48 @@
 	border-color: var(--primary);
 }
 
-.org-timeline-page .substep:hover,
+/*
+ * Substep opacity by status (whole card):
+ * act-now 1 · resting history 0.5 · future 0.2.
+ * Hover keeps the band (gentle lift for muted); locked stays muted — no primary chrome.
+ * Done-archive: locked is scannable (prior design dropped the locked title fade).
+ */
+.org-timeline-page .substep-available,
+.org-timeline-page .substep-active,
+.org-timeline-page .substep-pending {
+	opacity: 1;
+}
+
+.org-timeline-page .substep-done,
+.org-timeline-page .substep-idle,
+.org-timeline-page .substep-skipped,
+.org-timeline-page .substep-terminated {
+	opacity: 0.5;
+}
+
+.org-timeline-page .substep-locked {
+	opacity: 0.2;
+}
+
+.org-timeline-page[data-stream-status='done'] .substep-locked {
+	opacity: 1;
+}
+
 .org-timeline-page .substep-available:hover,
 .org-timeline-page .substep-active:hover,
-.org-timeline-page .substep-done:hover,
-.org-timeline-page .substep-idle:hover,
-.org-timeline-page .substep-skipped:hover {
+.org-timeline-page .substep-pending:hover {
 	background: var(--org-elev-3);
 	border-color: var(--primary);
 	opacity: 1;
 }
 
-/* Locked: white elev (undo Formata card opacity); no primary hover — mark + title only.
- * Done archive drops the title fade (data-stream-status=done on the page root). */
-.org-timeline-page .substep-locked {
-	opacity: 1;
-}
-
-.org-timeline-page:not([data-stream-status='done']) .substep-locked .timeline-header-index,
-.org-timeline-page:not([data-stream-status='done']) .substep-locked .timeline-header-title {
-	opacity: 0.4;
+.org-timeline-page .substep-done:hover,
+.org-timeline-page .substep-idle:hover,
+.org-timeline-page .substep-skipped:hover,
+.org-timeline-page .substep-terminated:hover {
+	background: var(--org-elev-3);
+	border-color: var(--primary);
+	opacity: 0.65;
 }
 
 /* Stream-level completed chip in the board header (nest done stays muted gray). */
@@ -481,8 +555,12 @@
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='available'] {
-	color: var(--stream-available);
-	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
+	color: var(--secondary-foreground);
+	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+}
+
+.org-timeline-page .timeline-header-trail .status[data-status='available']::before {
+	background: var(--stream-available);
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='pending'],

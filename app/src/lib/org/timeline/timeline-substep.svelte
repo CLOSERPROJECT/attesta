@@ -2,7 +2,6 @@
 	import User from '@lucide/svelte/icons/user';
 
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
-	import * as m from '#lib/paraglide/messages.js';
 
 	import { getBoardEmbed } from '../board/board-context.js';
 	import { getBoardTimelineModel } from '../board/board-timeline-model.svelte.js';
@@ -42,12 +41,10 @@
 	const embedBodyId = $derived(`substep-${domId}-embed`);
 	const status = $derived(substep.status);
 	const doneByMe = $derived(!!substep.doneByMe);
-	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
-	const statusChipAriaLabel = $derived(doneByMe ? m.stream_status_done_me() : statusChipLabel);
+	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips,
-			projectAll: timelineModel.chrome.projectAll
+			nestStatusChips: timelineModel.chrome.nestStatusChips
 		})
 	);
 	const roleBadges = $derived(
@@ -126,7 +123,7 @@
 			class="status"
 			data-status={status}
 			data-done-by-me={doneByMe ? 'true' : undefined}
-			aria-label={statusChipAriaLabel}
+			aria-label={statusChipLabel}
 		>
 			{#if doneByMe}
 				<User class="status-done-by-me-icon" fill="currentColor" strokeWidth={0} aria-hidden="true" />

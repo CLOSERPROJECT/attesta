@@ -31,8 +31,7 @@
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips,
-			projectAll: timelineModel.chrome.projectAll
+			nestStatusChips: timelineModel.chrome.nestStatusChips
 		})
 	);
 	const visibleRows = $derived(projected.rows ?? []);
