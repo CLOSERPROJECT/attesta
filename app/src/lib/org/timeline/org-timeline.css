@@ -58,12 +58,6 @@
 	cursor: pointer;
 }
 
-/* Locked / future: still openable for blocked copy, but not “act now” — keep default cursor. */
-.org-timeline-page .substep-locked .substep-accordion-summary,
-.org-timeline-page .substep-locked .substep-card-link {
-	cursor: default;
-}
-
 .substep:focus-visible {
 	outline: 2px solid var(--primary);
 	outline-offset: 2px;
@@ -365,91 +359,9 @@
 }
 
 /*
- * Closed nest hover: border only (status-tinted). Child list :hover suppresses parent.
- * Open nests keep elev fill; header wash is gated on [data-state=open] above.
- */
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='available']),
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='pending']),
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='active']) {
-	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='locked']) {
-	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='done']),
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='idle']) {
-	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):has(.status[data-status='terminated']) {
-	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
-}
-
-.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	):not(:has(.status[data-status])) {
-	border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='available']),
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='pending']),
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='active']) {
-	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='locked']) {
-	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='done']),
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='idle']) {
-	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):has(.status[data-status='terminated']) {
-	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
-}
-
-.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
-		:has(.stream-timeline-substeps:hover)
-	):not(:has(.status[data-status])) {
-	border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
-}
-
-/*
  * Substep opacity by status (whole card):
  * act-now 1 · resting history 0.5 · future 0.2 → 0.5 on hover/open.
- * Closed hover: status-tinted border only (no header/card bg wash).
+ * Status-tinted border while hovered or open — substeps only (not step/row nests).
  */
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
@@ -478,23 +390,23 @@
 	opacity: 1;
 }
 
-.org-timeline-page .substep-available:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-active:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-pending:hover:not(:has([data-state='open'])) {
+.org-timeline-page .substep-available:is(:hover, :has([data-state='open'])),
+.org-timeline-page .substep-active:is(:hover, :has([data-state='open'])),
+.org-timeline-page .substep-pending:is(:hover, :has([data-state='open'])) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .substep-locked:hover:not(:has([data-state='open'])) {
+.org-timeline-page .substep-locked:is(:hover, :has([data-state='open'])) {
 	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
 }
 
-.org-timeline-page .substep-done:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-idle:hover:not(:has([data-state='open'])),
-.org-timeline-page .substep-skipped:hover:not(:has([data-state='open'])) {
+.org-timeline-page .substep-done:is(:hover, :has([data-state='open'])),
+.org-timeline-page .substep-idle:is(:hover, :has([data-state='open'])),
+.org-timeline-page .substep-skipped:is(:hover, :has([data-state='open'])) {
 	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
 }
 
-.org-timeline-page .substep-terminated:hover:not(:has([data-state='open'])) {
+.org-timeline-page .substep-terminated:is(:hover, :has([data-state='open'])) {
 	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
 }
 
