@@ -364,7 +364,7 @@
  *
  * | nest    | green/status border              | card opacity                         | header wash + hairline     | title opacity                                      |
  * |---------|----------------------------------|--------------------------------------|----------------------------|----------------------------------------------------|
- * | step    | green on :hover only*             | n/a                                  | open hairline; wash open+:hover | page[data-substep-open]: 0.45; own summary :hover restores |
+ * | step    | green on :hover only*             | n/a                                  | open hairline; wash open+:hover | page[data-substep-open]: index+title 0.28; own summary :hover restores |
  * | row     | green on :hover only*             | n/a                                  | same                       | same                                               |
  * | substep | status tint on :hover or [open]   | act-now 1 · history 0.5 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | n/a (not faded)                                    |
  *
@@ -474,22 +474,22 @@
 .org-timeline-page[data-substep-open='true']
 	[data-nest='step']
 	> .stream-timeline-step-summary
-	.timeline-header-title,
+	:is(.timeline-header-index, .timeline-header-title),
 .org-timeline-page[data-substep-open='true']
 	[data-nest='row']
 	> .stream-timeline-row-summary
-	.timeline-header-title {
-	opacity: 0.45;
+	:is(.timeline-header-index, .timeline-header-title) {
+	opacity: 0.28;
 }
 
 .org-timeline-page[data-substep-open='true']
 	[data-nest='step']
 	> .stream-timeline-step-summary:hover
-	.timeline-header-title,
+	:is(.timeline-header-index, .timeline-header-title),
 .org-timeline-page[data-substep-open='true']
 	[data-nest='row']
 	> .stream-timeline-row-summary:hover
-	.timeline-header-title {
+	:is(.timeline-header-index, .timeline-header-title) {
 	opacity: 1;
 }
 
