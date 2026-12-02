@@ -1,0 +1,52 @@
+/*
+ * Org topbar role block: solid chroma with white text, same height as nav icon buttons (h-9).
+ * Uses --role-chroma-bar so the fill stays saturated (and white text readable) in dark mode.
+ */
+
+[data-testid='nav-roles'] {
+	display: inline-flex;
+	flex-wrap: nowrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: calc(var(--spacing) * 1.5);
+	box-sizing: border-box;
+	height: calc(var(--spacing) * 9);
+	padding-inline: calc(var(--spacing) * 2.5);
+	border-radius: var(--radius);
+	background-color: var(--role-chroma-bar, var(--muted-foreground));
+	color: #fff;
+	font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+	font-size: 0.6875rem;
+	font-weight: var(--font-weight-medium);
+	letter-spacing: 0.02em;
+	line-height: 1.25;
+	white-space: nowrap;
+}
+
+[data-testid='nav-roles'] .nav-roles-icon {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+	color: inherit;
+}
+
+[data-testid='nav-roles'] [data-testid='nav-role-chip'] {
+	color: inherit;
+}
+
+[data-testid='nav-roles'] [data-testid='nav-roles-more'] {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0.15rem 0.4rem;
+	border: none;
+	border-radius: var(--radius);
+	background: rgb(255 255 255 / 22%);
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	line-height: 1.25;
+	cursor: pointer;
+}

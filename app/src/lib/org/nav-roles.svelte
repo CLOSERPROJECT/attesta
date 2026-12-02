@@ -1,4 +1,6 @@
 <script lang="ts">
+	import User from '@lucide/svelte/icons/user';
+
 	import * as Popover from '#lib/shadcn/ui/popover/index.js';
 
 	import { splitNavRoleBadges } from './nav-role-badges.js';
@@ -7,6 +9,7 @@
 
 	import './timeline/role-palette.css';
 	import './timeline/role-pill.css';
+	import './nav-roles.css';
 
 	type Props = {
 		badges: TimelineRoleBadge[];
@@ -18,22 +21,18 @@
 </script>
 
 {#if split.primary}
-	<div class="role-chroma-scope flex flex-wrap items-center justify-end gap-1" data-testid="nav-roles">
-		<span
-			class="timeline-role-pill"
-			data-role-palette={split.primary.palette || 'fallback'}
-			data-testid="nav-role-chip"
-		>
+	<div
+		class="role-chroma-scope"
+		data-role-palette={split.primary.palette || 'fallback'}
+		data-testid="nav-roles"
+	>
+		<User class="nav-roles-icon" aria-hidden="true" />
+		<span data-testid="nav-role-chip">
 			{timelineRoleBadgeLabel(split.primary)}
 		</span>
 		{#if split.overflow.length > 0}
 			<Popover.Root>
-				<Popover.Trigger
-					type="button"
-					class="timeline-role-pill"
-					data-role-palette="fallback"
-					data-testid="nav-roles-more"
-				>
+				<Popover.Trigger type="button" data-testid="nav-roles-more">
 					+{split.overflow.length}
 				</Popover.Trigger>
 				<Popover.Content class="role-chroma-scope w-auto min-w-0 p-2" align="end" sideOffset={6}>

@@ -18,7 +18,7 @@
 		navPlaceKindFromRoute,
 		resolveNavPlace
 	} from '#lib/org/nav-place.js';
-	import { navRoleBadgesFromLoad, splitNavRoleBadges } from '#lib/org/nav-role-badges.js';
+	import { navRoleBadgesFromLoad } from '#lib/org/nav-role-badges.js';
 	import NavRoles from '#lib/org/nav-roles.svelte';
 	import { normalizeTaskAddress } from '#lib/org/task-address.js';
 	import { runQrScan } from '#lib/org/qr-scan-flow.js';
@@ -27,8 +27,6 @@
 	import { navigateOrgTarget } from '#lib/router/navigate-target.js';
 	import { route } from '#lib/router/index.js';
 	import { toggleTheme } from '#lib/theme.js';
-
-	import '#lib/org/timeline/role-palette.css';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -63,7 +61,6 @@
 			roleBadges: orgSession.result?.roleBadges
 		})
 	);
-	const primaryRole = $derived(splitNavRoleBadges(roleBadges).primary);
 
 	const qrPort = createHttpQrResolvePort();
 	let scanOpen = $state(false);
@@ -112,11 +109,7 @@
 
 <div class="flex min-h-svh flex-col bg-background text-foreground">
 	<nav
-		class={[
-			'flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm',
-			primaryRole && 'role-chroma-scope'
-		]}
-		data-role-palette={primaryRole ? primaryRole.palette || 'fallback' : undefined}
+		class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm"
 		data-testid="org-nav"
 	>
 		<div class="flex min-w-0 items-center gap-2">
@@ -163,9 +156,6 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-2">
-			{#if roleBadges.length > 0}
-				<NavRoles badges={roleBadges} />
-			{/if}
 			<Button
 				type="button"
 				variant="outline"
@@ -188,7 +178,7 @@
 				<Button
 					type="button"
 					variant="outline"
-					size="sm"
+					size="default"
 					aria-label={m.nav_scan()}
 					data-testid="nav-scan"
 					disabled={scanBusy}
@@ -199,6 +189,9 @@
 					<Scan class="size-4" />
 					{m.nav_scan()}
 				</Button>
+			{/if}
+			{#if roleBadges.length > 0}
+				<NavRoles badges={roleBadges} />
 			{/if}
 		</div>
 	</nav>

@@ -1,9 +1,10 @@
 /*
  * Role chroma for Org SPA pills (ported from Formata role-palette + tokens).
- * Consumed via data-role-palette → --role-chroma. White-bg pill styles live in role-pill.css.
+ * Consumed via data-role-palette → --role-chroma / --role-chroma-bar.
+ * White-bg pill styles live in role-pill.css; solid nav block in nav-roles.css.
  * Scope: timeline board (.org-timeline-page) and topbar (.role-chroma-scope).
  * Palette may sit on a descendant or on the scope element itself.
- * --role-*-bar is the light-scheme (deeper) leg for solid strips like the org nav accent.
+ * --role-*-bar is the light-scheme (deeper) leg for solid fills (nav role block).
  */
 
 :is(.org-timeline-page, .role-chroma-scope) {
@@ -134,13 +135,4 @@
 :is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill:not([data-role-palette]) {
 	--role-chroma: var(--muted-foreground);
 	--role-chroma-bar: var(--muted-foreground);
-}
-
-/*
- * Org topbar accent: dedicated border-top so Tailwind `border-border` (all-sides
- * border-color) cannot paint the top edge. Uses --role-chroma-bar (light-scheme
- * chroma) so the strip stays saturated in dark mode.
- */
-[data-testid='org-nav'].role-chroma-scope[data-role-palette] {
-	border-top: 3px solid var(--role-chroma-bar);
 }
