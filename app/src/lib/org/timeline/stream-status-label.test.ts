@@ -1,6 +1,25 @@
 import { describe, expect, test } from 'vitest';
 
-import { nestStatusChipVisible, streamStatusChipVisible } from './stream-status-label.js';
+import * as m from '#lib/paraglide/messages.js';
+
+import {
+	nestStatusChipVisible,
+	streamStatusChipVisible,
+	streamStatusLabel
+} from './stream-status-label.js';
+
+describe('streamStatusLabel', () => {
+	test('maps known statuses to plain paraglide labels', () => {
+		expect(streamStatusLabel('done')).toBe(m.stream_status_done());
+		expect(streamStatusLabel('idle')).toBe(m.stream_status_idle());
+		expect(streamStatusLabel('available')).toBe(m.stream_status_available());
+		expect(streamStatusLabel('locked')).toBe(m.stream_status_locked());
+	});
+
+	test('passes through unknown statuses', () => {
+		expect(streamStatusLabel('custom')).toBe('custom');
+	});
+});
 
 describe('streamStatusChipVisible', () => {
 	test('hides available when projectAll is off', () => {

@@ -1,5 +1,8 @@
 <script lang="ts">
+	import User from '@lucide/svelte/icons/user';
+
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	import { getBoardEmbed } from '../board/board-context.js';
 	import { getBoardTimelineModel } from '../board/board-timeline-model.svelte.js';
@@ -12,7 +15,6 @@
 	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import { taskAddressKey } from '../task-address.js';
-	import DoneByMeMark from './done-by-me-mark.svelte';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
@@ -39,7 +41,9 @@
 	const headingId = $derived(`substep-${domId}-heading`);
 	const embedBodyId = $derived(`substep-${domId}-embed`);
 	const status = $derived(substep.status);
+	const doneByMe = $derived(!!substep.doneByMe);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
+	const statusChipAriaLabel = $derived(doneByMe ? m.stream_status_done_me() : statusChipLabel);
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
 			nestStatusChips: timelineModel.chrome.nestStatusChips,
@@ -66,13 +70,11 @@
 		});
 		return orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey);
 	});
-	const showDoneByMe = $derived(!!substep.doneByMe);
 	const showTrail = $derived(
 		timelineSubstepTrailVisible({
 			showStatusChip,
 			roleBadgeCount: roleBadges.length,
-			showDraft,
-			showDoneByMe
+			showDraft
 		})
 	);
 	const focused = $derived.by(() => {
@@ -116,14 +118,21 @@
 	{#if roleBadges.length > 0}
 		<TimelineRoleBadges badges={roleBadges} />
 	{/if}
-	{#if showDoneByMe}
-		<DoneByMeMark />
-	{/if}
 	{#if showDraft}
 		<DraftBozzaMark />
 	{/if}
 	{#if showStatusChip}
-		<span class="status" data-status={status} aria-label={statusChipLabel}>{statusChipLabel}</span>
+		<span
+			class="status"
+			data-status={status}
+			data-done-by-me={doneByMe ? 'true' : undefined}
+			aria-label={statusChipAriaLabel}
+		>
+			{#if doneByMe}
+				<User class="status-done-by-me-icon" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+			{/if}
+			{statusChipLabel}
+		</span>
 	{/if}
 {/snippet}
 
