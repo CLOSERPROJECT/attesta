@@ -21,10 +21,10 @@
 	const eyebrowId = `${uid}-many-recap-eyebrow`;
 </script>
 
-<section class="embed-many-recap-band bg-muted/60" data-testid={bandTestId} aria-labelledby={eyebrowId}>
+<section class="embed-many-recap-band" data-testid={bandTestId} aria-labelledby={eyebrowId}>
 	<p
 		id={eyebrowId}
-		class="m-0 flex items-center gap-1.5 text-sm font-bold text-muted-foreground"
+		class="m-0 flex items-center gap-1.5 text-sm font-bold text-foreground"
 		data-testid="embed-many-recap-eyebrow"
 	>
 		<CheckIcon class="size-3.5 shrink-0" aria-hidden="true" />

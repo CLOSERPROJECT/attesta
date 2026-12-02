@@ -145,8 +145,9 @@
 	const orphanFocus = $derived(model.orphanFocus);
 	const showAll = $derived(model.effectiveShowAll);
 	const actionableOnlyEmpty = $derived(model.isEmpty);
-	/** Page attr for tests/chrome; fade gate is CSS :has(open act-now nest), not this. */
+	/** Page attrs: any open body vs act-now-open fade gate. */
 	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
+	const actNowOpen = $derived(model.hasOpenActNowSubstepBody);
 	const passportsAsideVisible = $derived(
 		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
 	);
@@ -452,6 +453,7 @@
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
 	data-substep-open={substepBodyOpen ? 'true' : 'false'}
+	data-act-now-open={actNowOpen ? 'true' : 'false'}
 	data-route-key={scopeKey}
 >
 	<div class="org-timeline-toolbar" data-testid="board-chrome">
