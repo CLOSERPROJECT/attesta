@@ -26,10 +26,8 @@
 	--org-elev-1: color-mix(in srgb, var(--primary) 14%, var(--background)); /* steps */
 	--org-elev-2: color-mix(in srgb, var(--primary) 7%, var(--background)); /* rows */
 	--org-elev-3: color-mix(in srgb, #ffffff 88%, var(--background)); /* tasks / embed */
-	/* Match layout nav chrome inset (spacing×4 ≈ Tailwind px-4). */
+	/* One board inset: nav chrome, stack mains, embed body, many-recap band. */
 	--org-pad-l: calc(var(--spacing) * 4);
-	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
-	--org-embed-pad-x: var(--org-pad-l);
 	/* Just-completed bar parked in band left pad (outside table). */
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
@@ -55,11 +53,10 @@
 	}
 }
 
-/* Mobile: board inset at 50% of desktop (*3 → *1.5). */
+/* Mobile: tighter board inset. */
 @media (width < 640px) {
 	.org-timeline-page {
 		--org-pad-l: calc(var(--spacing) * 2);
-		--org-embed-pad-x: calc(var(--spacing) * 2);
 	}
 }
 
@@ -377,18 +374,12 @@ nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status::before
 	background: var(--org-elev-3);
 }
 
-/* Task main owns pad via --org-pad-l; zero nested embed insets. */
+/* Task main owns --org-pad-l; zero nested embed insets (band stays in-flow). */
 .org-timeline-page .board-nav-main[data-main-kind='task'] .substep-embed [data-testid='embed-panel-body'] {
 	padding: 0;
 }
 .org-timeline-page .board-nav-main[data-main-kind='task'] .substep-embed[data-composer] [data-testid='embed-form-pane'] {
 	padding-inline: 0;
-}
-
-/* Many-recap band: bleed against task main’s pad (not --org-embed-pad-x). */
-.org-timeline-page .board-nav-main[data-main-kind='task'] .embed-many-recap-band {
-	margin-inline: calc(var(--org-pad-l) * -1);
-	padding-inline: var(--org-pad-l);
 }
 
 .org-timeline-page .board-nav-list {
@@ -464,23 +455,21 @@ nav[data-testid='org-nav'].org-nav--board .timeline-header-trail .status::before
 }
 
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	padding: 0 var(--org-embed-pad-x) calc(var(--spacing) * 3);
+	padding: 0 var(--org-pad-l) calc(var(--spacing) * 3);
 }
 
-/* Many new-entry form: same inline pad as embed body (coupled via --org-embed-pad-x). */
+/* Many new-entry form: same inline pad as embed body. */
 .org-timeline-page .substep-embed[data-composer] [data-testid='embed-form-pane'] {
-	padding-inline: var(--org-embed-pad-x);
+	padding-inline: var(--org-pad-l);
 }
 
-/* Submit-many: muted history band (embed pad + show-all locked details).
-   * Inline pad 2× --org-embed-pad-x matches form pane (body + form) so table/eyebrow align with fields. */
+/* Submit-many Done band: in-flow under --org-pad-l (no full-bleed). */
 .org-timeline-page .embed-many-recap-band {
 	display: grid;
 	gap: calc(var(--spacing) * 2);
 	/* Allow inner overflow-x to engage — grid min-width:auto otherwise expands with the table. */
 	min-width: 0;
-	margin-inline: calc(var(--org-embed-pad-x) * -1);
-	padding: calc(var(--spacing) * 3) calc(var(--org-embed-pad-x) * 2);
+	padding: var(--org-pad-l);
 }
 
 /* th semibold vs td normal — literal weights so theme tokens cannot flatten the contrast. */
