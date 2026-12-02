@@ -8,30 +8,17 @@ describe('timelineSubstepTrailVisible', () => {
 			timelineSubstepTrailVisible({
 				showStatusChip: false,
 				roleBadgeCount: 0,
-				showDraft: true,
-				showDoneByMe: false
+				showDraft: true
 			})
 		).toBe(true);
 	});
 
-	test('doneByMe alone shows trail', () => {
+	test('empty when no chip, roles, or draft', () => {
 		expect(
 			timelineSubstepTrailVisible({
 				showStatusChip: false,
 				roleBadgeCount: 0,
-				showDraft: false,
-				showDoneByMe: true
-			})
-		).toBe(true);
-	});
-
-	test('empty when no chip, roles, draft, or doneByMe', () => {
-		expect(
-			timelineSubstepTrailVisible({
-				showStatusChip: false,
-				roleBadgeCount: 0,
-				showDraft: false,
-				showDoneByMe: false
+				showDraft: false
 			})
 		).toBe(false);
 	});
@@ -41,17 +28,25 @@ describe('timelineSubstepTrailVisible', () => {
 			timelineSubstepTrailVisible({
 				showStatusChip: true,
 				roleBadgeCount: 0,
-				showDraft: false,
-				showDoneByMe: false
+				showDraft: false
 			})
 		).toBe(true);
 		expect(
 			timelineSubstepTrailVisible({
 				showStatusChip: false,
 				roleBadgeCount: 1,
-				showDraft: false,
-				showDoneByMe: false
+				showDraft: false
 			})
 		).toBe(true);
+	});
+
+	test('trail parts have no showDoneByMe flag', () => {
+		const parts: Parameters<typeof timelineSubstepTrailVisible>[0] = {
+			showStatusChip: true,
+			roleBadgeCount: 0,
+			showDraft: false
+		};
+		expect('showDoneByMe' in parts).toBe(false);
+		expect(timelineSubstepTrailVisible(parts)).toBe(true);
 	});
 });

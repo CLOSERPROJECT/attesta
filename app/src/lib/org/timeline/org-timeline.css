@@ -469,6 +469,17 @@
 	flex-shrink: 0;
 }
 
+.org-timeline-page .timeline-header-trail .status[data-done-by-me='true']::before {
+	content: none;
+	display: none;
+}
+
+.org-timeline-page .timeline-header-trail .status .status-done-by-me-icon {
+	width: 0.625rem;
+	height: 0.625rem;
+	flex-shrink: 0;
+}
+
 .org-timeline-page .timeline-header-trail .status[data-status='available'] {
 	color: var(--stream-available);
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
