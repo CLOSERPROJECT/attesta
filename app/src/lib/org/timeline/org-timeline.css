@@ -121,6 +121,7 @@
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
 	--many-recap-wash-ms: 700ms;
+	--org-chrome-opacity-ms: 180ms;
 	/* Chevron column: same right edge + slot width at every nest level. */
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
@@ -266,8 +267,17 @@
 	background: var(--org-elev-3);
 }
 
-.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary .timeline-header-trail .status,
-.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary .timeline-header-trail .status {
+/* Dim ancestor status only while a substep form body is open — not when the nest alone is expanded. */
+.org-timeline-page:has([data-nest='substep'][data-state='open'])
+	[data-nest='step']
+	> .stream-timeline-step-summary
+	.timeline-header-trail
+	.status,
+.org-timeline-page:has([data-nest='substep'][data-state='open'])
+	[data-nest='row']
+	> .stream-timeline-row-summary
+	.timeline-header-trail
+	.status {
 	opacity: 0.2;
 }
 
@@ -297,6 +307,11 @@
 }
 
 /* Locked / Next: empty disabled form preview (gate copy stays opaque above). */
+.org-timeline-page .substep-embed [data-testid='embed-panel-body'],
+.org-timeline-page .substep-embed .substep-form-preview {
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'][data-preview-locked],
 .org-timeline-page .substep-embed .substep-form-preview {
 	opacity: 0.3;
@@ -360,16 +375,22 @@
 
 /*
  * Chrome-state matrix — Svelte stamps data-nest / data-status / data-state;
- * page stamps data-substep-open from BoardTimelineModel.hasOpenSubstepBody.
+ * page stamps data-substep-open from BoardTimelineModel.hasOpenSubstepBody (tests/chrome);
+ * ancestor fade keys off :has([data-nest=substep][data-state=open]) so close restores with the nest.
  *
  * | nest    | green/status border              | card opacity                         | header wash + hairline     | title opacity                                      |
  * |---------|----------------------------------|--------------------------------------|----------------------------|----------------------------------------------------|
- * | step    | green on :hover only*             | n/a                                  | open hairline; wash open+:hover | page[data-substep-open]: index+title 0.28; own summary :hover restores |
+ * | step    | green on :hover only*             | n/a                                  | open hairline; wash open+:hover | open-substep :has → index+title 0.28; own summary :hover restores |
  * | row     | green on :hover only*             | n/a                                  | same                       | same                                               |
  * | substep | status tint on :hover or [open]   | act-now 1 · history 0.5 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | n/a (not faded)                                    |
  *
  * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
+ * Opacity changes tween via --org-chrome-opacity-ms on nest / header / status / preview targets.
  */
+.org-timeline-page [data-nest='substep'] {
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
 .org-timeline-page [data-nest='step']:hover:not(
 		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
 	) {
@@ -453,6 +474,8 @@
 	font-variant-numeric: tabular-nums;
 	line-height: 1.25;
 	color: var(--secondary-foreground);
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
 .org-timeline-page .timeline-header-title {
@@ -465,28 +488,31 @@
 	font-weight: var(--font-weight-semibold);
 	line-height: 1.25;
 	color: var(--foreground);
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
 /*
- * With a substep body open: fade step / instance titles (including the open substep’s parents).
- * Restore only when that nest’s own summary is hovered — child :hover must not un-fade ancestors.
+ * Substep form open → fade step / instance index+title (incl. parents).
+ * Gate on painted nest data-state (not page attr) so close always restores.
+ * Own summary :hover restores while open; child :hover must not.
  */
-.org-timeline-page[data-substep-open='true']
+.org-timeline-page:has([data-nest='substep'][data-state='open'])
 	[data-nest='step']
 	> .stream-timeline-step-summary
 	:is(.timeline-header-index, .timeline-header-title),
-.org-timeline-page[data-substep-open='true']
+.org-timeline-page:has([data-nest='substep'][data-state='open'])
 	[data-nest='row']
 	> .stream-timeline-row-summary
 	:is(.timeline-header-index, .timeline-header-title) {
 	opacity: 0.28;
 }
 
-.org-timeline-page[data-substep-open='true']
+.org-timeline-page:has([data-nest='substep'][data-state='open'])
 	[data-nest='step']
 	> .stream-timeline-step-summary:hover
 	:is(.timeline-header-index, .timeline-header-title),
-.org-timeline-page[data-substep-open='true']
+.org-timeline-page:has([data-nest='substep'][data-state='open'])
 	[data-nest='row']
 	> .stream-timeline-row-summary:hover
 	:is(.timeline-header-index, .timeline-header-title) {
@@ -565,6 +591,8 @@
 	white-space: nowrap;
 	color: var(--secondary-foreground);
 	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
 .org-timeline-page .timeline-header-trail .status::before {

@@ -145,6 +145,8 @@
 	const orphanFocus = $derived(model.orphanFocus);
 	const showAll = $derived(model.effectiveShowAll);
 	const actionableOnlyEmpty = $derived(model.isEmpty);
+	/** Page chrome: dim ancestors only while an embed substep body is open. */
+	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
 	const passportsAsideVisible = $derived(
 		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
 	);
@@ -449,7 +451,7 @@
 	data-board-scope={scope.kind}
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
-	data-substep-open={model.hasOpenSubstepBody ? 'true' : undefined}
+	data-substep-open={substepBodyOpen ? 'true' : 'false'}
 	data-route-key={scopeKey}
 >
 	<div class="org-timeline-toolbar" data-testid="board-chrome">
