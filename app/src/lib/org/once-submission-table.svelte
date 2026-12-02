@@ -20,26 +20,28 @@
 	const user = $derived(formatSubmissionUser(row));
 </script>
 
-<div class="space-y-3" data-testid={testId}>
-	<table class="w-full border-collapse text-sm">
+<div class="once-submission-table" data-testid={testId}>
+	<table class="w-max max-w-full border-collapse text-sm">
 		<tbody>
 			{#each columns as column (column.key)}
 				<tr class="border-b border-border">
-					<th class="py-2 pr-3 text-left font-medium text-secondary-foreground">
+					<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">
 						{column.title}
 					</th>
-					<td class="py-2 text-foreground">
+					<td class="whitespace-nowrap py-2 text-left text-foreground">
 						{formatFactValue(row.cells[column.key])}
 					</td>
 				</tr>
 			{/each}
 			<tr class="border-b border-border">
-				<th class="py-2 pr-3 text-left font-medium text-secondary-foreground">Timestamp</th>
-				<td class="py-2 text-foreground">{timestamp}</td>
+				<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">
+					Timestamp
+				</th>
+				<td class="whitespace-nowrap py-2 text-left text-foreground">{timestamp}</td>
 			</tr>
 			<tr class="border-b border-border last:border-0">
-				<th class="py-2 pr-3 text-left font-medium text-secondary-foreground">User</th>
-				<td class="py-2 text-foreground">{user}</td>
+				<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">User</th>
+				<td class="whitespace-nowrap py-2 text-left text-foreground">{user}</td>
 			</tr>
 		</tbody>
 	</table>

@@ -120,7 +120,7 @@
 			></div>
 		{/if}
 		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
-			<table class="w-max min-w-full border-collapse border-t border-border text-sm">
+			<table class="w-max min-w-full border-collapse text-sm">
 				<thead>
 					<tr class="border-b border-border text-left">
 						{#each table.columns as col, i (col.key)}

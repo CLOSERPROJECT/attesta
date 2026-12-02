@@ -139,6 +139,7 @@
 					href="/"
 					class="inline-flex min-w-0 items-center gap-1 text-foreground no-underline hover:no-underline"
 					data-testid="nav-brand"
+					aria-label={m.brand_attesta()}
 				>
 					<img
 						src={attestaMark}
@@ -148,7 +149,7 @@
 						height="32"
 						class="size-8 shrink-0 -translate-y-0.5 object-contain"
 					/>
-					<span class="text-base font-semibold leading-none tracking-[0.01em]">
+					<span class="hidden text-base font-semibold leading-none tracking-[0.01em] sm:inline">
 						{m.brand_attesta()}
 					</span>
 				</a>

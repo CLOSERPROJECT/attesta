@@ -194,7 +194,7 @@
 
 <Template
 	type="template"
-	showTitle={true}
+	showTitle={false}
 	useLabel={false}
 	widgetType="textWidget"
 	{uiOption}
@@ -223,7 +223,7 @@
 					objCtx.isAdditionalProperty(rowKey)
 				)}
 				<tr data-testid="map-row" data-row={rowKey}>
-					<td><code>{rowKey}</code></td>
+					<td class="map-table-id"><code>{rowKey}</code></td>
 					{#if objectMap}
 						{#each columnKeys as col (col)}
 							{@const cellCfg = cellConfig(rowCfg, col)}
@@ -276,5 +276,12 @@
 		padding: 0.35rem 0.25rem;
 		text-align: left;
 		vertical-align: top;
+	}
+	.map-table td.map-table-id {
+		vertical-align: middle;
+	}
+	.map-table td.map-table-id code {
+		font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+		font-size: inherit;
 	}
 </style>
