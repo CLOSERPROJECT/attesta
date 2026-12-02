@@ -43,7 +43,8 @@
 }
 
 .platform-admin-search-field input::placeholder {
-  color: var(--muted-foreground);
+  color: var(--placeholder);
+  opacity: 1;
 }
 
 #platform-admin-results .list-rows,

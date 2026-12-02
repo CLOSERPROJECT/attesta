@@ -171,7 +171,8 @@
 }
 
 .roles-picker-search-field .roles-picker-search::placeholder {
-  color: var(--muted-foreground);
+  color: var(--placeholder);
+  opacity: 1;
   font-size: var(--text-sm);
 }
 
