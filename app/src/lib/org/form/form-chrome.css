@@ -14,6 +14,18 @@
 	border-radius: var(--input-radius);
 }
 
+[data-slot='input']::placeholder,
+[data-slot='textarea']::placeholder,
+[data-slot='input-group'] input::placeholder,
+.derived-leaf input::placeholder {
+	color: var(--placeholder);
+	opacity: 1;
+}
+
+[data-slot='select-trigger'][data-placeholder] {
+	color: var(--placeholder);
+}
+
 /*
  * iOS focus-zoom guard: keep editable field type at 1rem below md (same as shadcn
  * Input/Textarea `text-base md:text-sm`). Applied here so Select/radio tiles match

@@ -47,6 +47,12 @@
   font-size: var(--text-base);
 }
 
+.input-form input::placeholder,
+.input-form textarea::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
 .input-form textarea {
   width: 100%;
   box-sizing: border-box;
