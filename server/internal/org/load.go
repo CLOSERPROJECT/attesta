@@ -121,7 +121,8 @@ func domainSnapshot(ctx context.Context, domains DomainStore, scope Scope) (Doma
 }
 
 // LoadTaskBundle returns one Task form bundle for jobId+taskId+jobInstanceId
-// (empty or "new" = provisional start). Denied when outside viewer Worklist scope.
+// (empty or "new" = provisional start or locked Next schema preview).
+// Denied when outside viewer Worklist / ViewerMayMountTask scope.
 func (l *DomainLoader) LoadTaskBundle(
 	ctx context.Context,
 	scope Scope,

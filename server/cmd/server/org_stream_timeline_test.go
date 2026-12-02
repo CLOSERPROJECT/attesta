@@ -139,8 +139,9 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	if len(wait.Substeps[0].Submissions) != 0 {
 		t.Fatalf("provisional must not attach submissions, got %#v", wait.Substeps[0].Submissions)
 	}
-	if wait.Substeps[1].Href != "" {
-		t.Fatalf("provisional non-start must not link, got %q", wait.Substeps[1].Href)
+	wantWeigh := "/app/pv-recovery/i/T1/lot_processing/new/weigh?seed.lotId=L-wait"
+	if wait.Substeps[1].Href != wantWeigh {
+		t.Fatalf("provisional non-start href = %q, want %q", wait.Substeps[1].Href, wantWeigh)
 	}
 }
 

@@ -252,6 +252,10 @@ func evaluateDPPSnapshotChrome(
 	if !taskOnSubmitDPP(payload) || cfg.DPP == nil {
 		return nil
 	}
+	// Provisional schema preview (jobInstance=new): no subject instance to snapshot.
+	if strings.TrimSpace(ref.JobInstanceID) == "" {
+		return nil
+	}
 	snap, err := EvalDPPSnapshot(cfg.DPP.Snapshot.Expr, domain, ref.JobInstanceID, cfg.Catalogs, nil)
 	if err != nil {
 		return fmt.Errorf("org: passport snapshot chrome: %w", err)

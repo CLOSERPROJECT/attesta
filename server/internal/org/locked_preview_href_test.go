@@ -1,6 +1,7 @@
 package org
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -67,7 +68,7 @@ func TestLockedOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 	}
 }
 
-func TestProvisionalLockedNonStartStillOmitsHref(t *testing.T) {
+func TestProvisionalLockedNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 	cfg := OrgConfig{
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
@@ -76,8 +77,8 @@ func TestProvisionalLockedNonStartStillOmitsHref(t *testing.T) {
 					Title:      "Lavorazione",
 					InstanceID: "$.lotId",
 					Tasks: []TaskConfig{
-						{"id": "startLot", "title": "Apri lotto"},
-						{"id": "weigh", "title": "Pesa", "submit": "many"},
+						{"id": "startLot", "title": "Apri lotto", "roles": []any{"logistic"}},
+						{"id": "weigh", "title": "Pesa", "submit": "many", "roles": []any{"logistic"}},
 					},
 				},
 			},
@@ -95,12 +96,123 @@ func TestProvisionalLockedNonStartStillOmitsHref(t *testing.T) {
 		}},
 	}}}
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
-	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil)
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", []string{"logistic"})
 	weigh := steps[0].Rows[0].Substeps[1]
 	if weigh.Status != string(StreamSubstepLocked) {
 		t.Fatalf("status = %q", weigh.Status)
 	}
-	if weigh.Href != "" {
-		t.Fatalf("provisional non-start must omit href (no supported preview path), got %q", weigh.Href)
+	wantHref := "/app/pv-recovery/i/T1/lot_processing/new/weigh?seed.lotId=L-wait"
+	if weigh.Href != wantHref {
+		t.Fatalf("provisional non-start href = %q, want %q", weigh.Href, wantHref)
+	}
+
+	wl := Worklist{Jobs: []WorklistJob{{
+		JobID:    "lot_processing",
+		CanStart: true,
+		TaskIDs:  []string{"startLot", "weigh"},
+		Tasks: []WorklistTask{
+			{ID: "startLot", Roles: []string{"logistic"}},
+			{ID: "weigh", Roles: []string{"logistic"}},
+		},
+	}}}
+	ref := ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "new", StreamInstanceID: "T1"}
+	if !ViewerMayMountTask(cfg, wl, ref, []string{"logistic"}) {
+		t.Fatal("role-eligible provisional non-start must mount")
+	}
+	if ViewerMayMountTask(cfg, wl, ref, []string{"line"}) {
+		t.Fatal("wrong role must not mount provisional non-start")
+	}
+
+	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
+		StreamInstanceID: "T1",
+	})
+	if err != nil {
+		t.Fatalf("hydrate provisional weigh: %v", err)
+	}
+	if bundle == nil || bundle.TaskID != "weigh" {
+		t.Fatalf("bundle = %#v", bundle)
+	}
+}
+
+func TestProvisionalLockedNonStartHydrateViaLoader(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
+	_ = loadID
+
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line", "administration"}}
+	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := BuildOrgTimelineView(cfg, domain, op, "pv-recovery", mustTimelineInstance(t, truckID))
+
+	var provisionalLocked []TimelineSubstepDTO
+	for _, step := range view.Steps {
+		for _, row := range step.Rows {
+			if orgJobInstanceExists(domain, "lot_processing", row.ID) {
+				continue
+			}
+			for _, sub := range row.Substeps {
+				if sub.Status == string(StreamSubstepLocked) && strings.TrimSpace(sub.Href) != "" {
+					provisionalLocked = append(provisionalLocked, sub)
+				}
+			}
+		}
+	}
+	if len(provisionalLocked) == 0 {
+		t.Fatal("expected provisional locked non-start with href before startLot")
+	}
+
+	for _, sub := range provisionalLocked {
+		jobID, taskID, ok := strings.Cut(sub.SubstepID, ".")
+		if !ok {
+			t.Fatalf("bad substep id %q", sub.SubstepID)
+		}
+		if taskID == "startLot" {
+			continue
+		}
+		bundle, err := loader.LoadTaskBundleForStreamInstance(
+			t.Context(), FeragameScope(), op, jobID, taskID, "new", truckID,
+		)
+		if err != nil {
+			t.Fatalf("provisional locked %s href=%q hydrate: %v", sub.SubstepID, sub.Href, err)
+		}
+		if bundle == nil || bundle.TaskID != taskID {
+			t.Fatalf("provisional locked %s bundle = %#v", sub.SubstepID, bundle)
+		}
+	}
+}
+
+func TestProvisionalWeighBundleOmitsEmptyEnum(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
+		StreamInstanceID: "T1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	props, _ := bundle.Schema["properties"].(map[string]any)
+	pallet, _ := props["palletId"].(map[string]any)
+	if pallet == nil {
+		t.Fatal("palletId property missing")
+	}
+	if _, has := pallet["enum"]; has {
+		t.Fatalf("empty enumReads must omit enum (Ajv rejects []), got %#v", pallet["enum"])
+	}
+	raw, err := json.Marshal(bundle.Schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"enum":[]`) || strings.Contains(string(raw), `"enum":null`) {
+		t.Fatalf("marshaled schema must not contain empty/null enum: %s", raw)
 	}
 }

@@ -100,7 +100,7 @@ func (p TimelineHrefPolicy) TaskHref(jobID, jobInstanceID, taskID string) string
 	return AppOrgTaskPath(p.streamKey, p.streamInstanceID, jobID, jobInstanceID, taskID)
 }
 
-// SeededStartHref seeds a provisional each-Job start Task.
+// SeededStartHref seeds a provisional each-Job Task (start or locked Next preview).
 func (p TimelineHrefPolicy) SeededStartHref(jobID, taskID, seedField, seedValue string) string {
 	if p.streamInstanceID == "" {
 		path := AppOrgPlayTaskPath(p.streamKey, jobID, "new", taskID)
@@ -293,11 +293,6 @@ func timelineChildStatusesFromRows(rows []TimelineRowDTO) []StreamSubstepState {
 
 func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID string, tasks []StreamTimelineTask, hrefs TimelineHrefPolicy, provisional bool, seedField string, domain Domain, viewerUserID string, viewerRoles []string) []TimelineSubstepDTO {
 	out := make([]TimelineSubstepDTO, 0, len(tasks))
-	ordered := OrderedTaskIDs(job.Tasks)
-	startTaskID := ""
-	if len(ordered) > 0 {
-		startTaskID = ordered[0]
-	}
 	for _, task := range tasks {
 		status := string(task.State)
 		title := strings.TrimSpace(task.Title)
@@ -318,13 +313,12 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 		if tc, ok := TaskByID(job.Tasks, task.ID); ok {
 			sub.SubmitMany = TaskSubmitMany(tc)
 		}
-		// Href: existing instances always; provisional only the start Task (seeded).
-		// Locked non-start on provisional rows stay without href — form hydrate has
-		// no seed path that previews later Tasks without minting the Job instance.
+		// Href: existing instances always; provisional uses jobInstance=new + seed
+		// (start actionable + locked Next schema preview — no mint until Commit).
 		switch {
-		case provisional && task.ID == startTaskID:
+		case provisional:
 			sub.Href = hrefs.SeededStartHref(jobID, task.ID, seedField, jobInstanceID)
-		case !provisional:
+		default:
 			sub.Href = hrefs.TaskHref(jobID, jobInstanceID, task.ID)
 			sub.Submissions = OrgTimelineSubmissions(domain, jobID, jobInstanceID, task.ID)
 			sub.DoneByMe = task.State == StreamSubstepDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
@@ -489,7 +483,7 @@ func AppOrgPlayTaskPath(streamKey, jobID, jobInstanceID, taskID string) string {
 		strings.TrimSpace(taskID)
 }
 
-// AppOrgSeededStartTaskPath seeds a provisional each-Job start Task.
+// AppOrgSeededStartTaskPath seeds a provisional each-Job Task (start or locked preview).
 func AppOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedField, seedValue string) string {
 	path := AppOrgTaskPath(streamKey, streamInstanceID, jobID, "new", taskID)
 	field := strings.TrimSpace(seedField)

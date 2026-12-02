@@ -167,10 +167,11 @@ function resolveInstanceHome(
 }
 
 /**
- * Deep-link gate: provisional Start only when Worklist canStart + first Task
- * (same CollectActionableTaskRefs / ViewerMayMountTask law as task-form).
- * Play (`play: true`) skips the Worklist canStart check — task-form is the gate.
- * Existing instance must be projected actionable or redirect Home.
+ * Deep-link gate: provisional Start when Worklist canStart + first Task;
+ * provisional non-start when the Task is on the Job (locked Next schema preview —
+ * same ViewerMayMountTask law as task-form). Play (`play: true`) skips the
+ * Worklist canStart check — task-form is the gate. Existing instance must be
+ * projected actionable / unavailable or redirect Home.
  */
 export function resolveTaskDeepLink(
 	stream: string,
@@ -199,17 +200,32 @@ export function resolveTaskDeepLink(
 
 	const job = worklistJobFor(worklist, jobId);
 	if (provisionalJob) {
-		if (!job?.canStart || job.taskIds[0] !== taskId) {
-			return resolveUnmountableTaskTarget(
-				stream,
-				instance,
-				jobId,
-				jobInstanceId,
-				true,
-				worklist
-			);
+		const taskIds = job?.taskIds ?? [];
+		const isStart = taskIds[0] === taskId;
+		if (isStart) {
+			if (!job?.canStart) {
+				return resolveUnmountableTaskTarget(
+					stream,
+					instance,
+					jobId,
+					jobInstanceId,
+					true,
+					worklist
+				);
+			}
+			return { kind: 'task' };
 		}
-		return { kind: 'task' };
+		if (taskIds.includes(taskId)) {
+			return { kind: 'task' };
+		}
+		return resolveUnmountableTaskTarget(
+			stream,
+			instance,
+			jobId,
+			jobInstanceId,
+			true,
+			worklist
+		);
 	}
 
 	const inst = job ? instanceFor(job, jobInstanceId) : null;

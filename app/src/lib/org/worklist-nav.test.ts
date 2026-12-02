@@ -200,8 +200,14 @@ describe('Task deep link + exit', () => {
 		expect(
 			resolveTaskDeepLink(stream, instance, 'intake', 'new', 'register', true, blocked)
 		).toEqual({ kind: 'home', stream, instance });
+	});
+
+	test('provisional non-start mounts for locked Next schema preview', () => {
 		expect(
 			resolveTaskDeepLink(stream, instance, 'intake', 'new', 'codiceFir', true, adminWorklist)
+		).toEqual({ kind: 'task' });
+		expect(
+			resolveTaskDeepLink(stream, instance, 'intake', 'new', 'unknownTask', true, adminWorklist)
 		).toEqual({ kind: 'home', stream, instance });
 	});
 

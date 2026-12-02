@@ -231,12 +231,11 @@
 	background: var(--org-elev-1);
 }
 
-/* Accordion headers: hairline only when open + quiet hover wash (darker in light, lighter in dark). */
+/* Accordion headers: hairline + bg wash only when open (closed hover is border-only on the nest). */
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
 	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-1) 92%, var(--foreground));
 }
 
-.org-timeline-page .stream-timeline-step-summary:hover,
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary:hover {
 	background: light-dark(
 		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-1)),
@@ -248,7 +247,6 @@
 	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-2) 92%, var(--foreground));
 }
 
-.org-timeline-page .stream-timeline-row-summary:hover,
 .org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary:hover {
 	background: light-dark(
 		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-2)),
@@ -261,7 +259,6 @@
 	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-3) 92%, var(--foreground));
 }
 
-.org-timeline-page .substep-accordion-summary:hover,
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary:hover,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary:hover {
 	background: light-dark(
@@ -368,24 +365,91 @@
 }
 
 /*
- * Nest hover: recolor only. Child list :hover (incl. gaps) suppresses the parent nest
- * so pointer travel across gap does not flash the instance/step.
+ * Closed nest hover: border only (status-tinted). Child list :hover suppresses parent.
+ * Open nests keep elev fill; header wash is gated on [data-state=open] above.
  */
-.org-timeline-page .stream-timeline-step:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)) {
-	background: var(--org-elev-1);
-	border-color: var(--primary);
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='available']),
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='pending']),
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='active']) {
+	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .stream-timeline-row-accordion:hover:not(:has(.stream-timeline-substeps:hover)) {
-	background: var(--org-elev-2);
-	border-color: var(--primary);
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='locked']) {
+	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
+}
+
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='done']),
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='idle']) {
+	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
+}
+
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):has(.status[data-status='terminated']) {
+	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
+}
+
+.org-timeline-page .stream-timeline-step:not([data-state='open']):hover:not(
+		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
+	):not(:has(.status[data-status])) {
+	border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
+}
+
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='available']),
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='pending']),
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='active']) {
+	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
+}
+
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='locked']) {
+	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
+}
+
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='done']),
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='idle']) {
+	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
+}
+
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):has(.status[data-status='terminated']) {
+	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
+}
+
+.org-timeline-page .stream-timeline-row-accordion:not([data-state='open']):hover:not(
+		:has(.stream-timeline-substeps:hover)
+	):not(:has(.status[data-status])) {
+	border-color: color-mix(in srgb, var(--foreground) 28%, transparent);
 }
 
 /*
  * Substep opacity by status (whole card):
- * act-now 1 · resting history 0.5 · future 0.2.
- * Hover keeps the band (gentle lift for muted); locked stays muted — no primary chrome.
- * Done-archive: locked is scannable (prior design dropped the locked title fade).
+ * act-now 1 · resting history 0.5 · future 0.2 → 0.5 on hover/open.
+ * Closed hover: status-tinted border only (no header/card bg wash).
  */
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
@@ -404,25 +468,34 @@
 	opacity: 0.2;
 }
 
+.org-timeline-page .substep-locked:hover,
+.org-timeline-page .substep-locked:has(.substep-accordion[data-state='open']),
+.org-timeline-page .substep-locked:has(.substep-embed-host[data-state='open']) {
+	opacity: 0.5;
+}
+
 .org-timeline-page[data-stream-status='done'] .substep-locked {
 	opacity: 1;
 }
 
-.org-timeline-page .substep-available:hover,
-.org-timeline-page .substep-active:hover,
-.org-timeline-page .substep-pending:hover {
-	background: var(--org-elev-3);
-	border-color: var(--primary);
-	opacity: 1;
+.org-timeline-page .substep-available:hover:not(:has([data-state='open'])),
+.org-timeline-page .substep-active:hover:not(:has([data-state='open'])),
+.org-timeline-page .substep-pending:hover:not(:has([data-state='open'])) {
+	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .substep-done:hover,
-.org-timeline-page .substep-idle:hover,
-.org-timeline-page .substep-skipped:hover,
-.org-timeline-page .substep-terminated:hover {
-	background: var(--org-elev-3);
-	border-color: var(--primary);
-	opacity: 0.65;
+.org-timeline-page .substep-locked:hover:not(:has([data-state='open'])) {
+	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
+}
+
+.org-timeline-page .substep-done:hover:not(:has([data-state='open'])),
+.org-timeline-page .substep-idle:hover:not(:has([data-state='open'])),
+.org-timeline-page .substep-skipped:hover:not(:has([data-state='open'])) {
+	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
+}
+
+.org-timeline-page .substep-terminated:hover:not(:has([data-state='open'])) {
+	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
 }
 
 /* Stream-level completed chip in the board header (nest done stays muted gray). */

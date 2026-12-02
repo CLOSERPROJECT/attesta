@@ -311,6 +311,15 @@ func TestInjectEnumOnSchemaPropertyBranches(t *testing.T) {
 	if injectEnumOnSchemaProperty(props, "missing", []string{"x"}) {
 		t.Fatal("missing property")
 	}
+	emptyProps := map[string]any{
+		"palletId": map[string]any{"type": "string", "title": "Bancale"},
+	}
+	if !injectEnumOnSchemaProperty(emptyProps, "palletId", nil) {
+		t.Fatal("empty ids should still stamp property")
+	}
+	if _, has := emptyProps["palletId"].(map[string]any)["enum"]; has {
+		t.Fatalf("empty ids must omit enum, got %#v", emptyProps["palletId"])
+	}
 
 	projected, err := projectTaskForm(domainFromKinds(map[string]EntityMap{
 		"lot": {"L1": {"client": "NO"}},
