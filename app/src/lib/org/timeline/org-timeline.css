@@ -112,7 +112,7 @@
 .org-timeline-page {
 	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page — light Attesta green */
 	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
-	--org-elev-2: color-mix(in srgb, var(--primary) 8%, #ffffff); /* rows/instances */
+	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff); /* rows/instances */
 	--org-elev-3: #ffffff; /* substeps + tabs */
 	--org-pad-l: calc(var(--spacing) * 3);
 	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
@@ -160,8 +160,8 @@
 /* Dark: Attesta gray ladder (no slate / primary tint). */
 :is(.dark *) .org-timeline-page {
 	--org-elev-0: var(--background);
-	--org-elev-1: color-mix(in srgb, #fff 6%, var(--background));
-	--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
+	--org-elev-1: color-mix(in srgb, #fff 12%, var(--background));
+	--org-elev-2: color-mix(in srgb, #fff 15%, var(--background));
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
 	/* Act-now substeps (Active / pending): lift above history cards. */
 	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card));
@@ -429,7 +429,7 @@
  * |---------|--------------------------------|---------------------------------------------------|----------------------------|---------------|
  * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | var 0.28; own summary :hover → 1 |
  * | row     | green on :hover only*          | n/a                                               | same                       | same          |
- * | substep | status tint on :hover or [open]| act-now 1 · history 0.5 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | siblings var 0.28; own open stays 1; summary :hover → 1 |
+ * | substep | status tint on :hover or [open]| act-now 1 · history 0.5 · done open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | siblings var 0.28; own open stays 1; summary :hover → 1 |
  *
  * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
  * Opacity tweens via --org-chrome-opacity-ms on nest / header / status / preview targets.
@@ -459,6 +459,10 @@
 .org-timeline-page [data-nest='substep'][data-status='skipped'],
 .org-timeline-page [data-nest='substep'][data-status='terminated'] {
 	opacity: 0.5;
+}
+
+.org-timeline-page [data-nest='substep'][data-status='done'][data-state='open'] {
+	opacity: 0.8;
 }
 
 .org-timeline-page [data-nest='substep'][data-status='locked'] {
@@ -609,7 +613,11 @@
 	border-radius: 0;
 }
 
-/* Absolute column only — do not set display (would override Trigger’s hidden/shown Lucide pair). */
+/*
+ * Absolute chevron column. Visibility follows nest data-state (not aria/group
+ * display:inline — that pair went invisible on timeline, especially when open).
+ * First icon = down (closed); last = up (open).
+ */
 .org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon'],
 .org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon'],
 .org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon'] {
@@ -620,7 +628,53 @@
 	height: var(--org-chevron-slot);
 	margin: 0 !important;
 	transform: translateY(-50%);
-	color: var(--muted-foreground);
+	/* Global dark --muted-foreground is tuned for placeholders — too dim for chrome. */
+	color: color-mix(in srgb, var(--foreground) 58%, transparent);
+	display: block;
+}
+
+.org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon']:last-of-type {
+	display: none;
+}
+
+.org-timeline-page
+	.stream-timeline-step[data-state='open']
+	> .stream-timeline-step-summary
+	[data-slot='accordion-trigger-icon']:first-of-type,
+.org-timeline-page
+	.stream-timeline-row-accordion[data-state='open']
+	> .stream-timeline-row-summary
+	[data-slot='accordion-trigger-icon']:first-of-type,
+.org-timeline-page
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:first-of-type,
+.org-timeline-page
+	.substep-embed-host[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:first-of-type {
+	display: none;
+}
+
+.org-timeline-page
+	.stream-timeline-step[data-state='open']
+	> .stream-timeline-step-summary
+	[data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page
+	.stream-timeline-row-accordion[data-state='open']
+	> .stream-timeline-row-summary
+	[data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:last-of-type,
+.org-timeline-page
+	.substep-embed-host[data-state='open']
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon']:last-of-type {
+	display: block;
 }
 
 /* Status: soft tint + dot (quieter than Formata bordered pills) */
