@@ -120,29 +120,29 @@
 			></div>
 		{/if}
 		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
-			<table class="w-max min-w-full border-collapse border-t border-border text-sm">
+			<table class="w-max min-w-full border-collapse text-sm">
 				<thead>
 					<tr class="border-b border-border text-left">
 						{#each table.columns as col, i (col.key)}
 							<th
-								class="{edgePad(i)} whitespace-nowrap py-2 align-top font-semibold text-muted-foreground"
+								class="{edgePad(i)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 							>
 								{col.title}
 							</th>
 						{/each}
 						<th
-							class="{edgePad(table.columns.length)} whitespace-nowrap py-2 align-top font-semibold text-muted-foreground"
+							class="{edgePad(table.columns.length)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 						>
 							Timestamp
 						</th>
 						<th
-							class="{edgePad(table.columns.length + 1)} whitespace-nowrap py-2 align-top font-semibold text-muted-foreground"
+							class="{edgePad(table.columns.length + 1)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 						>
 							User
 						</th>
 						{#if showLinksColumn}
 							<th
-								class="{edgePad(table.columns.length + 2)} whitespace-nowrap py-2 align-top font-semibold text-muted-foreground"
+								class="{edgePad(table.columns.length + 2)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 							>
 								Links
 							</th>

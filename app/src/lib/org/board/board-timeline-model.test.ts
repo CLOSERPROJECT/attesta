@@ -7,6 +7,8 @@ import { BoardJustCompleted } from './board-just-completed.svelte.js';
 import {
 	BoardTimelineModel,
 	addressVisibleOnTimeline,
+	hasOpenActNowSubstepBody,
+	isActNowStreamStatus,
 	projectVisibleSteps,
 	timelineSubstepShown
 } from './board-timeline-model.svelte.js';
@@ -339,6 +341,52 @@ describe('BoardTimelineModel visibility', () => {
 		expect(model.hasOpenSubstepBody).toBe(true);
 		model.setBodyOpen(addrDA(), false);
 		expect(model.hasOpenSubstepBody).toBe(false);
+	});
+
+	test('isActNowStreamStatus matches available/active/pending', () => {
+		expect(isActNowStreamStatus('available')).toBe(true);
+		expect(isActNowStreamStatus('active')).toBe(true);
+		expect(isActNowStreamStatus('pending')).toBe(true);
+		expect(isActNowStreamStatus('done')).toBe(false);
+		expect(isActNowStreamStatus('locked')).toBe(false);
+		expect(isActNowStreamStatus(undefined)).toBe(false);
+	});
+
+	test('hasOpenActNowSubstepBody ignores open done/locked bodies', () => {
+		const syncUrl = vi.fn();
+		const embed = new BoardEmbedOpen();
+		const model = new BoardTimelineModel({ syncUrl, embedOpen: embed });
+		model.setScope(stream, instance);
+		const view = multiLotView();
+		view.steps[0]!.rows![0]!.substeps = [
+			lotSub('DA-1', { orgActionable: true, forMyRole: true, status: 'available' })
+		];
+		view.steps[0]!.rows![1]!.substeps = [
+			lotSub('CO-1', { orgActionable: false, forMyRole: false, status: 'done' })
+		];
+		model.setView(view);
+		expect(model.hasOpenActNowSubstepBody).toBe(false);
+		model.setBodyOpen(addrDA(), true);
+		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		model.setBodyOpen(addrDA(), false);
+		const addrCO = (): TaskAddress => ({
+			stream,
+			instance,
+			jobId: 'lot_processing',
+			jobInstanceId: 'CO-1',
+			taskId: 'weigh',
+			provisionalJob: false
+		});
+		model.setBodyOpen(addrCO(), true);
+		expect(model.hasOpenSubstepBody).toBe(true);
+		expect(model.hasOpenActNowSubstepBody).toBe(false);
+		expect(
+			hasOpenActNowSubstepBody(view, {
+				stream,
+				instance,
+				isBodyOpen: (addr, seed) => embed.isOpen(addr, seed)
+			})
+		).toBe(false);
 	});
 
 	test('seeded provisional Start open isolates accordion bodies', () => {

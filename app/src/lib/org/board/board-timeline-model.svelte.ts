@@ -85,6 +85,33 @@ function walkSubsteps(view: TimelineView): TimelineSubstep[] {
 	return out;
 }
 
+/** Act-now stream statuses that drive page chrome fade when a body is open. */
+export function isActNowStreamStatus(status: string | undefined | null): boolean {
+	return status === 'available' || status === 'active' || status === 'pending';
+}
+
+/**
+ * True when any timeline embed body that rolls up to act-now is open.
+ * Used for page `data-act-now-open` (ancestor/sibling fade), not hover paint.
+ */
+export function hasOpenActNowSubstepBody(
+	view: TimelineView | null,
+	opts: {
+		stream: string;
+		instance: string;
+		isBodyOpen: (addr: TaskAddress, seed?: EmbedSeed) => boolean;
+	}
+): boolean {
+	if (!view) return false;
+	for (const sub of walkSubsteps(view)) {
+		if (!isActNowStreamStatus(sub.status) || !sub.href) continue;
+		const parsed = parseTaskHref(sub.href, opts.stream, opts.instance);
+		if (!parsed) continue;
+		if (opts.isBodyOpen(parsed.address, parsed.seed)) return true;
+	}
+	return false;
+}
+
 function addressKey(addr: TaskAddress): string {
 	return `${addr.jobId}|${addr.jobInstanceId}|${addr.taskId}|${addr.provisionalJob}`;
 }
@@ -387,6 +414,19 @@ export class BoardTimelineModel {
 	get hasOpenSubstepBody(): boolean {
 		void this.#embed.opened;
 		return Object.keys(this.#embed.opened).length > 0;
+	}
+
+	/** True when an open embed body is act-now (page chrome: data-act-now-open fade gate). */
+	get hasOpenActNowSubstepBody(): boolean {
+		void this.#embed.opened;
+		void this.view;
+		void this.stream;
+		void this.instance;
+		return hasOpenActNowSubstepBody(this.view, {
+			stream: this.stream,
+			instance: this.instance,
+			isBodyOpen: (addr, seed) => this.#embed.isOpen(addr, seed)
+		});
 	}
 
 	addressVisible(addr: TaskAddress): boolean {

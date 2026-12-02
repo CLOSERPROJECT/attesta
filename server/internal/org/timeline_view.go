@@ -178,8 +178,6 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 			StepID:       fmt.Sprintf("%d", i+1),
 			Title:        title,
 			SubstepCount: len(step.Tasks),
-			// Board load: expand every step/row; substep bodies stay client-collapsed.
-			Expanded: true,
 		}
 		if len(step.Rows) > 0 {
 			tlStep.Title = fmt.Sprintf("%s ×%d", title, len(step.Rows))
@@ -197,6 +195,8 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		}
+		// Board load: open only nests that roll up to act-now (available/pending); substep bodies stay client-collapsed.
+		tlStep.Expanded = timelineNestExpanded(tlStep.Status)
 		out = append(out, tlStep)
 	}
 	return out
@@ -214,16 +214,26 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 		group := TimelineRowDTO{
 			ID:       row.ID,
 			Label:    label,
-			Expanded: true,
 			Substeps: buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, row.ID, row.Tasks, hrefs, !exists, seedField, domain, viewerUserID, viewerRoles),
 		}
 		if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
 			group.Status = string(status)
 			group.StatusLabel = timelineStatusLabel(group.Status)
 		}
+		group.Expanded = timelineNestExpanded(group.Status)
 		rows = append(rows, group)
 	}
 	return rows
+}
+
+// timelineNestExpanded: board load opens step/row nests that need attention (Active / pending).
+func timelineNestExpanded(status string) bool {
+	switch StreamSubstepState(status) {
+	case StreamSubstepAvailable, StreamSubstepPending:
+		return true
+	default:
+		return false
+	}
 }
 
 // aggregateStreamSubstepStates rolls up child states attention-first:

@@ -286,6 +286,26 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 	if steps[0].StatusLabel != string(StreamSubstepAvailable) {
 		t.Fatalf("StatusLabel parity = %q", steps[0].StatusLabel)
 	}
+	if !steps[0].Expanded || !steps[2].Expanded || !steps[5].Expanded {
+		t.Fatalf("act-now steps Expanded = %#v %#v %#v", steps[0].Expanded, steps[2].Expanded, steps[5].Expanded)
+	}
+	if steps[1].Expanded || steps[3].Expanded || steps[4].Expanded {
+		t.Fatalf("non-act-now steps Expanded = %#v %#v %#v", steps[1].Expanded, steps[3].Expanded, steps[4].Expanded)
+	}
+	if !steps[2].Rows[0].Expanded || steps[3].Rows[0].Expanded {
+		t.Fatalf("row Expanded available=%v done=%v", steps[2].Rows[0].Expanded, steps[3].Rows[0].Expanded)
+	}
+}
+
+func TestTimelineNestExpanded(t *testing.T) {
+	if !timelineNestExpanded(string(StreamSubstepAvailable)) || !timelineNestExpanded(string(StreamSubstepPending)) {
+		t.Fatal("available/pending should expand")
+	}
+	for _, s := range []string{"", string(StreamSubstepLocked), string(StreamSubstepIdle), string(StreamSubstepDone)} {
+		if timelineNestExpanded(s) {
+			t.Fatalf("%q should not expand", s)
+		}
+	}
 }
 
 func TestTimelineAggregateStreamSubstepStates(t *testing.T) {

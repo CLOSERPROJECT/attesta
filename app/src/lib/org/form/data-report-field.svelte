@@ -154,7 +154,6 @@
 		padding: 0.75rem 0.9rem;
 		border: 1px solid var(--border);
 		border-radius: 0;
-		/* Same wash as many-recap Done band (`bg-muted/60`). */
 		background: color-mix(in srgb, var(--muted) 60%, transparent);
 		/* Shrink-wrap when narrow; never force nest cards past their border box. */
 		box-sizing: border-box;

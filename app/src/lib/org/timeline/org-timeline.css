@@ -15,6 +15,8 @@
 	display: grid;
 	gap: calc(var(--spacing) * 3);
 	min-width: 0;
+	/* Slack so collapsing a tall embed does not clamp scrollTop / jump the page. */
+	padding-bottom: 80dvh;
 }
 
 .stream-timeline-step,
@@ -122,8 +124,8 @@
 	--many-recap-bar-gap: 10px;
 	--many-recap-wash-ms: 700ms;
 	--org-chrome-opacity-ms: 180ms;
-	/* Dim defaults; open-act-now :has below overrides while a painted nest stays open. */
-	--org-chrome-title-opacity: 1;
+	/* Page gate for nest header chrome; data-act-now-open flips to 0.28. */
+	--org-chrome-header-opacity: 1;
 	/* Chevron column: same right edge + slot width at every nest level. */
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
@@ -171,9 +173,27 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: calc(var(--spacing) * 3);
-	/* Mobile: page has no inline pad — match nest summary inset. */
-	padding: 0 var(--org-pad-l);
+	/* Mobile: match org-nav `px-4` (not nest --org-pad-l). */
+	padding: 0 1rem;
 	margin-bottom: calc(var(--spacing) * 3);
+}
+
+/* Mobile: title row, then Show all / DPP / Collapse all on a second line. */
+@media (width < 640px) {
+	.org-timeline-toolbar {
+		flex-wrap: wrap;
+		row-gap: calc(var(--spacing) * 2);
+	}
+
+	.org-timeline-toolbar .org-timeline-header {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	.org-timeline-toolbar .stream-show-all-filter {
+		flex: 1 1 100%;
+		justify-content: flex-end;
+	}
 }
 
 @media (width >= 640px) {
@@ -272,26 +292,94 @@
 }
 
 /*
- * Open act-now gate (available|active|pending + data-state=open).
- * One :has sets dim vars — close restores with the painted nest (not page data-substep-open).
+ * Open act-now gate — BoardTimelineModel.hasOpenActNowSubstepBody stamps data-act-now-open.
+ * CSS only consumes the attr (no :has status matrix).
  */
-.org-timeline-page:has(
-	[data-nest='substep'][data-state='open']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
-) {
-	--org-chrome-title-opacity: 0.28;
+.org-timeline-page[data-act-now-open='true'] {
+	--org-chrome-header-opacity: 0.28;
 }
 
-/* Active chip on open step / instance — always quiet while the nest is expanded. */
+/*
+ * Nest header opacity seam:
+ *   page --org-chrome-header-opacity
+ *     → summary --org-nest-header-opacity (local override)
+ *       → paint .timeline-header-line + chevron (siblings; status rides inside the line)
+ * Open substep resets to 1; summary :hover restores; open step/row Active chip is separate.
+ */
 .org-timeline-page
+	:is(
+		.stream-timeline-step-summary,
+		.stream-timeline-row-summary,
+		.substep-accordion-summary
+	) {
+	--org-nest-header-opacity: var(--org-chrome-header-opacity);
+}
+
+.org-timeline-page
+	[data-nest='substep'][data-state='open']
+	.substep-accordion-summary {
+	--org-nest-header-opacity: 1;
+}
+
+.org-timeline-page
+	:is(
+		.stream-timeline-step-summary,
+		.stream-timeline-row-summary,
+		.substep-accordion-summary
+	):hover {
+	--org-nest-header-opacity: 1;
+}
+
+.org-timeline-page
+	:is(
+		.stream-timeline-step-summary,
+		.stream-timeline-row-summary,
+		.substep-accordion-summary
+	)
+	:is(.timeline-header-line, [data-slot='accordion-trigger-icon']) {
+	opacity: var(--org-nest-header-opacity);
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
+/* Direct paint on hover — var-only flips can fail to retarget opacity transitions. */
+.org-timeline-page
+	:is(
+		.stream-timeline-step-summary,
+		.stream-timeline-row-summary,
+		.substep-accordion-summary
+	):hover
+	:is(.timeline-header-line, [data-slot='accordion-trigger-icon']) {
+	opacity: 1;
+}
+
+/*
+ * Closed substep hover → same nest opacity as when that status is open
+ * (so chrome restore is not capped at the quieter closed card opacity).
+ */
+.org-timeline-page
+	[data-nest='substep'][data-status='done']:not([data-state='open']):hover,
+.org-timeline-page
+	[data-nest='substep'][data-status='idle']:not([data-state='open']):hover {
+	opacity: 0.8;
+}
+
+.org-timeline-page
+	[data-nest='substep'][data-status='skipped']:not([data-state='open']):hover,
+.org-timeline-page
+	[data-nest='substep'][data-status='terminated']:not([data-state='open']):hover {
+	opacity: 0.5;
+}
+
+/*
+ * Open step / instance Active chip — quiet only while the page gate is full.
+ * Under act-now fade the chip already rides inside the dimmed header-line.
+ */
+.org-timeline-page:not([data-act-now-open='true'])
 	[data-nest='step'][data-state='open']
 	> .stream-timeline-step-summary
 	.timeline-header-trail
 	.status:is([data-status='available'], [data-status='active'], [data-status='pending']),
-.org-timeline-page
+.org-timeline-page:not([data-act-now-open='true'])
 	[data-nest='row'][data-state='open']
 	> .stream-timeline-row-summary
 	.timeline-header-trail
@@ -420,15 +508,15 @@
 
 /*
  * Chrome-state matrix — Svelte stamps data-nest / data-status / data-state;
- * page data-substep-open (hasOpenSubstepBody) is for tests/chrome only.
- * Fade var --org-chrome-title-opacity flips via the open-act-now :has above — not done / Next.
- * Open step/row Active chips always go to 0.2 (independent of substep open).
+ * page data-substep-open (hasOpenSubstepBody) is any open body; data-act-now-open drives fade.
+ * Header fade: --org-chrome-header-opacity → --org-nest-header-opacity → header-line+chevron.
+ * Open substep / summary :hover reset nest token to 1. Active chip 0.2 only when gate is full.
  *
- * | nest    | green/status border            | card opacity                                      | header wash + hairline     | title opacity |
- * |---------|--------------------------------|---------------------------------------------------|----------------------------|---------------|
- * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | var 0.28; own summary :hover → 1 |
- * | row     | green on :hover only*          | n/a                                               | same                       | same          |
- * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | siblings var 0.28; own open stays 1; summary :hover → 1 |
+ * | nest    | green/status border            | card opacity                                      | header wash + hairline     | header opacity |
+ * |---------|--------------------------------|---------------------------------------------------|----------------------------|----------------|
+ * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | header-line+chevron nest token; Active chip 0.2 when gate full |
+ * | row     | green on :hover only*          | n/a                                               | same                       | same           |
+ * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done/idle open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | same nest token; open nest → 1 |
  *
  * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
  * Opacity tweens via --org-chrome-opacity-ms on nest / header / status / preview targets.
@@ -467,11 +555,11 @@
 	opacity: 0.5;
 }
 
-.org-timeline-page [data-nest='substep'][data-status='done'][data-state='open'] {
+.org-timeline-page [data-nest='substep'][data-status='done'][data-state='open'],
+.org-timeline-page [data-nest='substep'][data-status='idle'][data-state='open'] {
 	opacity: 0.8;
 }
 
-.org-timeline-page [data-nest='substep'][data-status='idle'][data-state='open'],
 .org-timeline-page [data-nest='substep'][data-status='skipped'][data-state='open'],
 .org-timeline-page [data-nest='substep'][data-status='terminated'][data-state='open'] {
 	opacity: 0.5;
@@ -519,6 +607,29 @@
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
 }
 
+/*
+ * Board chrome: pack stream + instance flush after the back button (no grow gap).
+ * Stream may shrink/ellipsis; instance stays fully visible.
+ */
+.org-timeline-page .org-timeline-header .timeline-header-line {
+	flex: 0 1 auto;
+	gap: calc(var(--spacing) * 1.5);
+}
+
+.org-timeline-page .org-timeline-header .timeline-header-index {
+	min-width: 0;
+	flex: 0 1 auto;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.org-timeline-page .org-timeline-header .timeline-header-title {
+	flex: 0 0 auto;
+	overflow: visible;
+	text-overflow: clip;
+}
+
 /* --- One-line headers; Lucide chevrons share one absolute column from each row’s right edge --- */
 
 .org-timeline-page .timeline-header-line {
@@ -537,8 +648,6 @@
 	font-variant-numeric: tabular-nums;
 	line-height: 1.25;
 	color: var(--secondary-foreground);
-	opacity: 1;
-	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
 .org-timeline-page .timeline-header-title {
@@ -551,42 +660,6 @@
 	font-weight: var(--font-weight-semibold);
 	line-height: 1.25;
 	color: var(--foreground);
-	opacity: 1;
-	transition: opacity var(--org-chrome-opacity-ms) ease;
-}
-
-/*
- * Fade targets read --org-chrome-title-opacity (1 default; 0.28 under open-act-now gate).
- * Open nest stays full (:not open). Own summary :hover restores; child hover does not.
- */
-.org-timeline-page
-	[data-nest='step']
-	> .stream-timeline-step-summary
-	:is(.timeline-header-index, .timeline-header-title),
-.org-timeline-page
-	[data-nest='row']
-	> .stream-timeline-row-summary
-	:is(.timeline-header-index, .timeline-header-title),
-.org-timeline-page
-	[data-nest='substep']:not([data-state='open'])
-	.substep-accordion-summary
-	:is(.timeline-header-index, .timeline-header-title) {
-	opacity: var(--org-chrome-title-opacity);
-}
-
-.org-timeline-page
-	[data-nest='step']
-	> .stream-timeline-step-summary:hover
-	:is(.timeline-header-index, .timeline-header-title),
-.org-timeline-page
-	[data-nest='row']
-	> .stream-timeline-row-summary:hover
-	:is(.timeline-header-index, .timeline-header-title),
-.org-timeline-page
-	[data-nest='substep']:not([data-state='open'])
-	.substep-accordion-summary:hover
-	:is(.timeline-header-index, .timeline-header-title) {
-	opacity: 1;
 }
 
 .org-timeline-page .timeline-header-trail {
@@ -643,6 +716,7 @@
 	/* Global dark --muted-foreground is tuned for placeholders — too dim for chrome. */
 	color: color-mix(in srgb, var(--foreground) 58%, transparent);
 	display: block;
+	/* Opacity owned by --org-nest-header-opacity paint seam above. */
 }
 
 .org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon']:last-of-type,
@@ -741,7 +815,8 @@
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='available']::before {
-	background: var(--stream-available);
+	/* Light: Tailwind lime-500 — primary teal reads too dull as a 6px dot. */
+	background: light-dark(var(--color-lime-500), var(--stream-available));
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='pending'],
@@ -808,27 +883,44 @@
 	padding-inline: 0;
 }
 
+/*
+ * Embed inset owner — one pad on the panel body (once / many / form share it).
+ * No top pad: summary hairline already separates; children must not add competing inset.
+ */
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	padding: 0 var(--org-embed-pad-x) calc(var(--spacing) * 3);
+	padding: 0 calc(var(--org-embed-pad-x) * 2) calc(var(--spacing) * 3);
 }
 
-/* Many new-entry form: same inline pad as embed body (coupled via --org-embed-pad-x). */
-.org-timeline-page .substep-embed[data-composer] [data-testid='embed-form-pane'] {
-	padding-inline: var(--org-embed-pad-x);
+/* Submit-once: content-sized table, flush left; pad comes from panel body. */
+.org-timeline-page .substep-embed .once-submission-table {
+	display: grid;
+	gap: calc(var(--spacing) * 3);
+	width: max-content;
+	max-width: 100%;
 }
 
-/* Submit-many: muted history band (embed pad + show-all locked details).
-   * Inline pad 2× --org-embed-pad-x matches form pane (body + form) so table/eyebrow align with fields. */
+/* Submit-many Done band: no extra inset (body owns pad). Composer open → quiet opacity. */
 .org-timeline-page .embed-many-recap-band {
 	display: grid;
 	gap: calc(var(--spacing) * 2);
 	/* Allow inner overflow-x to engage — grid min-width:auto otherwise expands with the table. */
 	min-width: 0;
-	margin-inline: calc(var(--org-embed-pad-x) * -1);
-	padding: calc(var(--spacing) * 3) calc(var(--org-embed-pad-x) * 2);
+	background: transparent;
+	opacity: 1;
+	transition: opacity var(--org-chrome-opacity-ms) ease;
+}
+
+.org-timeline-page .substep-embed[data-composer='open'] .embed-many-recap-band {
+	opacity: 0.28;
 }
 
 /* th semibold vs td normal — theme tokens so dark can step one weight lighter. */
+.org-timeline-page .embed-many-recap-band,
+.org-timeline-page .embed-many-recap-band th,
+.org-timeline-page .embed-many-recap-band td {
+	color: var(--foreground);
+}
+
 .org-timeline-page .embed-many-recap-band th {
 	font-weight: var(--font-weight-semibold);
 }
@@ -839,7 +931,7 @@
 
 /*
  * Just-completed Commit: primary bar is an absolute sibling outside <table>, parked in the
- * Done band’s left padding (barWidth + gap). Table stays flush with the form (edgePad).
+ * embed body left pad (barWidth + gap). Table stays flush with the form (edgePad).
  * Wash: hold → fade via opacity/color transition (JS sets data attrs; CSS owns the tween).
  */
 .org-timeline-page .embed-many-recap-band .many-recap-highlight-host {
@@ -862,7 +954,7 @@
 }
 
 .org-timeline-page .embed-many-recap-band .many-recap-cell {
-	color: var(--muted-foreground);
+	color: var(--foreground);
 	transition: color var(--many-recap-wash-ms) ease;
 }
 
@@ -871,19 +963,18 @@
 }
 
 .org-timeline-page .embed-many-recap-band tr[data-just-completed-fade] > .many-recap-cell {
-	color: var(--muted-foreground);
+	color: var(--foreground);
 }
 
-/* Open nest: space under the header before children (no hairline — card edges already outline). */
+/*
+ * Open nest: space under the header before children (no hairline — card edges already outline).
+ * Embed hosts skip this — embed-panel-body owns the inset (avoids stacked pads).
+ */
 .org-timeline-page .stream-timeline-step[data-state='open'] > [data-slot='collapsible-content'],
 .org-timeline-page
 	.stream-timeline-row-accordion[data-state='open']
 	> [data-slot='collapsible-content'],
-.org-timeline-page .substep-accordion[data-state='open'] > [data-slot='collapsible-content'],
-.org-timeline-page
-	.substep-embed-host[data-state='open']
-	.substep-accordion-summary
-	+ * {
+.org-timeline-page .substep-accordion[data-state='open'] > [data-slot='collapsible-content'] {
 	padding-top: calc(var(--spacing) * 3);
 }
 

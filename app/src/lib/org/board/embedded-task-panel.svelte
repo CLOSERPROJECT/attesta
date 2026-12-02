@@ -22,6 +22,7 @@
 		stayConfirmSurface,
 		type ManyLandSurface
 	} from './commit-stay-recap.js';
+	import { scrollFormIntoView } from './scroll-form-into-view.js';
 
 	type Props = {
 		address: TaskAddress;
@@ -112,11 +113,44 @@
 		untrack(() => onOpenChange?.(true));
 	});
 
+	let formPaneEl = $state<HTMLElement | null>(null);
+	/**
+	 * One-shot scroll after: opening once, opening many empty-compose (first
+	 * submission), or Add → composing. Cleared once the pane is laid out.
+	 */
+	let pendingFormScroll = $state(false);
+	let prevOpen = $state(false);
+
 	function openComposer() {
 		manySurface = reduceManyLand(manySurface, { type: 'openComposer' });
 		onOpenChange?.(true);
 		onFocus?.();
+		pendingFormScroll = true;
 	}
+
+	$effect.pre(() => {
+		// Nest open edge: once form, or many with composer already visible (empty-compose).
+		if (open && !prevOpen) pendingFormScroll = true;
+		prevOpen = open;
+	});
+
+	$effect(() => {
+		if (!pendingFormScroll || !open) return;
+		if (submitMany && !composerVisible) return;
+		const el = formPaneEl;
+		if (!el) return;
+		// Wait for form height (skeleton → ready) before measuring.
+		if (status === 'idle' || status === 'loading') return;
+		pendingFormScroll = false;
+		// Double rAF: first paint, then post-layout (widgets/fonts) before measure.
+		requestAnimationFrame(() => {
+			requestAnimationFrame(() => {
+				scrollFormIntoView(el);
+				// Second pass if the pane grew after the first scroll.
+				requestAnimationFrame(() => scrollFormIntoView(el));
+			});
+		});
+	});
 
 	function discardComposer() {
 		manySurface = reduceManyLand(manySurface, {
@@ -238,7 +272,11 @@
 								</Button>
 							</div>
 						{:else}
-							<div class="outline-none pt-2 pb-2" data-testid="embed-form-pane">
+							<div
+								class="outline-none pt-2 pb-2"
+								data-testid="embed-form-pane"
+								bind:this={formPaneEl}
+							>
 								{#if manySurface === 'composing'}
 									<h3
 										class="m-0 mb-8 flex items-center gap-1.5 border-b border-border pb-2 text-sm font-bold text-foreground"
@@ -253,14 +291,14 @@
 						{/if}
 					</div>
 				{:else if previewLocked}
-					<div class="outline-none" data-testid="embed-form-pane">
+					<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
 						{@render formPane()}
 					</div>
 				{/if}
 			{:else if !orgActionable && !previewLocked}
 				<BoardOnceRecap {address} data-testid="embed-once-recap" />
 			{:else}
-				<div class="outline-none" data-testid="embed-form-pane">
+				<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
 					{@render formPane()}
 				</div>
 			{/if}
