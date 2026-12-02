@@ -124,7 +124,6 @@
 	--org-chrome-opacity-ms: 180ms;
 	/* Dim defaults; open-act-now :has below overrides while a painted nest stays open. */
 	--org-chrome-title-opacity: 1;
-	--org-chrome-ancestor-status-opacity: 1;
 	/* Chevron column: same right edge + slot width at every nest level. */
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
@@ -284,20 +283,20 @@
 	)
 ) {
 	--org-chrome-title-opacity: 0.28;
-	--org-chrome-ancestor-status-opacity: 0.2;
 }
 
+/* Active chip on open step / instance — always quiet while the nest is expanded. */
 .org-timeline-page
-	[data-nest='step']
+	[data-nest='step'][data-state='open']
 	> .stream-timeline-step-summary
 	.timeline-header-trail
-	.status,
+	.status:is([data-status='available'], [data-status='active'], [data-status='pending']),
 .org-timeline-page
-	[data-nest='row']
+	[data-nest='row'][data-state='open']
 	> .stream-timeline-row-summary
 	.timeline-header-trail
-	.status {
-	opacity: var(--org-chrome-ancestor-status-opacity);
+	.status:is([data-status='available'], [data-status='active'], [data-status='pending']) {
+	opacity: 0.2;
 }
 
 .org-timeline-page .stream-timeline-row-accordion {
@@ -422,14 +421,14 @@
 /*
  * Chrome-state matrix — Svelte stamps data-nest / data-status / data-state;
  * page data-substep-open (hasOpenSubstepBody) is for tests/chrome only.
- * Fade vars (--org-chrome-title-opacity / --org-chrome-ancestor-status-opacity) flip via
- * the open-act-now :has above — not done / Next (locked).
+ * Fade var --org-chrome-title-opacity flips via the open-act-now :has above — not done / Next.
+ * Open step/row Active chips always go to 0.2 (independent of substep open).
  *
  * | nest    | green/status border            | card opacity                                      | header wash + hairline     | title opacity |
  * |---------|--------------------------------|---------------------------------------------------|----------------------------|---------------|
  * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | var 0.28; own summary :hover → 1 |
  * | row     | green on :hover only*          | n/a                                               | same                       | same          |
- * | substep | status tint on :hover or [open]| act-now 1 · history 0.5 · done open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | siblings var 0.28; own open stays 1; summary :hover → 1 |
+ * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | siblings var 0.28; own open stays 1; summary :hover → 1 |
  *
  * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
  * Opacity tweens via --org-chrome-opacity-ms on nest / header / status / preview targets.
@@ -454,15 +453,28 @@
 	opacity: 1;
 }
 
-.org-timeline-page [data-nest='substep'][data-status='done'],
-.org-timeline-page [data-nest='substep'][data-status='idle'],
-.org-timeline-page [data-nest='substep'][data-status='skipped'],
-.org-timeline-page [data-nest='substep'][data-status='terminated'] {
+.org-timeline-page [data-nest='substep'][data-status='done']:not([data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='idle']:not([data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='skipped']:not([data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='terminated']:not([data-state='open']) {
+	opacity: 0.45;
+}
+
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='done']:not([data-state='open']),
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='idle']:not([data-state='open']),
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='skipped']:not([data-state='open']),
+:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='terminated']:not([data-state='open']) {
 	opacity: 0.5;
 }
 
 .org-timeline-page [data-nest='substep'][data-status='done'][data-state='open'] {
 	opacity: 0.8;
+}
+
+.org-timeline-page [data-nest='substep'][data-status='idle'][data-state='open'],
+.org-timeline-page [data-nest='substep'][data-status='skipped'][data-state='open'],
+.org-timeline-page [data-nest='substep'][data-status='terminated'][data-state='open'] {
+	opacity: 0.5;
 }
 
 .org-timeline-page [data-nest='substep'][data-status='locked'] {
