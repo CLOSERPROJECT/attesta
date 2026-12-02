@@ -359,68 +359,69 @@
 }
 
 /*
- * Step / instance: green border on hover only (child list hover suppresses parent).
- * Open state does not keep the border unless still hovered.
+ * Chrome-state matrix — Svelte stamps data-nest / data-status / data-state;
+ * page stamps data-substep-open from BoardTimelineModel.hasOpenSubstepBody.
+ *
+ * | nest    | green/status border              | card opacity                         | header wash + hairline     | title opacity                                      |
+ * |---------|----------------------------------|--------------------------------------|----------------------------|----------------------------------------------------|
+ * | step    | green on :hover only*             | n/a                                  | open hairline; wash open+:hover | page[data-substep-open]: 0.45; own summary :hover restores |
+ * | row     | green on :hover only*             | n/a                                  | same                       | same                                               |
+ * | substep | status tint on :hover or [open]   | act-now 1 · history 0.5 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | n/a (not faded)                                    |
+ *
+ * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
  */
-.org-timeline-page .stream-timeline-step:hover:not(
+.org-timeline-page [data-nest='step']:hover:not(
 		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
 	) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .stream-timeline-row-accordion:hover:not(:has(.stream-timeline-substeps:hover)) {
+.org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-/*
- * Substep opacity by status (whole card):
- * act-now 1 · resting history 0.5 · future 0.2 → 0.5 on hover/open.
- * Status-tinted border while hovered or open — substeps only.
- */
-.org-timeline-page .substep-available,
-.org-timeline-page .substep-active,
-.org-timeline-page .substep-pending {
+.org-timeline-page [data-nest='substep'][data-status='available'],
+.org-timeline-page [data-nest='substep'][data-status='active'],
+.org-timeline-page [data-nest='substep'][data-status='pending'] {
 	opacity: 1;
 }
 
-.org-timeline-page .substep-done,
-.org-timeline-page .substep-idle,
-.org-timeline-page .substep-skipped,
-.org-timeline-page .substep-terminated {
+.org-timeline-page [data-nest='substep'][data-status='done'],
+.org-timeline-page [data-nest='substep'][data-status='idle'],
+.org-timeline-page [data-nest='substep'][data-status='skipped'],
+.org-timeline-page [data-nest='substep'][data-status='terminated'] {
 	opacity: 0.5;
 }
 
-.org-timeline-page .substep-locked {
+.org-timeline-page [data-nest='substep'][data-status='locked'] {
 	opacity: 0.2;
 }
 
-.org-timeline-page .substep-locked:hover,
-.org-timeline-page .substep-locked:has(.substep-accordion[data-state='open']),
-.org-timeline-page .substep-locked:has(.substep-embed-host[data-state='open']) {
+.org-timeline-page [data-nest='substep'][data-status='locked']:is(:hover, [data-state='open']) {
 	opacity: 0.5;
 }
 
-.org-timeline-page[data-stream-status='done'] .substep-locked {
+.org-timeline-page[data-stream-status='done'] [data-nest='substep'][data-status='locked'] {
 	opacity: 1;
 }
 
-.org-timeline-page .substep-available:is(:hover, :has([data-state='open'])),
-.org-timeline-page .substep-active:is(:hover, :has([data-state='open'])),
-.org-timeline-page .substep-pending:is(:hover, :has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='available']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='active']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='pending']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
-.org-timeline-page .substep-locked:is(:hover, :has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='locked']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
 }
 
-.org-timeline-page .substep-done:is(:hover, :has([data-state='open'])),
-.org-timeline-page .substep-idle:is(:hover, :has([data-state='open'])),
-.org-timeline-page .substep-skipped:is(:hover, :has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='done']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='idle']:is(:hover, [data-state='open']),
+.org-timeline-page [data-nest='substep'][data-status='skipped']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
 }
 
-.org-timeline-page .substep-terminated:is(:hover, :has([data-state='open'])) {
+.org-timeline-page [data-nest='substep'][data-status='terminated']:is(:hover, [data-state='open']) {
 	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
 }
 
@@ -464,6 +465,32 @@
 	font-weight: var(--font-weight-semibold);
 	line-height: 1.25;
 	color: var(--foreground);
+}
+
+/*
+ * With a substep body open: fade step / instance titles (including the open substep’s parents).
+ * Restore only when that nest’s own summary is hovered — child :hover must not un-fade ancestors.
+ */
+.org-timeline-page[data-substep-open='true']
+	[data-nest='step']
+	> .stream-timeline-step-summary
+	.timeline-header-title,
+.org-timeline-page[data-substep-open='true']
+	[data-nest='row']
+	> .stream-timeline-row-summary
+	.timeline-header-title {
+	opacity: 0.45;
+}
+
+.org-timeline-page[data-substep-open='true']
+	[data-nest='step']
+	> .stream-timeline-step-summary:hover
+	.timeline-header-title,
+.org-timeline-page[data-substep-open='true']
+	[data-nest='row']
+	> .stream-timeline-row-summary:hover
+	.timeline-header-title {
+	opacity: 1;
 }
 
 .org-timeline-page .timeline-header-trail {

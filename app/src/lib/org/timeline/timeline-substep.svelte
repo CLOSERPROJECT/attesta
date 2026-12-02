@@ -112,6 +112,7 @@
 	const bodyOpen = $derived(address ? timelineModel.isBodyOpen(address, seed) : false);
 
 	let detailsOpen = $state(false);
+	const nestOpen = $derived(address ? bodyOpen : detailsOpen);
 	$effect(() => {
 		const e = nestCollapse.epoch;
 		if (e === 0) return;
@@ -150,6 +151,9 @@
 
 <li
 	class={['substep', statusClass]}
+	data-nest="substep"
+	data-status={status || undefined}
+	data-state={nestOpen ? 'open' : 'closed'}
 	data-org-actionable={substep.orgActionable ? 'true' : undefined}
 	data-board-focused={focused ? 'true' : undefined}
 >

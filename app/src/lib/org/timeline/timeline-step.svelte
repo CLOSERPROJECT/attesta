@@ -40,7 +40,13 @@
 	let open = $state(Boolean(untrack(() => step.expanded)));
 </script>
 
-<Collapsible.Root class="stream-timeline-step" id={stepDomId} bind:open>
+<Collapsible.Root
+	class="stream-timeline-step"
+	id={stepDomId}
+	data-nest="step"
+	data-status={status || undefined}
+	bind:open
+>
 	<Collapsible.Trigger
 		class="stream-timeline-step-summary w-full items-center hover:no-underline"
 		id={summaryDomId}

@@ -449,6 +449,7 @@
 	data-board-scope={scope.kind}
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
+	data-substep-open={model.hasOpenSubstepBody ? 'true' : undefined}
 	data-route-key={scopeKey}
 >
 	<div class="org-timeline-toolbar" data-testid="board-chrome">
