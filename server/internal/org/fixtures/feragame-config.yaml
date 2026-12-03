@@ -649,8 +649,7 @@ steps:
                         (
                           $key := $data.material;
                           $type($key) != "string" or $length($trim($key)) = 0 ? undefined : (
-                            $label := $catalogs.materials[key=$key].label;
-                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $label});
+                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
                             $ids := $keys($open);
                             $count($ids) = 0 ? undefined : $sort($ids)[0]
                           )
@@ -696,8 +695,7 @@ steps:
                         (
                           $key := $.material;
                           $type($key) != "string" or $length($trim($key)) = 0 ? null : (
-                            $label := $catalogs.materials[key=$key].label;
-                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $label});
+                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
                             $ids := $keys($open);
                             $count($ids) = 0 ? null : $lookup($open, $sort($ids)[0]).weight
                           )
@@ -708,13 +706,12 @@ steps:
                       expr: >-
                         (
                           $key := $.material;
-                          $label := $catalogs.materials[key=$key].label;
                           $cid := $.continuesContainerId;
                           $prior := $type($cid) = "string" and $length($trim($cid)) > 0 ? $lookup($domain.container, $cid) : null;
                           $merge([
                             {
                               "weight": $prior ? $.weight - $prior.weight : $.weight,
-                              "material": $label,
+                              "material": $key,
                               "incomplete": $.incomplete = true,
                               "sourceLotId": $instance.id,
                               "supersede": $prior ? {$cid: true} : {}

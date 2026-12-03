@@ -65,14 +65,11 @@ chrome:
               $conts := $append([], $domain.container.*[sourceLotId=$lotId][$type(weight)="number"]);
               $keysPresent := $distinct($append([], $map($conts, function($r){ $str($r.material) ? $str($r.material) : "" })));
               $weightFor := function($k){ $safeSum($conts[($str(material) ? $str(material) : "") = $k].weight) };
-              $knownIds := $append($materialKeys, $map($materials, function($m){$m.label}));
               $knownRaw := $map($materials, function($m){(
-                $byKey := $count($keysPresent[$ = $m.key]) > 0;
-                $byLabel := $count($keysPresent[$ = $m.label]) > 0;
-                $byKey or $byLabel ? {"material": $m.key, "label": $m.label, "weightKg": $byKey ? $weightFor($m.key) : $weightFor($m.label)} : undefined
+                $count($keysPresent[$ = $m.key]) > 0 ? {"material": $m.key, "label": $m.label, "weightKg": $weightFor($m.key)} : undefined
               )});
               $known := $append([], $knownRaw[$exists(material)]);
-              $extras := $sort($filter($keysPresent, function($k){ $count($knownIds[$ = $k]) = 0 }));
+              $extras := $sort($filter($keysPresent, function($k){ $count($materialKeys[$ = $k]) = 0 }));
               $extraRows := $count($extras)=0 ? [] : $map($extras, function($k){{"material": $k, "label": $k, "weightKg": $weightFor($k)}});
               $append($known, $extraRows)
             )};
