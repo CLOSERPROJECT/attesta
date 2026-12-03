@@ -124,8 +124,8 @@ func TestHandleTaskFormHTTP(t *testing.T) {
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
 		"/api/org/task-form?stream=pv-recovery&instance="+truckID+"&jobId=lot_processing&taskId=weigh&jobInstanceId="+loadID, nil))
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("admin weigh = %d, want 403", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("admin weigh = %d body=%s, want 200 (same-org other-role mount)", rec.Code, rec.Body.String())
 	}
 
 	logH := &API{
