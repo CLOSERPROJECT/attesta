@@ -799,13 +799,17 @@
 	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
+/* Shared lead slot so the status dot and done-by-me icon keep labels aligned. */
 .org-timeline-page .timeline-header-trail .status::before {
 	content: '';
-	width: 0.375rem;
-	height: 0.375rem;
+	box-sizing: border-box;
+	width: 0.625rem;
+	height: 0.625rem;
+	flex-shrink: 0;
+	border: 0.125rem solid transparent;
 	border-radius: 999px;
 	background: currentColor;
-	flex-shrink: 0;
+	background-clip: padding-box;
 }
 
 .org-timeline-page .timeline-header-trail .status[data-done-by-me='true']::before {
