@@ -32,8 +32,8 @@ type LoadResult struct {
 	TaskFormBundles []*TaskFormBundle `json:"taskFormBundles"`
 }
 
-// ErrTaskBundleForbidden is returned when the viewer cannot role-mount the Task
-// (board scope; not Cerbos).
+// ErrTaskBundleForbidden is returned when the viewer is denied board-scope Task
+// form mount (Worklist / ViewerMayMountTask; not Cerbos).
 var ErrTaskBundleForbidden = errors.New("org: task form bundle forbidden")
 
 // DomainLoader hydrates Domain + Active Org Config for an org.

@@ -504,8 +504,8 @@ func TestFeragameConfigCommitsWalkAdvanceAndHandoff(t *testing.T) {
 	if loaded.NextTaskFormBundle == nil || loaded.NextTaskFormBundle.TaskID != "markProgress" {
 		t.Fatalf("stay bundle = %#v, want markProgress", loaded.NextTaskFormBundle)
 	}
-	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), opLine, "lot_processing", "containerReg", lotID); err == nil {
-		t.Fatal("line viewer must not mount containerReg")
+	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), opLine, "lot_processing", "containerReg", lotID); err != nil {
+		t.Fatalf("line viewer must mount available containerReg: %v", err)
 	}
 	lpWL, ok := worklistJobByID(loaded.Worklist, "lot_processing")
 	if !ok {

@@ -469,8 +469,8 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 	if len(adminLoaded.TaskFormBundles) != 0 || len(lineLoaded.TaskFormBundles) != 0 {
 		t.Fatal("home Load must omit bulk Task form bundles for all viewers")
 	}
-	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID); err == nil {
-		t.Fatal("administration addressed fetch must forbid weigh")
+	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID); err != nil {
+		t.Fatalf("administration addressed fetch must mount available weigh: %v", err)
 	}
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), logistic, "lot_processing", "weigh", loadID); err != nil {
 		t.Fatalf("logistic addressed fetch must allow weigh: %v", err)
@@ -627,8 +627,8 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		if !ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, op.Roles) {
 			t.Fatal("unavailable + eligible role → mount for Next/locked schema preview")
 		}
-		if ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, other.Roles) {
-			t.Fatal("unavailable + ineligible role must not mount")
+		if !ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, other.Roles) {
+			t.Fatal("unavailable + ineligible role must mount")
 		}
 	})
 

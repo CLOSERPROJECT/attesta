@@ -2,7 +2,6 @@ package org
 
 import (
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -66,15 +65,18 @@ func TestLoadTaskBundleIndependentOfHomeBulk(t *testing.T) {
 	}
 }
 
-func TestLoadTaskBundleDeniesRoleOutsideBoardScope(t *testing.T) {
+func TestLoadTaskBundleMountsAvailableRegardlessOfRole(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
 	_ = commitStartLot(t, c, loadID)
 
 	admin := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
-	_, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID)
-	if !errors.Is(err, ErrTaskBundleForbidden) {
-		t.Fatalf("admin weigh err = %v, want forbidden", err)
+	adminBundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID)
+	if err != nil {
+		t.Fatalf("admin weigh must mount available: %v", err)
+	}
+	if adminBundle.TaskID != "weigh" {
+		t.Fatalf("admin bundle = %s", bundleAddress(adminBundle))
 	}
 
 	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
