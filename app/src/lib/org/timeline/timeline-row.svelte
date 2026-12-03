@@ -31,6 +31,33 @@
 	);
 	const visibleSubsteps = $derived(projected.substeps);
 
+	/** Hold full ring, then CSS fade (must match --sse-appear-ring-ms for the fade leg). */
+	const HOLD_MS = 600;
+	const FADE_MS = 700;
+
+	let phase: 'off' | 'on' | 'fade' = $state('off');
+
+	$effect(() => {
+		const rowId = row.id;
+		const justAppeared = timelineModel.isRowJustAppeared(rowId);
+		if (!justAppeared) {
+			phase = 'off';
+			return;
+		}
+		phase = 'on';
+		const fadeAt = setTimeout(() => {
+			phase = 'fade';
+		}, HOLD_MS);
+		const offAt = setTimeout(() => {
+			phase = 'off';
+			timelineModel.clearRowAppeared(rowId);
+		}, HOLD_MS + FADE_MS);
+		return () => {
+			clearTimeout(fadeAt);
+			clearTimeout(offAt);
+		};
+	});
+
 	let open = $state(Boolean(untrack(() => row.expanded)));
 
 	function onOpenChange(next: boolean) {
@@ -46,6 +73,9 @@
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
 	data-nest="row"
 	data-status={status || undefined}
+	data-just-appeared={phase === 'on' ? '1' : undefined}
+	data-just-appeared-fade={phase === 'fade' ? '1' : undefined}
+	data-testid={phase !== 'off' ? 'timeline-row-just-appeared' : undefined}
 	{open}
 	{onOpenChange}
 >

@@ -25,7 +25,9 @@ import {
 	BoardJustCompleted,
 	boardJustCompleted
 } from './board-just-completed.svelte.js';
+import { BoardRowAppeared } from './board-row-appeared.svelte.js';
 import { boardChromePolicy, type BoardChromePolicy } from './board-chrome-policy.js';
+import { timelineRowIds } from './timeline-row-ids.js';
 
 export type { BoardChromePolicy };
 
@@ -312,6 +314,7 @@ export type BoardTimelineModelOptions = {
 	syncUrl: (focus: BoardTaskFocus | null) => void;
 	embedOpen?: BoardEmbedOpen;
 	justCompleted?: BoardJustCompleted;
+	rowAppeared?: BoardRowAppeared;
 };
 
 /**
@@ -323,6 +326,7 @@ export class BoardTimelineModel {
 	#syncUrl: (focus: BoardTaskFocus | null) => void;
 	#embed: BoardEmbedOpen;
 	#justCompleted: BoardJustCompleted;
+	#rowAppeared: BoardRowAppeared;
 
 	view = $state.raw<TimelineView | null>(null);
 	showAll = $state(false);
@@ -336,6 +340,7 @@ export class BoardTimelineModel {
 		this.#syncUrl = opts.syncUrl;
 		this.#embed = opts.embedOpen ?? boardEmbedOpen;
 		this.#justCompleted = opts.justCompleted ?? boardJustCompleted;
+		this.#rowAppeared = opts.rowAppeared ?? new BoardRowAppeared();
 	}
 
 	get chrome(): BoardChromePolicy {
@@ -447,6 +452,10 @@ export class BoardTimelineModel {
 
 	setView(view: TimelineView | null): void {
 		this.view = view;
+		// Null clears paint only — do not seed an empty seen set (failed load →
+		// next successful view would false-flash every nest row).
+		if (view == null) return;
+		this.#rowAppeared.noticeIds(timelineRowIds(view));
 	}
 
 	setShowAll(v: boolean): void {
@@ -454,8 +463,20 @@ export class BoardTimelineModel {
 	}
 
 	setScope(stream: string, instance: string): void {
+		if (this.stream !== stream || this.instance !== instance) {
+			this.#rowAppeared.reset();
+		}
 		this.stream = stream;
 		this.instance = instance;
+	}
+
+	/** SSE / reload: nest row newly present in the DTO (attention chrome). */
+	isRowJustAppeared(rowId: string): boolean {
+		return this.#rowAppeared.has(rowId);
+	}
+
+	clearRowAppeared(rowId: string): void {
+		this.#rowAppeared.clear(rowId);
 	}
 
 	select(addr: TaskAddress, seed: EmbedSeed = {}): void {

@@ -9,6 +9,8 @@
 	--stream-active: light-dark(#5385d1, #7aa3e8);
 	--stream-done: light-dark(#b3b3b3, #6e6e6e);
 	--stream-terminated: light-dark(#dd8379, #c4786f);
+	/* Must match TimelineRow FADE_MS (hold is JS-only). */
+	--sse-appear-ring-ms: 700ms;
 }
 
 .stream-timeline-list {
@@ -403,6 +405,18 @@
 	background: var(--org-elev-2);
 	border-width: 1px 1px 1px 6px;
 	border-color: var(--org-elev-2);
+	box-shadow: 0 0 0 2px transparent;
+}
+
+/* SSE: brand-new nest row — snap ring on, CSS fade off (JS data attrs). */
+.org-timeline-page .stream-timeline-row-accordion[data-just-appeared] {
+	box-shadow: 0 0 0 2px var(--ring);
+	transition: none;
+}
+
+.org-timeline-page .stream-timeline-row-accordion[data-just-appeared-fade] {
+	box-shadow: 0 0 0 2px transparent;
+	transition: box-shadow var(--sse-appear-ring-ms) ease;
 }
 
 /*
