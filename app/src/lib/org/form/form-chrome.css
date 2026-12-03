@@ -99,9 +99,11 @@
 	outline: none;
 }
 
+/* Same --placeholder seam as editable fields (muted@40% vanished on elev-3 / act-now). */
 .computed-field :is(input, textarea)::placeholder,
 .readonly-field :is(input, textarea)::placeholder {
-	color: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+	color: var(--placeholder);
+	opacity: 1;
 }
 
 .computed-field :is(input, textarea):is(:focus, :focus-visible),

@@ -32,6 +32,13 @@
 	const visibleSubsteps = $derived(projected.substeps);
 
 	let open = $state(Boolean(untrack(() => row.expanded)));
+
+	function onOpenChange(next: boolean) {
+		open = next;
+		if (!next) {
+			timelineModel.closeLeavesUnder(row.substeps);
+		}
+	}
 </script>
 
 <Collapsible.Root
@@ -39,7 +46,8 @@
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
 	data-nest="row"
 	data-status={status || undefined}
-	bind:open
+	{open}
+	{onOpenChange}
 >
 	<Collapsible.Trigger class="stream-timeline-row-summary w-full items-center hover:no-underline">
 		{#if showStatusChip}

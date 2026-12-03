@@ -10,6 +10,7 @@ describe('streamStatusLabel', () => {
 		expect(streamStatusLabel('idle')).toBe(m.stream_status_idle());
 		expect(streamStatusLabel('available')).toBe(m.stream_status_available());
 		expect(streamStatusLabel('locked')).toBe(m.stream_status_locked());
+		expect(streamStatusLabel('pending')).toBe(m.stream_status_locked());
 	});
 
 	test('uses done-by-me label when doneByMe is set on done', () => {

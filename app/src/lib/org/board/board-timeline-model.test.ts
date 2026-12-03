@@ -330,6 +330,36 @@ describe('BoardTimelineModel visibility', () => {
 		expect(model.isBodyOpen(addrDA())).toBe(false);
 	});
 
+	test('closeLeavesUnder closes only listed branch leaves and clears act-now gate', () => {
+		const syncUrl = vi.fn();
+		const embed = new BoardEmbedOpen();
+		const model = new BoardTimelineModel({ syncUrl, embedOpen: embed });
+		model.setScope(stream, instance);
+		const view = multiLotView();
+		view.steps[0]!.rows![1]!.substeps = [
+			lotSub('CO-1', { orgActionable: true, forMyRole: true, status: 'available' })
+		];
+		model.setView(view);
+		const addrCO = (): TaskAddress => ({
+			stream,
+			instance,
+			jobId: 'lot_processing',
+			jobInstanceId: 'CO-1',
+			taskId: 'weigh',
+			provisionalJob: false
+		});
+		model.setBodyOpen(addrDA(), true);
+		model.setBodyOpen(addrCO(), true);
+		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		model.closeLeavesUnder(view.steps[0]!.rows![0]!.substeps);
+		expect(model.isBodyOpen(addrDA())).toBe(false);
+		expect(model.isBodyOpen(addrCO())).toBe(true);
+		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		model.closeLeavesUnder(view.steps[0]!.rows![1]!.substeps);
+		expect(model.isBodyOpen(addrCO())).toBe(false);
+		expect(model.hasOpenActNowSubstepBody).toBe(false);
+	});
+
 	test('hasOpenSubstepBody tracks embed body map', () => {
 		const syncUrl = vi.fn();
 		const embed = new BoardEmbedOpen();

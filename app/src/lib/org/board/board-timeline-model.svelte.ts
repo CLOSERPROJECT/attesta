@@ -92,7 +92,7 @@ export function isActNowStreamStatus(status: string | undefined | null): boolean
 
 /**
  * True when any timeline embed body that rolls up to act-now is open.
- * Used for page `data-act-now-open` (ancestor/sibling fade), not hover paint.
+ * Used for page `data-act-now-open` (ancestor / non-act-now fade), not hover paint.
  */
 export function hasOpenActNowSubstepBody(
 	view: TimelineView | null,
@@ -496,6 +496,20 @@ export class BoardTimelineModel {
 
 	toggleBody(addr: TaskAddress, seed?: EmbedSeed): boolean {
 		return this.#embed.toggle(addr, seed);
+	}
+
+	/**
+	 * Closing a branch collapses descendant leaf embeds so page act-now fade clears
+	 * (open bodies must not stay live under a collapsed step/row).
+	 */
+	closeLeavesUnder(subs: Iterable<TimelineSubstep>): void {
+		const addrs: TaskAddress[] = [];
+		for (const sub of subs) {
+			if (!sub.href) continue;
+			const parsed = parseTaskHref(sub.href, this.stream, this.instance);
+			if (parsed) addrs.push(parsed.address);
+		}
+		this.#embed.closeAll(addrs);
 	}
 
 	collapseAllBodies(): void {
