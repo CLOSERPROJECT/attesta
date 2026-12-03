@@ -845,7 +845,6 @@
 	background-color: light-dark(var(--color-lime-500), var(--stream-available));
 }
 
-.org-timeline-page .timeline-header-trail .status[data-status='pending'],
 .org-timeline-page .timeline-header-trail .status[data-status='active'] {
 	color: var(--stream-active);
 	background-color: color-mix(in srgb, var(--stream-active) 12%, transparent);
@@ -861,6 +860,8 @@
 	background-color: color-mix(in srgb, var(--stream-done) 16%, transparent);
 }
 
+/* pending chip matches locked (Prossimo/Next) — gray; nest chrome may still treat pending as act-now. */
+.org-timeline-page .timeline-header-trail .status[data-status='pending'],
 .org-timeline-page .timeline-header-trail .status[data-status='locked'] {
 	color: color-mix(in srgb, var(--stream-done) 70%, var(--foreground));
 	background-color: color-mix(in srgb, var(--stream-done) 28%, transparent);
