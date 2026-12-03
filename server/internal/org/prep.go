@@ -10,10 +10,10 @@ type prepResult struct {
 
 // prepTaskSubmission filters dynamic-map values into transform facts.
 // Chrome field ids (display-only) are stripped here — Commit law, not SPA seal.
-func prepTaskSubmission(task map[string]any, value map[string]any, rowIDs []string) (prepResult, error) {
+func prepTaskSubmission(task map[string]any, value map[string]any, rowIDs []string, catalogs map[string]any) (prepResult, error) {
 	value = stripChromeFields(task, value)
 	if needsRowProjection(task) {
-		return prepDynamicMapFacts(task, value, rowIDs)
+		return prepDynamicMapFacts(task, value, rowIDs, catalogs)
 	}
 	return prepResult{Facts: cloneFacts(value)}, nil
 }
@@ -34,7 +34,7 @@ func stripChromeFields(task map[string]any, value map[string]any) map[string]any
 	return out
 }
 
-func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []string) (prepResult, error) {
+func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []string, catalogs map[string]any) (prepResult, error) {
 	primary, ok := primaryDynamicProperty(task)
 	if !ok {
 		return prepResult{}, fmt.Errorf("dynamic-map Task missing primary property")
@@ -47,6 +47,11 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 
 	mapValue := rowMapValue(task, value, primary)
 	addSchema := additionalPropertiesSchema(task, primary)
+	if enriched, err := cellSchemaWithEnumCatalog(task, primary, addSchema, catalogs); err != nil {
+		return prepResult{}, err
+	} else if enriched != nil {
+		addSchema = enriched
+	}
 
 	var facts map[string]any
 	if additionalPropertiesIsCellMap(addSchema) {
@@ -75,6 +80,24 @@ func prepDynamicMapFacts(task map[string]any, value map[string]any, rowIDs []str
 		}
 	}
 	return prepResult{Facts: facts}, nil
+}
+
+// cellSchemaWithEnumCatalog stamps catalog keys onto a dynamic-map cell template
+// when the Task declares enumCatalogs for that property (same source as form projection).
+func cellSchemaWithEnumCatalog(task map[string]any, property string, addSchema map[string]any, catalogs map[string]any) (map[string]any, error) {
+	enumCatalogs, _ := task["enumCatalogs"].(map[string]any)
+	if len(enumCatalogs) == 0 {
+		return nil, nil
+	}
+	spec, ok := enumCatalogs[property]
+	if !ok {
+		return nil, nil
+	}
+	keys, _, err := resolveEnumCatalog(spec, catalogs)
+	if err != nil {
+		return nil, fmt.Errorf("enumCatalogs.%s: %w", property, err)
+	}
+	return stampSchemaEnum(addSchema, keys), nil
 }
 
 func rowMapValue(task map[string]any, value map[string]any, primary string) map[string]any {

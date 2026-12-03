@@ -39,6 +39,20 @@ func projectTaskForm(domain Domain, task map[string]any, jobInstanceID, jobInsta
 	primary, hasPrimary := primaryDynamicProperty(task)
 	mutated := false
 
+	enumCatalogs, _ := task["enumCatalogs"].(map[string]any)
+	if len(enumCatalogs) > 0 {
+		for _, property := range sortedStringKeys(enumCatalogs) {
+			keys, labels, err := resolveEnumCatalog(enumCatalogs[property], catalogs)
+			if err != nil {
+				return projectedForm{}, fmt.Errorf("enumCatalogs.%s: %w", property, err)
+			}
+			if !injectCatalogEnumOnProperty(props, uiSchema, property, keys, labels) {
+				return projectedForm{}, fmt.Errorf("enumCatalogs.%s requires schema.properties.%s or additionalProperties template", property, property)
+			}
+			mutated = true
+		}
+	}
+
 	dyn, _ := task["dynamicProperties"].(map[string]any)
 	if len(dyn) > 0 {
 		reads, _ := task["reads"].(map[string]any)
@@ -190,6 +204,145 @@ func readFormColumns(propUi any) *FormColumns {
 		cols.Value = value
 	}
 	return cols
+}
+
+// resolveEnumCatalog turns enumCatalogs.<prop> into ordered keys/labels.
+// Spec is either a catalog name string, or {from: name, append: [{key,label}…]}.
+func resolveEnumCatalog(spec any, catalogs map[string]any) (keys, labels []string, err error) {
+	catalogName := ""
+	var appendRows []any
+	switch v := spec.(type) {
+	case string:
+		if v == "" {
+			return nil, nil, fmt.Errorf("catalog name must be non-empty")
+		}
+		catalogName = v
+	case map[string]any:
+		from, _ := v["from"].(string)
+		if from == "" {
+			return nil, nil, fmt.Errorf("from must be a non-empty catalog name")
+		}
+		catalogName = from
+		if raw, ok := v["append"]; ok && raw != nil {
+			rows, ok := raw.([]any)
+			if !ok {
+				return nil, nil, fmt.Errorf("append must be a list of {key,label} objects")
+			}
+			appendRows = rows
+		}
+	default:
+		return nil, nil, fmt.Errorf("must be a catalog name or {from, append}")
+	}
+	raw, ok := catalogs[catalogName]
+	if !ok {
+		return nil, nil, fmt.Errorf("catalog %q missing", catalogName)
+	}
+	rows, ok := raw.([]any)
+	if !ok {
+		return nil, nil, fmt.Errorf("catalog %q must be a list of objects", catalogName)
+	}
+	keys, labels, err = catalogEnumPairs(rows)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(appendRows) == 0 {
+		return keys, labels, nil
+	}
+	extraKeys, extraLabels, err := catalogEnumPairs(appendRows)
+	if err != nil {
+		return nil, nil, fmt.Errorf("append: %w", err)
+	}
+	return append(keys, extraKeys...), append(labels, extraLabels...), nil
+}
+
+func catalogEnumPairs(rows []any) (keys, labels []string, err error) {
+	keys = make([]string, 0, len(rows))
+	labels = make([]string, 0, len(rows))
+	for i, raw := range rows {
+		row, ok := raw.(map[string]any)
+		if !ok {
+			return nil, nil, fmt.Errorf("row %d must be an object", i)
+		}
+		key, _ := row["key"].(string)
+		if key == "" {
+			return nil, nil, fmt.Errorf("row %d missing key", i)
+		}
+		label, _ := row["label"].(string)
+		if label == "" {
+			return nil, nil, fmt.Errorf("row %d missing label", i)
+		}
+		keys = append(keys, key)
+		labels = append(labels, label)
+	}
+	return keys, labels, nil
+}
+
+// stampSchemaEnum copies prop and sets or clears the enum keyword.
+// Empty keys omit enum — Ajv rejects [] ("enum undefined") and crashes SPA mount.
+func stampSchemaEnum(prop map[string]any, keys []string) map[string]any {
+	next := cloneMapJSON(prop)
+	if len(keys) == 0 {
+		delete(next, "enum")
+	} else {
+		enum := make([]any, len(keys))
+		for i, k := range keys {
+			enum[i] = k
+		}
+		next["enum"] = enum
+	}
+	return next
+}
+
+func stampUiEnumNames(node map[string]any, labels []string) map[string]any {
+	next := cloneMapJSON(node)
+	opts, _ := next["ui:options"].(map[string]any)
+	if opts == nil {
+		opts = map[string]any{}
+	} else {
+		opts = cloneMapJSON(opts)
+	}
+	if len(labels) == 0 {
+		delete(opts, "enumNames")
+	} else {
+		names := make([]any, len(labels))
+		for i, label := range labels {
+			names[i] = label
+		}
+		opts["enumNames"] = names
+	}
+	next["ui:options"] = opts
+	return next
+}
+
+func injectCatalogEnumOnProperty(schemaProperties, uiSchema map[string]any, property string, keys, labels []string) bool {
+	prop, ok := schemaProperties[property].(map[string]any)
+	if !ok {
+		return false
+	}
+	propUi, _ := uiSchema[property].(map[string]any)
+	if propUi == nil {
+		propUi = map[string]any{}
+	} else {
+		propUi = cloneMapJSON(propUi)
+	}
+
+	// Dynamic map cell template (e.g. markProgress progress).
+	if template, ok := prop["additionalProperties"].(map[string]any); ok {
+		nextObj := cloneMapJSON(prop)
+		nextObj["additionalProperties"] = stampSchemaEnum(template, keys)
+		schemaProperties[property] = nextObj
+		addUi, _ := propUi["additionalProperties"].(map[string]any)
+		if addUi == nil {
+			addUi = map[string]any{}
+		}
+		propUi["additionalProperties"] = stampUiEnumNames(addUi, labels)
+		uiSchema[property] = propUi
+		return true
+	}
+
+	schemaProperties[property] = stampSchemaEnum(prop, keys)
+	uiSchema[property] = stampUiEnumNames(propUi, labels)
+	return true
 }
 
 func injectEnumOnSchemaProperty(schemaProperties map[string]any, property string, ids []string) bool {

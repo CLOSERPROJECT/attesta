@@ -31,7 +31,7 @@ chrome:
             $kgRow := function($label,$v){ {"label": $label, "value": $type($v)="number" ? $string($v) : null, "error": null, "tone": null} };
             $resolveTare := function($facts){(
               $kind := $str($facts.tareKind);
-              $type($kind) = "string" ? ($kind = "custom" ? $num($facts.customTareWeight) : $num($lookup($tareKinds, $kind))) : undefined
+              $type($kind) = "string" ? ($kind = "custom" ? $num($facts.customTareWeight) : $num($filter($tareKinds, function($t){$t.key = $kind})[0].weight)) : undefined
             )};
             $weighCount := function($facts){(
               $w := $facts.weights;

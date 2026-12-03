@@ -46,27 +46,27 @@ domain:
         # weight = booked kg for sourceLotId; incomplete freeze; secondarySourceLotId from continued prior.
         container:
             fields: [weight, material, incomplete, sourceLotId, secondarySourceLotId]
-# Stable catalog vocabulary for exprs ($catalogs.*). Schema enums stay authored until codegen.
+# Stable catalog vocabulary for exprs ($catalogs.*) and enumCatalogs form selects.
 catalogs:
     clients:
-        CO: CO
-        DA: DA
-        DI: DI
-        EC: EC
-        EF: EF
-        EM: EM
-        ER: ER
-        HI: HI
-        MI: MI
-        MO: MO
-        NI: NI
-        PR: PR
-        RE: RE
-        SA: SA
-        SK: SK
+        - {key: CO, label: CO}
+        - {key: DA, label: DA}
+        - {key: DI, label: DI}
+        - {key: EC, label: EC}
+        - {key: EF, label: EF}
+        - {key: EM, label: EM}
+        - {key: ER, label: ER}
+        - {key: HI, label: HI}
+        - {key: MI, label: MI}
+        - {key: MO, label: MO}
+        - {key: NI, label: NI}
+        - {key: PR, label: PR}
+        - {key: RE, label: RE}
+        - {key: SA, label: SA}
+        - {key: SK, label: SK}
     tareKinds:
-        industrial: 25
-        euro: 20
+        - {key: industrial, label: 'industriale (25 kg)', weight: 25}
+        - {key: euro, label: 'euro (20 kg)', weight: 20}
     materials:
         - {key: polvereDiVetro, label: Polvere di vetro}
         - {key: granellaDiVetro, label: Granella di vetro}
@@ -76,6 +76,12 @@ catalogs:
         - {key: alluminio, label: Alluminio}
         - {key: sopravaglio, label: Sopravaglio}
         - {key: polvereDiAspirazione, label: Polvere di aspirazione}
+    progress:
+        - {key: partial, label: Parziale}
+        - {key: done, label: Fatto}
+    idoneita:
+        - {key: NIR, label: NIR}
+        - {key: IR, label: IR}
 # QR resolve (topbar Scan / cold ?entityId=). Encode stays on intake/register http body.
 qr:
     rules:
@@ -111,7 +117,7 @@ dpp:
         description: >-
             (
               $lot := $lookup($domain.lot, $subjectId);
-              $client := $lookup($catalogs.clients, $lot.client);
+              $client := $filter($catalogs.clients, function($c){$c.key = $lot.client})[0].label;
               $client & " — CER " & $lot.wasteCode
             )
     snapshot:
@@ -152,7 +158,7 @@ dpp:
                 "rows": $append(
                   [
                     $row("Carico", $subjectId),
-                    $row("Cliente", $lookup($catalogs.clients, $lot.client)),
+                    $row("Cliente", $filter($catalogs.clients, function($c){$c.key = $lot.client})[0].label),
                     $row("FIR", $str($lot.numeroFir)),
                     $row("CER", $str($lot.wasteCode)),
                     $row("Netto lotto (kg)", $kg($lot.netWeight)),
@@ -215,6 +221,8 @@ steps:
                         title: Peso netto
                       - field: palletCount
                         title: Bancali
+              enumCatalogs:
+                client: clients
               schema:
                 type: object
                 required: [client, numeroFir, palletCount, truckWeightAfter]
@@ -222,7 +230,6 @@ steps:
                     client:
                         type: string
                         title: Cliente
-                        enum: [CO, DA, DI, EC, EF, EM, ER, HI, MI, MO, NI, PR, RE, SA, SK]
                     wasteCode:
                         type: string
                         title: Codice CER
@@ -247,9 +254,6 @@ steps:
                             wasteCode,
                         ]
                     layout: cols-3
-                client:
-                    ui:options:
-                        enumNames: [CO, DA, DI, EC, EF, EM, ER, HI, MI, MO, NI, PR, RE, SA, SK]
                 numeroFir:
                     ui:options:
                         layoutNewRow: true
@@ -499,6 +503,12 @@ steps:
                     key: id
               enumReads:
                 palletId: pallets
+              enumCatalogs:
+                tareKind:
+                    from: tareKinds
+                    append:
+                        - {key: custom, label: personalizzato}
+                idoneita: idoneita
               derived:
                 panelCount:
                     overridable: true
@@ -509,7 +519,7 @@ steps:
                           $kind := $data.tareKind;
                           $tare := $kind = "custom"
                             ? $asNum($data.customTareWeight)
-                            : $asNum($lookup($catalogs.tareKinds, $kind));
+                            : $asNum($filter($catalogs.tareKinds, function($t){$t.key = $kind})[0].weight);
                           $w := $asNum($data.weight);
                           $type($avg) = "number" and $avg > 0 and $type($tare) = "number" and $type($w) = "number"
                             ? $floor(($w - $tare) / $avg)
@@ -529,13 +539,11 @@ steps:
                     tareKind:
                         type: string
                         title: Tara
-                        enum: [industrial, euro, custom]
                         default: industrial
                     weight: {type: number, exclusiveMinimum: 0, title: Peso}
                     idoneita:
                         type: string
                         title: IR / NIR
-                        enum: [NIR, IR]
                         default: NIR
                     panelCount: {type: number, title: Pannelli}
                 dependencies:
@@ -557,12 +565,6 @@ steps:
                     order:
                         [palletId, weight, averagePanelWeight, tareKind, customTareWeight, idoneita, panelCount]
                     layout: cols-2
-                tareKind:
-                    ui:options:
-                        enumNames: ['industriale (25 kg)', 'euro (20 kg)', 'personalizzato']
-                idoneita:
-                    ui:options:
-                        enumNames: [NIR, IR]
                 panelCount:
                     ui:field: derivedLeaf
                     ui:options:
@@ -610,6 +612,8 @@ steps:
                       and $exists(weight)
                       and $not(progress = 'done')
                     key: id
+              enumCatalogs:
+                progress: progress
               schema:
                 type: object
                 title: Segna avanzamento
@@ -617,7 +621,7 @@ steps:
                     progress:
                         type: object
                         additionalProperties:
-                            enum: [partial, done]
+                            type: string
               uiSchema:
                 progress:
                     ui:field: mapTable
@@ -626,7 +630,6 @@ steps:
                         columns: {id: Bancale, value: Avanzamento}
                     additionalProperties:
                         ui:options:
-                            enumNames: [Parziale, Fatto]
                             # U+2013 — empty / stock-clearable trigger; Go expands to shadcn4*
                             placeholder: –
               onSubmit:
@@ -654,6 +657,8 @@ steps:
                             $count($ids) = 0 ? undefined : $sort($ids)[0]
                           )
                         )
+              enumCatalogs:
+                material: materials
               schema:
                 type: object
                 title: Registrazione contenitori
@@ -662,7 +667,6 @@ steps:
                     material:
                         type: string
                         title: Materiale
-                        enum: [polvereDiVetro, granellaDiVetro, granellaDiVetro2, polvereDiSilicio, plastica, alluminio, sopravaglio, polvereDiAspirazione]
                     continuesContainerId:
                         type: string
                 dependencies:
@@ -680,8 +684,6 @@ steps:
                 material:
                     ui:components:
                         selectWidget: radioTilesWidget
-                    ui:options:
-                        enumNames: [Polvere di vetro, Granella di vetro, Granella di vetro 2, Polvere di silicio, Plastica, Alluminio, Sopravaglio, Polvere di aspirazione]
                 continuesContainerId:
                     ui:components:
                         stringField: hiddenField
