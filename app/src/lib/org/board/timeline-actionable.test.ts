@@ -201,6 +201,44 @@ describe('recapAddressesFromTimeline', () => {
 		const addrs = recapAddressesFromTimeline(view);
 		expect(addrs.map((a) => a.taskId).sort()).toEqual(['photos', 'register']);
 	});
+
+	test('skips provisional /new job instances (no Submission address)', () => {
+		const view: TimelineView = {
+			...base,
+			steps: [
+				{
+					stepId: '2',
+					title: 'Lots',
+					substepCount: 2,
+					expanded: true,
+					rows: [
+						{
+							id: 'lot_processing.eligible',
+							label: 'Eligible',
+							expanded: false,
+							substeps: [
+								{
+									substepId: 'lot_processing.markProgress',
+									title: 'Segna avanzamento',
+									status: 'locked',
+									submitMany: true,
+									href: '/app/pv-recovery/i/261102-1/lot_processing/new/markProgress?seed.lotId=L1'
+								},
+								{
+									substepId: 'lot_processing.weigh',
+									title: 'Pesa',
+									status: 'locked',
+									href: '/app/pv-recovery/i/261102-1/lot_processing/DA-1/weigh',
+									submissions: [{ timestamp: '2024-01-01T00:00:00Z' }]
+								}
+							]
+						}
+					]
+				}
+			]
+		};
+		expect(recapAddressesFromTimeline(view).map((a) => a.taskId)).toEqual(['weigh']);
+	});
 });
 
 describe('timelineSubstepShown', () => {

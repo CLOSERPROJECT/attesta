@@ -151,13 +151,11 @@
 <style>
 	.data-report {
 		margin: 0 0 1rem;
-		padding: 0.75rem 0.9rem;
-		border: 1px solid var(--border);
-		border-radius: 0;
-		background: color-mix(in srgb, var(--muted) 60%, transparent);
-		/* Shrink-wrap when narrow; never force nest cards past their border box. */
+		padding: 0;
+		border: none;
+		background: transparent;
 		box-sizing: border-box;
-		width: fit-content;
+		width: 100%;
 		max-width: 100%;
 		min-width: 0;
 		font-size: var(--text-sm, 0.875rem);
@@ -165,7 +163,9 @@
 	}
 
 	.data-report__title {
-		margin: 0 0 0.55rem;
+		margin: 0 0 1rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--border);
 		font-size: inherit;
 		font-weight: var(--font-weight-medium);
 		color: var(--foreground);
@@ -173,7 +173,7 @@
 
 	.data-report__empty {
 		margin: 0;
-		color: var(--muted-foreground);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
 	}
 
@@ -194,7 +194,7 @@
 
 	.data-report__secondary {
 		margin: 0 0 0.4rem;
-		color: var(--muted-foreground);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-size: inherit;
 		font-weight: var(--font-weight-normal);
 	}
@@ -218,18 +218,22 @@
 
 	.data-report__label {
 		min-width: 0;
-		color: var(--muted-foreground);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		overflow-wrap: anywhere;
 	}
 
-	.data-report__value {
+	.data-report__value,
+	.data-report__row > .data-report__error {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
 		min-width: 0;
 		font-weight: var(--font-weight-semibold);
-		color: var(--foreground);
 		overflow-wrap: anywhere;
+	}
+
+	.data-report__value {
+		color: var(--foreground);
 	}
 
 	.data-report__icon {
@@ -243,7 +247,7 @@
 	}
 
 	.data-report__row--info .data-report__value {
-		color: var(--muted-foreground);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
 	}
 

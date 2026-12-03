@@ -57,6 +57,7 @@ describe('planBoardRefresh', () => {
 		const plan = planBoardRefresh([change('advance', addr)], viewable);
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
+		expect(plan.formMode).toBe('revalidate');
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);
@@ -70,6 +71,7 @@ describe('planBoardRefresh', () => {
 		});
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
+		expect(plan.formMode).toBe('revalidate');
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);

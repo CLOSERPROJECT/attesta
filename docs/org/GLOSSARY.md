@@ -132,6 +132,9 @@ _Avoid_: Job surface; Chrome; Operator home (the `/my` landing); peer home bands
 **Recap**: Board overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
 _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriving the table from Domain
 
+**branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
+_Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
+
 ## Historical / rejected
 
 Do not revive as Org nouns. Living multi-pass work is **submit cardinality** `many` + **readyWhen** (see [ADR-0008](../adr/0008-org-task-submit-cardinality.md)). Sibling / Domain prerequisites live in **readyWhen** (and Job **startsWhen** for start)—not Unlock. Finished rediscovery for Org streams is `/my`, not Archive.
@@ -157,4 +160,4 @@ _Avoid_: Calling a Task group a Task; jobs all the way down
 
 **LoadRunPort** / **AuthPort** / **AuthorizerPort** / **HttpPort** / **Task form bundle**: Retired or seam-only names. Living operator nouns are **Load**, **Commit**, **Worklist**, **OperatorIdentity**. Side-effect and projection Decisions: [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0010](../adr/0010-org-http-side-effects.md).
 
-**Step** / **Substep** / **Step instance**: Experiment names for Job / Task / Job instance.
+**Step** / **Substep** / **Step instance**: Experiment names for Job / Task / Job instance. Timeline step+row chrome is **branch**, not “step / step instance”.

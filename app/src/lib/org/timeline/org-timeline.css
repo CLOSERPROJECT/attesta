@@ -9,6 +9,8 @@
 	--stream-active: light-dark(#5385d1, #7aa3e8);
 	--stream-done: light-dark(#b3b3b3, #6e6e6e);
 	--stream-terminated: light-dark(#dd8379, #c4786f);
+	/* Must match TimelineRow FADE_MS (hold is JS-only). */
+	--sse-appear-ring-ms: 700ms;
 }
 
 .stream-timeline-list {
@@ -107,7 +109,9 @@
 }
 
 /*
- * Board elevation: elev-0 = page; ladder is steps → rows → substeps.
+ * Board elevation: elev-0 = page; ladder is branch step → branch row → Task leaf (elev-3).
+ * Leaf elev → chrome: Task leaf hosts set --org-leaf-elev then derive --input /
+ * --placeholder / --org-soft-fg so retuning elev retunes form chrome without hunting mixes.
  * Light: primary mixed into white. Dark: Attesta gray lifts from --background/--card.
  * Mobile: block pad only. ≥640px: stream container pads on all sides.
  */
@@ -115,7 +119,7 @@
 	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page — light Attesta green */
 	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
 	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff); /* rows/instances */
-	--org-elev-3: #ffffff; /* substeps + tabs */
+	--org-elev-3: #ffffff; /* Task leaves + tabs */
 	--org-pad-l: calc(var(--spacing) * 3);
 	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
 	--org-embed-pad-x: calc(var(--spacing) * 3);
@@ -129,6 +133,8 @@
 	/* Chevron column: same right edge + slot width at every nest level. */
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
+	/* Status chip lead: one size for every status dot and the done-by-me icon. */
+	--org-status-lead: 0.375rem;
 
 	display: flex;
 	flex-direction: column;
@@ -304,7 +310,8 @@
  *   page --org-chrome-header-opacity
  *     → summary --org-nest-header-opacity (local override)
  *       → paint .timeline-header-line + chevron (siblings; status rides inside the line)
- * Open substep resets to 1; summary :hover restores; open step/row Active chip is separate.
+ * Open or act-now substeps stay at 1 (siblings do not dim); summary :hover restores;
+ * open step/row Active chip is separate.
  */
 .org-timeline-page
 	:is(
@@ -317,6 +324,13 @@
 
 .org-timeline-page
 	[data-nest='substep'][data-state='open']
+	.substep-accordion-summary,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
 	.substep-accordion-summary {
 	--org-nest-header-opacity: 1;
 }
@@ -391,8 +405,24 @@
 	background: var(--org-elev-2);
 	border-width: 1px 1px 1px 6px;
 	border-color: var(--org-elev-2);
+	box-shadow: 0 0 0 2px transparent;
 }
 
+/* SSE: brand-new nest row — snap ring on, CSS fade off (JS data attrs). */
+.org-timeline-page .stream-timeline-row-accordion[data-just-appeared] {
+	box-shadow: 0 0 0 2px var(--ring);
+	transition: none;
+}
+
+.org-timeline-page .stream-timeline-row-accordion[data-just-appeared-fade] {
+	box-shadow: 0 0 0 2px transparent;
+	transition: box-shadow var(--sse-appear-ring-ms) ease;
+}
+
+/*
+ * Leaf elev → chrome contract: change --org-elev-3 / --org-elev-act-now to retune
+ * --input, --placeholder, --org-soft-fg. Act-now only swaps --org-leaf-elev.
+ */
 .org-timeline-page .substep,
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
@@ -401,11 +431,21 @@
 .org-timeline-page .substep-idle,
 .org-timeline-page .substep-locked,
 .org-timeline-page .substep-skipped,
-.org-timeline-page .substep-terminated {
+.org-timeline-page .substep-terminated,
+.org-timeline-page [data-nest='substep'] {
+	--org-leaf-elev: var(--org-elev-3);
+	--input: color-mix(in srgb, var(--primary) 4%, var(--org-leaf-elev));
+	--placeholder: color-mix(in srgb, var(--foreground) 18%, var(--input));
+	--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
 	background: var(--org-elev-3);
 	border-width: 1px 1px 1px 6px;
 	border-color: var(--org-elev-3);
 	border-radius: var(--radius) 0 0 var(--radius);
+}
+
+:is(.dark *) .org-timeline-page [data-nest='substep'] {
+	--input: color-mix(in srgb, #fff 8%, var(--org-leaf-elev));
+	--placeholder: color-mix(in srgb, var(--foreground) 28%, var(--input));
 }
 
 :is(.dark *) .org-timeline-page [data-nest='substep']:is(
@@ -413,11 +453,9 @@
 		[data-status='active'],
 		[data-status='pending']
 	) {
+	--org-leaf-elev: var(--org-elev-act-now);
 	background: var(--org-elev-act-now);
 	border-color: var(--org-elev-act-now);
-	/* Global --input (12% white) reads as a harsh inset on the lifted card — keep fields in-family. */
-	--input: color-mix(in srgb, #fff 8%, var(--org-elev-act-now));
-	--placeholder: color-mix(in srgb, var(--foreground) 10%, var(--input));
 }
 
 :is(.dark *)
@@ -510,13 +548,14 @@
  * Chrome-state matrix — Svelte stamps data-nest / data-status / data-state;
  * page data-substep-open (hasOpenSubstepBody) is any open body; data-act-now-open drives fade.
  * Header fade: --org-chrome-header-opacity → --org-nest-header-opacity → header-line+chevron.
- * Open substep / summary :hover reset nest token to 1. Active chip 0.2 only when gate is full.
+ * Open or act-now substep / summary :hover reset nest token to 1 (other act-now stay full).
+ * Active chip 0.2 only when gate is full.
  *
  * | nest    | green/status border            | card opacity                                      | header wash + hairline     | header opacity |
  * |---------|--------------------------------|---------------------------------------------------|----------------------------|----------------|
  * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | header-line+chevron nest token; Active chip 0.2 when gate full |
  * | row     | green on :hover only*          | n/a                                               | same                       | same           |
- * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done/idle open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | same nest token; open nest → 1 |
+ * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done/idle open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | open or act-now → 1; else nest token |
  *
  * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
  * Opacity tweens via --org-chrome-opacity-ms on nest / header / status / preview targets.
@@ -791,10 +830,11 @@
 
 .org-timeline-page .timeline-header-trail .status::before {
 	content: '';
-	width: 0.375rem;
-	height: 0.375rem;
+	width: var(--org-status-lead);
+	height: var(--org-status-lead);
 	border-radius: 999px;
-	background: currentColor;
+	/* background-color only — `background` shorthand can reset clip and inflate Active. */
+	background-color: currentColor;
 	flex-shrink: 0;
 }
 
@@ -804,8 +844,8 @@
 }
 
 .org-timeline-page .timeline-header-trail .status .status-done-by-me-icon {
-	width: 0.625rem;
-	height: 0.625rem;
+	width: var(--org-status-lead);
+	height: var(--org-status-lead);
 	flex-shrink: 0;
 }
 
@@ -816,10 +856,9 @@
 
 .org-timeline-page .timeline-header-trail .status[data-status='available']::before {
 	/* Light: Tailwind lime-500 — primary teal reads too dull as a 6px dot. */
-	background: light-dark(var(--color-lime-500), var(--stream-available));
+	background-color: light-dark(var(--color-lime-500), var(--stream-available));
 }
 
-.org-timeline-page .timeline-header-trail .status[data-status='pending'],
 .org-timeline-page .timeline-header-trail .status[data-status='active'] {
 	color: var(--stream-active);
 	background-color: color-mix(in srgb, var(--stream-active) 12%, transparent);
@@ -835,6 +874,8 @@
 	background-color: color-mix(in srgb, var(--stream-done) 16%, transparent);
 }
 
+/* pending chip matches locked (Prossimo/Next) — gray; nest chrome may still treat pending as act-now. */
+.org-timeline-page .timeline-header-trail .status[data-status='pending'],
 .org-timeline-page .timeline-header-trail .status[data-status='locked'] {
 	color: color-mix(in srgb, var(--stream-done) 70%, var(--foreground));
 	background-color: color-mix(in srgb, var(--stream-done) 28%, transparent);

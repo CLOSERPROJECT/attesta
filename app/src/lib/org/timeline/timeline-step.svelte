@@ -38,6 +38,17 @@
 	const visibleSubsteps = $derived(projected.substeps ?? []);
 
 	let open = $state(Boolean(untrack(() => step.expanded)));
+
+	function onOpenChange(next: boolean) {
+		open = next;
+		if (!next) {
+			const subs = [
+				...(step.substeps ?? []),
+				...(step.rows ?? []).flatMap((r) => r.substeps)
+			];
+			timelineModel.closeLeavesUnder(subs);
+		}
+	}
 </script>
 
 <Collapsible.Root
@@ -45,7 +56,8 @@
 	id={stepDomId}
 	data-nest="step"
 	data-status={status || undefined}
-	bind:open
+	{open}
+	{onOpenChange}
 >
 	<Collapsible.Trigger
 		class="stream-timeline-step-summary w-full items-center hover:no-underline"

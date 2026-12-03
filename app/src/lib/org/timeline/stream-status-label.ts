@@ -12,8 +12,8 @@ export function streamStatusLabel(status: string, opts?: StreamStatusLabelOpts):
 	switch (status) {
 		case 'available':
 			return m.stream_status_available();
+		// pending stays a distinct stream state; GUI chip matches locked (Next / Prossimo).
 		case 'pending':
-			return m.stream_status_pending();
 		case 'locked':
 			return m.stream_status_locked();
 		case 'idle':

@@ -25,7 +25,9 @@ import {
 	BoardJustCompleted,
 	boardJustCompleted
 } from './board-just-completed.svelte.js';
+import { BoardRowAppeared } from './board-row-appeared.svelte.js';
 import { boardChromePolicy, type BoardChromePolicy } from './board-chrome-policy.js';
+import { timelineRowIds } from './timeline-row-ids.js';
 
 export type { BoardChromePolicy };
 
@@ -92,7 +94,7 @@ export function isActNowStreamStatus(status: string | undefined | null): boolean
 
 /**
  * True when any timeline embed body that rolls up to act-now is open.
- * Used for page `data-act-now-open` (ancestor/sibling fade), not hover paint.
+ * Used for page `data-act-now-open` (ancestor / non-act-now fade), not hover paint.
  */
 export function hasOpenActNowSubstepBody(
 	view: TimelineView | null,
@@ -176,7 +178,8 @@ export function recapAddressesFromTimeline(view: TimelineView): TaskAddress[] {
 		const hasSubs = (sub.submissions?.length ?? 0) > 0;
 		if (!hasMany && !hasSubs) continue;
 		const parsed = parseTaskHref(sub.href, view.stream, view.instance);
-		if (!parsed) continue;
+		// Provisional /new has no Submission address — task-recap 404s.
+		if (!parsed || parsed.address.provisionalJob) continue;
 		const key = taskAddressKey(parsed.address);
 		if (seen.has(key)) continue;
 		seen.add(key);
@@ -311,6 +314,7 @@ export type BoardTimelineModelOptions = {
 	syncUrl: (focus: BoardTaskFocus | null) => void;
 	embedOpen?: BoardEmbedOpen;
 	justCompleted?: BoardJustCompleted;
+	rowAppeared?: BoardRowAppeared;
 };
 
 /**
@@ -322,6 +326,7 @@ export class BoardTimelineModel {
 	#syncUrl: (focus: BoardTaskFocus | null) => void;
 	#embed: BoardEmbedOpen;
 	#justCompleted: BoardJustCompleted;
+	#rowAppeared: BoardRowAppeared;
 
 	view = $state.raw<TimelineView | null>(null);
 	showAll = $state(false);
@@ -335,6 +340,7 @@ export class BoardTimelineModel {
 		this.#syncUrl = opts.syncUrl;
 		this.#embed = opts.embedOpen ?? boardEmbedOpen;
 		this.#justCompleted = opts.justCompleted ?? boardJustCompleted;
+		this.#rowAppeared = opts.rowAppeared ?? new BoardRowAppeared();
 	}
 
 	get chrome(): BoardChromePolicy {
@@ -446,6 +452,10 @@ export class BoardTimelineModel {
 
 	setView(view: TimelineView | null): void {
 		this.view = view;
+		// Null clears paint only — do not seed an empty seen set (failed load →
+		// next successful view would false-flash every nest row).
+		if (view == null) return;
+		this.#rowAppeared.noticeIds(timelineRowIds(view));
 	}
 
 	setShowAll(v: boolean): void {
@@ -453,8 +463,20 @@ export class BoardTimelineModel {
 	}
 
 	setScope(stream: string, instance: string): void {
+		if (this.stream !== stream || this.instance !== instance) {
+			this.#rowAppeared.reset();
+		}
 		this.stream = stream;
 		this.instance = instance;
+	}
+
+	/** SSE / reload: nest row newly present in the DTO (attention chrome). */
+	isRowJustAppeared(rowId: string): boolean {
+		return this.#rowAppeared.has(rowId);
+	}
+
+	clearRowAppeared(rowId: string): void {
+		this.#rowAppeared.clear(rowId);
 	}
 
 	select(addr: TaskAddress, seed: EmbedSeed = {}): void {
@@ -496,6 +518,20 @@ export class BoardTimelineModel {
 
 	toggleBody(addr: TaskAddress, seed?: EmbedSeed): boolean {
 		return this.#embed.toggle(addr, seed);
+	}
+
+	/**
+	 * Closing a branch collapses descendant leaf embeds so page act-now fade clears
+	 * (open bodies must not stay live under a collapsed step/row).
+	 */
+	closeLeavesUnder(subs: Iterable<TimelineSubstep>): void {
+		const addrs: TaskAddress[] = [];
+		for (const sub of subs) {
+			if (!sub.href) continue;
+			const parsed = parseTaskHref(sub.href, this.stream, this.instance);
+			if (parsed) addrs.push(parsed.address);
+		}
+		this.#embed.closeAll(addrs);
 	}
 
 	collapseAllBodies(): void {

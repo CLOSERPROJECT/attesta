@@ -4,6 +4,7 @@ import type { TaskAddress } from '../task-address.js';
 import type { TimelineSubstep, TimelineView } from '../timeline/types.js';
 import { BoardEmbedOpen } from './board-embed-open.svelte.js';
 import { BoardJustCompleted } from './board-just-completed.svelte.js';
+import { BoardRowAppeared } from './board-row-appeared.svelte.js';
 import {
 	BoardTimelineModel,
 	addressVisibleOnTimeline,
@@ -330,6 +331,36 @@ describe('BoardTimelineModel visibility', () => {
 		expect(model.isBodyOpen(addrDA())).toBe(false);
 	});
 
+	test('closeLeavesUnder closes only listed branch leaves and clears act-now gate', () => {
+		const syncUrl = vi.fn();
+		const embed = new BoardEmbedOpen();
+		const model = new BoardTimelineModel({ syncUrl, embedOpen: embed });
+		model.setScope(stream, instance);
+		const view = multiLotView();
+		view.steps[0]!.rows![1]!.substeps = [
+			lotSub('CO-1', { orgActionable: true, forMyRole: true, status: 'available' })
+		];
+		model.setView(view);
+		const addrCO = (): TaskAddress => ({
+			stream,
+			instance,
+			jobId: 'lot_processing',
+			jobInstanceId: 'CO-1',
+			taskId: 'weigh',
+			provisionalJob: false
+		});
+		model.setBodyOpen(addrDA(), true);
+		model.setBodyOpen(addrCO(), true);
+		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		model.closeLeavesUnder(view.steps[0]!.rows![0]!.substeps);
+		expect(model.isBodyOpen(addrDA())).toBe(false);
+		expect(model.isBodyOpen(addrCO())).toBe(true);
+		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		model.closeLeavesUnder(view.steps[0]!.rows![1]!.substeps);
+		expect(model.isBodyOpen(addrCO())).toBe(false);
+		expect(model.hasOpenActNowSubstepBody).toBe(false);
+	});
+
 	test('hasOpenSubstepBody tracks embed body map', () => {
 		const syncUrl = vi.fn();
 		const embed = new BoardEmbedOpen();
@@ -638,5 +669,83 @@ describe('done stream chrome policy', () => {
 		expect(model.chrome.roleBadges).toBe(true);
 		expect(model.chrome.dppRevealButtonVisible).toBe(true);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
+	});
+});
+
+describe('BoardTimelineModel row appeared (SSE nest rows)', () => {
+	test('first setView seeds; later new row id flashes; scope change re-seeds', () => {
+		const rowAppeared = new BoardRowAppeared();
+		const model = new BoardTimelineModel({ syncUrl: vi.fn(), rowAppeared });
+		model.setScope(stream, instance);
+		model.setView(multiLotView());
+
+		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
+		expect(model.isRowJustAppeared('lot_processing.CO-1')).toBe(false);
+
+		model.setView({
+			...multiLotView(),
+			steps: [
+				{
+					...multiLotView().steps[0]!,
+					rows: [
+						...(multiLotView().steps[0]!.rows ?? []),
+						{
+							id: 'lot_processing.NEW-1',
+							label: 'NEW-1',
+							expanded: true,
+							substeps: [lotSub('NEW-1', { orgActionable: true, forMyRole: true })]
+						}
+					]
+				}
+			]
+		});
+		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
+		expect(model.isRowJustAppeared('lot_processing.NEW-1')).toBe(true);
+
+		model.clearRowAppeared('lot_processing.NEW-1');
+		expect(model.isRowJustAppeared('lot_processing.NEW-1')).toBe(false);
+
+		model.setScope(stream, 'other-instance');
+		model.setView(multiLotView());
+		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
+		expect(model.isRowJustAppeared('lot_processing.CO-1')).toBe(false);
+	});
+
+	test('same-scope setScope does not reset appeared memory', () => {
+		const rowAppeared = new BoardRowAppeared();
+		const model = new BoardTimelineModel({ syncUrl: vi.fn(), rowAppeared });
+		model.setScope(stream, instance);
+		model.setView(multiLotView());
+		model.setView({
+			...multiLotView(),
+			steps: [
+				{
+					...multiLotView().steps[0]!,
+					rows: [
+						...(multiLotView().steps[0]!.rows ?? []),
+						{
+							id: 'lot_processing.NEW-2',
+							label: 'NEW-2',
+							expanded: false,
+							substeps: []
+						}
+					]
+				}
+			]
+		});
+		expect(model.isRowJustAppeared('lot_processing.NEW-2')).toBe(true);
+
+		model.setScope(stream, instance);
+		expect(model.isRowJustAppeared('lot_processing.NEW-2')).toBe(true);
+	});
+
+	test('setView(null) does not seed empty seen; next view still no-flash', () => {
+		const rowAppeared = new BoardRowAppeared();
+		const model = new BoardTimelineModel({ syncUrl: vi.fn(), rowAppeared });
+		model.setScope(stream, instance);
+		model.setView(null);
+		model.setView(multiLotView());
+		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
+		expect(model.isRowJustAppeared('lot_processing.CO-1')).toBe(false);
 	});
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Action } from 'svelte/action';
+	import * as m from '#lib/paraglide/messages.js';
 
 	import HttpLinkStrip from './form/http-link-strip.svelte';
 	import {
@@ -14,6 +15,8 @@
 		table: TaskRecapTable;
 		/** Just-completed Commit submissionId (Submission.timestamp) to highlight. */
 		highlightSubmissionId?: string;
+		/** Show headers + placeholder row while recap fetch is in flight. */
+		loading?: boolean;
 		'data-testid'?: string;
 	};
 
@@ -24,11 +27,12 @@
 	let {
 		table,
 		highlightSubmissionId,
+		loading = false,
 		'data-testid': testId = 'many-submissions-table'
 	}: Props = $props();
 
 	const showLinksColumn = $derived(
-		table.rows.some((row) => (row.links?.length ?? 0) > 0)
+		!loading && table.rows.some((row) => (row.links?.length ?? 0) > 0)
 	);
 	/** Fact cols + Timestamp + User + optional Links. */
 	const colCount = $derived(table.columns.length + 2 + (showLinksColumn ? 1 : 0));
@@ -108,7 +112,7 @@
 	}
 </script>
 
-{#if table.rows.length > 0}
+{#if loading || table.rows.length > 0}
 	<div class="many-recap-highlight-host" data-testid={testId}>
 		{#if showBar}
 			<div
@@ -150,52 +154,63 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each table.rows as row (row.key)}
-						{@const highlighted = recapRowMatchesSubmissionId(
-							row,
-							highlightSubmissionId
-						)}
-						{@const track = highlighted && phase !== 'off'}
-						{@const emphasize = highlighted && phase === 'on'}
-						<tr
-							class="border-b border-border last:border-0"
-							use:trackHighlightRow={track}
-							data-just-completed={emphasize ? '1' : undefined}
-							data-just-completed-fade={highlighted && phase === 'fade'
-								? '1'
-								: undefined}
-							data-testid={emphasize || (highlighted && phase === 'fade')
-								? 'many-recap-just-completed'
-								: undefined}
-						>
-							{#each table.columns as col, i (col.key)}
-								<td
-									class="{edgePad(i)} many-recap-cell whitespace-nowrap py-2 font-normal"
-								>
-									{formatFactValue(row.cells[col.key])}
-								</td>
-							{/each}
+					{#if loading}
+						<tr class="border-b border-border last:border-0" data-testid="many-recap-loading-row">
 							<td
-								class="{edgePad(table.columns.length)} many-recap-cell whitespace-nowrap py-2 font-normal"
+								class="{edgePad(0)} many-recap-cell whitespace-nowrap py-2 font-normal text-muted-foreground"
+								colspan={colCount}
 							>
-								{formatSubmissionTimestamp(row.timestamp)}
+								{m.loading_recap()}
 							</td>
-							<td
-								class="{edgePad(table.columns.length + 1)} many-recap-cell whitespace-nowrap py-2 font-normal"
-							>
-								{formatSubmissionUser(row)}
-							</td>
-							{#if showLinksColumn}
-								<td
-									class="{edgePad(table.columns.length + 2)} whitespace-nowrap py-2 font-normal"
-								>
-									{#if (row.links?.length ?? 0) > 0}
-										<HttpLinkStrip items={row.links ?? []} />
-									{/if}
-								</td>
-							{/if}
 						</tr>
-					{/each}
+					{:else}
+						{#each table.rows as row (row.key)}
+							{@const highlighted = recapRowMatchesSubmissionId(
+								row,
+								highlightSubmissionId
+							)}
+							{@const track = highlighted && phase !== 'off'}
+							{@const emphasize = highlighted && phase === 'on'}
+							<tr
+								class="border-b border-border last:border-0"
+								use:trackHighlightRow={track}
+								data-just-completed={emphasize ? '1' : undefined}
+								data-just-completed-fade={highlighted && phase === 'fade'
+									? '1'
+									: undefined}
+								data-testid={emphasize || (highlighted && phase === 'fade')
+									? 'many-recap-just-completed'
+									: undefined}
+							>
+								{#each table.columns as col, i (col.key)}
+									<td
+										class="{edgePad(i)} many-recap-cell whitespace-nowrap py-2 font-normal"
+									>
+										{formatFactValue(row.cells[col.key])}
+									</td>
+								{/each}
+								<td
+									class="{edgePad(table.columns.length)} many-recap-cell whitespace-nowrap py-2 font-normal"
+								>
+									{formatSubmissionTimestamp(row.timestamp)}
+								</td>
+								<td
+									class="{edgePad(table.columns.length + 1)} many-recap-cell whitespace-nowrap py-2 font-normal"
+								>
+									{formatSubmissionUser(row)}
+								</td>
+								{#if showLinksColumn}
+									<td
+										class="{edgePad(table.columns.length + 2)} whitespace-nowrap py-2 font-normal"
+									>
+										{#if (row.links?.length ?? 0) > 0}
+											<HttpLinkStrip items={row.links ?? []} />
+										{/if}
+									</td>
+								{/if}
+							</tr>
+						{/each}
+					{/if}
 				</tbody>
 			</table>
 		</div>

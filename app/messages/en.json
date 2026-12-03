@@ -60,7 +60,7 @@
 	"status_actionable": "For you",
 	"status_done": "Done",
 	"stream_status_available": "Active",
-	"stream_status_pending": "Pending",
+	"stream_status_pending": "Next",
 	"stream_status_locked": "Next",
 	"stream_status_idle": "Idle",
 	"stream_status_done": "Done",
