@@ -49,7 +49,8 @@
 	--foreground: #ebf5f4;
 	--card: #1d1f2b;
 	--card-foreground: #ebf5f4;
-	--popover: #1d1f2b;
+	/* Lifted above card/leaf elev so select menus don't sink into act-now nests. */
+	--popover: color-mix(in srgb, #fff 14%, #1d1f2b);
 	--popover-foreground: #ebf5f4;
 	--primary: #1cc195;
 	--primary-foreground: #121420;
@@ -58,7 +59,8 @@
 	--muted: color-mix(in srgb, #fff 4%, #1d1f2b);
 	/* Dim vs values/placeholders; keep well below body foreground. */
 	--muted-foreground: color-mix(in srgb, #c1cac8 32%, #1d1f2b);
-	--accent: color-mix(in srgb, #fff 4%, #1d1f2b);
+	/* Stronger than muted so option hover reads on the lifted popover. */
+	--accent: color-mix(in srgb, #fff 12%, var(--popover));
 	--accent-foreground: #ebf5f4;
 	--destructive: #ff6b5f;
 	--border: rgb(255 255 255 / 10%);

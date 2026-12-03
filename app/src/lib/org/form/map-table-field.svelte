@@ -272,10 +272,18 @@
 	}
 	.map-table th,
 	.map-table td {
-		border-bottom: 1px solid #e4e4e7;
+		border-bottom: 1px solid var(--border);
 		padding: 0.35rem 0.25rem;
 		text-align: left;
 		vertical-align: top;
+	}
+	.map-table th:first-child,
+	.map-table td:first-child {
+		padding-inline-start: 0;
+	}
+	.map-table th:last-child,
+	.map-table td:last-child {
+		padding-inline-end: 0;
 	}
 	.map-table td.map-table-id {
 		vertical-align: middle;
