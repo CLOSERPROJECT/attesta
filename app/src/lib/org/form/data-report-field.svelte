@@ -151,13 +151,11 @@
 <style>
 	.data-report {
 		margin: 0 0 1rem;
-		padding: 0.75rem 0.9rem;
-		border: 1px solid var(--border);
-		border-radius: 0;
-		background: color-mix(in srgb, var(--muted) 60%, transparent);
-		/* Shrink-wrap when narrow; never force nest cards past their border box. */
+		padding: 0;
+		border: none;
+		background: transparent;
 		box-sizing: border-box;
-		width: fit-content;
+		width: 100%;
 		max-width: 100%;
 		min-width: 0;
 		font-size: var(--text-sm, 0.875rem);
@@ -173,7 +171,7 @@
 
 	.data-report__empty {
 		margin: 0;
-		color: var(--muted-foreground);
+		color: color-mix(in srgb, var(--foreground) 72%, transparent);
 		font-weight: var(--font-weight-medium);
 	}
 
@@ -194,7 +192,7 @@
 
 	.data-report__secondary {
 		margin: 0 0 0.4rem;
-		color: var(--muted-foreground);
+		color: color-mix(in srgb, var(--foreground) 72%, transparent);
 		font-size: inherit;
 		font-weight: var(--font-weight-normal);
 	}
@@ -204,32 +202,45 @@
 		padding: 0;
 		list-style: none;
 		display: grid;
-		gap: 0.4rem;
+		gap: 1rem;
 	}
 
 	.data-report__row {
 		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: 1rem;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.25rem;
 		min-width: 0;
 		font-size: inherit;
 	}
 
 	.data-report__label {
 		min-width: 0;
-		color: var(--muted-foreground);
+		color: color-mix(in srgb, var(--foreground) 72%, transparent);
+		overflow-wrap: anywhere;
+	}
+
+	.data-report__value,
+	.data-report__row > .data-report__error {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		box-sizing: border-box;
+		min-width: 0;
+		min-height: 2.25rem;
+		width: 100%;
+		padding: 0.25rem 0.625rem;
+		background-color: transparent;
+		border-style: solid;
+		border-width: 0 0 0 2px;
+		border-color: var(--border);
+		border-radius: 0;
+		font-weight: var(--font-weight-semibold);
 		overflow-wrap: anywhere;
 	}
 
 	.data-report__value {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		min-width: 0;
-		font-weight: var(--font-weight-semibold);
 		color: var(--foreground);
-		overflow-wrap: anywhere;
 	}
 
 	.data-report__icon {
@@ -243,7 +254,7 @@
 	}
 
 	.data-report__row--info .data-report__value {
-		color: var(--muted-foreground);
+		color: color-mix(in srgb, var(--foreground) 72%, transparent);
 		font-weight: var(--font-weight-medium);
 	}
 
