@@ -57,7 +57,7 @@ type SeedOptions struct {
 //
 // Parallel-truck demo matrix (§9 / #315):
 //
-//	Truck A (SeedTruckID): intake checked; SeedLoadCOID finished+DPP; SeedLoadDAID open with some pallets weighed.
+//	Truck A (SeedTruckID): intake finished (fullyUnloaded); SeedLoadCOID finished+DPP; SeedLoadDAID open with some pallets weighed.
 //	Truck B (SeedTruckBID): intake with SeedTruckBLotID registered, weightCheck still open.
 const (
 	SeedTruckID     = "261102-1"

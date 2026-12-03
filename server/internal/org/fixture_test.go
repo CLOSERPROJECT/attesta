@@ -153,14 +153,29 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if rw, _ := weightCheck["readyWhen"].(string); !strings.Contains(rw, "lot") {
 		t.Fatalf("weightCheck.readyWhen = %#v, want ≥1 lot gate", weightCheck["readyWhen"])
 	}
-	if rw, _ := weightCheck["readyWhen"].(string); !strings.Contains(rw, `taskId = "truckArrive"`) {
-		t.Fatalf("weightCheck.readyWhen = %#v, want truckArrive Submission gate", weightCheck["readyWhen"])
+	if rw, _ := weightCheck["readyWhen"].(string); strings.Contains(rw, "submissions") {
+		t.Fatalf("weightCheck.readyWhen = %#v, want truck entity Domain (no submissions)", weightCheck["readyWhen"])
 	}
-	if rw, _ := register["readyWhen"].(string); !strings.Contains(rw, "weightCheck") {
-		t.Fatalf("register.readyWhen = %#v, want weightCheck Submission gate", register["readyWhen"])
+	if rw, _ := register["readyWhen"].(string); strings.Contains(rw, "submissions") || !strings.Contains(rw, "fullyUnloaded") {
+		t.Fatalf("register.readyWhen = %#v, want truck fullyUnloaded Domain gate", register["readyWhen"])
 	}
-	if rw, _ := register["readyWhen"].(string); !strings.Contains(rw, `taskId = "truckArrive"`) {
-		t.Fatalf("register.readyWhen = %#v, want truckArrive Submission gate", register["readyWhen"])
+	if got := doneWhenFromTask(taskPayload(register)); got != `$lookup($domain.truck, $instance.id).fullyUnloaded = true` {
+		t.Fatalf("register.doneWhen = %#v, want truck fullyUnloaded", got)
+	}
+	hasFullyUnloaded := false
+	for _, f := range fields {
+		if s, _ := f.(string); s == "fullyUnloaded" {
+			hasFullyUnloaded = true
+			break
+		}
+	}
+	if !hasFullyUnloaded {
+		t.Fatalf("truck.fields = %#v, want fullyUnloaded", fields)
+	}
+	wcOnSubmit, _ := weightCheck["onSubmit"].(map[string]any)
+	wcTransform, _ := wcOnSubmit["transform"].([]any)
+	if len(wcTransform) == 0 {
+		t.Fatal("weightCheck onSubmit.transform must patch truck fullyUnloaded")
 	}
 	for _, id := range wantIntakeTasks {
 		task, _ := TaskByID(intake.Tasks, id)
@@ -232,11 +247,28 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if _, has := lock["onCommit"]; has {
 		t.Fatalf("lot_processing/lock must omit onCommit (default advance), got %#v", lock["onCommit"])
 	}
+	weighDW, ok := TaskByID(lp.Tasks, "weigh")
+	if !ok {
+		t.Fatal("weigh missing")
+	}
+	markDW, _ := TaskByID(lp.Tasks, "markProgress")
+	containerDW, _ := TaskByID(lp.Tasks, "containerReg")
 	for _, id := range []string{"weigh", "markProgress", "containerReg"} {
 		task, _ := TaskByID(lp.Tasks, id)
 		if !taskSubmitMany(task) {
 			t.Fatalf("lot_processing.%s submit = %#v, want many", id, task["submit"])
 		}
+	}
+	weighSet, ok := doneWhenFromTask(taskPayload(weighDW)).(map[string]any)
+	if !ok || weighSet["entity"] != "pallet" || weighSet["where"] != "lotId = $instance.id" || weighSet["each"] != "$exists(weight)" {
+		t.Fatalf("weigh.doneWhen = %#v, want pallet set-form weight", doneWhenFromTask(taskPayload(weighDW)))
+	}
+	markSet, ok := doneWhenFromTask(taskPayload(markDW)).(map[string]any)
+	if !ok || markSet["entity"] != "pallet" || markSet["where"] != "lotId = $instance.id" || markSet["each"] != `progress = "done"` {
+		t.Fatalf("markProgress.doneWhen = %#v, want pallet set-form progress", doneWhenFromTask(taskPayload(markDW)))
+	}
+	if got := doneWhenFromTask(taskPayload(containerDW)); got != `$lookup($domain.lot, $instance.id).status = "fullyProcessed"` {
+		t.Fatalf("containerReg.doneWhen = %#v, want lot fullyProcessed", got)
 	}
 	closeLotTask, _ := TaskByID(lp.Tasks, "closeLot")
 	if taskSubmitMany(closeLotTask) {

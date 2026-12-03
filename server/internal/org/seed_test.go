@@ -632,9 +632,14 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if truckA.Tasks["weightCheck"] != TaskStatusDone {
 		t.Fatalf("truck A weightCheck = %q, want done", truckA.Tasks["weightCheck"])
 	}
-	// Item 04 owns real Feragame doneWhen; placeholder "false" keeps many not done ⇒ not finished.
-	if truckA.Finished {
-		t.Fatalf("truck A intake = %#v, want not finished while register doneWhen is placeholder false", truckA)
+	if truckA.Tasks["register"] != TaskStatusDone {
+		t.Fatalf("truck A register = %q, want done (fullyUnloaded)", truckA.Tasks["register"])
+	}
+	if !truckA.Finished {
+		t.Fatalf("truck A intake = %#v, want Finished after weightCheck seals register", truckA)
+	}
+	if got.Kind("truck")[SeedTruckID]["fullyUnloaded"] != true {
+		t.Fatalf("truck A fullyUnloaded = %#v, want true", got.Kind("truck")[SeedTruckID])
 	}
 	truckB, ok := worklistInstance(intake, SeedTruckBID)
 	if !ok || truckB.Tasks["truckArrive"] != TaskStatusDone {
@@ -655,9 +660,11 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if !ok || finished.Tasks["lock"] != TaskStatusDone {
 		t.Fatalf("closed lot %s = %#v, want lock done", SeedLoadCOID, finished)
 	}
-	// Placeholder many doneWhen:"false" (item 04) ⇒ not Finished yet.
-	if finished.Finished {
-		t.Fatalf("closed lot %s = %#v, want not Finished until many doneWhen is real", SeedLoadCOID, finished)
+	if finished.Tasks["weigh"] != TaskStatusDone || finished.Tasks["markProgress"] != TaskStatusDone || finished.Tasks["containerReg"] != TaskStatusDone {
+		t.Fatalf("closed lot many tasks = %#v, want weigh/markProgress/containerReg done", finished.Tasks)
+	}
+	if !finished.Finished {
+		t.Fatalf("closed lot %s = %#v, want Finished when many doneWhen hold", SeedLoadCOID, finished)
 	}
 	openLot, ok := worklistInstance(lotProc, SeedLoadDAID)
 	if !ok || openLot.Tasks["startLot"] != TaskStatusDone {
@@ -720,8 +727,8 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	for _, row := range each.Rows {
 		switch row.ID {
 		case SeedLoadCOID:
-			if row.Finished {
-				t.Fatalf("closed lot row %#v must not be Finished while many doneWhen is placeholder false", row)
+			if !row.Finished {
+				t.Fatalf("closed lot row %#v must be Finished", row)
 			}
 			closedRow = true
 		case SeedLoadDAID:
