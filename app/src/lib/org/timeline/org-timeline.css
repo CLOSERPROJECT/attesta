@@ -107,7 +107,9 @@
 }
 
 /*
- * Board elevation: elev-0 = page; ladder is steps → rows → substeps.
+ * Board elevation: elev-0 = page; ladder is branch step → branch row → Task leaf (elev-3).
+ * Leaf elev → chrome: Task leaf hosts set --org-leaf-elev then derive --input /
+ * --placeholder / --org-soft-fg so retuning elev retunes form chrome without hunting mixes.
  * Light: primary mixed into white. Dark: Attesta gray lifts from --background/--card.
  * Mobile: block pad only. ≥640px: stream container pads on all sides.
  */
@@ -115,7 +117,7 @@
 	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page — light Attesta green */
 	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
 	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff); /* rows/instances */
-	--org-elev-3: #ffffff; /* substeps + tabs */
+	--org-elev-3: #ffffff; /* Task leaves + tabs */
 	--org-pad-l: calc(var(--spacing) * 3);
 	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
 	--org-embed-pad-x: calc(var(--spacing) * 3);
@@ -403,6 +405,10 @@
 	border-color: var(--org-elev-2);
 }
 
+/*
+ * Leaf elev → chrome contract: change --org-elev-3 / --org-elev-act-now to retune
+ * --input, --placeholder, --org-soft-fg. Act-now only swaps --org-leaf-elev.
+ */
 .org-timeline-page .substep,
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
@@ -411,11 +417,21 @@
 .org-timeline-page .substep-idle,
 .org-timeline-page .substep-locked,
 .org-timeline-page .substep-skipped,
-.org-timeline-page .substep-terminated {
+.org-timeline-page .substep-terminated,
+.org-timeline-page [data-nest='substep'] {
+	--org-leaf-elev: var(--org-elev-3);
+	--input: color-mix(in srgb, var(--primary) 4%, var(--org-leaf-elev));
+	--placeholder: color-mix(in srgb, var(--foreground) 18%, var(--input));
+	--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
 	background: var(--org-elev-3);
 	border-width: 1px 1px 1px 6px;
 	border-color: var(--org-elev-3);
 	border-radius: var(--radius) 0 0 var(--radius);
+}
+
+:is(.dark *) .org-timeline-page [data-nest='substep'] {
+	--input: color-mix(in srgb, #fff 8%, var(--org-leaf-elev));
+	--placeholder: color-mix(in srgb, var(--foreground) 28%, var(--input));
 }
 
 :is(.dark *) .org-timeline-page [data-nest='substep']:is(
@@ -423,12 +439,9 @@
 		[data-status='active'],
 		[data-status='pending']
 	) {
+	--org-leaf-elev: var(--org-elev-act-now);
 	background: var(--org-elev-act-now);
 	border-color: var(--org-elev-act-now);
-	/* Global --input (12% white) reads as a harsh inset on the lifted card — keep fields in-family. */
-	--input: color-mix(in srgb, #fff 8%, var(--org-elev-act-now));
-	/* Lifted card needs a stronger mix than page dark (9%) or hints vanish (e.g. lot net weight). */
-	--placeholder: color-mix(in srgb, var(--foreground) 28%, var(--input));
 }
 
 :is(.dark *)

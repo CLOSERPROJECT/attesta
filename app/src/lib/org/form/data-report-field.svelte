@@ -171,7 +171,7 @@
 
 	.data-report__empty {
 		margin: 0;
-		color: color-mix(in srgb, var(--foreground) 72%, transparent);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
 	}
 
@@ -192,7 +192,7 @@
 
 	.data-report__secondary {
 		margin: 0 0 0.4rem;
-		color: color-mix(in srgb, var(--foreground) 72%, transparent);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-size: inherit;
 		font-weight: var(--font-weight-normal);
 	}
@@ -216,7 +216,7 @@
 
 	.data-report__label {
 		min-width: 0;
-		color: color-mix(in srgb, var(--foreground) 72%, transparent);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		overflow-wrap: anywhere;
 	}
 
@@ -254,7 +254,7 @@
 	}
 
 	.data-report__row--info .data-report__value {
-		color: color-mix(in srgb, var(--foreground) 72%, transparent);
+		color: var(--org-soft-fg, color-mix(in srgb, var(--foreground) 72%, transparent));
 		font-weight: var(--font-weight-medium);
 	}
 
