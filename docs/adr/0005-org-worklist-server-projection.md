@@ -6,7 +6,7 @@ Operator chrome needs startsWhen and readyWhen. Copying those rules into the SPA
 
 **Amended by [ADR-0006](0006-org-operator-worklist-home.md):** home Load is lazy for Task form bundles; post-Commit navigation is server-directed.
 
-**Amended by [ADR-0008](0008-org-task-submit-cardinality.md):** `submit: many` stays readyWhen-gated and does not become `done` from a single Commit.
+**Amended by [ADR-0008](0008-org-task-submit-cardinality.md):** `submit: many` stays readyWhen-gated; a single Commit does not finish it—Worklist/stream **done** follows authored **doneWhen**.
 
 **Amended by [ADR-0014](0014-org-config-as-stream.md):** Load key and Worklist scope as above.
 
