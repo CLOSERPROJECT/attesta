@@ -626,11 +626,15 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatal("missing intake worklist")
 	}
 	truckA, ok := worklistInstance(intake, SeedTruckID)
-	if !ok || truckA.Tasks["truckArrive"] != TaskStatusDone || !truckA.Finished {
-		t.Fatalf("truck A intake = %#v, want finished after weightCheck", truckA)
+	if !ok || truckA.Tasks["truckArrive"] != TaskStatusDone {
+		t.Fatalf("truck A intake = %#v, want truckArrive done", truckA)
 	}
 	if truckA.Tasks["weightCheck"] != TaskStatusDone {
 		t.Fatalf("truck A weightCheck = %q, want done", truckA.Tasks["weightCheck"])
+	}
+	// Item 04 owns real Feragame doneWhen; placeholder "false" keeps many not done ⇒ not finished.
+	if truckA.Finished {
+		t.Fatalf("truck A intake = %#v, want not finished while register doneWhen is placeholder false", truckA)
 	}
 	truckB, ok := worklistInstance(intake, SeedTruckBID)
 	if !ok || truckB.Tasks["truckArrive"] != TaskStatusDone {
@@ -648,8 +652,12 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatal("missing lot_processing worklist")
 	}
 	finished, ok := worklistInstance(lotProc, SeedLoadCOID)
-	if !ok || !finished.Finished || finished.Tasks["lock"] != TaskStatusDone {
-		t.Fatalf("finished lot %s = %#v, want lock done", SeedLoadCOID, finished)
+	if !ok || finished.Tasks["lock"] != TaskStatusDone {
+		t.Fatalf("closed lot %s = %#v, want lock done", SeedLoadCOID, finished)
+	}
+	// Placeholder many doneWhen:"false" (item 04) ⇒ not Finished yet.
+	if finished.Finished {
+		t.Fatalf("closed lot %s = %#v, want not Finished until many doneWhen is real", SeedLoadCOID, finished)
 	}
 	openLot, ok := worklistInstance(lotProc, SeedLoadDAID)
 	if !ok || openLot.Tasks["startLot"] != TaskStatusDone {
@@ -708,14 +716,14 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if each == nil || len(each.Rows) != 2 {
 		t.Fatalf("truck A Lavorazione rows = %#v, want 2 (finished + open)", tl.Steps)
 	}
-	var finishedRow, openRow bool
+	var closedRow, openRow bool
 	for _, row := range each.Rows {
 		switch row.ID {
 		case SeedLoadCOID:
-			if !row.Finished {
-				t.Fatalf("finished lot row %#v, want Finished", row)
+			if row.Finished {
+				t.Fatalf("closed lot row %#v must not be Finished while many doneWhen is placeholder false", row)
 			}
-			finishedRow = true
+			closedRow = true
 		case SeedLoadDAID:
 			if row.Finished {
 				t.Fatalf("open lot row %#v must not be Finished", row)
@@ -723,8 +731,8 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 			openRow = true
 		}
 	}
-	if !finishedRow || !openRow {
-		t.Fatalf("truck A rows = %#v, want %s finished and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
+	if !closedRow || !openRow {
+		t.Fatalf("truck A rows = %#v, want %s closed and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
 	}
 
 	// Truck B Apri lotto stays open while DA is open on truck A (per-truck line-busy).

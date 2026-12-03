@@ -187,6 +187,55 @@ func TestSubmitOnceBecomesDoneAndSecondCommitDenied(t *testing.T) {
 	}
 }
 
+func TestSubmitManyDoneWhenTrueCommitDenied(t *testing.T) {
+	cfg := submitCardinalityConfig()
+	job := cfg.Jobs.Values["session"].(Job)
+	for i := range job.Tasks {
+		if job.Tasks[i].ID() == "repeat" {
+			job.Tasks[i]["doneWhen"] = "true"
+		}
+	}
+	cfg.Jobs.Values["session"] = job
+
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	if err := configs.Put(t.Context(), Scope{Org: "cardorg", Stream: "card"}, "v1", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := configs.SetActiveVersion(t.Context(), Scope{Org: "cardorg", Stream: "card"}, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	c := &TaskCommitter{
+		Domains:    domains,
+		Configs:    configs,
+		Authorizer: readyWhenGateAuthorizer{},
+		Now:        func() time.Time { return time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC) },
+	}
+	op := OperatorIdentity{UserID: "ada", Org: "cardorg", Roles: []string{"operator"}}
+
+	start, err := c.Commit(t.Context(), Scope{Org: "cardorg", Stream: "card"}, op, CommitRequest{
+		TaskPath: "session/start",
+		Value:    map[string]any{},
+		Mint:     startingNewMint(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := start.Worklist.Jobs[0].Instances[0].Tasks["repeat"]; got != TaskStatusDone {
+		t.Fatalf("many doneWhen true status = %q, want done", got)
+	}
+
+	_, err = c.Commit(t.Context(), Scope{Org: "cardorg", Stream: "card"}, op, CommitRequest{
+		TaskPath:      "session/repeat",
+		JobInstanceID: start.JobInstanceID,
+		Value:         map[string]any{},
+	})
+	var ce *CommitError
+	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+		t.Fatalf("Commit on many with doneWhen true must deny: %v", err)
+	}
+}
+
 func TestProjectWorklistSubmissionCounts(t *testing.T) {
 	cfg := submitCardinalityConfig()
 	op := OperatorIdentity{UserID: "ada", Org: "cardorg", Roles: []string{"operator"}}

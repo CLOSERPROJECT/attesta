@@ -636,7 +636,7 @@ func TestWorklistAndPathAvailabilityEdges(t *testing.T) {
 	if EvaluatePathAvailability(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "t"}, "T").Done {
 		t.Fatal("bad job")
 	}
-	cfg.Jobs.Values["j"] = Job{Tasks: []TaskConfig{{"id": "once"}, {"id": "many", "submit": "many"}}}
+	cfg.Jobs.Values["j"] = Job{Tasks: []TaskConfig{{"id": "once"}, {"id": "many", "submit": "many", "doneWhen": "false"}}}
 	if EvaluatePathAvailability(cfg, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "missing"}, "T").Done {
 		t.Fatal("missing task")
 	}
@@ -646,7 +646,7 @@ func TestWorklistAndPathAvailabilityEdges(t *testing.T) {
 		t.Fatal("once done")
 	}
 	if EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: "j", TaskID: "many"}, "T").Done {
-		t.Fatal("many never done")
+		t.Fatal("many doneWhen false → not done")
 	}
 	if sequenceOkForPath(OrgConfig{}, EmptyDomain(), TaskPathRef{JobID: "j", TaskID: "once"}, "T") {
 		t.Fatal("sequence missing job")
