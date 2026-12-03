@@ -1,10 +1,10 @@
 # Spec: `doneWhen` for `submit: many` + Domain-only gates
 
-**Status:** locked for later implementation (2026-12-03). Not implemented on `fix/app-timeline-act-now-chrome` (board chrome only).  
-**Amends (when implemented):** [ADR-0008](../adr/0008-org-task-submit-cardinality.md), [docs/org/GLOSSARY.md](GLOSSARY.md) (`idle`, **finished**, new **doneWhen**), [org-config-authoring.md](../agents/org-config-authoring.md), Feragame fixture.  
+**Status:** implemented on `feat/org-done-when` (2026-12-03).  
+**Amends:** [ADR-0008](../adr/0008-org-task-submit-cardinality.md), [docs/org/GLOSSARY.md](GLOSSARY.md) (`idle`, **finished**, **doneWhen**), [org-config-authoring.md](../agents/org-config-authoring.md), Feragame fixture.  
 **Prior scratch (non-authoritative):** `.scratch/board-chrome-followups/sealed-many-done-when/DESIGN.md`, `submit-many-inactive-status/RESEARCH.md`.
 
-This document is the product/platform contract. Plant field names and Feragame YAML sketches are illustrative until fixture work lands.
+This document is the product/platform contract. §3 Feragame mapping matches the landed fixture on this branch; plant field names elsewhere remain authored Config choices where noted.
 
 ---
 
@@ -82,7 +82,7 @@ Validate: every many `doneWhen` is either shape A or shape B (exact schema TBD a
 
 ## 3. Feragame mapping (intent)
 
-Illustrative. Exact YAML lands with the fixture PR.
+As in `server/internal/org/fixtures/feragame-config.yaml` (this branch).
 
 | Task | Cardinality | `readyWhen` intent | `doneWhen` intent |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ Illustrative. Exact YAML lands with the fixture PR.
 | `intake.weightCheck` (Controllo camion vs lotti) | once | Unchanged eligibility, but prefer Domain over Submission for “truck arrived” | n/a (once) — **must write** the unloaded / closed flag on Commit |
 | `lot_processing.weigh` (Pesa bancale) | many | Lot open ∧ ≥1 unweighted pallet (as today) | Set completion: all pallets on lot have `weight` (shape B) |
 | `lot_processing.markProgress` | many | Lot open ∧ ≥1 weighted pallet not `progress=done` (as today) | Set completion: all pallets on lot have `progress = "done"` (shape B) |
-| `lot_processing.containerReg` | many | Lot open (as today) | **TBD** (not pallet-set completion) — must still author some `doneWhen` because many is mandatory |
+| `lot_processing.containerReg` | many | Lot open (as today) | Boolean Domain: lot `status = "fullyProcessed"` (shape A; not pallet-set completion) |
 
 Set completion **may flip false** if Domain later gains an incomplete entity while the chapter is still open (e.g. new unweighted pallet) → leaf leaves **done** and can become actionable again. That is intended.
 
