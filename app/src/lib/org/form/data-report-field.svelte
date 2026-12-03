@@ -163,7 +163,9 @@
 	}
 
 	.data-report__title {
-		margin: 0 0 0.55rem;
+		margin: 0 0 1rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--border);
 		font-size: inherit;
 		font-weight: var(--font-weight-medium);
 		color: var(--foreground);
@@ -202,14 +204,14 @@
 		padding: 0;
 		list-style: none;
 		display: grid;
-		gap: 1rem;
+		gap: 0.4rem;
 	}
 
 	.data-report__row {
 		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 0.25rem;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
 		min-width: 0;
 		font-size: inherit;
 	}
@@ -222,19 +224,10 @@
 
 	.data-report__value,
 	.data-report__row > .data-report__error {
-		display: flex;
+		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
-		box-sizing: border-box;
 		min-width: 0;
-		min-height: 2.25rem;
-		width: 100%;
-		padding: 0.25rem 0.625rem;
-		background-color: transparent;
-		border-style: solid;
-		border-width: 0 0 0 2px;
-		border-color: var(--border);
-		border-radius: 0;
 		font-weight: var(--font-weight-semibold);
 		overflow-wrap: anywhere;
 	}
