@@ -626,11 +626,20 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatal("missing intake worklist")
 	}
 	truckA, ok := worklistInstance(intake, SeedTruckID)
-	if !ok || truckA.Tasks["truckArrive"] != TaskStatusDone || !truckA.Finished {
-		t.Fatalf("truck A intake = %#v, want finished after weightCheck", truckA)
+	if !ok || truckA.Tasks["truckArrive"] != TaskStatusDone {
+		t.Fatalf("truck A intake = %#v, want truckArrive done", truckA)
 	}
 	if truckA.Tasks["weightCheck"] != TaskStatusDone {
 		t.Fatalf("truck A weightCheck = %q, want done", truckA.Tasks["weightCheck"])
+	}
+	if truckA.Tasks["register"] != TaskStatusDone {
+		t.Fatalf("truck A register = %q, want done (fullyUnloaded)", truckA.Tasks["register"])
+	}
+	if !truckA.Finished {
+		t.Fatalf("truck A intake = %#v, want Finished after weightCheck seals register", truckA)
+	}
+	if got.Kind("truck")[SeedTruckID]["fullyUnloaded"] != true {
+		t.Fatalf("truck A fullyUnloaded = %#v, want true", got.Kind("truck")[SeedTruckID])
 	}
 	truckB, ok := worklistInstance(intake, SeedTruckBID)
 	if !ok || truckB.Tasks["truckArrive"] != TaskStatusDone {
@@ -648,8 +657,14 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatal("missing lot_processing worklist")
 	}
 	finished, ok := worklistInstance(lotProc, SeedLoadCOID)
-	if !ok || !finished.Finished || finished.Tasks["lock"] != TaskStatusDone {
-		t.Fatalf("finished lot %s = %#v, want lock done", SeedLoadCOID, finished)
+	if !ok || finished.Tasks["lock"] != TaskStatusDone {
+		t.Fatalf("closed lot %s = %#v, want lock done", SeedLoadCOID, finished)
+	}
+	if finished.Tasks["weigh"] != TaskStatusDone || finished.Tasks["markProgress"] != TaskStatusDone || finished.Tasks["containerReg"] != TaskStatusDone {
+		t.Fatalf("closed lot many tasks = %#v, want weigh/markProgress/containerReg done", finished.Tasks)
+	}
+	if !finished.Finished {
+		t.Fatalf("closed lot %s = %#v, want Finished when many doneWhen hold", SeedLoadCOID, finished)
 	}
 	openLot, ok := worklistInstance(lotProc, SeedLoadDAID)
 	if !ok || openLot.Tasks["startLot"] != TaskStatusDone {
@@ -708,14 +723,14 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if each == nil || len(each.Rows) != 2 {
 		t.Fatalf("truck A Lavorazione rows = %#v, want 2 (finished + open)", tl.Steps)
 	}
-	var finishedRow, openRow bool
+	var closedRow, openRow bool
 	for _, row := range each.Rows {
 		switch row.ID {
 		case SeedLoadCOID:
 			if !row.Finished {
-				t.Fatalf("finished lot row %#v, want Finished", row)
+				t.Fatalf("closed lot row %#v must be Finished", row)
 			}
-			finishedRow = true
+			closedRow = true
 		case SeedLoadDAID:
 			if row.Finished {
 				t.Fatalf("open lot row %#v must not be Finished", row)
@@ -723,8 +738,8 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 			openRow = true
 		}
 	}
-	if !finishedRow || !openRow {
-		t.Fatalf("truck A rows = %#v, want %s finished and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
+	if !closedRow || !openRow {
+		t.Fatalf("truck A rows = %#v, want %s closed and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
 	}
 
 	// Truck B Apri lotto stays open while DA is open on truck A (per-truck line-busy).

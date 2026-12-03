@@ -18,6 +18,7 @@ func TestMapWorklistStatusToStreamState(t *testing.T) {
 		{"unavailable many no subs", TaskStatusUnavailable, true, 0, StreamSubstepLocked},
 		{"unavailable many with subs", TaskStatusUnavailable, true, 2, StreamSubstepIdle},
 		{"done", TaskStatusDone, false, 0, StreamSubstepDone},
+		{"done many", TaskStatusDone, true, 0, StreamSubstepDone},
 	}
 	for _, tc := range cases {
 		if got := MapWorklistStatusToStreamState(tc.in, tc.many, tc.count); got != tc.want {
@@ -133,7 +134,7 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 	if len(a.Steps) != 2 {
 		t.Fatalf("steps = %#v", a.Steps)
 	}
-	if a.Steps[0].JobID != "intake" || a.Steps[0].Done != 1 || a.Steps[0].Total != 1 {
+	if a.Steps[0].JobID != "intake" || a.Steps[0].Done != 0 || a.Steps[0].Total != 1 {
 		t.Fatalf("intake progress = %#v", a.Steps[0])
 	}
 	if a.Steps[1].JobID != "lot_processing" || a.Steps[1].Done != 0 || a.Steps[1].Total != 2 {
@@ -155,6 +156,25 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg := streamProjectionCfg()
+	intake := cfg.Jobs.Values["intake"].(Job)
+	intake.Tasks = []TaskConfig{
+		{"id": "arrive", "roles": []any{"ops"}, "submit": "once"},
+		{"id": "register", "roles": []any{"ops"}, "submit": "many", "doneWhen": "true"},
+		{"id": "check", "roles": []any{"ops"}, "submit": "once"},
+	}
+	cfg.Jobs.Values["intake"] = intake
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.Tasks = []TaskConfig{
+		{
+			"id": "start", "roles": []any{"ops"},
+			"readyWhen":     `$count($domain.lot.*[truckId = $stream.id and $not(status = "open")]) >= 1`,
+			"blockedReason": `'no eligible lots on ' & $stream.id`,
+		},
+		{"id": "weigh", "roles": []any{"ops"}, "submit": "many", "doneWhen": "true"},
+		{"id": "close", "roles": []any{"ops"}, "submit": "once"},
+	}
+	cfg.Jobs.Values["lot_processing"] = lp
+
 	domain := EmptyDomain()
 	domain.Entities = map[string]EntityMap{
 		"lot": {"L1": {"truckId": "T1", "status": "fullyProcessed"}},
@@ -372,6 +392,21 @@ func TestProjectStreamTimelineMapsEveryWorklistStatusIncludingBlockedReason(t *t
 func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg := streamProjectionCfg()
+	intake := cfg.Jobs.Values["intake"].(Job)
+	intake.Tasks = []TaskConfig{
+		{"id": "arrive", "roles": []any{"ops"}, "submit": "once"},
+		{"id": "register", "roles": []any{"ops"}, "submit": "many", "doneWhen": "true"},
+		{"id": "check", "roles": []any{"ops"}, "submit": "once"},
+	}
+	cfg.Jobs.Values["intake"] = intake
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.Tasks = []TaskConfig{
+		{"id": "start", "roles": []any{"ops"}},
+		{"id": "weigh", "roles": []any{"ops"}, "submit": "many", "doneWhen": "true"},
+		{"id": "close", "roles": []any{"ops"}},
+	}
+	cfg.Jobs.Values["lot_processing"] = lp
+
 	domain := EmptyDomain()
 	domain.Entities = map[string]EntityMap{
 		"lot": {"L1": {"truckId": "T1", "status": "fullyProcessed"}},
@@ -388,6 +423,13 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	}
 
 	tl := ProjectStreamTimeline(cfg, domain, op, mustTimelineInstance(t, "T1"))
+	intakeByID := map[string]StreamTimelineTask{}
+	for _, task := range tl.Steps[0].Tasks {
+		intakeByID[task.ID] = task
+	}
+	if intakeByID["register"].State != StreamSubstepDone {
+		t.Fatalf("register many doneWhen = %q, want done", intakeByID["register"].State)
+	}
 	row := tl.Steps[1].Rows[0]
 	if row.ID != "L1" || !row.Finished {
 		t.Fatalf("row = %#v", row)
@@ -395,7 +437,7 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	if row.Label != "Lotto L1" {
 		t.Fatalf("label = %q", row.Label)
 	}
-	if row.Tasks[0].State != StreamSubstepDone || row.Tasks[2].State != StreamSubstepDone {
+	if row.Tasks[0].State != StreamSubstepDone || row.Tasks[1].State != StreamSubstepDone || row.Tasks[2].State != StreamSubstepDone {
 		t.Fatalf("tasks = %#v", row.Tasks)
 	}
 }

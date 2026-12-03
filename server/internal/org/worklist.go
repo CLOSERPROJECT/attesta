@@ -3,9 +3,9 @@ package org
 import "strings"
 
 // TaskStatus is the Worklist chrome vocabulary for one Task on a Job instance.
-// Path Done (submit: once Submission) yields done; otherwise available then
-// readyWhen (false ⇒ unavailable) and role eligibility (available vs actionable).
-// submit: many never done from one Commit.
+// Path Done (once Submission, or many doneWhen true) yields done; otherwise
+// available then readyWhen (false ⇒ unavailable) and role eligibility
+// (available vs actionable). Done is evaluated before readyWhen.
 type TaskStatus string
 
 const (
@@ -46,7 +46,7 @@ type WorklistJob struct {
 // Leaf statuses are unavailable | available | actionable | done.
 // SubmissionCounts is Domain Submission N per flat leaf taskId;
 // omitted when empty. Overview uses this for many-submit chrome without recap.
-// Finished is platform law: every submit: once Task is done (many ignored).
+// Finished is platform law: every once Task is done and every many doneWhen is true.
 // BlockedReasons carries blockedReason text for unavailable leaves only.
 type WorklistInstance struct {
 	ID               string                `json:"id"`
@@ -60,7 +60,7 @@ type WorklistInstance struct {
 // ProjectWorklist evaluates startsWhen into canStart + Task statuses for one Org
 // stream instance, keeping only member Job instances (§3 / §4). canStart first-Task
 // readyWhen and leaf readyWhen/blockedReason bind $stream. submit: once (default)
-// is done after Submission; submit: many never becomes done from one Commit (ADR-0008).
+// is done after Submission; submit: many is done when doneWhen is true.
 // Not-done leaves fold readyWhen (false ⇒ unavailable), else split by role
 // eligibility into available vs actionable (ADR-0005).
 func ProjectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
@@ -219,18 +219,14 @@ func foldReadyWhen(domain Domain, path TaskStatus, task TaskConfig, jobInstanceI
 	return path
 }
 
-// worklistInstanceIsFinished matches SPA worklist-overview: every submit: once
-// Task is done; submit: many is ignored; no Tasks ⇒ not finished.
+// worklistInstanceIsFinished: every once Task done and every many doneWhen true
+// (projected as TaskStatusDone). No Tasks ⇒ not finished.
 func worklistInstanceIsFinished(job Job, inst WorklistInstance) bool {
 	ordered := OrderedTaskIDs(job.Tasks)
 	if len(ordered) == 0 {
 		return false
 	}
 	for _, tid := range ordered {
-		tc, ok := TaskByID(job.Tasks, tid)
-		if ok && taskSubmitMany(tc) {
-			continue
-		}
 		if inst.Tasks[tid] != TaskStatusDone {
 			return false
 		}
@@ -343,8 +339,8 @@ func worklistInstance(job WorklistJob, id string) (WorklistInstance, bool) {
 }
 
 // worklistInstanceHasRemainingWork is true when any submit: once Task on the
-// instance is not done. submit: many leaves are ignored — they never become
-// done and must not block Completed / home navigation (ADR-0008).
+// instance is not done. submit: many leaves are ignored for this navigation
+// chrome (Completed / home); Finished still waits on many doneWhen.
 func worklistInstanceHasRemainingWork(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string) bool {
 	job, ok := worklistJobByID(wl, jobID)
 	if !ok {

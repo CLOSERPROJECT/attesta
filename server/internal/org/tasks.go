@@ -63,6 +63,9 @@ func validateTaskConfigsAt(tasks []TaskConfig, path string) error {
 		if err := validateTaskSubmit(t, prefix); err != nil {
 			return err
 		}
+		if err := validateTaskDoneWhen(t, prefix); err != nil {
+			return err
+		}
 		if err := validateTaskBlockedReason(t, prefix); err != nil {
 			return err
 		}

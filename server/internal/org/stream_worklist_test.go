@@ -9,7 +9,7 @@ func streamWorklistCfg() OrgConfig {
 	intake := cfg.Jobs.Values["intake"].(Job)
 	intake.Tasks = []TaskConfig{
 		{"id": "arrive", "roles": []any{"ops"}, "submit": "once"},
-		{"id": "register", "roles": []any{"ops"}, "submit": "many"},
+		{"id": "register", "roles": []any{"ops"}, "submit": "many", "doneWhen": "false"},
 		{"id": "check", "roles": []any{"ops"}, "submit": "once"},
 	}
 	cfg.Jobs.Values["intake"] = intake
@@ -21,7 +21,7 @@ func streamWorklistCfg() OrgConfig {
 			"readyWhen":     `$count($domain.lot.*[truckId = $stream.id and $not(status = "open")]) >= 1`,
 			"blockedReason": `'no eligible lots on ' & $stream.id`,
 		},
-		{"id": "weigh", "roles": []any{"ops"}, "submit": "many"},
+		{"id": "weigh", "roles": []any{"ops"}, "submit": "many", "doneWhen": "false"},
 		{"id": "close", "roles": []any{"ops"}, "submit": "once"},
 	}
 	cfg.Jobs.Values["lot_processing"] = lp
@@ -48,24 +48,7 @@ func TestProjectWorklistFinishedMatchesSPARule(t *testing.T) {
 		}
 	})
 
-	t.Run("all_once_done_finished", func(t *testing.T) {
-		domain := EmptyDomain()
-		domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
-		domain.Submissions = []Submission{
-			sub("intake", "arrive", "T1"),
-			sub("intake", "check", "T1"),
-		}
-		wl := ProjectWorklist(cfg, domain, op, "T1")
-		inst, ok := worklistInstance(worklistMustJob(t, wl, "intake"), "T1")
-		if !ok {
-			t.Fatal("missing instance")
-		}
-		if !inst.Finished {
-			t.Fatal("want finished=true when every once Task is done")
-		}
-	})
-
-	t.Run("finished_ignores_submit_many", func(t *testing.T) {
+	t.Run("all_once_done_many_open_not_finished", func(t *testing.T) {
 		domain := EmptyDomain()
 		domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
 		domain.Submissions = []Submission{
@@ -80,8 +63,37 @@ func TestProjectWorklistFinishedMatchesSPARule(t *testing.T) {
 		if inst.Tasks["register"] != TaskStatusActionable {
 			t.Fatalf("many leaf = %q, want actionable", inst.Tasks["register"])
 		}
+		if inst.Finished {
+			t.Fatal("want finished=false while many doneWhen is false")
+		}
+	})
+
+	t.Run("finished_waits_on_many_doneWhen", func(t *testing.T) {
+		cfgDone := streamWorklistCfg()
+		intake := cfgDone.Jobs.Values["intake"].(Job)
+		intake.Tasks = []TaskConfig{
+			{"id": "arrive", "roles": []any{"ops"}, "submit": "once"},
+			{"id": "register", "roles": []any{"ops"}, "submit": "many", "doneWhen": "true"},
+			{"id": "check", "roles": []any{"ops"}, "submit": "once"},
+		}
+		cfgDone.Jobs.Values["intake"] = intake
+
+		domain := EmptyDomain()
+		domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
+		domain.Submissions = []Submission{
+			sub("intake", "arrive", "T1"),
+			sub("intake", "check", "T1"),
+		}
+		wl := ProjectWorklist(cfgDone, domain, op, "T1")
+		inst, ok := worklistInstance(worklistMustJob(t, wl, "intake"), "T1")
+		if !ok {
+			t.Fatal("missing instance")
+		}
+		if inst.Tasks["register"] != TaskStatusDone {
+			t.Fatalf("many doneWhen true = %q, want done", inst.Tasks["register"])
+		}
 		if !inst.Finished {
-			t.Fatal("want finished=true; submit:many must not block")
+			t.Fatal("want finished=true when every once is done and many doneWhen true")
 		}
 	})
 }
@@ -93,7 +105,7 @@ func TestProjectWorklistBlockedReasonWhenReadyWhenFalse(t *testing.T) {
 	lp.Tasks = []TaskConfig{
 		{"id": "start", "roles": []any{"ops"}},
 		{
-			"id": "weigh", "roles": []any{"ops"}, "submit": "many",
+			"id": "weigh", "roles": []any{"ops"}, "submit": "many", "doneWhen": "false",
 			"readyWhen":     `$lookup($domain.lot, $instance.id).status = "open"`,
 			"blockedReason": `'lot ' & $instance.id & ' not open on ' & $stream.id`,
 		},

@@ -37,7 +37,8 @@ stream:
 domain:
     entities:
         truck:
-            fields: [truckWeight, lastScaleReading]
+            # fullyUnloaded: sealed by intake.weightCheck only (register doneWhen).
+            fields: [truckWeight, lastScaleReading, fullyUnloaded]
         lot:
             fields: [client, clientProgressive, numeroFir, wasteCode, palletCount, netWeight, truckId, notes, status, locked, issued]
         pallet:
@@ -196,13 +197,14 @@ steps:
             - id: register
               roles: [administration]
               submit: many
+              doneWhen: $lookup($domain.truck, $instance.id).fullyUnloaded = true
               title: Codici FIR
               onCommit:
                   navigation: stay
               readyWhen: >-
                 (
-                  $count($domain.submissions[jobId = "intake" and taskId = "truckArrive" and jobInstanceId = $instance.id]) >= 1
-                  and $count($domain.submissions[jobId = "intake" and taskId = "weightCheck" and jobInstanceId = $instance.id]) = 0
+                  $type($lookup($domain.truck, $instance.id).truckWeight) = "number"
+                  and $not($lookup($domain.truck, $instance.id).fullyUnloaded = true)
                 )
               recap:
                   entity: lot
@@ -361,7 +363,7 @@ steps:
               roles: [administration]
               readyWhen: >-
                 (
-                  $count($domain.submissions[jobId = "intake" and taskId = "truckArrive" and jobInstanceId = $instance.id]) >= 1
+                  $type($lookup($domain.truck, $instance.id).truckWeight) = "number"
                   and $count($domain.lot.*[truckId = $instance.id]) >= 1
                 )
               schema:
@@ -413,7 +415,12 @@ steps:
                     expr: $operator.displayName
                     after: registeredData
               onSubmit:
-                transform: []
+                transform:
+                    - op: patch
+                      entity: truck
+                      id: $instance.id
+                      set:
+                        fullyUnloaded: true
     lot_processing:
         repeatable: true
         title: Lavorazione
@@ -467,6 +474,10 @@ steps:
             - id: weigh
               roles: [logistic]
               submit: many
+              doneWhen:
+                  entity: pallet
+                  where: lotId = $instance.id
+                  each: $exists(weight)
               title: Pesa bancale
               onCommit:
                   navigation: stay
@@ -580,6 +591,10 @@ steps:
             - id: markProgress
               roles: [line]
               submit: many
+              doneWhen:
+                  entity: pallet
+                  where: lotId = $instance.id
+                  each: progress = "done"
               title: Segna avanzamento
               onCommit:
                   navigation: stay
@@ -638,6 +653,7 @@ steps:
             - id: containerReg
               roles: [logistic]
               submit: many
+              doneWhen: $lookup($domain.lot, $instance.id).status = "fullyProcessed"
               title: Registrazione contenitori
               onCommit:
                   navigation: stay

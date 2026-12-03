@@ -26,7 +26,7 @@ func (readyWhenOnlyAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit)
 	return false, nil
 }
 
-func TestIntakeReadyWhenRequiresTruckArriveSubmission(t *testing.T) {
+func TestIntakeReadyWhenUsesTruckEntityDomain(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
 		t.Fatal(err)
@@ -43,38 +43,50 @@ func TestIntakeReadyWhenRequiresTruckArriveSubmission(t *testing.T) {
 
 	for _, task := range []TaskConfig{register, weightCheck} {
 		rw, _ := task["readyWhen"].(string)
-		if !strings.Contains(rw, `taskId = "truckArrive"`) {
-			t.Fatalf("%s readyWhen = %q, want truckArrive Submission gate", task["id"], rw)
+		if strings.Contains(rw, "submissions") {
+			t.Fatalf("%s readyWhen must use truck entity Domain, not submissions: %q", task["id"], rw)
 		}
 	}
 	regRW, _ := register["readyWhen"].(string)
-	if !strings.Contains(regRW, `taskId = "weightCheck"`) {
-		t.Fatalf("register readyWhen must keep weightCheck clause: %q", regRW)
+	if !strings.Contains(regRW, "fullyUnloaded") {
+		t.Fatalf("register readyWhen must gate on fullyUnloaded: %q", regRW)
+	}
+	regDW := doneWhenFromTask(taskPayload(register))
+	if regDW != `$lookup($domain.truck, $instance.id).fullyUnloaded = true` {
+		t.Fatalf("register doneWhen = %#v, want truck fullyUnloaded", regDW)
 	}
 	wcRW, _ := weightCheck["readyWhen"].(string)
 	if !strings.Contains(wcRW, "lot") {
 		t.Fatalf("weightCheck readyWhen must keep ≥1 lot clause: %q", wcRW)
 	}
 
-	beforeArrive := EmptyDomain()
-	beforeArrive.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
-	putKind(&beforeArrive, "truck", EntityMap{"T1": {"truckWeight": 1000.0}})
-	putKind(&beforeArrive, "lot", EntityMap{"L1": {"truckId": "T1", "netWeight": 100.0}})
-
-	if readyWhenOkForCommit(beforeArrive, taskPayload(register), "T1", cfg.Catalogs) {
-		t.Fatal("register readyWhen must fail closed without truckArrive Submission")
+	noTruck := EmptyDomain()
+	noTruck.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
+	putKind(&noTruck, "lot", EntityMap{"L1": {"truckId": "T1", "netWeight": 100.0}})
+	if readyWhenOkForCommit(noTruck, taskPayload(register), "T1", cfg.Catalogs) {
+		t.Fatal("register readyWhen must fail closed without truck entity")
 	}
-	if readyWhenOkForCommit(beforeArrive, taskPayload(weightCheck), "T1", cfg.Catalogs) {
-		t.Fatal("weightCheck readyWhen must fail closed without truckArrive Submission (even with lots)")
+	if readyWhenOkForCommit(noTruck, taskPayload(weightCheck), "T1", cfg.Catalogs) {
+		t.Fatal("weightCheck readyWhen must fail closed without truck entity (even with lots)")
 	}
 
-	afterArrive := beforeArrive
-	afterArrive.Submissions = []Submission{sub("intake", "truckArrive", "T1")}
-	if !readyWhenOkForCommit(afterArrive, taskPayload(register), "T1", cfg.Catalogs) {
-		t.Fatal("register readyWhen must hold after truckArrive (no weightCheck yet)")
+	arrived := noTruck
+	putKind(&arrived, "truck", EntityMap{"T1": {"truckWeight": 1000.0, "lastScaleReading": 1000.0}})
+	if !readyWhenOkForCommit(arrived, taskPayload(register), "T1", cfg.Catalogs) {
+		t.Fatal("register readyWhen must hold after truck mint (not fully unloaded)")
 	}
-	if !readyWhenOkForCommit(afterArrive, taskPayload(weightCheck), "T1", cfg.Catalogs) {
-		t.Fatal("weightCheck readyWhen must hold after truckArrive with ≥1 lot")
+	if !readyWhenOkForCommit(arrived, taskPayload(weightCheck), "T1", cfg.Catalogs) {
+		t.Fatal("weightCheck readyWhen must hold after truck mint with ≥1 lot")
+	}
+
+	sealed := arrived
+	putKind(&sealed, "truck", EntityMap{"T1": {"truckWeight": 1000.0, "lastScaleReading": 700.0, "fullyUnloaded": true}})
+	if readyWhenOkForCommit(sealed, taskPayload(register), "T1", cfg.Catalogs) {
+		t.Fatal("register readyWhen must fail once truck is fully unloaded")
+	}
+	okDone, err := evaluateDoneWhen(sealed, doneWhenFromTask(taskPayload(register)), "T1", cfg.Catalogs)
+	if err != nil || !okDone {
+		t.Fatalf("register doneWhen after fullyUnloaded = %v, %v, want true", okDone, err)
 	}
 }
 
@@ -85,14 +97,14 @@ func TestCommitRegisterDeniedByReadyWhenBeforeArrive(t *testing.T) {
 
 	domain := EmptyDomain()
 	domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
-	putKind(&domain, "truck", EntityMap{"T1": {"truckWeight": 1000.0, "lastScaleReading": 1000.0}})
+	// No truck entity yet — arrive mint has not run.
 	if err := domains.Put(t.Context(), FeragameScope(), domain); err != nil {
 		t.Fatal(err)
 	}
 
 	register, _ := TaskByID(cfg.Jobs.Values["intake"].(Job).Tasks, "register")
 	if readyWhenOkForCommit(domain, taskPayload(register), "T1", cfg.Catalogs) {
-		t.Fatal("precondition: register readyWhen must be false before arrive")
+		t.Fatal("precondition: register readyWhen must be false before truck mint")
 	}
 
 	_, err := c.Commit(t.Context(), FeragameScope(), admin, CommitRequest{
