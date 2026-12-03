@@ -812,6 +812,43 @@ describe('BoardSession', () => {
 		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
 	});
 
+	test('domainChanged own advance soft-swaps ready forms (chromeDisplay freshness)', async () => {
+		const staleBundle = formBundle({ title: 'Weight check stale' });
+		const freshBundle = formBundle({ title: 'Weight check fresh' });
+		const formFetch = vi.fn(async () => freshBundle);
+		const first = instanceView('pv-recovery', '261102-1', 1);
+		const second = { ...first, label: 'After advance', revision: 2 };
+		let n = 0;
+		const timeline = fakeTimeline(async () => {
+			n += 1;
+			return n === 1 ? first : second;
+		});
+		const dropSeededDraft = vi.fn();
+		const { session, formCache } = harness(
+			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+			timeline,
+			{ formFetch, dropSeededDraft }
+		);
+		await session.load();
+
+		const addr = registerAddr();
+		formCache.putReady(addr, staleBundle);
+
+		await session.domainChanged({
+			origin: 'own',
+			revision: 2,
+			addr,
+			follow: 'advance',
+			submitMany: false
+		});
+
+		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
+		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
+		expect(session.view?.label).toBe('After advance');
+	});
+
 	test('domainChanged foreign on boot only reloads the timeline', async () => {
 		const first = bootView();
 		const second = { ...first, label: 'Boot after foreign' };

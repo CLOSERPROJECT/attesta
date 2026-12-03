@@ -176,7 +176,8 @@ export function recapAddressesFromTimeline(view: TimelineView): TaskAddress[] {
 		const hasSubs = (sub.submissions?.length ?? 0) > 0;
 		if (!hasMany && !hasSubs) continue;
 		const parsed = parseTaskHref(sub.href, view.stream, view.instance);
-		if (!parsed) continue;
+		// Provisional /new has no Submission address — task-recap 404s.
+		if (!parsed || parsed.address.provisionalJob) continue;
 		const key = taskAddressKey(parsed.address);
 		if (seen.has(key)) continue;
 		seen.add(key);

@@ -76,6 +76,9 @@ export function planBoardRefresh(
 			remountForms = stayAftermath(change.submitMany).refreshForms || remountForms;
 		} else if (change.follow === 'advance' && facts.hasView) {
 			timeline = true;
+			// Soft-swap ready forms so server chromeDisplay (e.g. weightCheck dataReport)
+			// picks up Domain writes from this Commit — same as foreign tips.
+			revalidateForms = true;
 		} else if (change.follow === 'advance' && facts.scopeKind === 'instance') {
 			worklistOnly = true;
 		}
