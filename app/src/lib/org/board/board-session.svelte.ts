@@ -185,13 +185,16 @@ export function createBoardSession(opts: BoardSessionOptions): BoardSession {
 			);
 		}
 
-		// Hard-fetch only when missing/error. Ready rows stay painted so stay
-		// Commit → done-band does not wipe BoardManyRecap (height collapse flash).
-		// Soft refresh of ready targets is handled by revalidateRecaps below.
+		// Hard-fetch missing/error, and ready-empty (timeline preload of submitMany
+		// N=0). Ready rows stay painted so stay Commit → done-band does not wipe
+		// BoardManyRecap. Soft refresh of ready-with-rows is revalidateRecaps below.
 		for (const addr of plan.recapRefresh) {
 			const key = taskAddressKey(addr);
 			const existing = recapCache.get(key);
-			if (existing?.status === 'ready' || existing?.status === 'loading') {
+			if (existing?.status === 'loading') {
+				continue;
+			}
+			if (existing?.status === 'ready' && existing.table.rows.length > 0) {
 				continue;
 			}
 			recapCache.invalidate(key);

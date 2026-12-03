@@ -528,6 +528,70 @@ describe('BoardSession', () => {
 		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
 	});
 
+	test('domainChanged stay hard-restarts ready-empty many-recap until fetch lands', async () => {
+		// Timeline preload of submitMany N=0 seeds ready-empty; first stay Commit
+		// must invalidate+enqueue (loading) instead of soft revalidateAll only.
+		const emptyTable = {
+			mode: 'submission' as const,
+			columns: [{ key: 'n', title: 'N' }],
+			rows: [] as Array<{
+				key: string;
+				cells: Record<string, unknown>;
+				submissionId: string;
+				timestamp: string;
+				userId: string;
+				userName: string;
+			}>
+		};
+		const nextTable = {
+			...emptyTable,
+			rows: [
+				{
+					key: 'register-1',
+					cells: { n: 1 },
+					submissionId: '2026-01-01T00:00:00Z',
+					timestamp: '2026-01-01T00:00:00Z',
+					userId: 'u1',
+					userName: 'U1'
+				}
+			]
+		};
+		let resolveRecap!: (table: typeof nextTable) => void;
+		const recapFetch = vi.fn(
+			() =>
+				new Promise<typeof nextTable>((resolve) => {
+					resolveRecap = resolve;
+				})
+		);
+		const timeline = fakeTimeline(async () => instanceView());
+		const { session, recapCache } = harness(
+			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+			timeline,
+			{ formFetch: vi.fn(async () => formBundle()), recapFetch }
+		);
+		await session.load();
+
+		const addr = registerAddr();
+		recapCache.putReady(addr, emptyTable);
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(recapCache.get(taskAddressKey(addr))?.table.rows).toHaveLength(0);
+
+		const changed = session.domainChanged({
+			origin: 'own',
+			revision: 2,
+			addr,
+			follow: 'stay',
+			submitMany: true
+		});
+		await vi.waitFor(() => expect(recapFetch).toHaveBeenCalled());
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('loading');
+
+		resolveRecap(nextTable);
+		await changed;
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(recapCache.get(taskAddressKey(addr))?.table.rows).toHaveLength(1);
+	});
+
 	test('domainChanged stay without submitMany leaves form bundles ready', async () => {
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, formCache } = harness(
