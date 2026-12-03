@@ -54,10 +54,11 @@ describe('feragame plant fixture ($org-fixtures)', () => {
 		const register = taskConfig(config.jobs.intake, 'register')!;
 		const weightCheck = taskConfig(config.jobs.intake, 'weightCheck')!;
 		const lock = taskConfig(config.jobs.lot_processing, 'lock')!;
-		expect(String(register.readyWhen)).toContain('truckArrive');
-		expect(String(register.readyWhen)).toContain('weightCheck');
-		expect(String(weightCheck.readyWhen)).toContain('truckArrive');
+		expect(String(register.readyWhen)).toContain('fullyUnloaded');
+		expect(String(register.readyWhen)).not.toContain('submissions');
+		expect(String(register.doneWhen)).toContain('fullyUnloaded');
 		expect(String(weightCheck.readyWhen)).toContain('lot');
+		expect(String(weightCheck.readyWhen)).not.toContain('submissions');
 		expect(String(lock.readyWhen)).not.toContain('select');
 		expect(String(lock.readyWhen)).toContain('fullyProcessed');
 		expect(String(lock.readyWhen)).toContain('locked');

@@ -51,11 +51,14 @@ _Avoid_: Step (legacy experiment name); Formata Stream; phase; nesting Jobs; tre
 **Task**: A leaf submit unit under a Job: gated work that yields a **Submission** via **Commit**. Authored **submit cardinality** is `once` (default) or `many`. Names which **Config roles** may complete it.\
 _Avoid_: Substep (legacy experiment name); Form (when meaning this unit); modeling multi-pass work as a Task group; leaf Job; task instance
 
-**submit cardinality**: Authored Task choice of `once` or `many`. **Once:** one successful Submission finishes the Task on that Job instance. **Many:** each Commit appends a Submission without finishing the Task from that Commit alone. See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
-_Avoid_: Repeatable Task groups for multi-submit; calling cardinality “repeatable” (that word remains Job-level)
+**submit cardinality**: Authored Task choice of `once` or `many`. **Once:** one successful Submission finishes the Task on that Job instance. **Many:** each Commit appends a Submission; the Task becomes Worklist/stream **done** only when authored **doneWhen** is true. See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
+_Avoid_: Repeatable Task groups for multi-submit; calling cardinality “repeatable” (that word remains Job-level); treating a many Commit alone as finishing the Task
 
-**idle** (timeline): Stream chrome for a `submit: many` Task that already has ≥1 Submission but is currently `unavailable` (`readyWhen` false). Distinct from **locked** (never started / gated) and **done** (`submit: once` finished). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
-_Avoid_: Calling idle “done”; treating idle as Worklist TaskStatus; conflating idle with locked
+**doneWhen**: Authored Task gate that makes a `submit: many` leaf Worklist/stream **done** when true (boolean Domain expression, or set-completion form). Mandatory on `many`; forbidden on `once`. See [ADR-0008](../adr/0008-org-task-submit-cardinality.md) and [`done-when-spec.md`](done-when-spec.md).\
+_Avoid_: sealed; inferring terminality from readyWhen shape; using doneWhen on once; treating Submission presence alone as many-done
+
+**idle** (timeline): Stream chrome for a `submit: many` Task that is `unavailable` with ≥1 Submission and **doneWhen** false. Distinct from **locked** (unavailable, N=0 Submissions) and **done** (once has Submission, or many **doneWhen** true). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
+_Avoid_: Calling idle “done” without Config **doneWhen**; treating idle as Worklist TaskStatus; conflating idle with locked
 
 **forMyRole** (timeline): Server-stamped flag when the viewer’s Config roles intersect the Task’s allowed roles (any status). Default board Show-all-off filter; **orgActionable** remains act-now only.\
 _Avoid_: Filtering the default list on orgActionable alone; treating forMyRole as Commit eligibility
@@ -63,8 +66,8 @@ _Avoid_: Filtering the default list on orgActionable alone; treating forMyRole a
 **Job instance**: One occurrence of a repeatable Job within the Org stream Domain. Distinct from Domain entities the Config may mint for the same real-world beat.\
 _Avoid_: Step instance (legacy experiment name); whole-config execution instance; Formata Stream instance; Node (domain docs); treating the Job instance as a substitute for a Domain entity
 
-**finished** (Job instance): Platform rule—a Job instance is finished when every `submit: once` Task on it is `done`. Drives the `/my` timeline and done filter; no separate `doneWhen` expression.\
-_Avoid_: Domain-predicate-only finished; treating `submit: many` Tasks as required for finished
+**finished** (Job instance): Platform rule—a Job instance is finished when every `submit: once` Task on it is `done` and every `submit: many` Task’s **doneWhen** is true. Drives the `/my` timeline and done filter.\
+_Avoid_: Domain-predicate-only finished; ignoring `submit: many` Tasks for finished; a separate Job-level doneWhen expression
 
 **Task path**: Stable address of a Task under a Job (Job key + Task key).\
 _Avoid_: Hard one-level child index as the only public address; bare substep id without Job context when paths matter
@@ -72,8 +75,8 @@ _Avoid_: Hard one-level child index as the only public address; bare substep id 
 **startsWhen**: Job-level start gate over Submissions of a named Task. Distinct from Domain readiness (**readyWhen**).\
 _Avoid_: Locked (as the gate state word); encoding entity open/closed law; availableWhen; calling startsWhen “unlock”
 
-**readyWhen**: Task-level Domain readiness (boolean expression over Domain), combined with the Task’s role gate. Distinct from **startsWhen**. Primary gate for Domain entity state and sibling/Submission prerequisites.\
-_Avoid_: availableWhen; hiding unavailable Tasks; binding operator identity into the expression; overloading startsWhen for Domain facts; calling readyWhen “unlock”
+**readyWhen**: Task-level Domain readiness (boolean expression over Domain), combined with the Task’s role gate. Distinct from **startsWhen** and **doneWhen**; primary gate for Domain entity state.\
+_Avoid_: availableWhen; hiding unavailable Tasks; binding operator identity into the expression; overloading startsWhen for Domain facts; calling readyWhen “unlock”; `$domain.submissions` sibling checks as normal plant readyWhen style
 
 **Submission**: Record that a Task succeeded on a Job instance: time, actor, facts snapshot, and entitiesTouched (mint/patch of Domain entities by kind + id); keyed with Task path.\
 _Avoid_: Treating entity fields alone as completion; putting the submitter only inside form facts
@@ -137,7 +140,10 @@ _Avoid_: “steps and step instances”; calling a Task a branch; git / code bra
 
 ## Historical / rejected
 
-Do not revive as Org nouns. Living multi-pass work is **submit cardinality** `many` + **readyWhen** (see [ADR-0008](../adr/0008-org-task-submit-cardinality.md)). Sibling / Domain prerequisites live in **readyWhen** (and Job **startsWhen** for start)—not Unlock. Finished rediscovery for Org streams is `/my`, not Archive.
+Do not revive as Org nouns. Living multi-pass work is **submit cardinality** `many` + **readyWhen** + **doneWhen** (see [ADR-0008](../adr/0008-org-task-submit-cardinality.md)). Sibling / Domain prerequisites live in **readyWhen** (and Job **startsWhen** for start)—not Unlock. Finished rediscovery for Org streams is `/my`, not Archive.
+
+**sealed**: Rejected stream/Worklist status for a finished many leaf. Living chrome reuses **done** when **doneWhen** is true.\
+_Avoid_: Reviving sealed beside idle/done/locked
 
 **Archive**: Former `/app` surface listing past/completed Job instances into overview. Removed for Org streams ([ADR-0014](../adr/0014-org-config-as-stream.md)); `/my` dashboard done filter replaces it.\
 _Avoid_: Reviving Archive on `/app`; day→shift→lot Archive hierarchy
@@ -148,7 +154,7 @@ _Avoid_: Treating overview as the operator board
 **Unlock order**: Former in-Job sibling-order gate (optional `unlockFrom` predecessor) and Worklist status `locked`. Removed from the platform; Config rejects authored `unlockFrom`.\
 _Avoid_: Reintroducing Unlock as platform law; calling readyWhen “unlock”
 
-**child Task**: Former name for a Task under a Task group; replaced by **submit cardinality** `many` + **readyWhen**.\
+**child Task**: Former name for a Task under a Task group; replaced by **submit cardinality** `many` + **readyWhen** + **doneWhen**.\
 _Avoid_: Reviving child Tasks or group nesting; Subtask; task instance
 
 **Task group**: Former composite node under a Job; removed.\

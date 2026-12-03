@@ -2,15 +2,15 @@
 
 Platform authoring reference for **any** Org Config: gates, transforms, and post-Commit navigation. Not a plant fixture checklist.
 
-Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, **readyWhen**, **startsWhen**, **Commit navigation**, **submit cardinality**, **Chrome**, **Org stream**, **anchor Job**, **each**, **blockedReason**). Transform keys (`bind`, `reads`, `derived`, `dynamicProperties`) are authored here—not glossary entries. Decisions: [`docs/adr/`](../adr/) (especially 0005–0008, 0010–0014). Feragame fixture edits: [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md).
+Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, **readyWhen**, **startsWhen**, **doneWhen**, **Commit navigation**, **submit cardinality**, **Chrome**, **Org stream**, **anchor Job**, **each**, **blockedReason**). Transform keys (`bind`, `reads`, `derived`, `dynamicProperties`) are authored here—not glossary entries. Decisions: [`docs/adr/`](../adr/) (especially 0005–0008, 0010–0014). Contract: [`done-when-spec.md`](../org/done-when-spec.md). Feragame fixture edits: [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md).
 
 ## Rules
 
-- **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
+- **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
 - **Transforms:** `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
-- **Domain gates:** exclusivity and open/close use Task **`readyWhen`** over Domain (and `$domain.submissions` when bind-once matters). Encode those facts in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**).
-- **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
+- **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain.submissions[taskId=…]` is an escape hatch for rare bind-once cases—not normal plant readyWhen/doneWhen style.
+- **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`** + mandatory **`doneWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
 
@@ -54,7 +54,30 @@ Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, 
 
 Provisional `each` timeline rows open the Job start Task with query seed `?seed.<field>=` (Feragame: `seed.lotId` from the row entity id when `instanceId` is `$.lotId`). Fields present in that URL/QR seed for the form open are operator-locked (readonly or hidden)—not re-picked. Unseeded Worklist `startLabel` / Play start without seed keeps the Config enum or select. Plant law stays in Config; this is platform seed UX, not a plant-named executor branch. Do not narrow `each.where` to hide provisional rows: accordion select-in-row is fixed by seeding start, not by shrinking membership.
 
-**Finished rule (no new field):** a Job instance is finished when every `submit: once` Task on it is done. End a Job with a once-only closing Task when “finished” should mean that beat is complete.
+**Finished rule (no new field):** a Job instance is finished when every `submit: once` Task on it is done **and** every `submit: many` Task’s **`doneWhen`** is true ([ADR-0008](../adr/0008-org-task-submit-cardinality.md); glossary **finished**). End a Job with a once-only closing Task when the chapter needs a terminal once beat; many leaves still must seal via **`doneWhen`**.
+
+### `doneWhen` (Task, required on `submit: many`)
+
+Authored gate that makes a many leaf Worklist/stream **done** when true (glossary **doneWhen**; [ADR-0008](../adr/0008-org-task-submit-cardinality.md)). Same Domain bindings as **`readyWhen`**. Prefer entity Domain seals and set completion—not `$domain.submissions` sibling checks.
+
+Validate (`ValidateOrgConfig`): every `submit: many` Task **must** author **`doneWhen`** (reject missing); **`doneWhen`** on `submit: once` is **forbidden** (reject present). Once stays Submission-done only.
+
+Two shapes (exactly one):
+
+**Boolean Domain expression** — seal / flag. Feragame patterns in [`feragame-config.yaml`](../../server/internal/org/fixtures/feragame-config.yaml): `intake.register` on truck `fullyUnloaded`; `lot_processing.containerReg` on lot `status = "fullyProcessed"`.
+
+```yaml
+doneWhen: $lookup($domain.truck, $instance.id).fullyUnloaded = true
+```
+
+**Set completion** — keys `entity` / `where` / `each`. Means: at least one entity matching `where`, **and** every such entity satisfies `each`. Empty match → not done (platform owns non-empty; do not hand-write vacuous `$count = 0` traps). Feragame: `weigh` (`each: $exists(weight)`), `markProgress` (`each: progress = "done"`)—both over `pallet` where `lotId = $instance.id`.
+
+```yaml
+doneWhen:
+  entity: pallet
+  where: lotId = $instance.id
+  each: $exists(weight)
+```
 
 ### `blockedReason` (Task, optional)
 

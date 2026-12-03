@@ -193,6 +193,9 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	if _, has := wc.Domain.Kind("truck")[truckID]["checkedLotSum"]; has {
 		t.Fatalf("confirm-only weightCheck must not patch checkedLotSum: %#v", wc.Domain.Kind("truck")[truckID])
 	}
+	if wc.Domain.Kind("truck")[truckID]["fullyUnloaded"] != true {
+		t.Fatalf("weightCheck must set truck fullyUnloaded: %#v", wc.Domain.Kind("truck")[truckID])
+	}
 	afterWC, err := loader.Load(t.Context(), FeragameScope(), op)
 	if err != nil {
 		t.Fatal(err)
@@ -202,8 +205,11 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	if inst.Tasks["weightCheck"] != TaskStatusDone {
 		t.Fatalf("weightCheck after Commit = %q", inst.Tasks["weightCheck"])
 	}
-	if inst.Tasks["register"] != TaskStatusUnavailable {
-		t.Fatalf("register after weightCheck = %q, want unavailable", inst.Tasks["register"])
+	if inst.Tasks["register"] != TaskStatusDone {
+		t.Fatalf("register after weightCheck = %q, want done (fullyUnloaded doneWhen)", inst.Tasks["register"])
+	}
+	if !inst.Finished {
+		t.Fatalf("intake after weightCheck = %#v, want Finished", inst)
 	}
 
 	lpWL, err := loader.LoadForStreamInstance(t.Context(), FeragameScope(), op, truckID)
@@ -255,6 +261,9 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	}
 	lp, _ = worklistJobByID(afterWeigh.Worklist, "lot_processing")
 	lotInst, _ = worklistInstance(lp, load1)
+	if lotInst.Tasks["weigh"] != TaskStatusDone {
+		t.Fatalf("weigh after all pallets = %q, want done (set-form doneWhen)", lotInst.Tasks["weigh"])
+	}
 	if lotInst.Tasks["markProgress"] != TaskStatusActionable {
 		t.Fatalf("markProgress after weigh = %q, want actionable", lotInst.Tasks["markProgress"])
 	}
@@ -270,6 +279,15 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		load1 + ".1": "done",
 		load1 + ".2": "done",
 	})
+	afterMark, err := loader.Load(t.Context(), FeragameScope(), op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lp, _ = worklistJobByID(afterMark.Worklist, "lot_processing")
+	lotInst, _ = worklistInstance(lp, load1)
+	if lotInst.Tasks["markProgress"] != TaskStatusDone {
+		t.Fatalf("markProgress after all done = %q, want done (set-form doneWhen)", lotInst.Tasks["markProgress"])
+	}
 	closed := commitCloseLot(t, c, load1)
 	if closed.Domain.Kind("lot")[load1]["status"] != "fullyProcessed" {
 		t.Fatalf("closeLot status = %#v", closed.Domain.Kind("lot")[load1])
@@ -279,7 +297,29 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		t.Fatal(err)
 	}
 	lp, _ = worklistJobByID(afterClose.Worklist, "lot_processing")
+	lotInst, _ = worklistInstance(lp, load1)
+	if lotInst.Tasks["containerReg"] != TaskStatusDone {
+		t.Fatalf("containerReg after closeLot = %q, want done (fullyProcessed doneWhen)", lotInst.Tasks["containerReg"])
+	}
 	if !lp.CanStart {
 		t.Fatal("lot_processing canStart after closeLot (second lot remains) want true")
+	}
+}
+
+// TestRegisterCommitDeniedAfterWeightCheck: plant §7.1 — once truck fullyUnloaded
+// seals register doneWhen, further Codici FIR Commits are unauthorized (item 03 pattern).
+func TestRegisterCommitDeniedAfterWeightCheck(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, readyWhenGateAuthorizer{})
+	truckID, _ := plantIntakeOneLot(t, c)
+	plantCommitWeightCheck(t, c, truckID)
+
+	_, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
+		TaskPath:      "intake/register",
+		JobInstanceID: truckID,
+		Value:         registerLotValue(),
+	})
+	var ce *CommitError
+	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+		t.Fatalf("register Commit after fullyUnloaded must deny: %v", err)
 	}
 }

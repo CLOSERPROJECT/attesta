@@ -170,8 +170,8 @@ func TestCommitMarkProgressAllowsMultiple(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lot_processing instance")
 	}
-	if inst.Tasks["markProgress"] != TaskStatusUnavailable {
-		t.Fatalf("markProgress after all done = %q, want unavailable", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusDone {
+		t.Fatalf("markProgress after all done = %q, want done (set-form doneWhen)", inst.Tasks["markProgress"])
 	}
 }
 

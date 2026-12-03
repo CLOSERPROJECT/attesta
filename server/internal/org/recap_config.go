@@ -15,6 +15,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := ValidateRecapConfig(cfg); err != nil {
 		return err
 	}
+	if err := ValidateDoneWhenConfig(cfg); err != nil {
+		return err
+	}
 	return nil
 }
 

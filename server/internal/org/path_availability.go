@@ -1,12 +1,12 @@
 package org
 
-// PathAvailability is submit:once Done law for one TaskPathRef on a Job instance
-// (submit: many never Done). startsWhen / readyWhen stay outside.
+// PathAvailability is path Done law for one TaskPathRef on a Job instance:
+// once → Submission; many → doneWhen true. startsWhen / readyWhen stay outside.
 type PathAvailability struct {
 	Done bool
 }
 
-// EvaluatePathAvailability is path Done law (Org Config + Domain Submissions).
+// EvaluatePathAvailability is path Done law (Org Config + Domain Submissions / doneWhen).
 // Sibling Unlock / unlockFrom are not platform gates — plants use readyWhen.
 func EvaluatePathAvailability(cfg OrgConfig, domain Domain, ref TaskPathRef, jobInstanceID string) PathAvailability {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
@@ -17,17 +17,22 @@ func EvaluatePathAvailability(cfg OrgConfig, domain Domain, ref TaskPathRef, job
 	if !ok {
 		return PathAvailability{}
 	}
-	return evaluateFlatPathAvailability(job, domain, ref, jobInstanceID)
+	return evaluateFlatPathAvailability(job, domain, ref, jobInstanceID, cfg.Catalogs)
 }
 
-func evaluateFlatPathAvailability(job Job, domain Domain, ref TaskPathRef, jobInstanceID string) PathAvailability {
+func evaluateFlatPathAvailability(job Job, domain Domain, ref TaskPathRef, jobInstanceID string, catalogs map[string]any) PathAvailability {
 	tc, ok := TaskByID(job.Tasks, ref.TaskID)
 	if !ok {
 		return PathAvailability{}
 	}
-	// submit: many never becomes done from Submission (ADR-0008); once (default) does.
-	done := !taskSubmitMany(tc) &&
-		hasFlatSubmissionOnInstance(domain.Submissions, ref.JobID, ref.TaskID, jobInstanceID)
+	many := taskSubmitMany(tc)
+	hasSubmission := hasFlatSubmissionOnInstance(domain.Submissions, ref.JobID, ref.TaskID, jobInstanceID)
+	doneWhenOk := false
+	if many {
+		ok, err := evaluateDoneWhen(domain, doneWhenFromTask(taskPayload(tc)), jobInstanceID, catalogs)
+		doneWhenOk = err == nil && ok
+	}
+	done := (!many && hasSubmission) || (many && doneWhenOk)
 	return PathAvailability{Done: done}
 }
 
@@ -56,7 +61,6 @@ func sequenceOkForPath(cfg OrgConfig, domain Domain, ref TaskPathRef, jobInstanc
 	if _, ok := TaskByID(job.Tasks, ref.TaskID); !ok {
 		return false
 	}
-	// Done (submit: once after Submission) blocks Commit; many never Done ⇒ repeats OK.
 	return !EvaluatePathAvailability(cfg, domain, ref, jobInstanceID).Done && startsWhenOk(cfg, job, domain)
 }
 
