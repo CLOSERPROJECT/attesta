@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Action } from 'svelte/action';
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import HttpLinkStrip from './form/http-link-strip.svelte';
@@ -9,7 +11,7 @@
 		recapRowMatchesSubmissionId
 	} from './submission-table.js';
 	import type { TaskRecapTable } from './task-recap-port.js';
-	import { formatFactValue } from './worklist-overview.js';
+	import { formatFactValue, recapBoolAriaLabel } from './worklist-overview.js';
 
 	type Props = {
 		table: TaskRecapTable;
@@ -137,18 +139,18 @@
 						<th
 							class="{edgePad(table.columns.length)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 						>
-							Timestamp
+							{m.recap_timestamp()}
 						</th>
 						<th
 							class="{edgePad(table.columns.length + 1)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 						>
-							User
+							{m.recap_user()}
 						</th>
 						{#if showLinksColumn}
 							<th
 								class="{edgePad(table.columns.length + 2)} whitespace-nowrap py-2 align-top font-semibold text-foreground"
 							>
-								Links
+								{m.recap_links()}
 							</th>
 						{/if}
 					</tr>
@@ -183,10 +185,25 @@
 									: undefined}
 							>
 								{#each table.columns as col, i (col.key)}
+									{@const cell = row.cells[col.key]}
 									<td
 										class="{edgePad(i)} many-recap-cell whitespace-nowrap py-2 font-normal"
 									>
-										{formatFactValue(row.cells[col.key])}
+										{#if typeof cell === 'boolean'}
+											{#if cell}
+												<Check
+													class="inline-block size-4"
+													aria-label={recapBoolAriaLabel(true)}
+												/>
+											{:else}
+												<X
+													class="inline-block size-4"
+													aria-label={recapBoolAriaLabel(false)}
+												/>
+											{/if}
+										{:else}
+											{formatFactValue(cell)}
+										{/if}
 									</td>
 								{/each}
 								<td

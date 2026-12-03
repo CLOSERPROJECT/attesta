@@ -1,11 +1,15 @@
 <script lang="ts">
+	import Check from '@lucide/svelte/icons/check';
+	import X from '@lucide/svelte/icons/x';
+	import * as m from '#lib/paraglide/messages.js';
+
 	import HttpLinkStrip from './form/http-link-strip.svelte';
 	import {
 		formatSubmissionTimestamp,
 		formatSubmissionUser
 	} from './submission-table.js';
 	import type { TaskRecapCol, TaskRecapRow } from './task-recap-port.js';
-	import { formatFactValue } from './worklist-overview.js';
+	import { formatFactValue, recapBoolAriaLabel } from './worklist-overview.js';
 
 	type Props = {
 		columns: TaskRecapCol[];
@@ -24,23 +28,40 @@
 	<table class="w-max max-w-full border-collapse text-sm">
 		<tbody>
 			{#each columns as column (column.key)}
+				{@const cell = row.cells[column.key]}
 				<tr class="border-b border-border">
 					<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">
 						{column.title}
 					</th>
 					<td class="whitespace-nowrap py-2 text-left text-foreground">
-						{formatFactValue(row.cells[column.key])}
+						{#if typeof cell === 'boolean'}
+							{#if cell}
+								<Check
+									class="inline-block size-4"
+									aria-label={recapBoolAriaLabel(true)}
+								/>
+							{:else}
+								<X
+									class="inline-block size-4"
+									aria-label={recapBoolAriaLabel(false)}
+								/>
+							{/if}
+						{:else}
+							{formatFactValue(cell)}
+						{/if}
 					</td>
 				</tr>
 			{/each}
 			<tr class="border-b border-border">
 				<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">
-					Timestamp
+					{m.recap_timestamp()}
 				</th>
 				<td class="whitespace-nowrap py-2 text-left text-foreground">{timestamp}</td>
 			</tr>
 			<tr class="border-b border-border last:border-0">
-				<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">User</th>
+				<th class="whitespace-nowrap py-2 pr-6 text-left font-semibold text-foreground">
+					{m.recap_user()}
+				</th>
 				<td class="whitespace-nowrap py-2 text-left text-foreground">{user}</td>
 			</tr>
 		</tbody>

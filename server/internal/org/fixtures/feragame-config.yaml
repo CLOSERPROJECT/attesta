@@ -215,6 +215,9 @@ steps:
                   columns:
                       - field: id
                         title: Id
+                      - field: client
+                        title: Cliente
+                        labelsFrom: clients
                       - field: numeroFir
                         title: Numero FIR
                       - field: netWeight
@@ -486,12 +489,15 @@ steps:
                   entity: pallet
                   columns:
                       - field: lotId
+                        title: Lotto
                       - field: weight
                         title: Peso
                       - field: tareKind
                         title: Tara
+                        labelsFrom: tareKinds
                       - field: idoneita
                         title: IR / NIR
+                        labelsFrom: idoneita
                       - field: panelCount
                         title: Pannelli
               reads:
@@ -601,6 +607,7 @@ steps:
                         title: Bancale
                       - field: progress
                         title: Avanzamento
+                        labelsFrom: progress
               dynamicProperties:
                 progress:
                     read: rows
@@ -646,6 +653,18 @@ steps:
                   navigation: stay
               readyWhen: >-
                 $lookup($domain.lot, $instance.id).status = "open"
+              recap:
+                  entity: container
+                  columns:
+                      - field: id
+                        title: Id
+                      - field: material
+                        title: Materiale
+                        labelsFrom: materials
+                      - field: weight
+                        title: Peso
+                      - field: incomplete
+                        title: Incompleto
               derived:
                 continuesContainerId:
                     expr: >-
