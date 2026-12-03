@@ -160,7 +160,9 @@ PORT_WRITE_TEMP=""
 
 port_lock_parent() {
   local common_dir
-  if common_dir="$(git -C "${ROOT_DIR}" rev-parse --git-common-dir 2>/dev/null)"; then
+  # Match repository_identity: absolute common-dir so linked worktrees and the
+  # primary always serialize on one lock path (relative .git differs per checkout).
+  if common_dir="$(git -C "${ROOT_DIR}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; then
     if [[ "${common_dir}" != /* ]]; then
       common_dir="${ROOT_DIR}/${common_dir}"
     fi

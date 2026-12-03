@@ -275,11 +275,26 @@ git -C "${concurrent_repo}" -c user.name=Test -c user.email=test@example.com \
   commit -qm initial
 git -C "${concurrent_repo}" worktree add -q -b concurrent-sibling "${concurrent_sibling}"
 
-PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 TEST_WT_SLEEP_SECONDS=0.02 \
+port_lock_dir="$(git -C "${concurrent_repo}" rev-parse --path-format=absolute --git-common-dir)/attesta-worktree-port-allocation.lock"
+PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 TEST_WT_SLEEP_SECONDS=0.05 \
   ATTESTA_ROOT_DIR="${concurrent_repo}" bash "${SCRIPT}" write \
   >"${tmpdir}/concurrent-primary.out" 2>"${tmpdir}/concurrent-primary.err" &
 concurrent_primary_pid=$!
-PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 TEST_WT_SLEEP_SECONDS=0.02 \
+# Wait until the primary holds the repository lock so the sibling contends for
+# the same critical section instead of racing past a too-short seed sleep.
+concurrent_lock_wait=0
+while [[ ! -d "${port_lock_dir}" ]]; do
+  if ! kill -0 "${concurrent_primary_pid}" 2>/dev/null; then
+    cat "${tmpdir}/concurrent-primary.err" >&2
+    fail "primary exited before acquiring the port-allocation lock"
+  fi
+  if ((concurrent_lock_wait >= 50)); then
+    fail "timed out waiting for primary to acquire the port-allocation lock"
+  fi
+  sleep 0.01
+  concurrent_lock_wait=$((concurrent_lock_wait + 1))
+done
+PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 TEST_WT_SLEEP_SECONDS=0.05 \
   ATTESTA_ROOT_DIR="${concurrent_sibling}" bash "${SCRIPT}" write \
   >"${tmpdir}/concurrent-sibling.out" 2>"${tmpdir}/concurrent-sibling.err" &
 concurrent_sibling_pid=$!
