@@ -18,9 +18,10 @@ func submitCardinalityConfig() OrgConfig {
 		"onSubmit": map[string]any{"transform": []any{}},
 	}
 	repeat := TaskConfig{
-		"id":     "repeat",
-		"submit": "many",
-		"roles":  []any{"operator"},
+		"id":       "repeat",
+		"submit":   "many",
+		"doneWhen": "false",
+		"roles":    []any{"operator"},
 		"schema": map[string]any{
 			"type":       "object",
 			"properties": map[string]any{},
@@ -81,7 +82,7 @@ func submitCardinalityCommitter(t *testing.T, auth Authorizer) *TaskCommitter {
 func TestValidateTaskSubmitCardinality(t *testing.T) {
 	if err := validateTaskConfigs([]TaskConfig{
 		{"id": "a"},
-		{"id": "b", "submit": "many"},
+		{"id": "b", "submit": "many", "doneWhen": "false"},
 		{"id": "c", "submit": "once"},
 	}); err != nil {
 		t.Fatalf("valid submit = %v", err)
@@ -101,10 +102,11 @@ func TestValidateTaskSubmitCardinality(t *testing.T) {
 
 	if err := validateTaskConfigs([]TaskConfig{
 		{
-			"id":     "g",
-			"kind":   "group",
-			"submit": "many",
-			"tasks":  []TaskConfig{{"id": "child"}},
+			"id":       "g",
+			"kind":     "group",
+			"submit":   "many",
+			"doneWhen": "false",
+			"tasks":    []TaskConfig{{"id": "child"}},
 		},
 	}); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Fatalf("group submit err = %v", err)

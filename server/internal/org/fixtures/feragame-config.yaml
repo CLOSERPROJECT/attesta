@@ -196,6 +196,7 @@ steps:
             - id: register
               roles: [administration]
               submit: many
+              doneWhen: "false"
               title: Codici FIR
               onCommit:
                   navigation: stay
@@ -467,6 +468,7 @@ steps:
             - id: weigh
               roles: [logistic]
               submit: many
+              doneWhen: "false"
               title: Pesa bancale
               onCommit:
                   navigation: stay
@@ -580,6 +582,7 @@ steps:
             - id: markProgress
               roles: [line]
               submit: many
+              doneWhen: "false"
               title: Segna avanzamento
               onCommit:
                   navigation: stay
@@ -638,6 +641,7 @@ steps:
             - id: containerReg
               roles: [logistic]
               submit: many
+              doneWhen: "false"
               title: Registrazione contenitori
               onCommit:
                   navigation: stay
