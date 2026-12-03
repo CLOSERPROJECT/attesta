@@ -171,7 +171,7 @@ func TestPrepStripsInjectedPassportSnapshotChrome(t *testing.T) {
 	got, err := prepTaskSubmission(task, map[string]any{
 		"ack":               true,
 		DPPSnapshotChromeID: "ignored",
-	}, nil)
+	}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

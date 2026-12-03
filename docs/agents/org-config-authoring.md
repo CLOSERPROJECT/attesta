@@ -7,7 +7,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 ## Rules
 
 - **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
-- **Transforms:** `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads.
+- **Transforms:** `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
 - **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain.submissions[taskId=…]` is an escape hatch for rare bind-once cases—not normal plant readyWhen/doneWhen style.
 - **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`** + mandatory **`doneWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
@@ -85,7 +85,7 @@ JSONata string evaluated when `readyWhen` is false; shown next to the unavailabl
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind. Field names are validated against `domain.entities.<kind>.fields` (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`.
+Optional overview table over a Domain entity kind. Field names are validated against `domain.entities.<kind>.fields` (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
 
 ```yaml
 recap:
@@ -93,12 +93,13 @@ recap:
   columns:
     - field: id
       title: Id            # optional; defaults to Id
-    - field: numeroFir
-      title: FIR          # optional display override
+    - field: client
+      title: Cliente
+      labelsFrom: clients  # optional; catalog must be a {key,label} list
     - field: netWeight
 ```
 
-Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields`; at least one column; each `columns[].field` must appear in that list (or be reserved `id`); no duplicate fields. Omit `recap` (or leave it empty) when the Task has no overview table.
+Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields`; at least one column; each `columns[].field` must appear in that list (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
 
 ## Commit navigation (`onCommit`)
 

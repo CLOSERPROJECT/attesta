@@ -104,6 +104,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	}
 	wantCols := []TaskRecapCol{
 		{Key: "id", Title: "Id"},
+		{Key: "client", Title: "Cliente"},
 		{Key: "numeroFir", Title: "Numero FIR"},
 		{Key: "netWeight", Title: "Peso netto"},
 		{Key: "palletCount", Title: "Bancali"},

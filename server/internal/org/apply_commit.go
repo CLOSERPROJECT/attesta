@@ -53,7 +53,7 @@ func applyConfigCommit(
 		rowIDs = ids
 	}
 
-	prep, err := prepTaskSubmission(task, value, rowIDs)
+	prep, err := prepTaskSubmission(task, value, rowIDs, cfg.Catalogs)
 	if err != nil {
 		return appliedCommit{}, &CommitError{Kind: "prep", Message: err.Error()}
 	}

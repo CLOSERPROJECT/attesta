@@ -79,6 +79,11 @@ func TestCommitContainerRegMintsContainersLeavesLotOpen(t *testing.T) {
 	if len(result.Domain.Kind("container")) == 0 {
 		t.Fatal("expected containers")
 	}
+	for id, facts := range result.Domain.Kind("container") {
+		if facts["material"] != "polvereDiVetro" {
+			t.Fatalf("container %s material = %#v, want catalog key polvereDiVetro", id, facts["material"])
+		}
+	}
 	last := result.Domain.Submissions[len(result.Domain.Submissions)-1]
 	if last.TaskID != "containerReg" || last.JobInstanceID != lotID {
 		t.Fatalf("submission = %#v", last)
@@ -111,6 +116,9 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	var contID string
 	for id, facts := range first.Domain.Kind("container") {
 		if facts["incomplete"] == true {
+			if facts["material"] != "polvereDiVetro" {
+				t.Fatalf("incomplete container material = %#v, want catalog key polvereDiVetro", facts["material"])
+			}
 			contID = id
 			break
 		}
@@ -123,18 +131,40 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rule, ok := bundle.Derived["continuesContainerId"]; !ok || rule.Expr == "" {
+	rule, ok := bundle.Derived["continuesContainerId"]
+	if !ok || rule.Expr == "" {
 		t.Fatalf("derived continuesContainerId = %#v", bundle.Derived)
 	}
-	var priorChrome bool
+	var priorChrome ChromeRule
+	var foundPrior bool
 	for _, ch := range bundle.Chrome {
 		if ch.ID == "priorWeight" && ch.HideIfNull {
-			priorChrome = true
+			priorChrome = ch
+			foundPrior = true
 			break
 		}
 	}
-	if !priorChrome {
+	if !foundPrior {
 		t.Fatalf("chrome priorWeight hideIfNull missing: %#v", bundle.Chrome)
+	}
+
+	cfg := mustActiveConfig(t, c)
+	base := domainBindings(first.Domain, lotID, cfg.Catalogs)
+	gotID, err := evaluateExpr(rule.Expr, map[string]any{}, mergeBindings(base, ExprBindings{
+		"data": map[string]any{"material": "polvereDiVetro"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotID != contID {
+		t.Fatalf("continuesContainerId by key = %#v, want %q", gotID, contID)
+	}
+	gotWeight, err := evaluateExpr(priorChrome.Expr, map[string]any{"material": "polvereDiVetro"}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotWeight != 50.0 {
+		t.Fatalf("priorWeight by key = %#v, want 50", gotWeight)
 	}
 
 	continued := commitContainerReg(t, c, lotID, map[string]any{
@@ -152,6 +182,9 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 			continue
 		}
 		if facts["weight"] == 70.0 && facts["secondarySourceLotId"] == lotID {
+			if facts["material"] != "polvereDiVetro" {
+				t.Fatalf("continuation material = %#v, want catalog key polvereDiVetro", facts["material"])
+			}
 			foundNew = true
 			break
 		}

@@ -47,10 +47,23 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if cfg.Catalogs == nil {
 		t.Fatal("catalogs missing")
 	}
-	for _, key := range []string{"tareKinds", "materials", "clients"} {
+	for _, key := range []string{"tareKinds", "materials", "clients", "progress", "idoneita"} {
 		if cfg.Catalogs[key] == nil {
 			t.Fatalf("catalogs.%s missing", key)
 		}
+		rows, ok := cfg.Catalogs[key].([]any)
+		if !ok || len(rows) == 0 {
+			t.Fatalf("catalogs.%s must be a non-empty list, got %#v", key, cfg.Catalogs[key])
+		}
+		row, _ := rows[0].(map[string]any)
+		if row["key"] == nil || row["label"] == nil {
+			t.Fatalf("catalogs.%s[0] missing key/label: %#v", key, row)
+		}
+	}
+	tareRows, _ := cfg.Catalogs["tareKinds"].([]any)
+	tare0, _ := tareRows[0].(map[string]any)
+	if tare0["weight"] == nil {
+		t.Fatalf("catalogs.tareKinds[0] missing weight: %#v", tare0)
 	}
 	if cfg.Catalogs["turni"] != nil {
 		t.Fatal("catalogs.turni must be dropped")

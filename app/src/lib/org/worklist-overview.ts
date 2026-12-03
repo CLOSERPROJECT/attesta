@@ -43,3 +43,8 @@ export function formatFactValue(value: unknown): string {
 		return String(value);
 	}
 }
+
+/** Accessible label for boolean recap cells rendered as tick/X icons. */
+export function recapBoolAriaLabel(value: boolean): string {
+	return value ? m.recap_bool_yes() : m.recap_bool_no();
+}

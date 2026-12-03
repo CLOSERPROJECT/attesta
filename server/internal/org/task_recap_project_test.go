@@ -292,6 +292,94 @@ func TestProjectTaskRecapSkipsMissingDomainEntity(t *testing.T) {
 	}
 }
 
+func TestProjectTaskRecapLabelsFromMapsStringKeys(t *testing.T) {
+	cfg := OrgConfig{
+		Catalogs: map[string]any{
+			"clients": []any{
+				map[string]any{"key": "CO", "label": "Comieco"},
+				map[string]any{"key": "DA", "label": "Danone"},
+			},
+		},
+		Jobs: OrderedObject{
+			Keys: []string{"j"},
+			Values: map[string]any{
+				"j": Job{Tasks: []TaskConfig{{
+					"id": "t",
+					"recap": map[string]any{
+						"entity": "lot",
+						"columns": []any{
+							map[string]any{"field": "client", "labelsFrom": "clients"},
+							map[string]any{"field": "closed", "labelsFrom": "clients"},
+							map[string]any{"field": "netWeight"},
+						},
+					},
+				}}},
+			},
+		},
+	}
+	domain := domainFromKinds(map[string]EntityMap{
+		"lot": {
+			"L1": {
+				"client":    "CO",
+				"closed":    true,
+				"netWeight": 12.5,
+			},
+			"L2": {
+				"client": "UNKNOWN",
+			},
+			"L3": {
+				"closed": false,
+			},
+		},
+	})
+	domain.Submissions = []Submission{
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:00Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "L1"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:01Z", UserID: "bob",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "L2"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:02Z", UserID: "cara",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "L3"}},
+		},
+	}
+
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(table.Rows) != 3 {
+		t.Fatalf("rows = %#v", table.Rows)
+	}
+	l1 := table.Rows[0]
+	if l1.Cells["client"] != "Comieco" {
+		t.Fatalf("mapped label = %#v", l1.Cells["client"])
+	}
+	if l1.Cells["closed"] != true {
+		t.Fatalf("bool unchanged = %#v", l1.Cells["closed"])
+	}
+	if l1.Cells["netWeight"] != 12.5 {
+		t.Fatalf("unmapped scalar = %#v", l1.Cells["netWeight"])
+	}
+	l2 := table.Rows[1]
+	if l2.Cells["client"] != "UNKNOWN" {
+		t.Fatalf("missing catalog key keeps raw = %#v", l2.Cells["client"])
+	}
+	l3 := table.Rows[2]
+	if _, has := l3.Cells["client"]; has {
+		t.Fatalf("omitted fact must stay absent, cells = %#v", l3.Cells)
+	}
+	if l3.Cells["closed"] != false {
+		t.Fatalf("unmapped bool = %#v", l3.Cells["closed"])
+	}
+}
+
 func TestProjectTaskRecapSubmissionModeUnionKeys(t *testing.T) {
 	cfg := OrgConfig{
 		Jobs: OrderedObject{

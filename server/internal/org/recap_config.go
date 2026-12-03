@@ -43,7 +43,7 @@ func ValidateRecapConfig(cfg OrgConfig) error {
 		}
 		for i, t := range job.Tasks {
 			prefix := fmt.Sprintf("jobs.%s.tasks[%d]", jobID, i)
-			if err := validateTaskRecap(t, prefix, kinds, fieldsByKind); err != nil {
+			if err := validateTaskRecap(t, prefix, kinds, fieldsByKind, cfg.Catalogs); err != nil {
 				return err
 			}
 		}
@@ -56,6 +56,7 @@ func validateTaskRecap(
 	prefix string,
 	kinds map[string]struct{},
 	fieldsByKind map[string][]string,
+	catalogs map[string]any,
 ) error {
 	spec, err := taskRecap(t)
 	if err != nil {
@@ -92,10 +93,19 @@ func validateTaskRecap(
 		}
 		seen[col.Field] = struct{}{}
 		if col.Field == taskRecapFieldID {
+			if col.LabelsFrom != "" {
+				return fmt.Errorf("%s %q: recap.columns[%d].labelsFrom not allowed on reserved field %q", prefix, id, i, taskRecapFieldID)
+			}
 			continue
 		}
 		if _, ok := allowedSet[col.Field]; !ok {
 			return fmt.Errorf("%s %q: recap.columns[%d].field %q not in domain.entities.%s.fields", prefix, id, i, col.Field, spec.Entity)
+		}
+		if col.LabelsFrom == "" {
+			continue
+		}
+		if _, _, err := resolveEnumCatalog(col.LabelsFrom, catalogs); err != nil {
+			return fmt.Errorf("%s %q: recap.columns[%d].labelsFrom: %w", prefix, id, i, err)
 		}
 	}
 	return nil

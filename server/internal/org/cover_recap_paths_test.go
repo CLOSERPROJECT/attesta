@@ -28,6 +28,12 @@ func TestTaskRecapParseEdges(t *testing.T) {
 		{name: "empty field", task: TaskConfig{"id": "t", "recap": map[string]any{
 			"entity": "lot", "columns": []any{map[string]any{"field": "  "}},
 		}}, wantErr: "field is required"},
+		{name: "labelsFrom null", task: TaskConfig{"id": "t", "recap": map[string]any{
+			"entity": "lot",
+			"columns": []any{
+				map[string]any{"field": "client", "labelsFrom": nil},
+			},
+		}}, wantNil: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -44,6 +50,11 @@ func TestTaskRecapParseEdges(t *testing.T) {
 			}
 			if tc.wantNil && got != nil {
 				t.Fatalf("got %#v, want nil", got)
+			}
+			if tc.name == "labelsFrom null" {
+				if got == nil || len(got.Columns) != 1 || got.Columns[0].LabelsFrom != "" {
+					t.Fatalf("labelsFrom null → unmapped, got %#v", got)
+				}
 			}
 		})
 	}

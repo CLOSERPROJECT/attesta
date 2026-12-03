@@ -8,37 +8,50 @@ func TestOrgConfigCatalogsJSONRoundTrip(t *testing.T) {
 	raw := []byte(`{
 		"id": "c",
 		"version": "1",
-		"catalogs": {"tareKinds": {"euro": 25}, "clients": {"NO": "Nord"}},
+		"catalogs": {
+			"tareKinds": [{"key": "euro", "label": "euro (25 kg)", "weight": 25}],
+			"clients": [{"key": "NO", "label": "Nord"}]
+		},
 		"jobs": {}
 	}`)
 	var cfg OrgConfig
 	if err := cfg.UnmarshalJSON(raw); err != nil {
 		t.Fatal(err)
 	}
-	tare, _ := cfg.Catalogs["tareKinds"].(map[string]any)
-	if tare["euro"] != float64(25) {
-		t.Fatalf("catalogs.tareKinds.euro = %#v", tare["euro"])
+	tare, _ := cfg.Catalogs["tareKinds"].([]any)
+	if len(tare) != 1 {
+		t.Fatalf("catalogs.tareKinds = %#v", tare)
+	}
+	row, _ := tare[0].(map[string]any)
+	if row["key"] != "euro" || row["weight"] != float64(25) {
+		t.Fatalf("tareKinds[0] = %#v", row)
 	}
 }
 
 func TestDomainBindingsExposeCatalogs(t *testing.T) {
 	bindings := domainBindings(EmptyDomain(), "inst-1", map[string]any{
-		"tareKinds": map[string]any{"euro": 25},
+		"tareKinds": []any{
+			map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
+		},
 	})
 	catalogs, ok := bindings["catalogs"].(map[string]any)
 	if !ok {
 		t.Fatalf("bindings.catalogs = %#v", bindings["catalogs"])
 	}
-	tare, _ := catalogs["tareKinds"].(map[string]any)
-	if tare["euro"] != 25 {
+	tare, _ := catalogs["tareKinds"].([]any)
+	if len(tare) != 1 {
 		t.Fatalf("catalogs.tareKinds = %#v", tare)
 	}
-	got, err := evaluateExpr("$lookup($catalogs.tareKinds, 'euro')", map[string]any{}, bindings)
+	got, err := evaluateExpr(
+		`$filter($catalogs.tareKinds, function($t){$t.key = "euro"})[0].weight`,
+		map[string]any{},
+		bindings,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != 25 {
-		t.Fatalf("$catalogs lookup = %#v, want 25", got)
+		t.Fatalf("$catalogs tare weight = %#v, want 25", got)
 	}
 }
 
@@ -62,12 +75,16 @@ func TestRunTransformBindingsIncludeCatalogs(t *testing.T) {
 				"entity": "lot",
 				"id":     "'L1'",
 				"set": map[string]any{
-					"note": "$lookup($catalogs.tareKinds, 'euro')",
+					"note": `$filter($catalogs.tareKinds, function($t){$t.key = "euro"})[0].weight`,
 				},
 			},
 		},
-		Allowed:  map[string]struct{}{"lot": {}},
-		Catalogs: map[string]any{"tareKinds": map[string]any{"euro": 25}},
+		Allowed: map[string]struct{}{"lot": {}},
+		Catalogs: map[string]any{
+			"tareKinds": []any{
+				map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
+			},
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -93,15 +110,18 @@ func TestBuildFormBindingsNoTareKindsInjection(t *testing.T) {
 	bindings := buildFormBindings(domain, ActionableTaskRef{
 		JobID: "intake", TaskID: "palletWeight", JobInstanceID: "L1",
 	}, map[string]any{
-		"tareKinds": map[string]any{"euro": 25, "industrial": 30},
+		"tareKinds": []any{
+			map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
+			map[string]any{"key": "industrial", "label": "industriale (30 kg)", "weight": 30},
+		},
 	})
 	domainBag, _ := bindings["domain"].(map[string]any)
 	if _, has := domainBag["tareKinds"]; has {
 		t.Fatal("buildFormBindings must not copy tareKinds into domain")
 	}
 	catalogs, _ := bindings["catalogs"].(map[string]any)
-	tare, _ := catalogs["tareKinds"].(map[string]any)
-	if tare["euro"] != float64(25) && tare["euro"] != 25 {
+	tare, _ := catalogs["tareKinds"].([]any)
+	if len(tare) != 2 {
 		t.Fatalf("bindings.catalogs.tareKinds = %#v", tare)
 	}
 }
@@ -115,9 +135,13 @@ func TestResolveReadWhereUsesCatalogs(t *testing.T) {
 	})
 	ids, err := ResolveRead(domain, ReadDef{
 		Entity: EntityType("lot"),
-		Where:  "client = $lookup($catalogs.clients, 'nord')",
+		Where:  `client = $filter($catalogs.clients, function($c){$c.key = "nord"})[0].label`,
 		Key:    "id",
-	}, "", "", map[string]any{"clients": map[string]any{"nord": "NO"}})
+	}, "", "", map[string]any{
+		"clients": []any{
+			map[string]any{"key": "nord", "label": "NO"},
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,11 +155,15 @@ func TestRunSubmitHTTPEffectsUsesCatalogs(t *testing.T) {
 	result := runSubmitHTTPEffects(t.Context(), port, []SubmitHttpEffect{
 		{
 			Method: `"POST"`,
-			URL:    `"/" & $lookup($catalogs.clients, 'nord')`,
+			URL:    `"/" & $filter($catalogs.clients, function($c){$c.key = "nord"})[0].label`,
 			Label:  `"L"`,
 			Action: "link",
 		},
-	}, map[string]any{}, nil, EmptyDomain(), "", map[string]any{"clients": map[string]any{"nord": "NO"}}, "feragame")
+	}, map[string]any{}, nil, EmptyDomain(), "", map[string]any{
+		"clients": []any{
+			map[string]any{"key": "nord", "label": "NO"},
+		},
+	}, "feragame")
 	if len(result.Errors) != 0 {
 		t.Fatalf("errors = %#v", result.Errors)
 	}
@@ -149,7 +177,9 @@ func TestBuildTaskFormBundleExposesCatalogsNotTaskTareKinds(t *testing.T) {
 		ID:      "probe",
 		Version: "1",
 		Catalogs: map[string]any{
-			"tareKinds": map[string]any{"euro": 25},
+			"tareKinds": []any{
+				map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
+			},
 		},
 		Jobs: OrderedObject{
 			Keys: []string{"intake"},
@@ -166,7 +196,9 @@ func TestBuildTaskFormBundleExposesCatalogsNotTaskTareKinds(t *testing.T) {
 								"type":       "object",
 								"properties": map[string]any{},
 							},
-							"tareKinds": map[string]any{"euro": 99},
+							"tareKinds": []any{
+								map[string]any{"key": "euro", "label": "task-local", "weight": 99},
+							},
 						},
 					},
 				},
@@ -184,8 +216,12 @@ func TestBuildTaskFormBundleExposesCatalogsNotTaskTareKinds(t *testing.T) {
 		t.Fatal("Task-local tareKinds must not land in bindings.domain")
 	}
 	catalogs, _ := bundle.Bindings["catalogs"].(map[string]any)
-	tare, _ := catalogs["tareKinds"].(map[string]any)
-	if tare["euro"] != float64(25) {
+	tare, _ := catalogs["tareKinds"].([]any)
+	if len(tare) != 1 {
 		t.Fatalf("bindings.catalogs.tareKinds = %#v, want org catalogs", tare)
+	}
+	row, _ := tare[0].(map[string]any)
+	if row["weight"] != float64(25) && row["weight"] != 25 {
+		t.Fatalf("bindings.catalogs.tareKinds[0] = %#v, want org weight 25", row)
 	}
 }

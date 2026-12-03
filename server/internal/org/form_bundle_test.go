@@ -195,9 +195,20 @@ func TestLoadTaskBundlePalletWeightFlatForm(t *testing.T) {
 	if catalogsBound == nil {
 		t.Fatal("bindings.catalogs missing")
 	}
-	tare, _ := catalogsBound["tareKinds"].(map[string]any)
-	if tare["euro"] == nil {
+	tare, _ := catalogsBound["tareKinds"].([]any)
+	if len(tare) == 0 {
 		t.Fatalf("bindings.catalogs.tareKinds = %#v", catalogsBound["tareKinds"])
+	}
+	foundEuro := false
+	for _, raw := range tare {
+		row, _ := raw.(map[string]any)
+		if row["key"] == "euro" {
+			foundEuro = true
+			break
+		}
+	}
+	if !foundEuro {
+		t.Fatalf("bindings.catalogs.tareKinds missing euro: %#v", tare)
 	}
 	if load, ok := domainBound["lot"].(map[string]any); !ok || len(load) == 0 {
 		t.Fatalf("bindings.domain.lot = %#v, want minted lot kind", domainBound["lot"])

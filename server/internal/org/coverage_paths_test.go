@@ -1119,7 +1119,7 @@ func TestPrepStripsChromeFields(t *testing.T) {
 		"codiceFir":     "FIR-1",
 		"hint":          "x",
 		"resultsReport": map[string]any{"sections": []any{}},
-	}, nil)
+	}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1142,7 +1142,7 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 			"required":   []any{"weights"},
 			"properties": map[string]any{"weights": map[string]any{}},
 		},
-	}, map[string]any{}, nil)
+	}, map[string]any{}, nil, nil)
 	if err != nil || len(got.Facts) != 0 {
 		t.Fatalf("full-map+empty rows = %#v %v", got, err)
 	}
@@ -1152,7 +1152,7 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 		"schema": map[string]any{"properties": map[string]any{
 			"weights": map[string]any{"additionalProperties": progressSchema},
 		}},
-	}, map[string]any{"weights": map[string]any{"a": "done"}}, []string{"a"})
+	}, map[string]any{"weights": map[string]any{"a": "done"}}, []string{"a"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1161,7 +1161,7 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 		"schema": map[string]any{"properties": map[string]any{
 			"weights": map[string]any{"additionalProperties": progressSchema},
 		}},
-	}, map[string]any{"weights": map[string]any{"a": "nope"}}, []string{"a"})
+	}, map[string]any{"weights": map[string]any{"a": "nope"}}, []string{"a"}, nil)
 	if err == nil {
 		t.Fatal("bad progress")
 	}
@@ -1173,7 +1173,7 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 		},
 	}, map[string]any{"weights": map[string]any{
 		"a": map[string]any{"weight": 1.0, "panelCount": 1.0, "tareKind": "wood", "idoneita": "NIR"},
-	}}, []string{"a", "b"})
+	}}, []string{"a", "b"}, nil)
 	if err == nil {
 		t.Fatal("full-map required missing b")
 	}
