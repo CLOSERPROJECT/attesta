@@ -158,8 +158,9 @@ type RecapSpec struct {
 
 // RecapColumn is one recap table column; Title is optional display override.
 type RecapColumn struct {
-	Field string
-	Title string
+	Field      string
+	Title      string
+	LabelsFrom string
 }
 
 // taskRecap reads the optional authored recap block. Missing or empty → nil, nil.
@@ -200,7 +201,16 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 				return nil, fmt.Errorf("recap.columns[%d].field is required", i)
 			}
 			title, _ := cm["title"].(string)
-			columns = append(columns, RecapColumn{Field: field, Title: strings.TrimSpace(title)})
+			col := RecapColumn{Field: field, Title: strings.TrimSpace(title)}
+			if rawLabels, hasLabels := cm["labelsFrom"]; hasLabels && rawLabels != nil {
+				labelsFrom, ok := rawLabels.(string)
+				labelsFrom = strings.TrimSpace(labelsFrom)
+				if !ok || labelsFrom == "" {
+					return nil, fmt.Errorf("recap.columns[%d].labelsFrom must be a non-empty catalog id", i)
+				}
+				col.LabelsFrom = labelsFrom
+			}
+			columns = append(columns, col)
 		}
 	}
 

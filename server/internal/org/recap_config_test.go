@@ -26,10 +26,11 @@ func recapBaseCfg(task TaskConfig) OrgConfig {
 func TestValidateRecapConfig(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name    string
-		task    TaskConfig
-		domain  map[string]any // nil → keep recapBaseCfg domain
-		wantErr string
+		name     string
+		task     TaskConfig
+		domain   map[string]any // nil → keep recapBaseCfg domain
+		catalogs map[string]any // nil → no catalogs
+		wantErr  string
 	}{
 		{
 			name: "valid recap",
@@ -128,6 +129,115 @@ func TestValidateRecapConfig(t *testing.T) {
 			},
 			wantErr: "duplicate",
 		},
+		{
+			name: "labelsFrom known catalog",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "labelsFrom": "clients"},
+					},
+				},
+			},
+			catalogs: map[string]any{
+				"clients": []any{
+					map[string]any{"key": "CO", "label": "Comieco"},
+				},
+			},
+		},
+		{
+			name: "labelsFrom unknown catalog",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "labelsFrom": "missing"},
+					},
+				},
+			},
+			wantErr: "catalog \"missing\" missing",
+		},
+		{
+			name: "labelsFrom non-list catalog",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "labelsFrom": "clients"},
+					},
+				},
+			},
+			catalogs: map[string]any{
+				"clients": map[string]any{"CO": "Comieco"},
+			},
+			wantErr: "must be a list of objects",
+		},
+		{
+			name: "labelsFrom row missing label",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "labelsFrom": "clients"},
+					},
+				},
+			},
+			catalogs: map[string]any{
+				"clients": []any{
+					map[string]any{"key": "CO"},
+				},
+			},
+			wantErr: "missing label",
+		},
+		{
+			name: "labelsFrom on reserved id",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "id", "labelsFrom": "clients"},
+						map[string]any{"field": "numeroFir"},
+					},
+				},
+			},
+			catalogs: map[string]any{
+				"clients": []any{
+					map[string]any{"key": "CO", "label": "Comieco"},
+				},
+			},
+			wantErr: "labelsFrom not allowed on reserved field \"id\"",
+		},
+		{
+			name: "labelsFrom empty string",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "labelsFrom": "  "},
+					},
+				},
+			},
+			wantErr: "labelsFrom must be a non-empty catalog id",
+		},
+		{
+			name: "labelsFrom non-string",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "labelsFrom": map[string]any{"from": "clients"}},
+					},
+				},
+			},
+			wantErr: "labelsFrom must be a non-empty catalog id",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -135,6 +245,9 @@ func TestValidateRecapConfig(t *testing.T) {
 			cfg := recapBaseCfg(tc.task)
 			if tc.domain != nil {
 				cfg.Domain = tc.domain
+			}
+			if tc.catalogs != nil {
+				cfg.Catalogs = tc.catalogs
 			}
 			err := ValidateRecapConfig(cfg)
 			if tc.wantErr == "" {

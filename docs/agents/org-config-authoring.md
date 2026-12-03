@@ -62,7 +62,7 @@ JSONata string evaluated when `readyWhen` is false; shown next to the unavailabl
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind. Field names are validated against `domain.entities.<kind>.fields` (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`.
+Optional overview table over a Domain entity kind. Field names are validated against `domain.entities.<kind>.fields` (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
 
 ```yaml
 recap:
@@ -70,12 +70,13 @@ recap:
   columns:
     - field: id
       title: Id            # optional; defaults to Id
-    - field: numeroFir
-      title: FIR          # optional display override
+    - field: client
+      title: Cliente
+      labelsFrom: clients  # optional; catalog must be a {key,label} list
     - field: netWeight
 ```
 
-Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields`; at least one column; each `columns[].field` must appear in that list (or be reserved `id`); no duplicate fields. Omit `recap` (or leave it empty) when the Task has no overview table.
+Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields`; at least one column; each `columns[].field` must appear in that list (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
 
 ## Commit navigation (`onCommit`)
 

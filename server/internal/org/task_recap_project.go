@@ -68,13 +68,14 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (Tas
 		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
 	if spec != nil {
-		return projectEntityRecap(*spec, domain, matched), nil
+		return projectEntityRecap(*spec, domain, matched, cfg.Catalogs), nil
 	}
 	return projectSubmissionRecap(leaf, matched), nil
 }
 
-func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission) TaskRecapTable {
+func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
 	cols := make([]TaskRecapCol, 0, len(spec.Columns))
+	labelMaps := make(map[string]map[string]string)
 	for _, c := range spec.Columns {
 		title := c.Title
 		if title == "" {
@@ -85,6 +86,19 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission) Tas
 			}
 		}
 		cols = append(cols, TaskRecapCol{Key: c.Field, Title: title})
+		if c.LabelsFrom == "" {
+			continue
+		}
+		keys, labels, err := resolveEnumCatalog(c.LabelsFrom, catalogs)
+		if err != nil {
+			// ValidateRecapConfig already rejects bad catalogs; leave column unmapped.
+			continue
+		}
+		m := make(map[string]string, len(keys))
+		for i, key := range keys {
+			m[key] = labels[i]
+		}
+		labelMaps[c.Field] = m
 	}
 
 	type agg struct {
@@ -130,9 +144,18 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission) Tas
 				cells[taskRecapFieldID] = id
 				continue
 			}
-			if v, has := facts[c.Field]; has {
-				cells[c.Field] = v
+			v, has := facts[c.Field]
+			if !has {
+				continue
 			}
+			if key, ok := v.(string); ok {
+				if labels, mapped := labelMaps[c.Field]; mapped {
+					if label, hit := labels[key]; hit {
+						v = label
+					}
+				}
+			}
+			cells[c.Field] = v
 		}
 		rows = append(rows, TaskRecapRow{
 			Key:          id,
