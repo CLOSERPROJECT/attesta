@@ -201,6 +201,7 @@
   --foreground: #ebf5f4;
   --card: #1d1f2b;
   --muted: color-mix(in srgb, #fff 4%, #1d1f2b);
+
   /* Dim vs values/placeholders; keep well below body foreground. */
   --muted-foreground: color-mix(in srgb, #c1cac8 32%, #1d1f2b);
   --secondary: #0d3235;
@@ -224,6 +225,7 @@
   /* Borders, inputs & chips */
   --border: rgb(255 255 255 / 10%);
   --input: rgb(255 255 255 / 12%);
+
   /* Barely lifted off the field fill so placeholders don't read as values. */
   --placeholder: color-mix(in srgb, var(--foreground) 9%, var(--input));
   --pill: #243329;
