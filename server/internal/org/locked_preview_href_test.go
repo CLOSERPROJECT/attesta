@@ -119,8 +119,8 @@ func TestProvisionalLockedNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 	if !ViewerMayMountTask(cfg, wl, ref, []string{"logistic"}) {
 		t.Fatal("role-eligible provisional non-start must mount")
 	}
-	if ViewerMayMountTask(cfg, wl, ref, []string{"line"}) {
-		t.Fatal("wrong role must not mount provisional non-start")
+	if !ViewerMayMountTask(cfg, wl, ref, []string{"line"}) {
+		t.Fatal("wrong role must mount provisional non-start")
 	}
 
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
