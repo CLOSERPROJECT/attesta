@@ -18,7 +18,7 @@
 </script>
 
 <section
-	class="embed-many-recap-band"
+	class="embed-many-recap-band grid min-w-0 gap-2 bg-transparent"
 	data-testid={bandTestId}
 	aria-label={m.embed_many_already_registered()}
 >

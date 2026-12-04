@@ -52,7 +52,7 @@
 </script>
 
 <Collapsible.Root
-	class="stream-timeline-step box-border w-full min-w-0 overflow-visible"
+	class="stream-timeline-step group box-border w-full min-w-0 overflow-visible"
 	id={stepDomId}
 	data-nest="step"
 	data-status={status || undefined}
@@ -60,7 +60,7 @@
 	{onOpenChange}
 >
 	<Collapsible.Trigger
-		class="stream-timeline-step-summary w-full cursor-pointer items-center hover:no-underline"
+		class="stream-timeline-step-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
 		id={summaryDomId}
 		aria-labelledby={summaryDomId}
 	>
@@ -74,9 +74,11 @@
 			<TimelineHeaderLine mark={stepMark} {title} />
 		{/if}
 	</Collapsible.Trigger>
-	<Collapsible.Content class="min-w-0">
+	<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
 		{#if visibleRows.length > 0}
-			<ul class="stream-timeline-rows m-0 flex min-w-0 list-none flex-col">
+			<ul
+				class="stream-timeline-rows box-border mt-0 mb-0 ml-[var(--org-pad-l)] mr-0 flex w-[calc(100%-var(--org-pad-l))] max-w-[calc(100%-var(--org-pad-l))] min-w-0 list-none flex-col gap-(--org-gap-row) p-0"
+			>
 				{#each visibleRows as entry (entry.row.id)}
 					<li class="stream-timeline-row min-w-0">
 						<TimelineRow projected={entry} {stream} {instance} />
@@ -84,7 +86,9 @@
 				{/each}
 			</ul>
 		{:else}
-			<ul class="stream-timeline-substeps m-0 flex min-w-0 list-none flex-col">
+			<ul
+				class="stream-timeline-substeps box-border mt-0 mb-0 ml-[var(--org-pad-l)] mr-0 flex w-[calc(100%-var(--org-pad-l))] max-w-[calc(100%-var(--org-pad-l))] min-w-0 list-none flex-col gap-(--org-gap-leaf) p-0"
+			>
 				{#each visibleSubsteps as entry (entry.sub.substepId)}
 					<TimelineSubstep
 						substep={entry.sub}

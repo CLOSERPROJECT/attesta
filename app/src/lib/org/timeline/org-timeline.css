@@ -86,6 +86,8 @@
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
 	--org-status-lead: 0.375rem;
+	--org-nest-border: var(--primary);
+	--org-scrollbar-size: 10px;
 
 	/* Sibling gaps: form / leaf / row / step */
 	--org-gap-form: 1px;
@@ -95,42 +97,19 @@
 
 	/* Motion — --sse-appear-ring-ms must match TimelineRow FADE_MS */
 	--sse-appear-ring-ms: 700ms;
+
+	/* Many recap */
 	--many-recap-wash-ms: 700ms;
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
-
-	--org-scrollbar-size: 10px;
-
-	--org-nest-border: var(--primary);
-
-	--org-many-recap-form-open-opacity: 0.4;
-	--org-many-recap-form-open-opacity-ms: 180ms;
+	--many-recap-form-open-opacity: 0.4;
+	--many-recap-form-open-opacity-ms: 180ms;
 }
 
 @media (width < 640px) {
 	.org-timeline-page {
 		--org-pad-l: calc(var(--spacing) * 1.5);
 		--org-embed-pad-x: calc(var(--spacing) * 1.5);
-	}
-}
-
-.org-timeline-page {
-	display: flex;
-	flex-direction: column;
-	flex: 1 1 auto;
-	min-width: 0;
-	min-height: 0;
-	width: 100%;
-	max-width: 80rem;
-	margin-inline: auto;
-	background: var(--org-elev-0);
-	padding-block: calc(var(--spacing) * 3);
-	padding-inline: 0;
-}
-
-@media (width >= 640px) {
-	.org-timeline-page {
-		padding: calc(var(--spacing) * 3);
 	}
 }
 
@@ -348,45 +327,9 @@
 	border-color: var(--org-nest-border);
 }
 
-.org-timeline-page .org-timeline-header .timeline-header-trail {
-	margin-right: 0;
-}
-
 .org-timeline-page .org-timeline-header .status[data-status='completed'] {
 	color: var(--stream-available);
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
-}
-
-/* Board chrome header: stream above, instance below (stack via Tailwind). */
-.org-timeline-page .org-timeline-header .timeline-header-line {
-	flex: 0 1 auto;
-	min-width: 0;
-}
-
-.org-timeline-page .org-timeline-header .timeline-header-index {
-	min-width: 0;
-}
-
-.org-timeline-page .org-timeline-header .timeline-header-title {
-	min-width: 0;
-}
-
-.org-timeline-page .stream-timeline-step-summary,
-.org-timeline-page .stream-timeline-row-summary,
-.org-timeline-page .substep-accordion-summary,
-.org-timeline-page .substep-card-link {
-	position: relative;
-	display: flex;
-	align-items: center;
-	gap: calc(var(--spacing) * 2);
-	min-width: 0;
-	max-width: 100%;
-	box-sizing: border-box;
-	min-height: 2.75rem;
-	padding-block: calc(var(--spacing) * 2);
-	padding-left: var(--org-pad-l);
-	padding-right: calc(var(--org-chevron-pad) + var(--org-chevron-slot));
-	border-radius: 0;
 }
 
 /* Chevron column: visibility from nest data-state (not aria display toggles). */
@@ -546,58 +489,18 @@
 	);
 }
 
-.org-timeline-page .substep-org-body,
-.org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	gap: var(--org-gap-form);
-}
-
-.org-timeline-page .stream-timeline-substeps {
-	gap: var(--org-gap-leaf);
-}
-
-.org-timeline-page .stream-timeline-rows {
-	gap: var(--org-gap-row);
-}
-
-.org-timeline-page .stream-timeline-list {
-	gap: var(--org-gap-step);
-}
-
-/* Indent + width so nest right edges align with parent. */
-.org-timeline-page .stream-timeline-rows,
-.org-timeline-page .stream-timeline-substeps {
-	box-sizing: border-box;
-	width: calc(100% - var(--org-pad-l));
-	max-width: calc(100% - var(--org-pad-l));
-	margin-left: var(--org-pad-l);
-	margin-right: 0;
-	padding-block: 0;
-	padding-inline: 0;
-}
-
 /* Embed body owns inset (no top pad — summary hairline separates). */
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
 	padding: 0 calc(var(--org-embed-pad-x) * 2) calc(var(--spacing) * 3);
 }
 
-.org-timeline-page .substep-embed .once-submission-table {
-	display: grid;
-	gap: calc(var(--spacing) * 3);
-	width: max-content;
-	max-width: 100%;
-}
-
 .org-timeline-page .embed-many-recap-band {
-	display: grid;
-	gap: calc(var(--spacing) * 2);
-	min-width: 0; /* let inner overflow-x engage */
-	background: transparent;
 	opacity: 1;
-	transition: opacity var(--org-many-recap-form-open-opacity-ms) ease;
+	transition: opacity var(--many-recap-form-open-opacity-ms) ease;
 }
 
 .org-timeline-page .substep-embed[data-composer='open'] .embed-many-recap-band {
-	opacity: var(--org-many-recap-form-open-opacity);
+	opacity: var(--many-recap-form-open-opacity);
 }
 
 /*
@@ -712,24 +615,6 @@
 	color: var(--foreground);
 }
 
-/* Open nest breath under header (embed body owns its own inset). */
-.org-timeline-page .stream-timeline-step[data-state='open'] > [data-slot='collapsible-content'],
-.org-timeline-page
-	.stream-timeline-row-accordion[data-state='open']
-	> [data-slot='collapsible-content'],
-.org-timeline-page .substep-accordion[data-state='open'] > [data-slot='collapsible-content'] {
-	padding-top: calc(var(--spacing) * 3);
-}
-
-@media (width < 640px) {
-	.org-timeline-page .stream-timeline-rows,
-	.org-timeline-page .stream-timeline-substeps {
-		width: calc(100% - var(--org-pad-l));
-		margin-left: var(--org-pad-l);
-		padding-inline: 0;
-	}
-}
-
 @media (width < 768px) {
 	.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
 		position: sticky;
@@ -754,11 +639,6 @@
 		background: var(--org-leaf-elev);
 		z-index: 10;
 	}
-}
-
-.org-board-passports-aside {
-	background: var(--org-elev-3);
-	border-radius: var(--radius-lg);
 }
 
 .org-board-passports-aside
