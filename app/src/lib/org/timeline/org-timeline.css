@@ -3,9 +3,8 @@
  * org-timeline-opacity.parked.css (not imported).
  */
 
-/* Elevation: 0 page → 1 step → 2 row → 3 leaf (+ act-now lift) */
-
 .org-timeline-page {
+	/* Elevation */
 	--org-elev-0: color-mix(in srgb, var(--primary) 55%, #ffffff);
 	--org-elev-1: color-mix(in srgb, var(--primary) 40%, #ffffff);
 	--org-elev-2: color-mix(in srgb, var(--primary) 30%, #ffffff);
@@ -38,6 +37,7 @@
 }
 
 :is(.dark *) .org-timeline-page {
+	/* Elevation */
 	--org-elev-0: var(--background);
 	--org-elev-1: color-mix(in srgb, #fff 12%, var(--background));
 	--org-elev-2: color-mix(in srgb, #fff 15%, var(--background));
