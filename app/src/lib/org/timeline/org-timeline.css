@@ -6,8 +6,8 @@
 .org-timeline-page {
 	/* Elevation */
 	--org-elev-0: var(--background);
-	--org-elev-1: color-mix(in srgb, var(--primary) 30%, #ffffff);
-	--org-elev-2: color-mix(in srgb, var(--primary) 20%, #ffffff);
+	--org-elev-1: color-mix(in srgb, var(--primary) 22%, #ffffff);
+	--org-elev-2: color-mix(in srgb, var(--primary) 17%, #ffffff);
 	--org-elev-3: color-mix(in srgb, var(--primary) 10%, #ffffff);
 	--org-elev-act-now: #fff;
 
