@@ -6,11 +6,20 @@
 /* Elevation: 0 page → 1 step → 2 row → 3 leaf (+ act-now lift) */
 
 .org-timeline-page {
-	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff);
-	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff);
-	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff);
-	--org-elev-3: #ffffff;
-	--org-elev-act-now: var(--org-elev-3);
+	--org-elev-0: color-mix(in srgb, var(--primary) 55%, #ffffff);
+	--org-elev-1: color-mix(in srgb, var(--primary) 40%, #ffffff);
+	--org-elev-2: color-mix(in srgb, var(--primary) 30%, #ffffff);
+	--org-elev-3: color-mix(in srgb, var(--primary) 20%, #ffffff);
+	--org-elev-act-now: #fff;
+
+	/* Open-header hover: ink + mix into nest elev (act-now vs everyone else) */
+	--org-header-hover: #ffffff;
+	--org-header-hover-mix: 18%;
+	--org-act-now-header-hover: var(--primary);
+	--org-act-now-header-hover-mix: 5%;
+
+	--org-scrollbar-track: color-mix(in srgb, var(--foreground) 8%, #ffffff);
+	--org-scrollbar-thumb: color-mix(in srgb, var(--foreground) 22%, #ffffff);
 }
 
 :is(.dark *) .org-timeline-page {
@@ -19,14 +28,23 @@
 	--org-elev-2: color-mix(in srgb, #fff 15%, var(--background));
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
 	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card));
+
+	--org-header-hover: #ffffff;
+	--org-header-hover-mix: 10%;
+	--org-act-now-header-hover: #ffffff;
+	--org-act-now-header-hover-mix: 8%;
+
+	--org-scrollbar-track: color-mix(in srgb, #fff 10%, var(--background));
+	--org-scrollbar-thumb: color-mix(in srgb, #fff 24%, var(--background));
 }
 
 .org-timeline-page {
-	/* Stream status hues (borders / chips) */
+	/* Stream status hues (chips) + nest accent border (full primary, no wash) */
 	--stream-available: var(--primary);
 	--stream-active: light-dark(#5385d1, #7aa3e8);
 	--stream-done: light-dark(#b3b3b3, #6e6e6e);
 	--stream-terminated: light-dark(#dd8379, #c4786f);
+	--org-nest-border: var(--stream-available);
 
 	/* Geometry */
 	--org-pad-l: calc(var(--spacing) * 3);
@@ -46,6 +64,8 @@
 	--many-recap-wash-ms: 700ms;
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
+
+	--org-scrollbar-size: 10px;
 }
 
 @media (width < 640px) {
@@ -75,66 +95,95 @@
 	}
 }
 
-/* 6px left border is a hover-color reserve (invisible at rest). */
 .org-timeline-page .stream-timeline-step {
-	background: var(--org-elev-1);
+	--org-branch-elev: var(--org-elev-1);
+	background: var(--org-branch-elev);
 	border-width: 1px 1px 1px 6px;
-	border-color: var(--org-elev-1);
+	border-color: var(--org-branch-elev);
 }
 
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
-	background: var(--org-elev-1);
+	background: var(--org-branch-elev);
 }
 
 /* Open headers: hairline + hover wash (closed hover is nest border only). */
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
-	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-1) 92%, var(--foreground));
+	border-bottom: 1px solid color-mix(in srgb, var(--org-branch-elev) 92%, var(--foreground));
 }
 
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary:hover {
-	background: light-dark(
-		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-1)),
-		color-mix(in srgb, #fff 5%, var(--org-elev-1))
+	background: color-mix(
+		in srgb,
+		var(--org-header-hover) var(--org-header-hover-mix),
+		var(--org-branch-elev)
 	);
 }
 
 .org-timeline-page
 	.stream-timeline-row-accordion[data-state='open']
 	> .stream-timeline-row-summary {
-	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-2) 92%, var(--foreground));
+	border-bottom: 1px solid color-mix(in srgb, var(--org-branch-elev) 92%, var(--foreground));
 }
 
 .org-timeline-page
 	.stream-timeline-row-accordion[data-state='open']
 	> .stream-timeline-row-summary:hover {
-	background: light-dark(
-		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-2)),
-		color-mix(in srgb, #fff 5%, var(--org-elev-2))
+	background: color-mix(
+		in srgb,
+		var(--org-header-hover) var(--org-header-hover-mix),
+		var(--org-branch-elev)
 	);
 }
 
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
-	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-3) 92%, var(--foreground));
+	border-bottom: 1px solid color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
 }
 
+/* Rest leaves (done / locked / …) */
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary:hover,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary:hover {
-	background: light-dark(
-		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-3)),
-		color-mix(in srgb, #fff 5%, var(--org-elev-3))
+	background: color-mix(
+		in srgb,
+		var(--org-header-hover) var(--org-header-hover-mix),
+		var(--org-leaf-elev)
+	);
+}
+
+/* Act-now leaves */
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary:hover,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.substep-embed-host[data-state='open']
+	.substep-accordion-summary:hover {
+	background: color-mix(
+		in srgb,
+		var(--org-act-now-header-hover) var(--org-act-now-header-hover-mix),
+		var(--org-leaf-elev)
 	);
 }
 
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
-	background: var(--org-elev-3);
+	background: var(--org-leaf-elev);
 }
 
 .org-timeline-page .stream-timeline-row-accordion {
-	background: var(--org-elev-2);
+	--org-branch-elev: var(--org-elev-2);
+	background: var(--org-branch-elev);
 	border-width: 1px 1px 1px 6px;
-	border-color: var(--org-elev-2);
+	border-color: var(--org-branch-elev);
 	box-shadow: 0 0 0 2px transparent;
 }
 
@@ -149,7 +198,7 @@
 	transition: box-shadow var(--sse-appear-ring-ms) ease;
 }
 
-/* Leaf host: --org-leaf-elev drives --input / --placeholder / --org-soft-fg. */
+/* Leaf host: --org-leaf-elev is the only leaf surface; chrome derives from it. */
 .org-timeline-page .substep,
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
@@ -164,10 +213,19 @@
 	--input: color-mix(in srgb, var(--primary) 4%, var(--org-leaf-elev));
 	--placeholder: color-mix(in srgb, var(--foreground) 18%, var(--input));
 	--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
-	background: var(--org-elev-3);
+	background: var(--org-leaf-elev);
 	border-width: 1px 1px 1px 6px;
-	border-color: var(--org-elev-3);
+	border-color: var(--org-leaf-elev);
 	border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	) {
+	--org-leaf-elev: var(--org-elev-act-now);
 }
 
 :is(.dark *) .org-timeline-page [data-nest='substep'] {
@@ -175,35 +233,8 @@
 	--placeholder: color-mix(in srgb, var(--foreground) 28%, var(--input));
 }
 
-:is(.dark *)
-	.org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	) {
-	--org-leaf-elev: var(--org-elev-act-now);
-	background: var(--org-elev-act-now);
-	border-color: var(--org-elev-act-now);
-}
-
-:is(.dark *)
-	.org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
-	:is(
-		.substep-accordion-summary,
-		.substep-embed [data-testid='embed-panel-body'],
-		.substep-embed [data-slot='tabs-list'].embed-tabs-list
-	) {
-	background: var(--org-elev-act-now);
-}
-
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	background: var(--org-elev-3);
+	background: var(--org-leaf-elev);
 }
 
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'][data-preview-locked],
@@ -222,7 +253,7 @@
 	padding: 0;
 	border: none;
 	border-radius: var(--radius);
-	background: var(--org-elev-3);
+	background: var(--org-leaf-elev);
 	justify-content: flex-start;
 }
 
@@ -265,34 +296,18 @@
 	box-shadow: none;
 }
 
-/* Child-list :hover suppresses parent green border; open alone does not keep it. */
+/* Nest accent: hover (full --org-nest-border); open act-now leaf keeps it. */
 .org-timeline-page
-	[data-nest='step']:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)) {
-	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
-}
-
-.org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)) {
-	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
-}
-
-.org-timeline-page [data-nest='substep'][data-status='available']:is(:hover, [data-state='open']),
-.org-timeline-page [data-nest='substep'][data-status='active']:is(:hover, [data-state='open']),
-.org-timeline-page [data-nest='substep'][data-status='pending']:is(:hover, [data-state='open']) {
-	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
-}
-
-.org-timeline-page [data-nest='substep'][data-status='locked']:is(:hover, [data-state='open']) {
-	border-color: color-mix(in srgb, var(--stream-done) 45%, transparent);
-}
-
-.org-timeline-page [data-nest='substep'][data-status='done']:is(:hover, [data-state='open']),
-.org-timeline-page [data-nest='substep'][data-status='idle']:is(:hover, [data-state='open']),
-.org-timeline-page [data-nest='substep'][data-status='skipped']:is(:hover, [data-state='open']) {
-	border-color: color-mix(in srgb, var(--stream-done) 55%, transparent);
-}
-
-.org-timeline-page [data-nest='substep'][data-status='terminated']:is(:hover, [data-state='open']) {
-	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
+	[data-nest='step']:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)),
+.org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)),
+.org-timeline-page [data-nest='substep']:hover,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)[data-state='open'] {
+	border-color: var(--org-nest-border);
 }
 
 .org-timeline-page .org-timeline-header .timeline-header-trail {
@@ -526,6 +541,40 @@
 	background: transparent;
 }
 
+/*
+ * Classic many-recap scrollbars. On macOS, overlay bars ignore weak styling —
+ * sized ::-webkit-scrollbar + -webkit-appearance: none opts into non-overlay.
+ */
+.org-timeline-page .many-recap-table-scroll {
+	overflow-x: auto;
+	scrollbar-gutter: stable;
+	scrollbar-width: auto;
+	scrollbar-color: var(--org-scrollbar-thumb) var(--org-scrollbar-track);
+}
+
+.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar {
+	-webkit-appearance: none;
+	appearance: none;
+	width: var(--org-scrollbar-size, 10px);
+	height: var(--org-scrollbar-size, 10px);
+	background: var(--org-scrollbar-track);
+}
+
+.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-track {
+	background: var(--org-scrollbar-track);
+}
+
+.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-thumb {
+	background: var(--org-scrollbar-thumb);
+	border-radius: 999px;
+	border: 2px solid var(--org-scrollbar-track);
+	background-clip: padding-box;
+}
+
+.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-corner {
+	background: var(--org-scrollbar-track);
+}
+
 .org-timeline-page .embed-many-recap-band,
 .org-timeline-page .embed-many-recap-band th,
 .org-timeline-page .embed-many-recap-band td {
@@ -595,7 +644,7 @@
 	.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
 		position: sticky;
 		top: 0;
-		background: var(--org-elev-1);
+		background: var(--org-branch-elev);
 		z-index: 10;
 	}
 
@@ -612,7 +661,7 @@
 	.org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
 		position: sticky;
 		top: 0;
-		background: var(--org-elev-3);
+		background: var(--org-leaf-elev);
 		z-index: 10;
 	}
 }
