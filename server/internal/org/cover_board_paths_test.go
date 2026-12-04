@@ -808,28 +808,32 @@ func TestEnsureDPPSnapshotChromeAndScopeFromConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	chrome, raw := ensureDPPSnapshotChrome(OrgConfig{}, map[string]any{"onSubmit": map[string]any{"passport": 1}}, nil, nil)
+	chrome, raw := ensureDPPSnapshotChrome(OrgConfig{}, map[string]any{"onSubmit": map[string]any{"passport": 1}}, nil, nil, "W-1")
 	if chrome != nil || raw != nil {
 		t.Fatalf("no dpp cfg = %#v %#v", chrome, raw)
 	}
 	cfg := OrgConfig{DPP: &DPPConfig{Snapshot: DPPSnapshotConfig{Expr: "passport.snapshot"}}}
-	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{}, nil, nil)
+	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{}, nil, nil, "W-1")
 	if chrome != nil || raw != nil {
 		t.Fatalf("no passport hook = %#v %#v", chrome, raw)
 	}
 	cfg.DPP.Snapshot.Expr = "   "
-	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, nil, nil)
+	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, nil, nil, "W-1")
 	if chrome != nil || raw != nil {
 		t.Fatalf("empty expr = %#v %#v", chrome, raw)
 	}
 	cfg.DPP.Snapshot.Expr = "passport.snapshot"
-	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, nil, nil)
+	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, nil, nil, "")
+	if chrome != nil || raw != nil {
+		t.Fatalf("empty jobInstanceID = %#v %#v", chrome, raw)
+	}
+	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, nil, nil, "W-1")
 	if len(chrome) != 1 || chrome[0].ID != DPPSnapshotChromeID || raw[DPPSnapshotChromeID] == nil {
 		t.Fatalf("inject = %#v %#v", chrome, raw)
 	}
 	existing := []ChromeRule{{ID: DPPSnapshotChromeID, Kind: "readonly", Expr: "old"}}
 	existingRaw := map[string]any{DPPSnapshotChromeID: map[string]any{"kind": "readonly", "expr": "old"}}
-	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, existing, existingRaw)
+	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}}, existing, existingRaw, "W-1")
 	if chrome[0].Kind != "dataReport" || chrome[0].Expr != "passport.snapshot" {
 		t.Fatalf("rewrite = %#v", chrome)
 	}
@@ -839,7 +843,7 @@ func TestEnsureDPPSnapshotChromeAndScopeFromConfig(t *testing.T) {
 	}
 	// nil chromeRaw with existing chrome id forces map alloc + empty entry branch
 	chrome, raw = ensureDPPSnapshotChrome(cfg, map[string]any{"onSubmit": map[string]any{"passport": true}},
-		[]ChromeRule{{ID: DPPSnapshotChromeID}}, nil)
+		[]ChromeRule{{ID: DPPSnapshotChromeID}}, nil, "W-1")
 	if raw[DPPSnapshotChromeID] == nil || chrome[0].Kind != "dataReport" {
 		t.Fatalf("nil raw rewrite = %#v %#v", chrome, raw)
 	}
