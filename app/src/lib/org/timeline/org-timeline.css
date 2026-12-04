@@ -18,9 +18,11 @@
 	--org-act-now-header-hover: var(--primary);
 	--org-act-now-header-hover-mix: 5%;
 
-	--org-scrollbar-track: color-mix(in srgb, var(--foreground) 8%, #ffffff);
-	--org-scrollbar-thumb: color-mix(in srgb, var(--foreground) 22%, #ffffff);
-	--org-scrollbar-thumb-hover: color-mix(in srgb, var(--foreground) 36%, #ffffff);
+	/* Scrollbar: ink + mix into --org-leaf-elev (composed on the scroll host) */
+	--org-scrollbar-ink: var(--foreground);
+	--org-scrollbar-track-mix: 8%;
+	--org-scrollbar-thumb-mix: 22%;
+	--org-scrollbar-thumb-hover-mix: 36%;
 }
 
 :is(.dark *) .org-timeline-page {
@@ -35,9 +37,10 @@
 	--org-act-now-header-hover: #ffffff;
 	--org-act-now-header-hover-mix: 8%;
 
-	--org-scrollbar-track: color-mix(in srgb, #fff 10%, var(--background));
-	--org-scrollbar-thumb: color-mix(in srgb, #fff 24%, var(--background));
-	--org-scrollbar-thumb-hover: color-mix(in srgb, #fff 40%, var(--background));
+	--org-scrollbar-ink: #ffffff;
+	--org-scrollbar-track-mix: 10%;
+	--org-scrollbar-thumb-mix: 24%;
+	--org-scrollbar-thumb-hover-mix: 40%;
 }
 
 .org-timeline-page {
@@ -548,10 +551,26 @@
  * Do not set scrollbar-color/width on the shared rule: Blink then paints its
  * native (rounded) thumb and ignores our square webkit thumb. Firefox gets
  * the standard properties in the @supports (-moz-appearance) block below.
+ * Track/thumb mix into --org-leaf-elev here (elev is set on the leaf host).
  */
 .org-timeline-page .many-recap-table-scroll {
 	overflow-x: auto;
 	scrollbar-gutter: stable;
+	--org-scrollbar-track: color-mix(
+		in srgb,
+		var(--org-scrollbar-ink) var(--org-scrollbar-track-mix),
+		var(--org-leaf-elev)
+	);
+	--org-scrollbar-thumb: color-mix(
+		in srgb,
+		var(--org-scrollbar-ink) var(--org-scrollbar-thumb-mix),
+		var(--org-leaf-elev)
+	);
+	--org-scrollbar-thumb-hover: color-mix(
+		in srgb,
+		var(--org-scrollbar-ink) var(--org-scrollbar-thumb-hover-mix),
+		var(--org-leaf-elev)
+	);
 }
 
 .org-timeline-page .many-recap-table-scroll::-webkit-scrollbar {
