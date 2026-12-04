@@ -474,28 +474,34 @@
 			>
 				<ArrowLeft class="size-4" />
 			</Button>
-			<span class="timeline-header-line min-w-0">
-				<span class="timeline-header-index" data-testid="board-chrome-stream">
+			<span class="timeline-header-line flex min-w-0 flex-col gap-0">
+				<span
+					class="timeline-header-index truncate text-xs text-secondary-foreground"
+					data-testid="board-chrome-stream"
+				>
 					{streamTitle || stream}
 				</span>
 				{#if scope.kind === 'instance'}
-					<span class="timeline-header-title" data-testid="board-chrome-label">
+					<span
+						class="timeline-header-title text-sm font-semibold text-foreground"
+						data-testid="board-chrome-label"
+					>
 						{view?.label || instance}
 					</span>
 				{/if}
-				{#if model.chrome.instanceStatusChip}
-					<span class="timeline-header-trail">
-						<span
-							class="status"
-							data-status="completed"
-							data-testid="board-chrome-status"
-							aria-label={m.stream_status_done()}
-						>
-							{m.stream_status_done()}
-						</span>
-					</span>
-				{/if}
 			</span>
+			{#if model.chrome.instanceStatusChip}
+				<span class="timeline-header-trail shrink-0">
+					<span
+						class="status"
+						data-status="completed"
+						data-testid="board-chrome-status"
+						aria-label={m.stream_status_done()}
+					>
+						{m.stream_status_done()}
+					</span>
+				</span>
+			{/if}
 		</header>
 		{#if view}
 			<div
