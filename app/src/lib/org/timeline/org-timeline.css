@@ -14,12 +14,13 @@
 
 	/* Open-header hover: ink + mix into nest elev (act-now vs everyone else) */
 	--org-header-hover: #ffffff;
-	--org-header-hover-mix: 18%;
+	--org-header-hover-mix: 10%;
 	--org-act-now-header-hover: var(--primary);
 	--org-act-now-header-hover-mix: 5%;
 
 	--org-scrollbar-track: color-mix(in srgb, var(--foreground) 8%, #ffffff);
 	--org-scrollbar-thumb: color-mix(in srgb, var(--foreground) 22%, #ffffff);
+	--org-scrollbar-thumb-hover: color-mix(in srgb, var(--foreground) 36%, #ffffff);
 }
 
 :is(.dark *) .org-timeline-page {
@@ -36,6 +37,7 @@
 
 	--org-scrollbar-track: color-mix(in srgb, #fff 10%, var(--background));
 	--org-scrollbar-thumb: color-mix(in srgb, #fff 24%, var(--background));
+	--org-scrollbar-thumb-hover: color-mix(in srgb, #fff 40%, var(--background));
 }
 
 .org-timeline-page {
@@ -542,14 +544,14 @@
 }
 
 /*
- * Classic many-recap scrollbars. On macOS, overlay bars ignore weak styling —
- * sized ::-webkit-scrollbar + -webkit-appearance: none opts into non-overlay.
+ * Classic many-recap scrollbars via ::-webkit-scrollbar (Safari + Chromium).
+ * Do not set scrollbar-color/width on the shared rule: Blink then paints its
+ * native (rounded) thumb and ignores our square webkit thumb. Firefox gets
+ * the standard properties in the @supports (-moz-appearance) block below.
  */
 .org-timeline-page .many-recap-table-scroll {
 	overflow-x: auto;
 	scrollbar-gutter: stable;
-	scrollbar-width: auto;
-	scrollbar-color: var(--org-scrollbar-thumb) var(--org-scrollbar-track);
 }
 
 .org-timeline-page .many-recap-table-scroll::-webkit-scrollbar {
@@ -566,13 +568,22 @@
 
 .org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-thumb {
 	background: var(--org-scrollbar-thumb);
-	border-radius: 999px;
-	border: 2px solid var(--org-scrollbar-track);
-	background-clip: padding-box;
+	border-radius: 0;
+}
+
+.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-thumb:hover {
+	background: var(--org-scrollbar-thumb-hover);
 }
 
 .org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-corner {
 	background: var(--org-scrollbar-track);
+}
+
+@supports (-moz-appearance: none) {
+	.org-timeline-page .many-recap-table-scroll {
+		scrollbar-width: auto;
+		scrollbar-color: var(--org-scrollbar-thumb) var(--org-scrollbar-track);
+	}
 }
 
 .org-timeline-page .embed-many-recap-band,
