@@ -125,7 +125,7 @@
 				style:height="{barHeight}px"
 			></div>
 		{/if}
-		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
+		<div class="many-recap-table-scroll min-w-0">
 			<table class="w-max min-w-full border-collapse text-sm">
 				<thead>
 					<tr class="border-b border-border text-left">
