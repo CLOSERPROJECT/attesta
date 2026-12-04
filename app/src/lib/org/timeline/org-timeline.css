@@ -102,6 +102,9 @@
 	--org-scrollbar-size: 10px;
 
 	--org-nest-border: var(--primary);
+
+	--org-many-recap-form-open-opacity: 0.4;
+	--org-many-recap-form-open-opacity-ms: 180ms;
 }
 
 @media (width < 640px) {
@@ -589,6 +592,12 @@
 	gap: calc(var(--spacing) * 2);
 	min-width: 0; /* let inner overflow-x engage */
 	background: transparent;
+	opacity: 1;
+	transition: opacity var(--org-many-recap-form-open-opacity-ms) ease;
+}
+
+.org-timeline-page .substep-embed[data-composer='open'] .embed-many-recap-band {
+	opacity: var(--org-many-recap-form-open-opacity);
 }
 
 /*
