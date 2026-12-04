@@ -83,7 +83,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 
 	chrome := readChromeRules(payload)
 	chromeRaw, _ := payload["chrome"].(map[string]any)
-	chrome, chromeRaw = ensureDPPSnapshotChrome(cfg, payload, chrome, chromeRaw)
+	chrome, chromeRaw = ensureDPPSnapshotChrome(cfg, payload, chrome, chromeRaw, ref.JobInstanceID)
 	sealIDs := authoredPropertyKeys(projected.Schema)
 
 	for _, c := range chrome {
@@ -195,12 +195,18 @@ func evaluateDataReports(chrome []ChromeRule, bindings map[string]any) error {
 
 // ensureDPPSnapshotChrome injects dataReport chrome whose expr is root
 // passport.snapshot — one authored projection, no Lock-only recap expr.
+// Empty jobInstanceID skips inject (provisional schema preview has no subject;
+// evaluateDPPSnapshotChrome uses the same gate so chromeDisplay stays in lockstep).
 func ensureDPPSnapshotChrome(
 	cfg OrgConfig,
 	payload map[string]any,
 	chrome []ChromeRule,
 	chromeRaw map[string]any,
+	jobInstanceID string,
 ) ([]ChromeRule, map[string]any) {
+	if strings.TrimSpace(jobInstanceID) == "" {
+		return chrome, chromeRaw
+	}
 	if !taskOnSubmitDPP(payload) || cfg.DPP == nil {
 		return chrome, chromeRaw
 	}

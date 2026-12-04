@@ -158,6 +158,38 @@ func TestLockLoadSkipsPassportChromeWithoutOptIn(t *testing.T) {
 	}
 }
 
+// Provisional / locked Next schema preview uses empty/"new" JobInstanceID.
+// Injecting passportSnapshot without a subject left chromeDisplay empty and the
+// SPA painted chrome-display-missing on Feragame lock (Verifica dati e DPP).
+func TestProvisionalLockOmitsPassportChromeWithoutSubject(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "lock", JobInstanceID: "",
+	})
+	if err != nil {
+		t.Fatalf("provisional lock hydrate: %v", err)
+	}
+	for _, c := range bundle.Chrome {
+		if c.ID == DPPSnapshotChromeID {
+			t.Fatal("provisional lock must not inject passportSnapshot without subject")
+		}
+	}
+	display, _ := bundle.Bindings["chromeDisplay"].(map[string]any)
+	if _, has := display[DPPSnapshotChromeID]; has {
+		t.Fatalf("chromeDisplay must omit passportSnapshot: %#v", display)
+	}
+	props, _ := bundle.Schema["properties"].(map[string]any)
+	if props["ack"] == nil {
+		t.Fatalf("ack schema missing: %#v", bundle.Schema)
+	}
+	if props[DPPSnapshotChromeID] != nil {
+		t.Fatalf("passportSnapshot must not merge into provisional schema: %#v", props)
+	}
+}
+
 func TestPrepStripsInjectedPassportSnapshotChrome(t *testing.T) {
 	task := map[string]any{
 		"onSubmit": map[string]any{"passport": true},
