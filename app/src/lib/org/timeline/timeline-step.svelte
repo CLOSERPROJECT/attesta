@@ -52,7 +52,7 @@
 </script>
 
 <Collapsible.Root
-	class="stream-timeline-step"
+	class="stream-timeline-step box-border w-full min-w-0 overflow-visible"
 	id={stepDomId}
 	data-nest="step"
 	data-status={status || undefined}
@@ -60,7 +60,7 @@
 	{onOpenChange}
 >
 	<Collapsible.Trigger
-		class="stream-timeline-step-summary w-full items-center hover:no-underline"
+		class="stream-timeline-step-summary w-full cursor-pointer items-center hover:no-underline"
 		id={summaryDomId}
 		aria-labelledby={summaryDomId}
 	>
@@ -74,17 +74,17 @@
 			<TimelineHeaderLine mark={stepMark} {title} />
 		{/if}
 	</Collapsible.Trigger>
-	<Collapsible.Content>
+	<Collapsible.Content class="min-w-0">
 		{#if visibleRows.length > 0}
-			<ul class="stream-timeline-rows">
+			<ul class="stream-timeline-rows m-0 flex min-w-0 list-none flex-col">
 				{#each visibleRows as entry (entry.row.id)}
-					<li class="stream-timeline-row">
+					<li class="stream-timeline-row min-w-0">
 						<TimelineRow projected={entry} {stream} {instance} />
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<ul class="stream-timeline-substeps">
+			<ul class="stream-timeline-substeps m-0 flex min-w-0 list-none flex-col">
 				{#each visibleSubsteps as entry (entry.sub.substepId)}
 					<TimelineSubstep
 						substep={entry.sub}

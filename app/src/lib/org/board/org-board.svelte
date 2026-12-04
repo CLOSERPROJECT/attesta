@@ -456,8 +456,11 @@
 	data-act-now-open={actNowOpen ? 'true' : 'false'}
 	data-route-key={scopeKey}
 >
-	<div class="org-timeline-toolbar" data-testid="board-chrome">
-		<header class="org-timeline-header flex items-center gap-2">
+	<div
+		class="org-timeline-toolbar mb-3 flex items-center justify-between gap-3 px-4 max-sm:flex-wrap max-sm:gap-y-2 sm:px-0"
+		data-testid="board-chrome"
+	>
+		<header class="org-timeline-header flex min-w-0 flex-1 items-center gap-2 max-sm:min-w-0">
 			<Button
 				href={dashboardHref}
 				variant="outline"
@@ -495,7 +498,9 @@
 			</span>
 		</header>
 		{#if view}
-			<div class="stream-show-all-filter">
+			<div
+				class="stream-show-all-filter flex shrink-0 items-center justify-end gap-2 max-sm:w-full max-sm:flex-1 max-sm:basis-full max-sm:justify-end"
+			>
 				{#if model.showAllFilterVisible}
 					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
 						<Checkbox
@@ -548,8 +553,8 @@
 			{error}
 		</p>
 	{:else}
-		<div class="org-board-main-grid">
-			<div class="org-board-timeline-col">
+		<div class="org-board-main-grid grid min-w-0 grid-cols-1 items-start gap-4">
+			<div class="org-board-timeline-col min-w-0">
 				{#if orphanFocus}
 					<section class="mb-6" data-testid="orphan-focus-embed">
 						<EmbeddedTaskPanel
@@ -567,7 +572,7 @@
 				{/if}
 
 				{#if view}
-					<div class="process-stream-block">
+					<div class="process-stream-block flex min-w-0 flex-col">
 						<div class="js-show-all-filter-root stream-show-all-filter-root">
 							{#if actionableOnlyEmpty}
 								<div
@@ -581,7 +586,7 @@
 									</p>
 								</div>
 							{:else}
-								<div class="stream-timeline-list">
+								<div class="stream-timeline-list grid min-w-0 pb-[80dvh]">
 									{#each model.visibleSteps as vs (vs.step.stepId)}
 										<TimelineStep projected={vs} {stream} {instance} />
 									{/each}
@@ -593,17 +598,20 @@
 			</div>
 
 			{#if passportsAsideVisible}
-				<aside class="org-board-passports-aside" data-testid="org-board-passports">
+				<aside
+					class="org-board-passports-aside order-[-1] min-w-0 border border-border p-3 sm:sticky sm:top-4 sm:order-0"
+					data-testid="org-board-passports"
+				>
 					<Collapsible.Root bind:open={passportsAsideOpen}>
 						<Collapsible.Trigger
-							class="org-board-passports-trigger w-full items-center hover:no-underline"
+							class="org-board-passports-trigger flex min-h-0 w-full items-center gap-2 rounded-none p-0 hover:no-underline"
 						>
-							<h2 class="text-sm font-medium">{m.org_board_passports_heading()}</h2>
+							<h2 class="m-0 text-sm font-medium">{m.org_board_passports_heading()}</h2>
 						</Collapsible.Trigger>
 						<Collapsible.Content>
-							<ul class="org-board-passports-list">
+							<ul class="org-board-passports-list m-0 flex list-none flex-col gap-3 p-0">
 								{#each passports as passport (passport.subjectId)}
-									<li class="org-board-passports-item">
+									<li class="org-board-passports-item flex min-w-0 flex-col items-start gap-0.5">
 										<span class="text-sm">{passport.label}</span>
 										{#if passport.issuedAt}
 											<span class="text-xs text-muted-foreground">
