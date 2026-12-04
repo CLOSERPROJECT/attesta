@@ -18,6 +18,12 @@
 	--org-act-now-header-hover: var(--primary);
 	--org-act-now-header-hover-mix: 5%;
 
+	/* Soft status chip fill: ink + mix into transparent (act-now vs everyone else) */
+	--org-chip-bg: #ffffff;
+	--org-chip-bg-mix: 15%;
+	--org-act-now-chip-bg: var(--primary);
+	--org-act-now-chip-bg-mix: 5%;
+
 	/* Scrollbar: ink + mix into --org-leaf-elev (composed on the scroll host) */
 	--org-scrollbar-ink: var(--foreground);
 	--org-scrollbar-track-mix: 8%;
@@ -34,8 +40,13 @@
 
 	--org-header-hover: #ffffff;
 	--org-header-hover-mix: 10%;
-	--org-act-now-header-hover: #ffffff;
-	--org-act-now-header-hover-mix: 8%;
+	--org-act-now-header-hover: var(--org-header-hover);
+	--org-act-now-header-hover-mix: var(--org-header-hover-mix);
+
+	--org-chip-bg: #ffffff;
+	--org-chip-bg-mix: 7%;
+	--org-act-now-chip-bg: var(--org-chip-bg);
+	--org-act-now-chip-bg-mix: var(--org-chip-bg-mix);
 
 	--org-scrollbar-ink: #ffffff;
 	--org-scrollbar-track-mix: 10%;
@@ -440,7 +451,7 @@
 	line-height: 1.25;
 	white-space: nowrap;
 	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
 }
 
 .org-timeline-page .timeline-header-trail .status::before {
@@ -465,7 +476,7 @@
 
 .org-timeline-page .timeline-header-trail .status[data-status='available'] {
 	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='available']::before {
@@ -485,7 +496,7 @@
 .org-timeline-page .timeline-header-trail .status[data-status='pending'],
 .org-timeline-page .timeline-header-trail .status[data-status='locked'] {
 	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='terminated'] {
@@ -495,7 +506,23 @@
 
 .org-timeline-page .timeline-header-trail .status[data-status='skipped'] {
 	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
+	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
+}
+
+/* Act-now leaves: soft chips darken in light (stream-tint chips keep their hue). */
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.timeline-header-trail
+	.status:not([data-status='active']):not([data-status='terminated']) {
+	background-color: color-mix(
+		in srgb,
+		var(--org-act-now-chip-bg) var(--org-act-now-chip-bg-mix),
+		transparent
+	);
 }
 
 .org-timeline-page .substep-org-body,
