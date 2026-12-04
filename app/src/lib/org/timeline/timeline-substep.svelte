@@ -162,7 +162,7 @@
 >
 	{#if address}
 		<Collapsible.Root
-			class="substep-accordion js-process-substep-panel substep-embed-host grid w-full min-w-0 gap-0"
+			class="substep-accordion js-process-substep-panel substep-embed-host group grid w-full min-w-0 gap-0"
 			data-substep-id={substep.substepId}
 			data-testid="actionable-embed"
 			data-state={bodyOpen ? 'open' : 'closed'}
@@ -170,14 +170,16 @@
 			open={bodyOpen}
 			onOpenChange={onBodyOpenChange}
 		>
-			<Collapsible.Trigger class="substep-accordion-summary substep-card-link w-full cursor-pointer items-center hover:no-underline">
+			<Collapsible.Trigger
+				class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />
 				{:else}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} />
 				{/if}
 			</Collapsible.Trigger>
-			<Collapsible.Content class="min-w-0">
+			<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
 				{#if showTaskPanel}
 					{#if previewLocked && substep.blockedReason}
 						<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
@@ -227,20 +229,22 @@
 		</Collapsible.Root>
 	{:else}
 		<Collapsible.Root
-			class="substep-accordion js-process-substep-panel grid w-full min-w-0 gap-0"
+			class="substep-accordion js-process-substep-panel group grid w-full min-w-0 gap-0"
 			data-substep-id={substep.substepId}
 			data-testid={focused ? 'focused-substep' : undefined}
 			aria-labelledby={headingId}
 			bind:open={detailsOpen}
 		>
-			<Collapsible.Trigger class="substep-accordion-summary w-full cursor-pointer items-center hover:no-underline">
+			<Collapsible.Trigger
+				class="substep-accordion-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />
 				{:else}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} />
 				{/if}
 			</Collapsible.Trigger>
-			<Collapsible.Content class="min-w-0">
+			<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
 				<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 					{#if substep.blockedReason}
 						<p

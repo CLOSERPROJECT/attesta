@@ -446,7 +446,7 @@
 </script>
 
 <div
-	class="org-timeline-page process-page"
+	class="org-timeline-page process-page flex min-h-0 min-w-0 w-full max-w-7xl flex-auto flex-col bg-[var(--org-elev-0)] px-0 py-3 mx-auto sm:p-3"
 	data-testid="org-timeline"
 	data-org-board="1"
 	data-board-scope={scope.kind}
@@ -474,16 +474,16 @@
 			>
 				<ArrowLeft class="size-4" />
 			</Button>
-			<span class="timeline-header-line flex min-w-0 flex-col gap-0">
+			<span class="timeline-header-line flex min-w-0 flex-[0_1_auto] flex-col gap-0">
 				<span
-					class="timeline-header-index truncate text-xs text-secondary-foreground"
+					class="timeline-header-index min-w-0 truncate text-xs text-secondary-foreground"
 					data-testid="board-chrome-stream"
 				>
 					{streamTitle || stream}
 				</span>
 				{#if scope.kind === 'instance'}
 					<span
-						class="timeline-header-title text-sm font-semibold text-foreground"
+						class="timeline-header-title min-w-0 text-sm font-semibold text-foreground"
 						data-testid="board-chrome-label"
 					>
 						{view?.label || instance}
@@ -491,7 +491,7 @@
 				{/if}
 			</span>
 			{#if model.chrome.instanceStatusChip}
-				<span class="timeline-header-trail shrink-0">
+				<span class="timeline-header-trail mr-0 shrink-0">
 					<span
 						class="status"
 						data-status="completed"
@@ -592,7 +592,7 @@
 									</p>
 								</div>
 							{:else}
-								<div class="stream-timeline-list grid min-w-0 pb-[80dvh]">
+								<div class="stream-timeline-list grid min-w-0 gap-(--org-gap-step) pb-[80dvh]">
 									{#each model.visibleSteps as vs (vs.step.stepId)}
 										<TimelineStep projected={vs} {stream} {instance} />
 									{/each}
@@ -605,7 +605,7 @@
 
 			{#if passportsAsideVisible}
 				<aside
-					class="org-board-passports-aside order-[-1] min-w-0 border border-border p-3 sm:sticky sm:top-4 sm:order-0"
+					class="org-board-passports-aside order-[-1] min-w-0 rounded-lg border border-border bg-[var(--org-elev-3)] p-3 sm:sticky sm:top-4 sm:order-0"
 					data-testid="org-board-passports"
 				>
 					<Collapsible.Root bind:open={passportsAsideOpen}>
