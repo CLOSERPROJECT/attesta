@@ -657,6 +657,12 @@
 }
 
 .org-timeline-page .embed-many-recap-band,
+.org-timeline-page .substep-embed .once-submission-table {
+	/* Match nest hairlines: soft rule on the current leaf elev. */
+	--border: color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
+}
+
+.org-timeline-page .embed-many-recap-band,
 .org-timeline-page .embed-many-recap-band th,
 .org-timeline-page .embed-many-recap-band td {
 	color: var(--foreground);
