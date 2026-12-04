@@ -26,6 +26,11 @@
 	color: var(--placeholder);
 }
 
+/* Stock shadcn chevron uses text-muted-foreground; dark muted vanishes on leaf elev. */
+[data-slot='select-trigger'] > svg {
+	color: color-mix(in srgb, var(--foreground) 58%, transparent);
+}
+
 /*
  * iOS focus-zoom guard: keep editable field type at 1rem below md (same as shadcn
  * Input/Textarea `text-base md:text-sm`). Applied here so Select/radio tiles match
