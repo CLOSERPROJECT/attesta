@@ -12,19 +12,25 @@
 	--org-elev-3: color-mix(in srgb, var(--primary) 20%, #ffffff);
 	--org-elev-act-now: #fff;
 
-	/* Open-header hover: ink + mix into nest elev (act-now vs everyone else) */
+	/* Header hover */
 	--org-header-hover: #ffffff;
 	--org-header-hover-mix: 10%;
 	--org-act-now-header-hover: var(--primary);
 	--org-act-now-header-hover-mix: 5%;
 
-	/* Soft status chip fill: ink + mix into transparent (act-now vs everyone else) */
+	/* Status chip */
 	--org-chip-bg: #ffffff;
 	--org-chip-bg-mix: 15%;
 	--org-act-now-chip-bg: var(--primary);
 	--org-act-now-chip-bg-mix: 5%;
 
-	/* Scrollbar: ink + mix into --org-leaf-elev (composed on the scroll host) */
+	/* Input / placeholder */
+	--org-input-ink: var(--primary);
+	--org-input-mix: 6%;
+	--org-placeholder-ink: var(--foreground);
+	--org-placeholder-mix: 14%;
+
+	/* Scrollbar */
 	--org-scrollbar-ink: var(--foreground);
 	--org-scrollbar-track-mix: 8%;
 	--org-scrollbar-thumb-mix: 22%;
@@ -38,16 +44,25 @@
 	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
 	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card));
 
+	/* Header hover */
 	--org-header-hover: #ffffff;
 	--org-header-hover-mix: 10%;
 	--org-act-now-header-hover: var(--org-header-hover);
 	--org-act-now-header-hover-mix: var(--org-header-hover-mix);
 
+	/* Status chip */
 	--org-chip-bg: #ffffff;
 	--org-chip-bg-mix: 7%;
 	--org-act-now-chip-bg: var(--org-chip-bg);
 	--org-act-now-chip-bg-mix: var(--org-chip-bg-mix);
 
+	/* Input / placeholder */
+	--org-input-ink: #ffffff;
+	--org-input-mix: 8%;
+	--org-placeholder-ink: var(--foreground);
+	--org-placeholder-mix: 28%;
+
+	/* Scrollbar */
 	--org-scrollbar-ink: #ffffff;
 	--org-scrollbar-track-mix: 10%;
 	--org-scrollbar-thumb-mix: 24%;
@@ -226,8 +241,12 @@
 .org-timeline-page .substep-terminated,
 .org-timeline-page [data-nest='substep'] {
 	--org-leaf-elev: var(--org-elev-3);
-	--input: color-mix(in srgb, var(--primary) 4%, var(--org-leaf-elev));
-	--placeholder: color-mix(in srgb, var(--foreground) 18%, var(--input));
+	--input: color-mix(in srgb, var(--org-input-ink) var(--org-input-mix), var(--org-leaf-elev));
+	--placeholder: color-mix(
+		in srgb,
+		var(--org-placeholder-ink) var(--org-placeholder-mix),
+		var(--input)
+	);
 	--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
 	background: var(--org-leaf-elev);
 	border-width: 1px 1px 1px 6px;
@@ -242,11 +261,6 @@
 		[data-status='pending']
 	) {
 	--org-leaf-elev: var(--org-elev-act-now);
-}
-
-:is(.dark *) .org-timeline-page [data-nest='substep'] {
-	--input: color-mix(in srgb, #fff 8%, var(--org-leaf-elev));
-	--placeholder: color-mix(in srgb, var(--foreground) 28%, var(--input));
 }
 
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
