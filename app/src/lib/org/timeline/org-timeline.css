@@ -1,59 +1,61 @@
 /*
- * Org SPA board timeline — self-contained (no web/ CSS imports).
- * Spacing/type use Tailwind v4 theme tokens (--spacing, --text-*, --font-weight-*).
- * Colors come from layout.css / @theme (shadcn). Stream status hues are board-local.
+ * Org SPA board timeline. Tunable tokens below; opacity model parked in
+ * org-timeline-opacity.parked.css (not imported).
  */
 
-/*
- * Board elevation — elev-0 page → elev-1 step → elev-2 row → elev-3 leaf.
- * Leaf hosts set --org-leaf-elev then derive --input / --placeholder / --org-soft-fg.
- * Light: primary into white. Dark: gray lifts (no slate). Same keys in both blocks.
- */
+/* Elevation: 0 page → 1 step → 2 row → 3 leaf (+ act-now lift) */
+
 .org-timeline-page {
-	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff); /* page */
-	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff); /* steps */
-	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff); /* rows */
-	--org-elev-3: #ffffff; /* leaves */
-	--org-elev-act-now: var(--org-elev-3); /* act-now leaves (same as elev-3 in light) */
+	--org-elev-0: color-mix(in srgb, var(--primary) 9%, #ffffff);
+	--org-elev-1: color-mix(in srgb, var(--primary) 18%, #ffffff);
+	--org-elev-2: color-mix(in srgb, var(--primary) 12%, #ffffff);
+	--org-elev-3: #ffffff;
+	--org-elev-act-now: var(--org-elev-3);
 }
 
 :is(.dark *) .org-timeline-page {
-	--org-elev-0: var(--background); /* page */
-	--org-elev-1: color-mix(in srgb, #fff 12%, var(--background)); /* steps */
-	--org-elev-2: color-mix(in srgb, #fff 15%, var(--background)); /* rows */
-	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card)); /* leaves */
-	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card)); /* act-now leaves */
+	--org-elev-0: var(--background);
+	--org-elev-1: color-mix(in srgb, #fff 12%, var(--background));
+	--org-elev-2: color-mix(in srgb, #fff 15%, var(--background));
+	--org-elev-3: color-mix(in srgb, #fff 14%, var(--card));
+	--org-elev-act-now: color-mix(in srgb, #fff 26%, var(--card));
 }
 
-/* Stream status hues (borders / chips) — not elevation. */
 .org-timeline-page {
+	/* Stream status hues (borders / chips) */
 	--stream-available: var(--primary);
 	--stream-active: light-dark(#5385d1, #7aa3e8);
 	--stream-done: light-dark(#b3b3b3, #6e6e6e);
 	--stream-terminated: light-dark(#dd8379, #c4786f);
-}
 
-/*
- * Page chrome tokens + layout. Mobile: block pad only. ≥640px: pads on all sides.
- * Elevation ladder lives at the top of this file.
- */
-.org-timeline-page {
+	/* Geometry */
 	--org-pad-l: calc(var(--spacing) * 3);
-	/* Embed body + many form pane share this; recap band uses 2× / −1× for full-bleed align. */
 	--org-embed-pad-x: calc(var(--spacing) * 3);
-	/* Just-completed bar parked in band left pad (outside table). */
-	--many-recap-bar-width: 3px;
-	--many-recap-bar-gap: 10px;
-	--many-recap-wash-ms: 700ms;
-	/* Must match TimelineRow FADE_MS (hold is JS-only). */
-	--sse-appear-ring-ms: 700ms;
-	/* Chrome opacity model parked in org-timeline-opacity.parked.css (not imported). */
-	/* Chevron column: same right edge + slot width at every nest level. */
 	--org-chevron-pad: calc(var(--spacing) * 3);
 	--org-chevron-slot: 1.25rem;
-	/* Status chip lead: one size for every status dot and the done-by-me icon. */
 	--org-status-lead: 0.375rem;
 
+	/* Sibling gaps: form / leaf / row / step */
+	--org-gap-form: 1px;
+	--org-gap-leaf: 4px;
+	--org-gap-row: 13px;
+	--org-gap-step: 17px;
+
+	/* Motion — --sse-appear-ring-ms must match TimelineRow FADE_MS */
+	--sse-appear-ring-ms: 700ms;
+	--many-recap-wash-ms: 700ms;
+	--many-recap-bar-width: 3px;
+	--many-recap-bar-gap: 10px;
+}
+
+@media (width < 640px) {
+	.org-timeline-page {
+		--org-pad-l: calc(var(--spacing) * 1.5);
+		--org-embed-pad-x: calc(var(--spacing) * 1.5);
+	}
+}
+
+.org-timeline-page {
 	display: flex;
 	flex-direction: column;
 	flex: 1 1 auto;
@@ -67,27 +69,13 @@
 	padding-inline: 0;
 }
 
-/* App Vite/Tailwind path does not expand @custom-media; use a plain query. */
 @media (width >= 640px) {
 	.org-timeline-page {
 		padding: calc(var(--spacing) * 3);
 	}
 }
 
-/* Mobile: nest indent + embed/form/band horizontal pads at 50% of desktop (*3 → *1.5). */
-@media (width < 640px) {
-	.org-timeline-page {
-		--org-pad-l: calc(var(--spacing) * 1.5);
-		--org-embed-pad-x: calc(var(--spacing) * 1.5);
-	}
-}
-
-/* --- Elevation surfaces (scoped; Formata /my keeps shared component defaults) --- */
-
-/*
- * Nest box: all sides match fill at rest (6px left is an invisible hover reserve).
- * Hover recolors the full border to primary.
- */
+/* 6px left border is a hover-color reserve (invisible at rest). */
 .org-timeline-page .stream-timeline-step {
 	background: var(--org-elev-1);
 	border-width: 1px 1px 1px 6px;
@@ -98,7 +86,7 @@
 	background: var(--org-elev-1);
 }
 
-/* Accordion headers: hairline + bg wash only when open (closed hover is border-only on the nest). */
+/* Open headers: hairline + hover wash (closed hover is nest border only). */
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
 	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-1) 92%, var(--foreground));
 }
@@ -110,11 +98,15 @@
 	);
 }
 
-.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary {
+.org-timeline-page
+	.stream-timeline-row-accordion[data-state='open']
+	> .stream-timeline-row-summary {
 	border-bottom: 1px solid color-mix(in srgb, var(--org-elev-2) 92%, var(--foreground));
 }
 
-.org-timeline-page .stream-timeline-row-accordion[data-state='open'] > .stream-timeline-row-summary:hover {
+.org-timeline-page
+	.stream-timeline-row-accordion[data-state='open']
+	> .stream-timeline-row-summary:hover {
 	background: light-dark(
 		color-mix(in srgb, var(--foreground) 4%, var(--org-elev-2)),
 		color-mix(in srgb, #fff 5%, var(--org-elev-2))
@@ -139,8 +131,6 @@
 	background: var(--org-elev-3);
 }
 
-/* Nest header / act-now / Active-chip opacity — see org-timeline-opacity.parked.css */
-
 .org-timeline-page .stream-timeline-row-accordion {
 	background: var(--org-elev-2);
 	border-width: 1px 1px 1px 6px;
@@ -148,7 +138,7 @@
 	box-shadow: 0 0 0 2px transparent;
 }
 
-/* SSE: brand-new nest row — snap ring on, CSS fade off (JS data attrs). */
+/* SSE appear ring (JS data attrs; CSS owns the fade). */
 .org-timeline-page .stream-timeline-row-accordion[data-just-appeared] {
 	box-shadow: 0 0 0 2px var(--ring);
 	transition: none;
@@ -159,10 +149,7 @@
 	transition: box-shadow var(--sse-appear-ring-ms) ease;
 }
 
-/*
- * Leaf elev → chrome contract: change --org-elev-3 / --org-elev-act-now to retune
- * --input, --placeholder, --org-soft-fg. Act-now only swaps --org-leaf-elev.
- */
+/* Leaf host: --org-leaf-elev drives --input / --placeholder / --org-soft-fg. */
 .org-timeline-page .substep,
 .org-timeline-page .substep-available,
 .org-timeline-page .substep-active,
@@ -188,7 +175,9 @@
 	--placeholder: color-mix(in srgb, var(--foreground) 28%, var(--input));
 }
 
-:is(.dark *) .org-timeline-page [data-nest='substep']:is(
+:is(.dark *)
+	.org-timeline-page
+	[data-nest='substep']:is(
 		[data-status='available'],
 		[data-status='active'],
 		[data-status='pending']
@@ -217,17 +206,14 @@
 	background: var(--org-elev-3);
 }
 
-/* Locked / Next preview: opacity parked; keep non-interactive. */
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'][data-preview-locked],
 .org-timeline-page .substep-embed .substep-form-preview {
 	pointer-events: none;
 }
 
-/* Embed Form/Recap: compact segmented control in the substep header row */
 .org-timeline-page .substep-embed [data-slot='tabs-list'].embed-tabs-list {
 	margin-left: calc(var(--spacing) * 2);
-	/* Clear the absolute chevron column (same idea as .timeline-header-trail). */
-	margin-right: calc(var(--spacing) * 2);
+	margin-right: calc(var(--spacing) * 2); /* clear absolute chevron column */
 	width: auto;
 	height: auto;
 	min-width: 0;
@@ -242,7 +228,6 @@
 
 .org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger {
 	flex: 0 0 auto;
-	/* Match default Button size (h-9 / gap-1.5 / px-2.5). */
 	height: calc(var(--spacing) * 9);
 	min-height: calc(var(--spacing) * 9);
 	gap: calc(var(--spacing) * 1.5);
@@ -271,20 +256,18 @@
 	color: var(--foreground);
 }
 
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger[data-state='active'],
+.org-timeline-page
+	.substep-embed
+	[data-slot='tabs-trigger'].embed-tabs-trigger[data-state='active'],
 .org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger[data-active] {
 	background: color-mix(in srgb, var(--primary) 12%, transparent);
 	color: var(--foreground);
 	box-shadow: none;
 }
 
-/*
- * Nest border chrome (opacity rows parked in org-timeline-opacity.parked.css).
- * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
- */
-.org-timeline-page [data-nest='step']:hover:not(
-		:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)
-	) {
+/* Child-list :hover suppresses parent green border; open alone does not keep it. */
+.org-timeline-page
+	[data-nest='step']:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)) {
 	border-color: color-mix(in srgb, var(--stream-available) 70%, transparent);
 }
 
@@ -312,7 +295,6 @@
 	border-color: color-mix(in srgb, var(--stream-terminated) 65%, transparent);
 }
 
-/* Stream-level completed chip in the board header. */
 .org-timeline-page .org-timeline-header .timeline-header-trail {
 	margin-right: 0;
 }
@@ -322,10 +304,7 @@
 	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
 }
 
-/*
- * Board chrome: pack stream + instance flush after the back button (no grow gap).
- * Stream may shrink/ellipsis; instance stays fully visible.
- */
+/* Board chrome header: stream may ellipsis; instance stays fully visible. */
 .org-timeline-page .org-timeline-header .timeline-header-line {
 	flex: 0 1 auto;
 	gap: calc(var(--spacing) * 1.5);
@@ -345,8 +324,6 @@
 	text-overflow: clip;
 }
 
-/* --- One-line headers; Lucide chevrons share one absolute column from each row’s right edge --- */
-
 .org-timeline-page .stream-timeline-step-summary,
 .org-timeline-page .stream-timeline-row-summary,
 .org-timeline-page .substep-accordion-summary,
@@ -365,11 +342,7 @@
 	border-radius: 0;
 }
 
-/*
- * Absolute chevron column. Visibility follows nest data-state (not aria/group
- * display:inline — that pair went invisible on timeline, especially when open).
- * First icon = down (closed); last = up (open).
- */
+/* Chevron column: visibility from nest data-state (not aria display toggles). */
 .org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon'],
 .org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon'],
 .org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon'] {
@@ -380,8 +353,7 @@
 	height: var(--org-chevron-slot);
 	margin: 0 !important;
 	transform: translateY(-50%);
-	/* Global dark --muted-foreground is tuned for placeholders — too dim for chrome. */
-	color: color-mix(in srgb, var(--foreground) 58%, transparent);
+	color: color-mix(in srgb, var(--foreground) 58%, transparent); /* not --muted-foreground */
 	display: block;
 }
 
@@ -429,14 +401,12 @@
 	display: block;
 }
 
-/* Status: soft tint + dot (quieter than Formata bordered pills) */
 .org-timeline-page .timeline-header-trail .status {
 	display: inline-flex;
 	align-items: center;
 	justify-content: flex-start;
 	box-sizing: border-box;
-	/* Fits longest label ("terminated"); override header mono. */
-	width: 5.75rem;
+	width: 5.75rem; /* fits "terminated" */
 	gap: 0.35em;
 	margin: 0;
 	padding: 0.2rem 0.35rem;
@@ -458,8 +428,7 @@
 	width: var(--org-status-lead);
 	height: var(--org-status-lead);
 	border-radius: 999px;
-	/* background-color only — `background` shorthand can reset clip and inflate Active. */
-	background-color: currentColor;
+	background-color: currentColor; /* not `background` — shorthand resets clip */
 	flex-shrink: 0;
 }
 
@@ -480,8 +449,10 @@
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='available']::before {
-	/* Light: Tailwind lime-500 — primary teal reads too dull as a 6px dot. */
-	background-color: light-dark(var(--color-lime-500), var(--stream-available));
+	background-color: light-dark(
+		var(--color-lime-500),
+		var(--stream-available)
+	); /* lime: primary too dull as a dot */
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='active'] {
@@ -489,7 +460,6 @@
 	background-color: color-mix(in srgb, var(--stream-active) 12%, transparent);
 }
 
-/* done / idle / locked / pending: same weight as available — no muted gray wash. */
 .org-timeline-page .timeline-header-trail .status[data-status='done'],
 .org-timeline-page .timeline-header-trail .status[data-status='idle'],
 .org-timeline-page .timeline-header-trail .status[data-status='pending'],
@@ -508,28 +478,24 @@
 	background-color: color-mix(in srgb, var(--secondary-foreground) 10%, transparent);
 }
 
-/*
- * Sibling gaps: form 1px, substeps 4px (instance elev shows through), rows 13px, steps 17px.
- * Substep/row list boxes catch pointer in the gap so parent nest hover stays off.
- */
 .org-timeline-page .substep-org-body,
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	gap: 1px;
+	gap: var(--org-gap-form);
 }
 
 .org-timeline-page .stream-timeline-substeps {
-	gap: 4px;
+	gap: var(--org-gap-leaf);
 }
 
 .org-timeline-page .stream-timeline-rows {
-	gap: 13px;
+	gap: var(--org-gap-row);
 }
 
 .org-timeline-page .stream-timeline-list {
-	gap: 17px;
+	gap: var(--org-gap-step);
 }
 
-/* Nest: indent left, keep 100%−indent width so right edges match the parent */
+/* Indent + width so nest right edges align with parent. */
 .org-timeline-page .stream-timeline-rows,
 .org-timeline-page .stream-timeline-substeps {
 	box-sizing: border-box;
@@ -541,15 +507,11 @@
 	padding-inline: 0;
 }
 
-/*
- * Embed inset owner — one pad on the panel body (once / many / form share it).
- * No top pad: summary hairline already separates; children must not add competing inset.
- */
+/* Embed body owns inset (no top pad — summary hairline separates). */
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
 	padding: 0 calc(var(--org-embed-pad-x) * 2) calc(var(--spacing) * 3);
 }
 
-/* Submit-once: content-sized table, flush left; pad comes from panel body. */
 .org-timeline-page .substep-embed .once-submission-table {
 	display: grid;
 	gap: calc(var(--spacing) * 3);
@@ -557,16 +519,13 @@
 	max-width: 100%;
 }
 
-/* Submit-many Done band: no extra inset (body owns pad). Composer-open opacity parked. */
 .org-timeline-page .embed-many-recap-band {
 	display: grid;
 	gap: calc(var(--spacing) * 2);
-	/* Allow inner overflow-x to engage — grid min-width:auto otherwise expands with the table. */
-	min-width: 0;
+	min-width: 0; /* let inner overflow-x engage */
 	background: transparent;
 }
 
-/* th semibold vs td normal — theme tokens so dark can step one weight lighter. */
 .org-timeline-page .embed-many-recap-band,
 .org-timeline-page .embed-many-recap-band th,
 .org-timeline-page .embed-many-recap-band td {
@@ -581,11 +540,7 @@
 	font-weight: var(--font-weight-normal);
 }
 
-/*
- * Just-completed Commit: primary bar is an absolute sibling outside <table>, parked in the
- * embed body left pad (barWidth + gap). Table stays flush with the form (edgePad).
- * Wash: hold → fade via opacity/color transition (JS sets data attrs; CSS owns the tween).
- */
+/* Just-completed bar sits in embed left pad; JS attrs drive the wash. */
 .org-timeline-page .embed-many-recap-band .many-recap-highlight-host {
 	position: relative;
 }
@@ -618,10 +573,7 @@
 	color: var(--foreground);
 }
 
-/*
- * Open nest: space under the header before children (no hairline — card edges already outline).
- * Embed hosts skip this — embed-panel-body owns the inset (avoids stacked pads).
- */
+/* Open nest breath under header (embed body owns its own inset). */
 .org-timeline-page .stream-timeline-step[data-state='open'] > [data-slot='collapsible-content'],
 .org-timeline-page
 	.stream-timeline-row-accordion[data-state='open']
@@ -647,10 +599,7 @@
 		z-index: 10;
 	}
 
-	/*
-	 * Yield sticky to an open substep header — but keep position:relative so the absolute
-	 * Lucide chevron still anchors to this summary (static made it escape to the page edge).
-	 */
+	/* Yield sticky to open substep; keep relative so chevron still anchors here. */
 	.org-timeline-page
 		.stream-timeline-step[data-state='open']:has(.substep-accordion[data-state='open'])
 		> .stream-timeline-step-summary {
@@ -668,7 +617,6 @@
 	}
 }
 
-/* Board main: Passports aside elev chrome; 2-col via :has at sm+ */
 .org-board-passports-aside {
 	background: var(--org-elev-3);
 	border-radius: var(--radius-lg);
