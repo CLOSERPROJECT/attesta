@@ -97,7 +97,7 @@
 
 	.radio-tiles__tile--selected {
 		border: none;
-		background: color-mix(in srgb, var(--primary) 12%, var(--card));
+		background: color-mix(in srgb, var(--primary) 12%, var(--input));
 		color: var(--foreground);
 		outline: 2px solid var(--primary);
 		outline-offset: 0;
