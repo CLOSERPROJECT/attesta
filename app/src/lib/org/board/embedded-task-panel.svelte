@@ -244,7 +244,7 @@
 	{#if open}
 		<div
 			id={bodyId}
-			class={['substep-org-body w-full min-w-0 gap-2', previewLocked && 'substep-form-preview']}
+			class={['substep-org-body grid w-full min-w-0', previewLocked && 'substep-form-preview']}
 			data-testid="embed-panel-body"
 			data-preview-locked={previewLocked ? '1' : undefined}
 		>

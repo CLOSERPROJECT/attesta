@@ -69,7 +69,7 @@
 </script>
 
 <Collapsible.Root
-	class="stream-timeline-row-accordion"
+	class="stream-timeline-row-accordion box-border w-full min-w-0 overflow-visible"
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
 	data-nest="row"
 	data-status={status || undefined}
@@ -79,7 +79,7 @@
 	{open}
 	{onOpenChange}
 >
-	<Collapsible.Trigger class="stream-timeline-row-summary w-full items-center hover:no-underline">
+	<Collapsible.Trigger class="stream-timeline-row-summary w-full cursor-pointer items-center hover:no-underline">
 		{#if showStatusChip}
 			<TimelineHeaderLine {mark} title={row.label}>
 				{#snippet trail()}
@@ -90,8 +90,8 @@
 			<TimelineHeaderLine {mark} title={row.label} />
 		{/if}
 	</Collapsible.Trigger>
-	<Collapsible.Content>
-		<ul class="stream-timeline-substeps">
+	<Collapsible.Content class="min-w-0">
+		<ul class="stream-timeline-substeps m-0 flex min-w-0 list-none flex-col">
 			{#each visibleSubsteps as entry (entry.sub.substepId)}
 				<TimelineSubstep
 					substep={entry.sub}
