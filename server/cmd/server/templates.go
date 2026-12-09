@@ -63,22 +63,24 @@ func dataAutoOpen(open bool) template.HTMLAttr {
 	return "data-auto-open"
 }
 
-// withTemplateFuncs registers shared funcs plus render, which executes a named
-// template by string (Go's {{ template }} action only accepts constant names).
-func withTemplateFuncs(tmpl *template.Template) *template.Template {
-	funcs := templateFuncs()
-	funcs["render"] = func(name string, data any) (template.HTML, error) {
-		var buf bytes.Buffer
-		if err := tmpl.ExecuteTemplate(&buf, name, data); err != nil {
-			return "", err
-		}
-		return template.HTML(buf.String()), nil
+// renderTemplate backs the render func, which executes a named template by
+// string (Go's {{ template }} action only accepts constant names).
+func renderTemplate(tmpl *template.Template, name string, data any) (template.HTML, error) {
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		return "", err
 	}
-	return tmpl.Funcs(funcs)
+	return template.HTML(buf.String()), nil
 }
 
-func parseTemplates() (*template.Template, error) {
-	tmpl := withTemplateFuncs(template.New(""))
+// withTemplateFuncs registers shared funcs plus the locale-bound t, lang and
+// render, bound to the default locale; localizeTemplates rebinds per clone.
+func withTemplateFuncs(tmpl *template.Template, cats Catalogs) *template.Template {
+	return bindLocale(tmpl.Funcs(templateFuncs()), cats, defaultLocale)
+}
+
+func parseTemplates(cats Catalogs) (*template.Template, error) {
+	tmpl := withTemplateFuncs(template.New(""), cats)
 	var err error
 	for _, pattern := range templateGlobPatterns {
 		tmpl, err = tmpl.ParseGlob(pattern)
@@ -89,9 +91,34 @@ func parseTemplates() (*template.Template, error) {
 	return tmpl, nil
 }
 
+func loadTestCatalogs(t testing.TB) Catalogs {
+	t.Helper()
+	cats, err := loadCatalogs(filepath.Join("..", "..", messagesDir))
+	if err != nil {
+		t.Fatalf("load catalogs: %v", err)
+	}
+	return cats
+}
+
+// parseTestLocaleTemplates returns the per-locale sets the way main wires them.
+func parseTestLocaleTemplates(t testing.TB) map[string]*template.Template {
+	t.Helper()
+	cats := loadTestCatalogs(t)
+	byLocale, err := localizeTemplates(parseTestTemplatesWith(t, cats), cats)
+	if err != nil {
+		t.Fatalf("localize templates: %v", err)
+	}
+	return byLocale
+}
+
 func parseTestTemplates(t testing.TB) *template.Template {
 	t.Helper()
-	tmpl := withTemplateFuncs(template.New(""))
+	return parseTestTemplatesWith(t, loadTestCatalogs(t))
+}
+
+func parseTestTemplatesWith(t testing.TB, cats Catalogs) *template.Template {
+	t.Helper()
+	tmpl := withTemplateFuncs(template.New(""), cats)
 	for _, pattern := range templateGlobPatterns {
 		fullPattern := filepath.Join("..", "..", pattern)
 		var err error

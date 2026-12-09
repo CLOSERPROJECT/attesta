@@ -151,6 +151,8 @@ type Server struct {
 	affiliation        *Affiliation
 	emailVerification  *EmailVerification
 	tmpl               *template.Template
+	tmplByLocale       map[string]*template.Template
+	catalogs           Catalogs
 	authorizer         Authorizer
 	sse                *SSEHub
 	now                func() time.Time
@@ -779,7 +781,15 @@ func main() {
 		log.Fatal(err)
 	}
 
-	tmpl, err := parseTemplates()
+	catalogs, err := loadCatalogs(messagesDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tmpl, err := parseTemplates(catalogs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tmplByLocale, err := localizeTemplates(tmpl, catalogs)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -798,6 +808,8 @@ func main() {
 		store:              store,
 		identity:           identity,
 		tmpl:               tmpl,
+		tmplByLocale:       tmplByLocale,
+		catalogs:           catalogs,
 		authorizer:         NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
 		sse:                newSSEHub(),
 		now:                time.Now,
@@ -946,15 +958,23 @@ func requestNotice(r *http.Request) string {
 	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }
 
-func loginNoticeMessage(code string) string {
+func loginNoticeKey(code string) string {
 	switch strings.TrimSpace(code) {
 	case noticePasswordResetSuccess:
-		return "Password reset successfully. Now you can enter with your new credentials."
+		return "login_notice_password_reset_success"
 	case noticeVerificationFailed:
-		return "That verification link is invalid or expired. Log in and request a new one."
+		return "login_notice_verification_failed"
 	default:
 		return ""
 	}
+}
+
+func (s *Server) loginNotice(r *http.Request) string {
+	key := loginNoticeKey(requestNotice(r))
+	if key == "" {
+		return ""
+	}
+	return s.msg(r, key)
 }
 
 func emailVerificationNoticeMessage(code string) string {
@@ -2740,10 +2760,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		view := LoginView{
 			PageBase:     s.pageBase("login_body", "", ""),
 			Next:         safeNextPath(r, appHomePath),
-			Confirmation: loginNoticeMessage(requestNotice(r)),
+			Confirmation: s.loginNotice(r),
 			ShowSignup:   anyoneCanCreateAccount(),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "login.html", view); err != nil {
+		if err := s.tmplFor(r).ExecuteTemplate(w, "login.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -2761,11 +2781,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				PageBase:   s.pageBase("login_body", "", ""),
 				Email:      email,
 				Next:       next,
-				Error:      "Verification failed. Please try again.",
+				Error:      s.msg(r, "login_error_verification_failed"),
 				ShowSignup: anyoneCanCreateAccount(),
 			}
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "login.html", view)
+			_ = s.tmplFor(r).ExecuteTemplate(w, "login.html", view)
 			return
 		}
 
@@ -2775,11 +2795,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 					PageBase:   s.pageBase("login_body", "", ""),
 					Email:      email,
 					Next:       next,
-					Error:      "Invalid email or password.",
+					Error:      s.msg(r, "login_error_invalid_credentials"),
 					ShowSignup: anyoneCanCreateAccount(),
 				}
 				w.WriteHeader(http.StatusUnauthorized)
-				_ = s.tmpl.ExecuteTemplate(w, "login.html", view)
+				_ = s.tmplFor(r).ExecuteTemplate(w, "login.html", view)
 				return
 			}
 			session, _, ok := s.platformAdminSession()
@@ -2805,11 +2825,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				PageBase:   s.pageBase("login_body", "", ""),
 				Email:      email,
 				Next:       next,
-				Error:      "Invalid email or password.",
+				Error:      s.msg(r, "login_error_invalid_credentials"),
 				ShowSignup: anyoneCanCreateAccount(),
 			}
 			w.WriteHeader(http.StatusUnauthorized)
-			_ = s.tmpl.ExecuteTemplate(w, "login.html", view)
+			_ = s.tmplFor(r).ExecuteTemplate(w, "login.html", view)
 			return
 		}
 		if err != nil {

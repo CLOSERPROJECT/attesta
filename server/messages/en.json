@@ -1,0 +1,19 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"login_title": "Login",
+	"login_subtitle": "Use your account credentials to continue",
+	"login_turnstile_copy": "First, verify that you are human.",
+	"login_email_label": "Email",
+	"login_email_placeholder": "you@example.com",
+	"login_password_label": "Password",
+	"login_password_placeholder": "Your password",
+	"login_toggle_password_aria": "Toggle password visibility",
+	"login_forgot_password": "Forgot password?",
+	"login_submit": "Login",
+	"login_signup_prompt": "Need an account?",
+	"login_signup_link": "Sign up",
+	"login_error_verification_failed": "Verification failed. Please try again.",
+	"login_error_invalid_credentials": "Invalid email or password.",
+	"login_notice_password_reset_success": "Password reset successfully. Now you can enter with your new credentials.",
+	"login_notice_verification_failed": "That verification link is invalid or expired. Log in and request a new one."
+}

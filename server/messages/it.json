@@ -1,0 +1,19 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"login_title": "Accedi",
+	"login_subtitle": "Usa le credenziali del tuo account per continuare",
+	"login_turnstile_copy": "Prima, verifica di essere una persona reale.",
+	"login_email_label": "Email",
+	"login_email_placeholder": "tu@esempio.it",
+	"login_password_label": "Password",
+	"login_password_placeholder": "La tua password",
+	"login_toggle_password_aria": "Mostra o nascondi la password",
+	"login_forgot_password": "Password dimenticata?",
+	"login_submit": "Accedi",
+	"login_signup_prompt": "Non hai un account?",
+	"login_signup_link": "Registrati",
+	"login_error_verification_failed": "Verifica non riuscita. Riprova.",
+	"login_error_invalid_credentials": "Email o password non valide.",
+	"login_notice_password_reset_success": "Password reimpostata con successo. Ora puoi accedere con le tue nuove credenziali.",
+	"login_notice_verification_failed": "Il link di verifica non è valido o è scaduto. Accedi e richiedine uno nuovo."
+}

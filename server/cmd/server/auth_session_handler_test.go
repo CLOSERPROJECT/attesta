@@ -417,10 +417,10 @@ func TestHandleLoginPageShowsSignupWhenEnabled(t *testing.T) {
 }
 
 func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-	server := &Server{tmpl: tmpl}
+	server := &Server{tmplByLocale: parseTestLocaleTemplates(t), catalogs: loadTestCatalogs(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/login?notice=password_reset_success", nil)
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleLogin(rec, req)
 
@@ -465,21 +465,23 @@ func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 }
 
 func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale := parseTestLocaleTemplates(t)
 	server := &Server{
 		identity: &fakeIdentityStore{
 			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
 				return IdentitySession{}, ErrIdentityUnauthorized
 			},
 		},
-		tmpl: tmpl,
-		now:  time.Now,
+		tmplByLocale: byLocale,
+		catalogs:     loadTestCatalogs(t),
+		now:          time.Now,
 	}
 	form := url.Values{}
 	form.Set("email", "u1@example.com")
 	form.Set("password", "bad-password")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
 	server.handleLogin(rec, req)
@@ -493,21 +495,23 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 }
 
 func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale := parseTestLocaleTemplates(t)
 	server := &Server{
 		identity: &fakeIdentityStore{
 			createEmailPasswordSessionFunc: func(ctx context.Context, email, password string) (IdentitySession, error) {
 				return IdentitySession{}, loginStatusError{status: http.StatusBadRequest}
 			},
 		},
-		tmpl: tmpl,
-		now:  time.Now,
+		tmplByLocale: byLocale,
+		catalogs:     loadTestCatalogs(t),
+		now:          time.Now,
 	}
 	form := url.Values{}
 	form.Set("email", "u1@example.com")
 	form.Set("password", "short")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
 	server.handleLogin(rec, req)
