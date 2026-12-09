@@ -69,7 +69,7 @@
 </script>
 
 <Collapsible.Root
-	class="stream-timeline-row-accordion group relative box-border w-full min-w-0 overflow-visible"
+	class="stream-timeline-row-accordion group box-border w-full min-w-0 overflow-visible"
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
 	data-nest="row"
 	data-status={status || undefined}
@@ -79,7 +79,6 @@
 	{open}
 	{onOpenChange}
 >
-	<div class="org-nest-lead" aria-hidden="true"></div>
 	<Collapsible.Trigger
 		class="stream-timeline-row-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
 	>

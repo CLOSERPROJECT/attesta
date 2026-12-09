@@ -160,7 +160,6 @@
 	data-org-actionable={substep.orgActionable ? 'true' : undefined}
 	data-board-focused={focused ? 'true' : undefined}
 >
-	<div class="org-nest-lead" aria-hidden="true"></div>
 	{#if address}
 		<Collapsible.Root
 			class="substep-accordion js-process-substep-panel substep-embed-host group grid w-full min-w-0 gap-0"

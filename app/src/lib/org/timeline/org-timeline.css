@@ -117,8 +117,10 @@
 .org-timeline-page .stream-timeline-step {
 	--org-branch-elev: var(--org-elev-1);
 	background: var(--org-branch-elev);
-	/* Hairline = next nest elev (row). */
-	border: 1px solid var(--org-elev-2);
+	/* Hairline = next nest elev (row); thick left is the nest accent. */
+	border-style: solid;
+	border-width: 1px 1px 1px var(--org-nest-lead-width);
+	border-color: var(--org-elev-2);
 }
 
 .org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
@@ -201,8 +203,10 @@
 .org-timeline-page .stream-timeline-row-accordion {
 	--org-branch-elev: var(--org-elev-2);
 	background: var(--org-branch-elev);
-	/* Hairline = next nest elev (leaf). */
-	border: 1px solid var(--org-elev-3);
+	/* Hairline = next nest elev (leaf); thick left is the nest accent. */
+	border-style: solid;
+	border-width: 1px 1px 1px var(--org-nest-lead-width);
+	border-color: var(--org-elev-3);
 	box-shadow: 0 0 0 2px transparent;
 }
 
@@ -237,8 +241,10 @@
 	);
 	--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
 	background: var(--org-leaf-elev);
-	/* Hairline = page elev (no deeper nest surface). */
-	border: 1px solid var(--org-elev-0);
+	/* Last nest: no wrapping hairline — thick left only. */
+	border-style: solid;
+	border-width: 0 0 0 var(--org-nest-lead-width);
+	border-color: var(--org-leaf-elev);
 	border-radius: 0;
 }
 
@@ -314,32 +320,18 @@
 	box-shadow: none;
 }
 
-/* Nest lead: inner bar; lights on group hover (child nest hover yields to child). */
-.org-timeline-page .org-nest-lead {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: 0;
-	width: var(--org-nest-lead-width);
-	background: transparent;
-	pointer-events: none;
-	z-index: 1;
-}
-
+/* Nest accent: thick left lights via border-color (child nest hover yields to child). */
 .org-timeline-page
-	[data-nest='step']:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover))
-	> .org-nest-lead,
-.org-timeline-page
-	[data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover))
-	> .org-nest-lead,
-.org-timeline-page [data-nest='substep']:hover > .org-nest-lead,
+	[data-nest='step']:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)),
+.org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)),
+.org-timeline-page [data-nest='substep']:hover,
 .org-timeline-page
 	[data-nest='substep']:is(
 		[data-status='available'],
 		[data-status='active'],
 		[data-status='pending']
-	)[data-state='open']
-	> .org-nest-lead {
-	background: var(--org-nest-border);
+	)[data-state='open'] {
+	border-color: var(--org-nest-border);
 }
 
 .org-timeline-page .org-timeline-header .status[data-status='completed'] {
