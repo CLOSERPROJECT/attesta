@@ -225,6 +225,14 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) 
 		cardsByKey[key] = managed
 	}
 
+	if user != nil && user.IsPlatformAdmin {
+		var mergeErr error
+		accessibleKeys, mergeErr = s.appendPlatformOrgStreams(ctx, catalog, cardsByKey, accessibleKeys)
+		if mergeErr != nil {
+			return nil, nil, mergeErr
+		}
+	}
+
 	return categories, buildMyHomeStreamGroups(categories, cardsByKey, catalog, accessibleKeys), nil
 }
 

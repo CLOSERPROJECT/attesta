@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"html/template"
 	"net/http"
@@ -119,6 +120,39 @@ func TestHandleAdminStreamsRendersCatalog(t *testing.T) {
 		if strings.Contains(body, gone) {
 			t.Fatalf("platform catalog must not render %q, got: %s", gone, body)
 		}
+	}
+}
+
+func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
+	store := NewMemoryStore()
+	seedPlatformAdminTaxonomy(t, store)
+	server := newStreamsAdminServer(t, store)
+	seedOrgDemo(t, server)
+	server.identity = &fakeIdentityStore{
+		listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+			return []IdentityOrg{{Slug: "feragame", Name: "Feragame"}}, nil
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminStreams(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "Recupero materiali da pannelli fotovoltaici") {
+		t.Fatalf("platform catalog must show Org-backed stream title, got:\n%s", body)
+	}
+	if !strings.Contains(body, "Feragame") {
+		t.Fatalf("platform catalog Org card must show owning org, got:\n%s", body)
+	}
+	if strings.Contains(body, "formata-builder?stream=org-") ||
+		strings.Contains(body, `id="delete-workflow-org-`) ||
+		strings.Contains(body, `href="/my/streams/org-`) {
+		t.Fatalf("Org-backed platform cards must stay read-only (no Formata manage/link), got:\n%s", body)
 	}
 }
 

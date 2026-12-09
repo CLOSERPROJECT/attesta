@@ -15,6 +15,9 @@ func TestOrgCatalogKeyHelpers(t *testing.T) {
 	if got := orgCatalogKey("pv-recovery"); got != "org-pv-recovery" {
 		t.Fatalf("orgCatalogKey = %q", got)
 	}
+	if got := platformOrgCatalogKey("feragame", "pv-recovery"); got != "org-feragame--pv-recovery" {
+		t.Fatalf("platformOrgCatalogKey = %q", got)
+	}
 	key, ok := parseOrgCatalogKey("org-pv-recovery")
 	if !ok || key != "pv-recovery" {
 		t.Fatalf("parseOrgCatalogKey = %q %v", key, ok)

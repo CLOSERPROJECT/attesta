@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -17,6 +18,11 @@ const (
 
 func orgCatalogKey(streamKey string) string {
 	return orgCatalogKeyPrefix + strings.TrimSpace(streamKey)
+}
+
+// platformOrgCatalogKey uniquely identifies an Org stream in the platform-admin catalog.
+func platformOrgCatalogKey(orgSlug, streamKey string) string {
+	return orgCatalogKeyPrefix + strings.TrimSpace(orgSlug) + "--" + strings.TrimSpace(streamKey)
 }
 
 func parseOrgCatalogKey(key string) (streamKey string, ok bool) {
@@ -170,11 +176,24 @@ func (s *Server) listOrgDiscoveryStreams(ctx context.Context, user *AccountUser)
 	return append(startable, rest...), nil
 }
 
+func owningOrgSlug(user *AccountUser, cfg RuntimeConfig) string {
+	if user != nil {
+		if orgSlug := strings.TrimSpace(user.OrgSlug); orgSlug != "" {
+			return orgSlug
+		}
+	}
+	if len(cfg.Organizations) > 0 {
+		return strings.TrimSpace(cfg.Organizations[0].Slug)
+	}
+	return ""
+}
+
 func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *AccountUser, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
 	instanceCount := 0
 	activeCount := 0
-	if user != nil && s.orgConfigs != nil && s.orgDomains != nil {
-		scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	orgSlug := owningOrgSlug(user, cfg)
+	if orgSlug != "" && s.orgConfigs != nil && s.orgDomains != nil {
+		scope := org.Scope{Org: orgSlug, Stream: cfg.OrgStreamKey}
 		orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 		if err == nil {
 			domain, domainErr := s.orgDomains.Get(ctx, scope)
@@ -184,9 +203,13 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 			if errors.Is(domainErr, org.ErrNotFound) {
 				domain = org.EmptyDomain()
 			}
+			var roles []string
+			if user != nil {
+				roles = append([]string(nil), user.RoleSlugs...)
+			}
 			op := org.OperatorIdentity{
 				Org:   scope.Org,
-				Roles: append([]string(nil), user.RoleSlugs...),
+				Roles: roles,
 			}
 			summaries := org.ListStreamInstances(orgCfg, domain, op)
 			instanceCount = len(summaries)
@@ -198,8 +221,8 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 		}
 	}
 	stepCount := 0
-	if cfg.OrgStreamKey != "" && user != nil {
-		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
+	if cfg.OrgStreamKey != "" && orgSlug != "" {
+		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: orgSlug, Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
 			stepCount = len(orgCfg.Stream.Steps)
 		}
 	}
@@ -214,6 +237,76 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 		OrganizationCount: len(cfg.Organizations),
 		Organizations:     publicStreamCardOrgViews(cfg.Organizations),
 	}, nil
+}
+
+// appendPlatformOrgStreams adds Org-backed streams from every organization to the
+// platform-admin catalog. Cards are read-only (no Formata manage actions, no href).
+func (s *Server) appendPlatformOrgStreams(ctx context.Context, catalog map[string]RuntimeConfig, cardsByKey map[string]ManagedPublicStreamCardView, accessibleKeys []string) ([]string, error) {
+	if s == nil || s.identity == nil || catalog == nil || cardsByKey == nil {
+		return accessibleKeys, nil
+	}
+	s.ensureOrgStores()
+	if s.orgConfigs == nil {
+		return accessibleKeys, nil
+	}
+	orgs, err := s.identity.ListOrganizations(ctx)
+	if err != nil {
+		return accessibleKeys, err
+	}
+	type orgEntry struct {
+		key  string
+		cfg  RuntimeConfig
+		card ManagedPublicStreamCardView
+	}
+	var entries []orgEntry
+	for _, o := range orgs {
+		orgSlug := strings.TrimSpace(o.Slug)
+		if orgSlug == "" {
+			continue
+		}
+		streams, listErr := s.orgConfigs.ListStreams(ctx, orgSlug)
+		if listErr != nil {
+			return accessibleKeys, listErr
+		}
+		for _, streamKey := range streams {
+			scope := org.Scope{Org: orgSlug, Stream: streamKey}
+			cfg, loadErr := s.loadOrgActiveConfig(ctx, scope)
+			if loadErr != nil {
+				if errors.Is(loadErr, org.ErrNotFound) {
+					continue
+				}
+				return accessibleKeys, loadErr
+			}
+			if cfg.Stream == nil {
+				continue
+			}
+			rt := runtimeConfigFromOrgStream(cfg, orgSlug)
+			if name := strings.TrimSpace(o.Name); name != "" && len(rt.Organizations) > 0 {
+				rt.Organizations[0].Name = name
+			}
+			key := platformOrgCatalogKey(orgSlug, streamKey)
+			card, buildErr := s.buildOrgPublicStreamCardView(ctx, &AccountUser{OrgSlug: orgSlug}, key, rt)
+			if buildErr != nil {
+				return accessibleKeys, buildErr
+			}
+			card.Href = ""
+			entries = append(entries, orgEntry{
+				key: key,
+				cfg: rt,
+				card: ManagedPublicStreamCardView{
+					Key:  key,
+					Card: card,
+				},
+			})
+		}
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].key < entries[j].key })
+	for _, entry := range entries {
+		catalog[entry.key] = entry.cfg
+		cardsByKey[entry.key] = entry.card
+		accessibleKeys = append(accessibleKeys, entry.key)
+	}
+	return accessibleKeys, nil
 }
 
 func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrgView {
