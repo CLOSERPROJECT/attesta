@@ -69,9 +69,9 @@ type OnboardingJoinView struct {
 	SelectedOrgSlug  string
 	SelectedOrgName  string
 	SelectedOrgRoles []Role
-	CurrentPage int
-	TotalPages  int
-	Pagination  PaginationView
+	CurrentPage      int
+	TotalPages       int
+	Pagination       PaginationView
 }
 
 func (s *Server) handleOnboardingRoutes(w http.ResponseWriter, r *http.Request) {

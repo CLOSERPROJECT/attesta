@@ -256,8 +256,8 @@ type User struct {
 type RuntimeConfig struct {
 	// Kind distinguishes Formata blueprints from Org-backed streams (org).
 	// Handlers branch on Kind, never on plant names.
-	Kind         string `yaml:"-"`
-	OrgStreamKey string `yaml:"-"`
+	Kind          string                 `yaml:"-"`
+	OrgStreamKey  string                 `yaml:"-"`
 	Workflow      WorkflowDef            `yaml:"workflow"`
 	Organizations []WorkflowOrganization `yaml:"organizations"`
 	Roles         []WorkflowRole         `yaml:"roles"`
@@ -976,7 +976,6 @@ func pathWithNotice(path, notice string) string {
 	}
 	return path + "?notice=" + url.QueryEscape(notice)
 }
-
 
 func anyoneCanCreateAccount() bool {
 	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
@@ -2106,7 +2105,7 @@ func redirectWorkflowHomeWithMessage(w http.ResponseWriter, r *http.Request, wor
 }
 
 const (
-	toastErrorQueryKey           = "toast_error"
+	toastErrorQueryKey            = "toast_error"
 	toastInstanceNameRequiredCode = "toast_instance_name_required"
 )
 
@@ -3735,7 +3734,6 @@ func sortedStringKeys(items map[string]struct{}) []string {
 	return out
 }
 
-
 func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, sessionSecret string, org IdentityOrg, email, redirectURL string) (string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {
@@ -3837,12 +3835,12 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.identity)
 	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
 	view := PlatformAdminView{
-		PageBase:     s.pageBaseForUser(r, user, "platform_admin_body", "", ""),
-		ActivePanel:  "organizations",
-		Breadcrumbs:  buildPlatformAdminBreadcrumbs("organizations"),
-		SearchQuery:  errs.SearchQuery,
-		CurrentPage:  currentPage,
-		TotalPages:   totalPages,
+		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body", "", ""),
+		ActivePanel: "organizations",
+		Breadcrumbs: buildPlatformAdminBreadcrumbs("organizations"),
+		SearchQuery: errs.SearchQuery,
+		CurrentPage: currentPage,
+		TotalPages:  totalPages,
 		Pagination: PaginationView{
 			AriaLabelKey:    "platform_admin_pagination_aria",
 			Links:           pageLinks,

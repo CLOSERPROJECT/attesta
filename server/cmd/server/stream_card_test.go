@@ -19,11 +19,11 @@ func TestStreamCardTemplateRendersCoreFields(t *testing.T) {
 			Started:    1,
 			Terminated: 3,
 		},
-		HasUserTurn: true,
-		CanClone:    true,
-		CanEdit:     true,
-		CanDelete:   true,
-		EditAction:  "/my/organization/formata-builder?stream=demo",
+		HasUserTurn:  true,
+		CanClone:     true,
+		CanEdit:      true,
+		CanDelete:    true,
+		EditAction:   "/my/organization/formata-builder?stream=demo",
 		DeleteAction: "/my/streams/demo/delete",
 	}
 	if err := tmpl.ExecuteTemplate(&out, "stream_card", card); err != nil {

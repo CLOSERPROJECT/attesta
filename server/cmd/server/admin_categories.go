@@ -49,7 +49,7 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 		})
 		if err != nil {
 			form := &CategoriesEditorForm{
-				Open: true,
+				Open:  true,
 				Level: "group",
 				Mode:  "create",
 				Name:  name,
@@ -66,7 +66,7 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 		_, err := s.store.UpdateCategory(r.Context(), slug, name, icon)
 		if err != nil {
 			form := &CategoriesEditorForm{
-				Open: true,
+				Open:  true,
 				Level: "group",
 				Mode:  "edit",
 				Slug:  slug,

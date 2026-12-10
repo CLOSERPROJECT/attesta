@@ -30,19 +30,19 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 				Slug:                    "accepted",
 				OrgAdminEmails:          []string{"owner@example.com"},
 				PendingOrgAdminEmails:   []string{"pending@example.com"},
-				OrgAdminStatus: paStatusOrgAdminAccepted,
+				OrgAdminStatus:          paStatusOrgAdminAccepted,
 				OrgAdminStatusClassName: "accepted",
 			},
 			{
 				Name:                    "Pending Org",
 				Slug:                    "pending",
-				OrgAdminStatus: paStatusOrgAdminPending,
+				OrgAdminStatus:          paStatusOrgAdminPending,
 				OrgAdminStatusClassName: "pending",
 			},
 			{
 				Name:                    "Missing Org",
 				Slug:                    "missing",
-				OrgAdminStatus: paStatusOrgAdminMissing,
+				OrgAdminStatus:          paStatusOrgAdminMissing,
 				OrgAdminStatusClassName: "missing",
 			},
 		},
@@ -207,13 +207,13 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 			IconKeys:   []string{"weee", "batch-traceability"},
 			Categories: []TaxonomyCategoryNode{
 				{
-					Name:        "Supply Chain",
-					Slug:        "supply-chain",
-					Icon:        "batch-traceability",
-					IconURL:     "/static/taxonomy/batch-traceability.svg",
-					CanDelete:   false,
+					Name:         "Supply Chain",
+					Slug:         "supply-chain",
+					Icon:         "batch-traceability",
+					IconURL:      "/static/taxonomy/batch-traceability.svg",
+					CanDelete:    false,
 					DeleteReason: adminTaxonomyReasonHasSubcategories,
-					CanMoveDown: false,
+					CanMoveDown:  false,
 					SubCategories: []TaxonomySubCategoryNode{
 						{
 							Name:        "Procurement",
@@ -278,11 +278,11 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 					CanDelete: true,
 					SubCategories: []TaxonomySubCategoryNode{
 						{
-							Name:        "Leaf",
-							Slug:        "leaf",
-							Icon:        "weee",
-							IconURL:     "/static/taxonomy/weee.svg",
-							CanDelete:   false,
+							Name:         "Leaf",
+							Slug:         "leaf",
+							Icon:         "weee",
+							IconURL:      "/static/taxonomy/weee.svg",
+							CanDelete:    false,
 							DeleteReason: adminTaxonomyReasonReferencedByStream,
 						},
 					},
@@ -315,9 +315,9 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 		ActivePanel: "categories",
 		CategoriesEditor: CategoriesEditorView{
 			Form: CategoriesEditorForm{
-				Open:  true,
-				Level: "leaf",
-				Mode:  "create",
+				Open:       true,
+				Level:      "leaf",
+				Mode:       "create",
 				ParentSlug: "supply-chain",
 			},
 			IconKeys: []string{"weee", "batch-traceability"},

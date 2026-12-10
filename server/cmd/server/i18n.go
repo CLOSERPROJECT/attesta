@@ -143,10 +143,10 @@ func localeFromRequest(r *http.Request) string {
 func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template.Template {
 	cat := cats[locale]
 	return tmpl.Funcs(template.FuncMap{
-		"t":                   cat.T,
+		"t":                    cat.T,
 		"streamTimelineStatus": cat.StreamTimelineStatus,
 		"streamFilterStatus":   cat.StreamFilterStatus,
-		"lang":         func() string { return locale },
+		"lang":                 func() string { return locale },
 		"locales": func() []TemplateLocale {
 			return chromeLocales(locale)
 		},

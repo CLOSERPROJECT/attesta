@@ -790,10 +790,10 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 
 type failingTaxonomyMutationsStore struct {
 	*MemoryStore
-	updateCategoryErr    error
-	deleteCategoryErr    error
-	reorderCategoryErr   error
-	updateSubCategoryErr error
+	updateCategoryErr     error
+	deleteCategoryErr     error
+	reorderCategoryErr    error
+	updateSubCategoryErr  error
 	reorderSubCategoryErr error
 }
 

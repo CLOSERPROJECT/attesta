@@ -363,7 +363,7 @@ func TestHandleProcessDownloadsPartialBackfillsDPPForDoneProcess(t *testing.T) {
 
 	server := &Server{
 		store: store,
-		tmpl: parseTestTemplates(t),
+		tmpl:  parseTestTemplates(t),
 		configProvider: func() (RuntimeConfig, error) {
 			cfg := testRuntimeConfig()
 			cfg.DPP = DPPConfig{

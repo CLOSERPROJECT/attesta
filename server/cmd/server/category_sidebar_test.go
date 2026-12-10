@@ -15,7 +15,7 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 			Slug: "supply-chain", Name: "Supply Chain", IconURL: "/c.svg", Expanded: true,
 			SubCategories: []CategorySidebarLeafView{{
 				Slug: "procurement", Name: "Procurement", Active: true,
-				IconURL: "/static/taxonomy/procurement-workflow.svg",
+				IconURL:    "/static/taxonomy/procurement-workflow.svg",
 				PartialURL: "/streams/public?category=supply-chain&subCategory=procurement",
 				PushURL:    "/?category=supply-chain&subCategory=procurement",
 			}},

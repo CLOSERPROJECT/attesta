@@ -584,10 +584,10 @@ func TestBuildPublicStreamRunsSkipsIncompleteDPP(t *testing.T) {
 	doneAt := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 	def := WorkflowDef{Steps: []WorkflowStep{{Substep: []WorkflowSub{{SubstepID: "1.1"}}}}}
 	runs := buildPublicStreamRuns(def, []Process{{
-		ID:     primitive.NewObjectID(),
-		Status: processStatusDone,
+		ID:       primitive.NewObjectID(),
+		Status:   processStatusDone,
 		Progress: map[string]ProcessStep{"1_1": {State: "done", DoneAt: &doneAt}},
-		DPP: &ProcessDPP{GTIN: "09506000134352", Lot: "", Serial: "SER", GeneratedAt: doneAt},
+		DPP:      &ProcessDPP{GTIN: "09506000134352", Lot: "", Serial: "SER", GeneratedAt: doneAt},
 	}})
 	if len(runs) != 0 {
 		t.Fatalf("runs = %#v, want empty for incomplete DPP", runs)

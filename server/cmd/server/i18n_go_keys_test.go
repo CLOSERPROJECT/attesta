@@ -11,7 +11,6 @@ import (
 	"testing"
 )
 
-
 // goCatalogKeyAllowlist holds dynamic keys the AST cannot see as string literals.
 var goCatalogKeyAllowlist = map[string]struct{}{}
 

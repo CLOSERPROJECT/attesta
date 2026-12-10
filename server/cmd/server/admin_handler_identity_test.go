@@ -231,7 +231,7 @@ type identityBootstrapStatusError struct {
 	msg  string
 }
 
-func (e identityBootstrapStatusError) Error() string     { return e.msg }
+func (e identityBootstrapStatusError) Error() string      { return e.msg }
 func (e identityBootstrapStatusError) GetStatusCode() int { return e.code }
 
 func TestIsRetriableIdentityBootstrapError(t *testing.T) {

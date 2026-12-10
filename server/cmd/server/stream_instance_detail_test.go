@@ -51,7 +51,6 @@ func TestMakeStreamInstanceDetailReadOnlyClearsSelection(t *testing.T) {
 	}
 }
 
-
 func TestBuildStreamInstanceDetailViewDoneProcessIncludesDPPAndAttachments(t *testing.T) {
 	processID := primitive.NewObjectID()
 	process := &Process{

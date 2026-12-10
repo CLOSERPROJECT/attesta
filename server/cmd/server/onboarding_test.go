@@ -73,13 +73,13 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	}
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		identity:     testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:        NewMemoryStore(),
 		tmplByLocale: byLocale,
-		catalogs:    cats,
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		catalogs:     cats,
+		authorizer:   fakeAuthorizer{},
+		enforceAuth:  true,
+		now:          func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, onboardingPath()+"?notice="+noticeEmailVerified, nil)

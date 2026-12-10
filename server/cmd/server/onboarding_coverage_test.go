@@ -446,7 +446,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		CreatedAt:      now,
 	}
 	hook := &affiliationStoreHook{
-		MemoryStore: NewMemoryStore(),
+		MemoryStore:        NewMemoryStore(),
 		findPendingJoinErr: errors.New("store down"),
 	}
 	server := &Server{

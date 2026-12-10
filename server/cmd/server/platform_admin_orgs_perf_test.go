@@ -140,10 +140,10 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 			memberships := make([]map[string]any, 0, membersPerOrg)
 			for m := 0; m < membersPerOrg; m++ {
 				memberships = append(memberships, map[string]any{
-					"$id": fmt.Sprintf("%s-m-%d", teamID, m),
-					"userId": fmt.Sprintf("%s-u-%d", teamID, m),
+					"$id":       fmt.Sprintf("%s-m-%d", teamID, m),
+					"userId":    fmt.Sprintf("%s-u-%d", teamID, m),
 					"userEmail": fmt.Sprintf("u%d@%s.example", m, teamID),
-					"teamId": teamID, "teamName": teamID, "confirm": true,
+					"teamId":    teamID, "teamName": teamID, "confirm": true,
 					"roles": []string{"member"},
 				})
 			}
