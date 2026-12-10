@@ -212,6 +212,13 @@
   background: color-mix(in srgb, var(--destructive) 10%, var(--card));
 }
 
+.nav .locale-toggle {
+  min-width: var(--btn-lg-height, 2.75rem);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
 .nav .theme-toggle .theme-icon-sun {
   display: none;
 }

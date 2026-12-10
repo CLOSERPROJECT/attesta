@@ -137,6 +137,20 @@
             <nav class="nav">
               <button
                 type="button"
+                class="btn btn-outline btn-lg nav-action locale-toggle"
+                id="locale-toggle"
+                {{ if eq (lang) "en" }}
+                  aria-label="{{ t "chrome_locale_switch_to_it" }}"
+                  title="{{ t "chrome_locale_switch_to_it" }}"
+                {{ else }}
+                  aria-label="{{ t "chrome_locale_switch_to_en" }}"
+                  title="{{ t "chrome_locale_switch_to_en" }}"
+                {{ end }}
+              >
+                {{ if eq (lang) "en" }}IT{{ else }}EN{{ end }}
+              </button>
+              <button
+                type="button"
                 class="btn btn-outline btn-icon btn-lg nav-action theme-toggle"
                 id="theme-toggle"
                 aria-label="Toggle theme"

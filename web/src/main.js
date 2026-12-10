@@ -2,6 +2,24 @@ import "./styles.css";
 
 const themeStorageKey = "attesta_theme";
 const themeToggle = document.getElementById("theme-toggle");
+const localeToggle = document.getElementById("locale-toggle");
+const localeCookieName = "PARAGLIDE_LOCALE";
+const localeCookieMaxAge = "34560000";
+
+const readLocale = () => {
+  const match = document.cookie.match(
+    /(?:^|;\s*)PARAGLIDE_LOCALE=([^;]*)/,
+  );
+  const fromCookie = match?.[1];
+  if (fromCookie === "en" || fromCookie === "it") {
+    return fromCookie;
+  }
+  const htmlLang = (document.documentElement.lang || "").trim();
+  if (htmlLang === "en" || htmlLang === "it") {
+    return htmlLang;
+  }
+  return "it";
+};
 
 // Nested <dialog> showModal() focuses the in-flow box and can scroll the page;
 // restore scroll so opening a modal never jumps the document.
@@ -177,6 +195,14 @@ if (themeToggle) {
   themeToggle.addEventListener("click", () => {
     const current = document.documentElement.dataset.theme;
     setTheme(current === "dark" ? "light" : "dark");
+  });
+}
+
+if (localeToggle) {
+  localeToggle.addEventListener("click", () => {
+    const next = readLocale() === "en" ? "it" : "en";
+    document.cookie = `${localeCookieName}=${next}; path=/; max-age=${localeCookieMaxAge}`;
+    location.reload();
   });
 }
 const root = document.querySelector("[data-process-id]");

@@ -152,7 +152,23 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d", rec.Code)
 			}
-			for _, want := range []string{`<html lang="` + tc.lang + `">`, tc.heading, tc.forgot} {
+			label := "EN"
+			if tc.lang == "en" {
+				label = "IT"
+			}
+			localeIdx := strings.Index(body, `id="locale-toggle"`)
+			themeIdx := strings.Index(body, `id="theme-toggle"`)
+			if localeIdx < 0 || themeIdx < localeIdx {
+				t.Errorf("expected locale toggle before theme toggle in body:\n%s", body)
+			} else if !strings.Contains(body[localeIdx:themeIdx], label) {
+				t.Errorf("expected locale toggle label %q in body:\n%s", label, body[localeIdx:themeIdx])
+			}
+			for _, want := range []string{
+				`<html lang="` + tc.lang + `">`,
+				tc.heading,
+				tc.forgot,
+				`id="locale-toggle"`,
+			} {
 				if !strings.Contains(body, want) {
 					t.Errorf("missing %q in body:\n%s", want, body)
 				}
