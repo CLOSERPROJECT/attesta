@@ -25,13 +25,34 @@ func platformOrgCatalogKey(orgSlug, streamKey string) string {
 	return orgCatalogKeyPrefix + strings.TrimSpace(orgSlug) + "--" + strings.TrimSpace(streamKey)
 }
 
+// parsePlatformOrgCatalogKey splits org-{orgSlug}--{streamKey} (platform-admin catalog form).
+func parsePlatformOrgCatalogKey(key string) (orgSlug, streamKey string, ok bool) {
+	key = strings.TrimSpace(key)
+	if !strings.HasPrefix(key, orgCatalogKeyPrefix) {
+		return "", "", false
+	}
+	rest := strings.TrimSpace(strings.TrimPrefix(key, orgCatalogKeyPrefix))
+	orgSlug, streamKey, found := strings.Cut(rest, "--")
+	orgSlug = strings.TrimSpace(orgSlug)
+	streamKey = strings.TrimSpace(streamKey)
+	if !found || orgSlug == "" || streamKey == "" ||
+		strings.Contains(orgSlug, "/") || strings.Contains(streamKey, "/") ||
+		strings.Contains(orgSlug, "--") || strings.Contains(streamKey, "--") {
+		return "", "", false
+	}
+	return orgSlug, streamKey, true
+}
+
 func parseOrgCatalogKey(key string) (streamKey string, ok bool) {
 	key = strings.TrimSpace(key)
 	if !strings.HasPrefix(key, orgCatalogKeyPrefix) {
 		return "", false
 	}
+	if _, _, isPlatform := parsePlatformOrgCatalogKey(key); isPlatform {
+		return "", false
+	}
 	streamKey = strings.TrimSpace(strings.TrimPrefix(key, orgCatalogKeyPrefix))
-	if streamKey == "" || strings.Contains(streamKey, "/") {
+	if streamKey == "" || strings.Contains(streamKey, "/") || strings.Contains(streamKey, "--") {
 		return "", false
 	}
 	return streamKey, true
@@ -82,6 +103,41 @@ func (s *Server) loadOrgActiveConfig(ctx context.Context, scope org.Scope) (org.
 	return s.orgConfigs.Get(ctx, scope, version)
 }
 
+func (s *Server) orgRuntimeConfigForScope(ctx context.Context, user *AccountUser, orgSlug, streamKey, catalogKey string) (RuntimeConfig, error) {
+	catalogKey = strings.TrimSpace(catalogKey)
+	if catalogKey == "" {
+		catalogKey = orgCatalogKey(streamKey)
+	}
+	if user == nil {
+		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", catalogKey)
+	}
+	orgSlug = strings.TrimSpace(orgSlug)
+	streamKey = strings.TrimSpace(streamKey)
+	if orgSlug == "" || streamKey == "" {
+		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", catalogKey)
+	}
+	if !user.IsPlatformAdmin {
+		userOrg := strings.TrimSpace(user.OrgSlug)
+		if userOrg == "" || userOrg != orgSlug {
+			return RuntimeConfig{}, fmt.Errorf("workflow %q not found", catalogKey)
+		}
+	}
+	scope := org.Scope{Org: orgSlug, Stream: streamKey}
+	cfg, err := s.loadOrgActiveConfig(ctx, scope)
+	if err != nil {
+		if errors.Is(err, org.ErrNotFound) {
+			return RuntimeConfig{}, fmt.Errorf("workflow %q not found", catalogKey)
+		}
+		return RuntimeConfig{}, err
+	}
+	if cfg.Stream == nil || strings.TrimSpace(cfg.Stream.Key) != streamKey {
+		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", catalogKey)
+	}
+	return runtimeConfigFromOrgStream(cfg, orgSlug), nil
+}
+
+// orgRuntimeConfigForUser loads Active Config for an affiliated (short) org-{stream} key.
+// Platform admins must use platformOrgCatalogKey form instead.
 func (s *Server) orgRuntimeConfigForUser(ctx context.Context, user *AccountUser, streamKey string) (RuntimeConfig, error) {
 	if user == nil {
 		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
@@ -90,22 +146,13 @@ func (s *Server) orgRuntimeConfigForUser(ctx context.Context, user *AccountUser,
 	if orgSlug == "" || user.IsPlatformAdmin {
 		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
 	}
-	streamKey = strings.TrimSpace(streamKey)
-	scope := org.Scope{Org: orgSlug, Stream: streamKey}
-	cfg, err := s.loadOrgActiveConfig(ctx, scope)
-	if err != nil {
-		if errors.Is(err, org.ErrNotFound) {
-			return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
-		}
-		return RuntimeConfig{}, err
-	}
-	if cfg.Stream == nil || strings.TrimSpace(cfg.Stream.Key) != streamKey {
-		return RuntimeConfig{}, fmt.Errorf("workflow %q not found", orgCatalogKey(streamKey))
-	}
-	return runtimeConfigFromOrgStream(cfg, orgSlug), nil
+	return s.orgRuntimeConfigForScope(ctx, user, orgSlug, streamKey, orgCatalogKey(streamKey))
 }
 
 func (s *Server) resolveWorkflowForUser(ctx context.Context, key string, user *AccountUser) (RuntimeConfig, error) {
+	if orgSlug, streamKey, ok := parsePlatformOrgCatalogKey(key); ok {
+		return s.orgRuntimeConfigForScope(ctx, user, orgSlug, streamKey, key)
+	}
 	if streamKey, ok := parseOrgCatalogKey(key); ok {
 		return s.orgRuntimeConfigForUser(ctx, user, streamKey)
 	}
@@ -240,7 +287,7 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 }
 
 // appendPlatformOrgStreams adds Org-backed streams from every organization to the
-// platform-admin catalog. Cards are read-only (no Formata manage actions, no href).
+// platform-admin catalog. Cards link to the stream dashboard; Formata manage actions stay off.
 func (s *Server) appendPlatformOrgStreams(ctx context.Context, catalog map[string]RuntimeConfig, cardsByKey map[string]ManagedPublicStreamCardView, accessibleKeys []string) ([]string, error) {
 	if s == nil || s.identity == nil || catalog == nil || cardsByKey == nil {
 		return accessibleKeys, nil
@@ -289,7 +336,6 @@ func (s *Server) appendPlatformOrgStreams(ctx context.Context, catalog map[strin
 			if buildErr != nil {
 				return accessibleKeys, buildErr
 			}
-			card.Href = ""
 			entries = append(entries, orgEntry{
 				key: key,
 				cfg: rt,

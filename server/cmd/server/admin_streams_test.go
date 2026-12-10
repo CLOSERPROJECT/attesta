@@ -149,10 +149,13 @@ func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
 	if !strings.Contains(body, "Feragame") {
 		t.Fatalf("platform catalog Org card must show owning org, got:\n%s", body)
 	}
+	wantHref := `href="/my/streams/org-feragame--pv-recovery/"`
+	if !strings.Contains(body, wantHref) {
+		t.Fatalf("Org-backed platform cards must link to stream dashboard %s, got:\n%s", wantHref, body)
+	}
 	if strings.Contains(body, "formata-builder?stream=org-") ||
-		strings.Contains(body, `id="delete-workflow-org-`) ||
-		strings.Contains(body, `href="/my/streams/org-`) {
-		t.Fatalf("Org-backed platform cards must stay read-only (no Formata manage/link), got:\n%s", body)
+		strings.Contains(body, `id="delete-workflow-org-`) {
+		t.Fatalf("Org-backed platform cards must stay read-only (no Formata manage), got:\n%s", body)
 	}
 }
 

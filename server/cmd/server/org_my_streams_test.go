@@ -22,6 +22,16 @@ func TestOrgCatalogKeyHelpers(t *testing.T) {
 	if !ok || key != "pv-recovery" {
 		t.Fatalf("parseOrgCatalogKey = %q %v", key, ok)
 	}
+	if _, ok := parseOrgCatalogKey("org-feragame--pv-recovery"); ok {
+		t.Fatal("platform catalog key must not parse as affiliated Org key")
+	}
+	orgSlug, streamKey, ok := parsePlatformOrgCatalogKey("org-feragame--pv-recovery")
+	if !ok || orgSlug != "feragame" || streamKey != "pv-recovery" {
+		t.Fatalf("parsePlatformOrgCatalogKey = %q %q %v", orgSlug, streamKey, ok)
+	}
+	if _, _, ok := parsePlatformOrgCatalogKey("org-pv-recovery"); ok {
+		t.Fatal("affiliated key must not parse as platform Org key")
+	}
 	if _, ok := parseOrgCatalogKey("abcdef0123456789abcdef01"); ok {
 		t.Fatal("hex Formata key must not parse as Org")
 	}
@@ -254,6 +264,80 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	server.handleMyRoutes(deniedRec, denied)
 	if deniedRec.Code != http.StatusForbidden {
 		t.Fatalf("line Play status = %d, want 403", deniedRec.Code)
+	}
+}
+
+func TestPlatformAdminOrgStreamDashboardAndInstance(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	server := &Server{
+		authorizer:  fakeAuthorizer{},
+		store:       NewMemoryStore(),
+		identity:    &fakeIdentityStore{},
+		tmpl:        parseTestTemplates(t),
+		enforceAuth: true,
+		now:         func() time.Time { return now },
+	}
+	server.ensureOrgStores()
+	cfg, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
+		WipeDomain: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" {
+		t.Fatalf("seed stream = %#v", cfg.Stream)
+	}
+
+	platformKey := platformOrgCatalogKey("feragame", "pv-recovery")
+	dashReq := httptest.NewRequest(http.MethodGet, streamPath(platformKey)+"/", nil)
+	dashReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	dashRec := httptest.NewRecorder()
+	server.handleMyRoutes(dashRec, dashReq)
+	if dashRec.Code != http.StatusOK {
+		t.Fatalf("dashboard status = %d body=%s", dashRec.Code, dashRec.Body.String())
+	}
+	dashBody := dashRec.Body.String()
+	if !strings.Contains(dashBody, org.SeedTruckID) {
+		t.Fatalf("PA dashboard must list staged truck A %s, got:\n%s", org.SeedTruckID, dashBody)
+	}
+	if !strings.Contains(dashBody, org.SeedTruckBID) {
+		t.Fatalf("PA dashboard must list staged truck B %s, got:\n%s", org.SeedTruckBID, dashBody)
+	}
+	if strings.Contains(dashBody, "New instance") || strings.Contains(dashBody, "data-start-stream-name") ||
+		strings.Contains(dashBody, "/instance/start") {
+		t.Fatalf("PA Org dashboard must stay read-only (no start), got:\n%s", dashBody)
+	}
+
+	instReq := httptest.NewRequest(http.MethodGet, streamInstancePath(platformKey, org.SeedTruckID), nil)
+	instReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	instRec := httptest.NewRecorder()
+	server.handleMyRoutes(instRec, instReq)
+	if instRec.Code != http.StatusFound {
+		t.Fatalf("instance status = %d body=%s", instRec.Code, instRec.Body.String())
+	}
+	wantLoc := org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)
+	if loc := instRec.Header().Get("Location"); loc != wantLoc {
+		t.Fatalf("instance Location = %q, want %q", loc, wantLoc)
+	}
+
+	startReq := httptest.NewRequest(http.MethodPost, streamPath(platformKey)+"/instance/start", strings.NewReader(""))
+	startReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	startReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	startRec := httptest.NewRecorder()
+	server.handleMyRoutes(startRec, startReq)
+	if startRec.Code != http.StatusForbidden {
+		t.Fatalf("PA start status = %d, want 403", startRec.Code)
+	}
+
+	shortReq := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/", nil)
+	shortReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	shortRec := httptest.NewRecorder()
+	server.handleMyRoutes(shortRec, shortReq)
+	if shortRec.Code != http.StatusNotFound {
+		t.Fatalf("PA short affiliated key status = %d, want 404", shortRec.Code)
 	}
 }
 

@@ -5639,7 +5639,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
 
-	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	scope := org.Scope{Org: owningOrgSlug(user, cfg), Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 	if err != nil {
 		logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
@@ -5794,7 +5794,7 @@ func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOrgStartProcess(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig) {
-	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	scope := org.Scope{Org: owningOrgSlug(user, cfg), Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
 		http.NotFound(w, r)
@@ -5975,7 +5975,7 @@ func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, us
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
-	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	scope := org.Scope{Org: owningOrgSlug(user, cfg), Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
 		http.Error(w, "process not found", http.StatusNotFound)
