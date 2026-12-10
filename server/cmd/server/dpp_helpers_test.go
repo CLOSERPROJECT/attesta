@@ -303,13 +303,13 @@ func TestBuildDPPTraceabilityViewIncludesStepSummaryMetadata(t *testing.T) {
 	if step.Summary.CompletedAt != "2026-03-05T14:30:00Z" {
 		t.Fatalf("completedAt = %q, want RFC3339", step.Summary.CompletedAt)
 	}
-	if step.Summary.CompletedAtHuman != "5 Mar 2026 at 14:30 UTC" {
+	if step.Summary.CompletedAtHuman != "2026-03-05 14:30 UTC" {
 		t.Fatalf("completedAtHuman = %q, want human-readable time", step.Summary.CompletedAtHuman)
 	}
 	if step.Substeps[0].Body == nil {
 		t.Fatal("expected substep body")
 	}
-	if step.Substeps[0].Body.DoneAt != "5 Mar 2026 at 14:30 UTC" {
+	if step.Substeps[0].Body.DoneAt != "2026-03-05 14:30 UTC" {
 		t.Fatalf("substep DoneAt = %q, want human-readable time", step.Substeps[0].Body.DoneAt)
 	}
 	if step.Substeps[0].DoneBy != "qa@example.com" {

@@ -166,7 +166,7 @@ func TestHandleDigitalLinkDPPHTMLTemplateIncludesMarkers(t *testing.T) {
 	if !strings.Contains(body, "Organization 1") {
 		t.Fatalf("expected step organization in body, got %q", body)
 	}
-	if !strings.Contains(body, "5 Mar 2026 at 14:30 UTC") {
+	if !strings.Contains(body, "2026-03-05 14:30 UTC") {
 		t.Fatalf("expected human-readable completion time in body, got %q", body)
 	}
 	if !strings.Contains(body, `class="stream-timeline-step-summary"`) {

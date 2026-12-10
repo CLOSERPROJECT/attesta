@@ -107,7 +107,7 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 				ProposedName:   "Fresh Org",
 				ProposedSlug:   "fresh-org",
 				RequesterEmail: "newbie@example.com",
-				CreatedAt:      "1 Mar 2026 at 12:00 UTC",
+				CreatedAt:      "2026-03-01 12:00 UTC",
 			},
 		},
 	}

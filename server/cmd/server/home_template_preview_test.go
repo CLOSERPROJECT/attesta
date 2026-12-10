@@ -28,7 +28,7 @@ func testHomeActiveGroup(statusFilter string, items ...StreamInstanceCard) []Pro
 func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	process := StreamInstanceCard{ID: "process-1", Name: "Pilot batch", Status: "active", DetailHref: "/my/streams/workflow/instance/process-1", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "1 Mar 2026 at 10:00 UTC"}
+	process := StreamInstanceCard{ID: "process-1", Name: "Pilot batch", Status: "active", DetailHref: "/my/streams/workflow/instance/process-1", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "2026-03-01 10:00 UTC"}
 	view := HomeView{
 		PageBase: PageBase{
 			WorkflowKey:  "workflow",
@@ -265,7 +265,7 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 					HxSelect:        "#stream-dashboard-results",
 					PushURL:         true,
 				},
-				Processes: []StreamInstanceCard{{ID: "process-13", Status: "active", DetailHref: "/my/streams/workflow/instance/process-13", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "1 Mar 2026 at 10:00 UTC"}},
+				Processes: []StreamInstanceCard{{ID: "process-13", Status: "active", DetailHref: "/my/streams/workflow/instance/process-13", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "2026-03-01 10:00 UTC"}},
 			},
 		},
 	}
@@ -332,7 +332,7 @@ func TestHomeTemplateHighlightsProcessWhenItIsUsersTurn(t *testing.T) {
 		Percent:       25,
 		DoneSubsteps:  1,
 		TotalSubsteps: 4,
-		CreatedAt:     "1 Mar 2026 at 10:00 UTC",
+		CreatedAt:     "2026-03-01 10:00 UTC",
 	}
 	view := HomeView{
 		PageBase: PageBase{

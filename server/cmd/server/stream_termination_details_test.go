@@ -12,7 +12,7 @@ func TestStreamTerminationDetailsTemplateRendersFields(t *testing.T) {
 	var out bytes.Buffer
 	view := StreamTerminationDetailsView{
 		EndedAt:      "2026-03-05T14:30:00Z",
-		EndedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		EndedAtHuman: "2026-03-05 14:30 UTC",
 		EndedBy:      "operator@example.com",
 		SubstepID:    "2.1",
 		Reason:       "Pilot ended early",
@@ -31,7 +31,7 @@ func TestStreamTerminationDetailsTemplateRendersFields(t *testing.T) {
 		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
+		"2026-03-05 14:30 UTC",
 		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
 		"operator@example.com",
 		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
@@ -54,7 +54,7 @@ func TestStreamTerminationDetailsTemplateShowsMissingReason(t *testing.T) {
 
 	var out bytes.Buffer
 	view := StreamTerminationDetailsView{
-		EndedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		EndedAtHuman: "2026-03-05 14:30 UTC",
 		EndedBy:      "user-1",
 		SubstepID:    "1.2",
 	}

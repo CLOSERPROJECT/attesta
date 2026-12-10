@@ -191,7 +191,7 @@ func TestSubstepShellTemplateRendersDoneSubstepMetaFromBody(t *testing.T) {
 	view.Substep.DoneAt = ""
 	view.Substep.DoneBy = ""
 	view.Substep.Body.Status = "done"
-	view.Substep.Body.DoneAt = "5 Mar 2026 at 14:30 UTC"
+	view.Substep.Body.DoneAt = "2026-03-05 14:30 UTC"
 	view.Substep.Body.DoneAtISO = "2026-03-05T14:30:00Z"
 	view.Substep.Body.DoneBy = "alice@example.com"
 
@@ -205,7 +205,7 @@ func TestSubstepShellTemplateRendersDoneSubstepMetaFromBody(t *testing.T) {
 		`class="substep-meta"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
+		"2026-03-05 14:30 UTC",
 		"alice@example.com",
 	} {
 		if !strings.Contains(body, want) {
@@ -220,7 +220,7 @@ func TestSubstepShellTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
 	view := testSubstepShellView()
 	view.Substep.Body = nil
 	view.Substep.Status = "done"
-	view.Substep.DoneAt = "5 Mar 2026 at 14:30 UTC"
+	view.Substep.DoneAt = "2026-03-05 14:30 UTC"
 	view.Substep.DoneAtISO = "2026-03-05T14:30:00Z"
 	view.Substep.DoneBy = "alice@example.com"
 
@@ -238,7 +238,7 @@ func TestSubstepShellTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_completed_at") + `"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
+		"2026-03-05 14:30 UTC",
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_operator") + `"`,
 		"alice@example.com",
 	} {

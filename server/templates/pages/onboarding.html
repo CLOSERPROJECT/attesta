@@ -55,7 +55,7 @@
             <div>
               <dt>{{ t "onboarding_meta_invited" }}</dt>
               <dd>
-                {{ .InvitedAt }}
+                {{ template "local_datetime" (dict "ISO" .InvitedAtISO "Human" .InvitedAt) }}
               </dd>
             </div>
           {{ end }}

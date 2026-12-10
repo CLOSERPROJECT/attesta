@@ -104,7 +104,7 @@
             <p class="muted u-text-xs">
               {{ .ProposedSlug }}
               {{ if .RequesterEmail }}· {{ .RequesterEmail }}{{ end }}
-              {{ if .CreatedAt }}· {{ .CreatedAt }}{{ end }}
+              {{ if .CreatedAt }}· {{ template "local_datetime" (dict "ISO" .CreatedAtISO "Human" .CreatedAt) }}{{ end }}
             </p>
           </div>
           {{ template "my_home_request_actions" (dict

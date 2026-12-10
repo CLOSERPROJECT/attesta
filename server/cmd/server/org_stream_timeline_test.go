@@ -211,8 +211,8 @@ func TestSubstepShellRendersOrgActionableCardLink(t *testing.T) {
 			SubmitMany:    true,
 			Href:          "/app/pv-recovery/i/T1/intake/T1/check",
 			Submissions: []TimelineSubmissionView{
-				{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov 2026 at 11:00 UTC", UserID: "ops@test"},
-				{Timestamp: "2026-11-19T12:00:00Z", TimestampHuman: "19 Nov 2026 at 12:00 UTC", UserID: "ops@test"},
+				{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "2026-11-19 11:00 UTC", UserID: "ops@test"},
+				{Timestamp: "2026-11-19T12:00:00Z", TimestampHuman: "2026-11-19 12:00 UTC", UserID: "ops@test"},
 			},
 		},
 	}
@@ -255,7 +255,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 			Status:    "done",
 			Href:      "/app/pv-recovery/i/T1/intake/T1/arrive",
 			Submissions: []TimelineSubmissionView{
-				{Timestamp: "2026-11-19T10:00:00Z", TimestampHuman: "19 Nov 2026 at 10:00 UTC", UserID: "ops@test"},
+				{Timestamp: "2026-11-19T10:00:00Z", TimestampHuman: "2026-11-19 10:00 UTC", UserID: "ops@test"},
 			},
 		},
 	}

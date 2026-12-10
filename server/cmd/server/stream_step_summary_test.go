@@ -17,7 +17,7 @@ func TestStepSummaryTemplateRendersExtendedMetadata(t *testing.T) {
 		OrganizationName: "Acme Org",
 		OrgLogoURL:       "https://example.com/logo.png",
 		CompletedAt:      "2026-03-05T14:30:00Z",
-		CompletedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		CompletedAtHuman: "2026-03-05 14:30 UTC",
 		SubstepCount:     3,
 	}
 	if err := tmpl.ExecuteTemplate(&out, "stream_step_summary", summary); err != nil {
@@ -40,7 +40,7 @@ func TestStepSummaryTemplateRendersExtendedMetadata(t *testing.T) {
 		`aria-label="` + testCatalogT(t, "stream_chrome_tip_completed_at") + `"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
+		"2026-03-05 14:30 UTC",
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		`aria-label="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		"Production",
@@ -139,7 +139,7 @@ func TestBuildStepSummaryRollsUpCompletedAt(t *testing.T) {
 	if summary.CompletedAt != "2026-03-05T14:30:00Z" {
 		t.Fatalf("completedAt = %q, want RFC3339 timestamp", summary.CompletedAt)
 	}
-	if summary.CompletedAtHuman != "5 Mar 2026 at 14:30 UTC" {
+	if summary.CompletedAtHuman != "2026-03-05 14:30 UTC" {
 		t.Fatalf("completedAtHuman = %q, want human-readable time", summary.CompletedAtHuman)
 	}
 	if summary.SubstepCount != 1 {

@@ -16,7 +16,7 @@ func TestHumanReadableTraceabilityTime(t *testing.T) {
 	}
 
 	value := time.Date(2026, 3, 5, 14, 30, 0, 0, time.FixedZone("CET", 3600))
-	if got := humanReadableTraceabilityTime(value); got != "5 Mar 2026 at 13:30 UTC" {
+	if got := humanReadableTraceabilityTime(value); got != "2026-03-05 13:30 UTC" {
 		t.Fatalf("humanReadableTraceabilityTime() = %q", got)
 	}
 }

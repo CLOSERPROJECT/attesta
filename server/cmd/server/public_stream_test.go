@@ -60,7 +60,7 @@ func TestPublicStreamBodyTemplateRendersOrganizationsAboveRuns(t *testing.T) {
 			{Name: "Bravo Org", Initials: "BO"},
 		},
 		RecentRuns: []PublicStreamRunView{{
-			CompletedAt: "1 Jul 2026 at 12:00 UTC",
+			CompletedAt: "2026-07-01 12:00 UTC",
 			DigitalLink: "/01/x/10/y/21/z",
 		}},
 		Blueprint: StreamInstanceDetailView{HideStatus: true},
@@ -210,7 +210,7 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 			RoleCount:       5,
 		},
 		RecentRuns: []PublicStreamRunView{{
-			CompletedAt: "1 Jul 2026 at 12:00 UTC",
+			CompletedAt: "2026-07-01 12:00 UTC",
 			DigitalLink: "/01/09506000134352/10/LOT-1/21/SER-1",
 		}},
 		Blueprint: StreamInstanceDetailView{
@@ -238,7 +238,7 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 		testCatalogT(t, "public_marketing_workflow_heading"),
 		`class="public-stream-runs-list"`,
 		`href="/01/09506000134352/10/LOT-1/21/SER-1"`,
-		"1 Jul 2026 at 12:00 UTC",
+		"2026-07-01 12:00 UTC",
 		`class="stream-timeline-list"`,
 		`class="public-stream-metrics"`,
 		testCatalogT(t, "public_marketing_metric_steps_other", "count", 3),
@@ -268,7 +268,7 @@ func TestPublicStreamBodyTemplateHidesRunsWithoutDPP(t *testing.T) {
 	view := PublicStreamPageView{
 		Header: PublicStreamCardView{Name: "No DPP", PassportEnabled: false},
 		RecentRuns: []PublicStreamRunView{{
-			CompletedAt: "1 Jul 2026 at 12:00 UTC",
+			CompletedAt: "2026-07-01 12:00 UTC",
 			DigitalLink: "/01/x/10/y/21/z",
 		}},
 		Blueprint: StreamInstanceDetailView{HideStatus: true},

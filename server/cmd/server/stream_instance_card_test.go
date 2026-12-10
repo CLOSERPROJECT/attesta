@@ -19,7 +19,7 @@ func TestStreamInstanceCardTemplateRendersDetailLink(t *testing.T) {
 		Percent:       25,
 		DoneSubsteps:  1,
 		TotalSubsteps: 4,
-		CreatedAt:     "1 Mar 2026 at 10:00 UTC",
+		CreatedAt:     "2026-03-01 10:00 UTC",
 		CreatedAtISO:  "2026-03-01T10:00:00Z",
 	}
 	if err := tmpl.ExecuteTemplate(&out, "stream_instance_card", card); err != nil {

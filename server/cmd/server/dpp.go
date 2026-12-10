@@ -293,7 +293,9 @@ func humanReadableTraceabilityTime(value time.Time) string {
 	if value.IsZero() {
 		return ""
 	}
-	return value.UTC().Format("2 Jan 2006 at 15:04 MST")
+	// Language-neutral on purpose: this is the text before JavaScript rewrites a
+	// <time> into the page locale, and the only text where no <time> wraps it.
+	return value.UTC().Format("2006-01-02 15:04 MST")
 }
 
 func rfc3339UTC(value time.Time) string {

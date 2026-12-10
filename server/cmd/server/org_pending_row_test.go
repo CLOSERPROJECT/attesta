@@ -13,7 +13,7 @@ func TestOrgPendingRowTemplate(t *testing.T) {
 	view := OrgPendingRowView{
 		Email:        "member@example.com",
 		DateLabelKey: "org_admin_requested_on",
-		Date:         "20 Mar 2026 at 10:00 UTC",
+		Date:         "2026-03-20 10:00 UTC",
 		Roles: RolePillRowView{
 			Size: "sm",
 			Pills: []RolePillView{
@@ -31,7 +31,7 @@ func TestOrgPendingRowTemplate(t *testing.T) {
 		`class="role-pill-row"`,
 		`data-role-palette="emerald"`,
 		"QA Reviewer",
-		testCatalogInHTML(t, "org_admin_requested_on") + ": 20 Mar 2026 at 10:00 UTC",
+		testCatalogInHTML(t, "org_admin_requested_on") + ": 2026-03-20 10:00 UTC",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in org_pending_row, got:\n%s", want, body)
@@ -58,12 +58,12 @@ func TestOrgPendingRowTemplateOmitsEmptyDate(t *testing.T) {
 func TestOrgPendingRowFromJoinRequest(t *testing.T) {
 	got := orgPendingRowFromJoinRequest(OrgAdminJoinRequestRow{
 		RequesterEmail: " join@example.com ",
-		CreatedAt:      " 20 Mar 2026 at 10:00 UTC ",
+		CreatedAt:      " 2026-03-20 10:00 UTC ",
 		Roles: []OrgAdminRoleOption{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 		},
 	})
-	if got.Email != "join@example.com" || got.DateLabelKey != "org_admin_requested_on" || got.Date != "20 Mar 2026 at 10:00 UTC" {
+	if got.Email != "join@example.com" || got.DateLabelKey != "org_admin_requested_on" || got.Date != "2026-03-20 10:00 UTC" {
 		t.Fatalf("unexpected join row: %#v", got)
 	}
 	if got.Roles.Size != "sm" || len(got.Roles.Pills) != 1 || got.Roles.Pills[0].Label != "QA Reviewer" {
@@ -74,12 +74,12 @@ func TestOrgPendingRowFromJoinRequest(t *testing.T) {
 func TestOrgPendingRowFromInvite(t *testing.T) {
 	got := orgPendingRowFromInvite(OrgAdminInviteRow{
 		Email:          " pending@example.com ",
-		CreatedAtLabel: " 21 Mar 2026 at 11:00 UTC ",
+		CreatedAtLabel: " 2026-03-21 11:00 UTC ",
 		Roles: []OrgAdminRoleOption{
 			{Slug: "approver", Name: "Approver", Palette: "orange"},
 		},
 	})
-	if got.Email != "pending@example.com" || got.DateLabelKey != "org_admin_invited_on" || got.Date != "21 Mar 2026 at 11:00 UTC" {
+	if got.Email != "pending@example.com" || got.DateLabelKey != "org_admin_invited_on" || got.Date != "2026-03-21 11:00 UTC" {
 		t.Fatalf("unexpected invite row: %#v", got)
 	}
 	if got.Roles.Size != "sm" || len(got.Roles.Pills) != 1 || got.Roles.Pills[0].Label != "Approver" {

@@ -91,7 +91,7 @@ func TestProcessTerminationDetailsPanelMarkup(t *testing.T) {
 	view := StreamTerminationDetailsView{
 		Reason:       "Pilot ended early",
 		EndedAt:      "2026-03-05T14:30:00Z",
-		EndedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		EndedAtHuman: "2026-03-05 14:30 UTC",
 		EndedBy:      "user-1",
 		SubstepID:    "2.1",
 	}
@@ -106,7 +106,7 @@ func TestProcessTerminationDetailsPanelMarkup(t *testing.T) {
 		testCatalogT(t, "stream_chrome_ended_early_title"),
 		`d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"`,
 		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
-		"5 Mar 2026 at 14:30 UTC",
+		"2026-03-05 14:30 UTC",
 		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
 		"user-1",
 		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
@@ -463,7 +463,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 				Roles: []OrgAdminRoleOption{
 					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 				},
-				CreatedAtLabel: "20 Mar 2026 at 10:00 UTC",
+				CreatedAtLabel: "2026-03-20 10:00 UTC",
 			},
 		},
 	}
@@ -488,7 +488,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		"pending@example.com",
 		`data-role-palette="emerald"`,
 		"QA Reviewer",
-		testCatalogInHTML(t, "org_admin_invited_on") + ": 20 Mar 2026 at 10:00 UTC",
+		testCatalogInHTML(t, "org_admin_invited_on") + ": 2026-03-20 10:00 UTC",
 		`name="intent" value="delete_invite"`,
 		`name="membership_id" value="membership-pending"`,
 		`aria-label="` + deleteInviteAria + `"`,

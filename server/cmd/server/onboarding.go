@@ -41,6 +41,7 @@ type OnboardingInviteView struct {
 	OrgSlug      string
 	Roles        string
 	InvitedAt    string
+	InvitedAtISO string
 	DialogAccept string
 	DialogReject string
 }
@@ -230,6 +231,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 				OrgSlug:      invite.OrgSlug,
 				Roles:        roles,
 				InvitedAt:    humanReadableTraceabilityTime(invite.InvitedAt),
+				InvitedAtISO: rfc3339UTC(invite.InvitedAt),
 				DialogAccept: fmt.Sprintf("accept-invite-dialog-%d", i),
 				DialogReject: fmt.Sprintf("reject-invite-dialog-%d", i),
 			})
