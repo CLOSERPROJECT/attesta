@@ -52,8 +52,9 @@ export function initialManyLand(input: {
 	submissionCount: number;
 	confirmRecap: boolean;
 }): ManyLandSurface {
-	if (input.submissionCount === 0 && !input.confirmRecap) return 'empty-compose';
-	return 'done-band';
+	if (input.confirmRecap) return 'done-band';
+	if (input.submissionCount === 0) return 'empty-compose';
+	return 'composing';
 }
 
 export function reduceManyLand(surface: ManyLandSurface, event: ManyLandEvent): ManyLandSurface {

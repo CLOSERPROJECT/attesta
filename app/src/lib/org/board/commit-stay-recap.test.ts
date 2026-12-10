@@ -31,9 +31,16 @@ describe('ManyLandSurface (Option C)', () => {
 		expect(showDoneBand(surface)).toBe(false);
 	});
 
-	test('land with submissions or confirmRecap → done-band', () => {
-		expect(initialManyLand({ submissionCount: 1, confirmRecap: false })).toBe('done-band');
+	test('land with submissions (no stay) → composing: form open, Done-band visible', () => {
+		const surface = initialManyLand({ submissionCount: 1, confirmRecap: false });
+		expect(surface).toBe('composing');
+		expect(showComposer(surface)).toBe(true);
+		expect(showDoneBand(surface)).toBe(true);
+	});
+
+	test('stay confirmRecap land → done-band: Add only', () => {
 		expect(initialManyLand({ submissionCount: 0, confirmRecap: true })).toBe('done-band');
+		expect(initialManyLand({ submissionCount: 3, confirmRecap: true })).toBe('done-band');
 		expect(showComposer('done-band')).toBe(false);
 		expect(showDoneBand('done-band')).toBe(true);
 	});
