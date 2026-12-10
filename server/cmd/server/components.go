@@ -127,8 +127,9 @@ type PublicStreamCardView struct {
 
 // PublicStreamRunView is one recent completed DPP run on the public stream page.
 type PublicStreamRunView struct {
-	CompletedAt string
-	DigitalLink string
+	CompletedAt    string
+	CompletedAtISO string
+	DigitalLink    string
 }
 
 // PublicStreamPageView is the view model for templates/pages/public_stream.html.

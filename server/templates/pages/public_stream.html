@@ -82,7 +82,7 @@
                 <ul class="public-stream-runs-list">
                   {{ range .RecentRuns }}
                     <li class="public-stream-runs-item">
-                      <time class="public-stream-runs-time">{{ .CompletedAt }}</time>
+                      <span class="public-stream-runs-time">{{ template "local_datetime" (dict "ISO" .CompletedAtISO "Human" .CompletedAt) }}</span>
                       <span class="public-stream-runs-sep" aria-hidden="true">•</span>
                       <a class="public-stream-runs-dpp"
                          href="{{ .DigitalLink }}"

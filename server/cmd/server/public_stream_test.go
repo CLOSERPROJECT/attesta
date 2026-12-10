@@ -144,6 +144,9 @@ func TestBuildPublicStreamRunsOnlyCompletedWithDPP(t *testing.T) {
 	if runs[0].CompletedAt == "" {
 		t.Fatal("expected CompletedAt")
 	}
+	if want := doneAt.UTC().Format(time.RFC3339); runs[0].CompletedAtISO != want {
+		t.Fatalf("CompletedAtISO = %q, want %q", runs[0].CompletedAtISO, want)
+	}
 }
 
 func TestBuildPublicStreamRunsRespectsCap(t *testing.T) {

@@ -42,9 +42,15 @@ func buildPublicStreamRuns(def WorkflowDef, processes []Process) []PublicStreamR
 		if gtin == "" || lot == "" || serial == "" {
 			continue
 		}
+		completedAt := processCompletedAt(&p)
+		completedAtISO := ""
+		if !completedAt.IsZero() {
+			completedAtISO = completedAt.UTC().Format(time.RFC3339)
+		}
 		out = append(out, PublicStreamRunView{
-			CompletedAt: humanReadableTraceabilityTime(processCompletedAt(&p)),
-			DigitalLink: digitalLinkURL(gtin, lot, serial),
+			CompletedAt:    humanReadableTraceabilityTime(completedAt),
+			CompletedAtISO: completedAtISO,
+			DigitalLink:    digitalLinkURL(gtin, lot, serial),
 		})
 		if len(out) >= publicStreamRecentRunLimit {
 			break
