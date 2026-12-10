@@ -222,13 +222,27 @@ func (s *Server) tmplFor(r *http.Request) *template.Template {
 	return s.tmpl
 }
 
-func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
+// renderStatus sets Vary and the locale cookie before WriteHeader: headers set
+// after it are silently dropped, which is why handlers must not write the status
+// themselves.
+func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int, name string, data any) error {
 	// The page's language comes from these request headers, so a shared cache
-	// must not serve one visitor's language to another. Handlers that already
-	// wrote an error status skip this; error pages are not cached by default.
+	// must not serve one visitor's language to another.
 	w.Header().Add("Vary", "Cookie")
 	w.Header().Add("Vary", "Accept-Language")
+	// Paraglide in /app writes the cookie with whatever it resolved, English
+	// fallback included; matching it keeps both surfaces on one language.
+	if r != nil && !hasLocaleCookie(r) {
+		writeLocaleCookie(w, r, localeFromRequest(r))
+	}
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+	}
 	return s.tmplFor(r).ExecuteTemplate(w, name, data)
+}
+
+func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
+	return s.renderStatus(w, r, http.StatusOK, name, data)
 }
 
 func (s *Server) msg(r *http.Request, key string, args ...any) string {
@@ -283,4 +297,13 @@ func (s *Server) flashMessage(r *http.Request, code string) string {
 
 func (s *Server) flashCodeMessage(r *http.Request, param string) string {
 	return s.flashMessage(r, s.flashCodeFromURL(r, param))
+}
+
+func hasLocaleCookie(r *http.Request) bool {
+	c, err := r.Cookie(localeCookie)
+	if err != nil {
+		return false
+	}
+	_, ok := supportedLocale(c.Value)
+	return ok
 }

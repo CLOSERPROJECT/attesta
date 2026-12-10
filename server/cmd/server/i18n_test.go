@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -155,16 +156,63 @@ func TestRenderVariesByLocaleHeaders(t *testing.T) {
 	byLocale, _ := parseTestLocaleTemplates(t)
 	server := &Server{tmplByLocale: byLocale}
 	server.tmpl = server.tmplByLocale[defaultLocale]
-	req := httptest.NewRequest(http.MethodGet, "/account", nil)
-	rec := httptest.NewRecorder()
-	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "", "")); err != nil {
-		t.Fatalf("render() error = %v", err)
-	}
-	vary := rec.Header().Values("Vary")
-	for _, want := range []string{"Cookie", "Accept-Language"} {
-		if !slices.Contains(vary, want) {
-			t.Errorf("Vary = %v, missing %q", vary, want)
+	for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
+		req := httptest.NewRequest(http.MethodGet, "/account", nil)
+		rec := httptest.NewRecorder()
+		if err := server.renderStatus(rec, req, status, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+			t.Fatalf("renderStatus(%d) error = %v", status, err)
 		}
+		if rec.Code != status {
+			t.Errorf("status = %d, want %d", rec.Code, status)
+		}
+		vary := rec.Header().Values("Vary")
+		for _, want := range []string{"Cookie", "Accept-Language"} {
+			if !slices.Contains(vary, want) {
+				t.Errorf("status %d: Vary = %v, missing %q", status, vary, want)
+			}
+		}
+	}
+}
+
+func TestRenderPersistsDetectedLocale(t *testing.T) {
+	byLocale, _ := parseTestLocaleTemplates(t)
+	server := &Server{tmplByLocale: byLocale}
+	server.tmpl = server.tmplByLocale[defaultLocale]
+	for _, tc := range []struct {
+		name           string
+		cookie         string
+		acceptLanguage string
+		status         int
+		want           string // empty: no Set-Cookie expected
+	}{
+		{name: "accept-language", acceptLanguage: "it", status: http.StatusOK, want: "it"},
+		{name: "english fallback", status: http.StatusOK, want: "en"},
+		{name: "error status", acceptLanguage: "it", status: http.StatusBadRequest, want: "it"},
+		{name: "valid cookie kept", cookie: "en", acceptLanguage: "it", status: http.StatusOK},
+		{name: "invalid cookie replaced", cookie: "xx", acceptLanguage: "it", status: http.StatusOK, want: "it"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/account", nil)
+			if tc.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: localeCookie, Value: tc.cookie})
+			}
+			if tc.acceptLanguage != "" {
+				req.Header.Set("Accept-Language", tc.acceptLanguage)
+			}
+			rec := httptest.NewRecorder()
+			if err := server.renderStatus(rec, req, tc.status, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+				t.Fatalf("renderStatus() error = %v", err)
+			}
+			var got string
+			for _, c := range rec.Result().Cookies() {
+				if c.Name == localeCookie {
+					got = c.Value
+				}
+			}
+			if got != tc.want {
+				t.Errorf("Set-Cookie %s = %q, want %q", localeCookie, got, tc.want)
+			}
+		})
 	}
 }
 
@@ -282,6 +330,8 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	}
 }
 
+var writeHeaderBeforeRender = regexp.MustCompile(`w\.WriteHeader\([^)]*\)\s*\n\s*(_ = |if err := )?s\.render\(`)
+
 func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 	dir := "."
 	entries, err := os.ReadDir(dir)
@@ -302,6 +352,9 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 		s := string(raw)
 		if strings.Contains(s, "s.tmpl.ExecuteTemplate") || strings.Contains(s, "s.tmplFor(r).ExecuteTemplate") {
 			t.Errorf("%s: handler should use s.render, not ExecuteTemplate on s.tmpl/tmplFor", ent.Name())
+		}
+		if writeHeaderBeforeRender.MatchString(s) {
+			t.Errorf("%s: w.WriteHeader before s.render drops Vary and the locale cookie; use s.renderStatus", ent.Name())
 		}
 	}
 }

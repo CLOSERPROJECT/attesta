@@ -2708,8 +2708,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				ErrorKey:   "login_error_verification_failed",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "login.html", view)
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "login.html", view)
 			return
 		}
 
@@ -2722,8 +2721,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 					ErrorKey:   "login_error_invalid_credentials",
 					ShowSignup: anyoneCanCreateAccount(),
 				}
-				w.WriteHeader(http.StatusUnauthorized)
-				_ = s.render(w, r, "login.html", view)
+				_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 				return
 			}
 			session, _, ok := s.platformAdminSession()
@@ -2752,8 +2750,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				ErrorKey:   "login_error_invalid_credentials",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
-			w.WriteHeader(http.StatusUnauthorized)
-			_ = s.render(w, r, "login.html", view)
+			_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 			return
 		}
 		if err != nil {
@@ -2810,8 +2807,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if name == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "signup.html", SignupView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2820,8 +2816,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if len(name) > 128 {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "signup.html", SignupView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2830,8 +2825,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if password != confirmPassword {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "signup.html", SignupView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2840,8 +2834,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "signup.html", SignupView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2851,8 +2844,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify signup turnstile response")
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "signup.html", SignupView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -3021,8 +3013,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "invite.html", InviteView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
 				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
@@ -3033,8 +3024,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "invite.html", InviteView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
 				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
@@ -3124,8 +3114,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				logRequestError(r, err, "failed to create password recovery for %s", email)
-				w.WriteHeader(http.StatusBadGateway)
-				_ = s.render(w, r, "reset_request.html", ResetRequestView{
+				_ = s.renderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
 					PageBase: s.pageBase(r, "reset_request_body", "", ""),
 					Email:    email,
 					ErrorKey: "reset_request_error_send_failed",
@@ -3176,8 +3165,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "reset_set.html", ResetSetView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
 				PageBase: s.pageBase(r, "reset_set_body", "", ""),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: "reset_set_error_password_mismatch",
@@ -3185,8 +3173,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.render(w, r, "reset_set.html", ResetSetView{
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
 				PageBase: s.pageBase(r, "reset_set_body", "", ""),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: passwordPolicyErrorKey(err),
@@ -6718,14 +6705,14 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		if progress, ok := process.Progress[substepID]; ok && progress.State == "done" && containsRole(allowedRoles, actor.Role) {
 			nextReq := cloneRequestWithSelectedSubstep(r, "")
 			if isProcessContentTargetRequest(r) {
-				s.renderProcessContent(w, nextReq, process, actor, "")
+				s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 				return
 			}
 			if isHTMXRequest(r) {
-				s.renderProcessContent(w, nextReq, process, actor, "")
+				s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 				return
 			}
-			s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
+			s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
 			return
 		}
 		s.renderActionErrorForRequest(w, r, http.StatusConflict, "stream_action_error_step_locked", process, actor)
@@ -6784,14 +6771,14 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	s.broadcastWorkflowLive(workflowKey, cfg)
 	nextReq := cloneRequestWithSelectedSubstep(r, "")
 	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
 	if isHTMXRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
-	s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
+	s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
 }
 
 func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, processID string) {
@@ -6899,14 +6886,14 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	s.broadcastWorkflowLive(workflowKey, cfg)
 	nextReq := cloneRequestWithSelectedSubstep(r, "")
 	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
 	if isHTMXRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
-	s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
+	s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
 }
 
 var (
@@ -8459,16 +8446,15 @@ func (s *Server) emailVerificationService() *EmailVerification {
 // messageKey falls through verbatim when it is not a catalog key (e.g. a validation error).
 func (s *Server) renderActionErrorForRequest(w http.ResponseWriter, r *http.Request, status int, messageKey string, process *Process, actor Actor) {
 	message := s.msg(r, messageKey)
-	w.WriteHeader(status)
 	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, r, process, actor, message)
+		s.renderProcessContent(w, r, status, process, actor, message)
 		return
 	}
 	if isHTMXRequest(r) {
-		s.renderProcessContent(w, r, process, actor, message)
+		s.renderProcessContent(w, r, status, process, actor, message)
 		return
 	}
-	s.renderDepartmentProcessPage(w, r, process, actor, message)
+	s.renderDepartmentProcessPage(w, r, status, process, actor, message)
 }
 
 func isProcessContentTargetRequest(r *http.Request) bool {
@@ -8478,7 +8464,7 @@ func isProcessContentTargetRequest(r *http.Request) bool {
 	return strings.TrimSpace(r.Header.Get("HX-Target")) == "process-page-content"
 }
 
-func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Request, process *Process, actor Actor, message string) {
+func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Request, status int, process *Process, actor Actor, message string) {
 	workflowKey := s.defaultWorkflowKey()
 	cfg := RuntimeConfig{}
 	var err error
@@ -8507,12 +8493,12 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 		selectedSubstepID,
 		message,
 	)
-	if err := s.render(w, r, "process.html", view); err != nil {
+	if err := s.renderStatus(w, r, status, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, process *Process, actor Actor, message string) {
+func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, status int, process *Process, actor Actor, message string) {
 	workflowKey := s.defaultWorkflowKey()
 	cfg := RuntimeConfig{}
 	var err error
@@ -8541,7 +8527,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, pr
 		selectedSubstepID,
 		message,
 	)
-	if err := s.render(w, r, "process_content.html", view); err != nil {
+	if err := s.renderStatus(w, r, status, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
