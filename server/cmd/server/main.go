@@ -2519,6 +2519,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/admin/organizations", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/organizations/", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/streams", s.handleAdminStreams)
+	mux.HandleFunc("/admin/streams/", s.handleAdminOrgStreamRoutes)
 	mux.HandleFunc("/admin/categories", s.handleAdminCategories)
 	mux.HandleFunc("/admin/categories/", s.handleAdminCategoriesPath)
 	mux.HandleFunc("/invite/", s.handleInvite)
@@ -5573,12 +5574,35 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 	return view
 }
 
+type orgWorkflowHomeOptions struct {
+	Scope           org.Scope
+	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
+	DetailHref      func(instanceID string) string
+	Breadcrumbs     BreadcrumbsView
+	LiveUpdates     bool
+	OrgEventsStream string
+	AllowStart      bool
+}
+
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
+	path := streamPath(workflowKey)
+	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
+		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey},
+		PathBase:        path,
+		DetailHref:      func(id string) string { return streamInstancePath(workflowKey, id) },
+		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		LiveUpdates:     true,
+		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
+		AllowStart:      true,
+	})
+}
+
+func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts orgWorkflowHomeOptions) HomeView {
 	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
 	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
 
-	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	scope := opts.Scope
 	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 	if err != nil {
 		logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
@@ -5596,15 +5620,16 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		Org:   scope.Org,
 		Roles: append([]string(nil), user.RoleSlugs...),
 	}
-	processes := orgStreamInstanceCards(orgCfg, domain, op, workflowKey)
-	path := streamPath(workflowKey)
+	processes := orgStreamInstanceCardsWithHref(orgCfg, domain, op, opts.DetailHref)
+	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
 	filterOptions := buildHomeFilterOptions(processes)
 	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
+	base.WorkflowPath = path
 	view := HomeView{
 		PageBase:            base,
-		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		Breadcrumbs:         opts.Breadcrumbs,
 		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
 		Error:               workflowError,
 		Sort:                sortKey,
@@ -5612,14 +5637,14 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		FilterOptions:       filterOptions,
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         false,
-		LiveUpdates:         true,
-		OrgEventsStream:     strings.TrimSpace(cfg.OrgStreamKey),
+		LiveUpdates:         opts.LiveUpdates,
+		OrgEventsStream:     strings.TrimSpace(opts.OrgEventsStream),
 	}
-	if orgStreamIsStartable(user, orgCfg) {
+	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
 			DialogID:    "new-instance-dialog",
-			StartAction: streamPath(workflowKey) + "/instance/start",
-			ReturnPath:  streamPath(workflowKey) + "/",
+			StartAction: path + "/instance/start",
+			ReturnPath:  path + "/",
 			Direct:      true,
 		}
 	}

@@ -38,6 +38,27 @@ func buildPlatformAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	}}
 }
 
+func buildAdminOrgStreamBreadcrumbs(orgSlug, streamKey, streamName string) BreadcrumbsView {
+	streamHref := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
+	return BreadcrumbsView{Items: []BreadcrumbItem{
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
+		{Label: catalogMessage("admin_console_nav_streams"), Href: adminPath("streams")},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(streamName, streamKey)), Href: streamHref, Current: true},
+	}}
+}
+
+func buildAdminOrgInstanceBreadcrumbs(orgSlug, streamKey, streamName, instanceName, instanceID string) BreadcrumbsView {
+	streamHref := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
+	return BreadcrumbsView{Items: []BreadcrumbItem{
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
+		{Label: catalogMessage("admin_console_nav_streams"), Href: adminPath("streams")},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(streamName, streamKey)), Href: streamHref},
+		{Label: catalogMessage("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, instanceID)), Href: adminOrgStreamInstancePath(orgSlug, streamKey, instanceID), Current: true},
+	}}
+}
+
 func platformAdminSectionLabelKey(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "streams":

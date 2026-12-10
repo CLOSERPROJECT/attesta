@@ -100,3 +100,7 @@ func adminPath(rest string) string {
 func adminOrgStreamPath(org, stream string) string {
 	return "/admin/streams/" + strings.TrimSpace(org) + "/" + strings.TrimSpace(stream) + "/"
 }
+
+func adminOrgStreamInstancePath(org, stream, instance string) string {
+	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
+}

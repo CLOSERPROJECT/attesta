@@ -301,7 +301,7 @@ func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrg
 	return out
 }
 
-func orgStreamInstanceCards(cfg org.OrgConfig, domain org.Domain, op org.OperatorIdentity, workflowKey string) []StreamInstanceCard {
+func orgStreamInstanceCardsWithHref(cfg org.OrgConfig, domain org.Domain, op org.OperatorIdentity, detailHref func(instanceID string) string) []StreamInstanceCard {
 	summaries := org.ListStreamInstances(cfg, domain, op)
 	out := make([]StreamInstanceCard, 0, len(summaries))
 	for _, sum := range summaries {
@@ -330,11 +330,15 @@ func orgStreamInstanceCards(cfg org.OrgConfig, domain org.Domain, op org.Operato
 		if status == "" {
 			status = processStatusActive
 		}
+		href := ""
+		if detailHref != nil {
+			href = detailHref(sum.ID)
+		}
 		out = append(out, StreamInstanceCard{
 			ID:            sum.ID,
 			Name:          strings.TrimSpace(sum.Label),
 			Status:        status,
-			DetailHref:    streamInstancePath(workflowKey, sum.ID),
+			DetailHref:    href,
 			CreatedAt:     createdAt,
 			CreatedAtISO:  createdAtISO,
 			CreatedAtTime: createdAtTime,

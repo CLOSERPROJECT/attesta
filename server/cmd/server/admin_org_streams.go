@@ -1,0 +1,151 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+)
+
+func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request) {
+	admin, ok := s.requirePlatformAdmin(w, r)
+	if !ok {
+		return
+	}
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/streams"), "/")
+	parts := strings.Split(rest, "/")
+	if len(parts) < 2 {
+		http.NotFound(w, r)
+		return
+	}
+	orgSlug := strings.TrimSpace(parts[0])
+	streamKey := strings.TrimSpace(parts[1])
+	if orgSlug == "" || streamKey == "" {
+		http.NotFound(w, r)
+		return
+	}
+	tail := parts[2:]
+	switch {
+	case len(tail) == 0 || (len(tail) == 1 && tail[0] == ""):
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		s.handleAdminOrgStreamList(w, r, admin, orgSlug, streamKey)
+		return
+	case len(tail) == 1 || (len(tail) == 2 && tail[1] == ""):
+		instanceID := strings.TrimSpace(tail[0])
+		if instanceID == "" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		s.handleAdminOrgStreamInstance(w, r, admin, orgSlug, streamKey, instanceID)
+		return
+	default:
+		// No start/delete/terminate/complete/override under admin Org paths.
+		http.NotFound(w, r)
+	}
+}
+
+func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request, admin *AccountUser, orgSlug, streamKey string) {
+	scope := org.Scope{Org: orgSlug, Stream: streamKey}
+	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
+	if strings.TrimSpace(cfg.OrgStreamKey) == "" {
+		http.NotFound(w, r)
+		return
+	}
+	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
+	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, admin, streamKey, cfg, "", orgWorkflowHomeOptions{
+		Scope:       scope,
+		PathBase:    pathBase,
+		DetailHref:  func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+		Breadcrumbs: buildAdminOrgStreamBreadcrumbs(orgSlug, streamKey, cfg.Workflow.Name),
+		AllowStart:  false,
+	})
+	if isHTMXRequest(r) {
+		s.renderStreamDashboardResults(w, r, view)
+		return
+	}
+	s.renderStreamDashboard(w, r, view)
+}
+
+func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Request, admin *AccountUser, orgSlug, streamKey, instanceID string) {
+	scope := org.Scope{Org: orgSlug, Stream: streamKey}
+	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	domain := org.EmptyDomain()
+	if s.orgDomains != nil {
+		if loaded, domainErr := s.orgDomains.Get(r.Context(), scope); domainErr == nil {
+			domain = loaded
+		} else if !errors.Is(domainErr, org.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+	}
+	if !org.StreamInstanceExists(orgCfg, domain, instanceID) {
+		http.NotFound(w, r)
+		return
+	}
+	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
+	view := s.buildAdminOrgInstancePageView(r, admin, orgSlug, streamKey, instanceID, orgCfg, domain, cfg)
+	if err := s.render(w, r, "process.html", view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUser, orgSlug, streamKey, instanceID string, orgCfg org.OrgConfig, domain org.Domain, cfg RuntimeConfig) ProcessPageView {
+	op := org.OperatorIdentity{Org: orgSlug}
+	focus, err := org.TimelineInstance(instanceID)
+	if err != nil {
+		focus = org.TimelineBoot()
+	}
+	timeline := org.ProjectStreamTimeline(orgCfg, domain, op, focus)
+	steps := clearOrgTimelineSPAHrefs(buildOrgTimelineSteps(orgCfg, domain, timeline, streamKey, instanceID))
+
+	label := instanceID
+	status := processStatusActive
+	for _, sum := range org.ListStreamInstances(orgCfg, domain, op) {
+		if sum.ID == instanceID {
+			if name := strings.TrimSpace(sum.Label); name != "" {
+				label = name
+			}
+			if st := strings.TrimSpace(sum.Status); st != "" {
+				status = st
+			}
+			break
+		}
+	}
+
+	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
+	base := s.pageBaseForUser(r, admin, "process_body", streamKey, cfg.Workflow.Name)
+	base.WorkflowPath = pathBase
+
+	return ProcessPageView{
+		PageBase:     base,
+		Breadcrumbs:  buildAdminOrgInstanceBreadcrumbs(orgSlug, streamKey, cfg.Workflow.Name, label, instanceID),
+		ProcessID:    instanceID,
+		InstanceName: label,
+		Status:       status,
+		Detail: StreamInstanceDetailView{
+			WorkflowKey:  streamKey,
+			WorkflowPath: pathBase,
+			ProcessID:    instanceID,
+			Timeline:     steps,
+			ProcessDone:  status == processStatusDone,
+		},
+		LiveUpdates: false,
+	}
+}

@@ -1,0 +1,193 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"go.mongodb.org/mongo-driver/bson/primitive"
+)
+
+func newAdminOrgStreamServer(t *testing.T) *Server {
+	t.Helper()
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	server := &Server{
+		authorizer:  fakeAuthorizer{},
+		store:       NewMemoryStore(),
+		tmpl:        parseTestTemplates(t),
+		enforceAuth: true,
+		now:         func() time.Time { return now },
+	}
+	server.ensureOrgStores()
+	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
+		WipeDomain: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return server
+}
+
+func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	server.identity = testIdentityForSessions(now, map[string]AccountUser{
+		"member-session": {
+			ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+		},
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/feragame/pv-recovery/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
+	rec := httptest.NewRecorder()
+	server.handleAdminOrgStreamRoutes(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+	}
+}
+
+func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/feragame/pv-recovery/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminOrgStreamRoutes(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, org.SeedTruckID) {
+		t.Fatalf("list must include seeded truck %s, got:\n%s", org.SeedTruckID, body)
+	}
+	wantHref := `href="/admin/streams/feragame/pv-recovery/` + org.SeedTruckID + `/"`
+	if !strings.Contains(body, wantHref) {
+		t.Fatalf("card DetailHref must be admin instance path %q, got:\n%s", wantHref, body)
+	}
+	if strings.Contains(body, "/my/streams/org-") {
+		t.Fatalf("admin list must not link into /my/streams/org-…, got:\n%s", body)
+	}
+	if strings.Contains(body, "New instance") || strings.Contains(body, "data-start-stream-name") ||
+		strings.Contains(body, "/instance/start") {
+		t.Fatalf("admin list must not expose Start, got:\n%s", body)
+	}
+	if strings.Contains(body, "delete-workflow") || strings.Contains(body, "/delete") {
+		t.Fatalf("admin list must not expose Formata delete, got:\n%s", body)
+	}
+	if strings.Contains(body, `data-stream-list-live="1"`) || strings.Contains(body, `data-org-events-stream=`) {
+		t.Fatalf("admin list must leave LiveUpdates/OrgEventsStream off, got:\n%s", body)
+	}
+}
+
+func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/missing-org/pv-recovery/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminOrgStreamRoutes(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown org status = %d, want 404", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/admin/streams/feragame/missing-stream/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec = httptest.NewRecorder()
+	server.handleAdminOrgStreamRoutes(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown stream status = %d, want 404", rec.Code)
+	}
+}
+
+func TestHandleAdminOrgStreamInstanceReadOnly(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+
+	path := "/admin/streams/feragame/pv-recovery/" + org.SeedTruckID + "/"
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminOrgStreamRoutes(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, org.SeedTruckID) {
+		t.Fatalf("detail must show instance id, got:\n%s", body)
+	}
+	if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "process-page") {
+		t.Fatalf("detail must render process/timeline chrome, got:\n%s", body)
+	}
+	if strings.Contains(body, `href="/app/`) {
+		t.Fatalf("detail must not deep-link PA into /app, got:\n%s", body)
+	}
+	if strings.Contains(body, "/my/streams/org-") {
+		t.Fatalf("detail must not link into /my/streams/org-…, got:\n%s", body)
+	}
+	if strings.Contains(body, "End stream") || strings.Contains(body, "terminate-process-dialog") {
+		t.Fatalf("detail must not expose terminate, got:\n%s", body)
+	}
+	if strings.Contains(body, `data-live-updates="1"`) {
+		t.Fatalf("detail must leave LiveUpdates off, got:\n%s", body)
+	}
+}
+
+func TestHandleAdminOrgStreamInstanceMissingNotFound(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/feragame/pv-recovery/missing-instance/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminOrgStreamRoutes(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+}
+
+func TestHandleAdminOrgStreamMutationsFailClosed(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	base := "/admin/streams/feragame/pv-recovery/" + org.SeedTruckID
+
+	for _, tc := range []struct {
+		method, path string
+	}{
+		{http.MethodPost, "/admin/streams/feragame/pv-recovery/instance/start"},
+		{http.MethodPost, base + "/terminate"},
+		{http.MethodPost, base + "/substep/1.1/complete"},
+		{http.MethodPost, base + "/delete"},
+		{http.MethodGet, base + "/substep/1.1/override"},
+		{http.MethodPost, "/admin/streams/feragame/pv-recovery/delete"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		rec := httptest.NewRecorder()
+		server.handleAdminOrgStreamRoutes(rec, req)
+		if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("%s %s status = %d, want 404 or 405", tc.method, tc.path, rec.Code)
+		}
+	}
+}
+
+func TestAdminOrgStreamMuxRegistersList(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	mux := server.newMux()
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/feragame/pv-recovery/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list via mux status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), org.SeedTruckID) {
+		t.Fatalf("mux list missing seeded truck, got:\n%s", rec.Body.String())
+	}
+}
