@@ -311,7 +311,7 @@ func TestHandlePublicStreamsPartialEmptyShowsCreateCTA(t *testing.T) {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, testPublicMarketingT(t, "public_marketing_empty_streams_title")) {
+	if !strings.Contains(body, testCatalogT(t, "public_marketing_empty_streams_title")) {
 		t.Fatalf("missing empty copy: %s", body)
 	}
 	if !strings.Contains(body, `class="empty-state"`) {
