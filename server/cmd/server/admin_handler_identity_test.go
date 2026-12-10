@@ -381,7 +381,7 @@ func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
 			},
 		}
 
-		view := server.platformAdminView(&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+		view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 		if len(view.Organizations) != 3 {
 			t.Fatalf("organizations = %#v", view.Organizations)
 		}

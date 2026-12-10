@@ -248,7 +248,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	base := server.pageBaseForUser(user, "home_picker_body", "", "")
+	base := server.pageBaseForUser(nil, user, "home_picker_body", "", "")
 	if base.ShowMyOrgLink {
 		t.Fatal("non-admin must not get My organization console link")
 	}
@@ -274,7 +274,7 @@ func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
-	base := server.pageBaseForUser(&AccountUser{
+	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "user-1",
 		Email:          "solo@example.com",
 		Status:         "active",

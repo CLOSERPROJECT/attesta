@@ -317,6 +317,7 @@ type PageBase struct {
 	HasJoinRequestAttention bool
 	HasOrgCreationAttention bool
 	ToastError              string
+	LocaleNext              string
 }
 
 type PublicCatalogResponse struct {
@@ -1513,7 +1514,7 @@ func (s *Server) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Reques
 	s.renderOrgAdminWithErrors(w, r, user, orgSlug, inviteLink, errs)
 }
 
-func (s *Server) pageBase(body, workflowKey, workflowName string) PageBase {
+func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName string) PageBase {
 	base := PageBase{
 		Body:             body,
 		BuildVersion:     s.buildVersion,
@@ -1521,6 +1522,7 @@ func (s *Server) pageBase(body, workflowKey, workflowName string) PageBase {
 		TurnstileSiteKey: s.configuredTurnstileSiteKey(),
 		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
+		LocaleNext:       localeNextFromRequest(r),
 	}
 	if base.WorkflowKey != "" {
 		base.WorkflowPath = streamPath(base.WorkflowKey)
@@ -1626,8 +1628,8 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 	log.Printf(message+": %v", append(args, err)...)
 }
 
-func (s *Server) pageBaseForUser(user *AccountUser, body, workflowKey, workflowName string) PageBase {
-	base := s.pageBase(body, workflowKey, workflowName)
+func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workflowKey, workflowName string) PageBase {
+	base := s.pageBase(r, body, workflowKey, workflowName)
 	if user == nil {
 		return base
 	}
@@ -2207,12 +2209,12 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	base := s.pageBase("public_home_body", "", "")
+	base := s.pageBase(r, "public_home_body", "", "")
 	var user *AccountUser
 	signedIn := false
 	if u, _, err := s.currentUser(r); err == nil {
 		user = u
-		base = s.pageBaseForUser(user, "public_home_body", "", "")
+		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
 		signedIn = true
 	}
 	base.ToastError = toastErrorMessage(r)
@@ -2337,7 +2339,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
-	base := s.pageBaseForUser(user, "home_picker_body", "", "")
+	base := s.pageBaseForUser(r, user, "home_picker_body", "", "")
 	base.ToastError = toastErrorMessage(r)
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
@@ -2581,6 +2583,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.Handle("/api/org/events", orgHTTP)
 	mux.Handle("/api/org/artifacts/", orgHTTP)
 	mux.HandleFunc("/01/", s.handleDigitalLinkDPP)
+	mux.HandleFunc("/locale", s.handleLocale)
 	mux.HandleFunc("/login", s.handleLogin)
 	mux.HandleFunc("/signup", s.handleSignup)
 	mux.HandleFunc("/logout", s.handleLogout)
@@ -2758,7 +2761,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view := LoginView{
-			PageBase:     s.pageBase("login_body", "", ""),
+			PageBase:     s.pageBase(r, "login_body", "", ""),
 			Next:         safeNextPath(r, appHomePath),
 			Confirmation: s.loginNotice(r),
 			ShowSignup:   anyoneCanCreateAccount(),
@@ -2778,7 +2781,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify login turnstile response")
 			view := LoginView{
-				PageBase:   s.pageBase("login_body", "", ""),
+				PageBase:   s.pageBase(r, "login_body", "", ""),
 				Email:      email,
 				Next:       next,
 				Error:      s.msg(r, "login_error_verification_failed"),
@@ -2792,7 +2795,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if adminEmail, adminPassword, ok := platformAdminCredentials(); ok && strings.EqualFold(email, adminEmail) {
 			if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
 				view := LoginView{
-					PageBase:   s.pageBase("login_body", "", ""),
+					PageBase:   s.pageBase(r, "login_body", "", ""),
 					Email:      email,
 					Next:       next,
 					Error:      s.msg(r, "login_error_invalid_credentials"),
@@ -2822,7 +2825,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
 		if isLoginCredentialError(err) {
 			view := LoginView{
-				PageBase:   s.pageBase("login_body", "", ""),
+				PageBase:   s.pageBase(r, "login_body", "", ""),
 				Email:      email,
 				Next:       next,
 				Error:      s.msg(r, "login_error_invalid_credentials"),
@@ -2867,7 +2870,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		view := SignupView{PageBase: s.pageBase("signup_body", "", "")}
+		view := SignupView{PageBase: s.pageBase(r, "signup_body", "", "")}
 		if err := s.tmpl.ExecuteTemplate(w, "signup.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
@@ -2888,7 +2891,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		if name == "" {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
 				Error:    "name is required",
@@ -2898,7 +2901,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		if len(name) > 128 {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
 				Error:    "name must be 128 characters or fewer",
@@ -2908,7 +2911,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
 				Error:    "passwords do not match",
@@ -2918,7 +2921,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
 				Error:    err.Error(),
@@ -2929,7 +2932,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 			logRequestError(r, err, "failed to verify signup turnstile response")
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
 				Error:    "Verification failed. Please try again.",
@@ -3069,7 +3072,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := InviteView{
-			PageBase: s.pageBaseForUser(user, "invite_body", "", ""),
+			PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
@@ -3089,7 +3092,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(user, "invite_body", "", ""),
+				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
@@ -3101,7 +3104,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(user, "invite_body", "", ""),
+				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
@@ -3169,7 +3172,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetRequestView{
-			PageBase:     s.pageBase("reset_request_body", "", ""),
+			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
 			Confirmation: resetRequestNoticeMessage(requestNotice(r)),
 		}
 		if err := s.tmpl.ExecuteTemplate(w, "reset_request.html", view); err != nil {
@@ -3192,7 +3195,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 				logRequestError(r, err, "failed to create password recovery for %s", email)
 				w.WriteHeader(http.StatusBadGateway)
 				_ = s.tmpl.ExecuteTemplate(w, "reset_request.html", ResetRequestView{
-					PageBase: s.pageBase("reset_request_body", "", ""),
+					PageBase: s.pageBase(r, "reset_request_body", "", ""),
 					Email:    email,
 					Error:    "Unable to send reset email right now. Please try again.",
 				})
@@ -3227,7 +3230,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetSetView{
-			PageBase:    s.pageBase("reset_set_body", "", ""),
+			PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 			Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 			Title:       "Set New Password",
 			SubmitLabel: "Update password",
@@ -3246,7 +3249,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "reset_set.html", ResetSetView{
-				PageBase:    s.pageBase("reset_set_body", "", ""),
+				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				Error:       "passwords do not match",
 				Title:       "Set New Password",
@@ -3257,7 +3260,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.tmpl.ExecuteTemplate(w, "reset_set.html", ResetSetView{
-				PageBase:    s.pageBase("reset_set_body", "", ""),
+				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				Error:       err.Error(),
 				Title:       "Set New Password",
@@ -3847,7 +3850,7 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 	return "invite sent", nil
 }
 
-func (s *Server) platformAdminView(user *AccountUser, confirmation string, errs PlatformAdminErrors) PlatformAdminView {
+func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) PlatformAdminView {
 	errs.Organization = strings.TrimSpace(errs.Organization)
 	errs.Invite = strings.TrimSpace(errs.Invite)
 	errs.DialogAction = strings.TrimSpace(errs.DialogAction)
@@ -3911,7 +3914,7 @@ func (s *Server) platformAdminView(user *AccountUser, confirmation string, errs 
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.identity)
 	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
 	view := PlatformAdminView{
-		PageBase:     s.pageBaseForUser(user, "platform_admin_body", "", ""),
+		PageBase:     s.pageBaseForUser(r, user, "platform_admin_body", "", ""),
 		ActivePanel:  "organizations",
 		Breadcrumbs:  buildPlatformAdminBreadcrumbs("organizations"),
 		SearchQuery:  errs.SearchQuery,
@@ -3968,7 +3971,7 @@ func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []Platf
 }
 
 func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
-	view := s.platformAdminView(user, confirmation, errs)
+	view := s.platformAdminView(r, user, confirmation, errs)
 	if wantsAdminConsolePartial(r) {
 		if err := s.tmpl.ExecuteTemplate(w, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -3981,7 +3984,7 @@ func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, use
 }
 
 func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
-	view := s.platformAdminView(user, confirmation, errs)
+	view := s.platformAdminView(nil, user, confirmation, errs)
 	if err := s.tmpl.ExecuteTemplate(w, "platform_admin_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -4644,7 +4647,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	}
 
 	view := OrgAdminView{
-		PageBase:            s.pageBaseForUser(user, "org_admin_body", "", ""),
+		PageBase:            s.pageBaseForUser(r, user, "org_admin_body", "", ""),
 		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
 		Organization:        org,
@@ -5627,7 +5630,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 	)
 	preview.HideStatus = true
 
-	base := s.pageBaseForUser(user, "home_body", workflowKey, cfg.Workflow.Name)
+	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	if r != nil {
 		base.ToastError = toastErrorMessage(r)
 	}
@@ -5682,7 +5685,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	filterOptions := buildHomeFilterOptions(processes)
 	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
-	base := s.pageBaseForUser(user, "home_body", workflowKey, cfg.Workflow.Name)
+	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	if r != nil {
 		base.ToastError = toastErrorMessage(r)
 	}
@@ -5976,7 +5979,7 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 	selectedSubstepID := strings.TrimSpace(r.URL.Query().Get("substep"))
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBaseForUser(user, "process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -6214,7 +6217,7 @@ func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
 	traceability = publicDPPTraceabilityAttachmentURLs(traceability, link)
 	traceability = s.applyDoneByIdentityFallbackToDPPTraceability(r.Context(), traceability)
 	view := DPPPageView{
-		PageBase:     s.pageBase("dpp_body", workflowKey, cfg.Workflow.Name),
+		PageBase:     s.pageBase(r, "dpp_body", workflowKey, cfg.Workflow.Name),
 		ProcessID:    process.ID.Hex(),
 		DigitalLink:  link,
 		GTIN:         gtin,
@@ -6330,7 +6333,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 	}
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBaseForUser(user, "process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -6359,7 +6362,7 @@ func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Re
 	}
 	process = s.ensureProcessCompletionArtifacts(r.Context(), cfg, workflowKey, process)
 	view := ProcessPageView{
-		PageBase:  s.pageBase("process_body", workflowKey, cfg.Workflow.Name),
+		PageBase:  s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		ProcessID: process.ID.Hex(),
 	}
 	view.Attachments = buildProcessDownloadAttachments(workflowKey, process, collectProcessAttachments(cfg.Workflow, process))
@@ -8574,7 +8577,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 	}
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBase("process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -8608,7 +8611,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, pr
 	}
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBase("process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,

@@ -17,7 +17,7 @@ func TestLayoutShowsLocaleMenuBeforeThemeToggle(t *testing.T) {
 	} {
 		t.Run(tc.locale, func(t *testing.T) {
 			var rendered bytes.Buffer
-			if err := byLocale[tc.locale].ExecuteTemplate(&rendered, "layout.html", PageBase{}); err != nil {
+			if err := byLocale[tc.locale].ExecuteTemplate(&rendered, "layout.html", PageBase{LocaleNext: "/my"}); err != nil {
 				t.Fatalf("ExecuteTemplate() error = %v", err)
 			}
 			body := rendered.String()
@@ -41,28 +41,37 @@ func TestLayoutShowsLocaleMenuBeforeThemeToggle(t *testing.T) {
 			if !strings.Contains(localeBlock, tc.triggerLabel) {
 				t.Fatalf("expected trigger label %q in locale menu, got:\n%s", tc.triggerLabel, localeBlock)
 			}
+			other := "en"
+			if tc.locale == "en" {
+				other = "it"
+			}
 			for _, want := range []string{
 				`icon-flag-it`,
 				`icon-flag-en`,
-				`data-locale="it"`,
-				`data-locale="en"`,
+				`/locale?lang=` + other + `&amp;next=%2Fmy`,
 			} {
 				if !strings.Contains(localeBlock, want) {
 					t.Fatalf("expected locale option %q in menu, got:\n%s", want, localeBlock)
 				}
 			}
-			currentAttr := `data-locale="` + tc.locale + `"`
-			currentIdx := strings.Index(localeBlock, currentAttr)
+			if strings.Contains(localeBlock, `data-locale`) {
+				t.Fatalf("expected no data-locale attributes, got:\n%s", localeBlock)
+			}
+			currentIdx := strings.Index(localeBlock, `aria-current="true"`)
 			if currentIdx < 0 {
-				t.Fatalf("expected current locale option %q in menu, got:\n%s", currentAttr, localeBlock)
+				t.Fatalf("expected current locale marked with aria-current, got:\n%s", localeBlock)
 			}
-			currentEnd := strings.Index(localeBlock[currentIdx:], ">")
+			currentStart := strings.LastIndex(localeBlock[:currentIdx], "<button")
+			if currentStart < 0 {
+				t.Fatalf("expected current locale as disabled button, got:\n%s", localeBlock)
+			}
+			currentEnd := strings.Index(localeBlock[currentStart:], "</button>")
 			if currentEnd < 0 {
-				t.Fatalf("expected closing tag for current locale option, got:\n%s", localeBlock)
+				t.Fatalf("expected closing button for current locale, got:\n%s", localeBlock)
 			}
-			currentOption := localeBlock[currentIdx : currentIdx+currentEnd]
-			if !strings.Contains(currentOption, `aria-current="true"`) || !strings.Contains(currentOption, "disabled") {
-				t.Fatalf("expected current locale option to be selected, got:\n%s", currentOption)
+			currentOption := localeBlock[currentStart : currentStart+currentEnd]
+			if !strings.Contains(currentOption, "disabled") {
+				t.Fatalf("expected current locale button disabled, got:\n%s", currentOption)
 			}
 		})
 	}

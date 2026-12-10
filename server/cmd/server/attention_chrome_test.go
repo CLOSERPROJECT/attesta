@@ -91,7 +91,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	base := server.pageBaseForUser(&AccountUser{
+	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
 		Status:         "active",
@@ -126,7 +126,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	base := server.pageBaseForUser(&AccountUser{
+	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "waiter-1",
 		Email:          "waiter@example.com",
 		Status:         "active",
@@ -216,7 +216,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	adminBase := server.pageBaseForUser(&AccountUser{
+	adminBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "admin-1",
 		Email:          "admin@example.com",
 		OrgSlug:        "acme",
@@ -227,7 +227,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
 	}
 
-	memberBase := server.pageBaseForUser(&AccountUser{
+	memberBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
@@ -273,7 +273,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
 	}
-	base := server.pageBaseForUser(pa, "home_picker_body", "", "")
+	base := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
 	if !base.HasAttention || !base.HasOrgCreationAttention {
 		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
 	}
@@ -288,7 +288,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	cleared := emptyStore.pageBaseForUser(pa, "home_picker_body", "", "")
+	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "", "")
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
@@ -459,7 +459,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 
-	memberBase := server.pageBaseForUser(&AccountUser{
+	memberBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "member-1",
 		Email:          "member@org1.example",
 		OrgSlug:        "org1",
@@ -470,7 +470,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 		t.Fatal("affiliated Member with your-turn Stream must light HasAttention")
 	}
 
-	otherBase := server.pageBaseForUser(&AccountUser{
+	otherBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "other-1",
 		Email:          "other@org1.example",
 		OrgSlug:        "org1",
@@ -485,7 +485,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	if pa == nil {
 		t.Fatal("expected platformAdminAccountUser")
 	}
-	paBase := server.pageBaseForUser(pa, "home_picker_body", "", "")
+	paBase := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
 	if paBase.HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}

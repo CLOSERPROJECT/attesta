@@ -312,6 +312,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
 	view := server.platformAdminView(
+		nil,
 		&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true},
 		"",
 		PlatformAdminErrors{SearchQuery: "ac", Page: 2},

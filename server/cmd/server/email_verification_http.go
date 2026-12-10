@@ -149,7 +149,7 @@ func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http
 func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errMsg string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
-		PageBase:               s.pageBaseForUser(user, "verify_email_body", "", ""),
+		PageBase:               s.pageBaseForUser(r, user, "verify_email_body", "", ""),
 		Email:                  strings.TrimSpace(user.Email),
 		Confirmation:           confirmation,
 		Error:                  errMsg,

@@ -43,7 +43,7 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 		logRequestError(r, authErr, "cerbos check failed for formata builder card")
 	}
 	view := PlatformAdminView{
-		PageBase:         s.pageBaseForUser(admin, "platform_admin_body", "", ""),
+		PageBase:         s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
 		ActivePanel:      "streams",
 		Groups:           groups,
 		StreamCatalog:    streamCatalog,

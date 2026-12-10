@@ -146,15 +146,25 @@
                 <div class="account-dropdown">
                   <section class="account-menu-section">
                     {{ range locales }}
-                      <button
-                        type="button"
-                        class="account-menu-item"
-                        data-locale="{{ .Code }}"
-                        {{ if .Current }}disabled aria-current="true"{{ end }}
-                      >
-                        {{ render .Icon . }}
-                        {{ t .LabelKey }}
-                      </button>
+                      {{ if .Current }}
+                        <button
+                          type="button"
+                          class="account-menu-item"
+                          disabled
+                          aria-current="true"
+                        >
+                          {{ render .Icon . }}
+                          {{ t .LabelKey }}
+                        </button>
+                      {{ else }}
+                        <a
+                          class="account-menu-item"
+                          href="/locale?lang={{ .Code }}&amp;next={{ urlquery $.LocaleNext }}"
+                        >
+                          {{ render .Icon . }}
+                          {{ t .LabelKey }}
+                        </a>
+                      {{ end }}
                     {{ end }}
                   </section>
                 </div>

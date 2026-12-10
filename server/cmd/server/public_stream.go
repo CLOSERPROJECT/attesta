@@ -143,11 +143,11 @@ func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 		recent = buildPublicStreamRuns(cfg.Workflow, processes)
 	}
 
-	base := s.pageBase("public_stream_body", key, cfg.Workflow.Name)
+	base := s.pageBase(r, "public_stream_body", key, cfg.Workflow.Name)
 	var user *AccountUser
 	if u, _, err := s.currentUser(r); err == nil {
 		user = u
-		base = s.pageBaseForUser(user, "public_stream_body", key, cfg.Workflow.Name)
+		base = s.pageBaseForUser(r, user, "public_stream_body", key, cfg.Workflow.Name)
 	}
 	base.ToastError = toastErrorMessage(r)
 

@@ -167,14 +167,19 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 			if tc.lang == "en" {
 				flagIcon = `icon-flag-en`
 			}
+			otherLang := "en"
+			if tc.lang == "en" {
+				otherLang = "it"
+			}
 			for _, want := range []string{
 				`<html lang="` + tc.lang + `">`,
 				tc.heading,
 				tc.forgot,
 				`id="locale-menu"`,
 				flagIcon,
-				`data-locale="en"`,
-				`data-locale="it"`,
+				`/locale?lang=` + otherLang,
+				`next=%2Flogin`,
+				`aria-current="true"`,
 			} {
 				if !strings.Contains(body, want) {
 					t.Errorf("missing %q in body:\n%s", want, body)

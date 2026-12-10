@@ -2,25 +2,6 @@ import "./styles.css";
 
 const themeStorageKey = "attesta_theme";
 const themeToggle = document.getElementById("theme-toggle");
-const localeMenu = document.getElementById("locale-menu");
-const localeCookieName = "PARAGLIDE_LOCALE";
-const localeCookieMaxAge = "34560000";
-
-const readLocale = () => {
-  const match = document.cookie.match(
-    /(?:^|;\s*)PARAGLIDE_LOCALE=([^;]*)/,
-  );
-  const fromCookie = match?.[1];
-  if (fromCookie === "en" || fromCookie === "it") {
-    return fromCookie;
-  }
-  const htmlLang = (document.documentElement.lang || "").trim();
-  if (htmlLang === "en" || htmlLang === "it") {
-    return htmlLang;
-  }
-  return "it";
-};
-
 // Nested <dialog> showModal() focuses the in-flow box and can scroll the page;
 // restore scroll so opening a modal never jumps the document.
 const nativeDialogShowModal = HTMLDialogElement.prototype.showModal;
@@ -198,33 +179,6 @@ if (themeToggle) {
   });
 }
 
-if (localeMenu) {
-  localeMenu.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) {
-      return;
-    }
-    const option = target.closest("[data-locale]");
-    if (!option || !localeMenu.contains(option)) {
-      return;
-    }
-    if (!(option instanceof HTMLButtonElement) || option.disabled) {
-      return;
-    }
-    const next = option.getAttribute("data-locale");
-    if (next !== "en" && next !== "it") {
-      return;
-    }
-    event.preventDefault();
-    const current = readLocale();
-    if (next === current) {
-      localeMenu.removeAttribute("open");
-      return;
-    }
-    document.cookie = `${localeCookieName}=${next}; path=/; max-age=${localeCookieMaxAge}`;
-    location.reload();
-  });
-}
 const root = document.querySelector("[data-process-id]");
 const processId = root?.dataset?.processId;
 const workflowKey = root?.dataset?.workflowKey;

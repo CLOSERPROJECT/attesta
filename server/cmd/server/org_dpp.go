@@ -71,7 +71,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		}
 	}
 	view := OrgDPPPageView{
-		PageBase:     s.pageBase("org_dpp_body", "", productName),
+		PageBase:     s.pageBase(r, "org_dpp_body", "", productName),
 		DigitalLink:  link,
 		GTIN:         rec.GTIN,
 		Lot:          rec.Lot,

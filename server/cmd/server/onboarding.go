@@ -191,7 +191,7 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, formError string) {
 	view := OnboardingHubView{
-		PageBase:           s.pageBaseForUser(user, "onboarding_body", "", ""),
+		PageBase:           s.pageBaseForUser(r, user, "onboarding_body", "", ""),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
 		WithdrawActionHref: onboardingPath(),
@@ -409,7 +409,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 
 func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		PageBase:        s.pageBaseForUser(user, "onboarding_join_body", "", ""),
+		PageBase:        s.pageBaseForUser(r, user, "onboarding_join_body", "", ""),
 		BackLink:        BackLinkView{Href: onboardingPath(), Label: "Get started"},
 		FormError:       strings.TrimSpace(formError),
 		SearchQuery:     strings.TrimSpace(searchQuery),
@@ -537,7 +537,7 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 
 func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, nameValue string) {
 	view := OnboardingRequestOrganizationView{
-		PageBase:  s.pageBaseForUser(user, "onboarding_request_organization_body", "", ""),
+		PageBase:  s.pageBaseForUser(r, user, "onboarding_request_organization_body", "", ""),
 		BackLink:  BackLinkView{Href: onboardingPath(), Label: "Get started"},
 		FormError: strings.TrimSpace(formError),
 		NameValue: strings.TrimSpace(nameValue),
