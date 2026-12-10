@@ -74,14 +74,8 @@ func renderTemplate(tmpl *template.Template, name string, data any) (template.HT
 	return template.HTML(buf.String()), nil
 }
 
-// withTemplateFuncs registers shared funcs plus the locale-bound t, lang and
-// render, bound to the default locale; localizeTemplates rebinds per clone.
-func withTemplateFuncs(tmpl *template.Template, cats Catalogs) *template.Template {
-	return bindLocale(tmpl.Funcs(templateFuncs()), cats, defaultLocale)
-}
-
 func parseTemplates(cats Catalogs) (*template.Template, error) {
-	tmpl := withTemplateFuncs(template.New(""), cats)
+	tmpl := bindLocale(template.New("").Funcs(templateFuncs()), cats, defaultLocale)
 	var err error
 	for _, pattern := range templateGlobPatterns {
 		tmpl, err = tmpl.ParseGlob(pattern)
@@ -119,7 +113,7 @@ func parseTestTemplates(t testing.TB) *template.Template {
 
 func parseTestTemplatesWith(t testing.TB, cats Catalogs) *template.Template {
 	t.Helper()
-	tmpl := withTemplateFuncs(template.New(""), cats)
+	tmpl := bindLocale(template.New("").Funcs(templateFuncs()), cats, defaultLocale)
 	for _, pattern := range templateGlobPatterns {
 		fullPattern := filepath.Join("..", "..", pattern)
 		var err error
