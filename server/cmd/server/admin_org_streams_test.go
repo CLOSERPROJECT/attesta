@@ -146,6 +146,9 @@ func TestHandleAdminOrgStreamInstanceReadOnly(t *testing.T) {
 	if strings.Contains(body, `data-live-updates="1"`) {
 		t.Fatalf("detail must leave LiveUpdates off, got:\n%s", body)
 	}
+	if strings.Contains(body, `data-org-events-url=`) {
+		t.Fatalf("detail must not stamp org events URL (list SSE only), got:\n%s", body)
+	}
 }
 
 func TestHandleAdminOrgStreamInstanceMissingNotFound(t *testing.T) {
@@ -184,18 +187,48 @@ func TestHandleAdminOrgStreamMutationsFailClosed(t *testing.T) {
 	}
 }
 
-func TestAdminOrgStreamMuxRegistersList(t *testing.T) {
+func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
+	// Cold-open UAT: resolve ADR-0017 Org admin URLs via the real mux (no catalog click).
 	server := newAdminOrgStreamServer(t)
 	mux := server.newMux()
+	listPath := adminOrgStreamPath("feragame", "pv-recovery")
+	instancePath := adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID)
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("list via mux status = %d body=%s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), org.SeedTruckID) {
-		t.Fatalf("mux list missing seeded truck, got:\n%s", rec.Body.String())
-	}
+	t.Run("list", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, listPath, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, org.SeedTruckID) {
+			t.Fatalf("list missing seeded truck, got:\n%s", body)
+		}
+		wantHref := `href="` + instancePath + `"`
+		if !strings.Contains(body, wantHref) {
+			t.Fatalf("list must link admin instance %q, got:\n%s", wantHref, body)
+		}
+	})
+
+	t.Run("instance", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, instancePath, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, org.SeedTruckID) {
+			t.Fatalf("instance missing id, got:\n%s", body)
+		}
+		if !strings.Contains(body, "stream-timeline") && !strings.Contains(body, "process-page") {
+			t.Fatalf("instance must render process/timeline chrome, got:\n%s", body)
+		}
+		if strings.Contains(body, "/my/streams/org-") || strings.Contains(body, `href="/app/`) {
+			t.Fatalf("instance must stay under admin Org paths, got:\n%s", body)
+		}
+	})
 }
