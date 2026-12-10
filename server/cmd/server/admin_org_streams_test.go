@@ -82,9 +82,16 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if strings.Contains(body, "delete-workflow") || strings.Contains(body, "/delete") {
 		t.Fatalf("admin list must not expose Formata delete, got:\n%s", body)
 	}
-	if strings.Contains(body, `data-stream-list-live="1"`) || strings.Contains(body, `data-org-events-stream=`) {
-		t.Fatalf("admin list must leave LiveUpdates/OrgEventsStream off, got:\n%s", body)
+	if !strings.Contains(body, `data-stream-list-live="1"`) {
+		t.Fatalf("admin list must enable LiveUpdates, got:\n%s", body)
 	}
+	if !strings.Contains(body, `data-org-events-stream="pv-recovery"`) {
+		t.Fatalf("admin list must expose OrgEventsStream, got:\n%s", body)
+	}
+	if !strings.Contains(body, `data-org-scope="feragame"`) {
+		t.Fatalf("admin list must expose org scope for EventSource, got:\n%s", body)
+	}
+	assertNoOrgScopeCookie(t, rec)
 }
 
 func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {

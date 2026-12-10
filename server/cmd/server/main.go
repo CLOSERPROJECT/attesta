@@ -393,6 +393,7 @@ type HomeView struct {
 	ShowPreview         bool
 	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
 	OrgEventsStream     string // Org Config stream key for /api/org/events; empty → Formata list SSE
+	OrgScope            string // list org slug → data-org-scope / EventSource ?org=; PA gate reads query; affiliates ignore
 }
 
 type LoginView struct {
@@ -5639,6 +5640,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		ShowPreview:         false,
 		LiveUpdates:         opts.LiveUpdates,
 		OrgEventsStream:     strings.TrimSpace(opts.OrgEventsStream),
+		OrgScope:            strings.TrimSpace(scope.Org),
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{

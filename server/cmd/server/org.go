@@ -147,6 +147,10 @@ func (s *Server) orgVerifiedGate(w http.ResponseWriter, r *http.Request) (org.Op
 		if displayName == "" {
 			displayName = userID
 		}
+		// PA: ?org= mirrors path-scoped admin contract. Affiliates keep session OrgSlug only.
+		if user.IsPlatformAdmin {
+			orgSlug = strings.TrimSpace(r.URL.Query().Get("org"))
+		}
 	}
 	return org.OperatorIdentity{UserID: userID, DisplayName: displayName, Org: orgSlug, Roles: roles}, true
 }
