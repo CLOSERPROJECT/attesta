@@ -1523,7 +1523,6 @@ func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName strin
 		TurnstileSiteKey: s.configuredTurnstileSiteKey(),
 		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
-		LocaleNext:       localeNextFromRequest(r),
 	}
 	if base.WorkflowKey != "" {
 		base.WorkflowPath = streamPath(base.WorkflowKey)
