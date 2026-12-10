@@ -66,18 +66,21 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 
 func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	server := &Server{
-		tmpl: resetTemplates(),
-		now:  time.Now,
+		tmpl:     resetTemplates(),
+		catalogs: loadTestCatalogs(t),
+		now:      time.Now,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_request_sent", nil)
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleResetRequest(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "If the account exists, a reset link has been sent.") {
+	want := loadTestCatalogs(t)["en"].T(resetNoticeKey(noticeResetRequestSent))
+	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }

@@ -16,6 +16,12 @@
 	"login_error_invalid_credentials": "Email o password non valide.",
 	"login_notice_password_reset_success": "Password reimpostata con successo. Ora puoi accedere con le tue nuove credenziali.",
 	"login_notice_verification_failed": "Il link di verifica non è valido o è scaduto. Accedi e richiedine uno nuovo.",
+	"verify_notice_sent": "Email di verifica inviata. Controlla la posta in arrivo.",
+	"verify_notice_resend_wait": "Attendi un minuto prima di richiedere un'altra email di verifica.",
+	"verify_notice_send_failed": "Impossibile inviare l'email di verifica in questo momento. Riprova.",
+	"verify_notice_failed": "Il link di verifica non è valido o è scaduto. Richiedine uno nuovo.",
+	"reset_notice_request_sent": "Se l'account esiste, è stato inviato un link per reimpostare la password.",
+	"home_notice_email_verified": "La tua email è verificata.",
 	"chrome_locale_menu_aria": "Lingua",
 	"chrome_locale_en": "Inglese",
 	"chrome_locale_it": "Italiano"

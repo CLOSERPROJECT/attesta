@@ -75,6 +75,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
+		catalogs:    loadTestCatalogs(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -82,6 +83,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 
 	req := httptest.NewRequest(http.MethodGet, onboardingPath()+"?notice="+noticeEmailVerified, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleMyRoutes(rec, req)
 
@@ -89,8 +91,9 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
+	verifiedMsg := loadTestCatalogs(t)["en"].T(emailVerifiedNoticeKey(noticeEmailVerified))
 	for _, want := range []string{
-		"Your email is verified.",
+		verifiedMsg,
 		"confirmation-with-icon",
 		"Get started",
 	} {
@@ -98,7 +101,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 			t.Fatalf("expected %q in onboarding hub, got:\n%s", want, body)
 		}
 	}
-	idxNotice := strings.Index(body, "Your email is verified.")
+	idxNotice := strings.Index(body, verifiedMsg)
 	idxHeading := strings.Index(body, "<h1>Get started</h1>")
 	if idxNotice < 0 || idxHeading < 0 || idxNotice > idxHeading {
 		t.Fatalf("verified notice must appear above Get started, notice=%d heading=%d", idxNotice, idxHeading)

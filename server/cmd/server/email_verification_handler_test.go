@@ -348,6 +348,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		identity:    identity,
 		store:       NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
+		catalogs:    loadTestCatalogs(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -355,6 +356,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Add(-30*time.Second).Unix(), 10),
@@ -366,7 +368,8 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, emailVerificationNoticeMessage(noticeVerificationResendWait)) {
+	want := loadTestCatalogs(t)["en"].T(verifyNoticeKey(noticeVerificationResendWait))
+	if !strings.Contains(body, want) {
 		t.Fatalf("body = %q", body)
 	}
 	if startCalled {
@@ -392,6 +395,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		identity:    identity,
 		store:       NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
+		catalogs:    loadTestCatalogs(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -399,6 +403,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleEmailVerificationWaiting(rec, req)
 
@@ -406,7 +411,8 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, emailVerificationNoticeMessage(noticeVerificationSendFailed)) {
+	want := loadTestCatalogs(t)["en"].T(verifyNoticeKey(noticeVerificationSendFailed))
+	if !strings.Contains(body, want) {
 		t.Fatalf("body = %q", body)
 	}
 }
@@ -451,11 +457,13 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 		}),
 		store:       NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
+		catalogs:    loadTestCatalogs(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape(noticeVerificationSent), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Unix(), 10),
@@ -466,7 +474,8 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, emailVerificationNoticeMessage(noticeVerificationSent)) {
+	want := loadTestCatalogs(t)["en"].T(verifyNoticeKey(noticeVerificationSent))
+	if !strings.Contains(body, want) {
 		t.Fatalf("missing confirmation in body = %q", body)
 	}
 	if !strings.Contains(body, "RESEND_DISABLED") {

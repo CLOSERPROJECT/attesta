@@ -3,14 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
-func TestEmailVerifiedSuccessMessage(t *testing.T) {
-	if got := emailVerifiedSuccessMessage(noticeEmailVerified); got != "Your email is verified." {
-		t.Fatalf("emailVerifiedSuccessMessage = %q", got)
+func TestNoticeMessageEmailVerified(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	want := loadTestCatalogs(t)["en"].T(emailVerifiedNoticeKey(noticeEmailVerified))
+	if got := server.noticeMessage(req, emailVerifiedNoticeKey(noticeEmailVerified)); got != want {
+		t.Fatalf("noticeMessage = %q, want %q", got, want)
 	}
-	if got := emailVerifiedSuccessMessage("other"); got != "" {
+	if got := server.noticeMessage(req, emailVerifiedNoticeKey("other")); got != "" {
 		t.Fatalf("unexpected message %q", got)
 	}
 }

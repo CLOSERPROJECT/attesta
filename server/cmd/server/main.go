@@ -967,34 +967,46 @@ func loginNoticeKey(code string) string {
 	}
 }
 
-func (s *Server) loginNotice(r *http.Request) string {
-	key := loginNoticeKey(requestNotice(r))
-	if key == "" {
-		return ""
-	}
-	return s.msg(r, key)
-}
-
-func emailVerificationNoticeMessage(code string) string {
+func verifyNoticeKey(code string) string {
 	switch strings.TrimSpace(code) {
 	case noticeVerificationSent:
-		return "Verification email sent. Check your inbox."
+		return "verify_notice_sent"
 	case noticeVerificationResendWait:
-		return "Please wait a minute before requesting another verification email."
+		return "verify_notice_resend_wait"
 	case noticeVerificationSendFailed:
-		return "Unable to send verification email right now. Please try again."
+		return "verify_notice_send_failed"
 	case noticeVerificationFailed:
-		return "That verification link is invalid or expired. Request a new one."
+		return "verify_notice_failed"
 	default:
 		return ""
 	}
 }
 
-func emailVerifiedSuccessMessage(code string) string {
+func resetNoticeKey(code string) string {
+	switch strings.TrimSpace(code) {
+	case noticeResetRequestSent:
+		return "reset_notice_request_sent"
+	default:
+		return ""
+	}
+}
+
+func emailVerifiedNoticeKey(code string) string {
 	if strings.TrimSpace(code) == noticeEmailVerified {
-		return "Your email is verified."
+		return "home_notice_email_verified"
 	}
 	return ""
+}
+
+func (s *Server) noticeMessage(r *http.Request, catalogKey string) string {
+	if catalogKey == "" || s == nil || s.catalogs == nil {
+		return ""
+	}
+	return s.msg(r, catalogKey)
+}
+
+func (s *Server) loginNotice(r *http.Request) string {
+	return s.noticeMessage(r, loginNoticeKey(requestNotice(r)))
 }
 
 func pathWithNotice(path, notice string) string {
@@ -1006,14 +1018,6 @@ func pathWithNotice(path, notice string) string {
 	return path + "?notice=" + url.QueryEscape(notice)
 }
 
-func resetRequestNoticeMessage(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticeResetRequestSent:
-		return "If the account exists, a reset link has been sent."
-	default:
-		return ""
-	}
-}
 
 func anyoneCanCreateAccount() bool {
 	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
@@ -2354,7 +2358,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		Error:                      homePickerMessage(r, "error"),
 		Confirmation:               homePickerMessage(r, "confirmation"),
 	}
-	if msg := emailVerifiedSuccessMessage(requestNotice(r)); msg != "" {
+	if msg := s.noticeMessage(r, emailVerifiedNoticeKey(requestNotice(r))); msg != "" {
 		view.Confirmation = msg
 	}
 	if err := s.render(w, r, "home.html", view); err != nil {
@@ -3170,7 +3174,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		view := ResetRequestView{
 			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
-			Confirmation: resetRequestNoticeMessage(requestNotice(r)),
+			Confirmation: s.noticeMessage(r, resetNoticeKey(requestNotice(r))),
 		}
 		if err := s.render(w, r, "reset_request.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

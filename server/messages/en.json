@@ -16,6 +16,12 @@
 	"login_error_invalid_credentials": "Invalid email or password.",
 	"login_notice_password_reset_success": "Password reset successfully. Now you can enter with your new credentials.",
 	"login_notice_verification_failed": "That verification link is invalid or expired. Log in and request a new one.",
+	"verify_notice_sent": "Verification email sent. Check your inbox.",
+	"verify_notice_resend_wait": "Please wait a minute before requesting another verification email.",
+	"verify_notice_send_failed": "Unable to send verification email right now. Please try again.",
+	"verify_notice_failed": "That verification link is invalid or expired. Request a new one.",
+	"reset_notice_request_sent": "If the account exists, a reset link has been sent.",
+	"home_notice_email_verified": "Your email is verified.",
 	"chrome_locale_menu_aria": "Language",
 	"chrome_locale_en": "English",
 	"chrome_locale_it": "Italian"

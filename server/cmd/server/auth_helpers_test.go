@@ -183,8 +183,12 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := requestNotice(nil); got != "" {
 		t.Fatalf("nil request notice = %q", got)
 	}
-	if got := resetRequestNoticeMessage(noticeResetRequestSent); got == "" {
-		t.Fatal("expected reset notice message")
+	if got := resetNoticeKey(noticeResetRequestSent); got == "" {
+		t.Fatal("expected reset notice key")
+	}
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	if got := server.noticeMessage(noticeReq, resetNoticeKey(noticeResetRequestSent)); got == "" {
+		t.Fatal("expected reset notice message from catalog")
 	}
 }
 
