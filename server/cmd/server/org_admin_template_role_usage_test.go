@@ -18,7 +18,7 @@ func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
 				Palette:      "blue",
 				InUse:        true,
 				CanDelete:    false,
-				DeleteReason: "Role in use",
+				DeleteReason: adminPolicyRoleInUse,
 			},
 			{
 				Slug:      "qa-reviewer",
@@ -42,10 +42,11 @@ func TestOrgAdminTemplateRoleUsageStates(t *testing.T) {
 	}
 	editRoleAria := testCatalogT(t, "org_admin_edit_role_aria")
 	deleteRoleAria := testCatalogT(t, "org_admin_delete_role_aria")
-	if !strings.Contains(compactBody, `aria-label="`+editRoleAria+`"`) || !strings.Contains(compactBody, `title="Role in use"`) || !strings.Contains(compactBody, `disabled`) {
+	roleInUseTitle := testCatalogT(t, adminPolicyRoleInUse)
+	if !strings.Contains(compactBody, `aria-label="`+editRoleAria+`"`) || !strings.Contains(compactBody, `title="`+roleInUseTitle+`"`) || !strings.Contains(compactBody, `disabled`) {
 		t.Fatalf("expected in-use edit button to be disabled, got: %s", body)
 	}
-	if !strings.Contains(compactBody, `aria-label="`+deleteRoleAria+`"`) || !strings.Contains(compactBody, `title="Role in use"`) || !strings.Contains(compactBody, `disabled`) {
+	if !strings.Contains(compactBody, `aria-label="`+deleteRoleAria+`"`) || !strings.Contains(compactBody, `title="`+roleInUseTitle+`"`) || !strings.Contains(compactBody, `disabled`) {
 		t.Fatalf("expected in-use delete button to be disabled, got: %s", body)
 	}
 	if strings.Contains(body, `id="edit-role-approver"`) || strings.Contains(body, `id="delete-role-approver"`) {

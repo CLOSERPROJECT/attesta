@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -105,13 +106,20 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	view := OrgAdminView{
 		ActivePanel: "members",
+		RolePills: []OrgAdminRoleOption{
+			{Slug: "approver", Name: "Approver"},
+		},
 		Users: []OrgAdminUserRow{
 			{
 				UserID:                 "user-1",
 				Email:                  "owner@example.com",
 				Activated:              true,
 				IsOrgAdmin:             true,
+				IsSelf:                 true,
 				OrgAdminStandingLocked: true,
+				RoleOptions: []OrgAdminRoleOption{
+					{Slug: "approver", Name: "Approver", Selected: true},
+				},
 			},
 		},
 	}
@@ -134,11 +142,14 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 		`type="hidden" name="is_org_admin" value="1"`,
 		"disabled",
 		"is-disabled",
-		"This is the only Org admin. Add another before removing this one.",
 	} {
 		if !strings.Contains(manageDialog, want) {
 			t.Fatalf("expected %q in locked manage-user dialog, got:\n%s", want, manageDialog)
 		}
+	}
+	soleAdminHint := html.EscapeString(testCatalogT(t, adminPolicySoleOrgAdminDemote))
+	if !strings.Contains(body, soleAdminHint) {
+		t.Fatalf("expected sole-org-admin hint in page, got:\n%s", body)
 	}
 }
 
@@ -172,7 +183,7 @@ func TestAnnotateOrgAdminUserRowsDisablesSelfDelete(t *testing.T) {
 	if !rows[0].IsSelf || rows[0].CanDelete {
 		t.Fatalf("self row = %#v", rows[0])
 	}
-	if !strings.Contains(rows[0].DeleteReason, "Use Leave") {
+	if rows[0].DeleteReason != adminPolicySelfDelete {
 		t.Fatalf("DeleteReason = %q", rows[0].DeleteReason)
 	}
 	if rows[1].IsSelf || !rows[1].CanDelete {

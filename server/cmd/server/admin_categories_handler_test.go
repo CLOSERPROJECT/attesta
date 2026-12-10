@@ -131,7 +131,7 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "New Leaf") || !strings.Contains(body, "Subcategory created") {
+	if !strings.Contains(body, "New Leaf") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_created")) {
 		t.Fatalf("expected create confirmation and name in body, got: %s", body)
 	}
 	got, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "new-leaf")
@@ -160,7 +160,7 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Updated Procurement") || !strings.Contains(body, "Subcategory updated") {
+	if !strings.Contains(body, "Updated Procurement") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_updated")) {
 		t.Fatalf("expected update confirmation and name in body, got: %s", body)
 	}
 	got, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement")
@@ -185,7 +185,7 @@ func TestHandleAdminSubcategoriesDelete(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Subcategory deleted") {
+	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_subcategory_deleted")) {
 		t.Fatalf("expected delete confirmation, got: %s", rec.Body.String())
 	}
 	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "order-fulfillment"); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -207,7 +207,7 @@ func TestHandleAdminSubcategoriesReorder(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Subcategory reordered") {
+	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_subcategory_reordered")) {
 		t.Fatalf("expected reorder confirmation, got: %s", rec.Body.String())
 	}
 	list, err := store.ListSubCategories(t.Context(), "supply-chain")
@@ -234,7 +234,7 @@ func TestHandleAdminSubcategoriesCreateDuplicateSlug(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "taxonomy slug already exists") {
+	if !strings.Contains(body, testCatalogT(t, adminTaxonomyErrorSlugExists)) {
 		t.Fatalf("expected duplicate slug error, got: %s", body)
 	}
 	if !strings.Contains(body, `id="categories-editor-form"`) {
@@ -308,8 +308,8 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 	if procurement.CanDelete {
 		t.Fatal("procurement leaf should not be deletable when referenced by catalog stream")
 	}
-	if procurement.DeleteReason != "Referenced by a stream" {
-		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, "Referenced by a stream")
+	if procurement.DeleteReason != adminTaxonomyReasonReferencedByStream {
+		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, testCatalogT(t, "admin_taxonomy_reason_referenced_by_stream"))
 	}
 
 	form := url.Values{}
@@ -320,7 +320,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatalf("POST delete status = %d, want %d; body = %s", delRec.Code, http.StatusOK, delRec.Body.String())
 	}
 	delBody := delRec.Body.String()
-	if strings.Contains(delBody, "Subcategory deleted") {
+	if strings.Contains(delBody, testCatalogT(t, "admin_taxonomy_confirm_subcategory_deleted")) {
 		t.Fatalf("expected delete to be blocked, got success confirmation in body")
 	}
 	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement"); err != nil {
@@ -343,7 +343,7 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "New Group") || !strings.Contains(body, "Category created") {
+	if !strings.Contains(body, "New Group") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_category_created")) {
 		t.Fatalf("expected create confirmation and name in body, got: %s", body)
 	}
 	got, err := store.GetCategoryBySlug(t.Context(), "new-group")
@@ -371,7 +371,7 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Updated Chain") || !strings.Contains(body, "Category updated") {
+	if !strings.Contains(body, "Updated Chain") || !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_category_updated")) {
 		t.Fatalf("expected update confirmation and name in body, got: %s", body)
 	}
 	got, err := store.GetCategoryBySlug(t.Context(), "supply-chain")
@@ -401,7 +401,7 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Category deleted") {
+	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_category_deleted")) {
 		t.Fatalf("expected delete confirmation, got: %s", rec.Body.String())
 	}
 	if _, err := store.GetCategoryBySlug(t.Context(), "empty-group"); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -428,7 +428,7 @@ func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "Category reordered") {
+	if !strings.Contains(rec.Body.String(), testCatalogT(t, "admin_taxonomy_confirm_category_reordered")) {
 		t.Fatalf("expected reorder confirmation, got: %s", rec.Body.String())
 	}
 	list, err := store.ListCategories(t.Context())
@@ -455,7 +455,7 @@ func TestHandleAdminCategoriesCreateGroupDuplicateSlug(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "taxonomy slug already exists") {
+	if !strings.Contains(body, testCatalogT(t, adminTaxonomyErrorSlugExists)) {
 		t.Fatalf("expected duplicate slug error, got: %s", body)
 	}
 	if !strings.Contains(body, `id="categories-editor-form"`) {
@@ -708,15 +708,15 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{ErrTaxonomySlugExists, "taxonomy slug already exists"},
-		{ErrInvalidTaxonomyIcon, "invalid taxonomy icon"},
-		{ErrCategoryHasSubCategories, "category has sub-categories"},
-		{ErrTaxonomyReorderBoundary, "cannot move further"},
-		{mongo.ErrNoDocuments, "category not found"},
+		{ErrTaxonomySlugExists, adminTaxonomyErrorSlugExists},
+		{ErrInvalidTaxonomyIcon, adminTaxonomyErrorInvalidIcon},
+		{ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren},
+		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
+		{mongo.ErrNoDocuments, adminTaxonomyErrorCategoryNotFound},
 		{errors.New("boom"), "boom"},
 	}
 	for _, tc := range groupCases {
-		if got := taxonomyGroupMutationError(tc.err); got != tc.want {
+		if got := taxonomyGroupMutationErrorKey(tc.err); got != tc.want {
 			t.Fatalf("group(%v) = %q, want %q", tc.err, got, tc.want)
 		}
 	}
@@ -725,15 +725,15 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{ErrTaxonomySlugExists, "taxonomy slug already exists"},
-		{ErrInvalidTaxonomyIcon, "invalid taxonomy icon"},
-		{ErrSubCategoryReferencedByStream, "sub-category referenced by a stream"},
-		{ErrTaxonomyReorderBoundary, "cannot move further"},
-		{mongo.ErrNoDocuments, "sub-category not found"},
+		{ErrTaxonomySlugExists, adminTaxonomyErrorSlugExists},
+		{ErrInvalidTaxonomyIcon, adminTaxonomyErrorInvalidIcon},
+		{ErrSubCategoryReferencedByStream, adminTaxonomyErrorSubcategoryReferenced},
+		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
+		{mongo.ErrNoDocuments, adminTaxonomyErrorSubcategoryNotFound},
 		{errors.New("leaf boom"), "leaf boom"},
 	}
 	for _, tc := range leafCases {
-		if got := taxonomyLeafMutationError(tc.err); got != tc.want {
+		if got := taxonomyLeafMutationErrorKey(tc.err); got != tc.want {
 			t.Fatalf("leaf(%v) = %q, want %q", tc.err, got, tc.want)
 		}
 	}
@@ -848,31 +848,31 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	rec := postAdminCategories(t, server, url.Values{
 		"intent": {"update"}, "slug": {"supply-chain"}, "name": {"X"}, "icon": {"batch-traceability"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "invalid taxonomy icon") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorInvalidIcon)) {
 		t.Fatalf("update err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminCategories(t, server, url.Values{"intent": {"delete"}, "slug": {"supply-chain"}})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "category has sub-categories") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorCategoryHasChildren)) {
 		t.Fatalf("delete err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminCategories(t, server, url.Values{"intent": {"reorder"}, "slug": {"supply-chain"}, "direction": {"up"}})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "cannot move further") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorReorderBoundary)) {
 		t.Fatalf("reorder err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
 		"intent": {"update"}, "slug": {"procurement"}, "name": {"X"}, "icon": {"procurement-workflow"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "sub-category referenced by a stream") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorSubcategoryReferenced)) {
 		t.Fatalf("leaf update err render: %d %s", rec.Code, rec.Body.String())
 	}
 
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
 		"intent": {"reorder"}, "slug": {"procurement"}, "direction": {"up"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "sub-category not found") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorSubcategoryNotFound)) {
 		t.Fatalf("leaf reorder err render: %d %s", rec.Code, rec.Body.String())
 	}
 }

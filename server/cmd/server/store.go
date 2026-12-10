@@ -1237,7 +1237,7 @@ func detectAttachmentContentType(filename string) string {
 var nonSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
 
 const maxIdentityRoleNameLen = 35
-const invalidRoleNameMessage = "role name must contain at least one letter or number"
+const invalidRoleNameMessage = oaErrorRoleNameInvalid
 
 var nonIdentityRoleSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
 

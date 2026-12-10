@@ -173,7 +173,7 @@
             </small>
           </div>
           {{ if and .OrganizationError (eq .OrganizationDialogAction "create") }}
-            <p class="error">{{ .OrganizationError }}</p>
+            <p class="error">{{ t .OrganizationError }}</p>
           {{ end }}
           <div class="dialog-actions">
             <button class="btn btn-primary" type="submit">{{ t `platform_admin_create_organization` }}</button>
@@ -231,11 +231,11 @@
     </p>
 
     {{ if .CategoriesEditor.Confirmation }}
-      <p class="confirmation" data-toast>{{ .CategoriesEditor.Confirmation }}</p>
+      <p class="confirmation" data-toast>{{ t .CategoriesEditor.Confirmation }}</p>
     {{ end }}
 
     {{ if and .CategoriesEditor.Form.Error (not .CategoriesEditor.Form.Open) }}
-      <p class="error platform-admin-taxonomy-panel-error">{{ .CategoriesEditor.Form.Error }}</p>
+      <p class="error platform-admin-taxonomy-panel-error">{{ t .CategoriesEditor.Form.Error }}</p>
     {{ end }}
 
     {{ if .CategoriesEditor.Categories }}
@@ -328,7 +328,7 @@
                                   type="button"
                                   aria-label="{{ t `platform_admin_delete_category_aria` }}"
                                   disabled
-                                  title="{{ $category.DeleteReason }}">{{ template "icon-trash" $ }}</button>
+                                  title="{{ t $category.DeleteReason }}">{{ template "icon-trash" $ }}</button>
                         {{ end }}
                       </div>
                     </div>
@@ -489,7 +489,7 @@
                             type="button"
                             aria-label="{{ t `platform_admin_delete_subcategory_aria` }}"
                             disabled
-                            title="{{ .DeleteReason }}">{{ template "icon-trash" $ }}</button>
+                            title="{{ t .DeleteReason }}">{{ template "icon-trash" $ }}</button>
                   {{ end }}
                 </div>
               </div>
@@ -581,7 +581,7 @@
     </div>
   </div>
   {{ if .Form.Error }}
-    <p class="error">{{ .Form.Error }}</p>
+    <p class="error">{{ t .Form.Error }}</p>
   {{ end }}
   <div class="dialog-actions">
     <button class="btn btn-secondary"
@@ -608,7 +608,7 @@
 {{ define "platform_admin_results" }}
   <div id="platform-admin-results">
     {{ if and .Error (eq .OrganizationDialogAction "") }}
-      <p class="error">{{ .Error }}</p>
+      <p class="error">{{ t .Error }}</p>
     {{ end }}
     {{ if .Organizations }}
       <ul class="list-rows">
@@ -625,7 +625,7 @@
               <div class="platform-admin-item-copy">
                 <p class="platform-admin-item-name">{{ .Name }}</p>
                 <p class="platform-admin-item-status platform-admin-item-status-{{ .OrgAdminStatusClassName }}">
-                  {{ .OrgAdminStatus }}
+                  {{ t .OrgAdminStatus }}
                 </p>
               </div>
             </div>
@@ -681,7 +681,7 @@
                            required />
                   </div>
                   {{ if and (eq $.OrganizationDialogAction "invite") (eq $.OrganizationDialogSlug .Slug) $.InviteError }}
-                    <p class="error">{{ $.InviteError }}</p>
+                    <p class="error">{{ t $.InviteError }}</p>
                   {{ end }}
                   <div class="dialog-actions">
                     <button class="btn btn-primary" type="submit">{{ t `platform_admin_create_org_admin_invite` }}</button>
@@ -764,7 +764,7 @@
                            accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" />
                   </div>
                   {{ if and (eq $.OrganizationDialogAction "edit") (eq $.OrganizationDialogSlug .Slug) $.OrganizationError }}
-                    <p class="error">{{ $.OrganizationError }}</p>
+                    <p class="error">{{ t $.OrganizationError }}</p>
                   {{ end }}
                   <div class="dialog-actions">
                     <button class="btn btn-primary" type="submit">{{ t `platform_admin_update_organization` }}</button>
@@ -792,7 +792,7 @@
                   {{ t `platform_admin_delete_organization_body` }}
                 </p>
                 {{ if and (eq $.OrganizationDialogAction "delete") (eq $.OrganizationDialogSlug .Slug) $.OrganizationError }}
-                  <p class="error">{{ $.OrganizationError }}</p>
+                  <p class="error">{{ t $.OrganizationError }}</p>
                 {{ end }}
                 <form method="post" action="/admin/organizations" class="input-form">
                   <input type="hidden" name="intent" value="delete_org" />

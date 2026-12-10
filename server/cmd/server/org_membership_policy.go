@@ -9,11 +9,11 @@ type PolicyDecision struct {
 }
 
 const (
-	reasonSelfDelete         = "You can't delete your own account from here. Use Leave."
-	reasonSoleOrgAdminDemote = "This is the only Org admin. Add another before removing this one."
-	reasonSoleOrgAdminLeave  = "You're the only Org admin. Add another before leaving."
-	reasonLastCatalogRole    = "Organizations must keep at least one role."
-	reasonRoleInUse          = "Role in use"
+	reasonSelfDelete         = adminPolicySelfDelete
+	reasonSoleOrgAdminDemote = adminPolicySoleOrgAdminDemote
+	reasonSoleOrgAdminLeave  = adminPolicySoleOrgAdminLeave
+	reasonLastCatalogRole    = adminPolicyLastCatalogRole
+	reasonRoleInUse          = adminPolicyRoleInUse
 )
 
 // CountOrgAdmins returns how many non-platform-admin users hold Org admin standing.

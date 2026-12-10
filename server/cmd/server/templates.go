@@ -96,6 +96,11 @@ func loadTestCatalogs(t testing.TB) Catalogs {
 	return cats
 }
 
+func testCatalogT(t testing.TB, key string) string {
+	t.Helper()
+	return loadTestCatalogs(t)[defaultLocale].T(key)
+}
+
 // parseTestLocaleTemplates returns the per-locale sets the way main wires them.
 func parseTestLocaleTemplates(t testing.TB) (map[string]*template.Template, Catalogs) {
 	t.Helper()
@@ -110,11 +115,6 @@ func parseTestLocaleTemplates(t testing.TB) (map[string]*template.Template, Cata
 func parseTestTemplates(t testing.TB) *template.Template {
 	t.Helper()
 	return parseTestTemplatesWith(t, loadTestCatalogs(t))
-}
-
-func testCatalogT(t testing.TB, key string) string {
-	t.Helper()
-	return loadTestCatalogs(t)[defaultLocale].T(key)
 }
 
 func testCatalogInHTML(t testing.TB, key string) string {

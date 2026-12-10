@@ -64,13 +64,13 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 	if len(view.Organizations) != 3 {
 		t.Fatalf("organizations = %#v", view.Organizations)
 	}
-	if view.Organizations[0].OrgAdminStatus != "At least one org admin accepted" {
+	if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
 		t.Fatalf("accepted status = %q", view.Organizations[0].OrgAdminStatus)
 	}
-	if view.Organizations[2].OrgAdminStatus != "All org admin invites pending" {
+	if view.Organizations[2].OrgAdminStatus != paStatusOrgAdminPending {
 		t.Fatalf("pending status = %q", view.Organizations[2].OrgAdminStatus)
 	}
-	if view.Organizations[1].OrgAdminStatus != "No org admin" {
+	if view.Organizations[1].OrgAdminStatus != paStatusOrgAdminMissing {
 		t.Fatalf("missing status = %q", view.Organizations[1].OrgAdminStatus)
 	}
 }
@@ -234,7 +234,7 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 	if len(view.Organizations) != 1 || view.Organizations[0].Slug != "renamed-org-slug" {
 		t.Fatalf("rows = %#v", view.Organizations)
 	}
-	if view.Organizations[0].OrgAdminStatus != "At least one org admin accepted" {
+	if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
 		t.Fatalf("status = %q", view.Organizations[0].OrgAdminStatus)
 	}
 	if view.Organizations[0].LogoAttachmentID != "logo-1" {

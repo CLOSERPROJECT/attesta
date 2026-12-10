@@ -30,19 +30,19 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 				Slug:                    "accepted",
 				OrgAdminEmails:          []string{"owner@example.com"},
 				PendingOrgAdminEmails:   []string{"pending@example.com"},
-				OrgAdminStatus:          "At least one org admin accepted",
+				OrgAdminStatus: paStatusOrgAdminAccepted,
 				OrgAdminStatusClassName: "accepted",
 			},
 			{
 				Name:                    "Pending Org",
 				Slug:                    "pending",
-				OrgAdminStatus:          "All org admin invites pending",
+				OrgAdminStatus: paStatusOrgAdminPending,
 				OrgAdminStatusClassName: "pending",
 			},
 			{
 				Name:                    "Missing Org",
 				Slug:                    "missing",
-				OrgAdminStatus:          "No org admin",
+				OrgAdminStatus: paStatusOrgAdminMissing,
 				OrgAdminStatusClassName: "missing",
 			},
 		},
@@ -59,7 +59,7 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 	if !strings.Contains(body, `name="invite_email"`) || (!strings.Contains(body, hint) && !strings.Contains(body, html.EscapeString(hint))) {
 		t.Fatalf("expected optional create invite field and helper text, got: %s", body)
 	}
-	if !strings.Contains(body, "At least one org admin accepted") || !strings.Contains(body, "All org admin invites pending") || !strings.Contains(body, "No org admin") {
+	if !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_accepted")) || !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_pending")) || !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_missing")) {
 		t.Fatalf("expected organization status labels, got: %s", body)
 	}
 	if !strings.Contains(body, testCatalogT(t, "platform_admin_current_org_admins")) || !strings.Contains(body, "owner@example.com") {
@@ -212,7 +212,7 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 					Icon:        "batch-traceability",
 					IconURL:     "/static/taxonomy/batch-traceability.svg",
 					CanDelete:   false,
-					DeleteReason: "Has subcategories",
+					DeleteReason: adminTaxonomyReasonHasSubcategories,
 					CanMoveDown: false,
 					SubCategories: []TaxonomySubCategoryNode{
 						{
@@ -283,7 +283,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 							Icon:        "weee",
 							IconURL:     "/static/taxonomy/weee.svg",
 							CanDelete:   false,
-							DeleteReason: "Referenced by a stream",
+							DeleteReason: adminTaxonomyReasonReferencedByStream,
 						},
 					},
 				},
@@ -303,7 +303,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	if strings.Contains(body, `<dialog id="delete-sub-empty-group-leaf" class="dialog">`) {
 		t.Fatalf("expected no delete dialog for blocked leaf, got:\n%s", body)
 	}
-	if !strings.Contains(body, `title="Referenced by a stream"`) {
+	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyReasonReferencedByStream)+`"`) {
 		t.Fatalf("expected disabled delete title for blocked leaf, got:\n%s", body)
 	}
 }
@@ -361,7 +361,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			Form: CategoriesEditorForm{
 				Open:  false,
-				Error: "cannot move further",
+				Error: adminTaxonomyErrorReorderBoundary,
 			},
 		},
 	}
@@ -373,7 +373,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 	body := out.String()
 
 	if !strings.Contains(body, `class="error platform-admin-taxonomy-panel-error"`) ||
-		!strings.Contains(body, "cannot move further") {
+		!strings.Contains(body, testCatalogT(t, adminTaxonomyErrorReorderBoundary)) {
 		t.Fatalf("expected panel-level error when form is closed, got:\n%s", body)
 	}
 	if strings.Contains(body, `id="categories-editor-form"`) {
@@ -387,7 +387,7 @@ func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	view := PlatformAdminView{
 		ActivePanel: "categories",
 		CategoriesEditor: CategoriesEditorView{
-			Confirmation: "Subcategory reordered",
+			Confirmation: adminTaxonomyConfirmSubcategoryReordered,
 		},
 	}
 
@@ -397,7 +397,7 @@ func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, "Subcategory reordered") {
+	if !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_reordered")) {
 		t.Fatalf("expected confirmation text, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="confirmation" data-toast`) &&

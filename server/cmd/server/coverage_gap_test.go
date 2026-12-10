@@ -13,19 +13,19 @@ import (
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
-	if got := affiliationJoinDecideFormError(ErrAffiliationAlreadyAffiliated); got != "requester already belongs to an organization" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationAlreadyAffiliated); got != oaErrorJoinAlreadyAffiliated {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationNotFound); got != "join request not found" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationNotFound); got != oaErrorJoinNotFound {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationNotPending); got != "join request is not pending" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationNotPending); got != oaErrorJoinNotPending {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationInvalidRoles); got != "requested roles are no longer valid" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationInvalidRoles); got != oaErrorJoinInvalidRoles {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(errors.New("x")); got != "failed to process join request" {
+	if got := affiliationJoinDecideErrorKey(errors.New("x")); got != oaErrorJoinDefault {
 		t.Fatalf("got=%q", got)
 	}
 }

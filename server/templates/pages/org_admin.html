@@ -283,7 +283,7 @@
                  accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" />
         </div>
         {{ if .OrganizationError }}
-          <p class="error">{{ .OrganizationError }}</p>
+          <p class="error">{{ t .OrganizationError }}</p>
         {{ end }}
         <div class="org-admin-form-actions">
           <button class="btn btn-primary" type="submit">{{ t `org_admin_save_organization` }}</button>
@@ -342,12 +342,12 @@
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
                           aria-label="{{ t `org_admin_delete_role_aria` }}"
-                          title="{{ .DeleteReason }}"
+                          title="{{ t .DeleteReason }}"
                           disabled>{{ template "icon-trash-muted" . }}</button>
                 {{ end }}
               </div>
               {{ if and $.RoleError (or (eq $.RoleDialogAction "edit") (eq $.RoleDialogAction "delete")) (eq $.RoleDialogSlug .Slug) }}
-                <p class="error">{{ $.RoleError }}</p>
+                <p class="error">{{ t $.RoleError }}</p>
               {{ end }}
               {{ if not .InUse }}
                 <dialog id="edit-role-{{ .Slug }}"
@@ -415,7 +415,7 @@
                         </div>
                       </div>
                       {{ if and (eq $.RoleDialogAction "edit") (eq $.RoleDialogSlug .Slug) $.RoleError }}
-                        <p class="error">{{ $.RoleError }}</p>
+                        <p class="error">{{ t $.RoleError }}</p>
                       {{ end }}
                       <div class="dialog-actions">
                         <button class="btn btn-primary" type="submit">{{ t `org_admin_save_role` }}</button>
@@ -447,7 +447,7 @@
                         organization. Confirm only if you want to continue.
                       </p>
                       {{ if and (eq $.RoleDialogAction "delete") (eq $.RoleDialogSlug .Slug) $.RoleError }}
-                        <p class="error">{{ $.RoleError }}</p>
+                        <p class="error">{{ t $.RoleError }}</p>
                       {{ end }}
                       <form method="post" action="/my/organization/roles" class="input-form">
                         <input type="hidden" name="intent" value="delete_role" />
@@ -529,7 +529,7 @@
             </div>
           </div>
           {{ if and .RoleError (eq .RoleDialogAction "create") }}
-            <p class="error">{{ .RoleError }}</p>
+            <p class="error">{{ t .RoleError }}</p>
           {{ end }}
           <div class="dialog-actions">
             <button class="btn btn-primary" type="submit">{{ t `org_admin_create_role` }}</button>
@@ -668,7 +668,7 @@
         </button>
       </div>
       {{ if .UsersError }}
-        <p class="error">{{ .UsersError }}</p>
+        <p class="error">{{ t .UsersError }}</p>
       {{ end }}
       {{ if .Users }}
         <ul class="list-rows">
@@ -706,7 +706,7 @@
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
                           aria-label="{{ t `org_admin_delete_user_aria` }}"
-                          title="{{ .DeleteReason }}"
+                          title="{{ t .DeleteReason }}"
                           disabled>{{ template "icon-trash-muted" . }}</button>
                 {{ end }}
               </div>
@@ -749,9 +749,9 @@
                       </label>
                       <p class="form-field-hint">
                         {{ if .OrgAdminStandingLocked }}
-                          This is the only Org admin. Add another before removing this one.
+                          {{ t `admin_policy_sole_org_admin_demote` }}
                         {{ else }}
-                          Can manage organization profile, roles, and members.
+                          {{ t `org_admin_org_admin_capabilities_hint` }}
                         {{ end }}
                       </p>
                     </div>
@@ -872,7 +872,7 @@
             <p class="form-field-hint">{{ t `org_admin_org_admin_hint` }}</p>
           </div>
           {{ if .InviteError }}
-            <p class="error">{{ .InviteError }}</p>
+            <p class="error">{{ t .InviteError }}</p>
           {{ end }}
           <div class="dialog-actions">
             <button class="btn btn-primary" type="submit">{{ t `org_admin_create_invite` }}</button>
