@@ -368,7 +368,8 @@ func TestPublicStreamCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_runs_other", "count", 1)) {
 		t.Fatalf("singular run count must not use plural label, got: %s", body)
 	}
-	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_active_other", "count", 1)) {
+	// English renders "1 active now" either way; only locales that inflect can tell.
+	if plural := testCatalogT(t, "public_marketing_metric_active_other", "count", 1); plural != testCatalogT(t, "public_marketing_metric_active_one") && strings.Contains(body, plural) {
 		t.Fatalf("singular active count must not use plural label, got: %s", body)
 	}
 }

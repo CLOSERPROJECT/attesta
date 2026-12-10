@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"text/template/parse"
@@ -100,32 +101,69 @@ func TestServerMsgAndTmplFor(t *testing.T) {
 	cats := loadTestCatalogs(t)
 	server := &Server{
 		catalogs:     cats,
-		tmplByLocale: map[string]*template.Template{"en": template.New("en")},
+		tmplByLocale: map[string]*template.Template{"it": template.New("it")},
 		tmpl:         template.New("default"),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
-	if server.tmplFor(req) == nil {
-		t.Fatal("expected en template")
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "it"})
+	if server.tmplFor(req) != server.tmplByLocale["it"] {
+		t.Fatal("expected it template")
 	}
-	reqEn := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqEn.AddCookie(&http.Cookie{Name: localeCookie, Value: "xx"})
-	if server.tmplFor(reqEn) != server.tmpl {
+	reqUnknown := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqUnknown.AddCookie(&http.Cookie{Name: localeCookie, Value: "xx"})
+	if server.tmplFor(reqUnknown) != server.tmpl {
 		t.Fatal("expected fallback template for unknown cookie locale")
 	}
-	if got := server.msg(req, "chrome_locale_en"); got != cats["en"].T("chrome_locale_en") {
+	if got := server.msg(req, "chrome_locale_en"); got != cats["it"].T("chrome_locale_en") {
 		t.Fatalf("msg = %q", got)
 	}
 }
 
 func TestLocaleFromRequest(t *testing.T) {
-	for cookie, want := range map[string]string{"": "it", "en": "en", "it": "it", "fr": "it"} {
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		if cookie != "" {
-			req.AddCookie(&http.Cookie{Name: localeCookie, Value: cookie})
-		}
-		if got := localeFromRequest(req); got != want {
-			t.Errorf("cookie %q: locale = %q, want %q", cookie, got, want)
+	for _, tc := range []struct {
+		name, cookie, acceptLanguage, want string
+	}{
+		{"nothing set", "", "", "en"},
+		{"cookie en", "en", "", "en"},
+		{"cookie it", "it", "", "it"},
+		{"unsupported cookie falls back", "fr", "", "en"},
+		{"cookie beats browser", "en", "it-IT,it;q=0.9", "en"},
+		{"browser region tag", "", "it-CH", "it"},
+		{"unsupported cookie then browser", "fr", "it", "it"},
+		{"first supported browser language", "", "fr-FR,fr;q=0.9,it;q=0.8,en;q=0.7", "it"},
+		{"q-values outrank order", "", "en;q=0.5,it;q=0.9", "it"},
+		{"q=0 is refused", "", "it;q=0,fr", "en"},
+		{"wildcard ignored", "", "*", "en"},
+		{"unsupported browser", "", "de-DE,fr", "en"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if tc.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: localeCookie, Value: tc.cookie})
+			}
+			if tc.acceptLanguage != "" {
+				req.Header.Set("Accept-Language", tc.acceptLanguage)
+			}
+			if got := localeFromRequest(req); got != tc.want {
+				t.Errorf("locale = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRenderVariesByLocaleHeaders(t *testing.T) {
+	byLocale, _ := parseTestLocaleTemplates(t)
+	server := &Server{tmplByLocale: byLocale}
+	server.tmpl = server.tmplByLocale[defaultLocale]
+	req := httptest.NewRequest(http.MethodGet, "/account", nil)
+	rec := httptest.NewRecorder()
+	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "", "")); err != nil {
+		t.Fatalf("render() error = %v", err)
+	}
+	vary := rec.Header().Values("Vary")
+	for _, want := range []string{"Cookie", "Accept-Language"} {
+		if !slices.Contains(vary, want) {
+			t.Errorf("Vary = %v, missing %q", vary, want)
 		}
 	}
 }
@@ -343,8 +381,8 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 	for _, tc := range []struct {
 		name, cookie, lang, heading, forgot string
 	}{
-		{"default is Italian", "", "it", "<h1>Accedi</h1>", "Password dimenticata?"},
-		{"English cookie", "en", "en", "<h1>Login</h1>", "Forgot password?"},
+		{"default is English", "", "en", "<h1>Login</h1>", "Forgot password?"},
+		{"Italian cookie", "it", "it", "<h1>Accedi</h1>", "Password dimenticata?"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/login", nil)

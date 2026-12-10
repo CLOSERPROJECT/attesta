@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -123,5 +124,30 @@ func TestLocaleCookieMatchesAppParaglideConfig(t *testing.T) {
 	}
 	if localeCookieMaxAge != wantMaxAge {
 		t.Errorf("localeCookieMaxAge = %d, /app Paraglide cookieMaxAge = %d", localeCookieMaxAge, wantMaxAge)
+	}
+}
+
+// The server resolves cookie, then Accept-Language, then the base locale.
+// /app must resolve in the same order or the two surfaces disagree for a
+// visitor without the cookie.
+func TestLocaleStrategyMatchesAppParaglideConfig(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "app", "vite.config.ts")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	m := regexp.MustCompile(`strategy:\s*\[([^\]]*)\]`).FindSubmatch(raw)
+	if m == nil {
+		t.Fatalf("%s sets no Paraglide strategy; the default ignores the browser language", path)
+	}
+	var got []string
+	for _, s := range regexp.MustCompile(`['"]([^'"]+)['"]`).FindAllSubmatch(m[1], -1) {
+		if name := string(s[1]); name != "globalVariable" {
+			got = append(got, name)
+		}
+	}
+	want := []string{"cookie", "preferredLanguage", "baseLocale"}
+	if !slices.Equal(got, want) {
+		t.Errorf("/app Paraglide strategy (without globalVariable) = %v, want %v", got, want)
 	}
 }

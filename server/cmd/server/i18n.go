@@ -7,11 +7,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
 	"strings"
 )
 
 const (
-	defaultLocale = "it"
+	defaultLocale = "en"
 	localeCookie  = "PARAGLIDE_LOCALE"
 	// Dir is relative to cwd, like templateGlobPatterns.
 	messagesDir = "messages"
@@ -131,7 +133,50 @@ func localeFromRequest(r *http.Request) string {
 			return locale
 		}
 	}
+	if locale, ok := localeFromAcceptLanguage(r.Header.Get("Accept-Language")); ok {
+		return locale
+	}
 	return defaultLocale
+}
+
+// Mirrors Paraglide's preferredLanguage strategy in /app so both surfaces pick
+// the same locale: the most preferred supported tag wins, trying the full tag
+// before its base language ("it-CH" matches "it").
+func localeFromAcceptLanguage(header string) (string, bool) {
+	type preference struct {
+		tag string
+		q   float64
+	}
+	var prefs []preference
+	for _, part := range strings.Split(header, ",") {
+		fields := strings.Split(strings.TrimSpace(part), ";")
+		tag := strings.ToLower(strings.TrimSpace(fields[0]))
+		if tag == "" || tag == "*" {
+			continue
+		}
+		q := 1.0
+		for _, param := range fields[1:] {
+			if v, ok := strings.CutPrefix(strings.TrimSpace(param), "q="); ok {
+				if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+					q = parsed
+				}
+			}
+		}
+		if q > 0 {
+			prefs = append(prefs, preference{tag, q})
+		}
+	}
+	sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].q > prefs[j].q })
+	for _, p := range prefs {
+		if locale, ok := supportedLocale(p.tag); ok {
+			return locale, true
+		}
+		base, _, _ := strings.Cut(p.tag, "-")
+		if locale, ok := supportedLocale(base); ok {
+			return locale, true
+		}
+	}
+	return "", false
 }
 
 // bindLocale registers the locale-bound funcs on tmpl. render must close over
@@ -178,6 +223,11 @@ func (s *Server) tmplFor(r *http.Request) *template.Template {
 }
 
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
+	// The page's language comes from these request headers, so a shared cache
+	// must not serve one visitor's language to another. Handlers that already
+	// wrote an error status skip this; error pages are not cached by default.
+	w.Header().Add("Vary", "Cookie")
+	w.Header().Add("Vary", "Accept-Language")
 	return s.tmplFor(r).ExecuteTemplate(w, name, data)
 }
 

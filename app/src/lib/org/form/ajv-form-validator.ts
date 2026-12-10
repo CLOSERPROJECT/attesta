@@ -18,7 +18,7 @@ import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
  * kernel seal Ajv lockstep stays out of this Attesta cut.
  *
  * `messages: false` + ajv-i18n so field/submit errors follow Paraglide locale
- * (Italian default; English when engineering cookie is `en`).
+ * (English default; Italian when the locale cookie is `it`).
  *
  * No SPA cell-map strip — Draft validates as-is; Go prep owns Commit omit.
  */
