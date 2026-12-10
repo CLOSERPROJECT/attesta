@@ -114,21 +114,13 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 	if err != nil {
 		focus = org.TimelineBoot()
 	}
-	timeline := org.ProjectStreamTimeline(orgCfg, domain, op, focus)
-	steps := clearOrgTimelineSPAHrefs(buildOrgTimelineSteps(orgCfg, domain, timeline, streamKey, instanceID))
+	view := org.BuildOrgTimelineViewWith(orgCfg, domain, op, streamKey, focus, org.ReadOnlyTimelineHrefPolicy(streamKey, focus))
+	steps := timelineStepsFromDTO(view.Steps)
 
-	label := instanceID
-	status := processStatusActive
-	for _, sum := range org.ListStreamInstances(orgCfg, domain, op) {
-		if sum.ID == instanceID {
-			if name := strings.TrimSpace(sum.Label); name != "" {
-				label = name
-			}
-			if st := strings.TrimSpace(sum.Status); st != "" {
-				status = st
-			}
-			break
-		}
+	label := view.Label
+	status := view.Status
+	if strings.TrimSpace(status) == "" {
+		status = processStatusActive
 	}
 
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")

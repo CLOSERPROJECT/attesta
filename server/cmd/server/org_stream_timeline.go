@@ -52,23 +52,6 @@ func buildOrgTimelineSteps(cfg org.OrgConfig, domain org.Domain, timeline org.St
 	return timelineStepsFromDTO(org.BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil))
 }
 
-// clearOrgTimelineSPAHrefs drops /app Task links so Platform Admin stay on admin surfaces.
-func clearOrgTimelineSPAHrefs(steps []TimelineStep) []TimelineStep {
-	for i := range steps {
-		for j := range steps[i].Substeps {
-			steps[i].Substeps[j].Href = ""
-			steps[i].Substeps[j].OrgActionable = false
-		}
-		for r := range steps[i].Rows {
-			for j := range steps[i].Rows[r].Substeps {
-				steps[i].Rows[r].Substeps[j].Href = ""
-				steps[i].Rows[r].Substeps[j].OrgActionable = false
-			}
-		}
-	}
-	return steps
-}
-
 func orgTimelineSubmissions(domain org.Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionView {
 	return timelineSubmissionsFromDTO(org.OrgTimelineSubmissions(domain, jobID, jobInstanceID, taskID))
 }
