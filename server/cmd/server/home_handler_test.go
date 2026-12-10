@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"html"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -884,7 +885,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		"All categories",
 		"All sub-categories",
 		"Uncategorized",
-		`aria-label="Streams"`,
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Accessible Stream",
 		`href="/my/streams/` + accessibleKey + `/"`,
@@ -1018,7 +1019,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		for _, want := range []string{
 			`class="panel-head-actions my-home-catalog-heading"`,
 			`href="/my/organization/formata-builder?new=true"`,
-			"Create a stream",
+			loadTestCatalogs(t)[defaultLocale].T("my_home_create_stream"),
 			`class="my-home-discovery stream-taxonomy-catalog"`,
 		} {
 			if !strings.Contains(adminBody, want) {
@@ -1047,17 +1048,18 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", paRec.Code, http.StatusOK)
 		}
 		paBody := paRec.Body.String()
+		chrome := loadTestCatalogs(t)[defaultLocale]
 		for _, want := range []string{
-			`aria-label="Quick actions"`,
+			`aria-label="` + html.EscapeString(chrome.T("my_home_quick_actions_aria")) + `"`,
 			`class="my-home-quick-actions-list"`,
 			`href="/admin/streams"`,
-			"Manage streams",
+			chrome.T("my_home_manage_streams"),
 			`href="/admin/organizations"`,
-			"Manage orgs",
+			chrome.T("my_home_manage_orgs"),
 			`href="/admin/categories"`,
-			"Manage categories",
+			chrome.T("my_home_manage_categories"),
 			`href="/my/organization/formata-builder?new=true"`,
-			"Create stream",
+			chrome.T("my_home_create_stream"),
 			`btn-lg btn-secondary`,
 			`btn-lg btn-primary`,
 		} {
@@ -1069,7 +1071,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			`id="my-home-category-sidebar"`,
 			`class="my-home-catalog"`,
 			`class="my-home-discovery"`,
-			"Choose a stream",
+			chrome.T("my_home_choose_stream_heading"),
 			"Accessible Stream",
 			"public-stream-card-start",
 		} {
@@ -1108,9 +1110,10 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", emptyRec.Code, http.StatusOK)
 		}
 		emptyBody := emptyRec.Body.String()
+		emptyChrome := loadTestCatalogs(t)[defaultLocale]
 		for _, want := range []string{
-			`class="empty-state-title">No streams available<`,
-			"Streams for your organization and roles will appear here.",
+			`class="empty-state-title">` + html.EscapeString(emptyChrome.T("my_home_empty_title")) + `<`,
+			emptyChrome.T("my_home_empty_affiliated_hint"),
 		} {
 			if !strings.Contains(emptyBody, want) {
 				t.Fatalf("expected %q in empty discovery home, got: %s", want, emptyBody)
@@ -1512,7 +1515,7 @@ func TestHandleHomePickerRendersWorkflowCardsAndScopedLinks(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `class="stack u-max-w-7xl u-mx-auto my-home"`) ||
 		!strings.Contains(body, `my-home-catalog-heading`) ||
-		!strings.Contains(body, "Choose a stream") {
+		!strings.Contains(body, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading")) {
 		t.Fatalf("expected home picker wrapper structure, got %q", body)
 	}
 	if !strings.Contains(body, `class="my-home-discovery stream-taxonomy-catalog"`) ||
@@ -1663,7 +1666,7 @@ func TestHandleHomePickerCreateStreamCardVisibility(t *testing.T) {
 		for _, want := range []string{
 			`class="panel-head-actions my-home-catalog-heading"`,
 			`href="/my/organization/formata-builder?new=true"`,
-			"Create a stream",
+			loadTestCatalogs(t)[defaultLocale].T("my_home_create_stream"),
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected %q in org admin home header, got %q", want, body)
@@ -2175,21 +2178,24 @@ func TestNormalizeHomeStatusFilter(t *testing.T) {
 	}
 }
 
-func TestHomeProcessStatusCopy(t *testing.T) {
-	navAria, navTitle, heading, empty, pagination := homeProcessStatusCopy("available")
-	if navAria != "Available streams" || navTitle != "Streams waiting for your input" {
-		t.Fatalf("unexpected available nav copy: %q / %q", navAria, navTitle)
+func TestHomeProcessStatusMessageKeys(t *testing.T) {
+	navAria, navTitle, heading, empty, pagination, param := homeProcessStatusMessageKeys("available")
+	if param != "" {
+		t.Fatalf("expected no status param for available, got %q", param)
 	}
-	if heading != "Available stream instances" || empty != "No available instances" {
-		t.Fatalf("unexpected available section copy: %q / %q", heading, empty)
+	if navAria != "home_process_nav_aria_available" || navTitle != "home_process_nav_title_available" {
+		t.Fatalf("unexpected available nav keys: %q / %q", navAria, navTitle)
 	}
-	if pagination != "Available stream instances pagination" {
-		t.Fatalf("unexpected available pagination label: %q", pagination)
+	if heading != "home_process_heading_available" || empty != "home_process_empty_available" {
+		t.Fatalf("unexpected available section keys: %q / %q", heading, empty)
+	}
+	if pagination != "home_process_pagination_aria_available" {
+		t.Fatalf("unexpected available pagination key: %q", pagination)
 	}
 
-	_, _, heading, empty, _ = homeProcessStatusCopy("all")
-	if heading != "All stream instances" || empty != "No instances" {
-		t.Fatalf("unexpected all section copy: %q / %q", heading, empty)
+	_, _, heading, empty, _, _ = homeProcessStatusMessageKeys("all")
+	if heading != "home_process_heading_all" || empty != "home_process_empty_all" {
+		t.Fatalf("unexpected all section keys: %q / %q", heading, empty)
 	}
 }
 
@@ -2249,11 +2255,11 @@ func TestBuildHomeProcessGroupsUsesGlobalSortAndFilterFields(t *testing.T) {
 	if !strings.Contains(done.Pagination.NextURL, "sort=progress_desc") {
 		t.Fatalf("expected sort=progress_desc in pagination url, got %q", done.Pagination.NextURL)
 	}
-	if done.Heading != "Done stream instances" || done.EmptyMessage != "No completed instances" {
-		t.Fatalf("expected done status copy on group, got heading=%q empty=%q", done.Heading, done.EmptyMessage)
+	if done.HeadingKey != "home_process_heading_done" || done.EmptyMessageKey != "home_process_empty_done" {
+		t.Fatalf("expected done status keys on group, got heading=%q empty=%q", done.HeadingKey, done.EmptyMessageKey)
 	}
-	if done.NavAriaLabel != "Completed streams" || done.Pagination.AriaLabel != "Done stream instances pagination" {
-		t.Fatalf("expected done nav/pagination copy, got aria=%q pagination=%q", done.NavAriaLabel, done.Pagination.AriaLabel)
+	if done.NavAriaLabelKey != "home_process_nav_aria_done" || done.Pagination.AriaLabelKey != "home_process_pagination_aria_done" {
+		t.Fatalf("expected done nav/pagination keys, got aria=%q pagination=%q", done.NavAriaLabelKey, done.Pagination.AriaLabelKey)
 	}
 }
 
@@ -2648,7 +2654,7 @@ func TestBuildHomeFilterOptionsIncludesAllStatuses(t *testing.T) {
 		if len(option.Processes) != 0 {
 			t.Fatalf("expected empty processes on filter option %q, got %d", option.Status, len(option.Processes))
 		}
-		if option.PanelID == "" || option.NavAriaLabel == "" || option.NavTitle == "" {
+		if option.PanelID == "" || (option.NavAriaLabelKey == "" && option.NavAriaLabel == "") || (option.NavTitleKey == "" && option.NavTitle == "") {
 			t.Fatalf("expected nav metadata on filter option %q, got %#v", option.Status, option)
 		}
 	}

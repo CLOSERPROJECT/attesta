@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -177,7 +178,7 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="my-home-discovery"`,
-		`aria-label="Streams"`,
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Startable Stream",
 		"Watch Stream",
@@ -219,12 +220,13 @@ func TestHomePickerBodyTemplateRendersEmptyState(t *testing.T) {
 	}
 	body := out.String()
 
+	chrome := loadTestCatalogs(t)[defaultLocale]
 	for _, want := range []string{
 		`my-home"`,
-		"Choose a stream",
+		chrome.T("my_home_choose_stream_heading"),
 		`class="empty-state"`,
-		`class="empty-state-title">No streams available<`,
-		"Streams for your organization and roles will appear here.",
+		`class="empty-state-title">` + html.EscapeString(chrome.T("my_home_empty_title")) + `<`,
+		chrome.T("my_home_empty_affiliated_hint"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in empty home picker, got: %s", want, body)
@@ -257,10 +259,11 @@ func TestHomePickerBodyTemplateRendersUnaffiliatedEmptyState(t *testing.T) {
 	}
 	body := out.String()
 
+	chrome := loadTestCatalogs(t)[defaultLocale]
 	for _, want := range []string{
 		`class="empty-state"`,
-		"No streams available",
-		"You are not part of an organization yet",
+		chrome.T("my_home_empty_title"),
+		html.EscapeString(chrome.T("my_home_empty_unaffiliated_hint")),
 		`href="/my/onboarding/join"`,
 		`href="/my/onboarding/request-organization"`,
 	} {
@@ -268,7 +271,7 @@ func TestHomePickerBodyTemplateRendersUnaffiliatedEmptyState(t *testing.T) {
 			t.Fatalf("expected %q in unaffiliated empty home picker, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "Streams for your organization and roles will appear here.") {
+	if strings.Contains(body, chrome.T("my_home_empty_affiliated_hint")) {
 		t.Fatalf("unaffiliated empty state must not imply org membership, got: %s", body)
 	}
 }
@@ -290,7 +293,7 @@ func TestHomePickerBodyTemplateRendersCreateStreamAction(t *testing.T) {
 		`class="panel-head-actions my-home-catalog-heading"`,
 		`class="panel-actions"`,
 		`href="/my/organization/formata-builder?new=true"`,
-		"Create a stream",
+		loadTestCatalogs(t)[defaultLocale].T("my_home_create_stream"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in home picker with create CTA, got: %s", want, body)

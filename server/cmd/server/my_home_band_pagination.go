@@ -11,9 +11,9 @@ const myHomeBandPageSize = 5
 // myHomeBandMeta describes path, aria, and template for one /my home band.
 // Section DOM id is derived from Path (e.g. /my/home/your-turn → my-home-your-turn).
 type myHomeBandMeta struct {
-	Path      string
-	AriaLabel string
-	Template  string
+	Path         string
+	AriaLabelKey string
+	Template     string
 }
 
 func (m myHomeBandMeta) ID() string {
@@ -26,24 +26,24 @@ func myHomeBandSectionID(path string) string {
 
 var (
 	myHomeYourTurnBand = myHomeBandMeta{
-		Path:      "/my/home/your-turn",
-		AriaLabel: "Your turn pagination",
-		Template:  "my_home_your_turn",
+		Path:         "/my/home/your-turn",
+		AriaLabelKey: "my_home_pagination_your_turn",
+		Template:     "my_home_your_turn",
 	}
 	myHomeUpcomingBand = myHomeBandMeta{
-		Path:      "/my/home/upcoming",
-		AriaLabel: "Upcoming pagination",
-		Template:  "my_home_upcoming",
+		Path:         "/my/home/upcoming",
+		AriaLabelKey: "my_home_pagination_upcoming",
+		Template:     "my_home_upcoming",
 	}
 	myHomeJoinRequestsBand = myHomeBandMeta{
-		Path:      "/my/home/join-requests",
-		AriaLabel: "Join requests pagination",
-		Template:  "my_home_join_requests",
+		Path:         "/my/home/join-requests",
+		AriaLabelKey: "my_home_pagination_join_requests",
+		Template:     "my_home_join_requests",
 	}
 	myHomeOrgCreationBand = myHomeBandMeta{
-		Path:      "/my/home/org-creation",
-		AriaLabel: "Organization requests pagination",
-		Template:  "my_home_org_creation",
+		Path:         "/my/home/org-creation",
+		AriaLabelKey: "my_home_pagination_org_creation",
+		Template:     "my_home_org_creation",
 	}
 )
 
@@ -113,7 +113,7 @@ func paginateMyHomeBand[T any](items []T, page int) (paged []T, currentPage, tot
 	return items[start:end], currentPage, totalPages
 }
 
-func buildMyHomeBandPagination(basePath, sectionID, ariaLabel string, currentPage, totalPages int) PaginationView {
+func buildMyHomeBandPagination(basePath, sectionID, ariaLabelKey string, currentPage, totalPages int) PaginationView {
 	if totalPages < 1 {
 		totalPages = 1
 	}
@@ -129,7 +129,7 @@ func buildMyHomeBandPagination(basePath, sectionID, ariaLabel string, currentPag
 	nextPage := min(currentPage+1, totalPages)
 	target := "#" + sectionID
 	return PaginationView{
-		AriaLabel:       ariaLabel,
+		AriaLabelKey:    ariaLabelKey,
 		Inline:          true,
 		Links:           links,
 		HasPreviousPage: currentPage > 1,
@@ -145,7 +145,7 @@ func buildMyHomeBandPagination(basePath, sectionID, ariaLabel string, currentPag
 func buildMyHomeBandPage(meta myHomeBandMeta, currentPage, totalPages int) MyHomeBandPageView {
 	return MyHomeBandPageView{
 		TotalPages: totalPages,
-		Pagination: buildMyHomeBandPagination(meta.Path, meta.ID(), meta.AriaLabel, currentPage, totalPages),
+		Pagination: buildMyHomeBandPagination(meta.Path, meta.ID(), meta.AriaLabelKey, currentPage, totalPages),
 	}
 }
 

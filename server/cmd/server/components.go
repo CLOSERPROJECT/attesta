@@ -80,9 +80,10 @@ type StreamTaxonomyFilterView struct {
 
 // StreamTaxonomyResultsView is the independently swappable card-grid region.
 type StreamTaxonomyResultsView struct {
-	ID        string
-	Streams   []ManagedPublicStreamCardView
-	EmptyHint string
+	ID           string
+	Streams      []ManagedPublicStreamCardView
+	EmptyHint    string
+	EmptyHintKey string
 }
 
 // StreamTaxonomyCatalogView contains the filter and its results region.
@@ -485,6 +486,7 @@ type PaginationLink struct {
 type PaginationView struct {
 	AriaLabel       string
 	AriaLabelKey    string
+	AriaLabelParam  string
 	Inline          bool
 	Links           []PaginationLink
 	HasPreviousPage bool

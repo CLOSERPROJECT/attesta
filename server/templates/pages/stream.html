@@ -96,7 +96,7 @@
                 {{- end -}}{{- if ne $.Sort "time_desc" -}}
                   sort={{ $.Sort }}
                 {{- end -}}
-              {{- end -}}" hx-target="#stream-dashboard-results" hx-select="#stream-dashboard-results" hx-swap="outerHTML" hx-push-url="true" aria-controls="{{ .PanelID }}" aria-current="{{ if eq .Status $.StatusFilter }}page{{ else }}false{{ end }}" aria-label="{{ .NavAriaLabel }}" title="{{ .NavTitle }}">
+              {{- end -}}" hx-target="#stream-dashboard-results" hx-select="#stream-dashboard-results" hx-swap="outerHTML" hx-push-url="true" aria-controls="{{ .PanelID }}" aria-current="{{ if eq .Status $.StatusFilter }}page{{ else }}false{{ end }}" aria-label="{{ if .NavAriaLabelKey }}{{ t .NavAriaLabelKey }}{{ else }}{{ .NavAriaLabel }}{{ end }}" title="{{ if .NavTitleKey }}{{ t .NavTitleKey }}{{ else }}{{ .NavTitle }}{{ end }}">
             {{ template "status_tag" .Status }}
             </a>
           {{ end }}
@@ -162,7 +162,7 @@
       {{ range .ProcessGroups }}
         <section class="stream-status-section" id="{{ .PanelID }}">
           <div class="stream-status-section-head">
-            <h3>{{ .Heading }}</h3>
+            <h3>{{ if .HeadingKey }}{{ t .HeadingKey }}{{ else }}{{ .Heading }}{{ end }}</h3>
           </div>
           {{ if .Processes }}
             <ul class="stream-instance-card-list">
@@ -172,7 +172,7 @@
             </ul>
           {{ else }}
             <div class="empty-state">
-              <p class="empty-state-title">{{ .EmptyMessage }}</p>
+              <p class="empty-state-title">{{ if .EmptyMessageKey }}{{ if .MessageStatusParam }}{{ t .EmptyMessageKey `status` .MessageStatusParam }}{{ else }}{{ t .EmptyMessageKey }}{{ end }}{{ else }}{{ .EmptyMessage }}{{ end }}</p>
             </div>
           {{ end }}
           {{ if gt .TotalPages 1 }}

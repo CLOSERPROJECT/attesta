@@ -101,8 +101,10 @@
     {{ else }}
       <div class="empty-state">
         {{ template "icon-layers-2" . }}
-        <p class="empty-state-title">No streams available</p>
-        {{ if .EmptyHint }}
+        <p class="empty-state-title">{{ t `my_home_empty_title` }}</p>
+        {{ if .EmptyHintKey }}
+          <p class="empty-state-hint">{{ t .EmptyHintKey }}</p>
+        {{ else if .EmptyHint }}
           <p class="empty-state-hint">{{ .EmptyHint }}</p>
         {{ end }}
       </div>

@@ -210,14 +210,15 @@ func TestHomeTemplateRendersEmptyStatusSections(t *testing.T) {
 	body := out.String()
 	compactBody := strings.Join(strings.Fields(body), " ")
 
-	if !strings.Contains(compactBody, `No instances`) {
+	chrome := loadTestCatalogs(t)[defaultLocale]
+	if !strings.Contains(compactBody, chrome.T("home_process_empty_all")) {
 		t.Fatalf("expected empty all-status marker, got: %s", body)
 	}
 	for _, marker := range []string{
-		`No available instances`,
-		`No active instances`,
-		`No completed instances`,
-		`No terminated instances`,
+		chrome.T("home_process_empty_available"),
+		chrome.T("home_process_empty_active"),
+		chrome.T("home_process_empty_done"),
+		chrome.T("home_process_empty_terminated"),
 	} {
 		if strings.Contains(compactBody, marker) {
 			t.Fatalf("did not expect inactive empty marker %q, got: %s", marker, body)
@@ -239,20 +240,20 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 		FilterOptions: testHomeFilterOptions(),
 		ProcessGroups: []ProcessStatusGroup{
 			{
-				Status:       "active",
-				Label:        "Active",
-				NavAriaLabel: "Active streams",
-				NavTitle:     "Streams waiting for someone else input",
-				Heading:      "Active stream instances",
-				EmptyMessage: "No active instances",
-				PanelID:      "stream-section-active",
+				Status:          "active",
+				Label:           "Active",
+				NavAriaLabelKey: "home_process_nav_aria_active",
+				NavTitleKey:     "home_process_nav_title_active",
+				HeadingKey:      "home_process_heading_active",
+				EmptyMessageKey: "home_process_empty_active",
+				PanelID:         "stream-section-active",
 				TotalCount:   11,
 				Sort:         "status",
 				SortFields:   []QueryInput{{Name: "filter", Value: "active"}},
 				CurrentPage:  2,
 				TotalPages:   3,
 				Pagination: PaginationView{
-					AriaLabel:       "Active stream instances pagination",
+					AriaLabelKey:    "home_process_pagination_aria_active",
 					Inline:          true,
 					Links:           []PaginationLink{{Page: 1, URL: "/my/streams/workflow/?filter=active&sort=status"}, {Page: 2, URL: "/my/streams/workflow/?filter=active&page=2&sort=status", IsCurrent: true}, {Page: 3, URL: "/my/streams/workflow/?filter=active&page=3&sort=status"}},
 					HasPreviousPage: true,
@@ -275,7 +276,8 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 	body := out.String()
 	compactBody := strings.Join(strings.Fields(body), " ")
 
-	if !strings.Contains(compactBody, `Active stream instances pagination`) {
+	activePagination := loadTestCatalogs(t)[defaultLocale].T("home_process_pagination_aria_active")
+	if !strings.Contains(compactBody, activePagination) {
 		t.Fatalf("expected active stream instances pagination nav, got: %s", body)
 	}
 	if !strings.Contains(compactBody, `/my/streams/workflow/?filter=active&amp;page=3&amp;sort=status`) {
@@ -307,7 +309,7 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 		t.Fatalf("expected status sort control below stream-status-filter-nav inside sticky panel, got:\n%s", stickyBlock)
 	}
 	sectionStart := strings.Index(compactBody, `id="stream-section-active"`)
-	sectionEnd := strings.Index(compactBody, `Active stream instances pagination`)
+	sectionEnd := strings.Index(compactBody, activePagination)
 	if sectionStart == -1 || sectionEnd == -1 || sectionStart >= sectionEnd {
 		t.Fatal("expected active status section")
 	}

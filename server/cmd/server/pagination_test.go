@@ -273,8 +273,8 @@ func TestBuildHomeProcessGroupCarriesPaginationView(t *testing.T) {
 	}
 	group := buildHomeProcessGroupForStatus("/my/streams/wf", items, homeProcessesByStatus(items), "active", "status", 1)
 	p := group.Pagination
-	if p.AriaLabel != "Active stream instances pagination" {
-		t.Fatalf("Pagination.AriaLabel = %q", p.AriaLabel)
+	if p.AriaLabelKey != "home_process_pagination_aria_active" {
+		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
 	}
 	if !p.Inline {
 		t.Fatal("expected stream dashboard pagination Inline=true")
