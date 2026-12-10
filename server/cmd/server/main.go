@@ -2235,7 +2235,7 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		Sidebar:       buildPublicHomeCategories(categories, cat, sub),
 		StreamResults: buildPublicHomeStreamResultsView(categories, cat, sub, streams, publicHomeCreateStreamHref(signedIn)),
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "public_home.html", view); err != nil {
+	if err := s.render(w, r, "public_home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -2357,7 +2357,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	if msg := emailVerifiedSuccessMessage(requestNotice(r)); msg != "" {
 		view.Confirmation = msg
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "home.html", view); err != nil {
+	if err := s.render(w, r, "home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -2763,7 +2763,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			Confirmation: s.loginNotice(r),
 			ShowSignup:   anyoneCanCreateAccount(),
 		}
-		if err := s.tmplFor(r).ExecuteTemplate(w, "login.html", view); err != nil {
+		if err := s.render(w, r, "login.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -2785,7 +2785,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				ShowSignup: anyoneCanCreateAccount(),
 			}
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmplFor(r).ExecuteTemplate(w, "login.html", view)
+			_ = s.render(w, r, "login.html", view)
 			return
 		}
 
@@ -2799,7 +2799,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 					ShowSignup: anyoneCanCreateAccount(),
 				}
 				w.WriteHeader(http.StatusUnauthorized)
-				_ = s.tmplFor(r).ExecuteTemplate(w, "login.html", view)
+				_ = s.render(w, r, "login.html", view)
 				return
 			}
 			session, _, ok := s.platformAdminSession()
@@ -2829,7 +2829,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				ShowSignup: anyoneCanCreateAccount(),
 			}
 			w.WriteHeader(http.StatusUnauthorized)
-			_ = s.tmplFor(r).ExecuteTemplate(w, "login.html", view)
+			_ = s.render(w, r, "login.html", view)
 			return
 		}
 		if err != nil {
@@ -2868,7 +2868,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view := SignupView{PageBase: s.pageBase(r, "signup_body", "", "")}
-		if err := s.tmpl.ExecuteTemplate(w, "signup.html", view); err != nil {
+		if err := s.render(w, r, "signup.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -2887,7 +2887,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if name == "" {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
+			_ = s.render(w, r, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2897,7 +2897,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(name) > 128 {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
+			_ = s.render(w, r, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2907,7 +2907,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
+			_ = s.render(w, r, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2917,7 +2917,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
+			_ = s.render(w, r, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -2928,7 +2928,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify signup turnstile response")
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
+			_ = s.render(w, r, "signup.html", SignupView{
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
@@ -3075,7 +3075,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 			Org:      strings.TrimSpace(user.OrgSlug),
 			Roles:    append([]string(nil), user.RoleSlugs...),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "invite.html", view); err != nil {
+		if err := s.render(w, r, "invite.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -3088,7 +3088,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "invite.html", InviteView{
+			_ = s.render(w, r, "invite.html", InviteView{
 				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
@@ -3100,7 +3100,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "invite.html", InviteView{
+			_ = s.render(w, r, "invite.html", InviteView{
 				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
@@ -3172,7 +3172,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
 			Confirmation: resetRequestNoticeMessage(requestNotice(r)),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "reset_request.html", view); err != nil {
+		if err := s.render(w, r, "reset_request.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -3191,7 +3191,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 				}
 				logRequestError(r, err, "failed to create password recovery for %s", email)
 				w.WriteHeader(http.StatusBadGateway)
-				_ = s.tmpl.ExecuteTemplate(w, "reset_request.html", ResetRequestView{
+				_ = s.render(w, r, "reset_request.html", ResetRequestView{
 					PageBase: s.pageBase(r, "reset_request_body", "", ""),
 					Email:    email,
 					Error:    "Unable to send reset email right now. Please try again.",
@@ -3232,7 +3232,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 			Title:       "Set New Password",
 			SubmitLabel: "Update password",
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "reset_set.html", view); err != nil {
+		if err := s.render(w, r, "reset_set.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -3245,7 +3245,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "reset_set.html", ResetSetView{
+			_ = s.render(w, r, "reset_set.html", ResetSetView{
 				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				Error:       "passwords do not match",
@@ -3256,7 +3256,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "reset_set.html", ResetSetView{
+			_ = s.render(w, r, "reset_set.html", ResetSetView{
 				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				Error:       err.Error(),
@@ -3970,19 +3970,19 @@ func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []Platf
 func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
 	view := s.platformAdminView(r, user, confirmation, errs)
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", view.Console); err != nil {
+		if err := s.render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin.html", view); err != nil {
+	if err := s.render(w, r, "platform_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
-	view := s.platformAdminView(nil, user, confirmation, errs)
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin_results", view); err != nil {
+func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
+	view := s.platformAdminView(r, user, confirmation, errs)
+	if err := s.render(w, r, "platform_admin_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -4010,7 +4010,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 		searchQuery, page := platformAdminListStateFromRequest(r)
 		confirmation := homePickerMessage(r, "confirmation")
 		if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
-			s.renderPlatformAdminResults(w, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+			s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 			return
 		}
 		s.renderPlatformAdmin(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
@@ -4670,12 +4670,12 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		view.OrganizationLogoURL = ""
 	}
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", orgAdminConsole(view)); err != nil {
+		if err := s.render(w, r, "admin_console", orgAdminConsole(view)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "org_admin.html", view); err != nil {
+	if err := s.render(w, r, "org_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -5710,14 +5710,14 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return view
 }
 
-func (s *Server) renderStreamDashboard(w http.ResponseWriter, view HomeView) {
-	if err := s.tmpl.ExecuteTemplate(w, "stream.html", view); err != nil {
+func (s *Server) renderStreamDashboard(w http.ResponseWriter, r *http.Request, view HomeView) {
+	if err := s.render(w, r, "stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, view HomeView) {
-	if err := s.tmpl.ExecuteTemplate(w, "stream_dashboard_results", view); err != nil {
+func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, r *http.Request, view HomeView) {
+	if err := s.render(w, r, "stream_dashboard_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -5754,10 +5754,10 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 		view = s.buildWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
 	}
 	if isHTMXRequest(r) {
-		s.renderStreamDashboardResults(w, view)
+		s.renderStreamDashboardResults(w, r, view)
 		return
 	}
-	s.renderStreamDashboard(w, view)
+	s.renderStreamDashboard(w, r, view)
 }
 
 func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
@@ -5984,7 +5984,7 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 		selectedSubstepID,
 		"",
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process.html", view); err != nil {
+	if err := s.render(w, r, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6227,7 +6227,7 @@ func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
 		Export:       export,
 		Termination:  s.buildStreamTerminationDetailsView(r.Context(), cfg.Workflow, Actor{}, process.Termination),
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "dpp.html", view); err != nil {
+	if err := s.render(w, r, "dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6338,7 +6338,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 		strings.TrimSpace(r.URL.Query().Get("substep")),
 		"",
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process_content.html", view); err != nil {
+	if err := s.render(w, r, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6367,7 +6367,7 @@ func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Re
 		view.DPPURL = digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 		view.DPPGS1 = gs1ElementString(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "process_downloads", view); err != nil {
+	if err := s.render(w, r, "process_downloads", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6627,7 +6627,7 @@ func (s *Server) handleGetSubstepOverride(w http.ResponseWriter, r *http.Request
 		SaveURL:        streamInstancePath(workflowKey, process.ID.Hex()) + "/substep/" + canonical.SubstepID + "/override",
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tmpl.ExecuteTemplate(w, "substep_override_editor.html", view); err != nil {
+	if err := s.render(w, r, "substep_override_editor.html", view); err != nil {
 		logRequestError(r, err, "failed to render substep override editor for process %s substep %s", processID, substepID)
 	}
 }
@@ -8582,7 +8582,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 		selectedSubstepID,
 		message,
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process.html", view); err != nil {
+	if err := s.render(w, r, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -8616,7 +8616,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, pr
 		selectedSubstepID,
 		message,
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process_content.html", view); err != nil {
+	if err := s.render(w, r, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

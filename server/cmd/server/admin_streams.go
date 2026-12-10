@@ -53,12 +53,12 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 	view.Console = platformAdminConsole(view)
 
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", view.Console); err != nil {
+		if err := s.render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin.html", view); err != nil {
+	if err := s.render(w, r, "platform_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

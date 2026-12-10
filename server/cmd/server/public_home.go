@@ -182,7 +182,7 @@ func (s *Server) handlePublicStreamsPartial(w http.ResponseWriter, r *http.Reque
 	}
 	view := buildPublicHomeStreamResultsView(categories, cat, sub, streams, publicHomeCreateStreamHref(signedIn))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tmpl.ExecuteTemplate(w, "public_home_stream_results", view); err != nil {
+	if err := s.render(w, r, "public_home_stream_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

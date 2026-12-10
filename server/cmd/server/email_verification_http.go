@@ -157,7 +157,7 @@ func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 		ResendAvailableAt:      resend.AvailableAt,
 		ResendRemainingSeconds: resend.RemainingSeconds,
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "verify_email.html", view); err != nil {
+	if err := s.render(w, r, "verify_email.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

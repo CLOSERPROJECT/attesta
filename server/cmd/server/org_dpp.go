@@ -83,7 +83,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		SubjectID:    rec.SubjectID,
 		SnapshotJSON: snapshotJSON,
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "org_dpp.html", view); err != nil {
+	if err := s.render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

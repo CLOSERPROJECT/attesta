@@ -65,12 +65,12 @@ func (s *Server) buildAndWriteStreamTaxonomyCatalog(
 func (s *Server) writeStreamTaxonomyHTMXPartial(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog StreamTaxonomyCatalogView) bool {
 	switch streamTaxonomyTarget(r, catalog.ID, catalog.Results.ID) {
 	case catalog.ID:
-		if err := s.tmpl.ExecuteTemplate(w, catalogTemplate, catalog); err != nil {
+		if err := s.render(w, r, catalogTemplate, catalog); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return true
 	case catalog.Results.ID:
-		if err := s.tmpl.ExecuteTemplate(w, "stream_taxonomy_results", catalog.Results); err != nil {
+		if err := s.render(w, r, "stream_taxonomy_results", catalog.Results); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return true

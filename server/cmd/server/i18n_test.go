@@ -211,6 +211,62 @@ func translationKeys(node parse.Node) []string {
 	return keys
 }
 
+func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
+	store := NewMemoryStore()
+	seedPlatformAdminTaxonomy(t, store)
+	server := &Server{
+		store:        store,
+		configDir:    t.TempDir(),
+		tmplByLocale: parseTestLocaleTemplates(t),
+		catalogs:     loadTestCatalogs(t),
+	}
+	server.tmpl = server.tmplByLocale[defaultLocale]
+
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	rec := httptest.NewRecorder()
+	server.handlePublicHome(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`<html lang="en">`,
+		`id="locale-menu"`,
+		`icon-flag-en`,
+		`/locale?lang=it`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q in body:\n%s", want, body)
+		}
+	}
+}
+
+func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
+	dir := "."
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ent := range entries {
+		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".go") || strings.HasSuffix(ent.Name(), "_test.go") {
+			continue
+		}
+		if ent.Name() == "i18n.go" {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, ent.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(raw)
+		if strings.Contains(s, "s.tmpl.ExecuteTemplate") || strings.Contains(s, "s.tmplFor(r).ExecuteTemplate") {
+			t.Errorf("%s: handler should use s.render, not ExecuteTemplate on s.tmpl/tmplFor", ent.Name())
+		}
+	}
+}
+
 func TestHandleLoginLocalizesByCookie(t *testing.T) {
 	server := &Server{
 		tmplByLocale: parseTestLocaleTemplates(t),

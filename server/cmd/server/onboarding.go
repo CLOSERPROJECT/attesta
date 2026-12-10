@@ -257,7 +257,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 			view.PendingOrgName = joinPending.OrgSlug
 		}
 		view.PendingRoles = roleLabelsForSlugs(orgRoles, joinPending.RoleSlugs)
-		if err := s.tmpl.ExecuteTemplate(w, "onboarding.html", view); err != nil {
+		if err := s.render(w, r, "onboarding.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -277,7 +277,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		view.PendingCreated = humanReadableTraceabilityTime(orgPending.CreatedAt)
 	}
 
-	if err := s.tmpl.ExecuteTemplate(w, "onboarding.html", view); err != nil {
+	if err := s.render(w, r, "onboarding.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -356,7 +356,7 @@ func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, us
 	if isHTMXRequest(r) && htmxTargetID(r) == "onboarding-join-results" {
 		templateName = "onboarding_join_results"
 	}
-	if err := s.tmpl.ExecuteTemplate(w, templateName, view); err != nil {
+	if err := s.render(w, r, templateName, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -366,7 +366,7 @@ func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "onboarding_join_dialog", view); err != nil {
+	if err := s.render(w, r, "onboarding_join_dialog", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -542,7 +542,7 @@ func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *h
 		FormError: strings.TrimSpace(formError),
 		NameValue: strings.TrimSpace(nameValue),
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "onboarding_request_organization.html", view); err != nil {
+	if err := s.render(w, r, "onboarding_request_organization.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

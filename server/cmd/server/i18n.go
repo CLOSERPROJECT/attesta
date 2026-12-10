@@ -140,6 +140,10 @@ func (s *Server) tmplFor(r *http.Request) *template.Template {
 	return s.tmpl
 }
 
+func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
+	return s.tmplFor(r).ExecuteTemplate(w, name, data)
+}
+
 func (s *Server) msg(r *http.Request, key string, args ...any) string {
 	return s.catalogs[localeFromRequest(r)].T(key, args...)
 }

@@ -198,8 +198,8 @@ func (s *Server) handleMyHomeBandHTMX(w http.ResponseWriter, r *http.Request, af
 	afterAuth(user)
 }
 
-func (s *Server) renderMyHomeBand(w http.ResponseWriter, meta myHomeBandMeta, view any) {
-	if err := s.tmpl.ExecuteTemplate(w, meta.Template, view); err != nil {
+func (s *Server) renderMyHomeBand(w http.ResponseWriter, r *http.Request, meta myHomeBandMeta, view any) {
+	if err := s.render(w, r, meta.Template, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -213,7 +213,7 @@ func (s *Server) handleMyHomeYourTurn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, page))
+		s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, page))
 	})
 }
 
@@ -226,7 +226,7 @@ func (s *Server) handleMyHomeUpcoming(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, page))
+		s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, page))
 	})
 }
 
@@ -239,7 +239,7 @@ func (s *Server) handleMyHomeJoinRequests(w http.ResponseWriter, r *http.Request
 			return
 		}
 		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, page))
+		s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, page))
 	})
 }
 
@@ -251,7 +251,7 @@ func (s *Server) handleMyHomeOrgCreation(w http.ResponseWriter, r *http.Request)
 		}
 		items := platformAdminOrgCreationRequestRows(r.Context(), s)
 		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, page))
+		s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, page))
 	})
 }
 

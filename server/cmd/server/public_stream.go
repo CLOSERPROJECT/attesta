@@ -166,7 +166,7 @@ func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 			ReturnPath:  publicStreamPath(key),
 		}
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "public_stream.html", view); err != nil {
+	if err := s.render(w, r, "public_stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

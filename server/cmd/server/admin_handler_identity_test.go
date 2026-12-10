@@ -414,8 +414,9 @@ func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
+		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdminResults(rec, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "updated", PlatformAdminErrors{SearchQuery: "acme", Page: 2})
+		server.renderPlatformAdminResults(rec, req, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "updated", PlatformAdminErrors{SearchQuery: "acme", Page: 2})
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 updated") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
