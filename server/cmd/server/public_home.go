@@ -194,7 +194,7 @@ func (s *Server) buildPublicStreamCardView(ctx context.Context, key string, cfg 
 	instanceCount := 0
 	activeCount := 0
 	allCompleted := false
-	if s.store != nil {
+	if !cfg.isOrgKind() && s.store != nil {
 		processes, listErr := s.store.ListRecentProcessesByWorkflow(ctx, key, 0)
 		if listErr != nil {
 			return PublicStreamCardView{}, listErr

@@ -107,6 +107,21 @@ func TestAdminPath(t *testing.T) {
 	}
 }
 
+func TestAdminOrgStreamPath(t *testing.T) {
+	cases := []struct {
+		org, stream, want string
+	}{
+		{"feragame", "pv-recovery", "/admin/streams/feragame/pv-recovery/"},
+		{"  feragame  ", "  pv-recovery  ", "/admin/streams/feragame/pv-recovery/"},
+		{"acme", "intake", "/admin/streams/acme/intake/"},
+	}
+	for _, tc := range cases {
+		if got := adminOrgStreamPath(tc.org, tc.stream); got != tc.want {
+			t.Fatalf("adminOrgStreamPath(%q, %q) = %q, want %q", tc.org, tc.stream, got, tc.want)
+		}
+	}
+}
+
 func TestPublicHomePath(t *testing.T) {
 	cases := []struct {
 		cat, sub, want string

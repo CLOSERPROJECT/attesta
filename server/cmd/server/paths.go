@@ -95,3 +95,8 @@ func adminPath(rest string) string {
 	rest = strings.TrimPrefix(rest, "/")
 	return "/admin/" + rest
 }
+
+// adminOrgStreamPath is the Platform Admin Org stream URL (ADR-0017).
+func adminOrgStreamPath(org, stream string) string {
+	return "/admin/streams/" + strings.TrimSpace(org) + "/" + strings.TrimSpace(stream) + "/"
+}
