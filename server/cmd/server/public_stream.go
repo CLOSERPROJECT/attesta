@@ -91,7 +91,7 @@ func (s *Server) buildPublicStreamBlueprint(ctx context.Context, cfg RuntimeConf
 			"",
 			streamInstanceDetailOptions{},
 		),
-		"Public preview.",
+		"public_stream_preview_readonly_reason",
 	)
 	preview.HideStatus = true
 	preview.WorkflowPath = publicStreamPath(workflowKey)

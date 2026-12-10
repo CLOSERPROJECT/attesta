@@ -42,7 +42,7 @@
           "Href" .Href
           "Title" .InstanceName
           "WorkflowName" .WorkflowName
-          "Meta" .WaitingOn
+          "Meta" (t .WaitingOnKey "org" .WaitingOnOrg "role" .WaitingOnRole)
         ) }}
       {{ end }}
     </ul>

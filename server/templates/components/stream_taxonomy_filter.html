@@ -104,8 +104,6 @@
         <p class="empty-state-title">{{ t `my_home_empty_title` }}</p>
         {{ if .EmptyHintKey }}
           <p class="empty-state-hint">{{ t .EmptyHintKey }}</p>
-        {{ else if .EmptyHint }}
-          <p class="empty-state-hint">{{ .EmptyHint }}</p>
         {{ end }}
       </div>
     {{ end }}

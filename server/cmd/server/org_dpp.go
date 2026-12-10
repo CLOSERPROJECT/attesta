@@ -62,7 +62,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 
 	productName := strings.TrimSpace(rec.ProductName)
 	if productName == "" {
-		productName = "Digital Product Passport"
+		productName = s.msg(r, "dpp_chrome_subtitle")
 	}
 	snapshotJSON := "{}"
 	if rec.Snapshot != nil {

@@ -1,9 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -219,7 +219,7 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 				Summary: StepSummaryView{StepID: "1", Title: "Step 1"},
 				Substeps: []TimelineSubstep{{
 					SubstepID: "1.1", Title: "Input",
-					Body: &SubstepBodyView{Mode: "preview", Title: "Input", ReadOnly: true, Reason: "Public preview."},
+					Body: &SubstepBodyView{Mode: "preview", Title: "Input", ReadOnly: true, ReasonKey: "public_stream_preview_readonly_reason"},
 				}},
 			}},
 		},

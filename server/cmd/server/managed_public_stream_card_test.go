@@ -28,7 +28,7 @@ func TestManagedPublicStreamCardRendersMenuAndMyHref(t *testing.T) {
 	for _, want := range []string{
 		`href="/my/streams/wf-a/"`,
 		`class="public-stream-card-shell"`,
-		"Clone",
+		testCatalogInHTML(t, "stream_card_clone"),
 		`id="delete-workflow-wf-a"`,
 	} {
 		if !strings.Contains(body, want) {

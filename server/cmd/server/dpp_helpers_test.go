@@ -645,8 +645,8 @@ func TestBuildDPPTraceabilityViewTerminatedStreamMessages(t *testing.T) {
 	if terminatedSub.Body.Status != processStatusTerminated {
 		t.Fatalf("terminated substep status = %q, want %s", terminatedSub.Body.Status, processStatusTerminated)
 	}
-	if terminatedSub.Body.Reason != "Stream ended early" {
-		t.Fatalf("terminated reason = %q", terminatedSub.Body.Reason)
+	if terminatedSub.Body.ReasonKey != "stream_chrome_ended_early_title" {
+		t.Fatalf("terminated reason = %q", terminatedSub.Body.ReasonKey)
 	}
 	if terminatedSub.Body.DetailMessage != "supplier cancelled" {
 		t.Fatalf("terminated detail = %q", terminatedSub.Body.DetailMessage)
@@ -659,8 +659,8 @@ func TestBuildDPPTraceabilityViewTerminatedStreamMessages(t *testing.T) {
 	if skippedSub.Body.Status != "skipped" {
 		t.Fatalf("skipped substep status = %q, want skipped", skippedSub.Body.Status)
 	}
-	if skippedSub.Body.DetailMessage != "Step not completed because the stream was ended before this." {
-		t.Fatalf("skipped detail = %q", skippedSub.Body.DetailMessage)
+	if skippedSub.Body.DetailMessageKey != "stream_substep_skipped_detail" {
+		t.Fatalf("skipped detail = %q", skippedSub.Body.DetailMessageKey)
 	}
 }
 

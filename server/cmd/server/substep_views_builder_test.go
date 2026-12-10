@@ -114,8 +114,8 @@ func TestBuildSubstepViewsTerminatedStreamDetails(t *testing.T) {
 	if skipped.Status != "skipped" {
 		t.Fatalf("skipped status = %q, want skipped", skipped.Status)
 	}
-	if skipped.DetailMessage != "Step not completed because the stream was ended before this." {
-		t.Fatalf("skipped detail = %q", skipped.DetailMessage)
+	if skipped.DetailMessageKey != "stream_substep_skipped_detail" {
+		t.Fatalf("skipped detail = %q", skipped.DetailMessageKey)
 	}
 	if skipped.Mode != SubstepBodyModeMessage {
 		t.Fatalf("skipped mode = %q, want %q", skipped.Mode, SubstepBodyModeMessage)
@@ -132,8 +132,8 @@ func TestBuildSubstepViewsTerminatedStreamWithoutReason(t *testing.T) {
 
 	actions := buildSubstepViews(cfg.Workflow, process, "workflow", Actor{RoleSlugs: []string{"dep1"}}, map[roleMetaKey]RoleMeta{}, nil)
 	action := findSubstepView(t, actions, "1.1")
-	if action.DetailMessage != "No reason provided" {
-		t.Fatalf("detail = %q, want no reason message", action.DetailMessage)
+	if action.DetailMessageKey != "stream_chrome_no_reason" {
+		t.Fatalf("detail = %q, want no reason message", action.DetailMessageKey)
 	}
 }
 
@@ -317,8 +317,8 @@ func TestBuildSubstepViewsLockedFormataDisabled(t *testing.T) {
 	if !action.Disabled {
 		t.Fatal("expected locked formata action to be disabled")
 	}
-	if action.Reason != "Locked by sequence" {
-		t.Fatalf("expected lock reason, got %q", action.Reason)
+	if action.ReasonKey != "stream_substep_reason_locked" {
+		t.Fatalf("expected lock reason, got %q", action.ReasonKey)
 	}
 	if action.Mode != SubstepBodyModePreview {
 		t.Fatalf("mode = %q, want %q", action.Mode, SubstepBodyModePreview)
@@ -362,8 +362,8 @@ func TestBuildSubstepViewsDisablesWrongOrgEvenWithMatchingRole(t *testing.T) {
 	if !action.Disabled {
 		t.Fatal("expected wrong-org action to be disabled")
 	}
-	if action.Reason != "Not authorized for organization" {
-		t.Fatalf("expected org authorization reason, got %q", action.Reason)
+	if action.ReasonKey != "stream_substep_reason_org_forbidden" {
+		t.Fatalf("expected org authorization reason, got %q", action.ReasonKey)
 	}
 }
 

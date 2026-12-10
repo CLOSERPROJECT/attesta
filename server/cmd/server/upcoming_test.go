@@ -62,8 +62,8 @@ func TestListUpcomingStreamInstancesOrgInvolvedWaitingOnOther(t *testing.T) {
 	if got.WorkflowName != "Two-org workflow" {
 		t.Fatalf("WorkflowName = %q", got.WorkflowName)
 	}
-	if got.WaitingOn != "Waiting on Organization 2 · Department 2" {
-		t.Fatalf("WaitingOn = %q, want waiting on org2 role", got.WaitingOn)
+	if got.WaitingOnKey != "my_home_waiting_on_org_role" || got.WaitingOnOrg != "Organization 2" || got.WaitingOnRole != "Department 2" {
+		t.Fatalf("WaitingOn = %q/%q/%q, want waiting on org2 role", got.WaitingOnKey, got.WaitingOnOrg, got.WaitingOnRole)
 	}
 	wantHref := streamInstanceSubstepPath(key, processID.Hex(), "2.1")
 	if got.Href != wantHref {
@@ -174,8 +174,8 @@ func TestListUpcomingStreamInstancesSameOrgDifferentRole(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("org-admin without dep1 should see Upcoming, got %+v", items)
 	}
-	if items[0].WaitingOn != "Waiting on Department 1" {
-		t.Fatalf("WaitingOn = %q, want same-org role copy", items[0].WaitingOn)
+	if items[0].WaitingOnKey != "my_home_waiting_on_role" || items[0].WaitingOnRole != "Department 1" {
+		t.Fatalf("WaitingOn = %q/%q, want same-org role copy", items[0].WaitingOnKey, items[0].WaitingOnRole)
 	}
 }
 
@@ -246,7 +246,7 @@ func TestOperatorHomeUpcomingBandBelowYourTurnWithoutDots(t *testing.T) {
 		yourTurnHref,
 		upcomingAria,
 		"Waiting on org2",
-		"Waiting on Organization 2 · Department 2",
+		html.EscapeString(homeChrome.T("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")),
 		upcomingHref,
 		`attention-dot`,
 		dashboardAttention,

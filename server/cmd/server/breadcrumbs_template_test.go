@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -11,24 +12,24 @@ func TestBreadcrumbsTemplateRendersLinksAndCurrent(t *testing.T) {
 
 	var out bytes.Buffer
 	view := BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: "Dashboard", Href: appHomePath},
-		{Label: "Stream: Alpha", Href: streamPath("alpha")},
-		{Label: "Instance: Batch 1", Href: streamInstancePath("alpha", "abc123"), Current: true},
+		{LabelKey: "chrome_dashboard", Href: appHomePath},
+		{LabelKey: "stream_breadcrumb_stream", Label: "Alpha", Href: streamPath("alpha")},
+		{Label: "Literal Crumb", Href: streamInstancePath("alpha", "abc123"), Current: true},
 	}}
 	if err := tmpl.ExecuteTemplate(&out, "breadcrumbs", view); err != nil {
 		t.Fatalf("render breadcrumbs: %v", err)
 	}
 	body := out.String()
 	for _, want := range []string{
-		`aria-label="Breadcrumb"`,
+		`aria-label="` + testCatalogInHTML(t, "chrome_breadcrumb_aria") + `"`,
 		`class="breadcrumbs"`,
 		`href="/my"`,
-		">Dashboard<",
+		">" + testCatalogInHTML(t, "chrome_dashboard") + "<",
 		`href="/my/streams/alpha"`,
-		">Stream: Alpha<",
+		">" + html.EscapeString(testCatalogT(t, "stream_breadcrumb_stream", "name", "Alpha")) + "<",
 		`href="/my/streams/alpha/instance/abc123"`,
 		`aria-current="page"`,
-		"Instance: Batch 1",
+		">Literal Crumb<",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in breadcrumbs, got:\n%s", want, body)
@@ -74,9 +75,9 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="breadcrumbs"`,
-		">Dashboard<",
-		">Stream: Alpha Stream<",
-		"Instance: Batch 1",
+		">" + testCatalogInHTML(t, "chrome_dashboard") + "<",
+		">" + html.EscapeString(testCatalogT(t, "stream_breadcrumb_stream", "name", "Alpha Stream")) + "<",
+		html.EscapeString(testCatalogT(t, "stream_breadcrumb_instance", "name", "Batch 1")),
 		`href="/my/streams/wf-a/instance/abc123"`,
 		`aria-current="page"`,
 	} {

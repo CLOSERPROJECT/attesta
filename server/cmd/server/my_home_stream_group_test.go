@@ -64,7 +64,7 @@ func TestMyHomeStreamGroupTemplateUncategorizedOmitsSubcategoryHeader(t *testing
 	body := out.String()
 
 	for _, want := range []string{
-		`class="public-home-results-category-name">Uncategorized<`,
+		`class="public-home-results-category-name">` + testCatalogInHTML(t, "stream_taxonomy_uncategorized") + `<`,
 		`class="public-home-stream-grid"`,
 		"Loose Stream",
 	} {
@@ -113,7 +113,7 @@ func TestHomePickerBodyRendersSidebarAndDrawerTrigger(t *testing.T) {
 			Streams: []ManagedPublicStreamCardView{{Card: PublicStreamCardView{Name: "A"}}},
 		}},
 		Sidebar: CategorySidebarView{
-			Title:         "Stream Categories",
+			TitleKey:      "my_home_categories_title",
 			CloseTargetID: "my-home-category-sidebar",
 			Categories: []CategorySidebarCategoryView{{
 				Name: "Supply Chain", Expanded: true,

@@ -786,7 +786,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 }
 
 func TestMapAffiliationFormErrorBranches(t *testing.T) {
-	msgs := affiliationFormErrorMessages{
+	keys := affiliationFormErrorKeys{
 		AlreadyAffiliated:      "a",
 		PendingExists:          "p",
 		NotFound:               "n",
@@ -796,7 +796,7 @@ func TestMapAffiliationFormErrorBranches(t *testing.T) {
 		OrganizationSlugExists: "ose",
 		Default:                "d",
 	}
-	if got := mapAffiliationFormError(nil, msgs); got != "" {
+	if got := mapAffiliationFormErrorKey(nil, keys); got != "" {
 		t.Fatalf("nil=%q", got)
 	}
 	cases := []struct {
@@ -813,20 +813,20 @@ func TestMapAffiliationFormErrorBranches(t *testing.T) {
 		{errors.New("other"), "d"},
 	}
 	for _, tc := range cases {
-		if got := mapAffiliationFormError(tc.err, msgs); got != tc.want {
+		if got := mapAffiliationFormErrorKey(tc.err, keys); got != tc.want {
 			t.Fatalf("err=%v got=%q want=%q", tc.err, got, tc.want)
 		}
 	}
-	if got := affiliationWithdrawFormError(ErrAffiliationNotPending); got != "request is not pending" {
+	if got := affiliationWithdrawErrorKey(ErrAffiliationNotPending); got != "onboarding_error_withdraw_not_pending" {
 		t.Fatalf("withdraw not pending=%q", got)
 	}
-	if got := affiliationInviteFormError(ErrAffiliationAlreadyAffiliated); got != "you already belong to an organization" {
+	if got := affiliationInviteErrorKey(ErrAffiliationAlreadyAffiliated); got != "onboarding_error_already_affiliated" {
 		t.Fatalf("invite already affiliated=%q", got)
 	}
-	if got := affiliationInviteFormError(ErrAffiliationNotFound); got != "invite not found or already handled" {
+	if got := affiliationInviteErrorKey(ErrAffiliationNotFound); got != "onboarding_error_invite_not_found" {
 		t.Fatalf("invite not found=%q", got)
 	}
-	if got := affiliationInviteFormError(errors.New("boom")); got != "failed to process invite" {
+	if got := affiliationInviteErrorKey(errors.New("boom")); got != "onboarding_error_invite_default" {
 		t.Fatalf("invite default=%q", got)
 	}
 }

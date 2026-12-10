@@ -4,7 +4,7 @@
     <div class="u-flex-center u-flex-wrap u-gap-2">
       {{ template "role_pill_row" .Roles }}
       {{ if .Date }}
-        <p class="muted u-text-xs">{{ .DateLabel }}: {{ .Date }}</p>
+        <p class="muted u-text-xs">{{ t .DateLabelKey }}: {{ .Date }}</p>
       {{ end }}
     </div>
   </div>

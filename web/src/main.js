@@ -1498,11 +1498,11 @@ const initRolePickers = (root = document) => {
     const updateToggleLabel = () => {
       toggleLabel.replaceChildren();
       if (optionButtons.length === 0) {
-        toggleLabel.textContent = "No roles available";
+        toggleLabel.textContent = picker.dataset.rolePickerEmptyLabel ?? "";
         return;
       }
       if (selected.size === 0) {
-        toggleLabel.textContent = "Select roles";
+        toggleLabel.textContent = picker.dataset.rolePickerPlaceholder ?? "";
         return;
       }
       for (const button of optionButtons) {
@@ -1551,7 +1551,7 @@ const initRolePickers = (root = document) => {
     };
 
     if (optionButtons.length === 0) {
-      toggleLabel.textContent = "No roles available";
+      toggleLabel.textContent = picker.dataset.rolePickerEmptyLabel ?? "";
       toggle.disabled = true;
       if (menu) {
         menu.hidden = true;

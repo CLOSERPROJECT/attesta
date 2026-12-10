@@ -85,25 +85,26 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 		stepOrgSlug := substepOrgs[sub.SubstepID]
 		orgAuthorized := stepOrgSlug == "" || strings.TrimSpace(actor.OrgSlug) == stepOrgSlug
 		disabled := status != "available" || len(matchingRoles) == 0 || !orgAuthorized
-		reason := ""
+		reasonKey := ""
+		detailMessageKey := ""
 		detailMessage := ""
 		if status == "locked" {
-			reason = "Locked by sequence"
+			reasonKey = "stream_substep_reason_locked"
 		} else if status == "done" {
-			reason = "Already completed"
+			reasonKey = "stream_substep_reason_done"
 		} else if status == processStatusTerminated {
-			reason = "Stream ended early"
+			reasonKey = "stream_chrome_ended_early_title"
 			detailMessage = terminationReason
 			if detailMessage == "" {
-				detailMessage = "No reason provided"
+				detailMessageKey = "stream_chrome_no_reason"
 			}
 		} else if status == "skipped" {
-			reason = "Stream ended early"
-			detailMessage = "Step not completed because the stream was ended before this."
+			reasonKey = "stream_chrome_ended_early_title"
+			detailMessageKey = "stream_substep_skipped_detail"
 		} else if !orgAuthorized {
-			reason = "Not authorized for organization"
+			reasonKey = "stream_substep_reason_org_forbidden"
 		} else if len(matchingRoles) == 0 {
-			reason = "Not authorized"
+			reasonKey = "stream_substep_reason_forbidden"
 		}
 		formSchema := ""
 		formUISchema := ""
@@ -151,11 +152,7 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 		if hasOverride {
 			overrideReason = strings.TrimSpace(override.Reason)
 			if status == "done" {
-				detail := "Completed with local form adaptation."
-				if overrideReason != "" {
-					detail += "\nReason: " + overrideReason
-				}
-				reason = detail
+				reasonKey = "stream_substep_completed_with_adaptation"
 			}
 		}
 		canAdaptForm := status == "available" && !disabled && substepSupportsLocalOverride(sub)
@@ -164,35 +161,36 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 			adaptURL = streamInstancePath(workflowKey, processIDString(process)) + "/substep/" + sub.SubstepID + "/override"
 		}
 		actions = append(actions, withSubstepBodyMode(SubstepBodyView{
-			WorkflowKey:    workflowKey,
-			ProcessID:      processIDString(process),
-			SubstepID:      sub.SubstepID,
-			Title:          sub.Title,
-			Role:           role,
-			RoleBadges:     roleBadges,
-			MatchingRoles:  matchingRoles,
-			RoleLabel:      roleLabel,
-			Palette:        palette,
-			InputKey:       sub.InputKey,
-			Description:    description,
-			InputType:      sub.InputType,
-			FormSchema:     formSchema,
-			FormUISchema:   formUISchema,
-			Status:         status,
-			DoneAt:         doneAt,
-			DoneAtISO:      doneAtISO,
-			DoneBy:         doneBy,
-			DoneRole:       doneRole,
-			Values:         values,
-			Attachments:    attachments,
-			Disabled:       disabled,
-			Reason:         reason,
-			DetailMessage:  detailMessage,
-			CanAdaptForm:   canAdaptForm,
-			AdaptURL:       adaptURL,
-			FormataArchURL: "",
-			OverrideReason: overrideReason,
-			HasOverride:    hasOverride,
+			WorkflowKey:      workflowKey,
+			ProcessID:        processIDString(process),
+			SubstepID:        sub.SubstepID,
+			Title:            sub.Title,
+			Role:             role,
+			RoleBadges:       roleBadges,
+			MatchingRoles:    matchingRoles,
+			RoleLabel:        roleLabel,
+			Palette:          palette,
+			InputKey:         sub.InputKey,
+			Description:      description,
+			InputType:        sub.InputType,
+			FormSchema:       formSchema,
+			FormUISchema:     formUISchema,
+			Status:           status,
+			DoneAt:           doneAt,
+			DoneAtISO:        doneAtISO,
+			DoneBy:           doneBy,
+			DoneRole:         doneRole,
+			Values:           values,
+			Attachments:      attachments,
+			Disabled:         disabled,
+			ReasonKey:        reasonKey,
+			DetailMessageKey: detailMessageKey,
+			DetailMessage:    detailMessage,
+			CanAdaptForm:     canAdaptForm,
+			AdaptURL:         adaptURL,
+			FormataArchURL:   "",
+			OverrideReason:   overrideReason,
+			HasOverride:      hasOverride,
 		}))
 		if terminated && strings.TrimSpace(sub.SubstepID) == terminationSubstepID {
 			pastTermination = true

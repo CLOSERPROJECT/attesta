@@ -4,6 +4,8 @@
   <div
     class="roles-picker"
     data-role-picker
+    data-role-picker-empty-label="{{ t `org_roles_picker_empty` }}"
+    data-role-picker-placeholder="{{ t `org_roles_picker_placeholder` }}"
     {{- if .RequireSelection }} data-role-picker-require-selection{{ end }}
   >
     <button
@@ -15,7 +17,7 @@
     >
       <span class="roles-picker-toggle-chips" data-role-picker-toggle-label>
         {{- if not .Options -}}
-          No roles available
+          {{ t "org_roles_picker_empty" }}
         {{- else -}}
           {{- $hasSelected := false -}}
           {{- range .Options -}}
@@ -29,7 +31,7 @@
             {{- end -}}
           {{- end -}}
           {{- if not $hasSelected -}}
-            Select roles
+            {{ t "org_roles_picker_placeholder" }}
           {{- end -}}
         {{- end -}}
       </span>
@@ -45,7 +47,7 @@
             type="search"
             class="roles-picker-search"
             data-role-picker-search
-            placeholder="Search roles..."
+            placeholder="{{ t `org_roles_picker_search_placeholder` }}"
             autocomplete="off"
           />
           <button
@@ -53,7 +55,7 @@
             class="btn btn-ghost btn-icon btn-xs roles-picker-search-clear"
             data-role-picker-search-clear
             hidden
-            aria-label="Clear search"
+            aria-label="{{ t `org_roles_picker_clear_search_aria` }}"
           >
             {{ template "icon-close" . }}
           </button>
@@ -84,8 +86,8 @@
         </ul>
         <div class="empty-state" data-role-picker-empty hidden>
           {{ template "icon-search" . }}
-          <p class="empty-state-title">No roles match your search</p>
-          <p class="empty-state-hint">Try a different name.</p>
+          <p class="empty-state-title">{{ t "org_roles_picker_no_match" }}</p>
+          <p class="empty-state-hint">{{ t "onboarding_join_empty_search_hint" }}</p>
         </div>
       </div>
       <div data-role-picker-hidden-inputs>

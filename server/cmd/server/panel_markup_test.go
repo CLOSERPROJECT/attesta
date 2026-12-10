@@ -488,7 +488,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		"pending@example.com",
 		`data-role-palette="emerald"`,
 		"QA Reviewer",
-		"Invited on: 20 Mar 2026 at 10:00 UTC",
+		testCatalogInHTML(t, "org_admin_invited_on") + ": 20 Mar 2026 at 10:00 UTC",
 		`name="intent" value="delete_invite"`,
 		`name="membership_id" value="membership-pending"`,
 		`aria-label="` + deleteInviteAria + `"`,

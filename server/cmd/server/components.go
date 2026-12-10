@@ -17,7 +17,7 @@ type StreamCardView struct {
 	EditAction        string
 	EditRequiresPurge bool
 	CanDelete         bool
-	DeleteReason      string
+	DeleteReasonKey   string
 	DeleteAction      string
 }
 
@@ -47,7 +47,7 @@ type ManagedPublicStreamCardView struct {
 	EditAction        string
 	EditRequiresPurge bool
 	CanDelete         bool
-	DeleteReason      string
+	DeleteReasonKey   string
 	DeleteAction      string
 	Startable         bool
 	StartAction       string
@@ -82,7 +82,6 @@ type StreamTaxonomyFilterView struct {
 type StreamTaxonomyResultsView struct {
 	ID           string
 	Streams      []ManagedPublicStreamCardView
-	EmptyHint    string
 	EmptyHintKey string
 }
 
@@ -148,6 +147,7 @@ type PublicStreamPageView struct {
 type CategorySidebarLeafView struct {
 	Slug       string
 	Name       string
+	NameKey    string // fixed copy (e.g. Uncategorized); Name holds taxonomy data otherwise
 	IconURL    string
 	Active     bool
 	Href       string // /my anchors, e.g. #cat-supply-chain--procurement
@@ -159,6 +159,7 @@ type CategorySidebarLeafView struct {
 type CategorySidebarCategoryView struct {
 	Slug          string
 	Name          string
+	NameKey       string // fixed copy (e.g. Uncategorized); Name holds taxonomy data otherwise
 	IconURL       string
 	Expanded      bool
 	SubCategories []CategorySidebarLeafView
@@ -166,7 +167,7 @@ type CategorySidebarCategoryView struct {
 
 // CategorySidebarView is the root for templates/components/category_sidebar.html.
 type CategorySidebarView struct {
-	Title         string
+	TitleKey      string
 	CloseTargetID string // popover id for mobile drawer close; empty = no close control
 	Categories    []CategorySidebarCategoryView
 }
@@ -261,42 +262,44 @@ const (
 
 // SubstepBodyView is the view model for templates/components/substep_body.html.
 type SubstepBodyView struct {
-	WorkflowKey    string
-	ProcessID      string
-	SubstepID      string
-	Title          string
-	Description    string
-	Role           string
-	RoleBadges     []SubstepRoleBadge
-	MatchingRoles  []SubstepRoleOption
-	RoleLabel      string
-	Palette        string
-	InputKey       string
-	InputType      string
-	FormSchema     string
-	FormUISchema   string
-	Status         string
-	Mode           SubstepBodyMode
-	DoneAt         string
-	DoneAtISO      string
-	DoneBy         string
-	DoneRole       string
-	Values         []SubstepKV
-	Attachments    []SubstepAttachmentView
-	Disabled       bool
-	ReadOnly       bool
-	Reason         string
-	DetailMessage  string
-	CanAdaptForm   bool
-	AdaptURL       string
-	FormataArchURL string
-	OverrideReason string
-	HasOverride    bool
-	Digest         string
+	WorkflowKey   string
+	ProcessID     string
+	SubstepID     string
+	Title         string
+	Description   string
+	Role          string
+	RoleBadges    []SubstepRoleBadge
+	MatchingRoles []SubstepRoleOption
+	RoleLabel     string
+	Palette       string
+	InputKey      string
+	InputType     string
+	FormSchema    string
+	FormUISchema  string
+	Status        string
+	Mode          SubstepBodyMode
+	DoneAt        string
+	DoneAtISO     string
+	DoneBy        string
+	DoneRole      string
+	Values        []SubstepKV
+	Attachments   []SubstepAttachmentView
+	Disabled      bool
+	ReadOnly      bool
+	ReasonKey     string
+	// DetailMessageKey is fixed copy; DetailMessage is the user-entered termination reason.
+	DetailMessageKey string
+	DetailMessage    string
+	CanAdaptForm     bool
+	AdaptURL         string
+	FormataArchURL   string
+	OverrideReason   string
+	HasOverride      bool
+	Digest           string
 }
 
 func resolveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
-	if strings.TrimSpace(v.DetailMessage) != "" {
+	if strings.TrimSpace(v.DetailMessage) != "" || v.DetailMessageKey != "" {
 		return SubstepBodyModeMessage
 	}
 	if v.Status == "done" {
@@ -463,9 +466,11 @@ type BackLinkView struct {
 
 // BreadcrumbItem is one crumb in templates/components/breadcrumbs.html.
 type BreadcrumbItem struct {
-	Label   string
-	Href    string
-	Current bool // true => last crumb; still a link, with aria-current="page"
+	// LabelKey is fixed copy; its {name} placeholder takes Label. Label alone is literal data.
+	LabelKey string
+	Label    string
+	Href     string
+	Current  bool // true => last crumb; still a link, with aria-current="page"
 }
 
 // BreadcrumbsView is the view model for templates/components/breadcrumbs.html.
@@ -515,19 +520,19 @@ type RolePillView struct {
 // RolePillRowView is the view model for templates/components/role_pill_row.html.
 // Size is "" (default), "sm", or "lg". Class is an optional extra class on the row (e.g. "u-m-0").
 type RolePillRowView struct {
-	Pills []RolePillView
-	Label string
-	Size  string
-	Class string
+	Pills    []RolePillView
+	LabelKey string
+	Size     string
+	Class    string
 }
 
 // OrgPendingRowView is the view model for templates/components/org_pending_row.html.
 // Shared main content for pending join requests and pending invites (list-row-main stack).
 type OrgPendingRowView struct {
-	Email     string
-	Roles     RolePillRowView
-	DateLabel string
-	Date      string
+	Email        string
+	Roles        RolePillRowView
+	DateLabelKey string
+	Date         string
 }
 
 // AdminConsoleNavItem is one soft-nav link in templates/components/admin_console.html.

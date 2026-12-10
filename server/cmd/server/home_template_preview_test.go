@@ -66,7 +66,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 								Status:        "available",
 								FormSchema:    `{"type":"object","properties":{"value":{"type":"string"}}}`,
 								ReadOnly:      true,
-								Reason:        testCatalogT(t, "stream_chrome_preview_readonly_reason"),
+								ReasonKey:     "stream_chrome_preview_readonly_reason",
 								MatchingRoles: []SubstepRoleOption{{Slug: "dep1", Label: "Department 1"}},
 							},
 						},

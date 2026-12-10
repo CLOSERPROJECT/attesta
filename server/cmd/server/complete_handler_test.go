@@ -565,6 +565,7 @@ func TestHandleCompleteSubstepLogsPreciseStoreError(t *testing.T) {
 	store := NewMemoryStore()
 	store.UpdateProgressErr = assertErr("write failed: duplicate key on progress update")
 	server, processID, _ := newServerForCompleteTests(t, store, fakeAuthorizer{})
+	server.catalogs = loadTestCatalogs(t)
 
 	var logs bytes.Buffer
 	oldWriter := log.Writer()
@@ -589,7 +590,7 @@ func TestHandleCompleteSubstepLogsPreciseStoreError(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("expected status %d, got %d", http.StatusInternalServerError, rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "Failed to update process.") {
+	if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "stream_action_error_update_failed")) {
 		t.Fatalf("expected human readable error message, got %q", rec.Body.String())
 	}
 	logOutput := logs.String()

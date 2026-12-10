@@ -33,7 +33,7 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 		CatalogTemplate:         "platform_admin_stream_catalog",
 		IncludeAllCategories:    true,
 		AlwaysShowUncategorized: true,
-		EmptyHint:               "Create a stream to populate the platform catalog.",
+		EmptyHintKey:            "platform_admin_streams_empty_hint",
 	}, categories, streamTaxonomyCandidatesFromGroups(groups))
 	if wrotePartial {
 		return

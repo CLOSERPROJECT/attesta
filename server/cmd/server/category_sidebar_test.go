@@ -10,7 +10,7 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
 	view := CategorySidebarView{
-		Title: "Stream Categories",
+		TitleKey: "my_home_categories_title",
 		Categories: []CategorySidebarCategoryView{{
 			Slug: "supply-chain", Name: "Supply Chain", IconURL: "/c.svg", Expanded: true,
 			SubCategories: []CategorySidebarLeafView{{
@@ -27,7 +27,7 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="category-sidebar"`,
-		`class="category-sidebar-title">Stream Categories<`,
+		`class="category-sidebar-title">` + testCatalogInHTML(t, "my_home_categories_title") + `<`,
 		`hx-get="/streams/public?category=supply-chain&amp;subCategory=procurement"`,
 		`hx-push-url="/?category=supply-chain&amp;subCategory=procurement"`,
 		`class="category-sidebar-subcategory-icon"`,
@@ -47,7 +47,7 @@ func TestCategorySidebarTemplateAnchorLeaf(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
 	view := CategorySidebarView{
-		Title: "Stream Categories",
+		TitleKey: "my_home_categories_title",
 		Categories: []CategorySidebarCategoryView{{
 			Slug: "supply-chain", Name: "Supply Chain", Expanded: true,
 			SubCategories: []CategorySidebarLeafView{{

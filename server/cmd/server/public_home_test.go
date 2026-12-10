@@ -162,8 +162,8 @@ func TestBuildPublicHomeCategoriesMarksActiveAndURLs(t *testing.T) {
 		},
 	}
 	got := buildPublicHomeCategories(cats, "supply-chain", "order-fulfillment")
-	if got.Title != "Stream Categories" {
-		t.Fatalf("title=%q", got.Title)
+	if got.TitleKey != "my_home_categories_title" {
+		t.Fatalf("title=%q", got.TitleKey)
 	}
 	if len(got.Categories) != 2 {
 		t.Fatalf("len=%d", len(got.Categories))

@@ -1,9 +1,9 @@
 {{ define "category_sidebar" }}
-<aside class="category-sidebar" aria-label="Stream categories" data-landing-category-sidebar>
+<aside class="category-sidebar" aria-label="{{ t `my_home_categories_title` }}" data-landing-category-sidebar>
   <div class="category-sidebar-header">
     <div class="category-sidebar-header-main">
       {{ template "icon-layout-grid" . }}
-      <p class="category-sidebar-title">{{ .Title }}</p>
+      <p class="category-sidebar-title">{{ t .TitleKey }}</p>
     </div>
     {{ if .CloseTargetID }}
     <button
@@ -11,8 +11,8 @@
       class="btn btn-ghost btn-icon category-sidebar-close"
       popovertarget="{{ .CloseTargetID }}"
       popovertargetaction="hide"
-      aria-label="Close stream categories"
-      title="Close"
+      aria-label="{{ t `my_home_close_categories_aria` }}"
+      title="{{ t `chrome_close` }}"
     >
       {{ template "icon-close" . }}
     </button>
@@ -26,7 +26,7 @@
             {{ if .IconURL }}
               <img class="category-sidebar-category-icon" src="{{ .IconURL }}" alt="" width="20" height="20" />
             {{ end }}
-            <span>{{ .Name }}</span>
+            <span>{{ if .NameKey }}{{ t .NameKey }}{{ else }}{{ .Name }}{{ end }}</span>
           </span>
           <span class="category-sidebar-category-chevron" aria-hidden="true">
             {{ template "icon-chevron-right" }}
@@ -43,7 +43,7 @@
                 {{ if .IconURL }}
                   <img class="category-sidebar-subcategory-icon" src="{{ .IconURL }}" alt="" width="16" height="16" />
                 {{ end }}
-                <span>{{ .Name }}</span>
+                <span>{{ if .NameKey }}{{ t .NameKey }}{{ else }}{{ .Name }}{{ end }}</span>
               </a>
             {{ else }}
               <button
@@ -58,7 +58,7 @@
                 {{ if .IconURL }}
                   <img class="category-sidebar-subcategory-icon" src="{{ .IconURL }}" alt="" width="16" height="16" />
                 {{ end }}
-                <span>{{ .Name }}</span>
+                <span>{{ if .NameKey }}{{ t .NameKey }}{{ else }}{{ .Name }}{{ end }}</span>
               </button>
             {{ end }}
           {{ end }}
@@ -66,7 +66,7 @@
       </details>
     {{ else }}
       <div class="empty-state">
-        <p class="empty-state-title">No categories yet.</p>
+        <p class="empty-state-title">{{ t "platform_admin_no_categories" }}</p>
       </div>
     {{ end }}
   </div>

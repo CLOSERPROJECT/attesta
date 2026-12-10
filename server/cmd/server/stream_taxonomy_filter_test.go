@@ -49,7 +49,7 @@ func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) St
 		ResultsID:               "results",
 		IncludeAllCategories:    includeAll,
 		AlwaysShowUncategorized: includeAll,
-		EmptyHint:               "No matching streams.",
+		EmptyHintKey:            "my_home_discovery_empty_hint",
 	}, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(), category, subCategory)
 }
 
@@ -197,7 +197,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 		Action:          "/my",
 		ResultsID:       homeDiscoveryResultsTargetID,
 		CatalogTemplate: "home_stream_discovery_catalog",
-		EmptyHint:       "No matching streams.",
+		EmptyHintKey:    "my_home_discovery_empty_hint",
 	}
 
 	fullReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)

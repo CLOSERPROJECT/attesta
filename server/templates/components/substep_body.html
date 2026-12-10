@@ -21,7 +21,11 @@
 {{ define "substep_body_message" }}
   <div class="substep-body-submitted">
     <p class="muted u-m-0 u-pre-line">
-      {{- .DetailMessage -}}
+      {{- if .DetailMessageKey -}}
+        {{ t .DetailMessageKey }}
+      {{- else -}}
+        {{ .DetailMessage }}
+      {{- end -}}
     </p>
   </div>
 {{ end }}
@@ -32,25 +36,23 @@
     <div class="local-adaptation-tools">
       {{ if .HasOverride }}
         <span class="muted u-m-0 u-pre-line">
-          {{- printf "Local form adaptation saved. " -}}
+          {{- t "stream_substep_adaptation_saved" -}}
           {{- if .OverrideReason -}}
-            {{ printf "Reason: %s" .OverrideReason }}
+            {{ " " }}{{ t "stream_substep_adaptation_reason" "reason" .OverrideReason }}
           {{- end -}}
         </span>
       {{ end }}
       {{ if .CanAdaptForm }}
         <div class="local-adaptation-actions">
           {{ if not .HasOverride }}
-            <span class="muted">
-              Need to edit the form? Adapt it locally for this substep.
-            </span>
+            <span class="muted">{{ t "stream_substep_adapt_hint" }}</span>
           {{ end }}
           <button
             type="button"
             class="js-open-substep-override"
             data-override-url="{{ .AdaptURL }}"
           >
-            {{ template "icon-pencil-small" . }} Edit substep
+            {{ template "icon-pencil-small" . }} {{ t "stream_substep_edit" }}
           </button>
         </div>
       {{ end }}
@@ -104,8 +106,8 @@
       />
     </label>
     {{ if .ReadOnly }}
-      {{ if .Reason }}
-        <p class="muted substep-body-reason">{{ .Reason }}</p>
+      {{ if .ReasonKey }}
+        <p class="muted substep-body-reason">{{ t .ReasonKey }}</p>
       {{ end }}
     {{ end }}
   </form>
@@ -118,15 +120,13 @@
       <div class="dialog-card">
         <header class="dialog-head">
           <div>
-            <h3 class="dialog-title">Complete as</h3>
-            <p class="dialog-subtitle">
-              Choose the role to use for this submission
-            </p>
+            <h3 class="dialog-title">{{ t "stream_substep_complete_as_title" }}</h3>
+            <p class="dialog-subtitle">{{ t "stream_substep_complete_as_subtitle" }}</p>
           </div>
           <button
             type="button"
             class="btn btn-ghost btn-icon dialog-close js-cancel-active-role"
-            aria-label="Close role selection"
+            aria-label="{{ t `stream_substep_close_role_selection_aria` }}"
           >
             {{ template "icon-close" . }}
           </button>
@@ -144,15 +144,11 @@
             </label>
           {{ end }}
         </div>
-        <p class="active-role-error" data-active-role-error hidden>
-          Select a role to continue.
-        </p>
+        <p class="active-role-error" data-active-role-error hidden>{{ t "stream_substep_select_role_error" }}</p>
         <div
           class="dialog-actions"
         >
-          <button type="button" class="btn btn-primary js-confirm-active-role">
-            Confirm
-          </button>
+          <button type="button" class="btn btn-primary js-confirm-active-role">{{ t "chrome_confirm" }}</button>
         </div>
       </div>
     </dialog>
@@ -163,15 +159,15 @@
   {{ if .HasOverride }}
     <div class="local-adaptation-tools">
       <p class="muted u-m-0 u-pre-line">
-        {{- printf "Completed with local form adaptation. " -}}
+        {{- t "stream_substep_completed_with_adaptation" -}}
         {{- if .OverrideReason -}}
-          {{ printf "Reason: %s" .OverrideReason }}
+          {{ " " }}{{ t "stream_substep_adaptation_reason" "reason" .OverrideReason }}
         {{- end -}}
       </p>
     </div>
   {{ end }}
   <div class="substep-body-submitted">
-    <span class="muted substep-body-submitted-label">Submitted data</span>
+    <span class="muted substep-body-submitted-label">{{ t "stream_substep_submitted_data" }}</span>
     <div class="substep-body-submitted">
       <dl class="substep-body-submitted-values">
         {{ if .Values }}
@@ -184,7 +180,7 @@
           {{ range .Attachments }}
             <dt>{{ .Key }}</dt>
             <dd>
-              <a href="{{ .URL }}">{{ template "icon-download" . }} File</a>
+              <a href="{{ .URL }}">{{ template "icon-download" . }} {{ t "stream_substep_file" }}</a>
             </dd>
           {{ end }}
         {{ end }}
@@ -193,21 +189,21 @@
   </div>
   {{ if .Attachments }}
     <div class="substep-body-attachments">
-      <span class="u-text-sm">Attachments</span>
+      <span class="u-text-sm">{{ t "stream_chrome_attachments_label" }}</span>
       {{ template "attachment_carousel" .Attachments }}
     </div>
   {{ end }}
   {{ if .Digest }}
     <div class="substep-meta">
       <span class="data"
-        >digest
+        >{{ t "stream_substep_digest_label" }}
         <code class="substep-body-digest-hash">{{ .Digest }}</code>
         <button
           type="button"
           class="substep-body-digest-button js-copy-text"
           data-copy-text="{{ .Digest }}"
-          data-copy-label="digest"
-          aria-label="Copy full digest for substep {{ .SubstepID }}"
+          data-copy-label="{{ t `stream_substep_digest_label` }}"
+          aria-label="{{ t `stream_substep_copy_digest_aria` `substep` .SubstepID }}"
           title="{{ .Digest }}"
         >
           {{ if gt (len .Digest) 7 }}

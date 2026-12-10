@@ -247,7 +247,7 @@
       <div class="org-profile-summary">
         {{ if .OrganizationLogoURL }}
           <img src="{{ .OrganizationLogoURL }}"
-               alt="{{ .Organization.Name }} logo"
+               alt="{{ t `platform_admin_logo_alt` `name` .Organization.Name }}"
                class="org-profile-logo" />
         {{ else }}
           <span class="org-profile-logo-placeholder">{{ template "icon-no-org" . }}</span>
@@ -257,7 +257,7 @@
             <strong>{{ .Organization.Name }}</strong>
           </p>
           <p class="muted org-profile-slug">
-            Slug:
+            {{ t `org_admin_slug_label` }}
             {{ .Organization.Slug }}
           </p>
         </div>
@@ -320,7 +320,7 @@
                   <button type="button"
                           class="btn btn-ghost btn-icon btn-xs"
                           aria-label="{{ t `org_admin_edit_role_aria` }}"
-                          title="Role in use"
+                          title="{{ t `admin_policy_role_in_use` }}"
                           disabled>{{ template "icon-settings-muted" . }}</button>
                 {{ else }}
                   <span class="muted u-text-xs">{{ t `org_admin_not_used` }}</span>
@@ -442,10 +442,7 @@
                       <div class="org-admin-dialog-role-pill">
                         <span class="pill pill-lg role-pill" data-role-palette="{{ .Palette }}">{{ .Name }}</span>
                       </div>
-                      <p>
-                        This will permanently remove the role from your
-                        organization. Confirm only if you want to continue.
-                      </p>
+                      <p>{{ t `org_admin_delete_role_body` }}</p>
                       {{ if and (eq $.RoleDialogAction "delete") (eq $.RoleDialogSlug .Slug) $.RoleError }}
                         <p class="error">{{ t $.RoleError }}</p>
                       {{ end }}
@@ -633,10 +630,7 @@
                       {{ template "icon-close" . }}
                     </button>
                   </header>
-                  <p class="u-m-0 u-mb-5">
-                    This cancels the pending invite. The recipient will no longer
-                    be able to join with this invitation.
-                  </p>
+                  <p class="u-m-0 u-mb-5">{{ t `org_admin_delete_invite_body` }}</p>
                   <form method="post" action="/my/organization/users" class="input-form">
                     <input type="hidden" name="intent" value="delete_invite" />
                     <input type="hidden" name="membership_id" value="{{ .MembershipID }}" />
@@ -760,7 +754,7 @@
                         <button class="btn btn-primary"
                                 type="button"
                                 onclick="(function(btn){ var f=btn.closest('form'); var cb=f.querySelector('input[name=is_org_admin]'); if(cb && !cb.checked){ document.getElementById('confirm-remove-org-admin-{{ .UserID }}').showModal(); return; } f.requestSubmit(); })(this)">
-                          Save roles
+                          {{ t `org_admin_save_roles` }}
                         </button>
                       {{ else }}
                         <button class="btn btn-primary" type="submit">{{ t `org_admin_save_roles` }}</button>
@@ -788,12 +782,12 @@
                       <button type="button"
                               class="btn btn-ghost"
                               onclick="document.getElementById('confirm-remove-org-admin-{{ .UserID }}').close()">
-                        Cancel
+                        {{ t `chrome_cancel` }}
                       </button>
                       <button type="button"
                               class="btn btn-danger"
                               onclick="document.getElementById('confirm-remove-org-admin-{{ .UserID }}').close(); document.getElementById('manage-user-form-{{ .UserID }}').requestSubmit();">
-                        Remove Org admin
+                        {{ t `org_admin_remove_org_admin_title` }}
                       </button>
                     </div>
                   </div>
@@ -813,11 +807,7 @@
                         {{ template "icon-close" . }}
                       </button>
                     </header>
-                    <p class="u-m-0 u-mb-5">
-                      This will remove the account from your organization.
-                      Confirm only if you want to permanently delete this
-                      user access.
-                    </p>
+                    <p class="u-m-0 u-mb-5">{{ t `org_admin_delete_account_body` }}</p>
                     <form method="post" action="/my/organization/users" class="input-form">
                       <input type="hidden" name="intent" value="delete_user" />
                       <input type="hidden" name="userId" value="{{ .UserID }}" />

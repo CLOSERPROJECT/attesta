@@ -5,38 +5,38 @@
     {{ if .CanClone }}
       <details class="public-stream-card-menu">
         <summary class="btn btn-ghost btn-icon public-stream-card-menu-trigger"
-                 aria-label="Open actions for {{ .Card.Name }}"
-                 title="Open actions for {{ .Card.Name }}">{{ template "icon-ellipsis-vertical" . }}</summary>
+                 aria-label="{{ t `stream_card_open_actions_aria` `name` .Card.Name }}"
+                 title="{{ t `stream_card_open_actions_aria` `name` .Card.Name }}">{{ template "icon-ellipsis-vertical" . }}</summary>
         <div class="public-stream-card-dropdown">
           <a href="{{ .EditAction }}&new=true"
-             class="public-stream-card-menu-item">{{ template "icon-clone" . }} Clone</a>
+             class="public-stream-card-menu-item">{{ template "icon-clone" . }} {{ t "stream_card_clone" }}</a>
           {{ if .CanEdit }}
             {{ if .EditRequiresPurge }}
               <button type="button"
                       class="public-stream-card-menu-item public-stream-card-menu-item-danger"
                       onclick="document.getElementById('edit-workflow-{{ .Key }}').showModal()">
-                {{ template "icon-pencil" . }} Edit
+                {{ template "icon-pencil" . }} {{ t "stream_card_edit" }}
               </button>
             {{ else }}
-              <a href="{{ .EditAction }}" class="public-stream-card-menu-item">{{ template "icon-pencil" . }} Edit</a>
+              <a href="{{ .EditAction }}" class="public-stream-card-menu-item">{{ template "icon-pencil" . }} {{ t "stream_card_edit" }}</a>
             {{ end }}
           {{ else }}
             <button type="button"
                     class="public-stream-card-menu-item public-stream-card-menu-item-disabled"
-                    disabled>{{ template "icon-pencil" . }} Edit</button>
+                    disabled>{{ template "icon-pencil" . }} {{ t "stream_card_edit" }}</button>
           {{ end }}
           {{ if .CanDelete }}
             <button type="button"
                     class="public-stream-card-menu-item public-stream-card-menu-item-danger"
                     onclick="document.getElementById('delete-workflow-{{ .Key }}').showModal()">
-              {{ template "icon-trash" . }} Delete
+              {{ template "icon-trash" . }} {{ t "stream_card_delete" }}
             </button>
           {{ else }}
             <button type="button"
                     class="public-stream-card-menu-item public-stream-card-menu-item-danger public-stream-card-menu-item-disabled"
                     disabled
-                    {{ if .DeleteReason }}title="{{ .DeleteReason }}"
-                    {{ end }}>{{ template "icon-trash" . }} Delete</button>
+                    {{ if .DeleteReasonKey }}title="{{ t .DeleteReasonKey }}"
+                    {{ end }}>{{ template "icon-trash" . }} {{ t "stream_card_delete" }}</button>
           {{ end }}
         </div>
       </details>
@@ -56,7 +56,7 @@
         <div class="dialog-card">
           <header class="dialog-head">
             <div>
-              <h3 class="dialog-title u-text-danger">Danger zone - {{ template "icon-pencil" . }} Edit stream</h3>
+              <h3 class="dialog-title u-text-danger">{{ t "stream_card_danger_zone" }} - {{ template "icon-pencil" . }} {{ t "stream_card_edit_stream" }}</h3>
               <p class="dialog-subtitle">{{ .Card.Name }}</p>
             </div>
             <button type="button"
@@ -65,15 +65,10 @@
               {{ template "icon-close" . }}
             </button>
           </header>
-          <p class="u-m-0 u-mb-5">
-            Changing steps, roles, forms, or other executable settings will
-            permanently delete all existing instances and their collected
-            workflow data. Changing only the name, description, or category
-            keeps existing instances.
-          </p>
+          <p class="u-m-0 u-mb-5">{{ t "stream_card_edit_purge_warning" }}</p>
           <div class="dialog-actions">
             <a href="{{ .EditAction }}">
-              <button type="button" class="btn btn-danger">Continue to editor</button>
+              <button type="button" class="btn btn-danger">{{ t "stream_card_continue_to_editor" }}</button>
             </a>
           </div>
         </div>
@@ -84,7 +79,7 @@
         <div class="dialog-card">
           <header class="dialog-head">
             <div>
-              <h3 class="dialog-title u-text-danger">Danger zone - {{ template "icon-trash" . }} Delete stream</h3>
+              <h3 class="dialog-title u-text-danger">{{ t "stream_card_danger_zone" }} - {{ template "icon-trash" . }} {{ t "stream_card_delete_stream" }}</h3>
               <p class="dialog-subtitle">{{ .Card.Name }}</p>
             </div>
             <button type="button"
@@ -93,13 +88,10 @@
               {{ template "icon-close" . }}
             </button>
           </header>
-          <p class="u-m-0 u-mb-5">
-            This will permanently delete the stream and its workflow data.
-            Confirm only if you want to continue.
-          </p>
+          <p class="u-m-0 u-mb-5">{{ t "stream_card_delete_body" }}</p>
           <form method="post" action="{{ .DeleteAction }}" class="input-form">
             <div class="dialog-actions">
-              <button type="submit" class="btn btn-danger">Delete stream</button>
+              <button type="submit" class="btn btn-danger">{{ t "stream_card_delete_stream" }}</button>
             </div>
           </form>
         </div>

@@ -45,27 +45,6 @@ func TestAffiliationOrganizationCreationErrorKey(t *testing.T) {
 	}
 }
 
-func TestAffiliationFormErrorWrappers(t *testing.T) {
-	if got := affiliationJoinRequestFormError(ErrAffiliationPendingExists); got != "you already have a pending affiliation request" {
-		t.Fatalf("join request pending = %q", got)
-	}
-	if got := affiliationJoinRequestFormError(ErrAffiliationNotFound); got != "organization not found" {
-		t.Fatalf("join request not found = %q", got)
-	}
-	if got := affiliationOrganizationCreationFormError(ErrAffiliationInvalidName); got != "organization name is required" {
-		t.Fatalf("org creation invalid name = %q", got)
-	}
-	if got := affiliationOrganizationCreationFormError(ErrAffiliationOrganizationSlugExists); got != "organization slug already exists" {
-		t.Fatalf("org creation slug = %q", got)
-	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationAlreadyAffiliated); got != "requester already belongs to an organization" {
-		t.Fatalf("join decide already = %q", got)
-	}
-	if got := affiliationJoinDecideFormError(errors.New("x")); got != "failed to process join request" {
-		t.Fatalf("join decide default = %q", got)
-	}
-}
-
 func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-page-zero"

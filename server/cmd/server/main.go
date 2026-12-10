@@ -5547,7 +5547,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 
 	preview := makeStreamInstanceDetailReadOnly(
 		s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, buildWorkflowPreviewProcess(cfg.Workflow, workflowKey), actor, "", "", streamInstanceDetailOptions{}),
-		s.msg(r, "stream_chrome_preview_readonly_reason"),
+		"stream_chrome_preview_readonly_reason",
 	)
 	preview.HideStatus = true
 
@@ -5983,8 +5983,7 @@ func buildWorkflowPreviewProcess(def WorkflowDef, workflowKey string) *Process {
 	return process
 }
 
-func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reason string) StreamInstanceDetailView {
-	reason = strings.TrimSpace(reason)
+func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reasonKey string) StreamInstanceDetailView {
 	view.CanTerminate = false
 	view.TerminateAction = ""
 	view.TerminateSubstep = ""
@@ -6002,7 +6001,7 @@ func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reason stri
 			}
 			actionCopy := *action
 			actionCopy.ReadOnly = true
-			actionCopy.Reason = reason
+			actionCopy.ReasonKey = reasonKey
 			view.Timeline[stepIndex].Substeps[substepIndex].Body = &actionCopy
 		}
 	}
@@ -6654,7 +6653,7 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		actor.Role = user.RoleSlugs[0]
 	}
 	if actor.WorkflowKey != "" && actor.WorkflowKey != workflowKey {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", nil, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "stream_action_error_forbidden", nil, actor)
 		return
 	}
 
@@ -6664,17 +6663,17 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		if !errors.Is(err, mongo.ErrNoDocuments) {
 			logRequestError(r, err, "failed to load process %s for substep %s completion", processID, substepID)
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "stream_action_error_process_not_found", process, actor)
 		return
 	}
 	if !s.processBelongsToWorkflow(process, workflowKey) {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "stream_action_error_process_not_found", process, actor)
 		return
 	}
 
 	substep, step, err := findSubstep(cfg.Workflow, substepID)
 	if err != nil {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Substep not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "stream_action_error_substep_not_found", process, actor)
 		return
 	}
 	if len(actor.RoleSlugs) == 0 && strings.TrimSpace(actor.Role) != "" {
@@ -6683,10 +6682,10 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	r.Body = http.MaxBytesReader(w, r.Body, completionFormMaxBytes())
 	if err := r.ParseForm(); err != nil {
 		if isRequestTooLarge(err) {
-			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, "File too large.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, "stream_action_error_file_too_large", process, actor)
 			return
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "Invalid form.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "stream_action_error_invalid_form", process, actor)
 		return
 	}
 	activeRole := strings.TrimSpace(r.FormValue("activeRole"))
@@ -6699,20 +6698,20 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		actor.RoleSlugs = append([]string(nil), allowedRoles...)
 	}
 	if activeRole == "" || !containsRole(actor.RoleSlugs, activeRole) || !containsRole(allowedRoles, activeRole) {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "stream_action_error_forbidden", process, actor)
 		return
 	}
 	actor.Role = activeRole
 
 	sequenceOK := isSequenceOK(cfg.Workflow, process, substepID)
 	if s.authorizer == nil {
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "stream_action_error_authorization_failed", process, actor)
 		return
 	}
 	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, substep, step.Order, step.OrganizationSlug, sequenceOK)
 	if err != nil {
 		logRequestError(r, err, "cerbos check failed for process %s substep %s", processID, substepID)
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "stream_action_error_authorization_failed", process, actor)
 		return
 	}
 	if !sequenceOK {
@@ -6729,11 +6728,11 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 			s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
 			return
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusConflict, "Step is locked: complete previous steps first.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusConflict, "stream_action_error_step_locked", process, actor)
 		return
 	}
 	if !allowed {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "stream_action_error_forbidden", process, actor)
 		return
 	}
 
@@ -6747,9 +6746,9 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrAttachmentTooLarge):
-			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, "File too large.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, "stream_action_error_file_too_large", process, actor)
 		case errors.Is(err, errInvalidForm):
-			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "Invalid form.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "stream_action_error_invalid_form", process, actor)
 		default:
 			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, err.Error(), process, actor)
 		}
@@ -6770,13 +6769,13 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		switch {
 		case errors.Is(err, ErrProgressUpdate):
 			logRequestError(r, err, "failed to update process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to update process.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "stream_action_error_update_failed", process, actor)
 		case errors.Is(err, ErrNotarization):
 			logRequestError(r, err, "failed to notarize process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to notarize payload.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "stream_action_error_notarize_failed", process, actor)
 		default:
 			logRequestError(r, err, "failed to complete process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to update process.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "stream_action_error_update_failed", process, actor)
 		}
 		return
 	}
@@ -6814,33 +6813,33 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 		if !errors.Is(err, mongo.ErrNoDocuments) {
 			logRequestError(r, err, "failed to load process %s for termination", processID)
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "stream_action_error_process_not_found", process, actor)
 		return
 	}
 	if !s.processBelongsToWorkflow(process, workflowKey) {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "stream_action_error_process_not_found", process, actor)
 		return
 	}
 	if isProcessClosed(cfg.Workflow, process) {
-		s.renderActionErrorForRequest(w, r, http.StatusConflict, "Stream is already ended.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusConflict, "stream_action_error_already_ended", process, actor)
 		return
 	}
 
 	_ = r.ParseForm()
 	reason := strings.TrimSpace(r.FormValue("reason"))
 	if len([]rune(reason)) > 1000 {
-		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "Reason is too long.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "stream_action_error_reason_too_long", process, actor)
 		return
 	}
 
 	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, actor, s.roleMetaIndex(r.Context()), cfg.Roles)
 	if !ok {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "stream_action_error_forbidden", process, actor)
 		return
 	}
 	substep, step, err := findSubstep(cfg.Workflow, action.SubstepID)
 	if err != nil {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Substep not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "stream_action_error_substep_not_found", process, actor)
 		return
 	}
 	activeRole := strings.TrimSpace(r.FormValue("activeRole"))
@@ -6853,23 +6852,23 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 		actor.RoleSlugs = append([]string(nil), allowedRoles...)
 	}
 	if activeRole == "" || !containsRole(actor.RoleSlugs, activeRole) || !containsRole(allowedRoles, activeRole) {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "stream_action_error_forbidden", process, actor)
 		return
 	}
 	actor.Role = activeRole
 
 	if s.authorizer == nil {
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "stream_action_error_authorization_failed", process, actor)
 		return
 	}
 	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, substep, step.Order, step.OrganizationSlug, true)
 	if err != nil {
 		logRequestError(r, err, "cerbos check failed for process %s termination at substep %s", processID, substep.SubstepID)
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "stream_action_error_authorization_failed", process, actor)
 		return
 	}
 	if !allowed {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "stream_action_error_forbidden", process, actor)
 		return
 	}
 
@@ -6882,7 +6881,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	}
 	if err := s.store.UpdateProcessTermination(r.Context(), process.ID, workflowKey, termination); err != nil {
 		logRequestError(r, err, "failed to terminate process %s", process.ID.Hex())
-		s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to end stream.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "stream_action_error_end_failed", process, actor)
 		return
 	}
 	process, _ = s.loadProcess(r.Context(), processID)
@@ -8457,7 +8456,9 @@ func (s *Server) emailVerificationService() *EmailVerification {
 	return s.emailVerification
 }
 
-func (s *Server) renderActionErrorForRequest(w http.ResponseWriter, r *http.Request, status int, message string, process *Process, actor Actor) {
+// messageKey falls through verbatim when it is not a catalog key (e.g. a validation error).
+func (s *Server) renderActionErrorForRequest(w http.ResponseWriter, r *http.Request, status int, messageKey string, process *Process, actor Actor) {
+	message := s.msg(r, messageKey)
 	w.WriteHeader(status)
 	if isProcessContentTargetRequest(r) {
 		s.renderProcessContent(w, r, process, actor, message)

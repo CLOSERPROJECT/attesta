@@ -76,7 +76,6 @@ func buildMyHomeStreamGroups(categories []TaxonomyCategoryNode, cardsByKey map[s
 	}
 	if len(uncategorized) > 0 {
 		groups = append(groups, MyHomeStreamGroupView{
-			CategoryName:       "Uncategorized",
 			AnchorID:           myHomeAnchorID("", "", true),
 			ShowCategoryHeader: true,
 			Uncategorized:      true,
@@ -103,12 +102,12 @@ func buildMyHomeCategorySidebar(groups []MyHomeStreamGroupView) CategorySidebarV
 			flush()
 			cats = append(cats, CategorySidebarCategoryView{
 				Slug:     "uncategorized",
-				Name:     "Uncategorized",
+				NameKey:  "stream_taxonomy_uncategorized",
 				Expanded: len(cats) == 0,
 				SubCategories: []CategorySidebarLeafView{{
-					Slug: "uncategorized",
-					Name: "Uncategorized",
-					Href: "#" + g.AnchorID,
+					Slug:    "uncategorized",
+					NameKey: "stream_taxonomy_uncategorized",
+					Href:    "#" + g.AnchorID,
 				}},
 			})
 			continue
@@ -130,14 +129,14 @@ func buildMyHomeCategorySidebar(groups []MyHomeStreamGroupView) CategorySidebarV
 	}
 	flush()
 	return CategorySidebarView{
-		Title:         "Stream Categories",
+		TitleKey:      "my_home_categories_title",
 		CloseTargetID: "my-home-category-sidebar",
 		Categories:    cats,
 	}
 }
 
 // streamManagementFlags derives CanClone/CanEdit/CanDelete for managed stream cards.
-func (s *Server) streamManagementFlags(ctx context.Context, user *AccountUser, key string, stream FormataBuilderStream, hasProcesses, canEditSavedStreams bool) (canClone, canEdit, editRequiresPurge, canDelete bool, deleteReason string) {
+func (s *Server) streamManagementFlags(ctx context.Context, user *AccountUser, key string, stream FormataBuilderStream, hasProcesses, canEditSavedStreams bool) (canClone, canEdit, editRequiresPurge, canDelete bool, deleteReasonKey string) {
 	if s.authorizer == nil || user == nil {
 		return false, false, false, false, ""
 	}
@@ -153,12 +152,12 @@ func (s *Server) streamManagementFlags(ctx context.Context, user *AccountUser, k
 	}
 	if !canDelete {
 		if hasProcesses {
-			deleteReason = "Stream instances already exist"
+			deleteReasonKey = "home_stream_delete_has_processes"
 		} else {
-			deleteReason = "Only the creator or a platform admin can delete this"
+			deleteReasonKey = "home_stream_delete_forbidden"
 		}
 	}
-	return canClone, canEdit, editRequiresPurge, canDelete, deleteReason
+	return canClone, canEdit, editRequiresPurge, canDelete, deleteReasonKey
 }
 
 func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
@@ -220,7 +219,7 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) 
 		}
 		if stream, ok := streamsByKey[key]; ok {
 			hasProcesses := card.InstanceCount > 0
-			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReason = s.streamManagementFlags(ctx, user, key, stream, hasProcesses, canEditSavedStreams)
+			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReasonKey = s.streamManagementFlags(ctx, user, key, stream, hasProcesses, canEditSavedStreams)
 		}
 		cardsByKey[key] = managed
 	}
@@ -314,7 +313,7 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 		}
 		if stream, ok := streamsByKey[item.WorkflowKey]; ok {
 			hasProcesses := card.InstanceCount > 0
-			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReason = s.streamManagementFlags(ctx, user, item.WorkflowKey, stream, hasProcesses, canEditSavedStreams)
+			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReasonKey = s.streamManagementFlags(ctx, user, item.WorkflowKey, stream, hasProcesses, canEditSavedStreams)
 		}
 		cards = append(cards, managed)
 	}

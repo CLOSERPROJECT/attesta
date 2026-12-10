@@ -15,22 +15,19 @@
         <button
           type="button"
           class="btn btn-ghost btn-icon js-close-substep-override"
+          aria-label="{{ t `chrome_close` }}"
         >
           {{ template "icon-close" }}
         </button>
       </div>
-      <span class="muted">
-        This adaptation is local to this process and this substep. It does not
-        change the global workflow. It cannot be changed after the substep is
-        completed.
-      </span>
+      <span class="muted">{{ t "stream_override_note" }}</span>
     </div>
     {{ if .Error }}
       <div class="error">{{ .Error }}</div>
     {{ else }}
       <iframe
         class="substep-override-frame js-substep-override-frame"
-        title="Form editor"
+        title="{{ t `stream_override_frame_title` }}"
       ></iframe>
     {{ end }}
   </div>

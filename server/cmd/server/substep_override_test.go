@@ -185,7 +185,7 @@ func TestCompletedSubstepBodyViewExposesLocalAdaptationReason(t *testing.T) {
 	process.Progress = normalizeProgressKeys(process.Progress)
 	process.Overrides = normalizeSubstepOverrideKeys(process.Overrides)
 	actions := buildSubstepViews(testFormataRuntimeConfig().Workflow, &process, "workflow", Actor{ID: "u1", Role: "dep1", RoleSlugs: []string{"dep1"}}, map[roleMetaKey]RoleMeta{}, nil)
-	if !actions[0].HasOverride || !strings.Contains(actions[0].Reason, "missing field") {
+	if !actions[0].HasOverride || !strings.Contains(actions[0].OverrideReason, "missing field") {
 		t.Fatalf("adaptation reason not exposed: %#v", actions[0])
 	}
 }

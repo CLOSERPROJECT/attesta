@@ -94,7 +94,7 @@ func buildPublicHomeCategories(categories []TaxonomyCategoryNode, selectedCat, s
 		})
 	}
 	return CategorySidebarView{
-		Title:      "Stream Categories",
+		TitleKey:   "my_home_categories_title",
 		Categories: out,
 	}
 }

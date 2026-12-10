@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -579,8 +580,8 @@ func TestHandleDigitalLinkDPPHTMLRendersOverrideSubstepValues(t *testing.T) {
 	}
 	body := rr.Body.String()
 	for _, want := range []string{
-		"Completed with local form adaptation.",
-		"Reason: local source shape",
+		testCatalogInHTML(t, "stream_substep_completed_with_adaptation"),
+		html.EscapeString(testCatalogT(t, "stream_substep_adaptation_reason", "reason", "local source shape")),
 		"<dt>value</dt>",
 		"<dd>override-ok</dd>",
 	} {

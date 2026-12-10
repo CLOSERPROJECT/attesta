@@ -606,79 +606,6 @@ func onboardingJoinDialogHref(searchQuery, orgSlug string, page int) string {
 	return href
 }
 
-type affiliationFormErrorMessages struct {
-	AlreadyAffiliated      string
-	PendingExists          string
-	NotFound               string
-	NotPending             string
-	InvalidRoles           string
-	InvalidName            string
-	OrganizationSlugExists string
-	Default                string
-}
-
-func mapAffiliationFormError(err error, messages affiliationFormErrorMessages) string {
-	switch {
-	case err == nil:
-		return ""
-	case messages.AlreadyAffiliated != "" && errors.Is(err, ErrAffiliationAlreadyAffiliated):
-		return messages.AlreadyAffiliated
-	case messages.PendingExists != "" && errors.Is(err, ErrAffiliationPendingExists):
-		return messages.PendingExists
-	case messages.NotFound != "" && errors.Is(err, ErrAffiliationNotFound):
-		return messages.NotFound
-	case messages.NotPending != "" && errors.Is(err, ErrAffiliationNotPending):
-		return messages.NotPending
-	case messages.InvalidRoles != "" && errors.Is(err, ErrAffiliationInvalidRoles):
-		return messages.InvalidRoles
-	case messages.InvalidName != "" && errors.Is(err, ErrAffiliationInvalidName):
-		return messages.InvalidName
-	case messages.OrganizationSlugExists != "" && errors.Is(err, ErrAffiliationOrganizationSlugExists):
-		return messages.OrganizationSlugExists
-	default:
-		return messages.Default
-	}
-}
-
-func affiliationJoinRequestFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated: "you already belong to an organization",
-		PendingExists:     "you already have a pending affiliation request",
-		NotFound:          "organization not found",
-		NotPending:        "join request is not pending",
-		InvalidRoles:      "select one or more organization roles",
-		Default:           "failed to process join request",
-	})
-}
-
-func affiliationOrganizationCreationFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated:      "you already belong to an organization",
-		PendingExists:          "you already have a pending affiliation request",
-		NotFound:               "organization creation request not found",
-		NotPending:             "organization creation request is not pending",
-		InvalidName:            "organization name is required",
-		OrganizationSlugExists: "organization slug already exists",
-		Default:                "failed to process organization creation request",
-	})
-}
-
-func affiliationWithdrawFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		NotFound:   "no pending request to undo",
-		NotPending: "request is not pending",
-		Default:    "failed to undo request",
-	})
-}
-
-func affiliationInviteFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated: "you already belong to an organization",
-		NotFound:          "invite not found or already handled",
-		Default:           "failed to process invite",
-	})
-}
-
 type affiliationFormErrorKeys struct {
 	AlreadyAffiliated      string
 	PendingExists          string
@@ -749,16 +676,6 @@ func affiliationInviteErrorKey(err error) string {
 		AlreadyAffiliated: "onboarding_error_already_affiliated",
 		NotFound:          "onboarding_error_invite_not_found",
 		Default:           "onboarding_error_invite_default",
-	})
-}
-
-func affiliationJoinDecideFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated: "requester already belongs to an organization",
-		NotFound:          "join request not found",
-		NotPending:        "join request is not pending",
-		InvalidRoles:      "requested roles are no longer valid",
-		Default:           "failed to process join request",
 	})
 }
 

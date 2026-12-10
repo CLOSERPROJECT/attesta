@@ -25,7 +25,6 @@ type streamTaxonomyCatalogSpec struct {
 	CatalogTemplate         string
 	IncludeAllCategories    bool
 	AlwaysShowUncategorized bool
-	EmptyHint               string
 	EmptyHintKey            string
 }
 
@@ -204,7 +203,6 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 		Results: StreamTaxonomyResultsView{
 			ID:           spec.ResultsID,
 			Streams:      streams,
-			EmptyHint:    spec.EmptyHint,
 			EmptyHintKey: spec.EmptyHintKey,
 		},
 	}
