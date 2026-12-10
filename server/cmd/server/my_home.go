@@ -209,7 +209,11 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) 
 		if buildErr != nil {
 			return nil, nil, buildErr
 		}
-		card.Href = streamPath(key) + "/"
+		if user != nil && user.IsPlatformAdmin {
+			card.Href = adminFormataStreamPath(key)
+		} else {
+			card.Href = streamPath(key) + "/"
+		}
 
 		managed := ManagedPublicStreamCardView{
 			Key:          key,

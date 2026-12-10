@@ -8,13 +8,29 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.requirePlatformAdmin(w, r); !ok {
+		return
+	}
+	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/streams"), "/")
+	if rest == "" {
+		http.NotFound(w, r)
+		return
+	}
+	parts := strings.Split(rest, "/")
+	if strings.TrimSpace(parts[0]) == "org" {
+		s.handleAdminOrgStreamRoutes(w, r, parts[1:])
+		return
+	}
+	// Formata (multi-org): reuse /streams handlers under the admin prefix.
+	s.handleStreamRoutes(w, cloneRequestWithPath(r, "/streams/"+rest))
+}
+
+func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request, parts []string) {
 	admin, ok := s.requirePlatformAdmin(w, r)
 	if !ok {
 		return
 	}
-	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/streams"), "/")
-	parts := strings.Split(rest, "/")
 	if len(parts) < 2 {
 		http.NotFound(w, r)
 		return

@@ -98,7 +98,12 @@ func adminPath(rest string) string {
 
 // adminOrgStreamPath is the Platform Admin Org stream URL (ADR-0017).
 func adminOrgStreamPath(org, stream string) string {
-	return "/admin/streams/" + strings.TrimSpace(org) + "/" + strings.TrimSpace(stream) + "/"
+	return "/admin/streams/org/" + strings.TrimSpace(org) + "/" + strings.TrimSpace(stream) + "/"
+}
+
+// adminFormataStreamPath is the Platform Admin Formata (multi-org) stream URL (ADR-0017).
+func adminFormataStreamPath(streamKey string) string {
+	return "/admin/streams/" + strings.TrimSpace(streamKey) + "/"
 }
 
 func adminOrgStreamInstancePath(org, stream, instance string) string {

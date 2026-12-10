@@ -62,8 +62,8 @@ _Avoid_: Pending (vague), scheduled, upcoming (when meaning a calendar event)
 **Stream dashboard**: The screen listing stream instances for one stream.\
 _Avoid_: Home, workflow home
 
-**Platform stream catalog**: The platform-admin screen for browsing and managing Streams across the platform. Hosts Formata Streams and Org-backed streams under `/admin/streams/<org>/<stream>/…` (path-scoped org; Cerbos `platform_admin`). Distinct from affiliated Stream discovery on Operator home (`/my`). See [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).\
-_Avoid_: Operator home, Stream discovery, `/my` as the Platform Admin Org surface
+**Platform stream catalog**: The platform-admin screen for browsing and managing Streams across the platform. Detail URLs: Formata `/admin/streams/<stream>/…`; Org-backed `/admin/streams/org/<org>/<stream>/…` (Cerbos `platform_admin`). Distinct from affiliated Stream discovery on Operator home (`/my`). See [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).\
+_Avoid_: Operator home, Stream discovery, `/my` as the Platform Admin stream surface
 
 ### Stream instance detail UI
 
@@ -83,7 +83,7 @@ _Avoid_: Action detail, action content
 
 - A **Stream** blueprint is started as many **Stream instances**.
 - A **Step** belongs to one **Organization**; **Substeps** are gated by **Stream roles** (see Organization roles in [`GLOSSARY.md`](../../GLOSSARY.md)).
-- Org Config / Domain / **Org stream** / Job / Task are the Org product nouns—see [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md). `/my` may list Org-backed streams beside Formata Streams; Platform Admin Org surfaces live under `/admin/streams/<org>/<stream>/…` ([ADR-0017](../adr/0017-platform-admin-org-stream-seam.md)), not Operator home.
+- Org Config / Domain / **Org stream** / Job / Task are the Org product nouns—see [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md). `/my` may list Org-backed streams beside Formata Streams; Platform Admin Org surfaces live under `/admin/streams/org/<org>/<stream>/…` ([ADR-0017](../adr/0017-platform-admin-org-stream-seam.md)), not Operator home.
 
 ## Historical / rejected
 

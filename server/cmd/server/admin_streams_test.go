@@ -316,7 +316,7 @@ func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	wantHref := `href="/admin/streams/feragame/pv-recovery/"`
+	wantHref := `href="/admin/streams/org/feragame/pv-recovery/"`
 	if !strings.Contains(body, "Recupero materiali da pannelli fotovoltaici") {
 		t.Fatalf("expected Org stream title in catalog, got: %s", body)
 	}
