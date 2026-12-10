@@ -142,13 +142,14 @@ func TestLocaleStrategyMatchesAppParaglideConfig(t *testing.T) {
 	}
 	var got []string
 	for _, s := range regexp.MustCompile(`['"]([^'"]+)['"]`).FindAllSubmatch(m[1], -1) {
+		// globalVariable is a per-page in-memory value set by client code; the
+		// server has no request-level equivalent to order against.
 		if name := string(s[1]); name != "globalVariable" {
 			got = append(got, name)
 		}
 	}
-	want := []string{"cookie", "preferredLanguage", "baseLocale"}
-	if !slices.Equal(got, want) {
-		t.Errorf("/app Paraglide strategy (without globalVariable) = %v, want %v", got, want)
+	if !slices.Equal(got, localeResolutionOrder) {
+		t.Errorf("/app Paraglide strategy (without globalVariable) = %v, Go localeResolutionOrder = %v", got, localeResolutionOrder)
 	}
 }
 

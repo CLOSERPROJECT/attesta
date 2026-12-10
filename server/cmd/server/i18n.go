@@ -134,17 +134,29 @@ func loadCatalogs(dir string) (Catalogs, error) {
 	return cats, nil
 }
 
+// Names are Paraglide's strategy entries so the sync test can compare this
+// order with /app's configuration.
+var localeResolutionOrder = []string{"cookie", "preferredLanguage", "baseLocale"}
+
 func localeFromRequest(r *http.Request) string {
 	if r == nil {
 		return defaultLocale
 	}
-	if c, err := r.Cookie(localeCookie); err == nil {
-		if locale, ok := supportedLocale(c.Value); ok {
-			return locale
+	for _, source := range localeResolutionOrder {
+		switch source {
+		case "cookie":
+			if c, err := r.Cookie(localeCookie); err == nil {
+				if locale, ok := supportedLocale(c.Value); ok {
+					return locale
+				}
+			}
+		case "preferredLanguage":
+			if locale, ok := localeFromAcceptLanguage(r.Header.Get("Accept-Language")); ok {
+				return locale
+			}
+		case "baseLocale":
+			return defaultLocale
 		}
-	}
-	if locale, ok := localeFromAcceptLanguage(r.Header.Get("Accept-Language")); ok {
-		return locale
 	}
 	return defaultLocale
 }
