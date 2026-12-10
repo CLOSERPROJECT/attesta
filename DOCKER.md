@@ -126,6 +126,7 @@ Set these on the `attesta` service for automatic Appwrite project + demo fixture
 | `APPWRITE_CONSOLE_EMAIL` | optional | Go default `admin@appwrite.local` when unset |
 | `APPWRITE_CONSOLE_PASSWORD` | optional | Go default `admin@appwrite.local` when unset |
 | `APPWRITE_ORG_ASSETS_BUCKET` | optional | Go default `org-assets` when unset |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | required for platform-admin login | Coolify UI alone is not enough — compose must reference bare `${ADMIN_EMAIL}` / `${ADMIN_PASSWORD}` so they reach the attesta container. Prefer Preview-specific values (do not reuse Production’s). Arms env-based platform-admin login and bootstraps/mirrors that account into Appwrite |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | required | Set in Coolify (Preview + Production as appropriate) |
 | `PUBLIC_BASE_URL` | `https://${SERVICE_FQDN_ATTESTA_3000}` | Compose default; invite/reset/verify links derive from this origin + fixed paths |
 

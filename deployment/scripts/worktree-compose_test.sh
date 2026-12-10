@@ -182,7 +182,7 @@ grep -Fq 'ATTESTA_SEED_COMMAND' "${ROOT}/scripts/worktree-compose.sh" \
 grep -Fq './attesta prepare' "${ROOT}/deployment/coolify-entrypoint.sh" \
   || fail "Coolify entrypoint does not invoke attesta prepare"
 # Coolify bakes self-ref ${KEY:-default} / ${KEY:?} into deployable from Production.
-coolify_attesta_env_keys='ATTESTA_SEED APPWRITE_PROJECT_ID APPWRITE_API_KEY APPWRITE_CONSOLE_EMAIL APPWRITE_CONSOLE_PASSWORD APPWRITE_ORG_ASSETS_BUCKET TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY'
+coolify_attesta_env_keys='ATTESTA_SEED APPWRITE_PROJECT_ID APPWRITE_API_KEY APPWRITE_CONSOLE_EMAIL APPWRITE_CONSOLE_PASSWORD APPWRITE_ORG_ASSETS_BUCKET ADMIN_EMAIL ADMIN_PASSWORD TURNSTILE_SITE_KEY TURNSTILE_SECRET_KEY'
 for key in ${coolify_attesta_env_keys}; do
   grep -Eq "^[[:space:]]+${key}:[[:space:]]+\\\$\\{${key}\\}" "${ROOT}/deployment/docker-compose.coolify.yaml" \
     || fail "Coolify compose must use \${${key}} without :- / :? (Coolify bakes self-ref defaults)"
