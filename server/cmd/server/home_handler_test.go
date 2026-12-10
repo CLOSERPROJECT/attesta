@@ -1611,7 +1611,12 @@ func TestBuildWorkflowHomeViewGatesStartByStartableStream(t *testing.T) {
 		RoleSlugs: []string{"dep2"},
 		Status:    "active",
 	}
-	view := server.buildWorkflowHomeView(req.Context(), req, notStartable, "workflow", cfg, "")
+	streamOpts := formataWorkflowHomeOptions{
+		PathBase:    streamPath("workflow"),
+		DetailHref:  func(id string) string { return streamInstancePath("workflow", id) },
+		Breadcrumbs: buildStreamBreadcrumbs("workflow", cfg.Workflow.Name),
+	}
+	view := server.buildWorkflowHomeViewWith(req.Context(), req, notStartable, "workflow", cfg, "", streamOpts)
 	if view.Start != nil {
 		t.Fatalf("non-startable user got Start view: %#v", view.Start)
 	}
@@ -1621,7 +1626,7 @@ func TestBuildWorkflowHomeViewGatesStartByStartableStream(t *testing.T) {
 		RoleSlugs: []string{"dep1"},
 		Status:    "active",
 	}
-	view = server.buildWorkflowHomeView(req.Context(), req, startable, "workflow", cfg, "")
+	view = server.buildWorkflowHomeViewWith(req.Context(), req, startable, "workflow", cfg, "", streamOpts)
 	if view.Start == nil {
 		t.Fatal("startable user must get Start view")
 	}

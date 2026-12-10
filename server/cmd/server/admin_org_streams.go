@@ -9,7 +9,8 @@ import (
 )
 
 func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.requirePlatformAdmin(w, r); !ok {
+	admin, ok := s.requirePlatformAdmin(w, r)
+	if !ok {
 		return
 	}
 	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/admin/streams"), "/")
@@ -19,18 +20,14 @@ func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request)
 	}
 	parts := strings.Split(rest, "/")
 	if strings.TrimSpace(parts[0]) == "org" {
-		s.handleAdminOrgStreamRoutes(w, r, parts[1:])
+		s.handleAdminOrgStreamRoutes(w, r, admin, parts[1:])
 		return
 	}
 	// Formata (multi-org): PathBase chrome on list/detail; other tails reuse /streams.
-	s.handleAdminFormataStreamRoutes(w, r, parts)
+	s.handleAdminFormataStreamRoutes(w, r, admin, parts)
 }
 
-func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request, parts []string) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request, admin *AccountUser, parts []string) {
 	if len(parts) < 2 {
 		http.NotFound(w, r)
 		return

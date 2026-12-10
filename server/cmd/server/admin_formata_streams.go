@@ -6,11 +6,7 @@ import (
 	"strings"
 )
 
-func (s *Server) handleAdminFormataStreamRoutes(w http.ResponseWriter, r *http.Request, parts []string) {
-	admin, ok := s.requirePlatformAdmin(w, r)
-	if !ok {
-		return
-	}
+func (s *Server) handleAdminFormataStreamRoutes(w http.ResponseWriter, r *http.Request, admin *AccountUser, parts []string) {
 	if len(parts) == 0 {
 		http.NotFound(w, r)
 		return

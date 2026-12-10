@@ -59,6 +59,10 @@ func TestHandleAdminFormataStreamRoutesEdgeGuards(t *testing.T) {
 	server, saved, processID := newAdminFormataStreamServer(t)
 	key := saved.ID.Hex()
 	adminCookie := &http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()}
+	_, admin, ok := server.platformAdminSession()
+	if !ok {
+		t.Fatal("expected platform admin session")
+	}
 
 	t.Run("requires platform admin", func(t *testing.T) {
 		now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
@@ -71,7 +75,7 @@ func TestHandleAdminFormataStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/streams/"+key+"/", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 		rec := httptest.NewRecorder()
-		server.handleAdminFormataStreamRoutes(rec, req, []string{key})
+		server.handleAdminStreamRoutes(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", rec.Code)
 		}
@@ -82,7 +86,7 @@ func TestHandleAdminFormataStreamRoutesEdgeGuards(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/admin/streams/x/", nil)
 			req.AddCookie(adminCookie)
 			rec := httptest.NewRecorder()
-			server.handleAdminFormataStreamRoutes(rec, req, parts)
+			server.handleAdminFormataStreamRoutes(rec, req, admin, parts)
 			if rec.Code != http.StatusNotFound {
 				t.Fatalf("parts=%v status = %d, want 404", parts, rec.Code)
 			}
@@ -297,6 +301,10 @@ func TestHandleAdminFormataStreamInstanceRoleFallback(t *testing.T) {
 func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	adminCookie := &http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()}
+	_, admin, ok := server.platformAdminSession()
+	if !ok {
+		t.Fatal("expected platform admin session")
+	}
 
 	t.Run("requires platform admin", func(t *testing.T) {
 		now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
@@ -309,7 +317,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 		rec := httptest.NewRecorder()
-		server.handleAdminOrgStreamRoutes(rec, req, []string{"feragame", "pv-recovery"})
+		server.handleAdminStreamRoutes(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", rec.Code)
 		}
@@ -325,7 +333,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/", nil)
 			req.AddCookie(adminCookie)
 			rec := httptest.NewRecorder()
-			server.handleAdminOrgStreamRoutes(rec, req, parts)
+			server.handleAdminOrgStreamRoutes(rec, req, admin, parts)
 			if rec.Code != http.StatusNotFound {
 				t.Fatalf("parts=%v status = %d, want 404", parts, rec.Code)
 			}

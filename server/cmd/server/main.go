@@ -5495,15 +5495,6 @@ type formataWorkflowHomeOptions struct {
 	Breadcrumbs BreadcrumbsView
 }
 
-func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
-	path := streamPath(workflowKey)
-	return s.buildWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, formataWorkflowHomeOptions{
-		PathBase:    path,
-		DetailHref:  func(id string) string { return streamInstancePath(workflowKey, id) },
-		Breadcrumbs: buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
-	})
-}
-
 func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts formataWorkflowHomeOptions) HomeView {
 	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
 	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
@@ -5715,7 +5706,11 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 	if cfg.isOrgKind() {
 		view = s.buildOrgWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
 	} else {
-		view = s.buildWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
+		view = s.buildWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, formataWorkflowHomeOptions{
+			PathBase:    streamPath(workflowKey),
+			DetailHref:  func(id string) string { return streamInstancePath(workflowKey, id) },
+			Breadcrumbs: buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		})
 	}
 	if isHTMXRequest(r) {
 		s.renderStreamDashboardResults(w, r, view)
@@ -5976,10 +5971,6 @@ type formataProcessPageOptions struct {
 	PathBase    string
 	Breadcrumbs BreadcrumbsView
 	LiveUpdates *bool
-}
-
-func (s *Server) buildProcessPageView(ctx context.Context, pageBase PageBase, cfg RuntimeConfig, workflowKey string, process *Process, actor Actor, selectedSubstepID, message string) ProcessPageView {
-	return s.buildProcessPageViewWith(ctx, pageBase, cfg, workflowKey, process, actor, selectedSubstepID, message, formataProcessPageOptions{})
 }
 
 func (s *Server) buildProcessPageViewWith(ctx context.Context, pageBase PageBase, cfg RuntimeConfig, workflowKey string, process *Process, actor Actor, selectedSubstepID, message string, opts formataProcessPageOptions) ProcessPageView {
@@ -6304,7 +6295,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 	}
 	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
 	actor := s.processActorFor(user, cfg, workflowKey)
-	view := s.buildProcessPageView(
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -6313,6 +6304,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 		actor,
 		strings.TrimSpace(r.URL.Query().Get("substep")),
 		"",
+		formataProcessPageOptions{},
 	)
 	if err := s.render(w, r, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -8555,7 +8547,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 	if r != nil {
 		ctx = r.Context()
 	}
-	view := s.buildProcessPageView(
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -8564,6 +8556,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 		actor,
 		selectedSubstepID,
 		message,
+		formataProcessPageOptions{},
 	)
 	if err := s.renderStatus(w, r, status, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -8589,7 +8582,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, st
 	if r != nil {
 		ctx = r.Context()
 	}
-	view := s.buildProcessPageView(
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -8598,6 +8591,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, st
 		actor,
 		selectedSubstepID,
 		message,
+		formataProcessPageOptions{},
 	)
 	if err := s.renderStatus(w, r, status, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
