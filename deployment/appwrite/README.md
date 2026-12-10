@@ -7,6 +7,7 @@ Upstream source
 - Compose template: `https://appwrite.io/install/compose`
 - Environment template: `https://appwrite.io/install/env`
 - Pinned Appwrite image in the vendored compose: `appwrite/appwrite:1.8.1`
+- Pinned Redis image: `redis:7.2.17-alpine`
 
 Files
 - `docker-compose.appwrite.yaml`: upstream Appwrite compose baseline, kept close to the official template.
