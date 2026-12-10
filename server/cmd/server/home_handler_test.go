@@ -1773,7 +1773,7 @@ func TestHandleWorkflowHomeRendersValidationState(t *testing.T) {
 	if !strings.Contains(body, `class="error`) {
 		t.Fatalf("expected error banner, got %q", body)
 	}
-	if !strings.Contains(body, "Stream configuration issue") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_config_error_title")) {
 		t.Fatalf("expected validation heading inside error, got %q", body)
 	}
 	refsMsg := loadTestCatalogs(t)[defaultLocale].T("home_workflow_refs_invalid")
@@ -1783,7 +1783,7 @@ func TestHandleWorkflowHomeRendersValidationState(t *testing.T) {
 	if strings.Contains(body, `class="rail-layout`) || strings.Contains(body, `class="home-workflow-grid"`) {
 		t.Fatalf("did not expect stream dashboard grid when config is invalid, got %q", body)
 	}
-	if strings.Contains(body, `action="/my/streams/workflow/instance/start"`) || strings.Contains(body, "New instance") {
+	if strings.Contains(body, `action="/my/streams/workflow/instance/start"`) || strings.Contains(body, testCatalogT(t, "stream_chrome_new_instance_title")) {
 		t.Fatalf("did not expect new instance controls when config is invalid, got %q", body)
 	}
 }
@@ -2436,13 +2436,13 @@ func TestHandleWorkflowHomeUsesHumanReadableProcessDates(t *testing.T) {
 	}
 
 	body := rec.Body.String()
-	if !strings.Contains(body, "Created:") || !strings.Contains(body, "3 Feb 2026 at 10:00 UTC") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_created_label")) || !strings.Contains(body, "3 Feb 2026 at 10:00 UTC") {
 		t.Fatalf("expected human readable created date, got %q", body)
 	}
 	if !strings.Contains(body, `datetime="2026-02-03T10:00:00Z"`) {
 		t.Fatalf("expected created datetime ISO, got %q", body)
 	}
-	if !strings.Contains(body, "Last notarized:") || !strings.Contains(body, "3 Feb 2026 at 11:30 UTC") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_last_notarized_label")) || !strings.Contains(body, "3 Feb 2026 at 11:30 UTC") {
 		t.Fatalf("expected human readable last notarized date, got %q", body)
 	}
 	if !strings.Contains(body, `datetime="2026-02-03T11:30:00Z"`) {

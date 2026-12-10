@@ -24,8 +24,8 @@ func TestProcessDownloadsPanelMarkup(t *testing.T) {
 		`class="panel"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Downloads</h2>",
-		"Export attachments and notarized data for this stream",
+		"<h2>" + testCatalogT(t, "stream_chrome_downloads_heading") + "</h2>",
+		testCatalogT(t, "stream_chrome_downloads_lead"),
 		`class="btn btn-secondary js-download-link"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -63,10 +63,10 @@ func TestProcessDPPPanelMarkup(t *testing.T) {
 		`id="process-dpp"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Digital Product Passport</h2>",
-		"GS1 Digital Link and DPP data for this stream",
+		"<h2>" + testCatalogT(t, "stream_chrome_dpp_panel_heading") + "</h2>",
+		testCatalogT(t, "stream_chrome_dpp_panel_lead"),
 		`class="btn btn-primary"`,
-		"View DPP data",
+		testCatalogT(t, "stream_chrome_view_dpp_data"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in process_dpp markup, got:\n%s", want, body)
@@ -103,13 +103,13 @@ func TestProcessTerminationDetailsPanelMarkup(t *testing.T) {
 	for _, want := range []string{
 		`class="warning warning--rich stream-termination-details"`,
 		`class="stream-termination-details-title"`,
-		"Stream ended early",
+		testCatalogT(t, "stream_chrome_ended_early_title"),
 		`d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"`,
-		">Ended at</dt>",
+		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
 		"5 Mar 2026 at 14:30 UTC",
-		">Ended by</dt>",
+		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
 		"user-1",
-		">Current substep</dt>",
+		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
 		"2.1",
 		"Pilot ended early",
 	} {
@@ -154,19 +154,19 @@ func TestDPPBodyPanelMarkup(t *testing.T) {
 		`class="dpp-ids"`,
 		"<h1>",
 		"Demo workflow",
-		"Digital Product Passport",
+		testCatalogT(t, "dpp_chrome_subtitle"),
 		`class="page-header-actions"`,
 		`class="panel"`,
 		`class="btn btn-primary js-share-link"`,
-		"Share DPP link",
-		"GTIN",
+		testCatalogT(t, "dpp_chrome_share_button"),
+		testCatalogT(t, "dpp_chrome_gtin_label"),
 		"09506000134352",
-		"Serial",
+		testCatalogT(t, "dpp_chrome_serial_label"),
 		"SN1",
 		`class="dpp-history"`,
-		"<h2>History</h2>",
+		"<h2>" + testCatalogT(t, "dpp_chrome_history_heading") + "</h2>",
 		`class="dpp-integrity"`,
-		"<h2>Integrity</h2>",
+		"<h2>" + testCatalogT(t, "dpp_chrome_integrity_heading") + "</h2>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in dpp_body markup, got:\n%s", want, body)
@@ -189,7 +189,7 @@ func TestDPPBodyPanelMarkup(t *testing.T) {
 	titleIdx := strings.Index(body, "Demo workflow")
 	subtitleIdx := strings.Index(body, `class="page-header-subtitle"`)
 	copyIdx := strings.Index(body, `class="dpp-page-header-copy"`)
-	descIdx := strings.Index(body, "GS1 Digital Link landing page")
+	descIdx := strings.Index(body, testCatalogT(t, "dpp_chrome_lead"))
 	idsIdx := strings.Index(body, `class="dpp-ids"`)
 	headerActionsIdx := strings.Index(body, `class="page-header-actions"`)
 	btnIdx := strings.Index(body, `class="btn btn-primary js-share-link"`)
@@ -306,7 +306,7 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 		`data-stream-status="all"`,
 		`class="page-header-head"`,
 		`class="page-header-actions"`,
-		"View preview",
+		testCatalogT(t, "stream_chrome_view_preview"),
 		`id="new-instance-dialog"`,
 		`data-start-stream-submit`,
 	} {
@@ -336,7 +336,7 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 	}
 
 	headerActionsIdx := strings.Index(body, `class="page-header-actions"`)
-	previewIdx := strings.Index(body, "View preview")
+	previewIdx := strings.Index(body, testCatalogT(t, "stream_chrome_view_preview"))
 	startIdx := strings.Index(body, `id="new-instance-dialog"`)
 	sidebarIdx := strings.Index(body, `class="panel panel-sticky"`)
 	mainIdx := strings.Index(body, `class="rail-layout-main home-workflow-panel-main"`)

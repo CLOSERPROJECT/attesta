@@ -29,14 +29,14 @@ func TestStartStreamInstanceTemplateCardTrigger(t *testing.T) {
 		`required`,
 		`data-start-stream-submit`,
 		`disabled`,
-		"New instance",
+		testCatalogT(t, "stream_chrome_new_instance_title"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
 	}
-	if strings.Contains(body, "Start instance") {
-		t.Fatalf("submit label must be Start, got %s", body)
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_start")) {
+		t.Fatalf("submit label must use stream start catalog, got %s", body)
 	}
 }
 

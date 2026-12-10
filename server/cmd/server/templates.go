@@ -96,9 +96,25 @@ func loadTestCatalogs(t testing.TB) Catalogs {
 	return cats
 }
 
-func testCatalogT(t testing.TB, key string) string {
+func testCatalogT(t testing.TB, key string, args ...any) string {
 	t.Helper()
-	return loadTestCatalogs(t)[defaultLocale].T(key)
+	return loadTestCatalogs(t)[defaultLocale].T(key, args...)
+}
+
+func testTimelineStatusLabel(t testing.TB, status string) string {
+	t.Helper()
+	return loadTestCatalogs(t)[defaultLocale].StreamTimelineStatus(status)
+}
+
+func testFilterStatusLabel(t testing.TB, status string) string {
+	t.Helper()
+	return loadTestCatalogs(t)[defaultLocale].StreamFilterStatus(status)
+}
+
+func testTimelineStatusAria(t testing.TB, status string) string {
+	t.Helper()
+	cat := loadTestCatalogs(t)[defaultLocale]
+	return cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus(status))
 }
 
 // parseTestLocaleTemplates returns the per-locale sets the way main wires them.

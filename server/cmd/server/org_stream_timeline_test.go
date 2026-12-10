@@ -225,7 +225,7 @@ func TestSubstepShellRendersOrgActionableCardLink(t *testing.T) {
 		`data-org-actionable="true"`,
 		`class="substep-card-link"`,
 		`href="/app/pv-recovery/i/T1/intake/T1/check"`,
-		"Submissions (2)",
+		testCatalogT(t, "stream_chrome_submissions_summary", "count", 2),
 		`datetime="2026-11-19T11:00:00Z"`,
 		"ops@test",
 	} {
@@ -268,7 +268,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 	for _, want := range []string{
 		`class="substep-accordion js-process-substep-panel"`,
 		`class="substep-org-submissions" open`,
-		"Submissions (1)",
+		testCatalogT(t, "stream_chrome_submissions_summary", "count", 1),
 	} {
 		if !strings.Contains(compact, want) && !strings.Contains(body, want) {
 			t.Fatalf("expected %q in:\n%s", want, body)

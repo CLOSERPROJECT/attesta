@@ -151,12 +151,15 @@ func TestHandleDigitalLinkDPPHTMLTemplateIncludesMarkers(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "<strong>GTIN</strong>") ||
-		!strings.Contains(body, "<strong>Lot</strong>") ||
-		!strings.Contains(body, "<strong>Serial</strong>") {
+	gtin := testCatalogT(t, "dpp_chrome_gtin_label")
+	lot := testCatalogT(t, "dpp_chrome_lot_label")
+	serial := testCatalogT(t, "dpp_chrome_serial_label")
+	if !strings.Contains(body, "<strong>"+gtin+"</strong>") ||
+		!strings.Contains(body, "<strong>"+lot+"</strong>") ||
+		!strings.Contains(body, "<strong>"+serial+"</strong>") {
 		t.Fatalf("expected identifiers in body, got %q", body)
 	}
-	if !strings.Contains(body, "Merkle root:") {
+	if !strings.Contains(body, testCatalogT(t, "dpp_chrome_merkle_root_label")) {
 		t.Fatalf("expected merkle marker in body, got %q", body)
 	}
 	if !strings.Contains(body, "Organization 1") {
@@ -464,7 +467,7 @@ func TestHandleDigitalLinkDPPHTMLShowsPrematureTermination(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "Stream ended early") || !strings.Contains(body, "supplier cancelled") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_ended_early_title")) || !strings.Contains(body, "supplier cancelled") {
 		t.Fatalf("expected premature termination in DPP body, got %q", body)
 	}
 	if strings.Contains(body, "ended@example.com") || !strings.Contains(body, "user-1") {

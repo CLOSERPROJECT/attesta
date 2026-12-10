@@ -46,9 +46,7 @@ func TestStreamInstanceCardTemplateRendersDetailLink(t *testing.T) {
 		`datetime="2026-03-01T10:00:00Z"`,
 		"Pilot batch",
 		"process-1",
-		"complete (25%)",
-		"1 /",
-		"4",
+		testCatalogT(t, "stream_chrome_progress_meta", "done", 1, "total", 4, "percent", 25),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered card, got: %s", want, body)

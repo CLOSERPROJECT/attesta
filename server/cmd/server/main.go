@@ -5617,7 +5617,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 
 	preview := makeStreamInstanceDetailReadOnly(
 		s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, buildWorkflowPreviewProcess(cfg.Workflow, workflowKey), actor, "", "", streamInstanceDetailOptions{}),
-		"Preview only. Start an instance to submit data.",
+		s.msg(r, "stream_chrome_preview_readonly_reason"),
 	)
 	preview.HideStatus = true
 

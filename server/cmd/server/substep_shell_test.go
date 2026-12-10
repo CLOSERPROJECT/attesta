@@ -43,7 +43,7 @@ func TestSubstepShellTemplateRendersTerminatedStatus(t *testing.T) {
 
 	for _, want := range []string{
 		`class="substep substep-terminated"`,
-		`<span class="status" aria-label="Status: TERMINATED">TERMINATED</span>`,
+		`<span class="status" aria-label="` + testTimelineStatusAria(t, "terminated") + `">` + testTimelineStatusLabel(t, "terminated") + `</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
@@ -66,7 +66,7 @@ func TestSubstepShellTemplateRendersSkippedStatus(t *testing.T) {
 
 	for _, want := range []string{
 		`class="substep substep-skipped"`,
-		`<span class="status" aria-label="Status: skipped">skipped</span>`,
+		`<span class="status" aria-label="` + testTimelineStatusAria(t, "skipped") + `">skipped</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
@@ -89,7 +89,7 @@ func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 		`class="substep-accordion js-process-substep-panel"`,
 		`data-substep-id="1.1"`,
 		`class="substep-details"`,
-		`<span class="status" aria-label="Status: available">available</span>`,
+		`<span class="status" aria-label="` + testTimelineStatusAria(t, "available") + `">` + testTimelineStatusLabel(t, "available") + `</span>`,
 		"Capture batch data",
 	} {
 		if !strings.Contains(body, want) {
@@ -141,7 +141,7 @@ func TestSubstepShellStatusHasAccessibleLabel(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, `<span class="status" aria-label="Status: available">`) {
+	if !strings.Contains(body, `aria-label="`+testTimelineStatusAria(t, "available")+`"`) {
 		t.Fatalf("expected status aria-label, got: %s", body)
 	}
 }
@@ -235,11 +235,11 @@ func TestSubstepShellTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
 		`class="substep-meta-time"`,
 		`class="substep-meta-actor"`,
 		`class="tip`,
-		`data-tooltip="Completed at"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_completed_at") + `"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
 		"5 Mar 2026 at 14:30 UTC",
-		`data-tooltip="Operator"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_operator") + `"`,
 		"alice@example.com",
 	} {
 		if !strings.Contains(body, want) {
@@ -260,7 +260,7 @@ func TestSubstepShellTemplateRendersMissingBodyMessage(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, "No data form configured for this substep") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_no_substep_form")) {
 		t.Fatalf("expected missing-body fallback copy, got: %s", body)
 	}
 }

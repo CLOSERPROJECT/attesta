@@ -10,13 +10,13 @@
           {{ if not .HideOrgMark }}
             {{ if .OrgLogoURL }}
               {{ template "tip" (dict
-                "Tooltip" "Organization"
+                "Tooltip" (t "stream_chrome_tip_organization")
                 "ImgSrc" .OrgLogoURL
                 "ImgClass" "stream-step-summary-org-mark"
               ) }}
             {{ else }}
               {{ template "tip" (dict
-                "Tooltip" "Organization"
+                "Tooltip" (t "stream_chrome_tip_organization")
                 "Role" "img"
                 "Class" "stream-step-summary-meta-icon"
                 "Icon" "icon-building-grid"
@@ -26,13 +26,13 @@
           {{ if .OrganizationName }}
             {{ .OrganizationName }}
           {{ else }}
-            No organization
+            {{ t "stream_chrome_no_organization" }}
           {{ end }}
         </span>
         {{ if .CompletedAtHuman }}
           <span class="stream-step-summary-meta-item">
             {{ template "tip" (dict
-              "Tooltip" "Completed at"
+              "Tooltip" (t "stream_chrome_tip_completed_at")
               "Class" "stream-step-summary-meta-icon"
               "Icon" "icon-clock"
             ) }}
@@ -42,7 +42,7 @@
         {{ if .SubstepCount }}
           <span class="stream-step-summary-meta-item">
             {{ template "tip" (dict
-              "Tooltip" "Steps"
+              "Tooltip" (t "stream_chrome_tip_steps")
               "Class" "stream-step-summary-meta-icon"
               "Icon" "icon-list"
             ) }}

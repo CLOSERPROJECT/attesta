@@ -295,13 +295,13 @@ func TestHandleProcessPageRendersDPPLabel(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "Digital Product Passport") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_dpp_panel_heading")) {
 		t.Fatalf("expected DPP section heading in response, got %q", body)
 	}
 	if !strings.Contains(body, "(01)09506000134352(10)LOT-001(21)SERIAL-001") {
 		t.Fatalf("expected GS1 element string in response, got %q", body)
 	}
-	if !strings.Contains(body, "View DPP data") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_view_dpp_data")) {
 		t.Fatalf("expected DPP action button in response, got %q", body)
 	}
 }

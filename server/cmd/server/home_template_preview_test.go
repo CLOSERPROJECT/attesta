@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -65,7 +66,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 								Status:        "available",
 								FormSchema:    `{"type":"object","properties":{"value":{"type":"string"}}}`,
 								ReadOnly:      true,
-								Reason:        "Preview only. Start an instance to submit data.",
+								Reason:        testCatalogT(t, "stream_chrome_preview_readonly_reason"),
 								MatchingRoles: []SubstepRoleOption{{Slug: "dep1", Label: "Department 1"}},
 							},
 						},
@@ -93,7 +94,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 		`name="name"`,
 		`Pilot batch`,
 		`data-formata-disabled="true"`,
-		`Preview only. Start an instance to submit data.`,
+		html.EscapeString(testCatalogT(t, "stream_chrome_preview_readonly_reason")),
 	} {
 		if !strings.Contains(body, marker) {
 			t.Fatalf("expected marker %q in output, got: %s", marker, body)
@@ -101,7 +102,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 	}
 	if !strings.Contains(compactBody, `aria-labelledby="stream-status-filter-label"`) ||
 		!strings.Contains(compactBody, `class="stream-status-filter-select"`) ||
-		!strings.Contains(compactBody, `Filter by status`) {
+		!strings.Contains(compactBody, testCatalogT(t, "stream_chrome_filter_by_status")) {
 		t.Fatalf("expected stream status filter label, got: %s", body)
 	}
 	for _, status := range []string{"all", "available", "active", "done", "terminated"} {
@@ -294,8 +295,8 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 	}
 	if !strings.Contains(compactBody, `class="stream-status-sort-control"`) ||
 		!strings.Contains(compactBody, `stream-status-rail-label`) ||
-		!strings.Contains(compactBody, `Sort by`) {
-		t.Fatalf("expected stream-status-sort-control with Sort by label, got: %s", body)
+		!strings.Contains(compactBody, testCatalogT(t, "stream_chrome_sort_by")) {
+		t.Fatalf("expected stream-status-sort-control with sort label, got: %s", body)
 	}
 	stickyStart := strings.Index(compactBody, `class="panel panel-sticky"`)
 	stickyEnd := strings.Index(compactBody, `class="rail-layout-main home-workflow-panel-main"`)

@@ -54,17 +54,17 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		`class="stream-step-summary-org-mark"`,
 		`src="https://example.com/logo.png"`,
 		`class="tip"`,
-		`data-tooltip="Organization"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_organization") + `"`,
 		`class="stream-timeline-substeps"`,
 		`class="substep substep-available"`,
 		`class="substep-accordion js-process-substep-panel"`,
 		`data-substep-id="1.1"`,
 		`class="substep-details"`,
 		`class="stream-step-summary-meta"`,
-		`<span class="status" aria-label="Status: available">available</span>`,
+		`<span class="status" aria-label="` + testTimelineStatusAria(t, "available") + `">` + testTimelineStatusLabel(t, "available") + `</span>`,
 		"Production",
 		"Acme Org",
-		`data-tooltip="Steps"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		"Capture batch data",
 	} {
 		if !strings.Contains(body, want) {
@@ -134,7 +134,7 @@ func TestStreamTimelineTemplateRendersMissingBodyMessage(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, "No data form configured for this substep") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_no_substep_form")) {
 		t.Fatalf("expected missing-action fallback copy, got: %s", body)
 	}
 }
@@ -191,11 +191,11 @@ func TestStreamTimelineTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
 		`class="substep-meta-time"`,
 		`class="substep-meta-actor"`,
 		`class="tip`,
-		`data-tooltip="Completed at"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_completed_at") + `"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
 		"5 Mar 2026 at 14:30 UTC",
-		`data-tooltip="Operator"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_operator") + `"`,
 		"alice@example.com",
 	} {
 		if !strings.Contains(body, want) {

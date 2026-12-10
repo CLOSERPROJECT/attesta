@@ -5,12 +5,12 @@
     <div class="warning warning--rich stream-termination-details">
       <h3 class="stream-termination-details-title">
         {{ template "icon-warning" . }}
-        Stream ended early
+        {{ t "stream_chrome_ended_early_title" }}
       </h3>
       <dl class="stream-termination-details-fields">
         {{ if .EndedAtHuman }}
           <div class="stream-termination-details-field">
-            <dt class="field-label">Ended at</dt>
+            <dt class="field-label">{{ t "stream_chrome_ended_at_label" }}</dt>
             <dd>
               {{ template "local_datetime" (dict "ISO" .EndedAt "Human" .EndedAtHuman) }}
             </dd>
@@ -18,22 +18,22 @@
         {{ end }}
         {{ if .EndedBy }}
           <div class="stream-termination-details-field">
-            <dt class="field-label">Ended by</dt>
+            <dt class="field-label">{{ t "stream_chrome_ended_by_label" }}</dt>
             <dd>{{ .EndedBy }}</dd>
           </div>
         {{ end }}
         {{ if .SubstepID }}
           <div class="stream-termination-details-field">
-            <dt class="field-label">Current substep</dt>
+            <dt class="field-label">{{ t "stream_chrome_current_substep_label" }}</dt>
             <dd>{{ .SubstepID }}</dd>
           </div>
         {{ end }}
         <div class="stream-termination-details-field">
-          <dt class="field-label">Reason</dt>
+          <dt class="field-label">{{ t "stream_chrome_reason_label" }}</dt>
           {{ if .Reason }}
             <dd>{{ .Reason }}</dd>
           {{ else }}
-            <dd class="muted">No reason provided</dd>
+            <dd class="muted">{{ t "stream_chrome_no_reason" }}</dd>
           {{ end }}
         </div>
       </dl>

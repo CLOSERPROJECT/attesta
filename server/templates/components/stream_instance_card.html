@@ -38,20 +38,12 @@
           ></div>
         </div>
         <div class="stream-instance-card-meta">
-          <span class="stream-instance-card-meta-primary"
-            >{{ .DoneSubsteps }} /
-            {{ .TotalSubsteps }}
-            complete ({{ .Percent }}%)</span
-          >
-          <span
-            >Created:
-            {{ template "local_datetime" (dict "ISO" .CreatedAtISO "Human" .CreatedAt) }}</span
-          >
+          <span class="stream-instance-card-meta-primary">{{ t "stream_chrome_progress_meta" "done" .DoneSubsteps "total" .TotalSubsteps "percent" .Percent }}</span>
+          <span>{{ t "stream_chrome_created_label" }}
+            {{ template "local_datetime" (dict "ISO" .CreatedAtISO "Human" .CreatedAt) }}</span>
           {{ if .LastNotarizedAt }}
-            <span
-              >Last notarized:
-              {{ template "local_datetime" (dict "ISO" .LastNotarizedAtISO "Human" .LastNotarizedAt) }}</span
-            >
+            <span>{{ t "stream_chrome_last_notarized_label" }}
+              {{ template "local_datetime" (dict "ISO" .LastNotarizedAtISO "Human" .LastNotarizedAt) }}</span>
           {{ end }}
         </div>
       </div>

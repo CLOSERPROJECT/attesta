@@ -68,6 +68,41 @@ func (c Catalog) T(key string, args ...any) string {
 	return msg
 }
 
+func streamTimelineStatusCatalogKey(status string) string {
+	switch strings.TrimSpace(status) {
+	case "available", "pending", "locked", "idle", "done", "terminated":
+		return "stream_status_" + strings.TrimSpace(status)
+	default:
+		return ""
+	}
+}
+
+func streamFilterStatusCatalogKey(status string) string {
+	switch strings.TrimSpace(status) {
+	case "all", "available", "active", "done", "terminated":
+		return "stream_filter_status_" + strings.TrimSpace(status)
+	default:
+		return streamTimelineStatusCatalogKey(status)
+	}
+}
+
+func catalogStatusLabel(cat Catalog, key string, status string) string {
+	if key == "" {
+		return strings.TrimSpace(status)
+	}
+	return cat.T(key)
+}
+
+// StreamTimelineStatus labels timeline/substep status codes (aligned with /app).
+func (c Catalog) StreamTimelineStatus(status string) string {
+	return catalogStatusLabel(c, streamTimelineStatusCatalogKey(status), status)
+}
+
+// StreamFilterStatus labels stream dashboard filters and instance cards.
+func (c Catalog) StreamFilterStatus(status string) string {
+	return catalogStatusLabel(c, streamFilterStatusCatalogKey(status), status)
+}
+
 func loadCatalogs(dir string) (Catalogs, error) {
 	cats := make(Catalogs, len(supportedLocales))
 	for _, locale := range supportedLocales {
@@ -106,8 +141,10 @@ func localeFromRequest(r *http.Request) string {
 func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template.Template {
 	cat := cats[locale]
 	return tmpl.Funcs(template.FuncMap{
-		"t":    cat.T,
-		"lang": func() string { return locale },
+		"t":                   cat.T,
+		"streamTimelineStatus": cat.StreamTimelineStatus,
+		"streamFilterStatus":   cat.StreamFilterStatus,
+		"lang":         func() string { return locale },
 		"locales": func() []TemplateLocale {
 			return chromeLocales(locale)
 		},

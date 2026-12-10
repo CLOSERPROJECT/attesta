@@ -25,7 +25,7 @@
                       type="button"
                       onclick="document.getElementById('stream-preview-dialog').showModal()">
                 {{ template "icon-eye" . }}
-                View preview
+                {{ t "stream_chrome_view_preview" }}
               </button>
             {{ end }}
             {{ if .Start }}
@@ -37,11 +37,8 @@
     </section>
     {{ if .Error }}
       <div class="error error--rich">
-        <h3>Stream configuration issue</h3>
-        <p>
-          This stream cannot start new processes until its organization and role
-          references are fixed.
-        </p>
+        <h3>{{ t "stream_chrome_config_error_title" }}</h3>
+        <p>{{ t "stream_chrome_config_error_lead" }}</p>
         <div class="error-detail">{{ .Error }}</div>
       </div>
     {{ else }}
@@ -50,8 +47,8 @@
           <div class="dialog-card">
             <header class="dialog-head">
               <div>
-                <h3 class="dialog-title">Stream preview</h3>
-                <p class="dialog-subtitle">Inspect the stream timeline and form structure in read-only mode</p>
+                <h3 class="dialog-title">{{ t "stream_chrome_preview_title" }}</h3>
+                <p class="dialog-subtitle">{{ t "stream_chrome_preview_subtitle" }}</p>
               </div>
               <button type="button"
                       class="btn btn-ghost btn-icon dialog-close"
@@ -79,7 +76,7 @@
       <div class="stream-status-filter">
         <span class="stream-status-rail-label" id="stream-status-filter-label">
           {{ template "icon-filter" . }}
-          Filter by status
+          {{ t "stream_chrome_filter_by_status" }}
         </span>
         <nav class="stream-status-filter-nav"
              aria-labelledby="stream-status-filter-label">
@@ -142,16 +139,16 @@
           <label class="stream-status-sort-control" for="stream-sort-{{ .Status }}">
             <span class="stream-status-rail-label">
               {{ template "icon-sort" . }}
-              Sort by
+              {{ t "stream_chrome_sort_by" }}
             </span>
             <select id="stream-sort-{{ .Status }}" name="sort">
-              <option value="time_desc" {{ if eq .Sort "time_desc" }}selected{{ end }}>Newest</option>
-              <option value="time_asc" {{ if eq .Sort "time_asc" }}selected{{ end }}>Oldest</option>
+              <option value="time_desc" {{ if eq .Sort "time_desc" }}selected{{ end }}>{{ t "stream_chrome_sort_time_desc" }}</option>
+              <option value="time_asc" {{ if eq .Sort "time_asc" }}selected{{ end }}>{{ t "stream_chrome_sort_time_asc" }}</option>
               <option value="progress_desc"
-                      {{ if eq .Sort "progress_desc" }}selected{{ end }}>Most advanced</option>
+                      {{ if eq .Sort "progress_desc" }}selected{{ end }}>{{ t "stream_chrome_sort_progress_desc" }}</option>
               <option value="progress_asc"
-                      {{ if eq .Sort "progress_asc" }}selected{{ end }}>Least advanced</option>
-              <option value="status" {{ if eq .Sort "status" }}selected{{ end }}>Status</option>
+                      {{ if eq .Sort "progress_asc" }}selected{{ end }}>{{ t "stream_chrome_sort_progress_asc" }}</option>
+              <option value="status" {{ if eq .Sort "status" }}selected{{ end }}>{{ t "stream_chrome_sort_status" }}</option>
             </select>
           </label>
         </form>
