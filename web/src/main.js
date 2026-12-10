@@ -2,6 +2,7 @@ import "./styles.css";
 
 const themeStorageKey = "attesta_theme";
 const themeToggle = document.getElementById("theme-toggle");
+
 // Nested <dialog> showModal() focuses the in-flow box and can scroll the page;
 // restore scroll so opening a modal never jumps the document.
 const nativeDialogShowModal = HTMLDialogElement.prototype.showModal;
@@ -178,7 +179,6 @@ if (themeToggle) {
     setTheme(current === "dark" ? "light" : "dark");
   });
 }
-
 const root = document.querySelector("[data-process-id]");
 const processId = root?.dataset?.processId;
 const workflowKey = root?.dataset?.workflowKey;
@@ -1647,7 +1647,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   const openDropdowns = document.querySelectorAll(
-    ".account-menu[open], .locale-menu[open], .stream-card-menu[open]",
+    ".account-menu[open], .stream-card-menu[open]",
   );
   for (const dropdown of openDropdowns) {
     if (!dropdown.contains(target)) {
