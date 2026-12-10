@@ -53,6 +53,7 @@ func templateFuncs() template.FuncMap {
 		"replace": func(s, old, new string) string {
 			return strings.ReplaceAll(s, old, new)
 		},
+		"upper": strings.ToUpper,
 	}
 }
 

@@ -21,6 +21,30 @@ const (
 
 var supportedLocales = []string{"it", "en"}
 
+var localeChromeLabelKeys = map[string]string{
+	"it": "chrome_locale_it",
+	"en": "chrome_locale_en",
+}
+
+// TemplateLocale is one row in the chrome locale menu (bound to the active locale).
+type TemplateLocale struct {
+	Code     string
+	LabelKey string
+	Current  bool
+}
+
+func chromeLocales(current string) []TemplateLocale {
+	out := make([]TemplateLocale, 0, len(supportedLocales))
+	for _, code := range supportedLocales {
+		out = append(out, TemplateLocale{
+			Code:     code,
+			LabelKey: localeChromeLabelKeys[code],
+			Current:  code == current,
+		})
+	}
+	return out
+}
+
 type Catalog map[string]string
 type Catalogs map[string]Catalog
 
@@ -78,6 +102,9 @@ func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template
 	return tmpl.Funcs(template.FuncMap{
 		"t":    cat.T,
 		"lang": func() string { return locale },
+		"locales": func() []TemplateLocale {
+			return chromeLocales(locale)
+		},
 		"render": func(name string, data any) (template.HTML, error) {
 			return renderTemplate(tmpl, name, data)
 		},

@@ -103,11 +103,11 @@
   position: relative;
 }
 
-.nav .account-trigger::marker {
+.nav .account-menu > summary::marker {
   content: "";
 }
 
-.nav .account-trigger::-webkit-details-marker {
+.nav .account-menu > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -212,11 +212,20 @@
   background: color-mix(in srgb, var(--destructive) 10%, var(--card));
 }
 
-.nav .locale-toggle {
+.nav .locale-trigger {
   min-width: var(--btn-lg-height, 2.75rem);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
+}
+
+.nav .locale-menu .account-menu-item:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.nav .locale-menu .account-menu-item:disabled:hover {
+  background: transparent;
 }
 
 .nav .theme-toggle .theme-icon-sun {

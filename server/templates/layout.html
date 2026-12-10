@@ -135,20 +135,28 @@
               {{ end }}
             </div>
             <nav class="nav">
-              <button
-                type="button"
-                class="btn btn-outline btn-lg nav-action locale-toggle"
-                id="locale-toggle"
-                {{ if eq (lang) "en" }}
-                  aria-label="{{ t "chrome_locale_switch_to_it" }}"
-                  title="{{ t "chrome_locale_switch_to_it" }}"
-                {{ else }}
-                  aria-label="{{ t "chrome_locale_switch_to_en" }}"
-                  title="{{ t "chrome_locale_switch_to_en" }}"
-                {{ end }}
-              >
-                {{ if eq (lang) "en" }}IT{{ else }}EN{{ end }}
-              </button>
+              <details class="account-menu locale-menu" id="locale-menu">
+                <summary
+                  class="btn btn-outline btn-lg nav-action locale-trigger"
+                  aria-label="{{ t "chrome_locale_menu_aria" }}"
+                >
+                  {{ upper (lang) }}
+                </summary>
+                <div class="account-dropdown">
+                  <section class="account-menu-section">
+                    {{ range locales }}
+                      <button
+                        type="button"
+                        class="account-menu-item"
+                        data-locale="{{ .Code }}"
+                        {{ if .Current }}disabled aria-current="true"{{ end }}
+                      >
+                        {{ t .LabelKey }}
+                      </button>
+                    {{ end }}
+                  </section>
+                </div>
+              </details>
               <button
                 type="button"
                 class="btn btn-outline btn-icon btn-lg nav-action theme-toggle"

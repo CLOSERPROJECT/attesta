@@ -16,6 +16,7 @@
 	"login_error_invalid_credentials": "Invalid email or password.",
 	"login_notice_password_reset_success": "Password reset successfully. Now you can enter with your new credentials.",
 	"login_notice_verification_failed": "That verification link is invalid or expired. Log in and request a new one.",
-	"chrome_locale_switch_to_en": "Switch to English",
-	"chrome_locale_switch_to_it": "Switch to Italian"
+	"chrome_locale_menu_aria": "Language",
+	"chrome_locale_en": "English",
+	"chrome_locale_it": "Italian"
 }

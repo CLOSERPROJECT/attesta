@@ -2,7 +2,7 @@ import "./styles.css";
 
 const themeStorageKey = "attesta_theme";
 const themeToggle = document.getElementById("theme-toggle");
-const localeToggle = document.getElementById("locale-toggle");
+const localeMenu = document.getElementById("locale-menu");
 const localeCookieName = "PARAGLIDE_LOCALE";
 const localeCookieMaxAge = "34560000";
 
@@ -198,9 +198,29 @@ if (themeToggle) {
   });
 }
 
-if (localeToggle) {
-  localeToggle.addEventListener("click", () => {
-    const next = readLocale() === "en" ? "it" : "en";
+if (localeMenu) {
+  localeMenu.addEventListener("click", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const option = target.closest("[data-locale]");
+    if (!option || !localeMenu.contains(option)) {
+      return;
+    }
+    if (!(option instanceof HTMLButtonElement) || option.disabled) {
+      return;
+    }
+    const next = option.getAttribute("data-locale");
+    if (next !== "en" && next !== "it") {
+      return;
+    }
+    event.preventDefault();
+    const current = readLocale();
+    if (next === current) {
+      localeMenu.removeAttribute("open");
+      return;
+    }
     document.cookie = `${localeCookieName}=${next}; path=/; max-age=${localeCookieMaxAge}`;
     location.reload();
   });
@@ -1673,7 +1693,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   const openDropdowns = document.querySelectorAll(
-    ".account-menu[open], .stream-card-menu[open]",
+    ".account-menu[open], .locale-menu[open], .stream-card-menu[open]",
   );
   for (const dropdown of openDropdowns) {
     if (!dropdown.contains(target)) {
