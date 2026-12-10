@@ -114,8 +114,8 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, "Verified traceability for supply chains") {
 		t.Fatalf("expected landing hero copy, got %q", body)
 	}
-	if strings.Contains(body, `account-menu`) {
-		t.Fatalf("expected no account menu on public home, got %q", body)
+	if strings.Contains(body, `account-trigger`) || strings.Contains(body, `Signed in as`) {
+		t.Fatalf("expected no logged-in account chrome on public home, got %q", body)
 	}
 	if strings.Contains(body, `>Dashboard</a>`) {
 		t.Fatalf("expected no Dashboard link when logged out, got %q", body)

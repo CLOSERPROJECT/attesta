@@ -911,7 +911,7 @@ func safeNextPath(r *http.Request, fallback string) string {
 			next = formNext
 		}
 	}
-	if next == "" || !strings.HasPrefix(next, "/") {
+	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
 		return fallback
 	}
 	return next
