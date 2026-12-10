@@ -85,11 +85,12 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if !strings.Contains(body, `data-stream-list-live="1"`) {
 		t.Fatalf("admin list must enable LiveUpdates, got:\n%s", body)
 	}
-	if !strings.Contains(body, `data-org-events-stream="pv-recovery"`) {
-		t.Fatalf("admin list must expose OrgEventsStream, got:\n%s", body)
+	wantEventsURL := `data-org-events-url="/api/org/events?stream=pv-recovery&amp;org=feragame"`
+	if !strings.Contains(body, wantEventsURL) {
+		t.Fatalf("admin list must stamp org events URL, want %s, got:\n%s", wantEventsURL, body)
 	}
-	if !strings.Contains(body, `data-org-scope="feragame"`) {
-		t.Fatalf("admin list must expose org scope for EventSource, got:\n%s", body)
+	if strings.Contains(body, `data-org-scope=`) || strings.Contains(body, `data-org-events-stream=`) {
+		t.Fatalf("admin list must not expose split scope/stream attrs, got:\n%s", body)
 	}
 	assertNoOrgScopeCookie(t, rec)
 }

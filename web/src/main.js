@@ -2075,15 +2075,11 @@ if (
   streamListRoot instanceof HTMLElement &&
   streamListRoot.dataset.streamListLive === "1"
 ) {
-  const orgEventsStream = streamListRoot.dataset.orgEventsStream;
+  const orgEventsURL = streamListRoot.dataset.orgEventsUrl;
   const listWorkflowKey = streamListRoot.dataset.workflowKey;
-  if (orgEventsStream) {
+  if (orgEventsURL) {
     // Org Domain revisions (including /app mint); skip bootstrap event, refresh on bumps.
     let knownRevision = null;
-    const orgScope = streamListRoot.dataset.orgScope;
-    const orgEventsURL = orgScope
-      ? `/api/org/events?org=${encodeURIComponent(orgScope)}&stream=${encodeURIComponent(orgEventsStream)}`
-      : `/api/org/events?stream=${encodeURIComponent(orgEventsStream)}`;
     const orgListSource = new EventSource(orgEventsURL, { withCredentials: true });
     orgListSource.addEventListener("domain-revision", (event) => {
       let revision;

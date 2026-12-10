@@ -70,9 +70,8 @@
   <div id="stream-dashboard-results"
        class="rail-layout rail-layout-ready"
        {{ if .LiveUpdates }}data-stream-list-live="1"
-       {{ if .OrgEventsStream }}data-org-events-stream="{{ .OrgEventsStream }}"
-       {{ else }}data-workflow-key="{{ .WorkflowKey }}"{{ end }}
-       {{ if .OrgScope }}data-org-scope="{{ .OrgScope }}"{{ end }}{{ end }}>
+       {{ if .OrgEventsURL }}data-org-events-url="{{ .OrgEventsURL }}"
+       {{ else }}data-workflow-key="{{ .WorkflowKey }}"{{ end }}{{ end }}>
     <section class="panel panel-sticky">
       <div class="stream-status-filter">
         <span class="stream-status-rail-label" id="stream-status-filter-label">

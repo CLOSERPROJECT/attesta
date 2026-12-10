@@ -391,9 +391,8 @@ type HomeView struct {
 	ProcessGroups       []ProcessStatusGroup
 	Preview             StreamInstanceDetailView
 	ShowPreview         bool
-	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
-	OrgEventsStream     string // Org Config stream key for /api/org/events; empty → Formata list SSE
-	OrgScope            string // list org slug → data-org-scope / EventSource ?org=; PA gate reads query; affiliates ignore
+	LiveUpdates   bool   // stream-list SSE (Formata list channel or Org domain-revision)
+	OrgEventsURL  string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
 }
 
 type LoginView struct {
@@ -5638,9 +5637,8 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		FilterOptions:       filterOptions,
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         false,
-		LiveUpdates:         opts.LiveUpdates,
-		OrgEventsStream:     strings.TrimSpace(opts.OrgEventsStream),
-		OrgScope:            strings.TrimSpace(scope.Org),
+		LiveUpdates:  opts.LiveUpdates,
+		OrgEventsURL: orgEventsURL(opts.OrgEventsStream, scope.Org),
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
