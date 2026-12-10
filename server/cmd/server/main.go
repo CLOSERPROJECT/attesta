@@ -5513,13 +5513,7 @@ func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request,
 		logRequestError(r, err, "failed to list recent processes for workflow %s", workflowKey)
 		processesRaw = nil
 	}
-	actor := actorFromAccountUser(user, workflowKey)
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-		if len(actor.RoleSlugs) > 0 {
-			actor.Role = actor.RoleSlugs[0]
-		}
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 	roleMeta := s.roleMetaIndex(ctx)
 
 	totalSubsteps := countWorkflowSubsteps(cfg.Workflow)
@@ -5931,18 +5925,7 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 		return
 	}
 	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
-	actor := Actor{
-		ID:          accountActorID(user),
-		OrgSlug:     user.OrgSlug,
-		RoleSlugs:   append([]string(nil), user.RoleSlugs...),
-		WorkflowKey: workflowKey,
-	}
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
-	if len(actor.RoleSlugs) > 0 {
-		actor.Role = actor.RoleSlugs[0]
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 	selectedSubstepID := strings.TrimSpace(r.URL.Query().Get("substep"))
 	view := s.buildProcessPageViewWith(
 		ctx,
@@ -6090,6 +6073,17 @@ func actorFromAccountUser(user *AccountUser, workflowKey string) Actor {
 	actor.RoleSlugs = append([]string(nil), user.RoleSlugs...)
 	if len(actor.RoleSlugs) > 0 {
 		actor.Role = actor.RoleSlugs[0]
+	}
+	return actor
+}
+
+func (s *Server) processActorFor(user *AccountUser, cfg RuntimeConfig, workflowKey string) Actor {
+	actor := actorFromAccountUser(user, workflowKey)
+	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
+		actor.RoleSlugs = s.roles(cfg)
+		if len(actor.RoleSlugs) > 0 {
+			actor.Role = actor.RoleSlugs[0]
+		}
 	}
 	return actor
 }
@@ -6309,18 +6303,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
-	actor := Actor{
-		ID:          accountActorID(user),
-		OrgSlug:     user.OrgSlug,
-		RoleSlugs:   append([]string(nil), user.RoleSlugs...),
-		WorkflowKey: workflowKey,
-	}
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
-	if len(actor.RoleSlugs) > 0 {
-		actor.Role = actor.RoleSlugs[0]
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 	view := s.buildProcessPageView(
 		ctx,
 		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
@@ -6873,10 +6856,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	if !selected {
 		return
 	}
-	actor := actorFromAccountUser(user, workflowKey)
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 
 	process, err := s.loadProcess(r.Context(), processID)
 	if err != nil {

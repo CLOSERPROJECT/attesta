@@ -91,18 +91,7 @@ func (s *Server) handleAdminFormataStreamInstance(w http.ResponseWriter, r *http
 		return
 	}
 	process = s.ensureProcessCompletionArtifacts(ctx, cfg, streamKey, process)
-	actor := Actor{
-		ID:          accountActorID(admin),
-		OrgSlug:     admin.OrgSlug,
-		RoleSlugs:   append([]string(nil), admin.RoleSlugs...),
-		WorkflowKey: streamKey,
-	}
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
-	if len(actor.RoleSlugs) > 0 {
-		actor.Role = actor.RoleSlugs[0]
-	}
+	actor := s.processActorFor(admin, cfg, streamKey)
 	pathBase := strings.TrimSuffix(adminFormataStreamPath(streamKey), "/")
 	view := s.buildProcessPageViewWith(
 		ctx,
