@@ -221,7 +221,7 @@ func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[s
 			runtime := runtimeConfigFromOrgStream(cfg, orgSlug)
 			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: orgName}}
 			key := adminOrgCatalogKey(orgSlug, streamKey)
-			card, buildErr := s.buildPublicStreamCardView(ctx, key, runtime, logoURLs)
+			card, buildErr := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, key, runtime)
 			if buildErr != nil {
 				return buildErr
 			}
@@ -237,11 +237,12 @@ func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[s
 	return nil
 }
 
-func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *AccountUser, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
+func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
 	instanceCount := 0
 	activeCount := 0
-	if user != nil && s.orgConfigs != nil && s.orgDomains != nil {
-		scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	owningOrg = strings.TrimSpace(owningOrg)
+	if owningOrg != "" && s.orgConfigs != nil && s.orgDomains != nil {
+		scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
 		orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 		if err == nil {
 			domain, domainErr := s.orgDomains.Get(ctx, scope)
@@ -253,7 +254,7 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 			}
 			op := org.OperatorIdentity{
 				Org:   scope.Org,
-				Roles: append([]string(nil), user.RoleSlugs...),
+				Roles: append([]string(nil), roles...),
 			}
 			summaries := org.ListStreamInstances(orgCfg, domain, op)
 			instanceCount = len(summaries)
@@ -265,8 +266,8 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 		}
 	}
 	stepCount := 0
-	if cfg.OrgStreamKey != "" && user != nil {
-		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
+	if cfg.OrgStreamKey != "" && owningOrg != "" {
+		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
 			stepCount = len(orgCfg.Stream.Steps)
 		}
 	}

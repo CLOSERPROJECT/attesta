@@ -273,7 +273,7 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 			if resolveErr != nil {
 				continue
 			}
-			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user, item.WorkflowKey, orgCfg)
+			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user.OrgSlug, user.RoleSlugs, item.WorkflowKey, orgCfg)
 			if buildErr != nil {
 				return nil, buildErr
 			}
