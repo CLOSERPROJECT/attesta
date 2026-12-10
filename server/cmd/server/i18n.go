@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 )
 
@@ -126,10 +125,8 @@ func localeFromRequest(r *http.Request) string {
 		return defaultLocale
 	}
 	if c, err := r.Cookie(localeCookie); err == nil {
-		for _, locale := range supportedLocales {
-			if c.Value == locale {
-				return locale
-			}
+		if locale, ok := supportedLocale(c.Value); ok {
+			return locale
 		}
 	}
 	return defaultLocale
@@ -178,72 +175,8 @@ func (s *Server) tmplFor(r *http.Request) *template.Template {
 	return s.tmpl
 }
 
-func localeNextStructField(structVal reflect.Value) (reflect.Value, bool) {
-	if structVal.Kind() != reflect.Struct {
-		return reflect.Value{}, false
-	}
-	if f := structVal.FieldByName("LocaleNext"); f.IsValid() && f.Kind() == reflect.String {
-		return f, true
-	}
-	nested := structVal.FieldByName("PageBase")
-	if nested.IsValid() && nested.Kind() == reflect.Struct {
-		if f := nested.FieldByName("LocaleNext"); f.IsValid() && f.Kind() == reflect.String {
-			return f, true
-		}
-	}
-	return reflect.Value{}, false
-}
-
-func writeLocaleNext(structVal reflect.Value, next string) bool {
-	if f := structVal.FieldByName("LocaleNext"); f.IsValid() && f.CanSet() && f.Kind() == reflect.String {
-		f.SetString(next)
-		return true
-	}
-	nested := structVal.FieldByName("PageBase")
-	if nested.IsValid() && nested.CanSet() && nested.Kind() == reflect.Struct {
-		if f := nested.FieldByName("LocaleNext"); f.IsValid() && f.CanSet() && f.Kind() == reflect.String {
-			f.SetString(next)
-			return true
-		}
-	}
-	return false
-}
-
-func ensureLocaleNext(r *http.Request, data any) any {
-	if r == nil {
-		return data
-	}
-	next := localeNextFromRequest(r)
-	if next == "" {
-		return data
-	}
-	val := reflect.ValueOf(data)
-	orig := val
-	for val.Kind() == reflect.Pointer {
-		if val.IsNil() {
-			return data
-		}
-		val = val.Elem()
-	}
-	if val.Kind() != reflect.Struct {
-		return data
-	}
-	localeNext, ok := localeNextStructField(val)
-	if !ok || strings.TrimSpace(localeNext.String()) != "" {
-		return data
-	}
-	if orig.Kind() == reflect.Pointer && orig.Elem().CanSet() {
-		writeLocaleNext(orig.Elem(), next)
-		return data
-	}
-	cp := reflect.New(val.Type()).Elem()
-	cp.Set(val)
-	writeLocaleNext(cp, next)
-	return cp.Interface()
-}
-
 func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
-	return s.tmplFor(r).ExecuteTemplate(w, name, ensureLocaleNext(r, data))
+	return s.tmplFor(r).ExecuteTemplate(w, name, data)
 }
 
 func (s *Server) msg(r *http.Request, key string, args ...any) string {

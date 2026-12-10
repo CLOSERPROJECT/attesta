@@ -25,11 +25,28 @@ func safeRelativePath(raw, fallback string) string {
 	return path
 }
 
+// The locale link must lead to a page the browser can GET again. After a failed
+// POST the request URI is the form action, and inside an HTMX swap it is the
+// fragment endpoint, so those take the page the browser is showing instead.
 func localeNextFromRequest(r *http.Request) string {
 	if r == nil || r.URL == nil {
 		return "/"
 	}
+	if r.Header.Get("HX-Request") == "true" {
+		return samePagePathFromHeader(r, "HX-Current-URL")
+	}
+	if r.Method != "" && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		return samePagePathFromHeader(r, "Referer")
+	}
 	return safeRelativePath(r.URL.RequestURI(), "/")
+}
+
+func samePagePathFromHeader(r *http.Request, header string) string {
+	u, err := url.Parse(strings.TrimSpace(r.Header.Get(header)))
+	if err != nil || u.Host == "" || u.Host != r.Host {
+		return "/"
+	}
+	return safeRelativePath(u.RequestURI(), "/")
 }
 
 func supportedLocale(lang string) (string, bool) {
@@ -59,11 +76,8 @@ func (s *Server) handleLocale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	next := safeNextPath(r, "/")
-	lang, ok := supportedLocale(r.URL.Query().Get("lang"))
-	if !ok {
-		http.Redirect(w, r, next, http.StatusSeeOther)
-		return
+	if lang, ok := supportedLocale(r.URL.Query().Get("lang")); ok {
+		writeLocaleCookie(w, r, lang)
 	}
-	writeLocaleCookie(w, r, lang)
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }

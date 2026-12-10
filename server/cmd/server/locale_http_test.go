@@ -35,21 +35,37 @@ func TestLocaleNextFromRequest(t *testing.T) {
 			t.Fatalf("nil/URL-less request = %q, want /", got)
 		}
 	}
-	req := httptest.NewRequest(http.MethodGet, "/login?x=1", nil)
-	if got := localeNextFromRequest(req); got != "/login?x=1" {
-		t.Fatalf("RequestURI = %q", got)
-	}
+	get := httptest.NewRequest(http.MethodGet, "/login?x=1", nil)
+
+	postFromPage := httptest.NewRequest(http.MethodPost, "/admin/orgs/acme/delete", nil)
+	postFromPage.Header.Set("Referer", "http://example.com/admin?q=acme")
+
+	postFromElsewhere := httptest.NewRequest(http.MethodPost, "/login", nil)
+	postFromElsewhere.Header.Set("Referer", "https://evil.example/phish")
+
+	postNoReferer := httptest.NewRequest(http.MethodPost, "/login", nil)
+
+	htmx := httptest.NewRequest(http.MethodGet, "/streams/demo/rows?page=2", nil)
+	htmx.Header.Set("HX-Request", "true")
+	htmx.Header.Set("HX-Current-URL", "http://example.com/streams/demo?page=2")
+
 	for _, tc := range []struct {
 		name string
 		req  *http.Request
+		want string
 	}{
-		{"empty RequestURI", &http.Request{URL: &url.URL{}}},
-		{"protocol-relative", httptest.NewRequest(http.MethodGet, "//evil.example/path", nil)},
-		{"non-path", &http.Request{URL: &url.URL{Path: "login"}}},
+		{"GET uses request URI", get, "/login?x=1"},
+		{"empty RequestURI", &http.Request{URL: &url.URL{}}, "/"},
+		{"protocol-relative", httptest.NewRequest(http.MethodGet, "//evil.example/path", nil), "/"},
+		{"non-path", &http.Request{URL: &url.URL{Path: "login"}}, "/"},
+		{"POST returns to the referring page", postFromPage, "/admin?q=acme"},
+		{"POST ignores foreign referer", postFromElsewhere, "/"},
+		{"POST without referer", postNoReferer, "/"},
+		{"HTMX uses the page URL, not the fragment", htmx, "/streams/demo?page=2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := localeNextFromRequest(tc.req); got != "/" {
-				t.Fatalf("localeNextFromRequest() = %q, want /", got)
+			if got := localeNextFromRequest(tc.req); got != tc.want {
+				t.Fatalf("localeNextFromRequest() = %q, want %q", got, tc.want)
 			}
 		})
 	}

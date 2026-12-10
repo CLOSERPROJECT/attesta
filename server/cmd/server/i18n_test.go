@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"text/template/parse"
@@ -279,34 +278,6 @@ func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
 	}
 }
 
-func TestEnsureLocaleNextFillsEmptyAndPreservesPreset(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/streams/demo?filter=active", nil)
-
-	empty := LoginView{PageBase: PageBase{Body: "login_body"}}
-	got := ensureLocaleNext(req, empty).(LoginView)
-	if got.LocaleNext != "/streams/demo?filter=active" {
-		t.Fatalf("empty LocaleNext = %q, want encoded current path", got.LocaleNext)
-	}
-
-	preset := LoginView{PageBase: PageBase{Body: "login_body", LocaleNext: "/login?x=1"}}
-	gotPreset := ensureLocaleNext(req, preset).(LoginView)
-	if gotPreset.LocaleNext != "/login?x=1" {
-		t.Fatalf("preset LocaleNext = %q, want unchanged", gotPreset.LocaleNext)
-	}
-
-	ptr := &LoginView{PageBase: PageBase{Body: "login_body"}}
-	gotPtr := ensureLocaleNext(req, ptr).(*LoginView)
-	if gotPtr.LocaleNext != "/streams/demo?filter=active" {
-		t.Fatalf("pointer LocaleNext = %q, want encoded current path", gotPtr.LocaleNext)
-	}
-	if ensureLocaleNext(req, "not-a-struct") != "not-a-struct" {
-		t.Fatal("expected non-struct data unchanged")
-	}
-	if ensureLocaleNext(nil, empty).(LoginView).LocaleNext != "" {
-		t.Fatal("expected nil request to leave LocaleNext empty")
-	}
-}
-
 func TestStreamFilterStatusCatalogKeyAndFlashArgs(t *testing.T) {
 	if got := streamFilterStatusCatalogKey("pending"); got != "stream_status_pending" {
 		t.Fatalf("filter fallback key = %q", got)
@@ -334,38 +305,14 @@ func TestStreamFilterStatusCatalogKeyAndFlashArgs(t *testing.T) {
 	}
 }
 
-func TestWriteLocaleNextNamedPageBaseAndMiss(t *testing.T) {
-	type namedPageBase struct {
-		PageBase PageBase
-	}
-	named := namedPageBase{}
-	namedVal := reflect.ValueOf(&named).Elem()
-	if !writeLocaleNext(namedVal, "/named") {
-		t.Fatal("expected write via named PageBase field")
-	}
-	if named.PageBase.LocaleNext != "/named" {
-		t.Fatalf("named PageBase.LocaleNext = %q", named.PageBase.LocaleNext)
-	}
-	if _, ok := localeNextStructField(namedVal); !ok {
-		t.Fatal("expected localeNextStructField to find nested LocaleNext")
-	}
-	if writeLocaleNext(reflect.ValueOf(struct{ X int }{1}), "/nope") {
-		t.Fatal("expected miss for struct without LocaleNext")
-	}
-	if _, ok := localeNextStructField(reflect.ValueOf(42)); ok {
-		t.Fatal("expected miss for non-struct")
-	}
-}
-
-func TestRenderFillsEmptyLocaleNext(t *testing.T) {
+func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 	byLocale, _ := parseTestLocaleTemplates(t)
 	server := &Server{tmplByLocale: byLocale}
 	server.tmpl = server.tmplByLocale[defaultLocale]
 
 	req := httptest.NewRequest(http.MethodGet, "/account", nil)
 	rec := httptest.NewRecorder()
-	view := PageBase{}
-	if err := server.render(rec, req, "layout.html", view); err != nil {
+	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "", "")); err != nil {
 		t.Fatalf("render() error = %v", err)
 	}
 	if !strings.Contains(rec.Body.String(), `next=%2Faccount`) {
