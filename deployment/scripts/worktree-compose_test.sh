@@ -64,6 +64,8 @@ node -e '
   assert(Object.values(standalone.services).every(service => !service.ports?.length), "Coolify publishes host ports");
   assert(!standalone.services.mailpit, "Coolify includes local-only Mailpit");
   assert(standalone.services.attesta.build.context === previewDir, "Coolify Attesta build is not rooted in the repository");
+  assert(standalone.services["appwrite-console"].environment.VITE_APPWRITE_ENDPOINT === "https://${SERVICE_FQDN_APPWRITE}/v1",
+    "Coolify Console must override any injected APPWRITE_ENDPOINT");
   assert(standalone.services["appwrite-api"].volumes.some(volume =>
     volume.target === "/storage/uploads" && volume.source === "appwrite-uploads"), "Appwrite lost its existing uploads volume");
   assert(standalone.services["appwrite-mariadb"].volumes.some(volume =>
@@ -85,6 +87,9 @@ node -e '
   assert(localA.services.attesta.build.context === root, "local Attesta build is not rooted in the repository");
   assert(localA.services.attesta.build.dockerfile === "deployment/Dockerfile.local", "local Attesta uses the wrong Dockerfile");
   assert(localA.services.attesta.environment.APPWRITE_ENDPOINT === "http://appwrite/v1", "local Appwrite endpoint changed");
+  assert(localA.services["appwrite-console"].environment.VITE_APPWRITE_ENDPOINT == null &&
+    localA.services["appwrite-console"].environment.APPWRITE_ENDPOINT_SAME_ORIGIN === "true",
+    "local Console must use the browser origin and its worktree port");
   assert(localA.services.cerbos.build == null, "local Cerbos unexpectedly builds an image");
   assert(!mounts(localA).some(target => target.startsWith("/seed/")), "local MariaDB still mounts retired SQL seed artifacts");
   assert(localA.services["appwrite-mariadb"].entrypoint == null, "local MariaDB still uses a seed wrapper entrypoint");
