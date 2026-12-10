@@ -174,6 +174,15 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := loginNoticeKey(noticePasswordResetSuccess); got == "" {
 		t.Fatal("expected login notice key")
 	}
+	if got := loginNoticeKey(noticeVerificationFailed); got != "login_notice_verification_failed" {
+		t.Fatalf("verification failed key = %q", got)
+	}
+	if got := loginNoticeKey("unknown"); got != "" {
+		t.Fatalf("unknown notice key = %q, want empty", got)
+	}
+	if got := requestNotice(nil); got != "" {
+		t.Fatalf("nil request notice = %q", got)
+	}
 	if got := resetRequestNoticeMessage(noticeResetRequestSent); got == "" {
 		t.Fatal("expected reset notice message")
 	}

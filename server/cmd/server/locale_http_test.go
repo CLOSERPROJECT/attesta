@@ -3,8 +3,45 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
+
+func TestLocaleNextFromRequest(t *testing.T) {
+	for _, req := range []*http.Request{nil, {URL: nil}} {
+		if got := localeNextFromRequest(req); got != "/" {
+			t.Fatalf("nil/URL-less request = %q, want /", got)
+		}
+	}
+	req := httptest.NewRequest(http.MethodGet, "/login?x=1", nil)
+	if got := localeNextFromRequest(req); got != "/login?x=1" {
+		t.Fatalf("RequestURI = %q", got)
+	}
+	for _, tc := range []struct {
+		name string
+		req  *http.Request
+	}{
+		{"empty RequestURI", &http.Request{URL: &url.URL{}}},
+		{"protocol-relative", httptest.NewRequest(http.MethodGet, "//evil.example/path", nil)},
+		{"non-path", &http.Request{URL: &url.URL{Path: "login"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := localeNextFromRequest(tc.req); got != "/" {
+				t.Fatalf("localeNextFromRequest() = %q, want /", got)
+			}
+		})
+	}
+}
+
+func TestHandleLocaleMethodNotAllowed(t *testing.T) {
+	server := &Server{}
+	req := httptest.NewRequest(http.MethodPost, "/locale?lang=en", nil)
+	rec := httptest.NewRecorder()
+	server.handleLocale(rec, req)
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+	}
+}
 
 func TestSafeNextPath(t *testing.T) {
 	fallback := "/home"

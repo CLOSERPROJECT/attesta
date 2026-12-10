@@ -1,8 +1,11 @@
 package main
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"text/template/parse"
@@ -31,6 +34,71 @@ func TestCatalogLookup(t *testing.T) {
 	}
 	if got := c.T("nope"); got != "nope" {
 		t.Fatalf("missing key = %q, want the key", got)
+	}
+}
+
+func TestLocaleFromRequestNilRequest(t *testing.T) {
+	if got := localeFromRequest(nil); got != defaultLocale {
+		t.Fatalf("nil request locale = %q, want %q", got, defaultLocale)
+	}
+}
+
+func TestLoadCatalogsErrors(t *testing.T) {
+	dir := t.TempDir()
+	_, err := loadCatalogs(dir)
+	if err == nil {
+		t.Fatal("expected error for missing catalog files")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "it.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "en.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = loadCatalogs(dir)
+	if err == nil {
+		t.Fatal("expected parse error for invalid it.json")
+	}
+}
+
+func TestChromeLocalesMarksCurrent(t *testing.T) {
+	got := chromeLocales("en")
+	var current int
+	for _, row := range got {
+		if row.Current {
+			current++
+		}
+		if row.Code == "en" && !row.Current {
+			t.Fatal("expected en to be current")
+		}
+		if row.Code == "it" && row.Current {
+			t.Fatal("expected it not to be current")
+		}
+	}
+	if current != 1 {
+		t.Fatalf("expected exactly one current locale, got %d", current)
+	}
+}
+
+func TestServerMsgAndTmplFor(t *testing.T) {
+	cats := loadTestCatalogs(t)
+	server := &Server{
+		catalogs:     cats,
+		tmplByLocale: map[string]*template.Template{"en": template.New("en")},
+		tmpl:         template.New("default"),
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	if server.tmplFor(req) == nil {
+		t.Fatal("expected en template")
+	}
+	reqEn := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqEn.AddCookie(&http.Cookie{Name: localeCookie, Value: "xx"})
+	if server.tmplFor(reqEn) != server.tmpl {
+		t.Fatal("expected fallback template for unknown cookie locale")
+	}
+	if got := server.msg(req, "chrome_locale_en"); got != cats["en"].T("chrome_locale_en") {
+		t.Fatalf("msg = %q", got)
 	}
 }
 
