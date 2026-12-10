@@ -11,9 +11,6 @@ import (
 	"testing"
 )
 
-// goCatalogKeyAllowlist holds dynamic keys the AST cannot see as string literals.
-var goCatalogKeyAllowlist = map[string]struct{}{}
-
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	cats := loadTestCatalogs(t)
 	keys := collectGoCatalogKeys(t)
@@ -24,9 +21,6 @@ func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 		t.Fatal("found no Go catalog keys; scanner may be broken")
 	}
 	for key := range keys {
-		if _, ok := goCatalogKeyAllowlist[key]; ok {
-			continue
-		}
 		for _, locale := range supportedLocales {
 			if _, ok := cats[locale][key]; !ok {
 				t.Errorf("Go uses catalog key %q but %s catalog lacks it", key, locale)
