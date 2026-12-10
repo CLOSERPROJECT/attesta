@@ -4,12 +4,18 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-const paraglideLocaleCookie = "PARAGLIDE_LOCALE"
+// Paraglide's defaults, which apply while app/vite.config.ts overrides neither.
+const (
+	paraglideDefaultCookieName   = "PARAGLIDE_LOCALE"
+	paraglideDefaultCookieMaxAge = 60 * 60 * 24 * 400
+)
 
 type inlangProjectSettings struct {
 	Locales    []string `json:"locales"`
@@ -55,10 +61,6 @@ func sortedLocaleKeys(set map[string]struct{}) []string {
 func TestLocalePolicyMatchesAppInlangSettings(t *testing.T) {
 	settings := loadInlangProjectSettings(t)
 
-	if localeCookie != paraglideLocaleCookie {
-		t.Errorf("localeCookie = %q, want %q (Paraglide shared contract)", localeCookie, paraglideLocaleCookie)
-	}
-
 	if settings.BaseLocale != defaultLocale {
 		t.Errorf("inlang baseLocale = %q, Go defaultLocale = %q", settings.BaseLocale, defaultLocale)
 	}
@@ -96,5 +98,30 @@ func TestLocalePolicyMatchesAppInlangSettings(t *testing.T) {
 			b.WriteString(strings.Join(onlyGo, ", "))
 		}
 		t.Error(b.String())
+	}
+}
+func TestLocaleCookieMatchesAppParaglideConfig(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "app", "vite.config.ts")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	wantName := paraglideDefaultCookieName
+	if m := regexp.MustCompile(`cookieName:\s*['"]([^'"]+)['"]`).FindSubmatch(raw); m != nil {
+		wantName = string(m[1])
+	}
+	if localeCookie != wantName {
+		t.Errorf("localeCookie = %q, /app Paraglide cookie = %q", localeCookie, wantName)
+	}
+	wantMaxAge := paraglideDefaultCookieMaxAge
+	if m := regexp.MustCompile(`cookieMaxAge:\s*([0-9_]+)`).FindSubmatch(raw); m != nil {
+		n, err := strconv.Atoi(strings.ReplaceAll(string(m[1]), "_", ""))
+		if err != nil {
+			t.Fatalf("parse cookieMaxAge %q: %v", m[1], err)
+		}
+		wantMaxAge = n
+	}
+	if localeCookieMaxAge != wantMaxAge {
+		t.Errorf("localeCookieMaxAge = %d, /app Paraglide cookieMaxAge = %d", localeCookieMaxAge, wantMaxAge)
 	}
 }
