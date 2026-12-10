@@ -1,4 +1,4 @@
-{{/* Local datetime: ISO in datetime=, UTC human fallback text; JS rewrites to local dd/mm/yyyy at HH:mm. */}}
+{{/* Local datetime: ISO in datetime=, UTC human fallback text; JS rewrites it with Intl in the page language. */}}
 {{ define "local_datetime" }}
   {{- if .ISO -}}
     <time class="js-local-datetime" datetime="{{ .ISO }}">{{ .Human }}</time>
