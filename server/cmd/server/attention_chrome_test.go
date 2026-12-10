@@ -138,6 +138,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 
 func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	var withDot bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", PageBase{ShowLogout: true, HasAttention: true}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
@@ -149,7 +150,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	if !strings.Contains(body, `has-attention`) {
 		t.Fatalf("expected has-attention class on trigger, got:\n%s", body)
 	}
-	if !strings.Contains(body, `href="/my"`) || !strings.Contains(body, `Dashboard (needs attention)`) {
+	if !strings.Contains(body, `href="/my"`) || !strings.Contains(body, dashboardAttention) {
 		t.Fatalf("expected Dashboard menu item Attention chrome, got:\n%s", body)
 	}
 	if strings.Count(body, `attention-dot`) < 2 {
@@ -167,6 +168,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 
 func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "layout.html", PageBase{
 		ShowLogout:              true,
@@ -179,7 +181,7 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
 	body := buf.String()
-	if !strings.Contains(body, `Dashboard (needs attention)`) {
+	if !strings.Contains(body, dashboardAttention) {
 		t.Fatalf("expected Dashboard section Attention chrome, got:\n%s", body)
 	}
 	if strings.Contains(body, `Admin (needs attention)`) || strings.Contains(body, `My organization (needs attention)`) {

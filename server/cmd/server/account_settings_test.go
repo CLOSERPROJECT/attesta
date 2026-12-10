@@ -359,6 +359,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 
 func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	chrome := loadTestCatalogs(t)[defaultLocale]
 	var rendered bytes.Buffer
 	view := PageBase{
 		ShowLogout:          true,
@@ -372,7 +373,7 @@ func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	}
 	body := rendered.String()
 	for _, want := range []string{
-		"Account settings",
+		chrome.T("chrome_account_settings"),
 		`id="account-settings-dialog"`,
 		`class="dialog-head dialog-head-ruled"`,
 		`class="u-flex-center u-justify-between u-gap-4"`,
@@ -428,7 +429,7 @@ func TestLayoutMyOrgLinkPointsToProfile(t *testing.T) {
 	if !strings.Contains(body, `href="/my/organization/profile"`) {
 		t.Fatalf("expected My organization link to profile, got:\n%s", body)
 	}
-	if strings.Contains(body, "Account settings") {
+	if strings.Contains(body, loadTestCatalogs(t)[defaultLocale].T("chrome_account_settings")) {
 		t.Fatalf("ShowMyOrgLink alone must not imply Account settings, got:\n%s", body)
 	}
 }

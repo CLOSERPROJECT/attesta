@@ -131,7 +131,7 @@
                 <span class="brand-wordmark">Attesta</span>
               </a>
               {{ if .IsPlatformAdmin }}
-                <span class="topbar-pa-label">Platform Admin</span>
+                <span class="topbar-pa-label">{{ t "chrome_platform_admin_label" }}</span>
               {{ end }}
             </div>
             <nav class="nav">
@@ -173,8 +173,8 @@
                 type="button"
                 class="btn btn-outline btn-icon btn-lg nav-action theme-toggle"
                 id="theme-toggle"
-                aria-label="Toggle theme"
-                title="Toggle theme"
+                aria-label="{{ t "chrome_theme_toggle_aria" }}"
+                title="{{ t "chrome_theme_toggle_title" }}"
               >
                 {{ template "icon-theme-moon" . }}
                 {{ template "icon-theme-sun" . }}
@@ -183,7 +183,7 @@
                 <details class="account-menu">
                   <summary
                     class="btn btn-outline btn-icon btn-lg nav-action account-trigger{{ if .HasAttention }} has-attention{{ end }}"
-                    aria-label="Open account menu{{ if .HasAttention }} (needs attention){{ end }}"
+                    aria-label="{{ t "chrome_account_menu_aria" }}{{ if .HasAttention }} {{ t "chrome_needs_attention_suffix" }}{{ end }}"
                   >
                     {{ template "icon-account" . }}
                     {{ if .HasAttention }}
@@ -192,12 +192,12 @@
                   </summary>
                   <div class="account-dropdown">
                     <section class="account-menu-section">
-                      <p class="account-menu-label">Signed in as</p>
+                      <p class="account-menu-label">{{ t "chrome_signed_in_as" }}</p>
                       <p class="account-menu-email">
                         {{ if .UserEmail }}
                           {{ .UserEmail }}
                         {{ else }}
-                          Account
+                          {{ t "chrome_account_fallback" }}
                         {{ end }}
                       </p>
                     </section>
@@ -205,10 +205,10 @@
                       <a
                         href="/my"
                         class="account-menu-item{{ if .HasAttention }} has-attention{{ end }}"
-                        {{ if .HasAttention }}aria-label="Dashboard (needs attention)"{{ end }}
+                        {{ if .HasAttention }}aria-label="{{ t "chrome_dashboard_aria_attention" }}"{{ end }}
                       >
                         {{ template "icon-layout-dashboard" . }}
-                        Dashboard
+                        {{ t "chrome_dashboard" }}
                         {{ if .HasAttention }}
                           <span class="attention-dot" aria-hidden="true"></span>
                         {{ end }}
@@ -216,13 +216,13 @@
                       {{ if .ShowAdminLink }}
                         <a href="/admin" class="account-menu-item">
                           {{ template "icon-building-grid" . }}
-                          Admin
+                          {{ t "chrome_admin" }}
                         </a>
                       {{ end }}
                       {{ if .ShowMyOrgLink }}
                         <a href="/my/organization/profile" class="account-menu-item">
                           {{ template "icon-users-group" . }}
-                          My organization
+                          {{ t "chrome_my_organization" }}
                         </a>
                       {{ end }}
                       {{ if .ShowAccountSettings }}
@@ -232,7 +232,7 @@
                           onclick="document.getElementById('account-settings-dialog').showModal()"
                         >
                           {{ template "icon-settings" . }}
-                          Account settings
+                          {{ t "chrome_account_settings" }}
                         </button>
                       {{ end }}
                       <form method="post" action="/logout">
@@ -241,7 +241,7 @@
                           class="account-menu-item account-menu-item-danger"
                         >
                           {{ template "icon-sign-out" . }}
-                          Sign out
+                          {{ t "chrome_sign_out" }}
                         </button>
                       </form>
                     </section>
@@ -252,12 +252,12 @@
                     <div class="dialog-card">
                       <header class="dialog-head dialog-head-ruled">
                         <div>
-                          <h3 class="dialog-title">Account settings</h3>
+                          <h3 class="dialog-title">{{ t "chrome_account_settings_title" }}</h3>
                           <p class="dialog-subtitle">
                             {{ if .AccountOrgName }}
                               {{ .AccountOrgName }}
                             {{ else }}
-                              Your organization
+                              {{ t "chrome_your_organization" }}
                             {{ end }}
                           </p>
                         </div>
@@ -271,7 +271,7 @@
                       </header>
                       <div class="u-flex-center u-justify-between u-gap-4">
                         <div>
-                          <p class="u-m-0">Leave organization</p>
+                          <p class="u-m-0">{{ t "chrome_leave_organization" }}</p>
                           {{ if and (not .CanLeave) .LeaveReason }}
                             <p class="form-field-hint">{{ .LeaveReason }}</p>
                           {{ end }}
@@ -282,7 +282,7 @@
                             class="btn btn-danger"
                             onclick="document.getElementById('account-settings-dialog').close(); document.getElementById('leave-organization-dialog').showModal()"
                           >
-                            Leave organization
+                            {{ t "chrome_leave_organization" }}
                           </button>
                         {{ else }}
                           <button
@@ -291,7 +291,7 @@
                             disabled
                             title="{{ .LeaveReason }}"
                           >
-                            Leave organization
+                            {{ t "chrome_leave_organization" }}
                           </button>
                         {{ end }}
                       </div>
@@ -303,7 +303,7 @@
                         <header class="dialog-head">
                           <div>
                             <h3 class="dialog-title u-text-danger">
-                              Leave organization
+                              {{ t "chrome_leave_organization" }}
                             </h3>
                             <p class="dialog-subtitle">{{ .AccountOrgName }}</p>
                           </div>
@@ -316,8 +316,7 @@
                           </button>
                         </header>
                         <p class="u-m-0 u-mb-5">
-                          You will lose access to this organization’s streams and
-                          data until you join again.
+                          {{ t "chrome_leave_warning" }}
                         </p>
                         <form
                           method="post"
@@ -330,10 +329,10 @@
                               class="btn btn-ghost"
                               onclick="document.getElementById('leave-organization-dialog').close()"
                             >
-                              Cancel
+                              {{ t "chrome_cancel" }}
                             </button>
                             <button type="submit" class="btn btn-danger">
-                              Leave organization
+                              {{ t "chrome_leave_organization" }}
                             </button>
                           </div>
                         </form>
@@ -344,7 +343,7 @@
               {{ else if and (ne .Body "login_body") (ne .Body "signup_body") (ne .Body "invite_body") (ne .Body "reset_request_body") (ne .Body "reset_set_body") (ne .Body "verify_email_body") }}
                 <a href="/login" class="btn btn-ghost btn-lg nav-action">
                   {{ template "icon-log-in" . }}
-                  Login
+                  {{ t "chrome_login_nav" }}
                 </a>
               {{ end }}
             </nav>
