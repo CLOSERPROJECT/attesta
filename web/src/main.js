@@ -185,6 +185,12 @@ if (themeToggle) {
 const root = document.querySelector("[data-process-id]");
 const processId = root?.dataset?.processId;
 const workflowKey = root?.dataset?.workflowKey;
+const workflowPath =
+  (root instanceof HTMLElement && root.dataset.workflowPath
+    ? root.dataset.workflowPath
+    : ""
+  ).replace(/\/$/, "") ||
+  (workflowKey ? `/my/streams/${workflowKey}` : "");
 const processPageContent = document.getElementById("process-page-content");
 let skipNextProcessUpdatedEvent = false;
 let skipNextProcessUpdatedEventTimer = 0;
@@ -384,7 +390,7 @@ const loadProcessContent = async (substepId = currentSelectedSubstep()) => {
     params.set("substep", substepId);
   }
   const query = params.toString() ? `?${params.toString()}` : "";
-  const url = `/my/streams/${workflowKey}/instance/${processId}/content${query}`;
+  const url = `${workflowPath}/instance/${processId}/content${query}`;
   if (window.htmx?.ajax) {
     window.htmx.ajax("GET", url, {
       target: "#process-page-content",
@@ -1302,7 +1308,7 @@ const liveUpdatesEnabled =
   root instanceof HTMLElement ? root.dataset.liveUpdates !== "0" : true;
 if (processId && workflowKey && processPageContent && liveUpdatesEnabled) {
   const source = new EventSource(
-    `/my/streams/${workflowKey}/events?workflow=${workflowKey}&processId=${processId}`,
+    `${workflowPath}/events?workflow=${workflowKey}&processId=${processId}`,
   );
   source.addEventListener("process-updated", () => {
     if (skipNextProcessUpdatedEvent) {
@@ -2102,8 +2108,11 @@ if (
       }
     });
   } else if (listWorkflowKey) {
+    const listPath = (
+      streamListRoot.dataset.workflowPath || `/my/streams/${listWorkflowKey}`
+    ).replace(/\/$/, "");
     const listSource = new EventSource(
-      `/my/streams/${listWorkflowKey}/events?workflow=${encodeURIComponent(listWorkflowKey)}&list=1`,
+      `${listPath}/events?workflow=${encodeURIComponent(listWorkflowKey)}&list=1`,
     );
     listSource.addEventListener("list-updated", () => {
       refreshStreamDashboardResults();

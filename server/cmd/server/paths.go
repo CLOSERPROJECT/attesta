@@ -106,6 +106,10 @@ func adminFormataStreamPath(streamKey string) string {
 	return "/admin/streams/" + strings.TrimSpace(streamKey) + "/"
 }
 
+func adminFormataStreamInstancePath(streamKey, instanceID string) string {
+	return strings.TrimSuffix(adminFormataStreamPath(streamKey), "/") + "/instance/" + strings.TrimSpace(instanceID)
+}
+
 func adminOrgStreamInstancePath(org, stream, instance string) string {
 	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
 }

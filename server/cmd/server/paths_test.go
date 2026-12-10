@@ -117,6 +117,15 @@ func TestAdminFormataStreamPath(t *testing.T) {
 	}
 }
 
+func TestAdminFormataStreamInstancePath(t *testing.T) {
+	if got := adminFormataStreamInstancePath("abc123", "inst-1"); got != "/admin/streams/abc123/instance/inst-1" {
+		t.Fatalf("adminFormataStreamInstancePath = %q", got)
+	}
+	if got := adminFormataStreamInstancePath("  abc123  ", "  inst-1  "); got != "/admin/streams/abc123/instance/inst-1" {
+		t.Fatalf("trim adminFormataStreamInstancePath = %q", got)
+	}
+}
+
 func TestAdminOrgStreamPath(t *testing.T) {
 	cases := []struct {
 		org, stream, want string

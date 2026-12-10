@@ -22,8 +22,8 @@ func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request)
 		s.handleAdminOrgStreamRoutes(w, r, parts[1:])
 		return
 	}
-	// Formata (multi-org): reuse /streams handlers under the admin prefix.
-	s.handleStreamRoutes(w, cloneRequestWithPath(r, "/streams/"+rest))
+	// Formata (multi-org): PathBase chrome on list/detail; other tails reuse /streams.
+	s.handleAdminFormataStreamRoutes(w, r, parts)
 }
 
 func (s *Server) handleAdminOrgStreamRoutes(w http.ResponseWriter, r *http.Request, parts []string) {
