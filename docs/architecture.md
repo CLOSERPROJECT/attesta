@@ -11,7 +11,7 @@ How Attesta’s seams connect. Vocabulary layers: [`GLOSSARY-MAP.md`](../GLOSSAR
 
 `/my` is the affiliated landing: Stream discovery, Org-backed stream dashboards, and Formata stream chrome. `/app` is the instance-scoped operator Worklist for an Org stream instance ([ADR-0014](adr/0014-org-config-as-stream.md)). Shared membership (Organization, Affiliation, roles) gates both; see root [`GLOSSARY.md`](../GLOSSARY.md).
 
-Platform admin (`/admin`) and public home (`/`) stay on the `/my` shell. They are not the Org Worklist.
+Platform admin (`/admin`) and public home (`/`) stay on the `/my` shell. They are not the Org Worklist. The Platform stream catalog under `/admin` can host Org-backed streams at `/admin/streams/<org>/<stream>/…` (path-scoped org; Cerbos `platform_admin`)—see [ADR-0017](adr/0017-platform-admin-org-stream-seam.md).
 
 ## Shell → Org executor → SPA
 
@@ -23,7 +23,8 @@ browser
   │                      └─ fetch /api/org/… → org.API (Gate = verified session
   │                           → OperatorIdentity from Affiliation; stream + instance scope)
   │                           └─ Load / Commit / QR / artifacts
-  ├─ /admin/…       → cmd/server (platform admin; Cerbos platform_admin)
+  ├─ /admin/…       → cmd/server (platform admin; Cerbos platform_admin;
+  │                      Org-backed streams under /admin/streams/<org>/<stream>/…)
   └─ /01/…/10/…/21/… → cmd/server Digital Link (Org DPP first, else Stream)
 ```
 
