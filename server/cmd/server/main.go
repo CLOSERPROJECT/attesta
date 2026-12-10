@@ -400,25 +400,25 @@ type LoginView struct {
 	PageBase
 	Next         string
 	Email        string
-	Error        string
+	ErrorKey     string
 	Confirmation string
 	ShowSignup   bool
 }
 
 type SignupView struct {
 	PageBase
-	Email string
-	Name  string
-	Error string
+	Email    string
+	Name     string
+	ErrorKey string
 }
 
 type InviteView struct {
 	PageBase
-	Token string
-	Email string
-	Org   string
-	Roles []string
-	Error string
+	Token    string
+	Email    string
+	Org      string
+	Roles    []string
+	ErrorKey string
 }
 
 type ResetRequestView struct {
@@ -426,13 +426,13 @@ type ResetRequestView struct {
 	Email        string
 	ResetLink    string
 	Confirmation string
-	Error        string
+	ErrorKey     string
 }
 
 type ResetSetView struct {
 	PageBase
 	Token       string
-	Error       string
+	ErrorKey    string
 	ActionPath  string
 	Title       string
 	SubmitLabel string
@@ -441,7 +441,7 @@ type ResetSetView struct {
 type VerifyEmailView struct {
 	PageBase
 	Email                  string
-	Error                  string
+	ErrorKey               string
 	Confirmation           string
 	ResendDisabled         bool
 	ResendAvailableAt      int64
@@ -2785,7 +2785,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				PageBase:   s.pageBase(r, "login_body", "", ""),
 				Email:      email,
 				Next:       next,
-				Error:      s.msg(r, "login_error_verification_failed"),
+				ErrorKey:   "login_error_verification_failed",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
 			w.WriteHeader(http.StatusBadRequest)
@@ -2799,7 +2799,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 					PageBase:   s.pageBase(r, "login_body", "", ""),
 					Email:      email,
 					Next:       next,
-					Error:      s.msg(r, "login_error_invalid_credentials"),
+					ErrorKey:   "login_error_invalid_credentials",
 					ShowSignup: anyoneCanCreateAccount(),
 				}
 				w.WriteHeader(http.StatusUnauthorized)
@@ -2829,7 +2829,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 				PageBase:   s.pageBase(r, "login_body", "", ""),
 				Email:      email,
 				Next:       next,
-				Error:      s.msg(r, "login_error_invalid_credentials"),
+				ErrorKey:   "login_error_invalid_credentials",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
 			w.WriteHeader(http.StatusUnauthorized)
@@ -2895,7 +2895,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "name is required",
+				ErrorKey: "signup_error_name_required",
 			})
 			return
 		}
@@ -2905,7 +2905,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "name must be 128 characters or fewer",
+				ErrorKey: "signup_error_name_too_long",
 			})
 			return
 		}
@@ -2915,7 +2915,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "passwords do not match",
+				ErrorKey: "signup_error_password_mismatch",
 			})
 			return
 		}
@@ -2925,7 +2925,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    err.Error(),
+				ErrorKey: passwordPolicyErrorKey(err),
 			})
 			return
 		}
@@ -2936,7 +2936,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "Verification failed. Please try again.",
+				ErrorKey: "signup_error_verification_failed",
 			})
 			return
 		}
@@ -2993,6 +2993,16 @@ func validatePassword(value string) error {
 		return errors.New("password must be at least 12 characters")
 	}
 	return nil
+}
+
+func passwordPolicyErrorKey(err error) string {
+	if err == nil {
+		return ""
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "12 characters") {
+		return "auth_error_password_min_length"
+	}
+	return "auth_error_generic"
 }
 
 func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
@@ -3098,7 +3108,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
 				Roles:    append([]string(nil), user.RoleSlugs...),
-				Error:    "passwords do not match",
+				ErrorKey: "invite_error_password_mismatch",
 			})
 			return
 		}
@@ -3110,7 +3120,7 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
 				Roles:    append([]string(nil), user.RoleSlugs...),
-				Error:    err.Error(),
+				ErrorKey: passwordPolicyErrorKey(err),
 			})
 			return
 		}
@@ -3198,7 +3208,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 				_ = s.render(w, r, "reset_request.html", ResetRequestView{
 					PageBase: s.pageBase(r, "reset_request_body", "", ""),
 					Email:    email,
-					Error:    "Unable to send reset email right now. Please try again.",
+					ErrorKey: "reset_request_error_send_failed",
 				})
 				return
 			}
@@ -3252,7 +3262,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 			_ = s.render(w, r, "reset_set.html", ResetSetView{
 				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				Error:       "passwords do not match",
+				ErrorKey:    "reset_set_error_password_mismatch",
 				Title:       "Set New Password",
 				SubmitLabel: "Update password",
 			})
@@ -3263,7 +3273,7 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 			_ = s.render(w, r, "reset_set.html", ResetSetView{
 				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
 				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				Error:       err.Error(),
+				ErrorKey:    passwordPolicyErrorKey(err),
 				Title:       "Set New Password",
 				SubmitLabel: "Update password",
 			})

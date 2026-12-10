@@ -16,8 +16,8 @@
         {{ if .Confirmation }}
           <p class="confirmation">{{ .Confirmation }}</p>
         {{ end }}
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         <div class="form-actions form-actions-end">
           <button class="btn btn-primary"

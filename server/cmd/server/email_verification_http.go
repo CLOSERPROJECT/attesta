@@ -31,12 +31,12 @@ func (s *Server) handleEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 			return
 		}
 		if s.emailVerificationResendTooSoon(r) {
-			s.renderEmailVerificationWaiting(w, r, user, "", s.noticeMessage(r, verifyNoticeKey(noticeVerificationResendWait)))
+			s.renderEmailVerificationWaiting(w, r, user, "", verifyNoticeKey(noticeVerificationResendWait))
 			return
 		}
 		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
 			logRequestError(r, err, "failed to resend email verification for %s", user.Email)
-			s.renderEmailVerificationWaiting(w, r, user, "", s.noticeMessage(r, verifyNoticeKey(noticeVerificationSendFailed)))
+			s.renderEmailVerificationWaiting(w, r, user, "", verifyNoticeKey(noticeVerificationSendFailed))
 			return
 		}
 		s.setEmailVerificationResendCookie(w, r)
@@ -146,13 +146,13 @@ func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http
 	http.Redirect(w, r, "/login?notice="+notice, http.StatusSeeOther)
 }
 
-func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errMsg string) {
+func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errorKey string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
 		PageBase:               s.pageBaseForUser(r, user, "verify_email_body", "", ""),
 		Email:                  strings.TrimSpace(user.Email),
 		Confirmation:           confirmation,
-		Error:                  errMsg,
+		ErrorKey:               errorKey,
 		ResendDisabled:         resend.Disabled,
 		ResendAvailableAt:      resend.AvailableAt,
 		ResendRemainingSeconds: resend.RemainingSeconds,

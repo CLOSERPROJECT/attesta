@@ -55,8 +55,8 @@
           </div>
           <a href="/reset" class="forgot-password">{{ t "login_forgot_password" }}</a>
         </div>
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         {{ if .Confirmation }}
           <p class="confirmation">{{ .Confirmation }}</p>

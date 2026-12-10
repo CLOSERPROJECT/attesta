@@ -14,9 +14,9 @@ import (
 func resetTemplates() *template.Template {
 	return template.Must(template.New("reset-test").Parse(`
 {{define "layout.html"}}{{if eq .Body "reset_request_body"}}{{template "reset_request_body" .}}{{else if eq .Body "reset_set_body"}}{{template "reset_set_body" .}}{{end}}{{end}}
-{{define "reset_request_body"}}RESET_REQUEST{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .Error}} {{.Error}}{{end}}{{end}}
+{{define "reset_request_body"}}RESET_REQUEST{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "reset_request.html"}}{{template "layout.html" .}}{{end}}
-{{define "reset_set_body"}}RESET_SET{{if .Title}} {{.Title}}{{end}}{{if .Error}} {{.Error}}{{end}}{{end}}
+{{define "reset_set_body"}}RESET_SET{{if .Title}} {{.Title}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "reset_set.html"}}{{template "layout.html" .}}{{end}}
 `))
 }
@@ -24,7 +24,7 @@ func resetTemplates() *template.Template {
 func invitePasswordTemplates() *template.Template {
 	return template.Must(template.New("invite-test").Parse(`
 {{define "layout.html"}}{{if eq .Body "invite_body"}}{{template "invite_body" .}}{{end}}{{end}}
-{{define "invite_body"}}INVITE_PASSWORD{{if .Error}} {{.Error}}{{end}}{{end}}
+{{define "invite_body"}}INVITE_PASSWORD{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "invite.html"}}{{template "layout.html" .}}{{end}}
 `))
 }

@@ -52,8 +52,8 @@
             </button>
           </div>
         </div>
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         <button class="btn btn-primary" type="submit">Activate account</button>
       </form>

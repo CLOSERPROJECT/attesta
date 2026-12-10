@@ -18,7 +18,7 @@ import (
 func emailVerificationTemplates() *template.Template {
 	return template.Must(template.New("verify-test").Parse(`
 {{define "layout.html"}}{{if eq .Body "verify_email_body"}}{{template "verify_email_body" .}}{{else if eq .Body "home_picker_body"}}HOME{{end}}{{end}}
-{{define "verify_email_body"}}VERIFY_EMAIL {{.Email}}{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .Error}} {{.Error}}{{end}}{{if .ResendDisabled}} RESEND_DISABLED{{end}}{{if .ResendAvailableAt}} RESEND_AT={{.ResendAvailableAt}}{{end}}{{if .ResendRemainingSeconds}} RESEND_IN={{.ResendRemainingSeconds}}{{end}}{{end}}
+{{define "verify_email_body"}}VERIFY_EMAIL {{.Email}}{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{if .ResendDisabled}} RESEND_DISABLED{{end}}{{if .ResendAvailableAt}} RESEND_AT={{.ResendAvailableAt}}{{end}}{{if .ResendRemainingSeconds}} RESEND_IN={{.ResendRemainingSeconds}}{{end}}{{end}}
 {{define "verify_email.html"}}{{template "layout.html" .}}{{end}}
 {{define "home.html"}}{{template "layout.html" .}}{{end}}
 {{define "home_picker_body"}}HOME{{end}}
@@ -368,9 +368,9 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	want := loadTestCatalogs(t)["en"].T(verifyNoticeKey(noticeVerificationResendWait))
-	if !strings.Contains(body, want) {
-		t.Fatalf("body = %q", body)
+	wantKey := verifyNoticeKey(noticeVerificationResendWait)
+	if !strings.Contains(body, wantKey) {
+		t.Fatalf("body = %q, want error key %q", body, wantKey)
 	}
 	if startCalled {
 		t.Fatal("did not expect CreateEmailVerification during cooldown")
@@ -411,9 +411,9 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	want := loadTestCatalogs(t)["en"].T(verifyNoticeKey(noticeVerificationSendFailed))
-	if !strings.Contains(body, want) {
-		t.Fatalf("body = %q", body)
+	wantKey := verifyNoticeKey(noticeVerificationSendFailed)
+	if !strings.Contains(body, wantKey) {
+		t.Fatalf("body = %q, want error key %q", body, wantKey)
 	}
 }
 
