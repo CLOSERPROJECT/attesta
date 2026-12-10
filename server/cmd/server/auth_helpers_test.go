@@ -171,23 +171,23 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := requestNotice(noticeReq); got != noticePasswordResetSuccess {
 		t.Fatalf("requestNotice = %q", got)
 	}
-	if got := loginNoticeKey(noticePasswordResetSuccess); got == "" {
+	if got := noticeCatalogKey(noticePasswordResetSuccess); got == "" {
 		t.Fatal("expected login notice key")
 	}
-	if got := loginNoticeKey(noticeVerificationFailed); got != "login_notice_verification_failed" {
+	if got := noticeCatalogKey(noticeVerificationFailed); got != "verify_notice_failed" {
 		t.Fatalf("verification failed key = %q", got)
 	}
-	if got := loginNoticeKey("unknown"); got != "" {
+	if got := noticeCatalogKey("unknown"); got != "" {
 		t.Fatalf("unknown notice key = %q, want empty", got)
 	}
 	if got := requestNotice(nil); got != "" {
 		t.Fatalf("nil request notice = %q", got)
 	}
-	if got := resetNoticeKey(noticeResetRequestSent); got == "" {
+	if got := noticeCatalogKey(noticeResetRequestSent); got == "" {
 		t.Fatal("expected reset notice key")
 	}
 	server := &Server{catalogs: loadTestCatalogs(t)}
-	if got := server.noticeMessage(noticeReq, resetNoticeKey(noticeResetRequestSent)); got == "" {
+	if got := server.noticeMessage(noticeReq, noticeCatalogKey(noticeResetRequestSent)); got == "" {
 		t.Fatal("expected reset notice message from catalog")
 	}
 }

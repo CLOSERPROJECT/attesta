@@ -91,7 +91,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	verifiedMsg := loadTestCatalogs(t)["en"].T(emailVerifiedNoticeKey(noticeEmailVerified))
+	verifiedMsg := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeEmailVerified))
 	for _, want := range []string{
 		verifiedMsg,
 		"confirmation-with-icon",

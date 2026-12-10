@@ -20,7 +20,7 @@ func (s *Server) handleEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 
 	switch r.Method {
 	case http.MethodGet:
-		s.renderEmailVerificationWaiting(w, r, user, s.noticeMessage(r, verifyNoticeKey(requestNotice(r))), "")
+		s.renderEmailVerificationWaiting(w, r, user, s.noticeMessage(r, noticeCatalogKey(requestNotice(r))), "")
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
 			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
@@ -31,12 +31,12 @@ func (s *Server) handleEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 			return
 		}
 		if s.emailVerificationResendTooSoon(r) {
-			s.renderEmailVerificationWaiting(w, r, user, "", verifyNoticeKey(noticeVerificationResendWait))
+			s.renderEmailVerificationWaiting(w, r, user, "", noticeCatalogKey(noticeVerificationResendWait))
 			return
 		}
 		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
 			logRequestError(r, err, "failed to resend email verification for %s", user.Email)
-			s.renderEmailVerificationWaiting(w, r, user, "", verifyNoticeKey(noticeVerificationSendFailed))
+			s.renderEmailVerificationWaiting(w, r, user, "", noticeCatalogKey(noticeVerificationSendFailed))
 			return
 		}
 		s.setEmailVerificationResendCookie(w, r)

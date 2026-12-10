@@ -79,7 +79,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	want := loadTestCatalogs(t)["en"].T(resetNoticeKey(noticeResetRequestSent))
+	want := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeResetRequestSent))
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}

@@ -11,12 +11,6 @@ import (
 	"testing"
 )
 
-var noticeKeyHelperFuncs = map[string]struct{}{
-	"loginNoticeKey":         {},
-	"verifyNoticeKey":        {},
-	"resetNoticeKey":         {},
-	"emailVerifiedNoticeKey": {},
-}
 
 // goCatalogKeyAllowlist holds dynamic keys the AST cannot see as string literals.
 var goCatalogKeyAllowlist = map[string]struct{}{}
@@ -24,6 +18,9 @@ var goCatalogKeyAllowlist = map[string]struct{}{}
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	cats := loadTestCatalogs(t)
 	keys := collectGoCatalogKeys(t)
+	for _, catalogKey := range noticeCodeToCatalogKey {
+		keys[catalogKey] = struct{}{}
+	}
 	if len(keys) == 0 {
 		t.Fatal("found no Go catalog keys; scanner may be broken")
 	}
@@ -62,17 +59,12 @@ func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 			if !ok || fn.Body == nil {
 				continue
 			}
-			_, trackReturns := noticeKeyHelperFuncs[fn.Name.Name]
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				switch node := n.(type) {
 				case *ast.CallExpr:
 					recordCallExprKeys(node, keys)
 				case *ast.KeyValueExpr:
 					recordErrorKeyLiteral(node, keys)
-				case *ast.ReturnStmt:
-					if trackReturns {
-						recordStringReturn(node, keys)
-					}
 				}
 				return true
 			})
@@ -101,20 +93,6 @@ func recordErrorKeyLiteral(kv *ast.KeyValueExpr, keys map[string]struct{}) {
 	}
 	if lit, ok := kv.Value.(*ast.BasicLit); ok && lit.Kind == token.STRING {
 		keys[unquoteGoString(lit.Value)] = struct{}{}
-	}
-}
-
-func recordStringReturn(ret *ast.ReturnStmt, keys map[string]struct{}) {
-	if len(ret.Results) != 1 {
-		return
-	}
-	lit, ok := ret.Results[0].(*ast.BasicLit)
-	if !ok || lit.Kind != token.STRING {
-		return
-	}
-	key := unquoteGoString(lit.Value)
-	if key != "" {
-		keys[key] = struct{}{}
 	}
 }
 

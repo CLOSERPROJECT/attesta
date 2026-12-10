@@ -956,46 +956,18 @@ func requestNotice(r *http.Request) string {
 	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }
 
-func loginNoticeKey(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticePasswordResetSuccess:
-		return "login_notice_password_reset_success"
-	case noticeVerificationFailed:
-		return "login_notice_verification_failed"
-	default:
-		return ""
-	}
+var noticeCodeToCatalogKey = map[string]string{
+	noticePasswordResetSuccess:   "login_notice_password_reset_success",
+	noticeResetRequestSent:       "reset_notice_request_sent",
+	noticeVerificationSent:       "verify_notice_sent",
+	noticeVerificationResendWait: "verify_notice_resend_wait",
+	noticeVerificationSendFailed: "verify_notice_send_failed",
+	noticeVerificationFailed:     "verify_notice_failed",
+	noticeEmailVerified:          "home_notice_email_verified",
 }
 
-func verifyNoticeKey(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticeVerificationSent:
-		return "verify_notice_sent"
-	case noticeVerificationResendWait:
-		return "verify_notice_resend_wait"
-	case noticeVerificationSendFailed:
-		return "verify_notice_send_failed"
-	case noticeVerificationFailed:
-		return "verify_notice_failed"
-	default:
-		return ""
-	}
-}
-
-func resetNoticeKey(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticeResetRequestSent:
-		return "reset_notice_request_sent"
-	default:
-		return ""
-	}
-}
-
-func emailVerifiedNoticeKey(code string) string {
-	if strings.TrimSpace(code) == noticeEmailVerified {
-		return "home_notice_email_verified"
-	}
-	return ""
+func noticeCatalogKey(code string) string {
+	return noticeCodeToCatalogKey[strings.TrimSpace(code)]
 }
 
 func (s *Server) noticeMessage(r *http.Request, catalogKey string) string {
@@ -1006,7 +978,7 @@ func (s *Server) noticeMessage(r *http.Request, catalogKey string) string {
 }
 
 func (s *Server) loginNotice(r *http.Request) string {
-	return s.noticeMessage(r, loginNoticeKey(requestNotice(r)))
+	return s.noticeMessage(r, noticeCatalogKey(requestNotice(r)))
 }
 
 func pathWithNotice(path, notice string) string {
@@ -2346,7 +2318,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		Error:                      s.flashCodeMessage(r, homeErrorQueryKey),
 		Confirmation:               s.flashCodeMessage(r, homeConfirmationQueryKey),
 	}
-	if msg := s.noticeMessage(r, emailVerifiedNoticeKey(requestNotice(r))); msg != "" {
+	if msg := s.noticeMessage(r, noticeCatalogKey(requestNotice(r))); msg != "" {
 		view.Confirmation = msg
 	}
 	if err := s.render(w, r, "home.html", view); err != nil {
@@ -3172,7 +3144,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		view := ResetRequestView{
 			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
-			Confirmation: s.noticeMessage(r, resetNoticeKey(requestNotice(r))),
+			Confirmation: s.noticeMessage(r, noticeCatalogKey(requestNotice(r))),
 		}
 		if err := s.render(w, r, "reset_request.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

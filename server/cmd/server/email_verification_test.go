@@ -12,11 +12,11 @@ func TestNoticeMessageEmailVerified(t *testing.T) {
 	server := &Server{catalogs: loadTestCatalogs(t)}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
-	want := loadTestCatalogs(t)["en"].T(emailVerifiedNoticeKey(noticeEmailVerified))
-	if got := server.noticeMessage(req, emailVerifiedNoticeKey(noticeEmailVerified)); got != want {
+	want := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeEmailVerified))
+	if got := server.noticeMessage(req, noticeCatalogKey(noticeEmailVerified)); got != want {
 		t.Fatalf("noticeMessage = %q, want %q", got, want)
 	}
-	if got := server.noticeMessage(req, emailVerifiedNoticeKey("other")); got != "" {
+	if got := server.noticeMessage(req, noticeCatalogKey("other")); got != "" {
 		t.Fatalf("unexpected message %q", got)
 	}
 }

@@ -368,7 +368,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	wantKey := verifyNoticeKey(noticeVerificationResendWait)
+	wantKey := noticeCatalogKey(noticeVerificationResendWait)
 	if !strings.Contains(body, wantKey) {
 		t.Fatalf("body = %q, want error key %q", body, wantKey)
 	}
@@ -411,7 +411,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	wantKey := verifyNoticeKey(noticeVerificationSendFailed)
+	wantKey := noticeCatalogKey(noticeVerificationSendFailed)
 	if !strings.Contains(body, wantKey) {
 		t.Fatalf("body = %q, want error key %q", body, wantKey)
 	}
@@ -474,7 +474,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	want := loadTestCatalogs(t)["en"].T(verifyNoticeKey(noticeVerificationSent))
+	want := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeVerificationSent))
 	if !strings.Contains(body, want) {
 		t.Fatalf("missing confirmation in body = %q", body)
 	}
