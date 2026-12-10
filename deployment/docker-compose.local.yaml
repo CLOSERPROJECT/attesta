@@ -31,18 +31,6 @@ services:
       - ../cerbos/policies:/policies
       - ../cerbos/config:/config
 
-  mongo-express:
-    image: mongo-express:1.0.2
-    labels: *attesta-resource-labels
-    environment:
-      ME_CONFIG_BASICAUTH_USERNAME: admin
-      ME_CONFIG_BASICAUTH_PASSWORD: secret
-      ME_CONFIG_MONGODB_URL: mongodb://mongodb:27017
-    ports:
-      - "${MONGO_EXPRESS_PORT:-8081}:8081"
-    depends_on:
-      - mongodb
-
   mailpit:
     image: axllent/mailpit:v1.29.3
     labels: *attesta-resource-labels

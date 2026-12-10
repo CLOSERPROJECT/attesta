@@ -171,12 +171,12 @@ All other dynamic theming uses `data-*`, not inline custom properties.
 
 ```bash
 cd web && npm run build   # → web/dist/assets/main.css (served at /static/)
-task css:lint
-task templates:fmt        # optional: format server/templates with djLint
-task templates:check      # format gate (no write)
+mise run css:lint
+mise run templates:fmt        # optional: format server/templates with djLint
+mise run templates:check      # format gate (no write)
 ```
 
-`task css:lint`:
+`mise run css:lint`:
 
 1. Template inline styles — `deployment/scripts/check-template-inline-styles.sh`
 2. Breakpoint guard — no literal `@media (width … px)` outside `breakpoints.css`
@@ -186,7 +186,7 @@ Go `html/template` files under `server/templates/` are formatted with **djLint**
 
 ## Adding new UI
 
-Follow `.agents/skills/attesta-ui-components` (tier → place → tracer). Then run `task css:lint`.
+Follow `.agents/skills/attesta-ui-components` (tier → place → tracer). Then run `mise run css:lint`.
 
 ## Out of scope
 

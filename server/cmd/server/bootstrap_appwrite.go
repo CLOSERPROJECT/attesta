@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	defaultAppwriteConsoleEmail    = "admin@appwrite.local"
+	defaultAppwriteConsoleEmail    = "admin@appwrite.example.com"
 	defaultAppwriteConsolePassword = "admin@appwrite.local"
 	defaultAppwriteConsoleTeamID   = "attesta"
 	appwriteBootstrapKeyName       = "attesta-bootstrap"
@@ -435,6 +435,7 @@ func deleteConsoleProjectKey(ctx context.Context, client *http.Client, sleep fun
 
 func createConsoleProjectKey(ctx context.Context, client *http.Client, sleep func(context.Context, time.Duration) error, endpoint, projectID string) (string, error) {
 	body := map[string]any{
+		"keyId":  "unique()",
 		"name":   appwriteBootstrapKeyName,
 		"scopes": appwriteBootstrapKeyScopes,
 	}

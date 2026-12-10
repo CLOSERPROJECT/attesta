@@ -42,7 +42,7 @@ type SeedDeps struct {
 	Replace bool
 	// Optional org stores. When set, SeedDemo runs after identity+catalog;
 	// Replace wipes Domain (+ DPPs when OrgDPPs is set). Only the
-	// seed command / task seed wires these — product boot (ensureOrgStores)
+	// seed command / mise run seed wires these — product boot (ensureOrgStores)
 	// must not call SeedDemo.
 	OrgDomains   org.DomainStore
 	OrgConfigs   org.ConfigStore

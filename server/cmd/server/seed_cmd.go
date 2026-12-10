@@ -40,13 +40,13 @@ runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
 
 Examples:
-  task seed
-  task seed -- --replace
-  task seed:feragame-config
-  task seed:feragame-config -- --keep-domain
-  task seed:feragame-domain
-  task seed:feragame-identity
-  task seed:feragame-full
+  mise run seed
+  mise run seed --replace
+  mise run seed:feragame-config
+  mise run seed:feragame-config --keep-domain
+  mise run seed:feragame-domain
+  mise run seed:feragame-identity
+  mise run seed:feragame-full
 `
 
 func runSeedCommand(ctx context.Context, args []string) error {

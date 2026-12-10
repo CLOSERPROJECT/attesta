@@ -119,7 +119,7 @@ func prepareDemoStack(ctx context.Context, deps PrepareDeps, hooks prepareHooks)
 	}
 	if skip {
 		missing := missingAppwriteCredentials(creds)
-		log.Printf("skipping attesta seed: prepare: missing %s (or run task seed later)", strings.Join(missing, ", "))
+		log.Printf("skipping attesta seed: prepare: missing %s (or run mise run seed later)", strings.Join(missing, ", "))
 		return nil
 	}
 

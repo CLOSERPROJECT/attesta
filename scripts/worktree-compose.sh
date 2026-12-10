@@ -20,7 +20,6 @@ Commands:
   down-v        Remove this worktree's containers, networks, and volumes
   ps            Show this worktree's Compose status
   logs          Follow this worktree's Compose logs
-  mongo-ping    Ping this worktree's MongoDB service
   config        Render the resolved Compose configuration
 USAGE
 }
@@ -191,7 +190,6 @@ main() {
       ;;
     ps) compose ps ;;
     logs) compose logs -f ;;
-    mongo-ping) compose exec -T mongodb mongosh --quiet --eval "db.adminCommand('ping')" ;;
     config) compose config ;;
     *)
       echo "unknown command: ${command}" >&2

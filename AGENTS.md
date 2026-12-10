@@ -26,7 +26,7 @@
 - **Org Config authoring:** platform gates, `onCommit`, or transforms → [`docs/agents/org-config-authoring.md`](docs/agents/org-config-authoring.md).
 - **Feragame fixture:** `server/internal/org/fixtures/feragame-config.yaml` (or seed/test followers) → [`docs/agents/feragame-fixture-authoring.md`](docs/agents/feragame-fixture-authoring.md).
 - **DPP/UNTP:** Digital Link or credential behavior → [`docs/untp.md`](docs/untp.md).
-- **Templates/CSS:** `server/templates/` or `web/src/styles/` → [`docs/css.md`](docs/css.md); format with `task templates:fmt` / `templates:check` / `templates:lint` (djLint, not a generic HTML formatter). Component extract/place → `attesta-ui-components` skill.
+- **Templates/CSS:** `server/templates/` or `web/src/styles/` → [`docs/css.md`](docs/css.md); format with `mise run templates:fmt` / `templates:check` / `templates:lint` (djLint, not a generic HTML formatter). Component extract/place → `attesta-ui-components` skill.
 - **`/app` i18n:** locale wiring on the Org SPA → [`docs/agents/app-i18n.md`](docs/agents/app-i18n.md) (tracks: ADR-0013).
 
 ## Invariants

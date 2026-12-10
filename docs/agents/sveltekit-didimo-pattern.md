@@ -100,7 +100,7 @@ flowchart LR
 | Frontend | Vite library/app build → `web/dist` | `web/` |
 | Serving | Go `FileServer` under `/static/` | `server/cmd/server/main.go` |
 | Templates | Go HTML templates | `server/templates/` |
-| Dev | `task dev` → air (Go) + `npm run dev` (Vite on `VITE_PORT`) | `Taskfile.yml` |
+| Dev | `mise run dev` → air (Go) + `npm run dev` (Vite on `VITE_PORT`) | `mise.toml` |
 | Ports | `PORT=3000`, `VITE_PORT=5173` | `scripts/dev-ports.env` / `.env.worktree` |
 | Docker | Multi-stage: `npm run build` then copy `web/dist` into Alpine image; **single** `./attesta` process | `deployment/Dockerfile.local`, `Dockerfile.coolify` |
 
@@ -123,7 +123,7 @@ Do not publish a second public UI origin if Appwrite/session cookies must stay s
 1. **App location** — e.g. top-level `webapp/` or `apps/<name>/`. Keep `web/` for templates.
 2. **Adapter** — Credimi uses `svelte-adapter-bun`; Attesta Alpine images favor **`adapter-node`** unless the runtime image gains Bun.
 3. **Go reverse proxy** — after Attesta routes, proxy remaining (or a dedicated prefix) to `ADDRESS_UI`. Never forward Attesta API prefixes to the UI (anti-loop). Ask before changing route ownership.
-4. **Dev** — `UI_PORT` in worktree-env/`PORT_KEYS`; `ADDRESS_UI`; Vite proxy for API paths; extend `task dev` (or Procfile/hivemind) so Go + Kit start together. Today Vite for `web/` is **cross-origin** via `VITE_DEV_SERVER` in templates — Kit-behind-Go is a different wiring.
+4. **Dev** — `UI_PORT` in worktree-env/`PORT_KEYS`; `ADDRESS_UI`; Vite proxy for API paths; extend `mise run dev` (or Procfile/hivemind) so Go + Kit start together. Today Vite for `web/` is **cross-origin** via `VITE_DEV_SERVER` in templates — Kit-behind-Go is a different wiring.
 5. **Prod** — build Kit; run Go + UI (Overmind/s6/entrypoint) **or** Compose sidecar; publish only Go `:3000`; Coolify/`PUBLIC_BASE_URL` stay on the Go origin.
 6. **SSR `handleFetch`** — rewrite same-origin API fetches to the real Go URL (Credimi: `VITE_API`).
 7. **Absolute URLs** — keep using configured `PUBLIC_BASE_URL`, never the proxied internal UI `Host`.
@@ -160,4 +160,4 @@ Keep `PORT` as the **public** Go listen port.
 
 - Explorers: [DIDimo SvelteKit](3ca34ec2-9eae-4676-986e-eafef52e2f95), [Attesta frontend](968bfc2e-5f86-471d-a2aa-189bac1f9d77), [proxy/routing](6c598617-15bd-4e10-a558-d70f4a5f9803)
 - DIDimo: `pkg/routes/routes.go`, `webapp/{svelte.config.js,vite.config.ts,hooks.server.ts}`, `Procfile*`, `Dockerfile`, `docker-compose.yaml`, `scripts/dev-ports.env`, `AGENTS.md`, developer-setup docs
-- Attesta: `Taskfile.yml`, `scripts/{dev-ports.env,worktree-env.sh}`, `deployment/Dockerfile.{local,coolify}`, `server/cmd/server/{main.go,formata_builder.go,templates.go}`, `server/templates/layout.html`, `docs/{architecture,css}.md`
+- Attesta: `mise.toml`, `scripts/{dev-ports.env,worktree-env.sh}`, `deployment/Dockerfile.{local,coolify}`, `server/cmd/server/{main.go,formata_builder.go,templates.go}`, `server/templates/layout.html`, `docs/{architecture,css}.md`

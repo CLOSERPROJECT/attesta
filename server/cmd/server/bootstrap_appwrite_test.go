@@ -84,7 +84,7 @@ func TestBootstrapAppwriteProjectCreatesProjectKeyAndBucketWhenProbeFails(t *tes
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/account" && project == "console":
 			accountCreates++
 			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"$id":"console-user","email":"admin@appwrite.local"}`))
+			_, _ = w.Write([]byte(`{"$id":"console-user","email":"admin@appwrite.example.com"}`))
 
 		case r.Method == http.MethodPost && r.URL.Path == "/v1/account/sessions/email" && project == "console":
 			loginAttempts++
@@ -161,7 +161,7 @@ func TestBootstrapAppwriteProjectCreatesProjectKeyAndBucketWhenProbeFails(t *tes
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
 		APIKey:          "stale-coolify-key",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",
@@ -184,7 +184,7 @@ func TestBootstrapAppwriteProjectCreatesProjectKeyAndBucketWhenProbeFails(t *tes
 		t.Fatalf("project body = %#v", projectBody)
 	}
 	scopes, _ := keyBody["scopes"].([]any)
-	if keyBody["name"] != "attesta-bootstrap" || len(scopes) == 0 {
+	if keyBody["keyId"] != "unique()" || keyBody["name"] != "attesta-bootstrap" || len(scopes) == 0 {
 		t.Fatalf("key body = %#v", keyBody)
 	}
 	for _, want := range []string{"users.read", "users.write", "teams.read", "teams.write", "sessions.write", "files.read", "files.write", "buckets.read", "buckets.write"} {
@@ -229,7 +229,7 @@ func TestBootstrapAppwriteProjectLoginFirstSkipsSignup(t *testing.T) {
 	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",
@@ -285,7 +285,7 @@ func TestBootstrapAppwriteProjectLogin401Signup501ThenLoginSucceeds(t *testing.T
 	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",
@@ -348,7 +348,7 @@ func testBootstrapIgnoresConsoleSignupStatus(t *testing.T, signupStatus int, sig
 	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",
@@ -391,7 +391,7 @@ func TestBootstrapAppwriteProjectReusesExistingBootstrapKeySecret(t *testing.T) 
 	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",
@@ -447,7 +447,7 @@ func TestBootstrapAppwriteProjectRotatesBootstrapKeyWhenSecretMissing(t *testing
 	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",
@@ -523,7 +523,7 @@ func TestBootstrapAppwriteProjectRetries429OnLoginAndKey(t *testing.T) {
 	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
 		Endpoint:        srv.URL + "/v1",
 		ProjectID:       "attesta",
-		ConsoleEmail:    "admin@appwrite.local",
+		ConsoleEmail:    "admin@appwrite.example.com",
 		ConsolePassword: "admin@appwrite.local",
 		OrgAssetsBucket: "org-assets",
 		ConsoleTeamID:   "attesta",

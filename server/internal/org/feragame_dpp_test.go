@@ -14,7 +14,7 @@ import (
 //
 // Active Config refresh after feragame YAML changes needs:
 //
-//	task seed -- --replace
+//	mise run seed --replace
 //
 // (human-gated wipe — do not run from agents).
 func seedFullyProcessedLoad(t *testing.T, c *TaskCommitter) (loadID, lotID string) {
