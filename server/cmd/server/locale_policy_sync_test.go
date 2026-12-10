@@ -151,3 +151,31 @@ func TestLocaleStrategyMatchesAppParaglideConfig(t *testing.T) {
 		t.Errorf("/app Paraglide strategy (without globalVariable) = %v, want %v", got, want)
 	}
 }
+
+// The catalogs are owned separately (ADR-0017), but a key both define is the
+// same label on both surfaces (today the stream_status_* tags), so the text
+// must not drift.
+func TestSharedKeysMatchAppCatalog(t *testing.T) {
+	server := loadTestCatalogs(t)
+	appDir := filepath.Join("..", "..", "..", "app", "messages")
+	app, err := loadCatalogs(appDir)
+	if err != nil {
+		t.Fatalf("load %s: %v", appDir, err)
+	}
+	shared := 0
+	for _, locale := range supportedLocales {
+		for key, serverText := range server[locale] {
+			appText, ok := app[locale][key]
+			if !ok {
+				continue
+			}
+			shared++
+			if appText != serverText {
+				t.Errorf("%s %q: server %q, /app %q", locale, key, serverText, appText)
+			}
+		}
+	}
+	if shared == 0 {
+		t.Fatal("no keys shared with /app: the stream_status_* keys were renamed, so this test checks nothing")
+	}
+}
