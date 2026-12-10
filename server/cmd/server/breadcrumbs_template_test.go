@@ -12,9 +12,9 @@ func TestBreadcrumbsTemplateRendersLinksAndCurrent(t *testing.T) {
 
 	var out bytes.Buffer
 	view := BreadcrumbsView{Items: []BreadcrumbItem{
-		{LabelKey: "chrome_dashboard", Href: appHomePath},
-		{LabelKey: "stream_breadcrumb_stream", Label: "Alpha", Href: streamPath("alpha")},
-		{Label: "Literal Crumb", Href: streamInstancePath("alpha", "abc123"), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", "Alpha"), Href: streamPath("alpha")},
+		{Label: literalMessage("Literal Crumb"), Href: streamInstancePath("alpha", "abc123"), Current: true},
 	}}
 	if err := tmpl.ExecuteTemplate(&out, "breadcrumbs", view); err != nil {
 		t.Fatalf("render breadcrumbs: %v", err)

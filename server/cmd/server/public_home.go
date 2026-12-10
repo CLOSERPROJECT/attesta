@@ -78,7 +78,7 @@ func buildPublicHomeCategories(categories []TaxonomyCategoryNode, selectedCat, s
 			encoded := query.Encode()
 			subs = append(subs, CategorySidebarLeafView{
 				Slug:       sub.Slug,
-				Name:       sub.Name,
+				Name:       literalMessage(sub.Name),
 				IconURL:    sub.IconURL,
 				Active:     cat.Slug == selectedCat && sub.Slug == selectedSub,
 				PartialURL: "/streams/public?" + encoded,
@@ -87,7 +87,7 @@ func buildPublicHomeCategories(categories []TaxonomyCategoryNode, selectedCat, s
 		}
 		out = append(out, CategorySidebarCategoryView{
 			Slug:          cat.Slug,
-			Name:          cat.Name,
+			Name:          literalMessage(cat.Name),
 			IconURL:       cat.IconURL,
 			Expanded:      cat.Slug == selectedCat,
 			SubCategories: subs,

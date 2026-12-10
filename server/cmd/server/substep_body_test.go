@@ -13,7 +13,7 @@ func TestResolveSubstepBodyMode(t *testing.T) {
 		view SubstepBodyView
 		want SubstepBodyMode
 	}{
-		{name: "message from detail", view: SubstepBodyView{Status: "done", DetailMessage: "skipped"}, want: SubstepBodyModeMessage},
+		{name: "message from detail", view: SubstepBodyView{Status: "done", Detail: literalMessage("skipped")}, want: SubstepBodyModeMessage},
 		{name: "result when done", view: SubstepBodyView{Status: "done"}, want: SubstepBodyModeResult},
 		{name: "actionable when available authorized", view: SubstepBodyView{Status: "available"}, want: SubstepBodyModeActionable},
 		{name: "preview when locked", view: SubstepBodyView{Status: "locked", Disabled: true}, want: SubstepBodyModePreview},
@@ -80,13 +80,13 @@ func TestSubstepBodyTemplateRendersMessageMode(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	action := SubstepBodyView{
-		WorkflowKey:   "workflow",
-		ProcessID:     "process-1",
-		SubstepID:     "2.1",
-		Title:         "Skipped substep",
-		Status:        "done",
-		Mode:          SubstepBodyModeMessage,
-		DetailMessage: "Skipped: not applicable for this batch.",
+		WorkflowKey: "workflow",
+		ProcessID:   "process-1",
+		SubstepID:   "2.1",
+		Title:       "Skipped substep",
+		Status:      "done",
+		Mode:        SubstepBodyModeMessage,
+		Detail:      literalMessage("Skipped: not applicable for this batch."),
 		RoleBadges: []SubstepRoleBadge{
 			{ID: "dep1", Label: "Department 1", Palette: "red"},
 		},

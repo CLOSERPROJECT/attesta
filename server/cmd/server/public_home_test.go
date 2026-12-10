@@ -185,7 +185,7 @@ func TestBuildPublicHomeCategoriesMarksActiveAndURLs(t *testing.T) {
 	if got.Categories[0].SubCategories[1].PushURL != wantPush {
 		t.Fatalf("PushURL=%q", got.Categories[0].SubCategories[1].PushURL)
 	}
-	if got.Categories[1].Name != "Compliance and Quality" || len(got.Categories[1].SubCategories) != 1 {
+	if got.Categories[1].Name.Text != "Compliance and Quality" || len(got.Categories[1].SubCategories) != 1 {
 		t.Fatalf("expected zero-stream category still present: %#v", got.Categories[1])
 	}
 }

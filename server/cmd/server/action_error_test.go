@@ -54,7 +54,7 @@ func TestRenderActionErrorForRequest(t *testing.T) {
 				}
 			}
 			rec := httptest.NewRecorder()
-			server.renderActionErrorForRequest(rec, req, tc.status, "rendered error", process, actor)
+			server.renderActionErrorForRequest(rec, req, tc.status, literalMessage("rendered error"), process, actor)
 
 			if rec.Code != tc.status {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.status)

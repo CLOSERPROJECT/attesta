@@ -648,8 +648,8 @@ func TestBuildDPPTraceabilityViewTerminatedStreamMessages(t *testing.T) {
 	if terminatedSub.Body.ReasonKey != "stream_chrome_ended_early_title" {
 		t.Fatalf("terminated reason = %q", terminatedSub.Body.ReasonKey)
 	}
-	if terminatedSub.Body.DetailMessage != "supplier cancelled" {
-		t.Fatalf("terminated detail = %q", terminatedSub.Body.DetailMessage)
+	if terminatedSub.Body.Detail.Text != "supplier cancelled" {
+		t.Fatalf("terminated detail = %q", terminatedSub.Body.Detail.Text)
 	}
 
 	skippedSub := view[0].Substeps[2]
@@ -659,8 +659,8 @@ func TestBuildDPPTraceabilityViewTerminatedStreamMessages(t *testing.T) {
 	if skippedSub.Body.Status != "skipped" {
 		t.Fatalf("skipped substep status = %q, want skipped", skippedSub.Body.Status)
 	}
-	if skippedSub.Body.DetailMessageKey != "stream_substep_skipped_detail" {
-		t.Fatalf("skipped detail = %q", skippedSub.Body.DetailMessageKey)
+	if skippedSub.Body.Detail.Key != "stream_substep_skipped_detail" {
+		t.Fatalf("skipped detail = %q", skippedSub.Body.Detail.Key)
 	}
 }
 

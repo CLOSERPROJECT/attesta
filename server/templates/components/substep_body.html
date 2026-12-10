@@ -21,11 +21,7 @@
 {{ define "substep_body_message" }}
   <div class="substep-body-submitted">
     <p class="muted u-m-0 u-pre-line">
-      {{- if .DetailMessageKey -}}
-        {{ t .DetailMessageKey }}
-      {{- else -}}
-        {{ .DetailMessage }}
-      {{- end -}}
+      {{- tm .Detail -}}
     </p>
   </div>
 {{ end }}

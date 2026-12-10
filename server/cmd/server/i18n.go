@@ -78,6 +78,33 @@ func (c Catalog) T(key string, args ...any) string {
 	return msg
 }
 
+// Message is one piece of user-facing copy: a catalog key with named args, or
+// literal Text for content we do not own (user input, taxonomy names, errors).
+type Message struct {
+	Key  string
+	Args []any
+	Text string
+}
+
+func catalogMessage(key string, args ...any) Message {
+	return Message{Key: key, Args: args}
+}
+
+func literalMessage(text string) Message {
+	return Message{Text: text}
+}
+
+func (m Message) IsZero() bool {
+	return m.Key == "" && strings.TrimSpace(m.Text) == ""
+}
+
+func (c Catalog) Message(m Message) string {
+	if m.Key != "" {
+		return c.T(m.Key, m.Args...)
+	}
+	return m.Text
+}
+
 func (c Catalog) Has(key string) bool {
 	_, ok := c[key]
 	return ok
@@ -208,6 +235,7 @@ func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template
 	cat := cats[locale]
 	return tmpl.Funcs(template.FuncMap{
 		"t":                    cat.T,
+		"tm":                   cat.Message,
 		"streamTimelineStatus": cat.StreamTimelineStatus,
 		"streamFilterStatus":   cat.StreamFilterStatus,
 		"lang":                 func() string { return locale },
@@ -273,6 +301,14 @@ func (s *Server) catalogFor(r *http.Request) (Catalog, bool) {
 	}
 	cat, ok := s.catalogs[localeFromRequest(r)]
 	return cat, ok
+}
+
+func (s *Server) message(r *http.Request, m Message) string {
+	cat, ok := s.catalogFor(r)
+	if !ok {
+		return firstNonEmpty(m.Key, m.Text)
+	}
+	return cat.Message(m)
 }
 
 func (s *Server) msg(r *http.Request, key string, args ...any) string {

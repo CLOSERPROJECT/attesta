@@ -5,8 +5,8 @@ import "strings"
 func buildStreamBreadcrumbs(workflowKey, workflowName string) BreadcrumbsView {
 	key := strings.TrimSpace(workflowKey)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{LabelKey: "chrome_dashboard", Href: appHomePath},
-		{LabelKey: "stream_breadcrumb_stream", Label: firstNonEmpty(workflowName, key), Href: streamPath(key), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
 	}}
 }
 
@@ -14,27 +14,27 @@ func buildProcessBreadcrumbs(workflowKey, workflowName, instanceName, processID 
 	key := strings.TrimSpace(workflowKey)
 	id := strings.TrimSpace(processID)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{LabelKey: "chrome_dashboard", Href: appHomePath},
-		{LabelKey: "stream_breadcrumb_stream", Label: firstNonEmpty(workflowName, key), Href: streamPath(key)},
-		{LabelKey: "stream_breadcrumb_instance", Label: firstNonEmpty(instanceName, id), Href: streamInstancePath(key, id), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key)},
+		{Label: catalogMessage("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, id)), Href: streamInstancePath(key, id), Current: true},
 	}}
 }
 
 func buildOrgAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	section := strings.TrimSpace(activePanel)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{LabelKey: "chrome_dashboard", Href: appHomePath},
-		{LabelKey: "chrome_breadcrumb_org_admin", Href: organizationPath("profile")},
-		{LabelKey: orgAdminSectionLabelKey(section), Href: orgAdminSectionHref(section), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_org_admin"), Href: organizationPath("profile")},
+		{Label: catalogMessage(orgAdminSectionLabelKey(section)), Href: orgAdminSectionHref(section), Current: true},
 	}}
 }
 
 func buildPlatformAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	section := strings.TrimSpace(activePanel)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{LabelKey: "chrome_dashboard", Href: appHomePath},
-		{LabelKey: "chrome_breadcrumb_platform_admin", Href: adminPath("")},
-		{LabelKey: platformAdminSectionLabelKey(section), Href: platformAdminSectionHref(section), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
+		{Label: catalogMessage(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
 	}}
 }
 

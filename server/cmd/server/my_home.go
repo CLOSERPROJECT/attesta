@@ -102,12 +102,12 @@ func buildMyHomeCategorySidebar(groups []MyHomeStreamGroupView) CategorySidebarV
 			flush()
 			cats = append(cats, CategorySidebarCategoryView{
 				Slug:     "uncategorized",
-				NameKey:  "stream_taxonomy_uncategorized",
+				Name:     catalogMessage("stream_taxonomy_uncategorized"),
 				Expanded: len(cats) == 0,
 				SubCategories: []CategorySidebarLeafView{{
-					Slug:    "uncategorized",
-					NameKey: "stream_taxonomy_uncategorized",
-					Href:    "#" + g.AnchorID,
+					Slug: "uncategorized",
+					Name: catalogMessage("stream_taxonomy_uncategorized"),
+					Href: "#" + g.AnchorID,
 				}},
 			})
 			continue
@@ -116,13 +116,13 @@ func buildMyHomeCategorySidebar(groups []MyHomeStreamGroupView) CategorySidebarV
 			flush()
 			current = &CategorySidebarCategoryView{
 				Slug:    g.CategorySlug,
-				Name:    g.CategoryName,
+				Name:    literalMessage(g.CategoryName),
 				IconURL: g.CategoryIconURL,
 			}
 		}
 		current.SubCategories = append(current.SubCategories, CategorySidebarLeafView{
 			Slug:    g.SubCategorySlug,
-			Name:    g.SubCategoryName,
+			Name:    literalMessage(g.SubCategoryName),
 			IconURL: g.SubCategoryIconURL,
 			Href:    "#" + g.AnchorID,
 		})

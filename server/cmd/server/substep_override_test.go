@@ -289,8 +289,8 @@ func TestTraceabilityAndExportExposeLocalAdaptation(t *testing.T) {
 	if body == nil || !body.HasOverride || body.OverrideReason != "local source shape" {
 		t.Fatalf("trace adaptation fields = %#v", body)
 	}
-	if body.DetailMessage != "" {
-		t.Fatalf("override trace should not use DetailMessage, got %q", body.DetailMessage)
+	if body.Detail.Text != "" {
+		t.Fatalf("override trace should not use DetailMessage, got %q", body.Detail.Text)
 	}
 	export := buildNotarizedExport(testFormataRuntimeConfig().Workflow, &process)
 	if export.Steps[0].Substeps[0].LocalAdaptationReason != "local source shape" {

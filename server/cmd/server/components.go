@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"time"
 )
 
@@ -147,8 +146,7 @@ type PublicStreamPageView struct {
 // If Href is set, render an anchor; otherwise render an HTMX button using PartialURL/PushURL.
 type CategorySidebarLeafView struct {
 	Slug       string
-	Name       string
-	NameKey    string // fixed copy (e.g. Uncategorized); Name holds taxonomy data otherwise
+	Name       Message
 	IconURL    string
 	Active     bool
 	Href       string // /my anchors, e.g. #cat-supply-chain--procurement
@@ -159,8 +157,7 @@ type CategorySidebarLeafView struct {
 // CategorySidebarCategoryView is one accordion category in category_sidebar.
 type CategorySidebarCategoryView struct {
 	Slug          string
-	Name          string
-	NameKey       string // fixed copy (e.g. Uncategorized); Name holds taxonomy data otherwise
+	Name          Message
 	IconURL       string
 	Expanded      bool
 	SubCategories []CategorySidebarLeafView
@@ -262,44 +259,42 @@ const (
 
 // SubstepBodyView is the view model for templates/components/substep_body.html.
 type SubstepBodyView struct {
-	WorkflowKey   string
-	ProcessID     string
-	SubstepID     string
-	Title         string
-	Description   string
-	Role          string
-	RoleBadges    []SubstepRoleBadge
-	MatchingRoles []SubstepRoleOption
-	RoleLabel     string
-	Palette       string
-	InputKey      string
-	InputType     string
-	FormSchema    string
-	FormUISchema  string
-	Status        string
-	Mode          SubstepBodyMode
-	DoneAt        string
-	DoneAtISO     string
-	DoneBy        string
-	DoneRole      string
-	Values        []SubstepKV
-	Attachments   []SubstepAttachmentView
-	Disabled      bool
-	ReadOnly      bool
-	ReasonKey     string
-	// DetailMessageKey is fixed copy; DetailMessage is the user-entered termination reason.
-	DetailMessageKey string
-	DetailMessage    string
-	CanAdaptForm     bool
-	AdaptURL         string
-	FormataArchURL   string
-	OverrideReason   string
-	HasOverride      bool
-	Digest           string
+	WorkflowKey    string
+	ProcessID      string
+	SubstepID      string
+	Title          string
+	Description    string
+	Role           string
+	RoleBadges     []SubstepRoleBadge
+	MatchingRoles  []SubstepRoleOption
+	RoleLabel      string
+	Palette        string
+	InputKey       string
+	InputType      string
+	FormSchema     string
+	FormUISchema   string
+	Status         string
+	Mode           SubstepBodyMode
+	DoneAt         string
+	DoneAtISO      string
+	DoneBy         string
+	DoneRole       string
+	Values         []SubstepKV
+	Attachments    []SubstepAttachmentView
+	Disabled       bool
+	ReadOnly       bool
+	ReasonKey      string
+	Detail         Message
+	CanAdaptForm   bool
+	AdaptURL       string
+	FormataArchURL string
+	OverrideReason string
+	HasOverride    bool
+	Digest         string
 }
 
 func resolveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
-	if strings.TrimSpace(v.DetailMessage) != "" || v.DetailMessageKey != "" {
+	if !v.Detail.IsZero() {
 		return SubstepBodyModeMessage
 	}
 	if v.Status == "done" {
@@ -458,11 +453,9 @@ type BackLinkView struct {
 
 // BreadcrumbItem is one crumb in templates/components/breadcrumbs.html.
 type BreadcrumbItem struct {
-	// LabelKey is fixed copy; its {name} placeholder takes Label. Label alone is literal data.
-	LabelKey string
-	Label    string
-	Href     string
-	Current  bool // true => last crumb; still a link, with aria-current="page"
+	Label   Message
+	Href    string
+	Current bool // true => last crumb; still a link, with aria-current="page"
 }
 
 // BreadcrumbsView is the view model for templates/components/breadcrumbs.html.

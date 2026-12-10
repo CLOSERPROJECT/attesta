@@ -192,8 +192,7 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 			Palette: roleStyle.Palette,
 		})
 	}
-	detailMessageKey := ""
-	detailMessage := ""
+	var detail Message
 	reasonKey := ""
 	doneAtHuman := ""
 	doneAtISO := ""
@@ -238,13 +237,13 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 		attachments = buildSubstepAttachments(ctx.workflowKey, process, progress.Data)
 	case processStatusTerminated:
 		reasonKey = "stream_chrome_ended_early_title"
-		detailMessage = state.terminationReason
-		if detailMessage == "" {
-			detailMessageKey = "stream_chrome_no_reason"
+		detail = literalMessage(state.terminationReason)
+		if detail.Text == "" {
+			detail = catalogMessage("stream_chrome_no_reason")
 		}
 	case "skipped":
 		reasonKey = "stream_chrome_ended_early_title"
-		detailMessageKey = "stream_substep_skipped_detail"
+		detail = catalogMessage("stream_substep_skipped_detail")
 	}
 
 	processID := ""
@@ -252,31 +251,30 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 		processID = process.ID.Hex()
 	}
 	body := withSubstepBodyMode(SubstepBodyView{
-		WorkflowKey:      ctx.workflowKey,
-		ProcessID:        processID,
-		SubstepID:        sub.SubstepID,
-		Title:            sub.Title,
-		Role:             roleLabel,
-		RoleBadges:       roleBadges,
-		Palette:          palette,
-		InputKey:         sub.InputKey,
-		InputType:        sub.InputType,
-		FormSchema:       marshalJSONCompact(effective.Schema),
-		FormUISchema:     marshalJSONCompact(effective.UISchema),
-		Status:           status,
-		DoneAt:           doneAtHuman,
-		DoneAtISO:        doneAtISO,
-		DoneBy:           doneBy,
-		Values:           values,
-		Attachments:      attachments,
-		ReadOnly:         true,
-		Disabled:         true,
-		ReasonKey:        reasonKey,
-		DetailMessageKey: detailMessageKey,
-		DetailMessage:    detailMessage,
-		HasOverride:      hasOverride,
-		OverrideReason:   overrideReason,
-		Digest:           digest,
+		WorkflowKey:    ctx.workflowKey,
+		ProcessID:      processID,
+		SubstepID:      sub.SubstepID,
+		Title:          sub.Title,
+		Role:           roleLabel,
+		RoleBadges:     roleBadges,
+		Palette:        palette,
+		InputKey:       sub.InputKey,
+		InputType:      sub.InputType,
+		FormSchema:     marshalJSONCompact(effective.Schema),
+		FormUISchema:   marshalJSONCompact(effective.UISchema),
+		Status:         status,
+		DoneAt:         doneAtHuman,
+		DoneAtISO:      doneAtISO,
+		DoneBy:         doneBy,
+		Values:         values,
+		Attachments:    attachments,
+		ReadOnly:       true,
+		Disabled:       true,
+		ReasonKey:      reasonKey,
+		Detail:         detail,
+		HasOverride:    hasOverride,
+		OverrideReason: overrideReason,
+		Digest:         digest,
 	})
 	return TimelineSubstep{
 		SubstepID: sub.SubstepID,

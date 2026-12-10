@@ -10,7 +10,7 @@ func TestAdminConsoleTemplateSoftNavContract(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	mainCrumbs := BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: "MainSlot", Href: "/main-slot", Current: true},
+		{Label: literalMessage("MainSlot"), Href: "/main-slot", Current: true},
 	}}
 	view := AdminConsoleView{
 		ID:            "admin-console",

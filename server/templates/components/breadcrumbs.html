@@ -8,7 +8,7 @@
               class="breadcrumbs-link"
               href="{{ .Href }}"
               {{ if .Current }}aria-current="page"{{ end }}
-            >{{ if .LabelKey }}{{ t .LabelKey "name" .Label }}{{ else }}{{ .Label }}{{ end }}</a>
+            >{{ tm .Label }}</a>
           </li>
         {{ end }}
       </ol>

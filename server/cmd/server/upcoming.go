@@ -13,11 +13,8 @@ type StreamUpcomingItem struct {
 	WorkflowKey  string
 	WorkflowName string
 	InstanceName string
-	// WaitingOnKey takes {org} and {role} from WaitingOnOrg and WaitingOnRole.
-	WaitingOnKey  string
-	WaitingOnOrg  string
-	WaitingOnRole string
-	Href          string
+	WaitingOn    Message
+	Href         string
 }
 
 func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountUser) ([]StreamUpcomingItem, error) {
@@ -64,16 +61,14 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 			if instanceName == "" {
 				instanceName = strings.TrimSpace(cfg.Workflow.Name)
 			}
-			waitingOnKey, waitingOnOrg, waitingOnRole := waitingOnCopy(orgSlug, substepOrgs[next.SubstepID], next, cfg, orgNames, roleMeta)
+			waitingOn := waitingOnCopy(orgSlug, substepOrgs[next.SubstepID], next, cfg, orgNames, roleMeta)
 			items = append(items, StreamUpcomingItem{
-				ProcessID:     process.ID.Hex(),
-				WorkflowKey:   key,
-				WorkflowName:  strings.TrimSpace(cfg.Workflow.Name),
-				InstanceName:  instanceName,
-				WaitingOnKey:  waitingOnKey,
-				WaitingOnOrg:  waitingOnOrg,
-				WaitingOnRole: waitingOnRole,
-				Href:          streamInstanceSubstepPath(key, process.ID.Hex(), next.SubstepID),
+				ProcessID:    process.ID.Hex(),
+				WorkflowKey:  key,
+				WorkflowName: strings.TrimSpace(cfg.Workflow.Name),
+				InstanceName: instanceName,
+				WaitingOn:    waitingOn,
+				Href:         streamInstanceSubstepPath(key, process.ID.Hex(), next.SubstepID),
 			})
 		}
 	}
@@ -93,7 +88,7 @@ func streamInvolvesOrg(cfg RuntimeConfig, orgSlug string) bool {
 	return false
 }
 
-func waitingOnCopy(userOrg, stepOrg string, sub WorkflowSub, cfg RuntimeConfig, orgNames map[string]string, roleIndex map[roleMetaKey]RoleMeta) (key, orgName, roleLabel string) {
+func waitingOnCopy(userOrg, stepOrg string, sub WorkflowSub, cfg RuntimeConfig, orgNames map[string]string, roleIndex map[roleMetaKey]RoleMeta) Message {
 	allowed := substepRoles(sub)
 	primary := strings.TrimSpace(sub.Role)
 	if primary == "" && len(allowed) > 0 {
@@ -109,17 +104,17 @@ func waitingOnCopy(userOrg, stepOrg string, sub WorkflowSub, cfg RuntimeConfig, 
 		label = primary
 	}
 	if label == "" {
-		return "my_home_waiting_on_another_party", "", ""
+		return catalogMessage("my_home_waiting_on_another_party")
 	}
 	stepOrg = strings.TrimSpace(stepOrg)
 	userOrg = strings.TrimSpace(userOrg)
 	if stepOrg != "" && stepOrg != userOrg {
 		orgName := organizationDisplayName(stepOrg, orgNames)
 		if orgName != "" {
-			return "my_home_waiting_on_org_role", orgName, label
+			return catalogMessage("my_home_waiting_on_org_role", "org", orgName, "role", label)
 		}
 	}
-	return "my_home_waiting_on_role", "", label
+	return catalogMessage("my_home_waiting_on_role", "role", label)
 }
 
 func workflowRoleDisplayName(roles []WorkflowRole, stepOrg, roleSlug string) string {

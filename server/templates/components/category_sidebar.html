@@ -26,7 +26,7 @@
             {{ if .IconURL }}
               <img class="category-sidebar-category-icon" src="{{ .IconURL }}" alt="" width="20" height="20" />
             {{ end }}
-            <span>{{ if .NameKey }}{{ t .NameKey }}{{ else }}{{ .Name }}{{ end }}</span>
+            <span>{{ tm .Name }}</span>
           </span>
           <span class="category-sidebar-category-chevron" aria-hidden="true">
             {{ template "icon-chevron-right" }}
@@ -43,7 +43,7 @@
                 {{ if .IconURL }}
                   <img class="category-sidebar-subcategory-icon" src="{{ .IconURL }}" alt="" width="16" height="16" />
                 {{ end }}
-                <span>{{ if .NameKey }}{{ t .NameKey }}{{ else }}{{ .Name }}{{ end }}</span>
+                <span>{{ tm .Name }}</span>
               </a>
             {{ else }}
               <button
@@ -58,7 +58,7 @@
                 {{ if .IconURL }}
                   <img class="category-sidebar-subcategory-icon" src="{{ .IconURL }}" alt="" width="16" height="16" />
                 {{ end }}
-                <span>{{ if .NameKey }}{{ t .NameKey }}{{ else }}{{ .Name }}{{ end }}</span>
+                <span>{{ tm .Name }}</span>
               </button>
             {{ end }}
           {{ end }}

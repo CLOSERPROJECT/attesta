@@ -104,8 +104,8 @@ func TestBuildSubstepViewsTerminatedStreamDetails(t *testing.T) {
 	if terminated.Status != processStatusTerminated {
 		t.Fatalf("terminated status = %q, want %s", terminated.Status, processStatusTerminated)
 	}
-	if terminated.DetailMessage != "supplier cancelled" {
-		t.Fatalf("terminated detail = %q", terminated.DetailMessage)
+	if terminated.Detail.Text != "supplier cancelled" {
+		t.Fatalf("terminated detail = %q", terminated.Detail.Text)
 	}
 	if terminated.Mode != SubstepBodyModeMessage {
 		t.Fatalf("terminated mode = %q, want %q", terminated.Mode, SubstepBodyModeMessage)
@@ -114,8 +114,8 @@ func TestBuildSubstepViewsTerminatedStreamDetails(t *testing.T) {
 	if skipped.Status != "skipped" {
 		t.Fatalf("skipped status = %q, want skipped", skipped.Status)
 	}
-	if skipped.DetailMessageKey != "stream_substep_skipped_detail" {
-		t.Fatalf("skipped detail = %q", skipped.DetailMessageKey)
+	if skipped.Detail.Key != "stream_substep_skipped_detail" {
+		t.Fatalf("skipped detail = %q", skipped.Detail.Key)
 	}
 	if skipped.Mode != SubstepBodyModeMessage {
 		t.Fatalf("skipped mode = %q, want %q", skipped.Mode, SubstepBodyModeMessage)
@@ -132,8 +132,8 @@ func TestBuildSubstepViewsTerminatedStreamWithoutReason(t *testing.T) {
 
 	actions := buildSubstepViews(cfg.Workflow, process, "workflow", Actor{RoleSlugs: []string{"dep1"}}, map[roleMetaKey]RoleMeta{}, nil)
 	action := findSubstepView(t, actions, "1.1")
-	if action.DetailMessageKey != "stream_chrome_no_reason" {
-		t.Fatalf("detail = %q, want no reason message", action.DetailMessageKey)
+	if action.Detail.Key != "stream_chrome_no_reason" {
+		t.Fatalf("detail = %q, want no reason message", action.Detail.Key)
 	}
 }
 

@@ -116,8 +116,8 @@ func TestHomePickerBodyRendersSidebarAndDrawerTrigger(t *testing.T) {
 			TitleKey:      "my_home_categories_title",
 			CloseTargetID: "my-home-category-sidebar",
 			Categories: []CategorySidebarCategoryView{{
-				Name: "Supply Chain", Expanded: true,
-				SubCategories: []CategorySidebarLeafView{{Name: "Procurement", Href: "#cat-supply-chain--procurement"}},
+				Name: literalMessage("Supply Chain"), Expanded: true,
+				SubCategories: []CategorySidebarLeafView{{Name: literalMessage("Procurement"), Href: "#cat-supply-chain--procurement"}},
 			}},
 		},
 	}

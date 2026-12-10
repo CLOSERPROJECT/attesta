@@ -127,7 +127,7 @@ func TestBuildMyHomeCategorySidebarFromGroups(t *testing.T) {
 	if got.CloseTargetID != "my-home-category-sidebar" {
 		t.Fatalf("CloseTargetID=%q", got.CloseTargetID)
 	}
-	if !got.Categories[0].Expanded || got.Categories[0].Name != "Supply Chain" || len(got.Categories[0].SubCategories) != 2 {
+	if !got.Categories[0].Expanded || got.Categories[0].Name.Text != "Supply Chain" || len(got.Categories[0].SubCategories) != 2 {
 		t.Fatalf("cat0=%+v", got.Categories[0])
 	}
 	if got.Categories[0].SubCategories[0].Href != "#cat-supply-chain--procurement" {
@@ -136,7 +136,7 @@ func TestBuildMyHomeCategorySidebarFromGroups(t *testing.T) {
 	if got.Categories[0].SubCategories[0].IconURL != "/s.svg" {
 		t.Fatalf("IconURL0=%q", got.Categories[0].SubCategories[0].IconURL)
 	}
-	if got.Categories[1].NameKey != "stream_taxonomy_uncategorized" || got.Categories[1].SubCategories[0].Href != "#cat-uncategorized" {
+	if got.Categories[1].Name.Key != "stream_taxonomy_uncategorized" || got.Categories[1].SubCategories[0].Href != "#cat-uncategorized" {
 		t.Fatalf("uncat=%+v", got.Categories[1])
 	}
 	if got.Categories[1].Expanded {

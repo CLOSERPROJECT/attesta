@@ -12,9 +12,9 @@ func TestCategorySidebarTemplateHTMXLeaf(t *testing.T) {
 	view := CategorySidebarView{
 		TitleKey: "my_home_categories_title",
 		Categories: []CategorySidebarCategoryView{{
-			Slug: "supply-chain", Name: "Supply Chain", IconURL: "/c.svg", Expanded: true,
+			Slug: "supply-chain", Name: literalMessage("Supply Chain"), IconURL: "/c.svg", Expanded: true,
 			SubCategories: []CategorySidebarLeafView{{
-				Slug: "procurement", Name: "Procurement", Active: true,
+				Slug: "procurement", Name: literalMessage("Procurement"), Active: true,
 				IconURL:    "/static/taxonomy/procurement-workflow.svg",
 				PartialURL: "/streams/public?category=supply-chain&subCategory=procurement",
 				PushURL:    "/?category=supply-chain&subCategory=procurement",
@@ -49,9 +49,9 @@ func TestCategorySidebarTemplateAnchorLeaf(t *testing.T) {
 	view := CategorySidebarView{
 		TitleKey: "my_home_categories_title",
 		Categories: []CategorySidebarCategoryView{{
-			Slug: "supply-chain", Name: "Supply Chain", Expanded: true,
+			Slug: "supply-chain", Name: literalMessage("Supply Chain"), Expanded: true,
 			SubCategories: []CategorySidebarLeafView{{
-				Slug: "procurement", Name: "Procurement",
+				Slug: "procurement", Name: literalMessage("Procurement"),
 				Href: "#cat-supply-chain--procurement",
 			}},
 		}},

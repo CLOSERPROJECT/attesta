@@ -86,21 +86,20 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 		orgAuthorized := stepOrgSlug == "" || strings.TrimSpace(actor.OrgSlug) == stepOrgSlug
 		disabled := status != "available" || len(matchingRoles) == 0 || !orgAuthorized
 		reasonKey := ""
-		detailMessageKey := ""
-		detailMessage := ""
+		var detail Message
 		if status == "locked" {
 			reasonKey = "stream_substep_reason_locked"
 		} else if status == "done" {
 			reasonKey = "stream_substep_reason_done"
 		} else if status == processStatusTerminated {
 			reasonKey = "stream_chrome_ended_early_title"
-			detailMessage = terminationReason
-			if detailMessage == "" {
-				detailMessageKey = "stream_chrome_no_reason"
+			detail = literalMessage(terminationReason)
+			if detail.Text == "" {
+				detail = catalogMessage("stream_chrome_no_reason")
 			}
 		} else if status == "skipped" {
 			reasonKey = "stream_chrome_ended_early_title"
-			detailMessageKey = "stream_substep_skipped_detail"
+			detail = catalogMessage("stream_substep_skipped_detail")
 		} else if !orgAuthorized {
 			reasonKey = "stream_substep_reason_org_forbidden"
 		} else if len(matchingRoles) == 0 {
@@ -161,36 +160,35 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 			adaptURL = streamInstancePath(workflowKey, processIDString(process)) + "/substep/" + sub.SubstepID + "/override"
 		}
 		actions = append(actions, withSubstepBodyMode(SubstepBodyView{
-			WorkflowKey:      workflowKey,
-			ProcessID:        processIDString(process),
-			SubstepID:        sub.SubstepID,
-			Title:            sub.Title,
-			Role:             role,
-			RoleBadges:       roleBadges,
-			MatchingRoles:    matchingRoles,
-			RoleLabel:        roleLabel,
-			Palette:          palette,
-			InputKey:         sub.InputKey,
-			Description:      description,
-			InputType:        sub.InputType,
-			FormSchema:       formSchema,
-			FormUISchema:     formUISchema,
-			Status:           status,
-			DoneAt:           doneAt,
-			DoneAtISO:        doneAtISO,
-			DoneBy:           doneBy,
-			DoneRole:         doneRole,
-			Values:           values,
-			Attachments:      attachments,
-			Disabled:         disabled,
-			ReasonKey:        reasonKey,
-			DetailMessageKey: detailMessageKey,
-			DetailMessage:    detailMessage,
-			CanAdaptForm:     canAdaptForm,
-			AdaptURL:         adaptURL,
-			FormataArchURL:   "",
-			OverrideReason:   overrideReason,
-			HasOverride:      hasOverride,
+			WorkflowKey:    workflowKey,
+			ProcessID:      processIDString(process),
+			SubstepID:      sub.SubstepID,
+			Title:          sub.Title,
+			Role:           role,
+			RoleBadges:     roleBadges,
+			MatchingRoles:  matchingRoles,
+			RoleLabel:      roleLabel,
+			Palette:        palette,
+			InputKey:       sub.InputKey,
+			Description:    description,
+			InputType:      sub.InputType,
+			FormSchema:     formSchema,
+			FormUISchema:   formUISchema,
+			Status:         status,
+			DoneAt:         doneAt,
+			DoneAtISO:      doneAtISO,
+			DoneBy:         doneBy,
+			DoneRole:       doneRole,
+			Values:         values,
+			Attachments:    attachments,
+			Disabled:       disabled,
+			ReasonKey:      reasonKey,
+			Detail:         detail,
+			CanAdaptForm:   canAdaptForm,
+			AdaptURL:       adaptURL,
+			FormataArchURL: "",
+			OverrideReason: overrideReason,
+			HasOverride:    hasOverride,
 		}))
 		if terminated && strings.TrimSpace(sub.SubstepID) == terminationSubstepID {
 			pastTermination = true
