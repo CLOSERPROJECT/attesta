@@ -13,12 +13,12 @@ func TestAdminConsoleTemplateSoftNavContract(t *testing.T) {
 		{Label: "MainSlot", Href: "/main-slot", Current: true},
 	}}
 	view := AdminConsoleView{
-		ID:         "admin-console",
-		NavLabel:   "Test sections",
-		NavHeading: "Platform settings",
+		ID:            "admin-console",
+		NavLabelKey:   "Test sections",
+		NavHeadingKey: "Platform settings",
 		NavItems: []AdminConsoleNavItem{
-			{Href: "/test/a", Title: "Alpha", Icon: "icon-building-grid", Active: true},
-			{Href: "/test/b", Title: "Beta", Icon: "icon-layers-2", Active: false},
+			{Href: "/test/a", TitleKey: "Alpha", Icon: "icon-building-grid", Active: true},
+			{Href: "/test/b", TitleKey: "Beta", Icon: "icon-layers-2", Active: false},
 		},
 		MainTemplate: "breadcrumbs",
 		MainData:     mainCrumbs,

@@ -137,8 +137,6 @@
 	"home_process_heading_terminated": "Istanze di flusso interrotte",
 	"home_process_empty_terminated": "Nessuna istanza interrotta",
 	"home_process_pagination_aria_terminated": "Paginazione istanze di flusso interrotte",
-	"home_process_empty_status": "Nessuna istanza {status}",
-	"home_process_pagination_aria_status": "Paginazione istanze di flusso {status}",
 	"pa_confirmation_org_creation_approved": "Richiesta di creazione organizzazione approvata",
 	"pa_confirmation_org_creation_rejected": "Richiesta di creazione organizzazione rifiutata",
 	"pa_confirmation_organization_created": "Organizzazione creata",

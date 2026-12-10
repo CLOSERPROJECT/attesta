@@ -458,7 +458,6 @@ func (v StreamInstanceDetailView) StreamTimeline() StreamTimelineView {
 // BackLinkView is the view model for templates/components/back_link.html.
 type BackLinkView struct {
 	Href     string
-	Label    string
 	LabelKey string
 }
 
@@ -484,9 +483,7 @@ type PaginationLink struct {
 // PaginationView is the view model for templates/components/pagination.html.
 // Empty HxTarget means plain links (no HTMX attributes). PushURL emits hx-push-url when HTMX is active.
 type PaginationView struct {
-	AriaLabel       string
 	AriaLabelKey    string
-	AriaLabelParam  string
 	Inline          bool
 	Links           []PaginationLink
 	HasPreviousPage bool
@@ -536,7 +533,6 @@ type OrgPendingRowView struct {
 // AdminConsoleNavItem is one soft-nav link in templates/components/admin_console.html.
 type AdminConsoleNavItem struct {
 	Href         string
-	Title        string
 	TitleKey     string
 	Icon         string // template name, e.g. "icon-building-grid"
 	Active       bool
@@ -546,14 +542,12 @@ type AdminConsoleNavItem struct {
 // AdminConsoleView is the view model for templates/components/admin_console.html.
 // MainTemplate is executed via the render func with MainData as the dot.
 type AdminConsoleView struct {
-	ID             string // default "admin-console" when empty
-	NavLabel       string
-	NavLabelKey    string
-	NavHeading     string // label above the soft-nav (e.g. "Organization settings")
-	NavHeadingKey  string
-	NavItems       []AdminConsoleNavItem
-	MainTemplate   string
-	MainData       any
+	ID            string // default "admin-console" when empty
+	NavLabelKey   string
+	NavHeadingKey string // label above the soft-nav
+	NavItems      []AdminConsoleNavItem
+	MainTemplate  string
+	MainData      any
 }
 
 // RolesPickerOption is one selectable role in templates/components/roles_picker.html.

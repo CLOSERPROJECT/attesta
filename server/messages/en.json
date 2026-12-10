@@ -137,8 +137,6 @@
 	"home_process_heading_terminated": "Terminated stream instances",
 	"home_process_empty_terminated": "No terminated instances",
 	"home_process_pagination_aria_terminated": "Terminated stream instances pagination",
-	"home_process_empty_status": "No {status} instances",
-	"home_process_pagination_aria_status": "{status} stream instances pagination",
 	"pa_confirmation_org_creation_approved": "Organization creation request approved",
 	"pa_confirmation_org_creation_rejected": "Organization creation request rejected",
 	"pa_confirmation_organization_created": "Organization created",

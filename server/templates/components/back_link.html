@@ -1,9 +1,9 @@
 {{/* Primary green back link with arrow. See back-link.css for markup contract. */}}
 {{ define "back_link" }}
-  {{ if and .Href (or .Label .LabelKey) }}
+  {{ if and .Href .LabelKey }}
     <a class="back-link" href="{{ .Href }}">
       {{ template "icon-arrow-left" . }}
-      {{ if .LabelKey }}{{ t .LabelKey }}{{ else }}{{ .Label }}{{ end }}
+      {{ t .LabelKey }}
     </a>
   {{ end }}
 {{ end }}

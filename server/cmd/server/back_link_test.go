@@ -33,7 +33,7 @@ func TestBackLinkTemplateEmptyFieldsRenderNothing(t *testing.T) {
 	cases := []BackLinkView{
 		{},
 		{Href: "/my/onboarding"},
-		{Label: "Get started"},
+		{LabelKey: "onboarding_title"},
 	}
 	for _, view := range cases {
 		var out bytes.Buffer

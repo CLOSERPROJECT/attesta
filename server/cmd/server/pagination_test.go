@@ -14,7 +14,7 @@ func TestPaginationTemplateRendersPrevPagesNext(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "Demo pagination",
+		AriaLabelKey:    "Demo pagination",
 		Links:           []PaginationLink{{Page: 1, URL: "/p?page=1"}, {Page: 2, URL: "/p?page=2", IsCurrent: true}},
 		HasPreviousPage: true,
 		HasNextPage:     false,
@@ -56,7 +56,7 @@ func TestPaginationTemplateCurrentPageUsesPrimaryButton(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel: "Pages",
+		AriaLabelKey: "Pages",
 		Links: []PaginationLink{
 			{Page: 1, URL: "/a"},
 			{Page: 2, URL: "/b", IsCurrent: true},
@@ -94,7 +94,7 @@ func TestPaginationTemplateOmitsHTMXWhenUnset(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "Plain",
+		AriaLabelKey:    "Plain",
 		Links:           []PaginationLink{{Page: 1, URL: "/plain", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
@@ -117,7 +117,7 @@ func TestPaginationTemplateIncludesHTMXWhenSet(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "HTMX",
+		AriaLabelKey:    "HTMX",
 		Links:           []PaginationLink{{Page: 1, URL: "/p1"}, {Page: 2, URL: "/p2", IsCurrent: true}},
 		HasPreviousPage: true,
 		HasNextPage:     false,
@@ -159,7 +159,7 @@ func TestPaginationTemplateOmitsHxSelectWhenEmpty(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "No select",
+		AriaLabelKey:    "No select",
 		Links:           []PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
@@ -222,7 +222,7 @@ func TestPaginationTemplateOmitsPushURLWhenFalse(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "No push",
+		AriaLabelKey:    "No push",
 		Links:           []PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
@@ -249,7 +249,7 @@ func TestPaginationTemplateInlineModifier(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "Inline",
+		AriaLabelKey:    "Inline",
 		Inline:          true,
 		Links:           []PaginationLink{{Page: 1, URL: "/i", IsCurrent: true}},
 		HasPreviousPage: false,

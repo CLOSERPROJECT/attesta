@@ -364,25 +364,20 @@ type QueryInput struct {
 }
 
 type ProcessStatusGroup struct {
-	Status             string
-	Label              string
-	NavAriaLabel       string
-	NavTitle           string
-	Heading            string
-	EmptyMessage       string
-	NavAriaLabelKey    string
-	NavTitleKey        string
-	HeadingKey         string
-	EmptyMessageKey    string
-	MessageStatusParam string
-	PanelID            string
-	Sort         string
-	SortFields   []QueryInput
-	TotalCount   int
-	CurrentPage  int
-	TotalPages   int
-	Pagination   PaginationView
-	Processes    []StreamInstanceCard
+	Status          string
+	Label           string
+	NavAriaLabelKey string
+	NavTitleKey     string
+	HeadingKey      string
+	EmptyMessageKey string
+	PanelID         string
+	Sort            string
+	SortFields      []QueryInput
+	TotalCount      int
+	CurrentPage     int
+	TotalPages      int
+	Pagination      PaginationView
+	Processes       []StreamInstanceCard
 }
 
 type HomeView struct {
@@ -1861,21 +1856,9 @@ func homeProcessStatuses() []string {
 	return []string{"all", "available", processStatusActive, processStatusDone, processStatusTerminated}
 }
 
-func homeProcessStatusMessageKeys(status string) (navAriaKey, navTitleKey, headingKey, emptyKey, paginationKey, messageStatusParam string) {
-	switch strings.TrimSpace(status) {
-	case "all":
-		return "home_process_nav_aria_all", "home_process_nav_title_all", "home_process_heading_all", "home_process_empty_all", "home_process_pagination_aria_all", ""
-	case "available":
-		return "home_process_nav_aria_available", "home_process_nav_title_available", "home_process_heading_available", "home_process_empty_available", "home_process_pagination_aria_available", ""
-	case processStatusActive:
-		return "home_process_nav_aria_active", "home_process_nav_title_active", "home_process_heading_active", "home_process_empty_active", "home_process_pagination_aria_active", ""
-	case processStatusDone:
-		return "home_process_nav_aria_done", "home_process_nav_title_done", "home_process_heading_done", "home_process_empty_done", "home_process_pagination_aria_done", ""
-	case processStatusTerminated:
-		return "home_process_nav_aria_terminated", "home_process_nav_title_terminated", "home_process_heading_terminated", "home_process_empty_terminated", "home_process_pagination_aria_terminated", ""
-	default:
-		return "", "", "", "home_process_empty_status", "home_process_pagination_aria_status", processStatusLabel(status)
-	}
+// Statuses come from homeProcessStatuses, so every key exists in the catalogs.
+func homeProcessKey(part, status string) string {
+	return "home_process_" + part + "_" + status
 }
 
 func homePaginationURL(workflowPath, filter, sort string, page int) string {
@@ -1949,58 +1932,25 @@ func buildHomeProcessGroupForStatus(workflowPath string, processes []StreamInsta
 	if status != "all" {
 		sortFields = []QueryInput{{Name: "filter", Value: status}}
 	}
-	navAriaKey, navTitleKey, headingKey, emptyKey, paginationKey, messageStatusParam := homeProcessStatusMessageKeys(status)
 	previousURL := homePaginationURL(workflowPath, status, sortKey, previousPage)
 	nextURL := homePaginationURL(workflowPath, status, sortKey, nextPage)
 	hasPreviousPage := currentPage > 1
 	hasNextPage := currentPage < totalPages
-	if messageStatusParam != "" {
-		label := messageStatusParam
-		return ProcessStatusGroup{
-			Status:             status,
-			Label:              processStatusLabel(status),
-			NavAriaLabel:       label,
-			NavTitle:           label,
-			Heading:            label,
-			EmptyMessageKey:    emptyKey,
-			MessageStatusParam: messageStatusParam,
-			PanelID:            panelID,
-			Sort:               sortKey,
-			SortFields:         sortFields,
-			TotalCount:         len(items),
-			CurrentPage:        currentPage,
-			TotalPages:         totalPages,
-			Pagination: PaginationView{
-				AriaLabelKey:    paginationKey,
-				AriaLabelParam:  messageStatusParam,
-				Inline:          true,
-				Links:           pageLinks,
-				HasPreviousPage: hasPreviousPage,
-				HasNextPage:     hasNextPage,
-				PreviousURL:     previousURL,
-				NextURL:         nextURL,
-				HxTarget:        "#stream-dashboard-results",
-				HxSelect:        "#stream-dashboard-results",
-				PushURL:         true,
-			},
-			Processes: pagedItems,
-		}
-	}
 	return ProcessStatusGroup{
 		Status:          status,
 		Label:           processStatusLabel(status),
-		NavAriaLabelKey: navAriaKey,
-		NavTitleKey:     navTitleKey,
-		HeadingKey:      headingKey,
-		EmptyMessageKey: emptyKey,
+		NavAriaLabelKey: homeProcessKey("nav_aria", status),
+		NavTitleKey:     homeProcessKey("nav_title", status),
+		HeadingKey:      homeProcessKey("heading", status),
+		EmptyMessageKey: homeProcessKey("empty", status),
 		PanelID:         panelID,
-		Sort:         sortKey,
-		SortFields:   sortFields,
-		TotalCount:   len(items),
-		CurrentPage:  currentPage,
-		TotalPages:   totalPages,
+		Sort:            sortKey,
+		SortFields:      sortFields,
+		TotalCount:      len(items),
+		CurrentPage:     currentPage,
+		TotalPages:      totalPages,
 		Pagination: PaginationView{
-			AriaLabelKey:    paginationKey,
+			AriaLabelKey:    homeProcessKey("pagination_aria", status),
 			Inline:          true,
 			Links:           pageLinks,
 			HasPreviousPage: hasPreviousPage,
@@ -2019,21 +1969,14 @@ func buildHomeFilterOptions(processes []StreamInstanceCard) []ProcessStatusGroup
 	byStatus := homeProcessesByStatus(processes)
 	groups := make([]ProcessStatusGroup, 0, len(homeProcessStatuses()))
 	for _, status := range homeProcessStatuses() {
-		navAriaKey, navTitleKey, _, _, _, messageStatusParam := homeProcessStatusMessageKeys(status)
-		group := ProcessStatusGroup{
-			Status:       status,
-			Label:        processStatusLabel(status),
-			PanelID:      "stream-section-" + status,
-			TotalCount: len(homeProcessItemsForStatus(processes, byStatus, status)),
-		}
-		if messageStatusParam != "" {
-			group.NavAriaLabel = messageStatusParam
-			group.NavTitle = messageStatusParam
-		} else {
-			group.NavAriaLabelKey = navAriaKey
-			group.NavTitleKey = navTitleKey
-		}
-		groups = append(groups, group)
+		groups = append(groups, ProcessStatusGroup{
+			Status:          status,
+			Label:           processStatusLabel(status),
+			NavAriaLabelKey: homeProcessKey("nav_aria", status),
+			NavTitleKey:     homeProcessKey("nav_title", status),
+			PanelID:         "stream-section-" + status,
+			TotalCount:      len(homeProcessItemsForStatus(processes, byStatus, status)),
+		})
 	}
 	return groups
 }

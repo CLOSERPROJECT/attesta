@@ -2181,24 +2181,17 @@ func TestNormalizeHomeStatusFilter(t *testing.T) {
 	}
 }
 
-func TestHomeProcessStatusMessageKeys(t *testing.T) {
-	navAria, navTitle, heading, empty, pagination, param := homeProcessStatusMessageKeys("available")
-	if param != "" {
-		t.Fatalf("expected no status param for available, got %q", param)
-	}
-	if navAria != "home_process_nav_aria_available" || navTitle != "home_process_nav_title_available" {
-		t.Fatalf("unexpected available nav keys: %q / %q", navAria, navTitle)
-	}
-	if heading != "home_process_heading_available" || empty != "home_process_empty_available" {
-		t.Fatalf("unexpected available section keys: %q / %q", heading, empty)
-	}
-	if pagination != "home_process_pagination_aria_available" {
-		t.Fatalf("unexpected available pagination key: %q", pagination)
-	}
-
-	_, _, heading, empty, _, _ = homeProcessStatusMessageKeys("all")
-	if heading != "home_process_heading_all" || empty != "home_process_empty_all" {
-		t.Fatalf("unexpected all section keys: %q / %q", heading, empty)
+func TestHomeProcessKeysExistInEveryCatalog(t *testing.T) {
+	cats := loadTestCatalogs(t)
+	for _, status := range homeProcessStatuses() {
+		for _, part := range []string{"nav_aria", "nav_title", "heading", "empty", "pagination_aria"} {
+			key := homeProcessKey(part, status)
+			for locale, cat := range cats {
+				if !cat.Has(key) {
+					t.Errorf("catalog %s missing %q", locale, key)
+				}
+			}
+		}
 	}
 }
 
@@ -2657,7 +2650,7 @@ func TestBuildHomeFilterOptionsIncludesAllStatuses(t *testing.T) {
 		if len(option.Processes) != 0 {
 			t.Fatalf("expected empty processes on filter option %q, got %d", option.Status, len(option.Processes))
 		}
-		if option.PanelID == "" || (option.NavAriaLabelKey == "" && option.NavAriaLabel == "") || (option.NavTitleKey == "" && option.NavTitle == "") {
+		if option.PanelID == "" || option.NavAriaLabelKey == "" || option.NavTitleKey == "" {
 			t.Fatalf("expected nav metadata on filter option %q, got %#v", option.Status, option)
 		}
 	}

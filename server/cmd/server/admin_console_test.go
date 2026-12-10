@@ -56,7 +56,7 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 		t.Fatalf("unexpected Categories nav: %+v", c.NavItems[2])
 	}
 	if c.NavHeadingKey != "admin_console_nav_heading_platform" {
-		t.Fatalf("NavHeading = %q", c.NavHeading)
+		t.Fatalf("NavHeadingKey = %q", c.NavHeadingKey)
 	}
 	if c.NavItems[2].Icon != "icon-layout-grid" {
 		t.Fatalf("Categories nav Icon = %q", c.NavItems[2].Icon)
@@ -94,7 +94,7 @@ func TestOrgAdminConsoleNav(t *testing.T) {
 		t.Fatalf("MainTemplate = %q", c.MainTemplate)
 	}
 	if c.NavHeadingKey != "admin_console_nav_heading_org" {
-		t.Fatalf("org admin NavHeading = %q", c.NavHeading)
+		t.Fatalf("org admin NavHeading = %q", c.NavHeadingKey)
 	}
 	if len(c.NavItems) != 3 || !c.NavItems[1].Active || c.NavItems[1].Href != organizationPath("roles") {
 		t.Fatalf("unexpected nav: %+v", c.NavItems)
