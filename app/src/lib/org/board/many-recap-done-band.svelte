@@ -4,7 +4,7 @@
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
-	import { boardRecapCache } from './board-recap-cache.svelte.js';
+	import { getBoardRecapCache } from './board-recap-cache.svelte.js';
 	import BoardManyRecap from './board-many-recap.svelte';
 
 	type Props = {
@@ -22,9 +22,11 @@
 		recapTestId = 'embed-many-recap'
 	}: Props = $props();
 
+	const recapCache = getBoardRecapCache();
+
 	const rowCount = $derived.by(() => {
-		void boardRecapCache.entries;
-		return boardRecapCache.get(taskAddressKey(address))?.table.rows.length ?? 0;
+		void recapCache.entries;
+		return recapCache.get(taskAddressKey(address))?.table.rows.length ?? 0;
 	});
 
 	const collapseDone = $derived(formActive && rowCount > 0);
@@ -38,10 +40,10 @@
 >
 	{#if collapseDone}
 		<Collapsible.Root
-			class="many-recap-done-collapse many-recap-muted-shell group grid min-w-0 gap-0 rounded-md border border-border bg-muted/60 text-muted-foreground"
+			class="many-recap-done-collapse many-recap-muted-shell group grid min-w-0 gap-0 overflow-hidden rounded-md border border-border bg-muted/60 p-0"
 		>
 			<Collapsible.Trigger
-				class="many-recap-done-collapse-trigger box-border min-h-11 w-full items-center rounded-none bg-transparent py-2 text-sm font-semibold text-muted-foreground hover:no-underline"
+				class="many-recap-done-collapse-trigger box-border min-h-11 w-full items-center rounded-none bg-transparent py-2 text-sm font-semibold text-foreground hover:no-underline"
 				data-testid="embed-many-done-count"
 			>
 				<span class="flex items-center gap-1.5">
@@ -49,7 +51,7 @@
 					{m.embed_many_done_count({ count: rowCount })}
 				</span>
 			</Collapsible.Trigger>
-			<Collapsible.Content class="many-recap-done-collapse-content min-w-0">
+			<Collapsible.Content class="many-recap-done-collapse-content min-w-0 px-0 pt-0 pb-3">
 				<BoardManyRecap
 					{address}
 					empty={false}

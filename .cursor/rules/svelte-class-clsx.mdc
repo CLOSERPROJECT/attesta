@@ -1,0 +1,36 @@
+---
+description: Use Svelte native clsx in class attributes; no quoted-string interpolation
+alwaysApply: true
+---
+
+# Svelte `class` — native clsx only
+
+Svelte supports **native clsx** on `class`. Use array or object form whenever classes are conditional or composed. Do not embed expressions inside a quoted `class="…"` string.
+
+## Required
+
+- **Dynamic / composed:** `class={[ 'base', cond && 'on', { active: isActive } ]}` or `class={{ base: true, on: cond, active: isActive }}`
+- **Static only:** `class="foo bar"` when every token is fixed (no `{…}`, no `` `…` ``, no concatenation)
+
+When binding several tokens, prefer `class={[…]}` / `class={{…}}` over stacking many `class:name={cond}` directives (matches Svelte 5.57+ autofixer guidance).
+
+## Forbidden
+
+- `class="foo {cond ? 'bar' : ''}"` or any `{expression}` inside `class="…"`
+- `` class={`foo ${cond ? 'bar' : ''}`} `` or other template literals that mix static and dynamic classes
+- `class={'foo ' + (cond ? 'bar' : '')}` or string concatenation for dynamic classes
+- “Fixing” dynamic classes by leaving them in quotes instead of migrating to array/object form
+
+## Examples
+
+```svelte
+<!-- ❌ -->
+<button class="btn {selected ? 'btn--selected' : ''}">…</button>
+
+<!-- ✅ -->
+<button class={['btn', selected && 'btn--selected']}>…</button>
+```
+
+## Scope note
+
+Done flows and many-recap surfaces in `/app` are already migrated. The rest of `web/src` may still use the old pattern — **new edits and touched files must use native clsx**; do not add or extend quoted-string interpolation. Full-repo migration is planned separately.

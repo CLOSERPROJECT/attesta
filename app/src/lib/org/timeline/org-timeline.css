@@ -99,10 +99,8 @@
 	/* Motion — --sse-appear-ring-ms must match TimelineRow FADE_MS */
 	--sse-appear-ring-ms: 700ms;
 
-	/* Many recap */
+	/* Many recap — must match ManySubmissionsTable HIGHLIGHT_FADE_MS */
 	--many-recap-wash-ms: 700ms;
-	--many-recap-bar-width: 3px;
-	--many-recap-bar-gap: 10px;
 
 	/* Nest summaries while an act-now embed body is open (data-act-now-open) */
 	--org-header-dim-opacity: 0.35;
@@ -792,30 +790,37 @@
 	--border: color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
 }
 
-/* Same horizontal gutter as embed-panel-body; table text sits inside muted bg. */
-.org-timeline-page .embed-many-recap-band .many-recap-muted-shell {
+.org-timeline-page .embed-many-recap-band {
+	/* Done(N) horizontal gutter (trigger pad + scroll margin). */
+	--many-recap-done-pad-x: calc(var(--org-embed-pad-x) * 4 / 3 + var(--spacing) * 2);
+}
+
+/* Same horizontal gutter as embed-panel-body; table text sits inside muted bg.
+   Done(N) root also carries muted-shell for text tone — exclude it so frame pad
+   stays 0 and the table can full-bleed to the outer border. */
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-muted-shell:not(.many-recap-done-collapse) {
 	padding-inline: calc(var(--org-embed-pad-x) * 2);
 	padding-block: calc(var(--spacing) * 3);
 }
 
-/* Done(N) frame: muted bg + outer border; pad lives on trigger/content so
-   trigger border-b is edge-to-edge of the frame. */
+/* Done(N) frame: border + radius clip; trigger border-b is full-bleed. */
 .org-timeline-page .embed-many-recap-band .many-recap-done-collapse {
-	border-color: var(--border);
-	padding: 0;
+	/* Slightly stronger than band `--border` (92% elev); hover stays primary. */
+	border-color: color-mix(in srgb, var(--org-leaf-elev) 88%, var(--foreground));
 	transition: border-color 180ms ease;
 }
 
 .org-timeline-page .embed-many-recap-band .many-recap-done-collapse:hover {
-	/* Darker than band `--border` (92% elev): stronger foreground mix. */
-	border-color: color-mix(in srgb, var(--org-leaf-elev) 78%, var(--foreground));
+	border-color: var(--primary);
 }
 
 .org-timeline-page .embed-many-recap-band .many-recap-done-collapse-trigger {
-	/* −⅓ vs muted-shell `* 2` → `* 4/3`. Vertical: match nest summary (py-2 + min-h-11). */
-	padding-inline: calc(var(--org-embed-pad-x) * 4 / 3);
+	/* Vertical: match nest summary (py-2 + min-h-11). */
+	padding-inline: var(--many-recap-done-pad-x);
 	padding-block: calc(var(--spacing) * 2);
-	/* Always 1px bottom — transparent when closed so open/close doesn't shift. */
+	/* Full-bleed rule under Fatto — edge to edge of the Done card. */
 	border-width: 0 0 1px;
 	border-style: solid;
 	border-bottom-color: var(--border);
@@ -848,11 +853,26 @@
 	.many-recap-done-collapse-trigger
 	[data-slot='accordion-trigger-icon'] {
 	stroke-width: 2.5;
+	color: var(--foreground);
 }
 
-.org-timeline-page .embed-many-recap-band .many-recap-done-collapse-content {
-	padding-inline: calc(var(--org-embed-pad-x) * 4 / 3);
-	padding-block: calc(var(--spacing) * 3);
+/* Recap hosts stay flush; scroll host owns the Done gutter. */
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-done-collapse-content
+	:is([data-testid='embed-many-recap'], [data-testid='board-many-recap']) {
+	padding-inline: 0;
+	margin-inline: 0;
+}
+
+/* Inset scrollport = card − 2×pad. No pad-inline: padding scrolls away and
+   overflowing tr borders paint into it. Table stays flush inside. */
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-done-collapse-content
+	.many-recap-table-scroll {
+	margin-inline: var(--many-recap-done-pad-x);
+	scrollbar-gutter: auto;
 }
 
 /* Muted cell color only while form-active shell is present. */
@@ -869,37 +889,14 @@
 	font-weight: var(--font-weight-normal);
 }
 
-/* Just-completed bar sits in embed left pad; JS attrs drive the wash. */
-.org-timeline-page .embed-many-recap-band .many-recap-highlight-host {
-	position: relative;
+/* Just-completed: transparent primary bg on the row; JS clears data-just-completed to fade. */
+.org-timeline-page .embed-many-recap-band tbody tr {
+	background-color: transparent;
+	transition: background-color var(--many-recap-wash-ms) ease;
 }
 
-.org-timeline-page .embed-many-recap-band .many-recap-just-completed-bar {
-	position: absolute;
-	left: calc(-1 * (var(--many-recap-bar-width) + var(--many-recap-bar-gap)));
-	width: var(--many-recap-bar-width);
-	background-color: var(--primary);
-	opacity: 1;
-	pointer-events: none;
-	z-index: 1;
-	transition: opacity var(--many-recap-wash-ms) ease;
-}
-
-.org-timeline-page .embed-many-recap-band .many-recap-just-completed-bar--fade {
-	opacity: 0;
-}
-
-.org-timeline-page .embed-many-recap-band .many-recap-muted-shell .many-recap-cell {
-	color: var(--muted-foreground);
-	transition: color var(--many-recap-wash-ms) ease;
-}
-
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-muted-shell
-	tr[data-just-completed]
-	> .many-recap-cell {
-	color: var(--foreground);
+.org-timeline-page .embed-many-recap-band tbody tr[data-just-completed] {
+	background-color: color-mix(in srgb, var(--primary) 12%, transparent);
 }
 
 @media (width < 768px) {

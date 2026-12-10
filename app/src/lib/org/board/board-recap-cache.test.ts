@@ -7,7 +7,11 @@ import {
 	type TaskRecapPort,
 	type TaskRecapTable
 } from '../task-recap-port.js';
-import { createBoardRecapCache } from './board-recap-cache.svelte.js';
+import {
+	boardRecapCache,
+	createBoardRecapCache,
+	resolveBoardRecapCache
+} from './board-recap-cache.svelte.js';
 
 const recap = (taskId: string, n = 1): TaskRecapTable => ({
 	mode: 'submission',
@@ -94,6 +98,32 @@ describe('BoardRecapCache', () => {
 		cache.invalidate(taskAddressKey(a));
 		expect(cache.get(taskAddressKey(a))).toBeUndefined();
 		cache.dispose();
+	});
+
+	test('putLoading and putError seed without fetch', () => {
+		const fetch = vi.fn(async () => recap('a'));
+		const cache = createBoardRecapCache({
+			taskRecap: { fetch } satisfies TaskRecapPort
+		});
+		cache.beginScope('s');
+		const loading = addr('loading');
+		const errored = addr('error');
+		cache.putLoading(loading);
+		cache.putError(errored, 'seeded boom');
+		expect(cache.get(taskAddressKey(loading))?.status).toBe('loading');
+		expect(cache.get(taskAddressKey(errored))?.status).toBe('error');
+		expect(cache.get(taskAddressKey(errored))?.error).toBe('seeded boom');
+		expect(fetch).not.toHaveBeenCalled();
+		cache.dispose();
+	});
+
+	test('resolveBoardRecapCache falls back to singleton when context unset', () => {
+		const injected = createBoardRecapCache({
+			taskRecap: { fetch: async () => recap('a') }
+		});
+		expect(resolveBoardRecapCache(injected)).toBe(injected);
+		expect(resolveBoardRecapCache(undefined)).toBe(boardRecapCache);
+		injected.dispose();
 	});
 
 	test('HTTP 404 maps to ready with empty table', async () => {

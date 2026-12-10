@@ -162,6 +162,7 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).toContain('Collapsible.Root');
 		expect(band).toContain('many-recap-done-collapse');
 		expect(band).toContain('many-recap-done-collapse-trigger');
+		expect(band).toContain('many-recap-done-collapse-content');
 		expect(band).toContain('many-recap-muted-shell');
 		expect(band).toContain('border border-border');
 		expect(band).toContain("@lucide/svelte/icons/check");
@@ -176,5 +177,64 @@ describe('many-recap done band form-active chrome', () => {
 		expect(recap).toContain('shell');
 		expect(recap).toContain('many-recap-muted-shell');
 		expect(recap).toContain('{muted}');
+	});
+
+	test('Done(N) CSS insets scroll host; no pad-on-scroll, overlays, bar, or mask', () => {
+		const css = readFileSync(
+			join(import.meta.dirname, '../timeline/org-timeline.css'),
+			'utf8'
+		);
+		expect(css).toContain('--many-recap-done-pad-x');
+		expect(css).toMatch(
+			/\.many-recap-done-collapse-trigger\s*\{[^}]*padding-inline:\s*var\(--many-recap-done-pad-x\)/s
+		);
+		expect(css).toMatch(
+			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*margin-inline:\s*var\(--many-recap-done-pad-x\)/s
+		);
+		expect(css).toMatch(
+			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*scrollbar-gutter:\s*auto/s
+		);
+		expect(css).not.toMatch(
+			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*padding-inline:\s*var\(--many-recap-done-pad-x\)/s
+		);
+		expect(css).not.toMatch(/\.many-recap-done-collapse::before/);
+		expect(css).not.toMatch(/\.many-recap-done-collapse::after/);
+		expect(css).not.toMatch(/mask-image:\s*var\(--many-recap-done-gutter-mask\)/);
+		expect(css).not.toMatch(/many-recap-edge-start/);
+		expect(css).not.toMatch(/many-recap-edge-end/);
+		expect(css).not.toContain('many-recap-highlight-host');
+		expect(css).not.toContain('many-recap-just-completed-bar');
+		expect(css).not.toContain('--many-recap-bar-');
+		expect(css).not.toContain('many-recap-cell');
+		expect(css).toMatch(
+			/tbody\s+tr\[data-just-completed\]\s*\{[^}]*background-color:\s*color-mix\(in srgb, var\(--primary\)/s
+		);
+		expect(css).toMatch(
+			/tbody\s+tr\s*\{[^}]*transition:\s*background-color\s+var\(--many-recap-wash-ms\)/s
+		);
+
+		const recapHost = readFileSync(
+			join(import.meta.dirname, 'board-many-recap.svelte'),
+			'utf8'
+		);
+		expect(recapHost).toContain('many-recap-table-scroll');
+
+		const table = readFileSync(
+			join(import.meta.dirname, '../many-submissions-table.svelte'),
+			'utf8'
+		);
+		expect(table).not.toContain('many-recap-table-scroll');
+		expect(table).not.toContain('many-recap-highlight-host');
+		expect(table).not.toContain('many-recap-just-completed-bar');
+		expect(table).not.toContain('many-recap-cell');
+		expect(table).not.toContain('edgePad');
+		expect(table).not.toContain('pl-0');
+		expect(table).not.toContain('pr-0');
+		expect(table).toContain('px-2');
+		expect(table).not.toContain('many-recap-edge-start');
+		expect(table).not.toContain('many-recap-edge-end');
+		expect(table).not.toContain('data-just-completed-fade');
+		expect(table).toContain('data-just-completed={emphasize ? \'1\' : undefined}');
+		expect(table).toContain('claimJustCompletedWash');
 	});
 });

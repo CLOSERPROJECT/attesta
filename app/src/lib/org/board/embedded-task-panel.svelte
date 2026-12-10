@@ -10,7 +10,7 @@
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from '../timeline/types.js';
 	import { boardFormCache, type BoardFormEntry } from './board-form-cache.svelte.js';
-	import { boardRecapCache } from './board-recap-cache.svelte.js';
+	import { getBoardRecapCache } from './board-recap-cache.svelte.js';
 	import BoardOnceRecap from './board-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import {
@@ -75,9 +75,10 @@
 	const bundle = $derived(entry?.bundle ?? null);
 	const error = $derived(entry?.error ?? null);
 	const key = $derived(taskAddressKey(address));
+	const recapCache = getBoardRecapCache();
 	const recapEntry = $derived.by(() => {
-		void boardRecapCache.entries;
-		return boardRecapCache.get(key);
+		void recapCache.entries;
+		return recapCache.get(key);
 	});
 	const showOnceRecap = $derived(
 		Boolean(confirmRecap) ||

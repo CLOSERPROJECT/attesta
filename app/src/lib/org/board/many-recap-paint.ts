@@ -10,8 +10,8 @@ export type ManyRecapPaintEntry = {
 
 /**
  * Select many-recap chrome from the empty prop + cache snapshot.
- * When empty=false (Done-band after Commit), zero rows — including ready-empty
- * from timeline preload — paint loading-table, never Inbox empty.
+ * When empty=false (Done-band after Commit), ready with zero rows paints the
+ * table empty-state row — never Inbox forced-empty. Loading stays a wrapper concern.
  */
 export function manyRecapPaint(
 	empty: boolean,
@@ -22,6 +22,5 @@ export function manyRecapPaint(
 		return 'loading-table';
 	}
 	if (entry.status === 'error') return 'error';
-	if (entry.rowCount === 0) return 'loading-table';
 	return 'ready-table';
 }

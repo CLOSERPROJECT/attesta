@@ -1,14 +1,13 @@
 <script lang="ts">
-	import Inbox from '@lucide/svelte/icons/inbox';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import ManySubmissionsTable from '../many-submissions-table.svelte';
-	import { EMPTY_TASK_RECAP_TABLE } from '../task-recap-port.js';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { boardJustCompleted } from './board-just-completed.svelte.js';
-	import { boardRecapCache } from './board-recap-cache.svelte.js';
+	import { getBoardRecapCache } from './board-recap-cache.svelte.js';
 	import { pinSubmissionIdForAddress } from './just-completed-recap-row.js';
 	import { manyRecapPaint } from './many-recap-paint.js';
+	import ManyRecapStatus from './many-recap-status.svelte';
 
 	type Props = {
 		address: TaskAddress;
@@ -36,10 +35,11 @@
 	}: Props = $props();
 
 	const showShell = $derived(shell ?? muted);
+	const recapCache = getBoardRecapCache();
 
 	const entry = $derived.by(() => {
-		void boardRecapCache.entries;
-		return boardRecapCache.get(taskAddressKey(address));
+		void recapCache.entries;
+		return recapCache.get(taskAddressKey(address));
 	});
 
 	const paint = $derived(
@@ -52,40 +52,33 @@
 	const highlightSubmissionId = $derived.by(() =>
 		pinSubmissionIdForAddress(boardJustCompleted.get(), address)
 	);
-
-	const mutedShellClass =
-		'many-recap-muted-shell min-w-0 rounded-md bg-muted/60 p-3 text-muted-foreground';
-	const mutedEmptyClass =
-		'many-recap-muted-shell flex items-center justify-center gap-2 rounded-md bg-muted/60 p-3 text-muted-foreground';
 </script>
 
-<div class="min-w-0" data-testid={testId} data-muted={muted ? '1' : '0'}>
+<div
+	class={[
+		'min-w-0',
+		showShell && 'many-recap-muted-shell rounded-md bg-muted/60 p-3 text-muted-foreground'
+	]}
+	data-testid={testId}
+	data-muted={muted ? '1' : '0'}
+	data-shell={showShell ? '1' : '0'}
+>
 	{#if paint === 'forced-empty'}
-		<div
-			class={showShell
-				? mutedEmptyClass
-				: 'flex items-center justify-center gap-2 text-muted-foreground'}
-			data-testid="many-recap-empty"
-		>
-			<Inbox class="size-4 shrink-0" aria-hidden="true" />
-			<p class="m-0 text-sm">{m.no_data_yet()}</p>
-		</div>
+		<ManyRecapStatus variant="empty" message={m.no_data_yet()} />
 	{:else if paint === 'loading-table'}
-		<div class={showShell ? mutedShellClass : 'min-w-0'}>
+		<ManyRecapStatus variant="loading" message={m.loading_recap()} {muted} />
+	{:else if paint === 'error'}
+		<ManyRecapStatus
+			variant="error"
+			message={entry?.error ?? m.could_not_load_recap()}
+		/>
+	{:else if entry}
+		<div class="many-recap-table-scroll min-w-0">
 			<ManySubmissionsTable
-				table={entry?.table ?? EMPTY_TASK_RECAP_TABLE}
-				loading={true}
+				table={entry.table}
 				{muted}
 				{highlightSubmissionId}
 			/>
-		</div>
-	{:else if paint === 'error'}
-		<p class="text-sm text-red-700" role="alert" data-testid="many-recap-error">
-			{entry?.error ?? m.could_not_load_recap()}
-		</p>
-	{:else if entry}
-		<div class={showShell ? mutedShellClass : 'min-w-0'}>
-			<ManySubmissionsTable table={entry.table} {muted} {highlightSubmissionId} />
 		</div>
 	{/if}
 </div>
