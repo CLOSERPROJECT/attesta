@@ -85,7 +85,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 		Scope:           scope,
 		PathBase:        pathBase,
 		DetailHref:      func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
-		Breadcrumbs:     buildAdminOrgStreamBreadcrumbs(orgSlug, streamKey, cfg.Workflow.Name),
+		Breadcrumbs: buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      false,
@@ -145,7 +145,14 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 
 	return ProcessPageView{
 		PageBase:     base,
-		Breadcrumbs:  buildAdminOrgInstanceBreadcrumbs(orgSlug, streamKey, cfg.Workflow.Name, label, instanceID),
+		Breadcrumbs: buildAdminChromeBreadcrumbs(
+			pathBase,
+			cfg.Workflow.Name,
+			streamKey,
+			adminOrgStreamInstancePath(orgSlug, streamKey, instanceID),
+			label,
+			instanceID,
+		),
 		ProcessID:    instanceID,
 		InstanceName: label,
 		Status:       status,
