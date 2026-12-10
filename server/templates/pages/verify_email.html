@@ -4,13 +4,13 @@
   <div class="login-wrapper">
     <section class="panel login">
       <div class="panel-heading">
-        <h1>Verify your email</h1>
-        <p>We sent a verification link to your inbox. Open it to continue.</p>
+        <h1>{{ t "verify_email_title" }}</h1>
+        <p>{{ t "verify_email_subtitle" }}</p>
       </div>
       <hr />
       <form method="post" action="/verify" class="input-form">
         <div class="form-field">
-          <label for="email">Email</label>
+          <label for="email">{{ t "login_email_label" }}</label>
           <input id="email" type="email" value="{{ .Email }}" readonly />
         </div>
         {{ if .Confirmation }}
@@ -27,10 +27,10 @@
                   {{ end }}
                   {{ if .ResendDisabled }}disabled{{ end }}>
             <span data-resend-ready{{ if .ResendDisabled }} hidden{{ end }}>
-              {{ template "icon-mail" . }} Resend verification email
+              {{ template "icon-mail" . }} {{ t "verify_email_resend" }}
             </span>
             <span data-resend-wait{{ if not .ResendDisabled }} hidden{{ end }}>
-              Retry available in <span data-resend-seconds>{{ .ResendRemainingSeconds }}</span>
+              {{ t "verify_email_resend_wait_prefix" }} <span data-resend-seconds>{{ .ResendRemainingSeconds }}</span>
             </span>
           </button>
         </div>
@@ -39,7 +39,7 @@
         <hr />
         <form method="post" action="/logout">
           <p class="auth-footer-switch">
-            <button type="submit" class="auth-footer-action">{{ template "icon-sign-out" . }} Log out</button>
+            <button type="submit" class="auth-footer-action">{{ template "icon-sign-out" . }} {{ t "verify_email_logout" }}</button>
           </p>
         </form>
       </footer>

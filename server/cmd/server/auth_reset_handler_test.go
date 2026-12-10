@@ -16,7 +16,7 @@ func resetTemplates() *template.Template {
 {{define "layout.html"}}{{if eq .Body "reset_request_body"}}{{template "reset_request_body" .}}{{else if eq .Body "reset_set_body"}}{{template "reset_set_body" .}}{{end}}{{end}}
 {{define "reset_request_body"}}RESET_REQUEST{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "reset_request.html"}}{{template "layout.html" .}}{{end}}
-{{define "reset_set_body"}}RESET_SET{{if .Title}} {{.Title}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
+{{define "reset_set_body"}}RESET_SET{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "reset_set.html"}}{{template "layout.html" .}}{{end}}
 `))
 }
@@ -347,12 +347,20 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("password mismatch", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		byLocale, cats := parseTestLocaleTemplates(t)
+		server := &Server{
+			identity:     &fakeIdentityStore{},
+			tmpl:         byLocale[defaultLocale],
+			tmplByLocale: byLocale,
+			catalogs:     cats,
+			now:          time.Now,
+		}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=one&confirm_password=two"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		server.handleResetSet(rec, req)
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "reset_set_error_password_mismatch") {
+		want := cats[defaultLocale].T("reset_set_error_password_mismatch")
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})

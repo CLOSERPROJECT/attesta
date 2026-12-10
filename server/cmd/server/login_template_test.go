@@ -70,7 +70,9 @@ func TestLoginTemplateShowsPlaceholdersAndSignupSwitch(t *testing.T) {
 }
 
 func TestSignupTemplateShowsConfirmPasswordAndLoginSwitch(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
+	mismatch := cats["en"].T("signup_error_password_mismatch")
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "signup_body", SignupView{}); err != nil {
@@ -102,7 +104,7 @@ func TestSignupTemplateShowsConfirmPasswordAndLoginSwitch(t *testing.T) {
 	if !strings.Contains(body, `href="/login"`) || !strings.Contains(body, "Log in") {
 		t.Fatalf("expected login cross-link, got: %s", body)
 	}
-	if !strings.Contains(body, "passwords do not match") {
+	if !strings.Contains(body, mismatch) {
 		t.Fatalf("expected client-side mismatch message, got: %s", body)
 	}
 }

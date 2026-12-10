@@ -546,7 +546,9 @@ func TestLoginPanelMarkup(t *testing.T) {
 }
 
 func TestVerifyEmailPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
+	en := cats["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", VerifyEmailView{Email: "waiting@example.com"}); err != nil {
@@ -557,18 +559,18 @@ func TestVerifyEmailPanelMarkup(t *testing.T) {
 	for _, want := range []string{
 		`class="login-wrapper"`,
 		`class="panel login"`,
-		"<h1>Verify your email</h1>",
+		"<h1>" + en.T("verify_email_title") + "</h1>",
 		`class="input-form"`,
 		`value="waiting@example.com"`,
 		`class="form-actions form-actions-end"`,
-		"Resend verification email",
+		en.T("verify_email_resend"),
 		`data-resend-cooldown`,
 		`data-resend-ready`,
 		`data-resend-wait`,
 		`class="auth-footer"`,
 		`action="/logout"`,
 		`class="auth-footer-action"`,
-		"Log out",
+		en.T("verify_email_logout"),
 		`class="icon-svg`,
 	} {
 		if !strings.Contains(body, want) {
@@ -578,13 +580,15 @@ func TestVerifyEmailPanelMarkup(t *testing.T) {
 	if strings.Contains(body, `class="btn btn-outline"`) {
 		t.Fatalf("verify logout must use auth-footer link styling, got:\n%s", body)
 	}
-	if strings.Contains(body, "Retry available in") && !strings.Contains(body, `data-resend-wait hidden`) {
+	waitPrefix := en.T("verify_email_resend_wait_prefix")
+	if strings.Contains(body, waitPrefix) && !strings.Contains(body, `data-resend-wait hidden`) {
 		t.Fatalf("ready state must keep wait label hidden, got:\n%s", body)
 	}
 }
 
 func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", VerifyEmailView{
@@ -596,10 +600,11 @@ func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
 		t.Fatalf("render verify_email_body cooldown: %v", err)
 	}
 	body := out.String()
+	waitPrefix := cats["en"].T("verify_email_resend_wait_prefix")
 	for _, want := range []string{
 		`data-resend-available-at="1772366430"`,
 		`disabled`,
-		"Retry available in ",
+		waitPrefix + " ",
 		`data-resend-seconds>42`,
 		`data-resend-ready hidden`,
 	} {
@@ -610,7 +615,8 @@ func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
 }
 
 func TestLayoutRendersVerifyEmailBody(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "layout.html", VerifyEmailView{
@@ -620,7 +626,8 @@ func TestLayoutRendersVerifyEmailBody(t *testing.T) {
 		t.Fatalf("render layout verify_email_body: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, "<h1>Verify your email</h1>") {
+	title := cats["en"].T("verify_email_title")
+	if !strings.Contains(body, "<h1>"+title+"</h1>") {
 		t.Fatalf("layout must render verify_email_body, got:\n%s", body)
 	}
 	if strings.Contains(body, `href="/login"`) && strings.Contains(body, ">Login</a>") {

@@ -431,11 +431,9 @@ type ResetRequestView struct {
 
 type ResetSetView struct {
 	PageBase
-	Token       string
-	ErrorKey    string
-	ActionPath  string
-	Title       string
-	SubmitLabel string
+	Token      string
+	ErrorKey   string
+	ActionPath string
 }
 
 type VerifyEmailView struct {
@@ -3190,10 +3188,8 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetSetView{
-			PageBase:    s.pageBase(r, "reset_set_body", "", ""),
-			Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-			Title:       "Set New Password",
-			SubmitLabel: "Update password",
+			PageBase: s.pageBase(r, "reset_set_body", "", ""),
+			Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 		}
 		if err := s.render(w, r, "reset_set.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -3209,22 +3205,18 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		if password != confirmPassword {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.render(w, r, "reset_set.html", ResetSetView{
-				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
-				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				ErrorKey:    "reset_set_error_password_mismatch",
-				Title:       "Set New Password",
-				SubmitLabel: "Update password",
+				PageBase: s.pageBase(r, "reset_set_body", "", ""),
+				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
+				ErrorKey: "reset_set_error_password_mismatch",
 			})
 			return
 		}
 		if err := validatePassword(password); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = s.render(w, r, "reset_set.html", ResetSetView{
-				PageBase:    s.pageBase(r, "reset_set_body", "", ""),
-				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				ErrorKey:    passwordPolicyErrorKey(err),
-				Title:       "Set New Password",
-				SubmitLabel: "Update password",
+				PageBase: s.pageBase(r, "reset_set_body", "", ""),
+				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
+				ErrorKey: passwordPolicyErrorKey(err),
 			})
 			return
 		}

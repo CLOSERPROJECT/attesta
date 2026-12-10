@@ -216,5 +216,8 @@ func TestAuthTemplatesRenderTurnstileWhenConfigured(t *testing.T) {
 		if !strings.Contains(body, "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit") {
 			t.Fatalf("%s missing Turnstile script: %s", name, body)
 		}
+		if !strings.Contains(body, `data-turnstile-error-failed=`) || !strings.Contains(body, `data-turnstile-error-expired=`) {
+			t.Fatalf("%s missing localized Turnstile error data attrs: %s", name, body)
+		}
 	}
 }

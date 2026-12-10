@@ -11,7 +11,9 @@
         <section class="turnstile-gate"
                  data-turnstile-gate
                  data-turnstile-form="login-form"
-                 data-turnstile-sitekey="{{ .TurnstileSiteKey }}">
+                 data-turnstile-sitekey="{{ .TurnstileSiteKey }}"
+                 data-turnstile-error-failed="{{ t "auth_turnstile_error_failed" }}"
+                 data-turnstile-error-expired="{{ t "auth_turnstile_error_expired" }}">
           <p class="turnstile-gate-copy">{{ t "login_turnstile_copy" }}</p>
           <div class="turnstile-gate-widget cf-turnstile" data-turnstile-widget></div>
           <p class="turnstile-gate-error" data-turnstile-error hidden></p>

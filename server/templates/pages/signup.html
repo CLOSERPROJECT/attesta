@@ -2,15 +2,17 @@
   <div class="login-wrapper">
     <section class="panel login">
       <div class="panel-heading">
-        <h1>Sign Up</h1>
-        <p>Create an account to continue</p>
+        <h1>{{ t "signup_title" }}</h1>
+        <p>{{ t "signup_subtitle" }}</p>
       </div>
       {{ if .TurnstileSiteKey }}
         <section class="turnstile-gate"
                  data-turnstile-gate
                  data-turnstile-form="signup-form"
-                 data-turnstile-sitekey="{{ .TurnstileSiteKey }}">
-          <p class="turnstile-gate-copy">First, verify that you are human.</p>
+                 data-turnstile-sitekey="{{ .TurnstileSiteKey }}"
+                 data-turnstile-error-failed="{{ t "auth_turnstile_error_failed" }}"
+                 data-turnstile-error-expired="{{ t "auth_turnstile_error_expired" }}">
+          <p class="turnstile-gate-copy">{{ t "login_turnstile_copy" }}</p>
           <div class="turnstile-gate-widget cf-turnstile" data-turnstile-widget></div>
           <p class="turnstile-gate-error" data-turnstile-error hidden></p>
         </section>
@@ -24,57 +26,57 @@
           <input type="hidden" name="cf-turnstile-response" />
         {{ end }}
         <div class="form-field">
-          <label for="signup-name">Name</label>
+          <label for="signup-name">{{ t "signup_name_label" }}</label>
           <input id="signup-name"
                  name="name"
                  type="text"
                  value="{{ .Name }}"
-                 placeholder="Your name"
+                 placeholder="{{ t "signup_name_placeholder" }}"
                  maxlength="128"
                  autocomplete="name"
                  required />
         </div>
         <div class="form-field">
-          <label for="signup-email">Email</label>
+          <label for="signup-email">{{ t "login_email_label" }}</label>
           <input id="signup-email"
                  name="email"
                  type="email"
                  value="{{ .Email }}"
-                 placeholder="you@example.com"
+                 placeholder="{{ t "login_email_placeholder" }}"
                  autocomplete="email"
                  required />
         </div>
         <div class="form-field">
-          <label for="signup-password">Password</label>
+          <label for="signup-password">{{ t "login_password_label" }}</label>
           <div class="password-field">
             <input id="signup-password"
                    name="password"
                    type="password"
-                   placeholder="At least 12 characters"
+                   placeholder="{{ t "signup_password_placeholder" }}"
                    autocomplete="new-password"
                    required />
             <button type="button"
                     class="toggle-password"
                     data-target="signup-password"
-                    aria-label="Toggle password visibility">
+                    aria-label="{{ t "login_toggle_password_aria" }}">
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>
           </div>
         </div>
         <div class="form-field">
-          <label for="confirm-password">Confirm password</label>
+          <label for="confirm-password">{{ t "signup_confirm_password_label" }}</label>
           <div class="password-field">
             <input id="confirm-password"
                    name="confirm_password"
                    type="password"
-                   placeholder="Re-enter your password"
+                   placeholder="{{ t "signup_confirm_password_placeholder" }}"
                    autocomplete="new-password"
                    required />
             <button type="button"
                     class="toggle-password"
                     data-target="confirm-password"
-                    aria-label="Toggle confirm password visibility">
+                    aria-label="{{ t "signup_toggle_confirm_password_aria" }}">
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>
@@ -84,10 +86,10 @@
           <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Create account</button>
+          <button class="btn btn-primary" type="submit">{{ t "signup_submit" }}</button>
         </div>
       </form>
-      {{ template "auth_footer" (dict "Prompt" "Already have an account?" "Href" "/login" "LinkLabel" "Log in") }}
+      {{ template "auth_footer" (dict "Prompt" (t "signup_login_prompt") "Href" "/login" "LinkLabel" (t "signup_login_link")) }}
     </section>
   </div>
   {{ if .TurnstileSiteKey }}
@@ -98,10 +100,11 @@
     const signupForm = document.getElementById("signup-form");
     const passwordInput = document.getElementById("signup-password");
     const confirmInput = document.getElementById("confirm-password");
+    const passwordMismatchMsg = {{ printf "%q" (t "signup_error_password_mismatch") }};
     if (signupForm && passwordInput && confirmInput) {
       const syncConfirmValidity = () => {
         if (confirmInput.value && passwordInput.value !== confirmInput.value) {
-          confirmInput.setCustomValidity("passwords do not match");
+          confirmInput.setCustomValidity(passwordMismatchMsg);
         } else {
           confirmInput.setCustomValidity("");
         }
