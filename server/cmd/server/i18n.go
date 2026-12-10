@@ -29,7 +29,6 @@ func chromeLocaleIcon(code string) string {
 	return "icon-flag-" + code
 }
 
-// TemplateLocale is one row in the chrome locale menu (bound to the active locale).
 type TemplateLocale struct {
 	Code     string
 	LabelKey string
@@ -97,12 +96,10 @@ func catalogStatusLabel(cat Catalog, key string, status string) string {
 	return cat.T(key)
 }
 
-// StreamTimelineStatus labels timeline/substep status codes (aligned with /app).
 func (c Catalog) StreamTimelineStatus(status string) string {
 	return catalogStatusLabel(c, streamTimelineStatusCatalogKey(status), status)
 }
 
-// StreamFilterStatus labels stream dashboard filters and instance cards.
 func (c Catalog) StreamFilterStatus(status string) string {
 	return catalogStatusLabel(c, streamFilterStatusCatalogKey(status), status)
 }
