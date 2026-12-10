@@ -103,6 +103,10 @@
 	--many-recap-wash-ms: 700ms;
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
+
+	/* Nest summaries while an act-now embed body is open (data-act-now-open) */
+	--org-header-dim-opacity: 0.35;
+	--org-header-dim-ms: 180ms;
 }
 
 @media (width < 640px) {
@@ -196,6 +200,24 @@
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
 	background: var(--org-leaf-elev);
+}
+
+/* Act-now embed body open → quiet every other nest summary (ancestors + siblings). */
+.org-timeline-page[data-act-now-open='true']
+	:is(.stream-timeline-step-summary, .stream-timeline-row-summary, .substep-accordion-summary) {
+	opacity: var(--org-header-dim-opacity);
+	transition: opacity var(--org-header-dim-ms) ease;
+}
+
+.org-timeline-page[data-act-now-open='true']
+	[data-nest='substep'][data-state='open']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	> :is(.substep-embed-host, .substep-accordion)[data-state='open']
+	> .substep-accordion-summary {
+	opacity: 1;
 }
 
 /* Act-now open leaf: solid primary header (matches nest-border open set). */
@@ -535,8 +557,7 @@
 		[data-status='active'],
 		[data-status='pending']
 	)[data-state='open'] {
-	border-width: 0 var(--org-nest-lead-width) var(--org-nest-lead-width)
-		var(--org-nest-lead-width);
+	border-width: 0 var(--org-nest-lead-width) var(--org-nest-lead-width) var(--org-nest-lead-width);
 }
 
 .org-timeline-page .org-timeline-header .status[data-status='completed'] {
@@ -873,7 +894,11 @@
 	transition: color var(--many-recap-wash-ms) ease;
 }
 
-.org-timeline-page .embed-many-recap-band .many-recap-muted-shell tr[data-just-completed] > .many-recap-cell {
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-muted-shell
+	tr[data-just-completed]
+	> .many-recap-cell {
 	color: var(--foreground);
 }
 
