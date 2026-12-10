@@ -579,7 +579,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Pending join requests",
+		testCatalogT(t, "org_admin_pending_join_heading"),
 		"newbie@example.com",
 		"Viewer",
 		`class="pill pill-sm role-pill"`,
@@ -587,7 +587,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 		saved.ID.Hex(),
 		`name="intent" value="approve_join"`,
 		`name="intent" value="reject_join"`,
-		"<h2>Members</h2>",
+		"<h2>" + testCatalogT(t, "org_admin_members_heading") + "</h2>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in members page, got:\n%s", want, body)

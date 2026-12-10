@@ -14,8 +14,8 @@
       {{ if .PendingOrgCreationRequests }}
         <div class="panel-block">
           <div class="panel-heading">
-            <h2>Pending organization requests</h2>
-            <p>Review organization creation requests from unaffiliated users</p>
+            <h2>{{ t `my_home_org_requests_heading` }}</h2>
+            <p>{{ t `my_home_org_requests_lead` }}</p>
           </div>
           <ul class="list-rows">
             {{ range .PendingOrgCreationRequests }}
@@ -36,11 +36,11 @@
                     <input type="hidden" name="page" value="{{ $.CurrentPage }}" />
                     <button class="btn btn-ghost btn-icon btn-xs"
                             type="submit"
-                            aria-label="Approve">{{ template "icon-check" . }}</button>
+                            aria-label="{{ t `my_home_approve_aria` }}">{{ template "icon-check" . }}</button>
                   </form>
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
-                          aria-label="Reject"
+                          aria-label="{{ t `my_home_reject_aria` }}"
                           onclick="document.getElementById('reject-org-creation-{{ .ID }}').showModal()">
                     {{ template "icon-close" . }}
                   </button>
@@ -50,7 +50,7 @@
                   <div class="dialog-card">
                     <header class="dialog-head">
                       <div>
-                        <h3 class="dialog-title">Reject organization creation request</h3>
+                        <h3 class="dialog-title">{{ t `my_home_reject_dialog_org_title` }}</h3>
                         <p class="dialog-subtitle">{{ .ProposedName }}</p>
                       </div>
                       <button type="button"
@@ -65,11 +65,11 @@
                       <input type="hidden" name="q" value="{{ $.SearchQuery }}" />
                       <input type="hidden" name="page" value="{{ $.CurrentPage }}" />
                       <div class="form-field">
-                        <label for="reject-reason-{{ .ID }}">Reason (optional)</label>
+                        <label for="reject-reason-{{ .ID }}">{{ t `my_home_reject_reason_label` }}</label>
                         <input id="reject-reason-{{ .ID }}" name="reason" type="text" />
                       </div>
                       <div class="dialog-actions">
-                        <button class="btn btn-danger" type="submit">Reject request</button>
+                        <button class="btn btn-danger" type="submit">{{ t `my_home_reject_submit` }}</button>
                       </div>
                     </form>
                   </div>
@@ -85,14 +85,14 @@
       <div class="panel-block">
         <div class="panel-head-actions">
           <div class="panel-heading">
-            <h2>Organizations</h2>
-            <p>Create and manage organizations</p>
+            <h2>{{ t `platform_admin_organizations_heading` }}</h2>
+            <p>{{ t `platform_admin_organizations_lead` }}</p>
           </div>
           <button class="btn btn-primary"
                   type="button"
                   onclick="document.getElementById('create-org-dialog').showModal()">
             {{ template "icon-plus" . }}
-            Add organization
+            {{ t `platform_admin_add_organization` }}
           </button>
         </div>
 
@@ -107,7 +107,7 @@
                    type="search"
                    name="q"
                    value="{{ .SearchQuery }}"
-                   placeholder="Search organizations by name"
+                   placeholder="{{ t `platform_admin_search_placeholder` }}"
                    autocomplete="off"
                    hx-get="/admin/organizations"
                    hx-target="#platform-admin-results"
@@ -129,8 +129,8 @@
       <div class="dialog-card">
         <header class="dialog-head">
           <div>
-            <h3 class="dialog-title">New organization</h3>
-            <p class="dialog-subtitle">Add a new organization to the platform</p>
+            <h3 class="dialog-title">{{ t `platform_admin_new_org_title` }}</h3>
+            <p class="dialog-subtitle">{{ t `platform_admin_new_org_subtitle` }}</p>
           </div>
           <button type="button"
                   class="btn btn-ghost btn-icon dialog-close"
@@ -144,7 +144,7 @@
           <input type="hidden" name="q" value="{{ .SearchQuery }}" />
           <input type="hidden" name="page" value="{{ .CurrentPage }}" />
           <div class="form-field">
-            <label for="org-name">Organization name *</label>
+            <label for="org-name">{{ t `platform_admin_org_name_label` }}</label>
             <input id="org-name"
                    name="name"
                    type="text"
@@ -154,14 +154,14 @@
                    required />
           </div>
           <div class="form-field">
-            <label for="org-logo">Organization logo</label>
+            <label for="org-logo">{{ t `platform_admin_org_logo_label` }}</label>
             <input id="org-logo"
                    name="logo"
                    type="file"
                    accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" />
           </div>
           <div class="form-field">
-            <label for="org-admin-email">Organization admin email</label>
+            <label for="org-admin-email">{{ t `platform_admin_org_admin_email_label` }}</label>
             <input id="org-admin-email"
                    name="invite_email"
                    type="email"
@@ -169,15 +169,14 @@
                 {{ .InviteDialogEmail }}
               {{ end }}" />
             <small class="muted">
-              Invite the first org admin now, or add more org admins later from
-              the organization invite action.
+              {{ t `platform_admin_create_org_admin_hint` }}
             </small>
           </div>
           {{ if and .OrganizationError (eq .OrganizationDialogAction "create") }}
             <p class="error">{{ .OrganizationError }}</p>
           {{ end }}
           <div class="dialog-actions">
-            <button class="btn btn-primary" type="submit">Create organization</button>
+            <button class="btn btn-primary" type="submit">{{ t `platform_admin_create_organization` }}</button>
           </div>
         </form>
       </div>
@@ -196,13 +195,13 @@
   <div id="platform-admin-streams" class="my-home">
     <div class="panel-head-actions my-home-catalog-heading">
       <div class="panel-heading">
-        <h2>Streams</h2>
-        <p>Browse and manage platform streams</p>
+        <h2>{{ t `platform_admin_streams_heading` }}</h2>
+        <p>{{ t `platform_admin_streams_lead` }}</p>
       </div>
       {{ if .ShowCreateStream }}
         <div class="panel-actions">
           <a class="btn btn-primary"
-             href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} Create a stream</a>
+             href="/my/organization/formata-builder?new=true"}}>{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
         </div>
       {{ end }}
     </div>
@@ -214,8 +213,8 @@
   <div id="platform-admin-categories">
     <div class="panel-head-actions">
       <div class="panel-heading">
-        <h2>Categories</h2>
-        <p>Manage stream discovery taxonomy</p>
+        <h2>{{ t `platform_admin_categories_heading` }}</h2>
+        <p>{{ t `platform_admin_categories_lead` }}</p>
       </div>
       <button class="btn btn-primary"
               type="button"
@@ -223,12 +222,12 @@
               hx-target="#platform-admin-categories"
               hx-swap="outerHTML">
         {{ template "icon-plus" . }}
-        Add category
+        {{ t `platform_admin_add_category` }}
       </button>
     </div>
 
     <p class="platform-admin-taxonomy-meta-pill muted">
-      {{ .CategoriesEditor.GroupCount }} categories · {{ .CategoriesEditor.LeafCount }} subcategories
+      {{ t `platform_admin_taxonomy_meta` `groups` .CategoriesEditor.GroupCount `leaves` .CategoriesEditor.LeafCount }}
     </p>
 
     {{ if .CategoriesEditor.Confirmation }}
@@ -269,7 +268,7 @@
                       <div class="platform-admin-taxonomy-action-group">
                         <button class="btn btn-ghost btn-icon btn-xs"
                                 type="button"
-                                aria-label="Add subcategory"
+                                aria-label="{{ t `platform_admin_add_subcategory_aria` }}"
                                 hx-get="/admin/categories?new=sub&amp;parent={{ $category.Slug | urlquery }}"
                                 hx-target="#platform-admin-categories"
                                 hx-swap="outerHTML">{{ template "icon-plus" $ }}</button>
@@ -287,7 +286,7 @@
                             <input type="hidden" name="direction" value="up" />
                             <button class="btn btn-ghost btn-icon btn-xs platform-admin-taxonomy-reorder-up"
                                     type="submit"
-                                    aria-label="Move category up"
+                                    aria-label="{{ t `platform_admin_move_category_up_aria` }}"
                                     {{ if not $category.CanMoveUp }}disabled{{ end }}>
                               {{ template "icon-arrow-up" $ }}
                             </button>
@@ -303,7 +302,7 @@
                             <input type="hidden" name="direction" value="down" />
                             <button class="btn btn-ghost btn-icon btn-xs platform-admin-taxonomy-reorder-down"
                                     type="submit"
-                                    aria-label="Move category down"
+                                    aria-label="{{ t `platform_admin_move_category_down_aria` }}"
                                     {{ if not $category.CanMoveDown }}disabled{{ end }}>
                               {{ template "icon-arrow-down" $ }}
                             </button>
@@ -313,21 +312,21 @@
                       <div class="platform-admin-taxonomy-action-group">
                         <button class="btn btn-ghost btn-icon btn-xs"
                                 type="button"
-                                aria-label="Edit category"
+                                aria-label="{{ t `platform_admin_edit_category_aria` }}"
                                 hx-get="/admin/categories?edit=group&amp;slug={{ $category.Slug | urlquery }}"
                                 hx-target="#platform-admin-categories"
                                 hx-swap="outerHTML">{{ template "icon-pencil" $ }}</button>
                         {{ if $category.CanDelete }}
                           <button class="btn btn-ghost-danger btn-icon btn-xs"
                                   type="button"
-                                  aria-label="Delete category"
+                                  aria-label="{{ t `platform_admin_delete_category_aria` }}"
                                   onclick="document.getElementById('delete-group-{{ $category.Slug }}').showModal()">
                             {{ template "icon-trash" $ }}
                           </button>
                         {{ else }}
                           <button class="btn btn-ghost-danger btn-icon btn-xs"
                                   type="button"
-                                  aria-label="Delete category"
+                                  aria-label="{{ t `platform_admin_delete_category_aria` }}"
                                   disabled
                                   title="{{ $category.DeleteReason }}">{{ template "icon-trash" $ }}</button>
                         {{ end }}
@@ -342,7 +341,7 @@
                   <div class="dialog-card">
                     <header class="dialog-head">
                       <div>
-                        <h3 class="dialog-title u-text-danger">Delete category</h3>
+                        <h3 class="dialog-title u-text-danger">{{ t `platform_admin_delete_category_title` }}</h3>
                         <p class="dialog-subtitle">{{ $category.Name }}</p>
                       </div>
                       <button type="button"
@@ -351,7 +350,7 @@
                         {{ template "icon-close" $ }}
                       </button>
                     </header>
-                    <p class="u-m-0 u-mb-5">This will permanently remove the category. Confirm only if you want to continue.</p>
+                    <p class="u-m-0 u-mb-5">{{ t `platform_admin_delete_category_body` }}</p>
                     <form method="post"
                           action="/admin/categories"
                           class="input-form"
@@ -362,7 +361,7 @@
                       <input type="hidden" name="intent" value="delete" />
                       <input type="hidden" name="slug" value="{{ $category.Slug }}" />
                       <div class="dialog-actions">
-                        <button type="submit" class="btn btn-danger">Delete category</button>
+                        <button type="submit" class="btn btn-danger">{{ t `platform_admin_delete_category_submit` }}</button>
                       </div>
                     </form>
                   </div>
@@ -374,7 +373,7 @@
       </ul>
     {{ else }}
       <div class="empty-state">
-        <p class="empty-state-title">No categories yet</p>
+        <p class="empty-state-title">{{ t `platform_admin_no_categories` }}</p>
       </div>
     {{ end }}
 
@@ -424,7 +423,7 @@
                     <input type="hidden" name="direction" value="up" />
                     <button class="btn btn-ghost btn-icon btn-xs platform-admin-taxonomy-reorder-up"
                             type="submit"
-                            aria-label="Move subcategory up"
+                            aria-label="{{ t `platform_admin_move_subcategory_up_aria` }}"
                             {{ if not .CanMoveUp }}disabled{{ end }}>{{ template "icon-arrow-up" $ }}</button>
                   </form>
                   <form class="platform-admin-taxonomy-reorder-form"
@@ -438,21 +437,21 @@
                     <input type="hidden" name="direction" value="down" />
                     <button class="btn btn-ghost btn-icon btn-xs platform-admin-taxonomy-reorder-down"
                             type="submit"
-                            aria-label="Move subcategory down"
+                            aria-label="{{ t `platform_admin_move_subcategory_down_aria` }}"
                             {{ if not .CanMoveDown }}disabled{{ end }}>{{ template "icon-arrow-down" $ }}</button>
                   </form>
                 </div>
                 <div class="platform-admin-taxonomy-sub-primary-actions">
                   <button class="btn btn-ghost btn-icon btn-xs"
                           type="button"
-                          aria-label="Edit subcategory"
+                          aria-label="{{ t `platform_admin_edit_subcategory_aria` }}"
                           hx-get="/admin/categories?edit=sub&amp;parent={{ $category.Slug | urlquery }}&amp;slug={{ .Slug | urlquery }}"
                           hx-target="#platform-admin-categories"
                           hx-swap="outerHTML">{{ template "icon-pencil" $ }}</button>
                   {{ if .CanDelete }}
                     <button class="btn btn-ghost-danger btn-icon btn-xs"
                             type="button"
-                            aria-label="Delete subcategory"
+                            aria-label="{{ t `platform_admin_delete_subcategory_aria` }}"
                             onclick="document.getElementById('delete-sub-{{ $category.Slug }}-{{ .Slug }}').showModal()">
                       {{ template "icon-trash" $ }}
                     </button>
@@ -460,7 +459,7 @@
                       <div class="dialog-card">
                         <header class="dialog-head">
                           <div>
-                            <h3 class="dialog-title u-text-danger">Delete subcategory</h3>
+                            <h3 class="dialog-title u-text-danger">{{ t `platform_admin_delete_subcategory_title` }}</h3>
                             <p class="dialog-subtitle">{{ .Name }}</p>
                           </div>
                           <button type="button"
@@ -469,7 +468,7 @@
                             {{ template "icon-close" $ }}
                           </button>
                         </header>
-                        <p class="u-m-0 u-mb-5">This will permanently remove the subcategory. Confirm only if you want to continue.</p>
+                        <p class="u-m-0 u-mb-5">{{ t `platform_admin_delete_subcategory_body` }}</p>
                         <form method="post"
                               action="/admin/categories/{{ $category.Slug }}/subcategories"
                               class="input-form"
@@ -480,7 +479,7 @@
                           <input type="hidden" name="intent" value="delete" />
                           <input type="hidden" name="slug" value="{{ .Slug }}" />
                           <div class="dialog-actions">
-                            <button type="submit" class="btn btn-danger">Delete subcategory</button>
+                            <button type="submit" class="btn btn-danger">{{ t `platform_admin_delete_subcategory_submit` }}</button>
                           </div>
                         </form>
                       </div>
@@ -488,7 +487,7 @@
                   {{ else }}
                     <button class="btn btn-ghost-danger btn-icon btn-xs"
                             type="button"
-                            aria-label="Delete subcategory"
+                            aria-label="{{ t `platform_admin_delete_subcategory_aria` }}"
                             disabled
                             title="{{ .DeleteReason }}">{{ template "icon-trash" $ }}</button>
                   {{ end }}
@@ -530,13 +529,13 @@
   {{ end }}
   <h3 class="platform-admin-categories-form-title">
     {{ if eq .Form.Level "leaf" }}
-      {{ if eq .Form.Mode "create" }}New subcategory{{ else }}Edit subcategory{{ end }}
+      {{ if eq .Form.Mode "create" }}{{ t `platform_admin_form_new_subcategory` }}{{ else }}{{ t `platform_admin_form_edit_subcategory` }}{{ end }}
     {{ else }}
-      {{ if eq .Form.Mode "create" }}New category{{ else }}Edit category{{ end }}
+      {{ if eq .Form.Mode "create" }}{{ t `platform_admin_form_new_category` }}{{ else }}{{ t `platform_admin_form_edit_category` }}{{ end }}
     {{ end }}
   </h3>
   <div class="form-field">
-    <label for="categories-editor-name">Name</label>
+    <label for="categories-editor-name">{{ t `platform_admin_form_name_label` }}</label>
     <input id="categories-editor-name"
            name="name"
            type="text"
@@ -545,12 +544,12 @@
   </div>
   {{ if eq .Form.Level "leaf" }}
     <div class="form-field">
-      <label for="categories-editor-description">Description</label>
+      <label for="categories-editor-description">{{ t `platform_admin_form_description_label` }}</label>
       <textarea id="categories-editor-description" name="description" rows="4">{{ .Form.Description }}</textarea>
     </div>
   {{ end }}
   <div class="form-field">
-    <label for="categories-editor-icon-toggle">Icon</label>
+    <label for="categories-editor-icon-toggle">{{ t `platform_admin_form_icon_label` }}</label>
     <div class="platform-admin-taxonomy-icon-picker{{ if .Form.Icon }} is-selected{{ end }}"
          data-taxonomy-icon-picker>
       <input type="hidden" name="icon" value="{{ .Form.Icon }}" />
@@ -558,7 +557,7 @@
               id="categories-editor-icon-toggle"
               class="platform-admin-taxonomy-icon-picker-toggle"
               data-taxonomy-icon-picker-toggle
-              aria-label="Choose icon"
+              aria-label="{{ t `platform_admin_choose_icon_aria` }}"
               aria-expanded="false">
         {{ if .Form.Icon }}
           <img src="/static/taxonomy/{{ .Form.Icon }}.svg"
@@ -566,7 +565,7 @@
                class="platform-admin-taxonomy-icon-picker-preview"
                data-taxonomy-icon-preview />
         {{ else }}
-          <span class="muted">Choose icon</span>
+          <span class="muted">{{ t `platform_admin_choose_icon` }}</span>
         {{ end }}
       </button>
       <div class="platform-admin-taxonomy-icon-grid" hidden>
@@ -591,15 +590,15 @@
             hx-target="#platform-admin-categories"
             hx-swap="outerHTML">
       {{ template "icon-close" $ }}
-      Cancel
+      {{ t `chrome_cancel` }}
     </button>
     <button class="btn btn-primary" type="submit">
       {{ if eq .Form.Mode "create" }}
         {{ template "icon-plus" $ }}
-        Create
+        {{ t `platform_admin_form_create` }}
       {{ else }}
         {{ template "icon-pencil" $ }}
-        Save
+        {{ t `platform_admin_form_save` }}
       {{ end }}
     </button>
   </div>
@@ -618,7 +617,7 @@
             <div class="list-row-main">
               {{ if .LogoAttachmentID }}
                 <img src="/admin/organizations/logo/{{ .LogoAttachmentID }}"
-                     alt="{{ .Name }} logo"
+                     alt="{{ t `platform_admin_logo_alt` `name` .Name }}"
                      class="org-profile-logo org-profile-logo-sm" />
               {{ else }}
                 <span class="org-profile-logo-placeholder org-profile-logo-placeholder-sm">{{ template "icon-no-org" . }}</span>
@@ -633,19 +632,19 @@
             <div class="list-row-actions">
               <button type="button"
                       class="btn btn-ghost btn-icon btn-xs platform-admin-invite-button"
-                      aria-label="Invite organization admin"
+                      aria-label="{{ t `platform_admin_invite_org_admin_aria` }}"
                       onclick="document.getElementById('invite-org-{{ .Slug }}').showModal()">
                 {{ template "icon-invite-org-admin" . }}
               </button>
               <button type="button"
                       class="btn btn-ghost btn-icon btn-xs"
-                      aria-label="Edit organization"
+                      aria-label="{{ t `platform_admin_edit_organization_aria` }}"
                       onclick="document.getElementById('edit-org-{{ .Slug }}').showModal()">
                 {{ template "icon-settings" . }}
               </button>
               <button type="button"
                       class="btn btn-ghost-danger btn-icon btn-xs"
-                      aria-label="Delete organization"
+                      aria-label="{{ t `platform_admin_delete_organization_aria` }}"
                       onclick="document.getElementById('delete-org-{{ .Slug }}').showModal()">
                 {{ template "icon-trash" . }}
               </button>
@@ -657,7 +656,7 @@
               <div class="dialog-card">
                 <header class="dialog-head">
                   <div>
-                    <h3 class="dialog-title">Invite organization admin</h3>
+                    <h3 class="dialog-title">{{ t `platform_admin_invite_org_admin_title` }}</h3>
                     <p class="dialog-subtitle">{{ .Name }}</p>
                   </div>
                   <button type="button"
@@ -672,7 +671,7 @@
                   <input type="hidden" name="q" value="{{ $.SearchQuery }}" />
                   <input type="hidden" name="page" value="{{ $.CurrentPage }}" />
                   <div class="form-field">
-                    <label for="invite-email-{{ .Slug }}">Org admin email</label>
+                    <label for="invite-email-{{ .Slug }}">{{ t `platform_admin_org_admin_email_label` }}</label>
                     <input id="invite-email-{{ .Slug }}"
                            name="email"
                            type="email"
@@ -685,13 +684,13 @@
                     <p class="error">{{ $.InviteError }}</p>
                   {{ end }}
                   <div class="dialog-actions">
-                    <button class="btn btn-primary" type="submit">Create org admin invite</button>
+                    <button class="btn btn-primary" type="submit">{{ t `platform_admin_create_org_admin_invite` }}</button>
                   </div>
                 </form>
                 <hr class="u-divider-5" />
                 <div class="platform-admin-admin-summary">
                   <div>
-                    <h4 class="muted">Current org admins</h4>
+                    <h4 class="muted">{{ t `platform_admin_current_org_admins` }}</h4>
                     {{ if .OrgAdminEmails }}
                       <ul class="platform-admin-admin-list">
                         {{ range .OrgAdminEmails }}
@@ -700,12 +699,12 @@
                       </ul>
                     {{ else }}
                       <div class="empty-state">
-                        <p class="empty-state-title">No accepted org admins yet</p>
+                        <p class="empty-state-title">{{ t `platform_admin_no_accepted_org_admins` }}</p>
                       </div>
                     {{ end }}
                   </div>
                   <div>
-                    <h4 class="muted">Pending invites</h4>
+                    <h4 class="muted">{{ t `platform_admin_pending_invites` }}</h4>
                     {{ if .PendingOrgAdminEmails }}
                       <ul class="platform-admin-admin-list">
                         {{ range .PendingOrgAdminEmails }}
@@ -714,7 +713,7 @@
                       </ul>
                     {{ else }}
                       <div class="empty-state">
-                        <p class="empty-state-title">No pending org admin invites</p>
+                        <p class="empty-state-title">{{ t `platform_admin_no_pending_org_admin_invites` }}</p>
                       </div>
                     {{ end }}
                   </div>
@@ -728,7 +727,7 @@
               <div class="dialog-card">
                 <header class="dialog-head">
                   <div>
-                    <h3 class="dialog-title">Edit organization</h3>
+                    <h3 class="dialog-title">{{ t `platform_admin_edit_organization_title` }}</h3>
                     <p class="dialog-subtitle">{{ .Name }}</p>
                   </div>
                   <button type="button"
@@ -746,7 +745,7 @@
                   <input type="hidden" name="q" value="{{ $.SearchQuery }}" />
                   <input type="hidden" name="page" value="{{ $.CurrentPage }}" />
                   <div class="form-field">
-                    <label for="edit-org-name-{{ .Slug }}">Organization name</label>
+                    <label for="edit-org-name-{{ .Slug }}">{{ t `platform_admin_organization_name_label` }}</label>
                     <input id="edit-org-name-{{ .Slug }}"
                            name="name"
                            type="text"
@@ -758,7 +757,7 @@
                            required />
                   </div>
                   <div class="form-field">
-                    <label for="edit-org-logo-{{ .Slug }}">Organization logo</label>
+                    <label for="edit-org-logo-{{ .Slug }}">{{ t `platform_admin_org_logo_label` }}</label>
                     <input id="edit-org-logo-{{ .Slug }}"
                            name="logo"
                            type="file"
@@ -768,7 +767,7 @@
                     <p class="error">{{ $.OrganizationError }}</p>
                   {{ end }}
                   <div class="dialog-actions">
-                    <button class="btn btn-primary" type="submit">Update organization data</button>
+                    <button class="btn btn-primary" type="submit">{{ t `platform_admin_update_organization` }}</button>
                   </div>
                 </form>
               </div>
@@ -780,7 +779,7 @@
               <div class="dialog-card">
                 <header class="dialog-head">
                   <div>
-                    <h3 class="dialog-title u-text-danger">Danger zone - Delete organization</h3>
+                    <h3 class="dialog-title u-text-danger">{{ t `platform_admin_delete_organization_title` }}</h3>
                     <p class="dialog-subtitle">{{ .Name }}</p>
                   </div>
                   <button type="button"
@@ -790,8 +789,7 @@
                   </button>
                 </header>
                 <p class="u-m-0 u-mb-5">
-                  This will permanently remove the organization and its
-                  memberships. Confirm only if you want to continue.
+                  {{ t `platform_admin_delete_organization_body` }}
                 </p>
                 {{ if and (eq $.OrganizationDialogAction "delete") (eq $.OrganizationDialogSlug .Slug) $.OrganizationError }}
                   <p class="error">{{ $.OrganizationError }}</p>
@@ -802,7 +800,7 @@
                   <input type="hidden" name="q" value="{{ $.SearchQuery }}" />
                   <input type="hidden" name="page" value="{{ $.CurrentPage }}" />
                   <div class="dialog-actions">
-                    <button type="submit" class="btn btn-danger">Delete organization</button>
+                    <button type="submit" class="btn btn-danger">{{ t `platform_admin_delete_organization_submit` }}</button>
                   </div>
                 </form>
               </div>
@@ -819,10 +817,10 @@
     {{ else }}
       <div class="empty-state">
         {{ if .SearchQuery }}
-          <p class="empty-state-title">No organizations match your search</p>
-          <p class="empty-state-hint">Try a different name.</p>
+          <p class="empty-state-title">{{ t `platform_admin_empty_search_title` }}</p>
+          <p class="empty-state-hint">{{ t `platform_admin_empty_search_hint` }}</p>
         {{ else }}
-          <p class="empty-state-title">No organizations yet</p>
+          <p class="empty-state-title">{{ t `platform_admin_empty_orgs_title` }}</p>
         {{ end }}
       </div>
     {{ end }}

@@ -90,7 +90,7 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 		`name="is_org_admin"`,
 		`value="1"`,
 		"checked",
-		"Organization roles",
+		testCatalogT(t, "org_admin_organization_roles_label"),
 	} {
 		if !strings.Contains(manageDialog, want) {
 			t.Fatalf("expected %q in manage-user dialog, got: %s", want, manageDialog)

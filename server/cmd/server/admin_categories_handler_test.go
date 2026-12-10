@@ -628,10 +628,11 @@ func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
+	cat := loadTestCatalogs(t)[defaultLocale]
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
-		"Manage stream discovery taxonomy",
-		"1 categories · 2 subcategories",
+		testCatalogT(t, "platform_admin_categories_lead"),
+		cat.T("platform_admin_taxonomy_meta", "groups", 1, "leaves", 2),
 		"Supply Chain",
 		"/static/taxonomy/batch-traceability.svg",
 		"Procurement",

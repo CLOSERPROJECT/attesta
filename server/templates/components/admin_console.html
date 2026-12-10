@@ -7,12 +7,14 @@
   >
     <div class="rail-layout rail-layout-ready">
       <section class="panel panel-sticky">
-        {{ if .NavHeading }}
-          <h2 class="admin-console-nav-heading">{{ .NavHeading }}</h2>
+        {{ if or .NavHeadingKey .NavHeading }}
+          <h2 class="admin-console-nav-heading">
+            {{ if .NavHeadingKey }}{{ t .NavHeadingKey }}{{ else }}{{ .NavHeading }}{{ end }}
+          </h2>
         {{ end }}
         <nav
           class="sidebar-nav"
-          aria-label="{{ .NavLabel }}"
+          aria-label="{{ if .NavLabelKey }}{{ t .NavLabelKey }}{{ else }}{{ .NavLabel }}{{ end }}"
         >
           {{ range .NavItems }}
             <a
@@ -24,11 +26,11 @@
               hx-swap="outerHTML"
               hx-push-url="true"
               {{ if .Active }}aria-current="page"{{ end }}
-              {{ if .HasAttention }}aria-label="{{ .Title }} (needs attention)"{{ end }}
+              {{ if .HasAttention }}aria-label="{{ if .TitleKey }}{{ t .TitleKey }}{{ else }}{{ .Title }}{{ end }} {{ t `chrome_needs_attention_suffix` }}"{{ end }}
             >
               {{ if .Icon }}{{ template "sidebar_nav_icon" .Icon }}{{ end }}
               <span class="sidebar-nav-title">
-                {{ .Title }}
+                {{ if .TitleKey }}{{ t .TitleKey }}{{ else }}{{ .Title }}{{ end }}
                 {{ if .HasAttention }}
                   <span class="attention-dot attention-dot-sm" aria-hidden="true"></span>
                 {{ end }}

@@ -23,28 +23,28 @@ func wantsAdminConsolePartial(r *http.Request) bool {
 func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
 	active := strings.TrimSpace(view.ActivePanel)
 	return AdminConsoleView{
-		ID:         "admin-console",
-		NavLabel:   "Platform admin sections",
-		NavHeading: "Platform settings",
+		ID:            "admin-console",
+		NavLabelKey:   "admin_console_nav_aria_platform",
+		NavHeadingKey: "admin_console_nav_heading_platform",
 		NavItems: []AdminConsoleNavItem{
 			{
 				Href:         adminPath("organizations"),
-				Title:        "Organizations",
+				TitleKey:     "admin_console_nav_organizations",
 				Icon:         "icon-building-grid",
 				Active:       active == "organizations" || active == "",
 				HasAttention: view.HasOrgCreationAttention,
 			},
 			{
-				Href:   adminPath("streams"),
-				Title:  "Streams",
-				Icon:   "icon-layers-2",
-				Active: active == "streams",
+				Href:     adminPath("streams"),
+				TitleKey: "admin_console_nav_streams",
+				Icon:     "icon-layers-2",
+				Active:   active == "streams",
 			},
 			{
-				Href:   adminPath("categories"),
-				Title:  "Categories",
-				Icon:   "icon-layout-grid",
-				Active: active == "categories",
+				Href:     adminPath("categories"),
+				TitleKey: "admin_console_nav_categories",
+				Icon:     "icon-layout-grid",
+				Active:   active == "categories",
 			},
 		},
 		MainTemplate: "platform_admin_main",
@@ -58,25 +58,25 @@ func orgAdminConsole(view OrgAdminView) AdminConsoleView {
 		active = "profile"
 	}
 	return AdminConsoleView{
-		ID:         "admin-console",
-		NavLabel:   "Organization admin sections",
-		NavHeading: "Organization settings",
+		ID:            "admin-console",
+		NavLabelKey:   "admin_console_nav_aria_org",
+		NavHeadingKey: "admin_console_nav_heading_org",
 		NavItems: []AdminConsoleNavItem{
 			{
-				Href:   organizationPath("profile"),
-				Title:  "Profile",
-				Icon:   "icon-building-grid",
-				Active: active == "profile",
+				Href:     organizationPath("profile"),
+				TitleKey: "admin_console_nav_profile",
+				Icon:     "icon-building-grid",
+				Active:   active == "profile",
 			},
 			{
-				Href:   organizationPath("roles"),
-				Title:  "Roles",
-				Icon:   "icon-settings",
-				Active: active == "roles",
+				Href:     organizationPath("roles"),
+				TitleKey: "admin_console_nav_roles",
+				Icon:     "icon-settings",
+				Active:   active == "roles",
 			},
 			{
 				Href:         organizationPath("members"),
-				Title:        "Members",
+				TitleKey:     "admin_console_nav_members",
 				Icon:         "icon-users-group",
 				Active:       active == "members",
 				HasAttention: view.HasJoinRequestAttention,

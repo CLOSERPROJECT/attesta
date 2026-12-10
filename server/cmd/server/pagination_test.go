@@ -319,8 +319,8 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	)
 
 	p := view.Pagination
-	if p.AriaLabel != "Organizations pagination" {
-		t.Fatalf("Pagination.AriaLabel = %q", p.AriaLabel)
+	if p.AriaLabelKey != "platform_admin_pagination_aria" {
+		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
 	}
 	if p.Inline {
 		t.Fatal("expected platform-admin pagination Inline=false")

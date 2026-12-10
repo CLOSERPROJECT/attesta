@@ -149,8 +149,8 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 	pendingBody := pendingOut.String()
 	for _, want := range []string{
 		`class="list-row-main list-row-main-stack"`,
-		`aria-label="Approve"`,
-		`aria-label="Reject"`,
+		`aria-label="` + testCatalogT(t, "my_home_approve_aria") + `"`,
+		`aria-label="` + testCatalogT(t, "my_home_reject_aria") + `"`,
 		`name="intent" value="approve_org_creation"`,
 		`name="intent" value="reject_org_creation"`,
 		"Fresh Org",

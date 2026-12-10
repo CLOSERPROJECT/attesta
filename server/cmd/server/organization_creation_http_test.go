@@ -160,7 +160,7 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Pending organization requests",
+		testCatalogT(t, "my_home_org_requests_heading"),
 		"Fresh Org",
 		"fresh-org",
 		"newbie@example.com",

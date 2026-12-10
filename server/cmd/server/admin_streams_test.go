@@ -87,7 +87,7 @@ func TestHandleAdminStreamsRendersCatalog(t *testing.T) {
 		`id="admin-console"`,
 		`href="/admin/streams"`,
 		`aria-current="page"`,
-		"Browse and manage platform streams",
+		testCatalogT(t, "platform_admin_streams_lead"),
 		`id="platform-admin-streams"`,
 		`id="platform-admin-stream-catalog"`,
 		`id="platform-admin-stream-filter"`,
@@ -95,18 +95,18 @@ func TestHandleAdminStreamsRendersCatalog(t *testing.T) {
 		`name="category"`,
 		`name="subCategory"`,
 		`hx-push-url="false"`,
-		"All categories",
-		"All sub-categories",
-		"Uncategorized",
+		testCatalogT(t, "stream_taxonomy_all_categories"),
+		testCatalogT(t, "stream_taxonomy_all_subcategories"),
+		testCatalogT(t, "stream_taxonomy_uncategorized"),
 		"Supply Chain",
 		`href="/my/organization/formata-builder?new=true"`,
-		"Create a stream",
+		testCatalogT(t, "my_home_create_stream"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in streams catalog, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "Pending organization requests") {
+	if strings.Contains(body, testCatalogT(t, "my_home_org_requests_heading")) {
 		t.Fatalf("streams panel must not render organizations pending block, got: %s", body)
 	}
 	for _, gone := range []string{
@@ -149,7 +149,7 @@ func TestHandleAdminStreamsHTMXReturnsAdminConsole(t *testing.T) {
 		`hx-get="/admin/streams"`,
 		`hx-get="/admin/categories"`,
 		`hx-target="#admin-console"`,
-		"Browse and manage platform streams",
+		testCatalogT(t, "platform_admin_streams_lead"),
 		`id="platform-admin-streams"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -290,8 +290,8 @@ func TestHandleAdminStreamsFormataAuthErrorStillRenders(t *testing.T) {
 	if !strings.Contains(body, `id="platform-admin-streams"`) {
 		t.Fatalf("expected streams catalog despite formata auth error, got: %s", body)
 	}
-	if strings.Contains(body, "Create a stream") {
-		t.Fatalf("Create a stream must be hidden when formata auth check errors, got: %s", body)
+	if strings.Contains(body, testCatalogT(t, "my_home_create_stream")) {
+		t.Fatalf("create stream must be hidden when formata auth check errors, got: %s", body)
 	}
 }
 

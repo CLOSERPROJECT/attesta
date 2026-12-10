@@ -407,7 +407,8 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	if membersRec.Code != http.StatusOK {
 		t.Fatalf("members status=%d", membersRec.Code)
 	}
-	if !strings.Contains(membersRec.Body.String(), `Members (needs attention)`) {
+	membersChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_members") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	if !strings.Contains(membersRec.Body.String(), membersChrome) {
 		t.Fatalf("expected Members soft-nav Attention chrome, got:\n%s", membersRec.Body.String())
 	}
 
@@ -847,7 +848,8 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	if adminRec.Code != http.StatusOK {
 		t.Fatalf("admin orgs status=%d", adminRec.Code)
 	}
-	if !strings.Contains(adminRec.Body.String(), `Organizations (needs attention)`) {
+	orgsChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_organizations") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	if !strings.Contains(adminRec.Body.String(), orgsChrome) {
 		t.Fatalf("expected Organizations soft-nav Attention chrome, got:\n%s", adminRec.Body.String())
 	}
 

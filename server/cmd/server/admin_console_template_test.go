@@ -33,7 +33,7 @@ func TestAdminConsoleTemplateSoftNavContract(t *testing.T) {
 		`id="admin-console"`,
 		`class="admin-console"`,
 		`class="admin-console-nav-heading"`,
-		">Platform settings<",
+		"Platform settings",
 		`aria-label="Test sections"`,
 		`class="sidebar-nav"`,
 		`hx-get="/test/a"`,

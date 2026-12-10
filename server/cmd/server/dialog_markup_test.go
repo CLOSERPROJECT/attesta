@@ -95,10 +95,10 @@ func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
 		`class="dialog-head"`,
 		`class="dialog-title"`,
 		`class="dialog-subtitle"`,
-		`class="dialog-title">New organization</h3>`,
-		"Add a new organization to the platform",
+		`class="dialog-title">` + testCatalogT(t, "platform_admin_new_org_title") + `</h3>`,
+		testCatalogT(t, "platform_admin_new_org_subtitle"),
 		`class="btn btn-ghost btn-icon dialog-close"`,
-		"Create organization",
+		testCatalogT(t, "platform_admin_create_organization"),
 	} {
 		if !strings.Contains(dialog, want) {
 			t.Fatalf("expected %q in create-org dialog markup, got:\n%s", want, dialog)

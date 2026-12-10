@@ -46,16 +46,16 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 	if len(c.NavItems) != 3 {
 		t.Fatalf("unexpected nav length: %+v", c.NavItems)
 	}
-	if c.NavItems[0].Title != "Organizations" || c.NavItems[0].Href != "/admin/organizations" || c.NavItems[0].Active {
+	if c.NavItems[0].TitleKey != "admin_console_nav_organizations" || c.NavItems[0].Href != "/admin/organizations" || c.NavItems[0].Active {
 		t.Fatalf("unexpected Organizations nav: %+v", c.NavItems[0])
 	}
-	if c.NavItems[1].Title != "Streams" || c.NavItems[1].Href != "/admin/streams" || c.NavItems[1].Active {
+	if c.NavItems[1].TitleKey != "admin_console_nav_streams" || c.NavItems[1].Href != "/admin/streams" || c.NavItems[1].Active {
 		t.Fatalf("unexpected Streams nav: %+v", c.NavItems[1])
 	}
-	if c.NavItems[2].Title != "Categories" || c.NavItems[2].Href != "/admin/categories" || !c.NavItems[2].Active {
+	if c.NavItems[2].TitleKey != "admin_console_nav_categories" || c.NavItems[2].Href != "/admin/categories" || !c.NavItems[2].Active {
 		t.Fatalf("unexpected Categories nav: %+v", c.NavItems[2])
 	}
-	if c.NavHeading != "Platform settings" {
+	if c.NavHeadingKey != "admin_console_nav_heading_platform" {
 		t.Fatalf("NavHeading = %q", c.NavHeading)
 	}
 	if c.NavItems[2].Icon != "icon-layout-grid" {
@@ -78,7 +78,7 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 		ActivePanel: "organizations",
 	}
 	orgs := platformAdminConsole(withOrgCreation)
-	if !orgs.NavItems[0].HasAttention || orgs.NavItems[0].Title != "Organizations" {
+	if !orgs.NavItems[0].HasAttention || orgs.NavItems[0].TitleKey != "admin_console_nav_organizations" {
 		t.Fatalf("Organizations soft-nav should carry org-creation Attention: %+v", orgs.NavItems[0])
 	}
 	if !orgs.NavItems[0].Active || orgs.NavItems[1].Active || orgs.NavItems[2].Active {
@@ -93,7 +93,7 @@ func TestOrgAdminConsoleNav(t *testing.T) {
 	if c.MainTemplate != "org_admin_main" {
 		t.Fatalf("MainTemplate = %q", c.MainTemplate)
 	}
-	if c.NavHeading != "Organization settings" {
+	if c.NavHeadingKey != "admin_console_nav_heading_org" {
 		t.Fatalf("org admin NavHeading = %q", c.NavHeading)
 	}
 	if len(c.NavItems) != 3 || !c.NavItems[1].Active || c.NavItems[1].Href != organizationPath("roles") {
@@ -104,7 +104,7 @@ func TestOrgAdminConsoleNav(t *testing.T) {
 	}
 
 	defaultPanel := orgAdminConsole(OrgAdminView{})
-	if !defaultPanel.NavItems[0].Active || defaultPanel.NavItems[0].Title != "Profile" {
+	if !defaultPanel.NavItems[0].Active || defaultPanel.NavItems[0].TitleKey != "admin_console_nav_profile" {
 		t.Fatalf("empty ActivePanel must default to profile: %+v", defaultPanel.NavItems)
 	}
 
@@ -113,7 +113,7 @@ func TestOrgAdminConsoleNav(t *testing.T) {
 		ActivePanel: "members",
 	}
 	members := orgAdminConsole(withJoin)
-	if !members.NavItems[2].HasAttention || members.NavItems[2].Title != "Members" {
+	if !members.NavItems[2].HasAttention || members.NavItems[2].TitleKey != "admin_console_nav_members" {
 		t.Fatalf("Members soft-nav should carry Join-request Attention: %+v", members.NavItems[2])
 	}
 }

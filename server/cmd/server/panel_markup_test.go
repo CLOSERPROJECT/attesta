@@ -208,6 +208,10 @@ func TestDPPBodyPanelMarkup(t *testing.T) {
 
 func TestPlatformAdminPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	orgsHeading := "<h2>" + testCatalogT(t, "platform_admin_organizations_heading") + "</h2>"
+	orgsLead := testCatalogT(t, "platform_admin_organizations_lead")
+	addOrg := testCatalogT(t, "platform_admin_add_organization")
+	pendingOrgHeading := testCatalogT(t, "my_home_org_requests_heading")
 
 	var out bytes.Buffer
 	view := PlatformAdminView{}
@@ -227,30 +231,30 @@ func TestPlatformAdminPanelMarkup(t *testing.T) {
 		`class="panel-section"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Organizations</h2>",
-		"Create and manage organizations",
+		orgsHeading,
+		orgsLead,
 		`class="btn btn-primary"`,
-		"Add organization",
+		addOrg,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in platform_admin_body markup, got:\n%s", want, body)
 		}
 	}
 
-	if strings.Contains(body, "Pending organization requests") {
+	if strings.Contains(body, pendingOrgHeading) {
 		t.Fatalf("did not expect pending requests block when empty, got:\n%s", body)
 	}
 	if strings.Contains(body, "organizations found") {
 		t.Fatalf("did not expect organizations found count, got:\n%s", body)
 	}
 
-	orgsHeadingIdx := strings.Index(body, "<h2>Organizations</h2>")
+	orgsHeadingIdx := strings.Index(body, orgsHeading)
 	if orgsHeadingIdx == -1 {
 		t.Fatal("expected Organizations heading")
 	}
 	headIdx := strings.LastIndex(body[:orgsHeadingIdx], `class="panel-head-actions"`)
 	headingIdx := strings.LastIndex(body[:orgsHeadingIdx], `class="panel-heading"`)
-	descIdx := strings.Index(body[orgsHeadingIdx:], "Create and manage organizations")
+	descIdx := strings.Index(body[orgsHeadingIdx:], orgsLead)
 	btnIdx := strings.Index(body[orgsHeadingIdx:], `onclick="document.getElementById('create-org-dialog').showModal()"`)
 	if headIdx == -1 || headingIdx == -1 || descIdx == -1 || btnIdx == -1 {
 		t.Fatal("expected panel-head-actions, panel-heading, description, and action button around Organizations")
@@ -364,6 +368,8 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 
 func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	rolesHeading := "<h2>" + testCatalogT(t, "org_admin_roles_heading") + "</h2>"
+	addRole := testCatalogT(t, "org_admin_add_role_button")
 
 	view := OrgAdminView{
 		ActivePanel: "roles",
@@ -401,8 +407,8 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 		`class="panel-section"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Roles</h2>",
-		"Add role",
+		rolesHeading,
+		addRole,
 		`id="add-role-dialog"`,
 		`onclick="document.getElementById('add-role-dialog').showModal()"`,
 	} {
@@ -413,7 +419,7 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 	headIdx := strings.Index(rolesSection, `class="panel-head-actions"`)
 	headingIdx := strings.Index(rolesSection, `class="panel-heading"`)
-	btnIdx := strings.Index(rolesSection, "Add role")
+	btnIdx := strings.Index(rolesSection, addRole)
 	dialogIdx := strings.Index(rolesSection, `id="add-role-dialog"`)
 	if headIdx == -1 || headingIdx == -1 || btnIdx == -1 || dialogIdx == -1 {
 		t.Fatal("expected panel-head-actions, panel-heading, Add role button, and add-role-dialog in roles section")
@@ -428,6 +434,14 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
+	membersHeading := "<h2>" + cat.T("org_admin_members_heading") + "</h2>"
+	pendingJoin := cat.T("org_admin_pending_join_heading")
+	pendingInvites := cat.T("org_admin_pending_invites_heading")
+	orgRoles := cat.T("org_admin_organization_roles_label")
+	createInvite := cat.T("org_admin_create_invite")
+	addUser := cat.T("org_admin_add_user_button")
+	deleteInviteAria := cat.T("org_admin_delete_invite_aria")
 
 	view := OrgAdminView{
 		ActivePanel: "members",
@@ -463,22 +477,22 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	for _, want := range []string{
 		`id="add-user-dialog"`,
 		`onclick="document.getElementById('add-user-dialog').showModal()"`,
-		"Add user",
+		addUser,
 		`name="intent" value="invite"`,
 		`name="is_org_admin"`,
-		"Organization roles",
-		"Create invite",
-		"Pending join requests",
+		orgRoles,
+		createInvite,
+		pendingJoin,
 		"join@example.com",
-		"Pending invites",
+		pendingInvites,
 		"pending@example.com",
 		`data-role-palette="emerald"`,
 		"QA Reviewer",
 		"Invited on: 20 Mar 2026 at 10:00 UTC",
 		`name="intent" value="delete_invite"`,
 		`name="membership_id" value="membership-pending"`,
-		`aria-label="Delete invite"`,
-		"<h2>Members</h2>",
+		`aria-label="` + deleteInviteAria + `"`,
+		membersHeading,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in members panel markup, got:\n%s", want, body)
@@ -488,11 +502,11 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		t.Fatalf("invite and manage-user role pickers must not list Org admin as a role, got:\n%s", body)
 	}
 
-	pendingIdx := strings.Index(body, "Pending join requests")
-	invitesIdx := strings.Index(body, "Pending invites")
-	usersIdx := strings.Index(body, "<h2>Members</h2>")
+	pendingIdx := strings.Index(body, pendingJoin)
+	invitesIdx := strings.Index(body, pendingInvites)
+	usersIdx := strings.Index(body, membersHeading)
 	if pendingIdx == -1 || invitesIdx == -1 || usersIdx == -1 || !(pendingIdx < invitesIdx && invitesIdx < usersIdx) {
-		t.Fatalf("expected Pending join requests, then Pending invites, then Users heading")
+		t.Fatalf("expected pending join, then pending invites, then members heading")
 	}
 
 	emptyView := OrgAdminView{
@@ -505,8 +519,8 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	}
 	emptyBody := emptyOut.String()
 	for _, gone := range []string{
-		"Pending join requests",
-		"Pending invites",
+		pendingJoin,
+		pendingInvites,
 		"No pending join requests",
 		"No invites yet",
 		"Invites I sent",
@@ -515,7 +529,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 			t.Fatalf("empty members panel must not contain %q, got:\n%s", gone, emptyBody)
 		}
 	}
-	if !strings.Contains(emptyBody, "<h2>Members</h2>") {
+	if !strings.Contains(emptyBody, membersHeading) {
 		t.Fatalf("expected Users heading in empty members panel, got:\n%s", emptyBody)
 	}
 }

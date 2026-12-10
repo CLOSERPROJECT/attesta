@@ -537,6 +537,7 @@ type OrgPendingRowView struct {
 type AdminConsoleNavItem struct {
 	Href         string
 	Title        string
+	TitleKey     string
 	Icon         string // template name, e.g. "icon-building-grid"
 	Active       bool
 	HasAttention bool
@@ -545,12 +546,14 @@ type AdminConsoleNavItem struct {
 // AdminConsoleView is the view model for templates/components/admin_console.html.
 // MainTemplate is executed via the render func with MainData as the dot.
 type AdminConsoleView struct {
-	ID           string // default "admin-console" when empty
-	NavLabel     string
-	NavHeading   string // label above the soft-nav (e.g. "Organization settings")
-	NavItems     []AdminConsoleNavItem
-	MainTemplate string
-	MainData     any
+	ID             string // default "admin-console" when empty
+	NavLabel       string
+	NavLabelKey    string
+	NavHeading     string // label above the soft-nav (e.g. "Organization settings")
+	NavHeadingKey  string
+	NavItems       []AdminConsoleNavItem
+	MainTemplate   string
+	MainData       any
 }
 
 // RolesPickerOption is one selectable role in templates/components/roles_picker.html.

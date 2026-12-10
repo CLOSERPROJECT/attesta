@@ -3922,7 +3922,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 		CurrentPage:  currentPage,
 		TotalPages:   totalPages,
 		Pagination: PaginationView{
-			AriaLabel:       "Organizations pagination",
+			AriaLabelKey:    "platform_admin_pagination_aria",
 			Links:           pageLinks,
 			HasPreviousPage: hasPreviousPage,
 			HasNextPage:     hasNextPage,
