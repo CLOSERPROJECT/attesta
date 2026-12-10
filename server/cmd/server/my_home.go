@@ -209,17 +209,19 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) 
 		if buildErr != nil {
 			return nil, nil, buildErr
 		}
+		href := streamPath(key) + "/"
+		deleteAction := streamPath(key) + "/delete"
 		if user != nil && user.IsPlatformAdmin {
-			card.Href = adminFormataStreamPath(key)
-		} else {
-			card.Href = streamPath(key) + "/"
+			href = adminFormataStreamPath(key)
+			deleteAction = strings.TrimSuffix(adminFormataStreamPath(key), "/") + "/delete"
 		}
+		card.Href = href
 
 		managed := ManagedPublicStreamCardView{
 			Key:          key,
 			Card:         card,
 			EditAction:   organizationPath("formata-builder?stream=" + key),
-			DeleteAction: streamPath(key) + "/delete",
+			DeleteAction: deleteAction,
 		}
 		if stream, ok := streamsByKey[key]; ok {
 			hasProcesses := card.InstanceCount > 0

@@ -1991,8 +1991,16 @@ func TestHandleHomePickerDeleteButtonVisibility(t *testing.T) {
 		if !strings.Contains(body, `onclick="document.getElementById('delete-workflow-`+stream.ID.Hex()+`').showModal()"`) {
 			t.Fatalf("expected delete dialog trigger for platform admin, got %q", body)
 		}
-		if !strings.Contains(body, `action="/my/streams/`+stream.ID.Hex()+`/delete"`) {
-			t.Fatalf("expected delete form action for platform admin, got %q", body)
+		wantDelete := `action="/admin/streams/` + stream.ID.Hex() + `/delete"`
+		if !strings.Contains(body, wantDelete) {
+			t.Fatalf("expected admin delete form action for platform admin, want %q, got %q", wantDelete, body)
+		}
+		if strings.Contains(body, `action="/my/streams/`+stream.ID.Hex()+`/delete"`) {
+			t.Fatalf("admin catalog must not post Formata delete into /my/streams/…, got %q", body)
+		}
+		wantHref := `href="/admin/streams/` + stream.ID.Hex() + `/"`
+		if !strings.Contains(body, wantHref) {
+			t.Fatalf("expected admin Formata card href %q, got %q", wantHref, body)
 		}
 	})
 
