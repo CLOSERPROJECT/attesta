@@ -1,7 +1,165 @@
-include:
-  - ./appwrite/docker-compose.appwrite.yaml
+# Keep this file self-contained: Coolify 4.7.10 PR previews fail while resolving include.
+x-appwrite-env: &appwrite-env
+  _APP_ENV: production
+  _APP_EDITION: self-hosted
+  _APP_WORKER_PER_CORE: ${_APP_WORKER_PER_CORE:-2}
+  _APP_DOMAIN: ${SERVICE_FQDN_APPWRITE:-${_APP_DOMAIN:-localhost}}
+  _APP_CONSOLE_DOMAIN: ${SERVICE_FQDN_APPWRITE:-${_APP_DOMAIN:-localhost}}
+  _APP_DOMAIN_TARGET_CNAME: ${SERVICE_FQDN_APPWRITE:-${_APP_DOMAIN:-localhost}}
+  _APP_CONSOLE_WHITELIST_ROOT: enabled
+  _APP_OPTIONS_ROUTER_PROTECTION: disabled
+  _APP_OPTIONS_ROUTER_FORCE_HTTPS: disabled
+  _APP_CERTIFICATES_PROVIDER: external
+  _APP_ROUTER_AUTO_CERTIFICATES: disabled
+  _APP_DB_ADAPTER: mariadb
+  _APP_DB_HOST: ${SERVICE_NAME_APPWRITE_MARIADB:-appwrite-mariadb}
+  _APP_DB_PORT: 3306
+  _APP_DB_SCHEMA: ${_APP_DB_SCHEMA:-appwrite}
+  _APP_DB_USER: ${SERVICE_USER_MARIADB:?}
+  _APP_DB_PASS: ${SERVICE_PASSWORD_MARIADB:?}
+  _APP_REDIS_HOST: ${SERVICE_NAME_APPWRITE_REDIS:-appwrite-redis}
+  _APP_REDIS_PORT: 6379
+  _APP_OPENSSL_KEY_V1: ${SERVICE_PASSWORD_64_APPWRITE:?}
+  _APP_USAGE_STATS: disabled
+  _APP_STORAGE_LIMIT: 30000000
+  _APP_STORAGE_PREVIEW_LIMIT: 20000000
+  _APP_SYSTEM_EMAIL_NAME: Appwrite
+  _APP_SYSTEM_EMAIL_ADDRESS: ${APPWRITE_SMTP_FROM:-noreply@appwrite.io}
+  _APP_SMTP_HOST: ${SERVICE_HOST_SMTP:-${_APP_SMTP_HOST:-}}
+  _APP_SMTP_PORT: ${SERVICE_PORT_SMTP:-${_APP_SMTP_PORT:-587}}
+  _APP_SMTP_SECURE: ${SERVICE_SECURE_SMTP:-}
+  _APP_SMTP_USERNAME: ${SERVICE_USERNAME_SMTP:-}
+  _APP_SMTP_PASSWORD: ${SERVICE_PASSWORD_SMTP:-}
+
+x-appwrite-storage: &appwrite-storage
+  - appwrite-uploads:/storage/uploads
+  - appwrite-cache:/storage/cache
+  - appwrite-imports:/storage/imports
+  - appwrite-certificates:/storage/certificates
+  - appwrite-config:/storage/config
+  - appwrite-functions:/storage/functions
+  - appwrite-sites:/storage/sites
+  - appwrite-builds:/storage/builds
+  - appwrite-videos:/storage/videos
+  - appwrite-videos-tmp:/storage/videos-tmp
+
+x-appwrite-service: &appwrite-service
+  image: appwrite/appwrite:2.8.0
+  restart: unless-stopped
+  networks: [appwrite]
+  environment: *appwrite-env
+  depends_on:
+    appwrite-mariadb:
+      condition: service_healthy
+    appwrite-redis:
+      condition: service_healthy
 
 services:
+  # Keep the existing Coolify public service and hostname; only this router is public.
+  appwrite:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    networks: [appwrite]
+    environment:
+      SERVICE_URL_APPWRITE: /
+    configs:
+      - source: appwrite-caddy
+        target: /etc/caddy/Caddyfile
+    depends_on:
+      appwrite-api:
+        condition: service_healthy
+      appwrite-console:
+        condition: service_started
+      appwrite-realtime:
+        condition: service_started
+
+  appwrite-api:
+    <<: *appwrite-service
+    image: appwrite/appwrite:${APPWRITE_MIGRATION_VERSION:-2.8.0}
+    volumes: *appwrite-storage
+    healthcheck:
+      test: [CMD-SHELL, 'test -f /tmp/.appwrite-ready && curl -fsS -o /dev/null -H "Host: $$_APP_DOMAIN" http://localhost/v1/health/version']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  appwrite-console:
+    image: appwrite/new:1.2.401-self-hosted
+    restart: unless-stopped
+    networks: [appwrite]
+    environment:
+      VITE_CONSOLE_PROFILE: self-hosted
+      VITE_APPWRITE_VERSION: 2.8.0
+      APPWRITE_ENDPOINT_SAME_ORIGIN: 'true'
+
+  appwrite-realtime:
+    <<: *appwrite-service
+    entrypoint: realtime
+
+  appwrite-worker:
+    <<: *appwrite-service
+    entrypoint: worker
+    volumes: *appwrite-storage
+    environment:
+      <<: *appwrite-env
+      _APP_WORKERS_NUM: 1
+      _APP_WORKER_MAX_COROUTINES: 84
+
+  appwrite-task-scheduler:
+    <<: *appwrite-service
+    entrypoint: schedule
+    environment:
+      <<: *appwrite-env
+      _APP_WORKER_MAX_COROUTINES: 8
+
+  appwrite-task-maintenance:
+    <<: *appwrite-service
+    entrypoint: maintenance
+
+  appwrite-task-interval:
+    <<: *appwrite-service
+    entrypoint: interval
+
+  appwrite-worker-mails:
+    <<: *appwrite-service
+    image: appwrite/appwrite:2.8.0-worker-mails
+    environment:
+      <<: *appwrite-env
+      _APP_WORKER_MAX_COROUTINES: 6
+
+  appwrite-mariadb:
+    image: mariadb:10.11
+    restart: unless-stopped
+    networks: [appwrite]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${SERVICE_PASSWORD_MARIADBROOT:?}
+      MYSQL_DATABASE: ${_APP_DB_SCHEMA:-appwrite}
+      MYSQL_USER: ${SERVICE_USER_MARIADB:?}
+      MYSQL_PASSWORD: ${SERVICE_PASSWORD_MARIADB:?}
+      MARIADB_AUTO_UPGRADE: 1
+    command: [mysqld, --innodb-flush-method=fsync]
+    volumes:
+      - appwrite-mariadb:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  appwrite-redis:
+    image: redis:7.4.7-alpine
+    restart: unless-stopped
+    networks: [appwrite]
+    command: [redis-server, --maxmemory, 512mb, --maxmemory-policy, noeviction]
+    volumes:
+      - appwrite-redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   mongodb:
     image: mongo:7.0
     restart: unless-stopped
@@ -67,6 +225,46 @@ services:
       - appwrite
       - org-http
 
+configs:
+  appwrite-caddy:
+    content: |
+      {
+        servers {
+          trusted_proxies static private_ranges
+          trusted_proxies_strict
+        }
+      }
+
+      :80 {
+        @realtime path /v1/realtime /v1/realtime/*
+        handle @realtime {
+          reverse_proxy appwrite-realtime:80
+        }
+        @api path /v1 /v1/* /.well-known/*
+        handle @api {
+          reverse_proxy appwrite-api:80
+        }
+        handle {
+          redir /console / 308
+          reverse_proxy appwrite-console:3000
+        }
+      }
+
+networks:
+  appwrite:
+
 volumes:
+  appwrite-mariadb:
+  appwrite-redis:
+  appwrite-cache:
+  appwrite-uploads:
+  appwrite-imports:
+  appwrite-certificates:
+  appwrite-config:
+  appwrite-functions:
+  appwrite-sites:
+  appwrite-builds:
+  appwrite-videos:
+  appwrite-videos-tmp:
   mongodb_data:
   org_http_data:

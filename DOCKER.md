@@ -6,7 +6,7 @@ All Docker-related files live under `deployment/`. Scripts under `scripts/` rema
 
 ## Services
 
-Local stack: `deployment/docker-compose.local.yaml` (includes the Appwrite baseline + worktree override). Host ports come from `.env.worktree` (defaults shown below).
+Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base and a local override). Host ports come from `.env.worktree` (defaults shown below).
 
 ### MongoDB
 
@@ -23,7 +23,7 @@ Local stack: `deployment/docker-compose.local.yaml` (includes the Appwrite basel
 
 ### Appwrite
 
-- **Baseline**: `deployment/appwrite/docker-compose.appwrite.yaml`
+- **Baseline**: `deployment/docker-compose.coolify.yaml`
 - **Local override**: `deployment/appwrite/docker-compose.worktree.yaml`
 - **Env template**: `deployment/appwrite/.env.appwrite.example`
 - **Purpose**: identity, teams, memberships, labels, and org asset storage
@@ -42,13 +42,12 @@ Also in the local compose file (not the Coolify focus of this doc): Mailpit (`ax
 | Path | Role |
 | --- | --- |
 | `docker-compose.local.yaml` | Local Compose entry (infra + optional Attesta) |
-| `appwrite/docker-compose.appwrite.yaml` | Shared Appwrite 2.8 stack; Caddy routes the Console, API and WebSocket traffic |
 | `appwrite/docker-compose.worktree.yaml` | Local-only override: worktree ports, resource labels, scoped names |
 | `appwrite/.env.appwrite.example` | Appwrite env template for local include |
 | `Dockerfile.local` | Local Attesta image |
 | `Dockerfile.org-http` | Plant HttpPort peer |
 | `Dockerfile.cerbos` | Cerbos image used by Coolify |
-| `docker-compose.coolify.yaml` | Coolify stack with no published host ports |
+| `docker-compose.coolify.yaml` | Self-contained Coolify stack and shared local base; no published host ports |
 | `Dockerfile.coolify` | Coolify Attesta image |
 | `coolify-entrypoint.sh` | Coolify entrypoint (`prepare` then server when seeding) |
 
@@ -58,10 +57,10 @@ Also in the local compose file (not the Coolify focus of this doc): Mailpit (`ax
 
 Mechanics:
 
-- Requires Docker Compose **2.24.4+** locally, **2.25+** on the Coolify server.
+- Requires Docker Compose **2.24.4+** locally for the worktree override.
 - Loads ports from `.env.worktree` (generated once; later manual edits are preserved) via `scripts/worktree-env.sh`.
 - Sets `COMPOSE_PROJECT_NAME` from the checkout’s canonical path so containers, networks, and volumes never collide across primary, linked, or independent clones—even when directory names match.
-- Local path applies `docker-compose.worktree.yaml` on top of the Appwrite baseline. Coolify (`docker-compose.coolify.yaml` / `Dockerfile.coolify`) does **not** consume that override.
+- Local Compose applies `docker-compose.worktree.yaml` to the Coolify base. The Coolify file itself has no includes, avoiding the PR preview include resolver.
 - `mise run start` / `worktree-compose.sh up` starts infrastructure only; `mise run start:docker` / `up-app` also runs the containerized Attesta service. Host development uses `mise run dev` (see QUICKSTART).
 
 Demo data is not a volume copy between worktrees. Empty stacks get demo fixtures from the Go prepare/seed path documented in [QUICKSTART.md](QUICKSTART.md).

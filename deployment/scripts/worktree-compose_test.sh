@@ -12,10 +12,10 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf -- "$tmpdir"' EXIT
 mkdir -p "${tmpdir}/bin"
 
+cp "${ROOT}/deployment/docker-compose.coolify.yaml" "${tmpdir}/compose.yaml"
 docker compose \
-  --env-file "${ROOT}/deployment/appwrite/.env.appwrite.example" \
-  -f "${ROOT}/deployment/appwrite/docker-compose.appwrite.yaml" \
-  config --format json >"${tmpdir}/standalone.json"
+  -f "${tmpdir}/compose.yaml" \
+  config --no-interpolate --format json >"${tmpdir}/standalone.json"
 
 # Host .env / shell may already export PUBLIC_BASE_URL; clear it so
 # DOCKER_APP_PORT drives the containerized Attesta default under test.
@@ -60,7 +60,10 @@ node -e '
     resource.labels?.["eu.forkbomb.attesta.worktree"] === owner &&
     resource.labels?.["eu.forkbomb.attesta.repository"] === repository;
 
-  assert(standalone.services.appwrite.ports == null, "shared Appwrite proxy publishes host ports");
+  const [root, previewDir] = process.argv.slice(5);
+  assert(Object.values(standalone.services).every(service => !service.ports?.length), "Coolify publishes host ports");
+  assert(!standalone.services.mailpit, "Coolify includes local-only Mailpit");
+  assert(standalone.services.attesta.build.context === previewDir, "Coolify Attesta build is not rooted in the repository");
   assert(standalone.services["appwrite-api"].volumes.some(volume =>
     volume.target === "/storage/uploads" && volume.source === "appwrite-uploads"), "Appwrite lost its existing uploads volume");
   assert(standalone.services["appwrite-mariadb"].volumes.some(volume =>
@@ -79,6 +82,10 @@ node -e '
   assert(String(localA.services.attesta.ports[0].published) === "19030", "containerized Attesta port did not use DOCKER_APP_PORT");
   assert(localA.services.attesta.environment.PUBLIC_BASE_URL === "http://localhost:19030", "containerized PUBLIC_BASE_URL did not use DOCKER_APP_PORT");
   assert(localA.services.attesta.environment.ATTESTA_ROOT_DIR === "/app", "containerized ATTESTA_ROOT_DIR is not /app");
+  assert(localA.services.attesta.build.context === root, "local Attesta build is not rooted in the repository");
+  assert(localA.services.attesta.build.dockerfile === "deployment/Dockerfile.local", "local Attesta uses the wrong Dockerfile");
+  assert(localA.services.attesta.environment.APPWRITE_ENDPOINT === "http://appwrite/v1", "local Appwrite endpoint changed");
+  assert(localA.services.cerbos.build == null, "local Cerbos unexpectedly builds an image");
   assert(!mounts(localA).some(target => target.startsWith("/seed/")), "local MariaDB still mounts retired SQL seed artifacts");
   assert(localA.services["appwrite-mariadb"].entrypoint == null, "local MariaDB still uses a seed wrapper entrypoint");
 
@@ -86,7 +93,7 @@ node -e '
   const overlap = [...resourceNames(localB)].filter(name => resourcesA.has(name));
   assert(overlap.length === 0, `local projects share resources: ${overlap.join(", ")}`);
 ' "${tmpdir}/standalone.json" "${tmpdir}/local-a.json" "${tmpdir}/local-b.json" \
-  "${tmpdir}/owned-worktree-a" || fail "standalone/local Compose separation failed"
+  "${tmpdir}/owned-worktree-a" "${ROOT}" "${tmpdir}" || fail "standalone/local Compose separation failed"
 
 cat >"${tmpdir}/bin/bash" <<'EOF'
 #!/bin/bash
