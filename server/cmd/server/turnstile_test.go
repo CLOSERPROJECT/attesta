@@ -179,7 +179,7 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 	if called {
 		t.Fatal("account creation called after a failed Turnstile verification")
 	}
-	if !strings.Contains(rec.Body.String(), "Verification failed. Please try again.") {
+	if !strings.Contains(rec.Body.String(), "signup_error_verification_failed") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }

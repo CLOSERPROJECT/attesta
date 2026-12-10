@@ -267,6 +267,16 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 	}
 }
 
+func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	req := httptest.NewRequest(http.MethodGet, "/?"+toastErrorQueryKey+"="+toastInstanceNameRequiredCode, nil)
+	got := server.toastErrorMessage(req)
+	want := loadTestCatalogs(t)[defaultLocale].T(toastInstanceNameRequiredCode)
+	if got != want {
+		t.Fatalf("toastErrorMessage() = %q, want %q", got, want)
+	}
+}
+
 func TestEnsureLocaleNextFillsEmptyAndPreservesPreset(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/streams/demo?filter=active", nil)
 

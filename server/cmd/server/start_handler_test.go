@@ -131,8 +131,8 @@ func TestHandleStartProcessRejectsEmptyName(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rr.Code, http.StatusSeeOther)
 	}
 	loc := rr.Header().Get("Location")
-	if !strings.Contains(loc, "toast_error=") || !strings.Contains(loc, "Instance+name+is+required") {
-		t.Fatalf("location = %q, want toast_error for required name", loc)
+	if !strings.Contains(loc, "toast_error="+toastInstanceNameRequiredCode) {
+		t.Fatalf("location = %q, want toast_error catalog code for required name", loc)
 	}
 	if !strings.HasPrefix(loc, "/streams/workflow") {
 		t.Fatalf("location = %q, want return to /streams/workflow", loc)

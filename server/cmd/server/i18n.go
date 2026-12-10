@@ -212,3 +212,34 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 func (s *Server) msg(r *http.Request, key string, args ...any) string {
 	return s.catalogs[localeFromRequest(r)].T(key, args...)
 }
+
+const (
+	homeErrorQueryKey        = "home_error"
+	homeConfirmationQueryKey = "home_confirmation"
+)
+
+func (s *Server) flashCodeMessage(r *http.Request, param string) string {
+	if s == nil || r == nil || r.URL == nil {
+		return ""
+	}
+	code := strings.TrimSpace(r.URL.Query().Get(param))
+	if code == "" {
+		return ""
+	}
+	args := flashPlaceholderArgs(r)
+	if len(args) == 0 {
+		return s.msg(r, code)
+	}
+	return s.msg(r, code, args...)
+}
+
+func flashPlaceholderArgs(r *http.Request) []any {
+	if r == nil || r.URL == nil {
+		return nil
+	}
+	detail := strings.TrimSpace(r.URL.Query().Get("flash_detail"))
+	if detail == "" {
+		return nil
+	}
+	return []any{"detail", detail}
+}

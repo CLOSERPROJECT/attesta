@@ -69,6 +69,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	server := &Server{
 		store:     NewMemoryStore(),
 		tmpl:      parseTestTemplates(t),
+		catalogs:  loadTestCatalogs(t),
 		configDir: t.TempDir(),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -96,8 +97,9 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `d="M15 12H3"`) {
 		t.Fatalf("expected login icon in topbar on public home, got %q", body)
 	}
-	if !strings.Contains(body, "Login") {
-		t.Fatalf("expected Login label on public home, got %q", body)
+	loginLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_login_nav")
+	if !strings.Contains(body, loginLabel) {
+		t.Fatalf("expected %q label on public home, got %q", loginLabel, body)
 	}
 	if strings.Contains(body, `class="public-home-header"`) {
 		t.Fatalf("expected no marketing header on public home, got %q", body)
@@ -1737,6 +1739,7 @@ func TestHandleWorkflowHomeRendersValidationState(t *testing.T) {
 		authorizer: fakeAuthorizer{},
 		store:      NewMemoryStore(),
 		tmpl:       tmpl,
+		catalogs:   loadTestCatalogs(t),
 		identity: &fakeIdentityStore{
 			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
 				return IdentitySession{Secret: sessionSecret, ExpiresAt: time.Now().UTC().Add(time.Hour)}, nil
@@ -1770,8 +1773,9 @@ func TestHandleWorkflowHomeRendersValidationState(t *testing.T) {
 	if !strings.Contains(body, "Stream configuration issue") {
 		t.Fatalf("expected validation heading inside error, got %q", body)
 	}
-	if !strings.Contains(body, "workflow references are invalid") {
-		t.Fatalf("expected validation error details, got %q", body)
+	refsMsg := loadTestCatalogs(t)[defaultLocale].T("home_workflow_refs_invalid")
+	if !strings.Contains(body, refsMsg) {
+		t.Fatalf("expected validation error details %q, got %q", refsMsg, body)
 	}
 	if strings.Contains(body, `class="rail-layout`) || strings.Contains(body, `class="home-workflow-grid"`) {
 		t.Fatalf("did not expect stream dashboard grid when config is invalid, got %q", body)

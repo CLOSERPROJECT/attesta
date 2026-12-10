@@ -773,7 +773,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=organization+created") {
+	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=pa_confirmation_organization_created") {
 		t.Fatalf("location = %q", location)
 	}
 	if createName != "Fresh Org" {
@@ -844,7 +844,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 	if inviteEmail != "owner@example.com" || inviteSessionSecret != "platform-session" {
 		t.Fatalf("inviteEmail=%q inviteSessionSecret=%q", inviteEmail, inviteSessionSecret)
 	}
-	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=organization+created+and+invite+sent") {
+	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=pa_confirmation_organization_created_named") {
 		t.Fatalf("location = %q", location)
 	}
 }

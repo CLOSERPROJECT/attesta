@@ -378,6 +378,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 	server := &Server{
 		store:       store,
 		tmpl:        tmpl,
+		catalogs:    loadTestCatalogs(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 	}
@@ -391,7 +392,8 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `href="/admin"`) || !strings.Contains(body, "Admin") {
+	adminLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_admin")
+	if !strings.Contains(body, `href="/admin"`) || !strings.Contains(body, adminLabel) {
 		t.Fatalf("expected Admin link to /admin, got:\n%s", body)
 	}
 	if strings.Contains(body, `href="/admin/orgs"`) || strings.Contains(body, ">Orgs<") {
@@ -704,7 +706,7 @@ func TestHandleSignupRejectsMissingName(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	if !strings.Contains(strings.ToLower(rec.Body.String()), "name is required") {
+	if !strings.Contains(rec.Body.String(), "signup_error_name_required") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -721,7 +723,7 @@ func TestHandleSignupRejectsWeakPassword(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	if !strings.Contains(strings.ToLower(rec.Body.String()), "password") {
+	if !strings.Contains(rec.Body.String(), "auth_error_password_min_length") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -738,7 +740,7 @@ func TestHandleSignupRejectsPasswordMismatch(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	if !strings.Contains(rec.Body.String(), "passwords do not match") {
+	if !strings.Contains(rec.Body.String(), "signup_error_password_mismatch") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -755,7 +757,7 @@ func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
 	}
-	if !strings.Contains(rec.Body.String(), "passwords do not match") {
+	if !strings.Contains(rec.Body.String(), "signup_error_password_mismatch") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }

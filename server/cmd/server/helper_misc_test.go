@@ -55,14 +55,17 @@ func TestFormataStreamCreatorID(t *testing.T) {
 	}
 }
 
-func TestHomePickerMessage(t *testing.T) {
-	if got := homePickerMessage(nil, "error"); got != "" {
-		t.Fatalf("homePickerMessage(nil) = %q, want empty", got)
+func TestFlashCodeMessageResolvesCatalog(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	if got := server.flashCodeMessage(nil, homeConfirmationQueryKey); got != "" {
+		t.Fatalf("flashCodeMessage(nil) = %q, want empty", got)
 	}
 
-	req := httptest.NewRequest("GET", "/?confirmation=%20saved%20", nil)
-	if got := homePickerMessage(req, "confirmation"); got != "saved" {
-		t.Fatalf("homePickerMessage() = %q, want saved", got)
+	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=home_stream_deleted", nil)
+	got := server.flashCodeMessage(req, homeConfirmationQueryKey)
+	want := loadTestCatalogs(t)[defaultLocale].T("home_stream_deleted")
+	if got != want {
+		t.Fatalf("flashCodeMessage() = %q, want %q", got, want)
 	}
 }
 

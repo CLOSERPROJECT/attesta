@@ -172,7 +172,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 
 		server.handleInvite(rec, req)
 
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "passwords do not match") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invite_error_password_mismatch") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -261,7 +261,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 
 		server.handleInvite(rec, req)
 
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "password must be at least 12 characters") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "auth_error_password_min_length") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -351,7 +351,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		server.handleResetSet(rec, req)
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "passwords do not match") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "reset_set_error_password_mismatch") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -508,7 +508,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		if rec.Code != http.StatusBadGateway {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
 		}
-		if !strings.Contains(rec.Body.String(), "Unable to send reset email right now. Please try again.") {
+		if !strings.Contains(rec.Body.String(), "reset_request_error_send_failed") {
 			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})

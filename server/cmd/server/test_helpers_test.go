@@ -92,7 +92,7 @@ func testTemplates() *template.Template {
 	{{define "home_picker_body"}}HOME_PICKER GROUPS {{len .Groups}}{{if .ShowCreateStream}} CREATE{{end}}{{end}}
 	{{define "public_home_body"}}PUBLIC_HOME{{end}}
 	{{define "public_home.html"}}{{template "layout.html" .}}{{end}}
-	{{define "signup_body"}}SIGNUP {{.Email}} {{.Error}}{{end}}
+	{{define "signup_body"}}SIGNUP {{.Email}} {{.ErrorKey}}{{end}}
 	{{define "signup.html"}}{{template "layout.html" .}}{{end}}
 	{{define "platform_admin_body"}}PLATFORM_ADMIN {{.ActivePanel}} {{len .Organizations}} {{.Confirmation}}{{range .Categories}} CAT {{.Name}} {{.IconURL}}{{range .SubCategories}} SUB {{.Name}} {{.IconURL}}{{end}}{{end}}{{if .Error}} {{.Error}}{{end}}{{end}}
 	{{define "admin_console"}}ADMIN_CONSOLE {{.Title}} {{.Subtitle}}{{end}}

@@ -372,12 +372,13 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		`aria-label="Attention"`,
 		"Join requests",
 		"joiner@example.com",
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 		`name="intent" value="approve_join"`,
 		`name="next" value="/my"`,
 	} {
@@ -557,6 +558,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		`aria-label="Attention"`,
 		"Join requests",
@@ -564,7 +566,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		"Batch needing action",
 		instanceHref,
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 	} {
 		if !strings.Contains(homeBody, want) {
 			t.Fatalf("expected %q on Operator home, got:\n%s", want, homeBody)
@@ -791,13 +793,14 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		`aria-label="Attention"`,
 		"Organization requests",
 		"Fresh Org",
 		"founder@example.com",
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 		`name="intent" value="approve_org_creation"`,
 		`name="next" value="/my"`,
 		`action="/admin/organizations"`,

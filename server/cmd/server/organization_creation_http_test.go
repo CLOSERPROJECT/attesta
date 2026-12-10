@@ -250,7 +250,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	if approveRec.Code != http.StatusSeeOther {
 		t.Fatalf("approve status = %d, want %d body=%q", approveRec.Code, http.StatusSeeOther, approveRec.Body.String())
 	}
-	if loc := approveRec.Header().Get("Location"); !strings.Contains(loc, "confirmation=organization+creation+request+approved") {
+	if loc := approveRec.Header().Get("Location"); !strings.Contains(loc, "confirmation=pa_confirmation_org_creation_approved") {
 		t.Fatalf("approve location = %q", loc)
 	}
 	if createdName != "Approve Org" || stampedUserID != "user-approve" {
@@ -270,7 +270,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	if rejectRec.Code != http.StatusSeeOther {
 		t.Fatalf("reject status = %d, want %d body=%q", rejectRec.Code, http.StatusSeeOther, rejectRec.Body.String())
 	}
-	if loc := rejectRec.Header().Get("Location"); !strings.Contains(loc, "confirmation=organization+creation+request+rejected") {
+	if loc := rejectRec.Header().Get("Location"); !strings.Contains(loc, "confirmation=pa_confirmation_org_creation_rejected") {
 		t.Fatalf("reject location = %q", loc)
 	}
 	loadedReject, err := store.LoadOrganizationCreationRequestByID(context.Background(), rejectReq.ID)

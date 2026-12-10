@@ -234,6 +234,7 @@ func TestOperatorHomeUpcomingBandBelowYourTurnWithoutDots(t *testing.T) {
 	body := rec.Body.String()
 	yourTurnHref := streamInstanceSubstepPath(key, yourTurnID.Hex(), "1.1")
 	upcomingHref := streamInstanceSubstepPath(key, upcomingID.Hex(), "2.1")
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
 		"Your turn",
 		"My turn batch",
@@ -243,7 +244,7 @@ func TestOperatorHomeUpcomingBandBelowYourTurnWithoutDots(t *testing.T) {
 		"Waiting on Organization 2 · Department 2",
 		upcomingHref,
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q on Operator home, got:\n%s", want, body)

@@ -1698,13 +1698,6 @@ func formataStreamCreatorID(stream FormataBuilderStream) string {
 	return strings.TrimSpace(stream.UpdatedByUserID)
 }
 
-func homePickerMessage(r *http.Request, key string) string {
-	if r == nil || r.URL == nil {
-		return ""
-	}
-	return strings.TrimSpace(r.URL.Query().Get(key))
-}
-
 func (s *Server) selectedWorkflowUnvalidated(r *http.Request) (string, RuntimeConfig, error) {
 	if value := r.Context().Value(workflowContextKey{}); value != nil {
 		if selected, ok := value.(workflowContextValue); ok {
@@ -1738,7 +1731,7 @@ func (s *Server) selectedWorkflowOrRedirectHome(w http.ResponseWriter, r *http.R
 	var validationErr *WorkflowRefValidationError
 	if errors.As(err, &validationErr) {
 		if fallbackKey, _, fallbackErr := s.selectedWorkflowUnvalidated(r); fallbackErr == nil && strings.TrimSpace(fallbackKey) != "" {
-			redirectWorkflowHomeWithMessage(w, r, fallbackKey, validationErr.Error())
+			redirectWorkflowHomeWithMessage(w, r, fallbackKey, "home_workflow_refs_invalid")
 			return "", RuntimeConfig{}, false
 		}
 	}
@@ -2149,32 +2142,32 @@ func homeProcessStatusRank(status string) int {
 	}
 }
 
-func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, key, message string) {
+func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, queryKey, catalogCode string) {
 	target := appHomePath
-	trimmedKey := strings.TrimSpace(key)
-	trimmedMessage := strings.TrimSpace(message)
-	if trimmedKey != "" && trimmedMessage != "" {
-		target += "?" + url.Values{trimmedKey: []string{trimmedMessage}}.Encode()
+	trimmedKey := strings.TrimSpace(queryKey)
+	trimmedCode := strings.TrimSpace(catalogCode)
+	if trimmedKey != "" && trimmedCode != "" {
+		target += "?" + url.Values{trimmedKey: []string{trimmedCode}}.Encode()
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-func redirectWorkflowHomeWithMessage(w http.ResponseWriter, r *http.Request, workflowKey, message string) {
+func redirectWorkflowHomeWithMessage(w http.ResponseWriter, r *http.Request, workflowKey, catalogCode string) {
 	target := streamPath(workflowKey) + "/"
-	trimmedMessage := strings.TrimSpace(message)
-	if trimmedMessage != "" {
-		target += "?" + url.Values{"error": []string{trimmedMessage}}.Encode()
+	trimmedCode := strings.TrimSpace(catalogCode)
+	if trimmedCode != "" {
+		target += "?" + url.Values{homeErrorQueryKey: []string{trimmedCode}}.Encode()
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 const (
-	toastErrorQueryKey      = "toast_error"
-	errInstanceNameRequired = "Instance name is required"
+	toastErrorQueryKey           = "toast_error"
+	toastInstanceNameRequiredCode = "toast_instance_name_required"
 )
 
-func toastErrorMessage(r *http.Request) string {
-	return homePickerMessage(r, toastErrorQueryKey)
+func (s *Server) toastErrorMessage(r *http.Request) string {
+	return s.flashCodeMessage(r, toastErrorQueryKey)
 }
 
 // safeReturnPath accepts same-origin absolute paths only (rejects protocol-relative //…).
@@ -2189,17 +2182,17 @@ func safeReturnPath(raw, fallback string) string {
 	return next
 }
 
-func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, message string) {
-	trimmedMessage := strings.TrimSpace(message)
+func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, catalogCode string) {
+	trimmedCode := strings.TrimSpace(catalogCode)
 	fallback := appHomePath
 	target := safeReturnPath(returnPath, fallback)
 	u, err := url.Parse(target)
 	if err != nil || strings.TrimSpace(u.Path) == "" {
 		u = &url.URL{Path: fallback}
 	}
-	if trimmedMessage != "" {
+	if trimmedCode != "" {
 		q := u.Query()
-		q.Set(toastErrorQueryKey, trimmedMessage)
+		q.Set(toastErrorQueryKey, trimmedCode)
 		u.RawQuery = q.Encode()
 	}
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)
@@ -2218,7 +2211,7 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
 		signedIn = true
 	}
-	base.ToastError = toastErrorMessage(r)
+	base.ToastError = s.toastErrorMessage(r)
 	categories, err := loadTaxonomyTree(r.Context(), s.store)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2341,7 +2334,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
 	base := s.pageBaseForUser(r, user, "home_picker_body", "", "")
-	base.ToastError = toastErrorMessage(r)
+	base.ToastError = s.toastErrorMessage(r)
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
 		DiscoveryStreams:           discoveryStreams,
@@ -2355,8 +2348,8 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:                      homePickerMessage(r, "error"),
-		Confirmation:               homePickerMessage(r, "confirmation"),
+		Error:                      s.flashCodeMessage(r, homeErrorQueryKey),
+		Confirmation:               s.flashCodeMessage(r, homeConfirmationQueryKey),
 	}
 	if msg := s.noticeMessage(r, emailVerifiedNoticeKey(requestNotice(r))); msg != "" {
 		view.Confirmation = msg
@@ -3722,9 +3715,9 @@ func platformAdminPath(query string, page int) string {
 	return base
 }
 
-func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, query string, page int, confirmation string) {
+func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, query string, page int, catalogCode string, msgArgs ...any) {
 	target := platformAdminPath(query, page)
-	trimmed := strings.TrimSpace(confirmation)
+	trimmed := strings.TrimSpace(catalogCode)
 	if trimmed == "" {
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
@@ -3735,6 +3728,13 @@ func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, qu
 		target = parsed.Path
 	}
 	values.Set("confirmation", trimmed)
+	for i := 0; i+1 < len(msgArgs); i += 2 {
+		key := strings.TrimSpace(fmt.Sprint(msgArgs[i]))
+		if key == "" {
+			continue
+		}
+		values.Set("flash_"+key, strings.TrimSpace(fmt.Sprint(msgArgs[i+1])))
+	}
 	http.Redirect(w, r, target+"?"+values.Encode(), http.StatusSeeOther)
 }
 
@@ -4022,7 +4022,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		searchQuery, page := platformAdminListStateFromRequest(r)
-		confirmation := homePickerMessage(r, "confirmation")
+		confirmation := s.flashCodeMessage(r, "confirmation")
 		if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
 			s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 			return
@@ -4110,7 +4110,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 				http.Redirect(w, r, next, http.StatusSeeOther)
 				return
 			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization creation request approved")
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_approved")
 			return
 		case "reject_org_creation":
 			requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
@@ -4129,7 +4129,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 				http.Redirect(w, r, next, http.StatusSeeOther)
 				return
 			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization creation request rejected")
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_rejected")
 			return
 		case "create_org":
 			name := strings.TrimSpace(r.FormValue("name"))
@@ -4190,10 +4190,10 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 					s.logAndRenderPlatformAdminError(w, r, admin, "organization created", PlatformAdminErrors{Invite: "failed to create invite", DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
 					return
 				}
-				redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization created and "+message)
+				redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_organization_created_named", "detail", message)
 				return
 			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization created")
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_organization_created")
 			return
 		case "set_org":
 			currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
@@ -5504,7 +5504,7 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	workflowKey, cfg, err := s.selectedWorkflowUnvalidated(r)
+	workflowKey, _, err := s.selectedWorkflowUnvalidated(r)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -5516,13 +5516,13 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 
 	streamID, err := primitive.ObjectIDFromHex(workflowKey)
 	if err != nil {
-		redirectHomeWithMessage(w, r, "error", "Only saved streams can be deleted.")
+		redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_saved_only")
 		return
 	}
 	stream, err := s.store.LoadFormataBuilderStreamByID(r.Context(), streamID)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			redirectHomeWithMessage(w, r, "error", "Stream not found.")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_not_found")
 			return
 		}
 		http.Error(w, "failed to load stream", http.StatusInternalServerError)
@@ -5553,9 +5553,9 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		switch {
 		case hasProcesses && !canPurgeWorkflowData:
-			redirectHomeWithMessage(w, r, "error", cfg.Workflow.Name+" cannot be deleted because one or more processes have already been started.")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_has_processes")
 		default:
-			redirectHomeWithMessage(w, r, "error", "Only the stream creator or a platform admin can delete "+cfg.Workflow.Name+".")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_forbidden")
 		}
 		return
 	}
@@ -5568,14 +5568,14 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.store.DeleteFormataBuilderStream(r.Context(), streamID); err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			redirectHomeWithMessage(w, r, "error", "Stream not found.")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_not_found")
 			return
 		}
 		http.Error(w, "failed to delete stream", http.StatusInternalServerError)
 		return
 	}
 
-	redirectHomeWithMessage(w, r, "confirmation", cfg.Workflow.Name+" was deleted.")
+	redirectHomeWithMessage(w, r, homeConfirmationQueryKey, "home_stream_deleted")
 }
 
 func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5643,7 +5643,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	if r != nil {
-		base.ToastError = toastErrorMessage(r)
+		base.ToastError = s.toastErrorMessage(r)
 	}
 	view := HomeView{
 		PageBase:            base,
@@ -5698,7 +5698,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	if r != nil {
-		base.ToastError = toastErrorMessage(r)
+		base.ToastError = s.toastErrorMessage(r)
 	}
 	view := HomeView{
 		PageBase:            base,
@@ -5747,7 +5747,7 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	workflowError := homePickerMessage(r, "error")
+	workflowError := s.flashCodeMessage(r, homeErrorQueryKey)
 	if !cfg.isOrgKind() {
 		if validationErr := s.validateWorkflowRefs(ctx, cfg); validationErr != nil {
 			var refErr *WorkflowRefValidationError
@@ -5756,7 +5756,7 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if workflowError == "" {
-				workflowError = refErr.Error()
+				workflowError = s.msg(r, "home_workflow_refs_invalid")
 			}
 		}
 	}
@@ -5796,7 +5796,7 @@ func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
 	returnPath := safeReturnPath(r.FormValue("next"), fallbackReturn)
 	name := normalizeProcessName(r.FormValue("name"))
 	if name == "" {
-		redirectWithToastError(w, r, returnPath, errInstanceNameRequired)
+		redirectWithToastError(w, r, returnPath, toastInstanceNameRequiredCode)
 		return
 	}
 	if !streamIsStartable(user, cfg) {
