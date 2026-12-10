@@ -104,7 +104,7 @@ func TestPublicStreamBodyTemplateHidesOrganizationsWhenEmpty(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if strings.Contains(body, "public-stream-orgs") || strings.Contains(body, "Organizations") {
+	if strings.Contains(body, "public-stream-orgs") || strings.Contains(body, testPublicMarketingT(t, "public_marketing_orgs_heading")) {
 		t.Fatalf("orgs section must be hidden when empty, got: %s", body)
 	}
 }
@@ -234,15 +234,15 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 		`href="/?category=supply-chain&amp;subCategory=procurement"`,
 		"Pilot Workflow",
 		"Gallium batches",
-		"Recent completed runs",
-		"Workflow",
+		testPublicMarketingT(t, "public_marketing_recent_runs_heading"),
+		testPublicMarketingT(t, "public_marketing_workflow_heading"),
 		`class="public-stream-runs-list"`,
 		`href="/01/09506000134352/10/LOT-1/21/SER-1"`,
 		"1 Jul 2026 at 12:00 UTC",
 		`class="stream-timeline-list"`,
 		`class="public-stream-metrics"`,
-		"3 steps",
-		"5 roles",
+		testPublicMarketingT(t, "public_marketing_metric_steps_other", "count", 3),
+		testPublicMarketingT(t, "public_marketing_metric_roles_other", "count", 5),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in body, got: %s", want, body)
@@ -277,7 +277,7 @@ func TestPublicStreamBodyTemplateHidesRunsWithoutDPP(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if strings.Contains(body, "Recent completed runs") || strings.Contains(body, "public-stream-runs") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_recent_runs_heading")) || strings.Contains(body, "public-stream-runs") {
 		t.Fatalf("runs section must be hidden without DPP, got: %s", body)
 	}
 }
@@ -292,7 +292,7 @@ func TestPublicStreamBodyTemplateEmptyRuns(t *testing.T) {
 	if err := tmpl.ExecuteTemplate(&out, "public_stream_body", view); err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	if !strings.Contains(out.String(), "No completed runs yet") {
+	if !strings.Contains(out.String(), testPublicMarketingT(t, "public_marketing_empty_runs_title")) {
 		t.Fatalf("expected empty copy, got: %s", out.String())
 	}
 	if !strings.Contains(out.String(), `class="empty-state"`) {
@@ -342,9 +342,9 @@ func TestHandlePublicStreamOK(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		"Pilot Workflow",
-		"Recent completed runs",
+		testPublicMarketingT(t, "public_marketing_recent_runs_heading"),
 		`href="/01/09506000134352/10/LOT-1/21/SER-1"`,
-		"Workflow",
+		testPublicMarketingT(t, "public_marketing_workflow_heading"),
 		`href="/?category=supply-chain&amp;subCategory=procurement"`,
 	} {
 		if !strings.Contains(body, want) {

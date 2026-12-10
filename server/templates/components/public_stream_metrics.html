@@ -1,0 +1,88 @@
+{{/* Shared run/step/role metric chips for public stream card and page header. */}}
+{{ define "public_stream_metrics" }}
+  {{ $iconCtx := index . "iconCtx" }}
+  {{ $instanceCount := index . "instanceCount" }}
+  {{ $activeCount := index . "activeCount" }}
+  {{ $allCompleted := index . "allCompleted" }}
+  {{ $stepCount := index . "stepCount" }}
+  {{ $roleCount := index . "roleCount" }}
+  {{ $organizationCount := index . "organizationCount" }}
+  {{ $layout := index . "layout" }}
+  {{ if eq $layout "card-row" }}
+    <div class="public-stream-card-metrics-row">
+      {{ if eq $instanceCount 0 }}
+        <span class="stream-metric">
+          {{ template "icon-layers-2" $iconCtx }}
+          {{ t "public_marketing_metric_no_runs_yet" }}
+        </span>
+      {{ else if $allCompleted }}
+        <span class="stream-metric">
+          {{ template "icon-layers-2" $iconCtx }}
+          {{ if eq $instanceCount 1 }}{{ t "public_marketing_metric_run_one" }}{{ else }}{{ t "public_marketing_metric_runs_other" "count" $instanceCount }}{{ end }}
+        </span>
+        <span class="stream-metric">
+          {{ template "icon-check-circle" $iconCtx }}
+          {{ t "public_marketing_metric_all_completed" }}
+        </span>
+      {{ else }}
+        <span class="stream-metric">
+          {{ template "icon-layers-2" $iconCtx }}
+          {{ if eq $instanceCount 1 }}{{ t "public_marketing_metric_run_one" }}{{ else }}{{ t "public_marketing_metric_runs_other" "count" $instanceCount }}{{ end }}
+        </span>
+        <span class="stream-metric stream-metric-active">
+          {{ template "icon-activity" $iconCtx }}
+          {{ if eq $activeCount 1 }}{{ t "public_marketing_metric_active_one" }}{{ else }}{{ t "public_marketing_metric_active_other" "count" $activeCount }}{{ end }}
+        </span>
+      {{ end }}
+    </div>
+    <div class="public-stream-card-metrics-row">
+      <span class="stream-metric">
+        {{ template "icon-list" $iconCtx }}
+        {{ if eq $stepCount 1 }}{{ t "public_marketing_metric_step_one" }}{{ else }}{{ t "public_marketing_metric_steps_other" "count" $stepCount }}{{ end }}
+      </span>
+      <span class="stream-metric">
+        {{ template "icon-users-group" $iconCtx }}
+        {{ if eq $roleCount 1 }}{{ t "public_marketing_metric_role_one" }}{{ else }}{{ t "public_marketing_metric_roles_other" "count" $roleCount }}{{ end }}
+      </span>
+    </div>
+  {{ else }}
+    {{ if eq $instanceCount 0 }}
+      <span class="stream-metric">
+        {{ template "icon-layers-2" $iconCtx }}
+        {{ t "public_marketing_metric_no_runs_yet" }}
+      </span>
+    {{ else if $allCompleted }}
+      <span class="stream-metric">
+        {{ template "icon-layers-2" $iconCtx }}
+        {{ if eq $instanceCount 1 }}{{ t "public_marketing_metric_run_one" }}{{ else }}{{ t "public_marketing_metric_runs_other" "count" $instanceCount }}{{ end }}
+      </span>
+      <span class="stream-metric">
+        {{ template "icon-check-circle" $iconCtx }}
+        {{ t "public_marketing_metric_all_completed" }}
+      </span>
+    {{ else }}
+      <span class="stream-metric">
+        {{ template "icon-layers-2" $iconCtx }}
+        {{ if eq $instanceCount 1 }}{{ t "public_marketing_metric_run_one" }}{{ else }}{{ t "public_marketing_metric_runs_other" "count" $instanceCount }}{{ end }}
+      </span>
+      <span class="stream-metric">
+        {{ template "icon-activity" $iconCtx }}
+        {{ if eq $activeCount 1 }}{{ t "public_marketing_metric_active_one" }}{{ else }}{{ t "public_marketing_metric_active_other" "count" $activeCount }}{{ end }}
+      </span>
+    {{ end }}
+    <span class="stream-metric">
+      {{ template "icon-list" $iconCtx }}
+      {{ if eq $stepCount 1 }}{{ t "public_marketing_metric_step_one" }}{{ else }}{{ t "public_marketing_metric_steps_other" "count" $stepCount }}{{ end }}
+    </span>
+    <span class="stream-metric">
+      {{ template "icon-users-group" $iconCtx }}
+      {{ if eq $roleCount 1 }}{{ t "public_marketing_metric_role_one" }}{{ else }}{{ t "public_marketing_metric_roles_other" "count" $roleCount }}{{ end }}
+    </span>
+    {{ if gt $organizationCount 0 }}
+      <span class="stream-metric">
+        {{ template "icon-building-grid" $iconCtx }}
+        {{ if eq $organizationCount 1 }}{{ t "public_marketing_metric_organization_one" }}{{ else }}{{ t "public_marketing_metric_organizations_other" "count" $organizationCount }}{{ end }}
+      </span>
+    {{ end }}
+  {{ end }}
+{{ end }}

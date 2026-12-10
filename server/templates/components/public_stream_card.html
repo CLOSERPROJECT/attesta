@@ -13,55 +13,29 @@
       {{ end }}
       {{ if .PassportEnabled }}
         <span class="stream-dpp-badge">
-          DPP
+          {{ t "public_marketing_dpp_badge" }}
           {{ template "icon-file-text" . }}
         </span>
       {{ end }}
     </div>
     <div class="public-stream-card-foot">
       <div class="public-stream-card-metrics">
-        <div class="public-stream-card-metrics-row">
-          {{ if eq .InstanceCount 0 }}
-            <span class="stream-metric">
-              {{ template "icon-layers-2" . }}
-              no runs yet
-            </span>
-          {{ else if .AllCompleted }}
-            <span class="stream-metric">
-              {{ template "icon-layers-2" . }}
-              {{ if eq .InstanceCount 1 }}1 run{{ else }}{{ .InstanceCount }} runs{{ end }}
-            </span>
-            <span class="stream-metric">
-              {{ template "icon-check-circle" . }}
-              all completed
-            </span>
-          {{ else }}
-            <span class="stream-metric">
-              {{ template "icon-layers-2" . }}
-              {{ if eq .InstanceCount 1 }}1 run{{ else }}{{ .InstanceCount }} runs{{ end }}
-            </span>
-            <span class="stream-metric stream-metric-active">
-              {{ template "icon-activity" . }}
-              {{ if eq .ActiveCount 1 }}1 active now{{ else }}{{ .ActiveCount }} active now{{ end }}
-            </span>
-          {{ end }}
-        </div>
-        <div class="public-stream-card-metrics-row">
-          <span class="stream-metric">
-            {{ template "icon-list" . }}
-            {{ if eq .StepCount 1 }}1 step{{ else }}{{ .StepCount }} steps{{ end }}
-          </span>
-          <span class="stream-metric">
-            {{ template "icon-users-group" . }}
-            {{ if eq .RoleCount 1 }}1 role{{ else }}{{ .RoleCount }} roles{{ end }}
-          </span>
-        </div>
+        {{ template "public_stream_metrics" (dict
+          "layout" "card-row"
+          "iconCtx" .
+          "instanceCount" .InstanceCount
+          "activeCount" .ActiveCount
+          "allCompleted" .AllCompleted
+          "stepCount" .StepCount
+          "roleCount" .RoleCount
+          "organizationCount" 0
+        ) }}
       </div>
       {{ if .Organizations }}
         <hr class="public-stream-card-rule" />
         <div class="public-stream-card-orgs">
           <div class="public-stream-card-orgs-head">
-            <strong>Organizations</strong>
+            <strong>{{ t "public_marketing_orgs_heading" }}</strong>
             <span class="public-stream-card-orgs-count">{{ .OrganizationCount }}</span>
           </div>
           <div class="public-stream-card-avatars">
@@ -75,7 +49,7 @@
             {{ if .OrganizationsOverflow }}
               <span
                 class="public-stream-card-avatar-more"
-                aria-label="{{ .OrganizationsOverflow }} more organizations"
+                aria-label="{{ t "public_marketing_orgs_overflow_aria" "count" .OrganizationsOverflow }}"
               >+{{ .OrganizationsOverflow }}</span>
             {{ end }}
           </div>

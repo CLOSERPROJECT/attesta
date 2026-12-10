@@ -114,7 +114,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `class="public-home"`) {
 		t.Fatalf("expected public landing markup, got %q", body)
 	}
-	if !strings.Contains(body, "Verified traceability for supply chains") {
+	if !strings.Contains(body, testPublicMarketingT(t, "public_marketing_hero_title")) {
 		t.Fatalf("expected landing hero copy, got %q", body)
 	}
 	if strings.Contains(body, `account-trigger`) || strings.Contains(body, `Signed in as`) {
@@ -310,8 +310,8 @@ users:
 	for _, want := range []string{
 		"Catalog Trace Stream",
 		`class="public-stream-card-metrics-row"`,
-		"2 steps",
-		"1 role",
+		testPublicMarketingT(t, "public_marketing_metric_steps_other", "count", 2),
+		testPublicMarketingT(t, "public_marketing_metric_role_one"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in public home body, got %q", want, body)
@@ -445,10 +445,10 @@ users:
 		`alt="Acme Corp"`,
 		`aria-label="Beta Org"`,
 		">BE<",
-		`<strong>Organizations</strong>`,
+		"<strong>" + testPublicMarketingT(t, "public_marketing_orgs_heading") + "</strong>",
 		`class="public-stream-card-metrics"`,
 		`class="public-stream-card-orgs-count"`,
-		"no runs yet",
+		testPublicMarketingT(t, "public_marketing_metric_no_runs_yet"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in public home body, got %q", want, body)
@@ -460,7 +460,7 @@ users:
 	if strings.Contains(body, ">28<") {
 		t.Fatalf("stub instance count must not appear, got %q", body)
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("empty catalog stream must not show all-completed chip, got %q", body)
 	}
 	if strings.Contains(body, `src="/organization/logo/beta"`) {
@@ -490,7 +490,7 @@ func TestHandlePublicHomeRendersNoInstancesYetWhenStreamHasNoProcesses(t *testin
 
 	for _, want := range []string{
 		"Empty Metrics Stream",
-		"no runs yet",
+		testPublicMarketingT(t, "public_marketing_metric_no_runs_yet"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 	} {
 		if !strings.Contains(body, want) {
@@ -500,7 +500,7 @@ func TestHandlePublicHomeRendersNoInstancesYetWhenStreamHasNoProcesses(t *testin
 	if strings.Contains(body, ">28<") {
 		t.Fatalf("stub instance count must not appear, got %q", body)
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("empty stream must not show all-completed chip, got %q", body)
 	}
 }
@@ -547,8 +547,8 @@ func TestHandlePublicHomeRendersAllCompletedMetricsFromSettledInstances(t *testi
 
 	for _, want := range []string{
 		"Settled Metrics Stream",
-		"2 runs",
-		"all completed",
+		testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 2),
+		testPublicMarketingT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -559,7 +559,7 @@ func TestHandlePublicHomeRendersAllCompletedMetricsFromSettledInstances(t *testi
 	if strings.Contains(body, ">28<") {
 		t.Fatalf("stub instance count must not appear, got %q", body)
 	}
-	if strings.Contains(body, "no runs yet") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_no_runs_yet")) {
 		t.Fatalf("settled stream must not show empty label, got %q", body)
 	}
 	if strings.Count(body, `class="public-stream-card-metrics-row"`) != 2 {
@@ -644,27 +644,28 @@ func TestHandlePublicHomeRendersActiveNowMetricsScopedPerStream(t *testing.T) {
 	settledCard := body[settledIdx:settledEnd]
 
 	for _, want := range []string{
-		"3 runs",
-		"2 active now",
+		testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 3),
+		testPublicMarketingT(t, "public_marketing_metric_active_other", "count", 2),
 		`M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36`,
 	} {
 		if !strings.Contains(liveCard, want) {
 			t.Fatalf("live stream card missing %q, got %q", want, liveCard)
 		}
 	}
-	if strings.Contains(liveCard, "all completed") {
+	if strings.Contains(liveCard, testPublicMarketingT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("live stream with active instances must not show all-completed, got %q", liveCard)
 	}
 
 	for _, want := range []string{
-		"2 runs",
-		"all completed",
+		testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 2),
+		testPublicMarketingT(t, "public_marketing_metric_all_completed"),
 	} {
 		if !strings.Contains(settledCard, want) {
 			t.Fatalf("settled stream card missing %q, got %q", want, settledCard)
 		}
 	}
-	if strings.Contains(settledCard, "active now") {
+	activeChip := testPublicMarketingT(t, "public_marketing_metric_active_other", "count", 2)
+	if strings.Contains(settledCard, activeChip) || strings.Contains(settledCard, testPublicMarketingT(t, "public_marketing_metric_active_one")) {
 		t.Fatalf("settled stream must not inherit live active-now metrics, got %q", settledCard)
 	}
 }
@@ -1547,7 +1548,8 @@ func TestHandleHomePickerRendersWorkflowCardsAndScopedLinks(t *testing.T) {
 	if !strings.Contains(body, "Main workflow description") {
 		t.Fatalf("expected description content in cards, got %q", body)
 	}
-	if !strings.Contains(body, "1 step") || !strings.Contains(body, "1 role") {
+	if !strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_step_one")) ||
+		!strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_role_one")) {
 		t.Fatalf("expected public card metrics in cards, got %q", body)
 	}
 }

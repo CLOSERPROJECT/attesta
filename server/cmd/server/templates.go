@@ -101,6 +101,11 @@ func testCatalogT(t testing.TB, key string, args ...any) string {
 	return loadTestCatalogs(t)[defaultLocale].T(key, args...)
 }
 
+func testPublicMarketingT(t testing.TB, key string, args ...any) string {
+	t.Helper()
+	return testCatalogT(t, key, args...)
+}
+
 func testTimelineStatusLabel(t testing.TB, status string) string {
 	t.Helper()
 	return loadTestCatalogs(t)[defaultLocale].StreamTimelineStatus(status)

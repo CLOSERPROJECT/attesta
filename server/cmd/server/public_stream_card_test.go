@@ -87,8 +87,8 @@ func TestPublicStreamCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="public-stream-card-metrics-row"`,
-		"3 steps",
-		"4 roles",
+		testPublicMarketingT(t, "public_marketing_metric_steps_other", "count", 3),
+		testPublicMarketingT(t, "public_marketing_metric_roles_other", "count", 4),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q, got: %s", want, body)
@@ -220,7 +220,7 @@ func TestPublicStreamCardTemplateRendersOrgOverflowCount(t *testing.T) {
 
 	for _, want := range []string{
 		`class="public-stream-card-avatar-more"`,
-		`aria-label="3 more organizations"`,
+		`aria-label="` + testPublicMarketingT(t, "public_marketing_orgs_overflow_aria", "count", 3) + `"`,
 		">+3<",
 		">ON<",
 		">FO<",
@@ -247,7 +247,7 @@ func TestPublicStreamCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testin
 	for _, want := range []string{
 		`class="public-stream-card-metrics"`,
 		`class="stream-metric"`,
-		"no runs yet",
+		testPublicMarketingT(t, "public_marketing_metric_no_runs_yet"),
 		// icon-layers-2 path
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 	} {
@@ -255,10 +255,12 @@ func TestPublicStreamCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testin
 			t.Fatalf("expected %q in empty metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("empty metrics must not show all-completed chip, got: %s", body)
 	}
-	if strings.Contains(body, "active now") {
+	activeOne := testPublicMarketingT(t, "public_marketing_metric_active_one")
+	activeOther := testPublicMarketingT(t, "public_marketing_metric_active_other", "count", 2)
+	if strings.Contains(body, activeOne) || strings.Contains(body, activeOther) {
 		t.Fatalf("empty metrics must not show active chip, got: %s", body)
 	}
 	if strings.Contains(body, `d="m9 12 2 2 4-4"`) {
@@ -280,10 +282,11 @@ func TestPublicStreamCardTemplateRendersOneInstanceAllCompletedMetrics(t *testin
 	}
 	body := out.String()
 
+	runPlural := testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 1)
 	for _, want := range []string{
 		`class="stream-metric"`,
-		"1 run",
-		"all completed",
+		testPublicMarketingT(t, "public_marketing_metric_run_one"),
+		testPublicMarketingT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -291,13 +294,15 @@ func TestPublicStreamCardTemplateRendersOneInstanceAllCompletedMetrics(t *testin
 			t.Fatalf("expected %q in all-completed metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "1 runs") {
+	if strings.Contains(body, runPlural) {
 		t.Fatalf("singular count must not use plural label, got: %s", body)
 	}
-	if strings.Contains(body, "no runs yet") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_no_runs_yet")) {
 		t.Fatalf("settled metrics must not show empty label, got: %s", body)
 	}
-	if strings.Contains(body, "active now") {
+	activeOne := testPublicMarketingT(t, "public_marketing_metric_active_one")
+	activeOther := testPublicMarketingT(t, "public_marketing_metric_active_other", "count", 2)
+	if strings.Contains(body, activeOne) || strings.Contains(body, activeOther) {
 		t.Fatalf("all-completed metrics must not show active chip, got: %s", body)
 	}
 }
@@ -317,8 +322,8 @@ func TestPublicStreamCardTemplateRendersPluralInstancesAllCompletedMetrics(t *te
 	body := out.String()
 
 	for _, want := range []string{
-		"2 runs",
-		"all completed",
+		testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 2),
+		testPublicMarketingT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -326,8 +331,8 @@ func TestPublicStreamCardTemplateRendersPluralInstancesAllCompletedMetrics(t *te
 			t.Fatalf("expected %q in plural all-completed metrics, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "2 run<") || strings.Contains(body, "2 run\n") || strings.Contains(body, ">2 run<") {
-		t.Fatalf("plural count must use runs label, got: %s", body)
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_run_one")) {
+		t.Fatalf("plural count must use plural label, got: %s", body)
 	}
 }
 
@@ -348,8 +353,8 @@ func TestPublicStreamCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 	for _, want := range []string{
 		`class="stream-metric"`,
 		`class="stream-metric stream-metric-active"`,
-		"1 run",
-		"1 active now",
+		testPublicMarketingT(t, "public_marketing_metric_run_one"),
+		testPublicMarketingT(t, "public_marketing_metric_active_one"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36`,
 	} {
@@ -357,14 +362,14 @@ func TestPublicStreamCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in active-now metrics layout, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
-	if strings.Contains(body, "1 runs") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 1)) {
 		t.Fatalf("singular run count must not use plural label, got: %s", body)
 	}
-	if strings.Contains(body, "1 actives now") || strings.Contains(body, "1 active nows") {
-		t.Fatalf("singular active count must use '1 active now', got: %s", body)
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_active_other", "count", 1)) {
+		t.Fatalf("singular active count must not use plural label, got: %s", body)
 	}
 }
 
@@ -383,8 +388,8 @@ func TestPublicStreamCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 	body := out.String()
 
 	for _, want := range []string{
-		"3 runs",
-		"2 active now",
+		testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 3),
+		testPublicMarketingT(t, "public_marketing_metric_active_other", "count", 2),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36`,
 	} {
@@ -392,10 +397,10 @@ func TestPublicStreamCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 			t.Fatalf("expected %q in plural active-now metrics, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("active-now metrics must not show all-completed chip, got: %s", body)
 	}
-	if strings.Contains(body, "1 active now") {
+	if strings.Contains(body, testPublicMarketingT(t, "public_marketing_metric_active_one")) {
 		t.Fatalf("plural active count must not use singular label, got: %s", body)
 	}
 	if !strings.Contains(body, `class="stream-metric stream-metric-active"`) {
@@ -423,11 +428,11 @@ func TestPublicStreamCardTemplateRendersOrganizationsFooterAndMetrics(t *testing
 
 	for _, want := range []string{
 		`class="public-stream-card-metrics"`,
-		"28 runs",
-		"all completed",
+		testPublicMarketingT(t, "public_marketing_metric_runs_other", "count", 28),
+		testPublicMarketingT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
-		`<strong>Organizations</strong>`,
+		"<strong>" + testPublicMarketingT(t, "public_marketing_orgs_heading") + "</strong>",
 		`class="public-stream-card-orgs-count"`,
 		">5<",
 	} {
