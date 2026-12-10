@@ -278,7 +278,7 @@ func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
 	}
 }
 
-func TestStreamFilterStatusCatalogKeyAndFlashArgs(t *testing.T) {
+func TestStreamFilterStatusCatalogKey(t *testing.T) {
 	if got := streamFilterStatusCatalogKey("pending"); got != "stream_status_pending" {
 		t.Fatalf("filter fallback key = %q", got)
 	}
@@ -287,21 +287,6 @@ func TestStreamFilterStatusCatalogKeyAndFlashArgs(t *testing.T) {
 	}
 	if got := testFilterStatusLabel(t, "active"); got == "" || got == "active" {
 		t.Fatalf("testFilterStatusLabel(active) = %q, want catalog label", got)
-	}
-	if flashPlaceholderArgs(nil) != nil {
-		t.Fatal("expected nil args for nil request")
-	}
-	req := httptest.NewRequest(http.MethodGet, "/?flash_detail=Acme", nil)
-	args := flashPlaceholderArgs(req)
-	if len(args) != 2 || args[0] != "detail" || args[1] != "Acme" {
-		t.Fatalf("flashPlaceholderArgs = %#v", args)
-	}
-	server := &Server{catalogs: loadTestCatalogs(t)}
-	confirmReq := httptest.NewRequest(http.MethodGet, "/?"+homeConfirmationQueryKey+"="+paConfirmationOrganizationCreatedNamed+"&flash_detail=Acme", nil)
-	got := adminLocalizedConfirmation(server, confirmReq, paConfirmationOrganizationCreatedNamed)
-	want := server.msg(confirmReq, paConfirmationOrganizationCreatedNamed, "detail", "Acme")
-	if got != want {
-		t.Fatalf("adminLocalizedConfirmation = %q, want %q", got, want)
 	}
 }
 
@@ -317,6 +302,33 @@ func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `next=%2Faccount`) {
 		t.Fatalf("expected locale next /account in body, got:\n%s", rec.Body.String())
+	}
+}
+
+func TestFlashMessageResolvesOnlyCatalogKeys(t *testing.T) {
+	cats := loadTestCatalogs(t)
+	server := &Server{catalogs: cats}
+	it := cats[defaultLocale]
+	for _, tc := range []struct {
+		name, query, want string
+	}{
+		{"known code", homeConfirmationQueryKey + "=" + paConfirmationOrganizationCreated, it.T(paConfirmationOrganizationCreated)},
+		{"known code with known detail", homeConfirmationQueryKey + "=" + paConfirmationOrganizationCreatedNamed + "&" + flashDetailQueryKey + "=" + paConfirmationInviteSent,
+			it.T(paConfirmationOrganizationCreatedNamed, "detail", it.T(paConfirmationInviteSent))},
+		{"free text code", homeConfirmationQueryKey + "=Your+account+is+suspended", ""},
+		{"free text detail is dropped", homeConfirmationQueryKey + "=" + paConfirmationOrganizationCreatedNamed + "&" + flashDetailQueryKey + "=call+555",
+			it.T(paConfirmationOrganizationCreatedNamed)},
+		{"missing", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/?"+tc.query, nil)
+			if got := server.flashCodeMessage(req, homeConfirmationQueryKey); got != tc.want {
+				t.Fatalf("flashCodeMessage() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+	if got := (&Server{}).flashCodeMessage(httptest.NewRequest(http.MethodGet, "/?"+homeConfirmationQueryKey+"=anything", nil), homeConfirmationQueryKey); got != "" {
+		t.Fatalf("flashCodeMessage without catalogs = %q, want empty", got)
 	}
 }
 

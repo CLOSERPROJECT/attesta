@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"net/http"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/mongo"
@@ -195,15 +194,4 @@ func taxonomyLeafMutationErrorKey(err error) string {
 	default:
 		return err.Error()
 	}
-}
-
-func adminLocalizedConfirmation(s *Server, r *http.Request, catalogKey string) string {
-	key := strings.TrimSpace(catalogKey)
-	if key == "" {
-		return ""
-	}
-	if args := flashPlaceholderArgs(r); len(args) > 0 {
-		return s.msg(r, key, args...)
-	}
-	return s.msg(r, key)
 }

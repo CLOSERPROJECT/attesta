@@ -67,6 +67,11 @@ func (c Catalog) T(key string, args ...any) string {
 	return msg
 }
 
+func (c Catalog) Has(key string) bool {
+	_, ok := c[key]
+	return ok
+}
+
 func streamTimelineStatusCatalogKey(status string) string {
 	switch strings.TrimSpace(status) {
 	case "available", "pending", "locked", "idle", "done", "terminated":
@@ -194,30 +199,41 @@ func (s *Server) msg(r *http.Request, key string, args ...any) string {
 const (
 	homeErrorQueryKey        = "home_error"
 	homeConfirmationQueryKey = "home_confirmation"
+	flashDetailQueryKey      = "flash_detail"
 )
 
-func (s *Server) flashCodeMessage(r *http.Request, param string) string {
-	if s == nil || r == nil || r.URL == nil {
+func (s *Server) knownMessage(r *http.Request, key string) bool {
+	if s == nil || key == "" {
+		return false
+	}
+	cat, ok := s.catalogs[localeFromRequest(r)]
+	return ok && cat.Has(key)
+}
+
+// Flash codes arrive in the URL, so only catalog keys count: anything else
+// would let a crafted link put its own text in a toast.
+func (s *Server) flashCodeFromURL(r *http.Request, param string) string {
+	if r == nil || r.URL == nil {
 		return ""
 	}
 	code := strings.TrimSpace(r.URL.Query().Get(param))
+	if !s.knownMessage(r, code) {
+		return ""
+	}
+	return code
+}
+
+func (s *Server) flashMessage(r *http.Request, code string) string {
+	code = strings.TrimSpace(code)
 	if code == "" {
 		return ""
 	}
-	args := flashPlaceholderArgs(r)
-	if len(args) == 0 {
-		return s.msg(r, code)
+	if detail := s.flashCodeFromURL(r, flashDetailQueryKey); detail != "" {
+		return s.msg(r, code, "detail", s.msg(r, detail))
 	}
-	return s.msg(r, code, args...)
+	return s.msg(r, code)
 }
 
-func flashPlaceholderArgs(r *http.Request) []any {
-	if r == nil || r.URL == nil {
-		return nil
-	}
-	detail := strings.TrimSpace(r.URL.Query().Get("flash_detail"))
-	if detail == "" {
-		return nil
-	}
-	return []any{"detail", detail}
+func (s *Server) flashCodeMessage(r *http.Request, param string) string {
+	return s.flashMessage(r, s.flashCodeFromURL(r, param))
 }

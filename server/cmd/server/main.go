@@ -3914,7 +3914,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 		MatchedOrganizations:       orgPage.Total,
 		Organizations:              rows,
 		PendingOrgCreationRequests: pendingRows,
-		Confirmation:               adminLocalizedConfirmation(s, r, confirmation),
+		Confirmation:               s.flashMessage(r, confirmation),
 		OrganizationError:          errs.Organization,
 		OrganizationDialogAction:   errs.DialogAction,
 		OrganizationDialogSlug:     errs.OrgSlug,
@@ -3991,7 +3991,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		searchQuery, page := platformAdminListStateFromRequest(r)
-		confirmation := strings.TrimSpace(r.URL.Query().Get("confirmation"))
+		confirmation := s.flashCodeFromURL(r, "confirmation")
 		if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
 			s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 			return
@@ -4159,7 +4159,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 					s.logAndRenderPlatformAdminError(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
 					return
 				}
-				redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreatedNamed, "detail", s.msg(r, message))
+				redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreatedNamed, "detail", message)
 				return
 			}
 			redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreated)
