@@ -226,19 +226,11 @@
   letter-spacing: 0.06em;
 }
 
-.nav .icon-flag {
+.nav .locale-menu .icon-flag {
   flex: 0 0 auto;
-  border-radius: 2px;
-}
-
-.nav .nav-action .icon-flag {
-  width: 20px;
-  height: 15px;
-}
-
-.nav .account-menu-item .icon-flag {
   width: 16px;
   height: 12px;
+  border-radius: 2px;
 }
 
 .nav .locale-menu .account-menu-item:disabled {
