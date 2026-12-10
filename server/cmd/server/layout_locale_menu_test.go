@@ -42,6 +42,8 @@ func TestLayoutShowsLocaleMenuBeforeThemeToggle(t *testing.T) {
 				t.Fatalf("expected trigger label %q in locale menu, got:\n%s", tc.triggerLabel, localeBlock)
 			}
 			for _, want := range []string{
+				`icon-flag-it`,
+				`icon-flag-en`,
 				`data-locale="it"`,
 				`data-locale="en"`,
 			} {

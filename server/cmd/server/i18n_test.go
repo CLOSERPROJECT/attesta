@@ -163,11 +163,16 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 			} else if !strings.Contains(body[localeIdx:themeIdx], trigger) {
 				t.Errorf("expected locale menu trigger %q in body:\n%s", trigger, body[localeIdx:themeIdx])
 			}
+			flagIcon := `icon-flag-it`
+			if tc.lang == "en" {
+				flagIcon = `icon-flag-en`
+			}
 			for _, want := range []string{
 				`<html lang="` + tc.lang + `">`,
 				tc.heading,
 				tc.forgot,
 				`id="locale-menu"`,
+				flagIcon,
 				`data-locale="en"`,
 				`data-locale="it"`,
 			} {

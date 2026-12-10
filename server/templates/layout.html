@@ -140,6 +140,7 @@
                   class="btn btn-outline btn-lg nav-action locale-trigger"
                   aria-label="{{ t "chrome_locale_menu_aria" }}"
                 >
+                  {{ render (localeIcon) nil }}
                   {{ upper (lang) }}
                 </summary>
                 <div class="account-dropdown">
@@ -151,6 +152,7 @@
                         data-locale="{{ .Code }}"
                         {{ if .Current }}disabled aria-current="true"{{ end }}
                       >
+                        {{ render .Icon . }}
                         {{ t .LabelKey }}
                       </button>
                     {{ end }}

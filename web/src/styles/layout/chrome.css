@@ -212,11 +212,33 @@
   background: color-mix(in srgb, var(--destructive) 10%, var(--card));
 }
 
+.nav .locale-menu .account-menu-section {
+  padding: var(--space-2);
+}
+
 .nav .locale-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   min-width: var(--btn-lg-height, 2.75rem);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
+}
+
+.nav .icon-flag {
+  flex: 0 0 auto;
+  border-radius: 2px;
+}
+
+.nav .nav-action .icon-flag {
+  width: 20px;
+  height: 15px;
+}
+
+.nav .account-menu-item .icon-flag {
+  width: 16px;
+  height: 12px;
 }
 
 .nav .locale-menu .account-menu-item:disabled {
