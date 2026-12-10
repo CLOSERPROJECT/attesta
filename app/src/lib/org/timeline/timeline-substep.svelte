@@ -179,7 +179,7 @@
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} />
 				{/if}
 			</Collapsible.Trigger>
-			<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
+			<Collapsible.Content class="min-w-0">
 				{#if showTaskPanel}
 					{#if previewLocked && substep.blockedReason}
 						<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
@@ -244,7 +244,7 @@
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} />
 				{/if}
 			</Collapsible.Trigger>
-			<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
+			<Collapsible.Content class="min-w-0">
 				<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 					{#if substep.blockedReason}
 						<p

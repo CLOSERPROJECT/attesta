@@ -103,8 +103,6 @@
 	--many-recap-wash-ms: 700ms;
 	--many-recap-bar-width: 3px;
 	--many-recap-bar-gap: 10px;
-	--many-recap-form-open-opacity: 0.4;
-	--many-recap-form-open-opacity-ms: 180ms;
 }
 
 @media (width < 640px) {
@@ -198,6 +196,203 @@
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary {
 	background: var(--org-leaf-elev);
+}
+
+/* Act-now open leaf: solid primary header (matches nest-border open set). */
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.substep-embed-host[data-state='open']
+	> .substep-accordion-summary {
+	background: var(--primary);
+	color: var(--primary-foreground);
+	border-bottom-color: var(--primary);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.substep-accordion[data-state='open']
+	> .substep-accordion-summary:hover,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	.substep-embed-host[data-state='open']
+	> .substep-accordion-summary:hover {
+	background: color-mix(
+		in srgb,
+		var(--primary-foreground) var(--org-header-hover-mix),
+		var(--primary)
+	);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-index {
+	color: color-mix(in srgb, var(--primary-foreground) 72%, transparent);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-title {
+	color: var(--primary-foreground);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	[data-slot='accordion-trigger-icon'] {
+	color: #fff;
+	opacity: 1;
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status:not([data-status='terminated']) {
+	color: var(--primary-foreground);
+	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
+	box-shadow: none;
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status[data-status='available']::before {
+	background-color: var(--stream-available);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status[data-status='active']::before {
+	background-color: var(--stream-active);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status[data-status='pending']::before,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status[data-status='done']::before,
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status[data-status='locked']::before {
+	background-color: color-mix(in srgb, var(--primary-foreground) 65%, transparent);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-header-trail
+	.status
+	.status-done-by-me-icon {
+	color: var(--primary-foreground);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.draft-bozza-mark {
+	color: var(--primary-foreground);
+	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)
+	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
+	> .substep-accordion-summary
+	.timeline-role-pill {
+	color: var(--primary-foreground);
+	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-foreground) 32%, transparent);
 }
 
 .org-timeline-page .stream-timeline-row-accordion {
@@ -332,6 +527,16 @@
 		[data-status='pending']
 	)[data-state='open'] {
 	border-color: var(--org-nest-border);
+}
+
+.org-timeline-page
+	[data-nest='substep']:is(
+		[data-status='available'],
+		[data-status='active'],
+		[data-status='pending']
+	)[data-state='open'] {
+	border-width: 0 var(--org-nest-lead-width) var(--org-nest-lead-width)
+		var(--org-nest-lead-width);
 }
 
 .org-timeline-page .org-timeline-header .status[data-status='completed'] {
@@ -496,18 +701,9 @@
 	);
 }
 
-/* Embed body owns inset (no top pad — summary hairline separates). */
+/* Embed body owns uniform inset (block matches inline gutter). */
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	padding: 0 calc(var(--org-embed-pad-x) * 2) calc(var(--spacing) * 3);
-}
-
-.org-timeline-page .embed-many-recap-band {
-	opacity: 1;
-	transition: opacity var(--many-recap-form-open-opacity-ms) ease;
-}
-
-.org-timeline-page .substep-embed[data-composer='open'] .embed-many-recap-band {
-	opacity: var(--many-recap-form-open-opacity);
+	padding: calc(var(--org-embed-pad-x) * 2);
 }
 
 /*
@@ -575,10 +771,73 @@
 	--border: color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
 }
 
-.org-timeline-page .embed-many-recap-band,
-.org-timeline-page .embed-many-recap-band th,
-.org-timeline-page .embed-many-recap-band td {
-	color: var(--foreground);
+/* Same horizontal gutter as embed-panel-body; table text sits inside muted bg. */
+.org-timeline-page .embed-many-recap-band .many-recap-muted-shell {
+	padding-inline: calc(var(--org-embed-pad-x) * 2);
+	padding-block: calc(var(--spacing) * 3);
+}
+
+/* Done(N) frame: muted bg + outer border; pad lives on trigger/content so
+   trigger border-b is edge-to-edge of the frame. */
+.org-timeline-page .embed-many-recap-band .many-recap-done-collapse {
+	border-color: var(--border);
+	padding: 0;
+	transition: border-color 180ms ease;
+}
+
+.org-timeline-page .embed-many-recap-band .many-recap-done-collapse:hover {
+	/* Darker than band `--border` (92% elev): stronger foreground mix. */
+	border-color: color-mix(in srgb, var(--org-leaf-elev) 78%, var(--foreground));
+}
+
+.org-timeline-page .embed-many-recap-band .many-recap-done-collapse-trigger {
+	/* −⅓ vs muted-shell `* 2` → `* 4/3`. Vertical: match nest summary (py-2 + min-h-11). */
+	padding-inline: calc(var(--org-embed-pad-x) * 4 / 3);
+	padding-block: calc(var(--spacing) * 2);
+	/* Always 1px bottom — transparent when closed so open/close doesn't shift. */
+	border-width: 0 0 1px;
+	border-style: solid;
+	border-bottom-color: var(--border);
+	transition: border-bottom-color 180ms ease;
+}
+
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-done-collapse[data-state='closed']
+	.many-recap-done-collapse-trigger {
+	border-bottom-color: transparent;
+}
+
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-done-collapse[data-state='open']
+	.many-recap-done-collapse-trigger {
+	border-bottom-color: var(--border);
+}
+
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-done-collapse:hover[data-state='open']
+	.many-recap-done-collapse-trigger {
+	border-bottom-color: color-mix(in srgb, var(--org-leaf-elev) 78%, var(--foreground));
+}
+
+.org-timeline-page
+	.embed-many-recap-band
+	.many-recap-done-collapse-trigger
+	[data-slot='accordion-trigger-icon'] {
+	stroke-width: 2.5;
+}
+
+.org-timeline-page .embed-many-recap-band .many-recap-done-collapse-content {
+	padding-inline: calc(var(--org-embed-pad-x) * 4 / 3);
+	padding-block: calc(var(--spacing) * 3);
+}
+
+/* Muted cell color only while form-active shell is present. */
+.org-timeline-page .embed-many-recap-band .many-recap-muted-shell th,
+.org-timeline-page .embed-many-recap-band .many-recap-muted-shell td {
+	color: var(--muted-foreground);
 }
 
 .org-timeline-page .embed-many-recap-band th {
@@ -609,16 +868,12 @@
 	opacity: 0;
 }
 
-.org-timeline-page .embed-many-recap-band .many-recap-cell {
-	color: var(--foreground);
+.org-timeline-page .embed-many-recap-band .many-recap-muted-shell .many-recap-cell {
+	color: var(--muted-foreground);
 	transition: color var(--many-recap-wash-ms) ease;
 }
 
-.org-timeline-page .embed-many-recap-band tr[data-just-completed] > .many-recap-cell {
-	color: var(--foreground);
-}
-
-.org-timeline-page .embed-many-recap-band tr[data-just-completed-fade] > .many-recap-cell {
+.org-timeline-page .embed-many-recap-band .many-recap-muted-shell tr[data-just-completed] > .many-recap-cell {
 	color: var(--foreground);
 }
 
@@ -645,6 +900,25 @@
 		top: 0;
 		background: var(--org-leaf-elev);
 		z-index: 10;
+	}
+
+	.org-timeline-page
+		[data-nest='substep']:is(
+			[data-status='available'],
+			[data-status='active'],
+			[data-status='pending']
+		)
+		.substep-accordion[data-state='open']
+		> .substep-accordion-summary,
+	.org-timeline-page
+		[data-nest='substep']:is(
+			[data-status='available'],
+			[data-status='active'],
+			[data-status='pending']
+		)
+		.substep-embed-host[data-state='open']
+		> .substep-accordion-summary {
+		background: var(--primary);
 	}
 }
 

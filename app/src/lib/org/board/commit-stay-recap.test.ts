@@ -132,9 +132,12 @@ describe('embedded-task-panel many land surface', () => {
 		expect(panel).toContain('showComposer');
 		expect(panel).toContain('showDoneBand');
 		expect(panel).toContain('ManyRecapDoneBand');
+		expect(panel).toContain('formActive={composerVisible}');
 		expect(panel).toContain('orgActionable');
 		expect(panel).not.toContain('holdComposerClosed');
 		expect(panel).not.toContain('composerOpen');
+		expect(panel).not.toContain('embed-many-new-entry-title');
+		expect(panel).not.toContain('embed_many_new_entry');
 		expect(panel).toMatch(
 			/function openComposer\(\)[\s\S]*reduceManyLand\(manySurface, \{ type: 'openComposer' \}\)/
 		);
@@ -146,5 +149,32 @@ describe('embedded-task-panel many land surface', () => {
 		);
 		// Locked stay land: Done-band only (no Add / composer region).
 		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
+	});
+});
+
+describe('many-recap done band form-active chrome', () => {
+	test('collapses Done(N) only while formActive with rows; muted follows formActive', () => {
+		const band = readFileSync(join(import.meta.dirname, 'many-recap-done-band.svelte'), 'utf8');
+		expect(band).toContain('formActive');
+		expect(band).toContain('collapseDone');
+		expect(band).toContain('embed_many_done_count');
+		expect(band).toContain('embed-many-done-count');
+		expect(band).toContain('Collapsible.Root');
+		expect(band).toContain('many-recap-done-collapse');
+		expect(band).toContain('many-recap-done-collapse-trigger');
+		expect(band).toContain('many-recap-muted-shell');
+		expect(band).toContain('border border-border');
+		expect(band).toContain("@lucide/svelte/icons/check");
+		expect(band).toContain('bg-muted/60');
+		expect(band).not.toContain('border-0 border-b');
+		expect(band).toContain('muted={true}');
+		expect(band).toContain('shell={false}');
+		expect(band).toContain('muted={formActive}');
+
+		const recap = readFileSync(join(import.meta.dirname, 'board-many-recap.svelte'), 'utf8');
+		expect(recap).toContain('muted');
+		expect(recap).toContain('shell');
+		expect(recap).toContain('many-recap-muted-shell');
+		expect(recap).toContain('{muted}');
 	});
 });

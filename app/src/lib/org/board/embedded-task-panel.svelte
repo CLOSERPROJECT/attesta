@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
@@ -245,7 +244,7 @@
 		<div
 			id={bodyId}
 			class={[
-				'substep-org-body grid w-full min-w-0 gap-(--org-gap-form)',
+				'substep-org-body grid w-full min-w-0 gap-11',
 				previewLocked && 'substep-form-preview'
 			]}
 			data-testid="embed-panel-body"
@@ -253,13 +252,10 @@
 		>
 			{#if submitMany}
 				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
-					<ManyRecapDoneBand {address} />
+					<ManyRecapDoneBand {address} formActive={composerVisible} />
 				{/if}
 				{#if orgActionable}
-					<div
-						class={doneBandVisible ? 'pt-5' : undefined}
-						data-testid="embed-composer-region"
-					>
+					<div data-testid="embed-composer-region">
 						{#if !composerVisible}
 							<div class="flex justify-center">
 								<Button
@@ -276,19 +272,10 @@
 							</div>
 						{:else}
 							<div
-								class="outline-none pt-2 pb-2"
+								class="outline-none"
 								data-testid="embed-form-pane"
 								bind:this={formPaneEl}
 							>
-								{#if manySurface === 'composing'}
-									<h3
-										class="m-0 mb-8 flex items-center gap-1.5 border-b border-border pb-2 text-sm font-bold text-foreground"
-										data-testid="embed-many-new-entry-title"
-									>
-										<PencilIcon class="size-3.5 shrink-0" aria-hidden="true" />
-										{m.embed_many_new_entry()}
-									</h3>
-								{/if}
 								{@render formPane()}
 							</div>
 						{/if}
