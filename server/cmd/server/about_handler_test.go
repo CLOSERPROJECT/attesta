@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,17 +19,17 @@ func TestLayoutRendersFooterContent(t *testing.T) {
 	}
 
 	body := rendered.String()
-	compactBody := strings.Join(strings.Fields(body), " ")
-	if !strings.Contains(body, "Forkbomb B.V.") {
+	footerChrome := loadTestCatalogs(t)[defaultLocale]
+	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
 		t.Fatalf("expected footer content, got %q", body)
 	}
-	if !strings.Contains(compactBody, "This repository/website is part of CLOSER and Even Closer projects") {
+	if !strings.Contains(body, html.EscapeString(footerChrome.T("site_footer_eu_disclaimer"))) {
 		t.Fatalf("expected footer legal text, got %q", body)
 	}
 	if !strings.Contains(body, "site-footer") {
 		t.Fatalf("expected footer markup in layout, got %q", body)
 	}
-	if !strings.Contains(body, "Version: 1.abc1234") {
+	if !strings.Contains(body, footerChrome.T("site_footer_version", "version", "1.abc1234")) {
 		t.Fatalf("expected build version in footer, got %q", body)
 	}
 	if strings.Contains(body, `href="/about"`) {

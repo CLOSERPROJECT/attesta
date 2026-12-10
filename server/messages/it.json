@@ -602,5 +602,16 @@
 	"public_marketing_footer_api_docs_link": "Documentazione API",
 	"public_marketing_footer_enterprise_heading": "Enterprise",
 	"public_marketing_footer_eic_link": "Bandi EIC",
-	"public_marketing_footer_contact_link": "Contatti"
+	"public_marketing_footer_contact_link": "Contatti",
+	"site_footer_logo_alt": "Attesta",
+	"site_footer_tagline": "Tracciabilità decentralizzata dei flussi per cicli di recupero di materie prime regolamentate e ad alto rischio.",
+	"site_footer_closer_funding": "CLOSER (Circular raw materiaLs for european Open Strategic autonomy on chips and microElectronics pRoduction, progetto n. 101161109) è finanziato dall'Unione europea nell'ambito dello strumento Interregional Innovation Investments (I3) del Fondo europeo di sviluppo regionale, gestito dall'Agenzia esecutiva del Consiglio europeo per l'innovazione e per le PMI (EISMEA).",
+	"site_footer_even_closer_funding": "Even Closer (progetto n. 101228240) è finanziato dall'Unione europea nell'ambito dello strumento Interregional Innovation Investments (I3) del Fondo europeo di sviluppo regionale, gestito dall'Agenzia esecutiva del Consiglio europeo per l'innovazione e per le PMI (EISMEA).",
+	"site_footer_eu_disclaimer": "Questo repository/sito web fa parte dei progetti CLOSER ed Even Closer e ha ricevuto finanziamenti dall'Unione europea. Le opinioni e i punti di vista espressi sono esclusivamente quelli degli autori e non riflettono necessariamente quelli dell'Unione europea o di EISMEA. Né l'Unione europea né l'autorità concedente possono essere ritenute responsabili.",
+	"site_footer_copyright": "© 2025-2026 Forkbomb B.V. — The Forkbomb Company. Licenza GNU AGPLv3.",
+	"site_footer_version": "Versione: {version}",
+	"site_footer_social_website_aria": "Sito web Forkbomb",
+	"site_footer_social_x_aria": "X (Twitter)",
+	"site_footer_social_linkedin_aria": "LinkedIn",
+	"site_footer_social_github_aria": "GitHub"
 }

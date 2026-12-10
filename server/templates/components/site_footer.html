@@ -6,41 +6,29 @@
           {{ if .ViteDevServer }}
             <img class="site-footer-logo"
                  src="{{ .ViteDevServer }}/brand/attesta-mark.svg"
-                 alt="Attesta"
+                 alt="{{ t "site_footer_logo_alt" }}"
                  width="44"
                  height="44" />
           {{ else }}
             <img class="site-footer-logo"
                  src="/static/brand/attesta-mark.svg"
-                 alt="Attesta"
+                 alt="{{ t "site_footer_logo_alt" }}"
                  width="44"
                  height="44" />
           {{ end }}
           <p>
-            Decentralized stream traceability for regulated and high-stakes raw
-            material recovery loops.
+            {{ t "site_footer_tagline" }}
           </p>
         </div>
         <div class="site-footer-legal">
           <p>
-            CLOSER (Circular raw materiaLs for european Open Strategic autonomy on
-            chips and microElectronics pRoduction, Project No. 101161109) is funded
-            by the European Union under the Interregional Innovation Investments
-            (I3) Instrument of the European Regional Development Fund, managed by
-            the European Innovation Council and SMEs Executive Agency (EISMEA).
+            {{ t "site_footer_closer_funding" }}
           </p>
           <p>
-            Even Closer (Project No. 101228240) is funded by the European Union
-            under the Interregional Innovation Investments (I3) Instrument of the
-            European Regional Development Fund, managed by the European Innovation
-            Council and SMEs Executive Agency (EISMEA).
+            {{ t "site_footer_even_closer_funding" }}
           </p>
           <p>
-            This repository/website is part of CLOSER and Even Closer projects and
-            has received funding from the European Union. Views and opinions
-            expressed are those of the author(s) only and do not necessarily reflect
-            those of the European Union or EISMEA. Neither the European Union nor
-            the granting authority can be held responsible for them.
+            {{ t "site_footer_eu_disclaimer" }}
           </p>
         </div>
       </div>
@@ -49,29 +37,28 @@
         <div class="site-footer-meta">
           <div class="site-footer-legal-meta">
             <p>
-              © 2025-2026 Forkbomb B.V. — The Forkbomb Company. Licensed under the
-              GNU AGPLv3.
+              {{ t "site_footer_copyright" }}
             </p>
             {{ if .BuildVersion }}
-              <p class="site-footer-version">Version: {{ .BuildVersion }}</p>
+              <p class="site-footer-version">{{ t "site_footer_version" "version" .BuildVersion }}</p>
             {{ end }}
           </div>
           <div class="site-footer-socials">
             <a class="btn btn-ghost btn-icon"
                href="https://forkbomb.solutions/"
-               aria-label="Forkbomb website"
+               aria-label="{{ t "site_footer_social_website_aria" }}"
                rel="noopener noreferrer">{{ template "icon-globe" . }}</a>
             <a class="btn btn-ghost btn-icon"
                href="https://twitter.com/ForkbombEu"
-               aria-label="X (Twitter)"
+               aria-label="{{ t "site_footer_social_x_aria" }}"
                rel="noopener noreferrer">{{ template "icon-twitter" . }}</a>
             <a class="btn btn-ghost btn-icon"
                href="https://www.linkedin.com/company/forkbomb/"
-               aria-label="LinkedIn"
+               aria-label="{{ t "site_footer_social_linkedin_aria" }}"
                rel="noopener noreferrer">{{ template "icon-linkedin" . }}</a>
             <a class="btn btn-ghost btn-icon"
                href="https://github.com/ForkbombEu/"
-               aria-label="GitHub"
+               aria-label="{{ t "site_footer_social_github_aria" }}"
                rel="noopener noreferrer">{{ template "icon-github" . }}</a>
           </div>
         </div>

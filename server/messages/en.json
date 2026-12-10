@@ -602,5 +602,16 @@
 	"public_marketing_footer_api_docs_link": "API Docs",
 	"public_marketing_footer_enterprise_heading": "Enterprise",
 	"public_marketing_footer_eic_link": "EIC Grants",
-	"public_marketing_footer_contact_link": "Contact"
+	"public_marketing_footer_contact_link": "Contact",
+	"site_footer_logo_alt": "Attesta",
+	"site_footer_tagline": "Decentralized stream traceability for regulated and high-stakes raw material recovery loops.",
+	"site_footer_closer_funding": "CLOSER (Circular raw materiaLs for european Open Strategic autonomy on chips and microElectronics pRoduction, Project No. 101161109) is funded by the European Union under the Interregional Innovation Investments (I3) Instrument of the European Regional Development Fund, managed by the European Innovation Council and SMEs Executive Agency (EISMEA).",
+	"site_footer_even_closer_funding": "Even Closer (Project No. 101228240) is funded by the European Union under the Interregional Innovation Investments (I3) Instrument of the European Regional Development Fund, managed by the European Innovation Council and SMEs Executive Agency (EISMEA).",
+	"site_footer_eu_disclaimer": "This repository/website is part of CLOSER and Even Closer projects and has received funding from the European Union. Views and opinions expressed are those of the author(s) only and do not necessarily reflect those of the European Union or EISMEA. Neither the European Union nor the granting authority can be held responsible for them.",
+	"site_footer_copyright": "© 2025-2026 Forkbomb B.V. — The Forkbomb Company. Licensed under the GNU AGPLv3.",
+	"site_footer_version": "Version: {version}",
+	"site_footer_social_website_aria": "Forkbomb website",
+	"site_footer_social_x_aria": "X (Twitter)",
+	"site_footer_social_linkedin_aria": "LinkedIn",
+	"site_footer_social_github_aria": "GitHub"
 }

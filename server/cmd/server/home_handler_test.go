@@ -126,13 +126,14 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `class="site-footer-legal"`) {
 		t.Fatalf("expected legal prose slot in site footer, got %q", body)
 	}
-	if !strings.Contains(body, "GNU AGPLv3") {
+	footerChrome := loadTestCatalogs(t)[defaultLocale]
+	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
 		t.Fatalf("expected AGPL legal copy in site footer, got %q", body)
 	}
-	if !strings.Contains(body, "Project No. 101161109") {
+	if !strings.Contains(body, "101161109") {
 		t.Fatalf("expected CLOSER funding copy in site footer, got %q", body)
 	}
-	if !strings.Contains(body, "Project No. 101228240") {
+	if !strings.Contains(body, "101228240") {
 		t.Fatalf("expected Even Closer funding copy in site footer, got %q", body)
 	}
 	if strings.Contains(body, `class="site-footer-heading"`) {
