@@ -713,7 +713,7 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren},
 		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
 		{mongo.ErrNoDocuments, adminTaxonomyErrorCategoryNotFound},
-		{errors.New("boom"), "boom"},
+		{errors.New("boom"), adminTaxonomyErrorSaveFailed},
 	}
 	for _, tc := range groupCases {
 		if got := taxonomyGroupMutationErrorKey(tc.err); got != tc.want {
@@ -730,7 +730,7 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{ErrSubCategoryReferencedByStream, adminTaxonomyErrorSubcategoryReferenced},
 		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
 		{mongo.ErrNoDocuments, adminTaxonomyErrorSubcategoryNotFound},
-		{errors.New("leaf boom"), "leaf boom"},
+		{errors.New("leaf boom"), adminTaxonomyErrorSaveFailed},
 	}
 	for _, tc := range leafCases {
 		if got := taxonomyLeafMutationErrorKey(tc.err); got != tc.want {

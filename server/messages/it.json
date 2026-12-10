@@ -535,6 +535,7 @@
 	"admin_taxonomy_error_category_not_found": "Categoria non trovata",
 	"admin_taxonomy_error_subcategory_referenced": "Sottocategoria referenziata da uno stream",
 	"admin_taxonomy_error_subcategory_not_found": "Sottocategoria non trovata",
+	"admin_taxonomy_error_save_failed": "Impossibile salvare la modifica. Riprova.",
 	"admin_taxonomy_reason_has_subcategories": "Ha sottocategorie",
 	"admin_taxonomy_reason_referenced_by_stream": "Referenziata da uno stream",
 	"org_admin_org_admin_capabilities_hint": "Può gestire profilo organizzazione, ruoli e membri.",

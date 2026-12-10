@@ -30,36 +30,17 @@ func TestAffiliationJoinDecideFormError(t *testing.T) {
 	}
 }
 
-func TestOrganizationLogoUploadErrorKey(t *testing.T) {
-	for _, tc := range []struct {
-		msg, want string
-	}{
-		{"upload a single logo file", adminErrorLogoUploadSingle},
-		{"logo file is empty", adminErrorLogoEmpty},
-		{"invalid logo upload", adminErrorLogoInvalid},
-		{"logo must be a PNG, JPG, WEBP, or SVG image", adminErrorLogoType},
-		{"logo file too large", paErrorLogoTooLarge},
-		{"failed to upload logo", adminErrorLogoUploadFailed},
-		{"  logo file is empty  ", adminErrorLogoEmpty},
-		{"unexpected raw message", "unexpected raw message"},
-	} {
-		if got := organizationLogoUploadErrorKey(tc.msg); got != tc.want {
-			t.Fatalf("organizationLogoUploadErrorKey(%q) = %q, want %q", tc.msg, got, tc.want)
-		}
-	}
-}
-
-func TestAffiliationPlatformOrganizationCreationErrorKey(t *testing.T) {
-	if got := affiliationPlatformOrganizationCreationErrorKey(nil); got != "" {
+func TestAffiliationOrganizationCreationErrorKey(t *testing.T) {
+	if got := affiliationOrganizationCreationErrorKey(nil); got != "" {
 		t.Fatalf("nil = %q, want empty", got)
 	}
-	if got := affiliationPlatformOrganizationCreationErrorKey(ErrAffiliationInvalidName); got != "onboarding_error_invalid_name" {
+	if got := affiliationOrganizationCreationErrorKey(ErrAffiliationInvalidName); got != "onboarding_error_invalid_name" {
 		t.Fatalf("invalid name = %q", got)
 	}
-	if got := affiliationPlatformOrganizationCreationErrorKey(ErrAffiliationOrganizationSlugExists); got != "onboarding_error_slug_exists" {
+	if got := affiliationOrganizationCreationErrorKey(ErrAffiliationOrganizationSlugExists); got != "onboarding_error_slug_exists" {
 		t.Fatalf("slug exists = %q", got)
 	}
-	if got := affiliationPlatformOrganizationCreationErrorKey(errors.New("x")); got != "onboarding_error_org_creation_default" {
+	if got := affiliationOrganizationCreationErrorKey(errors.New("x")); got != "onboarding_error_org_creation_default" {
 		t.Fatalf("default = %q", got)
 	}
 }

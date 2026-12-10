@@ -4072,7 +4072,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			}
 			_, _, err = s.affiliationService().ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationPlatformOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if next := orgAdminPostRedirect(r, ""); next != "" {
@@ -4091,7 +4091,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			reason := strings.TrimSpace(r.FormValue("reason"))
 			_, err = s.affiliationService().RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationPlatformOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if next := orgAdminPostRedirect(r, ""); next != "" {

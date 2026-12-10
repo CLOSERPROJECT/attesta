@@ -2,7 +2,7 @@ package main
 
 import (
 	"errors"
-	"strings"
+	"log"
 
 	"go.mongodb.org/mongo-driver/mongo"
 )
@@ -19,23 +19,23 @@ const (
 )
 
 const (
-	paErrorLogoTooLarge          = "pa_error_logo_too_large"
-	paErrorEmailRequired         = "pa_error_email_required"
-	paErrorOrganizationRequired  = "pa_error_organization_required"
-	paErrorOrganizationNotFound  = "pa_error_organization_not_found"
-	paErrorInviteFailed          = "pa_error_invite_failed"
-	paErrorEmailCrossOrg         = "pa_error_email_cross_org"
-	paErrorOrgCreationNotFound   = "pa_error_org_creation_not_found"
-	paErrorOrgNameRequired       = "pa_error_org_name_required"
-	paErrorOrgSlugExists         = "pa_error_org_slug_exists"
-	paErrorOrgCreateFailed       = "pa_error_org_create_failed"
-	paErrorLogoUploadFailed      = "pa_error_logo_upload_failed"
-	paErrorOrgUpdateFailed       = "pa_error_org_update_failed"
-	paErrorOrgDeleteFailed       = "pa_error_org_delete_failed"
-	paErrorUnsupportedAction     = "pa_error_unsupported_action"
-	paStatusOrgAdminAccepted     = "pa_status_org_admin_accepted"
-	paStatusOrgAdminPending      = "pa_status_org_admin_pending"
-	paStatusOrgAdminMissing      = "pa_status_org_admin_missing"
+	paErrorLogoTooLarge         = "pa_error_logo_too_large"
+	paErrorEmailRequired        = "pa_error_email_required"
+	paErrorOrganizationRequired = "pa_error_organization_required"
+	paErrorOrganizationNotFound = "pa_error_organization_not_found"
+	paErrorInviteFailed         = "pa_error_invite_failed"
+	paErrorEmailCrossOrg        = "pa_error_email_cross_org"
+	paErrorOrgCreationNotFound  = "pa_error_org_creation_not_found"
+	paErrorOrgNameRequired      = "pa_error_org_name_required"
+	paErrorOrgSlugExists        = "pa_error_org_slug_exists"
+	paErrorOrgCreateFailed      = "pa_error_org_create_failed"
+	paErrorLogoUploadFailed     = "pa_error_logo_upload_failed"
+	paErrorOrgUpdateFailed      = "pa_error_org_update_failed"
+	paErrorOrgDeleteFailed      = "pa_error_org_delete_failed"
+	paErrorUnsupportedAction    = "pa_error_unsupported_action"
+	paStatusOrgAdminAccepted    = "pa_status_org_admin_accepted"
+	paStatusOrgAdminPending     = "pa_status_org_admin_pending"
+	paStatusOrgAdminMissing     = "pa_status_org_admin_missing"
 )
 
 const (
@@ -77,39 +77,40 @@ const (
 )
 
 const (
-	adminErrorLogoUploadSingle  = "admin_error_logo_upload_single"
-	adminErrorLogoEmpty         = "admin_error_logo_empty"
-	adminErrorLogoInvalid       = "admin_error_logo_invalid"
-	adminErrorLogoType          = "admin_error_logo_type"
-	adminErrorLogoUploadFailed  = "admin_error_logo_upload_failed"
+	adminErrorLogoUploadSingle = "admin_error_logo_upload_single"
+	adminErrorLogoEmpty        = "admin_error_logo_empty"
+	adminErrorLogoInvalid      = "admin_error_logo_invalid"
+	adminErrorLogoType         = "admin_error_logo_type"
+	adminErrorLogoUploadFailed = "admin_error_logo_upload_failed"
 )
 
 const (
-	adminPolicySelfDelete           = "admin_policy_self_delete"
-	adminPolicySoleOrgAdminDemote   = "admin_policy_sole_org_admin_demote"
-	adminPolicySoleOrgAdminLeave    = "admin_policy_sole_org_admin_leave"
-	adminPolicyLastCatalogRole      = "admin_policy_last_catalog_role"
-	adminPolicyRoleInUse            = "admin_policy_role_in_use"
+	adminPolicySelfDelete         = "admin_policy_self_delete"
+	adminPolicySoleOrgAdminDemote = "admin_policy_sole_org_admin_demote"
+	adminPolicySoleOrgAdminLeave  = "admin_policy_sole_org_admin_leave"
+	adminPolicyLastCatalogRole    = "admin_policy_last_catalog_role"
+	adminPolicyRoleInUse          = "admin_policy_role_in_use"
 )
 
 const (
-	adminTaxonomyConfirmCategoryCreated     = "admin_taxonomy_confirm_category_created"
-	adminTaxonomyConfirmCategoryUpdated     = "admin_taxonomy_confirm_category_updated"
-	adminTaxonomyConfirmCategoryDeleted     = "admin_taxonomy_confirm_category_deleted"
-	adminTaxonomyConfirmCategoryReordered   = "admin_taxonomy_confirm_category_reordered"
-	adminTaxonomyConfirmSubcategoryCreated  = "admin_taxonomy_confirm_subcategory_created"
-	adminTaxonomyConfirmSubcategoryUpdated  = "admin_taxonomy_confirm_subcategory_updated"
-	adminTaxonomyConfirmSubcategoryDeleted  = "admin_taxonomy_confirm_subcategory_deleted"
+	adminTaxonomyConfirmCategoryCreated      = "admin_taxonomy_confirm_category_created"
+	adminTaxonomyConfirmCategoryUpdated      = "admin_taxonomy_confirm_category_updated"
+	adminTaxonomyConfirmCategoryDeleted      = "admin_taxonomy_confirm_category_deleted"
+	adminTaxonomyConfirmCategoryReordered    = "admin_taxonomy_confirm_category_reordered"
+	adminTaxonomyConfirmSubcategoryCreated   = "admin_taxonomy_confirm_subcategory_created"
+	adminTaxonomyConfirmSubcategoryUpdated   = "admin_taxonomy_confirm_subcategory_updated"
+	adminTaxonomyConfirmSubcategoryDeleted   = "admin_taxonomy_confirm_subcategory_deleted"
 	adminTaxonomyConfirmSubcategoryReordered = "admin_taxonomy_confirm_subcategory_reordered"
-	adminTaxonomyErrorSlugExists            = "admin_taxonomy_error_slug_exists"
-	adminTaxonomyErrorInvalidIcon           = "admin_taxonomy_error_invalid_icon"
-	adminTaxonomyErrorCategoryHasChildren   = "admin_taxonomy_error_category_has_children"
-	adminTaxonomyErrorReorderBoundary       = "admin_taxonomy_error_reorder_boundary"
-	adminTaxonomyErrorCategoryNotFound      = "admin_taxonomy_error_category_not_found"
-	adminTaxonomyErrorSubcategoryReferenced = "admin_taxonomy_error_subcategory_referenced"
-	adminTaxonomyErrorSubcategoryNotFound   = "admin_taxonomy_error_subcategory_not_found"
-	adminTaxonomyReasonHasSubcategories     = "admin_taxonomy_reason_has_subcategories"
-	adminTaxonomyReasonReferencedByStream   = "admin_taxonomy_reason_referenced_by_stream"
+	adminTaxonomyErrorSlugExists             = "admin_taxonomy_error_slug_exists"
+	adminTaxonomyErrorInvalidIcon            = "admin_taxonomy_error_invalid_icon"
+	adminTaxonomyErrorCategoryHasChildren    = "admin_taxonomy_error_category_has_children"
+	adminTaxonomyErrorReorderBoundary        = "admin_taxonomy_error_reorder_boundary"
+	adminTaxonomyErrorCategoryNotFound       = "admin_taxonomy_error_category_not_found"
+	adminTaxonomyErrorSubcategoryReferenced  = "admin_taxonomy_error_subcategory_referenced"
+	adminTaxonomyErrorSubcategoryNotFound    = "admin_taxonomy_error_subcategory_not_found"
+	adminTaxonomyErrorSaveFailed             = "admin_taxonomy_error_save_failed"
+	adminTaxonomyReasonHasSubcategories      = "admin_taxonomy_reason_has_subcategories"
+	adminTaxonomyReasonReferencedByStream    = "admin_taxonomy_reason_referenced_by_stream"
 )
 
 func platformOrgAdminStatusKey(accepted []string, pending []string) (string, string) {
@@ -123,29 +124,6 @@ func platformOrgAdminStatusKey(accepted []string, pending []string) (string, str
 	}
 }
 
-func organizationLogoUploadErrorKey(msg string) string {
-	switch strings.TrimSpace(msg) {
-	case "upload a single logo file":
-		return adminErrorLogoUploadSingle
-	case "logo file is empty":
-		return adminErrorLogoEmpty
-	case "invalid logo upload":
-		return adminErrorLogoInvalid
-	case "logo must be a PNG, JPG, WEBP, or SVG image":
-		return adminErrorLogoType
-	case "logo file too large":
-		return paErrorLogoTooLarge
-	case "failed to upload logo":
-		return adminErrorLogoUploadFailed
-	default:
-		return msg
-	}
-}
-
-func affiliationPlatformOrganizationCreationErrorKey(err error) string {
-	return affiliationOrganizationCreationErrorKey(err)
-}
-
 func affiliationJoinDecideErrorKey(err error) string {
 	return mapAffiliationFormErrorKey(err, affiliationFormErrorKeys{
 		AlreadyAffiliated: oaErrorJoinAlreadyAffiliated,
@@ -157,41 +135,31 @@ func affiliationJoinDecideErrorKey(err error) string {
 }
 
 func taxonomyGroupMutationErrorKey(err error) string {
-	if err == nil {
-		return ""
-	}
-	switch {
-	case errors.Is(err, ErrTaxonomySlugExists):
-		return adminTaxonomyErrorSlugExists
-	case errors.Is(err, ErrInvalidTaxonomyIcon):
-		return adminTaxonomyErrorInvalidIcon
-	case errors.Is(err, ErrCategoryHasSubCategories):
-		return adminTaxonomyErrorCategoryHasChildren
-	case errors.Is(err, ErrTaxonomyReorderBoundary):
-		return adminTaxonomyErrorReorderBoundary
-	case errors.Is(err, mongo.ErrNoDocuments):
-		return adminTaxonomyErrorCategoryNotFound
-	default:
-		return err.Error()
-	}
+	return taxonomyMutationErrorKey(err, ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren, adminTaxonomyErrorCategoryNotFound)
 }
 
 func taxonomyLeafMutationErrorKey(err error) string {
-	if err == nil {
-		return ""
-	}
+	return taxonomyMutationErrorKey(err, ErrSubCategoryReferencedByStream, adminTaxonomyErrorSubcategoryReferenced, adminTaxonomyErrorSubcategoryNotFound)
+}
+
+// blockedErr is the one refusal that differs between categories (still have
+// sub-categories) and sub-categories (still used by a stream).
+func taxonomyMutationErrorKey(err, blockedErr error, blockedKey, notFoundKey string) string {
 	switch {
+	case err == nil:
+		return ""
 	case errors.Is(err, ErrTaxonomySlugExists):
 		return adminTaxonomyErrorSlugExists
 	case errors.Is(err, ErrInvalidTaxonomyIcon):
 		return adminTaxonomyErrorInvalidIcon
-	case errors.Is(err, ErrSubCategoryReferencedByStream):
-		return adminTaxonomyErrorSubcategoryReferenced
 	case errors.Is(err, ErrTaxonomyReorderBoundary):
 		return adminTaxonomyErrorReorderBoundary
+	case errors.Is(err, blockedErr):
+		return blockedKey
 	case errors.Is(err, mongo.ErrNoDocuments):
-		return adminTaxonomyErrorSubcategoryNotFound
+		return notFoundKey
 	default:
-		return err.Error()
+		log.Printf("taxonomy mutation failed: %v", err)
+		return adminTaxonomyErrorSaveFailed
 	}
 }
