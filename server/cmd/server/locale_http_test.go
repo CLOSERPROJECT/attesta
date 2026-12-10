@@ -7,6 +7,24 @@ import (
 	"testing"
 )
 
+func TestSafeRelativePath(t *testing.T) {
+	fallback := "/home"
+	for _, tc := range []struct {
+		raw, want string
+	}{
+		{"", fallback},
+		{"  /ok  ", "/ok"},
+		{"/login?x=1", "/login?x=1"},
+		{"//evil", fallback},
+		{"https://evil.example/", fallback},
+		{"login", fallback},
+	} {
+		if got := safeRelativePath(tc.raw, fallback); got != tc.want {
+			t.Fatalf("safeRelativePath(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+}
+
 func TestLocaleNextFromRequest(t *testing.T) {
 	for _, req := range []*http.Request{nil, {URL: nil}} {
 		if got := localeNextFromRequest(req); got != "/" {

@@ -7,15 +7,19 @@ import (
 
 const localeCookieMaxAge = 34560000 // seconds; matches Paraglide /app runtime
 
+func safeRelativePath(raw, fallback string) string {
+	path := strings.TrimSpace(raw)
+	if path == "" || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return fallback
+	}
+	return path
+}
+
 func localeNextFromRequest(r *http.Request) string {
 	if r == nil || r.URL == nil {
 		return "/"
 	}
-	uri := strings.TrimSpace(r.URL.RequestURI())
-	if uri == "" || !strings.HasPrefix(uri, "/") || strings.HasPrefix(uri, "//") {
-		return "/"
-	}
-	return uri
+	return safeRelativePath(r.URL.RequestURI(), "/")
 }
 
 func supportedLocale(lang string) (string, bool) {

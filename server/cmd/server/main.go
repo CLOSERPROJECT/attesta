@@ -911,10 +911,7 @@ func safeNextPath(r *http.Request, fallback string) string {
 			next = formNext
 		}
 	}
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
-		return fallback
-	}
-	return next
+	return safeRelativePath(next, fallback)
 }
 
 func shouldSecureCookie(r *http.Request) bool {
