@@ -49,16 +49,6 @@ func samePagePathFromHeader(r *http.Request, header string) string {
 	return safeRelativePath(u.RequestURI(), "/")
 }
 
-func supportedLocale(lang string) (string, bool) {
-	lang = strings.TrimSpace(lang)
-	for _, locale := range supportedLocales {
-		if lang == locale {
-			return locale, true
-		}
-	}
-	return "", false
-}
-
 func writeLocaleCookie(w http.ResponseWriter, r *http.Request, lang string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     localeCookie,

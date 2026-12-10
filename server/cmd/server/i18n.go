@@ -23,6 +23,16 @@ const (
 
 var supportedLocales = []string{"it", "en"}
 
+func supportedLocale(lang string) (string, bool) {
+	lang = strings.TrimSpace(lang)
+	for _, locale := range supportedLocales {
+		if lang == locale {
+			return locale, true
+		}
+	}
+	return "", false
+}
+
 func chromeLocaleLabelKey(code string) string {
 	return "chrome_locale_" + code
 }
@@ -245,12 +255,16 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 	return s.renderStatus(w, r, http.StatusOK, name, data)
 }
 
-func (s *Server) msg(r *http.Request, key string, args ...any) string {
+func (s *Server) catalogFor(r *http.Request) (Catalog, bool) {
 	if s == nil || s.catalogs == nil {
-		return key
+		return nil, false
 	}
-	locale := localeFromRequest(r)
-	cat, ok := s.catalogs[locale]
+	cat, ok := s.catalogs[localeFromRequest(r)]
+	return cat, ok
+}
+
+func (s *Server) msg(r *http.Request, key string, args ...any) string {
+	cat, ok := s.catalogFor(r)
 	if !ok {
 		return key
 	}
@@ -264,10 +278,10 @@ const (
 )
 
 func (s *Server) knownMessage(r *http.Request, key string) bool {
-	if s == nil || key == "" {
+	if key == "" {
 		return false
 	}
-	cat, ok := s.catalogs[localeFromRequest(r)]
+	cat, ok := s.catalogFor(r)
 	return ok && cat.Has(key)
 }
 
