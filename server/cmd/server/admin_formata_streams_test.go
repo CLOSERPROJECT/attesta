@@ -49,6 +49,51 @@ func newAdminFormataStreamServer(t *testing.T) (*Server, FormataBuilderStream, p
 	return server, saved, processID
 }
 
+// assertAdminFormataPathChrome checks admin PathBase, optional LiveUpdates marker, Platform Admin crumbs,
+// and any list/detail-specific substrings (DetailHref, hx-get, stream title, instance label, …).
+func assertAdminFormataPathChrome(t *testing.T, body, workflowKey, liveMarker string, mustContain ...string) {
+	t.Helper()
+	wantPath := `data-workflow-path="/admin/streams/` + workflowKey + `"`
+	if !strings.Contains(body, wantPath) {
+		t.Fatalf("admin Formata must stamp admin workflow path for SSE, want %q, got:\n%s", wantPath, body)
+	}
+	if strings.Contains(body, `/my/streams/`+workflowKey) {
+		t.Fatalf("admin Formata must not link into /my/streams/…, got:\n%s", body)
+	}
+	if liveMarker != "" && !strings.Contains(body, liveMarker) {
+		t.Fatalf("admin Formata LiveUpdates missing %q, got:\n%s", liveMarker, body)
+	}
+	for _, want := range append([]string{">Platform admin<", ">Streams<"}, mustContain...) {
+		if !strings.Contains(body, want) {
+			t.Fatalf("admin Formata PathBase chrome missing %q, got:\n%s", want, body)
+		}
+	}
+}
+
+// assertMyFormataPathChrome checks /my PathBase, no admin paths, no Platform Admin crumb,
+// optional LiveUpdates marker, and any list/detail-specific substrings.
+func assertMyFormataPathChrome(t *testing.T, body, workflowKey, liveMarker string, mustContain ...string) {
+	t.Helper()
+	wantPath := `data-workflow-path="/my/streams/` + workflowKey + `"`
+	if !strings.Contains(body, wantPath) {
+		t.Fatalf("/my Formata must stamp /my workflow path for SSE, want %q, got:\n%s", wantPath, body)
+	}
+	if strings.Contains(body, `/admin/streams/`+workflowKey) {
+		t.Fatalf("/my Formata must not use admin stream paths, got:\n%s", body)
+	}
+	if strings.Contains(body, ">Platform admin<") {
+		t.Fatalf("/my Formata must not use platform admin breadcrumbs, got:\n%s", body)
+	}
+	if liveMarker != "" && !strings.Contains(body, liveMarker) {
+		t.Fatalf("/my Formata LiveUpdates missing %q, got:\n%s", liveMarker, body)
+	}
+	for _, want := range mustContain {
+		if !strings.Contains(body, want) {
+			t.Fatalf("/my Formata PathBase chrome missing %q, got:\n%s", want, body)
+		}
+	}
+}
+
 func TestHandleAdminFormataStreamListUsesAdminPathBase(t *testing.T) {
 	server, saved, processID := newAdminFormataStreamServer(t)
 	key := saved.ID.Hex()
@@ -61,35 +106,12 @@ func TestHandleAdminFormataStreamListUsesAdminPathBase(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	body := rec.Body.String()
-	wantHref := `href="/admin/streams/` + key + `/instance/` + processID.Hex() + `"`
-	if !strings.Contains(body, wantHref) {
-		t.Fatalf("card DetailHref must be admin instance path %q, got:\n%s", wantHref, body)
-	}
-	wantFilter := `hx-get="/admin/streams/` + key + `/`
-	if !strings.Contains(body, wantFilter) {
-		t.Fatalf("filter chrome must use admin WorkflowPath, want %q, got:\n%s", wantFilter, body)
-	}
-	if strings.Contains(body, `/my/streams/`+key) {
-		t.Fatalf("admin list must not link into /my/streams/…, got:\n%s", body)
-	}
-	if !strings.Contains(body, `data-stream-list-live="1"`) {
-		t.Fatalf("admin Formata list must enable LiveUpdates, got:\n%s", body)
-	}
-	wantPath := `data-workflow-path="/admin/streams/` + key + `"`
-	if !strings.Contains(body, wantPath) {
-		t.Fatalf("admin Formata list must stamp admin workflow path for SSE, want %q, got:\n%s", wantPath, body)
-	}
-	for _, want := range []string{
-		">Platform admin<",
+	assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-stream-list-live="1"`,
+		`href="/admin/streams/`+key+`/instance/`+processID.Hex()+`"`,
+		`hx-get="/admin/streams/`+key+`/`,
 		`href="/admin/streams"`,
-		">Streams<",
 		"Stream: Admin Formata Stream",
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("admin breadcrumbs missing %q, got:\n%s", want, body)
-		}
-	}
+	)
 }
 
 func TestHandleAdminFormataStreamInstanceUsesAdminPathBase(t *testing.T) {
@@ -105,31 +127,11 @@ func TestHandleAdminFormataStreamInstanceUsesAdminPathBase(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	body := rec.Body.String()
-	wantStreamHref := `href="/admin/streams/` + key + `"`
-	if !strings.Contains(body, wantStreamHref) {
-		t.Fatalf("instance breadcrumbs must link admin stream %q, got:\n%s", wantStreamHref, body)
-	}
-	if strings.Contains(body, `/my/streams/`+key) {
-		t.Fatalf("admin detail must not link into /my/streams/…, got:\n%s", body)
-	}
-	for _, want := range []string{
-		">Platform admin<",
-		">Streams<",
+	assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-live-updates="1"`,
+		`href="/admin/streams/`+key+`"`,
 		"Stream: Admin Formata Stream",
 		"Instance: Pilot batch",
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("admin instance breadcrumbs missing %q, got:\n%s", want, body)
-		}
-	}
-	if !strings.Contains(body, `data-live-updates="1"`) {
-		t.Fatalf("admin Formata detail must enable LiveUpdates, got:\n%s", body)
-	}
-	wantPath := `data-workflow-path="/admin/streams/` + key + `"`
-	if !strings.Contains(body, wantPath) {
-		t.Fatalf("admin Formata detail must stamp admin workflow path for SSE, want %q, got:\n%s", wantPath, body)
-	}
+	)
 }
 
 func TestHandleMyFormataStreamListKeepsMyPathBase(t *testing.T) {
@@ -151,21 +153,9 @@ func TestHandleMyFormataStreamListKeepsMyPathBase(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	body := rec.Body.String()
-	wantHref := `href="/my/streams/` + key + `/instance/` + processID.Hex() + `"`
-	if !strings.Contains(body, wantHref) {
-		t.Fatalf("/my list DetailHref must stay under /my, want %q, got:\n%s", wantHref, body)
-	}
-	wantPath := `data-workflow-path="/my/streams/` + key + `"`
-	if !strings.Contains(body, wantPath) {
-		t.Fatalf("/my Formata list must stamp /my workflow path for SSE, want %q, got:\n%s", wantPath, body)
-	}
-	if strings.Contains(body, `/admin/streams/`+key) {
-		t.Fatalf("/my list must not use admin stream paths, got:\n%s", body)
-	}
-	if strings.Contains(body, ">Platform admin<") {
-		t.Fatalf("/my list must not use platform admin breadcrumbs, got:\n%s", body)
-	}
+	assertMyFormataPathChrome(t, rec.Body.String(), key, "",
+		`href="/my/streams/`+key+`/instance/`+processID.Hex()+`"`,
+	)
 }
 
 func TestHandleMyFormataStreamInstanceKeepsMyPathBase(t *testing.T) {
@@ -187,17 +177,7 @@ func TestHandleMyFormataStreamInstanceKeepsMyPathBase(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `data-live-updates="1"`) {
-		t.Fatalf("/my Formata detail must enable LiveUpdates, got:\n%s", body)
-	}
-	wantPath := `data-workflow-path="/my/streams/` + key + `"`
-	if !strings.Contains(body, wantPath) {
-		t.Fatalf("/my Formata detail must stamp /my workflow path for SSE, want %q, got:\n%s", wantPath, body)
-	}
-	if strings.Contains(body, `/admin/streams/`+key) {
-		t.Fatalf("/my detail must not use admin stream paths, got:\n%s", body)
-	}
+	assertMyFormataPathChrome(t, rec.Body.String(), key, `data-live-updates="1"`)
 }
 
 func TestHandleAdminFormataStreamListRequiresPlatformAdmin(t *testing.T) {
@@ -236,19 +216,10 @@ func TestAdminFormataStreamMuxDeepLinks(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 		}
-		body := rec.Body.String()
-		wantHref := `href="` + instancePath + `"`
-		if !strings.Contains(body, wantHref) {
-			t.Fatalf("list must link admin instance %q, got:\n%s", wantHref, body)
-		}
-		if strings.Contains(body, `/my/streams/`+key) {
-			t.Fatalf("list must not link into /my/streams/…, got:\n%s", body)
-		}
-		for _, want := range []string{">Platform admin<", `href="/admin/streams"`, ">Streams<"} {
-			if !strings.Contains(body, want) {
-				t.Fatalf("list breadcrumbs missing %q, got:\n%s", want, body)
-			}
-		}
+		assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-stream-list-live="1"`,
+			`href="`+instancePath+`"`,
+			`href="/admin/streams"`,
+		)
 	})
 
 	t.Run("instance", func(t *testing.T) {
@@ -259,18 +230,9 @@ func TestAdminFormataStreamMuxDeepLinks(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 		}
-		body := rec.Body.String()
-		wantStreamHref := `href="` + strings.TrimSuffix(listPath, "/") + `"`
-		if !strings.Contains(body, wantStreamHref) {
-			t.Fatalf("instance breadcrumbs must link admin stream %q, got:\n%s", wantStreamHref, body)
-		}
-		if strings.Contains(body, `/my/streams/`+key) {
-			t.Fatalf("instance must not link into /my/streams/…, got:\n%s", body)
-		}
-		for _, want := range []string{">Platform admin<", ">Streams<", "Instance: Pilot batch"} {
-			if !strings.Contains(body, want) {
-				t.Fatalf("instance breadcrumbs missing %q, got:\n%s", want, body)
-			}
-		}
+		assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-live-updates="1"`,
+			`href="`+strings.TrimSuffix(listPath, "/")+`"`,
+			"Instance: Pilot batch",
+		)
 	})
 }

@@ -293,9 +293,7 @@ func TestHandleAdminFormataStreamInstanceRoleFallback(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), `data-workflow-path="/admin/streams/`+key+`"`) {
-		t.Fatalf("expected admin PathBase with role fallback, got:\n%s", rec.Body.String())
-	}
+	assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-live-updates="1"`)
 }
 
 func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
