@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"text/template/parse"
@@ -291,6 +292,68 @@ func TestEnsureLocaleNextFillsEmptyAndPreservesPreset(t *testing.T) {
 	gotPreset := ensureLocaleNext(req, preset).(LoginView)
 	if gotPreset.LocaleNext != "/login?x=1" {
 		t.Fatalf("preset LocaleNext = %q, want unchanged", gotPreset.LocaleNext)
+	}
+
+	ptr := &LoginView{PageBase: PageBase{Body: "login_body"}}
+	gotPtr := ensureLocaleNext(req, ptr).(*LoginView)
+	if gotPtr.LocaleNext != "/streams/demo?filter=active" {
+		t.Fatalf("pointer LocaleNext = %q, want encoded current path", gotPtr.LocaleNext)
+	}
+	if ensureLocaleNext(req, "not-a-struct") != "not-a-struct" {
+		t.Fatal("expected non-struct data unchanged")
+	}
+	if ensureLocaleNext(nil, empty).(LoginView).LocaleNext != "" {
+		t.Fatal("expected nil request to leave LocaleNext empty")
+	}
+}
+
+func TestStreamFilterStatusCatalogKeyAndFlashArgs(t *testing.T) {
+	if got := streamFilterStatusCatalogKey("pending"); got != "stream_status_pending" {
+		t.Fatalf("filter fallback key = %q", got)
+	}
+	if got := streamFilterStatusCatalogKey("active"); got != "stream_filter_status_active" {
+		t.Fatalf("filter key = %q", got)
+	}
+	if got := testFilterStatusLabel(t, "active"); got == "" || got == "active" {
+		t.Fatalf("testFilterStatusLabel(active) = %q, want catalog label", got)
+	}
+	if flashPlaceholderArgs(nil) != nil {
+		t.Fatal("expected nil args for nil request")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/?flash_detail=Acme", nil)
+	args := flashPlaceholderArgs(req)
+	if len(args) != 2 || args[0] != "detail" || args[1] != "Acme" {
+		t.Fatalf("flashPlaceholderArgs = %#v", args)
+	}
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	confirmReq := httptest.NewRequest(http.MethodGet, "/?"+homeConfirmationQueryKey+"="+paConfirmationOrganizationCreatedNamed+"&flash_detail=Acme", nil)
+	got := adminLocalizedConfirmation(server, confirmReq, paConfirmationOrganizationCreatedNamed)
+	want := server.msg(confirmReq, paConfirmationOrganizationCreatedNamed, "detail", "Acme")
+	if got != want {
+		t.Fatalf("adminLocalizedConfirmation = %q, want %q", got, want)
+	}
+}
+
+func TestWriteLocaleNextNamedPageBaseAndMiss(t *testing.T) {
+	type namedPageBase struct {
+		PageBase PageBase
+	}
+	named := namedPageBase{}
+	namedVal := reflect.ValueOf(&named).Elem()
+	if !writeLocaleNext(namedVal, "/named") {
+		t.Fatal("expected write via named PageBase field")
+	}
+	if named.PageBase.LocaleNext != "/named" {
+		t.Fatalf("named PageBase.LocaleNext = %q", named.PageBase.LocaleNext)
+	}
+	if _, ok := localeNextStructField(namedVal); !ok {
+		t.Fatal("expected localeNextStructField to find nested LocaleNext")
+	}
+	if writeLocaleNext(reflect.ValueOf(struct{ X int }{1}), "/nope") {
+		t.Fatal("expected miss for struct without LocaleNext")
+	}
+	if _, ok := localeNextStructField(reflect.ValueOf(42)); ok {
+		t.Fatal("expected miss for non-struct")
 	}
 }
 
