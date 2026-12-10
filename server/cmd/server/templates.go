@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"html"
 	"html/template"
 	"path/filepath"
 	"strings"
@@ -109,6 +110,16 @@ func parseTestLocaleTemplates(t testing.TB) (map[string]*template.Template, Cata
 func parseTestTemplates(t testing.TB) *template.Template {
 	t.Helper()
 	return parseTestTemplatesWith(t, loadTestCatalogs(t))
+}
+
+func testCatalogT(t testing.TB, key string) string {
+	t.Helper()
+	return loadTestCatalogs(t)[defaultLocale].T(key)
+}
+
+func testCatalogInHTML(t testing.TB, key string) string {
+	t.Helper()
+	return html.EscapeString(testCatalogT(t, key))
 }
 
 func parseTestTemplatesWith(t testing.TB, cats Catalogs) *template.Template {

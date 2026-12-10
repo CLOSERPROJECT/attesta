@@ -10,29 +10,20 @@
     <section class="page-header">
       <div class="page-header-head">
         <div class="page-header-body">
-          <h1>Get started</h1>
+          <h1>{{ t "onboarding_title" }}</h1>
           {{ if .Pending }}
-            <p>
-              Your request is pending review. You can undo it to choose a different
-              path.
-            </p>
+            <p>{{ t "onboarding_intro_pending" }}</p>
           {{ else if .Invites }}
-            <p>
-              You have an organization invite. Accept it below, or choose another
-              path.
-            </p>
+            <p>{{ t "onboarding_intro_invites" }}</p>
           {{ else }}
-            <p>
-              Join an existing organization or request a new one before you can use
-              streams.
-            </p>
+            <p>{{ t "onboarding_intro_default" }}</p>
           {{ end }}
         </div>
       </div>
     </section>
 
-    {{ if .FormError }}
-      <p class="error">{{ .FormError }}</p>
+    {{ if .ErrorKey }}
+      <p class="error">{{ t .ErrorKey }}</p>
     {{ end }}
 
     {{ range .Invites }}
@@ -40,21 +31,21 @@
         <div class="panel-heading onboarding-pending-heading">
           {{ template "icon-check-circle" . }}
           <div class="onboarding-pending-heading-copy">
-            <h2>Organization invite</h2>
-            <p>You've been invited to join this organization.</p>
+            <h2>{{ t "onboarding_invite_heading" }}</h2>
+            <p>{{ t "onboarding_invite_lead" }}</p>
           </div>
         </div>
         <hr />
         <dl class="onboarding-pending-meta">
           <div>
-            <dt>Organization</dt>
+            <dt>{{ t "onboarding_meta_organization" }}</dt>
             <dd>
               {{ .OrgName }}
             </dd>
           </div>
           {{ if .Roles }}
             <div>
-              <dt>Roles</dt>
+              <dt>{{ t "onboarding_meta_roles" }}</dt>
               <dd>
                 {{ .Roles }}
               </dd>
@@ -62,7 +53,7 @@
           {{ end }}
           {{ if .InvitedAt }}
             <div>
-              <dt>Invited</dt>
+              <dt>{{ t "onboarding_meta_invited" }}</dt>
               <dd>
                 {{ .InvitedAt }}
               </dd>
@@ -73,19 +64,19 @@
           <button type="button"
                   class="btn btn-ghost-danger"
                   onclick="document.getElementById('{{ .DialogReject }}').showModal()">
-            {{ template "icon-close" . }} Decline
+            {{ template "icon-close" . }} {{ t "onboarding_decline" }}
           </button>
           <button type="button"
                   class="btn btn-primary"
                   onclick="document.getElementById('{{ .DialogAccept }}').showModal()">
-            {{ template "icon-check" . }} Accept invite
+            {{ template "icon-check" . }} {{ t "onboarding_accept_invite" }}
           </button>
         </div>
         <dialog id="{{ .DialogAccept }}" class="dialog">
           <div class="dialog-card">
             <header class="dialog-head">
               <div>
-                <h3 class="dialog-title">Accept invite</h3>
+                <h3 class="dialog-title">{{ t "onboarding_dialog_accept_title" }}</h3>
                 <p class="dialog-subtitle">{{ .OrgName }}</p>
               </div>
               <button type="button"
@@ -95,8 +86,7 @@
               </button>
             </header>
             <p class="u-m-0 u-mb-5">
-              Join {{ .OrgName }} with the roles in this invite? You will leave
-              onboarding and start using the organization.
+              {{ t "onboarding_dialog_accept_body" "orgName" .OrgName }}
             </p>
             <form method="post" action="{{ $.InviteActionHref }}" class="input-form">
               <input type="hidden" name="intent" value="accept_invite" />
@@ -104,8 +94,8 @@
               <div class="dialog-actions">
                 <button type="button"
                         class="btn btn-ghost"
-                        onclick="document.getElementById('{{ .DialogAccept }}').close()">Cancel</button>
-                <button type="submit" class="btn btn-primary">{{ template "icon-check" . }} Accept invite</button>
+                        onclick="document.getElementById('{{ .DialogAccept }}').close()">{{ t "chrome_cancel" }}</button>
+                <button type="submit" class="btn btn-primary">{{ template "icon-check" . }} {{ t "onboarding_accept_invite" }}</button>
               </div>
             </form>
           </div>
@@ -114,7 +104,7 @@
           <div class="dialog-card">
             <header class="dialog-head">
               <div>
-                <h3 class="dialog-title u-text-danger">Decline invite</h3>
+                <h3 class="dialog-title u-text-danger">{{ t "onboarding_dialog_decline_title" }}</h3>
                 <p class="dialog-subtitle">{{ .OrgName }}</p>
               </div>
               <button type="button"
@@ -124,8 +114,7 @@
               </button>
             </header>
             <p class="u-m-0 u-mb-5">
-              This declines the invite from {{ .OrgName }}. You can be invited again
-              later.
+              {{ t "onboarding_dialog_decline_body" "orgName" .OrgName }}
             </p>
             <form method="post" action="{{ $.InviteActionHref }}" class="input-form">
               <input type="hidden" name="intent" value="reject_invite" />
@@ -133,9 +122,9 @@
               <div class="dialog-actions">
                 <button type="button"
                         class="btn btn-ghost"
-                        onclick="document.getElementById('{{ .DialogReject }}').close()">Cancel</button>
+                        onclick="document.getElementById('{{ .DialogReject }}').close()">{{ t "chrome_cancel" }}</button>
                 <button type="submit" class="btn btn-danger">
-                  {{ template "icon-close" . }} Decline invite
+                  {{ template "icon-close" . }} {{ t "onboarding_decline_invite" }}
                 </button>
               </div>
             </form>
@@ -150,11 +139,11 @@
           {{ template "icon-clock" . }}
           <div class="onboarding-pending-heading-copy">
             {{ if eq .PendingKind "join" }}
-              <h2>Pending join request</h2>
-              <p>Waiting for organization admin review.</p>
+              <h2>{{ t "onboarding_pending_join_heading" }}</h2>
+              <p>{{ t "onboarding_pending_join_lead" }}</p>
             {{ else }}
-              <h2>Pending organization creation request</h2>
-              <p>Waiting for platform admin review.</p>
+              <h2>{{ t "onboarding_pending_org_heading" }}</h2>
+              <p>{{ t "onboarding_pending_org_lead" }}</p>
             {{ end }}
           </div>
         </div>
@@ -162,28 +151,28 @@
         <dl class="onboarding-pending-meta">
           {{ if eq .PendingKind "join" }}
             <div>
-              <dt>Organization</dt>
+              <dt>{{ t "onboarding_meta_organization" }}</dt>
               <dd>
                 {{ .PendingOrgName }}
               </dd>
             </div>
             {{ if .PendingRoles }}
               <div>
-                <dt>Requested roles</dt>
+                <dt>{{ t "onboarding_meta_requested_roles" }}</dt>
                 <dd>
                   {{ .PendingRoles }}
                 </dd>
               </div>
             {{ end }} {{ else }}
             <div>
-              <dt>Organization name</dt>
+              <dt>{{ t "onboarding_meta_organization_name" }}</dt>
               <dd>
                 {{ .PendingName }}
               </dd>
             </div>
           {{ end }} {{ if .PendingCreated }}
             <div>
-              <dt>Submitted</dt>
+              <dt>{{ t "onboarding_meta_submitted" }}</dt>
               <dd>
                 {{ .PendingCreated }}
               </dd>
@@ -194,14 +183,14 @@
           <button type="button"
                   class="btn btn-ghost-danger"
                   onclick="document.getElementById('undo-request-dialog').showModal()">
-            {{ template "icon-undo" . }} Undo request
+            {{ template "icon-undo" . }} {{ t "onboarding_undo_request" }}
           </button>
         </div>
         <dialog id="undo-request-dialog" class="dialog">
           <div class="dialog-card">
             <header class="dialog-head">
               <div>
-                <h3 class="dialog-title u-text-danger">Undo request</h3>
+                <h3 class="dialog-title u-text-danger">{{ t "onboarding_dialog_undo_title" }}</h3>
                 <p class="dialog-subtitle">
                   {{ if eq .PendingKind "join" }}{{ .PendingOrgName }}{{ else }}{{ .PendingName }}{{ end }}
                 </p>
@@ -214,11 +203,9 @@
             </header>
             <p class="u-m-0 u-mb-5">
               {{ if eq .PendingKind "join" }}
-                This withdraws your join request. You can request to join again
-                later.
+                {{ t "onboarding_dialog_undo_join_body" }}
               {{ else }}
-                This withdraws your organization creation request. You can submit a
-                new one later.
+                {{ t "onboarding_dialog_undo_org_body" }}
               {{ end }}
             </p>
             <form method="post" action="{{ .WithdrawActionHref }}" class="input-form">
@@ -226,8 +213,8 @@
               <div class="dialog-actions">
                 <button type="button"
                         class="btn btn-ghost"
-                        onclick="document.getElementById('undo-request-dialog').close()">Cancel</button>
-                <button type="submit" class="btn btn-danger">{{ template "icon-undo" . }} Undo request</button>
+                        onclick="document.getElementById('undo-request-dialog').close()">{{ t "chrome_cancel" }}</button>
+                <button type="submit" class="btn btn-danger">{{ template "icon-undo" . }} {{ t "onboarding_undo_request" }}</button>
               </div>
             </form>
           </div>
@@ -237,11 +224,11 @@
       <div class="onboarding-actions">
         <a class="btn btn-lg btn-primary" href="{{ .JoinHref }}">
           {{ template "icon-users-group" . }}
-          <span>Join an organization</span>
+          <span>{{ t "onboarding_action_join" }}</span>
         </a>
         <a class="btn btn-lg btn-secondary" href="{{ .RequestOrgHref }}">
           {{ template "icon-building-grid" . }}
-          <span>Request a new organization</span>
+          <span>{{ t "onboarding_action_request_org" }}</span>
         </a>
       </div>
     {{ end }}

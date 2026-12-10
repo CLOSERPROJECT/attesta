@@ -370,8 +370,8 @@ func TestBuildOnboardingJoinViewCarriesPaginationView(t *testing.T) {
 		t.Fatal("expected buildOnboardingJoinView ok")
 	}
 	p := view.Pagination
-	if p.AriaLabel != "Organizations pagination" {
-		t.Fatalf("Pagination.AriaLabel = %q", p.AriaLabel)
+	if p.AriaLabelKey != "onboarding_join_pagination_aria" {
+		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
 	}
 	if p.Inline {
 		t.Fatal("expected onboarding join pagination Inline=false")

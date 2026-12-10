@@ -54,10 +54,10 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		"Pending organization creation request",
+		testCatalogInHTML(t, "onboarding_pending_org_heading"),
 		"Fresh Org",
 		`id="undo-request-dialog"`,
-		"Undo request",
+		testCatalogInHTML(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)

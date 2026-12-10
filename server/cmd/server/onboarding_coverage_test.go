@@ -54,7 +54,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		"Pending organization creation request",
+		testCatalogInHTML(t, "onboarding_pending_org_heading"),
 		"Fresh Co",
 		`id="undo-request-dialog"`,
 		`name="intent" value="withdraw"`,
@@ -241,7 +241,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 		body := rec.Body.String()
-		if !strings.Contains(body, "select one or more organization roles") {
+		if !strings.Contains(body, testCatalogInHTML(t, "onboarding_error_invalid_roles")) {
 			t.Fatalf("expected invalid roles message, got:\n%s", body)
 		}
 	})
@@ -259,7 +259,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), "organization not found") {
+		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_org_not_found")) {
 			t.Fatalf("expected not found message, got:\n%s", rec.Body.String())
 		}
 	})
@@ -323,7 +323,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, "page=2") && !strings.Contains(body, ">2<") {
 		// page numbers rendered; ensure we landed on last page content path
-		if !strings.Contains(body, "Acme") && !strings.Contains(body, "Join an organization") {
+		if !strings.Contains(body, "Acme") && !strings.Contains(body, testCatalogInHTML(t, "onboarding_join_title")) {
 			t.Fatalf("unexpected join page body:\n%s", body)
 		}
 	}
@@ -361,7 +361,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "organization not found") {
+	if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_org_not_found")) {
 		t.Fatalf("expected org not found form error, got:\n%s", rec.Body.String())
 	}
 }
@@ -395,7 +395,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), "organization name is required") {
+		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_invalid_name")) {
 			t.Fatalf("expected invalid name message, got:\n%s", rec.Body.String())
 		}
 	})
@@ -587,7 +587,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), "failed to undo request") {
+		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_withdraw_default")) {
 			t.Fatalf("expected withdraw form error, got:\n%s", rec.Body.String())
 		}
 	})
@@ -637,7 +637,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), "failed to undo request") {
+		if !strings.Contains(rec.Body.String(), testCatalogInHTML(t, "onboarding_error_withdraw_default")) {
 			t.Fatalf("expected withdraw form error, got:\n%s", rec.Body.String())
 		}
 	})
@@ -871,7 +871,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	acceptReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	acceptRec := httptest.NewRecorder()
 	server.handleMyRoutes(acceptRec, acceptReq)
-	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), "invite not found or already handled") {
+	if acceptRec.Code != http.StatusOK || !strings.Contains(acceptRec.Body.String(), testCatalogInHTML(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("accept error status=%d body=%q", acceptRec.Code, acceptRec.Body.String())
 	}
 
@@ -880,7 +880,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()
 	server.handleMyRoutes(rejectRec, rejectReq)
-	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), "invite not found or already handled") {
+	if rejectRec.Code != http.StatusOK || !strings.Contains(rejectRec.Body.String(), testCatalogInHTML(t, "onboarding_error_invite_not_found")) {
 		t.Fatalf("reject error status=%d body=%q", rejectRec.Code, rejectRec.Body.String())
 	}
 }

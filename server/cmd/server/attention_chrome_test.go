@@ -981,7 +981,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Waiting for organization admin review") {
+	if !strings.Contains(body, testCatalogInHTML(t, "onboarding_pending_join_lead")) {
 		t.Fatalf("expected Waiting join content, got:\n%s", body)
 	}
 	if strings.Contains(body, `attention-dot`) {

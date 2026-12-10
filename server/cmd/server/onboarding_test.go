@@ -41,7 +41,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Get started",
+		testCatalogInHTML(t, "onboarding_title"),
 		`href="/my/onboarding/join"`,
 		`href="/my/onboarding/request-organization"`,
 	} {
@@ -50,8 +50,8 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 		}
 	}
 	for _, gone := range []string{
-		"Pending join request",
-		"Pending organization creation request",
+		testCatalogInHTML(t, "onboarding_pending_join_heading"),
+		testCatalogInHTML(t, "onboarding_pending_org_heading"),
 		`name="intent"`,
 		"Back to streams",
 	} {
@@ -93,19 +93,20 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	}
 	body := rec.Body.String()
 	verifiedMsg := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeEmailVerified))
+	titleEN := cats["en"].T("onboarding_title")
 	for _, want := range []string{
 		verifiedMsg,
 		"confirmation-with-icon",
-		"Get started",
+		titleEN,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in onboarding hub, got:\n%s", want, body)
 		}
 	}
 	idxNotice := strings.Index(body, verifiedMsg)
-	idxHeading := strings.Index(body, "<h1>Get started</h1>")
+	idxHeading := strings.Index(body, "<h1>"+titleEN+"</h1>")
 	if idxNotice < 0 || idxHeading < 0 || idxNotice > idxHeading {
-		t.Fatalf("verified notice must appear above Get started, notice=%d heading=%d", idxNotice, idxHeading)
+		t.Fatalf("verified notice must appear above onboarding title, notice=%d heading=%d", idxNotice, idxHeading)
 	}
 }
 
@@ -198,13 +199,13 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		"Pending join request",
+		testCatalogInHTML(t, "onboarding_pending_join_heading"),
 		"Acme Org",
 		"Viewer",
 		`id="undo-request-dialog"`,
 		`onclick="document.getElementById('undo-request-dialog').showModal()"`,
 		`name="intent" value="withdraw"`,
-		"Undo request",
+		testCatalogInHTML(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -262,7 +263,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	if !strings.Contains(afterBody, `href="/my/onboarding/join"`) {
 		t.Fatalf("expected join CTA after withdraw, got:\n%s", afterBody)
 	}
-	if strings.Contains(afterBody, "Pending join request") {
+	if strings.Contains(afterBody, testCatalogInHTML(t, "onboarding_pending_join_heading")) {
 		t.Fatalf("expected no pending panel after withdraw, got:\n%s", afterBody)
 	}
 }
@@ -345,13 +346,13 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		}
 		body := rec.Body.String()
 		for _, want := range []string{
-			"Join an organization",
+			testCatalogInHTML(t, "onboarding_join_title"),
 			`class="back-link"`,
-			"Get started",
+			testCatalogInHTML(t, "onboarding_title"),
 			`href="/my/onboarding"`,
 			`name="q"`,
 			`hx-trigger="input changed delay:200ms, search"`,
-			"No organizations yet",
+			testCatalogInHTML(t, "onboarding_join_empty_title"),
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected %q, got:\n%s", want, body)
@@ -370,12 +371,12 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		}
 		body := rec.Body.String()
 		for _, want := range []string{
-			"Request a new organization",
-			"organization creation request",
+			testCatalogInHTML(t, "onboarding_request_org_title"),
+			testCatalogInHTML(t, "onboarding_request_org_subtitle"),
 			`name="name"`,
-			"Submit organization creation request",
+			testCatalogInHTML(t, "onboarding_request_org_submit"),
 			`class="back-link"`,
-			"Get started",
+			testCatalogInHTML(t, "onboarding_title"),
 			`href="/my/onboarding"`,
 		} {
 			if !strings.Contains(body, want) {
@@ -467,7 +468,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		"Organization invite",
+		testCatalogInHTML(t, "onboarding_invite_heading"),
 		"Acme Org",
 		"Viewer",
 		`class="onboarding-pending onboarding-invite"`,

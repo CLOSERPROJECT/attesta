@@ -456,8 +456,9 @@ func (v StreamInstanceDetailView) StreamTimeline() StreamTimelineView {
 
 // BackLinkView is the view model for templates/components/back_link.html.
 type BackLinkView struct {
-	Href  string
-	Label string
+	Href     string
+	Label    string
+	LabelKey string
 }
 
 // BreadcrumbItem is one crumb in templates/components/breadcrumbs.html.
@@ -483,6 +484,7 @@ type PaginationLink struct {
 // Empty HxTarget means plain links (no HTMX attributes). PushURL emits hx-push-url when HTMX is active.
 type PaginationView struct {
 	AriaLabel       string
+	AriaLabelKey    string
 	Inline          bool
 	Links           []PaginationLink
 	HasPreviousPage bool

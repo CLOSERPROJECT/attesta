@@ -10,7 +10,7 @@ func TestBackLinkTemplateRendersHrefAndLabel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := BackLinkView{Href: onboardingPath(), Label: "Get started"}
+	view := BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"}
 	if err := tmpl.ExecuteTemplate(&out, "back_link", view); err != nil {
 		t.Fatalf("render back_link: %v", err)
 	}
@@ -18,7 +18,7 @@ func TestBackLinkTemplateRendersHrefAndLabel(t *testing.T) {
 	for _, want := range []string{
 		`class="back-link"`,
 		`href="/my/onboarding"`,
-		"Get started",
+		testCatalogInHTML(t, "onboarding_title"),
 		`class="icon-svg`,
 	} {
 		if !strings.Contains(body, want) {

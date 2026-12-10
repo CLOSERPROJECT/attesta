@@ -3,7 +3,7 @@
 {{ end }}
 {{ define "pagination" }}
   <nav class="pagination{{ if .Inline }} pagination--inline{{ end }}"
-       aria-label="{{ .AriaLabel }}">
+       aria-label="{{ if .AriaLabelKey }}{{ t .AriaLabelKey }}{{ else }}{{ .AriaLabel }}{{ end }}">
     <div class="pagination-pages">
       <a class="btn btn-secondary btn-icon pagination-btn{{ if not .HasPreviousPage }} is-disabled{{ end }}"
          href="{{ .PreviousURL }}"

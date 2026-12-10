@@ -210,7 +210,15 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 }
 
 func (s *Server) msg(r *http.Request, key string, args ...any) string {
-	return s.catalogs[localeFromRequest(r)].T(key, args...)
+	if s == nil || s.catalogs == nil {
+		return key
+	}
+	locale := localeFromRequest(r)
+	cat, ok := s.catalogs[locale]
+	if !ok {
+		return key
+	}
+	return cat.T(key, args...)
 }
 
 const (

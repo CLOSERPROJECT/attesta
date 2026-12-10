@@ -62,6 +62,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		identity:    identity,
 		store:       NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
+		catalogs:    loadTestCatalogs(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -74,7 +75,8 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Org admin") || !strings.Contains(body, "Org admin, Viewer") {
+	orgAdmin := testCatalogInHTML(t, "onboarding_role_org_admin")
+	if !strings.Contains(body, orgAdmin) || !strings.Contains(body, orgAdmin+", Viewer") {
 		t.Fatalf("expected org-admin invite labels, got:\n%s", body)
 	}
 }
@@ -84,11 +86,11 @@ func TestBuildOnboardingJoinDialogViewEdges(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	rec := httptest.NewRecorder()
 	view, ok := server.buildOnboardingJoinDialogView(rec, req, &AccountUser{IdentityUserID: "u"}, "", "", "q", 0)
-	if !ok || view.CurrentPage != 1 || view.FormError != "organization not found" {
+	if !ok || view.CurrentPage != 1 || view.ErrorKey != "onboarding_error_org_not_found" {
 		t.Fatalf("empty selected = %#v ok=%v", view, ok)
 	}
 	view, ok = server.buildOnboardingJoinDialogView(rec, req, &AccountUser{IdentityUserID: "u"}, "keep me", "", "q", 2)
-	if !ok || view.FormError != "keep me" || view.CurrentPage != 2 {
+	if !ok || view.ErrorKey != "keep me" || view.CurrentPage != 2 {
 		t.Fatalf("preserve form error = %#v ok=%v", view, ok)
 	}
 }
