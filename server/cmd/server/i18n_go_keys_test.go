@@ -76,7 +76,7 @@ func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
 	name := callName(call.Fun)
 	switch name {
-	case "msg", "noticeMessage":
+	case "msg":
 		if len(call.Args) < 2 {
 			return
 		}

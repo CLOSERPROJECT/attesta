@@ -970,17 +970,6 @@ func noticeCatalogKey(code string) string {
 	return noticeCodeToCatalogKey[strings.TrimSpace(code)]
 }
 
-func (s *Server) noticeMessage(r *http.Request, catalogKey string) string {
-	if catalogKey == "" || s == nil || s.catalogs == nil {
-		return ""
-	}
-	return s.msg(r, catalogKey)
-}
-
-func (s *Server) loginNotice(r *http.Request) string {
-	return s.noticeMessage(r, noticeCatalogKey(requestNotice(r)))
-}
-
 func pathWithNotice(path, notice string) string {
 	path = strings.TrimSpace(path)
 	notice = strings.TrimSpace(notice)
@@ -2318,8 +2307,8 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		Error:                      s.flashCodeMessage(r, homeErrorQueryKey),
 		Confirmation:               s.flashCodeMessage(r, homeConfirmationQueryKey),
 	}
-	if msg := s.noticeMessage(r, noticeCatalogKey(requestNotice(r))); msg != "" {
-		view.Confirmation = msg
+	if key := noticeCatalogKey(requestNotice(r)); key != "" {
+		view.Confirmation = s.msg(r, key)
 	}
 	if err := s.render(w, r, "home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2724,7 +2713,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		view := LoginView{
 			PageBase:     s.pageBase(r, "login_body", "", ""),
 			Next:         safeNextPath(r, appHomePath),
-			Confirmation: s.loginNotice(r),
+			Confirmation: noticeCatalogKey(requestNotice(r)),
 			ShowSignup:   anyoneCanCreateAccount(),
 		}
 		if err := s.render(w, r, "login.html", view); err != nil {
@@ -3144,7 +3133,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		view := ResetRequestView{
 			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
-			Confirmation: s.noticeMessage(r, noticeCatalogKey(requestNotice(r))),
+			Confirmation: noticeCatalogKey(requestNotice(r)),
 		}
 		if err := s.render(w, r, "reset_request.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

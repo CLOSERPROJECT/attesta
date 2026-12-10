@@ -71,11 +71,12 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
+	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
-		catalogs:    loadTestCatalogs(t),
+		tmplByLocale: byLocale,
+		catalogs:    cats,
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },

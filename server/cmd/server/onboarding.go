@@ -197,7 +197,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		WithdrawActionHref: onboardingPath(),
 		InviteActionHref:   onboardingPath(),
 		FormError:          strings.TrimSpace(formError),
-		Confirmation:       s.noticeMessage(r, noticeCatalogKey(requestNotice(r))),
+		Confirmation:       noticeCatalogKey(requestNotice(r)),
 	}
 	identityUser := identityUserForAffiliation(user)
 	aff := s.affiliationService()

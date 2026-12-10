@@ -65,10 +65,11 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 }
 
 func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
+	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		tmpl:     resetTemplates(),
-		catalogs: loadTestCatalogs(t),
-		now:      time.Now,
+		tmplByLocale: byLocale,
+		catalogs:     cats,
+		now:          time.Now,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_request_sent", nil)

@@ -446,6 +446,7 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-notice"
+	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
 		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
 			sessionID: {
@@ -455,11 +456,11 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
-		catalogs:    loadTestCatalogs(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store:        NewMemoryStore(),
+		tmplByLocale: byLocale,
+		catalogs:     cats,
+		enforceAuth:  true,
+		now:          func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape(noticeVerificationSent), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -478,8 +479,8 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	if !strings.Contains(body, want) {
 		t.Fatalf("missing confirmation in body = %q", body)
 	}
-	if !strings.Contains(body, "RESEND_DISABLED") {
-		t.Fatalf("expected RESEND_DISABLED in body = %q", body)
+	if !strings.Contains(body, `data-resend-cooldown`) || !strings.Contains(body, "disabled") {
+		t.Fatalf("expected resend cooldown disabled in body = %q", body)
 	}
 }
 

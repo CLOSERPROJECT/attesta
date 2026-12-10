@@ -186,10 +186,6 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := noticeCatalogKey(noticeResetRequestSent); got == "" {
 		t.Fatal("expected reset notice key")
 	}
-	server := &Server{catalogs: loadTestCatalogs(t)}
-	if got := server.noticeMessage(noticeReq, noticeCatalogKey(noticeResetRequestSent)); got == "" {
-		t.Fatal("expected reset notice message from catalog")
-	}
 }
 
 func TestSessionSecretFromRequest(t *testing.T) {

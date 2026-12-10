@@ -59,7 +59,7 @@
           <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         {{ if .Confirmation }}
-          <p class="confirmation">{{ .Confirmation }}</p>
+          <p class="confirmation">{{ t .Confirmation }}</p>
         {{ end }}
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">{{ t "login_submit" }}</button>
