@@ -61,6 +61,22 @@ func TestLoadCatalogsErrors(t *testing.T) {
 	}
 }
 
+func TestChromeLocaleKeysByConvention(t *testing.T) {
+	for _, code := range supportedLocales {
+		for _, row := range chromeLocales(code) {
+			if row.Code != code {
+				continue
+			}
+			if row.LabelKey != chromeLocaleLabelKey(code) {
+				t.Fatalf("LabelKey = %q, want %q", row.LabelKey, chromeLocaleLabelKey(code))
+			}
+			if row.Icon != chromeLocaleIcon(code) {
+				t.Fatalf("Icon = %q, want %q", row.Icon, chromeLocaleIcon(code))
+			}
+		}
+	}
+}
+
 func TestChromeLocalesMarksCurrent(t *testing.T) {
 	got := chromeLocales("en")
 	var current int
