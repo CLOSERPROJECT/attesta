@@ -2165,10 +2165,6 @@ const (
 	toastInstanceNameRequiredCode = "toast_instance_name_required"
 )
 
-func (s *Server) toastErrorMessage(r *http.Request) string {
-	return s.flashCodeMessage(r, toastErrorQueryKey)
-}
-
 // safeReturnPath accepts same-origin absolute paths only (rejects protocol-relative //…).
 func safeReturnPath(raw, fallback string) string {
 	next := strings.TrimSpace(raw)
@@ -2210,7 +2206,7 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
 		signedIn = true
 	}
-	base.ToastError = s.toastErrorMessage(r)
+	base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 	categories, err := loadTaxonomyTree(r.Context(), s.store)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2333,7 +2329,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
 	base := s.pageBaseForUser(r, user, "home_picker_body", "", "")
-	base.ToastError = s.toastErrorMessage(r)
+	base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
 		DiscoveryStreams:           discoveryStreams,
@@ -5642,7 +5638,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	if r != nil {
-		base.ToastError = s.toastErrorMessage(r)
+		base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 	}
 	view := HomeView{
 		PageBase:            base,
@@ -5697,7 +5693,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	if r != nil {
-		base.ToastError = s.toastErrorMessage(r)
+		base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 	}
 	view := HomeView{
 		PageBase:            base,

@@ -270,10 +270,10 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
 	server := &Server{catalogs: loadTestCatalogs(t)}
 	req := httptest.NewRequest(http.MethodGet, "/?"+toastErrorQueryKey+"="+toastInstanceNameRequiredCode, nil)
-	got := server.toastErrorMessage(req)
+	got := server.flashCodeMessage(req, toastErrorQueryKey)
 	want := loadTestCatalogs(t)[defaultLocale].T(toastInstanceNameRequiredCode)
 	if got != want {
-		t.Fatalf("toastErrorMessage() = %q, want %q", got, want)
+		t.Fatalf("flashCodeMessage(toast) = %q, want %q", got, want)
 	}
 }
 

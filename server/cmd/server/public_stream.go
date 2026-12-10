@@ -149,7 +149,7 @@ func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 		user = u
 		base = s.pageBaseForUser(r, user, "public_stream_body", key, cfg.Workflow.Name)
 	}
-	base.ToastError = s.toastErrorMessage(r)
+	base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 
 	view := PublicStreamPageView{
 		PageBase:      base,
