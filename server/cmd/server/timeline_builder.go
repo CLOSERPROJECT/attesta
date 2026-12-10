@@ -160,7 +160,6 @@ func buildTimelineSubstep(ctx timelineSubstepBuildContext) TimelineSubstep {
 			entry.DoneAtISO = rfc3339UTC(*progress.DoneAt)
 		}
 	}
-	entry.StatusLabel = processStatusLabel(entry.Status)
 	doneBy := entry.DoneBy
 	doneAt := entry.DoneAt
 	doneAtISO := entry.DoneAtISO

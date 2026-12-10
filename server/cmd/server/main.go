@@ -365,7 +365,6 @@ type QueryInput struct {
 
 type ProcessStatusGroup struct {
 	Status          string
-	Label           string
 	NavAriaLabelKey string
 	NavTitleKey     string
 	HeadingKey      string
@@ -623,7 +622,6 @@ type ProcessPageView struct {
 	ProcessID    string
 	InstanceName string
 	Status       string
-	StatusLabel  string
 	Detail       StreamInstanceDetailView
 	DPPURL       string
 	DPPGS1       string
@@ -1638,17 +1636,6 @@ func isProcessClosed(def WorkflowDef, process *Process) bool {
 	return status == processStatusDone || status == processStatusTerminated || process.Termination != nil || isProcessDone(def, process)
 }
 
-func processStatusLabel(status string) string {
-	switch strings.TrimSpace(status) {
-	case "all":
-		return "All"
-	case processStatusTerminated:
-		return "TERMINATED"
-	default:
-		return strings.TrimSpace(status)
-	}
-}
-
 func formataStreamCreatorID(stream FormataBuilderStream) string {
 	if trimmed := strings.TrimSpace(stream.CreatedByUserID); trimmed != "" {
 		return trimmed
@@ -1937,7 +1924,6 @@ func buildHomeProcessGroupForStatus(workflowPath string, processes []StreamInsta
 	hasNextPage := currentPage < totalPages
 	return ProcessStatusGroup{
 		Status:          status,
-		Label:           processStatusLabel(status),
 		NavAriaLabelKey: homeProcessKey("nav_aria", status),
 		NavTitleKey:     homeProcessKey("nav_title", status),
 		HeadingKey:      homeProcessKey("heading", status),
@@ -1970,7 +1956,6 @@ func buildHomeFilterOptions(processes []StreamInstanceCard) []ProcessStatusGroup
 	for _, status := range homeProcessStatuses() {
 		groups = append(groups, ProcessStatusGroup{
 			Status:          status,
-			Label:           processStatusLabel(status),
 			NavAriaLabelKey: homeProcessKey("nav_aria", status),
 			NavTitleKey:     homeProcessKey("nav_title", status),
 			PanelID:         "stream-section-" + status,
@@ -5508,7 +5493,6 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 			ID:                 process.ID.Hex(),
 			Name:               strings.TrimSpace(process.Name),
 			Status:             status,
-			StatusLabel:        processStatusLabel(status),
 			DetailHref:         streamInstancePath(workflowKey, process.ID.Hex()),
 			CreatedAt:          humanReadableTraceabilityTime(process.CreatedAt),
 			CreatedAtISO:       rfc3339UTC(process.CreatedAt),
@@ -5523,7 +5507,6 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 		if item.Status == "active" {
 			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, actor, roleMeta, cfg.Roles); ok {
 				item.Status = "available"
-				item.StatusLabel = processStatusLabel(item.Status)
 			}
 		}
 		processes = append(processes, item)
@@ -5947,7 +5930,6 @@ func (s *Server) buildProcessPageView(ctx context.Context, pageBase PageBase, cf
 		ProcessID:    processID,
 		InstanceName: instanceName,
 		Status:       status,
-		StatusLabel:  processStatusLabel(status),
 		Detail:       detail,
 		DPPURL:       detail.DPPURL,
 		DPPGS1:       detail.DPPGS1,

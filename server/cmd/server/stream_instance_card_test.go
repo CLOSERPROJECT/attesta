@@ -14,7 +14,6 @@ func TestStreamInstanceCardTemplateRendersDetailLink(t *testing.T) {
 		ID:            "process-1",
 		Name:          "Pilot batch",
 		Status:        "available",
-		StatusLabel:   "Available",
 		DetailHref:    "/my/streams/workflow/instance/process-1",
 		Percent:       25,
 		DoneSubsteps:  1,

@@ -195,7 +195,6 @@ type StreamInstanceCard struct {
 	ID                 string
 	Name               string
 	Status             string
-	StatusLabel        string
 	DetailHref         string
 	CreatedAt          string
 	CreatedAtISO       string
@@ -320,12 +319,11 @@ func effectiveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
 
 // SubstepShellDisplay is resolved shell chrome for substep_shell (body-first, summary fallback).
 type SubstepShellDisplay struct {
-	Status      string
-	StatusLabel string
-	Palette     string
-	DoneAt      string
-	DoneAtISO   string
-	DoneBy      string
+	Status    string
+	Palette   string
+	DoneAt    string
+	DoneAtISO string
+	DoneBy    string
 }
 
 func substepShellDisplay(sub TimelineSubstep) SubstepShellDisplay {
@@ -335,25 +333,19 @@ func substepShellDisplay(sub TimelineSubstep) SubstepShellDisplay {
 			status = "active"
 		}
 		return SubstepShellDisplay{
-			Status:      status,
-			StatusLabel: processStatusLabel(status),
-			Palette:     sub.Body.Palette,
-			DoneAt:      sub.Body.DoneAt,
-			DoneAtISO:   sub.Body.DoneAtISO,
-			DoneBy:      sub.Body.DoneBy,
+			Status:    status,
+			Palette:   sub.Body.Palette,
+			DoneAt:    sub.Body.DoneAt,
+			DoneAtISO: sub.Body.DoneAtISO,
+			DoneBy:    sub.Body.DoneBy,
 		}
 	}
-	label := sub.StatusLabel
-	if label == "" {
-		label = processStatusLabel(sub.Status)
-	}
 	return SubstepShellDisplay{
-		Status:      sub.Status,
-		StatusLabel: label,
-		Palette:     sub.Palette,
-		DoneAt:      sub.DoneAt,
-		DoneAtISO:   sub.DoneAtISO,
-		DoneBy:      sub.DoneBy,
+		Status:    sub.Status,
+		Palette:   sub.Palette,
+		DoneAt:    sub.DoneAt,
+		DoneAtISO: sub.DoneAtISO,
+		DoneBy:    sub.DoneBy,
 	}
 }
 
@@ -377,7 +369,6 @@ type TimelineSubstep struct {
 	Body          *SubstepBodyView
 	Palette       string
 	Status        string
-	StatusLabel   string
 	DoneBy        string
 	DoneRole      string
 	DoneAt        string

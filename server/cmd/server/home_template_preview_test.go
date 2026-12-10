@@ -242,7 +242,6 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 		ProcessGroups: []ProcessStatusGroup{
 			{
 				Status:          "active",
-				Label:           "Active",
 				NavAriaLabelKey: "home_process_nav_aria_active",
 				NavTitleKey:     "home_process_nav_title_active",
 				HeadingKey:      "home_process_heading_active",

@@ -381,7 +381,7 @@ func TestBuildTimelineSubstepAttachesMinimalShellBody(t *testing.T) {
 
 func TestSubstepShellDisplayRequiresBody(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "done", StatusLabel: "done", Palette: "green",
+		Status: "done", Palette: "green",
 		DoneBy: "summary-only@example.com", DoneAt: "2026-01-01 10:00 UTC",
 		Body: &SubstepBodyView{
 			Status: "done", Palette: "blue",
@@ -396,7 +396,7 @@ func TestSubstepShellDisplayRequiresBody(t *testing.T) {
 
 func TestSubstepShellDisplayNilBodyFallback(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "locked", StatusLabel: "locked", Palette: "gray",
+		Status: "locked", Palette: "gray",
 	}
 	got := substepShellDisplay(sub)
 	if got.Status != "locked" || got.Palette != "gray" {
@@ -406,7 +406,7 @@ func TestSubstepShellDisplayNilBodyFallback(t *testing.T) {
 
 func TestSubstepShellDisplayPrefersBodyFields(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "locked", StatusLabel: "locked", Palette: "gray",
+		Status: "locked", Palette: "gray",
 		DoneBy: "summary-id", DoneAt: "summary-time",
 		Body: &SubstepBodyView{
 			Status: "done", Palette: "blue",
@@ -414,7 +414,7 @@ func TestSubstepShellDisplayPrefersBodyFields(t *testing.T) {
 		},
 	}
 	got := substepShellDisplay(sub)
-	if got.Status != "done" || got.StatusLabel != "done" || got.Palette != "blue" {
+	if got.Status != "done" || got.Palette != "blue" {
 		t.Fatalf("display = %#v", got)
 	}
 	if got.DoneBy != "alice@example.com" || got.DoneAt != "2026-03-05 14:30 UTC" {
@@ -425,14 +425,14 @@ func TestSubstepShellDisplayPrefersBodyFields(t *testing.T) {
 func TestSubstepShellDisplayMapsDisabledAvailableToActive(t *testing.T) {
 	sub := TimelineSubstep{Body: &SubstepBodyView{Status: "available", Disabled: true}}
 	got := substepShellDisplay(sub)
-	if got.Status != "active" || got.StatusLabel != "active" {
+	if got.Status != "active" {
 		t.Fatalf("display = %#v", got)
 	}
 }
 
 func TestSubstepShellDisplayFallsBackToSummary(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "done", StatusLabel: "done", Palette: "green",
+		Status: "done", Palette: "green",
 		DoneBy: "bob@example.com", DoneAt: "2026-01-01 10:00 UTC",
 	}
 	got := substepShellDisplay(sub)
