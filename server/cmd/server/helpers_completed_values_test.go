@@ -137,10 +137,10 @@ func TestBuildSubstepAttachmentsAndDownloadViews(t *testing.T) {
 		},
 	}
 
-	if got := buildSubstepAttachments("workflow", nil, data); got != nil {
+	if got := buildSubstepAttachments("workflow", "", nil, data); got != nil {
 		t.Fatalf("expected nil for nil process, got %#v", got)
 	}
-	attachments := buildSubstepAttachments("workflow", process, data)
+	attachments := buildSubstepAttachments("workflow", "", process, data)
 	if len(attachments) != 2 {
 		t.Fatalf("expected 2 deduplicated attachments, got %#v", attachments)
 	}
@@ -153,19 +153,23 @@ func TestBuildSubstepAttachmentsAndDownloadViews(t *testing.T) {
 	if !strings.Contains(attachments[0].URL, "/my/streams/workflow/instance/"+processID.Hex()+"/attachment/") {
 		t.Fatalf("unexpected attachment url: %q", attachments[0].URL)
 	}
+	adminAttachments := buildSubstepAttachments("workflow", "/admin/orgs/acme/streams/workflow", process, data)
+	if len(adminAttachments) == 0 || !strings.Contains(adminAttachments[0].URL, "/admin/orgs/acme/streams/workflow/instance/"+processID.Hex()+"/attachment/") {
+		t.Fatalf("expected admin PathBase attachment url, got %#v", adminAttachments)
+	}
 
 	files := []ProcessAttachmentExport{
 		{SubstepID: "2.1", AttachmentID: "", Filename: "skip.pdf"},
 		{SubstepID: "1.2", AttachmentID: "b", Filename: "../b.pdf"},
 		{SubstepID: "1.1", AttachmentID: "a", Filename: "a.pdf"},
 	}
-	if got := buildProcessDownloadAttachments("workflow", nil, files); got != nil {
+	if got := buildProcessDownloadAttachments("workflow", "", nil, files); got != nil {
 		t.Fatalf("expected nil with nil process, got %#v", got)
 	}
-	if got := buildProcessDownloadAttachments("workflow", process, nil); got != nil {
+	if got := buildProcessDownloadAttachments("workflow", "", process, nil); got != nil {
 		t.Fatalf("expected nil with empty files, got %#v", got)
 	}
-	views := buildProcessDownloadAttachments("workflow", process, files)
+	views := buildProcessDownloadAttachments("workflow", "", process, files)
 	if len(views) != 2 {
 		t.Fatalf("expected 2 download views, got %#v", views)
 	}

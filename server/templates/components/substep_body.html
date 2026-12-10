@@ -59,9 +59,9 @@
     class="substep-body-form"
     {{ if not .ReadOnly }}
       method="post"
-      action="/my/streams/{{ .WorkflowKey }}/instance/{{ .ProcessID }}/substep/{{ .SubstepID }}/complete?substep={{ .SubstepID }}"
+      action="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/substep/{{ .SubstepID }}/complete?substep={{ .SubstepID }}"
       data-formata-substep="true"
-      data-formata-post="/my/streams/{{ .WorkflowKey }}/instance/{{ .ProcessID }}/substep/{{ .SubstepID }}/complete?substep={{ .SubstepID }}"
+      data-formata-post="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/substep/{{ .SubstepID }}/complete?substep={{ .SubstepID }}"
       {{ if and .MatchingRoles (gt (len .MatchingRoles) 1) }}
         data-active-role-dialog="active-role-dialog-{{ .ProcessID }}-{{ .SubstepID }}"
       {{ end }}

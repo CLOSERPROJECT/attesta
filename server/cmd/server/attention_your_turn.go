@@ -42,7 +42,7 @@ func (s *Server) listYourTurnStreamAttention(ctx context.Context, user *AccountU
 			if deriveProcessStatus(cfg.Workflow, &process) != processStatusActive {
 				continue
 			}
-			action, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, key, actor, roleMeta, cfg.Roles)
+			action, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, key, "", actor, roleMeta, cfg.Roles)
 			if !ok {
 				continue
 			}

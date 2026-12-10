@@ -260,6 +260,7 @@ const (
 // SubstepBodyView is the view model for templates/components/substep_body.html.
 type SubstepBodyView struct {
 	WorkflowKey    string
+	WorkflowPath   string // stream path base (no trailing slash); complete form posts under this
 	ProcessID      string
 	SubstepID      string
 	Title          string
@@ -412,6 +413,7 @@ type StreamTerminationDetailsView struct {
 
 type streamInstanceDetailOptions struct {
 	ShowMineFilter bool
+	PathBase       string // WorkflowPath / instance URL base (no trailing slash); empty → /my/streams/<key>
 }
 
 // StreamInstanceDetailView is the HTMX/SSE partial payload for stream instance detail content.

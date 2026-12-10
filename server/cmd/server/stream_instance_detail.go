@@ -7,7 +7,11 @@ import (
 
 func (s *Server) buildStreamInstanceDetailView(ctx context.Context, cfg RuntimeConfig, workflowKey string, process *Process, actor Actor, selectedSubstepID, message string, opts streamInstanceDetailOptions) StreamInstanceDetailView {
 	roleMeta := s.roleMetaIndex(ctx)
-	actions := buildSubstepViews(cfg.Workflow, process, workflowKey, actor, roleMeta, cfg.Roles)
+	pathBase := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
+	actions := buildSubstepViews(cfg.Workflow, process, workflowKey, pathBase, actor, roleMeta, cfg.Roles)
 	processDone := process != nil && isProcessClosed(cfg.Workflow, process)
 	selected := resolveSelectedSubstepID(actions, selectedSubstepID, processDone)
 
@@ -20,7 +24,7 @@ func (s *Server) buildStreamInstanceDetailView(ctx context.Context, cfg RuntimeC
 
 	view := StreamInstanceDetailView{
 		WorkflowKey:       workflowKey,
-		WorkflowPath:      streamPath(workflowKey),
+		WorkflowPath:      pathBase,
 		ProcessID:         processIDString(process),
 		CurrentUser:       actor,
 		SelectedSubstepID: selected,
@@ -30,9 +34,9 @@ func (s *Server) buildStreamInstanceDetailView(ctx context.Context, cfg RuntimeC
 		ShowMineFilter:    opts.ShowMineFilter && !processDone,
 	}
 	if process != nil && !processDone {
-		if action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, actor, roleMeta, cfg.Roles); ok {
+		if action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, "", actor, roleMeta, cfg.Roles); ok {
 			view.CanTerminate = true
-			view.TerminateAction = streamInstancePath(workflowKey, process.ID.Hex()) + "/terminate"
+			view.TerminateAction = pathBase + "/instance/" + process.ID.Hex() + "/terminate"
 			view.TerminateSubstep = action.SubstepID
 			view.TerminateRoles = append([]SubstepRoleOption(nil), action.MatchingRoles...)
 		}
@@ -47,7 +51,7 @@ func (s *Server) buildStreamInstanceDetailView(ctx context.Context, cfg RuntimeC
 	}
 
 	if processDone {
-		view.Attachments = buildProcessDownloadAttachments(workflowKey, process, collectProcessAttachments(cfg.Workflow, process))
+		view.Attachments = buildProcessDownloadAttachments(workflowKey, pathBase, process, collectProcessAttachments(cfg.Workflow, process))
 		if process != nil && process.DPP != nil {
 			view.DPPURL = digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 			view.DPPGS1 = gs1ElementString(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)

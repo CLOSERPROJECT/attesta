@@ -5534,7 +5534,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 			LastDigestShort:    lastDigest,
 		}
 		if item.Status == "active" {
-			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, actor, roleMeta, cfg.Roles); ok {
+			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, "", actor, roleMeta, cfg.Roles); ok {
 				item.Status = "available"
 			}
 		}
@@ -6301,7 +6301,7 @@ func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Re
 		PageBase:  s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		ProcessID: process.ID.Hex(),
 	}
-	view.Attachments = buildProcessDownloadAttachments(workflowKey, process, collectProcessAttachments(cfg.Workflow, process))
+	view.Attachments = buildProcessDownloadAttachments(workflowKey, "", process, collectProcessAttachments(cfg.Workflow, process))
 	if process.DPP != nil {
 		view.DPPURL = digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 		view.DPPGS1 = gs1ElementString(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
@@ -6848,7 +6848,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, actor, s.roleMetaIndex(r.Context()), cfg.Roles)
+	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, "", actor, s.roleMetaIndex(r.Context()), cfg.Roles)
 	if !ok {
 		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
@@ -7592,10 +7592,15 @@ func collectProcessAttachments(def WorkflowDef, process *Process) []ProcessAttac
 	return files
 }
 
-func buildProcessDownloadAttachments(workflowKey string, process *Process, files []ProcessAttachmentExport) []ProcessDownloadAttachment {
+func buildProcessDownloadAttachments(workflowKey string, pathBase string, process *Process, files []ProcessAttachmentExport) []ProcessDownloadAttachment {
 	if process == nil || len(files) == 0 {
 		return nil
 	}
+	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
+	instanceBase := pathBase + "/instance/" + process.ID.Hex()
 	ordered := append([]ProcessAttachmentExport(nil), files...)
 	sort.Slice(ordered, func(i, j int) bool {
 		if ordered[i].SubstepID != ordered[j].SubstepID {
@@ -7614,7 +7619,7 @@ func buildProcessDownloadAttachments(workflowKey string, process *Process, files
 		views = append(views, ProcessDownloadAttachment{
 			SubstepID: file.SubstepID,
 			Filename:  sanitizeAttachmentFilename(file.Filename),
-			URL:       fmt.Sprintf("%s/attachment/%s/file", streamInstancePath(workflowKey, process.ID.Hex()), file.AttachmentID),
+			URL:       fmt.Sprintf("%s/attachment/%s/file", instanceBase, file.AttachmentID),
 		})
 	}
 	return views
@@ -8038,10 +8043,15 @@ func isAttachmentMetaMap(payload map[string]interface{}) bool {
 	return attachmentMetaFromMap(payload) != nil
 }
 
-func buildSubstepAttachments(workflowKey string, process *Process, data map[string]interface{}) []SubstepAttachmentView {
+func buildSubstepAttachments(workflowKey string, pathBase string, process *Process, data map[string]interface{}) []SubstepAttachmentView {
 	if process == nil {
 		return nil
 	}
+	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
+	instanceBase := pathBase + "/instance/" + process.ID.Hex()
 	seen := map[string]struct{}{}
 	attachments := make([]SubstepAttachmentView, 0)
 	for _, item := range attachmentViewsFromValue(data) {
@@ -8054,7 +8064,7 @@ func buildSubstepAttachments(workflowKey string, process *Process, data map[stri
 			continue
 		}
 		seen[id] = struct{}{}
-		downloadURL := fmt.Sprintf("%s/attachment/%s/file", streamInstancePath(workflowKey, process.ID.Hex()), id)
+		downloadURL := fmt.Sprintf("%s/attachment/%s/file", instanceBase, id)
 		previewKind := actionAttachmentPreviewKind(meta)
 		attachments = append(attachments, SubstepAttachmentView{
 			AttachmentID: id,
