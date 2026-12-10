@@ -214,11 +214,12 @@ func translationKeys(node parse.Node) []string {
 func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
+	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
 		store:        store,
 		configDir:    t.TempDir(),
-		tmplByLocale: parseTestLocaleTemplates(t),
-		catalogs:     loadTestCatalogs(t),
+		tmplByLocale: byLocale,
+		catalogs:     cats,
 	}
 	server.tmpl = server.tmplByLocale[defaultLocale]
 
@@ -294,7 +295,8 @@ func TestEnsureLocaleNextFillsEmptyAndPreservesPreset(t *testing.T) {
 }
 
 func TestRenderFillsEmptyLocaleNext(t *testing.T) {
-	server := &Server{tmplByLocale: parseTestLocaleTemplates(t)}
+	byLocale, _ := parseTestLocaleTemplates(t)
+	server := &Server{tmplByLocale: byLocale}
 	server.tmpl = server.tmplByLocale[defaultLocale]
 
 	req := httptest.NewRequest(http.MethodGet, "/account", nil)
@@ -309,9 +311,10 @@ func TestRenderFillsEmptyLocaleNext(t *testing.T) {
 }
 
 func TestHandleLoginLocalizesByCookie(t *testing.T) {
+	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		tmplByLocale: parseTestLocaleTemplates(t),
-		catalogs:     loadTestCatalogs(t),
+		tmplByLocale: byLocale,
+		catalogs:     cats,
 	}
 	server.tmpl = server.tmplByLocale[defaultLocale]
 

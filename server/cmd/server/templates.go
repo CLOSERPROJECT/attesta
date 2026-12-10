@@ -96,14 +96,14 @@ func loadTestCatalogs(t testing.TB) Catalogs {
 }
 
 // parseTestLocaleTemplates returns the per-locale sets the way main wires them.
-func parseTestLocaleTemplates(t testing.TB) map[string]*template.Template {
+func parseTestLocaleTemplates(t testing.TB) (map[string]*template.Template, Catalogs) {
 	t.Helper()
 	cats := loadTestCatalogs(t)
 	byLocale, err := localizeTemplates(parseTestTemplatesWith(t, cats), cats)
 	if err != nil {
 		t.Fatalf("localize templates: %v", err)
 	}
-	return byLocale
+	return byLocale, cats
 }
 
 func parseTestTemplates(t testing.TB) *template.Template {

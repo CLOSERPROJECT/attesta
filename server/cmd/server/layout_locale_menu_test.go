@@ -7,7 +7,7 @@ import (
 )
 
 func TestLayoutShowsLocaleMenuBeforeThemeToggle(t *testing.T) {
-	byLocale := parseTestLocaleTemplates(t)
+	byLocale, _ := parseTestLocaleTemplates(t)
 
 	for _, tc := range []struct {
 		locale, triggerLabel string

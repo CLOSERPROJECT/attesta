@@ -7,7 +7,8 @@ import (
 )
 
 func TestLoginTemplateShowsForgotPasswordLink(t *testing.T) {
-	tmpl := parseTestLocaleTemplates(t)["en"]
+	byLocale, _ := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{}); err != nil {
@@ -38,7 +39,8 @@ func TestLoginTemplateShowsConfirmation(t *testing.T) {
 }
 
 func TestLoginTemplateShowsPlaceholdersAndSignupSwitch(t *testing.T) {
-	tmpl := parseTestLocaleTemplates(t)["en"]
+	byLocale, _ := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{ShowSignup: true}); err != nil {

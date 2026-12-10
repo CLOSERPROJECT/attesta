@@ -521,7 +521,8 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 }
 
 func TestLoginPanelMarkup(t *testing.T) {
-	tmpl := parseTestLocaleTemplates(t)["en"]
+	byLocale, _ := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{}); err != nil {
