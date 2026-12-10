@@ -267,6 +267,37 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 	}
 }
 
+func TestEnsureLocaleNextFillsEmptyAndPreservesPreset(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/streams/demo?filter=active", nil)
+
+	empty := LoginView{PageBase: PageBase{Body: "login_body"}}
+	got := ensureLocaleNext(req, empty).(LoginView)
+	if got.LocaleNext != "/streams/demo?filter=active" {
+		t.Fatalf("empty LocaleNext = %q, want encoded current path", got.LocaleNext)
+	}
+
+	preset := LoginView{PageBase: PageBase{Body: "login_body", LocaleNext: "/login?x=1"}}
+	gotPreset := ensureLocaleNext(req, preset).(LoginView)
+	if gotPreset.LocaleNext != "/login?x=1" {
+		t.Fatalf("preset LocaleNext = %q, want unchanged", gotPreset.LocaleNext)
+	}
+}
+
+func TestRenderFillsEmptyLocaleNext(t *testing.T) {
+	server := &Server{tmplByLocale: parseTestLocaleTemplates(t)}
+	server.tmpl = server.tmplByLocale[defaultLocale]
+
+	req := httptest.NewRequest(http.MethodGet, "/account", nil)
+	rec := httptest.NewRecorder()
+	view := PageBase{}
+	if err := server.render(rec, req, "layout.html", view); err != nil {
+		t.Fatalf("render() error = %v", err)
+	}
+	if !strings.Contains(rec.Body.String(), `next=%2Faccount`) {
+		t.Fatalf("expected locale next /account in body, got:\n%s", rec.Body.String())
+	}
+}
+
 func TestHandleLoginLocalizesByCookie(t *testing.T) {
 	server := &Server{
 		tmplByLocale: parseTestLocaleTemplates(t),
