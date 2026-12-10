@@ -57,5 +57,5 @@ tmp/
 .scratch/
 .cursor/sandbox.json
 
-# Local factory-mobile UI / ergonomics research (notes + source PDFs)
-docs/research/factory-mobile-ui-*
+# Local PDF archive for factory-mobile UI / ergonomics research (copyrighted copies; not product)
+docs/research/factory-mobile-ui-sources/
