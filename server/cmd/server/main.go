@@ -2166,22 +2166,10 @@ const (
 	toastInstanceNameRequiredCode = "toast_instance_name_required"
 )
 
-// safeReturnPath accepts same-origin absolute paths only (rejects protocol-relative //…).
-func safeReturnPath(raw, fallback string) string {
-	next := strings.TrimSpace(raw)
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
-		return fallback
-	}
-	if strings.ContainsAny(next, " \t\r\n") {
-		return fallback
-	}
-	return next
-}
-
 func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, catalogCode string) {
 	trimmedCode := strings.TrimSpace(catalogCode)
 	fallback := appHomePath
-	target := safeReturnPath(returnPath, fallback)
+	target := safeRelativePath(returnPath, fallback)
 	u, err := url.Parse(target)
 	if err != nil || strings.TrimSpace(u.Path) == "" {
 		u = &url.URL{Path: fallback}
@@ -5773,7 +5761,7 @@ func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
 	}
 	fallbackReturn := streamPath(workflowKey) + "/"
 	_ = r.ParseForm()
-	returnPath := safeReturnPath(r.FormValue("next"), fallbackReturn)
+	returnPath := safeRelativePath(r.FormValue("next"), fallbackReturn)
 	name := normalizeProcessName(r.FormValue("name"))
 	if name == "" {
 		redirectWithToastError(w, r, returnPath, toastInstanceNameRequiredCode)

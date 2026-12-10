@@ -18,6 +18,10 @@ func TestSafeRelativePath(t *testing.T) {
 		{"//evil", fallback},
 		{"https://evil.example/", fallback},
 		{"login", fallback},
+		{`/\evil.example`, fallback},
+		{"/\t/evil.example", fallback},
+		{"/ok\r\nSet-Cookie: x=1", fallback},
+		{"/a/b\\c", fallback},
 	} {
 		if got := safeRelativePath(tc.raw, fallback); got != tc.want {
 			t.Fatalf("safeRelativePath(%q) = %q, want %q", tc.raw, got, tc.want)
@@ -70,6 +74,7 @@ func TestSafeNextPath(t *testing.T) {
 		{"relative path", http.MethodGet, "next=/login", "/login"},
 		{"rejects absolute URL", http.MethodGet, "next=https://evil.example/", fallback},
 		{"rejects protocol-relative", http.MethodGet, "next=//evil.example/", fallback},
+		{"rejects backslash host", http.MethodGet, "next=%2F%5Cevil.example", fallback},
 		{"trims whitespace", http.MethodGet, "next=%20%2Fmy%20", "/my"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

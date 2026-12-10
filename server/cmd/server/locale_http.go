@@ -2,14 +2,24 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
+	"unicode"
 )
 
 const localeCookieMaxAge = 34560000 // seconds; matches Paraglide /app runtime
 
+// Browsers read "\" as "/" and strip tabs and newlines from URLs, so "/\evil"
+// and "/\t/evil" would leave the site as "//evil" if only "//" were refused.
 func safeRelativePath(raw, fallback string) string {
 	path := strings.TrimSpace(raw)
-	if path == "" || !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return fallback
+	}
+	if strings.ContainsFunc(path, func(r rune) bool { return r == '\\' || unicode.IsControl(r) }) {
+		return fallback
+	}
+	if u, err := url.Parse(path); err != nil || u.Scheme != "" || u.Host != "" {
 		return fallback
 	}
 	return path

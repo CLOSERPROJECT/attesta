@@ -59,18 +59,3 @@ func TestStartStreamInstanceTemplateHeaderTrigger(t *testing.T) {
 		t.Fatalf("expected header btn-primary, got %s", body)
 	}
 }
-
-func TestSafeReturnPath(t *testing.T) {
-	if got := safeReturnPath("/streams/a", "/my"); got != "/streams/a" {
-		t.Fatalf("got %q", got)
-	}
-	if got := safeReturnPath("//evil.com", "/my"); got != "/my" {
-		t.Fatalf("protocol-relative got %q", got)
-	}
-	if got := safeReturnPath("https://evil.com", "/my"); got != "/my" {
-		t.Fatalf("absolute URL got %q", got)
-	}
-	if got := safeReturnPath("", "/my"); got != "/my" {
-		t.Fatalf("empty got %q", got)
-	}
-}
