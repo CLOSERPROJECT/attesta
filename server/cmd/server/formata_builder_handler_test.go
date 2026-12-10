@@ -604,6 +604,7 @@ func TestHandleOrgAdminFormataBuilderPost(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/formata-builder?stream="+saved.ID.Hex(), strings.NewReader(workflowStreamYAML("Should fail")))
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: orgAdminSession})
 		rec := httptest.NewRecorder()
+		server.catalogs = loadTestCatalogs(t)
 		server.handleOrgAdminFormataBuilder(rec, req)
 		if rec.Code != http.StatusConflict {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
@@ -666,6 +667,9 @@ func TestHandleOrgAdminFormataBuilderPost(t *testing.T) {
 		}
 		if !strings.Contains(rec.Body.String(), `"purge_required"`) {
 			t.Fatalf("body = %q, want purge_required", rec.Body.String())
+		}
+		if want := loadTestCatalogs(t)[defaultLocale].T("formata_builder_purge_required"); !strings.Contains(rec.Body.String(), want[:40]) {
+			t.Fatalf("body = %q, want catalog purge message", rec.Body.String())
 		}
 		hasProcesses, err := store.HasProcessesByWorkflow(t.Context(), saved.ID.Hex())
 		if err != nil {

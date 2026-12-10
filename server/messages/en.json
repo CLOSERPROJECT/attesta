@@ -628,6 +628,7 @@
 	"stream_card_edit_stream": "Edit stream",
 	"stream_card_delete_stream": "Delete stream",
 	"stream_card_edit_purge_warning": "Changing steps, roles, forms, or other executable settings will permanently delete all existing instances and their collected workflow data. Changing only the name, description, or category keeps existing instances.",
+	"formata_builder_purge_required": "Saving these changes will permanently delete all existing stream instances and their collected workflow data. Name, description, and category alone would keep instances. Continue only if you want to proceed.",
 	"stream_card_continue_to_editor": "Continue to editor",
 	"stream_card_delete_body": "This will permanently delete the stream and its workflow data. Confirm only if you want to continue.",
 	"stream_card_stat_not_started": "Not started",
@@ -693,5 +694,12 @@
 	"stream_attachment_preview_position_aria": "Attachment preview position",
 	"stream_attachment_preview_show_aria": "Show preview for {filename}",
 	"stream_override_note": "This adaptation is local to this process and this substep. It does not change the global workflow. It cannot be changed after the substep is completed.",
-	"stream_override_frame_title": "Form editor"
+	"stream_override_frame_title": "Form editor",
+	"stream_override_error_unsupported": "Local adaptation is supported only for Formata/schema substeps.",
+	"stream_override_error_completed": "Completed substeps cannot be adapted.",
+	"stream_override_error_invalid_payload": "Invalid override payload.",
+	"stream_override_error_reason_required": "Reason is required.",
+	"stream_override_error_schema_object": "Schema must be a JSON object.",
+	"stream_override_error_ui_schema_object": "uiSchema must be a JSON object.",
+	"stream_override_error_save_failed": "Failed to save local adaptation."
 }

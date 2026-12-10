@@ -365,7 +365,7 @@ func (s *Server) handleOrgAdminFormataBuilder(w http.ResponseWriter, r *http.Req
 			if compareErr != nil || !presentationOnly {
 				confirmPurge := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("confirmPurge")), "true")
 				if !confirmPurge {
-					writeFormataPurgeRequired(w)
+					writeFormataPurgeRequired(w, s.msg(r, "formata_builder_purge_required"))
 					return
 				}
 				if err := s.store.DeleteWorkflowData(r.Context(), streamID.Hex()); err != nil {
@@ -395,13 +395,12 @@ func (s *Server) handleOrgAdminFormataBuilder(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func writeFormataPurgeRequired(w http.ResponseWriter) {
+func writeFormataPurgeRequired(w http.ResponseWriter, message string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(http.StatusConflict)
 	_ = json.NewEncoder(w).Encode(map[string]string{
-		"code": "purge_required",
-		"message": "Saving these changes will permanently delete all existing stream instances and their collected workflow data. " +
-			"Name, description, and category alone would keep instances. Continue only if you want to proceed.",
+		"code":    "purge_required",
+		"message": message,
 	})
 }
 

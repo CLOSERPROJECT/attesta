@@ -6441,24 +6441,24 @@ func (s *Server) authorizeSubstepOverrideRequest(r *http.Request, user *AccountU
 	actor := actorForSubstepUser(user, workflowKey)
 	process, err := s.loadProcess(r.Context(), processID)
 	if err != nil {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, "Process not found.", false
+		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, s.msg(r, "stream_action_error_process_not_found"), false
 	}
 	if !s.processBelongsToWorkflow(process, workflowKey) {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, "Process not found.", false
+		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, s.msg(r, "stream_action_error_process_not_found"), false
 	}
 	canonical, step, err := findSubstep(cfg.Workflow, substepID)
 	if err != nil {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, "Substep not found.", false
+		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, s.msg(r, "stream_action_error_substep_not_found"), false
 	}
 	if !substepSupportsLocalOverride(canonical) {
-		return process, canonical, step, actor, http.StatusBadRequest, "Local adaptation is supported only for Formata/schema substeps.", false
+		return process, canonical, step, actor, http.StatusBadRequest, s.msg(r, "stream_override_error_unsupported"), false
 	}
 	if progress, ok := process.Progress[substepID]; ok && progress.State == "done" {
-		return process, canonical, step, actor, http.StatusConflict, "Completed substeps cannot be adapted.", false
+		return process, canonical, step, actor, http.StatusConflict, s.msg(r, "stream_override_error_completed"), false
 	}
 	sequenceOK := isSequenceOK(cfg.Workflow, process, substepID)
 	if !sequenceOK {
-		return process, canonical, step, actor, http.StatusConflict, "Step is locked: complete previous steps first.", false
+		return process, canonical, step, actor, http.StatusConflict, s.msg(r, "stream_action_error_step_locked"), false
 	}
 	allowedRoles := substepRoles(canonical)
 	ownedRoles := append([]string(nil), actor.RoleSlugs...)
@@ -6471,19 +6471,19 @@ func (s *Server) authorizeSubstepOverrideRequest(r *http.Request, user *AccountU
 		actor.RoleSlugs = append([]string(nil), allowedRoles...)
 	}
 	if len(matchingRoles) == 0 {
-		return process, canonical, step, actor, http.StatusForbidden, "Not authorized for this action.", false
+		return process, canonical, step, actor, http.StatusForbidden, s.msg(r, "stream_action_error_forbidden"), false
 	}
 	actor.Role = matchingRoles[0]
 	if s.authorizer == nil {
-		return process, canonical, step, actor, http.StatusBadGateway, "Cerbos check failed.", false
+		return process, canonical, step, actor, http.StatusBadGateway, s.msg(r, "stream_action_error_authorization_failed"), false
 	}
 	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, canonical, step.Order, step.OrganizationSlug, sequenceOK)
 	if err != nil {
 		logRequestError(r, err, "cerbos check failed for process %s substep %s override", processID, substepID)
-		return process, canonical, step, actor, http.StatusBadGateway, "Cerbos check failed.", false
+		return process, canonical, step, actor, http.StatusBadGateway, s.msg(r, "stream_action_error_authorization_failed"), false
 	}
 	if !allowed {
-		return process, canonical, step, actor, http.StatusForbidden, "Not authorized for this action.", false
+		return process, canonical, step, actor, http.StatusForbidden, s.msg(r, "stream_action_error_forbidden"), false
 	}
 	return process, canonical, step, actor, http.StatusOK, "", true
 }
@@ -6544,24 +6544,24 @@ func (s *Server) handleSaveSubstepOverride(w http.ResponseWriter, r *http.Reques
 		ChangeReason string          `json:"changeReason"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&body); err != nil {
-		http.Error(w, "Invalid override payload.", http.StatusBadRequest)
+		http.Error(w, s.msg(r, "stream_override_error_invalid_payload"), http.StatusBadRequest)
 		return
 	}
 	reason := strings.TrimSpace(body.ChangeReason)
 	if reason == "" {
-		http.Error(w, "Reason is required.", http.StatusBadRequest)
+		http.Error(w, s.msg(r, "stream_override_error_reason_required"), http.StatusBadRequest)
 		return
 	}
 	schema, err := decodeJSONObject(body.Schema)
 	if err != nil || len(schema) == 0 {
-		http.Error(w, "Schema must be a JSON object.", http.StatusBadRequest)
+		http.Error(w, s.msg(r, "stream_override_error_schema_object"), http.StatusBadRequest)
 		return
 	}
 	uiSchema := map[string]interface{}{}
 	if len(body.UISchema) > 0 && string(body.UISchema) != "null" {
 		uiSchema, err = decodeJSONObject(body.UISchema)
 		if err != nil {
-			http.Error(w, "uiSchema must be a JSON object.", http.StatusBadRequest)
+			http.Error(w, s.msg(r, "stream_override_error_ui_schema_object"), http.StatusBadRequest)
 			return
 		}
 	}
@@ -6579,7 +6579,7 @@ func (s *Server) handleSaveSubstepOverride(w http.ResponseWriter, r *http.Reques
 	}
 	if err := s.store.SaveSubstepOverride(r.Context(), process.ID, workflowKey, canonical.SubstepID, override); err != nil {
 		logRequestError(r, err, "failed to save substep override for process %s substep %s", process.ID.Hex(), canonical.SubstepID)
-		http.Error(w, "Failed to save local adaptation.", http.StatusInternalServerError)
+		http.Error(w, s.msg(r, "stream_override_error_save_failed"), http.StatusInternalServerError)
 		return
 	}
 	if s.sse != nil {

@@ -628,6 +628,7 @@
 	"stream_card_edit_stream": "Modifica flusso",
 	"stream_card_delete_stream": "Elimina flusso",
 	"stream_card_edit_purge_warning": "Se modifichi passi, ruoli, moduli o altre impostazioni eseguibili, tutte le istanze esistenti e i dati raccolti verranno eliminati in modo permanente. Se modifichi solo nome, descrizione o categoria, le istanze esistenti vengono mantenute.",
+	"formata_builder_purge_required": "Salvando queste modifiche verranno eliminati definitivamente tutte le istanze del flusso esistenti e i relativi dati di lavoro raccolti. Modificando solo nome, descrizione e categoria le istanze verrebbero mantenute. Continua solo se vuoi procedere.",
 	"stream_card_continue_to_editor": "Continua nell'editor",
 	"stream_card_delete_body": "Il flusso e i suoi dati verranno eliminati in modo permanente. Conferma solo se vuoi procedere.",
 	"stream_card_stat_not_started": "Non avviate",
@@ -693,5 +694,12 @@
 	"stream_attachment_preview_position_aria": "Posizione anteprima allegato",
 	"stream_attachment_preview_show_aria": "Mostra anteprima di {filename}",
 	"stream_override_note": "Questo adattamento vale solo per questo processo e questo passaggio. Non modifica il flusso globale. Non può essere cambiato dopo il completamento del passaggio.",
-	"stream_override_frame_title": "Editor del modulo"
+	"stream_override_frame_title": "Editor del modulo",
+	"stream_override_error_unsupported": "L'adattamento locale è supportato solo per i sotto-passi Formata/schema.",
+	"stream_override_error_completed": "I sotto-passi completati non possono essere adattati.",
+	"stream_override_error_invalid_payload": "Dati di adattamento non validi.",
+	"stream_override_error_reason_required": "Il motivo è obbligatorio.",
+	"stream_override_error_schema_object": "Lo schema deve essere un oggetto JSON.",
+	"stream_override_error_ui_schema_object": "L'uiSchema deve essere un oggetto JSON.",
+	"stream_override_error_save_failed": "Impossibile salvare l'adattamento locale."
 }

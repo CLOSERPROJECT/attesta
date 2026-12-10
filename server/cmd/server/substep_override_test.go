@@ -240,6 +240,25 @@ func TestGetSubstepOverrideReturnsRequestErrors(t *testing.T) {
 	})
 }
 
+func TestSaveSubstepOverrideErrorsFollowRequestLocale(t *testing.T) {
+	store := NewMemoryStore()
+	server, processID, _ := newServerForCompleteTests(t, store, fakeAuthorizer{})
+	server.catalogs = loadTestCatalogs(t)
+	req := httptest.NewRequest(http.MethodPost, "/instance/"+processID+"/substep/1.1/override", strings.NewReader(`{"schema":{"type":"object"},"changeReason":""}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept-Language", "it")
+	req.AddCookie(&http.Cookie{Name: "demo_user", Value: "u1|dep1"})
+	rr := httptest.NewRecorder()
+	server.handleSaveSubstepOverride(rr, req, processID, "1.1")
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusBadRequest)
+	}
+	want := loadTestCatalogs(t)["it"].T("stream_override_error_reason_required")
+	if got := strings.TrimSpace(rr.Body.String()); got != want || want == "stream_override_error_reason_required" {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+}
+
 func TestSaveSubstepOverrideDefaultsMissingUISchema(t *testing.T) {
 	store := NewMemoryStore()
 	server, processID, _ := newServerForCompleteTests(t, store, fakeAuthorizer{})
