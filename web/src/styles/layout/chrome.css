@@ -223,7 +223,7 @@
   min-width: var(--btn-height-lg);
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-wide);
 }
 
 .nav .locale-menu .icon-flag {
@@ -259,12 +259,12 @@
 
 .icon-flag .flag-outline {
   fill: none;
-  stroke: color-mix(in srgb, currentcolor 18%, transparent);
+  stroke: var(--flag-outline);
   stroke-width: 0.5;
 }
 
 .nav .locale-menu .account-menu-item:disabled {
-  opacity: 0.55;
+  opacity: var(--opacity-disabled);
   cursor: default;
 }
 

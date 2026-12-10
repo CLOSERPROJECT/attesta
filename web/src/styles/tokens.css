@@ -31,6 +31,8 @@
   --font-medium: 500;
   --font-semibold: 600;
   --font-bold: 700;
+  --tracking-wide: 0.06em;
+  --opacity-disabled: 0.55;
 
   /* Spacing — 4px grid; --space-N ≈ N × 0.25rem */
   --space-px: 1px;
@@ -61,6 +63,7 @@
   --flag-it-red: #ce2b37;
   --flag-uk-blue: #012169;
   --flag-uk-red: #c8102e;
+  --flag-outline: color-mix(in srgb, currentcolor 18%, transparent);
 
   /* Surfaces */
   --background: #fafcfb;
