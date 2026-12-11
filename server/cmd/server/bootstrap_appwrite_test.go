@@ -307,6 +307,57 @@ func TestBootstrapAppwriteProjectLogin401Signup501ThenLoginSucceeds(t *testing.T
 	assertEnvFile(t, envPath, "attesta", "after-501-key")
 }
 
+func TestBootstrapAppwriteProjectFallsBackToLegacyDefaultConsoleEmail(t *testing.T) {
+	var loginEmails []string
+
+	srv := newBootstrapConsoleStub(t, bootstrapConsoleStubOpts{
+		onAccount: func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNotImplemented)
+		},
+		onLogin: func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Email string `json:"email"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			loginEmails = append(loginEmails, body.Email)
+			if body.Email != legacyAppwriteConsoleEmail {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "a_session_console", Value: "sess", Path: "/"})
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"$id":"s","secret":"sess"}`))
+		},
+		keysJSON: `{"total":0,"keys":[]}`,
+		onKeyCreate: func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"$id":"k","secret":"legacy-key","name":"attesta-bootstrap"}`))
+		},
+	})
+	defer srv.Close()
+
+	result, err := BootstrapAppwriteProject(t.Context(), BootstrapAppwriteDeps{
+		Endpoint:        srv.URL + "/v1",
+		ProjectID:       "attesta",
+		ConsoleEmail:    defaultAppwriteConsoleEmail,
+		ConsolePassword: defaultAppwriteConsolePassword,
+		OrgAssetsBucket: "org-assets",
+		ConsoleTeamID:   "attesta",
+		EnvFilePath:     filepath.Join(t.TempDir(), "env"),
+		HTTPClient:      srv.Client(),
+	})
+	if err != nil {
+		t.Fatalf("BootstrapAppwriteProject: %v", err)
+	}
+	want := []string{defaultAppwriteConsoleEmail, defaultAppwriteConsoleEmail, legacyAppwriteConsoleEmail}
+	if strings.Join(loginEmails, ",") != strings.Join(want, ",") {
+		t.Fatalf("loginEmails = %v, want %v", loginEmails, want)
+	}
+	if result.APIKey != "legacy-key" {
+		t.Fatalf("result = %#v", result)
+	}
+}
+
 func TestBootstrapAppwriteProjectIgnoresExistingConsoleAccount(t *testing.T) {
 	t.Run("conflict", func(t *testing.T) {
 		testBootstrapIgnoresConsoleSignupStatus(t, http.StatusConflict, `{"message":"user already exists","code":409}`)

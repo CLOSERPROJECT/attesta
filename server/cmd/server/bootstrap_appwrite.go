@@ -17,6 +17,7 @@ import (
 
 const (
 	defaultAppwriteConsoleEmail    = "admin@appwrite.example.com"
+	legacyAppwriteConsoleEmail     = "admin@appwrite.local"
 	defaultAppwriteConsolePassword = "admin@appwrite.local"
 	defaultAppwriteConsoleTeamID   = "attesta"
 	appwriteBootstrapKeyName       = "attesta-bootstrap"
@@ -231,6 +232,10 @@ func ensureConsoleLoggedIn(ctx context.Context, client *http.Client, sleep func(
 		return err
 	}
 	loggedIn, err = tryConsoleSession(ctx, client, sleep, endpoint, email, password)
+	if err == nil && !loggedIn && email == defaultAppwriteConsoleEmail {
+		// Stacks bootstrapped before Appwrite 2.8 own the root under the old default email.
+		loggedIn, err = tryConsoleSession(ctx, client, sleep, endpoint, legacyAppwriteConsoleEmail, password)
+	}
 	if err != nil {
 		return err
 	}
