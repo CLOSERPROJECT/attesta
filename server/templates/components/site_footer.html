@@ -16,29 +16,19 @@
                  width="44"
                  height="44" />
           {{ end }}
-          <p>
-            {{ t "site_footer_tagline" }}
-          </p>
+          <p>{{ t "site_footer_tagline" }}</p>
         </div>
         <div class="site-footer-legal">
-          <p>
-            {{ t "site_footer_closer_funding" }}
-          </p>
-          <p>
-            {{ t "site_footer_even_closer_funding" }}
-          </p>
-          <p>
-            {{ t "site_footer_eu_disclaimer" }}
-          </p>
+          <p>{{ t "site_footer_closer_funding" }}</p>
+          <p>{{ t "site_footer_even_closer_funding" }}</p>
+          <p>{{ t "site_footer_eu_disclaimer" }}</p>
         </div>
       </div>
       <div class="site-footer-bottom">
         <hr class="site-footer-rule" />
         <div class="site-footer-meta">
           <div class="site-footer-legal-meta">
-            <p>
-              {{ t "site_footer_copyright" }}
-            </p>
+            <p>{{ t "site_footer_copyright" }}</p>
             {{ if .BuildVersion }}
               <p class="site-footer-version">{{ t "site_footer_version" "version" .BuildVersion }}</p>
             {{ end }}

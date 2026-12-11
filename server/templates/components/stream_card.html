@@ -13,7 +13,8 @@
                      aria-label="{{ t `stream_card_open_actions_aria` `name` .Name }}"
                      title="{{ t `stream_card_open_actions_aria` `name` .Name }}">{{ template "icon-ellipsis-vertical" . }}</summary>
             <div class="stream-card-dropdown">
-              <a href="{{ .EditAction }}&new=true" class="stream-card-menu-item">{{ template "icon-clone" . }} {{ t "stream_card_clone" }}</a>
+              <a href="{{ .EditAction }}&new=true"
+                 class="stream-card-menu-item">{{ template "icon-clone" . }} {{ t "stream_card_clone" }}</a>
               {{ if .CanEdit }}
                 {{ if .EditRequiresPurge }}
                   <button type="button"
@@ -22,7 +23,8 @@
                     {{ template "icon-pencil" . }} {{ t "stream_card_edit" }}
                   </button>
                 {{ else }}
-                  <a href="{{ .EditAction }}" class="stream-card-menu-item">{{ template "icon-pencil" . }} {{ t "stream_card_edit" }}</a>
+                  <a href="{{ .EditAction }}"
+                     class="stream-card-menu-item">{{ template "icon-pencil" . }} {{ t "stream_card_edit" }}</a>
                 {{ end }}
               {{ else }}
                 <button type="button"
@@ -93,9 +95,7 @@
           </header>
           <p class="u-m-0 u-mb-5">{{ t "stream_card_edit_purge_warning" }}</p>
           <div class="dialog-actions">
-            <a href="{{ .EditAction }}">
-              <button type="button" class="btn btn-danger">{{ t "stream_card_continue_to_editor" }}</button>
-            </a>
+            <a href="{{ .EditAction }}" class="btn btn-danger">{{ t "stream_card_continue_to_editor" }}</a>
           </div>
         </div>
       </dialog>

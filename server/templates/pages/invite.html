@@ -21,12 +21,10 @@
           <label for="password">{{ t "invite_set_password_label" }}</label>
           <div class="password-field">
             <input id="password" name="password" type="password" required />
-            <button
-              type="button"
-              class="toggle-password"
-              data-target="password"
-              aria-label="{{ t "invite_toggle_set_password_aria" }}"
-            >
+            <button type="button"
+                    class="toggle-password"
+                    data-target="password"
+                    aria-label="{{ t "invite_toggle_set_password_aria" }}">
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>
@@ -35,18 +33,14 @@
         <div class="form-field">
           <label for="confirm-password">{{ t "invite_confirm_password_label" }}</label>
           <div class="password-field">
-            <input
-              id="confirm-password"
-              name="confirm_password"
-              type="password"
-              required
-            />
-            <button
-              type="button"
-              class="toggle-password"
-              data-target="confirm-password"
-              aria-label="{{ t "invite_toggle_confirm_password_aria" }}"
-            >
+            <input id="confirm-password"
+                   name="confirm_password"
+                   type="password"
+                   required />
+            <button type="button"
+                    class="toggle-password"
+                    data-target="confirm-password"
+                    aria-label="{{ t "invite_toggle_confirm_password_aria" }}">
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>

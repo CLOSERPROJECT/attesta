@@ -1,13 +1,13 @@
 {{ define "public_home_stream_results" }}
-<div class="public-home-stream-results" id="public-home-stream-results">
-  {{ template "public_home_stream_group" . }}
-  {{ if not .Streams }}
-  <div class="empty-state">
-    <p class="empty-state-title">{{ t "public_marketing_empty_streams_title" }}</p>
-    <a class="btn btn-secondary btn-sm" href="{{ .CreateStreamHref }}">
-      {{ template "icon-plus" . }} {{ t "my_home_create_stream" }}
-    </a>
+  <div class="public-home-stream-results" id="public-home-stream-results">
+    {{ template "public_home_stream_group" . }}
+    {{ if not .Streams }}
+      <div class="empty-state">
+        <p class="empty-state-title">{{ t "public_marketing_empty_streams_title" }}</p>
+        <a class="btn btn-secondary btn-sm" href="{{ .CreateStreamHref }}">
+          {{ template "icon-plus" . }} {{ t "my_home_create_stream" }}
+        </a>
+      </div>
+    {{ end }}
   </div>
-  {{ end }}
-</div>
 {{ end }}

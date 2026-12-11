@@ -64,9 +64,7 @@ func TestStreamTerminationDetailsTemplateShowsMissingReason(t *testing.T) {
 	body := out.String()
 
 	noReason := testCatalogT(t, "stream_chrome_no_reason")
-	if !strings.Contains(body, `class="muted">`+noReason+`</dd>`) {
-		t.Fatalf("expected muted missing-reason copy, got:\n%s", body)
-	}
+	assertContainsHTML(t, body, `class="muted">`+noReason+`</dd>`)
 }
 
 func TestStreamTerminationDetailsTemplateOmitsEmptyOptionalFields(t *testing.T) {

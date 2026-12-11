@@ -18,7 +18,8 @@
                 {{ template "icon-pencil" . }} {{ t "stream_card_edit" }}
               </button>
             {{ else }}
-              <a href="{{ .EditAction }}" class="public-stream-card-menu-item">{{ template "icon-pencil" . }} {{ t "stream_card_edit" }}</a>
+              <a href="{{ .EditAction }}"
+                 class="public-stream-card-menu-item">{{ template "icon-pencil" . }} {{ t "stream_card_edit" }}</a>
             {{ end }}
           {{ else }}
             <button type="button"
@@ -67,9 +68,7 @@
           </header>
           <p class="u-m-0 u-mb-5">{{ t "stream_card_edit_purge_warning" }}</p>
           <div class="dialog-actions">
-            <a href="{{ .EditAction }}">
-              <button type="button" class="btn btn-danger">{{ t "stream_card_continue_to_editor" }}</button>
-            </a>
+            <a href="{{ .EditAction }}" class="btn btn-danger">{{ t "stream_card_continue_to_editor" }}</a>
           </div>
         </div>
       </dialog>

@@ -1,20 +1,18 @@
 {{/* Multi-select role picker with colored role pills. */}}
 
 {{ define "roles_picker" }}
-  <div
-    class="roles-picker"
-    data-role-picker
-    data-role-picker-empty-label="{{ t `org_roles_picker_empty` }}"
-    data-role-picker-placeholder="{{ t `org_roles_picker_placeholder` }}"
-    {{- if .RequireSelection }} data-role-picker-require-selection{{ end }}
-  >
-    <button
-      type="button"
-      class="roles-picker-toggle"
-      data-role-picker-toggle
-      aria-expanded="false"
-      {{- if not .Options }} disabled{{ end }}
-    >
+  <div class="roles-picker"
+       data-role-picker
+       data-role-picker-empty-label="{{ t `org_roles_picker_empty` }}"
+       data-role-picker-placeholder="{{ t `org_roles_picker_placeholder` }}"
+       {{- if .RequireSelection }}
+       data-role-picker-require-selection{{ end }}>
+    <button type="button"
+            class="roles-picker-toggle"
+            data-role-picker-toggle
+            aria-expanded="false"
+            {{- if not .Options }}
+            disabled{{ end }}>
       <span class="roles-picker-toggle-chips" data-role-picker-toggle-label>
         {{- if not .Options -}}
           {{ t "org_roles_picker_empty" }}
@@ -23,11 +21,7 @@
           {{- range .Options -}}
             {{- if .Selected -}}
               {{- $hasSelected = true -}}
-              <span
-                class="pill pill-sm role-pill"
-                data-role-palette="{{ .Palette }}"
-                >{{ .Name }}</span
-              >
+              <span class="pill pill-sm role-pill" data-role-palette="{{ .Palette }}">{{ .Name }}</span>
             {{- end -}}
           {{- end -}}
           {{- if not $hasSelected -}}
@@ -35,51 +29,37 @@
           {{- end -}}
         {{- end -}}
       </span>
-      <span class="roles-picker-toggle-icon" aria-hidden="true">
-        {{ template "icon-chevron-down" . }}
-      </span>
+      <span class="roles-picker-toggle-icon" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
     </button>
     {{ if .Options }}
       <div class="roles-picker-menu" data-role-picker-menu hidden>
         <label class="roles-picker-search-field">
           {{ template "icon-search" . }}
-          <input
-            type="search"
-            class="roles-picker-search"
-            data-role-picker-search
-            placeholder="{{ t `org_roles_picker_search_placeholder` }}"
-            autocomplete="off"
-          />
-          <button
-            type="button"
-            class="btn btn-ghost btn-icon btn-xs roles-picker-search-clear"
-            data-role-picker-search-clear
-            hidden
-            aria-label="{{ t `org_roles_picker_clear_search_aria` }}"
-          >
-            {{ template "icon-close" . }}
-          </button>
+          <input type="search"
+                 class="roles-picker-search"
+                 data-role-picker-search
+                 placeholder="{{ t `org_roles_picker_search_placeholder` }}"
+                 autocomplete="off" />
+          <button type="button"
+                  class="btn btn-ghost btn-icon btn-xs roles-picker-search-clear"
+                  data-role-picker-search-clear
+                  hidden
+                  aria-label="{{ t `org_roles_picker_clear_search_aria` }}">{{ template "icon-close" . }}</button>
         </label>
         <ul class="roles-picker-options">
           {{ range .Options }}
             <li>
-              <button
-                type="button"
-                class="roles-picker-option"
-                data-role-picker-option
-                data-value="{{ .Slug }}"
-                data-label="{{ .Name }}"
-                data-palette="{{ .Palette }}"
-                {{- if .Selected }} data-selected="true"{{ end }}
-              >
-                <span
-                  class="pill pill-sm role-pill"
-                  data-role-palette="{{ .Palette }}"
-                  >{{ .Name }}</span
-                >
-                <span class="roles-picker-option-check" aria-hidden="true">
-                  {{ template "icon-check" . }}
-                </span>
+              <button type="button"
+                      class="roles-picker-option"
+                      data-role-picker-option
+                      data-value="{{ .Slug }}"
+                      data-label="{{ .Name }}"
+                      data-palette="{{ .Palette }}"
+                      {{- if .Selected }}
+                      data-selected="true"
+                      {{ end }}>
+                <span class="pill pill-sm role-pill" data-role-palette="{{ .Palette }}">{{ .Name }}</span>
+                <span class="roles-picker-option-check" aria-hidden="true">{{ template "icon-check" . }}</span>
               </button>
             </li>
           {{ end }}

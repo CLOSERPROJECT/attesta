@@ -172,9 +172,7 @@
                    value="{{ if eq .OrganizationDialogAction "create" }}
                 {{ .InviteDialogEmail }}
               {{ end }}" />
-            <small class="muted">
-              {{ t `platform_admin_create_org_admin_hint` }}
-            </small>
+            <small class="muted">{{ t `platform_admin_create_org_admin_hint` }}</small>
           </div>
           {{ if and .OrganizationError (eq .OrganizationDialogAction "create") }}
             <p class="error">{{ t .OrganizationError }}</p>
@@ -205,7 +203,7 @@
       {{ if .ShowCreateStream }}
         <div class="panel-actions">
           <a class="btn btn-primary"
-             href="/my/organization/formata-builder?new=true"}}>{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
+             href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
         </div>
       {{ end }}
     </div>
@@ -365,7 +363,8 @@
                       <input type="hidden" name="intent" value="delete" />
                       <input type="hidden" name="slug" value="{{ $category.Slug }}" />
                       <div class="dialog-actions">
-                        <button type="submit" class="btn btn-danger">{{ t `platform_admin_delete_category_submit` }}</button>
+                        <button type="submit"
+                                class="btn btn-danger">{{ t `platform_admin_delete_category_submit` }}</button>
                       </div>
                     </form>
                   </div>
@@ -483,7 +482,8 @@
                           <input type="hidden" name="intent" value="delete" />
                           <input type="hidden" name="slug" value="{{ .Slug }}" />
                           <div class="dialog-actions">
-                            <button type="submit" class="btn btn-danger">{{ t `platform_admin_delete_subcategory_submit` }}</button>
+                            <button type="submit"
+                                    class="btn btn-danger">{{ t `platform_admin_delete_subcategory_submit` }}</button>
                           </div>
                         </form>
                       </div>
@@ -688,7 +688,8 @@
                     <p class="error">{{ t $.InviteError }}</p>
                   {{ end }}
                   <div class="dialog-actions">
-                    <button class="btn btn-primary" type="submit">{{ t `platform_admin_create_org_admin_invite` }}</button>
+                    <button class="btn btn-primary"
+                            type="submit">{{ t `platform_admin_create_org_admin_invite` }}</button>
                   </div>
                 </form>
                 <hr class="u-divider-5" />
@@ -792,9 +793,7 @@
                     {{ template "icon-close" . }}
                   </button>
                 </header>
-                <p class="u-m-0 u-mb-5">
-                  {{ t `platform_admin_delete_organization_body` }}
-                </p>
+                <p class="u-m-0 u-mb-5">{{ t `platform_admin_delete_organization_body` }}</p>
                 {{ if and (eq $.OrganizationDialogAction "delete") (eq $.OrganizationDialogSlug .Slug) $.OrganizationError }}
                   <p class="error">{{ t $.OrganizationError }}</p>
                 {{ end }}
@@ -804,7 +803,8 @@
                   <input type="hidden" name="q" value="{{ $.SearchQuery }}" />
                   <input type="hidden" name="page" value="{{ $.CurrentPage }}" />
                   <div class="dialog-actions">
-                    <button type="submit" class="btn btn-danger">{{ t `platform_admin_delete_organization_submit` }}</button>
+                    <button type="submit"
+                            class="btn btn-danger">{{ t `platform_admin_delete_organization_submit` }}</button>
                   </div>
                 </form>
               </div>

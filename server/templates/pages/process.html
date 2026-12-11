@@ -1,258 +1,220 @@
-{{/* Used on /my/streams/.WorkflowKey/instance/.ProcessID to render process details page
-*/}} {{ define "process_body" }}
-<div
-  id="process-page"
-  class="process-page stack u-max-w-7xl u-mx-auto"
-  data-process-id="{{ .ProcessID }}"
-  data-workflow-key="{{ .WorkflowKey }}"
-  data-workflow-path="{{ .WorkflowPath }}"
-  data-selected-substep="{{ .Detail.SelectedSubstepID }}"
-  data-mine-filter="{{ if .Detail.ShowMineFilter }}1{{ else }}0{{ end }}"
-  data-show-all="{{ if .Detail.ShowAllFilter }}0{{ end }}"
-  data-live-updates="{{ if .LiveUpdates }}1{{ else }}0{{ end }}"
->
+{{/* Used on /my/streams/.WorkflowKey/instance/.ProcessID to render process details page */}}
+{{ define "process_body" }}
+<div id="process-page"
+     class="process-page stack u-max-w-7xl u-mx-auto"
+     data-process-id="{{ .ProcessID }}"
+     data-workflow-key="{{ .WorkflowKey }}"
+     data-workflow-path="{{ .WorkflowPath }}"
+     data-selected-substep="{{ .Detail.SelectedSubstepID }}"
+     data-mine-filter="{{ if .Detail.ShowMineFilter }}1{{ else }}0{{ end }}"
+     data-show-all="{{ if .Detail.ShowAllFilter }}0{{ end }}"
+     data-live-updates="{{ if .LiveUpdates }}1{{ else }}0{{ end }}">
   <div id="process-page-content">{{ template "process_content.html" . }}</div>
-</div>
+  </div>
 {{ end }} {{ define "process_stream_timeline" }}
-{{ if .Detail.ShowAllFilter }}
-<div class="process-stream-block">
-  {{ template "stream_show_all_filter" . }}
-  <div class="js-show-all-filter-root stream-show-all-filter-root is-actionable-only">
-    <div class="empty-state stream-show-all-filter-empty" hidden>
-      <p class="empty-state-title">{{ t "stream_chrome_no_matching_tasks" }}</p>
-      <p class="empty-state-hint">{{ t "stream_chrome_show_all_hint" }}</p>
+  {{ if .Detail.ShowAllFilter }}
+    <div class="process-stream-block">
+      {{ template "stream_show_all_filter" . }}
+      <div class="js-show-all-filter-root stream-show-all-filter-root is-actionable-only">
+        <div class="empty-state stream-show-all-filter-empty" hidden>
+          <p class="empty-state-title">{{ t "stream_chrome_no_matching_tasks" }}</p>
+          <p class="empty-state-hint">{{ t "stream_chrome_show_all_hint" }}</p>
+        </div>
+        {{ template "stream_timeline" .Detail.StreamTimeline }}
+      </div>
     </div>
-    {{ template "stream_timeline" .Detail.StreamTimeline }}
-  </div>
-</div>
-{{ else if .Detail.ShowMineFilter }}
-<div class="process-stream-block">
-  {{ template "stream_mine_filter" . }}
-  <div class="js-mine-filter-root stream-mine-filter-root is-mine-filter">
-    <div class="empty-state stream-mine-filter-empty" hidden>
-      <p class="empty-state-title">{{ t "stream_chrome_no_matching_tasks" }}</p>
-      <p class="empty-state-hint">{{ t "stream_chrome_my_tasks_hint" }}</p>
+  {{ else if .Detail.ShowMineFilter }}
+    <div class="process-stream-block">
+      {{ template "stream_mine_filter" . }}
+      <div class="js-mine-filter-root stream-mine-filter-root is-mine-filter">
+        <div class="empty-state stream-mine-filter-empty" hidden>
+          <p class="empty-state-title">{{ t "stream_chrome_no_matching_tasks" }}</p>
+          <p class="empty-state-hint">{{ t "stream_chrome_my_tasks_hint" }}</p>
+        </div>
+        {{ template "stream_timeline" .Detail.StreamTimeline }}
+      </div>
     </div>
+  {{ else }}
     {{ template "stream_timeline" .Detail.StreamTimeline }}
-  </div>
-</div>
-{{ else }}
-  {{ template "stream_timeline" .Detail.StreamTimeline }}
-{{ end }}
+  {{ end }}
 {{ end }} {{ define "process_content.html" }} {{ template "error_banner.html"
-.Detail }}
-<div class="stack">
-  <section class="page-header">
-    {{ template "breadcrumbs" .Breadcrumbs }}
-    <div class="page-header-body">
-      <h1>
-        {{ .WorkflowName }}
-        {{ if .InstanceName }}
-          <span aria-hidden="true">-</span>
-          <span class="page-header-subtitle">{{ .InstanceName }}</span>
+  .Detail }}
+  <div class="stack">
+    <section class="page-header">
+      {{ template "breadcrumbs" .Breadcrumbs }}
+      <div class="page-header-body">
+        <h1>
+          {{ .WorkflowName }}
+          {{ if .InstanceName }}
+            <span aria-hidden="true">-</span>
+            <span class="page-header-subtitle">{{ .InstanceName }}</span>
+          {{ end }}
+        </h1>
+        {{ if .ProcessID }}
+          <p class="process-header-meta">
+            <span class="process-header-meta-id">{{ .ProcessID }}</span>
+          </p>
         {{ end }}
-      </h1>
-      {{ if .ProcessID }}
-        <p class="process-header-meta">
-          <span class="process-header-meta-id">{{ .ProcessID }}</span>
-        </p>
+      </div>
+    </section>
+    {{ if .Detail.ProcessDone }}
+      <div class="process-resources-grid">
+        <div class="process-steps-column stack u-gap-4">
+          {{ if .Detail.Termination }}
+            <div class="process-termination-mobile">{{ template "stream_termination_details" .Detail.Termination }}</div>
+          {{ end }}
+          {{ template "process_stream_timeline" . }}
+        </div>
+        <div class="stack layout-stack-separator u-gap-12">
+          {{ if .Detail.Termination }}
+            <div class="process-termination-desktop">{{ template "stream_termination_details" .Detail.Termination }}</div>
+          {{ end }}
+          {{ template "process_dpp" . }}
+          {{ template "process_downloads" . }}
+        </div>
+      </div>
+    {{ else }} {{ template "process_stream_timeline" . }} {{ if
+      .Detail.CanTerminate }}
+      <div class="dialog-actions">
+        <button type="button"
+                class="btn btn-danger"
+                onclick="document.getElementById('terminate-process-dialog').showModal()">
+          {{ template "icon-stop" . }} {{ t "stream_chrome_end_stream" }}
+        </button>
+      </div>
+      <dialog id="terminate-process-dialog" class="dialog">
+        <div class="dialog-card">
+          <header class="dialog-head">
+            <div>
+              <h3 class="dialog-title u-text-danger">{{ t "stream_chrome_end_stream_danger_title" }}</h3>
+              <p class="dialog-subtitle">{{ t "stream_chrome_end_stream_substep" "substep" .Detail.TerminateSubstep }}</p>
+            </div>
+            <button type="button"
+                    class="btn btn-ghost btn-icon dialog-close"
+                    onclick="document.getElementById('terminate-process-dialog').close()">
+              {{ template "icon-close" . }}
+            </button>
+          </header>
+          <form method="post"
+                action="{{ .Detail.TerminateAction }}"
+                class="input-form">
+            {{ if .Detail.TerminateRoles }} {{ if eq (len .Detail.TerminateRoles) 1
+            }}
+              <input type="hidden"
+                     name="activeRole"
+                     value="{{ (index .Detail.TerminateRoles 0).Slug }}" />
+            {{ else }}
+              <label>
+                <span>{{ t "stream_chrome_end_stream_as" }}</span>
+                <select name="activeRole" required>
+                  <option value="">{{ t "stream_chrome_select_role" }}</option>
+                  {{ range .Detail.TerminateRoles }}
+                    <option value="{{ .Slug }}">{{ .Label }}</option>
+                  {{ end }}
+                </select>
+              </label>
+            {{ end }} {{ end }}
+            <label>
+              <span>{{ t "stream_chrome_end_stream_confirm_lead" }}</span>
+              <textarea name="reason" rows="5" maxlength="1000"></textarea>
+            </label>
+            <div class="dialog-actions">
+              <button type="submit"
+                      class="btn btn-danger">{{ template "icon-stop" . }} {{ t "stream_chrome_end_stream" }}</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+    {{ end }} {{ end }}
+  </div>
+{{ end }} {{ define "process_downloads" }}
+  <section class="panel" id="process-downloads">
+    <div class="panel-head-actions">
+      <div class="panel-heading">
+        <h2>{{ t "stream_chrome_downloads_heading" }}</h2>
+        <p>{{ t "stream_chrome_downloads_lead" }}</p>
+      </div>
+      <button type="button"
+              class="btn btn-secondary js-download-link"
+              data-download-url="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/files.zip">
+        {{ template "icon-download" . }} {{ t "stream_chrome_download_all_files" }}
+      </button>
+    </div>
+    <div class="stack u-gap-2">
+      <div class="field-block">
+        <span class="field-label">{{ t "stream_chrome_notarized_data_label" }}</span>
+        <div class="field-row">
+          <a href="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/notarized.json"
+             target="_blank"
+             rel="noopener noreferrer">notarized.json</a>
+          <button type="button"
+                  class="btn btn-ghost btn-icon btn-xs js-download-link"
+                  data-download-url="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/notarized.json"
+                  aria-label="{{ t "stream_chrome_download_notarized_aria" }}">{{ template "icon-download" . }}</button>
+        </div>
+      </div>
+      {{ if .Attachments }}
+        <div class="field-block">
+          <span class="field-label">{{ t "stream_chrome_attachments_label" }}</span>
+          <ul class="process-attachments-list">
+            {{ range .Attachments }}
+              <li>
+                <a href="{{ .URL }}">{{ .Filename }}</a>
+                <span class="muted">({{ .SubstepID }})</span>
+              </li>
+            {{ end }}
+          </ul>
+        </div>
       {{ end }}
     </div>
   </section>
-  {{ if .Detail.ProcessDone }}
-  <div class="process-resources-grid">
-    <div class="process-steps-column stack u-gap-4">
-      {{ if .Detail.Termination }}
-        <div class="process-termination-mobile">
-          {{ template "stream_termination_details" .Detail.Termination }}
-        </div>
-      {{ end }}
-      {{ template "process_stream_timeline" . }}
-    </div>
-    <div class="stack layout-stack-separator u-gap-12">
-      {{ if .Detail.Termination }}
-        <div class="process-termination-desktop">
-          {{ template "stream_termination_details" .Detail.Termination }}
-        </div>
-      {{ end }}
-      {{ template "process_dpp" . }}
-      {{ template "process_downloads" . }}
-    </div>
-  </div>
-  {{ else }} {{ template "process_stream_timeline" . }} {{ if
-  .Detail.CanTerminate }}
-  <div class="dialog-actions">
-    <button
-      type="button"
-      class="btn btn-danger"
-      onclick="document.getElementById('terminate-process-dialog').showModal()"
-    >
-      {{ template "icon-stop" . }} {{ t "stream_chrome_end_stream" }}
-    </button>
-  </div>
-  <dialog id="terminate-process-dialog" class="dialog">
-    <div class="dialog-card">
-      <header class="dialog-head">
-        <div>
-          <h3 class="dialog-title u-text-danger">
-            {{ t "stream_chrome_end_stream_danger_title" }}
-          </h3>
-          <p class="dialog-subtitle">
-            {{ t "stream_chrome_end_stream_substep" "substep" .Detail.TerminateSubstep }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="btn btn-ghost btn-icon dialog-close"
-          onclick="document.getElementById('terminate-process-dialog').close()"
-        >
-          {{ template "icon-close" . }}
-        </button>
-      </header>
-      <form
-        method="post"
-        action="{{ .Detail.TerminateAction }}"
-        class="input-form"
-      >
-        {{ if .Detail.TerminateRoles }} {{ if eq (len .Detail.TerminateRoles) 1
-        }}
-        <input
-          type="hidden"
-          name="activeRole"
-          value="{{ (index .Detail.TerminateRoles 0).Slug }}"
-        />
-        {{ else }}
-        <label>
-          <span>{{ t "stream_chrome_end_stream_as" }}</span>
-          <select name="activeRole" required>
-            <option value="">{{ t "stream_chrome_select_role" }}</option>
-            {{ range .Detail.TerminateRoles }}
-            <option value="{{ .Slug }}">{{ .Label }}</option>
-            {{ end }}
-          </select>
-        </label>
-        {{ end }} {{ end }}
-        <label>
-          <span
-            >{{ t "stream_chrome_end_stream_confirm_lead" }}</span>
-          <textarea name="reason" rows="5" maxlength="1000"></textarea>
-        </label>
-        <div class="dialog-actions">
-          <button type="submit" class="btn btn-danger">
-            {{ template "icon-stop" . }} {{ t "stream_chrome_end_stream" }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </dialog>
-  {{ end }} {{ end }}
-</div>
-{{ end }} {{ define "process_downloads" }}
-<section class="panel" id="process-downloads">
-  <div class="panel-head-actions">
-    <div class="panel-heading">
-      <h2>{{ t "stream_chrome_downloads_heading" }}</h2>
-      <p>{{ t "stream_chrome_downloads_lead" }}</p>
-    </div>
-    <button
-      type="button"
-      class="btn btn-secondary js-download-link"
-      data-download-url="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/files.zip"
-    >
-      {{ template "icon-download" . }} {{ t "stream_chrome_download_all_files" }}
-    </button>
-  </div>
-  <div class="stack u-gap-2">
-    <div class="field-block">
-      <span class="field-label">{{ t "stream_chrome_notarized_data_label" }}</span>
-      <div class="field-row">
-        <a
-          href="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/notarized.json"
-          target="_blank"
-          rel="noopener noreferrer"
-          >notarized.json</a
-        >
-        <button
-          type="button"
-          class="btn btn-ghost btn-icon btn-xs js-download-link"
-          data-download-url="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/notarized.json"
-          aria-label="{{ t "stream_chrome_download_notarized_aria" }}"
-        >
-          {{ template "icon-download" . }}
-        </button>
-      </div>
-    </div>
-    {{ if .Attachments }}
-    <div class="field-block">
-      <span class="field-label">{{ t "stream_chrome_attachments_label" }}</span>
-      <ul class="process-attachments-list">
-        {{ range .Attachments }}
-        <li>
-          <a href="{{ .URL }}">{{ .Filename }}</a>
-          <span class="muted">({{ .SubstepID }})</span>
-        </li>
-        {{ end }}
-      </ul>
-    </div>
-    {{ end }}
-  </div>
-</section>
 {{ end }} {{ define "process_dpp" }} {{ if .DPPURL }}
-<section class="panel" id="process-dpp">
-  <div class="panel-head-actions">
-    <div class="panel-heading">
-      <h2>{{ t "stream_chrome_dpp_panel_heading" }}</h2>
-      <p>{{ t "stream_chrome_dpp_panel_lead" }}</p>
-    </div>
-    <button
-      type="button"
-      class="btn btn-primary"
-      onclick="window.open('{{ .DPPURL }}', '_blank')"
-    >
-      {{ template "icon-external-link" . }} {{ t "stream_chrome_view_dpp_data" }}
-    </button>
-  </div>
-  <div class="stack u-gap-2">
-    <div class="field-block">
-      <span class="field-label">{{ t "stream_chrome_gs1_digital_link_label" }}</span>
-      <div class="field-row">
-        <a
-          href="{{ .DPPURL }}"
-          class="process-gs1-code"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ .DPPURL }}</a
-        >
-        <button
-          type="button"
-          class="btn btn-ghost btn-icon btn-xs js-copy-text"
-          data-copy-text="{{ .DPPURL }}"
-          data-copy-label="{{ t "stream_chrome_gs1_digital_link_label" }}"
-          aria-label="{{ t "stream_chrome_copy_gs1_link_aria" }}"
-        >
-          {{ template "icon-copy" . }} {{ template "icon-copy-done" . }}
+    <section class="panel" id="process-dpp">
+      <div class="panel-head-actions">
+        <div class="panel-heading">
+          <h2>{{ t "stream_chrome_dpp_panel_heading" }}</h2>
+          <p>{{ t "stream_chrome_dpp_panel_lead" }}</p>
+        </div>
+        <button type="button"
+                class="btn btn-primary"
+                onclick="window.open('{{ .DPPURL }}', '_blank')">
+          {{ template "icon-external-link" . }} {{ t "stream_chrome_view_dpp_data" }}
         </button>
       </div>
-    </div>
-    {{ if .DPPGS1 }}
-    <div class="field-block">
-      <span class="field-label">{{ t "stream_chrome_gs1_code_label" }}</span>
-      <div class="field-row">
-        <span class="process-gs1-code">{{ .DPPGS1 }}</span>
-        <button
-          type="button"
-          class="btn btn-ghost btn-icon btn-xs js-copy-text"
-          data-copy-text="{{ .DPPGS1 }}"
-          data-copy-label="{{ t "stream_chrome_gs1_code_label" }}"
-          aria-label="{{ t "stream_chrome_copy_gs1_code_aria" }}"
-        >
-          {{ template "icon-copy" . }} {{ template "icon-copy-done" . }}
-        </button>
+      <div class="stack u-gap-2">
+        <div class="field-block">
+          <span class="field-label">{{ t "stream_chrome_gs1_digital_link_label" }}</span>
+          <div class="field-row">
+            <a href="{{ .DPPURL }}"
+               class="process-gs1-code"
+               target="_blank"
+               rel="noopener noreferrer">{{ .DPPURL }}</a>
+            <button type="button"
+                    class="btn btn-ghost btn-icon btn-xs js-copy-text"
+                    data-copy-text="{{ .DPPURL }}"
+                    data-copy-label="{{ t "stream_chrome_gs1_digital_link_label" }}"
+                    aria-label="{{ t "stream_chrome_copy_gs1_link_aria" }}">
+              {{ template "icon-copy" . }} {{ template "icon-copy-done" . }}
+            </button>
+          </div>
+        </div>
+        {{ if .DPPGS1 }}
+          <div class="field-block">
+            <span class="field-label">{{ t "stream_chrome_gs1_code_label" }}</span>
+            <div class="field-row">
+              <span class="process-gs1-code">{{ .DPPGS1 }}</span>
+              <button type="button"
+                      class="btn btn-ghost btn-icon btn-xs js-copy-text"
+                      data-copy-text="{{ .DPPGS1 }}"
+                      data-copy-label="{{ t "stream_chrome_gs1_code_label" }}"
+                      aria-label="{{ t "stream_chrome_copy_gs1_code_aria" }}">
+                {{ template "icon-copy" . }} {{ template "icon-copy-done" . }}
+              </button>
+            </div>
+          </div>
+        {{ end }}
       </div>
-    </div>
-    {{ end }}
-  </div>
-</section>
-<hr class="u-divider-flush" />
-{{ end }} {{ end }} {{ define "process.html" }} {{ template "layout.html" . }}
+    </section>
+    <hr class="u-divider-flush" />
+  {{ end }} {{ end }} {{ define "process.html" }} {{ template "layout.html" . }}
 {{ end }}

@@ -70,9 +70,7 @@ func TestSubstepBodyTemplateRendersResultMode(t *testing.T) {
 		"<dt>photo</dt>",
 		">" + testCatalogInHTML(t, "stream_chrome_attachments_label") + "<",
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered substep body, got: %s", want, body)
-		}
+		assertContainsHTML(t, body, want)
 	}
 }
 
@@ -142,8 +140,6 @@ func TestSubstepBodyTemplateRendersOverrideResultMode(t *testing.T) {
 		"<dt>value</dt>",
 		"<dd>override-ok</dd>",
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered override substep body, got: %s", want, body)
-		}
+		assertContainsHTML(t, body, want)
 	}
 }

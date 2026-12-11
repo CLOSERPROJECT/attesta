@@ -4,11 +4,10 @@
       <ol class="breadcrumbs-list">
         {{ range .Items }}
           <li class="breadcrumbs-item">
-            <a
-              class="breadcrumbs-link"
-              href="{{ .Href }}"
-              {{ if .Current }}aria-current="page"{{ end }}
-            >{{ tm .Label }}</a>
+            <a class="breadcrumbs-link"
+               href="{{ .Href }}"
+               {{ if .Current }}aria-current="page"
+               {{ end }}>{{ tm .Label }}</a>
           </li>
         {{ end }}
       </ol>

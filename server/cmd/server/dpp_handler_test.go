@@ -175,9 +175,8 @@ func TestHandleDigitalLinkDPPHTMLTemplateIncludesMarkers(t *testing.T) {
 	if !strings.Contains(body, `class="dpp-history-item"`) {
 		t.Fatalf("expected dpp history rail wrapper in body, got %q", body)
 	}
-	if !strings.Contains(body, "<dt>value</dt>") || !strings.Contains(body, "<dd>1</dd>") {
-		t.Fatalf("expected inline traceability value in body, got %q", body)
-	}
+	assertContainsHTML(t, body, "<dt>value</dt>")
+	assertContainsHTML(t, body, "<dd>1</dd>")
 	if strings.Contains(body, ">Documents<") {
 		t.Fatalf("expected Documents section removed from body, got %q", body)
 	}
@@ -585,9 +584,7 @@ func TestHandleDigitalLinkDPPHTMLRendersOverrideSubstepValues(t *testing.T) {
 		"<dt>value</dt>",
 		"<dd>override-ok</dd>",
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in DPP override body, got: %s", want, body)
-		}
+		assertContainsHTML(t, body, want)
 	}
 }
 

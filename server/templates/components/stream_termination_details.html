@@ -19,21 +19,29 @@
         {{ if .EndedBy }}
           <div class="stream-termination-details-field">
             <dt class="field-label">{{ t "stream_chrome_ended_by_label" }}</dt>
-            <dd>{{ .EndedBy }}</dd>
+            <dd>
+              {{ .EndedBy }}
+            </dd>
           </div>
         {{ end }}
         {{ if .SubstepID }}
           <div class="stream-termination-details-field">
             <dt class="field-label">{{ t "stream_chrome_current_substep_label" }}</dt>
-            <dd>{{ .SubstepID }}</dd>
+            <dd>
+              {{ .SubstepID }}
+            </dd>
           </div>
         {{ end }}
         <div class="stream-termination-details-field">
           <dt class="field-label">{{ t "stream_chrome_reason_label" }}</dt>
           {{ if .Reason }}
-            <dd>{{ .Reason }}</dd>
+            <dd>
+              {{ .Reason }}
+            </dd>
           {{ else }}
-            <dd class="muted">{{ t "stream_chrome_no_reason" }}</dd>
+            <dd class="muted">
+              {{ t "stream_chrome_no_reason" }}
+            </dd>
           {{ end }}
         </div>
       </dl>

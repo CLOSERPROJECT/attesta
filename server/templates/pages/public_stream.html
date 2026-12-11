@@ -22,9 +22,7 @@
           {{ end }}
         </div>
         {{ if .Start }}
-          <div class="page-header-actions">
-            {{ template "start_stream_instance" .Start }}
-          </div>
+          <div class="page-header-actions">{{ template "start_stream_instance" .Start }}</div>
         {{ end }}
       </div>
 
@@ -97,9 +95,7 @@
                 <div class="empty-state">
                   {{ template "icon-layers-2" . }}
                   <p class="empty-state-title">{{ t "public_marketing_empty_runs_title" }}</p>
-                  <p class="empty-state-hint">
-                    {{ t "public_marketing_empty_runs_hint" }}
-                  </p>
+                  <p class="empty-state-hint">{{ t "public_marketing_empty_runs_hint" }}</p>
                 </div>
               {{ end }}
             </section>

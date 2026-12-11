@@ -1,34 +1,26 @@
 {{ define "substep_override_editor.html" }}
-  <div
-    class="substep-override-editor js-substep-override-editor"
-    data-builder-origin="{{ .FormataArchURL }}"
-    data-save-url="{{ .SaveURL }}"
-    data-schema="{{ .Schema }}"
-    data-uischema="{{ .UISchema }}"
-  >
+  <div class="substep-override-editor js-substep-override-editor"
+       data-builder-origin="{{ .FormataArchURL }}"
+       data-save-url="{{ .SaveURL }}"
+       data-schema="{{ .Schema }}"
+       data-uischema="{{ .UISchema }}">
     <div>
       <div class="substep-override-header">
         <div class="substep-head">
           <span class="pill pill-panel">{{ .SubstepID }}</span>
           <span>{{ .Title }}</span>
         </div>
-        <button
-          type="button"
-          class="btn btn-ghost btn-icon js-close-substep-override"
-          aria-label="{{ t `chrome_close` }}"
-        >
-          {{ template "icon-close" }}
-        </button>
+        <button type="button"
+                class="btn btn-ghost btn-icon js-close-substep-override"
+                aria-label="{{ t `chrome_close` }}">{{ template "icon-close" }}</button>
       </div>
       <span class="muted">{{ t "stream_override_note" }}</span>
     </div>
     {{ if .Error }}
       <div class="error">{{ .Error }}</div>
     {{ else }}
-      <iframe
-        class="substep-override-frame js-substep-override-frame"
-        title="{{ t `stream_override_frame_title` }}"
-      ></iframe>
+      <iframe class="substep-override-frame js-substep-override-frame"
+              title="{{ t `stream_override_frame_title` }}"></iframe>
     {{ end }}
   </div>
 {{ end }}

@@ -46,9 +46,7 @@ func TestSubstepShellTemplateRendersTerminatedStatus(t *testing.T) {
 		`class="substep substep-terminated"`,
 		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("terminated")) + `">` + cat.StreamTimelineStatus("terminated") + `</span>`,
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
-		}
+		assertContainsHTML(t, body, want)
 	}
 }
 
@@ -70,9 +68,7 @@ func TestSubstepShellTemplateRendersSkippedStatus(t *testing.T) {
 		`class="substep substep-skipped"`,
 		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("skipped")) + `">skipped</span>`,
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
-		}
+		assertContainsHTML(t, body, want)
 	}
 }
 
@@ -85,7 +81,6 @@ func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 		t.Fatalf("render substep_shell template: %v", err)
 	}
 	body := out.String()
-	compactBody := strings.Join(strings.Fields(body), " ")
 
 	for _, want := range []string{
 		`class="substep substep-available"`,
@@ -94,13 +89,9 @@ func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 		`class="substep-details"`,
 		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("available")) + `">` + cat.StreamTimelineStatus("available") + `</span>`,
 		"Capture batch data",
+		`class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading" open`,
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
-		}
-	}
-	if !strings.Contains(compactBody, `class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading" open`) {
-		t.Fatalf("expected selected substep accordion open, got: %s", body)
+		assertContainsHTML(t, body, want)
 	}
 }
 

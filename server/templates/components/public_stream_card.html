@@ -2,9 +2,9 @@
 
 {{ define "public_stream_card" }}
   {{ if .Href }}
-  <a class="public-stream-card" href="{{ .Href }}">
+    <a class="public-stream-card" href="{{ .Href }}">
   {{ else }}
-  <article class="public-stream-card">
+    <article class="public-stream-card">
   {{ end }}
     <div class="public-stream-card-header">
       <h3 class="public-stream-card-title">{{ .Name }}</h3>
@@ -47,18 +47,16 @@
               {{ end }}
             {{ end }}
             {{ if .OrganizationsOverflow }}
-              <span
-                class="public-stream-card-avatar-more"
-                aria-label="{{ t "public_marketing_orgs_overflow_aria" "count" .OrganizationsOverflow }}"
-              >+{{ .OrganizationsOverflow }}</span>
+              <span class="public-stream-card-avatar-more"
+                    aria-label="{{ t "public_marketing_orgs_overflow_aria" "count" .OrganizationsOverflow }}">+{{ .OrganizationsOverflow }}</span>
             {{ end }}
           </div>
         </div>
       {{ end }}
     </div>
-  {{ if .Href }}
-  </a>
-  {{ else }}
-  </article>
-  {{ end }}
+    {{ if .Href }}
+      </a>
+    {{ else }}
+      </article>
+    {{ end }}
 {{ end }}

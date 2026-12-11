@@ -1,10 +1,8 @@
 {{ define "stream_instance_card" }}
   <li class="stream-instance-card stream-instance-card-{{ .Status }}">
     <a class="stream-instance-card-link" href="{{ .DetailHref }}">
-      <span
-        class="stream-instance-card-icon status-{{ .Status }}"
-        aria-hidden="true"
-      >
+      <span class="stream-instance-card-icon status-{{ .Status }}"
+            aria-hidden="true">
         {{ if eq .Status "done" }}
           {{ template "icon-check-circle" . }}
         {{ else if eq .Status "terminated" }}
@@ -25,25 +23,21 @@
           </span>
           {{ template "status_tag" .Status }}
         </div>
-        <div
-          class="stream-instance-card-progress-line"
-          role="progressbar"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="{{ .Percent }}"
-        >
-          <div
-            class="stream-instance-card-progress-fill"
-            style="--progress: {{ .Percent }}%;"
-          ></div>
+        <div class="stream-instance-card-progress-line"
+             role="progressbar"
+             aria-valuemin="0"
+             aria-valuemax="100"
+             aria-valuenow="{{ .Percent }}">
+          <div class="stream-instance-card-progress-fill"
+               style="--progress: {{ .Percent }}%"></div>
         </div>
         <div class="stream-instance-card-meta">
           <span class="stream-instance-card-meta-primary">{{ t "stream_chrome_progress_meta" "done" .DoneSubsteps "total" .TotalSubsteps "percent" .Percent }}</span>
           <span>{{ t "stream_chrome_created_label" }}
-            {{ template "local_datetime" (dict "ISO" .CreatedAtISO "Human" .CreatedAt) }}</span>
+          {{ template "local_datetime" (dict "ISO" .CreatedAtISO "Human" .CreatedAt) }}</span>
           {{ if .LastNotarizedAt }}
             <span>{{ t "stream_chrome_last_notarized_label" }}
-              {{ template "local_datetime" (dict "ISO" .LastNotarizedAtISO "Human" .LastNotarizedAt) }}</span>
+            {{ template "local_datetime" (dict "ISO" .LastNotarizedAtISO "Human" .LastNotarizedAt) }}</span>
           {{ end }}
         </div>
       </div>

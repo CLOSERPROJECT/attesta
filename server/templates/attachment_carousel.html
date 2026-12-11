@@ -4,11 +4,9 @@
     <div class="substep-body-attachments-carousel js-attachment-carousel">
       <div class="substep-body-attachments-track">
         {{ range $index, $attachment := . }}
-          <article
-            class="substep-body-attachment"
-            data-carousel-slide
-            {{ if ne $index 0 }}hidden{{ end }}
-          >
+          <article class="substep-body-attachment"
+                   data-carousel-slide
+                   {{ if ne $index 0 }}hidden{{ end }}>
             <div class="substep-body-attachment-meta">
               <div class="substep-body-attachment-copy">
                 <h4>{{ $attachment.Key }}</h4>
@@ -20,23 +18,16 @@
             </div>
             <div class="substep-body-attachment-preview">
               {{ if gt $total 1 }}
-                <div
-                  class="substep-body-attachment-gesture"
-                  data-carousel-swipe
-                ></div>
+                <div class="substep-body-attachment-gesture" data-carousel-swipe></div>
               {{ end }}
               {{ if eq $attachment.PreviewKind "image" }}
-                <img
-                  src="{{ $attachment.PreviewURL }}"
-                  alt="Preview of {{ $attachment.Filename }}"
-                  loading="lazy"
-                />
+                <img src="{{ $attachment.PreviewURL }}"
+                     alt="Preview of {{ $attachment.Filename }}"
+                     loading="lazy" />
               {{ else if eq $attachment.PreviewKind "document" }}
-                <iframe
-                  src="{{ $attachment.PreviewURL }}"
-                  title="{{ t `stream_attachment_preview_title` `filename` $attachment.Filename }}"
-                  loading="lazy"
-                ></iframe>
+                <iframe src="{{ $attachment.PreviewURL }}"
+                        title="{{ t `stream_attachment_preview_title` `filename` $attachment.Filename }}"
+                        loading="lazy"></iframe>
               {{ else }}
                 <div class="substep-body-attachment-preview-fallback">
                   <strong>{{ t "stream_attachment_preview_unavailable" }}</strong>
@@ -47,38 +38,29 @@
           </article>
         {{ end }}
         {{ if gt $total 1 }}
-          <button
-            type="button"
-            class="btn btn-secondary substep-body-attachments-nav substep-body-attachments-nav-prev"
-            data-carousel-prev
-            aria-label="{{ t `stream_attachment_preview_prev_aria` }}"
-            disabled
-          >
-            {{ template "icon-chevron-left" . }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary substep-body-attachments-nav substep-body-attachments-nav-next"
-            data-carousel-next
-            aria-label="{{ t `stream_attachment_preview_next_aria` }}"
-          >
+          <button type="button"
+                  class="btn btn-secondary substep-body-attachments-nav substep-body-attachments-nav-prev"
+                  data-carousel-prev
+                  aria-label="{{ t `stream_attachment_preview_prev_aria` }}"
+                  disabled>{{ template "icon-chevron-left" . }}</button>
+          <button type="button"
+                  class="btn btn-secondary substep-body-attachments-nav substep-body-attachments-nav-next"
+                  data-carousel-next
+                  aria-label="{{ t `stream_attachment_preview_next_aria` }}">
             {{ template "icon-chevron-right" . }}
           </button>
         {{ end }}
       </div>
       {{ if gt $total 1 }}
-        <div
-          class="substep-body-attachments-dots"
-          aria-label="{{ t `stream_attachment_preview_position_aria` }}"
-        >
+        <div class="substep-body-attachments-dots"
+             aria-label="{{ t `stream_attachment_preview_position_aria` }}">
           {{ range $index, $attachment := . }}
-            <button
-              type="button"
-              class="substep-body-attachments-dot"
-              data-carousel-dot="{{ $index }}"
-              aria-label="{{ t `stream_attachment_preview_show_aria` `filename` $attachment.Filename }}"
-              {{ if eq $index 0 }}aria-current="true"{{ end }}
-            ></button>
+            <button type="button"
+                    class="substep-body-attachments-dot"
+                    data-carousel-dot="{{ $index }}"
+                    aria-label="{{ t `stream_attachment_preview_show_aria` `filename` $attachment.Filename }}"
+                    {{ if eq $index 0 }}aria-current="true"
+                    {{ end }}></button>
           {{ end }}
         </div>
       {{ end }}

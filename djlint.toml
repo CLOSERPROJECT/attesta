@@ -12,3 +12,11 @@ preserve_blank_lines = true
 # Inline <script> blocks often mix JS with {{ }}; leave them alone.
 format_js = false
 format_css = false
+
+# H021: runtime inline styles allowed by docs/css.md (--progress, view-transition-name).
+# H020: empty <selectedcontent> is required by the Customizable Select API.
+[per-file-ignores]
+"stream_instance_card\\.html" = "H021"
+"platform_admin\\.html" = "H021"
+"stream_taxonomy_filter\\.html" = "H020"
+"pages/stream\\.html" = "H020"

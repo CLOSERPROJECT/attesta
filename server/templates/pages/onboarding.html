@@ -85,9 +85,7 @@
                 {{ template "icon-close" . }}
               </button>
             </header>
-            <p class="u-m-0 u-mb-5">
-              {{ t "onboarding_dialog_accept_body" "orgName" .OrgName }}
-            </p>
+            <p class="u-m-0 u-mb-5">{{ t "onboarding_dialog_accept_body" "orgName" .OrgName }}</p>
             <form method="post" action="{{ $.InviteActionHref }}" class="input-form">
               <input type="hidden" name="intent" value="accept_invite" />
               <input type="hidden" name="membership_id" value="{{ .MembershipID }}" />
@@ -95,7 +93,8 @@
                 <button type="button"
                         class="btn btn-ghost"
                         onclick="document.getElementById('{{ .DialogAccept }}').close()">{{ t "chrome_cancel" }}</button>
-                <button type="submit" class="btn btn-primary">{{ template "icon-check" . }} {{ t "onboarding_accept_invite" }}</button>
+                <button type="submit"
+                        class="btn btn-primary">{{ template "icon-check" . }} {{ t "onboarding_accept_invite" }}</button>
               </div>
             </form>
           </div>
@@ -113,9 +112,7 @@
                 {{ template "icon-close" . }}
               </button>
             </header>
-            <p class="u-m-0 u-mb-5">
-              {{ t "onboarding_dialog_decline_body" "orgName" .OrgName }}
-            </p>
+            <p class="u-m-0 u-mb-5">{{ t "onboarding_dialog_decline_body" "orgName" .OrgName }}</p>
             <form method="post" action="{{ $.InviteActionHref }}" class="input-form">
               <input type="hidden" name="intent" value="reject_invite" />
               <input type="hidden" name="membership_id" value="{{ .MembershipID }}" />
@@ -123,9 +120,8 @@
                 <button type="button"
                         class="btn btn-ghost"
                         onclick="document.getElementById('{{ .DialogReject }}').close()">{{ t "chrome_cancel" }}</button>
-                <button type="submit" class="btn btn-danger">
-                  {{ template "icon-close" . }} {{ t "onboarding_decline_invite" }}
-                </button>
+                <button type="submit"
+                        class="btn btn-danger">{{ template "icon-close" . }} {{ t "onboarding_decline_invite" }}</button>
               </div>
             </form>
           </div>
@@ -214,7 +210,8 @@
                 <button type="button"
                         class="btn btn-ghost"
                         onclick="document.getElementById('undo-request-dialog').close()">{{ t "chrome_cancel" }}</button>
-                <button type="submit" class="btn btn-danger">{{ template "icon-undo" . }} {{ t "onboarding_undo_request" }}</button>
+                <button type="submit"
+                        class="btn btn-danger">{{ template "icon-undo" . }} {{ t "onboarding_undo_request" }}</button>
               </div>
             </form>
           </div>

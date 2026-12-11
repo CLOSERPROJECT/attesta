@@ -46,7 +46,6 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		t.Fatalf("render stream_timeline template: %v", err)
 	}
 	body := out.String()
-	compactBody := strings.Join(strings.Fields(body), " ")
 
 	for _, want := range []string{
 		`class="stream-timeline-list"`,
@@ -67,13 +66,9 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		"Acme Org",
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		"Capture batch data",
+		`class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading" open`,
 	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered timeline, got: %s", want, body)
-		}
-	}
-	if !strings.Contains(compactBody, `class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading" open`) {
-		t.Fatalf("expected selected substep accordion open, got: %s", body)
+		assertContainsHTML(t, body, want)
 	}
 }
 

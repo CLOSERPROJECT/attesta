@@ -20,7 +20,8 @@
         </div>
       </div>
       {{ if not .HideStatus }}
-        <span class="status" aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
+        <span class="status"
+              aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
       {{ end }}
     </a>
     {{ if $orgSubmissionsRow }}
@@ -80,7 +81,8 @@
           </div>
         </div>
         {{ if not .HideStatus }}
-          <span class="status" aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
+          <span class="status"
+                aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
         {{ end }}
         <span class="substep-accordion-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
       </summary>
@@ -94,7 +96,9 @@
                 <p class="muted u-m-0 u-pre-line">{{ .Substep.BlockedReason }}</p>
               {{ end }}
               {{ if .Substep.Submissions }}
-                <details class="substep-org-submissions"{{ if eq $shell.Status "done" }} open{{ end }}>
+                <details class="substep-org-submissions"
+                         {{ if eq $shell.Status "done" }}
+                         open{{ end }}>
                   <summary class="substep-org-submissions-summary">{{ t "stream_chrome_submissions_summary" "count" (len .Substep.Submissions) }}</summary>
                   <ul class="substep-org-submissions-list">
                     {{ range .Substep.Submissions }}

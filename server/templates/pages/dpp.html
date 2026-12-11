@@ -1,121 +1,103 @@
-{{/* Used on /01/09506000134352/10/defaultProduct/21/.StreamID to render Digital
-Product Passport */}} {{ define "dpp_body" }}
-<div class="stack dpp-page u-mx-auto">
-  <section class="page-header">
-    <div class="page-header-head">
-      <div class="page-header-body">
-        <h1>
-          {{ .Workflow.Name }}
-          <br />
-          <span class="page-header-subtitle">{{ t "dpp_chrome_subtitle" }}</span>
-        </h1>
-      </div>
-      <div class="dpp-page-header-copy">
-        {{ if .Workflow.Description }}
-          <p>
-            {{ .Workflow.Description }}
-            {{ t "dpp_chrome_lead_suffix" }}
-          </p>
-        {{ else }}
-          <p>{{ t "dpp_chrome_lead" }}</p>
-        {{ end }}
-        <div class="dpp-ids">
-          <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
-          <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
-          <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
+{{/* Used on /01/09506000134352/10/defaultProduct/21/.StreamID to render Digital Product Passport */}}
+{{ define "dpp_body" }}
+  <div class="stack dpp-page u-mx-auto">
+    <section class="page-header">
+      <div class="page-header-head">
+        <div class="page-header-body">
+          <h1>
+            {{ .Workflow.Name }}
+            <br />
+            <span class="page-header-subtitle">{{ t "dpp_chrome_subtitle" }}</span>
+          </h1>
+        </div>
+        <div class="dpp-page-header-copy">
+          {{ if .Workflow.Description }}
+            <p>
+              {{ .Workflow.Description }}
+              {{ t "dpp_chrome_lead_suffix" }}
+            </p>
+          {{ else }}
+            <p>{{ t "dpp_chrome_lead" }}</p>
+          {{ end }}
+          <div class="dpp-ids">
+            <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
+            <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
+            <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
+          </div>
+        </div>
+        <div class="page-header-actions">
+          <button type="button"
+                  class="btn btn-primary js-share-link"
+                  data-share-url="{{ .DigitalLink }}"
+                  data-share-label="{{ t "dpp_chrome_share_data_label" }}">
+            {{ template "icon-share" . }} {{ t "dpp_chrome_share_button" }}
+          </button>
         </div>
       </div>
-      <div class="page-header-actions">
-        <button
-          type="button"
-          class="btn btn-primary js-share-link"
-          data-share-url="{{ .DigitalLink }}"
-          data-share-label="{{ t "dpp_chrome_share_data_label" }}"
-        >
-          {{ template "icon-share" . }} {{ t "dpp_chrome_share_button" }}
-        </button>
-      </div>
-    </div>
-  </section>
-  <hr class="u-divider-10" />
-  <section class="panel">
-    <div class="dpp-history">
-      <div class="panel-heading">
-        <h2>{{ t "dpp_chrome_history_heading" }}</h2>
-      </div>
-      {{ template "stream_termination_details" .Termination }}
-      <div class="dpp-history-list">
-        {{ range .Traceability }} {{ template "dpp_history_step"
-        (streamTimelineStep . true) }} {{ end }}
-      </div>
-    </div>
+    </section>
+    <hr class="u-divider-10" />
+    <section class="panel">
+      <div class="dpp-history">
+        <div class="panel-heading">
+          <h2>{{ t "dpp_chrome_history_heading" }}</h2>
+        </div>
+        {{ template "stream_termination_details" .Termination }}
+        <div class="dpp-history-list">
+          {{ range .Traceability }} {{ template "dpp_history_step"
+            (streamTimelineStep . true) }} {{ end }}
+            </div>
+            </div>
 
-    <hr class="u-divider-10" />
-    <div class="dpp-integrity">
-      <div class="panel-heading">
-        <h2>{{ t "dpp_chrome_integrity_heading" }}</h2>
-      </div>
-      <div class="dpp-integrity-root">
-        <strong>{{ t "dpp_chrome_merkle_root_label" }}</strong>
-        <code class="dpp-integrity-hash dpp-integrity-hash-full"
-          >{{ .Integrity.Root.Full }}</code
-        >
-        <button
-          type="button"
-          class="dpp-integrity-hash-button js-copy-text"
-          data-copy-text="{{ .Integrity.Root.Full }}"
-          data-copy-label="{{ t "dpp_chrome_copy_merkle_label" }}"
-          aria-label="{{ t "dpp_chrome_copy_merkle_aria" }}"
-          title="{{ .Integrity.Root.Full }}"
-        >
-          {{ .Integrity.Root.Short }}
-        </button>
-      </div>
-      <ul class="dpp-integrity-list">
-        {{ range .Integrity.Leaves }}
-        <li class="dpp-integrity-item">
-          <code>{{ .SubstepID }}</code>
-          <code class="dpp-integrity-hash dpp-integrity-hash-full"
-            >{{ .Hash.Full }}</code
-          >
-          <button
-            type="button"
-            class="dpp-integrity-hash-button js-copy-text"
-            data-copy-text="{{ .Hash.Full }}"
-            data-copy-label="{{ t "dpp_chrome_copy_hash_label" }}"
-            aria-label="{{ t "dpp_chrome_copy_hash_aria" "substep" .SubstepID }}"
-            title="{{ .Hash.Full }}"
-          >
-            {{ .Hash.Short }}
-          </button>
-        </li>
-        {{ end }}
-      </ul>
-    </div>
-    <hr class="u-divider-10" />
-    <div class="dpp-untp">
-      <div class="panel-heading">
-        <h2>{{ t "dpp_chrome_untp_heading" }}</h2>
-      </div>
-      <ul class="dpp-untp-list">
-        <li class="dpp-untp-item">
-          <a href="{{ .DigitalLink }}?linkType=linkset"
-            >{{ t "dpp_chrome_linkset_link" }}</a
-          >
-          <span class="dpp-untp-item-meta">RFC 9264 · linkset+json</span>
-        </li>
-        <li class="dpp-untp-item">
-          <a href="{{ .DigitalLink }}?format=json"
-            >{{ t "dpp_chrome_untp_dpp_link" }}</a
-          >
-          <span class="dpp-untp-item-meta">W3C VC 2.0 · JSON</span>
-        </li>
-        <li class="dpp-untp-item">
-          <a href="{{ .DigitalLink }}/events">{{ t "dpp_chrome_traceability_events_link" }}</a>
-          <span class="dpp-untp-item-meta">Digital Traceability Events · JSON</span>
-        </li>
-      </ul>
-    </div>
-  </section>
-</div>
-{{ end }} {{ define "dpp.html" }} {{ template "layout.html" . }} {{ end }}
+            <hr class="u-divider-10" />
+            <div class="dpp-integrity">
+              <div class="panel-heading">
+                <h2>{{ t "dpp_chrome_integrity_heading" }}</h2>
+              </div>
+              <div class="dpp-integrity-root">
+                <strong>{{ t "dpp_chrome_merkle_root_label" }}</strong>
+                <code class="dpp-integrity-hash dpp-integrity-hash-full">{{ .Integrity.Root.Full }}</code>
+                <button type="button"
+                        class="dpp-integrity-hash-button js-copy-text"
+                        data-copy-text="{{ .Integrity.Root.Full }}"
+                        data-copy-label="{{ t "dpp_chrome_copy_merkle_label" }}"
+                        aria-label="{{ t "dpp_chrome_copy_merkle_aria" }}"
+                        title="{{ .Integrity.Root.Full }}">{{ .Integrity.Root.Short }}</button>
+              </div>
+              <ul class="dpp-integrity-list">
+                {{ range .Integrity.Leaves }}
+                  <li class="dpp-integrity-item">
+                    <code>{{ .SubstepID }}</code>
+                    <code class="dpp-integrity-hash dpp-integrity-hash-full">{{ .Hash.Full }}</code>
+                    <button type="button"
+                            class="dpp-integrity-hash-button js-copy-text"
+                            data-copy-text="{{ .Hash.Full }}"
+                            data-copy-label="{{ t "dpp_chrome_copy_hash_label" }}"
+                            aria-label="{{ t "dpp_chrome_copy_hash_aria" "substep" .SubstepID }}"
+                            title="{{ .Hash.Full }}">{{ .Hash.Short }}</button>
+                  </li>
+                {{ end }}
+              </ul>
+            </div>
+            <hr class="u-divider-10" />
+            <div class="dpp-untp">
+              <div class="panel-heading">
+                <h2>{{ t "dpp_chrome_untp_heading" }}</h2>
+              </div>
+              <ul class="dpp-untp-list">
+                <li class="dpp-untp-item">
+                  <a href="{{ .DigitalLink }}?linkType=linkset">{{ t "dpp_chrome_linkset_link" }}</a>
+                  <span class="dpp-untp-item-meta">RFC 9264 · linkset+json</span>
+                </li>
+                <li class="dpp-untp-item">
+                  <a href="{{ .DigitalLink }}?format=json">{{ t "dpp_chrome_untp_dpp_link" }}</a>
+                  <span class="dpp-untp-item-meta">W3C VC 2.0 · JSON</span>
+                </li>
+                <li class="dpp-untp-item">
+                  <a href="{{ .DigitalLink }}/events">{{ t "dpp_chrome_traceability_events_link" }}</a>
+                  <span class="dpp-untp-item-meta">Digital Traceability Events · JSON</span>
+                </li>
+              </ul>
+            </div>
+            </section>
+            </div>
+          {{ end }} {{ define "dpp.html" }} {{ template "layout.html" . }} {{ end }}

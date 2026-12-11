@@ -4,8 +4,31 @@ import (
 	"html"
 	"html/template"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 )
+
+// Formatter-tolerant HTML match: collapse runs of whitespace and trim space
+// next to tag boundaries so djLint wrapping does not break substring checks.
+var (
+	htmlSpaceAfterOpen   = regexp.MustCompile(`>\s+`)
+	htmlSpaceBeforeClose = regexp.MustCompile(`\s+<`)
+)
+
+func compactHTML(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	s = htmlSpaceAfterOpen.ReplaceAllString(s, ">")
+	s = htmlSpaceBeforeClose.ReplaceAllString(s, "<")
+	return s
+}
+
+func assertContainsHTML(t testing.TB, body, want string) {
+	t.Helper()
+	if !strings.Contains(compactHTML(body), compactHTML(want)) {
+		t.Fatalf("expected %q in HTML (whitespace-insensitive), got:\n%s", want, body)
+	}
+}
 
 func loadTestCatalogs(t testing.TB) Catalogs {
 	t.Helper()
