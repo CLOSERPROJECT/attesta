@@ -360,9 +360,9 @@ describe('BoardTimelineModel visibility', () => {
 		expect(model.hasOpenSubstepBody).toBe(false);
 	});
 
-	test('isActNowStreamStatus matches available/active/pending', () => {
+	test('isActNowStreamStatus matches available/pending', () => {
 		expect(isActNowStreamStatus('available')).toBe(true);
-		expect(isActNowStreamStatus('active')).toBe(true);
+		expect(isActNowStreamStatus('active')).toBe(false);
 		expect(isActNowStreamStatus('pending')).toBe(true);
 		expect(isActNowStreamStatus('done')).toBe(false);
 		expect(isActNowStreamStatus('locked')).toBe(false);

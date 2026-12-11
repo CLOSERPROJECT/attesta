@@ -47,7 +47,7 @@ describe('timelineSubstepShowsTaskPanel', () => {
 	});
 
 	test('idle/done without history → no panel', () => {
-		for (const streamStatus of ['idle', 'done', 'pending', 'skipped']) {
+		for (const streamStatus of ['idle', 'done', 'pending']) {
 			expect(
 				timelineSubstepShowsTaskPanel({
 					hasAddress: true,

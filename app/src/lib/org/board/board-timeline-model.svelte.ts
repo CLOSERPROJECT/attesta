@@ -88,7 +88,7 @@ function walkSubsteps(view: TimelineView): TimelineSubstep[] {
 
 /** Act-now stream statuses that drive page chrome fade when a body is open. */
 export function isActNowStreamStatus(status: string | undefined | null): boolean {
-	return status === 'available' || status === 'active' || status === 'pending';
+	return status === 'available' || status === 'pending';
 }
 
 /**

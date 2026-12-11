@@ -20,8 +20,6 @@ export function streamStatusLabel(status: string, opts?: StreamStatusLabelOpts):
 			return m.stream_status_idle();
 		case 'done':
 			return m.stream_status_done();
-		case 'terminated':
-			return m.stream_status_terminated();
 		default:
 			return status;
 	}
