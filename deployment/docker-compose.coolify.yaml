@@ -153,7 +153,7 @@ services:
     image: redis:7.4.7-alpine
     restart: unless-stopped
     networks: [appwrite]
-    command: [redis-server, --maxmemory, 512mb, --maxmemory-policy, noeviction]
+    command: [redis-server, --maxmemory, 512mb, --maxmemory-policy, allkeys-lru]
     volumes:
       - appwrite-redis:/data
     healthcheck:
