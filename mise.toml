@@ -1,7 +1,6 @@
 [tools]
 go = "1.25.5"
 node = "24.13.0"
-npm = "11.6.2"
 bun = "1.4.2"
 ripgrep = "latest"
 "pipx:djlint" = "1.46.2"
@@ -161,14 +160,14 @@ hide = true
 description = "Vite dev server (HMR) on VITE_PORT from .env.worktree."
 run = [
   "bash deployment/scripts/dev-stop-local.sh --web-only",
-  "sh -c 'cd web && npm install'",
+  "sh -c 'cd web && bun install'",
   '''
 #!/usr/bin/env bash
 
 set -euo pipefail
 source deployment/scripts/dev-env.sh
 cd web
-npm run dev -- --port "$VITE_PORT" --strictPort
+bun run dev -- --port "$VITE_PORT" --strictPort
 ''',
 ]
 
@@ -238,8 +237,8 @@ description = "CSS lint (template inline styles + breakpoint guard + stylelint).
 run = [
   "bash deployment/scripts/check-template-inline-styles.sh",
   "bash deployment/scripts/check-css-breakpoints.sh",
-  "cd web && { [ -d node_modules ] || npm ci; }",
-  "cd web && npm run lint:css",
+  "cd web && { [ -d node_modules ] || bun install; }",
+  "cd web && bun run lint:css",
 ]
 
 [tasks."templates:fmt"]

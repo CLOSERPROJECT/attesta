@@ -67,7 +67,7 @@ GS1 Digital Link / Digital Product Passport for external verification.
 
 ## ✅ Requirements
 
-Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Node.js, Bun):
+Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Bun, Node):
 
 ```bash
 mise trust

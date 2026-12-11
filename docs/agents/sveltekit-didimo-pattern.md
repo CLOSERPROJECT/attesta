@@ -100,9 +100,9 @@ flowchart LR
 | Frontend | Vite library/app build → `web/dist` | `web/` |
 | Serving | Go `FileServer` under `/static/` | `server/cmd/server/main.go` |
 | Templates | Go HTML templates | `server/templates/` |
-| Dev | `mise run dev` → air (Go) + `npm run dev` (Vite on `VITE_PORT`) | `mise.toml` |
+| Dev | `mise run dev` → air (Go) + `bun run dev` (Vite on `VITE_PORT`) | `mise.toml` |
 | Ports | `PORT=3000`, `VITE_PORT=5173` | `scripts/dev-ports.env` / `.env.worktree` |
-| Docker | Multi-stage: `npm run build` then copy `web/dist` into Alpine image; **single** `./attesta` process | `deployment/Dockerfile.local`, `Dockerfile.coolify` |
+| Docker | Multi-stage: `bun run build` then copy `web/dist` into Alpine image; **single** `./attesta` process | `deployment/Dockerfile.local`, `Dockerfile.coolify` |
 
 There is **no** `ADDRESS_UI`, no Overmind/Procfile dual process, and **no SvelteKit** in-tree. Closest existing “app under Attesta” is **formata-arch**: Svelte 5 + Vite SPA (`sv-router`, not Kit), `base: '/formata-arch'`, built into `attesta/`, **`go:embed`**, served under `/formata-arch` and rewritten under `/my/organization/formata-builder` (`formata_builder.go`). SPA fallback only for that embed. Docker does not rebuild it — prebuilt assets ship in the submodule; CI checks out with submodules.
 

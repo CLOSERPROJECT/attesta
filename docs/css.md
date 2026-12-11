@@ -170,7 +170,7 @@ All other dynamic theming uses `data-*`, not inline custom properties.
 ## Build and lint
 
 ```bash
-cd web && npm run build   # → web/dist/assets/main.css (served at /static/)
+cd web && bun run build   # → web/dist/assets/main.css (served at /static/)
 mise run css:lint
 mise run templates:fmt        # optional: format server/templates with djLint
 mise run templates:check      # format gate (no write)

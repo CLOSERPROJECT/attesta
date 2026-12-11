@@ -6,7 +6,7 @@ Ordered local-dev recipe for this checkout. Product overview → [README.md](REA
 
 - Docker + Docker Compose 2.24.4+
 - Go 1.25+
-- Node.js 18+ (npm) and Bun (for `/app`)
+- Bun (pinned via mise; also installs Node for tooling that shells out to `node`)
 - [mise](https://mise.jdx.dev/installing-mise.html)
 
 Install the pinned tools with mise:
