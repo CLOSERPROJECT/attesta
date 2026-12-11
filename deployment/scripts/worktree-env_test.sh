@@ -135,6 +135,8 @@ repository_one="$(ATTESTA_ROOT_DIR="${same_name_one}" bash "${SCRIPT}" repositor
 repository_two="$(ATTESTA_ROOT_DIR="${same_name_two}" bash "${SCRIPT}" repository-id)"
 [[ -n "${project_primary}" && "${project_primary}" != deployment ]] \
   || fail "primary Compose project defaulted to ${project_primary}, want path-qualified name"
+[[ "${project_primary}" == attesta-* && "${project_one}" == attesta-* && "${project_two}" == attesta-* ]] \
+  || fail "generated Compose project must start with attesta-: ${project_primary} / ${project_one} / ${project_two}"
 [[ "${project_one}" != "${project_two}" ]] \
   || fail "same-basename worktrees received the same Compose project name"
 [[ "${project_one}" != "${project_primary}" && "${project_two}" != "${project_primary}" ]] \
@@ -165,6 +167,8 @@ independent_repository_two="$(ATTESTA_ROOT_DIR="${independent_two}" bash "${SCRI
   || fail "independent primaries shared Compose project: ${independent_project_one}"
 [[ "${independent_project_one}" != deployment && "${independent_project_two}" != deployment ]] \
   || fail "independent primaries reused the legacy deployment name"
+[[ "${independent_project_one}" == attesta-* && "${independent_project_two}" == attesta-* ]] \
+  || fail "independent primaries must start with attesta-: ${independent_project_one} / ${independent_project_two}"
 [[ "${independent_repository_one}" != "${independent_repository_two}" ]] \
   || fail "independent clones received the same repository identity"
 
@@ -339,5 +343,31 @@ PATH="${tmpdir}/bin:${PATH}" TEST_SEED_PORT=14000 \
   || fail "port allocation did not recover from a stale repository lock"
 [[ ! -e "${port_lock_dir}" ]] \
   || fail "stale repository port-allocation lock was not cleaned up"
+
+# ensure-dotenv copies from .env.example when no .env exists, and never overwrites.
+dotenv_root="${tmpdir}/dotenv-root"
+mkdir -p "${dotenv_root}"
+printf 'FROM_EXAMPLE=1\n' >"${dotenv_root}/.env.example"
+ATTESTA_ROOT_DIR="${dotenv_root}" bash "${SCRIPT}" ensure-dotenv >/dev/null
+grep -qx 'FROM_EXAMPLE=1' "${dotenv_root}/.env" \
+  || fail "ensure-dotenv did not create .env from .env.example"
+printf 'KEEP=1\n' >"${dotenv_root}/.env"
+ATTESTA_ROOT_DIR="${dotenv_root}" bash "${SCRIPT}" ensure-dotenv >/dev/null
+grep -qx 'KEEP=1' "${dotenv_root}/.env" \
+  || fail "ensure-dotenv overwrote an existing .env"
+
+# Linked worktrees prefer the primary checkout's .env over .env.example.
+dotenv_repo="${tmpdir}/dotenv-repo"
+dotenv_sibling="${tmpdir}/dotenv-sibling"
+mkdir -p "${dotenv_repo}"
+git -C "${dotenv_repo}" init -q
+git -C "${dotenv_repo}" -c user.name=Test -c user.email=test@example.com \
+  commit -q --allow-empty -m initial
+printf 'FROM_PRIMARY=1\n' >"${dotenv_repo}/.env"
+git -C "${dotenv_repo}" worktree add -q -b dotenv-sibling "${dotenv_sibling}"
+printf 'FROM_EXAMPLE=1\n' >"${dotenv_sibling}/.env.example"
+ATTESTA_ROOT_DIR="${dotenv_sibling}" bash "${SCRIPT}" ensure-dotenv >/dev/null
+grep -qx 'FROM_PRIMARY=1' "${dotenv_sibling}/.env" \
+  || fail "ensure-dotenv did not copy .env from the primary worktree"
 
 echo "ok: worktree-env_test"

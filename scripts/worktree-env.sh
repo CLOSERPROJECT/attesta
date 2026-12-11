@@ -28,16 +28,23 @@ canonical_path() {
 
 # Every checkout (primary, linked, or independent clone) gets a stable name from
 # its canonical path so Compose volumes never collide across checkouts.
+# Always attesta-<slug>-<checksum> so orphan GC and docker ps stay recognizable.
 generated_compose_project_name() {
   local root slug checksum suffix max_slug_length
+  local prefix="attesta"
   root="$(canonical_path "${ROOT_DIR}")"
   slug="$(sanitize_compose_project_name "${root}")"
-  [[ -n "${slug}" ]] || slug="attesta"
+  while [[ "${slug}" == "${prefix}" || "${slug}" == "${prefix}-"* ]]; do
+    slug="${slug#"${prefix}"}"
+    slug="${slug#-}"
+  done
+  [[ -n "${slug}" ]] || slug="checkout"
 
   checksum="$(printf '%s' "${root}" | cksum | awk '{print $1}')"
   printf -v suffix '%08x' "${checksum}"
-  max_slug_length=$((63 - 1 - ${#suffix}))
-  printf '%s-%s\n' "${slug:0:${max_slug_length}}" "${suffix}"
+  # attesta- + slug + - + 8-hex, Compose limit 63
+  max_slug_length=$((63 - ${#prefix} - 1 - 1 - ${#suffix}))
+  printf '%s-%s-%s\n' "${prefix}" "${slug:0:${max_slug_length}}" "${suffix}"
 }
 
 default_compose_project_name() {
@@ -93,6 +100,7 @@ Commands:
   export        Same as print, prefixed with `export `
   project-name  Print this checkout's Compose-safe project name
   repository-id Print the stable identity shared by this clone's worktrees
+  ensure-dotenv Ensure .env exists (primary copy, else .env.example); never overwrite
   write         Write available ports if missing; never overwrite
   write --classic
                 Write classic defaults if .env.worktree is missing
@@ -456,6 +464,43 @@ cmd_repository_id() {
   repository_identity
 }
 
+checkout_primary_root() {
+  git -C "${ROOT_DIR}" worktree list --porcelain 2>/dev/null \
+    | awk '/^worktree / { print substr($0, 10); exit }'
+}
+
+cmd_ensure_dotenv() {
+  local dotenv="${ROOT_DIR}/.env"
+  local example="${ROOT_DIR}/.env.example"
+  local primary primary_dotenv
+
+  if [[ -e "${dotenv}" ]]; then
+    echo "ensure-dotenv: .env already present"
+    return 0
+  fi
+
+  primary="$(checkout_primary_root || true)"
+  if [[ -n "${primary}" ]]; then
+    primary="$(canonical_path "${primary}")"
+    if [[ "${primary}" != "$(canonical_path "${ROOT_DIR}")" ]]; then
+      primary_dotenv="${primary}/.env"
+      if [[ -f "${primary_dotenv}" && ! -L "${primary_dotenv}" ]]; then
+        cp "${primary_dotenv}" "${dotenv}"
+        echo "ensure-dotenv: copied .env from primary worktree"
+        return 0
+      fi
+    fi
+  fi
+
+  if [[ -f "${example}" && ! -L "${example}" ]]; then
+    cp "${example}" "${dotenv}"
+    echo "ensure-dotenv: created .env from .env.example"
+    return 0
+  fi
+
+  fail ".env is missing and neither a primary .env nor .env.example was available"
+}
+
 main() {
   local command="${1:-}"
   shift || true
@@ -464,6 +509,7 @@ main() {
     export) cmd_export "$@" ;;
     project-name) cmd_project_name "$@" ;;
     repository-id) cmd_repository_id "$@" ;;
+    ensure-dotenv) cmd_ensure_dotenv "$@" ;;
     write) cmd_write "$@" ;;
     ""|-h|--help) usage ;;
     *)
