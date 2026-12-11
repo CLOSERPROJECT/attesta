@@ -211,10 +211,12 @@ func TestHandleAdminFormataStreamListValidationPaths(t *testing.T) {
 		if err != nil {
 			t.Fatalf("SaveFormataBuilderStream: %v", err)
 		}
+		cats := loadTestCatalogs(t)
 		server := &Server{
 			authorizer:  fakeAuthorizer{},
 			store:       store,
-			tmpl:        parseTestTemplates(t),
+			tmpl:        parseTestTemplatesWith(t, cats),
+			catalogs:    cats,
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 			identity: &fakeIdentityStore{listOrganizationsFunc: func(ctx context.Context) ([]IdentityOrg, error) {
@@ -233,23 +235,25 @@ func TestHandleAdminFormataStreamListValidationPaths(t *testing.T) {
 		if !strings.Contains(body, `href="/admin/streams/`+key+`"`) {
 			t.Fatalf("expected admin stream chrome after soft ref validation, got:\n%s", body)
 		}
-		if !strings.Contains(body, "missing organization slug org1") {
-			t.Fatalf("soft ref validation message missing, got:\n%s", body)
+		refsMsg := loadTestCatalogs(t)[defaultLocale].T("home_workflow_refs_invalid")
+		if !strings.Contains(body, refsMsg) {
+			t.Fatalf("soft ref validation message missing, want %q, got:\n%s", refsMsg, body)
 		}
 
-		req = httptest.NewRequest(http.MethodGet, "/admin/streams/"+key+"/?error=preexisting", nil)
+		req = httptest.NewRequest(http.MethodGet, "/admin/streams/"+key+"/?"+homeErrorQueryKey+"=home_stream_deleted", nil)
 		req.AddCookie(adminCookie)
 		rec = httptest.NewRecorder()
 		server.handleAdminStreamRoutes(rec, req)
 		if rec.Code != http.StatusOK {
-			t.Fatalf("preexisting status = %d body=%s", rec.Code, rec.Body.String())
+			t.Fatalf("flash status = %d body=%s", rec.Code, rec.Body.String())
 		}
 		body = rec.Body.String()
-		if !strings.Contains(body, "preexisting") {
-			t.Fatalf("query error must win over soft ref validation message, got:\n%s", body)
+		deletedMsg := loadTestCatalogs(t)[defaultLocale].T("home_stream_deleted")
+		if !strings.Contains(body, deletedMsg) {
+			t.Fatalf("flash error must win over soft ref validation message, want %q, got:\n%s", deletedMsg, body)
 		}
-		if strings.Contains(body, "missing organization slug org1") {
-			t.Fatalf("query error must suppress soft ref message, got:\n%s", body)
+		if strings.Contains(body, refsMsg) {
+			t.Fatalf("flash error must suppress soft ref message, got:\n%s", body)
 		}
 	})
 
@@ -426,7 +430,7 @@ func TestBuildAdminOrgInstancePageViewDefaults(t *testing.T) {
 	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
 	admin := &AccountUser{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
 
-	view := server.buildAdminOrgInstancePageView(admin, scope.Org, scope.Stream, "   ", orgCfg, domain, cfg)
+	view := server.buildAdminOrgInstancePageView(httptest.NewRequest(http.MethodGet, "/", nil), admin, scope.Org, scope.Stream, "   ", orgCfg, domain, cfg)
 	if view.Status != processStatusActive {
 		t.Fatalf("status = %q, want %q", view.Status, processStatusActive)
 	}

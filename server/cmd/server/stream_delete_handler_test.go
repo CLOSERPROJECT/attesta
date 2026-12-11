@@ -223,7 +223,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "confirmation=Admin+path+delete+was+deleted.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeConfirmationQueryKey+"=home_stream_deleted") {
 			t.Fatalf("location = %q", location)
 		}
 		if _, err := store.LoadFormataBuilderStreamByID(t.Context(), saved.ID); !errors.Is(err, mongo.ErrNoDocuments) {

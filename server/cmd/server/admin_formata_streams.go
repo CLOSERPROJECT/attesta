@@ -46,7 +46,7 @@ func (s *Server) handleAdminFormataStreamList(w http.ResponseWriter, r *http.Req
 		return
 	}
 	ctx := r.Context()
-	workflowError := homePickerMessage(r, "error")
+	workflowError := s.flashMessage(r, s.flashCodeFromURL(r, homeErrorQueryKey))
 	if validationErr := s.validateWorkflowRefs(ctx, cfg); validationErr != nil {
 		var refErr *WorkflowRefValidationError
 		if !errors.As(validationErr, &refErr) {
@@ -54,7 +54,7 @@ func (s *Server) handleAdminFormataStreamList(w http.ResponseWriter, r *http.Req
 			return
 		}
 		if workflowError == "" {
-			workflowError = refErr.Error()
+			workflowError = s.msg(r, "home_workflow_refs_invalid")
 		}
 	}
 	pathBase := strings.TrimSuffix(adminFormataStreamPath(streamKey), "/")
