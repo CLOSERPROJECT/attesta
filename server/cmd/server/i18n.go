@@ -340,14 +340,6 @@ const (
 	flashDetailQueryKey      = "flash_detail"
 )
 
-func (s *Server) knownMessage(r *http.Request, key string) bool {
-	if key == "" {
-		return false
-	}
-	cat, ok := s.catalogFor(r)
-	return ok && cat.Has(key)
-}
-
 // Flash codes arrive in the URL, so only catalog keys count: anything else
 // would let a crafted link put its own text in a toast.
 func (s *Server) flashCodeFromURL(r *http.Request, param string) string {
@@ -355,7 +347,11 @@ func (s *Server) flashCodeFromURL(r *http.Request, param string) string {
 		return ""
 	}
 	code := strings.TrimSpace(r.URL.Query().Get(param))
-	if !s.knownMessage(r, code) {
+	if code == "" {
+		return ""
+	}
+	cat, ok := s.catalogFor(r)
+	if !ok || !cat.Has(code) {
 		return ""
 	}
 	return code
@@ -367,13 +363,9 @@ func (s *Server) flashMessage(r *http.Request, code string) string {
 		return ""
 	}
 	if detail := s.flashCodeFromURL(r, flashDetailQueryKey); detail != "" {
-		return s.msg(r, code, "detail", s.msg(r, detail))
+		return s.message(r, catalogMessage(code, "detail", s.message(r, catalogMessage(detail))))
 	}
-	return s.msg(r, code)
-}
-
-func (s *Server) flashCodeMessage(r *http.Request, param string) string {
-	return s.flashMessage(r, s.flashCodeFromURL(r, param))
+	return s.message(r, catalogMessage(code))
 }
 
 func hasLocaleCookie(r *http.Request) bool {

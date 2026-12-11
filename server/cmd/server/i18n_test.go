@@ -362,10 +362,10 @@ func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
 func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
 	server := &Server{catalogs: loadTestCatalogs(t)}
 	req := httptest.NewRequest(http.MethodGet, "/?"+toastErrorQueryKey+"="+toastInstanceNameRequiredCode, nil)
-	got := server.flashCodeMessage(req, toastErrorQueryKey)
+	got := server.flashMessage(req, server.flashCodeFromURL(req, toastErrorQueryKey))
 	want := loadTestCatalogs(t)[defaultLocale].T(toastInstanceNameRequiredCode)
 	if got != want {
-		t.Fatalf("flashCodeMessage(toast) = %q, want %q", got, want)
+		t.Fatalf("flashMessage(toast) = %q, want %q", got, want)
 	}
 }
 
@@ -468,13 +468,14 @@ func TestFlashMessageResolvesOnlyCatalogKeys(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/?"+tc.query, nil)
-			if got := server.flashCodeMessage(req, homeConfirmationQueryKey); got != tc.want {
-				t.Fatalf("flashCodeMessage() = %q, want %q", got, tc.want)
+			if got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey)); got != tc.want {
+				t.Fatalf("flashMessage() = %q, want %q", got, tc.want)
 			}
 		})
 	}
-	if got := (&Server{}).flashCodeMessage(httptest.NewRequest(http.MethodGet, "/?"+homeConfirmationQueryKey+"=anything", nil), homeConfirmationQueryKey); got != "" {
-		t.Fatalf("flashCodeMessage without catalogs = %q, want empty", got)
+	req := httptest.NewRequest(http.MethodGet, "/?"+homeConfirmationQueryKey+"=anything", nil)
+	if got := (&Server{}).flashMessage(req, (&Server{}).flashCodeFromURL(req, homeConfirmationQueryKey)); got != "" {
+		t.Fatalf("flashMessage without catalogs = %q, want empty", got)
 	}
 }
 

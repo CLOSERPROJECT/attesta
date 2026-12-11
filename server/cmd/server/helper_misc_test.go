@@ -55,17 +55,17 @@ func TestFormataStreamCreatorID(t *testing.T) {
 	}
 }
 
-func TestFlashCodeMessageResolvesCatalog(t *testing.T) {
+func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
 	server := &Server{catalogs: loadTestCatalogs(t)}
-	if got := server.flashCodeMessage(nil, homeConfirmationQueryKey); got != "" {
-		t.Fatalf("flashCodeMessage(nil) = %q, want empty", got)
+	if got := server.flashMessage(nil, server.flashCodeFromURL(nil, homeConfirmationQueryKey)); got != "" {
+		t.Fatalf("flashMessage(nil) = %q, want empty", got)
 	}
 
 	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=home_stream_deleted", nil)
-	got := server.flashCodeMessage(req, homeConfirmationQueryKey)
+	got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey))
 	want := loadTestCatalogs(t)[defaultLocale].T("home_stream_deleted")
 	if got != want {
-		t.Fatalf("flashCodeMessage() = %q, want %q", got, want)
+		t.Fatalf("flashMessage() = %q, want %q", got, want)
 	}
 }
 

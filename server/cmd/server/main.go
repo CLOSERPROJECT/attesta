@@ -1459,7 +1459,7 @@ func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName strin
 		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
 		LocaleNext:       localeNextFromRequest(r),
-		ToastError:       s.flashCodeMessage(r, toastErrorQueryKey),
+		ToastError:       s.flashMessage(r, s.flashCodeFromURL(r, toastErrorQueryKey)),
 	}
 	if base.WorkflowKey != "" {
 		base.WorkflowPath = streamPath(base.WorkflowKey)
@@ -2238,7 +2238,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:        s.flashCodeMessage(r, homeErrorQueryKey),
+		Error:        s.flashMessage(r, s.flashCodeFromURL(r, homeErrorQueryKey)),
 		Confirmation: s.flashCodeFromURL(r, homeConfirmationQueryKey),
 	}
 	if key := s.flashCodeFromURL(r, "notice"); key != "" {
@@ -5599,7 +5599,7 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	workflowError := s.flashCodeMessage(r, homeErrorQueryKey)
+	workflowError := s.flashMessage(r, s.flashCodeFromURL(r, homeErrorQueryKey))
 	if !cfg.isOrgKind() {
 		if validationErr := s.validateWorkflowRefs(ctx, cfg); validationErr != nil {
 			var refErr *WorkflowRefValidationError
