@@ -133,6 +133,8 @@ describe('embedded-task-panel many land surface', () => {
 		expect(panel).toContain('showDoneBand');
 		expect(panel).toContain('ManyRecapDoneBand');
 		expect(panel).toContain('formActive={composerVisible}');
+		/* Done / non-actionable leaf: plain recap table, never the Done(N) accordion. */
+		expect(panel).toContain('orgActionable && showComposer(manySurface)');
 		expect(panel).toContain('orgActionable');
 		expect(panel).not.toContain('holdComposerClosed');
 		expect(panel).not.toContain('composerOpen');

@@ -97,7 +97,8 @@
 		});
 	});
 
-	const composerVisible = $derived(showComposer(manySurface));
+	/** Land surface can say composing on a done/locked leaf; no composer without orgActionable. */
+	const composerVisible = $derived(orgActionable && showComposer(manySurface));
 	const doneBandVisible = $derived(showDoneBand(manySurface));
 
 	/** One-shot per confirmRecap edge — parent onOpenChange identity must not re-close Add. */
