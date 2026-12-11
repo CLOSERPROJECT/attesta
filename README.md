@@ -67,7 +67,7 @@ GS1 Digital Link / Digital Product Passport for external verification.
 
 ## ✅ Requirements
 
-Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Bun, Node):
+Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Bun):
 
 ```bash
 mise trust
@@ -80,27 +80,29 @@ mise install
 
 ## ⚡ Quick Start
 
-Clone the repo and create local environment settings:
+Clone the repo and prepare the checkout:
 
 ```bash
 git clone https://github.com/CLOSERPROJECT/attesta
 cd attesta
-cp .env.example .env
+mise trust
+mise install
+mise run worktree:init
 ```
 
-Start local infrastructure, then run the app in development mode:
+Bring up Compose infrastructure, then run the app in development mode:
 
 ```bash
-mise run start
+mise run infra:up
 mise run dev
 ```
 
-`mise run start` brings up Compose infrastructure for this checkout. With
-`ATTESTA_SEED=true` (worktree-env default), it runs prepare so Appwrite can
-bootstrap and the demo seed can apply when credentials exist. Full prepare,
-seed, and Feragame scope details live in [QUICKSTART.md](QUICKSTART.md).
+(`mise run dev` already calls `infra:up`.) With `ATTESTA_SEED=true` (worktree-env
+default), `infra:up` runs prepare so Appwrite can bootstrap and the demo seed can
+apply when credentials exist. Full prepare, seed, and Feragame scope details live
+in [QUICKSTART.md](QUICKSTART.md).
 
-For the complete stack in Docker instead, use `mise run start:docker` (see
+For the complete stack in Docker instead, use `mise run docker` (see
 [DOCKER.md](DOCKER.md) and [QUICKSTART.md](QUICKSTART.md)).
 
 Resolved URLs and ports for this checkout:

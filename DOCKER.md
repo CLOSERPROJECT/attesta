@@ -1,6 +1,6 @@
 # Docker Compose and Coolify
 
-Compose and Coolify/deploy reference for Attesta. For day-1 local setup (clone, `mise run start`, Appwrite prepare/seed, host Go + Vite), use [QUICKSTART.md](QUICKSTART.md). Product overview and host env vars live in [README.md](README.md) and `.env.example`.
+Compose and Coolify/deploy reference for Attesta. For day-1 local setup (clone, `mise run worktree:init` / `infra:up` / `dev`, Appwrite prepare/seed), use [QUICKSTART.md](QUICKSTART.md). Product overview and host env vars live in [README.md](README.md) and `.env.example`.
 
 All Docker-related files live under `deployment/`. Scripts under `scripts/` remain the source of truth; this doc caches layout and gotchas.
 
@@ -31,7 +31,7 @@ Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base a
 ### Attesta app
 
 - **Local image**: build from `deployment/Dockerfile.local`
-- **Container port**: 3000 (`${DOCKER_APP_PORT:-3030}` on the host when run via `mise run start:docker`)
+- **Container port**: 3000 (`${DOCKER_APP_PORT:-3030}` on the host when run via `mise run docker`)
 - **Mongo**: `mongodb://mongodb:27017`
 - **Cerbos**: `http://cerbos:3592`
 
@@ -53,15 +53,15 @@ Also in the local compose file (not the Coolify focus of this doc): Mailpit (`ax
 
 ## Worktree Compose
 
-`scripts/worktree-compose.sh` is the Compose entrypoint for one isolated stack per checkout. Mise tasks (`start`, `start:docker`, `stop`, `reset`, …) call it.
+`scripts/worktree-compose.sh` is the Compose entrypoint for one isolated stack per checkout. Mise tasks (`infra:up`, `docker`, `infra:down`, `infra:reset`, …) call it.
 
 Mechanics:
 
 - Requires Docker Compose **2.24.4+** locally for the worktree override.
 - Loads ports from `.env.worktree` (generated once; later manual edits are preserved) via `scripts/worktree-env.sh`.
-- Sets `COMPOSE_PROJECT_NAME` from the checkout’s canonical path so containers, networks, and volumes never collide across primary, linked, or independent clones—even when directory names match.
+- Sets `COMPOSE_PROJECT_NAME` to `attesta-<slug>-<checksum>` from the checkout’s canonical path so containers, networks, and volumes never collide across primary, linked, or independent clones—even when directory names match.
 - Local Compose applies `docker-compose.worktree.yaml` to the Coolify base. The Coolify file itself has no includes, avoiding the PR preview include resolver.
-- `mise run start` / `worktree-compose.sh up` starts infrastructure only; `mise run start:docker` / `up-app` also runs the containerized Attesta service. Host development uses `mise run dev` (see QUICKSTART).
+- `mise run infra:up` / `worktree-compose.sh up` starts infrastructure only; `mise run docker` / `up-app` also runs the containerized Attesta service. Host development uses `mise run dev` (see QUICKSTART).
 
 Demo data is not a volume copy between worktrees. Empty stacks get demo fixtures from the Go prepare/seed path documented in [QUICKSTART.md](QUICKSTART.md).
 
@@ -78,13 +78,13 @@ curl "http://localhost:${CERBOS_PORT}/_cerbos/health"
 
 ```bash
 # Remove only this worktree's containers and networks; keep its data
-mise run stop
+mise run infra:down
 
 # Remove only this worktree's containers, networks, and volumes
-mise run reset
+mise run infra:reset
 
 # Same as reset after an interactive confirmation
-mise run purge
+mise run infra:purge
 
 # Preview orphaned Attesta Docker resources left by deleted worktrees
 mise run worktree:gc
@@ -93,7 +93,7 @@ mise run worktree:gc
 mise run worktree:gc:apply
 ```
 
-Cleanup only considers resources carrying this clone’s repository identity and the exact worktree owner. Foreign-clone and unlabeled resources are skipped. `mise run reset` and `mise run purge` inspect every volume in the current Compose project and fail closed if any ownership label is missing or different.
+Cleanup only considers resources carrying this clone’s repository identity and the exact worktree owner. Foreign-clone and unlabeled resources are skipped. `mise run infra:reset` and `mise run infra:purge` inspect every volume in the current Compose project and fail closed if any ownership label is missing or different.
 
 ## Coolify
 
@@ -131,4 +131,4 @@ Set these on the `attesta` service for automatic Appwrite project + demo fixture
 
 Attesta service env vars that must differ per Preview use bare `${VAR}` in compose (no `:-` / `:?`). Coolify inlines self-referential `${VAR:-default}` from Production into deployable compose, so Preview UI values never win. After compose/env changes: **Reload Compose**, confirm deployable still shows `${VAR}` (not literals), then redeploy.
 
-When `ATTESTA_SEED` is truthy, the Coolify entrypoint runs `./attesta prepare` (default `--policy=coolify`: hard-fail wait for Appwrite `/v1/health` guest 401 or 200 → bootstrap → empty-only seed by value) then `exec`s the server. Prepare writes `$ATTESTA_ROOT_DIR/.env.appwrite`; the server loads it at startup so bootstrap credentials win over stale injected `APPWRITE_API_KEY`. When `ATTESTA_SEED` is unset/false, prepare is a no-op. Manual re-seed is `attesta seed` / `mise run seed` (optionally `--replace`). Local prepare/seed sequencing for worktrees is in [QUICKSTART.md](QUICKSTART.md).
+When `ATTESTA_SEED` is truthy, the Coolify entrypoint runs `./attesta prepare` (default `--policy=coolify`: hard-fail wait for Appwrite `/v1/health` guest 401 or 200 → bootstrap → empty-only seed by value) then `exec`s the server. Prepare writes `$ATTESTA_ROOT_DIR/.env.appwrite`; the server loads it at startup so bootstrap credentials win over stale injected `APPWRITE_API_KEY`. When `ATTESTA_SEED` is unset/false, prepare is a no-op. Manual re-seed is `attesta seed` / `mise run seed` (optionally `mise run seed -- --replace`). Local prepare/seed sequencing for worktrees is in [QUICKSTART.md](QUICKSTART.md).

@@ -12,4 +12,4 @@ command = "mise run dev"
 [[actions]]
 name = "Purge worktree data"
 icon = "tool"
-command = "mise run purge"
+command = "mise run infra:purge"

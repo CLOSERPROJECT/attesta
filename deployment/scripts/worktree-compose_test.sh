@@ -349,8 +349,8 @@ for forbidden in \
 done
 
 task_list="$(mise tasks ls --json)"
-grep -Eq '"name"[[:space:]]*:[[:space:]]*"start:docker"' <<<"${task_list}" \
-  || fail "mise does not expose the containerized Attesta start path"
+grep -Eq '"name"[[:space:]]*:[[:space:]]*"docker"' <<<"${task_list}" \
+  || fail "mise does not expose the containerized Attesta docker path"
 
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
