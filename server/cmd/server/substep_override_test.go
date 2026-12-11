@@ -134,21 +134,21 @@ func TestAuthorizeSubstepOverrideRequestBranches(t *testing.T) {
 	cfg := testFormataRuntimeConfig()
 	user := &AccountUser{Email: "u1@example.com", RoleSlugs: []string{"dep1"}}
 	req := httptest.NewRequest(http.MethodGet, "/instance/"+processID+"/substep/1.2/override", nil)
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.2"); ok || status != http.StatusConflict {
-		t.Fatalf("locked status = %d ok=%v, want conflict false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.2"); ok || status != http.StatusConflict || msg.Key != "stream_action_error_step_locked" {
+		t.Fatalf("locked status = %d ok=%v key=%q, want conflict false stream_action_error_step_locked", status, ok, msg.Key)
 	}
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, primitive.NewObjectID().Hex(), "1.1"); ok || status != http.StatusNotFound {
-		t.Fatalf("missing process status = %d ok=%v, want not found false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, primitive.NewObjectID().Hex(), "1.1"); ok || status != http.StatusNotFound || msg.Key != "stream_action_error_process_not_found" {
+		t.Fatalf("missing process status = %d ok=%v key=%q, want not found false stream_action_error_process_not_found", status, ok, msg.Key)
 	}
 	server.authorizer = nil
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusBadGateway {
-		t.Fatalf("nil authorizer status = %d ok=%v, want bad gateway false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusBadGateway || msg.Key != "stream_action_error_authorization_failed" {
+		t.Fatalf("nil authorizer status = %d ok=%v key=%q, want bad gateway false stream_action_error_authorization_failed", status, ok, msg.Key)
 	}
 	server.authorizer = fakeAuthorizer{}
 	server.enforceAuth = true
 	user.RoleSlugs = []string{"dep2"}
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusForbidden {
-		t.Fatalf("role mismatch status = %d ok=%v, want forbidden false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusForbidden || msg.Key != "stream_action_error_forbidden" {
+		t.Fatalf("role mismatch status = %d ok=%v key=%q, want forbidden false stream_action_error_forbidden", status, ok, msg.Key)
 	}
 }
 
