@@ -1,6 +1,9 @@
 version = 1
 name = "Attesta"
 
+[setup]
+script = "mise trust --yes && mise install"
+
 [[actions]]
 name = "Dev"
 icon = "run"
