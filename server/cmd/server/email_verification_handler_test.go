@@ -166,8 +166,8 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if loc := rec.Header().Get("Location"); loc != pathWithNotice(onboardingPath(), noticeEmailVerified) {
-		t.Fatalf("location = %q, want %s", loc, pathWithNotice(onboardingPath(), noticeEmailVerified))
+	if loc := rec.Header().Get("Location"); loc != pathWithNotice(onboardingPath(), "home_notice_email_verified") {
+		t.Fatalf("location = %q, want %s", loc, pathWithNotice(onboardingPath(), "home_notice_email_verified"))
 	}
 	if !completeCalled {
 		t.Fatal("expected CompleteEmailVerification to be called")
@@ -197,7 +197,7 @@ func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	want := pathWithNotice(appHomePath, noticeEmailVerified)
+	want := pathWithNotice(appHomePath, "home_notice_email_verified")
 	if loc := rec.Header().Get("Location"); loc != want {
 		t.Fatalf("location = %q, want %s", loc, want)
 	}
@@ -307,7 +307,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	want := emailVerificationPath() + "?notice=" + url.QueryEscape(noticeVerificationSent)
+	want := emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_sent")
 	if loc := rec.Header().Get("Location"); loc != want {
 		t.Fatalf("location = %q, want %s", loc, want)
 	}
@@ -368,9 +368,8 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	wantKey := noticeCatalogKey(noticeVerificationResendWait)
-	if !strings.Contains(body, wantKey) {
-		t.Fatalf("body = %q, want error key %q", body, wantKey)
+	if !strings.Contains(body, "verify_notice_resend_wait") {
+		t.Fatalf("body = %q, want error key verify_notice_resend_wait", body)
 	}
 	if startCalled {
 		t.Fatal("did not expect CreateEmailVerification during cooldown")
@@ -411,9 +410,8 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	wantKey := noticeCatalogKey(noticeVerificationSendFailed)
-	if !strings.Contains(body, wantKey) {
-		t.Fatalf("body = %q, want error key %q", body, wantKey)
+	if !strings.Contains(body, "verify_notice_send_failed") {
+		t.Fatalf("body = %q, want error key verify_notice_send_failed", body)
 	}
 }
 
@@ -462,7 +460,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 		enforceAuth:  true,
 		now:          func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape(noticeVerificationSent), nil)
+	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	req.AddCookie(&http.Cookie{
@@ -475,7 +473,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	want := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeVerificationSent))
+	want := loadTestCatalogs(t)["en"].T("verify_notice_sent")
 	if !strings.Contains(body, want) {
 		t.Fatalf("missing confirmation in body = %q", body)
 	}
@@ -486,7 +484,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 
 func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	failedNotice := url.QueryEscape(noticeVerificationFailed)
+	failedNotice := url.QueryEscape("verify_notice_failed")
 
 	t.Run("missing params redirects to login", func(t *testing.T) {
 		server := &Server{
@@ -820,7 +818,7 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 
-	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != pathWithNotice(onboardingPath(), noticeEmailVerified) {
+	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != pathWithNotice(onboardingPath(), "home_notice_email_verified") {
 		t.Fatalf("confirm = %q", got)
 	}
 	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", false); got != appHomePath {
@@ -829,7 +827,7 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", true); got != "/invite/password" {
 		t.Fatalf("invite password = %q", got)
 	}
-	if got := server.mailboxProofSuccessPath(req, mailboxProofPasswordRecovery, "user-1", false); got != pathWithNotice("/login", noticePasswordResetSuccess) {
+	if got := server.mailboxProofSuccessPath(req, mailboxProofPasswordRecovery, "user-1", false); got != pathWithNotice("/login", "login_notice_password_reset_success") {
 		t.Fatalf("recovery = %q", got)
 	}
 }

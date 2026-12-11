@@ -422,7 +422,7 @@ func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{tmplByLocale: byLocale, catalogs: cats}
 
-	req := httptest.NewRequest(http.MethodGet, "/login?notice=password_reset_success", nil)
+	req := httptest.NewRequest(http.MethodGet, "/login?notice=login_notice_password_reset_success", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleLogin(rec, req)

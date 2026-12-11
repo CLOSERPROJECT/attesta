@@ -82,7 +82,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		now:          func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, onboardingPath()+"?notice="+noticeEmailVerified, nil)
+	req := httptest.NewRequest(http.MethodGet, onboardingPath()+"?notice=home_notice_email_verified", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
@@ -92,7 +92,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	verifiedMsg := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeEmailVerified))
+	verifiedMsg := loadTestCatalogs(t)["en"].T("home_notice_email_verified")
 	titleEN := cats["en"].T("onboarding_title")
 	for _, want := range []string{
 		verifiedMsg,
@@ -299,14 +299,14 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 		t.Fatalf("location = %q, want /my/onboarding", loc)
 	}
 
-	noticed := httptest.NewRequest(http.MethodGet, "/my?notice="+noticeEmailVerified, nil)
+	noticed := httptest.NewRequest(http.MethodGet, "/my?notice=home_notice_email_verified", nil)
 	noticed.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	noticedRec := httptest.NewRecorder()
 	server.handleHome(noticedRec, noticed)
 	if noticedRec.Code != http.StatusSeeOther {
 		t.Fatalf("noticed status = %d, want %d", noticedRec.Code, http.StatusSeeOther)
 	}
-	wantNoticed := pathWithNotice(onboardingPath(), noticeEmailVerified)
+	wantNoticed := pathWithNotice(onboardingPath(), "home_notice_email_verified")
 	if loc := noticedRec.Header().Get("Location"); loc != wantNoticed {
 		t.Fatalf("noticed location = %q, want %s", loc, wantNoticed)
 	}

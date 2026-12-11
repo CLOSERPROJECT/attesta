@@ -163,7 +163,7 @@
         {{ if .Confirmation }}
           <p class="confirmation confirmation-with-icon">
             {{ template "icon-check-circle" . }}
-            <span>{{ .Confirmation }}</span>
+            <span>{{ t .Confirmation }}</span>
           </p>
         {{ end }}
         {{ template "error_banner.html" . }}
@@ -217,7 +217,7 @@
         {{ if .Confirmation }}
           <p class="confirmation confirmation-with-icon">
             {{ template "icon-check-circle" . }}
-            <span>{{ .Confirmation }}</span>
+            <span>{{ t .Confirmation }}</span>
           </p>
         {{ end }}
         {{ template "error_banner.html" . }}

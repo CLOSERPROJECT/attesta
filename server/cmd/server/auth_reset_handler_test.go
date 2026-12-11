@@ -59,7 +59,7 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 	if recoveryURL != "http://attesta.local/reset/confirm" {
 		t.Fatalf("recovery url = %q, want http://attesta.local/reset/confirm", recoveryURL)
 	}
-	if rec.Header().Get("Location") != "/reset?notice=reset_request_sent" {
+	if rec.Header().Get("Location") != "/reset?notice=reset_notice_request_sent" {
 		t.Fatalf("location = %q, want reset notice redirect", rec.Header().Get("Location"))
 	}
 }
@@ -72,7 +72,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 		now:          time.Now,
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_request_sent", nil)
+	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleResetRequest(rec, req)
@@ -80,7 +80,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	want := loadTestCatalogs(t)["en"].T(noticeCatalogKey(noticeResetRequestSent))
+	want := loadTestCatalogs(t)["en"].T("reset_notice_request_sent")
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
@@ -300,7 +300,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if rec.Header().Get("Location") != "/login?notice=password_reset_success" {
+	if rec.Header().Get("Location") != "/login?notice=login_notice_password_reset_success" {
 		t.Fatalf("location = %q, want login notice redirect", rec.Header().Get("Location"))
 	}
 	if completedUserID != "user-1" || completedSecret != "secret-1" || completedPassword != "this-is-strong-enough" {
@@ -493,7 +493,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if rec.Header().Get("Location") != "/reset?notice=reset_request_sent" {
+		if rec.Header().Get("Location") != "/reset?notice=reset_notice_request_sent" {
 			t.Fatalf("location = %q, want reset notice redirect", rec.Header().Get("Location"))
 		}
 	})

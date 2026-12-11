@@ -921,13 +921,6 @@ func shouldSecureCookie(r *http.Request) bool {
 }
 
 const (
-	noticePasswordResetSuccess      = "password_reset_success"
-	noticeResetRequestSent          = "reset_request_sent"
-	noticeVerificationFailed        = "verification_failed"
-	noticeVerificationSent          = "verification_sent"
-	noticeVerificationResendWait    = "verification_resend_wait"
-	noticeVerificationSendFailed    = "verification_send_failed"
-	noticeEmailVerified             = "email_verified"
 	emailVerificationResendCookie   = "attesta_verify_resend"
 	emailVerificationResendCooldown = 60 * time.Second
 )
@@ -950,20 +943,6 @@ func requestNotice(r *http.Request) string {
 		return ""
 	}
 	return strings.TrimSpace(r.URL.Query().Get("notice"))
-}
-
-var noticeCodeToCatalogKey = map[string]string{
-	noticePasswordResetSuccess:   "login_notice_password_reset_success",
-	noticeResetRequestSent:       "reset_notice_request_sent",
-	noticeVerificationSent:       "verify_notice_sent",
-	noticeVerificationResendWait: "verify_notice_resend_wait",
-	noticeVerificationSendFailed: "verify_notice_send_failed",
-	noticeVerificationFailed:     "verify_notice_failed",
-	noticeEmailVerified:          "home_notice_email_verified",
-}
-
-func noticeCatalogKey(code string) string {
-	return noticeCodeToCatalogKey[strings.TrimSpace(code)]
 }
 
 func pathWithNotice(path, notice string) string {
@@ -2260,11 +2239,11 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:                      s.flashCodeMessage(r, homeErrorQueryKey),
-		Confirmation:               s.flashCodeMessage(r, homeConfirmationQueryKey),
+		Error:        s.flashCodeMessage(r, homeErrorQueryKey),
+		Confirmation: s.flashCodeFromURL(r, homeConfirmationQueryKey),
 	}
-	if key := noticeCatalogKey(requestNotice(r)); key != "" {
-		view.Confirmation = s.msg(r, key)
+	if key := s.flashCodeFromURL(r, "notice"); key != "" {
+		view.Confirmation = key
 	}
 	if err := s.render(w, r, "home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2669,7 +2648,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		view := LoginView{
 			PageBase:     s.pageBase(r, "login_body", "", ""),
 			Next:         safeNextPath(r, appHomePath),
-			Confirmation: noticeCatalogKey(requestNotice(r)),
+			Confirmation: s.flashCodeFromURL(r, "notice"),
 			ShowSignup:   anyoneCanCreateAccount(),
 		}
 		if err := s.render(w, r, "login.html", view); err != nil {
@@ -2857,7 +2836,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		redirectTarget := emailVerificationPath()
 		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
 			logRequestError(r, err, "failed to start email verification after signup for %s", email)
-			redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape(noticeVerificationSendFailed)
+			redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_send_failed")
 		} else {
 			s.setEmailVerificationResendCookie(w, r)
 		}
@@ -3079,7 +3058,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		view := ResetRequestView{
 			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
-			Confirmation: noticeCatalogKey(requestNotice(r)),
+			Confirmation: s.flashCodeFromURL(r, "notice"),
 		}
 		if err := s.render(w, r, "reset_request.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -3095,7 +3074,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 		if s.identity != nil {
 			if err := s.identity.CreateRecovery(r.Context(), email, resetRedirectURL(r)); err != nil {
 				if errors.Is(err, ErrIdentityNotFound) {
-					http.Redirect(w, r, "/reset?notice="+url.QueryEscape(noticeResetRequestSent), http.StatusSeeOther)
+					http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 					return
 				}
 				logRequestError(r, err, "failed to create password recovery for %s", email)
@@ -3107,7 +3086,7 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		http.Redirect(w, r, "/reset?notice="+url.QueryEscape(noticeResetRequestSent), http.StatusSeeOther)
+		http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 		return
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

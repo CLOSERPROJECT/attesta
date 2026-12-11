@@ -20,7 +20,7 @@ func (s *Server) handleEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 
 	switch r.Method {
 	case http.MethodGet:
-		s.renderEmailVerificationWaiting(w, r, user, noticeCatalogKey(requestNotice(r)), "")
+		s.renderEmailVerificationWaiting(w, r, user, s.flashCodeFromURL(r, "notice"), "")
 	case http.MethodPost:
 		if err := r.ParseForm(); err != nil {
 			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
@@ -31,16 +31,16 @@ func (s *Server) handleEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 			return
 		}
 		if s.emailVerificationResendTooSoon(r) {
-			s.renderEmailVerificationWaiting(w, r, user, "", noticeCatalogKey(noticeVerificationResendWait))
+			s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_resend_wait")
 			return
 		}
 		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
 			logRequestError(r, err, "failed to resend email verification for %s", user.Email)
-			s.renderEmailVerificationWaiting(w, r, user, "", noticeCatalogKey(noticeVerificationSendFailed))
+			s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
 			return
 		}
 		s.setEmailVerificationResendCookie(w, r)
-		http.Redirect(w, r, emailVerificationPath()+"?notice="+url.QueryEscape(noticeVerificationSent), http.StatusSeeOther)
+		http.Redirect(w, r, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), http.StatusSeeOther)
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
@@ -69,7 +69,7 @@ func (s *Server) handleEmailVerificationConfirm(w http.ResponseWriter, r *http.R
 }
 
 // mailboxProofKind selects the post-establish (or post-complete) success destination.
-// Only confirm attaches noticeEmailVerified; invite accept and recovery do not.
+// Only confirm attaches home_notice_email_verified; invite accept and recovery do not.
 type mailboxProofKind int
 
 const (
@@ -117,14 +117,14 @@ func mailboxProofAction(kind mailboxProofKind) string {
 func (s *Server) mailboxProofSuccessPath(r *http.Request, kind mailboxProofKind, userID string, inviteNeedsPassword bool) string {
 	switch kind {
 	case mailboxProofConfirm:
-		return pathWithNotice(s.postVerificationAppPathForUserID(r, userID), noticeEmailVerified)
+		return pathWithNotice(s.postVerificationAppPathForUserID(r, userID), "home_notice_email_verified")
 	case mailboxProofInviteAccept:
 		if inviteNeedsPassword {
 			return "/invite/password"
 		}
 		return appHomePath
 	case mailboxProofPasswordRecovery:
-		return pathWithNotice("/login", noticePasswordResetSuccess)
+		return pathWithNotice("/login", "login_notice_password_reset_success")
 	default:
 		return appHomePath
 	}
@@ -136,7 +136,7 @@ func emailVerificationConfirmParams(r *http.Request) (string, string) {
 }
 
 func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http.Request) {
-	notice := url.QueryEscape(noticeVerificationFailed)
+	notice := url.QueryEscape("verify_notice_failed")
 	if s.enforceAuth {
 		if _, _, err := s.currentUser(r); err == nil {
 			http.Redirect(w, r, emailVerificationPath()+"?notice="+notice, http.StatusSeeOther)

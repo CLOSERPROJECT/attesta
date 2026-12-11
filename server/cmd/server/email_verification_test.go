@@ -3,15 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
-func TestNoticeCatalogKeyEmailVerified(t *testing.T) {
-	if got := noticeCatalogKey(noticeEmailVerified); got != "home_notice_email_verified" {
-		t.Fatalf("noticeCatalogKey = %q", got)
+func TestFlashCodeFromURLNoticeUsesCatalogKeysOnly(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	req := httptest.NewRequest(http.MethodGet, "/onboarding?notice=home_notice_email_verified", nil)
+	if got := server.flashCodeFromURL(req, "notice"); got != "home_notice_email_verified" {
+		t.Fatalf("known notice = %q", got)
 	}
-	if got := noticeCatalogKey("other"); got != "" {
-		t.Fatalf("unexpected key %q", got)
+	opaque := httptest.NewRequest(http.MethodGet, "/login?notice=password_reset_success", nil)
+	if got := server.flashCodeFromURL(opaque, "notice"); got != "" {
+		t.Fatalf("opaque notice = %q, want empty", got)
 	}
 }
 

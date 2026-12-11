@@ -14,9 +14,6 @@ import (
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	cats := loadTestCatalogs(t)
 	keys := collectGoCatalogKeys(t)
-	for _, catalogKey := range noticeCodeToCatalogKey {
-		keys[catalogKey] = struct{}{}
-	}
 	if len(keys) == 0 {
 		t.Fatal("found no Go catalog keys; scanner may be broken")
 	}
@@ -29,6 +26,8 @@ func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	}
 }
 
+// collectGoCatalogKeys walks non-test Go sources for catalog key literals in msg(),
+// ErrorKey / Confirmation struct fields, and pathWithNotice(..., key).
 func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 	t.Helper()
 	keys := make(map[string]struct{})
@@ -57,7 +56,7 @@ func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 				case *ast.CallExpr:
 					recordCallExprKeys(node, keys)
 				case *ast.KeyValueExpr:
-					recordErrorKeyLiteral(node, keys)
+					recordStructKeyLiteral(node, keys)
 				}
 				return true
 			})
@@ -76,12 +75,24 @@ func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
 		if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
 			keys[unquoteGoString(lit.Value)] = struct{}{}
 		}
+	case "pathWithNotice":
+		if len(call.Args) < 2 {
+			return
+		}
+		if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+			keys[unquoteGoString(lit.Value)] = struct{}{}
+		}
 	}
 }
 
-func recordErrorKeyLiteral(kv *ast.KeyValueExpr, keys map[string]struct{}) {
+func recordStructKeyLiteral(kv *ast.KeyValueExpr, keys map[string]struct{}) {
 	id, ok := kv.Key.(*ast.Ident)
-	if !ok || id.Name != "ErrorKey" {
+	if !ok {
+		return
+	}
+	switch id.Name {
+	case "ErrorKey", "Confirmation":
+	default:
 		return
 	}
 	if lit, ok := kv.Value.(*ast.BasicLit); ok && lit.Kind == token.STRING {

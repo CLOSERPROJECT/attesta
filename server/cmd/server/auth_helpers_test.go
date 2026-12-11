@@ -167,24 +167,12 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := requestBaseURL(hostlessReq); got != "http://localhost:3000" {
 		t.Fatalf("hostless requestBaseURL = %q", got)
 	}
-	noticeReq := httptest.NewRequest(http.MethodGet, "http://attesta.local/login?notice=password_reset_success", nil)
-	if got := requestNotice(noticeReq); got != noticePasswordResetSuccess {
+	noticeReq := httptest.NewRequest(http.MethodGet, "http://attesta.local/my?notice=home_notice_email_verified", nil)
+	if got := requestNotice(noticeReq); got != "home_notice_email_verified" {
 		t.Fatalf("requestNotice = %q", got)
-	}
-	if got := noticeCatalogKey(noticePasswordResetSuccess); got == "" {
-		t.Fatal("expected login notice key")
-	}
-	if got := noticeCatalogKey(noticeVerificationFailed); got != "verify_notice_failed" {
-		t.Fatalf("verification failed key = %q", got)
-	}
-	if got := noticeCatalogKey("unknown"); got != "" {
-		t.Fatalf("unknown notice key = %q, want empty", got)
 	}
 	if got := requestNotice(nil); got != "" {
 		t.Fatalf("nil request notice = %q", got)
-	}
-	if got := noticeCatalogKey(noticeResetRequestSent); got == "" {
-		t.Fatal("expected reset notice key")
 	}
 }
 
