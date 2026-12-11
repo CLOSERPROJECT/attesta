@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the mise-pinned djLint for this checkout (portable across machines).
-# Used by Taskfile and by the monosans.djlint VS Code/Cursor extension
+# Used by mise and by the monosans.djlint VS Code/Cursor extension
 # via .vscode/settings.json → djlint.executablePath.
 #
 # Cursor/VS Code launched from the Dock often have a stripped PATH that

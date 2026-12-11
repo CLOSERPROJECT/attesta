@@ -1,7 +1,7 @@
 # Go html/template formatter + linter (https://djlint.com/docs/languages/golang/)
-# Format:  task templates:fmt
-# Check:   task templates:check
-# Lint:    task templates:lint
+# Format:  mise run templates:fmt
+# Check:   mise run templates:check
+# Lint:    mise run templates:lint
 
 profile = "golang"
 extension = "html"

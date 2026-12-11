@@ -3,7 +3,7 @@
 # Usage: dev-stop-local.sh [--ports-only|--server-only|--web-only|--app-only] [repo_root]
 # Optional env: PORT, VITE_PORT, APP_PORT — if set, fail when a foreign process holds them.
 # --ports-only: skip path-scoped kills; only run port_holder_ok checks.
-# --server-only: kill air/server only (do not touch vite — needed when task:dev
+# --server-only: kill air/server only (do not touch vite — needed when `mise run dev`
 #   starts server+web+app in parallel; otherwise server startup races and kills vite).
 # --web-only: kill web/ vite only.
 # --app-only: kill app/ vite only.

@@ -12,10 +12,10 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf -- "$tmpdir"' EXIT
 mkdir -p "${tmpdir}/bin"
 
+cp "${ROOT}/deployment/docker-compose.coolify.yaml" "${tmpdir}/compose.yaml"
 docker compose \
-  --env-file "${ROOT}/deployment/appwrite/.env.appwrite.example" \
-  -f "${ROOT}/deployment/appwrite/docker-compose.appwrite.yaml" \
-  config --format json >"${tmpdir}/standalone.json"
+  -f "${tmpdir}/compose.yaml" \
+  config --no-interpolate --format json >"${tmpdir}/standalone.json"
 
 # Host .env / shell may already export PUBLIC_BASE_URL; clear it so
 # DOCKER_APP_PORT drives the containerized Attesta default under test.
@@ -25,7 +25,6 @@ COMPOSE_PROJECT_NAME=label-test-a \
 ATTESTA_WORKTREE_ROOT="${tmpdir}/owned-worktree-a" \
 ATTESTA_REPOSITORY_ID=repo-test-a \
 APPWRITE_HTTP_PORT=18080 \
-APPWRITE_HTTPS_PORT=18443 \
 DOCKER_APP_PORT=19030 \
   docker compose \
     --env-file "${ROOT}/deployment/appwrite/.env.appwrite.example" \
@@ -36,7 +35,6 @@ COMPOSE_PROJECT_NAME=label-test-b \
 ATTESTA_WORKTREE_ROOT="${tmpdir}/owned-worktree-b" \
 ATTESTA_REPOSITORY_ID=repo-test-b \
 APPWRITE_HTTP_PORT=28080 \
-APPWRITE_HTTPS_PORT=28443 \
   docker compose \
     --env-file "${ROOT}/deployment/appwrite/.env.appwrite.example" \
     -f "${ROOT}/deployment/docker-compose.local.yaml" \
@@ -51,8 +49,7 @@ node -e '
   const assert = (condition, message) => {
     if (!condition) throw new Error(message);
   };
-  const portSet = config => new Set(config.services.traefik.ports.map(port => String(port.published)));
-  const mounts = config => config.services.mariadb.volumes.map(volume => volume.target);
+  const mounts = config => config.services["appwrite-mariadb"].volumes.map(volume => volume.target);
   const resourceNames = config => new Set([
     ...Object.values(config.networks).map(resource => resource.name),
     ...Object.values(config.volumes).map(resource => resource.name),
@@ -63,13 +60,16 @@ node -e '
     resource.labels?.["eu.forkbomb.attesta.worktree"] === owner &&
     resource.labels?.["eu.forkbomb.attesta.repository"] === repository;
 
-  assert(standalone.services.traefik.container_name === "appwrite-traefik", "standalone Traefik name changed");
-  assert(standalone.services.appwrite.container_name === "appwrite", "standalone Appwrite name changed");
-  assert(standalone.services.mariadb.container_name === "appwrite-mariadb", "standalone MariaDB name changed");
-  assert(portSet(standalone).has("80") && portSet(standalone).has("443"), "standalone ports changed");
-  assert(standalone.networks.gateway.name === "gateway", "standalone gateway network changed");
-  assert(standalone.networks.appwrite.name === "appwrite", "standalone Appwrite network changed");
-  assert(standalone.networks.runtimes.name === "runtimes", "standalone runtimes network changed");
+  const [root, previewDir] = process.argv.slice(5);
+  assert(Object.values(standalone.services).every(service => !service.ports?.length), "Coolify publishes host ports");
+  assert(!standalone.services.mailpit, "Coolify includes local-only Mailpit");
+  assert(standalone.services.attesta.build.context === previewDir, "Coolify Attesta build is not rooted in the repository");
+  assert(standalone.services["appwrite-console"].environment.VITE_APPWRITE_ENDPOINT === "https://${SERVICE_FQDN_APPWRITE}/v1",
+    "Coolify Console must override any injected APPWRITE_ENDPOINT");
+  assert(standalone.services["appwrite-api"].volumes.some(volume =>
+    volume.target === "/storage/uploads" && volume.source === "appwrite-uploads"), "Appwrite lost its existing uploads volume");
+  assert(standalone.services["appwrite-mariadb"].volumes.some(volume =>
+    volume.target === "/var/lib/mysql" && volume.source === "appwrite-mariadb"), "Appwrite lost its existing MariaDB volume");
   assert(Object.values(standalone.services).every(service => !service.labels?.["eu.forkbomb.attesta.managed"]), "standalone acquired worktree service labels");
   assert(Object.values(standalone.networks).every(network => !network.labels?.["eu.forkbomb.attesta.managed"]), "standalone acquired worktree network labels");
   assert(Object.values(standalone.volumes).every(volume => !volume.labels?.["eu.forkbomb.attesta.managed"]), "standalone acquired worktree volume labels");
@@ -79,21 +79,26 @@ node -e '
   assert(Object.values(localA.services).every(resource => isOwnedBy(resource, "label-test-a", ownerA, "repo-test-a")), "local services lack exact ownership labels");
   assert(Object.values(localA.networks).every(resource => isOwnedBy(resource, "label-test-a", ownerA, "repo-test-a")), "local networks lack exact ownership labels");
   assert(Object.values(localA.volumes).every(resource => isOwnedBy(resource, "label-test-a", ownerA, "repo-test-a")), "local volumes lack exact ownership labels");
-  assert(portSet(localA).has("18080") && portSet(localA).has("18443"), "local Appwrite ports were not overridden");
+  assert(String(localA.services.appwrite.ports[0].published) === "18080", "local Appwrite HTTP port was not published");
   assert(localA.networks.appwrite.name === "label-test-a_appwrite", "local Appwrite network is not project-scoped");
-  assert(localA.networks.runtimes.name === "label-test-a_runtimes", "local runtimes network is not project-scoped");
-  assert(localA.services["openruntimes-executor"].environment.OPR_EXECUTOR_NETWORK === "label-test-a_runtimes", "executor uses the wrong runtimes network");
   assert(String(localA.services.attesta.ports[0].published) === "19030", "containerized Attesta port did not use DOCKER_APP_PORT");
   assert(localA.services.attesta.environment.PUBLIC_BASE_URL === "http://localhost:19030", "containerized PUBLIC_BASE_URL did not use DOCKER_APP_PORT");
   assert(localA.services.attesta.environment.ATTESTA_ROOT_DIR === "/app", "containerized ATTESTA_ROOT_DIR is not /app");
+  assert(localA.services.attesta.build.context === root, "local Attesta build is not rooted in the repository");
+  assert(localA.services.attesta.build.dockerfile === "deployment/Dockerfile.local", "local Attesta uses the wrong Dockerfile");
+  assert(localA.services.attesta.environment.APPWRITE_ENDPOINT === "http://appwrite/v1", "local Appwrite endpoint changed");
+  assert(localA.services["appwrite-console"].environment.VITE_APPWRITE_ENDPOINT == null &&
+    localA.services["appwrite-console"].environment.APPWRITE_ENDPOINT_SAME_ORIGIN === "true",
+    "local Console must use the browser origin and its worktree port");
+  assert(localA.services.cerbos.build == null, "local Cerbos unexpectedly builds an image");
   assert(!mounts(localA).some(target => target.startsWith("/seed/")), "local MariaDB still mounts retired SQL seed artifacts");
-  assert(localA.services.mariadb.entrypoint == null, "local MariaDB still uses a seed wrapper entrypoint");
+  assert(localA.services["appwrite-mariadb"].entrypoint == null, "local MariaDB still uses a seed wrapper entrypoint");
 
   const resourcesA = resourceNames(localA);
   const overlap = [...resourceNames(localB)].filter(name => resourcesA.has(name));
   assert(overlap.length === 0, `local projects share resources: ${overlap.join(", ")}`);
 ' "${tmpdir}/standalone.json" "${tmpdir}/local-a.json" "${tmpdir}/local-b.json" \
-  "${tmpdir}/owned-worktree-a" || fail "standalone/local Compose separation failed"
+  "${tmpdir}/owned-worktree-a" "${ROOT}" "${tmpdir}" || fail "standalone/local Compose separation failed"
 
 cat >"${tmpdir}/bin/bash" <<'EOF'
 #!/bin/bash
@@ -137,7 +142,7 @@ if [[ "$*" == volume\ ls\ --filter\ label=com.docker.compose.project=* ]]; then
   exit 0
 fi
 if [[ " $* " == *" config --services "* ]]; then
-  printf '%s\n' mongodb cerbos mailpit mariadb redis appwrite traefik attesta
+  printf '%s\n' mongodb cerbos mailpit appwrite-mariadb appwrite-redis appwrite appwrite-api attesta
   exit 0
 fi
 printf '%s\n' "$*" >>"${DOCKER_CALLS_FILE}"
@@ -231,7 +236,7 @@ fi
 
 grep -Fq -- "--project-name ${expected_project}" "${tmpdir}/calls" \
   || fail "Compose project name missing"
-grep -q ' up -d --remove-orphans .*mongodb.*appwrite.*traefik' "${tmpdir}/calls" \
+grep -q ' up -d --remove-orphans .*mongodb .*appwrite .*appwrite-api' "${tmpdir}/calls" \
   || fail "infra services missing (expected up -d --remove-orphans …)"
 if grep ' up -d ' "${tmpdir}/calls" | sed -E 's/.* up -d (--build )?--remove-orphans //' | grep -q '\(^\| \)attesta\($\| \)'; then
   fail "host-dev up unexpectedly starts the attesta container"
@@ -343,11 +348,9 @@ for forbidden in \
   fi
 done
 
-task_list="$(task --list-all --json)"
+task_list="$(mise tasks ls --json)"
 grep -Eq '"name"[[:space:]]*:[[:space:]]*"start:docker"' <<<"${task_list}" \
-  || fail "Taskfile does not expose the containerized Attesta start path"
-grep -Fq '"github:max-sixty/worktrunk" = { version = "0.77.0", bin = "wt" }' "${ROOT}/mise.toml" \
-  || fail "Worktrunk is not pinned to the tested 0.77.0 release"
+  || fail "mise does not expose the containerized Attesta start path"
 
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \

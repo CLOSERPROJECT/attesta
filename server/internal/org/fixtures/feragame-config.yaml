@@ -106,7 +106,7 @@ qr:
             onMany: "Più destinazioni possibili: scegli il lotto giusto dalla lista lavori"
             onIneligible: Bancale non pesabile (assente, già pesato, o lotto non aperto)
 # Org DPP scheme (one shape per Config version). Lock leaf opts in via onSubmit.passport.
-# After YAML shape changes: task seed:feragame-config (empty Domain). Soft Config refresh: seed:feragame-config -- --keep-domain. Staged Domain: seed:feragame-domain. With Appwrite: seed:feragame-identity / seed:feragame-full. Full-stack: task seed -- --replace.
+# After YAML shape changes: mise run seed:feragame-config (empty Domain). Soft Config refresh: seed:feragame-config --keep-domain. Staged Domain: seed:feragame-domain. With Appwrite: seed:feragame-identity / seed:feragame-full. Full-stack: mise run seed --replace.
 dpp:
     subject:
         entity: lot

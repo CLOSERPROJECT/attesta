@@ -13,7 +13,7 @@ import (
 )
 
 // seedOrgDemo puts Feragame Active Config for handler tests. Product boot
-// (ensureOrgStores) no longer seeds — only task seed / tests call SeedDemo.
+// (ensureOrgStores) no longer seeds — only mise run seed / tests call SeedDemo.
 // SkipEmptyDomainStaging keeps EmptyDomain (Active Config without staged matrix).
 func seedOrgDemo(t *testing.T, server *Server) {
 	t.Helper()
@@ -93,7 +93,7 @@ func TestEnsureLivingStoresDoesNotSeed(t *testing.T) {
 	}
 	_, err = server.orgConfigs.ActiveVersion(t.Context(), org.FeragameScope())
 	if !errors.Is(err, org.ErrNotFound) {
-		t.Fatalf("expected no Active Config (SeedDemo is task seed only), got %v", err)
+		t.Fatalf("expected no Active Config (SeedDemo is mise run seed only), got %v", err)
 	}
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Source from Taskfile host-dev tasks (do not execute as main).
+# Source from mise host-dev tasks (do not execute as main).
 # Usage from repo root:
 #   set -a
 #   # shellcheck disable=SC1091
@@ -7,7 +7,7 @@
 #   set +a
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# If sourced from a worktree Taskfile, prefer git toplevel as repo root
+# If sourced from a worktree mise, prefer git toplevel as repo root
 if git rev-parse --show-toplevel >/dev/null 2>&1; then
   REPO_ROOT="$(git rev-parse --show-toplevel)"
 fi
@@ -18,7 +18,7 @@ _is_primary=0
 is_primary_worktree "$REPO_ROOT" && _is_primary=1
 if [[ "$_is_primary" -eq 0 && ! -f "$REPO_ROOT/.env.worktree" ]]; then
   echo "error: ${REPO_ROOT}/.env.worktree is missing" >&2
-  echo "run: bash scripts/worktree-bootstrap.sh" >&2
+  echo "run: bash scripts/worktree-env.sh write" >&2
   return 1 2>/dev/null || exit 1
 fi
 

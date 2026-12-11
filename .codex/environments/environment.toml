@@ -2,14 +2,14 @@ version = 1
 name = "Attesta"
 
 [setup]
-script = "bash scripts/worktree-bootstrap.sh"
+script = "mise trust --yes && mise install"
 
 [[actions]]
 name = "Dev"
 icon = "run"
-command = "task dev"
+command = "mise run dev"
 
 [[actions]]
 name = "Purge worktree data"
 icon = "tool"
-command = "task purge"
+command = "mise run purge"

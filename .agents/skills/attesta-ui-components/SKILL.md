@@ -94,7 +94,7 @@ Every touched template/CSS path is accounted for, and:
 ```bash
 cd server && go test ./cmd/server/ -count=1
 cd server && go test ./cmd/server/ -run 'Breadcrumbs|StreamCard|StreamInstance|StreamTermination|DialogMarkup|ListRowMarkup|PanelMarkup' -count=1
-task css:lint
+mise run css:lint
 ```
 
 Narrow the `-run` filter to components you actually changed when the full package test already passed.

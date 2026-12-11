@@ -28,7 +28,7 @@ const (
 )
 
 // SeedOptions controls Domain wipe and empty-Domain staging during SeedDemo.
-// Only task seed / tests should call SeedDemo; WipeDomain follows Seed Replace —
+// Only mise run seed / tests should call SeedDemo; WipeDomain follows Seed Replace —
 // never ungated in prod.
 //
 // Staging runs when WipeDomain is set, or when Domain is missing or empty
@@ -42,7 +42,7 @@ type SeedOptions struct {
 	// set this — without it, EmptyDomain() would pick up the focused fixture.
 	SkipEmptyDomainStaging bool
 	// DPPs is wiped for the org when Domain is rebuilt (seed --replace /
-	// Feragame scopes). Optional in tests that never lock; task seed must wire it.
+	// Feragame scopes). Optional in tests that never lock; mise run seed must wire it.
 	DPPs DPPStore
 	// KeepDomain is valid only with Feragame Config/Identity: put Active Config
 	// and leave Domain (+ passports) untouched. Rejected for Domain/Full.

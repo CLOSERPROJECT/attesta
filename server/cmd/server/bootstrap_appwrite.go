@@ -16,7 +16,8 @@ import (
 )
 
 const (
-	defaultAppwriteConsoleEmail    = "admin@appwrite.local"
+	defaultAppwriteConsoleEmail    = "admin@appwrite.example.com"
+	legacyAppwriteConsoleEmail     = "admin@appwrite.local"
 	defaultAppwriteConsolePassword = "admin@appwrite.local"
 	defaultAppwriteConsoleTeamID   = "attesta"
 	appwriteBootstrapKeyName       = "attesta-bootstrap"
@@ -27,7 +28,7 @@ const (
 	appwriteBootstrap429MaxDelay    = 16 * time.Second
 )
 
-// Must match Appwrite's project-key allowlist (no sessions.read in 1.8.x).
+// Must match Appwrite's project-key allowlist (no sessions.read).
 var appwriteBootstrapKeyScopes = []string{
 	"users.read",
 	"users.write",
@@ -231,6 +232,10 @@ func ensureConsoleLoggedIn(ctx context.Context, client *http.Client, sleep func(
 		return err
 	}
 	loggedIn, err = tryConsoleSession(ctx, client, sleep, endpoint, email, password)
+	if err == nil && !loggedIn && email == defaultAppwriteConsoleEmail {
+		// Stacks bootstrapped before Appwrite 2.8 own the root under the old default email.
+		loggedIn, err = tryConsoleSession(ctx, client, sleep, endpoint, legacyAppwriteConsoleEmail, password)
+	}
 	if err != nil {
 		return err
 	}
@@ -435,6 +440,7 @@ func deleteConsoleProjectKey(ctx context.Context, client *http.Client, sleep fun
 
 func createConsoleProjectKey(ctx context.Context, client *http.Client, sleep func(context.Context, time.Duration) error, endpoint, projectID string) (string, error) {
 	body := map[string]any{
+		"keyId":  "unique()",
 		"name":   appwriteBootstrapKeyName,
 		"scopes": appwriteBootstrapKeyScopes,
 	}

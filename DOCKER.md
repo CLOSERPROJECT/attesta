@@ -1,12 +1,12 @@
 # Docker Compose and Coolify
 
-Compose and Coolify/deploy reference for Attesta. For day-1 local setup (clone, `task start`, Appwrite prepare/seed, host Go + Vite), use [QUICKSTART.md](QUICKSTART.md). Product overview and host env vars live in [README.md](README.md) and `.env.example`. Worktree install hooks (`wt`, Codex, Cursor) are summarized in QUICKSTART/README; this file covers Docker-scoped mechanics only.
+Compose and Coolify/deploy reference for Attesta. For day-1 local setup (clone, `mise run start`, Appwrite prepare/seed, host Go + Vite), use [QUICKSTART.md](QUICKSTART.md). Product overview and host env vars live in [README.md](README.md) and `.env.example`.
 
 All Docker-related files live under `deployment/`. Scripts under `scripts/` remain the source of truth; this doc caches layout and gotchas.
 
 ## Services
 
-Local stack: `deployment/docker-compose.local.yaml` (includes the Appwrite baseline + worktree override). Host ports come from `.env.worktree` (defaults shown below).
+Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base and a local override). Host ports come from `.env.worktree` (defaults shown below).
 
 ### MongoDB
 
@@ -23,20 +23,15 @@ Local stack: `deployment/docker-compose.local.yaml` (includes the Appwrite basel
 
 ### Appwrite
 
-- **Baseline**: `deployment/appwrite/docker-compose.appwrite.yaml`
+- **Baseline**: `deployment/docker-compose.coolify.yaml`
 - **Local override**: `deployment/appwrite/docker-compose.worktree.yaml`
 - **Env template**: `deployment/appwrite/.env.appwrite.example`
 - **Purpose**: identity, teams, memberships, labels, and org asset storage
 
-### Mongo Express (optional)
-
-- **Image**: `mongo-express:1.0.2`
-- **Host port**: `${MONGO_EXPRESS_PORT:-8081}` → 8081
-
 ### Attesta app
 
 - **Local image**: build from `deployment/Dockerfile.local`
-- **Container port**: 3000 (`${DOCKER_APP_PORT:-3030}` on the host when run via `task start:docker`)
+- **Container port**: 3000 (`${DOCKER_APP_PORT:-3030}` on the host when run via `mise run start:docker`)
 - **Mongo**: `mongodb://mongodb:27017`
 - **Cerbos**: `http://cerbos:3592`
 
@@ -47,27 +42,26 @@ Also in the local compose file (not the Coolify focus of this doc): Mailpit (`ax
 | Path | Role |
 | --- | --- |
 | `docker-compose.local.yaml` | Local Compose entry (infra + optional Attesta) |
-| `appwrite/docker-compose.appwrite.yaml` | Vendored Appwrite baseline |
 | `appwrite/docker-compose.worktree.yaml` | Local-only override: worktree ports, resource labels, scoped names |
 | `appwrite/.env.appwrite.example` | Appwrite env template for local include |
 | `Dockerfile.local` | Local Attesta image |
 | `Dockerfile.org-http` | Plant HttpPort peer |
 | `Dockerfile.cerbos` | Cerbos image used by Coolify |
-| `docker-compose.coolify.yaml` | Coolify stack (no local Appwrite override; no Traefik `ports:`) |
+| `docker-compose.coolify.yaml` | Self-contained Coolify stack and shared local base; no published host ports |
 | `Dockerfile.coolify` | Coolify Attesta image |
 | `coolify-entrypoint.sh` | Coolify entrypoint (`prepare` then server when seeding) |
 
 ## Worktree Compose
 
-`scripts/worktree-compose.sh` is the Compose entrypoint for one isolated stack per checkout. Task targets (`task start`, `start:docker`, `stop`, `reset`, …) call it.
+`scripts/worktree-compose.sh` is the Compose entrypoint for one isolated stack per checkout. Mise tasks (`start`, `start:docker`, `stop`, `reset`, …) call it.
 
 Mechanics:
 
-- Requires Docker Compose **2.24.4+** (local Appwrite override uses `!override` / `!reset`).
+- Requires Docker Compose **2.24.4+** locally for the worktree override.
 - Loads ports from `.env.worktree` (generated once; later manual edits are preserved) via `scripts/worktree-env.sh`.
 - Sets `COMPOSE_PROJECT_NAME` from the checkout’s canonical path so containers, networks, and volumes never collide across primary, linked, or independent clones—even when directory names match.
-- Local path applies `docker-compose.worktree.yaml` on top of the Appwrite baseline. Coolify (`docker-compose.coolify.yaml` / `Dockerfile.coolify`) does **not** consume that override.
-- `task start` / `worktree-compose.sh up` starts infrastructure only; `task start:docker` / `up-app` also runs the containerized Attesta service. Host development uses `task dev` (see QUICKSTART).
+- Local Compose applies `docker-compose.worktree.yaml` to the Coolify base. The Coolify file itself has no includes, avoiding the PR preview include resolver.
+- `mise run start` / `worktree-compose.sh up` starts infrastructure only; `mise run start:docker` / `up-app` also runs the containerized Attesta service. Host development uses `mise run dev` (see QUICKSTART).
 
 Demo data is not a volume copy between worktrees. Empty stacks get demo fixtures from the Go prepare/seed path documented in [QUICKSTART.md](QUICKSTART.md).
 
@@ -84,33 +78,38 @@ curl "http://localhost:${CERBOS_PORT}/_cerbos/health"
 
 ```bash
 # Remove only this worktree's containers and networks; keep its data
-task stop
+mise run stop
 
 # Remove only this worktree's containers, networks, and volumes
-task reset
+mise run reset
 
 # Same as reset after an interactive confirmation
-task purge
+mise run purge
 
 # Preview orphaned Attesta Docker resources left by deleted worktrees
-task worktree:gc
+mise run worktree:gc
 
 # Remove only the resources reported as orphaned
-task worktree:gc:apply
+mise run worktree:gc:apply
 ```
 
-Cleanup only considers resources carrying this clone’s repository identity and the exact worktree owner. Foreign-clone and unlabeled resources are skipped. `task reset` and `task purge` inspect every volume in the current Compose project and fail closed if any ownership label is missing or different.
+Cleanup only considers resources carrying this clone’s repository identity and the exact worktree owner. Foreign-clone and unlabeled resources are skipped. `mise run reset` and `mise run purge` inspect every volume in the current Compose project and fail closed if any ownership label is missing or different.
 
 ## Coolify
 
-Use `deployment/Dockerfile.coolify` with the Coolify proxy (no `ports:` in `deployment/docker-compose.coolify.yaml`). The Coolify stack includes the vendored Appwrite module instead of assuming an external identity deployment.
+Use the Compose build pack with repository root as the base directory and
+`/deployment/docker-compose.coolify.yaml` as the Compose location, in normal
+(not Raw) mode. Coolify owns TLS and assigns the existing Appwrite hostname to
+the `appwrite` service on port 80. That service now runs Caddy; `appwrite-api`,
+Console and Realtime stay private. Attesta still uses `https://${SERVICE_FQDN_APPWRITE}/v1`.
 
-Coolify-specific notes:
+Keep the existing `SERVICE_USER_MARIADB`, `SERVICE_PASSWORD_MARIADB`,
+`SERVICE_PASSWORD_MARIADBROOT` and `SERVICE_PASSWORD_64_APPWRITE` values across
+the upgrade. Set `APPWRITE_SMTP_FROM` to your authorized sender if using SMTP.
 
-- Coolify owns public routing (no Traefik in this compose). Expose Appwrite with Coolify `SERVICE_FQDN_APPWRITE` / `SERVICE_URL_*` on the Appwrite services.
-- Attesta’s compose default reaches Appwrite at `https://${SERVICE_FQDN_APPWRITE}/v1` (public FQDN). Prefer that when the browser and server must share the same Appwrite origin.
-- The `appwrite` healthcheck sends `Host: $_APP_DOMAIN` so preview stacks (where bare `localhost` returns 404) still report healthy.
-- MariaDB uses stock `image: mariadb:10.11` (same as the local Appwrite baseline). Demo identity data comes from the Go seed after console bootstrap.
+See [Appwrite upgrade steps](deployment/appwrite/README.md) before redeploying a
+resource with existing data.
+
 - `/api/org/events` is a long-lived Server-Sent Events response for Org Domain revision invalidation ([ADR-0015](docs/adr/0015-org-domain-change-feed.md)): any proxy in front of Attesta must not buffer it (the server sends `X-Accel-Buffering: no` and a keepalive comment every 25 seconds). Live board refresh assumes a single Attesta container.
 
 ### Coolify Preview env checklist
@@ -119,11 +118,11 @@ Set these on the `attesta` service for automatic Appwrite project + demo fixture
 
 | Variable | Preview | Notes |
 | --- | --- | --- |
-| `ATTESTA_SEED` | `true` | Leave unset/`false` in production. Org Domain + Active Config fixture come only from this Go seed (`attesta seed` / `task seed`), not product boot |
+| `ATTESTA_SEED` | `true` | Leave unset/`false` in production. Org Domain + Active Config fixture come only from this Go seed (`attesta seed` / `mise run seed`), not product boot |
 | `ATTESTA_ROOT_DIR` | `/app` | App root for `.env.appwrite` (Dockerfile/entrypoint set this; matches image app root, not `WORKDIR /app/server`) |
 | `APPWRITE_PROJECT_ID` | `attesta` | Required; bootstrap creates this project id. Do **not** reuse production’s id on Preview |
 | `APPWRITE_API_KEY` | optional / empty | Stale Coolify keys are fine — `attesta prepare` bootstraps and writes `$ATTESTA_ROOT_DIR/.env.appwrite`; `main` loads it at startup |
-| `APPWRITE_CONSOLE_EMAIL` | optional | Go default `admin@appwrite.local` when unset |
+| `APPWRITE_CONSOLE_EMAIL` | optional | Go default `admin@appwrite.example.com` when unset |
 | `APPWRITE_CONSOLE_PASSWORD` | optional | Go default `admin@appwrite.local` when unset |
 | `APPWRITE_ORG_ASSETS_BUCKET` | optional | Go default `org-assets` when unset |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | required for platform-admin login | Coolify UI alone is not enough — compose must reference bare `${ADMIN_EMAIL}` / `${ADMIN_PASSWORD}` so they reach the attesta container. Prefer Preview-specific values (do not reuse Production’s). Arms env-based platform-admin login and bootstraps/mirrors that account into Appwrite |
@@ -132,4 +131,4 @@ Set these on the `attesta` service for automatic Appwrite project + demo fixture
 
 Attesta service env vars that must differ per Preview use bare `${VAR}` in compose (no `:-` / `:?`). Coolify inlines self-referential `${VAR:-default}` from Production into deployable compose, so Preview UI values never win. After compose/env changes: **Reload Compose**, confirm deployable still shows `${VAR}` (not literals), then redeploy.
 
-When `ATTESTA_SEED` is truthy, the Coolify entrypoint runs `./attesta prepare` (default `--policy=coolify`: hard-fail wait for Appwrite `/v1/health` guest 401 or 200 → bootstrap → empty-only seed by value) then `exec`s the server. Prepare writes `$ATTESTA_ROOT_DIR/.env.appwrite`; the server loads it at startup so bootstrap credentials win over stale injected `APPWRITE_API_KEY`. When `ATTESTA_SEED` is unset/false, prepare is a no-op. Manual re-seed is `attesta seed` / `task seed` (optionally `--replace`). Local prepare/seed sequencing for worktrees is in [QUICKSTART.md](QUICKSTART.md).
+When `ATTESTA_SEED` is truthy, the Coolify entrypoint runs `./attesta prepare` (default `--policy=coolify`: hard-fail wait for Appwrite `/v1/health` guest 401 or 200 → bootstrap → empty-only seed by value) then `exec`s the server. Prepare writes `$ATTESTA_ROOT_DIR/.env.appwrite`; the server loads it at startup so bootstrap credentials win over stale injected `APPWRITE_API_KEY`. When `ATTESTA_SEED` is unset/false, prepare is a no-op. Manual re-seed is `attesta seed` / `mise run seed` (optionally `--replace`). Local prepare/seed sequencing for worktrees is in [QUICKSTART.md](QUICKSTART.md).

@@ -67,14 +67,7 @@ GS1 Digital Link / Digital Product Passport for external verification.
 
 ## ✅ Requirements
 
-Use either the manual toolchain:
-
-- Go 1.25+
-- Node.js 18+ with npm
-- [Task](https://taskfile.dev)
-- Docker and Docker Compose 2.24.4+
-
-Or use [mise](https://mise.jdx.dev/installing-mise.html) plus Docker:
+Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Node.js, Bun):
 
 ```bash
 mise trust
@@ -98,16 +91,16 @@ cp .env.example .env
 Start local infrastructure, then run the app in development mode:
 
 ```bash
-task start
-task dev
+mise run start
+mise run dev
 ```
 
-`task start` brings up Compose infrastructure for this checkout. With
+`mise run start` brings up Compose infrastructure for this checkout. With
 `ATTESTA_SEED=true` (worktree-env default), it runs prepare so Appwrite can
 bootstrap and the demo seed can apply when credentials exist. Full prepare,
 seed, and Feragame scope details live in [QUICKSTART.md](QUICKSTART.md).
 
-For the complete stack in Docker instead, use `task start:docker` (see
+For the complete stack in Docker instead, use `mise run start:docker` (see
 [DOCKER.md](DOCKER.md) and [QUICKSTART.md](QUICKSTART.md)).
 
 Resolved URLs and ports for this checkout:
@@ -122,11 +115,9 @@ Primary defaults (when `.env.worktree` is absent) follow `.env.example` /
 
 ### Git worktrees
 
-Parallel checkouts get a gitignored `.env.worktree` with isolated ports and a
-path-qualified Compose project. In Cursor, use Cursor’s native worktrees
-(`~/.cursor/worktrees/…`, setup via `.cursor/worktrees.json`); elsewhere use
-Worktrunk or plain Git — see [QUICKSTART.md](QUICKSTART.md). Stop/reset/purge
-and orphan GC → [DOCKER.md](DOCKER.md).
+Parallel checkouts keep isolated ports and a path-qualified Compose project
+in gitignored `.env.worktree`. See [QUICKSTART.md](QUICKSTART.md) for local setup
+and [DOCKER.md](DOCKER.md) for stopping or cleaning up a checkout.
 
 **[🔝 back to top](#toc)**
 
@@ -138,7 +129,7 @@ Common environment variables (see `.env.example` for local defaults):
 
 - `PORT` or `ADDR` - backend listen address, default `:3000`
 - `VITE_PORT` - Vite dev-server port, default `5173`
-- `MONGODB_PORT`, `CERBOS_PORT`, `APPWRITE_HTTP_PORT`, `APPWRITE_HTTPS_PORT`,
+- `MONGODB_PORT`, `CERBOS_PORT`, `APPWRITE_HTTP_PORT`,
   `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT` - host ports for this checkout
 - `MONGODB_URI`, `CERBOS_URL`, `APPWRITE_ENDPOINT`, `SMTP_HOST`, `SMTP_PORT` -
   preserved for primary host development; linked worktrees resolve to isolated
@@ -176,7 +167,7 @@ server/       Go server, templates, generated API docs, stream config
 web/          Vite frontend bundle source and build output
 cerbos/       Cerbos config and policies
 deployment/   Dockerfiles and Docker Compose files
-Taskfile.yml  Common local development commands
+mise.toml  Common local development commands
 ```
 
 **[🔝 back to top](#toc)**
@@ -255,5 +246,5 @@ European Union nor the granting authority can be held responsible for them.
 - [DOCKER.md](DOCKER.md) - Compose services, Coolify, stop/reset/purge, and containerized app.
 - [docs/architecture.md](docs/architecture.md) - how Stream, Org, and shared seams connect.
 - [docs/untp.md](docs/untp.md) - Digital Product Passport and UNTP implementation.
-- [Taskfile.yml](Taskfile.yml) - available local commands.
+- [mise.toml](mise.toml) - available local commands.
 - GitHub issues - active and deferred work (see [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md)).

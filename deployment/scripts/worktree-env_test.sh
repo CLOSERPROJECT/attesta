@@ -15,12 +15,16 @@ mkdir -p "${tmpdir}/scripts" "${tmpdir}/bin"
 cp "${ROOT}/scripts/dev-ports.env" "${tmpdir}/scripts/dev-ports.env"
 
 # Make allocation deterministic and force every label to the same seed. The
-# collision walk must still produce twelve distinct ports.
-cat >"${tmpdir}/bin/wt" <<'EOF'
+# collision walk must still produce distinct ports.
+cat >"${tmpdir}/bin/cksum" <<'EOF'
 #!/usr/bin/env bash
-[[ "$1" == "step" && "$2" == "eval" ]] || exit 1
-[[ -z "${TEST_WT_SLEEP_SECONDS:-}" ]] || sleep "${TEST_WT_SLEEP_SECONDS}"
-echo "${TEST_WT_PORT:-11000}"
+input="$(cat)"
+if [[ "$input" == attesta-* ]]; then
+  [[ -z "${TEST_SEED_SLEEP_SECONDS:-}" ]] || sleep "${TEST_SEED_SLEEP_SECONDS}"
+  printf '%s 0\n' "$(( ${TEST_SEED_PORT:-11000} - 10000 ))"
+else
+  printf '%s' "$input" | command -p cksum
+fi
 EOF
 cat >"${tmpdir}/bin/lsof" <<'EOF'
 #!/usr/bin/env bash
@@ -30,24 +34,22 @@ cat >"${tmpdir}/bin/nc" <<'EOF'
 #!/usr/bin/env bash
 [[ "${*: -1}" == "${TEST_BUSY_PORT:-}" ]]
 EOF
-chmod +x "${tmpdir}/bin/wt" "${tmpdir}/bin/lsof" "${tmpdir}/bin/nc"
+chmod +x "${tmpdir}/bin/cksum" "${tmpdir}/bin/lsof" "${tmpdir}/bin/nc"
 
 PATH="${tmpdir}/bin:${PATH}" ATTESTA_ROOT_DIR="${tmpdir}" bash "${SCRIPT}" write
 cat >"${tmpdir}/expected" <<'EOF'
 # Generated ports for worktree tmpdir (branch detached).
-# Seed includes checkout identity; Worktrunk hash_port preferred. Edit freely; not overwritten.
+# Seed includes checkout identity. Edit freely; not overwritten.
 PORT=11000
 VITE_PORT=11001
 APP_PORT=11002
 MONGODB_PORT=11003
 CERBOS_PORT=11004
-MONGO_EXPRESS_PORT=11005
-MAILPIT_SMTP_PORT=11006
-MAILPIT_UI_PORT=11007
-APPWRITE_HTTP_PORT=11008
-APPWRITE_HTTPS_PORT=11009
-DOCKER_APP_PORT=11010
-ORG_HTTP_PORT=11011
+MAILPIT_SMTP_PORT=11005
+MAILPIT_UI_PORT=11006
+APPWRITE_HTTP_PORT=11007
+DOCKER_APP_PORT=11008
+ORG_HTTP_PORT=11009
 COMPOSE_PROJECT_NAME=PROJECT_NAME
 EOF
 project_name="$(ATTESTA_ROOT_DIR="${tmpdir}" bash "${SCRIPT}" project-name)"
@@ -66,10 +68,10 @@ grep -q '^PORT=12000$' "${tmpdir}/.env.worktree" || fail "overwrote existing POR
 # Resolved output drives both host processes and the Compose stack.
 resolved="$(ATTESTA_ROOT_DIR="${tmpdir}" bash "${SCRIPT}" print)"
 grep -q '^MONGODB_URI=mongodb://localhost:11003$' <<<"${resolved}" || fail "Mongo URL missing"
-grep -q '^APPWRITE_ENDPOINT=http://localhost:11008/v1$' <<<"${resolved}" || fail "Appwrite URL missing"
-grep -q '^MAILPIT_UI_URL=http://localhost:11007$' <<<"${resolved}" || fail "Mailpit URL missing"
+grep -q '^APPWRITE_ENDPOINT=http://localhost:11007/v1$' <<<"${resolved}" || fail "Appwrite URL missing"
+grep -q '^MAILPIT_UI_URL=http://localhost:11006$' <<<"${resolved}" || fail "Mailpit URL missing"
 grep -q '^APP_DEV_SERVER=http://localhost:11002$' <<<"${resolved}" || fail "APP_DEV_SERVER missing"
-grep -q '^ORG_HTTP_URL=http://localhost:11011$' <<<"${resolved}" || fail "ORG_HTTP_URL missing"
+grep -q '^ORG_HTTP_URL=http://localhost:11009$' <<<"${resolved}" || fail "ORG_HTTP_URL missing"
 grep -q '^ORG_HTTP_TOKEN=dev-org-http-token$' <<<"${resolved}" || fail "ORG_HTTP_TOKEN missing"
 grep -q '^COMPOSE_PROJECT_NAME=' <<<"${resolved}" || fail "Compose project missing"
 grep -q '^ATTESTA_SEED=true$' <<<"${resolved}" || fail "ATTESTA_SEED flag missing"
@@ -114,7 +116,7 @@ if cmp -s "${detached_one}/.env.worktree" "${detached_two}/.env.worktree"; then
 fi
 
 # Compose identity is stable and derives from the canonical checkout path, not
-# only the directory basename. Codex and Worktrunk may place equally named
+# only the directory basename. Git worktree managers may place equally named
 # worktrees under different parents.
 primary_root="${tmpdir}/Legacy_Primary"
 same_name_one="${tmpdir}/parent-one/shared-worktree"
@@ -229,7 +231,7 @@ listener_port=13000
 tcp_root="${tmpdir}/tcp-root"
 mkdir -p "${tcp_root}/scripts"
 cp "${ROOT}/scripts/dev-ports.env" "${tcp_root}/scripts/dev-ports.env"
-PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT="${listener_port}" TEST_BUSY_PORT="${listener_port}" \
+PATH="${tmpdir}/bin:${PATH}" TEST_SEED_PORT="${listener_port}" TEST_BUSY_PORT="${listener_port}" \
   ATTESTA_ROOT_DIR="${tcp_root}" bash "${SCRIPT}" write >/dev/null
 if grep -qx "PORT=${listener_port}" "${tcp_root}/.env.worktree"; then
   fail "allocated a port with an active TCP listener"
@@ -249,21 +251,20 @@ PORT=11000
 VITE_PORT=11001
 MONGODB_PORT=11002
 CERBOS_PORT=11003
-MONGO_EXPRESS_PORT=11004
-MAILPIT_SMTP_PORT=11005
-MAILPIT_UI_PORT=11006
-APPWRITE_HTTP_PORT=11007
-APPWRITE_HTTPS_PORT=11008
-DOCKER_APP_PORT=11009
+MAILPIT_SMTP_PORT=11004
+MAILPIT_UI_PORT=11005
+APPWRITE_HTTP_PORT=11006
+DOCKER_APP_PORT=11007
+ORG_HTTP_PORT=11008
 COMPOSE_PROJECT_NAME=reserved-sibling
 EOF
 PATH="${tmpdir}/bin:${PATH}" ATTESTA_ROOT_DIR="${reservation_repo}" \
   bash "${SCRIPT}" write >/dev/null
-grep -qx 'PORT=11010' "${reservation_repo}/.env.worktree" \
+grep -qx 'PORT=11009' "${reservation_repo}/.env.worktree" \
   || fail "allocated a port reserved by a stopped sibling worktree"
 
 # Concurrent first bootstraps serialize allocation and atomically publish two
-# complete, disjoint files. Sleeping in the deterministic Worktrunk stub keeps
+# complete, disjoint files. Sleeping in the deterministic checksum stub keeps
 # the first allocator inside the critical section while the second starts.
 concurrent_repo="${tmpdir}/concurrent-repo"
 concurrent_sibling="${tmpdir}/concurrent-sibling"
@@ -276,7 +277,7 @@ git -C "${concurrent_repo}" -c user.name=Test -c user.email=test@example.com \
 git -C "${concurrent_repo}" worktree add -q -b concurrent-sibling "${concurrent_sibling}"
 
 port_lock_dir="$(git -C "${concurrent_repo}" rev-parse --path-format=absolute --git-common-dir)/attesta-worktree-port-allocation.lock"
-PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 TEST_WT_SLEEP_SECONDS=0.05 \
+PATH="${tmpdir}/bin:${PATH}" TEST_SEED_PORT=14000 TEST_SEED_SLEEP_SECONDS=0.05 \
   ATTESTA_ROOT_DIR="${concurrent_repo}" bash "${SCRIPT}" write \
   >"${tmpdir}/concurrent-primary.out" 2>"${tmpdir}/concurrent-primary.err" &
 concurrent_primary_pid=$!
@@ -294,7 +295,7 @@ while [[ ! -d "${port_lock_dir}" ]]; do
   sleep 0.01
   concurrent_lock_wait=$((concurrent_lock_wait + 1))
 done
-PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 TEST_WT_SLEEP_SECONDS=0.05 \
+PATH="${tmpdir}/bin:${PATH}" TEST_SEED_PORT=14000 TEST_SEED_SLEEP_SECONDS=0.05 \
   ATTESTA_ROOT_DIR="${concurrent_sibling}" bash "${SCRIPT}" write \
   >"${tmpdir}/concurrent-sibling.out" 2>"${tmpdir}/concurrent-sibling.err" &
 concurrent_sibling_pid=$!
@@ -306,9 +307,13 @@ if [[ "${concurrent_status}" != "0" ]]; then
   fail "concurrent port allocation did not complete"
 fi
 
+port_keys() {
+  sed -n -E 's/^(PORT|[A-Z][A-Z0-9_]*_PORT)=[0-9]+$/\1/p' "$1" | sort
+}
+expected_port_keys="$(port_keys "${tmpdir}/expected")"
 for env_file in "${concurrent_repo}/.env.worktree" "${concurrent_sibling}/.env.worktree"; do
   [[ -f "${env_file}" ]] || fail "concurrent allocation did not publish ${env_file}"
-  [[ "$(grep -Ec '^(PORT|[A-Z][A-Z0-9_]*_PORT)=[0-9]+$' "${env_file}")" -eq 12 ]] \
+  [[ "$(port_keys "${env_file}")" == "${expected_port_keys}" ]] \
     || fail "concurrent allocation published an incomplete port file: ${env_file}"
   [[ "$(grep -c '^COMPOSE_PROJECT_NAME=' "${env_file}")" -eq 1 ]] \
     || fail "concurrent allocation published an incomplete project identity: ${env_file}"
@@ -317,9 +322,7 @@ concurrent_ports="$(
   sed -n -E 's/^(PORT|[A-Z][A-Z0-9_]*_PORT)=([0-9]+)$/\2/p' \
     "${concurrent_repo}/.env.worktree" "${concurrent_sibling}/.env.worktree"
 )"
-[[ "$(wc -l <<<"${concurrent_ports}" | tr -d '[:space:]')" -eq 24 ]] \
-  || fail "concurrent allocation did not publish twenty-four ports"
-[[ "$(sort -u <<<"${concurrent_ports}" | wc -l | tr -d '[:space:]')" -eq 24 ]] \
+[[ "$(sort -u <<<"${concurrent_ports}" | wc -l)" -eq "$(wc -l <<<"${concurrent_ports}")" ]] \
   || fail "concurrent sibling worktrees received overlapping ports"
 if find "${concurrent_repo}" "${concurrent_sibling}" -maxdepth 1 -name '.env.worktree.tmp.*' | grep -q .; then
   fail "concurrent allocation left a partial publication file"
@@ -330,7 +333,7 @@ port_lock_dir="$(git -C "${concurrent_repo}" rev-parse --path-format=absolute --
 rm "${concurrent_repo}/.env.worktree"
 mkdir "${port_lock_dir}"
 printf '%s\n' 99999999 >"${port_lock_dir}/pid"
-PATH="${tmpdir}/bin:${PATH}" TEST_WT_PORT=14000 \
+PATH="${tmpdir}/bin:${PATH}" TEST_SEED_PORT=14000 \
   ATTESTA_ROOT_DIR="${concurrent_repo}" bash "${SCRIPT}" write >/dev/null
 [[ -f "${concurrent_repo}/.env.worktree" ]] \
   || fail "port allocation did not recover from a stale repository lock"

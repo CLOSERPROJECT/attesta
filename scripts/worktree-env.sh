@@ -5,14 +5,14 @@ ROOT_DIR="${ATTESTA_ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 DEFAULTS_FILE="${ROOT_DIR}/scripts/dev-ports.env"
 WORKTREE_ENV_FILE="${ROOT_DIR}/.env.worktree"
 PORT_KEYS=(
-  PORT VITE_PORT APP_PORT MONGODB_PORT CERBOS_PORT MONGO_EXPRESS_PORT
+  PORT VITE_PORT APP_PORT MONGODB_PORT CERBOS_PORT
   MAILPIT_SMTP_PORT MAILPIT_UI_PORT APPWRITE_HTTP_PORT
-  APPWRITE_HTTPS_PORT DOCKER_APP_PORT ORG_HTTP_PORT
+  DOCKER_APP_PORT ORG_HTTP_PORT
 )
 RESOLVED_KEYS=(
   "${PORT_KEYS[@]}"
   MONGODB_URI CERBOS_URL APPWRITE_ENDPOINT APPWRITE_CONSOLE_URL
-  MONGO_EXPRESS_URL MAILPIT_UI_URL PUBLIC_BASE_URL
+  MAILPIT_UI_URL PUBLIC_BASE_URL
   VITE_DEV_SERVER APP_DEV_SERVER SMTP_HOST
   SMTP_PORT ORG_HTTP_URL ORG_HTTP_TOKEN COMPOSE_PROJECT_NAME ATTESTA_SEED ATTESTA_ROOT_DIR
 )
@@ -93,7 +93,7 @@ Commands:
   export        Same as print, prefixed with `export `
   project-name  Print this checkout's Compose-safe project name
   repository-id Print the stable identity shared by this clone's worktrees
-  write         Write available Worktrunk-derived ports if missing; never overwrite
+  write         Write available ports if missing; never overwrite
   write --classic
                 Write classic defaults if .env.worktree is missing
 
@@ -240,25 +240,9 @@ port_unallocated() {
 
 seed_port() {
   local label="$1"
-  local identity checksum candidate template
+  local identity checksum
   identity="$(cd "${ROOT_DIR}" && pwd -P)"
   checksum="$(printf '%s' "${identity}" | cksum | awk '{print $1}')"
-  template="{{ \"attesta-${label}-${checksum}\" | hash_port }}"
-
-  if command -v wt >/dev/null 2>&1; then
-    candidate="$(wt step eval "${template}" 2>/dev/null || true)"
-  elif command -v mise >/dev/null 2>&1; then
-    candidate="$(mise exec -- wt step eval "${template}" 2>/dev/null || true)"
-  else
-    candidate=""
-  fi
-  if [[ "${candidate}" =~ ^[0-9]+$ ]] && ((candidate >= 1 && candidate <= 65535)); then
-    echo "${candidate}"
-    return 0
-  fi
-
-  # Worktrunk is optional for plain Git and Codex-managed worktrees. Keep the
-  # same deterministic semantics when it is unavailable.
   checksum="$(printf '%s' "attesta-${label}-${checksum}" | cksum | awk '{print $1}')"
   echo $((10000 + checksum % 10000))
 }
@@ -296,7 +280,7 @@ pick_port() {
   local target="$2"
   local candidate
   candidate="$(seed_port "${label}")"
-  validate_port "Worktrunk hash_port for ${label}" "${candidate}"
+  validate_port "port seed for ${label}" "${candidate}"
 
   local attempts=0
   while [[ "${attempts}" -lt 200 ]]; do
@@ -328,11 +312,9 @@ allocate_ports() {
   pick_port sveltekit APP_PORT
   pick_port mongodb MONGODB_PORT
   pick_port cerbos CERBOS_PORT
-  pick_port mongo-express MONGO_EXPRESS_PORT
   pick_port mailpit-smtp MAILPIT_SMTP_PORT
   pick_port mailpit-ui MAILPIT_UI_PORT
   pick_port appwrite-http APPWRITE_HTTP_PORT
-  pick_port appwrite-https APPWRITE_HTTPS_PORT
   pick_port docker-app DOCKER_APP_PORT
   pick_port org-http ORG_HTTP_PORT
 }
@@ -363,14 +345,13 @@ load_resolved() {
   CERBOS_URL="http://localhost:${CERBOS_PORT}"
   APPWRITE_ENDPOINT="http://localhost:${APPWRITE_HTTP_PORT}/v1"
   APPWRITE_CONSOLE_URL="http://localhost:${APPWRITE_HTTP_PORT}"
-  MONGO_EXPRESS_URL="http://localhost:${MONGO_EXPRESS_PORT}"
   MAILPIT_UI_URL="http://localhost:${MAILPIT_UI_PORT}"
   PUBLIC_BASE_URL="http://localhost:${PORT}"
   VITE_DEV_SERVER="http://localhost:${VITE_PORT}"
   APP_DEV_SERVER="http://localhost:${APP_PORT}"
   SMTP_HOST="localhost"
   SMTP_PORT="${MAILPIT_SMTP_PORT}"
-  # Host task:dev reaches the Compose sidecar via published ORG_HTTP_PORT.
+  # Host mise run dev reaches the Compose sidecar via published ORG_HTTP_PORT.
   ORG_HTTP_URL="http://localhost:${ORG_HTTP_PORT}"
   ORG_HTTP_TOKEN="${ORG_HTTP_TOKEN:-dev-org-http-token}"
   ATTESTA_SEED=true
@@ -446,7 +427,7 @@ cmd_write() {
   branch="$(branch_name)"
   write_ports_file \
     "# Generated ports for worktree ${COMPOSE_PROJECT_NAME} (branch ${branch}).
-# Seed includes checkout identity; Worktrunk hash_port preferred. Edit freely; not overwritten."
+# Seed includes checkout identity. Edit freely; not overwritten."
   finish_port_write
 }
 

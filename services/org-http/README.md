@@ -39,4 +39,4 @@ enforce org match on proxy GET. Plant smoke may omit it until 01B sends it.
 
 Internal network only (`http://org-http:8090`). No host port by default.
 Attesta gets `ORG_HTTP_URL` + `ORG_HTTP_TOKEN`.
-After changing this package (e.g. `artifacts.go`), rebuild the image: `task org-http:rebuild`.
+After changing this package (e.g. `artifacts.go`), rebuild the image: `mise run org-http:rebuild`.
