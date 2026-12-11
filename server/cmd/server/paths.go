@@ -95,3 +95,21 @@ func adminPath(rest string) string {
 	rest = strings.TrimPrefix(rest, "/")
 	return "/admin/" + rest
 }
+
+// adminOrgStreamPath is the Platform Admin Org stream URL (ADR-0017).
+func adminOrgStreamPath(org, stream string) string {
+	return "/admin/streams/org/" + strings.TrimSpace(org) + "/" + strings.TrimSpace(stream) + "/"
+}
+
+// adminFormataStreamPath is the Platform Admin Formata (multi-org) stream URL (ADR-0017).
+func adminFormataStreamPath(streamKey string) string {
+	return "/admin/streams/" + strings.TrimSpace(streamKey) + "/"
+}
+
+func adminFormataStreamInstancePath(streamKey, instanceID string) string {
+	return strings.TrimSuffix(adminFormataStreamPath(streamKey), "/") + "/instance/" + strings.TrimSpace(instanceID)
+}
+
+func adminOrgStreamInstancePath(org, stream, instance string) string {
+	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
+}

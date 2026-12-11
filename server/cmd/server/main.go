@@ -391,8 +391,8 @@ type HomeView struct {
 	ProcessGroups       []ProcessStatusGroup
 	Preview             StreamInstanceDetailView
 	ShowPreview         bool
-	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
-	OrgEventsStream     string // Org Config stream key for /api/org/events; empty → Formata list SSE
+	LiveUpdates   bool   // stream-list SSE (Formata list channel or Org domain-revision)
+	OrgEventsURL  string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
 }
 
 type LoginView struct {
@@ -2519,6 +2519,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/admin/organizations", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/organizations/", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/streams", s.handleAdminStreams)
+	mux.HandleFunc("/admin/streams/", s.handleAdminStreamRoutes)
 	mux.HandleFunc("/admin/categories", s.handleAdminCategories)
 	mux.HandleFunc("/admin/categories/", s.handleAdminCategoriesPath)
 	mux.HandleFunc("/invite/", s.handleInvite)
@@ -5488,7 +5489,13 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	redirectHomeWithMessage(w, r, homeConfirmationQueryKey, "home_stream_deleted")
 }
 
-func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
+type formataWorkflowHomeOptions struct {
+	PathBase    string // WorkflowPath / filter hx-get base (no trailing slash)
+	DetailHref  func(instanceID string) string
+	Breadcrumbs BreadcrumbsView
+}
+
+func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts formataWorkflowHomeOptions) HomeView {
 	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
 	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
@@ -5497,18 +5504,19 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 		logRequestError(r, err, "failed to list recent processes for workflow %s", workflowKey)
 		processesRaw = nil
 	}
-	actor := actorFromAccountUser(user, workflowKey)
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-		if len(actor.RoleSlugs) > 0 {
-			actor.Role = actor.RoleSlugs[0]
-		}
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 	roleMeta := s.roleMetaIndex(ctx)
 
 	totalSubsteps := countWorkflowSubsteps(cfg.Workflow)
 	var processes []StreamInstanceCard
-	path := streamPath(workflowKey)
+	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
+	if path == "" {
+		path = streamPath(workflowKey)
+	}
+	detailHref := opts.DetailHref
+	if detailHref == nil {
+		detailHref = func(id string) string { return streamInstancePath(workflowKey, id) }
+	}
 	for _, process := range processesRaw {
 		process.Progress = normalizeProgressKeys(process.Progress)
 		status := deriveProcessStatus(cfg.Workflow, &process)
@@ -5521,7 +5529,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 			ID:                 process.ID.Hex(),
 			Name:               strings.TrimSpace(process.Name),
 			Status:             status,
-			DetailHref:         streamInstancePath(workflowKey, process.ID.Hex()),
+			DetailHref:         detailHref(process.ID.Hex()),
 			CreatedAt:          humanReadableTraceabilityTime(process.CreatedAt),
 			CreatedAtISO:       rfc3339UTC(process.CreatedAt),
 			CreatedAtTime:      process.CreatedAt,
@@ -5533,7 +5541,7 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 			LastDigestShort:    lastDigest,
 		}
 		if item.Status == "active" {
-			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, actor, roleMeta, cfg.Roles); ok {
+			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, "", actor, roleMeta, cfg.Roles); ok {
 				item.Status = "available"
 			}
 		}
@@ -5544,15 +5552,22 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
 	preview := makeStreamInstanceDetailReadOnly(
-		s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, buildWorkflowPreviewProcess(cfg.Workflow, workflowKey), actor, "", "", streamInstanceDetailOptions{}),
+		s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, buildWorkflowPreviewProcess(cfg.Workflow, workflowKey), actor, "", "", streamInstanceDetailOptions{
+			PathBase: path,
+		}),
 		"stream_chrome_preview_readonly_reason",
 	)
 	preview.HideStatus = true
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
+	base.WorkflowPath = path
+	crumbs := opts.Breadcrumbs
+	if len(crumbs.Items) == 0 {
+		crumbs = buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name)
+	}
 	view := HomeView{
 		PageBase:            base,
-		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		Breadcrumbs:         crumbs,
 		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
 		Error:               workflowError,
 		Sort:                sortKey,
@@ -5566,19 +5581,42 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 	if streamIsStartable(user, cfg) {
 		view.Start = &StartStreamInstanceView{
 			DialogID:    "new-instance-dialog",
-			StartAction: streamPath(workflowKey) + "/instance/start",
-			ReturnPath:  streamPath(workflowKey) + "/",
+			StartAction: path + "/instance/start",
+			ReturnPath:  path + "/",
 		}
 	}
 	return view
 }
 
+type orgWorkflowHomeOptions struct {
+	Scope           org.Scope
+	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
+	DetailHref      func(instanceID string) string
+	Breadcrumbs     BreadcrumbsView
+	LiveUpdates     bool
+	OrgEventsStream string
+	AllowStart      bool
+}
+
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
+	path := streamPath(workflowKey)
+	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
+		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey},
+		PathBase:        path,
+		DetailHref:      func(id string) string { return streamInstancePath(workflowKey, id) },
+		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		LiveUpdates:     true,
+		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
+		AllowStart:      true,
+	})
+}
+
+func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts orgWorkflowHomeOptions) HomeView {
 	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
 	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
 
-	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	scope := opts.Scope
 	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 	if err != nil {
 		logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
@@ -5596,15 +5634,16 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		Org:   scope.Org,
 		Roles: append([]string(nil), user.RoleSlugs...),
 	}
-	processes := orgStreamInstanceCards(orgCfg, domain, op, workflowKey)
-	path := streamPath(workflowKey)
+	processes := orgStreamInstanceCardsWithHref(orgCfg, domain, op, opts.DetailHref)
+	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
 	filterOptions := buildHomeFilterOptions(processes)
 	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
+	base.WorkflowPath = path
 	view := HomeView{
 		PageBase:            base,
-		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		Breadcrumbs:         opts.Breadcrumbs,
 		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
 		Error:               workflowError,
 		Sort:                sortKey,
@@ -5612,14 +5651,14 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		FilterOptions:       filterOptions,
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         false,
-		LiveUpdates:         true,
-		OrgEventsStream:     strings.TrimSpace(cfg.OrgStreamKey),
+		LiveUpdates:  opts.LiveUpdates,
+		OrgEventsURL: orgEventsURL(opts.OrgEventsStream, scope.Org),
 	}
-	if orgStreamIsStartable(user, orgCfg) {
+	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
 			DialogID:    "new-instance-dialog",
-			StartAction: streamPath(workflowKey) + "/instance/start",
-			ReturnPath:  streamPath(workflowKey) + "/",
+			StartAction: path + "/instance/start",
+			ReturnPath:  path + "/",
 			Direct:      true,
 		}
 	}
@@ -5667,7 +5706,11 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 	if cfg.isOrgKind() {
 		view = s.buildOrgWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
 	} else {
-		view = s.buildWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
+		view = s.buildWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, formataWorkflowHomeOptions{
+			PathBase:    streamPath(workflowKey),
+			DetailHref:  func(id string) string { return streamInstancePath(workflowKey, id) },
+			Breadcrumbs: buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
+		})
 	}
 	if isHTMXRequest(r) {
 		s.renderStreamDashboardResults(w, r, view)
@@ -5877,20 +5920,9 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 		return
 	}
 	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
-	actor := Actor{
-		ID:          accountActorID(user),
-		OrgSlug:     user.OrgSlug,
-		RoleSlugs:   append([]string(nil), user.RoleSlugs...),
-		WorkflowKey: workflowKey,
-	}
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
-	if len(actor.RoleSlugs) > 0 {
-		actor.Role = actor.RoleSlugs[0]
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 	selectedSubstepID := strings.TrimSpace(r.URL.Query().Get("substep"))
-	view := s.buildProcessPageView(
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -5899,6 +5931,7 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 		actor,
 		selectedSubstepID,
 		"",
+		formataProcessPageOptions{},
 	)
 	if err := s.render(w, r, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -5934,9 +5967,21 @@ func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, us
 	http.Redirect(w, r, org.AppOrgInstancePath(cfg.OrgStreamKey, instanceID), http.StatusFound)
 }
 
-func (s *Server) buildProcessPageView(ctx context.Context, pageBase PageBase, cfg RuntimeConfig, workflowKey string, process *Process, actor Actor, selectedSubstepID, message string) ProcessPageView {
+type formataProcessPageOptions struct {
+	PathBase    string
+	Breadcrumbs BreadcrumbsView
+	LiveUpdates *bool
+}
+
+func (s *Server) buildProcessPageViewWith(ctx context.Context, pageBase PageBase, cfg RuntimeConfig, workflowKey string, process *Process, actor Actor, selectedSubstepID, message string, opts formataProcessPageOptions) ProcessPageView {
+	pathBase := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
+	pageBase.WorkflowPath = pathBase
 	detail := s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, process, actor, selectedSubstepID, message, streamInstanceDetailOptions{
 		ShowMineFilter: true,
+		PathBase:       pathBase,
 	})
 	processID := ""
 	instanceName := ""
@@ -5946,9 +5991,17 @@ func (s *Server) buildProcessPageView(ctx context.Context, pageBase PageBase, cf
 		instanceName = strings.TrimSpace(process.Name)
 		status = deriveProcessStatus(cfg.Workflow, process)
 	}
+	crumbs := opts.Breadcrumbs
+	if len(crumbs.Items) == 0 {
+		crumbs = buildProcessBreadcrumbs(workflowKey, pageBase.WorkflowName, instanceName, processID)
+	}
+	live := true
+	if opts.LiveUpdates != nil {
+		live = *opts.LiveUpdates
+	}
 	return ProcessPageView{
 		PageBase:     pageBase,
-		Breadcrumbs:  buildProcessBreadcrumbs(workflowKey, pageBase.WorkflowName, instanceName, processID),
+		Breadcrumbs:  crumbs,
 		ProcessID:    processID,
 		InstanceName: instanceName,
 		Status:       status,
@@ -5956,7 +6009,7 @@ func (s *Server) buildProcessPageView(ctx context.Context, pageBase PageBase, cf
 		DPPURL:       detail.DPPURL,
 		DPPGS1:       detail.DPPGS1,
 		Attachments:  detail.Attachments,
-		LiveUpdates:  true,
+		LiveUpdates:  live,
 	}
 }
 
@@ -6011,6 +6064,17 @@ func actorFromAccountUser(user *AccountUser, workflowKey string) Actor {
 	actor.RoleSlugs = append([]string(nil), user.RoleSlugs...)
 	if len(actor.RoleSlugs) > 0 {
 		actor.Role = actor.RoleSlugs[0]
+	}
+	return actor
+}
+
+func (s *Server) processActorFor(user *AccountUser, cfg RuntimeConfig, workflowKey string) Actor {
+	actor := actorFromAccountUser(user, workflowKey)
+	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
+		actor.RoleSlugs = s.roles(cfg)
+		if len(actor.RoleSlugs) > 0 {
+			actor.Role = actor.RoleSlugs[0]
+		}
 	}
 	return actor
 }
@@ -6230,19 +6294,8 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	process = s.ensureProcessCompletionArtifacts(ctx, cfg, workflowKey, process)
-	actor := Actor{
-		ID:          accountActorID(user),
-		OrgSlug:     user.OrgSlug,
-		RoleSlugs:   append([]string(nil), user.RoleSlugs...),
-		WorkflowKey: workflowKey,
-	}
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
-	if len(actor.RoleSlugs) > 0 {
-		actor.Role = actor.RoleSlugs[0]
-	}
-	view := s.buildProcessPageView(
+	actor := s.processActorFor(user, cfg, workflowKey)
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -6251,6 +6304,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 		actor,
 		strings.TrimSpace(r.URL.Query().Get("substep")),
 		"",
+		formataProcessPageOptions{},
 	)
 	if err := s.render(w, r, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -6276,7 +6330,7 @@ func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Re
 		PageBase:  s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		ProcessID: process.ID.Hex(),
 	}
-	view.Attachments = buildProcessDownloadAttachments(workflowKey, process, collectProcessAttachments(cfg.Workflow, process))
+	view.Attachments = buildProcessDownloadAttachments(workflowKey, "", process, collectProcessAttachments(cfg.Workflow, process))
 	if process.DPP != nil {
 		view.DPPURL = digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 		view.DPPGS1 = gs1ElementString(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
@@ -6794,10 +6848,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	if !selected {
 		return
 	}
-	actor := actorFromAccountUser(user, workflowKey)
-	if len(actor.RoleSlugs) == 0 && !s.enforceAuth {
-		actor.RoleSlugs = s.roles(cfg)
-	}
+	actor := s.processActorFor(user, cfg, workflowKey)
 
 	process, err := s.loadProcess(r.Context(), processID)
 	if err != nil {
@@ -6823,7 +6874,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, actor, s.roleMetaIndex(r.Context()), cfg.Roles)
+	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, "", actor, s.roleMetaIndex(r.Context()), cfg.Roles)
 	if !ok {
 		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
@@ -7567,10 +7618,15 @@ func collectProcessAttachments(def WorkflowDef, process *Process) []ProcessAttac
 	return files
 }
 
-func buildProcessDownloadAttachments(workflowKey string, process *Process, files []ProcessAttachmentExport) []ProcessDownloadAttachment {
+func buildProcessDownloadAttachments(workflowKey string, pathBase string, process *Process, files []ProcessAttachmentExport) []ProcessDownloadAttachment {
 	if process == nil || len(files) == 0 {
 		return nil
 	}
+	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
+	instanceBase := pathBase + "/instance/" + process.ID.Hex()
 	ordered := append([]ProcessAttachmentExport(nil), files...)
 	sort.Slice(ordered, func(i, j int) bool {
 		if ordered[i].SubstepID != ordered[j].SubstepID {
@@ -7589,7 +7645,7 @@ func buildProcessDownloadAttachments(workflowKey string, process *Process, files
 		views = append(views, ProcessDownloadAttachment{
 			SubstepID: file.SubstepID,
 			Filename:  sanitizeAttachmentFilename(file.Filename),
-			URL:       fmt.Sprintf("%s/attachment/%s/file", streamInstancePath(workflowKey, process.ID.Hex()), file.AttachmentID),
+			URL:       fmt.Sprintf("%s/attachment/%s/file", instanceBase, file.AttachmentID),
 		})
 	}
 	return views
@@ -8013,10 +8069,15 @@ func isAttachmentMetaMap(payload map[string]interface{}) bool {
 	return attachmentMetaFromMap(payload) != nil
 }
 
-func buildSubstepAttachments(workflowKey string, process *Process, data map[string]interface{}) []SubstepAttachmentView {
+func buildSubstepAttachments(workflowKey string, pathBase string, process *Process, data map[string]interface{}) []SubstepAttachmentView {
 	if process == nil {
 		return nil
 	}
+	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
+	instanceBase := pathBase + "/instance/" + process.ID.Hex()
 	seen := map[string]struct{}{}
 	attachments := make([]SubstepAttachmentView, 0)
 	for _, item := range attachmentViewsFromValue(data) {
@@ -8029,7 +8090,7 @@ func buildSubstepAttachments(workflowKey string, process *Process, data map[stri
 			continue
 		}
 		seen[id] = struct{}{}
-		downloadURL := fmt.Sprintf("%s/attachment/%s/file", streamInstancePath(workflowKey, process.ID.Hex()), id)
+		downloadURL := fmt.Sprintf("%s/attachment/%s/file", instanceBase, id)
 		previewKind := actionAttachmentPreviewKind(meta)
 		attachments = append(attachments, SubstepAttachmentView{
 			AttachmentID: id,
@@ -8486,7 +8547,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 	if r != nil {
 		ctx = r.Context()
 	}
-	view := s.buildProcessPageView(
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -8495,6 +8556,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 		actor,
 		selectedSubstepID,
 		message,
+		formataProcessPageOptions{},
 	)
 	if err := s.renderStatus(w, r, status, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -8520,7 +8582,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, st
 	if r != nil {
 		ctx = r.Context()
 	}
-	view := s.buildProcessPageView(
+	view := s.buildProcessPageViewWith(
 		ctx,
 		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
@@ -8529,6 +8591,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, st
 		actor,
 		selectedSubstepID,
 		message,
+		formataProcessPageOptions{},
 	)
 	if err := s.renderStatus(w, r, status, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

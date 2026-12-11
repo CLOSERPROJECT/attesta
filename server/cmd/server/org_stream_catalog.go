@@ -31,6 +31,12 @@ func parseOrgCatalogKey(key string) (streamKey string, ok bool) {
 	return streamKey, true
 }
 
+// adminOrgCatalogKey is collision-safe for Platform Admin catalog maps only
+// (not a /my URL; href uses adminOrgStreamPath).
+func adminOrgCatalogKey(org, stream string) string {
+	return "admin-org-" + strings.TrimSpace(org) + "--" + strings.TrimSpace(stream)
+}
+
 func (cfg RuntimeConfig) isOrgKind() bool {
 	return strings.TrimSpace(cfg.Kind) == workflowKindOrg
 }
@@ -170,11 +176,73 @@ func (s *Server) listOrgDiscoveryStreams(ctx context.Context, user *AccountUser)
 	return append(startable, rest...), nil
 }
 
-func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *AccountUser, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
+// mergeAdminOrgCatalogStreams: management flags stay false; hrefs use adminOrgStreamPath.
+func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[string]string, accessibleKeys *[]string, cardsByKey map[string]ManagedPublicStreamCardView, catalog map[string]RuntimeConfig) error {
+	if s == nil || s.identity == nil {
+		return nil
+	}
+	s.ensureOrgStores()
+	if s.orgConfigs == nil {
+		return nil
+	}
+	orgs, err := s.identity.ListOrganizations(ctx)
+	if err != nil {
+		return err
+	}
+	for _, identityOrg := range orgs {
+		orgSlug := strings.TrimSpace(identityOrg.Slug)
+		if orgSlug == "" {
+			continue
+		}
+		streams, listErr := s.orgConfigs.ListStreams(ctx, orgSlug)
+		if listErr != nil {
+			return listErr
+		}
+		orgName := strings.TrimSpace(identityOrg.Name)
+		if orgName == "" {
+			orgName = orgSlug
+		}
+		for _, streamKey := range streams {
+			streamKey = strings.TrimSpace(streamKey)
+			if streamKey == "" {
+				continue
+			}
+			scope := org.Scope{Org: orgSlug, Stream: streamKey}
+			cfg, loadErr := s.loadOrgActiveConfig(ctx, scope)
+			if loadErr != nil {
+				if errors.Is(loadErr, org.ErrNotFound) {
+					continue
+				}
+				return loadErr
+			}
+			if cfg.Stream == nil {
+				continue
+			}
+			runtime := runtimeConfigFromOrgStream(cfg, orgSlug)
+			runtime.Organizations = []WorkflowOrganization{{Slug: orgSlug, Name: orgName}}
+			key := adminOrgCatalogKey(orgSlug, streamKey)
+			card, buildErr := s.buildOrgPublicStreamCardView(ctx, orgSlug, nil, key, runtime)
+			if buildErr != nil {
+				return buildErr
+			}
+			card.Href = adminOrgStreamPath(orgSlug, streamKey)
+			cardsByKey[key] = ManagedPublicStreamCardView{
+				Key:  key,
+				Card: card,
+			}
+			catalog[key] = runtime
+			*accessibleKeys = append(*accessibleKeys, key)
+		}
+	}
+	return nil
+}
+
+func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
 	instanceCount := 0
 	activeCount := 0
-	if user != nil && s.orgConfigs != nil && s.orgDomains != nil {
-		scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
+	owningOrg = strings.TrimSpace(owningOrg)
+	if owningOrg != "" && s.orgConfigs != nil && s.orgDomains != nil {
+		scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
 		orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 		if err == nil {
 			domain, domainErr := s.orgDomains.Get(ctx, scope)
@@ -186,7 +254,7 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 			}
 			op := org.OperatorIdentity{
 				Org:   scope.Org,
-				Roles: append([]string(nil), user.RoleSlugs...),
+				Roles: append([]string(nil), roles...),
 			}
 			summaries := org.ListStreamInstances(orgCfg, domain, op)
 			instanceCount = len(summaries)
@@ -198,8 +266,8 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, user *Account
 		}
 	}
 	stepCount := 0
-	if cfg.OrgStreamKey != "" && user != nil {
-		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
+	if cfg.OrgStreamKey != "" && owningOrg != "" {
+		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
 			stepCount = len(orgCfg.Stream.Steps)
 		}
 	}
@@ -234,7 +302,7 @@ func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrg
 	return out
 }
 
-func orgStreamInstanceCards(cfg org.OrgConfig, domain org.Domain, op org.OperatorIdentity, workflowKey string) []StreamInstanceCard {
+func orgStreamInstanceCardsWithHref(cfg org.OrgConfig, domain org.Domain, op org.OperatorIdentity, detailHref func(instanceID string) string) []StreamInstanceCard {
 	summaries := org.ListStreamInstances(cfg, domain, op)
 	out := make([]StreamInstanceCard, 0, len(summaries))
 	for _, sum := range summaries {
@@ -263,11 +331,15 @@ func orgStreamInstanceCards(cfg org.OrgConfig, domain org.Domain, op org.Operato
 		if status == "" {
 			status = processStatusActive
 		}
+		href := ""
+		if detailHref != nil {
+			href = detailHref(sum.ID)
+		}
 		out = append(out, StreamInstanceCard{
 			ID:            sum.ID,
 			Name:          strings.TrimSpace(sum.Label),
 			Status:        status,
-			DetailHref:    streamInstancePath(workflowKey, sum.ID),
+			DetailHref:    href,
 			CreatedAt:     createdAt,
 			CreatedAtISO:  createdAtISO,
 			CreatedAtTime: createdAtTime,

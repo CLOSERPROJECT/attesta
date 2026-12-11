@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -110,5 +111,49 @@ func TestBuildPlatformAdminBreadcrumbs(t *testing.T) {
 		if got.Items[2].Label.Key != want.labelKey || got.Items[2].Href != want.href || !got.Items[2].Current {
 			t.Fatalf("panel %q: section = %+v, want labelKey=%q href=%q", panel, got.Items[2], want.labelKey, want.href)
 		}
+	}
+}
+
+func TestBuildAdminChromeBreadcrumbsStream(t *testing.T) {
+	streamHref := strings.TrimSuffix(adminFormataStreamPath("abc123"), "/")
+	got := buildAdminChromeBreadcrumbs(streamHref, "Alpha Stream", "abc123", "", "", "")
+	if len(got.Items) != 4 {
+		t.Fatalf("len(Items) = %d, want 4", len(got.Items))
+	}
+	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != appHomePath {
+		t.Fatalf("root = %+v", got.Items[0])
+	}
+	if got.Items[1].Label.Key != "chrome_breadcrumb_platform_admin" || got.Items[1].Href != adminPath("") {
+		t.Fatalf("platform = %+v", got.Items[1])
+	}
+	if got.Items[2].Label.Key != "admin_console_nav_streams" || got.Items[2].Href != adminPath("streams") {
+		t.Fatalf("streams = %+v", got.Items[2])
+	}
+	wantHref := strings.TrimSuffix(adminFormataStreamPath("abc123"), "/")
+	if got.Items[3].Label.Key != "stream_breadcrumb_stream" || got.Items[3].Label.Args[1] != "Alpha Stream" || got.Items[3].Href != wantHref || !got.Items[3].Current {
+		t.Fatalf("current = %+v", got.Items[3])
+	}
+}
+
+func TestBuildAdminChromeBreadcrumbsInstance(t *testing.T) {
+	wantStream := strings.TrimSuffix(adminOrgStreamPath("acme", "wf-a"), "/")
+	wantInst := adminOrgStreamInstancePath("acme", "wf-a", "inst-1")
+	got := buildAdminChromeBreadcrumbs(wantStream, "Alpha Stream", "wf-a", wantInst, "Batch 1", "inst-1")
+	if len(got.Items) != 5 {
+		t.Fatalf("len(Items) = %d, want 5", len(got.Items))
+	}
+	if got.Items[3].Label.Key != "stream_breadcrumb_stream" || got.Items[3].Label.Args[1] != "Alpha Stream" || got.Items[3].Href != wantStream {
+		t.Fatalf("stream crumb = %+v", got.Items[3])
+	}
+	if got.Items[4].Label.Key != "stream_breadcrumb_instance" || got.Items[4].Label.Args[1] != "Batch 1" || got.Items[4].Href != wantInst || !got.Items[4].Current {
+		t.Fatalf("instance crumb = %+v", got.Items[4])
+	}
+}
+
+func TestBuildAdminChromeBreadcrumbsOrgStream(t *testing.T) {
+	streamHref := strings.TrimSuffix(adminOrgStreamPath("acme", "wf-a"), "/")
+	got := buildAdminChromeBreadcrumbs(streamHref, "Alpha Stream", "wf-a", "", "", "")
+	if got.Items[3].Href != streamHref || !got.Items[3].Current {
+		t.Fatalf("stream crumb = %+v", got.Items[3])
 	}
 }

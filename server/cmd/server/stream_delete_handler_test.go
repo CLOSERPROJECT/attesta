@@ -191,6 +191,46 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		}
 	})
 
+	t.Run("platform admin delete via admin Formata path", func(t *testing.T) {
+		t.Setenv("ADMIN_EMAIL", "admin@example.com")
+		t.Setenv("ADMIN_PASSWORD", "secret")
+
+		store := NewMemoryStore()
+		saved, err := store.SaveFormataBuilderStream(t.Context(), FormataBuilderStream{
+			Stream:          workflowStreamYAML("Admin path delete"),
+			CreatedByUserID: "someone-else",
+			UpdatedByUserID: "someone-else",
+			UpdatedAt:       now,
+		})
+		if err != nil {
+			t.Fatalf("SaveFormataBuilderStream: %v", err)
+		}
+		server := &Server{
+			store:       store,
+			authorizer:  fakeAuthorizer{},
+			tmpl:        parseTestTemplates(t),
+			enforceAuth: true,
+			now:         func() time.Time { return now },
+		}
+		mux := server.newMux()
+		key := saved.ID.Hex()
+
+		req := httptest.NewRequest(http.MethodPost, "/admin/streams/"+key+"/delete", nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+
+		if rec.Code != http.StatusSeeOther {
+			t.Fatalf("status = %d, want %d body=%s", rec.Code, http.StatusSeeOther, rec.Body.String())
+		}
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeConfirmationQueryKey+"=home_stream_deleted") {
+			t.Fatalf("location = %q", location)
+		}
+		if _, err := store.LoadFormataBuilderStreamByID(t.Context(), saved.ID); !errors.Is(err, mongo.ErrNoDocuments) {
+			t.Fatalf("stream should be deleted via admin path, got %v", err)
+		}
+	})
+
 	t.Run("cerbos error returns bad gateway", func(t *testing.T) {
 		store := NewMemoryStore()
 		user := AccountUser{

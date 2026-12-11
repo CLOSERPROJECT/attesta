@@ -1449,7 +1449,7 @@ func TestNextAvailableAuthorizedActionFiltersByAvailableRoleAndOrganization(t *t
 	})
 	roleIndex[roleMetaKey{OrgSlug: "org2", RoleSlug: "dep2"}] = RoleMeta{ID: "dep2", Label: "Department 2", Palette: "emerald"}
 
-	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, &matching, "workflow", Actor{
+	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, &matching, "workflow", "", Actor{
 		OrgSlug:   "org1",
 		RoleSlugs: []string{"dep1"},
 	}, roleIndex, cfg.Roles)
@@ -1463,14 +1463,14 @@ func TestNextAvailableAuthorizedActionFiltersByAvailableRoleAndOrganization(t *t
 		t.Fatalf("matching roles = %#v, want dep1/Department 1", action.MatchingRoles)
 	}
 
-	if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &otherOrg, "workflow", Actor{
+	if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &otherOrg, "workflow", "", Actor{
 		OrgSlug:   "org1",
 		RoleSlugs: []string{"dep1"},
 	}, roleIndex, cfg.Roles); ok {
 		t.Fatalf("did not expect authorized action for step in another organization")
 	}
 
-	if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &done, "workflow", Actor{
+	if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &done, "workflow", "", Actor{
 		OrgSlug:   "org1",
 		RoleSlugs: []string{"dep1"},
 	}, roleIndex, cfg.Roles); ok {
@@ -1611,7 +1611,12 @@ func TestBuildWorkflowHomeViewGatesStartByStartableStream(t *testing.T) {
 		RoleSlugs: []string{"dep2"},
 		Status:    "active",
 	}
-	view := server.buildWorkflowHomeView(req.Context(), req, notStartable, "workflow", cfg, "")
+	streamOpts := formataWorkflowHomeOptions{
+		PathBase:    streamPath("workflow"),
+		DetailHref:  func(id string) string { return streamInstancePath("workflow", id) },
+		Breadcrumbs: buildStreamBreadcrumbs("workflow", cfg.Workflow.Name),
+	}
+	view := server.buildWorkflowHomeViewWith(req.Context(), req, notStartable, "workflow", cfg, "", streamOpts)
 	if view.Start != nil {
 		t.Fatalf("non-startable user got Start view: %#v", view.Start)
 	}
@@ -1621,7 +1626,7 @@ func TestBuildWorkflowHomeViewGatesStartByStartableStream(t *testing.T) {
 		RoleSlugs: []string{"dep1"},
 		Status:    "active",
 	}
-	view = server.buildWorkflowHomeView(req.Context(), req, startable, "workflow", cfg, "")
+	view = server.buildWorkflowHomeViewWith(req.Context(), req, startable, "workflow", cfg, "", streamOpts)
 	if view.Start == nil {
 		t.Fatal("startable user must get Start view")
 	}
@@ -1991,8 +1996,16 @@ func TestHandleHomePickerDeleteButtonVisibility(t *testing.T) {
 		if !strings.Contains(body, `onclick="document.getElementById('delete-workflow-`+stream.ID.Hex()+`').showModal()"`) {
 			t.Fatalf("expected delete dialog trigger for platform admin, got %q", body)
 		}
-		if !strings.Contains(body, `action="/my/streams/`+stream.ID.Hex()+`/delete"`) {
-			t.Fatalf("expected delete form action for platform admin, got %q", body)
+		wantDelete := `action="/admin/streams/` + stream.ID.Hex() + `/delete"`
+		if !strings.Contains(body, wantDelete) {
+			t.Fatalf("expected admin delete form action for platform admin, want %q, got %q", wantDelete, body)
+		}
+		if strings.Contains(body, `action="/my/streams/`+stream.ID.Hex()+`/delete"`) {
+			t.Fatalf("admin catalog must not post Formata delete into /my/streams/…, got %q", body)
+		}
+		wantHref := `href="/admin/streams/` + stream.ID.Hex() + `/"`
+		if !strings.Contains(body, wantHref) {
+			t.Fatalf("expected admin Formata card href %q, got %q", wantHref, body)
 		}
 	})
 

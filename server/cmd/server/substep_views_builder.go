@@ -4,8 +4,8 @@ import (
 	"strings"
 )
 
-func nextAuthorizedSubstepBody(def WorkflowDef, process *Process, workflowKey string, actor Actor, roleIndex map[roleMetaKey]RoleMeta, cfgRoles []WorkflowRole) (SubstepBodyView, bool) {
-	for _, action := range buildSubstepViews(def, process, workflowKey, actor, roleIndex, cfgRoles) {
+func nextAuthorizedSubstepBody(def WorkflowDef, process *Process, workflowKey string, pathBase string, actor Actor, roleIndex map[roleMetaKey]RoleMeta, cfgRoles []WorkflowRole) (SubstepBodyView, bool) {
+	for _, action := range buildSubstepViews(def, process, workflowKey, pathBase, actor, roleIndex, cfgRoles) {
 		if action.Status == "available" && !action.Disabled {
 			return action, true
 		}
@@ -13,7 +13,11 @@ func nextAuthorizedSubstepBody(def WorkflowDef, process *Process, workflowKey st
 	return SubstepBodyView{}, false
 }
 
-func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, actor Actor, roleIndex map[roleMetaKey]RoleMeta, cfgRoles []WorkflowRole) []SubstepBodyView {
+func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, pathBase string, actor Actor, roleIndex map[roleMetaKey]RoleMeta, cfgRoles []WorkflowRole) []SubstepBodyView {
+	pathBase = strings.TrimSuffix(strings.TrimSpace(pathBase), "/")
+	if pathBase == "" {
+		pathBase = streamPath(workflowKey)
+	}
 	var actions []SubstepBodyView
 	ordered := orderedSubsteps(def)
 	availMap := computeAvailability(def, process)
@@ -134,7 +138,7 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 				if value, ok := processStepDataValue(progress, sub); ok {
 					values = flattenDisplayValues("", value)
 				}
-				attachments = buildSubstepAttachments(workflowKey, process, progress.Data)
+				attachments = buildSubstepAttachments(workflowKey, pathBase, process, progress.Data)
 			}
 		}
 		formSchema = marshalJSONCompact(effective.Schema)
@@ -150,10 +154,11 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 		canAdaptForm := status == "available" && !disabled && substepSupportsLocalOverride(sub)
 		adaptURL := ""
 		if canAdaptForm {
-			adaptURL = streamInstancePath(workflowKey, processIDString(process)) + "/substep/" + sub.SubstepID + "/override"
+			adaptURL = pathBase + "/instance/" + processIDString(process) + "/substep/" + sub.SubstepID + "/override"
 		}
 		actions = append(actions, withSubstepBodyMode(SubstepBodyView{
 			WorkflowKey:    workflowKey,
+			WorkflowPath:   pathBase,
 			ProcessID:      processIDString(process),
 			SubstepID:      sub.SubstepID,
 			Title:          sub.Title,

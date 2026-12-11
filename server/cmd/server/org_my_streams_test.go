@@ -171,12 +171,15 @@ func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
 	if strings.Contains(body, "New instance") || strings.Contains(body, "data-start-stream-name") {
 		t.Fatalf("Org Play must not prompt for instance name, got:\n%s", body)
 	}
-	if !strings.Contains(body, `data-stream-list-live="1"`) ||
-		!strings.Contains(body, `data-org-events-stream="pv-recovery"`) {
-		t.Fatalf("Org dashboard must subscribe to org domain events for list live updates, got:\n%s", body)
+	wantEventsURL := `data-org-events-url="/api/org/events?stream=pv-recovery&amp;org=feragame"`
+	if !strings.Contains(body, `data-stream-list-live="1"`) || !strings.Contains(body, wantEventsURL) {
+		t.Fatalf("Org dashboard must stamp org domain events URL, want %s, got:\n%s", wantEventsURL, body)
 	}
 	if strings.Contains(body, `data-workflow-key=`) {
 		t.Fatalf("Org dashboard must not use Formata list SSE attrs, got:\n%s", body)
+	}
+	if strings.Contains(body, `data-org-scope=`) || strings.Contains(body, `data-org-events-stream=`) {
+		t.Fatalf("Org dashboard must not expose split scope/stream attrs, got:\n%s", body)
 	}
 
 	doneReq := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/?filter=done", nil)

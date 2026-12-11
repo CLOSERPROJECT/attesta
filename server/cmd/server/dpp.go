@@ -234,7 +234,7 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 		}
 		digest = digestPayload(progress.Data)
 		values = dppTraceValues(sub, progress)
-		attachments = buildSubstepAttachments(ctx.workflowKey, process, progress.Data)
+		attachments = buildSubstepAttachments(ctx.workflowKey, "", process, progress.Data)
 	case processStatusTerminated, "skipped":
 		reasonKey, detail = endedEarlyChrome(status, state.terminationReason)
 	}

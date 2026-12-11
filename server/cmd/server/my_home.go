@@ -209,19 +209,31 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) 
 		if buildErr != nil {
 			return nil, nil, buildErr
 		}
-		card.Href = streamPath(key) + "/"
+		href := streamPath(key) + "/"
+		deleteAction := streamPath(key) + "/delete"
+		if user != nil && user.IsPlatformAdmin {
+			href = adminFormataStreamPath(key)
+			deleteAction = strings.TrimSuffix(adminFormataStreamPath(key), "/") + "/delete"
+		}
+		card.Href = href
 
 		managed := ManagedPublicStreamCardView{
 			Key:          key,
 			Card:         card,
 			EditAction:   organizationPath("formata-builder?stream=" + key),
-			DeleteAction: streamPath(key) + "/delete",
+			DeleteAction: deleteAction,
 		}
 		if stream, ok := streamsByKey[key]; ok {
 			hasProcesses := card.InstanceCount > 0
 			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReasonKey = s.streamManagementFlags(ctx, user, key, stream, hasProcesses, canEditSavedStreams)
 		}
 		cardsByKey[key] = managed
+	}
+
+	if user != nil && user.IsPlatformAdmin {
+		if mergeErr := s.mergeAdminOrgCatalogStreams(ctx, logoURLs, &accessibleKeys, cardsByKey, catalog); mergeErr != nil {
+			return nil, nil, mergeErr
+		}
 	}
 
 	return categories, buildMyHomeStreamGroups(categories, cardsByKey, catalog, accessibleKeys), nil
@@ -267,7 +279,7 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 			if resolveErr != nil {
 				continue
 			}
-			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user, item.WorkflowKey, orgCfg)
+			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user.OrgSlug, user.RoleSlugs, item.WorkflowKey, orgCfg)
 			if buildErr != nil {
 				return nil, buildErr
 			}

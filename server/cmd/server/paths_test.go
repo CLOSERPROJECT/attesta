@@ -107,6 +107,55 @@ func TestAdminPath(t *testing.T) {
 	}
 }
 
+
+func TestAdminFormataStreamPath(t *testing.T) {
+	if got := adminFormataStreamPath("abc123"); got != "/admin/streams/abc123/" {
+		t.Fatalf("adminFormataStreamPath = %q", got)
+	}
+	if got := adminFormataStreamPath("  abc123  "); got != "/admin/streams/abc123/" {
+		t.Fatalf("trim adminFormataStreamPath = %q", got)
+	}
+}
+
+func TestAdminFormataStreamInstancePath(t *testing.T) {
+	if got := adminFormataStreamInstancePath("abc123", "inst-1"); got != "/admin/streams/abc123/instance/inst-1" {
+		t.Fatalf("adminFormataStreamInstancePath = %q", got)
+	}
+	if got := adminFormataStreamInstancePath("  abc123  ", "  inst-1  "); got != "/admin/streams/abc123/instance/inst-1" {
+		t.Fatalf("trim adminFormataStreamInstancePath = %q", got)
+	}
+}
+
+func TestAdminOrgStreamPath(t *testing.T) {
+	cases := []struct {
+		org, stream, want string
+	}{
+		{"feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery/"},
+		{"  feragame  ", "  pv-recovery  ", "/admin/streams/org/feragame/pv-recovery/"},
+		{"acme", "intake", "/admin/streams/org/acme/intake/"},
+	}
+	for _, tc := range cases {
+		if got := adminOrgStreamPath(tc.org, tc.stream); got != tc.want {
+			t.Fatalf("adminOrgStreamPath(%q, %q) = %q, want %q", tc.org, tc.stream, got, tc.want)
+		}
+	}
+}
+
+func TestAdminOrgStreamInstancePath(t *testing.T) {
+	cases := []struct {
+		org, stream, instance, want string
+	}{
+		{"feragame", "pv-recovery", "261102-1", "/admin/streams/org/feragame/pv-recovery/261102-1/"},
+		{"  feragame  ", "  pv-recovery  ", "  T1  ", "/admin/streams/org/feragame/pv-recovery/T1/"},
+		{"acme", "intake", "inst-9", "/admin/streams/org/acme/intake/inst-9/"},
+	}
+	for _, tc := range cases {
+		if got := adminOrgStreamInstancePath(tc.org, tc.stream, tc.instance); got != tc.want {
+			t.Fatalf("adminOrgStreamInstancePath(%q, %q, %q) = %q, want %q", tc.org, tc.stream, tc.instance, got, tc.want)
+		}
+	}
+}
+
 func TestPublicHomePath(t *testing.T) {
 	cases := []struct {
 		cat, sub, want string

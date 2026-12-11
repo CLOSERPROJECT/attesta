@@ -436,7 +436,7 @@ func TestBuildProcessDownloadAttachmentsAdditionalOrdering(t *testing.T) {
 		{SubstepID: "1.1", AttachmentID: "a", Filename: "same.pdf"},
 	}
 
-	views := buildProcessDownloadAttachments("workflow", process, files)
+	views := buildProcessDownloadAttachments("workflow", "", process, files)
 	if len(views) != 2 {
 		t.Fatalf("views = %#v", views)
 	}

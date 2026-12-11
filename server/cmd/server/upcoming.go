@@ -50,7 +50,7 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 			if deriveProcessStatus(cfg.Workflow, &process) != processStatusActive {
 				continue
 			}
-			if _, yours := nextAuthorizedSubstepBody(cfg.Workflow, &process, key, actor, roleMeta, cfg.Roles); yours {
+			if _, yours := nextAuthorizedSubstepBody(cfg.Workflow, &process, key, "", actor, roleMeta, cfg.Roles); yours {
 				continue
 			}
 			next, ok := nextAvailableSubstep(cfg.Workflow, &process)

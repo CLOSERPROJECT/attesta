@@ -137,7 +137,7 @@ func (s *Server) orgVerifiedGate(w http.ResponseWriter, r *http.Request) (org.Op
 	userID := ""
 	displayName := ""
 	if user != nil {
-		orgSlug = strings.TrimSpace(user.OrgSlug)
+		orgSlug = operatorOrgSlug(user.IsPlatformAdmin, user.OrgSlug, r.URL.Query().Get("org"))
 		roles = append([]string(nil), user.RoleSlugs...)
 		userID = strings.TrimSpace(user.IdentityUserID)
 		displayName = strings.TrimSpace(user.Email)

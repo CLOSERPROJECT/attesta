@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"html/template"
 	"net/http"
@@ -292,6 +293,46 @@ func TestHandleAdminStreamsFormataAuthErrorStillRenders(t *testing.T) {
 	}
 	if strings.Contains(body, testCatalogT(t, "my_home_create_stream")) {
 		t.Fatalf("create stream must be hidden when formata auth check errors, got: %s", body)
+	}
+}
+
+func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
+	store := NewMemoryStore()
+	seedPlatformAdminTaxonomy(t, store)
+	server := newStreamsAdminServer(t, store)
+	seedOrgDemo(t, server)
+	server.identity = &fakeIdentityStore{
+		listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
+			return []IdentityOrg{{Slug: "feragame", Name: "Feragame"}}, nil
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminStreams(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	body := rec.Body.String()
+	wantHref := `href="/admin/streams/org/feragame/pv-recovery/"`
+	if !strings.Contains(body, "Recupero materiali da pannelli fotovoltaici") {
+		t.Fatalf("expected Org stream title in catalog, got: %s", body)
+	}
+	if !strings.Contains(body, wantHref) {
+		t.Fatalf("expected Org card href %q, got: %s", wantHref, body)
+	}
+	if !strings.Contains(body, "Feragame") {
+		t.Fatalf("expected owning org visible on Org card, got: %s", body)
+	}
+	if strings.Contains(body, `href="/my/streams/org-`) {
+		t.Fatalf("Org cards must not use /my/streams/org-… hrefs, got: %s", body)
+	}
+	if strings.Contains(body, "formata-builder?stream=admin-org-feragame--pv-recovery") ||
+		strings.Contains(body, `id="delete-workflow-admin-org-feragame--pv-recovery"`) ||
+		strings.Contains(body, "formata-builder?stream=org-pv-recovery") {
+		t.Fatalf("Org cards must not expose Formata edit/delete, got: %s", body)
 	}
 }
 

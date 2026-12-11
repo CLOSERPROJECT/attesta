@@ -563,3 +563,55 @@ func TestBuildOrgTimelineStepsDoneByMeIdleNever(t *testing.T) {
 		t.Fatalf("idle with viewer submission → not DoneByMe, got %#v", idle)
 	}
 }
+
+func TestBuildOrgTimelineViewWithReadOnlyHrefPolicy(t *testing.T) {
+	cfg := OrgConfig{
+		Jobs: OrderedObject{
+			Keys: []string{"intake"},
+			Values: map[string]any{
+				"intake": Job{
+					Title: "Ingresso",
+					Tasks: []TaskConfig{
+						{"id": "arrive", "title": "Arrive"},
+						{"id": "check", "title": "Check"},
+					},
+				},
+			},
+		},
+	}
+	op := OperatorIdentity{Org: "feragame", UserID: "ops@test"}
+	domain := EmptyDomain()
+	domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "Truck T1"}}
+	domain.Submissions = []Submission{
+		{JobID: "intake", TaskID: "arrive", JobInstanceID: "T1", Timestamp: "2026-11-19T10:00:00Z", UserID: "ops@test"},
+	}
+	focus := mustTimelineInstance(t, "T1")
+	timeline := StreamTimeline{Steps: []StreamTimelineStep{{
+		JobID: "intake", Title: "Ingresso",
+		Tasks: []StreamTimelineTask{
+			{ID: "arrive", Title: "Arrive", State: StreamSubstepDone},
+			{ID: "check", Title: "Check", State: StreamSubstepAvailable},
+		},
+	}}}
+
+	hrefs := ReadOnlyTimelineHrefPolicy("pv-recovery", focus)
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil)
+	if len(steps) != 1 || len(steps[0].Substeps) != 2 {
+		t.Fatalf("steps = %#v", steps)
+	}
+	arrive, check := steps[0].Substeps[0], steps[0].Substeps[1]
+	if arrive.Href != "" || check.Href != "" {
+		t.Fatalf("read-only hrefs must be empty, got arrive=%q check=%q", arrive.Href, check.Href)
+	}
+	if arrive.OrgActionable || check.OrgActionable {
+		t.Fatalf("read-only must force OrgActionable false, got arrive=%v check=%v", arrive.OrgActionable, check.OrgActionable)
+	}
+	if len(arrive.Submissions) == 0 {
+		t.Fatal("read-only must still resolve submissions via Focus instance id")
+	}
+
+	view := BuildOrgTimelineViewWith(cfg, domain, op, "pv-recovery", focus, hrefs)
+	if view.Mode != TimelineModeInstance || view.Instance != "T1" {
+		t.Fatalf("view = %#v", view)
+	}
+}

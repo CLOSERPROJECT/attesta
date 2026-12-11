@@ -297,6 +297,7 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 		`id="stream-dashboard-results"`,
 		`data-stream-list-live="1"`,
 		`data-workflow-key="workflow"`,
+		`data-workflow-path="/my/streams/workflow"`,
 		`class="rail-layout rail-layout-ready"`,
 		`class="panel panel-sticky"`,
 		`class="stream-status-filter-nav"`,

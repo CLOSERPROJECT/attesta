@@ -5,6 +5,7 @@
   class="process-page stack u-max-w-7xl u-mx-auto"
   data-process-id="{{ .ProcessID }}"
   data-workflow-key="{{ .WorkflowKey }}"
+  data-workflow-path="{{ .WorkflowPath }}"
   data-selected-substep="{{ .Detail.SelectedSubstepID }}"
   data-mine-filter="{{ if .Detail.ShowMineFilter }}1{{ else }}0{{ end }}"
   data-show-all="{{ if .Detail.ShowAllFilter }}0{{ end }}"

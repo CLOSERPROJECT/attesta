@@ -76,11 +76,13 @@ type TimelineView struct {
 	Revision int64             `json:"revision"`
 }
 
-// TimelineHrefPolicy builds SPA Task hrefs for timeline enrichment.
+// TimelineHrefPolicy builds Task hrefs for timeline enrichment.
 // Derived once from TimelineFocus at BuildOrgTimelineView — no boot bool in steps.
+// readOnly empties hrefs and forces OrgActionable false inside step build.
 type TimelineHrefPolicy struct {
 	streamKey        string
 	streamInstanceID string // empty ⇒ Play / boot paths
+	readOnly         bool
 }
 
 // TimelineHrefPolicyFromFocus maps Focus to instance vs Play href builders.
@@ -92,8 +94,20 @@ func TimelineHrefPolicyFromFocus(streamKey string, focus TimelineFocus) Timeline
 	return TimelineHrefPolicy{streamKey: streamKey}
 }
 
+// ReadOnlyTimelineHrefPolicy keeps Focus stream/instance ids for submissions
+// and jobInstance wiring, but never emits Task hrefs and forces OrgActionable
+// false during step enrichment (Platform Admin chrome).
+func ReadOnlyTimelineHrefPolicy(streamKey string, focus TimelineFocus) TimelineHrefPolicy {
+	p := TimelineHrefPolicyFromFocus(streamKey, focus)
+	p.readOnly = true
+	return p
+}
+
 // TaskHref is a Task form path under instance home or Play board.
 func (p TimelineHrefPolicy) TaskHref(jobID, jobInstanceID, taskID string) string {
+	if p.readOnly {
+		return ""
+	}
 	if p.streamInstanceID == "" {
 		return AppOrgPlayTaskPath(p.streamKey, jobID, jobInstanceID, taskID)
 	}
@@ -102,6 +116,9 @@ func (p TimelineHrefPolicy) TaskHref(jobID, jobInstanceID, taskID string) string
 
 // SeededStartHref seeds a provisional each-Job Task (start or locked Next preview).
 func (p TimelineHrefPolicy) SeededStartHref(jobID, taskID, seedField, seedValue string) string {
+	if p.readOnly {
+		return ""
+	}
 	if p.streamInstanceID == "" {
 		path := AppOrgPlayTaskPath(p.streamKey, jobID, "new", taskID)
 		field := strings.TrimSpace(seedField)
@@ -115,10 +132,15 @@ func (p TimelineHrefPolicy) SeededStartHref(jobID, taskID, seedField, seedValue 
 	return AppOrgSeededStartTaskPath(p.streamKey, p.streamInstanceID, jobID, taskID, seedField, seedValue)
 }
 
-// BuildOrgTimelineView projects + enriches the operator timeline for one Focus.
+// BuildOrgTimelineView projects + enriches the operator timeline for one Focus (SPA hrefs).
 func BuildOrgTimelineView(cfg OrgConfig, domain Domain, op OperatorIdentity, streamKey string, focus TimelineFocus) TimelineView {
 	streamKey = strings.TrimSpace(streamKey)
-	hrefs := TimelineHrefPolicyFromFocus(streamKey, focus)
+	return BuildOrgTimelineViewWith(cfg, domain, op, streamKey, focus, TimelineHrefPolicyFromFocus(streamKey, focus))
+}
+
+// BuildOrgTimelineViewWith projects + enriches the operator timeline with an explicit HrefPolicy.
+func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity, streamKey string, focus TimelineFocus, hrefs TimelineHrefPolicy) TimelineView {
+	streamKey = strings.TrimSpace(streamKey)
 	timeline := ProjectStreamTimeline(cfg, domain, op, focus)
 
 	if focus.IsBoot() {
@@ -316,7 +338,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			Status:        status,
 			StatusLabel:   timelineStatusLabel(status),
 			BlockedReason: strings.TrimSpace(task.BlockedReason),
-			OrgActionable: task.State == StreamSubstepAvailable,
+			OrgActionable: !hrefs.readOnly && task.State == StreamSubstepAvailable,
 			ForMyRole:     rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, ref)),
 			RoleBadges:    roleBadgesForPath(cfg, ref),
 		}
