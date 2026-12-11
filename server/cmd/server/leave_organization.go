@@ -33,11 +33,11 @@ func (s *Server) handleLeaveOrganization(w http.ResponseWriter, r *http.Request)
 	case err == nil:
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 	case errors.Is(err, ErrAffiliationSoleOrgAdmin):
-		redirectHomeWithMessage(w, r, "error", reasonSoleOrgAdminLeave)
+		redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_leave_sole_admin")
 	case errors.Is(err, ErrAffiliationNotAffiliated):
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 	default:
 		logRequestError(r, err, "failed to leave organization for user %s", identityUserForAffiliation(user).ID)
-		redirectHomeWithMessage(w, r, "error", "failed to leave organization")
+		redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_leave_failed")
 	}
 }

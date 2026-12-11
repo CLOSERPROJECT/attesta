@@ -19,7 +19,11 @@ func TestParseTemplates(t *testing.T) {
 		_ = os.Chdir(wd)
 	})
 
-	tmpl, err := parseTemplates()
+	cats, err := loadCatalogs(messagesDir)
+	if err != nil {
+		t.Fatalf("loadCatalogs: %v", err)
+	}
+	tmpl, err := parseTemplates(cats)
 	if err != nil {
 		t.Fatalf("parseTemplates: %v", err)
 	}

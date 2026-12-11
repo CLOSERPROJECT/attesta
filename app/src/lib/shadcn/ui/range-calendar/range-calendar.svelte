@@ -2,6 +2,7 @@
 	import { isEqualMonth, type DateValue } from "@internationalized/date";
 	import { RangeCalendar as RangeCalendarPrimitive } from "bits-ui";
 	import type { ButtonVariant } from "#lib/shadcn/ui/button/index.js";
+	import { getLocale } from "#lib/paraglide/runtime.js";
 	import { cn, type WithoutChildrenOrChild } from "#lib/shadcn/utils.js";
 	import RangeCalendarCaption from "./range-calendar-caption.svelte";
 	import RangeCalendarCell from "./range-calendar-cell.svelte";
@@ -27,7 +28,7 @@
 		class: className,
 		buttonVariant = "ghost",
 		captionLayout = "label",
-		locale = "en-US",
+		locale = getLocale(),
 		months: monthsProp,
 		years,
 		monthFormat: monthFormatProp,

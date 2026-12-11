@@ -216,7 +216,7 @@ func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 		}
 
 		upload, errMsg := server.readOrganizationLogoUpload(req)
-		if upload != nil || errMsg != "upload a single logo file" {
+		if upload != nil || errMsg != adminErrorLogoUploadSingle {
 			t.Fatalf("upload=%#v errMsg=%q", upload, errMsg)
 		}
 	})
@@ -229,7 +229,7 @@ func TestOrganizationLogoAdditionalBranches(t *testing.T) {
 		}
 		req := organizationLogoRequest(t, "logo.png", "", []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'})
 		attachmentID, errMsg := server.parseOrganizationLogoUpload(context.Background(), req, "Acme Org")
-		if attachmentID != "" || errMsg != "failed to upload logo" {
+		if attachmentID != "" || errMsg != adminErrorLogoUploadFailed {
 			t.Fatalf("attachmentID=%q errMsg=%q", attachmentID, errMsg)
 		}
 	})

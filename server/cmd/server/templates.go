@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
-	"path/filepath"
 	"strings"
-	"testing"
 )
 
 var templateGlobPatterns = []string{
@@ -53,6 +51,7 @@ func templateFuncs() template.FuncMap {
 		"replace": func(s, old, new string) string {
 			return strings.ReplaceAll(s, old, new)
 		},
+		"upper": strings.ToUpper,
 	}
 }
 
@@ -63,22 +62,18 @@ func dataAutoOpen(open bool) template.HTMLAttr {
 	return "data-auto-open"
 }
 
-// withTemplateFuncs registers shared funcs plus render, which executes a named
-// template by string (Go's {{ template }} action only accepts constant names).
-func withTemplateFuncs(tmpl *template.Template) *template.Template {
-	funcs := templateFuncs()
-	funcs["render"] = func(name string, data any) (template.HTML, error) {
-		var buf bytes.Buffer
-		if err := tmpl.ExecuteTemplate(&buf, name, data); err != nil {
-			return "", err
-		}
-		return template.HTML(buf.String()), nil
+// renderTemplate backs the render func, which executes a named template by
+// string (Go's {{ template }} action only accepts constant names).
+func renderTemplate(tmpl *template.Template, name string, data any) (template.HTML, error) {
+	var buf bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&buf, name, data); err != nil {
+		return "", err
 	}
-	return tmpl.Funcs(funcs)
+	return template.HTML(buf.String()), nil
 }
 
-func parseTemplates() (*template.Template, error) {
-	tmpl := withTemplateFuncs(template.New(""))
+func parseTemplates(cats Catalogs) (*template.Template, error) {
+	tmpl := bindLocale(template.New("").Funcs(templateFuncs()), cats, defaultLocale)
 	var err error
 	for _, pattern := range templateGlobPatterns {
 		tmpl, err = tmpl.ParseGlob(pattern)
@@ -87,18 +82,4 @@ func parseTemplates() (*template.Template, error) {
 		}
 	}
 	return tmpl, nil
-}
-
-func parseTestTemplates(t testing.TB) *template.Template {
-	t.Helper()
-	tmpl := withTemplateFuncs(template.New(""))
-	for _, pattern := range templateGlobPatterns {
-		fullPattern := filepath.Join("..", "..", pattern)
-		var err error
-		tmpl, err = tmpl.ParseGlob(fullPattern)
-		if err != nil {
-			t.Fatalf("parse templates %s: %v", fullPattern, err)
-		}
-	}
-	return tmpl
 }

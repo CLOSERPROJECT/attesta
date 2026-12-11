@@ -31,6 +31,8 @@
   --font-medium: 500;
   --font-semibold: 600;
   --font-bold: 700;
+  --tracking-wide: 0.06em;
+  --opacity-disabled: 0.55;
 
   /* Spacing — 4px grid; --space-N ≈ N × 0.25rem */
   --space-px: 1px;
@@ -54,6 +56,14 @@
   --btn-height-lg: 2.5rem; /* 40px — nav / touch */
   --btn-padding-x: var(--space-3);
   --btn-padding-x-sm: var(--space-2);
+
+  /* Locale flags: national colours, identical in light and dark */
+  --flag-white: #fff;
+  --flag-it-green: #009246;
+  --flag-it-red: #ce2b37;
+  --flag-uk-blue: #012169;
+  --flag-uk-red: #c8102e;
+  --flag-outline: color-mix(in srgb, currentcolor 18%, transparent);
 
   /* Surfaces */
   --background: #fafcfb;

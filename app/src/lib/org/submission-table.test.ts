@@ -15,6 +15,12 @@ describe('submission-table helpers', () => {
 		expect(out).toMatch(/2024/);
 	});
 
+	test('formatSubmissionTimestamp follows the locale it is given', () => {
+		const raw = '2024-01-15T14:30:00Z';
+		expect(formatSubmissionTimestamp(raw, 'it')).toMatch(/gen/);
+		expect(formatSubmissionTimestamp(raw, 'en')).toMatch(/Jan/);
+	});
+
 	test('formatSubmissionTimestamp empty and invalid', () => {
 		expect(formatSubmissionTimestamp('')).toBe('—');
 		expect(formatSubmissionTimestamp('not-a-date')).toBe('not-a-date');

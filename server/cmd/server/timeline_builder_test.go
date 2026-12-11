@@ -185,8 +185,8 @@ func TestBuildTimelineLegacyActorWithoutOrgSlug(t *testing.T) {
 	if entry.DoneBy != "legacy-user" || entry.DoneRole != "dep1" {
 		t.Fatalf("unexpected legacy actor render: doneBy=%q doneRole=%q", entry.DoneBy, entry.DoneRole)
 	}
-	if entry.DoneAt != "26 Feb 2026 at 10:00 UTC" {
-		t.Fatalf("doneAt = %q, want %q", entry.DoneAt, "26 Feb 2026 at 10:00 UTC")
+	if entry.DoneAt != "2026-02-26 10:00 UTC" {
+		t.Fatalf("doneAt = %q, want %q", entry.DoneAt, "2026-02-26 10:00 UTC")
 	}
 }
 
@@ -371,7 +371,7 @@ func TestBuildTimelineSubstepAttachesMinimalShellBody(t *testing.T) {
 	if entry.Body.DoneBy != "alice@example.com" {
 		t.Fatalf("body doneBy = %q", entry.Body.DoneBy)
 	}
-	if entry.Body.DoneAt != "5 Mar 2026 at 14:30 UTC" {
+	if entry.Body.DoneAt != "2026-03-05 14:30 UTC" {
 		t.Fatalf("body doneAt = %q", entry.Body.DoneAt)
 	}
 	if entry.Body.DoneAtISO != "2026-03-05T14:30:00Z" {
@@ -381,11 +381,11 @@ func TestBuildTimelineSubstepAttachesMinimalShellBody(t *testing.T) {
 
 func TestSubstepShellDisplayRequiresBody(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "done", StatusLabel: "done", Palette: "green",
-		DoneBy: "summary-only@example.com", DoneAt: "1 Jan 2026 at 10:00 UTC",
+		Status: "done", Palette: "green",
+		DoneBy: "summary-only@example.com", DoneAt: "2026-01-01 10:00 UTC",
 		Body: &SubstepBodyView{
 			Status: "done", Palette: "blue",
-			DoneBy: "body@example.com", DoneAt: "2 Jan 2026 at 11:00 UTC",
+			DoneBy: "body@example.com", DoneAt: "2026-01-02 11:00 UTC",
 		},
 	}
 	got := substepShellDisplay(sub)
@@ -396,7 +396,7 @@ func TestSubstepShellDisplayRequiresBody(t *testing.T) {
 
 func TestSubstepShellDisplayNilBodyFallback(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "locked", StatusLabel: "locked", Palette: "gray",
+		Status: "locked", Palette: "gray",
 	}
 	got := substepShellDisplay(sub)
 	if got.Status != "locked" || got.Palette != "gray" {
@@ -406,18 +406,18 @@ func TestSubstepShellDisplayNilBodyFallback(t *testing.T) {
 
 func TestSubstepShellDisplayPrefersBodyFields(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "locked", StatusLabel: "locked", Palette: "gray",
+		Status: "locked", Palette: "gray",
 		DoneBy: "summary-id", DoneAt: "summary-time",
 		Body: &SubstepBodyView{
 			Status: "done", Palette: "blue",
-			DoneBy: "alice@example.com", DoneAt: "5 Mar 2026 at 14:30 UTC",
+			DoneBy: "alice@example.com", DoneAt: "2026-03-05 14:30 UTC",
 		},
 	}
 	got := substepShellDisplay(sub)
-	if got.Status != "done" || got.StatusLabel != "done" || got.Palette != "blue" {
+	if got.Status != "done" || got.Palette != "blue" {
 		t.Fatalf("display = %#v", got)
 	}
-	if got.DoneBy != "alice@example.com" || got.DoneAt != "5 Mar 2026 at 14:30 UTC" {
+	if got.DoneBy != "alice@example.com" || got.DoneAt != "2026-03-05 14:30 UTC" {
 		t.Fatalf("done meta = %#v", got)
 	}
 }
@@ -425,15 +425,15 @@ func TestSubstepShellDisplayPrefersBodyFields(t *testing.T) {
 func TestSubstepShellDisplayMapsDisabledAvailableToActive(t *testing.T) {
 	sub := TimelineSubstep{Body: &SubstepBodyView{Status: "available", Disabled: true}}
 	got := substepShellDisplay(sub)
-	if got.Status != "active" || got.StatusLabel != "active" {
+	if got.Status != "active" {
 		t.Fatalf("display = %#v", got)
 	}
 }
 
 func TestSubstepShellDisplayFallsBackToSummary(t *testing.T) {
 	sub := TimelineSubstep{
-		Status: "done", StatusLabel: "done", Palette: "green",
-		DoneBy: "bob@example.com", DoneAt: "1 Jan 2026 at 10:00 UTC",
+		Status: "done", Palette: "green",
+		DoneBy: "bob@example.com", DoneAt: "2026-01-01 10:00 UTC",
 	}
 	got := substepShellDisplay(sub)
 	if got.DoneBy != "bob@example.com" || got.Status != "done" {

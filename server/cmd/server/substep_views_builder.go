@@ -85,25 +85,18 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 		stepOrgSlug := substepOrgs[sub.SubstepID]
 		orgAuthorized := stepOrgSlug == "" || strings.TrimSpace(actor.OrgSlug) == stepOrgSlug
 		disabled := status != "available" || len(matchingRoles) == 0 || !orgAuthorized
-		reason := ""
-		detailMessage := ""
+		reasonKey := ""
+		var detail Message
 		if status == "locked" {
-			reason = "Locked by sequence"
+			reasonKey = "stream_substep_reason_locked"
 		} else if status == "done" {
-			reason = "Already completed"
-		} else if status == processStatusTerminated {
-			reason = "Stream ended early"
-			detailMessage = terminationReason
-			if detailMessage == "" {
-				detailMessage = "No reason provided"
-			}
-		} else if status == "skipped" {
-			reason = "Stream ended early"
-			detailMessage = "Step not completed because the stream was ended before this."
+			reasonKey = "stream_substep_reason_done"
+		} else if status == processStatusTerminated || status == "skipped" {
+			reasonKey, detail = endedEarlyChrome(status, terminationReason)
 		} else if !orgAuthorized {
-			reason = "Not authorized for organization"
+			reasonKey = "stream_substep_reason_org_forbidden"
 		} else if len(matchingRoles) == 0 {
-			reason = "Not authorized"
+			reasonKey = "stream_substep_reason_forbidden"
 		}
 		formSchema := ""
 		formUISchema := ""
@@ -151,11 +144,7 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 		if hasOverride {
 			overrideReason = strings.TrimSpace(override.Reason)
 			if status == "done" {
-				detail := "Completed with local form adaptation."
-				if overrideReason != "" {
-					detail += "\nReason: " + overrideReason
-				}
-				reason = detail
+				reasonKey = "stream_substep_completed_with_adaptation"
 			}
 		}
 		canAdaptForm := status == "available" && !disabled && substepSupportsLocalOverride(sub)
@@ -186,8 +175,8 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 			Values:         values,
 			Attachments:    attachments,
 			Disabled:       disabled,
-			Reason:         reason,
-			DetailMessage:  detailMessage,
+			ReasonKey:      reasonKey,
+			Detail:         detail,
 			CanAdaptForm:   canAdaptForm,
 			AdaptURL:       adaptURL,
 			FormataArchURL: "",

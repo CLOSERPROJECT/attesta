@@ -101,7 +101,6 @@ func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO) []TimelineSubstep {
 			SubstepID:     sub.SubstepID,
 			Title:         sub.Title,
 			Status:        sub.Status,
-			StatusLabel:   sub.StatusLabel,
 			BlockedReason: sub.BlockedReason,
 			OrgActionable: sub.OrgActionable,
 			SubmitMany:    sub.SubmitMany,

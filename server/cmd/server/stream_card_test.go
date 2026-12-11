@@ -19,11 +19,11 @@ func TestStreamCardTemplateRendersCoreFields(t *testing.T) {
 			Started:    1,
 			Terminated: 3,
 		},
-		HasUserTurn: true,
-		CanClone:    true,
-		CanEdit:     true,
-		CanDelete:   true,
-		EditAction:  "/my/organization/formata-builder?stream=demo",
+		HasUserTurn:  true,
+		CanClone:     true,
+		CanEdit:      true,
+		CanDelete:    true,
+		EditAction:   "/my/organization/formata-builder?stream=demo",
 		DeleteAction: "/my/streams/demo/delete",
 	}
 	if err := tmpl.ExecuteTemplate(&out, "stream_card", card); err != nil {
@@ -65,7 +65,7 @@ func TestStreamCardCreateTemplateRendersCTA(t *testing.T) {
 		`class="stream-card stream-card-create"`,
 		`class="stream-card-cta"`,
 		`href="/my/organization/formata-builder?new=true"`,
-		"Create new stream",
+		testCatalogInHTML(t, "my_home_create_stream"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered create card, got: %s", want, body)

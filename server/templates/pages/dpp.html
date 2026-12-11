@@ -7,26 +7,22 @@ Product Passport */}} {{ define "dpp_body" }}
         <h1>
           {{ .Workflow.Name }}
           <br />
-          <span class="page-header-subtitle">Digital Product Passport</span>
+          <span class="page-header-subtitle">{{ t "dpp_chrome_subtitle" }}</span>
         </h1>
       </div>
       <div class="dpp-page-header-copy">
         {{ if .Workflow.Description }}
           <p>
             {{ .Workflow.Description }}
-            This Digital Product Passport is a GS1 Digital Link landing page for
-            product and stream traceability.
+            {{ t "dpp_chrome_lead_suffix" }}
           </p>
         {{ else }}
-          <p>
-            This Digital Product Passport is a GS1 Digital Link landing page for
-            product and stream traceability.
-          </p>
+          <p>{{ t "dpp_chrome_lead" }}</p>
         {{ end }}
         <div class="dpp-ids">
-          <span class="dpp-id"><strong>GTIN</strong> {{ .GTIN }}</span>
-          <span class="dpp-id"><strong>Lot</strong> {{ .Lot }}</span>
-          <span class="dpp-id"><strong>Serial</strong> {{ .Serial }}</span>
+          <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
+          <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
+          <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
         </div>
       </div>
       <div class="page-header-actions">
@@ -34,9 +30,9 @@ Product Passport */}} {{ define "dpp_body" }}
           type="button"
           class="btn btn-primary js-share-link"
           data-share-url="{{ .DigitalLink }}"
-          data-share-label="DPP link"
+          data-share-label="{{ t "dpp_chrome_share_data_label" }}"
         >
-          {{ template "icon-share" . }} Share DPP link
+          {{ template "icon-share" . }} {{ t "dpp_chrome_share_button" }}
         </button>
       </div>
     </div>
@@ -45,7 +41,7 @@ Product Passport */}} {{ define "dpp_body" }}
   <section class="panel">
     <div class="dpp-history">
       <div class="panel-heading">
-        <h2>History</h2>
+        <h2>{{ t "dpp_chrome_history_heading" }}</h2>
       </div>
       {{ template "stream_termination_details" .Termination }}
       <div class="dpp-history-list">
@@ -57,10 +53,10 @@ Product Passport */}} {{ define "dpp_body" }}
     <hr class="u-divider-10" />
     <div class="dpp-integrity">
       <div class="panel-heading">
-        <h2>Integrity</h2>
+        <h2>{{ t "dpp_chrome_integrity_heading" }}</h2>
       </div>
       <div class="dpp-integrity-root">
-        <strong>Merkle root:</strong>
+        <strong>{{ t "dpp_chrome_merkle_root_label" }}</strong>
         <code class="dpp-integrity-hash dpp-integrity-hash-full"
           >{{ .Integrity.Root.Full }}</code
         >
@@ -68,8 +64,8 @@ Product Passport */}} {{ define "dpp_body" }}
           type="button"
           class="dpp-integrity-hash-button js-copy-text"
           data-copy-text="{{ .Integrity.Root.Full }}"
-          data-copy-label="merkle root"
-          aria-label="Copy full merkle root hash"
+          data-copy-label="{{ t "dpp_chrome_copy_merkle_label" }}"
+          aria-label="{{ t "dpp_chrome_copy_merkle_aria" }}"
           title="{{ .Integrity.Root.Full }}"
         >
           {{ .Integrity.Root.Short }}
@@ -86,8 +82,8 @@ Product Passport */}} {{ define "dpp_body" }}
             type="button"
             class="dpp-integrity-hash-button js-copy-text"
             data-copy-text="{{ .Hash.Full }}"
-            data-copy-label="substep hash"
-            aria-label="Copy full hash for substep {{ .SubstepID }}"
+            data-copy-label="{{ t "dpp_chrome_copy_hash_label" }}"
+            aria-label="{{ t "dpp_chrome_copy_hash_aria" "substep" .SubstepID }}"
             title="{{ .Hash.Full }}"
           >
             {{ .Hash.Short }}
@@ -99,23 +95,23 @@ Product Passport */}} {{ define "dpp_body" }}
     <hr class="u-divider-10" />
     <div class="dpp-untp">
       <div class="panel-heading">
-        <h2>UNTP &amp; machine links</h2>
+        <h2>{{ t "dpp_chrome_untp_heading" }}</h2>
       </div>
       <ul class="dpp-untp-list">
         <li class="dpp-untp-item">
           <a href="{{ .DigitalLink }}?linkType=linkset"
-            >Identity resolver linkset</a
+            >{{ t "dpp_chrome_linkset_link" }}</a
           >
           <span class="dpp-untp-item-meta">RFC 9264 · linkset+json</span>
         </li>
         <li class="dpp-untp-item">
           <a href="{{ .DigitalLink }}?format=json"
-            >UNTP Digital Product Passport</a
+            >{{ t "dpp_chrome_untp_dpp_link" }}</a
           >
           <span class="dpp-untp-item-meta">W3C VC 2.0 · JSON</span>
         </li>
         <li class="dpp-untp-item">
-          <a href="{{ .DigitalLink }}/events">UNTP traceability events</a>
+          <a href="{{ .DigitalLink }}/events">{{ t "dpp_chrome_traceability_events_link" }}</a>
           <span class="dpp-untp-item-meta">Digital Traceability Events · JSON</span>
         </li>
       </ul>

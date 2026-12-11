@@ -18,8 +18,8 @@
   {{ template "stream_show_all_filter" . }}
   <div class="js-show-all-filter-root stream-show-all-filter-root is-actionable-only">
     <div class="empty-state stream-show-all-filter-empty" hidden>
-      <p class="empty-state-title">No matching tasks</p>
-      <p class="empty-state-hint">Turn on Show all to see the full stream timeline.</p>
+      <p class="empty-state-title">{{ t "stream_chrome_no_matching_tasks" }}</p>
+      <p class="empty-state-hint">{{ t "stream_chrome_show_all_hint" }}</p>
     </div>
     {{ template "stream_timeline" .Detail.StreamTimeline }}
   </div>
@@ -29,8 +29,8 @@
   {{ template "stream_mine_filter" . }}
   <div class="js-mine-filter-root stream-mine-filter-root is-mine-filter">
     <div class="empty-state stream-mine-filter-empty" hidden>
-      <p class="empty-state-title">No matching tasks</p>
-      <p class="empty-state-hint">Turn off My tasks to see the full stream timeline.</p>
+      <p class="empty-state-title">{{ t "stream_chrome_no_matching_tasks" }}</p>
+      <p class="empty-state-hint">{{ t "stream_chrome_my_tasks_hint" }}</p>
     </div>
     {{ template "stream_timeline" .Detail.StreamTimeline }}
   </div>
@@ -86,7 +86,7 @@
       class="btn btn-danger"
       onclick="document.getElementById('terminate-process-dialog').showModal()"
     >
-      {{ template "icon-stop" . }} End stream
+      {{ template "icon-stop" . }} {{ t "stream_chrome_end_stream" }}
     </button>
   </div>
   <dialog id="terminate-process-dialog" class="dialog">
@@ -94,10 +94,10 @@
       <header class="dialog-head">
         <div>
           <h3 class="dialog-title u-text-danger">
-            Danger zone - End stream early
+            {{ t "stream_chrome_end_stream_danger_title" }}
           </h3>
           <p class="dialog-subtitle">
-            Available substep {{ .Detail.TerminateSubstep }}
+            {{ t "stream_chrome_end_stream_substep" "substep" .Detail.TerminateSubstep }}
           </p>
         </div>
         <button
@@ -122,9 +122,9 @@
         />
         {{ else }}
         <label>
-          <span>End stream as</span>
+          <span>{{ t "stream_chrome_end_stream_as" }}</span>
           <select name="activeRole" required>
-            <option value="">Select role</option>
+            <option value="">{{ t "stream_chrome_select_role" }}</option>
             {{ range .Detail.TerminateRoles }}
             <option value="{{ .Slug }}">{{ .Label }}</option>
             {{ end }}
@@ -133,14 +133,12 @@
         {{ end }} {{ end }}
         <label>
           <span
-            >This will permanently end this stream instance. Confirm only if you
-            want to continue. Optionally you can enter a reason:</span
-          >
+            >{{ t "stream_chrome_end_stream_confirm_lead" }}</span>
           <textarea name="reason" rows="5" maxlength="1000"></textarea>
         </label>
         <div class="dialog-actions">
           <button type="submit" class="btn btn-danger">
-            {{ template "icon-stop" . }} End stream
+            {{ template "icon-stop" . }} {{ t "stream_chrome_end_stream" }}
           </button>
         </div>
       </form>
@@ -152,20 +150,20 @@
 <section class="panel" id="process-downloads">
   <div class="panel-head-actions">
     <div class="panel-heading">
-      <h2>Downloads</h2>
-      <p>Export attachments and notarized data for this stream</p>
+      <h2>{{ t "stream_chrome_downloads_heading" }}</h2>
+      <p>{{ t "stream_chrome_downloads_lead" }}</p>
     </div>
     <button
       type="button"
       class="btn btn-secondary js-download-link"
       data-download-url="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/files.zip"
     >
-      {{ template "icon-download" . }} Download all files
+      {{ template "icon-download" . }} {{ t "stream_chrome_download_all_files" }}
     </button>
   </div>
   <div class="stack u-gap-2">
     <div class="field-block">
-      <span class="field-label">Notarized stream data</span>
+      <span class="field-label">{{ t "stream_chrome_notarized_data_label" }}</span>
       <div class="field-row">
         <a
           href="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/notarized.json"
@@ -177,7 +175,7 @@
           type="button"
           class="btn btn-ghost btn-icon btn-xs js-download-link"
           data-download-url="{{ .WorkflowPath }}/instance/{{ .ProcessID }}/notarized.json"
-          aria-label="Download notarized.json"
+          aria-label="{{ t "stream_chrome_download_notarized_aria" }}"
         >
           {{ template "icon-download" . }}
         </button>
@@ -185,7 +183,7 @@
     </div>
     {{ if .Attachments }}
     <div class="field-block">
-      <span class="field-label">Attachments</span>
+      <span class="field-label">{{ t "stream_chrome_attachments_label" }}</span>
       <ul class="process-attachments-list">
         {{ range .Attachments }}
         <li>
@@ -202,20 +200,20 @@
 <section class="panel" id="process-dpp">
   <div class="panel-head-actions">
     <div class="panel-heading">
-      <h2>Digital Product Passport</h2>
-      <p>GS1 Digital Link and DPP data for this stream</p>
+      <h2>{{ t "stream_chrome_dpp_panel_heading" }}</h2>
+      <p>{{ t "stream_chrome_dpp_panel_lead" }}</p>
     </div>
     <button
       type="button"
       class="btn btn-primary"
       onclick="window.open('{{ .DPPURL }}', '_blank')"
     >
-      {{ template "icon-external-link" . }} View DPP data
+      {{ template "icon-external-link" . }} {{ t "stream_chrome_view_dpp_data" }}
     </button>
   </div>
   <div class="stack u-gap-2">
     <div class="field-block">
-      <span class="field-label">GS1 Digital Link</span>
+      <span class="field-label">{{ t "stream_chrome_gs1_digital_link_label" }}</span>
       <div class="field-row">
         <a
           href="{{ .DPPURL }}"
@@ -228,8 +226,8 @@
           type="button"
           class="btn btn-ghost btn-icon btn-xs js-copy-text"
           data-copy-text="{{ .DPPURL }}"
-          data-copy-label="GS1 Digital Link"
-          aria-label="Copy GS1 Digital Link"
+          data-copy-label="{{ t "stream_chrome_gs1_digital_link_label" }}"
+          aria-label="{{ t "stream_chrome_copy_gs1_link_aria" }}"
         >
           {{ template "icon-copy" . }} {{ template "icon-copy-done" . }}
         </button>
@@ -237,15 +235,15 @@
     </div>
     {{ if .DPPGS1 }}
     <div class="field-block">
-      <span class="field-label">GS1 (01/10/21)</span>
+      <span class="field-label">{{ t "stream_chrome_gs1_code_label" }}</span>
       <div class="field-row">
         <span class="process-gs1-code">{{ .DPPGS1 }}</span>
         <button
           type="button"
           class="btn btn-ghost btn-icon btn-xs js-copy-text"
           data-copy-text="{{ .DPPGS1 }}"
-          data-copy-label="GS1 code"
-          aria-label="Copy GS1 (01/10/21) code"
+          data-copy-label="{{ t "stream_chrome_gs1_code_label" }}"
+          aria-label="{{ t "stream_chrome_copy_gs1_code_aria" }}"
         >
           {{ template "icon-copy" . }} {{ template "icon-copy-done" . }}
         </button>

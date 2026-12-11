@@ -1,11 +1,8 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 	"strings"
-
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func wantsCategoriesPanelPartial(r *http.Request) bool {
@@ -52,16 +49,16 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 		})
 		if err != nil {
 			form := &CategoriesEditorForm{
-				Open: true,
+				Open:  true,
 				Level: "group",
 				Mode:  "create",
 				Name:  name,
 				Icon:  icon,
 			}
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationError(err), form)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Category created", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryCreated, "", nil)
 	case "update":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		name := strings.TrimSpace(r.Form.Get("name"))
@@ -69,32 +66,32 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 		_, err := s.store.UpdateCategory(r.Context(), slug, name, icon)
 		if err != nil {
 			form := &CategoriesEditorForm{
-				Open: true,
+				Open:  true,
 				Level: "group",
 				Mode:  "edit",
 				Slug:  slug,
 				Name:  name,
 				Icon:  icon,
 			}
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationError(err), form)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Category updated", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryUpdated, "", nil)
 	case "delete":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		if err := s.store.DeleteCategory(r.Context(), slug); err != nil {
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationError(err), nil)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Category deleted", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryDeleted, "", nil)
 	case "reorder":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		direction := strings.TrimSpace(r.Form.Get("direction"))
 		if err := s.store.ReorderCategory(r.Context(), slug, direction); err != nil {
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationError(err), nil)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyGroupMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Category reordered", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryReordered, "", nil)
 	default:
 		http.Error(w, "unknown intent", http.StatusBadRequest)
 	}
@@ -151,10 +148,10 @@ func (s *Server) handleAdminSubcategoriesPost(w http.ResponseWriter, r *http.Req
 				Icon:        icon,
 				Description: description,
 			}
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationError(err), form)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Subcategory created", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryCreated, "", nil)
 	case "update":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		name := strings.TrimSpace(r.Form.Get("name"))
@@ -172,67 +169,27 @@ func (s *Server) handleAdminSubcategoriesPost(w http.ResponseWriter, r *http.Req
 				Icon:        icon,
 				Description: description,
 			}
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationError(err), form)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), form)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Subcategory updated", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryUpdated, "", nil)
 	case "delete":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		if err := s.DeleteSubCategory(r.Context(), parentSlug, slug); err != nil {
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationError(err), nil)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Subcategory deleted", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryDeleted, "", nil)
 	case "reorder":
 		slug := strings.TrimSpace(r.Form.Get("slug"))
 		direction := strings.TrimSpace(r.Form.Get("direction"))
 		if err := s.store.ReorderSubCategory(r.Context(), parentSlug, slug, direction); err != nil {
-			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationError(err), nil)
+			s.renderCategoriesEditor(w, r, admin, "", taxonomyLeafMutationErrorKey(err), nil)
 			return
 		}
-		s.renderCategoriesEditor(w, r, admin, "Subcategory reordered", "", nil)
+		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryReordered, "", nil)
 	default:
 		http.Error(w, "unknown intent", http.StatusBadRequest)
-	}
-}
-
-func taxonomyGroupMutationError(err error) string {
-	if err == nil {
-		return ""
-	}
-	switch {
-	case errors.Is(err, ErrTaxonomySlugExists):
-		return "taxonomy slug already exists"
-	case errors.Is(err, ErrInvalidTaxonomyIcon):
-		return "invalid taxonomy icon"
-	case errors.Is(err, ErrCategoryHasSubCategories):
-		return "category has sub-categories"
-	case errors.Is(err, ErrTaxonomyReorderBoundary):
-		return "cannot move further"
-	case errors.Is(err, mongo.ErrNoDocuments):
-		return "category not found"
-	default:
-		return err.Error()
-	}
-}
-
-func taxonomyLeafMutationError(err error) string {
-	if err == nil {
-		return ""
-	}
-	switch {
-	case errors.Is(err, ErrTaxonomySlugExists):
-		return "taxonomy slug already exists"
-	case errors.Is(err, ErrInvalidTaxonomyIcon):
-		return "invalid taxonomy icon"
-	case errors.Is(err, ErrSubCategoryReferencedByStream):
-		return "sub-category referenced by a stream"
-	case errors.Is(err, ErrTaxonomyReorderBoundary):
-		return "cannot move further"
-	case errors.Is(err, mongo.ErrNoDocuments):
-		return "sub-category not found"
-	default:
-		return err.Error()
 	}
 }
 
@@ -243,7 +200,7 @@ func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	view := PlatformAdminView{
-		PageBase:         s.pageBaseForUser(admin, "platform_admin_body", "", ""),
+		PageBase:         s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
 		ActivePanel:      "categories",
 		CategoriesEditor: editor,
 		Breadcrumbs:      buildPlatformAdminBreadcrumbs("categories"),
@@ -252,18 +209,18 @@ func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, 
 	view.Console = platformAdminConsole(view)
 
 	if wantsCategoriesPanelPartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "platform_admin_categories_panel", view); err != nil {
+		if err := s.render(w, r, "platform_admin_categories_panel", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", view.Console); err != nil {
+		if err := s.render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin.html", view); err != nil {
+	if err := s.render(w, r, "platform_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

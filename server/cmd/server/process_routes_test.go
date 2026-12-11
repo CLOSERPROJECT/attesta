@@ -259,8 +259,8 @@ func TestHandleWorkflowRoutesRedirectsInvalidWorkflowToWorkflowHome(t *testing.T
 	if parsed.Path != "/my/streams/"+key+"/" {
 		t.Fatalf("redirect path = %q, want %q", parsed.Path, "/my/streams/"+key+"/")
 	}
-	if got := parsed.Query().Get("error"); !strings.Contains(got, "workflow references are invalid") {
-		t.Fatalf("redirect error = %q, want workflow validation message", got)
+	if got := parsed.Query().Get(homeErrorQueryKey); got != "home_workflow_refs_invalid" {
+		t.Fatalf("redirect home_error = %q, want workflow validation code", got)
 	}
 }
 

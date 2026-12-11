@@ -4,18 +4,18 @@
   <div class="login-wrapper">
     <section class="panel login">
       <div class="panel-heading">
-        <h1>{{ .Title }}</h1>
+        <h1>{{ t "reset_set_title" }}</h1>
       </div>
       <form method="post" action="/reset/{{ .Token }}" class="input-form">
         <div class="form-field">
-          <label class="muted" for="password">New password</label>
+          <label class="muted" for="password">{{ t "reset_set_new_password_label" }}</label>
           <div class="password-field">
             <input id="password" name="password" type="password" required />
             <button
               type="button"
               class="toggle-password"
               data-target="password"
-              aria-label="Toggle new password visibility"
+              aria-label="{{ t "reset_set_toggle_new_password_aria" }}"
             >
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
@@ -23,7 +23,7 @@
           </div>
         </div>
         <div class="form-field">
-          <label for="confirm-password">Confirm password</label>
+          <label for="confirm-password">{{ t "reset_set_confirm_password_label" }}</label>
           <div class="password-field">
             <input
               id="confirm-password"
@@ -35,18 +35,18 @@
               type="button"
               class="toggle-password"
               data-target="confirm-password"
-              aria-label="Toggle confirm password visibility"
+              aria-label="{{ t "reset_set_toggle_confirm_password_aria" }}"
             >
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>
           </div>
         </div>
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">{{ .SubmitLabel }}</button>
+          <button class="btn btn-primary" type="submit">{{ t "reset_set_submit" }}</button>
         </div>
       </form>
     </section>

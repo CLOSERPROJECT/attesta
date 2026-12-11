@@ -39,6 +39,7 @@ func testStreamTimelineView() StreamTimelineView {
 
 func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimelineView()); err != nil {
@@ -54,17 +55,17 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		`class="stream-step-summary-org-mark"`,
 		`src="https://example.com/logo.png"`,
 		`class="tip"`,
-		`data-tooltip="Organization"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_organization") + `"`,
 		`class="stream-timeline-substeps"`,
 		`class="substep substep-available"`,
 		`class="substep-accordion js-process-substep-panel"`,
 		`data-substep-id="1.1"`,
 		`class="substep-details"`,
 		`class="stream-step-summary-meta"`,
-		`<span class="status" aria-label="Status: available">available</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("available")) + `">` + cat.StreamTimelineStatus("available") + `</span>`,
 		"Production",
 		"Acme Org",
-		`data-tooltip="Steps"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		"Capture batch data",
 	} {
 		if !strings.Contains(body, want) {
@@ -134,7 +135,7 @@ func TestStreamTimelineTemplateRendersMissingBodyMessage(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, "No data form configured for this substep") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_no_substep_form")) {
 		t.Fatalf("expected missing-action fallback copy, got: %s", body)
 	}
 }
@@ -147,7 +148,7 @@ func TestStreamTimelineTemplateRendersDoneSubstepMetaFromBody(t *testing.T) {
 	view.Timeline[0].Substeps[0].DoneAt = ""
 	view.Timeline[0].Substeps[0].DoneBy = ""
 	view.Timeline[0].Substeps[0].Body.Status = "done"
-	view.Timeline[0].Substeps[0].Body.DoneAt = "5 Mar 2026 at 14:30 UTC"
+	view.Timeline[0].Substeps[0].Body.DoneAt = "2026-03-05 14:30 UTC"
 	view.Timeline[0].Substeps[0].Body.DoneAtISO = "2026-03-05T14:30:00Z"
 	view.Timeline[0].Substeps[0].Body.DoneBy = "alice@example.com"
 
@@ -161,7 +162,7 @@ func TestStreamTimelineTemplateRendersDoneSubstepMetaFromBody(t *testing.T) {
 		`class="substep-meta"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
+		"2026-03-05 14:30 UTC",
 		"alice@example.com",
 	} {
 		if !strings.Contains(body, want) {
@@ -176,7 +177,7 @@ func TestStreamTimelineTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
 	view := testStreamTimelineView()
 	view.Timeline[0].Substeps[0].Body = nil
 	view.Timeline[0].Substeps[0].Status = "done"
-	view.Timeline[0].Substeps[0].DoneAt = "5 Mar 2026 at 14:30 UTC"
+	view.Timeline[0].Substeps[0].DoneAt = "2026-03-05 14:30 UTC"
 	view.Timeline[0].Substeps[0].DoneAtISO = "2026-03-05T14:30:00Z"
 	view.Timeline[0].Substeps[0].DoneBy = "alice@example.com"
 
@@ -191,11 +192,11 @@ func TestStreamTimelineTemplateRendersDoneSubstepMetaClasses(t *testing.T) {
 		`class="substep-meta-time"`,
 		`class="substep-meta-actor"`,
 		`class="tip`,
-		`data-tooltip="Completed at"`,
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_completed_at") + `"`,
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
-		`data-tooltip="Operator"`,
+		"2026-03-05 14:30 UTC",
+		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_operator") + `"`,
 		"alice@example.com",
 	} {
 		if !strings.Contains(body, want) {

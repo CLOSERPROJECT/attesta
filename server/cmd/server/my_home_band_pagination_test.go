@@ -132,7 +132,7 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 		t.Fatalf("Your turn list-row count=%d, want %d", got, myHomeBandPageSize)
 	}
 	upcomingSection := body[upcomingStart:]
-	chooseIdx := strings.Index(upcomingSection, "Choose a stream")
+	chooseIdx := strings.Index(upcomingSection, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading"))
 	if chooseIdx >= 0 {
 		upcomingSection = upcomingSection[:chooseIdx]
 	}

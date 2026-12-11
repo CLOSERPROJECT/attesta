@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -91,7 +92,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	base := server.pageBaseForUser(&AccountUser{
+	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
 		Status:         "active",
@@ -126,7 +127,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	base := server.pageBaseForUser(&AccountUser{
+	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "waiter-1",
 		Email:          "waiter@example.com",
 		Status:         "active",
@@ -138,6 +139,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 
 func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	var withDot bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", PageBase{ShowLogout: true, HasAttention: true}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
@@ -149,7 +151,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	if !strings.Contains(body, `has-attention`) {
 		t.Fatalf("expected has-attention class on trigger, got:\n%s", body)
 	}
-	if !strings.Contains(body, `href="/my"`) || !strings.Contains(body, `Dashboard (needs attention)`) {
+	if !strings.Contains(body, `href="/my"`) || !strings.Contains(body, dashboardAttention) {
 		t.Fatalf("expected Dashboard menu item Attention chrome, got:\n%s", body)
 	}
 	if strings.Count(body, `attention-dot`) < 2 {
@@ -167,6 +169,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 
 func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "layout.html", PageBase{
 		ShowLogout:              true,
@@ -179,7 +182,7 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
 	body := buf.String()
-	if !strings.Contains(body, `Dashboard (needs attention)`) {
+	if !strings.Contains(body, dashboardAttention) {
 		t.Fatalf("expected Dashboard section Attention chrome, got:\n%s", body)
 	}
 	if strings.Contains(body, `Admin (needs attention)`) || strings.Contains(body, `My organization (needs attention)`) {
@@ -216,7 +219,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	adminBase := server.pageBaseForUser(&AccountUser{
+	adminBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "admin-1",
 		Email:          "admin@example.com",
 		OrgSlug:        "acme",
@@ -227,7 +230,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
 	}
 
-	memberBase := server.pageBaseForUser(&AccountUser{
+	memberBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
@@ -273,7 +276,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
 	}
-	base := server.pageBaseForUser(pa, "home_picker_body", "", "")
+	base := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
 	if !base.HasAttention || !base.HasOrgCreationAttention {
 		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
 	}
@@ -288,7 +291,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	cleared := emptyStore.pageBaseForUser(pa, "home_picker_body", "", "")
+	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "", "")
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
@@ -370,12 +373,17 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	joinHeading := homeChrome.T("my_home_join_requests_heading")
+	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
+	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
-		`aria-label="Attention"`,
-		"Join requests",
+		attentionAria,
+		joinHeading,
 		"joiner@example.com",
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 		`name="intent" value="approve_join"`,
 		`name="next" value="/my"`,
 	} {
@@ -386,10 +394,10 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	if strings.Contains(homeBody, `My organization (needs attention)`) {
 		t.Fatalf("account-menu My organization must not carry section Attention, got:\n%s", homeBody)
 	}
-	joinIdx := strings.Index(homeBody, "Join requests")
-	chooseIdx := strings.Index(homeBody, "Choose a stream")
+	joinIdx := strings.Index(homeBody, joinHeading)
+	chooseIdx := strings.Index(homeBody, chooseHeading)
 	if joinIdx < 0 || chooseIdx < 0 || joinIdx > chooseIdx {
-		t.Fatalf("expected Join requests above Choose a stream, join=%d choose=%d body:\n%s", joinIdx, chooseIdx, homeBody)
+		t.Fatalf("expected join requests above choose stream, join=%d choose=%d body:\n%s", joinIdx, chooseIdx, homeBody)
 	}
 
 	membersReq := httptest.NewRequest(http.MethodGet, "/my/organization/members", nil)
@@ -399,7 +407,8 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	if membersRec.Code != http.StatusOK {
 		t.Fatalf("members status=%d", membersRec.Code)
 	}
-	if !strings.Contains(membersRec.Body.String(), `Members (needs attention)`) {
+	membersChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_members") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	if !strings.Contains(membersRec.Body.String(), membersChrome) {
 		t.Fatalf("expected Members soft-nav Attention chrome, got:\n%s", membersRec.Body.String())
 	}
 
@@ -422,7 +431,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
 	afterBody := afterRec.Body.String()
-	if strings.Contains(afterBody, "joiner@example.com") || strings.Contains(afterBody, `aria-label="Attention"`) {
+	if strings.Contains(afterBody, "joiner@example.com") || strings.Contains(afterBody, attentionAria) {
 		t.Fatalf("expected Join Attention band cleared after approve, got:\n%s", afterBody)
 	}
 	if strings.Contains(afterBody, `attention-dot`) {
@@ -459,7 +468,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 
-	memberBase := server.pageBaseForUser(&AccountUser{
+	memberBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "member-1",
 		Email:          "member@org1.example",
 		OrgSlug:        "org1",
@@ -470,7 +479,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 		t.Fatal("affiliated Member with your-turn Stream must light HasAttention")
 	}
 
-	otherBase := server.pageBaseForUser(&AccountUser{
+	otherBase := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "other-1",
 		Email:          "other@org1.example",
 		OrgSlug:        "org1",
@@ -485,7 +494,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	if pa == nil {
 		t.Fatal("expected platformAdminAccountUser")
 	}
-	paBase := server.pageBaseForUser(pa, "home_picker_body", "", "")
+	paBase := server.pageBaseForUser(nil, pa, "home_picker_body", "", "")
 	if paBase.HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}
@@ -555,24 +564,30 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	joinHeading := homeChrome.T("my_home_join_requests_heading")
+	yourTurnHeading := homeChrome.T("my_home_your_turn_heading")
+	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
+	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
-		`aria-label="Attention"`,
-		"Join requests",
-		"Your turn",
+		attentionAria,
+		joinHeading,
+		yourTurnHeading,
 		"Batch needing action",
 		instanceHref,
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 	} {
 		if !strings.Contains(homeBody, want) {
 			t.Fatalf("expected %q on Operator home, got:\n%s", want, homeBody)
 		}
 	}
-	joinIdx := strings.Index(homeBody, "Join requests")
-	yourTurnIdx := strings.Index(homeBody, "Your turn")
-	chooseIdx := strings.Index(homeBody, "Choose a stream")
+	joinIdx := strings.Index(homeBody, joinHeading)
+	yourTurnIdx := strings.Index(homeBody, yourTurnHeading)
+	chooseIdx := strings.Index(homeBody, chooseHeading)
 	if joinIdx < 0 || yourTurnIdx < 0 || chooseIdx < 0 || !(joinIdx < yourTurnIdx && yourTurnIdx < chooseIdx) {
-		t.Fatalf("expected Join above Your turn above Choose a stream; join=%d yourTurn=%d choose=%d", joinIdx, yourTurnIdx, chooseIdx)
+		t.Fatalf("expected join above your-turn above choose; join=%d yourTurn=%d choose=%d", joinIdx, yourTurnIdx, chooseIdx)
 	}
 
 	doneAt := now
@@ -595,10 +610,10 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
 	afterBody := afterRec.Body.String()
-	if strings.Contains(afterBody, "Your turn") || strings.Contains(afterBody, "Batch needing action") {
+	if strings.Contains(afterBody, yourTurnHeading) || strings.Contains(afterBody, "Batch needing action") {
 		t.Fatalf("expected your-turn band cleared after resolve, got:\n%s", afterBody)
 	}
-	if !strings.Contains(afterBody, "Join requests") || !strings.Contains(afterBody, `attention-dot`) {
+	if !strings.Contains(afterBody, joinHeading) || !strings.Contains(afterBody, `attention-dot`) {
 		t.Fatalf("Join Attention should remain after stream resolve, got:\n%s", afterBody)
 	}
 }
@@ -632,7 +647,9 @@ func TestOperatorHomeYourTurnStreamAttentionEmptyOmitted(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, "Your turn") || strings.Contains(body, `aria-label="Attention"`) || strings.Contains(body, `attention-dot`) {
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
+	if strings.Contains(body, homeChrome.T("my_home_your_turn_heading")) || strings.Contains(body, attentionAria) || strings.Contains(body, `attention-dot`) {
 		t.Fatalf("empty your-turn Attention band must be omitted, got:\n%s", body)
 	}
 }
@@ -671,7 +688,8 @@ func TestPlatformAdminHomeOmitsStreamAttention(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, "Your turn") || strings.Contains(body, "Should not appear for PA") {
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	if strings.Contains(body, homeChrome.T("my_home_your_turn_heading")) || strings.Contains(body, "Should not appear for PA") {
 		t.Fatalf("platform-admin /my must not show stream Attention, got:\n%s", body)
 	}
 }
@@ -722,7 +740,8 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, "Join requests") || strings.Contains(body, "joiner@example.com") || strings.Contains(body, `attention-dot`) {
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	if strings.Contains(body, homeChrome.T("my_home_join_requests_heading")) || strings.Contains(body, "joiner@example.com") || strings.Contains(body, `attention-dot`) {
 		t.Fatalf("Member must not see Join-request Attention, got:\n%s", body)
 	}
 }
@@ -789,13 +808,19 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	orgRequestsHeading := homeChrome.T("my_home_org_requests_heading")
+	manageStreams := homeChrome.T("my_home_manage_streams")
+	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
+	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
+	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
-		`aria-label="Attention"`,
-		"Organization requests",
+		attentionAria,
+		orgRequestsHeading,
 		"Fresh Org",
 		"founder@example.com",
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 		`name="intent" value="approve_org_creation"`,
 		`name="next" value="/my"`,
 		`action="/admin/organizations"`,
@@ -807,13 +832,13 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	if strings.Contains(homeBody, `Admin (needs attention)`) {
 		t.Fatalf("account-menu Admin must not carry section Attention, got:\n%s", homeBody)
 	}
-	orgIdx := strings.Index(homeBody, "Organization requests")
-	quickIdx := strings.Index(homeBody, "Manage streams")
+	orgIdx := strings.Index(homeBody, orgRequestsHeading)
+	quickIdx := strings.Index(homeBody, manageStreams)
 	if orgIdx < 0 || quickIdx < 0 || orgIdx > quickIdx {
-		t.Fatalf("expected Organization requests above Manage streams, org=%d quick=%d body:\n%s", orgIdx, quickIdx, homeBody)
+		t.Fatalf("expected org requests above manage streams, org=%d quick=%d body:\n%s", orgIdx, quickIdx, homeBody)
 	}
-	if strings.Contains(homeBody, "Choose a stream") {
-		t.Fatalf("platform-admin home must not show Choose a stream catalog, got:\n%s", homeBody)
+	if strings.Contains(homeBody, chooseHeading) {
+		t.Fatalf("platform-admin home must not show stream catalog, got:\n%s", homeBody)
 	}
 
 	adminReq := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
@@ -823,7 +848,8 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	if adminRec.Code != http.StatusOK {
 		t.Fatalf("admin orgs status=%d", adminRec.Code)
 	}
-	if !strings.Contains(adminRec.Body.String(), `Organizations (needs attention)`) {
+	orgsChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_organizations") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	if !strings.Contains(adminRec.Body.String(), orgsChrome) {
 		t.Fatalf("expected Organizations soft-nav Attention chrome, got:\n%s", adminRec.Body.String())
 	}
 
@@ -846,7 +872,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("after home status=%d", afterRec.Code)
 	}
 	afterBody := afterRec.Body.String()
-	if strings.Contains(afterBody, "founder@example.com") || strings.Contains(afterBody, `aria-label="Attention"`) {
+	if strings.Contains(afterBody, "founder@example.com") || strings.Contains(afterBody, attentionAria) {
 		t.Fatalf("expected org-creation Attention band cleared after approve, got:\n%s", afterBody)
 	}
 	if strings.Contains(afterBody, `attention-dot`) {
@@ -976,7 +1002,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Waiting for organization admin review") {
+	if !strings.Contains(body, testCatalogInHTML(t, "onboarding_pending_join_lead")) {
 		t.Fatalf("expected Waiting join content, got:\n%s", body)
 	}
 	if strings.Contains(body, `attention-dot`) {

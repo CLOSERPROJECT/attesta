@@ -1,9 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"bytes"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -60,7 +60,7 @@ func TestPublicStreamBodyTemplateRendersOrganizationsAboveRuns(t *testing.T) {
 			{Name: "Bravo Org", Initials: "BO"},
 		},
 		RecentRuns: []PublicStreamRunView{{
-			CompletedAt: "1 Jul 2026 at 12:00 UTC",
+			CompletedAt: "2026-07-01 12:00 UTC",
 			DigitalLink: "/01/x/10/y/21/z",
 		}},
 		Blueprint: StreamInstanceDetailView{HideStatus: true},
@@ -104,7 +104,7 @@ func TestPublicStreamBodyTemplateHidesOrganizationsWhenEmpty(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if strings.Contains(body, "public-stream-orgs") || strings.Contains(body, "Organizations") {
+	if strings.Contains(body, "public-stream-orgs") || strings.Contains(body, testCatalogT(t, "public_marketing_orgs_heading")) {
 		t.Fatalf("orgs section must be hidden when empty, got: %s", body)
 	}
 }
@@ -143,6 +143,9 @@ func TestBuildPublicStreamRunsOnlyCompletedWithDPP(t *testing.T) {
 	}
 	if runs[0].CompletedAt == "" {
 		t.Fatal("expected CompletedAt")
+	}
+	if want := doneAt.UTC().Format(time.RFC3339); runs[0].CompletedAtISO != want {
+		t.Fatalf("CompletedAtISO = %q, want %q", runs[0].CompletedAtISO, want)
 	}
 }
 
@@ -210,7 +213,7 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 			RoleCount:       5,
 		},
 		RecentRuns: []PublicStreamRunView{{
-			CompletedAt: "1 Jul 2026 at 12:00 UTC",
+			CompletedAt: "2026-07-01 12:00 UTC",
 			DigitalLink: "/01/09506000134352/10/LOT-1/21/SER-1",
 		}},
 		Blueprint: StreamInstanceDetailView{
@@ -219,7 +222,7 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 				Summary: StepSummaryView{StepID: "1", Title: "Step 1"},
 				Substeps: []TimelineSubstep{{
 					SubstepID: "1.1", Title: "Input",
-					Body: &SubstepBodyView{Mode: "preview", Title: "Input", ReadOnly: true, Reason: "Public preview."},
+					Body: &SubstepBodyView{Mode: "preview", Title: "Input", ReadOnly: true, ReasonKey: "public_stream_preview_readonly_reason"},
 				}},
 			}},
 		},
@@ -234,15 +237,15 @@ func TestPublicStreamBodyTemplateRendersSections(t *testing.T) {
 		`href="/?category=supply-chain&amp;subCategory=procurement"`,
 		"Pilot Workflow",
 		"Gallium batches",
-		"Recent completed runs",
-		"Workflow",
+		testCatalogT(t, "public_marketing_recent_runs_heading"),
+		testCatalogT(t, "public_marketing_workflow_heading"),
 		`class="public-stream-runs-list"`,
 		`href="/01/09506000134352/10/LOT-1/21/SER-1"`,
-		"1 Jul 2026 at 12:00 UTC",
+		"2026-07-01 12:00 UTC",
 		`class="stream-timeline-list"`,
 		`class="public-stream-metrics"`,
-		"3 steps",
-		"5 roles",
+		testCatalogT(t, "public_marketing_metric_steps_other", "count", 3),
+		testCatalogT(t, "public_marketing_metric_roles_other", "count", 5),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in body, got: %s", want, body)
@@ -268,7 +271,7 @@ func TestPublicStreamBodyTemplateHidesRunsWithoutDPP(t *testing.T) {
 	view := PublicStreamPageView{
 		Header: PublicStreamCardView{Name: "No DPP", PassportEnabled: false},
 		RecentRuns: []PublicStreamRunView{{
-			CompletedAt: "1 Jul 2026 at 12:00 UTC",
+			CompletedAt: "2026-07-01 12:00 UTC",
 			DigitalLink: "/01/x/10/y/21/z",
 		}},
 		Blueprint: StreamInstanceDetailView{HideStatus: true},
@@ -277,7 +280,7 @@ func TestPublicStreamBodyTemplateHidesRunsWithoutDPP(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if strings.Contains(body, "Recent completed runs") || strings.Contains(body, "public-stream-runs") {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_recent_runs_heading")) || strings.Contains(body, "public-stream-runs") {
 		t.Fatalf("runs section must be hidden without DPP, got: %s", body)
 	}
 }
@@ -292,7 +295,7 @@ func TestPublicStreamBodyTemplateEmptyRuns(t *testing.T) {
 	if err := tmpl.ExecuteTemplate(&out, "public_stream_body", view); err != nil {
 		t.Fatalf("render: %v", err)
 	}
-	if !strings.Contains(out.String(), "No completed runs yet") {
+	if !strings.Contains(out.String(), testCatalogT(t, "public_marketing_empty_runs_title")) {
 		t.Fatalf("expected empty copy, got: %s", out.String())
 	}
 	if !strings.Contains(out.String(), `class="empty-state"`) {
@@ -342,9 +345,9 @@ func TestHandlePublicStreamOK(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		"Pilot Workflow",
-		"Recent completed runs",
+		testCatalogT(t, "public_marketing_recent_runs_heading"),
 		`href="/01/09506000134352/10/LOT-1/21/SER-1"`,
-		"Workflow",
+		testCatalogT(t, "public_marketing_workflow_heading"),
 		`href="/?category=supply-chain&amp;subCategory=procurement"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -584,10 +587,10 @@ func TestBuildPublicStreamRunsSkipsIncompleteDPP(t *testing.T) {
 	doneAt := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 	def := WorkflowDef{Steps: []WorkflowStep{{Substep: []WorkflowSub{{SubstepID: "1.1"}}}}}
 	runs := buildPublicStreamRuns(def, []Process{{
-		ID:     primitive.NewObjectID(),
-		Status: processStatusDone,
+		ID:       primitive.NewObjectID(),
+		Status:   processStatusDone,
 		Progress: map[string]ProcessStep{"1_1": {State: "done", DoneAt: &doneAt}},
-		DPP: &ProcessDPP{GTIN: "09506000134352", Lot: "", Serial: "SER", GeneratedAt: doneAt},
+		DPP:      &ProcessDPP{GTIN: "09506000134352", Lot: "", Serial: "SER", GeneratedAt: doneAt},
 	}})
 	if len(runs) != 0 {
 		t.Fatalf("runs = %#v, want empty for incomplete DPP", runs)

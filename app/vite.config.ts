@@ -35,7 +35,9 @@ export default defineConfig({
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			emitTsDeclarations: true
+			emitTsDeclarations: true,
+			// Same order as the Go server's localeFromRequest (ADR-0017).
+			strategy: ['cookie', 'globalVariable', 'preferredLanguage', 'baseLocale']
 		})
 	],
 	resolve: {

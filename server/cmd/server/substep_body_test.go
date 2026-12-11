@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -12,7 +13,7 @@ func TestResolveSubstepBodyMode(t *testing.T) {
 		view SubstepBodyView
 		want SubstepBodyMode
 	}{
-		{name: "message from detail", view: SubstepBodyView{Status: "done", DetailMessage: "skipped"}, want: SubstepBodyModeMessage},
+		{name: "message from detail", view: SubstepBodyView{Status: "done", Detail: literalMessage("skipped")}, want: SubstepBodyModeMessage},
 		{name: "result when done", view: SubstepBodyView{Status: "done"}, want: SubstepBodyModeResult},
 		{name: "actionable when available authorized", view: SubstepBodyView{Status: "available"}, want: SubstepBodyModeActionable},
 		{name: "preview when locked", view: SubstepBodyView{Status: "locked", Disabled: true}, want: SubstepBodyModePreview},
@@ -61,13 +62,13 @@ func TestSubstepBodyTemplateRendersResultMode(t *testing.T) {
 	body := out.String()
 
 	for _, want := range []string{
-		"Completed by role:",
+		testCatalogInHTML(t, "stream_substep_completed_by_role"),
 		`data-role-palette="red"`,
-		">Submitted data<",
+		">" + testCatalogInHTML(t, "stream_substep_submitted_data") + "<",
 		"<dt>notes</dt>",
 		"<dd>All good</dd>",
 		"<dt>photo</dt>",
-		">Attachments<",
+		">" + testCatalogInHTML(t, "stream_chrome_attachments_label") + "<",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered substep body, got: %s", want, body)
@@ -79,13 +80,13 @@ func TestSubstepBodyTemplateRendersMessageMode(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	action := SubstepBodyView{
-		WorkflowKey:   "workflow",
-		ProcessID:     "process-1",
-		SubstepID:     "2.1",
-		Title:         "Skipped substep",
-		Status:        "done",
-		Mode:          SubstepBodyModeMessage,
-		DetailMessage: "Skipped: not applicable for this batch.",
+		WorkflowKey: "workflow",
+		ProcessID:   "process-1",
+		SubstepID:   "2.1",
+		Title:       "Skipped substep",
+		Status:      "done",
+		Mode:        SubstepBodyModeMessage,
+		Detail:      literalMessage("Skipped: not applicable for this batch."),
 		RoleBadges: []SubstepRoleBadge{
 			{ID: "dep1", Label: "Department 1", Palette: "red"},
 		},
@@ -100,7 +101,7 @@ func TestSubstepBodyTemplateRendersMessageMode(t *testing.T) {
 	if !strings.Contains(body, "Skipped: not applicable for this batch.") {
 		t.Fatalf("expected detail message in substep body, got: %s", body)
 	}
-	if strings.Contains(body, ">Submitted data<") {
+	if strings.Contains(body, ">"+testCatalogInHTML(t, "stream_substep_submitted_data")+"<") {
 		t.Fatalf("expected message mode without submitted block, got: %s", body)
 	}
 	if strings.Contains(body, `class="substep-body-form"`) {
@@ -135,9 +136,9 @@ func TestSubstepBodyTemplateRendersOverrideResultMode(t *testing.T) {
 	body := out.String()
 
 	for _, want := range []string{
-		"Completed with local form adaptation.",
-		"Reason: local source shape",
-		">Submitted data<",
+		testCatalogInHTML(t, "stream_substep_completed_with_adaptation"),
+		html.EscapeString(testCatalogT(t, "stream_substep_adaptation_reason", "reason", "local source shape")),
+		">" + testCatalogInHTML(t, "stream_substep_submitted_data") + "<",
 		"<dt>value</dt>",
 		"<dd>override-ok</dd>",
 	} {

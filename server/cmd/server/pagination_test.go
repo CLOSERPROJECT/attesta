@@ -14,7 +14,7 @@ func TestPaginationTemplateRendersPrevPagesNext(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "Demo pagination",
+		AriaLabelKey:    "Demo pagination",
 		Links:           []PaginationLink{{Page: 1, URL: "/p?page=1"}, {Page: 2, URL: "/p?page=2", IsCurrent: true}},
 		HasPreviousPage: true,
 		HasNextPage:     false,
@@ -56,7 +56,7 @@ func TestPaginationTemplateCurrentPageUsesPrimaryButton(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel: "Pages",
+		AriaLabelKey: "Pages",
 		Links: []PaginationLink{
 			{Page: 1, URL: "/a"},
 			{Page: 2, URL: "/b", IsCurrent: true},
@@ -94,7 +94,7 @@ func TestPaginationTemplateOmitsHTMXWhenUnset(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "Plain",
+		AriaLabelKey:    "Plain",
 		Links:           []PaginationLink{{Page: 1, URL: "/plain", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
@@ -117,7 +117,7 @@ func TestPaginationTemplateIncludesHTMXWhenSet(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "HTMX",
+		AriaLabelKey:    "HTMX",
 		Links:           []PaginationLink{{Page: 1, URL: "/p1"}, {Page: 2, URL: "/p2", IsCurrent: true}},
 		HasPreviousPage: true,
 		HasNextPage:     false,
@@ -159,7 +159,7 @@ func TestPaginationTemplateOmitsHxSelectWhenEmpty(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "No select",
+		AriaLabelKey:    "No select",
 		Links:           []PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
@@ -222,7 +222,7 @@ func TestPaginationTemplateOmitsPushURLWhenFalse(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "No push",
+		AriaLabelKey:    "No push",
 		Links:           []PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
@@ -249,7 +249,7 @@ func TestPaginationTemplateInlineModifier(t *testing.T) {
 
 	var out bytes.Buffer
 	view := PaginationView{
-		AriaLabel:       "Inline",
+		AriaLabelKey:    "Inline",
 		Inline:          true,
 		Links:           []PaginationLink{{Page: 1, URL: "/i", IsCurrent: true}},
 		HasPreviousPage: false,
@@ -273,8 +273,8 @@ func TestBuildHomeProcessGroupCarriesPaginationView(t *testing.T) {
 	}
 	group := buildHomeProcessGroupForStatus("/my/streams/wf", items, homeProcessesByStatus(items), "active", "status", 1)
 	p := group.Pagination
-	if p.AriaLabel != "Active stream instances pagination" {
-		t.Fatalf("Pagination.AriaLabel = %q", p.AriaLabel)
+	if p.AriaLabelKey != "home_process_pagination_aria_active" {
+		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
 	}
 	if !p.Inline {
 		t.Fatal("expected stream dashboard pagination Inline=true")
@@ -312,14 +312,15 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
 	view := server.platformAdminView(
+		nil,
 		&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true},
 		"",
 		PlatformAdminErrors{SearchQuery: "ac", Page: 2},
 	)
 
 	p := view.Pagination
-	if p.AriaLabel != "Organizations pagination" {
-		t.Fatalf("Pagination.AriaLabel = %q", p.AriaLabel)
+	if p.AriaLabelKey != "platform_admin_pagination_aria" {
+		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
 	}
 	if p.Inline {
 		t.Fatal("expected platform-admin pagination Inline=false")
@@ -369,8 +370,8 @@ func TestBuildOnboardingJoinViewCarriesPaginationView(t *testing.T) {
 		t.Fatal("expected buildOnboardingJoinView ok")
 	}
 	p := view.Pagination
-	if p.AriaLabel != "Organizations pagination" {
-		t.Fatalf("Pagination.AriaLabel = %q", p.AriaLabel)
+	if p.AriaLabelKey != "onboarding_join_pagination_aria" {
+		t.Fatalf("Pagination.AriaLabelKey = %q", p.AriaLabelKey)
 	}
 	if p.Inline {
 		t.Fatal("expected onboarding join pagination Inline=false")

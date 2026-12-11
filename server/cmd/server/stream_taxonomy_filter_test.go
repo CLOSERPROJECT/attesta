@@ -49,7 +49,7 @@ func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) St
 		ResultsID:               "results",
 		IncludeAllCategories:    includeAll,
 		AlwaysShowUncategorized: includeAll,
-		EmptyHint:               "No matching streams.",
+		EmptyHintKey:            "my_home_discovery_empty_hint",
 	}, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(), category, subCategory)
 }
 
@@ -197,7 +197,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 		Action:          "/my",
 		ResultsID:       homeDiscoveryResultsTargetID,
 		CatalogTemplate: "home_stream_discovery_catalog",
-		EmptyHint:       "No matching streams.",
+		EmptyHintKey:    "my_home_discovery_empty_hint",
 	}
 
 	fullReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
@@ -279,9 +279,9 @@ func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
 		`<selectedcontent></selectedcontent>`,
 		`class="stream-taxonomy-filter-select"`,
 		`src="/static/taxonomy/supply-chain.svg"`,
-		"All categories",
-		"All sub-categories",
-		"Uncategorized",
+		testCatalogT(t, "stream_taxonomy_all_categories"),
+		testCatalogT(t, "stream_taxonomy_all_subcategories"),
+		testCatalogT(t, "stream_taxonomy_uncategorized"),
 		"disabled",
 	} {
 		if !strings.Contains(allBody, want) {
@@ -308,7 +308,7 @@ func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
 	if !strings.Contains(categoryBody, `src="/static/taxonomy/procurement.svg"`) {
 		t.Fatalf("expected subcategory icon in enabled select, got: %s", categoryBody)
 	}
-	clearIdx := strings.Index(categoryBody, "Clear filters")
+	clearIdx := strings.Index(categoryBody, testCatalogT(t, "stream_taxonomy_clear_filters"))
 	if clearIdx < 0 {
 		t.Fatalf("expected Clear filters when a category is active, got: %s", categoryBody)
 	}
@@ -319,7 +319,7 @@ func TestStreamTaxonomyFilterTemplateHTMXWiring(t *testing.T) {
 	if !strings.Contains(categoryBody[windowStart:clearIdx], `M18 6 6 18`) {
 		t.Fatalf("expected close icon before Clear filters, got: %s", categoryBody[windowStart:clearIdx+20])
 	}
-	if strings.Contains(allBody, "Clear filters") {
+	if strings.Contains(allBody, testCatalogT(t, "stream_taxonomy_clear_filters")) {
 		t.Fatalf("did not expect Clear filters on All categories, got: %s", allBody)
 	}
 	got := streamTaxonomyTestCatalog("supply-chain", "procurement", true)

@@ -151,6 +151,8 @@ type Server struct {
 	affiliation        *Affiliation
 	emailVerification  *EmailVerification
 	tmpl               *template.Template
+	tmplByLocale       map[string]*template.Template
+	catalogs           Catalogs
 	authorizer         Authorizer
 	sse                *SSEHub
 	now                func() time.Time
@@ -254,8 +256,8 @@ type User struct {
 type RuntimeConfig struct {
 	// Kind distinguishes Formata blueprints from Org-backed streams (org).
 	// Handlers branch on Kind, never on plant names.
-	Kind         string `yaml:"-"`
-	OrgStreamKey string `yaml:"-"`
+	Kind          string                 `yaml:"-"`
+	OrgStreamKey  string                 `yaml:"-"`
 	Workflow      WorkflowDef            `yaml:"workflow"`
 	Organizations []WorkflowOrganization `yaml:"organizations"`
 	Roles         []WorkflowRole         `yaml:"roles"`
@@ -315,6 +317,7 @@ type PageBase struct {
 	HasJoinRequestAttention bool
 	HasOrgCreationAttention bool
 	ToastError              string
+	LocaleNext              string
 }
 
 type PublicCatalogResponse struct {
@@ -361,20 +364,19 @@ type QueryInput struct {
 }
 
 type ProcessStatusGroup struct {
-	Status       string
-	Label        string
-	NavAriaLabel string
-	NavTitle     string
-	Heading      string
-	EmptyMessage string
-	PanelID      string
-	Sort         string
-	SortFields   []QueryInput
-	TotalCount   int
-	CurrentPage  int
-	TotalPages   int
-	Pagination   PaginationView
-	Processes    []StreamInstanceCard
+	Status          string
+	NavAriaLabelKey string
+	NavTitleKey     string
+	HeadingKey      string
+	EmptyMessageKey string
+	PanelID         string
+	Sort            string
+	SortFields      []QueryInput
+	TotalCount      int
+	CurrentPage     int
+	TotalPages      int
+	Pagination      PaginationView
+	Processes       []StreamInstanceCard
 }
 
 type HomeView struct {
@@ -397,25 +399,25 @@ type LoginView struct {
 	PageBase
 	Next         string
 	Email        string
-	Error        string
+	ErrorKey     string
 	Confirmation string
 	ShowSignup   bool
 }
 
 type SignupView struct {
 	PageBase
-	Email string
-	Name  string
-	Error string
+	Email    string
+	Name     string
+	ErrorKey string
 }
 
 type InviteView struct {
 	PageBase
-	Token string
-	Email string
-	Org   string
-	Roles []string
-	Error string
+	Token    string
+	Email    string
+	Org      string
+	Roles    []string
+	ErrorKey string
 }
 
 type ResetRequestView struct {
@@ -423,22 +425,20 @@ type ResetRequestView struct {
 	Email        string
 	ResetLink    string
 	Confirmation string
-	Error        string
+	ErrorKey     string
 }
 
 type ResetSetView struct {
 	PageBase
-	Token       string
-	Error       string
-	ActionPath  string
-	Title       string
-	SubmitLabel string
+	Token      string
+	ErrorKey   string
+	ActionPath string
 }
 
 type VerifyEmailView struct {
 	PageBase
 	Email                  string
-	Error                  string
+	ErrorKey               string
 	Confirmation           string
 	ResendDisabled         bool
 	ResendAvailableAt      int64
@@ -622,7 +622,6 @@ type ProcessPageView struct {
 	ProcessID    string
 	InstanceName string
 	Status       string
-	StatusLabel  string
 	Detail       StreamInstanceDetailView
 	DPPURL       string
 	DPPGS1       string
@@ -779,7 +778,15 @@ func main() {
 		log.Fatal(err)
 	}
 
-	tmpl, err := parseTemplates()
+	catalogs, err := loadCatalogs(messagesDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tmpl, err := parseTemplates(catalogs)
+	if err != nil {
+		log.Fatal(err)
+	}
+	tmplByLocale, err := localizeTemplates(tmpl, catalogs)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -798,6 +805,8 @@ func main() {
 		store:              store,
 		identity:           identity,
 		tmpl:               tmpl,
+		tmplByLocale:       tmplByLocale,
+		catalogs:           catalogs,
 		authorizer:         NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
 		sse:                newSSEHub(),
 		now:                time.Now,
@@ -898,10 +907,7 @@ func safeNextPath(r *http.Request, fallback string) string {
 			next = formNext
 		}
 	}
-	if next == "" || !strings.HasPrefix(next, "/") {
-		return fallback
-	}
-	return next
+	return safeRelativePath(next, fallback)
 }
 
 func shouldSecureCookie(r *http.Request) bool {
@@ -915,13 +921,6 @@ func shouldSecureCookie(r *http.Request) bool {
 }
 
 const (
-	noticePasswordResetSuccess      = "password_reset_success"
-	noticeResetRequestSent          = "reset_request_sent"
-	noticeVerificationFailed        = "verification_failed"
-	noticeVerificationSent          = "verification_sent"
-	noticeVerificationResendWait    = "verification_resend_wait"
-	noticeVerificationSendFailed    = "verification_send_failed"
-	noticeEmailVerified             = "email_verified"
 	emailVerificationResendCookie   = "attesta_verify_resend"
 	emailVerificationResendCooldown = 60 * time.Second
 )
@@ -946,39 +945,6 @@ func requestNotice(r *http.Request) string {
 	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }
 
-func loginNoticeMessage(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticePasswordResetSuccess:
-		return "Password reset successfully. Now you can enter with your new credentials."
-	case noticeVerificationFailed:
-		return "That verification link is invalid or expired. Log in and request a new one."
-	default:
-		return ""
-	}
-}
-
-func emailVerificationNoticeMessage(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticeVerificationSent:
-		return "Verification email sent. Check your inbox."
-	case noticeVerificationResendWait:
-		return "Please wait a minute before requesting another verification email."
-	case noticeVerificationSendFailed:
-		return "Unable to send verification email right now. Please try again."
-	case noticeVerificationFailed:
-		return "That verification link is invalid or expired. Request a new one."
-	default:
-		return ""
-	}
-}
-
-func emailVerifiedSuccessMessage(code string) string {
-	if strings.TrimSpace(code) == noticeEmailVerified {
-		return "Your email is verified."
-	}
-	return ""
-}
-
 func pathWithNotice(path, notice string) string {
 	path = strings.TrimSpace(path)
 	notice = strings.TrimSpace(notice)
@@ -986,15 +952,6 @@ func pathWithNotice(path, notice string) string {
 		return path
 	}
 	return path + "?notice=" + url.QueryEscape(notice)
-}
-
-func resetRequestNoticeMessage(code string) string {
-	switch strings.TrimSpace(code) {
-	case noticeResetRequestSent:
-		return "If the account exists, a reset link has been sent."
-	default:
-		return ""
-	}
 }
 
 func anyoneCanCreateAccount() bool {
@@ -1493,7 +1450,7 @@ func (s *Server) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Reques
 	s.renderOrgAdminWithErrors(w, r, user, orgSlug, inviteLink, errs)
 }
 
-func (s *Server) pageBase(body, workflowKey, workflowName string) PageBase {
+func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName string) PageBase {
 	base := PageBase{
 		Body:             body,
 		BuildVersion:     s.buildVersion,
@@ -1501,6 +1458,8 @@ func (s *Server) pageBase(body, workflowKey, workflowName string) PageBase {
 		TurnstileSiteKey: s.configuredTurnstileSiteKey(),
 		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
+		LocaleNext:       localeNextFromRequest(r),
+		ToastError:       s.flashMessage(r, s.flashCodeFromURL(r, toastErrorQueryKey)),
 	}
 	if base.WorkflowKey != "" {
 		base.WorkflowPath = streamPath(base.WorkflowKey)
@@ -1606,8 +1565,8 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 	log.Printf(message+": %v", append(args, err)...)
 }
 
-func (s *Server) pageBaseForUser(user *AccountUser, body, workflowKey, workflowName string) PageBase {
-	base := s.pageBase(body, workflowKey, workflowName)
+func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workflowKey, workflowName string) PageBase {
+	base := s.pageBase(r, body, workflowKey, workflowName)
 	if user == nil {
 		return base
 	}
@@ -1657,29 +1616,11 @@ func isProcessClosed(def WorkflowDef, process *Process) bool {
 	return status == processStatusDone || status == processStatusTerminated || process.Termination != nil || isProcessDone(def, process)
 }
 
-func processStatusLabel(status string) string {
-	switch strings.TrimSpace(status) {
-	case "all":
-		return "All"
-	case processStatusTerminated:
-		return "TERMINATED"
-	default:
-		return strings.TrimSpace(status)
-	}
-}
-
 func formataStreamCreatorID(stream FormataBuilderStream) string {
 	if trimmed := strings.TrimSpace(stream.CreatedByUserID); trimmed != "" {
 		return trimmed
 	}
 	return strings.TrimSpace(stream.UpdatedByUserID)
-}
-
-func homePickerMessage(r *http.Request, key string) string {
-	if r == nil || r.URL == nil {
-		return ""
-	}
-	return strings.TrimSpace(r.URL.Query().Get(key))
 }
 
 func (s *Server) selectedWorkflowUnvalidated(r *http.Request) (string, RuntimeConfig, error) {
@@ -1715,7 +1656,7 @@ func (s *Server) selectedWorkflowOrRedirectHome(w http.ResponseWriter, r *http.R
 	var validationErr *WorkflowRefValidationError
 	if errors.As(err, &validationErr) {
 		if fallbackKey, _, fallbackErr := s.selectedWorkflowUnvalidated(r); fallbackErr == nil && strings.TrimSpace(fallbackKey) != "" {
-			redirectWorkflowHomeWithMessage(w, r, fallbackKey, validationErr.Error())
+			redirectWorkflowHomeWithMessage(w, r, fallbackKey, "home_workflow_refs_invalid")
 			return "", RuntimeConfig{}, false
 		}
 	}
@@ -1881,22 +1822,9 @@ func homeProcessStatuses() []string {
 	return []string{"all", "available", processStatusActive, processStatusDone, processStatusTerminated}
 }
 
-func homeProcessStatusCopy(status string) (navAriaLabel, navTitle, heading, emptyMessage, paginationAriaLabel string) {
-	switch strings.TrimSpace(status) {
-	case "all":
-		return "All streams", "All stream instances", "All stream instances", "No instances", "All stream instances pagination"
-	case "available":
-		return "Available streams", "Streams waiting for your input", "Available stream instances", "No available instances", "Available stream instances pagination"
-	case processStatusActive:
-		return "Active streams", "Streams waiting for someone else input", "Active stream instances", "No active instances", "Active stream instances pagination"
-	case processStatusDone:
-		return "Completed streams", "Streams completed successfully", "Done stream instances", "No completed instances", "Done stream instances pagination"
-	case processStatusTerminated:
-		return "Terminated streams", "Streams terminated before completion", "Terminated stream instances", "No terminated instances", "Terminated stream instances pagination"
-	default:
-		label := processStatusLabel(status)
-		return label, label, label, "No " + label + " instances", label + " stream instances pagination"
-	}
+// Statuses come from homeProcessStatuses, so every key exists in the catalogs.
+func homeProcessKey(part, status string) string {
+	return "home_process_" + part + "_" + status
 }
 
 func homePaginationURL(workflowPath, filter, sort string, page int) string {
@@ -1970,26 +1898,24 @@ func buildHomeProcessGroupForStatus(workflowPath string, processes []StreamInsta
 	if status != "all" {
 		sortFields = []QueryInput{{Name: "filter", Value: status}}
 	}
-	navAriaLabel, navTitle, heading, emptyMessage, paginationAriaLabel := homeProcessStatusCopy(status)
 	previousURL := homePaginationURL(workflowPath, status, sortKey, previousPage)
 	nextURL := homePaginationURL(workflowPath, status, sortKey, nextPage)
 	hasPreviousPage := currentPage > 1
 	hasNextPage := currentPage < totalPages
 	return ProcessStatusGroup{
-		Status:       status,
-		Label:        processStatusLabel(status),
-		NavAriaLabel: navAriaLabel,
-		NavTitle:     navTitle,
-		Heading:      heading,
-		EmptyMessage: emptyMessage,
-		PanelID:      panelID,
-		Sort:         sortKey,
-		SortFields:   sortFields,
-		TotalCount:   len(items),
-		CurrentPage:  currentPage,
-		TotalPages:   totalPages,
+		Status:          status,
+		NavAriaLabelKey: homeProcessKey("nav_aria", status),
+		NavTitleKey:     homeProcessKey("nav_title", status),
+		HeadingKey:      homeProcessKey("heading", status),
+		EmptyMessageKey: homeProcessKey("empty", status),
+		PanelID:         panelID,
+		Sort:            sortKey,
+		SortFields:      sortFields,
+		TotalCount:      len(items),
+		CurrentPage:     currentPage,
+		TotalPages:      totalPages,
 		Pagination: PaginationView{
-			AriaLabel:       paginationAriaLabel,
+			AriaLabelKey:    homeProcessKey("pagination_aria", status),
 			Inline:          true,
 			Links:           pageLinks,
 			HasPreviousPage: hasPreviousPage,
@@ -2008,14 +1934,12 @@ func buildHomeFilterOptions(processes []StreamInstanceCard) []ProcessStatusGroup
 	byStatus := homeProcessesByStatus(processes)
 	groups := make([]ProcessStatusGroup, 0, len(homeProcessStatuses()))
 	for _, status := range homeProcessStatuses() {
-		navAriaLabel, navTitle, _, _, _ := homeProcessStatusCopy(status)
 		groups = append(groups, ProcessStatusGroup{
-			Status:       status,
-			Label:        processStatusLabel(status),
-			NavAriaLabel: navAriaLabel,
-			NavTitle:     navTitle,
-			PanelID:      "stream-section-" + status,
-			TotalCount:   len(homeProcessItemsForStatus(processes, byStatus, status)),
+			Status:          status,
+			NavAriaLabelKey: homeProcessKey("nav_aria", status),
+			NavTitleKey:     homeProcessKey("nav_title", status),
+			PanelID:         "stream-section-" + status,
+			TotalCount:      len(homeProcessItemsForStatus(processes, byStatus, status)),
 		})
 	}
 	return groups
@@ -2126,57 +2050,41 @@ func homeProcessStatusRank(status string) int {
 	}
 }
 
-func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, key, message string) {
+func redirectHomeWithMessage(w http.ResponseWriter, r *http.Request, queryKey, catalogCode string) {
 	target := appHomePath
-	trimmedKey := strings.TrimSpace(key)
-	trimmedMessage := strings.TrimSpace(message)
-	if trimmedKey != "" && trimmedMessage != "" {
-		target += "?" + url.Values{trimmedKey: []string{trimmedMessage}}.Encode()
+	trimmedKey := strings.TrimSpace(queryKey)
+	trimmedCode := strings.TrimSpace(catalogCode)
+	if trimmedKey != "" && trimmedCode != "" {
+		target += "?" + url.Values{trimmedKey: []string{trimmedCode}}.Encode()
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-func redirectWorkflowHomeWithMessage(w http.ResponseWriter, r *http.Request, workflowKey, message string) {
+func redirectWorkflowHomeWithMessage(w http.ResponseWriter, r *http.Request, workflowKey, catalogCode string) {
 	target := streamPath(workflowKey) + "/"
-	trimmedMessage := strings.TrimSpace(message)
-	if trimmedMessage != "" {
-		target += "?" + url.Values{"error": []string{trimmedMessage}}.Encode()
+	trimmedCode := strings.TrimSpace(catalogCode)
+	if trimmedCode != "" {
+		target += "?" + url.Values{homeErrorQueryKey: []string{trimmedCode}}.Encode()
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
 const (
-	toastErrorQueryKey      = "toast_error"
-	errInstanceNameRequired = "Instance name is required"
+	toastErrorQueryKey            = "toast_error"
+	toastInstanceNameRequiredCode = "toast_instance_name_required"
 )
 
-func toastErrorMessage(r *http.Request) string {
-	return homePickerMessage(r, toastErrorQueryKey)
-}
-
-// safeReturnPath accepts same-origin absolute paths only (rejects protocol-relative //…).
-func safeReturnPath(raw, fallback string) string {
-	next := strings.TrimSpace(raw)
-	if next == "" || !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") {
-		return fallback
-	}
-	if strings.ContainsAny(next, " \t\r\n") {
-		return fallback
-	}
-	return next
-}
-
-func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, message string) {
-	trimmedMessage := strings.TrimSpace(message)
+func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, catalogCode string) {
+	trimmedCode := strings.TrimSpace(catalogCode)
 	fallback := appHomePath
-	target := safeReturnPath(returnPath, fallback)
+	target := safeRelativePath(returnPath, fallback)
 	u, err := url.Parse(target)
 	if err != nil || strings.TrimSpace(u.Path) == "" {
 		u = &url.URL{Path: fallback}
 	}
-	if trimmedMessage != "" {
+	if trimmedCode != "" {
 		q := u.Query()
-		q.Set(toastErrorQueryKey, trimmedMessage)
+		q.Set(toastErrorQueryKey, trimmedCode)
 		u.RawQuery = q.Encode()
 	}
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)
@@ -2187,15 +2095,14 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	base := s.pageBase("public_home_body", "", "")
+	base := s.pageBase(r, "public_home_body", "", "")
 	var user *AccountUser
 	signedIn := false
 	if u, _, err := s.currentUser(r); err == nil {
 		user = u
-		base = s.pageBaseForUser(user, "public_home_body", "", "")
+		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
 		signedIn = true
 	}
-	base.ToastError = toastErrorMessage(r)
 	categories, err := loadTaxonomyTree(r.Context(), s.store)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2216,7 +2123,7 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		Sidebar:       buildPublicHomeCategories(categories, cat, sub),
 		StreamResults: buildPublicHomeStreamResultsView(categories, cat, sub, streams, publicHomeCreateStreamHref(signedIn)),
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "public_home.html", view); err != nil {
+	if err := s.render(w, r, "public_home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -2283,7 +2190,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 				Action:          appHomePath,
 				ResultsID:       homeDiscoveryResultsTargetID,
 				CatalogTemplate: "home_stream_discovery_catalog",
-				EmptyHint:       "No streams in your organization's discovery set match these filters.",
+				EmptyHintKey:    "my_home_discovery_empty_hint",
 			}, categories, candidates)
 			if wrotePartial {
 				return
@@ -2317,8 +2224,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
-	base := s.pageBaseForUser(user, "home_picker_body", "", "")
-	base.ToastError = toastErrorMessage(r)
+	base := s.pageBaseForUser(r, user, "home_picker_body", "", "")
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
 		DiscoveryStreams:           discoveryStreams,
@@ -2332,13 +2238,13 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:                      homePickerMessage(r, "error"),
-		Confirmation:               homePickerMessage(r, "confirmation"),
+		Error:        s.flashCodeFromURL(r, homeErrorQueryKey),
+		Confirmation: s.flashCodeFromURL(r, homeConfirmationQueryKey),
 	}
-	if msg := emailVerifiedSuccessMessage(requestNotice(r)); msg != "" {
-		view.Confirmation = msg
+	if key := s.flashCodeFromURL(r, "notice"); key != "" {
+		view.Confirmation = key
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "home.html", view); err != nil {
+	if err := s.render(w, r, "home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -2561,6 +2467,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.Handle("/api/org/events", orgHTTP)
 	mux.Handle("/api/org/artifacts/", orgHTTP)
 	mux.HandleFunc("/01/", s.handleDigitalLinkDPP)
+	mux.HandleFunc("/locale", s.handleLocale)
 	mux.HandleFunc("/login", s.handleLogin)
 	mux.HandleFunc("/signup", s.handleSignup)
 	mux.HandleFunc("/logout", s.handleLogout)
@@ -2738,12 +2645,12 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		view := LoginView{
-			PageBase:     s.pageBase("login_body", "", ""),
+			PageBase:     s.pageBase(r, "login_body", "", ""),
 			Next:         safeNextPath(r, appHomePath),
-			Confirmation: loginNoticeMessage(requestNotice(r)),
+			Confirmation: s.flashCodeFromURL(r, "notice"),
 			ShowSignup:   anyoneCanCreateAccount(),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "login.html", view); err != nil {
+		if err := s.render(w, r, "login.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -2758,28 +2665,26 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify login turnstile response")
 			view := LoginView{
-				PageBase:   s.pageBase("login_body", "", ""),
+				PageBase:   s.pageBase(r, "login_body", "", ""),
 				Email:      email,
 				Next:       next,
-				Error:      "Verification failed. Please try again.",
+				ErrorKey:   "login_error_verification_failed",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "login.html", view)
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "login.html", view)
 			return
 		}
 
 		if adminEmail, adminPassword, ok := platformAdminCredentials(); ok && strings.EqualFold(email, adminEmail) {
 			if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
 				view := LoginView{
-					PageBase:   s.pageBase("login_body", "", ""),
+					PageBase:   s.pageBase(r, "login_body", "", ""),
 					Email:      email,
 					Next:       next,
-					Error:      "Invalid email or password.",
+					ErrorKey:   "login_error_invalid_credentials",
 					ShowSignup: anyoneCanCreateAccount(),
 				}
-				w.WriteHeader(http.StatusUnauthorized)
-				_ = s.tmpl.ExecuteTemplate(w, "login.html", view)
+				_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 				return
 			}
 			session, _, ok := s.platformAdminSession()
@@ -2802,14 +2707,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
 		if isLoginCredentialError(err) {
 			view := LoginView{
-				PageBase:   s.pageBase("login_body", "", ""),
+				PageBase:   s.pageBase(r, "login_body", "", ""),
 				Email:      email,
 				Next:       next,
-				Error:      "Invalid email or password.",
+				ErrorKey:   "login_error_invalid_credentials",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
-			w.WriteHeader(http.StatusUnauthorized)
-			_ = s.tmpl.ExecuteTemplate(w, "login.html", view)
+			_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 			return
 		}
 		if err != nil {
@@ -2847,8 +2751,8 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		view := SignupView{PageBase: s.pageBase("signup_body", "", "")}
-		if err := s.tmpl.ExecuteTemplate(w, "signup.html", view); err != nil {
+		view := SignupView{PageBase: s.pageBase(r, "signup_body", "", "")}
+		if err := s.render(w, r, "signup.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -2866,53 +2770,48 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if name == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "name is required",
+				ErrorKey: "signup_error_name_required",
 			})
 			return
 		}
 		if len(name) > 128 {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "name must be 128 characters or fewer",
+				ErrorKey: "signup_error_name_too_long",
 			})
 			return
 		}
 		if password != confirmPassword {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "passwords do not match",
+				ErrorKey: "signup_error_password_mismatch",
 			})
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    err.Error(),
+				ErrorKey: passwordPolicyErrorKey(err),
 			})
 			return
 		}
 		if err := s.verifyTurnstile(r); err != nil {
 			logRequestError(r, err, "failed to verify signup turnstile response")
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "signup.html", SignupView{
-				PageBase: s.pageBase("signup_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+				PageBase: s.pageBase(r, "signup_body", "", ""),
 				Email:    email,
 				Name:     name,
-				Error:    "Verification failed. Please try again.",
+				ErrorKey: "signup_error_verification_failed",
 			})
 			return
 		}
@@ -2936,7 +2835,7 @@ func (s *Server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		redirectTarget := emailVerificationPath()
 		if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
 			logRequestError(r, err, "failed to start email verification after signup for %s", email)
-			redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape(noticeVerificationSendFailed)
+			redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_send_failed")
 		} else {
 			s.setEmailVerificationResendCookie(w, r)
 		}
@@ -2969,6 +2868,16 @@ func validatePassword(value string) error {
 		return errors.New("password must be at least 12 characters")
 	}
 	return nil
+}
+
+func passwordPolicyErrorKey(err error) string {
+	if err == nil {
+		return ""
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "12 characters") {
+		return "auth_error_password_min_length"
+	}
+	return "auth_error_generic"
 }
 
 func (s *Server) handleInvite(w http.ResponseWriter, r *http.Request) {
@@ -3049,13 +2958,13 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := InviteView{
-			PageBase: s.pageBaseForUser(user, "invite_body", "", ""),
+			PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
 			Roles:    append([]string(nil), user.RoleSlugs...),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "invite.html", view); err != nil {
+		if err := s.render(w, r, "invite.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -3067,26 +2976,24 @@ func (s *Server) handleInvitePassword(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(user, "invite_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
 				Roles:    append([]string(nil), user.RoleSlugs...),
-				Error:    "passwords do not match",
+				ErrorKey: "invite_error_password_mismatch",
 			})
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "invite.html", InviteView{
-				PageBase: s.pageBaseForUser(user, "invite_body", "", ""),
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+				PageBase: s.pageBaseForUser(r, user, "invite_body", "", ""),
 				Token:    "password",
 				Email:    strings.TrimSpace(user.Email),
 				Org:      strings.TrimSpace(user.OrgSlug),
 				Roles:    append([]string(nil), user.RoleSlugs...),
-				Error:    err.Error(),
+				ErrorKey: passwordPolicyErrorKey(err),
 			})
 			return
 		}
@@ -3149,10 +3056,10 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetRequestView{
-			PageBase:     s.pageBase("reset_request_body", "", ""),
-			Confirmation: resetRequestNoticeMessage(requestNotice(r)),
+			PageBase:     s.pageBase(r, "reset_request_body", "", ""),
+			Confirmation: s.flashCodeFromURL(r, "notice"),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "reset_request.html", view); err != nil {
+		if err := s.render(w, r, "reset_request.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -3166,20 +3073,19 @@ func (s *Server) handleResetRequest(w http.ResponseWriter, r *http.Request) {
 		if s.identity != nil {
 			if err := s.identity.CreateRecovery(r.Context(), email, resetRedirectURL(r)); err != nil {
 				if errors.Is(err, ErrIdentityNotFound) {
-					http.Redirect(w, r, "/reset?notice="+url.QueryEscape(noticeResetRequestSent), http.StatusSeeOther)
+					http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 					return
 				}
 				logRequestError(r, err, "failed to create password recovery for %s", email)
-				w.WriteHeader(http.StatusBadGateway)
-				_ = s.tmpl.ExecuteTemplate(w, "reset_request.html", ResetRequestView{
-					PageBase: s.pageBase("reset_request_body", "", ""),
+				_ = s.renderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
+					PageBase: s.pageBase(r, "reset_request_body", "", ""),
 					Email:    email,
-					Error:    "Unable to send reset email right now. Please try again.",
+					ErrorKey: "reset_request_error_send_failed",
 				})
 				return
 			}
 		}
-		http.Redirect(w, r, "/reset?notice="+url.QueryEscape(noticeResetRequestSent), http.StatusSeeOther)
+		http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 		return
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -3207,12 +3113,10 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetSetView{
-			PageBase:    s.pageBase("reset_set_body", "", ""),
-			Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-			Title:       "Set New Password",
-			SubmitLabel: "Update password",
+			PageBase: s.pageBase(r, "reset_set_body", "", ""),
+			Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 		}
-		if err := s.tmpl.ExecuteTemplate(w, "reset_set.html", view); err != nil {
+		if err := s.render(w, r, "reset_set.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -3224,24 +3128,18 @@ func (s *Server) handleResetConfirm(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "reset_set.html", ResetSetView{
-				PageBase:    s.pageBase("reset_set_body", "", ""),
-				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				Error:       "passwords do not match",
-				Title:       "Set New Password",
-				SubmitLabel: "Update password",
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
+				PageBase: s.pageBase(r, "reset_set_body", "", ""),
+				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
+				ErrorKey: "reset_set_error_password_mismatch",
 			})
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			_ = s.tmpl.ExecuteTemplate(w, "reset_set.html", ResetSetView{
-				PageBase:    s.pageBase("reset_set_body", "", ""),
-				Token:       "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
-				Error:       err.Error(),
-				Title:       "Set New Password",
-				SubmitLabel: "Update password",
+			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
+				PageBase: s.pageBase(r, "reset_set_body", "", ""),
+				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
+				ErrorKey: passwordPolicyErrorKey(err),
 			})
 			return
 		}
@@ -3497,15 +3395,15 @@ func (s *Server) readOrganizationLogoUpload(r *http.Request) (*organizationLogoU
 		return nil, ""
 	}
 	if len(files) != 1 {
-		return nil, "upload a single logo file"
+		return nil, adminErrorLogoUploadSingle
 	}
 	part := files[0]
 	if part.Size <= 0 {
-		return nil, "logo file is empty"
+		return nil, adminErrorLogoEmpty
 	}
 	file, err := part.Open()
 	if err != nil {
-		return nil, "invalid logo upload"
+		return nil, adminErrorLogoInvalid
 	}
 	defer file.Close()
 
@@ -3516,7 +3414,7 @@ func (s *Server) readOrganizationLogoUpload(r *http.Request) (*organizationLogoU
 	case readErr == nil:
 	case errors.Is(readErr, io.EOF), errors.Is(readErr, io.ErrUnexpectedEOF):
 	default:
-		return nil, "invalid logo upload"
+		return nil, adminErrorLogoInvalid
 	}
 	sniffed := bytes.TrimSpace(header[:count])
 	if len(sniffed) > 0 {
@@ -3529,11 +3427,11 @@ func (s *Server) readOrganizationLogoUpload(r *http.Request) (*organizationLogoU
 		contentType = detectAttachmentContentType(part.Filename)
 	}
 	if !isAllowedOrganizationLogo(contentType, part.Filename) {
-		return nil, "logo must be a PNG, JPG, WEBP, or SVG image"
+		return nil, adminErrorLogoType
 	}
 	data, err := io.ReadAll(io.MultiReader(bytes.NewReader(header[:count]), file))
 	if err != nil {
-		return nil, "invalid logo upload"
+		return nil, adminErrorLogoInvalid
 	}
 	return &organizationLogoUpload{
 		Filename:    strings.TrimSpace(part.Filename),
@@ -3558,9 +3456,9 @@ func (s *Server) parseOrganizationLogoUpload(ctx context.Context, r *http.Reques
 	if saveErr != nil {
 		switch {
 		case errors.Is(saveErr, ErrAttachmentTooLarge):
-			return "", "logo file too large"
+			return "", paErrorLogoTooLarge
 		default:
-			return "", "failed to upload logo"
+			return "", adminErrorLogoUploadFailed
 		}
 	}
 	return attachment.ID.Hex(), ""
@@ -3688,9 +3586,9 @@ func platformAdminPath(query string, page int) string {
 	return base
 }
 
-func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, query string, page int, confirmation string) {
+func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, query string, page int, catalogCode string, msgArgs ...any) {
 	target := platformAdminPath(query, page)
-	trimmed := strings.TrimSpace(confirmation)
+	trimmed := strings.TrimSpace(catalogCode)
 	if trimmed == "" {
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
@@ -3701,6 +3599,13 @@ func redirectPlatformAdminWithMessage(w http.ResponseWriter, r *http.Request, qu
 		target = parsed.Path
 	}
 	values.Set("confirmation", trimmed)
+	for i := 0; i+1 < len(msgArgs); i += 2 {
+		key := strings.TrimSpace(fmt.Sprint(msgArgs[i]))
+		if key == "" {
+			continue
+		}
+		values.Set("flash_"+key, strings.TrimSpace(fmt.Sprint(msgArgs[i+1])))
+	}
 	http.Redirect(w, r, target+"?"+values.Encode(), http.StatusSeeOther)
 }
 
@@ -3728,7 +3633,7 @@ func platformAdminOrganizationRows(ctx context.Context, organizations []Identity
 					)
 				}
 			}
-			row.OrgAdminStatus, row.OrgAdminStatusClassName = platformOrgAdminStatus(row.OrgAdminEmails, row.PendingOrgAdminEmails)
+			row.OrgAdminStatus, row.OrgAdminStatusClassName = platformOrgAdminStatusKey(row.OrgAdminEmails, row.PendingOrgAdminEmails)
 			rows[i] = row
 		}(i, organization)
 	}
@@ -3779,17 +3684,6 @@ func sortedStringKeys(items map[string]struct{}) []string {
 	return out
 }
 
-func platformOrgAdminStatus(accepted []string, pending []string) (string, string) {
-	switch {
-	case len(accepted) > 0:
-		return "At least one org admin accepted", "accepted"
-	case len(pending) > 0:
-		return "All org admin invites pending", "pending"
-	default:
-		return "No org admin", "missing"
-	}
-}
-
 func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, sessionSecret string, org IdentityOrg, email, redirectURL string) (string, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {
@@ -3804,12 +3698,12 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 			continue
 		}
 		if membership.IsOrgAdmin {
-			return "org admin access already assigned", nil
+			return paConfirmationOrgAdminAccessAssigned, nil
 		}
 		if _, err := s.identity.UpdateOrganizationMembershipAsAdmin(ctx, org.Slug, membership.ID, nil, true); err != nil {
 			return "", err
 		}
-		return "org admin access updated", nil
+		return paConfirmationOrgAdminAccessUpdated, nil
 	}
 	if _, err := s.affiliationService().InviteUser(ctx, InviteUserCommand{
 		OrgSlug:       org.Slug,
@@ -3824,10 +3718,10 @@ func (s *Server) inviteOrganizationAdminWithSession(ctx context.Context, session
 		}
 		return "", err
 	}
-	return "invite sent", nil
+	return paConfirmationInviteSent, nil
 }
 
-func (s *Server) platformAdminView(user *AccountUser, confirmation string, errs PlatformAdminErrors) PlatformAdminView {
+func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) PlatformAdminView {
 	errs.Organization = strings.TrimSpace(errs.Organization)
 	errs.Invite = strings.TrimSpace(errs.Invite)
 	errs.DialogAction = strings.TrimSpace(errs.DialogAction)
@@ -3890,15 +3784,20 @@ func (s *Server) platformAdminView(user *AccountUser, confirmation string, errs 
 	nextPage := min(currentPage+1, totalPages)
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.identity)
 	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
+	confirmationKey := strings.TrimSpace(confirmation)
+	confirmationOut := confirmationKey
+	if confirmationKey != "" && s.flashCodeFromURL(r, flashDetailQueryKey) != "" {
+		confirmationOut = s.flashMessage(r, confirmationKey)
+	}
 	view := PlatformAdminView{
-		PageBase:     s.pageBaseForUser(user, "platform_admin_body", "", ""),
-		ActivePanel:  "organizations",
-		Breadcrumbs:  buildPlatformAdminBreadcrumbs("organizations"),
-		SearchQuery:  errs.SearchQuery,
-		CurrentPage:  currentPage,
-		TotalPages:   totalPages,
+		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body", "", ""),
+		ActivePanel: "organizations",
+		Breadcrumbs: buildPlatformAdminBreadcrumbs("organizations"),
+		SearchQuery: errs.SearchQuery,
+		CurrentPage: currentPage,
+		TotalPages:  totalPages,
 		Pagination: PaginationView{
-			AriaLabel:       "Organizations pagination",
+			AriaLabelKey:    "platform_admin_pagination_aria",
 			Links:           pageLinks,
 			HasPreviousPage: hasPreviousPage,
 			HasNextPage:     hasNextPage,
@@ -3911,7 +3810,7 @@ func (s *Server) platformAdminView(user *AccountUser, confirmation string, errs 
 		MatchedOrganizations:       orgPage.Total,
 		Organizations:              rows,
 		PendingOrgCreationRequests: pendingRows,
-		Confirmation:               strings.TrimSpace(confirmation),
+		Confirmation:               confirmationOut,
 		OrganizationError:          errs.Organization,
 		OrganizationDialogAction:   errs.DialogAction,
 		OrganizationDialogSlug:     errs.OrgSlug,
@@ -3948,21 +3847,21 @@ func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []Platf
 }
 
 func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
-	view := s.platformAdminView(user, confirmation, errs)
+	view := s.platformAdminView(r, user, confirmation, errs)
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", view.Console); err != nil {
+		if err := s.render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin.html", view); err != nil {
+	if err := s.render(w, r, "platform_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
-	view := s.platformAdminView(user, confirmation, errs)
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin_results", view); err != nil {
+func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
+	view := s.platformAdminView(r, user, confirmation, errs)
+	if err := s.render(w, r, "platform_admin_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -3988,9 +3887,9 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		searchQuery, page := platformAdminListStateFromRequest(r)
-		confirmation := homePickerMessage(r, "confirmation")
+		confirmation := s.flashCodeFromURL(r, "confirmation")
 		if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
-			s.renderPlatformAdminResults(w, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+			s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 			return
 		}
 		s.renderPlatformAdmin(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
@@ -4001,7 +3900,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
 			if err := r.ParseMultipartForm(1 << 20); err != nil {
 				if isRequestTooLarge(err) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "logo file too large"})
+					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoTooLarge})
 					return
 				}
 				logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse platform admin multipart form")
@@ -4023,11 +3922,11 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
 			email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 			if email == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: "email is required", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if orgSlug == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: "organization is required", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			redirectURL := inviteRedirectURL(r)
@@ -4036,12 +3935,12 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					logRequestError(r, err, "failed to load organization %s for platform admin invite", orgSlug)
 				}
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: "organization not found", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationNotFound, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			platformSession, err := s.ensurePlatformAdminOwnsOrganization(r.Context(), org.Slug, redirectURL)
 			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: "failed to create invite", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to ensure platform admin owns organization %s for invite %s", org.Slug, email)
 				return
 			}
 			defer func() {
@@ -4049,11 +3948,11 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			}()
 			message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, *org, email, redirectURL)
 			if errors.Is(err, errPlatformAdminInviteCrossOrg) {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: "email already belongs to another organization", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: "failed to create invite", DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for %s in %s", email, org.Slug)
 				return
 			}
 			s.renderPlatformAdmin(w, r, admin, message, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
@@ -4064,49 +3963,49 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 			requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization creation request not found", SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			_, _, err = s.affiliationService().ApproveOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin))
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationFormError(err), SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if next := orgAdminPostRedirect(r, ""); next != "" {
 				http.Redirect(w, r, next, http.StatusSeeOther)
 				return
 			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization creation request approved")
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_approved")
 			return
 		case "reject_org_creation":
 			requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 			requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization creation request not found", SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreationNotFound, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			reason := strings.TrimSpace(r.FormValue("reason"))
 			_, err = s.affiliationService().RejectOrganizationCreationRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason)
 			if err != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationFormError(err), SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: affiliationOrganizationCreationErrorKey(err), SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if next := orgAdminPostRedirect(r, ""); next != "" {
 				http.Redirect(w, r, next, http.StatusSeeOther)
 				return
 			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization creation request rejected")
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "pa_confirmation_org_creation_rejected")
 			return
 		case "create_org":
 			name := strings.TrimSpace(r.FormValue("name"))
 			inviteEmail := strings.ToLower(strings.TrimSpace(r.FormValue("invite_email")))
 			if name == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization name is required", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			orgSlug := canonifySlug(name)
 			if existing, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug); err == nil && existing != nil {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization slug already exists", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			logoUpload, logoErrMsg := s.readOrganizationLogoUpload(r)
@@ -4116,7 +4015,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			}
 			platformSession, err := s.platformAdminIdentitySession(r.Context())
 			if err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to create organization", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create platform admin session for organization creation")
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create platform admin session for organization creation")
 				return
 			}
 			defer func() {
@@ -4125,10 +4024,10 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			createdOrg, err := s.identity.CreateOrganization(r.Context(), platformSession.Secret, name)
 			if err != nil {
 				if isDuplicateSlugError(err) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization slug already exists", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 					return
 				}
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to create organization", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create organization %s", name)
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgCreateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create organization %s", name)
 				return
 			}
 			if logoUpload != nil {
@@ -4138,38 +4037,38 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 					Data:        logoUpload.Data,
 				})
 				if err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to upload logo", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to upload logo for organization %s", createdOrg.Slug)
+					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to upload logo for organization %s", createdOrg.Slug)
 					return
 				}
 				if _, err := s.identity.UpdateOrganizationAsAdmin(r.Context(), createdOrg.Slug, createdOrg.Name, logoFile.ID, createdOrg.Roles); err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to update organization", DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to attach logo to organization %s", createdOrg.Slug)
+					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "create", OrgName: name, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to attach logo to organization %s", createdOrg.Slug)
 					return
 				}
 			}
 			if inviteEmail != "" {
 				message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, createdOrg, inviteEmail, inviteRedirectURL(r))
 				if errors.Is(err, errPlatformAdminInviteCrossOrg) {
-					s.renderPlatformAdmin(w, r, admin, "organization created", PlatformAdminErrors{Invite: "email already belongs to another organization", DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
+					s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 					return
 				}
 				if err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "organization created", PlatformAdminErrors{Invite: "failed to create invite", DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
+					s.logAndRenderPlatformAdminError(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorInviteFailed, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page}, err, "failed to create org admin invite for new organization %s", createdOrg.Slug)
 					return
 				}
-				redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization created and "+message)
+				redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreatedNamed, "detail", message)
 				return
 			}
-			redirectPlatformAdminWithMessage(w, r, searchQuery, page, "organization created")
+			redirectPlatformAdminWithMessage(w, r, searchQuery, page, paConfirmationOrganizationCreated)
 			return
 		case "set_org":
 			currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
 			name := strings.TrimSpace(r.FormValue("name"))
 			if currentSlug == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization not found", DialogAction: "edit", SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", SearchQuery: searchQuery, Page: page})
 				return
 			}
 			if name == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization name is required", DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgNameRequired, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			org, err := s.identity.GetOrganizationBySlug(r.Context(), currentSlug)
@@ -4177,13 +4076,13 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					logRequestError(r, err, "failed to load organization %s for platform admin update", currentSlug)
 				}
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization not found", DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			targetOrgSlug := canonifySlug(name)
 			if targetOrgSlug != strings.TrimSpace(org.Slug) {
 				if existing, err := s.identity.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization slug already exists", DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
 					return
 				}
 			}
@@ -4201,7 +4100,7 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 					Data:        logoUpload.Data,
 				})
 				if err != nil {
-					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to upload logo", DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
+					s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorLogoUploadFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 					return
 				}
 				logoFileID = logoFile.ID
@@ -4209,10 +4108,10 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 			updatedOrg, err := s.identity.UpdateOrganizationAsAdmin(r.Context(), currentSlug, name, logoFileID, append([]IdentityRole(nil), org.Roles...))
 			if err != nil {
 				if isDuplicateSlugError(err) {
-					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization slug already exists", DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
+					s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgSlugExists, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page})
 					return
 				}
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to update organization", DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to update organization %s", currentSlug)
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgUpdateFailed, DialogAction: "edit", OrgSlug: currentSlug, OrgName: name, SearchQuery: searchQuery, Page: page}, err, "failed to update organization %s", currentSlug)
 				return
 			}
 			if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
@@ -4220,12 +4119,12 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 					log.Printf("failed to delete previous organization logo %q: %v", previousLogoFileID, err)
 				}
 			}
-			s.renderPlatformAdmin(w, r, admin, "organization updated", PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+			s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 			return
 		case "delete_org":
 			currentSlug := strings.TrimSpace(r.FormValue("org_slug"))
 			if currentSlug == "" {
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization not found", DialogAction: "delete", SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", SearchQuery: searchQuery, Page: page})
 				return
 			}
 			org, err := s.identity.GetOrganizationBySlug(r.Context(), currentSlug)
@@ -4233,12 +4132,12 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					logRequestError(r, err, "failed to load organization %s for platform admin deletion", currentSlug)
 				}
-				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "organization not found", DialogAction: "delete", OrgSlug: currentSlug, SearchQuery: searchQuery, Page: page})
+				s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrganizationNotFound, DialogAction: "delete", OrgSlug: currentSlug, SearchQuery: searchQuery, Page: page})
 				return
 			}
 			previousLogoFileID := strings.TrimSpace(org.LogoFileID)
 			if err := s.affiliationService().DeleteOrganization(r.Context(), currentSlug); err != nil {
-				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: "failed to delete organization", DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name, SearchQuery: searchQuery, Page: page}, err, "failed to delete organization %s", currentSlug)
+				s.logAndRenderPlatformAdminError(w, r, admin, "", PlatformAdminErrors{Organization: paErrorOrgDeleteFailed, DialogAction: "delete", OrgSlug: currentSlug, OrgName: org.Name, SearchQuery: searchQuery, Page: page}, err, "failed to delete organization %s", currentSlug)
 				return
 			}
 			if previousLogoFileID != "" {
@@ -4246,10 +4145,10 @@ func (s *Server) handleAdminOrgs(w http.ResponseWriter, r *http.Request) {
 					log.Printf("failed to delete organization logo %q after deleting org %s: %v", previousLogoFileID, currentSlug, err)
 				}
 			}
-			s.renderPlatformAdmin(w, r, admin, "organization deleted", PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
+			s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationDeleted, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 			return
 		default:
-			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: "unsupported action", SearchQuery: searchQuery, Page: page})
+			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Organization: paErrorUnsupportedAction, SearchQuery: searchQuery, Page: page})
 			return
 		}
 	default:
@@ -4624,7 +4523,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	}
 
 	view := OrgAdminView{
-		PageBase:            s.pageBaseForUser(user, "org_admin_body", "", ""),
+		PageBase:            s.pageBaseForUser(r, user, "org_admin_body", "", ""),
 		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
 		Organization:        org,
@@ -4650,12 +4549,12 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		view.OrganizationLogoURL = ""
 	}
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", orgAdminConsole(view)); err != nil {
+		if err := s.render(w, r, "admin_console", orgAdminConsole(view)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "org_admin.html", view); err != nil {
+	if err := s.render(w, r, "org_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -4819,12 +4718,12 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 		}
 		orgUsers, listUsersErr := s.identity.ListOrganizationUsers(r.Context(), user.OrgSlug)
 		if listUsersErr != nil {
-			s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "failed to load organization users"}, listUsersErr, "failed to list organization users for role action in %s", user.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleLoadUsersFailed}, listUsersErr, "failed to list organization users for role action in %s", user.OrgSlug)
 			return
 		}
 		memberships, membershipsErr := s.identity.ListOrganizationMemberships(r.Context(), user.OrgSlug)
 		if membershipsErr != nil {
-			s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "failed to load organization users"}, membershipsErr, "failed to list organization memberships for role action in %s", user.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleLoadUsersFailed}, membershipsErr, "failed to list organization memberships for role action in %s", user.OrgSlug)
 			return
 		}
 		roleRows := buildOrgAdminRoleRows(rolesFromIdentityOrg(*org), buildOrgAdminUserRowsFromIdentity(buildOrgAdminRolePills(rolesFromIdentityOrg(*org)), orgUsers), buildOrgAdminInviteRowsFromMemberships(memberships, rolesFromIdentityOrg(*org), s.nowUTC()))
@@ -4849,12 +4748,12 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 			name := strings.TrimSpace(r.FormValue("name"))
 			palette := strings.TrimSpace(r.FormValue("palette"))
 			if name == "" {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role name is required", RoleAction: "create", RolePalette: palette})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNameRequired, RoleAction: "create", RolePalette: palette})
 				return
 			}
 			roleSlug := canonifyIdentityRoleSlug(name)
 			if roleSlug == "" {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: invalidRoleNameMessage, RoleAction: "create", RoleName: name, RolePalette: palette})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNameInvalid, RoleAction: "create", RoleName: name, RolePalette: palette})
 				return
 			}
 			if palette == "" {
@@ -4862,7 +4761,7 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, existingRole := range ensureOrgAdminRoleOption(rolesFromIdentityOrg(*org)) {
 				if strings.EqualFold(canonifyIdentityRoleSlug(existingRole.Slug), roleSlug) {
-					s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role slug already exists", RoleAction: "create", RoleName: name, RolePalette: palette})
+					s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
 					return
 				}
 			}
@@ -4873,10 +4772,10 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 			})
 			if _, err := s.identity.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
 				if isDuplicateSlugError(err) {
-					s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role slug already exists", RoleAction: "create", RoleName: name, RolePalette: palette})
+					s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "create", RoleName: name, RolePalette: palette})
 					return
 				}
-				s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "failed to create role", RoleAction: "create", RoleName: name, RolePalette: palette}, err, "failed to update organization %s with new role %s", user.OrgSlug, roleSlug)
+				s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleCreateFailed, RoleAction: "create", RoleName: name, RolePalette: palette}, err, "failed to update organization %s with new role %s", user.OrgSlug, roleSlug)
 				return
 			}
 		case "set_role":
@@ -4884,16 +4783,16 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 			name := strings.TrimSpace(r.FormValue("name"))
 			palette := strings.TrimSpace(r.FormValue("palette"))
 			if currentSlug == "" {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role not found", RoleAction: "edit"})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "edit"})
 				return
 			}
 			if name == "" {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role name is required", RoleAction: "edit", RoleSlug: currentSlug, RolePalette: palette})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNameRequired, RoleAction: "edit", RoleSlug: currentSlug, RolePalette: palette})
 				return
 			}
 			targetRow := findRoleRow(currentSlug)
 			if targetRow == nil {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role not found", RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 				return
 			}
 			if targetRow.InUse {
@@ -4903,7 +4802,7 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 			}
 			roleSlug := canonifyIdentityRoleSlug(name)
 			if roleSlug == "" {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: invalidRoleNameMessage, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNameInvalid, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 				return
 			}
 			if palette == "" {
@@ -4914,7 +4813,7 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 			for idx := range updatedRoles {
 				if !containsRole([]string{updatedRoles[idx].Slug}, currentSlug) {
 					if strings.EqualFold(canonifyIdentityRoleSlug(updatedRoles[idx].Slug), roleSlug) {
-						s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role slug already exists", RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+						s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 						return
 					}
 					continue
@@ -4927,26 +4826,26 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 				updatedRoles[idx].Border = ""
 			}
 			if !found {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role not found", RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 				return
 			}
 			if _, err := s.identity.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
 				if isDuplicateSlugError(err) {
-					s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role slug already exists", RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
+					s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleSlugExists, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette})
 					return
 				}
-				s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "failed to update role", RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette}, err, "failed to update role %s in organization %s", currentSlug, user.OrgSlug)
+				s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleUpdateFailed, RoleAction: "edit", RoleSlug: currentSlug, RoleName: name, RolePalette: palette}, err, "failed to update role %s in organization %s", currentSlug, user.OrgSlug)
 				return
 			}
 		case "delete_role":
 			currentSlug := strings.TrimSpace(r.FormValue("role_slug"))
 			if currentSlug == "" {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role not found", RoleAction: "delete"})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete"})
 				return
 			}
 			targetRow := findRoleRow(currentSlug)
 			if targetRow == nil {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role not found", RoleAction: "delete", RoleSlug: currentSlug})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
 				return
 			}
 			if decision := CanDeleteCatalogRole(len(org.Roles), targetRow.InUse); !decision.Allowed {
@@ -4963,15 +4862,15 @@ func (s *Server) handleOrgAdminRoles(w http.ResponseWriter, r *http.Request) {
 				updatedRoles = append(updatedRoles, role)
 			}
 			if !found {
-				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "role not found", RoleAction: "delete", RoleSlug: currentSlug})
+				s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleNotFound, RoleAction: "delete", RoleSlug: currentSlug})
 				return
 			}
 			if _, err := s.identity.UpdateOrganization(r.Context(), sessionSecret, user.OrgSlug, org.Name, org.LogoFileID, updatedRoles); err != nil {
-				s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "failed to delete role", RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name}, err, "failed to delete role %s from organization %s", currentSlug, user.OrgSlug)
+				s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleDeleteFailed, RoleAction: "delete", RoleSlug: currentSlug, RoleName: targetRow.Name}, err, "failed to delete role %s from organization %s", currentSlug, user.OrgSlug)
 				return
 			}
 		default:
-			s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: "unsupported action"})
+			s.renderOrgAdminWithErrors(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleUnsupported})
 			return
 		}
 		http.Redirect(w, r, organizationPath("roles"), http.StatusSeeOther)
@@ -5003,7 +4902,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, organizationLogoMaxBytes())
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			if isRequestTooLarge(err) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: "logo file too large"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorLogoTooLarge})
 				return
 			}
 			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse org-admin multipart form")
@@ -5025,7 +4924,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 	case "invite":
 		email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 		if email == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "email is required"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailRequired})
 			return
 		}
 		org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
@@ -5045,18 +4944,18 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, roleSlug := range selectedRoles {
 			if isOrgAdminRoleSlug(roleSlug) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "Org admin is not an organization role"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteOrgAdminNotRole})
 				return
 			}
 			if _, ok := allowed[strings.TrimSpace(roleSlug)]; !ok {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "role not found"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorRoleNotFound})
 				return
 			}
 		}
 		businessRoles := append([]string(nil), selectedRoles...)
 		memberships, err := s.identity.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
 		if err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "failed to create invite"}, err, "failed to list memberships for organization %s during invite", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteLoadUsersFailed}, err, "failed to list memberships for organization %s during invite", admin.OrgSlug)
 			return
 		}
 		for _, membership := range memberships {
@@ -5072,7 +4971,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 					labels = append(labels, identityOrgAdminLabel)
 				}
 				if _, err := s.identity.UpdateUserLabels(r.Context(), membership.UserID, labels); err != nil {
-					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "failed to update user roles"}, err, "failed to update labels for invited member %s in organization %s", membership.UserID, admin.OrgSlug)
+					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for invited member %s in organization %s", membership.UserID, admin.OrgSlug)
 					return
 				}
 				http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
@@ -5088,7 +4987,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if _, err := s.identity.UpdateOrganizationMembership(r.Context(), sessionSecret, admin.OrgSlug, membership.ID, businessRoles, isOrgAdmin); err != nil {
-				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "failed to create invite"}, err, "failed to update membership %s in organization %s", membership.ID, admin.OrgSlug)
+				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to update membership %s in organization %s", membership.ID, admin.OrgSlug)
 				return
 			}
 			http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
@@ -5106,18 +5005,18 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 					labels = append(labels, identityOrgAdminLabel)
 				}
 				if _, err := s.identity.UpdateUserLabels(r.Context(), existingUser.ID, labels); err != nil {
-					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "failed to update user roles"}, err, "failed to update labels for existing user %s in organization %s", existingUser.ID, admin.OrgSlug)
+					s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteUpdateRolesFailed}, err, "failed to update labels for existing user %s in organization %s", existingUser.ID, admin.OrgSlug)
 					return
 				}
 				http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
 				return
 			}
 			if s.affiliationService().IsAffiliated(existingUser) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "email already belongs to another organization"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
 		case err != nil && !errors.Is(err, ErrIdentityNotFound):
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "failed to load existing user"}, err, "failed to look up existing user %s during invite", email)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteLoadUserFailed}, err, "failed to look up existing user %s during invite", email)
 			return
 		}
 		sessionSecret, err := sessionSecretFromRequest(r)
@@ -5134,17 +5033,17 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 			SessionSecret: sessionSecret,
 		}); err != nil {
 			if errors.Is(err, ErrAffiliationAlreadyAffiliated) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "email already belongs to another organization"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: "failed to create invite"}, err, "failed to create invite for %s in organization %s", email, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to create invite for %s in organization %s", email, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
 	case "update_org":
 		name := strings.TrimSpace(r.FormValue("name"))
 		if name == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: "organization name is required"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgNameRequired})
 			return
 		}
 		org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
@@ -5158,7 +5057,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		targetOrgSlug := canonifySlug(name)
 		if targetOrgSlug != strings.TrimSpace(org.Slug) {
 			if existing, err := s.identity.GetOrganizationBySlug(r.Context(), targetOrgSlug); err == nil && existing != nil && strings.TrimSpace(existing.ID) != strings.TrimSpace(org.ID) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: "organization slug already exists"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgSlugExists})
 				return
 			}
 		}
@@ -5176,7 +5075,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 				Data:        logoUpload.Data,
 			})
 			if err != nil {
-				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: "failed to upload logo"}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
+				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorLogoUploadFailed}, err, "failed to upload updated logo for organization %s", targetOrgSlug)
 				return
 			}
 			logoFileID = logoFile.ID
@@ -5189,10 +5088,10 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		updatedOrg, err := s.identity.UpdateOrganization(r.Context(), sessionSecret, admin.OrgSlug, name, logoFileID, append([]IdentityRole(nil), org.Roles...))
 		if err != nil {
 			if isDuplicateSlugError(err) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: "organization slug already exists"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgSlugExists})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: "failed to update organization"}, err, "failed to update organization %s", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Organization: oaErrorOrgUpdateFailed}, err, "failed to update organization %s", admin.OrgSlug)
 			return
 		}
 		if logoUpload != nil && previousLogoFileID != "" && previousLogoFileID != strings.TrimSpace(updatedOrg.LogoFileID) {
@@ -5204,7 +5103,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 	case "set_roles":
 		userID := strings.TrimSpace(r.FormValue("userId"))
 		if userID == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user is required"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserRequired})
 			return
 		}
 		org, err := s.identity.GetOrganizationBySlug(r.Context(), admin.OrgSlug)
@@ -5217,7 +5116,7 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		targetUsers, err := s.identity.ListOrganizationUsers(r.Context(), admin.OrgSlug)
 		if err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user not found"}, err, "failed to list organization users for %s", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list organization users for %s", admin.OrgSlug)
 			return
 		}
 		var target *IdentityUser
@@ -5229,11 +5128,11 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if target == nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user not found"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		if isPlatformAdminIdentityUser(*target) {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user not found"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		selectedRoles := requestedRoleSlugs(r.Form)
@@ -5245,11 +5144,11 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, roleSlug := range selectedRoles {
 			if isOrgAdminRoleSlug(roleSlug) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "Org admin is not an organization role"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteOrgAdminNotRole})
 				return
 			}
 			if _, ok := allowed[strings.TrimSpace(roleSlug)]; !ok {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "role not found"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorRoleNotFound})
 				return
 			}
 		}
@@ -5286,19 +5185,19 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 			labels = append(labels, identityOrgAdminLabel)
 		}
 		if _, err := s.identity.UpdateUserLabels(r.Context(), target.ID, labels); err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "failed to update user roles"}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUpdateRolesFailed}, err, "failed to update labels for user %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
 	case "delete_user":
 		userID := strings.TrimSpace(r.FormValue("userId"))
 		if userID == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user is required"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserRequired})
 			return
 		}
 		memberships, err := s.identity.ListOrganizationMemberships(r.Context(), admin.OrgSlug)
 		if err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user not found"}, err, "failed to list memberships for organization %s during delete", admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound}, err, "failed to list memberships for organization %s during delete", admin.OrgSlug)
 			return
 		}
 		var target *IdentityMembership
@@ -5310,11 +5209,11 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if target == nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user not found"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		if isPlatformAdminMembership(*target) {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "user not found"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUserNotFound})
 			return
 		}
 		if decision := CanDeleteMember(firstNonEmpty(admin.IdentityUserID, admin.Email), firstNonEmpty(target.UserID, target.Email)); !decision.Allowed {
@@ -5327,14 +5226,14 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := s.affiliationService().RemoveOrganizationMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "failed to delete user"}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteFailed}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
 	case "delete_invite":
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
 		if membershipID == "" {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "invite is required"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteRequired})
 			return
 		}
 		sessionSecret, err := sessionSecretFromRequest(r)
@@ -5344,10 +5243,10 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		if err := s.affiliationService().CancelPendingInvite(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {
 			if errors.Is(err, ErrAffiliationNotFound) {
-				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "invite not found"})
+				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteNotFound})
 				return
 			}
-			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "failed to delete invite"}, err, "failed to delete invite membership %s in organization %s", membershipID, admin.OrgSlug)
+			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteInviteFailed}, err, "failed to delete invite membership %s in organization %s", membershipID, admin.OrgSlug)
 			return
 		}
 		http.Redirect(w, r, organizationPath("members"), http.StatusSeeOther)
@@ -5355,11 +5254,11 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "join request not found"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
 			return
 		}
 		if _, err := s.affiliationService().ApproveJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin)); err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideFormError(err)})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
 		http.Redirect(w, r, orgAdminPostRedirect(r, organizationPath("members")), http.StatusSeeOther)
@@ -5367,17 +5266,17 @@ func (s *Server) handleOrgAdminUsers(w http.ResponseWriter, r *http.Request) {
 		requestIDHex := strings.TrimSpace(r.FormValue("request_id"))
 		requestID, err := primitive.ObjectIDFromHex(requestIDHex)
 		if err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "join request not found"})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorJoinRequestNotFound})
 			return
 		}
 		reason := strings.TrimSpace(r.FormValue("reason"))
 		if _, err := s.affiliationService().RejectJoinRequest(r.Context(), requestID, identityUserForAffiliation(admin), reason); err != nil {
-			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideFormError(err)})
+			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: affiliationJoinDecideErrorKey(err)})
 			return
 		}
 		http.Redirect(w, r, orgAdminPostRedirect(r, organizationPath("members")), http.StatusSeeOther)
 	default:
-		s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: "unsupported action"})
+		s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUnsupported})
 	}
 }
 
@@ -5470,7 +5369,7 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	workflowKey, cfg, err := s.selectedWorkflowUnvalidated(r)
+	workflowKey, _, err := s.selectedWorkflowUnvalidated(r)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -5482,13 +5381,13 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 
 	streamID, err := primitive.ObjectIDFromHex(workflowKey)
 	if err != nil {
-		redirectHomeWithMessage(w, r, "error", "Only saved streams can be deleted.")
+		redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_saved_only")
 		return
 	}
 	stream, err := s.store.LoadFormataBuilderStreamByID(r.Context(), streamID)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			redirectHomeWithMessage(w, r, "error", "Stream not found.")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_not_found")
 			return
 		}
 		http.Error(w, "failed to load stream", http.StatusInternalServerError)
@@ -5519,9 +5418,9 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		switch {
 		case hasProcesses && !canPurgeWorkflowData:
-			redirectHomeWithMessage(w, r, "error", cfg.Workflow.Name+" cannot be deleted because one or more processes have already been started.")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_has_processes")
 		default:
-			redirectHomeWithMessage(w, r, "error", "Only the stream creator or a platform admin can delete "+cfg.Workflow.Name+".")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_forbidden")
 		}
 		return
 	}
@@ -5534,14 +5433,14 @@ func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.store.DeleteFormataBuilderStream(r.Context(), streamID); err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
-			redirectHomeWithMessage(w, r, "error", "Stream not found.")
+			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_not_found")
 			return
 		}
 		http.Error(w, "failed to delete stream", http.StatusInternalServerError)
 		return
 	}
 
-	redirectHomeWithMessage(w, r, "confirmation", cfg.Workflow.Name+" was deleted.")
+	redirectHomeWithMessage(w, r, homeConfirmationQueryKey, "home_stream_deleted")
 }
 
 func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5577,7 +5476,6 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 			ID:                 process.ID.Hex(),
 			Name:               strings.TrimSpace(process.Name),
 			Status:             status,
-			StatusLabel:        processStatusLabel(status),
 			DetailHref:         streamInstancePath(workflowKey, process.ID.Hex()),
 			CreatedAt:          humanReadableTraceabilityTime(process.CreatedAt),
 			CreatedAtISO:       rfc3339UTC(process.CreatedAt),
@@ -5592,7 +5490,6 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 		if item.Status == "active" {
 			if _, ok := nextAuthorizedSubstepBody(cfg.Workflow, &process, workflowKey, actor, roleMeta, cfg.Roles); ok {
 				item.Status = "available"
-				item.StatusLabel = processStatusLabel(item.Status)
 			}
 		}
 		processes = append(processes, item)
@@ -5603,14 +5500,11 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 
 	preview := makeStreamInstanceDetailReadOnly(
 		s.buildStreamInstanceDetailView(ctx, cfg, workflowKey, buildWorkflowPreviewProcess(cfg.Workflow, workflowKey), actor, "", "", streamInstanceDetailOptions{}),
-		"Preview only. Start an instance to submit data.",
+		"stream_chrome_preview_readonly_reason",
 	)
 	preview.HideStatus = true
 
-	base := s.pageBaseForUser(user, "home_body", workflowKey, cfg.Workflow.Name)
-	if r != nil {
-		base.ToastError = toastErrorMessage(r)
-	}
+	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
@@ -5662,10 +5556,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	filterOptions := buildHomeFilterOptions(processes)
 	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
-	base := s.pageBaseForUser(user, "home_body", workflowKey, cfg.Workflow.Name)
-	if r != nil {
-		base.ToastError = toastErrorMessage(r)
-	}
+	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
@@ -5690,14 +5581,14 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return view
 }
 
-func (s *Server) renderStreamDashboard(w http.ResponseWriter, view HomeView) {
-	if err := s.tmpl.ExecuteTemplate(w, "stream.html", view); err != nil {
+func (s *Server) renderStreamDashboard(w http.ResponseWriter, r *http.Request, view HomeView) {
+	if err := s.render(w, r, "stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, view HomeView) {
-	if err := s.tmpl.ExecuteTemplate(w, "stream_dashboard_results", view); err != nil {
+func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, r *http.Request, view HomeView) {
+	if err := s.render(w, r, "stream_dashboard_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -5713,7 +5604,7 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	workflowError := homePickerMessage(r, "error")
+	workflowError := s.flashMessage(r, s.flashCodeFromURL(r, homeErrorQueryKey))
 	if !cfg.isOrgKind() {
 		if validationErr := s.validateWorkflowRefs(ctx, cfg); validationErr != nil {
 			var refErr *WorkflowRefValidationError
@@ -5722,7 +5613,7 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			if workflowError == "" {
-				workflowError = refErr.Error()
+				workflowError = s.msg(r, "home_workflow_refs_invalid")
 			}
 		}
 	}
@@ -5734,10 +5625,10 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request) {
 		view = s.buildWorkflowHomeView(ctx, r, user, workflowKey, cfg, workflowError)
 	}
 	if isHTMXRequest(r) {
-		s.renderStreamDashboardResults(w, view)
+		s.renderStreamDashboardResults(w, r, view)
 		return
 	}
-	s.renderStreamDashboard(w, view)
+	s.renderStreamDashboard(w, r, view)
 }
 
 func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
@@ -5759,10 +5650,10 @@ func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request) {
 	}
 	fallbackReturn := streamPath(workflowKey) + "/"
 	_ = r.ParseForm()
-	returnPath := safeReturnPath(r.FormValue("next"), fallbackReturn)
+	returnPath := safeRelativePath(r.FormValue("next"), fallbackReturn)
 	name := normalizeProcessName(r.FormValue("name"))
 	if name == "" {
-		redirectWithToastError(w, r, returnPath, errInstanceNameRequired)
+		redirectWithToastError(w, r, returnPath, toastInstanceNameRequiredCode)
 		return
 	}
 	if !streamIsStartable(user, cfg) {
@@ -5956,7 +5847,7 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 	selectedSubstepID := strings.TrimSpace(r.URL.Query().Get("substep"))
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBaseForUser(user, "process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -5964,7 +5855,7 @@ func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, proce
 		selectedSubstepID,
 		"",
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process.html", view); err != nil {
+	if err := s.render(w, r, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6016,7 +5907,6 @@ func (s *Server) buildProcessPageView(ctx context.Context, pageBase PageBase, cf
 		ProcessID:    processID,
 		InstanceName: instanceName,
 		Status:       status,
-		StatusLabel:  processStatusLabel(status),
 		Detail:       detail,
 		DPPURL:       detail.DPPURL,
 		DPPGS1:       detail.DPPGS1,
@@ -6039,8 +5929,7 @@ func buildWorkflowPreviewProcess(def WorkflowDef, workflowKey string) *Process {
 	return process
 }
 
-func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reason string) StreamInstanceDetailView {
-	reason = strings.TrimSpace(reason)
+func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reasonKey string) StreamInstanceDetailView {
 	view.CanTerminate = false
 	view.TerminateAction = ""
 	view.TerminateSubstep = ""
@@ -6058,7 +5947,7 @@ func makeStreamInstanceDetailReadOnly(view StreamInstanceDetailView, reason stri
 			}
 			actionCopy := *action
 			actionCopy.ReadOnly = true
-			actionCopy.Reason = reason
+			actionCopy.ReasonKey = reasonKey
 			view.Timeline[stepIndex].Substeps[substepIndex].Body = &actionCopy
 		}
 	}
@@ -6194,7 +6083,7 @@ func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
 	traceability = publicDPPTraceabilityAttachmentURLs(traceability, link)
 	traceability = s.applyDoneByIdentityFallbackToDPPTraceability(r.Context(), traceability)
 	view := DPPPageView{
-		PageBase:     s.pageBase("dpp_body", workflowKey, cfg.Workflow.Name),
+		PageBase:     s.pageBase(r, "dpp_body", workflowKey, cfg.Workflow.Name),
 		ProcessID:    process.ID.Hex(),
 		DigitalLink:  link,
 		GTIN:         gtin,
@@ -6207,7 +6096,7 @@ func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
 		Export:       export,
 		Termination:  s.buildStreamTerminationDetailsView(r.Context(), cfg.Workflow, Actor{}, process.Termination),
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "dpp.html", view); err != nil {
+	if err := s.render(w, r, "dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6310,7 +6199,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 	}
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBaseForUser(user, "process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBaseForUser(r, user, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -6318,7 +6207,7 @@ func (s *Server) handleProcessContentPartial(w http.ResponseWriter, r *http.Requ
 		strings.TrimSpace(r.URL.Query().Get("substep")),
 		"",
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process_content.html", view); err != nil {
+	if err := s.render(w, r, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6339,7 +6228,7 @@ func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Re
 	}
 	process = s.ensureProcessCompletionArtifacts(r.Context(), cfg, workflowKey, process)
 	view := ProcessPageView{
-		PageBase:  s.pageBase("process_body", workflowKey, cfg.Workflow.Name),
+		PageBase:  s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		ProcessID: process.ID.Hex(),
 	}
 	view.Attachments = buildProcessDownloadAttachments(workflowKey, process, collectProcessAttachments(cfg.Workflow, process))
@@ -6347,7 +6236,7 @@ func (s *Server) handleProcessDownloadsPartial(w http.ResponseWriter, r *http.Re
 		view.DPPURL = digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 		view.DPPGS1 = gs1ElementString(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "process_downloads", view); err != nil {
+	if err := s.render(w, r, "process_downloads", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -6525,28 +6414,28 @@ func actorForSubstepUser(user *AccountUser, workflowKey string) Actor {
 	return actor
 }
 
-func (s *Server) authorizeSubstepOverrideRequest(r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, processID, substepID string) (*Process, WorkflowSub, WorkflowStep, Actor, int, string, bool) {
+func (s *Server) authorizeSubstepOverrideRequest(r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, processID, substepID string) (*Process, WorkflowSub, WorkflowStep, Actor, int, Message, bool) {
 	actor := actorForSubstepUser(user, workflowKey)
 	process, err := s.loadProcess(r.Context(), processID)
 	if err != nil {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, "Process not found.", false
+		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), false
 	}
 	if !s.processBelongsToWorkflow(process, workflowKey) {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, "Process not found.", false
+		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), false
 	}
 	canonical, step, err := findSubstep(cfg.Workflow, substepID)
 	if err != nil {
-		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, "Substep not found.", false
+		return process, WorkflowSub{}, WorkflowStep{}, actor, http.StatusNotFound, catalogMessage("stream_action_error_substep_not_found"), false
 	}
 	if !substepSupportsLocalOverride(canonical) {
-		return process, canonical, step, actor, http.StatusBadRequest, "Local adaptation is supported only for Formata/schema substeps.", false
+		return process, canonical, step, actor, http.StatusBadRequest, catalogMessage("stream_override_error_unsupported"), false
 	}
 	if progress, ok := process.Progress[substepID]; ok && progress.State == "done" {
-		return process, canonical, step, actor, http.StatusConflict, "Completed substeps cannot be adapted.", false
+		return process, canonical, step, actor, http.StatusConflict, catalogMessage("stream_override_error_completed"), false
 	}
 	sequenceOK := isSequenceOK(cfg.Workflow, process, substepID)
 	if !sequenceOK {
-		return process, canonical, step, actor, http.StatusConflict, "Step is locked: complete previous steps first.", false
+		return process, canonical, step, actor, http.StatusConflict, catalogMessage("stream_action_error_step_locked"), false
 	}
 	allowedRoles := substepRoles(canonical)
 	ownedRoles := append([]string(nil), actor.RoleSlugs...)
@@ -6559,21 +6448,21 @@ func (s *Server) authorizeSubstepOverrideRequest(r *http.Request, user *AccountU
 		actor.RoleSlugs = append([]string(nil), allowedRoles...)
 	}
 	if len(matchingRoles) == 0 {
-		return process, canonical, step, actor, http.StatusForbidden, "Not authorized for this action.", false
+		return process, canonical, step, actor, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), false
 	}
 	actor.Role = matchingRoles[0]
 	if s.authorizer == nil {
-		return process, canonical, step, actor, http.StatusBadGateway, "Cerbos check failed.", false
+		return process, canonical, step, actor, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), false
 	}
 	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, canonical, step.Order, step.OrganizationSlug, sequenceOK)
 	if err != nil {
 		logRequestError(r, err, "cerbos check failed for process %s substep %s override", processID, substepID)
-		return process, canonical, step, actor, http.StatusBadGateway, "Cerbos check failed.", false
+		return process, canonical, step, actor, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), false
 	}
 	if !allowed {
-		return process, canonical, step, actor, http.StatusForbidden, "Not authorized for this action.", false
+		return process, canonical, step, actor, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), false
 	}
-	return process, canonical, step, actor, http.StatusOK, "", true
+	return process, canonical, step, actor, http.StatusOK, Message{}, true
 }
 
 func (s *Server) handleGetSubstepOverride(w http.ResponseWriter, r *http.Request, processID, substepID string) {
@@ -6585,9 +6474,9 @@ func (s *Server) handleGetSubstepOverride(w http.ResponseWriter, r *http.Request
 	if !selected {
 		return
 	}
-	process, canonical, _, _, status, message, ok := s.authorizeSubstepOverrideRequest(r, user, workflowKey, cfg, processID, substepID)
+	process, canonical, _, _, status, errMsg, ok := s.authorizeSubstepOverrideRequest(r, user, workflowKey, cfg, processID, substepID)
 	if !ok {
-		http.Error(w, message, status)
+		http.Error(w, s.message(r, errMsg), status)
 		return
 	}
 	override := process.Overrides[strings.TrimSpace(substepID)]
@@ -6607,7 +6496,7 @@ func (s *Server) handleGetSubstepOverride(w http.ResponseWriter, r *http.Request
 		SaveURL:        streamInstancePath(workflowKey, process.ID.Hex()) + "/substep/" + canonical.SubstepID + "/override",
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.tmpl.ExecuteTemplate(w, "substep_override_editor.html", view); err != nil {
+	if err := s.render(w, r, "substep_override_editor.html", view); err != nil {
 		logRequestError(r, err, "failed to render substep override editor for process %s substep %s", processID, substepID)
 	}
 }
@@ -6621,9 +6510,9 @@ func (s *Server) handleSaveSubstepOverride(w http.ResponseWriter, r *http.Reques
 	if !selected {
 		return
 	}
-	process, canonical, _, actor, status, message, ok := s.authorizeSubstepOverrideRequest(r, user, workflowKey, cfg, processID, substepID)
+	process, canonical, _, actor, status, errMsg, ok := s.authorizeSubstepOverrideRequest(r, user, workflowKey, cfg, processID, substepID)
 	if !ok {
-		http.Error(w, message, status)
+		http.Error(w, s.message(r, errMsg), status)
 		return
 	}
 	var body struct {
@@ -6632,24 +6521,24 @@ func (s *Server) handleSaveSubstepOverride(w http.ResponseWriter, r *http.Reques
 		ChangeReason string          `json:"changeReason"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&body); err != nil {
-		http.Error(w, "Invalid override payload.", http.StatusBadRequest)
+		http.Error(w, s.message(r, catalogMessage("stream_override_error_invalid_payload")), http.StatusBadRequest)
 		return
 	}
 	reason := strings.TrimSpace(body.ChangeReason)
 	if reason == "" {
-		http.Error(w, "Reason is required.", http.StatusBadRequest)
+		http.Error(w, s.message(r, catalogMessage("stream_override_error_reason_required")), http.StatusBadRequest)
 		return
 	}
 	schema, err := decodeJSONObject(body.Schema)
 	if err != nil || len(schema) == 0 {
-		http.Error(w, "Schema must be a JSON object.", http.StatusBadRequest)
+		http.Error(w, s.message(r, catalogMessage("stream_override_error_schema_object")), http.StatusBadRequest)
 		return
 	}
 	uiSchema := map[string]interface{}{}
 	if len(body.UISchema) > 0 && string(body.UISchema) != "null" {
 		uiSchema, err = decodeJSONObject(body.UISchema)
 		if err != nil {
-			http.Error(w, "uiSchema must be a JSON object.", http.StatusBadRequest)
+			http.Error(w, s.message(r, catalogMessage("stream_override_error_ui_schema_object")), http.StatusBadRequest)
 			return
 		}
 	}
@@ -6667,7 +6556,7 @@ func (s *Server) handleSaveSubstepOverride(w http.ResponseWriter, r *http.Reques
 	}
 	if err := s.store.SaveSubstepOverride(r.Context(), process.ID, workflowKey, canonical.SubstepID, override); err != nil {
 		logRequestError(r, err, "failed to save substep override for process %s substep %s", process.ID.Hex(), canonical.SubstepID)
-		http.Error(w, "Failed to save local adaptation.", http.StatusInternalServerError)
+		http.Error(w, s.message(r, catalogMessage("stream_override_error_save_failed")), http.StatusInternalServerError)
 		return
 	}
 	if s.sse != nil {
@@ -6710,7 +6599,7 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		actor.Role = user.RoleSlugs[0]
 	}
 	if actor.WorkflowKey != "" && actor.WorkflowKey != workflowKey {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", nil, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), nil, actor)
 		return
 	}
 
@@ -6720,17 +6609,17 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		if !errors.Is(err, mongo.ErrNoDocuments) {
 			logRequestError(r, err, "failed to load process %s for substep %s completion", processID, substepID)
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
 		return
 	}
 	if !s.processBelongsToWorkflow(process, workflowKey) {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
 		return
 	}
 
 	substep, step, err := findSubstep(cfg.Workflow, substepID)
 	if err != nil {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Substep not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_substep_not_found"), process, actor)
 		return
 	}
 	if len(actor.RoleSlugs) == 0 && strings.TrimSpace(actor.Role) != "" {
@@ -6739,10 +6628,10 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	r.Body = http.MaxBytesReader(w, r.Body, completionFormMaxBytes())
 	if err := r.ParseForm(); err != nil {
 		if isRequestTooLarge(err) {
-			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, "File too large.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, catalogMessage("stream_action_error_file_too_large"), process, actor)
 			return
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "Invalid form.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, catalogMessage("stream_action_error_invalid_form"), process, actor)
 		return
 	}
 	activeRole := strings.TrimSpace(r.FormValue("activeRole"))
@@ -6755,41 +6644,41 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		actor.RoleSlugs = append([]string(nil), allowedRoles...)
 	}
 	if activeRole == "" || !containsRole(actor.RoleSlugs, activeRole) || !containsRole(allowedRoles, activeRole) {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
 	}
 	actor.Role = activeRole
 
 	sequenceOK := isSequenceOK(cfg.Workflow, process, substepID)
 	if s.authorizer == nil {
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
 		return
 	}
 	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, substep, step.Order, step.OrganizationSlug, sequenceOK)
 	if err != nil {
 		logRequestError(r, err, "cerbos check failed for process %s substep %s", processID, substepID)
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
 		return
 	}
 	if !sequenceOK {
 		if progress, ok := process.Progress[substepID]; ok && progress.State == "done" && containsRole(allowedRoles, actor.Role) {
 			nextReq := cloneRequestWithSelectedSubstep(r, "")
 			if isProcessContentTargetRequest(r) {
-				s.renderProcessContent(w, nextReq, process, actor, "")
+				s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 				return
 			}
 			if isHTMXRequest(r) {
-				s.renderProcessContent(w, nextReq, process, actor, "")
+				s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 				return
 			}
-			s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
+			s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
 			return
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusConflict, "Step is locked: complete previous steps first.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusConflict, catalogMessage("stream_action_error_step_locked"), process, actor)
 		return
 	}
 	if !allowed {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
 	}
 
@@ -6803,11 +6692,11 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrAttachmentTooLarge):
-			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, "File too large.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusRequestEntityTooLarge, catalogMessage("stream_action_error_file_too_large"), process, actor)
 		case errors.Is(err, errInvalidForm):
-			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "Invalid form.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, catalogMessage("stream_action_error_invalid_form"), process, actor)
 		default:
-			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, err.Error(), process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusBadRequest, literalMessage(err.Error()), process, actor)
 		}
 		return
 	}
@@ -6826,13 +6715,13 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 		switch {
 		case errors.Is(err, ErrProgressUpdate):
 			logRequestError(r, err, "failed to update process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to update process.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_update_failed"), process, actor)
 		case errors.Is(err, ErrNotarization):
 			logRequestError(r, err, "failed to notarize process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to notarize payload.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_notarize_failed"), process, actor)
 		default:
 			logRequestError(r, err, "failed to complete process %s substep %s", process.ID.Hex(), substepID)
-			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to update process.", process, actor)
+			s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_update_failed"), process, actor)
 		}
 		return
 	}
@@ -6841,14 +6730,14 @@ func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, p
 	s.broadcastWorkflowLive(workflowKey, cfg)
 	nextReq := cloneRequestWithSelectedSubstep(r, "")
 	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
 	if isHTMXRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
-	s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
+	s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
 }
 
 func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, processID string) {
@@ -6870,33 +6759,33 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 		if !errors.Is(err, mongo.ErrNoDocuments) {
 			logRequestError(r, err, "failed to load process %s for termination", processID)
 		}
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
 		return
 	}
 	if !s.processBelongsToWorkflow(process, workflowKey) {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Process not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_process_not_found"), process, actor)
 		return
 	}
 	if isProcessClosed(cfg.Workflow, process) {
-		s.renderActionErrorForRequest(w, r, http.StatusConflict, "Stream is already ended.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusConflict, catalogMessage("stream_action_error_already_ended"), process, actor)
 		return
 	}
 
 	_ = r.ParseForm()
 	reason := strings.TrimSpace(r.FormValue("reason"))
 	if len([]rune(reason)) > 1000 {
-		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, "Reason is too long.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadRequest, catalogMessage("stream_action_error_reason_too_long"), process, actor)
 		return
 	}
 
 	action, ok := nextAuthorizedSubstepBody(cfg.Workflow, process, workflowKey, actor, s.roleMetaIndex(r.Context()), cfg.Roles)
 	if !ok {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
 	}
 	substep, step, err := findSubstep(cfg.Workflow, action.SubstepID)
 	if err != nil {
-		s.renderActionErrorForRequest(w, r, http.StatusNotFound, "Substep not found.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusNotFound, catalogMessage("stream_action_error_substep_not_found"), process, actor)
 		return
 	}
 	activeRole := strings.TrimSpace(r.FormValue("activeRole"))
@@ -6909,23 +6798,23 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 		actor.RoleSlugs = append([]string(nil), allowedRoles...)
 	}
 	if activeRole == "" || !containsRole(actor.RoleSlugs, activeRole) || !containsRole(allowedRoles, activeRole) {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
 	}
 	actor.Role = activeRole
 
 	if s.authorizer == nil {
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
 		return
 	}
 	allowed, err := s.authorizer.CanComplete(r.Context(), actor, processID, workflowKey, substep, step.Order, step.OrganizationSlug, true)
 	if err != nil {
 		logRequestError(r, err, "cerbos check failed for process %s termination at substep %s", processID, substep.SubstepID)
-		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, "Cerbos check failed.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusBadGateway, catalogMessage("stream_action_error_authorization_failed"), process, actor)
 		return
 	}
 	if !allowed {
-		s.renderActionErrorForRequest(w, r, http.StatusForbidden, "Not authorized for this action.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusForbidden, catalogMessage("stream_action_error_forbidden"), process, actor)
 		return
 	}
 
@@ -6938,7 +6827,7 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	}
 	if err := s.store.UpdateProcessTermination(r.Context(), process.ID, workflowKey, termination); err != nil {
 		logRequestError(r, err, "failed to terminate process %s", process.ID.Hex())
-		s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, "Failed to end stream.", process, actor)
+		s.renderActionErrorForRequest(w, r, http.StatusInternalServerError, catalogMessage("stream_action_error_end_failed"), process, actor)
 		return
 	}
 	process, _ = s.loadProcess(r.Context(), processID)
@@ -6956,14 +6845,14 @@ func (s *Server) handleTerminateProcess(w http.ResponseWriter, r *http.Request, 
 	s.broadcastWorkflowLive(workflowKey, cfg)
 	nextReq := cloneRequestWithSelectedSubstep(r, "")
 	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
 	if isHTMXRequest(r) {
-		s.renderProcessContent(w, nextReq, process, actor, "")
+		s.renderProcessContent(w, nextReq, http.StatusOK, process, actor, "")
 		return
 	}
-	s.renderDepartmentProcessPage(w, nextReq, process, actor, "")
+	s.renderDepartmentProcessPage(w, nextReq, http.StatusOK, process, actor, "")
 }
 
 var (
@@ -8513,17 +8402,17 @@ func (s *Server) emailVerificationService() *EmailVerification {
 	return s.emailVerification
 }
 
-func (s *Server) renderActionErrorForRequest(w http.ResponseWriter, r *http.Request, status int, message string, process *Process, actor Actor) {
-	w.WriteHeader(status)
+func (s *Server) renderActionErrorForRequest(w http.ResponseWriter, r *http.Request, status int, msg Message, process *Process, actor Actor) {
+	message := s.message(r, msg)
 	if isProcessContentTargetRequest(r) {
-		s.renderProcessContent(w, r, process, actor, message)
+		s.renderProcessContent(w, r, status, process, actor, message)
 		return
 	}
 	if isHTMXRequest(r) {
-		s.renderProcessContent(w, r, process, actor, message)
+		s.renderProcessContent(w, r, status, process, actor, message)
 		return
 	}
-	s.renderDepartmentProcessPage(w, r, process, actor, message)
+	s.renderDepartmentProcessPage(w, r, status, process, actor, message)
 }
 
 func isProcessContentTargetRequest(r *http.Request) bool {
@@ -8533,7 +8422,7 @@ func isProcessContentTargetRequest(r *http.Request) bool {
 	return strings.TrimSpace(r.Header.Get("HX-Target")) == "process-page-content"
 }
 
-func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Request, process *Process, actor Actor, message string) {
+func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Request, status int, process *Process, actor Actor, message string) {
 	workflowKey := s.defaultWorkflowKey()
 	cfg := RuntimeConfig{}
 	var err error
@@ -8554,7 +8443,7 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 	}
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBase("process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -8562,12 +8451,12 @@ func (s *Server) renderDepartmentProcessPage(w http.ResponseWriter, r *http.Requ
 		selectedSubstepID,
 		message,
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process.html", view); err != nil {
+	if err := s.renderStatus(w, r, status, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, process *Process, actor Actor, message string) {
+func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, status int, process *Process, actor Actor, message string) {
 	workflowKey := s.defaultWorkflowKey()
 	cfg := RuntimeConfig{}
 	var err error
@@ -8588,7 +8477,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, pr
 	}
 	view := s.buildProcessPageView(
 		ctx,
-		s.pageBase("process_body", workflowKey, cfg.Workflow.Name),
+		s.pageBase(r, "process_body", workflowKey, cfg.Workflow.Name),
 		cfg,
 		workflowKey,
 		process,
@@ -8596,7 +8485,7 @@ func (s *Server) renderProcessContent(w http.ResponseWriter, r *http.Request, pr
 		selectedSubstepID,
 		message,
 	)
-	if err := s.tmpl.ExecuteTemplate(w, "process_content.html", view); err != nil {
+	if err := s.renderStatus(w, r, status, "process_content.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

@@ -56,7 +56,7 @@ func TestReadOrganizationLogoUpload(t *testing.T) {
 		if upload != nil {
 			t.Fatalf("upload = %#v, want nil", upload)
 		}
-		if errMsg != "logo must be a PNG, JPG, WEBP, or SVG image" {
+		if errMsg != adminErrorLogoType {
 			t.Fatalf("errMsg = %q", errMsg)
 		}
 	})
@@ -91,7 +91,7 @@ func TestParseOrganizationLogoUpload(t *testing.T) {
 		if attachmentID != "" {
 			t.Fatalf("attachmentID = %q, want empty", attachmentID)
 		}
-		if errMsg != "logo file too large" {
+		if errMsg != paErrorLogoTooLarge {
 			t.Fatalf("errMsg = %q", errMsg)
 		}
 	})

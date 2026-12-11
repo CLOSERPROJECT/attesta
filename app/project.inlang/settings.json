@@ -7,6 +7,6 @@
 	"plugin.inlang.messageFormat": {
 		"pathPattern": "./messages/{locale}.json"
 	},
-	"baseLocale": "it",
+	"baseLocale": "en",
 	"locales": ["en", "it"]
 }

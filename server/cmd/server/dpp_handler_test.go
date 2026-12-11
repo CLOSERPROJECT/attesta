@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -151,18 +152,21 @@ func TestHandleDigitalLinkDPPHTMLTemplateIncludesMarkers(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "<strong>GTIN</strong>") ||
-		!strings.Contains(body, "<strong>Lot</strong>") ||
-		!strings.Contains(body, "<strong>Serial</strong>") {
+	gtin := testCatalogT(t, "dpp_chrome_gtin_label")
+	lot := testCatalogT(t, "dpp_chrome_lot_label")
+	serial := testCatalogT(t, "dpp_chrome_serial_label")
+	if !strings.Contains(body, "<strong>"+gtin+"</strong>") ||
+		!strings.Contains(body, "<strong>"+lot+"</strong>") ||
+		!strings.Contains(body, "<strong>"+serial+"</strong>") {
 		t.Fatalf("expected identifiers in body, got %q", body)
 	}
-	if !strings.Contains(body, "Merkle root:") {
+	if !strings.Contains(body, testCatalogT(t, "dpp_chrome_merkle_root_label")) {
 		t.Fatalf("expected merkle marker in body, got %q", body)
 	}
 	if !strings.Contains(body, "Organization 1") {
 		t.Fatalf("expected step organization in body, got %q", body)
 	}
-	if !strings.Contains(body, "5 Mar 2026 at 14:30 UTC") {
+	if !strings.Contains(body, "2026-03-05 14:30 UTC") {
 		t.Fatalf("expected human-readable completion time in body, got %q", body)
 	}
 	if !strings.Contains(body, `class="stream-timeline-step-summary"`) {
@@ -464,7 +468,7 @@ func TestHandleDigitalLinkDPPHTMLShowsPrematureTermination(t *testing.T) {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rr.Code)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "Stream ended early") || !strings.Contains(body, "supplier cancelled") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_ended_early_title")) || !strings.Contains(body, "supplier cancelled") {
 		t.Fatalf("expected premature termination in DPP body, got %q", body)
 	}
 	if strings.Contains(body, "ended@example.com") || !strings.Contains(body, "user-1") {
@@ -576,8 +580,8 @@ func TestHandleDigitalLinkDPPHTMLRendersOverrideSubstepValues(t *testing.T) {
 	}
 	body := rr.Body.String()
 	for _, want := range []string{
-		"Completed with local form adaptation.",
-		"Reason: local source shape",
+		testCatalogInHTML(t, "stream_substep_completed_with_adaptation"),
+		html.EscapeString(testCatalogT(t, "stream_substep_adaptation_reason", "reason", "local source shape")),
 		"<dt>value</dt>",
 		"<dd>override-ok</dd>",
 	} {

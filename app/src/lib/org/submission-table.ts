@@ -1,10 +1,8 @@
-/**
- * Format a submission ISO timestamp with the runtime locale
- * (browser i18n when `locale` is omitted).
- */
+import { getLocale } from '#lib/paraglide/runtime.js';
+
 export function formatSubmissionTimestamp(
 	raw: string,
-	locale?: string | string[]
+	locale: string | string[] = getLocale()
 ): string {
 	if (!raw) return '—';
 	const date = new Date(raw);

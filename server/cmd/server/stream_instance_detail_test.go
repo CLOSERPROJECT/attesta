@@ -32,7 +32,7 @@ func TestMakeStreamInstanceDetailReadOnlyClearsSelection(t *testing.T) {
 		}},
 	}
 
-	got := makeStreamInstanceDetailReadOnly(view, "Preview only.")
+	got := makeStreamInstanceDetailReadOnly(view, "stream_chrome_preview_readonly_reason")
 	if got.SelectedSubstepID != "" {
 		t.Fatalf("SelectedSubstepID = %q, want empty", got.SelectedSubstepID)
 	}
@@ -46,11 +46,10 @@ func TestMakeStreamInstanceDetailReadOnlyClearsSelection(t *testing.T) {
 		t.Fatal("expected timeline substep to be unselected")
 	}
 	body := got.Timeline[0].Substeps[0].Body
-	if body == nil || !body.ReadOnly || body.Reason != "Preview only." {
+	if body == nil || !body.ReadOnly || body.ReasonKey != "stream_chrome_preview_readonly_reason" {
 		t.Fatalf("expected read-only body with reason, got %#v", body)
 	}
 }
-
 
 func TestBuildStreamInstanceDetailViewDoneProcessIncludesDPPAndAttachments(t *testing.T) {
 	processID := primitive.NewObjectID()

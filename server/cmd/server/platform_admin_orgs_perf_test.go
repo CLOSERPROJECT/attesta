@@ -53,7 +53,7 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 	}
 
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
-	view := server.platformAdminView(&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
 	if hydratedCalls.Load() != 0 {
 		t.Fatalf("hydratedCalls = %d", hydratedCalls.Load())
@@ -64,13 +64,13 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 	if len(view.Organizations) != 3 {
 		t.Fatalf("organizations = %#v", view.Organizations)
 	}
-	if view.Organizations[0].OrgAdminStatus != "At least one org admin accepted" {
+	if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
 		t.Fatalf("accepted status = %q", view.Organizations[0].OrgAdminStatus)
 	}
-	if view.Organizations[2].OrgAdminStatus != "All org admin invites pending" {
+	if view.Organizations[2].OrgAdminStatus != paStatusOrgAdminPending {
 		t.Fatalf("pending status = %q", view.Organizations[2].OrgAdminStatus)
 	}
-	if view.Organizations[1].OrgAdminStatus != "No org admin" {
+	if view.Organizations[1].OrgAdminStatus != paStatusOrgAdminMissing {
 		t.Fatalf("missing status = %q", view.Organizations[1].OrgAdminStatus)
 	}
 }
@@ -140,10 +140,10 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 			memberships := make([]map[string]any, 0, membersPerOrg)
 			for m := 0; m < membersPerOrg; m++ {
 				memberships = append(memberships, map[string]any{
-					"$id": fmt.Sprintf("%s-m-%d", teamID, m),
-					"userId": fmt.Sprintf("%s-u-%d", teamID, m),
+					"$id":       fmt.Sprintf("%s-m-%d", teamID, m),
+					"userId":    fmt.Sprintf("%s-u-%d", teamID, m),
 					"userEmail": fmt.Sprintf("u%d@%s.example", m, teamID),
-					"teamId": teamID, "teamName": teamID, "confirm": true,
+					"teamId":    teamID, "teamName": teamID, "confirm": true,
 					"roles": []string{"member"},
 				})
 			}
@@ -161,7 +161,7 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 
 	identity := NewAppwriteIdentity(appwriteAPI.URL+"/v1", "project-1", "api-key-1", appwriteAPI.Client())
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
-	_ = server.platformAdminView(&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	_ = server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
 	// 1 list page + 12 list memberships by team ID = 13 (no slug GETs, no user calls)
 	if userRequests.Load() != 0 {
@@ -192,7 +192,7 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 		},
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
-	view := server.platformAdminView(&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
+	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
 	if view.MatchedOrganizations != 25 || view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
 		t.Fatalf("view paging = matched=%d pages=%d page=%d rows=%d", view.MatchedOrganizations, view.TotalPages, view.CurrentPage, len(view.Organizations))
 	}
@@ -227,14 +227,14 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 		},
 	}
 	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
-	view := server.platformAdminView(&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if seenTeamID != "hashed-team-id" {
 		t.Fatalf("seenTeamID = %q", seenTeamID)
 	}
 	if len(view.Organizations) != 1 || view.Organizations[0].Slug != "renamed-org-slug" {
 		t.Fatalf("rows = %#v", view.Organizations)
 	}
-	if view.Organizations[0].OrgAdminStatus != "At least one org admin accepted" {
+	if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
 		t.Fatalf("status = %q", view.Organizations[0].OrgAdminStatus)
 	}
 	if view.Organizations[0].LogoAttachmentID != "logo-1" {

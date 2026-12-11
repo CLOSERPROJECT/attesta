@@ -179,7 +179,7 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 	if called {
 		t.Fatal("account creation called after a failed Turnstile verification")
 	}
-	if !strings.Contains(rec.Body.String(), "Verification failed. Please try again.") {
+	if !strings.Contains(rec.Body.String(), "signup_error_verification_failed") {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -215,6 +215,9 @@ func TestAuthTemplatesRenderTurnstileWhenConfigured(t *testing.T) {
 		}
 		if !strings.Contains(body, "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit") {
 			t.Fatalf("%s missing Turnstile script: %s", name, body)
+		}
+		if !strings.Contains(body, `data-turnstile-error-failed=`) || !strings.Contains(body, `data-turnstile-error-expired=`) {
+			t.Fatalf("%s missing localized Turnstile error data attrs: %s", name, body)
 		}
 	}
 }

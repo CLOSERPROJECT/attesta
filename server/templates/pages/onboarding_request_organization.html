@@ -5,30 +5,30 @@
   <section class="page-header">
     {{ template "back_link" .BackLink }}
     <div class="page-header-body">
-      <h1>Request a new organization</h1>
-      <p>Submit an organization creation request. A platform admin will approve or reject it.</p>
+      <h1>{{ t "onboarding_request_org_title" }}</h1>
+      <p>{{ t "onboarding_request_org_subtitle" }}</p>
     </div>
   </section>
 
   <section class="panel">
     <form method="post" action="/my/onboarding/request-organization" class="input-form">
       <div class="form-field">
-        <label for="org-creation-name">Organization name</label>
+        <label for="org-creation-name">{{ t "onboarding_request_org_name_label" }}</label>
         <input
           id="org-creation-name"
           name="name"
           type="text"
           value="{{ .NameValue }}"
-          placeholder="Your organization name"
+          placeholder="{{ t "onboarding_request_org_name_placeholder" }}"
           required
           autocomplete="organization"
         />
       </div>
-      {{ if .FormError }}
-        <p class="error">{{ .FormError }}</p>
+      {{ if .ErrorKey }}
+        <p class="error">{{ t .ErrorKey }}</p>
       {{ end }}
       <div class="onboarding-request-actions">
-        <button class="btn btn-primary" type="submit">Submit organization creation request</button>
+        <button class="btn btn-primary" type="submit">{{ t "onboarding_request_org_submit" }}</button>
       </div>
     </form>
   </section>

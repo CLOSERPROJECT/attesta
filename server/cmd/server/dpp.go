@@ -192,8 +192,8 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 			Palette: roleStyle.Palette,
 		})
 	}
-	detailMessage := ""
-	reason := ""
+	var detail Message
+	reasonKey := ""
 	doneAtHuman := ""
 	doneAtISO := ""
 	doneBy := ""
@@ -212,10 +212,7 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 	case "done":
 		progress := process.Progress[sub.SubstepID]
 		if hasOverride {
-			reason = "Completed with local form adaptation."
-			if overrideReason != "" {
-				reason += "\nReason: " + overrideReason
-			}
+			reasonKey = "stream_substep_completed_with_adaptation"
 		}
 		if progress.DoneAt != nil {
 			doneAtHuman = humanReadableTraceabilityTime(*progress.DoneAt)
@@ -238,15 +235,8 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 		digest = digestPayload(progress.Data)
 		values = dppTraceValues(sub, progress)
 		attachments = buildSubstepAttachments(ctx.workflowKey, process, progress.Data)
-	case processStatusTerminated:
-		reason = "Stream ended early"
-		detailMessage = state.terminationReason
-		if detailMessage == "" {
-			detailMessage = "No reason provided"
-		}
-	case "skipped":
-		reason = "Stream ended early"
-		detailMessage = "Step not completed because the stream was ended before this."
+	case processStatusTerminated, "skipped":
+		reasonKey, detail = endedEarlyChrome(status, state.terminationReason)
 	}
 
 	processID := ""
@@ -273,8 +263,8 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 		Attachments:    attachments,
 		ReadOnly:       true,
 		Disabled:       true,
-		Reason:         reason,
-		DetailMessage:  detailMessage,
+		ReasonKey:      reasonKey,
+		Detail:         detail,
 		HasOverride:    hasOverride,
 		OverrideReason: overrideReason,
 		Digest:         digest,
@@ -294,7 +284,9 @@ func humanReadableTraceabilityTime(value time.Time) string {
 	if value.IsZero() {
 		return ""
 	}
-	return value.UTC().Format("2 Jan 2006 at 15:04 MST")
+	// Language-neutral on purpose: this is the text before JavaScript rewrites a
+	// <time> into the page locale, and the only text where no <time> wraps it.
+	return value.UTC().Format("2006-01-02 15:04 MST")
 }
 
 func rfc3339UTC(value time.Time) string {

@@ -42,9 +42,15 @@ func buildPublicStreamRuns(def WorkflowDef, processes []Process) []PublicStreamR
 		if gtin == "" || lot == "" || serial == "" {
 			continue
 		}
+		completedAt := processCompletedAt(&p)
+		completedAtISO := ""
+		if !completedAt.IsZero() {
+			completedAtISO = completedAt.UTC().Format(time.RFC3339)
+		}
 		out = append(out, PublicStreamRunView{
-			CompletedAt: humanReadableTraceabilityTime(processCompletedAt(&p)),
-			DigitalLink: digitalLinkURL(gtin, lot, serial),
+			CompletedAt:    humanReadableTraceabilityTime(completedAt),
+			CompletedAtISO: completedAtISO,
+			DigitalLink:    digitalLinkURL(gtin, lot, serial),
 		})
 		if len(out) >= publicStreamRecentRunLimit {
 			break
@@ -91,7 +97,7 @@ func (s *Server) buildPublicStreamBlueprint(ctx context.Context, cfg RuntimeConf
 			"",
 			streamInstanceDetailOptions{},
 		),
-		"Public preview.",
+		"public_stream_preview_readonly_reason",
 	)
 	preview.HideStatus = true
 	preview.WorkflowPath = publicStreamPath(workflowKey)
@@ -143,13 +149,12 @@ func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 		recent = buildPublicStreamRuns(cfg.Workflow, processes)
 	}
 
-	base := s.pageBase("public_stream_body", key, cfg.Workflow.Name)
+	base := s.pageBase(r, "public_stream_body", key, cfg.Workflow.Name)
 	var user *AccountUser
 	if u, _, err := s.currentUser(r); err == nil {
 		user = u
-		base = s.pageBaseForUser(user, "public_stream_body", key, cfg.Workflow.Name)
+		base = s.pageBaseForUser(r, user, "public_stream_body", key, cfg.Workflow.Name)
 	}
-	base.ToastError = toastErrorMessage(r)
 
 	view := PublicStreamPageView{
 		PageBase:      base,
@@ -166,7 +171,7 @@ func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 			ReturnPath:  publicStreamPath(key),
 		}
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "public_stream.html", view); err != nil {
+	if err := s.render(w, r, "public_stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

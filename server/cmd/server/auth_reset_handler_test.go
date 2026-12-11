@@ -14,9 +14,9 @@ import (
 func resetTemplates() *template.Template {
 	return template.Must(template.New("reset-test").Parse(`
 {{define "layout.html"}}{{if eq .Body "reset_request_body"}}{{template "reset_request_body" .}}{{else if eq .Body "reset_set_body"}}{{template "reset_set_body" .}}{{end}}{{end}}
-{{define "reset_request_body"}}RESET_REQUEST{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .Error}} {{.Error}}{{end}}{{end}}
+{{define "reset_request_body"}}RESET_REQUEST{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "reset_request.html"}}{{template "layout.html" .}}{{end}}
-{{define "reset_set_body"}}RESET_SET{{if .Title}} {{.Title}}{{end}}{{if .Error}} {{.Error}}{{end}}{{end}}
+{{define "reset_set_body"}}RESET_SET{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "reset_set.html"}}{{template "layout.html" .}}{{end}}
 `))
 }
@@ -24,7 +24,7 @@ func resetTemplates() *template.Template {
 func invitePasswordTemplates() *template.Template {
 	return template.Must(template.New("invite-test").Parse(`
 {{define "layout.html"}}{{if eq .Body "invite_body"}}{{template "invite_body" .}}{{end}}{{end}}
-{{define "invite_body"}}INVITE_PASSWORD{{if .Error}} {{.Error}}{{end}}{{end}}
+{{define "invite_body"}}INVITE_PASSWORD{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{end}}
 {{define "invite.html"}}{{template "layout.html" .}}{{end}}
 `))
 }
@@ -59,25 +59,29 @@ func TestHandleResetRequestTriggersRecovery(t *testing.T) {
 	if recoveryURL != "http://attesta.local/reset/confirm" {
 		t.Fatalf("recovery url = %q, want http://attesta.local/reset/confirm", recoveryURL)
 	}
-	if rec.Header().Get("Location") != "/reset?notice=reset_request_sent" {
+	if rec.Header().Get("Location") != "/reset?notice=reset_notice_request_sent" {
 		t.Fatalf("location = %q, want reset notice redirect", rec.Header().Get("Location"))
 	}
 }
 
 func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
+	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		tmpl: resetTemplates(),
-		now:  time.Now,
+		tmplByLocale: byLocale,
+		catalogs:     cats,
+		now:          time.Now,
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_request_sent", nil)
+	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
+	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	server.handleResetRequest(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "If the account exists, a reset link has been sent.") {
+	want := loadTestCatalogs(t)["en"].T("reset_notice_request_sent")
+	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -169,7 +173,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 
 		server.handleInvite(rec, req)
 
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "passwords do not match") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invite_error_password_mismatch") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -258,7 +262,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 
 		server.handleInvite(rec, req)
 
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "password must be at least 12 characters") {
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "auth_error_password_min_length") {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -296,7 +300,7 @@ func TestHandleResetConfirmCompletesRecovery(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if rec.Header().Get("Location") != "/login?notice=password_reset_success" {
+	if rec.Header().Get("Location") != "/login?notice=login_notice_password_reset_success" {
 		t.Fatalf("location = %q, want login notice redirect", rec.Header().Get("Location"))
 	}
 	if completedUserID != "user-1" || completedSecret != "secret-1" || completedPassword != "this-is-strong-enough" {
@@ -343,12 +347,20 @@ func TestHandleResetSetBranches(t *testing.T) {
 	})
 
 	t.Run("password mismatch", func(t *testing.T) {
-		server := &Server{identity: &fakeIdentityStore{}, tmpl: resetTemplates(), now: time.Now}
+		byLocale, cats := parseTestLocaleTemplates(t)
+		server := &Server{
+			identity:     &fakeIdentityStore{},
+			tmpl:         byLocale[defaultLocale],
+			tmplByLocale: byLocale,
+			catalogs:     cats,
+			now:          time.Now,
+		}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("password=one&confirm_password=two"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		server.handleResetSet(rec, req)
-		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "passwords do not match") {
+		want := cats[defaultLocale].T("reset_set_error_password_mismatch")
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -481,7 +493,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if rec.Header().Get("Location") != "/reset?notice=reset_request_sent" {
+		if rec.Header().Get("Location") != "/reset?notice=reset_notice_request_sent" {
 			t.Fatalf("location = %q, want reset notice redirect", rec.Header().Get("Location"))
 		}
 	})
@@ -505,7 +517,7 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 		if rec.Code != http.StatusBadGateway {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadGateway)
 		}
-		if !strings.Contains(rec.Body.String(), "Unable to send reset email right now. Please try again.") {
+		if !strings.Contains(rec.Body.String(), "reset_request_error_send_failed") {
 			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})

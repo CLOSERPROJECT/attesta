@@ -267,7 +267,6 @@ func orgStreamInstanceCards(cfg org.OrgConfig, domain org.Domain, op org.Operato
 			ID:            sum.ID,
 			Name:          strings.TrimSpace(sum.Label),
 			Status:        status,
-			StatusLabel:   processStatusLabel(status),
 			DetailHref:    streamInstancePath(workflowKey, sum.ID),
 			CreatedAt:     createdAt,
 			CreatedAtISO:  createdAtISO,

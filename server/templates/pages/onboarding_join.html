@@ -5,8 +5,8 @@
   <section class="page-header">
     {{ template "back_link" .BackLink }}
     <div class="page-header-body">
-      <h1>Join an organization</h1>
-      <p>Search for an organization and request membership.</p>
+      <h1>{{ t "onboarding_join_title" }}</h1>
+      <p>{{ t "onboarding_join_subtitle" }}</p>
     </div>
   </section>
 
@@ -19,13 +19,13 @@
     >
       <input type="hidden" name="page" value="1" />
       <div class="form-field">
-        <label for="join-org-search">Organization search</label>
+        <label for="join-org-search">{{ t "onboarding_join_search_label" }}</label>
         <input
           id="join-org-search"
           name="q"
           type="search"
           value="{{ .SearchQuery }}"
-          placeholder="Filter by name..."
+          placeholder="{{ t "onboarding_join_search_placeholder" }}"
           autocomplete="off"
           hx-get="/my/onboarding/join"
           hx-target="#onboarding-join-results"
@@ -37,7 +37,7 @@
         />
       </div>
       <noscript>
-        <button class="btn btn-secondary" type="submit">Search</button>
+        <button class="btn btn-secondary" type="submit">{{ t "onboarding_join_search_submit" }}</button>
       </noscript>
     </form>
 
@@ -79,8 +79,8 @@
     })();
   </script>
 
-  {{ if and .FormError (not .SelectedOrgSlug) }}
-    <p class="error">{{ .FormError }}</p>
+  {{ if and .ErrorKey (not .SelectedOrgSlug) }}
+    <p class="error">{{ t .ErrorKey }}</p>
   {{ end }}
 </section>
 {{ end }}
@@ -89,9 +89,9 @@
   <div class="dialog-card" data-join-dialog-card>
     <header class="dialog-head">
       <div>
-        <h3 class="dialog-title">Request to join {{ .SelectedOrgName }}</h3>
+        <h3 class="dialog-title">{{ t "onboarding_join_dialog_title" "orgName" .SelectedOrgName }}</h3>
         <p class="dialog-subtitle">
-          Choose one or more organization roles for your membership.
+          {{ t "onboarding_join_dialog_subtitle" }}
         </p>
       </div>
       <button
@@ -108,17 +108,17 @@
       <input type="hidden" name="q" value="{{ .SearchQuery }}" />
       <input type="hidden" name="page" value="{{ .CurrentPage }}" />
       <div class="form-field">
-        <label>Roles</label>
+        <label>{{ t "onboarding_join_roles_label" }}</label>
         {{ if .SelectedOrgRoles }}
           {{ template "roles_picker" (rolesPickerFromRoles .SelectedOrgRoles true) }}
         {{ else }}
           <div class="empty-state">
-            <p class="empty-state-title">This organization has no requestable roles yet.</p>
+            <p class="empty-state-title">{{ t "onboarding_join_no_roles" }}</p>
           </div>
         {{ end }}
       </div>
-      {{ if .FormError }}
-        <p class="error">{{ .FormError }}</p>
+      {{ if .ErrorKey }}
+        <p class="error">{{ t .ErrorKey }}</p>
       {{ end }}
       <div class="dialog-actions">
         <button
@@ -127,7 +127,7 @@
           data-role-picker-submit
           disabled
         >
-          Submit join request
+          {{ t "onboarding_join_submit" }}
         </button>
       </div>
     </form>
@@ -175,11 +175,11 @@
       {{ else }}
         <div class="empty-state">
           {{ if .SearchQuery }}
-            <p class="empty-state-title">No organizations match your search</p>
-            <p class="empty-state-hint">Try a different name.</p>
+            <p class="empty-state-title">{{ t "onboarding_join_empty_search_title" }}</p>
+            <p class="empty-state-hint">{{ t "onboarding_join_empty_search_hint" }}</p>
           {{ else }}
-            <p class="empty-state-title">No organizations yet</p>
-            <p class="empty-state-hint">Request a new organization from onboarding, or ask an admin to create one.</p>
+            <p class="empty-state-title">{{ t "onboarding_join_empty_title" }}</p>
+            <p class="empty-state-hint">{{ t "onboarding_join_empty_hint" }}</p>
           {{ end }}
         </div>
       {{ end }}

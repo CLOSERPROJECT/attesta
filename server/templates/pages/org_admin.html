@@ -6,6 +6,7 @@
 
   <script>
   (function () {
+    const paletteSelectDefault = {{ printf "%q" (t `org_admin_palette_select`) }};
     const rolePalettePickers = Array.from(document.querySelectorAll("[data-role-palette-picker]"));
     const closeAllPalettePickers = (except) => {
       rolePalettePickers.forEach((picker) => {
@@ -58,7 +59,7 @@
         palettePreview.style.setProperty("--swatch-bg", color || "var(--muted-foreground)");
         const label = option ? option.text.trim() : "";
         palettePreview.title = label;
-        paletteToggleLabel.textContent = label || "Select palette";
+        paletteToggleLabel.textContent = label || paletteSelectDefault;
         Array.from(paletteOptions.querySelectorAll("[data-role-palette-option]")).forEach((button) => {
           const isSelected = button.getAttribute("data-value") === paletteSelect.value;
           button.setAttribute("aria-pressed", isSelected ? "true" : "false");
@@ -240,13 +241,13 @@
   <section class="panel-section" id="org-admin-panel-profile">
     <div class="panel-block">
       <div class="panel-heading">
-        <h2>Organization profile</h2>
-        <p>Review and update your organization details</p>
+        <h2>{{ t `org_admin_profile_heading` }}</h2>
+        <p>{{ t `org_admin_profile_lead` }}</p>
       </div>
       <div class="org-profile-summary">
         {{ if .OrganizationLogoURL }}
           <img src="{{ .OrganizationLogoURL }}"
-               alt="{{ .Organization.Name }} logo"
+               alt="{{ t `platform_admin_logo_alt` `name` .Organization.Name }}"
                class="org-profile-logo" />
         {{ else }}
           <span class="org-profile-logo-placeholder">{{ template "icon-no-org" . }}</span>
@@ -256,7 +257,7 @@
             <strong>{{ .Organization.Name }}</strong>
           </p>
           <p class="muted org-profile-slug">
-            Slug:
+            {{ t `org_admin_slug_label` }}
             {{ .Organization.Slug }}
           </p>
         </div>
@@ -267,7 +268,7 @@
             enctype="multipart/form-data">
         <input type="hidden" name="intent" value="update_org" />
         <div class="form-field">
-          <label for="org-name-profile">Organization name</label>
+          <label for="org-name-profile">{{ t `org_admin_org_name_label` }}</label>
           <input id="org-name-profile"
                  name="name"
                  type="text"
@@ -275,17 +276,17 @@
                  required />
         </div>
         <div class="form-field">
-          <label for="org-logo-profile">Organization logo (optional)</label>
+          <label for="org-logo-profile">{{ t `org_admin_org_logo_label` }}</label>
           <input id="org-logo-profile"
                  name="logo"
                  type="file"
                  accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml" />
         </div>
         {{ if .OrganizationError }}
-          <p class="error">{{ .OrganizationError }}</p>
+          <p class="error">{{ t .OrganizationError }}</p>
         {{ end }}
         <div class="org-admin-form-actions">
-          <button class="btn btn-primary" type="submit">Save organization</button>
+          <button class="btn btn-primary" type="submit">{{ t `org_admin_save_organization` }}</button>
         </div>
       </form>
     </div>
@@ -297,14 +298,14 @@
     <div class="panel-block">
       <div class="panel-head-actions">
         <div class="panel-heading">
-          <h2>Roles</h2>
-          <p>Create and manage roles assigned to members</p>
+          <h2>{{ t `org_admin_roles_heading` }}</h2>
+          <p>{{ t `org_admin_roles_lead` }}</p>
         </div>
         <button class="btn btn-primary"
                 type="button"
                 onclick="document.getElementById('add-role-dialog').showModal()">
           {{ template "icon-plus" . }}
-          Add role
+          {{ t `org_admin_add_role_button` }}
         </button>
       </div>
       {{ if .RoleRows }}
@@ -318,14 +319,14 @@
                 {{ if .InUse }}
                   <button type="button"
                           class="btn btn-ghost btn-icon btn-xs"
-                          aria-label="Edit role"
-                          title="Role in use"
+                          aria-label="{{ t `org_admin_edit_role_aria` }}"
+                          title="{{ t `admin_policy_role_in_use` }}"
                           disabled>{{ template "icon-settings-muted" . }}</button>
                 {{ else }}
-                  <span class="muted u-text-xs">Not used</span>
+                  <span class="muted u-text-xs">{{ t `org_admin_not_used` }}</span>
                   <button type="button"
                           class="btn btn-ghost btn-icon btn-xs"
-                          aria-label="Edit role"
+                          aria-label="{{ t `org_admin_edit_role_aria` }}"
                           onclick="document.getElementById('edit-role-{{ .Slug }}').showModal()">
                     {{ template "icon-settings" . }}
                   </button>
@@ -333,20 +334,20 @@
                 {{ if .CanDelete }}
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
-                          aria-label="Delete role"
+                          aria-label="{{ t `org_admin_delete_role_aria` }}"
                           onclick="document.getElementById('delete-role-{{ .Slug }}').showModal()">
                     {{ template "icon-trash" . }}
                   </button>
                 {{ else }}
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
-                          aria-label="Delete role"
-                          title="{{ .DeleteReason }}"
+                          aria-label="{{ t `org_admin_delete_role_aria` }}"
+                          title="{{ t .DeleteReason }}"
                           disabled>{{ template "icon-trash-muted" . }}</button>
                 {{ end }}
               </div>
               {{ if and $.RoleError (or (eq $.RoleDialogAction "edit") (eq $.RoleDialogAction "delete")) (eq $.RoleDialogSlug .Slug) }}
-                <p class="error">{{ $.RoleError }}</p>
+                <p class="error">{{ t $.RoleError }}</p>
               {{ end }}
               {{ if not .InUse }}
                 <dialog id="edit-role-{{ .Slug }}"
@@ -355,8 +356,8 @@
                   <div class="dialog-card">
                     <header class="dialog-head">
                       <div>
-                        <h3 class="dialog-title">Edit Role</h3>
-                        <p class="dialog-subtitle">Change the role name and color</p>
+                        <h3 class="dialog-title">{{ t `org_admin_edit_role_title` }}</h3>
+                        <p class="dialog-subtitle">{{ t `org_admin_edit_role_subtitle` }}</p>
                       </div>
                       <button type="button"
                               class="btn btn-ghost btn-icon dialog-close"
@@ -371,7 +372,7 @@
                       <input type="hidden" name="intent" value="set_role" />
                       <input type="hidden" name="role_slug" value="{{ .Slug }}" />
                       <div class="form-field">
-                        <label for="edit-role-name-{{ .Slug }}">Role name</label>
+                        <label for="edit-role-name-{{ .Slug }}">{{ t `org_admin_role_name_label` }}</label>
                         <input id="edit-role-name-{{ .Slug }}"
                                name="name"
                                type="text"
@@ -383,7 +384,7 @@
                                required />
                       </div>
                       <div class="form-field">
-                        <label for="edit-role-palette-{{ .Slug }}">Role color palette</label>
+                        <label for="edit-role-palette-{{ .Slug }}">{{ t `org_admin_role_palette_label` }}</label>
                         <div class="role-palette-picker" data-role-palette-picker>
                           <div class="role-palette-select-wrap">
                             <select id="edit-role-palette-{{ .Slug }}"
@@ -414,10 +415,10 @@
                         </div>
                       </div>
                       {{ if and (eq $.RoleDialogAction "edit") (eq $.RoleDialogSlug .Slug) $.RoleError }}
-                        <p class="error">{{ $.RoleError }}</p>
+                        <p class="error">{{ t $.RoleError }}</p>
                       {{ end }}
                       <div class="dialog-actions">
-                        <button class="btn btn-primary" type="submit">Save role</button>
+                        <button class="btn btn-primary" type="submit">{{ t `org_admin_save_role` }}</button>
                       </div>
                     </form>
                   </div>
@@ -429,8 +430,8 @@
                     <div class="dialog-card">
                       <header class="dialog-head">
                         <div>
-                          <h3 class="dialog-title u-text-danger">Danger zone - Delete role</h3>
-                          <p class="dialog-subtitle">This action cannot be undone</p>
+                          <h3 class="dialog-title u-text-danger">{{ t `org_admin_delete_role_title` }}</h3>
+                          <p class="dialog-subtitle">{{ t `org_admin_delete_role_subtitle` }}</p>
                         </div>
                         <button type="button"
                                 class="btn btn-ghost btn-icon dialog-close"
@@ -441,18 +442,15 @@
                       <div class="org-admin-dialog-role-pill">
                         <span class="pill pill-lg role-pill" data-role-palette="{{ .Palette }}">{{ .Name }}</span>
                       </div>
-                      <p>
-                        This will permanently remove the role from your
-                        organization. Confirm only if you want to continue.
-                      </p>
+                      <p>{{ t `org_admin_delete_role_body` }}</p>
                       {{ if and (eq $.RoleDialogAction "delete") (eq $.RoleDialogSlug .Slug) $.RoleError }}
-                        <p class="error">{{ $.RoleError }}</p>
+                        <p class="error">{{ t $.RoleError }}</p>
                       {{ end }}
                       <form method="post" action="/my/organization/roles" class="input-form">
                         <input type="hidden" name="intent" value="delete_role" />
                         <input type="hidden" name="role_slug" value="{{ .Slug }}" />
                         <div class="dialog-actions">
-                          <button type="submit" class="btn btn-danger">Delete role</button>
+                          <button type="submit" class="btn btn-danger">{{ t `org_admin_delete_role_submit` }}</button>
                         </div>
                       </form>
                     </div>
@@ -464,7 +462,7 @@
         </ul>
       {{ else }}
         <div class="empty-state">
-          <p class="empty-state-title">No organization roles yet</p>
+          <p class="empty-state-title">{{ t `org_admin_no_roles` }}</p>
         </div>
       {{ end }}
     </div>
@@ -475,8 +473,8 @@
       <div class="dialog-card">
         <header class="dialog-head">
           <div>
-            <h3 class="dialog-title">Add Role</h3>
-            <p class="dialog-subtitle">Create a new role for your organization</p>
+            <h3 class="dialog-title">{{ t `org_admin_add_role_title` }}</h3>
+            <p class="dialog-subtitle">{{ t `org_admin_add_role_subtitle` }}</p>
           </div>
           <button type="button"
                   class="btn btn-ghost btn-icon dialog-close"
@@ -486,7 +484,7 @@
         <form method="post" action="/my/organization/roles" class="input-form">
           <input type="hidden" name="intent" value="create_role" />
           <div class="form-field">
-            <label for="role-name">Role name</label>
+            <label for="role-name">{{ t `org_admin_role_name_label` }}</label>
             <input id="role-name"
                    name="name"
                    type="text"
@@ -496,7 +494,7 @@
                    required />
           </div>
           <div class="form-field">
-            <label for="role-palette">Role color palette</label>
+            <label for="role-palette">{{ t `org_admin_role_palette_label` }}</label>
             <div class="role-palette-picker"
                  data-role-palette-picker
                  data-role-palette-auto>
@@ -528,10 +526,10 @@
             </div>
           </div>
           {{ if and .RoleError (eq .RoleDialogAction "create") }}
-            <p class="error">{{ .RoleError }}</p>
+            <p class="error">{{ t .RoleError }}</p>
           {{ end }}
           <div class="dialog-actions">
-            <button class="btn btn-primary" type="submit">Create role</button>
+            <button class="btn btn-primary" type="submit">{{ t `org_admin_create_role` }}</button>
           </div>
         </form>
       </div>
@@ -544,8 +542,8 @@
     {{ if .PendingJoinRequests }}
       <div class="panel-block">
         <div class="panel-heading">
-          <h2>Pending join requests</h2>
-          <p>Review requests from users who asked to join this organization</p>
+          <h2>{{ t `org_admin_pending_join_heading` }}</h2>
+          <p>{{ t `org_admin_pending_join_lead` }}</p>
         </div>
         <ul class="list-rows">
           {{ range .PendingJoinRequests }}
@@ -557,11 +555,11 @@
                   <input type="hidden" name="request_id" value="{{ .ID }}" />
                   <button class="btn btn-ghost btn-icon btn-xs"
                           type="submit"
-                          aria-label="Approve">{{ template "icon-check" . }}</button>
+                          aria-label="{{ t `my_home_approve_aria` }}">{{ template "icon-check" . }}</button>
                 </form>
                 <button type="button"
                         class="btn btn-ghost-danger btn-icon btn-xs"
-                        aria-label="Reject"
+                        aria-label="{{ t `my_home_reject_aria` }}"
                         onclick="document.getElementById('reject-join-{{ .ID }}').showModal()">
                   {{ template "icon-close" . }}
                 </button>
@@ -571,7 +569,7 @@
                 <div class="dialog-card">
                   <header class="dialog-head">
                     <div>
-                      <h3 class="dialog-title">Reject join request</h3>
+                      <h3 class="dialog-title">{{ t `my_home_reject_dialog_join_title` }}</h3>
                       <p class="dialog-subtitle">{{ .RequesterEmail }}</p>
                     </div>
                     <button type="button"
@@ -584,11 +582,11 @@
                     <input type="hidden" name="intent" value="reject_join" />
                     <input type="hidden" name="request_id" value="{{ .ID }}" />
                     <div class="form-field">
-                      <label for="reject-join-reason-{{ .ID }}">Reason (optional)</label>
+                      <label for="reject-join-reason-{{ .ID }}">{{ t `my_home_reject_reason_label` }}</label>
                       <input id="reject-join-reason-{{ .ID }}" name="reason" type="text" />
                     </div>
                     <div class="dialog-actions">
-                      <button class="btn btn-danger" type="submit">Reject request</button>
+                      <button class="btn btn-danger" type="submit">{{ t `my_home_reject_submit` }}</button>
                     </div>
                   </form>
                 </div>
@@ -604,8 +602,8 @@
     {{ if .Invites }}
       <div class="panel-block">
         <div class="panel-heading">
-          <h2>Pending invites</h2>
-          <p>Invites waiting to be accepted</p>
+          <h2>{{ t `org_admin_pending_invites_heading` }}</h2>
+          <p>{{ t `org_admin_pending_invites_lead` }}</p>
         </div>
         <ul class="list-rows">
           {{ range .Invites }}
@@ -614,7 +612,7 @@
               <div class="list-row-actions">
                 <button type="button"
                         class="btn btn-ghost-danger btn-icon btn-xs"
-                        aria-label="Delete invite"
+                        aria-label="{{ t `org_admin_delete_invite_aria` }}"
                         onclick="document.getElementById('delete-invite-{{ .MembershipID }}').showModal()">
                   {{ template "icon-trash" . }}
                 </button>
@@ -623,7 +621,7 @@
                 <div class="dialog-card">
                   <header class="dialog-head">
                     <div>
-                      <h3 class="dialog-title u-text-danger">Delete invite</h3>
+                      <h3 class="dialog-title u-text-danger">{{ t `org_admin_delete_invite_title` }}</h3>
                       <p class="dialog-subtitle">{{ .Email }}</p>
                     </div>
                     <button type="button"
@@ -632,15 +630,12 @@
                       {{ template "icon-close" . }}
                     </button>
                   </header>
-                  <p class="u-m-0 u-mb-5">
-                    This cancels the pending invite. The recipient will no longer
-                    be able to join with this invitation.
-                  </p>
+                  <p class="u-m-0 u-mb-5">{{ t `org_admin_delete_invite_body` }}</p>
                   <form method="post" action="/my/organization/users" class="input-form">
                     <input type="hidden" name="intent" value="delete_invite" />
                     <input type="hidden" name="membership_id" value="{{ .MembershipID }}" />
                     <div class="dialog-actions">
-                      <button type="submit" class="btn btn-danger">Delete invite</button>
+                      <button type="submit" class="btn btn-danger">{{ t `org_admin_delete_invite_submit` }}</button>
                     </div>
                   </form>
                 </div>
@@ -656,18 +651,18 @@
     <div class="panel-block">
       <div class="panel-head-actions">
         <div class="panel-heading">
-          <h2>Members</h2>
-          <p>Invite people and manage their access</p>
+          <h2>{{ t `org_admin_members_heading` }}</h2>
+          <p>{{ t `org_admin_members_lead` }}</p>
         </div>
         <button class="btn btn-primary"
                 type="button"
                 onclick="document.getElementById('add-user-dialog').showModal()">
           {{ template "icon-plus" . }}
-          Add user
+          {{ t `org_admin_add_user_button` }}
         </button>
       </div>
       {{ if .UsersError }}
-        <p class="error">{{ .UsersError }}</p>
+        <p class="error">{{ t .UsersError }}</p>
       {{ end }}
       {{ if .Users }}
         <ul class="list-rows">
@@ -682,7 +677,7 @@
                   {{ end }}
                   {{ .Email }}
                   {{ if not .Activated }}
-                    <span class="pill role-pill pill-accent">Pending invite</span>
+                    <span class="pill role-pill pill-accent">{{ t `org_admin_pending_invite_pill` }}</span>
                   {{ end }}
                 </span>
                 {{ template "role_pill_row" (rolePillRowSelectedFromOrgAdminOptions .RoleOptions "") }}
@@ -690,22 +685,22 @@
               <div class="list-row-actions">
                 <button type="button"
                         class="btn btn-ghost btn-icon btn-xs"
-                        aria-label="Edit user"
+                        aria-label="{{ t `org_admin_edit_user_aria` }}"
                         onclick="document.getElementById('manage-user-{{ .UserID }}').showModal()">
                   {{ template "icon-settings" . }}
                 </button>
                 {{ if .CanDelete }}
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
-                          aria-label="Delete user"
+                          aria-label="{{ t `org_admin_delete_user_aria` }}"
                           onclick="document.getElementById('delete-user-{{ .UserID }}').showModal()">
                     {{ template "icon-trash" . }}
                   </button>
                 {{ else }}
                   <button type="button"
                           class="btn btn-ghost-danger btn-icon btn-xs"
-                          aria-label="Delete user"
-                          title="{{ .DeleteReason }}"
+                          aria-label="{{ t `org_admin_delete_user_aria` }}"
+                          title="{{ t .DeleteReason }}"
                           disabled>{{ template "icon-trash-muted" . }}</button>
                 {{ end }}
               </div>
@@ -713,7 +708,7 @@
                 <div class="dialog-card">
                   <header class="dialog-head">
                     <div>
-                      <h3 class="dialog-title">Manage User</h3>
+                      <h3 class="dialog-title">{{ t `org_admin_manage_user_title` }}</h3>
                       <p class="dialog-subtitle">{{ .Email }}</p>
                     </div>
                     <button type="button"
@@ -730,7 +725,7 @@
                     <input type="hidden" name="intent" value="set_roles" />
                     <input type="hidden" name="userId" value="{{ .UserID }}" />
                     <div class="form-field">
-                      <label>Organization roles</label>
+                      <label>{{ t `org_admin_organization_roles_label` }}</label>
                       {{ template "roles_picker" (rolesPickerFromOrgAdminOptions .RoleOptions false) }}
                     </div>
                     <div class="form-field">
@@ -744,13 +739,13 @@
                                value="1"
                                {{ if .IsOrgAdmin }}checked{{ end }}
                                {{ if .OrgAdminStandingLocked }}disabled{{ end }} />
-                        <span>Make Org admin</span>
+                        <span>{{ t `org_admin_make_org_admin` }}</span>
                       </label>
                       <p class="form-field-hint">
                         {{ if .OrgAdminStandingLocked }}
-                          This is the only Org admin. Add another before removing this one.
+                          {{ t `admin_policy_sole_org_admin_demote` }}
                         {{ else }}
-                          Can manage organization profile, roles, and members.
+                          {{ t `org_admin_org_admin_capabilities_hint` }}
                         {{ end }}
                       </p>
                     </div>
@@ -759,10 +754,10 @@
                         <button class="btn btn-primary"
                                 type="button"
                                 onclick="(function(btn){ var f=btn.closest('form'); var cb=f.querySelector('input[name=is_org_admin]'); if(cb && !cb.checked){ document.getElementById('confirm-remove-org-admin-{{ .UserID }}').showModal(); return; } f.requestSubmit(); })(this)">
-                          Save roles
+                          {{ t `org_admin_save_roles` }}
                         </button>
                       {{ else }}
-                        <button class="btn btn-primary" type="submit">Save roles</button>
+                        <button class="btn btn-primary" type="submit">{{ t `org_admin_save_roles` }}</button>
                       {{ end }}
                     </div>
                   </form>
@@ -773,7 +768,7 @@
                   <div class="dialog-card">
                     <header class="dialog-head">
                       <div>
-                        <h3 class="dialog-title u-text-danger">Remove Org admin</h3>
+                        <h3 class="dialog-title u-text-danger">{{ t `org_admin_remove_org_admin_title` }}</h3>
                         <p class="dialog-subtitle">{{ .Email }}</p>
                       </div>
                       <button type="button"
@@ -782,17 +777,17 @@
                         {{ template "icon-close" . }}
                       </button>
                     </header>
-                    <p class="u-m-0 u-mb-5">You'll lose Org admin. Continue?</p>
+                    <p class="u-m-0 u-mb-5">{{ t `org_admin_remove_org_admin_body` }}</p>
                     <div class="dialog-actions">
                       <button type="button"
                               class="btn btn-ghost"
                               onclick="document.getElementById('confirm-remove-org-admin-{{ .UserID }}').close()">
-                        Cancel
+                        {{ t `chrome_cancel` }}
                       </button>
                       <button type="button"
                               class="btn btn-danger"
                               onclick="document.getElementById('confirm-remove-org-admin-{{ .UserID }}').close(); document.getElementById('manage-user-form-{{ .UserID }}').requestSubmit();">
-                        Remove Org admin
+                        {{ t `org_admin_remove_org_admin_title` }}
                       </button>
                     </div>
                   </div>
@@ -803,7 +798,7 @@
                   <div class="dialog-card">
                     <header class="dialog-head">
                       <div>
-                        <h3 class="dialog-title u-text-danger">Danger zone - Delete Account</h3>
+                        <h3 class="dialog-title u-text-danger">{{ t `org_admin_delete_account_title` }}</h3>
                         <p class="dialog-subtitle">{{ .Email }}</p>
                       </div>
                       <button type="button"
@@ -812,16 +807,12 @@
                         {{ template "icon-close" . }}
                       </button>
                     </header>
-                    <p class="u-m-0 u-mb-5">
-                      This will remove the account from your organization.
-                      Confirm only if you want to permanently delete this
-                      user access.
-                    </p>
+                    <p class="u-m-0 u-mb-5">{{ t `org_admin_delete_account_body` }}</p>
                     <form method="post" action="/my/organization/users" class="input-form">
                       <input type="hidden" name="intent" value="delete_user" />
                       <input type="hidden" name="userId" value="{{ .UserID }}" />
                       <div class="dialog-actions">
-                        <button type="submit" class="btn btn-danger">Delete account</button>
+                        <button type="submit" class="btn btn-danger">{{ t `org_admin_delete_account_submit` }}</button>
                       </div>
                     </form>
                   </div>
@@ -832,7 +823,7 @@
         </ul>
       {{ else }}
         <div class="empty-state">
-          <p class="empty-state-title">No organization users yet</p>
+          <p class="empty-state-title">{{ t `org_admin_no_users` }}</p>
         </div>
       {{ end }}
     </div>
@@ -843,8 +834,8 @@
       <div class="dialog-card">
         <header class="dialog-head">
           <div>
-            <h3 class="dialog-title">Add User</h3>
-            <p class="dialog-subtitle">Invite a new user to your organization</p>
+            <h3 class="dialog-title">{{ t `org_admin_add_user_title` }}</h3>
+            <p class="dialog-subtitle">{{ t `org_admin_add_user_subtitle` }}</p>
           </div>
           <button type="button"
                   class="btn btn-ghost btn-icon dialog-close"
@@ -856,25 +847,25 @@
               class="input-form input-form-loose">
           <input type="hidden" name="intent" value="invite" />
           <div class="form-field">
-            <label for="user-email">Email</label>
+            <label for="user-email">{{ t `org_admin_email_label` }}</label>
             <input id="user-email" name="email" type="email" required />
           </div>
           <div class="form-field">
-            <label>Organization roles</label>
+            <label>{{ t `org_admin_organization_roles_label` }}</label>
             {{ template "roles_picker" (rolesPickerFromRoles .Roles false) }}
           </div>
           <div class="form-field">
             <label class="form-check">
               <input type="checkbox" name="is_org_admin" value="1" />
-              <span>Make Org admin</span>
+              <span>{{ t `org_admin_make_org_admin` }}</span>
             </label>
-            <p class="form-field-hint">Can manage organization profile, roles, and members.</p>
+            <p class="form-field-hint">{{ t `org_admin_org_admin_hint` }}</p>
           </div>
           {{ if .InviteError }}
-            <p class="error">{{ .InviteError }}</p>
+            <p class="error">{{ t .InviteError }}</p>
           {{ end }}
           <div class="dialog-actions">
-            <button class="btn btn-primary" type="submit">Create invite</button>
+            <button class="btn btn-primary" type="submit">{{ t `org_admin_create_invite` }}</button>
           </div>
         </form>
       </div>

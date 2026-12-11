@@ -12,7 +12,7 @@ func TestStreamTerminationDetailsTemplateRendersFields(t *testing.T) {
 	var out bytes.Buffer
 	view := StreamTerminationDetailsView{
 		EndedAt:      "2026-03-05T14:30:00Z",
-		EndedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		EndedAtHuman: "2026-03-05 14:30 UTC",
 		EndedBy:      "operator@example.com",
 		SubstepID:    "2.1",
 		Reason:       "Pilot ended early",
@@ -25,18 +25,18 @@ func TestStreamTerminationDetailsTemplateRendersFields(t *testing.T) {
 	for _, want := range []string{
 		`class="warning warning--rich stream-termination-details"`,
 		`class="stream-termination-details-title"`,
-		"Stream ended early",
+		testCatalogT(t, "stream_chrome_ended_early_title"),
 		`d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"`,
 		`class="stream-termination-details-fields"`,
-		">Ended at</dt>",
+		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
 		`class="js-local-datetime"`,
 		`datetime="2026-03-05T14:30:00Z"`,
-		"5 Mar 2026 at 14:30 UTC",
-		">Ended by</dt>",
+		"2026-03-05 14:30 UTC",
+		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
 		"operator@example.com",
-		">Current substep</dt>",
+		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
 		"2.1",
-		">Reason</dt>",
+		">" + testCatalogT(t, "stream_chrome_reason_label") + "</dt>",
 		"Pilot ended early",
 	} {
 		if !strings.Contains(body, want) {
@@ -54,7 +54,7 @@ func TestStreamTerminationDetailsTemplateShowsMissingReason(t *testing.T) {
 
 	var out bytes.Buffer
 	view := StreamTerminationDetailsView{
-		EndedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		EndedAtHuman: "2026-03-05 14:30 UTC",
 		EndedBy:      "user-1",
 		SubstepID:    "1.2",
 	}
@@ -63,7 +63,8 @@ func TestStreamTerminationDetailsTemplateShowsMissingReason(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, `class="muted">No reason provided</dd>`) {
+	noReason := testCatalogT(t, "stream_chrome_no_reason")
+	if !strings.Contains(body, `class="muted">`+noReason+`</dd>`) {
 		t.Fatalf("expected muted missing-reason copy, got:\n%s", body)
 	}
 }
@@ -81,9 +82,9 @@ func TestStreamTerminationDetailsTemplateOmitsEmptyOptionalFields(t *testing.T) 
 	body := out.String()
 
 	for _, absent := range []string{
-		">Ended at</dt>",
-		">Ended by</dt>",
-		">Current substep</dt>",
+		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
+		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
+		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
 	} {
 		if strings.Contains(body, absent) {
 			t.Fatalf("expected no %q block, got:\n%s", absent, body)

@@ -13,20 +13,35 @@ import (
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
-	if got := affiliationJoinDecideFormError(ErrAffiliationAlreadyAffiliated); got != "requester already belongs to an organization" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationAlreadyAffiliated); got != oaErrorJoinAlreadyAffiliated {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationNotFound); got != "join request not found" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationNotFound); got != oaErrorJoinNotFound {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationNotPending); got != "join request is not pending" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationNotPending); got != oaErrorJoinNotPending {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(ErrAffiliationInvalidRoles); got != "requested roles are no longer valid" {
+	if got := affiliationJoinDecideErrorKey(ErrAffiliationInvalidRoles); got != oaErrorJoinInvalidRoles {
 		t.Fatalf("got=%q", got)
 	}
-	if got := affiliationJoinDecideFormError(errors.New("x")); got != "failed to process join request" {
+	if got := affiliationJoinDecideErrorKey(errors.New("x")); got != oaErrorJoinDefault {
 		t.Fatalf("got=%q", got)
+	}
+}
+
+func TestAffiliationOrganizationCreationErrorKey(t *testing.T) {
+	if got := affiliationOrganizationCreationErrorKey(nil); got != "" {
+		t.Fatalf("nil = %q, want empty", got)
+	}
+	if got := affiliationOrganizationCreationErrorKey(ErrAffiliationInvalidName); got != "onboarding_error_invalid_name" {
+		t.Fatalf("invalid name = %q", got)
+	}
+	if got := affiliationOrganizationCreationErrorKey(ErrAffiliationOrganizationSlugExists); got != "onboarding_error_slug_exists" {
+		t.Fatalf("slug exists = %q", got)
+	}
+	if got := affiliationOrganizationCreationErrorKey(errors.New("x")); got != "onboarding_error_org_creation_default" {
+		t.Fatalf("default = %q", got)
 	}
 }
 

@@ -20,7 +20,7 @@ func TestSubstepBodyTemplateLockedFormataBuilderHint(t *testing.T) {
 		Status:      "locked",
 		Mode:        SubstepBodyModePreview,
 		Disabled:    true,
-		Reason:      "Locked by sequence",
+		ReasonKey:   "stream_substep_reason_locked",
 	}
 
 	var out bytes.Buffer
@@ -32,7 +32,7 @@ func TestSubstepBodyTemplateLockedFormataBuilderHint(t *testing.T) {
 	if !strings.Contains(body, ">payload<") {
 		t.Fatalf("expected description text, got body: %s", body)
 	}
-	if strings.Contains(body, "Locked by sequence") {
+	if strings.Contains(body, testCatalogInHTML(t, "stream_substep_reason_locked")) {
 		t.Fatalf("expected locked reason to stay out of substep body, got body: %s", body)
 	}
 }

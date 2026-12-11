@@ -303,13 +303,13 @@ func TestBuildDPPTraceabilityViewIncludesStepSummaryMetadata(t *testing.T) {
 	if step.Summary.CompletedAt != "2026-03-05T14:30:00Z" {
 		t.Fatalf("completedAt = %q, want RFC3339", step.Summary.CompletedAt)
 	}
-	if step.Summary.CompletedAtHuman != "5 Mar 2026 at 14:30 UTC" {
+	if step.Summary.CompletedAtHuman != "2026-03-05 14:30 UTC" {
 		t.Fatalf("completedAtHuman = %q, want human-readable time", step.Summary.CompletedAtHuman)
 	}
 	if step.Substeps[0].Body == nil {
 		t.Fatal("expected substep body")
 	}
-	if step.Substeps[0].Body.DoneAt != "5 Mar 2026 at 14:30 UTC" {
+	if step.Substeps[0].Body.DoneAt != "2026-03-05 14:30 UTC" {
 		t.Fatalf("substep DoneAt = %q, want human-readable time", step.Substeps[0].Body.DoneAt)
 	}
 	if step.Substeps[0].DoneBy != "qa@example.com" {
@@ -645,11 +645,11 @@ func TestBuildDPPTraceabilityViewTerminatedStreamMessages(t *testing.T) {
 	if terminatedSub.Body.Status != processStatusTerminated {
 		t.Fatalf("terminated substep status = %q, want %s", terminatedSub.Body.Status, processStatusTerminated)
 	}
-	if terminatedSub.Body.Reason != "Stream ended early" {
-		t.Fatalf("terminated reason = %q", terminatedSub.Body.Reason)
+	if terminatedSub.Body.ReasonKey != "stream_chrome_ended_early_title" {
+		t.Fatalf("terminated reason = %q", terminatedSub.Body.ReasonKey)
 	}
-	if terminatedSub.Body.DetailMessage != "supplier cancelled" {
-		t.Fatalf("terminated detail = %q", terminatedSub.Body.DetailMessage)
+	if terminatedSub.Body.Detail.Text != "supplier cancelled" {
+		t.Fatalf("terminated detail = %q", terminatedSub.Body.Detail.Text)
 	}
 
 	skippedSub := view[0].Substeps[2]
@@ -659,8 +659,8 @@ func TestBuildDPPTraceabilityViewTerminatedStreamMessages(t *testing.T) {
 	if skippedSub.Body.Status != "skipped" {
 		t.Fatalf("skipped substep status = %q, want skipped", skippedSub.Body.Status)
 	}
-	if skippedSub.Body.DetailMessage != "Step not completed because the stream was ended before this." {
-		t.Fatalf("skipped detail = %q", skippedSub.Body.DetailMessage)
+	if skippedSub.Body.Detail.Key != "stream_substep_skipped_detail" {
+		t.Fatalf("skipped detail = %q", skippedSub.Body.Detail.Key)
 	}
 }
 

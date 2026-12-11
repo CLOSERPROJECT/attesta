@@ -97,7 +97,7 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 			{
 				Name:                    "Accepted Org",
 				Slug:                    "accepted",
-				OrgAdminStatus:          "At least one org admin accepted",
+				OrgAdminStatus:          paStatusOrgAdminAccepted,
 				OrgAdminStatusClassName: "accepted",
 			},
 		},
@@ -107,7 +107,7 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 				ProposedName:   "Fresh Org",
 				ProposedSlug:   "fresh-org",
 				RequesterEmail: "newbie@example.com",
-				CreatedAt:      "1 Mar 2026 at 12:00 UTC",
+				CreatedAt:      "2026-03-01 12:00 UTC",
 			},
 		},
 	}
@@ -149,8 +149,8 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 	pendingBody := pendingOut.String()
 	for _, want := range []string{
 		`class="list-row-main list-row-main-stack"`,
-		`aria-label="Approve"`,
-		`aria-label="Reject"`,
+		`aria-label="` + testCatalogT(t, "my_home_approve_aria") + `"`,
+		`aria-label="` + testCatalogT(t, "my_home_reject_aria") + `"`,
 		`name="intent" value="approve_org_creation"`,
 		`name="intent" value="reject_org_creation"`,
 		"Fresh Org",

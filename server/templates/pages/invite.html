@@ -4,12 +4,12 @@
   <div class="login-wrapper">
     <section class="panel login">
       <div class="panel-heading">
-        <h1>Accept Invite</h1>
-        <p>Account: <strong>{{ .Email }}</strong></p>
-        <p>Organization: <strong>{{ .Org }}</strong></p>
+        <h1>{{ t "invite_title" }}</h1>
+        <p>{{ t "invite_account_label" }} <strong>{{ .Email }}</strong></p>
+        <p>{{ t "invite_org_label" }} <strong>{{ .Org }}</strong></p>
         {{ if .Roles }}
           <p class="muted">
-            Roles:
+            {{ t "invite_roles_label" }}
             {{ range $index, $role := .Roles }}
               {{ if $index }},{{ end }}{{ $role }}
             {{ end }}
@@ -18,14 +18,14 @@
       </div>
       <form method="post" action="/invite/{{ .Token }}" class="input-form">
         <div class="form-field">
-          <label for="password">Set password</label>
+          <label for="password">{{ t "invite_set_password_label" }}</label>
           <div class="password-field">
             <input id="password" name="password" type="password" required />
             <button
               type="button"
               class="toggle-password"
               data-target="password"
-              aria-label="Toggle set password visibility"
+              aria-label="{{ t "invite_toggle_set_password_aria" }}"
             >
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
@@ -33,7 +33,7 @@
           </div>
         </div>
         <div class="form-field">
-          <label for="confirm-password">Confirm password</label>
+          <label for="confirm-password">{{ t "invite_confirm_password_label" }}</label>
           <div class="password-field">
             <input
               id="confirm-password"
@@ -45,17 +45,17 @@
               type="button"
               class="toggle-password"
               data-target="confirm-password"
-              aria-label="Toggle confirm password visibility"
+              aria-label="{{ t "invite_toggle_confirm_password_aria" }}"
             >
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>
           </div>
         </div>
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
-        <button class="btn btn-primary" type="submit">Activate account</button>
+        <button class="btn btn-primary" type="submit">{{ t "invite_submit" }}</button>
       </form>
     </section>
   </div>

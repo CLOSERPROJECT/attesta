@@ -104,8 +104,8 @@ func TestBuildSubstepViewsTerminatedStreamDetails(t *testing.T) {
 	if terminated.Status != processStatusTerminated {
 		t.Fatalf("terminated status = %q, want %s", terminated.Status, processStatusTerminated)
 	}
-	if terminated.DetailMessage != "supplier cancelled" {
-		t.Fatalf("terminated detail = %q", terminated.DetailMessage)
+	if terminated.Detail.Text != "supplier cancelled" {
+		t.Fatalf("terminated detail = %q", terminated.Detail.Text)
 	}
 	if terminated.Mode != SubstepBodyModeMessage {
 		t.Fatalf("terminated mode = %q, want %q", terminated.Mode, SubstepBodyModeMessage)
@@ -114,8 +114,8 @@ func TestBuildSubstepViewsTerminatedStreamDetails(t *testing.T) {
 	if skipped.Status != "skipped" {
 		t.Fatalf("skipped status = %q, want skipped", skipped.Status)
 	}
-	if skipped.DetailMessage != "Step not completed because the stream was ended before this." {
-		t.Fatalf("skipped detail = %q", skipped.DetailMessage)
+	if skipped.Detail.Key != "stream_substep_skipped_detail" {
+		t.Fatalf("skipped detail = %q", skipped.Detail.Key)
 	}
 	if skipped.Mode != SubstepBodyModeMessage {
 		t.Fatalf("skipped mode = %q, want %q", skipped.Mode, SubstepBodyModeMessage)
@@ -132,8 +132,8 @@ func TestBuildSubstepViewsTerminatedStreamWithoutReason(t *testing.T) {
 
 	actions := buildSubstepViews(cfg.Workflow, process, "workflow", Actor{RoleSlugs: []string{"dep1"}}, map[roleMetaKey]RoleMeta{}, nil)
 	action := findSubstepView(t, actions, "1.1")
-	if action.DetailMessage != "No reason provided" {
-		t.Fatalf("detail = %q, want no reason message", action.DetailMessage)
+	if action.Detail.Key != "stream_chrome_no_reason" {
+		t.Fatalf("detail = %q, want no reason message", action.Detail.Key)
 	}
 }
 
@@ -185,8 +185,8 @@ func TestBuildSubstepViewsDoneFormataValuesAndAttachments(t *testing.T) {
 
 	actions := buildSubstepViews(def, process, "workflow", Actor{Role: "dep1"}, map[roleMetaKey]RoleMeta{}, nil)
 	action := findSubstepView(t, actions, "1.1")
-	if action.DoneAt != "19 Feb 2026 at 09:00 UTC" {
-		t.Fatalf("expected doneAt %q, got %q", "19 Feb 2026 at 09:00 UTC", action.DoneAt)
+	if action.DoneAt != "2026-02-19 09:00 UTC" {
+		t.Fatalf("expected doneAt %q, got %q", "2026-02-19 09:00 UTC", action.DoneAt)
 	}
 	if action.DoneBy != "u1" || action.DoneRole != "dep1" {
 		t.Fatalf("unexpected done actor: %q/%q", action.DoneBy, action.DoneRole)
@@ -317,8 +317,8 @@ func TestBuildSubstepViewsLockedFormataDisabled(t *testing.T) {
 	if !action.Disabled {
 		t.Fatal("expected locked formata action to be disabled")
 	}
-	if action.Reason != "Locked by sequence" {
-		t.Fatalf("expected lock reason, got %q", action.Reason)
+	if action.ReasonKey != "stream_substep_reason_locked" {
+		t.Fatalf("expected lock reason, got %q", action.ReasonKey)
 	}
 	if action.Mode != SubstepBodyModePreview {
 		t.Fatalf("mode = %q, want %q", action.Mode, SubstepBodyModePreview)
@@ -362,8 +362,8 @@ func TestBuildSubstepViewsDisablesWrongOrgEvenWithMatchingRole(t *testing.T) {
 	if !action.Disabled {
 		t.Fatal("expected wrong-org action to be disabled")
 	}
-	if action.Reason != "Not authorized for organization" {
-		t.Fatalf("expected org authorization reason, got %q", action.Reason)
+	if action.ReasonKey != "stream_substep_reason_org_forbidden" {
+		t.Fatalf("expected org authorization reason, got %q", action.ReasonKey)
 	}
 }
 

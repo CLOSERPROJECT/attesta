@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 		CurrentPage: 1,
 		TotalPages:  3,
 		Pagination: PaginationView{
-			AriaLabel:       "Organizations pagination",
+			AriaLabelKey:    "platform_admin_pagination_aria",
 			Links:           []PaginationLink{{Page: 1, URL: "/admin/organizations", IsCurrent: true}, {Page: 2, URL: "/admin/organizations?page=2"}, {Page: 3, URL: "/admin/organizations?page=3"}},
 			HasPreviousPage: false,
 			HasNextPage:     true,
@@ -29,19 +30,19 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 				Slug:                    "accepted",
 				OrgAdminEmails:          []string{"owner@example.com"},
 				PendingOrgAdminEmails:   []string{"pending@example.com"},
-				OrgAdminStatus:          "At least one org admin accepted",
+				OrgAdminStatus:          paStatusOrgAdminAccepted,
 				OrgAdminStatusClassName: "accepted",
 			},
 			{
 				Name:                    "Pending Org",
 				Slug:                    "pending",
-				OrgAdminStatus:          "All org admin invites pending",
+				OrgAdminStatus:          paStatusOrgAdminPending,
 				OrgAdminStatusClassName: "pending",
 			},
 			{
 				Name:                    "Missing Org",
 				Slug:                    "missing",
-				OrgAdminStatus:          "No org admin",
+				OrgAdminStatus:          paStatusOrgAdminMissing,
 				OrgAdminStatusClassName: "missing",
 			},
 		},
@@ -54,16 +55,17 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 	body := out.String()
 	compactBody := strings.Join(strings.Fields(body), " ")
 
-	if !strings.Contains(body, `name="invite_email"`) || !strings.Contains(body, "Invite the first org admin now, or add more org admins later") {
+	hint := testCatalogT(t, "platform_admin_create_org_admin_hint")
+	if !strings.Contains(body, `name="invite_email"`) || (!strings.Contains(body, hint) && !strings.Contains(body, html.EscapeString(hint))) {
 		t.Fatalf("expected optional create invite field and helper text, got: %s", body)
 	}
-	if !strings.Contains(body, "At least one org admin accepted") || !strings.Contains(body, "All org admin invites pending") || !strings.Contains(body, "No org admin") {
+	if !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_accepted")) || !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_pending")) || !strings.Contains(body, testCatalogT(t, "pa_status_org_admin_missing")) {
 		t.Fatalf("expected organization status labels, got: %s", body)
 	}
-	if !strings.Contains(body, "Current org admins") || !strings.Contains(body, "owner@example.com") {
+	if !strings.Contains(body, testCatalogT(t, "platform_admin_current_org_admins")) || !strings.Contains(body, "owner@example.com") {
 		t.Fatalf("expected org admin list in invite dialog, got: %s", body)
 	}
-	if !strings.Contains(compactBody, `aria-label="Organizations pagination"`) ||
+	if !strings.Contains(compactBody, `aria-label="`+html.EscapeString(testCatalogT(t, "platform_admin_pagination_aria"))+`"`) ||
 		!strings.Contains(compactBody, `class="pagination"`) ||
 		!strings.Contains(compactBody, `class="pagination-pages"`) ||
 		!strings.Contains(compactBody, `m15 18-6-6 6-6`) ||
@@ -111,11 +113,12 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 		t.Fatalf("render platform_admin_body: %v", err)
 	}
 	body := out.String()
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
-		"Manage stream discovery taxonomy",
-		"1 categories · 1 subcategories",
+		testCatalogT(t, "platform_admin_categories_lead"),
+		cat.T("platform_admin_taxonomy_meta", "groups", 1, "leaves", 1),
 		`class="sidebar-nav-link is-active"`,
 		`href="/admin/categories"`,
 		`class="platform-admin-taxonomy-list"`,
@@ -151,13 +154,14 @@ func TestPlatformAdminCategoriesPanelEmptyState(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, "No categories yet") {
+	if !strings.Contains(body, testCatalogT(t, "platform_admin_no_categories")) {
 		t.Fatalf("expected empty state message, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="empty-state"`) {
 		t.Fatalf("expected empty-state markup, got:\n%s", body)
 	}
-	if !strings.Contains(body, "0 categories · 0 subcategories") {
+	cat := loadTestCatalogs(t)[defaultLocale]
+	if !strings.Contains(body, cat.T("platform_admin_taxonomy_meta", "groups", 0, "leaves", 0)) {
 		t.Fatalf("expected empty meta pill counts, got:\n%s", body)
 	}
 }
@@ -203,13 +207,13 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 			IconKeys:   []string{"weee", "batch-traceability"},
 			Categories: []TaxonomyCategoryNode{
 				{
-					Name:        "Supply Chain",
-					Slug:        "supply-chain",
-					Icon:        "batch-traceability",
-					IconURL:     "/static/taxonomy/batch-traceability.svg",
-					CanDelete:   false,
-					DeleteReason: "Has subcategories",
-					CanMoveDown: false,
+					Name:         "Supply Chain",
+					Slug:         "supply-chain",
+					Icon:         "batch-traceability",
+					IconURL:      "/static/taxonomy/batch-traceability.svg",
+					CanDelete:    false,
+					DeleteReason: adminTaxonomyReasonHasSubcategories,
+					CanMoveDown:  false,
 					SubCategories: []TaxonomySubCategoryNode{
 						{
 							Name:        "Procurement",
@@ -274,12 +278,12 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 					CanDelete: true,
 					SubCategories: []TaxonomySubCategoryNode{
 						{
-							Name:        "Leaf",
-							Slug:        "leaf",
-							Icon:        "weee",
-							IconURL:     "/static/taxonomy/weee.svg",
-							CanDelete:   false,
-							DeleteReason: "Referenced by a stream",
+							Name:         "Leaf",
+							Slug:         "leaf",
+							Icon:         "weee",
+							IconURL:      "/static/taxonomy/weee.svg",
+							CanDelete:    false,
+							DeleteReason: adminTaxonomyReasonReferencedByStream,
 						},
 					},
 				},
@@ -299,7 +303,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	if strings.Contains(body, `<dialog id="delete-sub-empty-group-leaf" class="dialog">`) {
 		t.Fatalf("expected no delete dialog for blocked leaf, got:\n%s", body)
 	}
-	if !strings.Contains(body, `title="Referenced by a stream"`) {
+	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyReasonReferencedByStream)+`"`) {
 		t.Fatalf("expected disabled delete title for blocked leaf, got:\n%s", body)
 	}
 }
@@ -311,9 +315,9 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 		ActivePanel: "categories",
 		CategoriesEditor: CategoriesEditorView{
 			Form: CategoriesEditorForm{
-				Open:  true,
-				Level: "leaf",
-				Mode:  "create",
+				Open:       true,
+				Level:      "leaf",
+				Mode:       "create",
 				ParentSlug: "supply-chain",
 			},
 			IconKeys: []string{"weee", "batch-traceability"},
@@ -334,8 +338,8 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 		`hx-get="/admin/categories"`,
 		`hx-target="#platform-admin-categories"`,
 		`id="categories-editor-form"`,
-		`New subcategory`,
-		`<label for="categories-editor-icon-toggle">Icon</label>`,
+		testCatalogT(t, "platform_admin_form_new_subcategory"),
+		`<label for="categories-editor-icon-toggle">` + testCatalogT(t, "platform_admin_form_icon_label") + `</label>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in leaf create form, got:\n%s", want, body)
@@ -357,7 +361,7 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			Form: CategoriesEditorForm{
 				Open:  false,
-				Error: "cannot move further",
+				Error: adminTaxonomyErrorReorderBoundary,
 			},
 		},
 	}
@@ -369,11 +373,33 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 	body := out.String()
 
 	if !strings.Contains(body, `class="error platform-admin-taxonomy-panel-error"`) ||
-		!strings.Contains(body, "cannot move further") {
+		!strings.Contains(body, testCatalogT(t, adminTaxonomyErrorReorderBoundary)) {
 		t.Fatalf("expected panel-level error when form is closed, got:\n%s", body)
 	}
 	if strings.Contains(body, `id="categories-editor-form"`) {
 		t.Fatalf("did not expect open form when showing panel error, got:\n%s", body)
+	}
+}
+
+func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+
+	view := PlatformAdminView{
+		ActivePanel:  "organizations",
+		Confirmation: paConfirmationOrganizationUpdated,
+	}
+
+	var out bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&out, "platform_admin_main", view); err != nil {
+		t.Fatalf("render platform_admin_main: %v", err)
+	}
+	body := out.String()
+
+	if !strings.Contains(body, testCatalogT(t, paConfirmationOrganizationUpdated)) {
+		t.Fatalf("expected confirmation text, got:\n%s", body)
+	}
+	if !strings.Contains(body, `<p class="confirmation" data-toast>`) {
+		t.Fatalf("expected <p class=\"confirmation\" data-toast>, got:\n%s", body)
 	}
 }
 
@@ -383,7 +409,7 @@ func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	view := PlatformAdminView{
 		ActivePanel: "categories",
 		CategoriesEditor: CategoriesEditorView{
-			Confirmation: "Subcategory reordered",
+			Confirmation: adminTaxonomyConfirmSubcategoryReordered,
 		},
 	}
 
@@ -393,7 +419,7 @@ func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	}
 	body := out.String()
 
-	if !strings.Contains(body, "Subcategory reordered") {
+	if !strings.Contains(body, testCatalogT(t, "admin_taxonomy_confirm_subcategory_reordered")) {
 		t.Fatalf("expected confirmation text, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="confirmation" data-toast`) &&

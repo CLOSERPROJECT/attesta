@@ -6,24 +6,21 @@
           <h1>
             {{ .ProductName }}
             <br />
-            <span class="page-header-subtitle">Digital Product Passport</span>
+            <span class="page-header-subtitle">{{ t "dpp_chrome_subtitle" }}</span>
           </h1>
         </div>
         <div class="dpp-page-header-copy">
           {{ if .Description }}
             <p>{{ .Description }}</p>
           {{ else }}
-            <p>
-              This Digital Product Passport is a frozen org DPP snapshot served
-              from a GS1 Digital Link.
-            </p>
+            <p>{{ t "dpp_chrome_org_lead" }}</p>
           {{ end }}
           <div class="dpp-ids">
-            <span class="dpp-id"><strong>GTIN</strong> {{ .GTIN }}</span>
-            <span class="dpp-id"><strong>Lot</strong> {{ .Lot }}</span>
-            <span class="dpp-id"><strong>Serial</strong> {{ .Serial }}</span>
+            <span class="dpp-id"><strong>{{ t "dpp_chrome_gtin_label" }}</strong> {{ .GTIN }}</span>
+            <span class="dpp-id"><strong>{{ t "dpp_chrome_lot_label" }}</strong> {{ .Lot }}</span>
+            <span class="dpp-id"><strong>{{ t "dpp_chrome_serial_label" }}</strong> {{ .Serial }}</span>
             {{ if .IssuedAt }}
-              <span class="dpp-id"><strong>Issued</strong> {{ .IssuedAt }}</span>
+              <span class="dpp-id"><strong>{{ t "dpp_chrome_issued_label" }}</strong> {{ .IssuedAt }}</span>
             {{ end }}
           </div>
         </div>
@@ -31,28 +28,28 @@
           <button type="button"
                   class="btn btn-primary js-share-link"
                   data-share-url="{{ .DigitalLink }}"
-                  data-share-label="DPP link">{{ template "icon-share" . }} Share DPP link</button>
+                  data-share-label="{{ t "dpp_chrome_share_data_label" }}">{{ template "icon-share" . }} {{ t "dpp_chrome_share_button" }}</button>
         </div>
       </div>
     </section>
     <hr class="u-divider-10" />
     <section class="panel">
       <div class="panel-heading">
-        <h2>Passport snapshot</h2>
+        <h2>{{ t "dpp_chrome_snapshot_heading" }}</h2>
       </div>
       <pre class="dpp-integrity-hash-full">{{ .SnapshotJSON }}</pre>
       <hr class="u-divider-10" />
       <div class="dpp-untp">
         <div class="panel-heading">
-          <h2>UNTP &amp; machine links</h2>
+          <h2>{{ t "dpp_chrome_untp_heading" }}</h2>
         </div>
         <ul class="dpp-untp-list">
           <li class="dpp-untp-item">
-            <a href="{{ .DigitalLink }}?linkType=linkset">Identity resolver linkset</a>
+            <a href="{{ .DigitalLink }}?linkType=linkset">{{ t "dpp_chrome_linkset_link" }}</a>
             <span class="dpp-untp-item-meta">RFC 9264 · linkset+json</span>
           </li>
           <li class="dpp-untp-item">
-            <a href="{{ .DigitalLink }}?format=json">UNTP Digital Product Passport</a>
+            <a href="{{ .DigitalLink }}?format=json">{{ t "dpp_chrome_untp_dpp_link" }}</a>
             <span class="dpp-untp-item-meta">W3C VC 2.0 · JSON</span>
           </li>
         </ul>

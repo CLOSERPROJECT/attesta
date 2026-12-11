@@ -134,8 +134,8 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse location: %v", err)
 	}
-	if got := parsed.Query().Get("error"); !strings.Contains(got, "only Org admin") {
-		t.Fatalf("error query = %q", got)
+	if got := parsed.Query().Get(homeErrorQueryKey); got != "home_leave_sole_admin" {
+		t.Fatalf("home_error query = %q", got)
 	}
 	if deleteCalled {
 		t.Fatal("sole admin leave must not delete membership")
@@ -229,7 +229,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if got := parsed.Query().Get("error"); !strings.Contains(got, "failed to leave organization") {
-		t.Fatalf("error=%q loc=%q", got, loc)
+	if got := parsed.Query().Get(homeErrorQueryKey); got != "home_leave_failed" {
+		t.Fatalf("home_error=%q loc=%q", got, loc)
 	}
 }

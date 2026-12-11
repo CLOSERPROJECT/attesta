@@ -33,7 +33,7 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 		CatalogTemplate:         "platform_admin_stream_catalog",
 		IncludeAllCategories:    true,
 		AlwaysShowUncategorized: true,
-		EmptyHint:               "Create a stream to populate the platform catalog.",
+		EmptyHintKey:            "platform_admin_streams_empty_hint",
 	}, categories, streamTaxonomyCandidatesFromGroups(groups))
 	if wrotePartial {
 		return
@@ -43,7 +43,7 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 		logRequestError(r, authErr, "cerbos check failed for formata builder card")
 	}
 	view := PlatformAdminView{
-		PageBase:         s.pageBaseForUser(admin, "platform_admin_body", "", ""),
+		PageBase:         s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
 		ActivePanel:      "streams",
 		Groups:           groups,
 		StreamCatalog:    streamCatalog,
@@ -53,12 +53,12 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 	view.Console = platformAdminConsole(view)
 
 	if wantsAdminConsolePartial(r) {
-		if err := s.tmpl.ExecuteTemplate(w, "admin_console", view.Console); err != nil {
+		if err := s.render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "platform_admin.html", view); err != nil {
+	if err := s.render(w, r, "platform_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

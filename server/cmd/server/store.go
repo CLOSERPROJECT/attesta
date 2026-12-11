@@ -600,16 +600,16 @@ func (s *MongoStore) attachmentsBucket() (gridFSBucketPort, error) {
 }
 
 type MemoryStore struct {
-	mu                             sync.RWMutex
-	processes                      map[primitive.ObjectID]Process
-	notarizations                  []Notarization
-	attachments                    map[primitive.ObjectID]memoryAttachment
-	formataStreams                 map[primitive.ObjectID]FormataBuilderStream
-	categories                     map[string]Category
-	subCategories                  map[string]SubCategory
-	taxonomyRevision               int64
-	joinRequests                   map[primitive.ObjectID]JoinRequest
-	organizationCreationRequests   map[primitive.ObjectID]OrganizationCreationRequest
+	mu                           sync.RWMutex
+	processes                    map[primitive.ObjectID]Process
+	notarizations                []Notarization
+	attachments                  map[primitive.ObjectID]memoryAttachment
+	formataStreams               map[primitive.ObjectID]FormataBuilderStream
+	categories                   map[string]Category
+	subCategories                map[string]SubCategory
+	taxonomyRevision             int64
+	joinRequests                 map[primitive.ObjectID]JoinRequest
+	organizationCreationRequests map[primitive.ObjectID]OrganizationCreationRequest
 
 	InsertProcessErr  error
 	LoadProcessErr    error
@@ -1237,7 +1237,6 @@ func detectAttachmentContentType(filename string) string {
 var nonSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
 
 const maxIdentityRoleNameLen = 35
-const invalidRoleNameMessage = "role name must contain at least one letter or number"
 
 var nonIdentityRoleSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
 

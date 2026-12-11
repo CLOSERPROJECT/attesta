@@ -41,7 +41,7 @@ func TestBuildMyHomeStreamGroupsOrdersTaxonomyAndUncategorized(t *testing.T) {
 	if groups[1].CategoryName != "Supply Chain" || groups[1].CategoryIconURL != "/c.svg" {
 		t.Fatalf("second group must retain category metadata for sidebar builder = %+v", groups[1])
 	}
-	if !groups[2].Uncategorized || groups[2].CategoryName != "Uncategorized" || groups[2].Streams[0].Key != "c" {
+	if !groups[2].Uncategorized || groups[2].Streams[0].Key != "c" {
 		t.Fatalf("uncategorized = %+v", groups[2])
 	}
 }
@@ -118,16 +118,16 @@ func TestBuildMyHomeCategorySidebarFromGroups(t *testing.T) {
 	groups := []MyHomeStreamGroupView{
 		{CategorySlug: "supply-chain", CategoryName: "Supply Chain", CategoryIconURL: "/c.svg", SubCategorySlug: "procurement", SubCategoryName: "Procurement", SubCategoryIconURL: "/s.svg", AnchorID: "cat-supply-chain--procurement", ShowCategoryHeader: true},
 		{CategorySlug: "supply-chain", CategoryName: "Supply Chain", CategoryIconURL: "/c.svg", SubCategorySlug: "order-fulfillment", SubCategoryName: "Order Fulfillment", SubCategoryIconURL: "/o.svg", AnchorID: "cat-supply-chain--order-fulfillment"},
-		{Uncategorized: true, CategoryName: "Uncategorized", AnchorID: "cat-uncategorized", ShowCategoryHeader: true},
+		{Uncategorized: true, AnchorID: "cat-uncategorized", ShowCategoryHeader: true},
 	}
 	got := buildMyHomeCategorySidebar(groups)
-	if got.Title != "Stream Categories" || len(got.Categories) != 2 {
+	if got.TitleKey != "my_home_categories_title" || len(got.Categories) != 2 {
 		t.Fatalf("got=%+v", got)
 	}
 	if got.CloseTargetID != "my-home-category-sidebar" {
 		t.Fatalf("CloseTargetID=%q", got.CloseTargetID)
 	}
-	if !got.Categories[0].Expanded || got.Categories[0].Name != "Supply Chain" || len(got.Categories[0].SubCategories) != 2 {
+	if !got.Categories[0].Expanded || got.Categories[0].Name.Text != "Supply Chain" || len(got.Categories[0].SubCategories) != 2 {
 		t.Fatalf("cat0=%+v", got.Categories[0])
 	}
 	if got.Categories[0].SubCategories[0].Href != "#cat-supply-chain--procurement" {
@@ -136,7 +136,7 @@ func TestBuildMyHomeCategorySidebarFromGroups(t *testing.T) {
 	if got.Categories[0].SubCategories[0].IconURL != "/s.svg" {
 		t.Fatalf("IconURL0=%q", got.Categories[0].SubCategories[0].IconURL)
 	}
-	if got.Categories[1].Name != "Uncategorized" || got.Categories[1].SubCategories[0].Href != "#cat-uncategorized" {
+	if got.Categories[1].Name.Key != "stream_taxonomy_uncategorized" || got.Categories[1].SubCategories[0].Href != "#cat-uncategorized" {
 		t.Fatalf("uncat=%+v", got.Categories[1])
 	}
 	if got.Categories[1].Expanded {

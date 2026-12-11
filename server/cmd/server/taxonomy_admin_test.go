@@ -118,7 +118,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 	if groupA.CanDelete {
 		t.Fatal("group with subcategories should not be deletable")
 	}
-	if groupA.DeleteReason != "Has subcategories" {
+	if groupA.DeleteReason != adminTaxonomyReasonHasSubcategories {
 		t.Fatalf("group DeleteReason = %q", groupA.DeleteReason)
 	}
 	if groupA.CanMoveUp {
@@ -132,7 +132,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 	if refLeaf.CanDelete {
 		t.Fatal("referenced leaf should not be deletable")
 	}
-	if refLeaf.DeleteReason != "Referenced by a stream" {
+	if refLeaf.DeleteReason != adminTaxonomyReasonReferencedByStream {
 		t.Fatalf("referenced leaf DeleteReason = %q", refLeaf.DeleteReason)
 	}
 	if refLeaf.CanMoveUp {
@@ -241,7 +241,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	if cat.CanDelete {
 		t.Fatal("group with leaves should not be deletable")
 	}
-	if cat.SubCategories[0].CanDelete || cat.SubCategories[0].DeleteReason != "Referenced by a stream" {
+	if cat.SubCategories[0].CanDelete || cat.SubCategories[0].DeleteReason != adminTaxonomyReasonReferencedByStream {
 		t.Fatalf("procurement leaf = CanDelete:%v reason:%q", cat.SubCategories[0].CanDelete, cat.SubCategories[0].DeleteReason)
 	}
 	if !cat.SubCategories[1].CanDelete {

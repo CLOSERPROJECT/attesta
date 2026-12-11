@@ -3,15 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
-func TestEmailVerifiedSuccessMessage(t *testing.T) {
-	if got := emailVerifiedSuccessMessage(noticeEmailVerified); got != "Your email is verified." {
-		t.Fatalf("emailVerifiedSuccessMessage = %q", got)
+func TestFlashCodeFromURLNoticeUsesCatalogKeysOnly(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	req := httptest.NewRequest(http.MethodGet, "/onboarding?notice=home_notice_email_verified", nil)
+	if got := server.flashCodeFromURL(req, "notice"); got != "home_notice_email_verified" {
+		t.Fatalf("known notice = %q", got)
 	}
-	if got := emailVerifiedSuccessMessage("other"); got != "" {
-		t.Fatalf("unexpected message %q", got)
+	opaque := httptest.NewRequest(http.MethodGet, "/login?notice=password_reset_success", nil)
+	if got := server.flashCodeFromURL(opaque, "notice"); got != "" {
+		t.Fatalf("opaque notice = %q, want empty", got)
 	}
 }
 

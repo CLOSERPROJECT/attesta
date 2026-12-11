@@ -7,11 +7,11 @@
       <input type="hidden" name="next" value="/my" />
       <button class="btn btn-ghost btn-icon btn-xs"
               type="submit"
-              aria-label="Approve">{{ template "icon-check" . }}</button>
+              aria-label="{{ t `my_home_approve_aria` }}">{{ template "icon-check" . }}</button>
     </form>
     <button type="button"
             class="btn btn-ghost-danger btn-icon btn-xs"
-            aria-label="Reject"
+            aria-label="{{ t `my_home_reject_aria` }}"
             onclick="document.getElementById('{{ .DialogIDPrefix }}-{{ .ID }}').showModal()">
       {{ template "icon-close" . }}
     </button>
@@ -20,7 +20,7 @@
     <div class="dialog-card">
       <header class="dialog-head">
         <div>
-          <h3 class="dialog-title">{{ .DialogTitle }}</h3>
+          <h3 class="dialog-title">{{ if .DialogTitleKey }}{{ t .DialogTitleKey }}{{ else }}{{ .DialogTitle }}{{ end }}</h3>
           <p class="dialog-subtitle">{{ .DialogSubtitle }}</p>
         </div>
         <button type="button"
@@ -34,11 +34,11 @@
         <input type="hidden" name="request_id" value="{{ .ID }}" />
         <input type="hidden" name="next" value="/my" />
         <div class="form-field">
-          <label for="{{ .DialogIDPrefix }}-reason-{{ .ID }}">Reason (optional)</label>
+          <label for="{{ .DialogIDPrefix }}-reason-{{ .ID }}">{{ t `my_home_reject_reason_label` }}</label>
           <input id="{{ .DialogIDPrefix }}-reason-{{ .ID }}" name="reason" type="text" />
         </div>
         <div class="dialog-actions">
-          <button class="btn btn-danger" type="submit">Reject request</button>
+          <button class="btn btn-danger" type="submit">{{ t `my_home_reject_submit` }}</button>
         </div>
       </form>
     </div>

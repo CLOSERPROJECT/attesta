@@ -15,15 +15,18 @@ HTMLDialogElement.prototype.showModal = function showModal(...args) {
   return result;
 };
 
-const pad2 = (value) => String(value).padStart(2, "0");
+// The page locale, not the browser's, so dates match the rest of the copy.
+const localDateTimeFormat = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
-/** Format an ISO datetime as dd/mm/yyyy at HH:mm in the viewer's local timezone. */
 const formatLocalDateTimeLabel = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()} at ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  return localDateTimeFormat.format(date);
 };
 
 const formatLocalDateTimes = (root = document) => {
@@ -1498,11 +1501,11 @@ const initRolePickers = (root = document) => {
     const updateToggleLabel = () => {
       toggleLabel.replaceChildren();
       if (optionButtons.length === 0) {
-        toggleLabel.textContent = "No roles available";
+        toggleLabel.textContent = picker.dataset.rolePickerEmptyLabel ?? "";
         return;
       }
       if (selected.size === 0) {
-        toggleLabel.textContent = "Select roles";
+        toggleLabel.textContent = picker.dataset.rolePickerPlaceholder ?? "";
         return;
       }
       for (const button of optionButtons) {
@@ -1551,7 +1554,7 @@ const initRolePickers = (root = document) => {
     };
 
     if (optionButtons.length === 0) {
-      toggleLabel.textContent = "No roles available";
+      toggleLabel.textContent = picker.dataset.rolePickerEmptyLabel ?? "";
       toggle.disabled = true;
       if (menu) {
         menu.hidden = true;

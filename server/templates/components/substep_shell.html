@@ -20,12 +20,12 @@
         </div>
       </div>
       {{ if not .HideStatus }}
-        <span class="status" aria-label="Status: {{ if $shell.StatusLabel }}{{ $shell.StatusLabel }}{{ else }}{{ $shell.Status }}{{ end }}">{{- if $shell.StatusLabel }}{{ $shell.StatusLabel }}{{ else }}{{ $shell.Status }}{{ end -}}</span>
+        <span class="status" aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
       {{ end }}
     </a>
     {{ if $orgSubmissionsRow }}
       <details class="substep-org-submissions">
-        <summary class="substep-org-submissions-summary">Submissions ({{ len .Substep.Submissions }})</summary>
+        <summary class="substep-org-submissions-summary">{{ t "stream_chrome_submissions_summary" "count" (len .Substep.Submissions) }}</summary>
         <ul class="substep-org-submissions-list">
           {{ range .Substep.Submissions }}
             <li class="substep-org-submissions-item">
@@ -58,7 +58,7 @@
                 {{ if $shell.DoneAt }}
                   <span class="substep-meta-time">
                     {{ template "tip" (dict
-                      "Tooltip" "Completed at"
+                      "Tooltip" (t "stream_chrome_tip_completed_at")
                       "Class" "substep-meta-icon"
                       "Icon" "icon-clock"
                     ) }}
@@ -68,7 +68,7 @@
                 {{ if $shell.DoneBy }}
                   <span class="substep-meta-actor">
                     {{ template "tip" (dict
-                      "Tooltip" "Operator"
+                      "Tooltip" (t "stream_chrome_tip_operator")
                       "Class" "substep-meta-icon"
                       "Icon" "icon-account"
                     ) }}
@@ -80,7 +80,7 @@
           </div>
         </div>
         {{ if not .HideStatus }}
-          <span class="status" aria-label="Status: {{ if $shell.StatusLabel }}{{ $shell.StatusLabel }}{{ else }}{{ $shell.Status }}{{ end }}">{{- if $shell.StatusLabel }}{{ $shell.StatusLabel }}{{ else }}{{ $shell.Status }}{{ end -}}</span>
+          <span class="status" aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
         {{ end }}
         <span class="substep-accordion-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
       </summary>
@@ -95,7 +95,7 @@
               {{ end }}
               {{ if .Substep.Submissions }}
                 <details class="substep-org-submissions"{{ if eq $shell.Status "done" }} open{{ end }}>
-                  <summary class="substep-org-submissions-summary">Submissions ({{ len .Substep.Submissions }})</summary>
+                  <summary class="substep-org-submissions-summary">{{ t "stream_chrome_submissions_summary" "count" (len .Substep.Submissions) }}</summary>
                   <ul class="substep-org-submissions-list">
                     {{ range .Substep.Submissions }}
                       <li class="substep-org-submissions-item">
@@ -114,7 +114,7 @@
               {{ end }}
             </div>
           {{ else }}
-            <p class="muted">No data form configured for this substep</p>
+            <p class="muted">{{ t "stream_chrome_no_substep_form" }}</p>
           {{ end }}
         {{ end }}
       </div>

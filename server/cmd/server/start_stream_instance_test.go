@@ -29,14 +29,14 @@ func TestStartStreamInstanceTemplateCardTrigger(t *testing.T) {
 		`required`,
 		`data-start-stream-submit`,
 		`disabled`,
-		"New instance",
+		testCatalogT(t, "stream_chrome_new_instance_title"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q in %s", want, body)
 		}
 	}
-	if strings.Contains(body, "Start instance") {
-		t.Fatalf("submit label must be Start, got %s", body)
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_start")) {
+		t.Fatalf("submit label must use stream start catalog, got %s", body)
 	}
 }
 
@@ -57,20 +57,5 @@ func TestStartStreamInstanceTemplateHeaderTrigger(t *testing.T) {
 	}
 	if !strings.Contains(body, `class="btn btn-primary"`) {
 		t.Fatalf("expected header btn-primary, got %s", body)
-	}
-}
-
-func TestSafeReturnPath(t *testing.T) {
-	if got := safeReturnPath("/streams/a", "/my"); got != "/streams/a" {
-		t.Fatalf("got %q", got)
-	}
-	if got := safeReturnPath("//evil.com", "/my"); got != "/my" {
-		t.Fatalf("protocol-relative got %q", got)
-	}
-	if got := safeReturnPath("https://evil.com", "/my"); got != "/my" {
-		t.Fatalf("absolute URL got %q", got)
-	}
-	if got := safeReturnPath("", "/my"); got != "/my" {
-		t.Fatalf("empty got %q", got)
 	}
 }

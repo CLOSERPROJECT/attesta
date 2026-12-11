@@ -103,11 +103,11 @@
   position: relative;
 }
 
-.nav .account-trigger::marker {
+.nav .account-menu > summary::marker {
   content: "";
 }
 
-.nav .account-trigger::-webkit-details-marker {
+.nav .account-menu > summary::-webkit-details-marker {
   display: none;
 }
 
@@ -210,6 +210,66 @@
 
 .nav .account-menu-item-danger:hover {
   background: color-mix(in srgb, var(--destructive) 10%, var(--card));
+}
+
+.nav .locale-menu .account-menu-section {
+  padding: var(--space-2);
+}
+
+.nav .locale-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: var(--btn-height-lg);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  letter-spacing: var(--tracking-wide);
+}
+
+.nav .locale-menu .icon-flag {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.icon-flag .flag-it-green {
+  fill: var(--flag-it-green);
+}
+
+.icon-flag .flag-it-red {
+  fill: var(--flag-it-red);
+}
+
+.icon-flag .flag-uk-blue {
+  fill: var(--flag-uk-blue);
+}
+
+.icon-flag .flag-white {
+  fill: var(--flag-white);
+}
+
+.icon-flag .flag-white-stroke {
+  stroke: var(--flag-white);
+}
+
+.icon-flag .flag-uk-red-stroke {
+  stroke: var(--flag-uk-red);
+}
+
+.icon-flag .flag-outline {
+  fill: none;
+  stroke: var(--flag-outline);
+  stroke-width: 0.5;
+}
+
+.nav .locale-menu .account-menu-item:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.nav .locale-menu .account-menu-item:disabled:hover {
+  background: transparent;
 }
 
 .nav .theme-toggle .theme-icon-sun {

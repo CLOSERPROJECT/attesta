@@ -35,7 +35,7 @@ func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
 		`hx-get="/admin/organizations"`,
 		`hx-get="/admin/streams"`,
 		`hx-target="#admin-console"`,
-		"Manage stream discovery taxonomy",
+		testCatalogT(t, "platform_admin_categories_lead"),
 		"Supply Chain",
 	} {
 		if !strings.Contains(body, want) {

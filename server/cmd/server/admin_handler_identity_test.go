@@ -231,7 +231,7 @@ type identityBootstrapStatusError struct {
 	msg  string
 }
 
-func (e identityBootstrapStatusError) Error() string     { return e.msg }
+func (e identityBootstrapStatusError) Error() string      { return e.msg }
 func (e identityBootstrapStatusError) GetStatusCode() int { return e.code }
 
 func TestIsRetriableIdentityBootstrapError(t *testing.T) {
@@ -344,8 +344,8 @@ func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
 			now:         func() time.Time { return now },
 		}
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "invite sent", PlatformAdminErrors{})
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 invite sent") {
+		server.renderPlatformAdmin(rec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationInviteSent, PlatformAdminErrors{})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -381,20 +381,20 @@ func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
 			},
 		}
 
-		view := server.platformAdminView(&AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
+		view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 		if len(view.Organizations) != 3 {
 			t.Fatalf("organizations = %#v", view.Organizations)
 		}
-		if view.Organizations[0].OrgAdminStatus != "At least one org admin accepted" {
+		if view.Organizations[0].OrgAdminStatus != paStatusOrgAdminAccepted {
 			t.Fatalf("accepted status = %q", view.Organizations[0].OrgAdminStatus)
 		}
 		if len(view.Organizations[0].OrgAdminEmails) != 1 || view.Organizations[0].OrgAdminEmails[0] != "owner@example.com" {
 			t.Fatalf("accepted admins = %#v", view.Organizations[0].OrgAdminEmails)
 		}
-		if view.Organizations[2].OrgAdminStatus != "All org admin invites pending" {
+		if view.Organizations[2].OrgAdminStatus != paStatusOrgAdminPending {
 			t.Fatalf("pending status = %q", view.Organizations[2].OrgAdminStatus)
 		}
-		if view.Organizations[1].OrgAdminStatus != "No org admin" {
+		if view.Organizations[1].OrgAdminStatus != paStatusOrgAdminMissing {
 			t.Fatalf("missing status = %q", view.Organizations[1].OrgAdminStatus)
 		}
 	})
@@ -414,9 +414,10 @@ func TestPlatformOrganizationsAndRenderPlatformAdmin(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
+		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		rec := httptest.NewRecorder()
-		server.renderPlatformAdminResults(rec, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "updated", PlatformAdminErrors{SearchQuery: "acme", Page: 2})
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 updated") {
+		server.renderPlatformAdminResults(rec, req, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, paConfirmationOrganizationUpdated, PlatformAdminErrors{SearchQuery: "acme", Page: 2})
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN_RESULTS ORGS 1 "+paConfirmationOrganizationUpdated) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 
@@ -772,7 +773,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=organization+created") {
+	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=pa_confirmation_organization_created") {
 		t.Fatalf("location = %q", location)
 	}
 	if createName != "Fresh Org" {
@@ -843,7 +844,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 	if inviteEmail != "owner@example.com" || inviteSessionSecret != "platform-session" {
 		t.Fatalf("inviteEmail=%q inviteSessionSecret=%q", inviteEmail, inviteSessionSecret)
 	}
-	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=organization+created+and+invite+sent") {
+	if location := rec.Header().Get("Location"); !strings.Contains(location, "/admin/organizations") || !strings.Contains(location, "confirmation=pa_confirmation_organization_created_named") {
 		t.Fatalf("location = %q", location)
 	}
 }
@@ -961,7 +962,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		if updatedCurrentSlug != "acme" || updatedName != "Acme Updated" {
 			t.Fatalf("updated = %q %q", updatedCurrentSlug, updatedName)
 		}
-		if !strings.Contains(rec.Body.String(), "organization updated") {
+		if !strings.Contains(rec.Body.String(), paConfirmationOrganizationUpdated) {
 			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})
@@ -1010,7 +1011,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 		if deletedOrgSlug != "acme" || deletedLogoID != "logo-1" {
 			t.Fatalf("deleted org/logo = %q %q", deletedOrgSlug, deletedLogoID)
 		}
-		if !strings.Contains(rec.Body.String(), "organization deleted") {
+		if !strings.Contains(rec.Body.String(), paConfirmationOrganizationDeleted) {
 			t.Fatalf("body = %q", rec.Body.String())
 		}
 	})
@@ -1086,7 +1087,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "organization name is required") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgNameRequired) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1111,7 +1112,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "organization slug already exists") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgSlugExists) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1152,7 +1153,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create organization") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgCreateFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1243,7 +1244,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 	if inviteRedirect != "http://attesta.local/invite/accept" {
 		t.Fatalf("invite redirect = %q", inviteRedirect)
 	}
-	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 invite sent") {
+	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -1322,7 +1323,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 	if inviteRedirect != "http://attesta.local/invite/accept" || deletedSecret != "platform-session" {
 		t.Fatalf("redirect=%q deleted=%q", inviteRedirect, deletedSecret)
 	}
-	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 invite sent") {
+	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationInviteSent) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -1394,7 +1395,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 	if loginEmail != "admin@example.com" || deletedSecret != "platform-session" {
 		t.Fatalf("login=%q deleted=%q", loginEmail, deletedSecret)
 	}
-	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 org admin access updated") {
+	if !strings.Contains(rec.Body.String(), "PLATFORM_ADMIN organizations 1 "+paConfirmationOrgAdminAccessUpdated) {
 		t.Fatalf("body = %q", rec.Body.String())
 	}
 }
@@ -1442,7 +1443,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "org admin access already assigned") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paConfirmationOrgAdminAccessAssigned) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1484,7 +1485,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "email already belongs to another organization") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorEmailCrossOrg) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1502,7 +1503,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "email is required") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorEmailRequired) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1520,7 +1521,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "organization is required") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrganizationRequired) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1548,7 +1549,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "organization not found") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrganizationNotFound) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1580,7 +1581,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1622,7 +1623,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1667,7 +1668,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorInviteFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1782,7 +1783,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "logo must be a PNG, JPG, WEBP, or SVG image") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminErrorLogoType) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1813,7 +1814,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create organization") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgCreateFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1863,7 +1864,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to upload logo") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorLogoUploadFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -1916,7 +1917,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 
 		server.handleAdminOrgs(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to update organization") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), paErrorOrgUpdateFailed) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}
 	})
@@ -2627,7 +2628,7 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "user not found") {
+	if !strings.Contains(rec.Body.String(), oaErrorUserNotFound) {
 		t.Fatalf("expected user not found, got %q", rec.Body.String())
 	}
 	if updateCalls != 0 {
@@ -2828,7 +2829,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 	if recOther.Code != http.StatusOK {
 		t.Fatalf("cross-org status = %d, want %d", recOther.Code, http.StatusOK)
 	}
-	if !strings.Contains(recOther.Body.String(), "email already belongs to another organization") {
+	if !strings.Contains(recOther.Body.String(), oaErrorEmailCrossOrg) {
 		t.Fatalf("expected cross-org error, got %q", recOther.Body.String())
 	}
 }
@@ -2970,7 +2971,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
-		if !strings.Contains(rec.Body.String(), "invite not found") {
+		if !strings.Contains(rec.Body.String(), oaErrorInviteNotFound) {
 			t.Fatalf("expected invite not found, got %q", rec.Body.String())
 		}
 		if len(deletedMemberships) != 0 {
@@ -2987,7 +2988,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
-		if !strings.Contains(rec.Body.String(), "invite is required") {
+		if !strings.Contains(rec.Body.String(), oaErrorInviteRequired) {
 			t.Fatalf("expected invite is required, got %q", rec.Body.String())
 		}
 	})
@@ -3078,7 +3079,7 @@ func TestHandleOrgAdminUsersDeleteUserHidesPlatformAdmin(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "user not found") {
+	if !strings.Contains(rec.Body.String(), oaErrorUserNotFound) {
 		t.Fatalf("expected user not found, got %q", rec.Body.String())
 	}
 	if len(deletedMemberships) != 0 {
@@ -3123,7 +3124,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	reqDup.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recDup := httptest.NewRecorder()
 	newServer(IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org", Roles: []IdentityRole{{Slug: "qa-reviewer", Name: "QA Reviewer"}}}, nil).handleOrgAdminRoles(recDup, reqDup)
-	if recDup.Code != http.StatusOK || !strings.Contains(recDup.Body.String(), "role slug already exists") {
+	if recDup.Code != http.StatusOK || !strings.Contains(recDup.Body.String(), oaErrorRoleSlugExists) {
 		t.Fatalf("duplicate role response = %d %q", recDup.Code, recDup.Body.String())
 	}
 
@@ -3132,7 +3133,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 	reqFail.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	recFail := httptest.NewRecorder()
 	newServer(IdentityOrg{ID: "team-1", Slug: "acme", Name: "Acme Org"}, errors.New("boom")).handleOrgAdminRoles(recFail, reqFail)
-	if recFail.Code != http.StatusOK || !strings.Contains(recFail.Body.String(), "failed to create role") {
+	if recFail.Code != http.StatusOK || !strings.Contains(recFail.Body.String(), oaErrorRoleCreateFailed) {
 		t.Fatalf("failed role response = %d %q", recFail.Code, recFail.Body.String())
 	}
 }
@@ -3190,7 +3191,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "user not found") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUserNotFound) {
 			t.Fatalf("set roles unknown user response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3207,7 +3208,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Use Leave.") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminPolicySelfDelete) {
 			t.Fatalf("delete self response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3221,7 +3222,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "role not found") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNotFound) {
 			t.Fatalf("invite unknown role response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3239,7 +3240,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to load existing user") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteLoadUserFailed) {
 			t.Fatalf("invite lookup failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3259,7 +3260,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to update user roles") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersUpdateRolesFailed) {
 			t.Fatalf("set roles update failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3279,7 +3280,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to delete user") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersDeleteFailed) {
 			t.Fatalf("delete failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3305,7 +3306,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "organization slug already exists") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorOrgSlugExists) {
 			t.Fatalf("update org duplicate response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3326,7 +3327,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to update organization") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorOrgUpdateFailed) {
 			t.Fatalf("update org failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3350,7 +3351,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to delete user") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersDeleteFailed) {
 			t.Fatalf("delete cleanup failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3367,7 +3368,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteLoadUsersFailed) {
 			t.Fatalf("invite membership failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3387,7 +3388,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteFailed) {
 			t.Fatalf("invite update membership failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3407,7 +3408,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to update user roles") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteUpdateRolesFailed) {
 			t.Fatalf("invite confirmed label failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3428,7 +3429,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteFailed) {
 			t.Fatalf("invite create failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3464,7 +3465,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
 
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to create invite") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorInviteFailed) {
 			t.Fatalf("invite create failure response = %d %q", rec.Code, rec.Body.String())
 		}
 		logOutput := logs.String()
@@ -3488,7 +3489,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "role not found") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNotFound) {
 			t.Fatalf("set roles unknown role response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3509,7 +3510,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "failed to delete user") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersDeleteFailed) {
 			t.Fatalf("delete load user failure response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -3762,7 +3763,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminRoles(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "role name is required") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNameRequired) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 
@@ -3792,7 +3793,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminRoles(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), invalidRoleNameMessage) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorRoleNameInvalid) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -4078,7 +4079,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		postRec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(postRec, postReq)
-		if postRec.Code != http.StatusOK || !strings.Contains(postRec.Body.String(), "unsupported action") {
+		if postRec.Code != http.StatusOK || !strings.Contains(postRec.Body.String(), oaErrorUsersUnsupported) {
 			t.Fatalf("post response = %d %q", postRec.Code, postRec.Body.String())
 		}
 	})
@@ -4089,10 +4090,10 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 			body string
 			want string
 		}{
-			{body: "", want: "email is required"},
-			{body: "intent=set_roles", want: "user is required"},
-			{body: "intent=delete_user", want: "user is required"},
-			{body: "intent=delete_invite", want: "invite is required"},
+			{body: "", want: oaErrorEmailRequired},
+			{body: "intent=set_roles", want: oaErrorUserRequired},
+			{body: "intent=delete_user", want: oaErrorUserRequired},
+			{body: "intent=delete_invite", want: oaErrorInviteRequired},
 		}
 		for _, tc := range tests {
 			req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader(tc.body))
@@ -4126,7 +4127,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "unsupported action") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorUsersUnsupported) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -4196,7 +4197,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		req := buildRequest(t, [][]byte{[]byte(strings.Repeat("a", 4096))}, []string{"logo.png"})
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "logo file too large") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), oaErrorLogoTooLarge) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 	})
@@ -4212,7 +4213,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 		)
 		rec := httptest.NewRecorder()
 		server.handleOrgAdminUsers(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "upload a single logo file") {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminErrorLogoUploadSingle) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 	})

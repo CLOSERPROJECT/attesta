@@ -34,13 +34,13 @@
               {{ else if eq $attachment.PreviewKind "document" }}
                 <iframe
                   src="{{ $attachment.PreviewURL }}"
-                  title="Preview of {{ $attachment.Filename }}"
+                  title="{{ t `stream_attachment_preview_title` `filename` $attachment.Filename }}"
                   loading="lazy"
                 ></iframe>
               {{ else }}
                 <div class="substep-body-attachment-preview-fallback">
-                  <strong>Preview unavailable</strong>
-                  <span>Use download to open {{ $attachment.Filename }}</span>
+                  <strong>{{ t "stream_attachment_preview_unavailable" }}</strong>
+                  <span>{{ t "stream_attachment_preview_download_hint" "filename" $attachment.Filename }}</span>
                 </div>
               {{ end }}
             </div>
@@ -51,7 +51,7 @@
             type="button"
             class="btn btn-secondary substep-body-attachments-nav substep-body-attachments-nav-prev"
             data-carousel-prev
-            aria-label="Previous attachment preview"
+            aria-label="{{ t `stream_attachment_preview_prev_aria` }}"
             disabled
           >
             {{ template "icon-chevron-left" . }}
@@ -60,7 +60,7 @@
             type="button"
             class="btn btn-secondary substep-body-attachments-nav substep-body-attachments-nav-next"
             data-carousel-next
-            aria-label="Next attachment preview"
+            aria-label="{{ t `stream_attachment_preview_next_aria` }}"
           >
             {{ template "icon-chevron-right" . }}
           </button>
@@ -69,14 +69,14 @@
       {{ if gt $total 1 }}
         <div
           class="substep-body-attachments-dots"
-          aria-label="Attachment preview position"
+          aria-label="{{ t `stream_attachment_preview_position_aria` }}"
         >
           {{ range $index, $attachment := . }}
             <button
               type="button"
               class="substep-body-attachments-dot"
               data-carousel-dot="{{ $index }}"
-              aria-label="Show preview for {{ $attachment.Filename }}"
+              aria-label="{{ t `stream_attachment_preview_show_aria` `filename` $attachment.Filename }}"
               {{ if eq $index 0 }}aria-current="true"{{ end }}
             ></button>
           {{ end }}

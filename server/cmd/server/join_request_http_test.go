@@ -92,11 +92,11 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	}
 	body := getRec.Body.String()
 	for _, want := range []string{
-		"Pending join request",
+		testCatalogInHTML(t, "onboarding_pending_join_heading"),
 		"Acme Org",
 		"Viewer, Editor",
 		`id="undo-request-dialog"`,
-		"Undo request",
+		testCatalogInHTML(t, "onboarding_undo_request"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in pending hub, got:\n%s", want, body)
@@ -206,7 +206,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	}
 	listBody := listRec.Body.String()
 	for _, want := range []string{
-		"Get started",
+		testCatalogInHTML(t, "onboarding_title"),
 		`href="/my/onboarding"`,
 		"Acme Org",
 		`class="list-row"`,
@@ -241,7 +241,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		`data-role-picker-submit`,
 		`data-value="viewer"`,
 		`data-label="Viewer"`,
-		"Submit join request",
+		testCatalogInHTML(t, "onboarding_join_submit"),
 		"Acme Org",
 	} {
 		if !strings.Contains(dialogBody, want) {
@@ -257,7 +257,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	if strings.Contains(dialogBody, `type="checkbox" name="roles"`) {
 		t.Fatalf("expected roles-picker dialog, not inline checkboxes, got:\n%s", dialogBody)
 	}
-	if strings.Contains(dialogBody, "Join an organization") {
+	if strings.Contains(dialogBody, testCatalogInHTML(t, "onboarding_join_title")) {
 		t.Fatalf("dialog partial must not include full page, got:\n%s", dialogBody)
 	}
 }
@@ -310,7 +310,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`class="pagination"`,
-		`aria-label="Organizations pagination"`,
+		`aria-label="` + testCatalogInHTML(t, "onboarding_join_pagination_aria") + `"`,
 		`href="/my/onboarding/join?q=org"`,
 		`href="/my/onboarding/join?page=3&amp;q=org"`,
 		`hx-target="#onboarding-join-results"`,
@@ -386,10 +386,10 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Get started",
+		testCatalogInHTML(t, "onboarding_title"),
 		`href="/my/onboarding"`,
 		`class="pagination"`,
-		`aria-label="Organizations pagination"`,
+		`aria-label="` + testCatalogInHTML(t, "onboarding_join_pagination_aria") + `"`,
 		`href="/my/onboarding/join"`,
 		`href="/my/onboarding/join?page=3"`,
 		`hx-target="#onboarding-join-results"`,
@@ -462,7 +462,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 			t.Fatalf("expected %q in HTMX partial, got:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "Join an organization") || strings.Contains(body, `id="join-org-search"`) {
+	if strings.Contains(body, testCatalogInHTML(t, "onboarding_join_title")) || strings.Contains(body, `id="join-org-search"`) {
 		t.Fatalf("HTMX results partial must not include full page chrome, got:\n%s", body)
 	}
 }
@@ -501,8 +501,8 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`class="empty-state"`,
-		`class="empty-state-title">No organizations match your search<`,
-		`class="empty-state-hint">Try a different name.<`,
+		`class="empty-state-title">` + testCatalogInHTML(t, "onboarding_join_empty_search_title") + `<`,
+		`class="empty-state-hint">` + testCatalogInHTML(t, "onboarding_join_empty_search_hint") + `<`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in empty join search, got:\n%s", want, body)
@@ -579,7 +579,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		"Pending join requests",
+		testCatalogT(t, "org_admin_pending_join_heading"),
 		"newbie@example.com",
 		"Viewer",
 		`class="pill pill-sm role-pill"`,
@@ -587,7 +587,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 		saved.ID.Hex(),
 		`name="intent" value="approve_join"`,
 		`name="intent" value="reject_join"`,
-		"<h2>Members</h2>",
+		"<h2>" + testCatalogT(t, "org_admin_members_heading") + "</h2>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in members page, got:\n%s", want, body)

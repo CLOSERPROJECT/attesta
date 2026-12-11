@@ -4,12 +4,12 @@
   <div class="login-wrapper">
     <section class="panel login">
       <div class="panel-heading">
-        <h1>Reset Password</h1>
-        <p>Enter your email address to request a password reset</p>
+        <h1>{{ t "reset_request_title" }}</h1>
+        <p>{{ t "reset_request_subtitle" }}</p>
       </div>
       <form method="post" action="/reset" class="input-form">
         <div class="form-field">
-          <label class="muted" for="email">Email</label>
+          <label class="muted" for="email">{{ t "login_email_label" }}</label>
           <input
             id="email"
             name="email"
@@ -19,13 +19,13 @@
           />
         </div>
         {{ if .Confirmation }}
-          <p class="confirmation">{{ .Confirmation }}</p>
+          <p class="confirmation">{{ t .Confirmation }}</p>
         {{ end }}
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Request reset link</button>
+          <button class="btn btn-primary" type="submit">{{ t "reset_request_submit" }}</button>
         </div>
       </form>
     </section>

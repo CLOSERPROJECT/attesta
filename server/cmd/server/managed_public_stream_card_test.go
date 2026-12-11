@@ -28,7 +28,7 @@ func TestManagedPublicStreamCardRendersMenuAndMyHref(t *testing.T) {
 	for _, want := range []string{
 		`href="/my/streams/wf-a/"`,
 		`class="public-stream-card-shell"`,
-		"Clone",
+		testCatalogInHTML(t, "stream_card_clone"),
 		`id="delete-workflow-wf-a"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -76,11 +76,11 @@ func TestManagedPublicStreamCardRendersStartWhenStartable(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		"public-stream-card-start",
-		"Start",
+		testCatalogT(t, "stream_chrome_start"),
 		`id="start-instance-wf-a"`,
 		`action="/my/streams/wf-a/instance/start"`,
 		`name="name"`,
-		"New instance",
+		testCatalogT(t, "stream_chrome_new_instance_title"),
 		`data-start-stream-instance`,
 		`disabled`,
 	} {

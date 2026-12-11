@@ -86,7 +86,7 @@ func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, referenced func(cate
 		enriched := category
 		enriched.CanDelete = len(category.SubCategories) == 0
 		if !enriched.CanDelete {
-			enriched.DeleteReason = "Has subcategories"
+			enriched.DeleteReason = adminTaxonomyReasonHasSubcategories
 		} else {
 			enriched.DeleteReason = ""
 		}
@@ -98,7 +98,7 @@ func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, referenced func(cate
 			enrichedSub := sub
 			if referenced(category.Slug, sub.Slug) {
 				enrichedSub.CanDelete = false
-				enrichedSub.DeleteReason = "Referenced by a stream"
+				enrichedSub.DeleteReason = adminTaxonomyReasonReferencedByStream
 			} else {
 				enrichedSub.CanDelete = true
 				enrichedSub.DeleteReason = ""

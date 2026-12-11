@@ -1,8 +1,8 @@
 {{ define "role_pill_row" }}
   {{ if .Pills }}
     <div class="role-pill-row{{ if .Class }} {{ .Class }}{{ end }}">
-      {{ if .Label }}
-        <span class="role-pill-label">{{ .Label }}</span>
+      {{ if .LabelKey }}
+        <span class="role-pill-label">{{ t .LabelKey }}</span>
       {{ end }}
       {{ range .Pills }}
         <span

@@ -45,16 +45,16 @@ func rolePillRowFromSubstepBody(body SubstepBodyView) RolePillRowView {
 			Palette: strings.TrimSpace(badge.Palette),
 		})
 	}
-	label := "Required roles:"
+	labelKey := "stream_substep_required_roles"
 	if body.Status == "done" {
-		label = "Completed by role:"
+		labelKey = "stream_substep_completed_by_role"
 	} else if len(pills) == 1 {
-		label = "Required role:"
+		labelKey = "stream_substep_required_role"
 	}
 	return RolePillRowView{
-		Pills: pills,
-		Label: label,
-		Size:  "sm",
-		Class: "u-m-0",
+		Pills:    pills,
+		LabelKey: labelKey,
+		Size:     "sm",
+		Class:    "u-m-0",
 	}
 }

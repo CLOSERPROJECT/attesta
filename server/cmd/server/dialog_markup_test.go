@@ -49,8 +49,8 @@ func TestStreamPageNewInstanceDialogMarkup(t *testing.T) {
 		`class="dialog-title"`,
 		`class="dialog-subtitle"`,
 		`class="dialog-actions"`,
-		`class="dialog-title">New instance</h3>`,
-		"Give this stream instance a brief name",
+		`class="dialog-title">` + testCatalogT(t, "stream_chrome_new_instance_title") + `</h3>`,
+		testCatalogT(t, "stream_chrome_new_instance_subtitle"),
 		`class="btn btn-ghost btn-icon dialog-close"`,
 	} {
 		if !strings.Contains(dialog, want) {
@@ -95,10 +95,10 @@ func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
 		`class="dialog-head"`,
 		`class="dialog-title"`,
 		`class="dialog-subtitle"`,
-		`class="dialog-title">New organization</h3>`,
-		"Add a new organization to the platform",
+		`class="dialog-title">` + testCatalogT(t, "platform_admin_new_org_title") + `</h3>`,
+		testCatalogT(t, "platform_admin_new_org_subtitle"),
 		`class="btn btn-ghost btn-icon dialog-close"`,
-		"Create organization",
+		testCatalogT(t, "platform_admin_create_organization"),
 	} {
 		if !strings.Contains(dialog, want) {
 			t.Fatalf("expected %q in create-org dialog markup, got:\n%s", want, dialog)
@@ -152,8 +152,8 @@ func TestProcessTerminateDialogMarkup(t *testing.T) {
 		`class="dialog-title u-text-danger"`,
 		`class="dialog-subtitle"`,
 		`class="dialog-actions"`,
-		"Danger zone - End stream early",
-		"Available substep",
+		testCatalogT(t, "stream_chrome_end_stream_danger_title"),
+		testCatalogT(t, "stream_chrome_end_stream_substep", "substep", "2.1"),
 		"2.1",
 		`action="/my/streams/workflow/instance/process-1/terminate"`,
 	} {
@@ -199,7 +199,7 @@ func TestStreamPreviewDialogPageScopedMarkup(t *testing.T) {
 		`class="dialog"`,
 		`class="dialog-card"`,
 		`class="stream-preview-body"`,
-		"Stream preview",
+		testCatalogT(t, "stream_chrome_preview_title"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in stream preview dialog markup, got excerpt:\n%s", want, body)

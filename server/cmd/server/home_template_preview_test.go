@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"html"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,7 @@ func testHomeActiveGroup(statusFilter string, items ...StreamInstanceCard) []Pro
 func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	process := StreamInstanceCard{ID: "process-1", Name: "Pilot batch", Status: "active", DetailHref: "/my/streams/workflow/instance/process-1", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "1 Mar 2026 at 10:00 UTC"}
+	process := StreamInstanceCard{ID: "process-1", Name: "Pilot batch", Status: "active", DetailHref: "/my/streams/workflow/instance/process-1", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "2026-03-01 10:00 UTC"}
 	view := HomeView{
 		PageBase: PageBase{
 			WorkflowKey:  "workflow",
@@ -65,7 +66,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 								Status:        "available",
 								FormSchema:    `{"type":"object","properties":{"value":{"type":"string"}}}`,
 								ReadOnly:      true,
-								Reason:        "Preview only. Start an instance to submit data.",
+								ReasonKey:     "stream_chrome_preview_readonly_reason",
 								MatchingRoles: []SubstepRoleOption{{Slug: "dep1", Label: "Department 1"}},
 							},
 						},
@@ -93,7 +94,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 		`name="name"`,
 		`Pilot batch`,
 		`data-formata-disabled="true"`,
-		`Preview only. Start an instance to submit data.`,
+		html.EscapeString(testCatalogT(t, "stream_chrome_preview_readonly_reason")),
 	} {
 		if !strings.Contains(body, marker) {
 			t.Fatalf("expected marker %q in output, got: %s", marker, body)
@@ -101,7 +102,7 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 	}
 	if !strings.Contains(compactBody, `aria-labelledby="stream-status-filter-label"`) ||
 		!strings.Contains(compactBody, `class="stream-status-filter-select"`) ||
-		!strings.Contains(compactBody, `Filter by status`) {
+		!strings.Contains(compactBody, testCatalogT(t, "stream_chrome_filter_by_status")) {
 		t.Fatalf("expected stream status filter label, got: %s", body)
 	}
 	for _, status := range []string{"all", "available", "active", "done", "terminated"} {
@@ -210,14 +211,15 @@ func TestHomeTemplateRendersEmptyStatusSections(t *testing.T) {
 	body := out.String()
 	compactBody := strings.Join(strings.Fields(body), " ")
 
-	if !strings.Contains(compactBody, `No instances`) {
+	chrome := loadTestCatalogs(t)[defaultLocale]
+	if !strings.Contains(compactBody, chrome.T("home_process_empty_all")) {
 		t.Fatalf("expected empty all-status marker, got: %s", body)
 	}
 	for _, marker := range []string{
-		`No available instances`,
-		`No active instances`,
-		`No completed instances`,
-		`No terminated instances`,
+		chrome.T("home_process_empty_available"),
+		chrome.T("home_process_empty_active"),
+		chrome.T("home_process_empty_done"),
+		chrome.T("home_process_empty_terminated"),
 	} {
 		if strings.Contains(compactBody, marker) {
 			t.Fatalf("did not expect inactive empty marker %q, got: %s", marker, body)
@@ -239,20 +241,19 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 		FilterOptions: testHomeFilterOptions(),
 		ProcessGroups: []ProcessStatusGroup{
 			{
-				Status:       "active",
-				Label:        "Active",
-				NavAriaLabel: "Active streams",
-				NavTitle:     "Streams waiting for someone else input",
-				Heading:      "Active stream instances",
-				EmptyMessage: "No active instances",
-				PanelID:      "stream-section-active",
-				TotalCount:   11,
-				Sort:         "status",
-				SortFields:   []QueryInput{{Name: "filter", Value: "active"}},
-				CurrentPage:  2,
-				TotalPages:   3,
+				Status:          "active",
+				NavAriaLabelKey: "home_process_nav_aria_active",
+				NavTitleKey:     "home_process_nav_title_active",
+				HeadingKey:      "home_process_heading_active",
+				EmptyMessageKey: "home_process_empty_active",
+				PanelID:         "stream-section-active",
+				TotalCount:      11,
+				Sort:            "status",
+				SortFields:      []QueryInput{{Name: "filter", Value: "active"}},
+				CurrentPage:     2,
+				TotalPages:      3,
 				Pagination: PaginationView{
-					AriaLabel:       "Active stream instances pagination",
+					AriaLabelKey:    "home_process_pagination_aria_active",
 					Inline:          true,
 					Links:           []PaginationLink{{Page: 1, URL: "/my/streams/workflow/?filter=active&sort=status"}, {Page: 2, URL: "/my/streams/workflow/?filter=active&page=2&sort=status", IsCurrent: true}, {Page: 3, URL: "/my/streams/workflow/?filter=active&page=3&sort=status"}},
 					HasPreviousPage: true,
@@ -263,7 +264,7 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 					HxSelect:        "#stream-dashboard-results",
 					PushURL:         true,
 				},
-				Processes: []StreamInstanceCard{{ID: "process-13", Status: "active", DetailHref: "/my/streams/workflow/instance/process-13", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "1 Mar 2026 at 10:00 UTC"}},
+				Processes: []StreamInstanceCard{{ID: "process-13", Status: "active", DetailHref: "/my/streams/workflow/instance/process-13", Percent: 25, DoneSubsteps: 1, TotalSubsteps: 4, CreatedAt: "2026-03-01 10:00 UTC"}},
 			},
 		},
 	}
@@ -275,7 +276,8 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 	body := out.String()
 	compactBody := strings.Join(strings.Fields(body), " ")
 
-	if !strings.Contains(compactBody, `Active stream instances pagination`) {
+	activePagination := loadTestCatalogs(t)[defaultLocale].T("home_process_pagination_aria_active")
+	if !strings.Contains(compactBody, activePagination) {
 		t.Fatalf("expected active stream instances pagination nav, got: %s", body)
 	}
 	if !strings.Contains(compactBody, `/my/streams/workflow/?filter=active&amp;page=3&amp;sort=status`) {
@@ -292,8 +294,8 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 	}
 	if !strings.Contains(compactBody, `class="stream-status-sort-control"`) ||
 		!strings.Contains(compactBody, `stream-status-rail-label`) ||
-		!strings.Contains(compactBody, `Sort by`) {
-		t.Fatalf("expected stream-status-sort-control with Sort by label, got: %s", body)
+		!strings.Contains(compactBody, testCatalogT(t, "stream_chrome_sort_by")) {
+		t.Fatalf("expected stream-status-sort-control with sort label, got: %s", body)
 	}
 	stickyStart := strings.Index(compactBody, `class="panel panel-sticky"`)
 	stickyEnd := strings.Index(compactBody, `class="rail-layout-main home-workflow-panel-main"`)
@@ -307,7 +309,7 @@ func TestHomeTemplateRendersStatusPagination(t *testing.T) {
 		t.Fatalf("expected status sort control below stream-status-filter-nav inside sticky panel, got:\n%s", stickyBlock)
 	}
 	sectionStart := strings.Index(compactBody, `id="stream-section-active"`)
-	sectionEnd := strings.Index(compactBody, `Active stream instances pagination`)
+	sectionEnd := strings.Index(compactBody, activePagination)
 	if sectionStart == -1 || sectionEnd == -1 || sectionStart >= sectionEnd {
 		t.Fatal("expected active status section")
 	}
@@ -329,7 +331,7 @@ func TestHomeTemplateHighlightsProcessWhenItIsUsersTurn(t *testing.T) {
 		Percent:       25,
 		DoneSubsteps:  1,
 		TotalSubsteps: 4,
-		CreatedAt:     "1 Mar 2026 at 10:00 UTC",
+		CreatedAt:     "2026-03-01 10:00 UTC",
 	}
 	view := HomeView{
 		PageBase: PageBase{

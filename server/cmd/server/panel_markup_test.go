@@ -24,8 +24,8 @@ func TestProcessDownloadsPanelMarkup(t *testing.T) {
 		`class="panel"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Downloads</h2>",
-		"Export attachments and notarized data for this stream",
+		"<h2>" + testCatalogT(t, "stream_chrome_downloads_heading") + "</h2>",
+		testCatalogT(t, "stream_chrome_downloads_lead"),
 		`class="btn btn-secondary js-download-link"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -63,10 +63,10 @@ func TestProcessDPPPanelMarkup(t *testing.T) {
 		`id="process-dpp"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Digital Product Passport</h2>",
-		"GS1 Digital Link and DPP data for this stream",
+		"<h2>" + testCatalogT(t, "stream_chrome_dpp_panel_heading") + "</h2>",
+		testCatalogT(t, "stream_chrome_dpp_panel_lead"),
 		`class="btn btn-primary"`,
-		"View DPP data",
+		testCatalogT(t, "stream_chrome_view_dpp_data"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in process_dpp markup, got:\n%s", want, body)
@@ -91,7 +91,7 @@ func TestProcessTerminationDetailsPanelMarkup(t *testing.T) {
 	view := StreamTerminationDetailsView{
 		Reason:       "Pilot ended early",
 		EndedAt:      "2026-03-05T14:30:00Z",
-		EndedAtHuman: "5 Mar 2026 at 14:30 UTC",
+		EndedAtHuman: "2026-03-05 14:30 UTC",
 		EndedBy:      "user-1",
 		SubstepID:    "2.1",
 	}
@@ -103,13 +103,13 @@ func TestProcessTerminationDetailsPanelMarkup(t *testing.T) {
 	for _, want := range []string{
 		`class="warning warning--rich stream-termination-details"`,
 		`class="stream-termination-details-title"`,
-		"Stream ended early",
+		testCatalogT(t, "stream_chrome_ended_early_title"),
 		`d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"`,
-		">Ended at</dt>",
-		"5 Mar 2026 at 14:30 UTC",
-		">Ended by</dt>",
+		">" + testCatalogT(t, "stream_chrome_ended_at_label") + "</dt>",
+		"2026-03-05 14:30 UTC",
+		">" + testCatalogT(t, "stream_chrome_ended_by_label") + "</dt>",
 		"user-1",
-		">Current substep</dt>",
+		">" + testCatalogT(t, "stream_chrome_current_substep_label") + "</dt>",
 		"2.1",
 		"Pilot ended early",
 	} {
@@ -154,19 +154,19 @@ func TestDPPBodyPanelMarkup(t *testing.T) {
 		`class="dpp-ids"`,
 		"<h1>",
 		"Demo workflow",
-		"Digital Product Passport",
+		testCatalogT(t, "dpp_chrome_subtitle"),
 		`class="page-header-actions"`,
 		`class="panel"`,
 		`class="btn btn-primary js-share-link"`,
-		"Share DPP link",
-		"GTIN",
+		testCatalogT(t, "dpp_chrome_share_button"),
+		testCatalogT(t, "dpp_chrome_gtin_label"),
 		"09506000134352",
-		"Serial",
+		testCatalogT(t, "dpp_chrome_serial_label"),
 		"SN1",
 		`class="dpp-history"`,
-		"<h2>History</h2>",
+		"<h2>" + testCatalogT(t, "dpp_chrome_history_heading") + "</h2>",
 		`class="dpp-integrity"`,
-		"<h2>Integrity</h2>",
+		"<h2>" + testCatalogT(t, "dpp_chrome_integrity_heading") + "</h2>",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in dpp_body markup, got:\n%s", want, body)
@@ -189,7 +189,7 @@ func TestDPPBodyPanelMarkup(t *testing.T) {
 	titleIdx := strings.Index(body, "Demo workflow")
 	subtitleIdx := strings.Index(body, `class="page-header-subtitle"`)
 	copyIdx := strings.Index(body, `class="dpp-page-header-copy"`)
-	descIdx := strings.Index(body, "GS1 Digital Link landing page")
+	descIdx := strings.Index(body, testCatalogT(t, "dpp_chrome_lead"))
 	idsIdx := strings.Index(body, `class="dpp-ids"`)
 	headerActionsIdx := strings.Index(body, `class="page-header-actions"`)
 	btnIdx := strings.Index(body, `class="btn btn-primary js-share-link"`)
@@ -208,6 +208,10 @@ func TestDPPBodyPanelMarkup(t *testing.T) {
 
 func TestPlatformAdminPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	orgsHeading := "<h2>" + testCatalogT(t, "platform_admin_organizations_heading") + "</h2>"
+	orgsLead := testCatalogT(t, "platform_admin_organizations_lead")
+	addOrg := testCatalogT(t, "platform_admin_add_organization")
+	pendingOrgHeading := testCatalogT(t, "my_home_org_requests_heading")
 
 	var out bytes.Buffer
 	view := PlatformAdminView{}
@@ -227,30 +231,30 @@ func TestPlatformAdminPanelMarkup(t *testing.T) {
 		`class="panel-section"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Organizations</h2>",
-		"Create and manage organizations",
+		orgsHeading,
+		orgsLead,
 		`class="btn btn-primary"`,
-		"Add organization",
+		addOrg,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in platform_admin_body markup, got:\n%s", want, body)
 		}
 	}
 
-	if strings.Contains(body, "Pending organization requests") {
+	if strings.Contains(body, pendingOrgHeading) {
 		t.Fatalf("did not expect pending requests block when empty, got:\n%s", body)
 	}
 	if strings.Contains(body, "organizations found") {
 		t.Fatalf("did not expect organizations found count, got:\n%s", body)
 	}
 
-	orgsHeadingIdx := strings.Index(body, "<h2>Organizations</h2>")
+	orgsHeadingIdx := strings.Index(body, orgsHeading)
 	if orgsHeadingIdx == -1 {
 		t.Fatal("expected Organizations heading")
 	}
 	headIdx := strings.LastIndex(body[:orgsHeadingIdx], `class="panel-head-actions"`)
 	headingIdx := strings.LastIndex(body[:orgsHeadingIdx], `class="panel-heading"`)
-	descIdx := strings.Index(body[orgsHeadingIdx:], "Create and manage organizations")
+	descIdx := strings.Index(body[orgsHeadingIdx:], orgsLead)
 	btnIdx := strings.Index(body[orgsHeadingIdx:], `onclick="document.getElementById('create-org-dialog').showModal()"`)
 	if headIdx == -1 || headingIdx == -1 || descIdx == -1 || btnIdx == -1 {
 		t.Fatal("expected panel-head-actions, panel-heading, description, and action button around Organizations")
@@ -302,7 +306,7 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 		`data-stream-status="all"`,
 		`class="page-header-head"`,
 		`class="page-header-actions"`,
-		"View preview",
+		testCatalogT(t, "stream_chrome_view_preview"),
 		`id="new-instance-dialog"`,
 		`data-start-stream-submit`,
 	} {
@@ -332,7 +336,7 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 	}
 
 	headerActionsIdx := strings.Index(body, `class="page-header-actions"`)
-	previewIdx := strings.Index(body, "View preview")
+	previewIdx := strings.Index(body, testCatalogT(t, "stream_chrome_view_preview"))
 	startIdx := strings.Index(body, `id="new-instance-dialog"`)
 	sidebarIdx := strings.Index(body, `class="panel panel-sticky"`)
 	mainIdx := strings.Index(body, `class="rail-layout-main home-workflow-panel-main"`)
@@ -364,6 +368,8 @@ func TestStreamHomeBodyPanelMarkup(t *testing.T) {
 
 func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	rolesHeading := "<h2>" + testCatalogT(t, "org_admin_roles_heading") + "</h2>"
+	addRole := testCatalogT(t, "org_admin_add_role_button")
 
 	view := OrgAdminView{
 		ActivePanel: "roles",
@@ -401,8 +407,8 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 		`class="panel-section"`,
 		`class="panel-head-actions"`,
 		`class="panel-heading"`,
-		"<h2>Roles</h2>",
-		"Add role",
+		rolesHeading,
+		addRole,
 		`id="add-role-dialog"`,
 		`onclick="document.getElementById('add-role-dialog').showModal()"`,
 	} {
@@ -413,7 +419,7 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 	headIdx := strings.Index(rolesSection, `class="panel-head-actions"`)
 	headingIdx := strings.Index(rolesSection, `class="panel-heading"`)
-	btnIdx := strings.Index(rolesSection, "Add role")
+	btnIdx := strings.Index(rolesSection, addRole)
 	dialogIdx := strings.Index(rolesSection, `id="add-role-dialog"`)
 	if headIdx == -1 || headingIdx == -1 || btnIdx == -1 || dialogIdx == -1 {
 		t.Fatal("expected panel-head-actions, panel-heading, Add role button, and add-role-dialog in roles section")
@@ -428,6 +434,14 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
+	membersHeading := "<h2>" + cat.T("org_admin_members_heading") + "</h2>"
+	pendingJoin := cat.T("org_admin_pending_join_heading")
+	pendingInvites := cat.T("org_admin_pending_invites_heading")
+	orgRoles := cat.T("org_admin_organization_roles_label")
+	createInvite := cat.T("org_admin_create_invite")
+	addUser := cat.T("org_admin_add_user_button")
+	deleteInviteAria := cat.T("org_admin_delete_invite_aria")
 
 	view := OrgAdminView{
 		ActivePanel: "members",
@@ -449,7 +463,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 				Roles: []OrgAdminRoleOption{
 					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 				},
-				CreatedAtLabel: "20 Mar 2026 at 10:00 UTC",
+				CreatedAtLabel: "2026-03-20 10:00 UTC",
 			},
 		},
 	}
@@ -463,22 +477,22 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	for _, want := range []string{
 		`id="add-user-dialog"`,
 		`onclick="document.getElementById('add-user-dialog').showModal()"`,
-		"Add user",
+		addUser,
 		`name="intent" value="invite"`,
 		`name="is_org_admin"`,
-		"Organization roles",
-		"Create invite",
-		"Pending join requests",
+		orgRoles,
+		createInvite,
+		pendingJoin,
 		"join@example.com",
-		"Pending invites",
+		pendingInvites,
 		"pending@example.com",
 		`data-role-palette="emerald"`,
 		"QA Reviewer",
-		"Invited on: 20 Mar 2026 at 10:00 UTC",
+		testCatalogInHTML(t, "org_admin_invited_on") + ": 2026-03-20 10:00 UTC",
 		`name="intent" value="delete_invite"`,
 		`name="membership_id" value="membership-pending"`,
-		`aria-label="Delete invite"`,
-		"<h2>Members</h2>",
+		`aria-label="` + deleteInviteAria + `"`,
+		membersHeading,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in members panel markup, got:\n%s", want, body)
@@ -488,11 +502,11 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		t.Fatalf("invite and manage-user role pickers must not list Org admin as a role, got:\n%s", body)
 	}
 
-	pendingIdx := strings.Index(body, "Pending join requests")
-	invitesIdx := strings.Index(body, "Pending invites")
-	usersIdx := strings.Index(body, "<h2>Members</h2>")
+	pendingIdx := strings.Index(body, pendingJoin)
+	invitesIdx := strings.Index(body, pendingInvites)
+	usersIdx := strings.Index(body, membersHeading)
 	if pendingIdx == -1 || invitesIdx == -1 || usersIdx == -1 || !(pendingIdx < invitesIdx && invitesIdx < usersIdx) {
-		t.Fatalf("expected Pending join requests, then Pending invites, then Users heading")
+		t.Fatalf("expected pending join, then pending invites, then members heading")
 	}
 
 	emptyView := OrgAdminView{
@@ -505,8 +519,8 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	}
 	emptyBody := emptyOut.String()
 	for _, gone := range []string{
-		"Pending join requests",
-		"Pending invites",
+		pendingJoin,
+		pendingInvites,
 		"No pending join requests",
 		"No invites yet",
 		"Invites I sent",
@@ -515,13 +529,14 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 			t.Fatalf("empty members panel must not contain %q, got:\n%s", gone, emptyBody)
 		}
 	}
-	if !strings.Contains(emptyBody, "<h2>Members</h2>") {
+	if !strings.Contains(emptyBody, membersHeading) {
 		t.Fatalf("expected Users heading in empty members panel, got:\n%s", emptyBody)
 	}
 }
 
 func TestLoginPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, _ := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{}); err != nil {
@@ -545,7 +560,9 @@ func TestLoginPanelMarkup(t *testing.T) {
 }
 
 func TestVerifyEmailPanelMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
+	en := cats["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", VerifyEmailView{Email: "waiting@example.com"}); err != nil {
@@ -556,18 +573,18 @@ func TestVerifyEmailPanelMarkup(t *testing.T) {
 	for _, want := range []string{
 		`class="login-wrapper"`,
 		`class="panel login"`,
-		"<h1>Verify your email</h1>",
+		"<h1>" + en.T("verify_email_title") + "</h1>",
 		`class="input-form"`,
 		`value="waiting@example.com"`,
 		`class="form-actions form-actions-end"`,
-		"Resend verification email",
+		en.T("verify_email_resend"),
 		`data-resend-cooldown`,
 		`data-resend-ready`,
 		`data-resend-wait`,
 		`class="auth-footer"`,
 		`action="/logout"`,
 		`class="auth-footer-action"`,
-		"Log out",
+		en.T("verify_email_logout"),
 		`class="icon-svg`,
 	} {
 		if !strings.Contains(body, want) {
@@ -577,13 +594,15 @@ func TestVerifyEmailPanelMarkup(t *testing.T) {
 	if strings.Contains(body, `class="btn btn-outline"`) {
 		t.Fatalf("verify logout must use auth-footer link styling, got:\n%s", body)
 	}
-	if strings.Contains(body, "Retry available in") && !strings.Contains(body, `data-resend-wait hidden`) {
+	waitPrefix := en.T("verify_email_resend_wait_prefix")
+	if strings.Contains(body, waitPrefix) && !strings.Contains(body, `data-resend-wait hidden`) {
 		t.Fatalf("ready state must keep wait label hidden, got:\n%s", body)
 	}
 }
 
 func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "verify_email_body", VerifyEmailView{
@@ -595,10 +614,11 @@ func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
 		t.Fatalf("render verify_email_body cooldown: %v", err)
 	}
 	body := out.String()
+	waitPrefix := cats["en"].T("verify_email_resend_wait_prefix")
 	for _, want := range []string{
 		`data-resend-available-at="1772366430"`,
 		`disabled`,
-		"Retry available in ",
+		waitPrefix + " ",
 		`data-resend-seconds>42`,
 		`data-resend-ready hidden`,
 	} {
@@ -609,7 +629,8 @@ func TestVerifyEmailResendCooldownMarkup(t *testing.T) {
 }
 
 func TestLayoutRendersVerifyEmailBody(t *testing.T) {
-	tmpl := parseTestTemplates(t)
+	byLocale, cats := parseTestLocaleTemplates(t)
+	tmpl := byLocale["en"]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "layout.html", VerifyEmailView{
@@ -619,7 +640,8 @@ func TestLayoutRendersVerifyEmailBody(t *testing.T) {
 		t.Fatalf("render layout verify_email_body: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, "<h1>Verify your email</h1>") {
+	title := cats["en"].T("verify_email_title")
+	if !strings.Contains(body, "<h1>"+title+"</h1>") {
 		t.Fatalf("layout must render verify_email_body, got:\n%s", body)
 	}
 	if strings.Contains(body, `href="/login"`) && strings.Contains(body, ">Login</a>") {

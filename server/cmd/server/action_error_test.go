@@ -54,7 +54,7 @@ func TestRenderActionErrorForRequest(t *testing.T) {
 				}
 			}
 			rec := httptest.NewRecorder()
-			server.renderActionErrorForRequest(rec, req, tc.status, "rendered error", process, actor)
+			server.renderActionErrorForRequest(rec, req, tc.status, literalMessage("rendered error"), process, actor)
 
 			if rec.Code != tc.status {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
@@ -91,13 +91,13 @@ func TestRenderSubstepBodyViewsReturn500WhenConfigFails(t *testing.T) {
 	actor := Actor{ID: "u1", Role: "dep1"}
 
 	pageRec := httptest.NewRecorder()
-	server.renderDepartmentProcessPage(pageRec, nil, process, actor, "error")
+	server.renderDepartmentProcessPage(pageRec, nil, http.StatusOK, process, actor, "error")
 	if pageRec.Code != http.StatusInternalServerError {
 		t.Fatalf("renderDepartmentProcessPage status = %d, want %d", pageRec.Code, http.StatusInternalServerError)
 	}
 
 	contentRec := httptest.NewRecorder()
-	server.renderProcessContent(contentRec, nil, process, actor, "error")
+	server.renderProcessContent(contentRec, nil, http.StatusOK, process, actor, "error")
 	if contentRec.Code != http.StatusInternalServerError {
 		t.Fatalf("renderProcessContent status = %d, want %d", contentRec.Code, http.StatusInternalServerError)
 	}

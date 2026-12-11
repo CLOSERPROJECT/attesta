@@ -3,9 +3,9 @@
   {{ template "public_home_stream_group" . }}
   {{ if not .Streams }}
   <div class="empty-state">
-    <p class="empty-state-title">No public streams in this category yet.</p>
+    <p class="empty-state-title">{{ t "public_marketing_empty_streams_title" }}</p>
     <a class="btn btn-secondary btn-sm" href="{{ .CreateStreamHref }}">
-      {{ template "icon-plus" . }} Create a stream
+      {{ template "icon-plus" . }} {{ t "my_home_create_stream" }}
     </a>
   </div>
   {{ end }}

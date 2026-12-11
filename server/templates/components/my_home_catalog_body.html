@@ -10,8 +10,8 @@
         <button type="button"
                 class="btn btn-ghost btn-icon nav-drawer-trigger"
                 popovertarget="my-home-category-sidebar"
-                aria-label="Open stream categories"
-                title="Stream categories">{{ template "icon-menu" . }}</button>
+                aria-label="{{ t `my_home_open_categories_aria` }}"
+                title="{{ t `my_home_categories_title` }}">{{ template "icon-menu" . }}</button>
       </div>
       {{ range .Groups }}
         {{ template "my_home_stream_group" . }}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { isEqualMonth, type DateValue } from "@internationalized/date";
 	import { Calendar as CalendarPrimitive } from "bits-ui";
+	import { getLocale } from "#lib/paraglide/runtime.js";
 	import { cn, type WithoutChildrenOrChild } from "#lib/shadcn/utils.js";
 	import CalendarCaption from "./calendar-caption.svelte";
 	import CalendarCell from "./calendar-cell.svelte";
@@ -27,7 +28,7 @@
 		weekdayFormat = "short",
 		buttonVariant = "ghost",
 		captionLayout = "label",
-		locale = "en-US",
+		locale = getLocale(),
 		months: monthsProp,
 		years,
 		monthFormat: monthFormatProp,

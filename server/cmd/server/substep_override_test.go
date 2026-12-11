@@ -134,21 +134,21 @@ func TestAuthorizeSubstepOverrideRequestBranches(t *testing.T) {
 	cfg := testFormataRuntimeConfig()
 	user := &AccountUser{Email: "u1@example.com", RoleSlugs: []string{"dep1"}}
 	req := httptest.NewRequest(http.MethodGet, "/instance/"+processID+"/substep/1.2/override", nil)
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.2"); ok || status != http.StatusConflict {
-		t.Fatalf("locked status = %d ok=%v, want conflict false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.2"); ok || status != http.StatusConflict || msg.Key != "stream_action_error_step_locked" {
+		t.Fatalf("locked status = %d ok=%v key=%q, want conflict false stream_action_error_step_locked", status, ok, msg.Key)
 	}
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, primitive.NewObjectID().Hex(), "1.1"); ok || status != http.StatusNotFound {
-		t.Fatalf("missing process status = %d ok=%v, want not found false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, primitive.NewObjectID().Hex(), "1.1"); ok || status != http.StatusNotFound || msg.Key != "stream_action_error_process_not_found" {
+		t.Fatalf("missing process status = %d ok=%v key=%q, want not found false stream_action_error_process_not_found", status, ok, msg.Key)
 	}
 	server.authorizer = nil
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusBadGateway {
-		t.Fatalf("nil authorizer status = %d ok=%v, want bad gateway false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusBadGateway || msg.Key != "stream_action_error_authorization_failed" {
+		t.Fatalf("nil authorizer status = %d ok=%v key=%q, want bad gateway false stream_action_error_authorization_failed", status, ok, msg.Key)
 	}
 	server.authorizer = fakeAuthorizer{}
 	server.enforceAuth = true
 	user.RoleSlugs = []string{"dep2"}
-	if _, _, _, _, status, _, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusForbidden {
-		t.Fatalf("role mismatch status = %d ok=%v, want forbidden false", status, ok)
+	if _, _, _, _, status, msg, ok := server.authorizeSubstepOverrideRequest(req, user, "workflow", cfg, processID, "1.1"); ok || status != http.StatusForbidden || msg.Key != "stream_action_error_forbidden" {
+		t.Fatalf("role mismatch status = %d ok=%v key=%q, want forbidden false stream_action_error_forbidden", status, ok, msg.Key)
 	}
 }
 
@@ -185,7 +185,7 @@ func TestCompletedSubstepBodyViewExposesLocalAdaptationReason(t *testing.T) {
 	process.Progress = normalizeProgressKeys(process.Progress)
 	process.Overrides = normalizeSubstepOverrideKeys(process.Overrides)
 	actions := buildSubstepViews(testFormataRuntimeConfig().Workflow, &process, "workflow", Actor{ID: "u1", Role: "dep1", RoleSlugs: []string{"dep1"}}, map[roleMetaKey]RoleMeta{}, nil)
-	if !actions[0].HasOverride || !strings.Contains(actions[0].Reason, "missing field") {
+	if !actions[0].HasOverride || !strings.Contains(actions[0].OverrideReason, "missing field") {
 		t.Fatalf("adaptation reason not exposed: %#v", actions[0])
 	}
 }
@@ -240,6 +240,25 @@ func TestGetSubstepOverrideReturnsRequestErrors(t *testing.T) {
 	})
 }
 
+func TestSaveSubstepOverrideErrorsFollowRequestLocale(t *testing.T) {
+	store := NewMemoryStore()
+	server, processID, _ := newServerForCompleteTests(t, store, fakeAuthorizer{})
+	server.catalogs = loadTestCatalogs(t)
+	req := httptest.NewRequest(http.MethodPost, "/instance/"+processID+"/substep/1.1/override", strings.NewReader(`{"schema":{"type":"object"},"changeReason":""}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept-Language", "it")
+	req.AddCookie(&http.Cookie{Name: "demo_user", Value: "u1|dep1"})
+	rr := httptest.NewRecorder()
+	server.handleSaveSubstepOverride(rr, req, processID, "1.1")
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", rr.Code, http.StatusBadRequest)
+	}
+	want := loadTestCatalogs(t)["it"].T("stream_override_error_reason_required")
+	if got := strings.TrimSpace(rr.Body.String()); got != want || want == "stream_override_error_reason_required" {
+		t.Fatalf("body = %q, want %q", got, want)
+	}
+}
+
 func TestSaveSubstepOverrideDefaultsMissingUISchema(t *testing.T) {
 	store := NewMemoryStore()
 	server, processID, _ := newServerForCompleteTests(t, store, fakeAuthorizer{})
@@ -270,8 +289,8 @@ func TestTraceabilityAndExportExposeLocalAdaptation(t *testing.T) {
 	if body == nil || !body.HasOverride || body.OverrideReason != "local source shape" {
 		t.Fatalf("trace adaptation fields = %#v", body)
 	}
-	if body.DetailMessage != "" {
-		t.Fatalf("override trace should not use DetailMessage, got %q", body.DetailMessage)
+	if body.Detail.Text != "" {
+		t.Fatalf("override trace should not use DetailMessage, got %q", body.Detail.Text)
 	}
 	export := buildNotarizedExport(testFormataRuntimeConfig().Workflow, &process)
 	if export.Steps[0].Substeps[0].LocalAdaptationReason != "local source shape" {

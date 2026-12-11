@@ -11,9 +11,9 @@ func TestRolePillRowTemplate(t *testing.T) {
 
 	var out bytes.Buffer
 	view := RolePillRowView{
-		Label: "Required roles:",
-		Size:  "sm",
-		Class: "u-m-0",
+		LabelKey: "stream_substep_required_roles",
+		Size:     "sm",
+		Class:    "u-m-0",
 		Pills: []RolePillView{
 			{Label: "QA", Palette: "emerald"},
 			{Label: "Ops", Palette: "orange"},
@@ -26,7 +26,7 @@ func TestRolePillRowTemplate(t *testing.T) {
 	for _, want := range []string{
 		`class="role-pill-row u-m-0"`,
 		`class="role-pill-label"`,
-		"Required roles:",
+		testCatalogInHTML(t, "stream_substep_required_roles"),
 		`class="pill role-pill pill-sm"`,
 		`data-role-palette="emerald"`,
 		">QA<",
@@ -74,15 +74,15 @@ func TestRolePillRowFromSubstepBody(t *testing.T) {
 	required := rolePillRowFromSubstepBody(SubstepBodyView{
 		RoleBadges: []SubstepRoleBadge{{ID: "qa", Label: "QA", Palette: "emerald"}},
 	})
-	if required.Label != "Required role:" || required.Size != "sm" || required.Class != "u-m-0" {
+	if required.LabelKey != "stream_substep_required_role" || required.Size != "sm" || required.Class != "u-m-0" {
 		t.Fatalf("unexpected required row: %#v", required)
 	}
 	done := rolePillRowFromSubstepBody(SubstepBodyView{
 		Status:     "done",
 		RoleBadges: []SubstepRoleBadge{{ID: "qa", Label: "QA", Palette: "emerald"}},
 	})
-	if done.Label != "Completed by role:" {
-		t.Fatalf("unexpected done label: %q", done.Label)
+	if done.LabelKey != "stream_substep_completed_by_role" {
+		t.Fatalf("unexpected done label: %q", done.LabelKey)
 	}
 	multi := rolePillRowFromSubstepBody(SubstepBodyView{
 		RoleBadges: []SubstepRoleBadge{
@@ -90,7 +90,7 @@ func TestRolePillRowFromSubstepBody(t *testing.T) {
 			{ID: "ops", Label: "Ops", Palette: "orange"},
 		},
 	})
-	if multi.Label != "Required roles:" {
-		t.Fatalf("unexpected multi label: %q", multi.Label)
+	if multi.LabelKey != "stream_substep_required_roles" {
+		t.Fatalf("unexpected multi label: %q", multi.LabelKey)
 	}
 }

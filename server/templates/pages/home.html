@@ -1,14 +1,20 @@
 {{/* Used on /my to render the stream picker (home_picker_body). */}}
 
+{{ define "home_error_banner" }}
+  {{ if .Error }}
+    <div class="error">{{ t .Error }}</div>
+  {{ end }}
+{{ end }}
+
 {{ define "my_home_your_turn" }}
   <section id="my-home-your-turn"
            class="my-home-attention"
-           aria-label="Attention">
+           aria-label="{{ t `my_home_aria_attention` }}">
     <div class="panel-heading my-home-section-heading">
       {{ template "icon-bell" . }}
       <div class="my-home-section-heading-copy">
-        <h2>Your turn</h2>
-        <p>Active stream instances waiting for your action</p>
+        <h2>{{ t `my_home_your_turn_heading` }}</h2>
+        <p>{{ t `my_home_your_turn_lead` }}</p>
       </div>
     </div>
     <ul class="list-rows">
@@ -28,12 +34,12 @@
 {{ end }}
 
 {{ define "my_home_upcoming" }}
-  <section id="my-home-upcoming" class="my-home-upcoming" aria-label="Upcoming">
+  <section id="my-home-upcoming" class="my-home-upcoming" aria-label="{{ t `my_home_aria_upcoming` }}">
     <div class="panel-heading my-home-section-heading">
       {{ template "icon-clock" . }}
       <div class="my-home-section-heading-copy">
-        <h2>Upcoming</h2>
-        <p>Active stream instances waiting on someone else</p>
+        <h2>{{ t `my_home_upcoming_heading` }}</h2>
+        <p>{{ t `my_home_upcoming_lead` }}</p>
       </div>
     </div>
     <ul class="list-rows">
@@ -42,7 +48,7 @@
           "Href" .Href
           "Title" .InstanceName
           "WorkflowName" .WorkflowName
-          "Meta" .WaitingOn
+          "Meta" (tm .WaitingOn)
         ) }}
       {{ end }}
     </ul>
@@ -55,12 +61,12 @@
 {{ define "my_home_join_requests" }}
   <section id="my-home-join-requests"
            class="my-home-attention"
-           aria-label="Attention">
+           aria-label="{{ t `my_home_aria_attention` }}">
     <div class="panel-heading my-home-section-heading">
       {{ template "icon-users-group" . }}
       <div class="my-home-section-heading-copy">
-        <h2>Join requests</h2>
-        <p>Review requests from users who asked to join your organization</p>
+        <h2>{{ t `my_home_join_requests_heading` }}</h2>
+        <p>{{ t `my_home_join_requests_lead` }}</p>
       </div>
     </div>
     <ul class="list-rows">
@@ -72,7 +78,7 @@
             "ApproveIntent" "approve_join"
             "RejectIntent" "reject_join"
             "DialogIDPrefix" "home-reject-join"
-            "DialogTitle" "Reject join request"
+            "DialogTitleKey" "my_home_reject_dialog_join_title"
             "DialogSubtitle" .RequesterEmail
             "ID" .ID
           ) }}
@@ -88,12 +94,12 @@
 {{ define "my_home_org_creation" }}
   <section id="my-home-org-creation"
            class="my-home-attention"
-           aria-label="Attention">
+           aria-label="{{ t `my_home_aria_attention` }}">
     <div class="panel-heading my-home-section-heading">
       {{ template "icon-building-grid" . }}
       <div class="my-home-section-heading-copy">
-        <h2>Organization requests</h2>
-        <p>Review organization creation requests from unaffiliated users</p>
+        <h2>{{ t `my_home_org_requests_heading` }}</h2>
+        <p>{{ t `my_home_org_requests_lead` }}</p>
       </div>
     </div>
     <ul class="list-rows">
@@ -104,7 +110,7 @@
             <p class="muted u-text-xs">
               {{ .ProposedSlug }}
               {{ if .RequesterEmail }}· {{ .RequesterEmail }}{{ end }}
-              {{ if .CreatedAt }}· {{ .CreatedAt }}{{ end }}
+              {{ if .CreatedAt }}· {{ template "local_datetime" (dict "ISO" .CreatedAtISO "Human" .CreatedAt) }}{{ end }}
             </p>
           </div>
           {{ template "my_home_request_actions" (dict
@@ -112,7 +118,7 @@
             "ApproveIntent" "approve_org_creation"
             "RejectIntent" "reject_org_creation"
             "DialogIDPrefix" "home-reject-org-creation"
-            "DialogTitle" "Reject organization creation request"
+            "DialogTitleKey" "my_home_reject_dialog_org_title"
             "DialogSubtitle" .ProposedName
             "ID" .ID
           ) }}
@@ -152,75 +158,75 @@
       <hr class="my-home-rule" />
     {{ end }}
     {{ if .IsPlatformAdmin }}
-      <section class="my-home-quick-actions" aria-label="Quick actions">
+      <section class="my-home-quick-actions" aria-label="{{ t `my_home_quick_actions_aria` }}">
         <div class="panel-heading my-home-section-heading">
           {{ template "icon-layers-2" . }}
           <div class="my-home-section-heading-copy">
-            <h2>Quick actions</h2>
-            <p>Manage platform streams, organizations, and categories</p>
+            <h2>{{ t `my_home_quick_actions_heading` }}</h2>
+            <p>{{ t `my_home_quick_actions_lead` }}</p>
           </div>
         </div>
         {{ if .Confirmation }}
           <p class="confirmation confirmation-with-icon">
             {{ template "icon-check-circle" . }}
-            <span>{{ .Confirmation }}</span>
+            <span>{{ t .Confirmation }}</span>
           </p>
         {{ end }}
-        {{ template "error_banner.html" . }}
+        {{ template "home_error_banner" . }}
         <div class="my-home-quick-actions-list">
           <a class="btn btn-lg btn-secondary" href="/admin/streams">
             {{ template "icon-layers-2" . }}
-            <span>Manage streams</span>
+            <span>{{ t `my_home_manage_streams` }}</span>
           </a>
           <a class="btn btn-lg btn-secondary" href="/admin/organizations">
             {{ template "icon-building-grid" . }}
-            <span>Manage orgs</span>
+            <span>{{ t `my_home_manage_orgs` }}</span>
           </a>
           <a class="btn btn-lg btn-secondary" href="/admin/categories">
             {{ template "icon-layout-grid" . }}
-            <span>Manage categories</span>
+            <span>{{ t `my_home_manage_categories` }}</span>
           </a>
           {{ if .ShowCreateStream }}
             <a class="btn btn-lg btn-primary"
                href="/my/organization/formata-builder?new=true">
               {{ template "icon-plus" . }}
-              <span>Create stream</span>
+              <span>{{ t `my_home_create_stream` }}</span>
             </a>
           {{ end }}
         </div>
       </section>
     {{ else }}
-      <section class="my-home-streams" aria-label="Streams">
+      <section class="my-home-streams" aria-label="{{ t `my_home_streams_aria` }}">
         {{ if .ShowCreateStream }}
           <div class="panel-head-actions my-home-catalog-heading">
             <div class="panel-heading my-home-section-heading">
               {{ template "icon-layers-2" . }}
               <div class="my-home-section-heading-copy">
-                <h2>Choose a stream</h2>
-                <p>Select a stream to start or continue process tracking</p>
+                <h2>{{ t `my_home_choose_stream_heading` }}</h2>
+                <p>{{ t `my_home_choose_stream_lead` }}</p>
               </div>
             </div>
             <div class="panel-actions">
               <a class="btn btn-primary"
-                 href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} Create a stream</a>
+                 href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
             </div>
           </div>
         {{ else }}
           <div class="panel-heading my-home-section-heading my-home-catalog-heading">
             {{ template "icon-layers-2" . }}
             <div class="my-home-section-heading-copy">
-              <h2>Choose a stream</h2>
-              <p>Select a stream to start or continue process tracking</p>
+              <h2>{{ t `my_home_choose_stream_heading` }}</h2>
+              <p>{{ t `my_home_choose_stream_lead` }}</p>
             </div>
           </div>
         {{ end }}
         {{ if .Confirmation }}
           <p class="confirmation confirmation-with-icon">
             {{ template "icon-check-circle" . }}
-            <span>{{ .Confirmation }}</span>
+            <span>{{ t .Confirmation }}</span>
           </p>
         {{ end }}
-        {{ template "error_banner.html" . }}
+        {{ template "home_error_banner" . }}
         {{ if .DiscoveryCatalog }}
           {{ template "home_stream_discovery_catalog" .DiscoveryCatalog }}
         {{ else if .DiscoveryStreams }}
@@ -236,16 +242,16 @@
         {{ else }}
           <div class="empty-state">
             {{ template "icon-layers-2" . }}
-            <p class="empty-state-title">No streams available</p>
+            <p class="empty-state-title">{{ t `my_home_empty_title` }}</p>
             {{ if .Unaffiliated }}
-              <p class="empty-state-hint">You are not part of an organization yet. Join an existing organization or request a new one to get started.</p>
+              <p class="empty-state-hint">{{ t `my_home_empty_unaffiliated_hint` }}</p>
               <p class="empty-state-hint">
-                <a href="/my/onboarding/join">Join an organization</a>
+                <a href="/my/onboarding/join">{{ t `onboarding_action_join` }}</a>
                 ·
-                <a href="/my/onboarding/request-organization">Request a new organization</a>
+                <a href="/my/onboarding/request-organization">{{ t `onboarding_action_request_org` }}</a>
               </p>
             {{ else }}
-              <p class="empty-state-hint">Streams for your organization and roles will appear here.</p>
+              <p class="empty-state-hint">{{ t `my_home_empty_affiliated_hint` }}</p>
             {{ end }}
           </div>
         {{ end }}

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"time"
 )
 
@@ -17,7 +16,7 @@ type StreamCardView struct {
 	EditAction        string
 	EditRequiresPurge bool
 	CanDelete         bool
-	DeleteReason      string
+	DeleteReasonKey   string
 	DeleteAction      string
 }
 
@@ -47,7 +46,7 @@ type ManagedPublicStreamCardView struct {
 	EditAction        string
 	EditRequiresPurge bool
 	CanDelete         bool
-	DeleteReason      string
+	DeleteReasonKey   string
 	DeleteAction      string
 	Startable         bool
 	StartAction       string
@@ -80,9 +79,9 @@ type StreamTaxonomyFilterView struct {
 
 // StreamTaxonomyResultsView is the independently swappable card-grid region.
 type StreamTaxonomyResultsView struct {
-	ID        string
-	Streams   []ManagedPublicStreamCardView
-	EmptyHint string
+	ID           string
+	Streams      []ManagedPublicStreamCardView
+	EmptyHintKey string
 }
 
 // StreamTaxonomyCatalogView contains the filter and its results region.
@@ -127,8 +126,9 @@ type PublicStreamCardView struct {
 
 // PublicStreamRunView is one recent completed DPP run on the public stream page.
 type PublicStreamRunView struct {
-	CompletedAt string
-	DigitalLink string
+	CompletedAt    string
+	CompletedAtISO string
+	DigitalLink    string
 }
 
 // PublicStreamPageView is the view model for templates/pages/public_stream.html.
@@ -146,7 +146,7 @@ type PublicStreamPageView struct {
 // If Href is set, render an anchor; otherwise render an HTMX button using PartialURL/PushURL.
 type CategorySidebarLeafView struct {
 	Slug       string
-	Name       string
+	Name       Message
 	IconURL    string
 	Active     bool
 	Href       string // /my anchors, e.g. #cat-supply-chain--procurement
@@ -157,7 +157,7 @@ type CategorySidebarLeafView struct {
 // CategorySidebarCategoryView is one accordion category in category_sidebar.
 type CategorySidebarCategoryView struct {
 	Slug          string
-	Name          string
+	Name          Message
 	IconURL       string
 	Expanded      bool
 	SubCategories []CategorySidebarLeafView
@@ -165,7 +165,7 @@ type CategorySidebarCategoryView struct {
 
 // CategorySidebarView is the root for templates/components/category_sidebar.html.
 type CategorySidebarView struct {
-	Title         string
+	TitleKey      string
 	CloseTargetID string // popover id for mobile drawer close; empty = no close control
 	Categories    []CategorySidebarCategoryView
 }
@@ -193,7 +193,6 @@ type StreamInstanceCard struct {
 	ID                 string
 	Name               string
 	Status             string
-	StatusLabel        string
 	DetailHref         string
 	CreatedAt          string
 	CreatedAtISO       string
@@ -284,8 +283,8 @@ type SubstepBodyView struct {
 	Attachments    []SubstepAttachmentView
 	Disabled       bool
 	ReadOnly       bool
-	Reason         string
-	DetailMessage  string
+	ReasonKey      string
+	Detail         Message
 	CanAdaptForm   bool
 	AdaptURL       string
 	FormataArchURL string
@@ -295,7 +294,7 @@ type SubstepBodyView struct {
 }
 
 func resolveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
-	if strings.TrimSpace(v.DetailMessage) != "" {
+	if !v.Detail.IsZero() {
 		return SubstepBodyModeMessage
 	}
 	if v.Status == "done" {
@@ -316,12 +315,11 @@ func effectiveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
 
 // SubstepShellDisplay is resolved shell chrome for substep_shell (body-first, summary fallback).
 type SubstepShellDisplay struct {
-	Status      string
-	StatusLabel string
-	Palette     string
-	DoneAt      string
-	DoneAtISO   string
-	DoneBy      string
+	Status    string
+	Palette   string
+	DoneAt    string
+	DoneAtISO string
+	DoneBy    string
 }
 
 func substepShellDisplay(sub TimelineSubstep) SubstepShellDisplay {
@@ -331,25 +329,19 @@ func substepShellDisplay(sub TimelineSubstep) SubstepShellDisplay {
 			status = "active"
 		}
 		return SubstepShellDisplay{
-			Status:      status,
-			StatusLabel: processStatusLabel(status),
-			Palette:     sub.Body.Palette,
-			DoneAt:      sub.Body.DoneAt,
-			DoneAtISO:   sub.Body.DoneAtISO,
-			DoneBy:      sub.Body.DoneBy,
+			Status:    status,
+			Palette:   sub.Body.Palette,
+			DoneAt:    sub.Body.DoneAt,
+			DoneAtISO: sub.Body.DoneAtISO,
+			DoneBy:    sub.Body.DoneBy,
 		}
 	}
-	label := sub.StatusLabel
-	if label == "" {
-		label = processStatusLabel(sub.Status)
-	}
 	return SubstepShellDisplay{
-		Status:      sub.Status,
-		StatusLabel: label,
-		Palette:     sub.Palette,
-		DoneAt:      sub.DoneAt,
-		DoneAtISO:   sub.DoneAtISO,
-		DoneBy:      sub.DoneBy,
+		Status:    sub.Status,
+		Palette:   sub.Palette,
+		DoneAt:    sub.DoneAt,
+		DoneAtISO: sub.DoneAtISO,
+		DoneBy:    sub.DoneBy,
 	}
 }
 
@@ -373,7 +365,6 @@ type TimelineSubstep struct {
 	Body          *SubstepBodyView
 	Palette       string
 	Status        string
-	StatusLabel   string
 	DoneBy        string
 	DoneRole      string
 	DoneAt        string
@@ -456,13 +447,13 @@ func (v StreamInstanceDetailView) StreamTimeline() StreamTimelineView {
 
 // BackLinkView is the view model for templates/components/back_link.html.
 type BackLinkView struct {
-	Href  string
-	Label string
+	Href     string
+	LabelKey string
 }
 
 // BreadcrumbItem is one crumb in templates/components/breadcrumbs.html.
 type BreadcrumbItem struct {
-	Label   string
+	Label   Message
 	Href    string
 	Current bool // true => last crumb; still a link, with aria-current="page"
 }
@@ -482,7 +473,7 @@ type PaginationLink struct {
 // PaginationView is the view model for templates/components/pagination.html.
 // Empty HxTarget means plain links (no HTMX attributes). PushURL emits hx-push-url when HTMX is active.
 type PaginationView struct {
-	AriaLabel       string
+	AriaLabelKey    string
 	Inline          bool
 	Links           []PaginationLink
 	HasPreviousPage bool
@@ -514,25 +505,25 @@ type RolePillView struct {
 // RolePillRowView is the view model for templates/components/role_pill_row.html.
 // Size is "" (default), "sm", or "lg". Class is an optional extra class on the row (e.g. "u-m-0").
 type RolePillRowView struct {
-	Pills []RolePillView
-	Label string
-	Size  string
-	Class string
+	Pills    []RolePillView
+	LabelKey string
+	Size     string
+	Class    string
 }
 
 // OrgPendingRowView is the view model for templates/components/org_pending_row.html.
 // Shared main content for pending join requests and pending invites (list-row-main stack).
 type OrgPendingRowView struct {
-	Email     string
-	Roles     RolePillRowView
-	DateLabel string
-	Date      string
+	Email        string
+	Roles        RolePillRowView
+	DateLabelKey string
+	Date         string
 }
 
 // AdminConsoleNavItem is one soft-nav link in templates/components/admin_console.html.
 type AdminConsoleNavItem struct {
 	Href         string
-	Title        string
+	TitleKey     string
 	Icon         string // template name, e.g. "icon-building-grid"
 	Active       bool
 	HasAttention bool
@@ -541,12 +532,12 @@ type AdminConsoleNavItem struct {
 // AdminConsoleView is the view model for templates/components/admin_console.html.
 // MainTemplate is executed via the render func with MainData as the dot.
 type AdminConsoleView struct {
-	ID           string // default "admin-console" when empty
-	NavLabel     string
-	NavHeading   string // label above the soft-nav (e.g. "Organization settings")
-	NavItems     []AdminConsoleNavItem
-	MainTemplate string
-	MainData     any
+	ID            string // default "admin-console" when empty
+	NavLabelKey   string
+	NavHeadingKey string // label above the soft-nav
+	NavItems      []AdminConsoleNavItem
+	MainTemplate  string
+	MainData      any
 }
 
 // RolesPickerOption is one selectable role in templates/components/roles_picker.html.

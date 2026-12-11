@@ -5,8 +5,8 @@ import "strings"
 func buildStreamBreadcrumbs(workflowKey, workflowName string) BreadcrumbsView {
 	key := strings.TrimSpace(workflowKey)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: "Dashboard", Href: appHomePath},
-		{Label: streamCrumbLabel(workflowName, key), Href: streamPath(key), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
 	}}
 }
 
@@ -14,38 +14,38 @@ func buildProcessBreadcrumbs(workflowKey, workflowName, instanceName, processID 
 	key := strings.TrimSpace(workflowKey)
 	id := strings.TrimSpace(processID)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: "Dashboard", Href: appHomePath},
-		{Label: streamCrumbLabel(workflowName, key), Href: streamPath(key)},
-		{Label: processInstanceCrumbLabel(instanceName, id), Href: streamInstancePath(key, id), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key)},
+		{Label: catalogMessage("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, id)), Href: streamInstancePath(key, id), Current: true},
 	}}
 }
 
 func buildOrgAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	section := strings.TrimSpace(activePanel)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: "Dashboard", Href: appHomePath},
-		{Label: "Organization admin", Href: organizationPath("profile")},
-		{Label: orgAdminSectionLabel(section), Href: orgAdminSectionHref(section), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_org_admin"), Href: organizationPath("profile")},
+		{Label: catalogMessage(orgAdminSectionLabelKey(section)), Href: orgAdminSectionHref(section), Current: true},
 	}}
 }
 
 func buildPlatformAdminBreadcrumbs(activePanel string) BreadcrumbsView {
 	section := strings.TrimSpace(activePanel)
 	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: "Dashboard", Href: appHomePath},
-		{Label: "Platform admin", Href: adminPath("")},
-		{Label: platformAdminSectionLabel(section), Href: platformAdminSectionHref(section), Current: true},
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
+		{Label: catalogMessage(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
 	}}
 }
 
-func platformAdminSectionLabel(activePanel string) string {
+func platformAdminSectionLabelKey(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "streams":
-		return "Streams"
+		return "admin_console_nav_streams"
 	case "categories":
-		return "Categories"
+		return "admin_console_nav_categories"
 	default:
-		return "Organizations"
+		return "admin_console_nav_organizations"
 	}
 }
 
@@ -60,28 +60,14 @@ func platformAdminSectionHref(activePanel string) string {
 	}
 }
 
-func streamCrumbLabel(workflowName, workflowKey string) string {
-	if name := strings.TrimSpace(workflowName); name != "" {
-		return "Stream: " + name
-	}
-	return "Stream: " + strings.TrimSpace(workflowKey)
-}
-
-func processInstanceCrumbLabel(instanceName, processID string) string {
-	if name := strings.TrimSpace(instanceName); name != "" {
-		return "Instance: " + name
-	}
-	return "Instance: " + strings.TrimSpace(processID)
-}
-
-func orgAdminSectionLabel(activePanel string) string {
+func orgAdminSectionLabelKey(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "roles":
-		return "Roles"
+		return "admin_console_nav_roles"
 	case "members":
-		return "Members"
+		return "admin_console_nav_members"
 	default:
-		return "Profile"
+		return "admin_console_nav_profile"
 	}
 }
 

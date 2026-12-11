@@ -166,7 +166,7 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 	if canLeave {
 		t.Fatal("sole Org admin must not leave")
 	}
-	if !strings.Contains(reason, "only Org admin") {
+	if reason != adminPolicySoleOrgAdminLeave {
 		t.Fatalf("LeaveReason = %q", reason)
 	}
 
@@ -248,7 +248,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	base := server.pageBaseForUser(user, "home_picker_body", "", "")
+	base := server.pageBaseForUser(nil, user, "home_picker_body", "", "")
 	if base.ShowMyOrgLink {
 		t.Fatal("non-admin must not get My organization console link")
 	}
@@ -274,7 +274,7 @@ func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
-	base := server.pageBaseForUser(&AccountUser{
+	base := server.pageBaseForUser(nil, &AccountUser{
 		IdentityUserID: "user-1",
 		Email:          "solo@example.com",
 		Status:         "active",
@@ -359,6 +359,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 
 func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	chrome := loadTestCatalogs(t)[defaultLocale]
 	var rendered bytes.Buffer
 	view := PageBase{
 		ShowLogout:          true,
@@ -372,7 +373,7 @@ func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	}
 	body := rendered.String()
 	for _, want := range []string{
-		"Account settings",
+		chrome.T("chrome_account_settings"),
 		`id="account-settings-dialog"`,
 		`class="dialog-head dialog-head-ruled"`,
 		`class="u-flex-center u-justify-between u-gap-4"`,
@@ -428,7 +429,7 @@ func TestLayoutMyOrgLinkPointsToProfile(t *testing.T) {
 	if !strings.Contains(body, `href="/my/organization/profile"`) {
 		t.Fatalf("expected My organization link to profile, got:\n%s", body)
 	}
-	if strings.Contains(body, "Account settings") {
+	if strings.Contains(body, loadTestCatalogs(t)[defaultLocale].T("chrome_account_settings")) {
 		t.Fatalf("ShowMyOrgLink alone must not imply Account settings, got:\n%s", body)
 	}
 }

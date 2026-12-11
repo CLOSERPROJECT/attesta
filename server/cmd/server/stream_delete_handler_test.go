@@ -56,7 +56,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "confirmation=Creator+stream+was+deleted.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeConfirmationQueryKey+"=home_stream_deleted") {
 			t.Fatalf("location = %q", location)
 		}
 		if _, err := store.LoadFormataBuilderStreamByID(t.Context(), saved.ID); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -109,7 +109,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "error=Blocked+stream+cannot+be+deleted+because+one+or+more+processes+have+already+been+started.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeErrorQueryKey+"=home_stream_delete_has_processes") {
 			t.Fatalf("location = %q", location)
 		}
 		if _, err := store.LoadFormataBuilderStreamByID(t.Context(), saved.ID); err != nil {
@@ -171,7 +171,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "confirmation=Platform+stream+was+deleted.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeConfirmationQueryKey+"=home_stream_deleted") {
 			t.Fatalf("location = %q", location)
 		}
 		if _, err := store.LoadFormataBuilderStreamByID(t.Context(), saved.ID); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -277,7 +277,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "confirmation=Invalid+refs+stream+was+deleted.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeConfirmationQueryKey+"=home_stream_deleted") {
 			t.Fatalf("location = %q", location)
 		}
 		if _, err := store.LoadFormataBuilderStreamByID(t.Context(), saved.ID); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -324,7 +324,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "Only+saved+streams+can+be+deleted.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeErrorQueryKey+"=home_stream_delete_saved_only") {
 			t.Fatalf("location = %q", location)
 		}
 	})
@@ -351,7 +351,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "error=Stream+not+found.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeErrorQueryKey+"=home_stream_not_found") {
 			t.Fatalf("location = %q", location)
 		}
 	})
@@ -511,7 +511,7 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if location := rec.Header().Get("Location"); !strings.Contains(location, "Only+the+stream+creator+or+a+platform+admin+can+delete+Protected+stream.") {
+		if location := rec.Header().Get("Location"); !strings.Contains(location, homeErrorQueryKey+"=home_stream_delete_forbidden") {
 			t.Fatalf("location = %q", location)
 		}
 	})

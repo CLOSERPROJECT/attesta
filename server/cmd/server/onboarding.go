@@ -31,7 +31,7 @@ type OnboardingHubView struct {
 	WithdrawActionHref string
 	Invites            []OnboardingInviteView
 	InviteActionHref   string
-	FormError          string
+	ErrorKey           string
 	Confirmation       string
 }
 
@@ -41,6 +41,7 @@ type OnboardingInviteView struct {
 	OrgSlug      string
 	Roles        string
 	InvitedAt    string
+	InvitedAtISO string
 	DialogAccept string
 	DialogReject string
 }
@@ -48,7 +49,7 @@ type OnboardingInviteView struct {
 type OnboardingRequestOrganizationView struct {
 	PageBase
 	BackLink  BackLinkView
-	FormError string
+	ErrorKey  string
 	NameValue string
 }
 
@@ -62,16 +63,16 @@ type OnboardingJoinOrgResult struct {
 type OnboardingJoinView struct {
 	PageBase
 	BackLink         BackLinkView
-	FormError        string
+	ErrorKey         string
 	SearchQuery      string
 	Results          []OnboardingJoinOrgResult
 	HasSearched      bool
 	SelectedOrgSlug  string
 	SelectedOrgName  string
 	SelectedOrgRoles []Role
-	CurrentPage int
-	TotalPages  int
-	Pagination  PaginationView
+	CurrentPage      int
+	TotalPages       int
+	Pagination       PaginationView
 }
 
 func (s *Server) handleOnboardingRoutes(w http.ResponseWriter, r *http.Request) {
@@ -138,7 +139,7 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 				MembershipID: membershipID,
 				RedirectURL:  inviteRedirectURL(r),
 			}); err != nil {
-				s.renderOnboardingHub(w, r, user, affiliationInviteFormError(err))
+				s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 				return
 			}
 			http.Redirect(w, r, appHomePath, http.StatusSeeOther)
@@ -146,7 +147,7 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 		case "reject_invite":
 			membershipID := strings.TrimSpace(r.FormValue("membership_id"))
 			if err := aff.RejectPendingInvite(r.Context(), identityUser, membershipID); err != nil {
-				s.renderOnboardingHub(w, r, user, affiliationInviteFormError(err))
+				s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 				return
 			}
 			http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
@@ -159,7 +160,7 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 			}
 			if joinPending != nil {
 				if err := aff.WithdrawPendingJoinRequest(r.Context(), identityUser); err != nil {
-					s.renderOnboardingHub(w, r, user, affiliationWithdrawFormError(err))
+					s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
 					return
 				}
 				http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
@@ -172,7 +173,7 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 			}
 			if orgPending != nil {
 				if err := aff.WithdrawPendingOrganizationCreationRequest(r.Context(), identityUser); err != nil {
-					s.renderOnboardingHub(w, r, user, affiliationWithdrawFormError(err))
+					s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
 					return
 				}
 				http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
@@ -189,15 +190,15 @@ func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, formError string) {
+func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey string) {
 	view := OnboardingHubView{
-		PageBase:           s.pageBaseForUser(user, "onboarding_body", "", ""),
+		PageBase:           s.pageBaseForUser(r, user, "onboarding_body", "", ""),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
 		WithdrawActionHref: onboardingPath(),
 		InviteActionHref:   onboardingPath(),
-		FormError:          strings.TrimSpace(formError),
-		Confirmation:       emailVerifiedSuccessMessage(requestNotice(r)),
+		ErrorKey:           strings.TrimSpace(errorKey),
+		Confirmation:       s.flashCodeFromURL(r, "notice"),
 	}
 	identityUser := identityUserForAffiliation(user)
 	aff := s.affiliationService()
@@ -217,10 +218,11 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 			}
 			roles := roleLabelsForSlugs(orgRoles, invite.RoleSlugs)
 			if invite.IsOrgAdmin {
+				adminLabel := s.msg(r, "onboarding_role_org_admin")
 				if roles != "" {
-					roles = "Org admin, " + roles
+					roles = adminLabel + ", " + roles
 				} else {
-					roles = "Org admin"
+					roles = adminLabel
 				}
 			}
 			view.Invites = append(view.Invites, OnboardingInviteView{
@@ -229,6 +231,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 				OrgSlug:      invite.OrgSlug,
 				Roles:        roles,
 				InvitedAt:    humanReadableTraceabilityTime(invite.InvitedAt),
+				InvitedAtISO: rfc3339UTC(invite.InvitedAt),
 				DialogAccept: fmt.Sprintf("accept-invite-dialog-%d", i),
 				DialogReject: fmt.Sprintf("reject-invite-dialog-%d", i),
 			})
@@ -257,7 +260,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 			view.PendingOrgName = joinPending.OrgSlug
 		}
 		view.PendingRoles = roleLabelsForSlugs(orgRoles, joinPending.RoleSlugs)
-		if err := s.tmpl.ExecuteTemplate(w, "onboarding.html", view); err != nil {
+		if err := s.render(w, r, "onboarding.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -277,7 +280,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		view.PendingCreated = humanReadableTraceabilityTime(orgPending.CreatedAt)
 	}
 
-	if err := s.tmpl.ExecuteTemplate(w, "onboarding.html", view); err != nil {
+	if err := s.render(w, r, "onboarding.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -310,7 +313,7 @@ func (s *Server) handleOnboardingJoin(w http.ResponseWriter, r *http.Request) {
 		page := parsePositiveInt(r.FormValue("page"), 1)
 		_, err := s.affiliationService().SubmitJoinRequest(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
 		if err != nil {
-			s.renderOnboardingJoin(w, r, user, affiliationJoinRequestFormError(err), searchQuery, orgSlug, page)
+			s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, page)
 			return
 		}
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
@@ -338,7 +341,7 @@ func (s *Server) handleOnboardingRequestOrganization(w http.ResponseWriter, r *h
 		name := strings.TrimSpace(r.FormValue("name"))
 		_, err := s.affiliationService().SubmitOrganizationCreationRequest(r.Context(), identityUserForAffiliation(user), name)
 		if err != nil {
-			s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationFormError(err), name)
+			s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
 			return
 		}
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
@@ -347,8 +350,8 @@ func (s *Server) handleOnboardingRequestOrganization(w http.ResponseWriter, r *h
 	}
 }
 
-func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, searchQuery, selectedOrgSlug string, requestedPage int) {
-	view, ok := s.buildOnboardingJoinView(w, r, user, formError, searchQuery, selectedOrgSlug, requestedPage)
+func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) {
+	view, ok := s.buildOnboardingJoinView(w, r, user, errorKey, searchQuery, selectedOrgSlug, requestedPage)
 	if !ok {
 		return
 	}
@@ -356,24 +359,24 @@ func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, us
 	if isHTMXRequest(r) && htmxTargetID(r) == "onboarding-join-results" {
 		templateName = "onboarding_join_results"
 	}
-	if err := s.tmpl.ExecuteTemplate(w, templateName, view); err != nil {
+	if err := s.render(w, r, templateName, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, selectedOrgSlug, searchQuery string, page int) {
-	view, ok := s.buildOnboardingJoinDialogView(w, r, user, formError, selectedOrgSlug, searchQuery, page)
+func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, selectedOrgSlug, searchQuery string, page int) {
+	view, ok := s.buildOnboardingJoinDialogView(w, r, user, errorKey, selectedOrgSlug, searchQuery, page)
 	if !ok {
 		return
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "onboarding_join_dialog", view); err != nil {
+	if err := s.render(w, r, "onboarding_join_dialog", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, selectedOrgSlug, searchQuery string, page int) (OnboardingJoinView, bool) {
+func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, selectedOrgSlug, searchQuery string, page int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		FormError:       strings.TrimSpace(formError),
+		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
 		SelectedOrgSlug: strings.TrimSpace(selectedOrgSlug),
 		CurrentPage:     page,
@@ -382,8 +385,8 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 		view.CurrentPage = 1
 	}
 	if view.SelectedOrgSlug == "" || s.identity == nil {
-		if view.FormError == "" {
-			view.FormError = "organization not found"
+		if view.ErrorKey == "" {
+			view.ErrorKey = "onboarding_error_org_not_found"
 		}
 		view.SelectedOrgSlug = ""
 		return view, true
@@ -395,8 +398,8 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 		view.SelectedOrgName = strings.TrimSpace(org.Name)
 		view.SelectedOrgRoles = s.affiliationService().RequestableJoinRoles(*org)
 	case errors.Is(err, ErrIdentityNotFound), err == nil && org == nil:
-		if view.FormError == "" {
-			view.FormError = "organization not found"
+		if view.ErrorKey == "" {
+			view.ErrorKey = "onboarding_error_org_not_found"
 		}
 		view.SelectedOrgSlug = ""
 	default:
@@ -407,11 +410,11 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	return view, true
 }
 
-func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
+func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		PageBase:        s.pageBaseForUser(user, "onboarding_join_body", "", ""),
-		BackLink:        BackLinkView{Href: onboardingPath(), Label: "Get started"},
-		FormError:       strings.TrimSpace(formError),
+		PageBase:        s.pageBaseForUser(r, user, "onboarding_join_body", "", ""),
+		BackLink:        BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
+		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
 		SelectedOrgSlug: strings.TrimSpace(selectedOrgSlug),
 		CurrentPage:     1,
@@ -474,7 +477,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		view.CurrentPage = currentPage
 		view.TotalPages = totalPages
 		view.Pagination = PaginationView{
-			AriaLabel:       "Organizations pagination",
+			AriaLabelKey:    "onboarding_join_pagination_aria",
 			Links:           pageLinks,
 			HasPreviousPage: hasPreviousPage,
 			HasNextPage:     hasNextPage,
@@ -507,8 +510,8 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 			view.SelectedOrgName = strings.TrimSpace(org.Name)
 			view.SelectedOrgRoles = s.affiliationService().RequestableJoinRoles(*org)
 		case errors.Is(err, ErrIdentityNotFound), err == nil && org == nil:
-			if view.FormError == "" {
-				view.FormError = "organization not found"
+			if view.ErrorKey == "" {
+				view.ErrorKey = "onboarding_error_org_not_found"
 			}
 			view.SelectedOrgSlug = ""
 		default:
@@ -535,14 +538,14 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 	return raw
 }
 
-func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, formError, nameValue string) {
+func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, nameValue string) {
 	view := OnboardingRequestOrganizationView{
-		PageBase:  s.pageBaseForUser(user, "onboarding_request_organization_body", "", ""),
-		BackLink:  BackLinkView{Href: onboardingPath(), Label: "Get started"},
-		FormError: strings.TrimSpace(formError),
+		PageBase:  s.pageBaseForUser(r, user, "onboarding_request_organization_body", "", ""),
+		BackLink:  BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
+		ErrorKey:  strings.TrimSpace(errorKey),
 		NameValue: strings.TrimSpace(nameValue),
 	}
-	if err := s.tmpl.ExecuteTemplate(w, "onboarding_request_organization.html", view); err != nil {
+	if err := s.render(w, r, "onboarding_request_organization.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -605,7 +608,7 @@ func onboardingJoinDialogHref(searchQuery, orgSlug string, page int) string {
 	return href
 }
 
-type affiliationFormErrorMessages struct {
+type affiliationFormErrorKeys struct {
 	AlreadyAffiliated      string
 	PendingExists          string
 	NotFound               string
@@ -616,75 +619,65 @@ type affiliationFormErrorMessages struct {
 	Default                string
 }
 
-func mapAffiliationFormError(err error, messages affiliationFormErrorMessages) string {
+func mapAffiliationFormErrorKey(err error, keys affiliationFormErrorKeys) string {
 	switch {
 	case err == nil:
 		return ""
-	case messages.AlreadyAffiliated != "" && errors.Is(err, ErrAffiliationAlreadyAffiliated):
-		return messages.AlreadyAffiliated
-	case messages.PendingExists != "" && errors.Is(err, ErrAffiliationPendingExists):
-		return messages.PendingExists
-	case messages.NotFound != "" && errors.Is(err, ErrAffiliationNotFound):
-		return messages.NotFound
-	case messages.NotPending != "" && errors.Is(err, ErrAffiliationNotPending):
-		return messages.NotPending
-	case messages.InvalidRoles != "" && errors.Is(err, ErrAffiliationInvalidRoles):
-		return messages.InvalidRoles
-	case messages.InvalidName != "" && errors.Is(err, ErrAffiliationInvalidName):
-		return messages.InvalidName
-	case messages.OrganizationSlugExists != "" && errors.Is(err, ErrAffiliationOrganizationSlugExists):
-		return messages.OrganizationSlugExists
+	case keys.AlreadyAffiliated != "" && errors.Is(err, ErrAffiliationAlreadyAffiliated):
+		return keys.AlreadyAffiliated
+	case keys.PendingExists != "" && errors.Is(err, ErrAffiliationPendingExists):
+		return keys.PendingExists
+	case keys.NotFound != "" && errors.Is(err, ErrAffiliationNotFound):
+		return keys.NotFound
+	case keys.NotPending != "" && errors.Is(err, ErrAffiliationNotPending):
+		return keys.NotPending
+	case keys.InvalidRoles != "" && errors.Is(err, ErrAffiliationInvalidRoles):
+		return keys.InvalidRoles
+	case keys.InvalidName != "" && errors.Is(err, ErrAffiliationInvalidName):
+		return keys.InvalidName
+	case keys.OrganizationSlugExists != "" && errors.Is(err, ErrAffiliationOrganizationSlugExists):
+		return keys.OrganizationSlugExists
 	default:
-		return messages.Default
+		return keys.Default
 	}
 }
 
-func affiliationJoinRequestFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated: "you already belong to an organization",
-		PendingExists:     "you already have a pending affiliation request",
-		NotFound:          "organization not found",
-		NotPending:        "join request is not pending",
-		InvalidRoles:      "select one or more organization roles",
-		Default:           "failed to process join request",
+func affiliationJoinRequestErrorKey(err error) string {
+	return mapAffiliationFormErrorKey(err, affiliationFormErrorKeys{
+		AlreadyAffiliated: "onboarding_error_already_affiliated",
+		PendingExists:     "onboarding_error_pending_exists",
+		NotFound:          "onboarding_error_org_not_found",
+		NotPending:        "onboarding_error_not_pending",
+		InvalidRoles:      "onboarding_error_invalid_roles",
+		Default:           "onboarding_error_join_default",
 	})
 }
 
-func affiliationOrganizationCreationFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated:      "you already belong to an organization",
-		PendingExists:          "you already have a pending affiliation request",
-		NotFound:               "organization creation request not found",
-		NotPending:             "organization creation request is not pending",
-		InvalidName:            "organization name is required",
-		OrganizationSlugExists: "organization slug already exists",
-		Default:                "failed to process organization creation request",
+func affiliationOrganizationCreationErrorKey(err error) string {
+	return mapAffiliationFormErrorKey(err, affiliationFormErrorKeys{
+		AlreadyAffiliated:      "onboarding_error_already_affiliated",
+		PendingExists:          "onboarding_error_pending_exists",
+		NotFound:               "onboarding_error_org_creation_not_found",
+		NotPending:             "onboarding_error_org_creation_not_pending",
+		InvalidName:            "onboarding_error_invalid_name",
+		OrganizationSlugExists: "onboarding_error_slug_exists",
+		Default:                "onboarding_error_org_creation_default",
 	})
 }
 
-func affiliationWithdrawFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		NotFound:   "no pending request to undo",
-		NotPending: "request is not pending",
-		Default:    "failed to undo request",
+func affiliationWithdrawErrorKey(err error) string {
+	return mapAffiliationFormErrorKey(err, affiliationFormErrorKeys{
+		NotFound:   "onboarding_error_withdraw_not_found",
+		NotPending: "onboarding_error_withdraw_not_pending",
+		Default:    "onboarding_error_withdraw_default",
 	})
 }
 
-func affiliationInviteFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated: "you already belong to an organization",
-		NotFound:          "invite not found or already handled",
-		Default:           "failed to process invite",
-	})
-}
-
-func affiliationJoinDecideFormError(err error) string {
-	return mapAffiliationFormError(err, affiliationFormErrorMessages{
-		AlreadyAffiliated: "requester already belongs to an organization",
-		NotFound:          "join request not found",
-		NotPending:        "join request is not pending",
-		InvalidRoles:      "requested roles are no longer valid",
-		Default:           "failed to process join request",
+func affiliationInviteErrorKey(err error) string {
+	return mapAffiliationFormErrorKey(err, affiliationFormErrorKeys{
+		AlreadyAffiliated: "onboarding_error_already_affiliated",
+		NotFound:          "onboarding_error_invite_not_found",
+		Default:           "onboarding_error_invite_default",
 	})
 }
 

@@ -4,15 +4,17 @@
   <div class="login-wrapper">
     <section class="panel login">
       <div class="panel-heading">
-        <h1>Login</h1>
-        <p>Use your account credentials to continue</p>
+        <h1>{{ t "login_title" }}</h1>
+        <p>{{ t "login_subtitle" }}</p>
       </div>
       {{ if .TurnstileSiteKey }}
         <section class="turnstile-gate"
                  data-turnstile-gate
                  data-turnstile-form="login-form"
-                 data-turnstile-sitekey="{{ .TurnstileSiteKey }}">
-          <p class="turnstile-gate-copy">First, verify that you are human.</p>
+                 data-turnstile-sitekey="{{ .TurnstileSiteKey }}"
+                 data-turnstile-error-failed="{{ t "auth_turnstile_error_failed" }}"
+                 data-turnstile-error-expired="{{ t "auth_turnstile_error_expired" }}">
+          <p class="turnstile-gate-copy">{{ t "login_turnstile_copy" }}</p>
           <div class="turnstile-gate-widget cf-turnstile" data-turnstile-widget></div>
           <p class="turnstile-gate-error" data-turnstile-error hidden></p>
         </section>
@@ -27,46 +29,46 @@
           <input type="hidden" name="cf-turnstile-response" />
         {{ end }}
         <div class="form-field">
-          <label for="email">Email</label>
+          <label for="email">{{ t "login_email_label" }}</label>
           <input id="email"
                  name="email"
                  type="email"
                  value="{{ .Email }}"
-                 placeholder="you@example.com"
+                 placeholder="{{ t "login_email_placeholder" }}"
                  autocomplete="email"
                  required />
         </div>
         <div class="form-field">
-          <label for="password">Password</label>
+          <label for="password">{{ t "login_password_label" }}</label>
           <div class="password-field">
             <input id="password"
                    name="password"
                    type="password"
-                   placeholder="Your password"
+                   placeholder="{{ t "login_password_placeholder" }}"
                    autocomplete="current-password"
                    required />
             <button type="button"
                     class="toggle-password"
                     data-target="password"
-                    aria-label="Toggle password visibility">
+                    aria-label="{{ t "login_toggle_password_aria" }}">
               {{ template "icon-eye" . }}
               {{ template "icon-eye-off" . }}
             </button>
           </div>
-          <a href="/reset" class="forgot-password">Forgot password?</a>
+          <a href="/reset" class="forgot-password">{{ t "login_forgot_password" }}</a>
         </div>
-        {{ if .Error }}
-          <p class="error">{{ .Error }}</p>
+        {{ if .ErrorKey }}
+          <p class="error">{{ t .ErrorKey }}</p>
         {{ end }}
         {{ if .Confirmation }}
-          <p class="confirmation">{{ .Confirmation }}</p>
+          <p class="confirmation">{{ t .Confirmation }}</p>
         {{ end }}
         <div class="form-actions">
-          <button class="btn btn-primary" type="submit">Login</button>
+          <button class="btn btn-primary" type="submit">{{ t "login_submit" }}</button>
         </div>
       </form>
       {{ if .ShowSignup }}
-        {{ template "auth_footer" (dict "Prompt" "Need an account?" "Href" "/signup" "LinkLabel" "Sign up") }}
+        {{ template "auth_footer" (dict "Prompt" (t "login_signup_prompt") "Href" "/signup" "LinkLabel" (t "login_signup_link")) }}
       {{ end }}
     </section>
   </div>

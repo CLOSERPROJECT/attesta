@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"html"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
@@ -69,6 +70,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	server := &Server{
 		store:     NewMemoryStore(),
 		tmpl:      parseTestTemplates(t),
+		catalogs:  loadTestCatalogs(t),
 		configDir: t.TempDir(),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -96,8 +98,9 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `d="M15 12H3"`) {
 		t.Fatalf("expected login icon in topbar on public home, got %q", body)
 	}
-	if !strings.Contains(body, "Login") {
-		t.Fatalf("expected Login label on public home, got %q", body)
+	loginLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_login_nav")
+	if !strings.Contains(body, loginLabel) {
+		t.Fatalf("expected %q label on public home, got %q", loginLabel, body)
 	}
 	if strings.Contains(body, `class="public-home-header"`) {
 		t.Fatalf("expected no marketing header on public home, got %q", body)
@@ -111,11 +114,11 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `class="public-home"`) {
 		t.Fatalf("expected public landing markup, got %q", body)
 	}
-	if !strings.Contains(body, "Verified traceability for supply chains") {
+	if !strings.Contains(body, testCatalogT(t, "public_marketing_hero_title")) {
 		t.Fatalf("expected landing hero copy, got %q", body)
 	}
-	if strings.Contains(body, `account-menu`) {
-		t.Fatalf("expected no account menu on public home, got %q", body)
+	if strings.Contains(body, `account-trigger`) || strings.Contains(body, `Signed in as`) {
+		t.Fatalf("expected no logged-in account chrome on public home, got %q", body)
 	}
 	if strings.Contains(body, `>Dashboard</a>`) {
 		t.Fatalf("expected no Dashboard link when logged out, got %q", body)
@@ -123,13 +126,14 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `class="site-footer-legal"`) {
 		t.Fatalf("expected legal prose slot in site footer, got %q", body)
 	}
-	if !strings.Contains(body, "GNU AGPLv3") {
+	footerChrome := loadTestCatalogs(t)[defaultLocale]
+	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
 		t.Fatalf("expected AGPL legal copy in site footer, got %q", body)
 	}
-	if !strings.Contains(body, "Project No. 101161109") {
+	if !strings.Contains(body, "101161109") {
 		t.Fatalf("expected CLOSER funding copy in site footer, got %q", body)
 	}
-	if !strings.Contains(body, "Project No. 101228240") {
+	if !strings.Contains(body, "101228240") {
 		t.Fatalf("expected Even Closer funding copy in site footer, got %q", body)
 	}
 	if strings.Contains(body, `class="site-footer-heading"`) {
@@ -307,8 +311,8 @@ users:
 	for _, want := range []string{
 		"Catalog Trace Stream",
 		`class="public-stream-card-metrics-row"`,
-		"2 steps",
-		"1 role",
+		testCatalogT(t, "public_marketing_metric_steps_other", "count", 2),
+		testCatalogT(t, "public_marketing_metric_role_one"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in public home body, got %q", want, body)
@@ -442,10 +446,10 @@ users:
 		`alt="Acme Corp"`,
 		`aria-label="Beta Org"`,
 		">BE<",
-		`<strong>Organizations</strong>`,
+		"<strong>" + testCatalogT(t, "public_marketing_orgs_heading") + "</strong>",
 		`class="public-stream-card-metrics"`,
 		`class="public-stream-card-orgs-count"`,
-		"no runs yet",
+		testCatalogT(t, "public_marketing_metric_no_runs_yet"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in public home body, got %q", want, body)
@@ -457,7 +461,7 @@ users:
 	if strings.Contains(body, ">28<") {
 		t.Fatalf("stub instance count must not appear, got %q", body)
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("empty catalog stream must not show all-completed chip, got %q", body)
 	}
 	if strings.Contains(body, `src="/organization/logo/beta"`) {
@@ -487,7 +491,7 @@ func TestHandlePublicHomeRendersNoInstancesYetWhenStreamHasNoProcesses(t *testin
 
 	for _, want := range []string{
 		"Empty Metrics Stream",
-		"no runs yet",
+		testCatalogT(t, "public_marketing_metric_no_runs_yet"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 	} {
 		if !strings.Contains(body, want) {
@@ -497,7 +501,7 @@ func TestHandlePublicHomeRendersNoInstancesYetWhenStreamHasNoProcesses(t *testin
 	if strings.Contains(body, ">28<") {
 		t.Fatalf("stub instance count must not appear, got %q", body)
 	}
-	if strings.Contains(body, "all completed") {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("empty stream must not show all-completed chip, got %q", body)
 	}
 }
@@ -544,8 +548,8 @@ func TestHandlePublicHomeRendersAllCompletedMetricsFromSettledInstances(t *testi
 
 	for _, want := range []string{
 		"Settled Metrics Stream",
-		"2 runs",
-		"all completed",
+		testCatalogT(t, "public_marketing_metric_runs_other", "count", 2),
+		testCatalogT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -556,7 +560,7 @@ func TestHandlePublicHomeRendersAllCompletedMetricsFromSettledInstances(t *testi
 	if strings.Contains(body, ">28<") {
 		t.Fatalf("stub instance count must not appear, got %q", body)
 	}
-	if strings.Contains(body, "no runs yet") {
+	if strings.Contains(body, testCatalogT(t, "public_marketing_metric_no_runs_yet")) {
 		t.Fatalf("settled stream must not show empty label, got %q", body)
 	}
 	if strings.Count(body, `class="public-stream-card-metrics-row"`) != 2 {
@@ -641,27 +645,28 @@ func TestHandlePublicHomeRendersActiveNowMetricsScopedPerStream(t *testing.T) {
 	settledCard := body[settledIdx:settledEnd]
 
 	for _, want := range []string{
-		"3 runs",
-		"2 active now",
+		testCatalogT(t, "public_marketing_metric_runs_other", "count", 3),
+		testCatalogT(t, "public_marketing_metric_active_other", "count", 2),
 		`M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36`,
 	} {
 		if !strings.Contains(liveCard, want) {
 			t.Fatalf("live stream card missing %q, got %q", want, liveCard)
 		}
 	}
-	if strings.Contains(liveCard, "all completed") {
+	if strings.Contains(liveCard, testCatalogT(t, "public_marketing_metric_all_completed")) {
 		t.Fatalf("live stream with active instances must not show all-completed, got %q", liveCard)
 	}
 
 	for _, want := range []string{
-		"2 runs",
-		"all completed",
+		testCatalogT(t, "public_marketing_metric_runs_other", "count", 2),
+		testCatalogT(t, "public_marketing_metric_all_completed"),
 	} {
 		if !strings.Contains(settledCard, want) {
 			t.Fatalf("settled stream card missing %q, got %q", want, settledCard)
 		}
 	}
-	if strings.Contains(settledCard, "active now") {
+	activeChip := testCatalogT(t, "public_marketing_metric_active_other", "count", 2)
+	if strings.Contains(settledCard, activeChip) || strings.Contains(settledCard, testCatalogT(t, "public_marketing_metric_active_one")) {
 		t.Fatalf("settled stream must not inherit live active-now metrics, got %q", settledCard)
 	}
 }
@@ -879,10 +884,10 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		`name="category"`,
 		`name="subCategory"`,
 		`hx-push-url="false"`,
-		"All categories",
-		"All sub-categories",
-		"Uncategorized",
-		`aria-label="Streams"`,
+		testCatalogT(t, "stream_taxonomy_all_categories"),
+		testCatalogT(t, "stream_taxonomy_all_subcategories"),
+		testCatalogT(t, "stream_taxonomy_uncategorized"),
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Accessible Stream",
 		`href="/my/streams/` + accessibleKey + `/"`,
@@ -1016,7 +1021,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		for _, want := range []string{
 			`class="panel-head-actions my-home-catalog-heading"`,
 			`href="/my/organization/formata-builder?new=true"`,
-			"Create a stream",
+			loadTestCatalogs(t)[defaultLocale].T("my_home_create_stream"),
 			`class="my-home-discovery stream-taxonomy-catalog"`,
 		} {
 			if !strings.Contains(adminBody, want) {
@@ -1045,17 +1050,18 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", paRec.Code, http.StatusOK)
 		}
 		paBody := paRec.Body.String()
+		chrome := loadTestCatalogs(t)[defaultLocale]
 		for _, want := range []string{
-			`aria-label="Quick actions"`,
+			`aria-label="` + html.EscapeString(chrome.T("my_home_quick_actions_aria")) + `"`,
 			`class="my-home-quick-actions-list"`,
 			`href="/admin/streams"`,
-			"Manage streams",
+			chrome.T("my_home_manage_streams"),
 			`href="/admin/organizations"`,
-			"Manage orgs",
+			chrome.T("my_home_manage_orgs"),
 			`href="/admin/categories"`,
-			"Manage categories",
+			chrome.T("my_home_manage_categories"),
 			`href="/my/organization/formata-builder?new=true"`,
-			"Create stream",
+			chrome.T("my_home_create_stream"),
 			`btn-lg btn-secondary`,
 			`btn-lg btn-primary`,
 		} {
@@ -1067,7 +1073,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			`id="my-home-category-sidebar"`,
 			`class="my-home-catalog"`,
 			`class="my-home-discovery"`,
-			"Choose a stream",
+			chrome.T("my_home_choose_stream_heading"),
 			"Accessible Stream",
 			"public-stream-card-start",
 		} {
@@ -1106,9 +1112,10 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", emptyRec.Code, http.StatusOK)
 		}
 		emptyBody := emptyRec.Body.String()
+		emptyChrome := loadTestCatalogs(t)[defaultLocale]
 		for _, want := range []string{
-			`class="empty-state-title">No streams available<`,
-			"Streams for your organization and roles will appear here.",
+			`class="empty-state-title">` + html.EscapeString(emptyChrome.T("my_home_empty_title")) + `<`,
+			emptyChrome.T("my_home_empty_affiliated_hint"),
 		} {
 			if !strings.Contains(emptyBody, want) {
 				t.Fatalf("expected %q in empty discovery home, got: %s", want, emptyBody)
@@ -1510,7 +1517,7 @@ func TestHandleHomePickerRendersWorkflowCardsAndScopedLinks(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, `class="stack u-max-w-7xl u-mx-auto my-home"`) ||
 		!strings.Contains(body, `my-home-catalog-heading`) ||
-		!strings.Contains(body, "Choose a stream") {
+		!strings.Contains(body, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading")) {
 		t.Fatalf("expected home picker wrapper structure, got %q", body)
 	}
 	if !strings.Contains(body, `class="my-home-discovery stream-taxonomy-catalog"`) ||
@@ -1542,7 +1549,8 @@ func TestHandleHomePickerRendersWorkflowCardsAndScopedLinks(t *testing.T) {
 	if !strings.Contains(body, "Main workflow description") {
 		t.Fatalf("expected description content in cards, got %q", body)
 	}
-	if !strings.Contains(body, "1 step") || !strings.Contains(body, "1 role") {
+	if !strings.Contains(body, testCatalogT(t, "public_marketing_metric_step_one")) ||
+		!strings.Contains(body, testCatalogT(t, "public_marketing_metric_role_one")) {
 		t.Fatalf("expected public card metrics in cards, got %q", body)
 	}
 }
@@ -1661,7 +1669,7 @@ func TestHandleHomePickerCreateStreamCardVisibility(t *testing.T) {
 		for _, want := range []string{
 			`class="panel-head-actions my-home-catalog-heading"`,
 			`href="/my/organization/formata-builder?new=true"`,
-			"Create a stream",
+			loadTestCatalogs(t)[defaultLocale].T("my_home_create_stream"),
 		} {
 			if !strings.Contains(body, want) {
 				t.Fatalf("expected %q in org admin home header, got %q", want, body)
@@ -1737,6 +1745,7 @@ func TestHandleWorkflowHomeRendersValidationState(t *testing.T) {
 		authorizer: fakeAuthorizer{},
 		store:      NewMemoryStore(),
 		tmpl:       tmpl,
+		catalogs:   loadTestCatalogs(t),
 		identity: &fakeIdentityStore{
 			getSessionFunc: func(ctx context.Context, sessionSecret string) (IdentitySession, error) {
 				return IdentitySession{Secret: sessionSecret, ExpiresAt: time.Now().UTC().Add(time.Hour)}, nil
@@ -1767,16 +1776,17 @@ func TestHandleWorkflowHomeRendersValidationState(t *testing.T) {
 	if !strings.Contains(body, `class="error`) {
 		t.Fatalf("expected error banner, got %q", body)
 	}
-	if !strings.Contains(body, "Stream configuration issue") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_config_error_title")) {
 		t.Fatalf("expected validation heading inside error, got %q", body)
 	}
-	if !strings.Contains(body, "workflow references are invalid") {
-		t.Fatalf("expected validation error details, got %q", body)
+	refsMsg := loadTestCatalogs(t)[defaultLocale].T("home_workflow_refs_invalid")
+	if !strings.Contains(body, refsMsg) {
+		t.Fatalf("expected validation error details %q, got %q", refsMsg, body)
 	}
 	if strings.Contains(body, `class="rail-layout`) || strings.Contains(body, `class="home-workflow-grid"`) {
 		t.Fatalf("did not expect stream dashboard grid when config is invalid, got %q", body)
 	}
-	if strings.Contains(body, `action="/my/streams/workflow/instance/start"`) || strings.Contains(body, "New instance") {
+	if strings.Contains(body, `action="/my/streams/workflow/instance/start"`) || strings.Contains(body, testCatalogT(t, "stream_chrome_new_instance_title")) {
 		t.Fatalf("did not expect new instance controls when config is invalid, got %q", body)
 	}
 }
@@ -2171,21 +2181,17 @@ func TestNormalizeHomeStatusFilter(t *testing.T) {
 	}
 }
 
-func TestHomeProcessStatusCopy(t *testing.T) {
-	navAria, navTitle, heading, empty, pagination := homeProcessStatusCopy("available")
-	if navAria != "Available streams" || navTitle != "Streams waiting for your input" {
-		t.Fatalf("unexpected available nav copy: %q / %q", navAria, navTitle)
-	}
-	if heading != "Available stream instances" || empty != "No available instances" {
-		t.Fatalf("unexpected available section copy: %q / %q", heading, empty)
-	}
-	if pagination != "Available stream instances pagination" {
-		t.Fatalf("unexpected available pagination label: %q", pagination)
-	}
-
-	_, _, heading, empty, _ = homeProcessStatusCopy("all")
-	if heading != "All stream instances" || empty != "No instances" {
-		t.Fatalf("unexpected all section copy: %q / %q", heading, empty)
+func TestHomeProcessKeysExistInEveryCatalog(t *testing.T) {
+	cats := loadTestCatalogs(t)
+	for _, status := range homeProcessStatuses() {
+		for _, part := range []string{"nav_aria", "nav_title", "heading", "empty", "pagination_aria"} {
+			key := homeProcessKey(part, status)
+			for locale, cat := range cats {
+				if !cat.Has(key) {
+					t.Errorf("catalog %s missing %q", locale, key)
+				}
+			}
+		}
 	}
 }
 
@@ -2245,11 +2251,11 @@ func TestBuildHomeProcessGroupsUsesGlobalSortAndFilterFields(t *testing.T) {
 	if !strings.Contains(done.Pagination.NextURL, "sort=progress_desc") {
 		t.Fatalf("expected sort=progress_desc in pagination url, got %q", done.Pagination.NextURL)
 	}
-	if done.Heading != "Done stream instances" || done.EmptyMessage != "No completed instances" {
-		t.Fatalf("expected done status copy on group, got heading=%q empty=%q", done.Heading, done.EmptyMessage)
+	if done.HeadingKey != "home_process_heading_done" || done.EmptyMessageKey != "home_process_empty_done" {
+		t.Fatalf("expected done status keys on group, got heading=%q empty=%q", done.HeadingKey, done.EmptyMessageKey)
 	}
-	if done.NavAriaLabel != "Completed streams" || done.Pagination.AriaLabel != "Done stream instances pagination" {
-		t.Fatalf("expected done nav/pagination copy, got aria=%q pagination=%q", done.NavAriaLabel, done.Pagination.AriaLabel)
+	if done.NavAriaLabelKey != "home_process_nav_aria_done" || done.Pagination.AriaLabelKey != "home_process_pagination_aria_done" {
+		t.Fatalf("expected done nav/pagination keys, got aria=%q pagination=%q", done.NavAriaLabelKey, done.Pagination.AriaLabelKey)
 	}
 }
 
@@ -2426,13 +2432,13 @@ func TestHandleWorkflowHomeUsesHumanReadableProcessDates(t *testing.T) {
 	}
 
 	body := rec.Body.String()
-	if !strings.Contains(body, "Created:") || !strings.Contains(body, "3 Feb 2026 at 10:00 UTC") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_created_label")) || !strings.Contains(body, "2026-02-03 10:00 UTC") {
 		t.Fatalf("expected human readable created date, got %q", body)
 	}
 	if !strings.Contains(body, `datetime="2026-02-03T10:00:00Z"`) {
 		t.Fatalf("expected created datetime ISO, got %q", body)
 	}
-	if !strings.Contains(body, "Last notarized:") || !strings.Contains(body, "3 Feb 2026 at 11:30 UTC") {
+	if !strings.Contains(body, testCatalogT(t, "stream_chrome_last_notarized_label")) || !strings.Contains(body, "2026-02-03 11:30 UTC") {
 		t.Fatalf("expected human readable last notarized date, got %q", body)
 	}
 	if !strings.Contains(body, `datetime="2026-02-03T11:30:00Z"`) {
@@ -2644,7 +2650,7 @@ func TestBuildHomeFilterOptionsIncludesAllStatuses(t *testing.T) {
 		if len(option.Processes) != 0 {
 			t.Fatalf("expected empty processes on filter option %q, got %d", option.Status, len(option.Processes))
 		}
-		if option.PanelID == "" || option.NavAriaLabel == "" || option.NavTitle == "" {
+		if option.PanelID == "" || option.NavAriaLabelKey == "" || option.NavTitleKey == "" {
 			t.Fatalf("expected nav metadata on filter option %q, got %#v", option.Status, option)
 		}
 	}

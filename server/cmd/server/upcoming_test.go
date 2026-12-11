@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -61,8 +63,8 @@ func TestListUpcomingStreamInstancesOrgInvolvedWaitingOnOther(t *testing.T) {
 	if got.WorkflowName != "Two-org workflow" {
 		t.Fatalf("WorkflowName = %q", got.WorkflowName)
 	}
-	if got.WaitingOn != "Waiting on Organization 2 · Department 2" {
-		t.Fatalf("WaitingOn = %q, want waiting on org2 role", got.WaitingOn)
+	if !reflect.DeepEqual(got.WaitingOn, catalogMessage("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")) {
+		t.Fatalf("WaitingOn = %+v, want waiting on org2 role", got.WaitingOn)
 	}
 	wantHref := streamInstanceSubstepPath(key, processID.Hex(), "2.1")
 	if got.Href != wantHref {
@@ -173,8 +175,8 @@ func TestListUpcomingStreamInstancesSameOrgDifferentRole(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("org-admin without dep1 should see Upcoming, got %+v", items)
 	}
-	if items[0].WaitingOn != "Waiting on Department 1" {
-		t.Fatalf("WaitingOn = %q, want same-org role copy", items[0].WaitingOn)
+	if !reflect.DeepEqual(items[0].WaitingOn, catalogMessage("my_home_waiting_on_role", "role", "Department 1")) {
+		t.Fatalf("WaitingOn = %+v, want same-org role copy", items[0].WaitingOn)
 	}
 }
 
@@ -234,26 +236,31 @@ func TestOperatorHomeUpcomingBandBelowYourTurnWithoutDots(t *testing.T) {
 	body := rec.Body.String()
 	yourTurnHref := streamInstanceSubstepPath(key, yourTurnID.Hex(), "1.1")
 	upcomingHref := streamInstanceSubstepPath(key, upcomingID.Hex(), "2.1")
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	yourTurnHeading := homeChrome.T("my_home_your_turn_heading")
+	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
+	upcomingAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_upcoming")) + `"`
+	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
 	for _, want := range []string{
-		"Your turn",
+		yourTurnHeading,
 		"My turn batch",
 		yourTurnHref,
-		`aria-label="Upcoming"`,
+		upcomingAria,
 		"Waiting on org2",
-		"Waiting on Organization 2 · Department 2",
+		html.EscapeString(homeChrome.T("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")),
 		upcomingHref,
 		`attention-dot`,
-		`Dashboard (needs attention)`,
+		dashboardAttention,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q on Operator home, got:\n%s", want, body)
 		}
 	}
-	yourTurnIdx := strings.Index(body, "Your turn")
-	upcomingIdx := strings.Index(body, `aria-label="Upcoming"`)
-	chooseIdx := strings.Index(body, "Choose a stream")
+	yourTurnIdx := strings.Index(body, yourTurnHeading)
+	upcomingIdx := strings.Index(body, upcomingAria)
+	chooseIdx := strings.Index(body, chooseHeading)
 	if yourTurnIdx < 0 || upcomingIdx < 0 || chooseIdx < 0 || !(yourTurnIdx < upcomingIdx && upcomingIdx < chooseIdx) {
-		t.Fatalf("expected Your turn above Upcoming above Choose; yourTurn=%d upcoming=%d choose=%d", yourTurnIdx, upcomingIdx, chooseIdx)
+		t.Fatalf("expected your-turn above upcoming above choose; yourTurn=%d upcoming=%d choose=%d", yourTurnIdx, upcomingIdx, chooseIdx)
 	}
 }
 
@@ -298,11 +305,13 @@ func TestOperatorHomeUpcomingAloneDoesNotLightAttentionDots(t *testing.T) {
 		t.Fatalf("status=%d", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `aria-label="Upcoming"`) || !strings.Contains(body, "Waiting on org2") {
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	upcomingAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_upcoming")) + `"`
+	if !strings.Contains(body, upcomingAria) || !strings.Contains(body, "Waiting on org2") {
 		t.Fatalf("expected Upcoming band, got:\n%s", body)
 	}
-	if strings.Contains(body, "Your turn") {
-		t.Fatalf("must not show Your turn when only Upcoming, got:\n%s", body)
+	if strings.Contains(body, homeChrome.T("my_home_your_turn_heading")) {
+		t.Fatalf("must not show your-turn when only upcoming, got:\n%s", body)
 	}
 	if strings.Contains(body, `attention-dot`) || strings.Contains(body, "needs attention") {
 		t.Fatalf("Upcoming alone must not light Attention dots, got:\n%s", body)
@@ -338,7 +347,10 @@ func TestOperatorHomeUpcomingEmptyOmitted(t *testing.T) {
 		t.Fatalf("status=%d", rec.Code)
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, `aria-label="Upcoming"`) || strings.Contains(body, ">Upcoming<") {
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	upcomingAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_upcoming")) + `"`
+	upcomingHeading := homeChrome.T("my_home_upcoming_heading")
+	if strings.Contains(body, upcomingAria) || strings.Contains(body, ">"+upcomingHeading+"<") {
 		t.Fatalf("empty Upcoming band must be omitted, got:\n%s", body)
 	}
 }
@@ -379,7 +391,8 @@ func TestPlatformAdminHomeOmitsUpcoming(t *testing.T) {
 		t.Fatalf("status=%d", rec.Code)
 	}
 	body := rec.Body.String()
-	if strings.Contains(body, "Upcoming") || strings.Contains(body, "Should not appear for PA") {
+	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	if strings.Contains(body, homeChrome.T("my_home_upcoming_heading")) || strings.Contains(body, "Should not appear for PA") {
 		t.Fatalf("platform-admin /my must not show Upcoming, got:\n%s", body)
 	}
 }

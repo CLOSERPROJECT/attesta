@@ -36,8 +36,8 @@ func TestRolesPickerTemplateRendersRolePills(t *testing.T) {
 		`data-role-palette="emerald"`,
 		`data-selected="true"`,
 		`name="roles" value="editor"`,
-		"No roles match your search",
-		"Try a different name.",
+		testCatalogInHTML(t, "org_roles_picker_no_match"),
+		testCatalogInHTML(t, "onboarding_join_empty_search_hint"),
 		"Editor",
 		"Viewer",
 	} {
@@ -54,7 +54,7 @@ func TestRolesPickerTemplateRendersRolePills(t *testing.T) {
 	if !strings.Contains(body, `roles-picker-option-check`) || !strings.Contains(body, `M20 6 9 17l-5-5`) {
 		t.Fatalf("expected check icon in roles_picker option, got: %s", body)
 	}
-	if strings.Contains(body, "Select roles") {
+	if strings.Contains(body, ">"+testCatalogInHTML(t, "org_roles_picker_placeholder")) {
 		t.Fatalf("toggle should show selected pill, not placeholder, got: %s", body)
 	}
 }
@@ -67,7 +67,7 @@ func TestRolesPickerTemplateEmptyOptions(t *testing.T) {
 		t.Fatalf("render roles_picker: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, "No roles available") {
+	if !strings.Contains(body, testCatalogInHTML(t, "org_roles_picker_empty")) {
 		t.Fatalf("expected empty-state toggle label, got: %s", body)
 	}
 	if strings.Contains(body, `data-role-picker-menu`) {

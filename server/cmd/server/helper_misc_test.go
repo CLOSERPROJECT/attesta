@@ -16,7 +16,7 @@ func TestHumanReadableTraceabilityTime(t *testing.T) {
 	}
 
 	value := time.Date(2026, 3, 5, 14, 30, 0, 0, time.FixedZone("CET", 3600))
-	if got := humanReadableTraceabilityTime(value); got != "5 Mar 2026 at 13:30 UTC" {
+	if got := humanReadableTraceabilityTime(value); got != "2026-03-05 13:30 UTC" {
 		t.Fatalf("humanReadableTraceabilityTime() = %q", got)
 	}
 }
@@ -55,14 +55,17 @@ func TestFormataStreamCreatorID(t *testing.T) {
 	}
 }
 
-func TestHomePickerMessage(t *testing.T) {
-	if got := homePickerMessage(nil, "error"); got != "" {
-		t.Fatalf("homePickerMessage(nil) = %q, want empty", got)
+func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	if got := server.flashMessage(nil, server.flashCodeFromURL(nil, homeConfirmationQueryKey)); got != "" {
+		t.Fatalf("flashMessage(nil) = %q, want empty", got)
 	}
 
-	req := httptest.NewRequest("GET", "/?confirmation=%20saved%20", nil)
-	if got := homePickerMessage(req, "confirmation"); got != "saved" {
-		t.Fatalf("homePickerMessage() = %q, want saved", got)
+	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=home_stream_deleted", nil)
+	got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey))
+	want := loadTestCatalogs(t)[defaultLocale].T("home_stream_deleted")
+	if got != want {
+		t.Fatalf("flashMessage() = %q, want %q", got, want)
 	}
 }
 
