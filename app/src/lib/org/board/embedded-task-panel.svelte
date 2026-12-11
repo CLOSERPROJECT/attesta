@@ -273,11 +273,7 @@
 								</Button>
 							</div>
 						{:else}
-							<div
-								class="outline-none"
-								data-testid="embed-form-pane"
-								bind:this={formPaneEl}
-							>
+							<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
 								{@render formPane()}
 							</div>
 						{/if}

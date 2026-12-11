@@ -1,27 +1,14 @@
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 import { createHttpTaskFormPort } from './http-task-form-port.js';
-import {
-	taskAddressKey,
-	wireJobInstanceId,
-	type TaskAddress
-} from './task-address.js';
+import { taskAddressKey, wireJobInstanceId, type TaskAddress } from './task-address.js';
 import { taskBlockedReason, taskIsUnavailable } from './task-blocked.js';
 import type { TaskFormPort } from './task-form-port.js';
 import type { Worklist } from './types.js';
-import {
-	resolveTaskDeepLink,
-	type TaskDeepLinkTarget
-} from './worklist-nav.js';
+import { resolveTaskDeepLink, type TaskDeepLinkTarget } from './worklist-nav.js';
 
 export type TaskFormAddress = TaskAddress;
 
-export type TaskFormMountStatus =
-	| 'idle'
-	| 'loading'
-	| 'ready'
-	| 'blocked'
-	| 'denied'
-	| 'error';
+export type TaskFormMountStatus = 'idle' | 'loading' | 'ready' | 'blocked' | 'denied' | 'error';
 
 export type TaskFormLoadResult =
 	| { kind: 'ready' }
@@ -93,12 +80,7 @@ export class TaskFormMount {
 		if (gate.kind === 'task') {
 			if (
 				!current.provisionalJob &&
-				taskIsUnavailable(
-					worklist,
-					current.jobId,
-					current.jobInstanceId,
-					current.taskId
-				)
+				taskIsUnavailable(worklist, current.jobId, current.jobInstanceId, current.taskId)
 			) {
 				this.#abort?.abort();
 				this.#gen += 1;
@@ -178,9 +160,7 @@ export class TaskFormMount {
 	};
 }
 
-export function createTaskFormMount(
-	options: TaskFormMountOptions = {}
-): TaskFormMount {
+export function createTaskFormMount(options: TaskFormMountOptions = {}): TaskFormMount {
 	return new TaskFormMount(options);
 }
 

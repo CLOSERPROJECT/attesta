@@ -25,8 +25,7 @@ export const AUTHORED_FIELD_REGISTRY = [
 	{ authored: 'checkbox-only', componentKey: 'checkboxOnlyField', slot: 'booleanField' }
 ] as const satisfies readonly AuthoredFieldRow[];
 
-export type AuthoredFieldComponentKey =
-	(typeof AUTHORED_FIELD_REGISTRY)[number]['componentKey'];
+export type AuthoredFieldComponentKey = (typeof AUTHORED_FIELD_REGISTRY)[number]['componentKey'];
 
 /** Theme override record: every registry `componentKey` must supply a component. */
 export function authoredFieldThemeOverrides<
@@ -42,9 +41,9 @@ export function authoredFieldThemeOverrides<
 
 declare module '@sjsf/form' {
 	interface FoundationalComponents {
-		mapTableField: {};
-		derivedLeafField: {};
-		checkboxOnlyField: {};
+		mapTableField: Record<string, never>;
+		derivedLeafField: Record<string, never>;
+		checkboxOnlyField: Record<string, never>;
 	}
 	interface ComponentProps {
 		mapTableField: FieldCommonProps<SchemaObjectValue>;
@@ -57,8 +56,8 @@ declare module '@sjsf/form' {
 		checkboxOnlyField: 'value';
 	}
 	interface ActionFields {
-		mapTableField: {};
-		derivedLeafField: {};
-		checkboxOnlyField: {};
+		mapTableField: Record<string, never>;
+		derivedLeafField: Record<string, never>;
+		checkboxOnlyField: Record<string, never>;
 	}
 }

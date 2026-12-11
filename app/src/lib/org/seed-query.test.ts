@@ -1,11 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { provisionalSeedDraftKey } from './drafts.js';
-import {
-	applySeedQueryParams,
-	applyUrlSeed,
-	takeSeedQueryParams
-} from './seed-query.js';
+import { applySeedQueryParams, applyUrlSeed, takeSeedQueryParams } from './seed-query.js';
 
 describe('takeSeedQueryParams', () => {
 	test('collects seed.* params and strips them from the URL', () => {
@@ -13,9 +9,7 @@ describe('takeSeedQueryParams', () => {
 			'https://plant.example/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L9&x=1';
 		const got = takeSeedQueryParams(href);
 		expect(got.seed).toEqual({ lotId: 'L9' });
-		expect(got.strippedHref).toBe(
-			'/app/pv-recovery/i/T1/lot_processing/new/startLot?x=1'
-		);
+		expect(got.strippedHref).toBe('/app/pv-recovery/i/T1/lot_processing/new/startLot?x=1');
 	});
 
 	test('supports multiple seed fields', () => {
@@ -23,9 +17,7 @@ describe('takeSeedQueryParams', () => {
 			'https://plant.example/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L9&seed.material=PET';
 		const got = takeSeedQueryParams(href);
 		expect(got.seed).toEqual({ lotId: 'L9', material: 'PET' });
-		expect(got.strippedHref).toBe(
-			'/app/pv-recovery/i/T1/lot_processing/new/startLot'
-		);
+		expect(got.strippedHref).toBe('/app/pv-recovery/i/T1/lot_processing/new/startLot');
 	});
 
 	test('absent seed.* yields empty seed and unchanged path', () => {

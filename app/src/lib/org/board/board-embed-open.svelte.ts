@@ -1,3 +1,5 @@
+import { SvelteSet } from 'svelte/reactivity';
+
 import { provisionalSeedDraftKey } from '../drafts.js';
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
 
@@ -76,7 +78,7 @@ export class BoardEmbedOpen {
 
 	/** Collapse every listed address (including seeded provisional variants). */
 	closeAll(addrs: Iterable<TaskAddress>): void {
-		const bases = new Set<string>();
+		const bases = new SvelteSet<string>();
 		for (const addr of addrs) {
 			bases.add(taskAddressKey(addr));
 		}

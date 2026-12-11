@@ -1,21 +1,12 @@
 <script lang="ts">
-	import {
-		getComponent,
-		getFieldErrors,
-		getFormContext,
-		type ComponentProps
-	} from '@sjsf/form';
+	import { getComponent, getFieldErrors, getFormContext, type ComponentProps } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
 
 	import { tryGetConfigFormContext } from './config-form-context.js';
 	import { configPathKey } from './derived-keys.js';
 
-	let {
-		config,
-		value = $bindable(),
-		uiOption
-	}: ComponentProps['derivedLeafField'] = $props();
+	let { config, value = $bindable(), uiOption }: ComponentProps['derivedLeafField'] = $props();
 
 	const ctx = getFormContext();
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
@@ -82,7 +73,8 @@
 			{/if}
 		{:else}
 			<span class="computed-field computed-field__value" data-testid="derived-formula"
-				>{displayFormula()}</span>
+				>{displayFormula()}</span
+			>
 			{#if overridable}
 				<button type="button" data-testid="derived-override-start" onclick={startOverride}>
 					{m.derived_override()}

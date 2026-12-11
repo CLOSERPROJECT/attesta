@@ -90,9 +90,7 @@ export function worklistJobFor(
 	return worklist.jobs.find((row) => row.jobId === jobId) ?? null;
 }
 
-export function orderedJobIdsFromWorklist(
-	worklist: Worklist | null | undefined
-): string[] {
+export function orderedJobIdsFromWorklist(worklist: Worklist | null | undefined): string[] {
 	if (!worklist?.jobs?.length) return [];
 	return worklist.jobs.map((row) => row.jobId);
 }

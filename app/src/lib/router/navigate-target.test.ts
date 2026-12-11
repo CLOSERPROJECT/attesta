@@ -39,9 +39,7 @@ describe('hrefOrgTarget', () => {
 				instance: '261102-1'
 			})
 		).toBe('/app/pv-recovery/i/261102-1');
-		expect(orgSpaInstanceHomePath('pv-recovery', '261102-1')).toBe(
-			'/app/pv-recovery/i/261102-1'
-		);
+		expect(orgSpaInstanceHomePath('pv-recovery', '261102-1')).toBe('/app/pv-recovery/i/261102-1');
 		expect(orgMyInstanceTimelinePath('pv-recovery', '261102-1')).toBe(
 			'/app/pv-recovery/i/261102-1'
 		);
@@ -57,8 +55,6 @@ describe('hrefOrgTarget', () => {
 				jobInstanceId: '261102-1',
 				taskId: 'register'
 			})
-		).toBe(
-			'/app/pv-recovery/i/261102-1?task=intake%2F261102-1%2Fregister'
-		);
+		).toBe('/app/pv-recovery/i/261102-1?task=intake%2F261102-1%2Fregister');
 	});
 });

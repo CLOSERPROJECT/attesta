@@ -121,13 +121,14 @@ describe('HttpTaskRecapPort', () => {
 				taskId: 'register',
 				jobInstanceId: 'T1'
 			})
-		).rejects.toMatchObject({ name: 'TaskRecapError', status: 500 } satisfies Partial<TaskRecapError>);
+		).rejects.toMatchObject({
+			name: 'TaskRecapError',
+			status: 500
+		} satisfies Partial<TaskRecapError>);
 	});
 
 	test('maps non-OK to TaskRecapError', async () => {
-		const fetchFn = vi.fn(
-			async () => new Response('task recap not found', { status: 404 })
-		);
+		const fetchFn = vi.fn(async () => new Response('task recap not found', { status: 404 }));
 		const port = createHttpTaskRecapPort({ fetch: fetchFn });
 		await expect(
 			port.fetch({
@@ -137,6 +138,9 @@ describe('HttpTaskRecapPort', () => {
 				taskId: 'register',
 				jobInstanceId: 'T1'
 			})
-		).rejects.toMatchObject({ name: 'TaskRecapError', status: 404 } satisfies Partial<TaskRecapError>);
+		).rejects.toMatchObject({
+			name: 'TaskRecapError',
+			status: 404
+		} satisfies Partial<TaskRecapError>);
 	});
 });

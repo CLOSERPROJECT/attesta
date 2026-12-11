@@ -22,9 +22,7 @@ function taskFormUrl(base: string, req: TaskFormRequest): string {
 	return `${base}/api/org/task-form?${params}`;
 }
 
-export function createHttpTaskFormPort(
-	options: HttpTaskFormPortOptions = {}
-): TaskFormPort {
+export function createHttpTaskFormPort(options: HttpTaskFormPortOptions = {}): TaskFormPort {
 	const fetchFn = options.fetch ?? fetch;
 	const base = options.baseUrl ?? '';
 

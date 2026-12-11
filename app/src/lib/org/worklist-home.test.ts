@@ -12,11 +12,10 @@ vi.mock('../router/index.js', () => ({
 	navigate: vi.fn()
 }));
 
-import type { Worklist } from './types.js';
+import type { Worklist, WorklistTask } from './types.js';
 import {
 	actNowRowKey,
 	actNowRowsFromWorklist,
-	availableRowKey,
 	availableRowsFromWorklist,
 	canStartRowsFromWorklist,
 	completedRowKey,
@@ -25,7 +24,7 @@ import {
 	progressFraction,
 	taskRouteInstanceSegment
 } from './worklist-home.js';
-const chrome = {
+const chrome: { intake: WorklistTask[]; lot_processing: WorklistTask[] } = {
 	intake: [
 		{ id: 'register', title: 'Registrazione', roles: ['administration'] },
 		{ id: 'palletWeight', title: 'Peso pallet', roles: ['logistic'] }
@@ -34,7 +33,7 @@ const chrome = {
 		{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] },
 		{ id: 'markProgress', title: 'Segna avanzamento', roles: ['line'] }
 	]
-} as const;
+};
 
 /** Viewer-scoped Worklists (not-done leaf is actionable vs available). */
 const adminWorklist: Worklist = {
@@ -289,9 +288,7 @@ describe('worklist-home bands', () => {
 
 		const tasksOnly = actNowRowsFromWorklist(logisticWorklist);
 		expect(tasksOnly.every((r) => r.kind === 'task')).toBe(true);
-		expect(tasksOnly.map((r) => (r.kind === 'task' ? r.taskId : ''))).toEqual([
-			'palletWeight'
-		]);
+		expect(tasksOnly.map((r) => (r.kind === 'task' ? r.taskId : ''))).toEqual(['palletWeight']);
 	});
 
 	test('empty Worklist yields empty bands', () => {

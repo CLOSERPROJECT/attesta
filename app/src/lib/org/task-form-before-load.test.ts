@@ -49,7 +49,7 @@ function adminWorklist(): Worklist {
 function sessionStub(worklist: Worklist | null) {
 	const drafts = new Map<string, Record<string, unknown>>();
 	const seededMeta = new Map<string, readonly string[]>();
-	let openSeedByPath = new Map<string, Record<string, string>>();
+	const openSeedByPath = new Map<string, Record<string, string>>();
 	return {
 		result: worklist ? { worklist } : null,
 		getDraft: (path: string, key: string) => drafts.get(`${path}::${key}`) ?? null,

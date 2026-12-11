@@ -26,13 +26,8 @@
 		'data-testid'?: string;
 	};
 
-	let {
-		address,
-		empty = false,
-		muted = false,
-		shell,
-		'data-testid': testId = 'board-many-recap'
-	}: Props = $props();
+	let { address, empty = false, muted = false, shell, 'data-testid': testId }: Props = $props();
+	const resolvedTestId = $derived(testId ?? 'board-many-recap');
 
 	const showShell = $derived(shell ?? muted);
 	const recapCache = getBoardRecapCache();
@@ -59,7 +54,7 @@
 		'board-many-recap min-w-0',
 		showShell && 'many-recap-muted-shell rounded-md bg-muted/60 p-3 text-muted-foreground'
 	]}
-	data-testid={testId}
+	data-testid={resolvedTestId}
 	data-muted={muted ? '1' : '0'}
 	data-shell={showShell ? '1' : '0'}
 >
@@ -68,17 +63,10 @@
 	{:else if paint === 'loading-table'}
 		<ManyRecapStatus variant="loading" message={m.loading_recap()} {muted} />
 	{:else if paint === 'error'}
-		<ManyRecapStatus
-			variant="error"
-			message={entry?.error ?? m.could_not_load_recap()}
-		/>
+		<ManyRecapStatus variant="error" message={entry?.error ?? m.could_not_load_recap()} />
 	{:else if entry}
 		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
-			<ManySubmissionsTable
-				table={entry.table}
-				{muted}
-				{highlightSubmissionId}
-			/>
+			<ManySubmissionsTable table={entry.table} {muted} {highlightSubmissionId} />
 		</div>
 	{/if}
 </div>

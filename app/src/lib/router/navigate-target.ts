@@ -1,8 +1,5 @@
 import { navigate, p } from './index.js';
-import {
-	BOARD_TASK_SEARCH_KEY,
-	encodeBoardTaskParam
-} from '../org/board/board-url.js';
+import { BOARD_TASK_SEARCH_KEY, encodeBoardTaskParam } from '../org/board/board-url.js';
 import type { PostCommitTarget } from '../org/worklist-nav.js';
 
 /** Org catalog key for /my stream dashboard (matches server orgCatalogKey). */

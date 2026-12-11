@@ -1,18 +1,27 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi, type Mock } from 'vitest';
 
 import type { DomainEventsPort } from '../domain-events-port.js';
 import { draftAddressForTask } from '../drafts.js';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { OrgSession, type CommitObserver } from '../session.svelte.js';
-import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
+import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
+import type { TaskFormPort } from '../task-form-port.js';
+import type { TaskRecapPort } from '../task-recap-port.js';
 import type { TimelineLoadQuery, TimelinePort } from '../timeline/timeline-port.js';
 import type { TimelineView } from '../timeline/types.js';
 import { BoardEmbedOpen } from './board-embed-open.svelte.js';
 import { createBoardFormCache } from './board-form-cache.svelte.js';
 import { createBoardRecapCache } from './board-recap-cache.svelte.js';
-import { boardScopeKey, createBoardSession, type BoardScope } from './board-session.svelte.js';
+import {
+	boardScopeKey,
+	createBoardSession,
+	type BoardScope,
+	type NavigateToInstance
+} from './board-session.svelte.js';
 import { BoardTimelineModel } from './board-timeline-model.svelte.js';
 import type { BoardTaskFocus } from './board-url.js';
+
+type HydrateFn = (args: { stream: string; instance: string; background?: boolean }) => void;
 
 function bootView(stream = 'pv-recovery'): TimelineView {
 	return {
@@ -195,21 +204,22 @@ function harness(
 	scope: BoardScope,
 	timeline: TimelinePort,
 	extras: {
-		formFetch?: ReturnType<typeof vi.fn>;
-		recapFetch?: ReturnType<typeof vi.fn>;
-		dropSeededDraft?: ReturnType<typeof vi.fn> | ((addr: ReturnType<typeof registerAddr>) => void);
+		formFetch?: Mock<TaskFormPort['fetch']> | TaskFormPort['fetch'];
+		recapFetch?: Mock<TaskRecapPort['fetch']> | TaskRecapPort['fetch'];
+		dropSeededDraft?: Mock<(addr: TaskAddress) => void> | ((addr: TaskAddress) => void);
 		events?: DomainEventsPort;
 		commits?: { observeCommits(observer: CommitObserver): () => void };
-		hydrate?: ReturnType<typeof vi.fn>;
-		navigateToInstance?: ReturnType<typeof vi.fn>;
+		hydrate?: Mock<HydrateFn> | HydrateFn;
+		navigateToInstance?: Mock<NavigateToInstance> | NavigateToInstance;
 	} = {}
 ) {
-	const formFetch =
-		extras.formFetch ??
+	const formFetch: Mock<TaskFormPort['fetch']> =
+		(extras.formFetch as Mock<TaskFormPort['fetch']> | undefined) ??
 		vi.fn(async () => {
 			throw new Error('unexpected form fetch');
 		});
-	const recapFetch = extras.recapFetch ?? emptyRecapFetch();
+	const recapFetch: Mock<TaskRecapPort['fetch']> =
+		(extras.recapFetch as Mock<TaskRecapPort['fetch']> | undefined) ?? emptyRecapFetch();
 	const formCache = createBoardFormCache({
 		taskForm: { fetch: formFetch }
 	});
@@ -220,9 +230,11 @@ function harness(
 		syncUrl: () => {},
 		embedOpen: new BoardEmbedOpen()
 	});
-	const navigateToInstance = extras.navigateToInstance ?? vi.fn(async () => {});
-	const hydrate = extras.hydrate ?? vi.fn();
-	const dropSeededDraft = extras.dropSeededDraft ?? vi.fn();
+	const navigateToInstance: Mock<NavigateToInstance> =
+		(extras.navigateToInstance as Mock<NavigateToInstance> | undefined) ?? vi.fn(async () => {});
+	const hydrate: Mock<HydrateFn> = (extras.hydrate as Mock<HydrateFn> | undefined) ?? vi.fn();
+	const dropSeededDraft: Mock<(addr: TaskAddress) => void> =
+		(extras.dropSeededDraft as Mock<(addr: TaskAddress) => void> | undefined) ?? vi.fn();
 	const session = createBoardSession({
 		scope,
 		timeline,
@@ -252,11 +264,10 @@ function connectHarness(views: TimelineView[]) {
 	const timeline = sequencedTimeline(views);
 	const events = fakeDomainEventsPort();
 	const commits = fakeCommitsPort();
-	const h = harness(
-		{ kind: 'instance', stream: 'recycling', instance: '261102-1' },
-		timeline,
-		{ events: events.port, commits: commits.port }
-	);
+	const h = harness({ kind: 'instance', stream: 'recycling', instance: '261102-1' }, timeline, {
+		events: events.port,
+		commits: commits.port
+	});
 	return {
 		...h,
 		timeline,
@@ -712,9 +723,7 @@ describe('BoardSession', () => {
 				}
 			]
 		});
-		const recapFetch = vi.fn(async (req: { taskId: string }) =>
-			recapTable(req.taskId, 2)
-		);
+		const recapFetch = vi.fn(async (req: { taskId: string }) => recapTable(req.taskId, 2));
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, recapCache } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
@@ -804,10 +813,10 @@ describe('BoardSession', () => {
 		const orgSession = new OrgSession({ hydrate: false, flushOnHide: false, storage: null });
 		const draft = draftAddressForTask(addr);
 		orgSession.seedDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'seed' });
-		orgSession.setDraft(draft.taskPath, draft.draftFormInstanceKey, { client: 'dirty' });
+		orgSession.setDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'dirty' });
 		const dropSeededDraft = vi.fn((a: typeof addr) => {
 			const d = draftAddressForTask(a);
-			orgSession.dropSeededDraft(d.taskPath, d.draftFormInstanceKey);
+			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
 		});
 		const { session, model, formCache, hydrate } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
@@ -840,10 +849,10 @@ describe('BoardSession', () => {
 			instance: '261102-1',
 			background: true
 		});
-		expect(orgSession.getDraft(draft.taskPath, draft.draftFormInstanceKey)).toEqual({
+		expect(orgSession.getDraft(draft.taskPath, draft.draftBagInstanceKey)).toEqual({
 			client: 'dirty'
 		});
-		expect(orgSession.hasDirtyDraft(draft.taskPath, draft.draftFormInstanceKey)).toBe(true);
+		expect(orgSession.hasDirtyDraft(draft.taskPath, draft.draftBagInstanceKey)).toBe(true);
 	});
 
 	test('domainChanged foreign on closed body soft-swaps without stale', async () => {

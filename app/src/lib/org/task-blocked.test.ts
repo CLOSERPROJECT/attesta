@@ -20,7 +20,7 @@ const worklist: Worklist = {
 					label: 'L1',
 					tasks: { startLot: 'done', weigh: 'unavailable' },
 					blockedReasons: {
-						weigh: "Linea occupata: lotto L2 (camion T-A)"
+						weigh: 'Linea occupata: lotto L2 (camion T-A)'
 					}
 				}
 			]
@@ -58,8 +58,6 @@ describe('taskBlockedReason', () => {
 describe('taskIsUnavailable', () => {
 	test('detects unavailable leaf', () => {
 		expect(taskIsUnavailable(worklist, 'lot_processing', 'L1', 'weigh')).toBe(true);
-		expect(taskIsUnavailable(worklist, 'lot_processing', 'L1', 'startLot')).toBe(
-			false
-		);
+		expect(taskIsUnavailable(worklist, 'lot_processing', 'L1', 'startLot')).toBe(false);
 	});
 });

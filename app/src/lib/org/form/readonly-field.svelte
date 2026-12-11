@@ -3,7 +3,7 @@
 
 	declare module '@sjsf/form' {
 		interface FoundationalComponents {
-			readonlyField: {};
+			readonlyField: Record<string, never>;
 		}
 		interface ComponentProps {
 			readonlyField: FieldCommonProps<string>;
@@ -12,7 +12,7 @@
 			readonlyField: 'value';
 		}
 		interface ActionFields {
-			readonlyField: {};
+			readonlyField: Record<string, never>;
 		}
 		interface UiOptions {
 			chromeId?: string;
@@ -24,20 +24,13 @@
 </script>
 
 <script lang="ts">
-	import {
-		getComponent,
-		getFieldErrors,
-		getFormContext,
-		type ComponentProps
-	} from '@sjsf/form';
+	import { getComponent, getFieldErrors, getFormContext, type ComponentProps } from '@sjsf/form';
 	import { Input } from '@sjsf/shadcn4-theme/new-york';
 	import { getChromeContext } from './chrome-context.js';
 
-	let {
-		config,
-		value: _value = $bindable(),
-		uiOption
-	}: ComponentProps['readonlyField'] = $props();
+	let { config, value = $bindable(), uiOption }: ComponentProps['readonlyField'] = $props();
+	// Parent binding only — display comes from chrome context.
+	void value;
 
 	const ctx = getFormContext();
 	const chromeCtx = getChromeContext();

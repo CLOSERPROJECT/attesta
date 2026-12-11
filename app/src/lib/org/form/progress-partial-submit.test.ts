@@ -54,9 +54,7 @@ describe('markProgress partial cell-map submit (Ajv draft)', () => {
 	});
 
 	test('single enum cell (omit siblings) validates', () => {
-		expect(
-			validator.isValid(schema, schema, { progress: { 'NIR-1.1': 'partial' } })
-		).toBe(true);
+		expect(validator.isValid(schema, schema, { progress: { 'NIR-1.1': 'partial' } })).toBe(true);
 	});
 
 	test('empty-string cell fails without SPA normalize', () => {

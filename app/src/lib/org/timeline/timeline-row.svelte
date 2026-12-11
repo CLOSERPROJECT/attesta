@@ -2,10 +2,7 @@
 	import { untrack } from 'svelte';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
-	import {
-		getBoardTimelineModel,
-		type VisibleRow
-	} from '../board/board-timeline-model.svelte.js';
+	import { getBoardTimelineModel, type VisibleRow } from '../board/board-timeline-model.svelte.js';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineSubstep from './timeline-substep.svelte';
@@ -80,12 +77,14 @@
 	{onOpenChange}
 >
 	<Collapsible.Trigger
-		class="stream-timeline-row-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+		class="stream-timeline-row-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 	>
 		{#if showStatusChip}
 			<TimelineHeaderLine {mark} title={row.label}>
 				{#snippet trail()}
-					<span class="status" data-status={status} aria-label={statusChipLabel}>{statusChipLabel}</span>
+					<span class="status" data-status={status} aria-label={statusChipLabel}
+						>{statusChipLabel}</span
+					>
 				{/snippet}
 			</TimelineHeaderLine>
 		{:else}
@@ -94,15 +93,10 @@
 	</Collapsible.Trigger>
 	<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
 		<ul
-			class="stream-timeline-substeps box-border mt-0 mb-0 ml-[var(--org-pad-l)] mr-0 flex w-[calc(100%-var(--org-pad-l))] max-w-[calc(100%-var(--org-pad-l))] min-w-0 list-none flex-col gap-(--org-gap-leaf) p-0"
+			class="stream-timeline-substeps mt-0 mr-0 mb-0 ml-[var(--org-pad-l)] box-border flex w-[calc(100%-var(--org-pad-l))] max-w-[calc(100%-var(--org-pad-l))] min-w-0 list-none flex-col gap-(--org-gap-leaf) p-0"
 		>
 			{#each visibleSubsteps as entry (entry.sub.substepId)}
-				<TimelineSubstep
-					substep={entry.sub}
-					mark={entry.mark}
-					{stream}
-					{instance}
-				/>
+				<TimelineSubstep substep={entry.sub} mark={entry.mark} {stream} {instance} />
 			{/each}
 		</ul>
 	</Collapsible.Content>

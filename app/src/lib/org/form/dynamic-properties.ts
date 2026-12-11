@@ -41,11 +41,7 @@ export function isMapTableUiField(uiSchema: unknown, property: string): boolean 
 	return isPlainObject(propUi) && propUi['ui:field'] === 'mapTable';
 }
 
-function parseDynamicPropertyDef(
-	path: string,
-	property: string,
-	raw: unknown
-): DynamicPropertyDef {
+function parseDynamicPropertyDef(path: string, property: string, raw: unknown): DynamicPropertyDef {
 	if (!isPlainObject(raw)) {
 		throw new Error(`${path}.dynamicProperties.${property} must be a mapping`);
 	}
@@ -69,9 +65,7 @@ export function parseAuthoredPayload(path: string, raw: unknown): Record<string,
 		throw new Error(`${path} must be a mapping`);
 	}
 	if (raw.propertyNamesFrom !== undefined) {
-		throw new Error(
-			`${path}: propertyNamesFrom is removed; use field-keyed dynamicProperties`
-		);
+		throw new Error(`${path}: propertyNamesFrom is removed; use field-keyed dynamicProperties`);
 	}
 	if (raw.unlockFrom !== undefined) {
 		throw new Error(`${path}: unlockFrom is not supported`);
@@ -92,9 +86,7 @@ export function parseAuthoredPayload(path: string, raw: unknown): Record<string,
 	const hasDynamic = raw.dynamicProperties !== undefined;
 
 	if (tableProps.includes('')) {
-		throw new Error(
-			`${path}: mapTable must be under a named schema property (not root uiSchema)`
-		);
+		throw new Error(`${path}: mapTable must be under a named schema property (not root uiSchema)`);
 	}
 
 	if (!hasDynamic) {
@@ -132,9 +124,7 @@ export function parseAuthoredPayload(path: string, raw: unknown): Record<string,
 
 	for (const property of tableProps) {
 		if (!(property in dynamicProperties)) {
-			throw new Error(
-				`${path}: mapTable on "${property}" requires dynamicProperties.${property}`
-			);
+			throw new Error(`${path}: mapTable on "${property}" requires dynamicProperties.${property}`);
 		}
 	}
 

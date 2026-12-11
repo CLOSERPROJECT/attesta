@@ -1,10 +1,6 @@
 import * as m from '#lib/paraglide/messages.js';
 
-import {
-	parseQrResolveResult,
-	QrResolveHttpError,
-	type QrResolvePort
-} from './qr-resolve-port.js';
+import { parseQrResolveResult, QrResolveHttpError, type QrResolvePort } from './qr-resolve-port.js';
 import { streamScopeQuery } from './stream-scope.js';
 
 export type HttpQrResolvePortOptions = {
@@ -13,9 +9,7 @@ export type HttpQrResolvePortOptions = {
 	baseUrl?: string;
 };
 
-export function createHttpQrResolvePort(
-	options: HttpQrResolvePortOptions = {}
-): QrResolvePort {
+export function createHttpQrResolvePort(options: HttpQrResolvePortOptions = {}): QrResolvePort {
 	const fetchFn = options.fetch ?? fetch;
 	const base = options.baseUrl ?? '';
 

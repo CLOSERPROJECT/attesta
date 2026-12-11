@@ -13,9 +13,7 @@ export type HttpPassportsPortOptions = {
 	baseUrl?: string;
 };
 
-export function createHttpPassportsPort(
-	options: HttpPassportsPortOptions = {}
-): PassportsPort {
+export function createHttpPassportsPort(options: HttpPassportsPortOptions = {}): PassportsPort {
 	const fetchFn = options.fetch ?? fetch;
 	const base = options.baseUrl ?? '';
 

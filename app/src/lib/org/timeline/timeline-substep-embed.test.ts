@@ -110,9 +110,7 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).not.toContain('timelineSubstepUsesEmbed');
 		expect(src).toMatch(/\{#if address\}/);
 		expect(src).toMatch(/\{#if showTaskPanel\}/);
-		expect(src).not.toMatch(
-			/const embed = \$derived\(\!\!\(substep\.orgActionable && address\)\)/
-		);
+		expect(src).not.toMatch(/const embed = \$derived\(!!\(substep\.orgActionable && address\)\)/);
 		// Recap chrome lives in EmbeddedTaskPanel, not a second accordion body.
 		expect(src).not.toMatch(/import ManyRecapDoneBand/);
 		expect(src).not.toMatch(/import BoardOnceRecap/);

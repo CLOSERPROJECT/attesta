@@ -1,3 +1,5 @@
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { createHttpTaskFormPort } from '../http-task-form-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
@@ -45,15 +47,15 @@ export class BoardFormCache {
 
 	#scopeKey = '';
 	#queue: TaskAddress[] = [];
-	#queued = new Set<string>();
+	#queued = new SvelteSet<string>();
 	#inflight = 0;
 	#gen = 0;
-	#controllers = new Map<string, AbortController>();
+	#controllers = new SvelteMap<string, AbortController>();
 	/** Survives beginScope once (Play→instance soft-nav). */
 	#carryReady: BoardFormEntry[] = [];
 	/** Keys that should advance draftGeneration when their next fetch becomes ready. */
-	#bumpDraftOnReady = new Set<string>();
-	#pendingBundles = new Map<string, TaskFormBundle>();
+	#bumpDraftOnReady = new SvelteSet<string>();
+	#pendingBundles = new SvelteMap<string, TaskFormBundle>();
 	#waiters = new FetchWaiters();
 
 	constructor(options: BoardFormCacheOptions = {}) {

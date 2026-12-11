@@ -26,7 +26,7 @@ export type LiveTaskFormPorts = {
 	getChromeDisplayBag?: () => Record<string, unknown> | undefined;
 	getInstance?: () => unknown;
 	/** Chrome eval `$operator` — not readyWhen. */
-	getOperator?: () => OperatorIdentity;
+	getOperator?: () => OperatorIdentity | undefined;
 	onSubmit?: (value: Record<string, unknown>) => void | Promise<void>;
 	onSubmitError?: (result: FailureValidationResult) => void;
 };
@@ -97,8 +97,7 @@ function normalizeSection(raw: unknown): ChromeDataReportSectionDisplay | null {
 	const rec = raw as Record<string, unknown>;
 	if (typeof rec.id !== 'string') return null;
 	const secondary =
-		Array.isArray(rec.secondaryIds) &&
-		rec.secondaryIds.every((id) => typeof id === 'string')
+		Array.isArray(rec.secondaryIds) && rec.secondaryIds.every((id) => typeof id === 'string')
 			? (rec.secondaryIds as string[])
 			: undefined;
 	const rows = Array.isArray(rec.rows)
@@ -136,11 +135,7 @@ export function displayFromChromeDisplayBag(
 		? rec.rows.map(normalizeRow).filter((row): row is ChromeRecapRowDisplay => row != null)
 		: undefined;
 	const title =
-		typeof rec.title === 'string'
-			? rec.title
-			: rec.title === null
-				? null
-				: fallbackTitle;
+		typeof rec.title === 'string' ? rec.title : rec.title === null ? null : fallbackTitle;
 	return {
 		value: rec.value == null ? null : String(rec.value),
 		error: rec.error == null ? null : String(rec.error),
@@ -167,9 +162,14 @@ export function startLiveTaskChrome(
 
 	const schedule = (): void => {
 		const gen = ++generation;
-		pending = applyChrome(getPlan(), ports, () => gen === generation, (next) => {
-			displays = next;
-		});
+		pending = applyChrome(
+			getPlan(),
+			ports,
+			() => gen === generation,
+			(next) => {
+				displays = next;
+			}
+		);
 	};
 
 	const stop = $effect.root(() => {

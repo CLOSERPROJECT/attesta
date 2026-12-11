@@ -3,14 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-const rowSrc = readFileSync(
-	join(import.meta.dirname, '../timeline/timeline-row.svelte'),
-	'utf8'
-);
-const cssSrc = readFileSync(
-	join(import.meta.dirname, '../timeline/org-timeline.css'),
-	'utf8'
-);
+const rowSrc = readFileSync(join(import.meta.dirname, '../timeline/timeline-row.svelte'), 'utf8');
+const cssSrc = readFileSync(join(import.meta.dirname, '../timeline/org-timeline.css'), 'utf8');
 
 describe('timeline-row just-appeared wire', () => {
 	test('row stamps just-appeared attrs and clears via model', () => {
@@ -24,12 +18,8 @@ describe('timeline-row just-appeared wire', () => {
 
 	test('css ring uses --ring and --sse-appear-ring-ms', () => {
 		expect(cssSrc).toContain('--sse-appear-ring-ms');
-		expect(cssSrc).toContain(
-			'.stream-timeline-row-accordion[data-just-appeared]'
-		);
-		expect(cssSrc).toContain(
-			'.stream-timeline-row-accordion[data-just-appeared-fade]'
-		);
+		expect(cssSrc).toContain('.stream-timeline-row-accordion[data-just-appeared]');
+		expect(cssSrc).toContain('.stream-timeline-row-accordion[data-just-appeared-fade]');
 		expect(cssSrc).toContain('var(--ring)');
 	});
 });

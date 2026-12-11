@@ -118,7 +118,10 @@ describe('cascade #6 no SPA cell-map normalize', () => {
 				properties?: { progress?: { properties?: Record<string, unknown> } };
 			}
 		).properties?.progress;
-		const concreteProperties = progressSchema?.properties ?? {};
+		const concreteProperties = (progressSchema?.properties ?? {}) as Exclude<
+			Schema['properties'],
+			undefined
+		>;
 		const draftOmitsMap: Record<string, unknown> = {};
 
 		expect(Object.keys(draftOmitsMap)).toEqual([]);

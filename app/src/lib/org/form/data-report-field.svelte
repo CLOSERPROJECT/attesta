@@ -3,7 +3,7 @@
 
 	declare module '@sjsf/form' {
 		interface FoundationalComponents {
-			dataReportField: {};
+			dataReportField: Record<string, never>;
 		}
 		interface ComponentProps {
 			dataReportField: FieldCommonProps<string>;
@@ -12,7 +12,7 @@
 			dataReportField: 'value';
 		}
 		interface ActionFields {
-			dataReportField: {};
+			dataReportField: Record<string, never>;
 		}
 		interface UiOptions {
 			/** Chrome map id from substep YAML. */
@@ -22,23 +22,16 @@
 </script>
 
 <script lang="ts">
-	import {
-		getComponent,
-		getFieldErrors,
-		getFormContext,
-		type ComponentProps
-	} from '@sjsf/form';
+	import { getComponent, getFieldErrors, getFormContext, type ComponentProps } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
 
 	import { getChromeContext, type ChromeRecapRowDisplay } from './chrome-context.js';
 	import type { ChromeTone } from './chrome-tone.js';
 
-	let {
-		config,
-		value: _value = $bindable(),
-		uiOption
-	}: ComponentProps['dataReportField'] = $props();
+	let { config, value = $bindable(), uiOption }: ComponentProps['dataReportField'] = $props();
+	// Parent binding only — display comes from chrome context.
+	void value;
 
 	const ctx = getFormContext();
 	const chromeCtx = getChromeContext();

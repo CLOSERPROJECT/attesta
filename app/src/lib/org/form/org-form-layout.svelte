@@ -32,12 +32,7 @@
 </script>
 
 <script lang="ts">
-	import {
-		getFormContext,
-		layoutAttributes,
-		uiOptionProps,
-		type ComponentProps
-	} from '@sjsf/form';
+	import { getFormContext, layoutAttributes, uiOptionProps, type ComponentProps } from '@sjsf/form';
 	import '@sjsf/basic-theme/components/layout.svelte';
 
 	import { getThemeContext } from '@sjsf/shadcn4-theme';
@@ -77,7 +72,10 @@
 		{@render children()}
 	</FieldSet>
 {:else if type == 'field'}
-	<Field data-invalid={errors.length > 0} {...uiOptionProps('shadcn4Field')(attributes, config, ctx)}>
+	<Field
+		data-invalid={errors.length > 0}
+		{...uiOptionProps('shadcn4Field')(attributes, config, ctx)}
+	>
 		{@render children()}
 	</Field>
 {:else if type === 'field-title-row'}

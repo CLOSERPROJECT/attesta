@@ -20,16 +20,11 @@ describe('pinSubmissionIdForAddress', () => {
 			address: addr('register'),
 			submissionId: '2026-11-13T12:00:01Z'
 		};
-		expect(pinSubmissionIdForAddress(pin, addr('register'))).toBe(
-			'2026-11-13T12:00:01Z'
-		);
+		expect(pinSubmissionIdForAddress(pin, addr('register'))).toBe('2026-11-13T12:00:01Z');
 		expect(pinSubmissionIdForAddress(pin, addr('truckArrive'))).toBeUndefined();
 		expect(pinSubmissionIdForAddress(null, addr('register'))).toBeUndefined();
 		expect(
-			pinSubmissionIdForAddress(
-				{ address: addr('register') },
-				addr('register')
-			)
+			pinSubmissionIdForAddress({ address: addr('register') }, addr('register'))
 		).toBeUndefined();
 	});
 });
@@ -38,12 +33,8 @@ describe('recapRowMatchesSubmissionId', () => {
 	test('matches TaskRecapRow.submissionId to Commit submissionId', () => {
 		const id = '2026-11-13T12:00:01Z';
 		expect(recapRowMatchesSubmissionId({ submissionId: id }, id)).toBe(true);
-		expect(
-			recapRowMatchesSubmissionId({ submissionId: '2026-11-13T12:00:00Z' }, id)
-		).toBe(false);
-		expect(recapRowMatchesSubmissionId({ submissionId: id }, undefined)).toBe(
-			false
-		);
+		expect(recapRowMatchesSubmissionId({ submissionId: '2026-11-13T12:00:00Z' }, id)).toBe(false);
+		expect(recapRowMatchesSubmissionId({ submissionId: id }, undefined)).toBe(false);
 		expect(recapRowMatchesSubmissionId({ submissionId: id }, '')).toBe(false);
 	});
 });

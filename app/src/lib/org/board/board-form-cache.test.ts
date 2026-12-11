@@ -406,7 +406,7 @@ describe('BoardFormCache', () => {
 	});
 
 	test('revalidateAll refetches error entries', async () => {
-		const fetch = vi.fn(async () => {
+		const fetch = vi.fn<TaskFormPort['fetch']>(async () => {
 			throw new Error('first fail');
 		});
 		const cache = createBoardFormCache({

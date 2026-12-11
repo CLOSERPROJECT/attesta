@@ -7,8 +7,7 @@ export function getPreferredTheme(
 	storage: Pick<Storage, 'getItem'> | null = typeof localStorage !== 'undefined'
 		? localStorage
 		: null,
-	matchMedia: ((query: string) => { matches: boolean }) | null = typeof window !==
-	'undefined'
+	matchMedia: ((query: string) => { matches: boolean }) | null = typeof window !== 'undefined'
 		? window.matchMedia.bind(window)
 		: null
 ): Theme {
@@ -40,8 +39,7 @@ export function applyTheme(
 
 export function toggleTheme(
 	root: HTMLElement = document.documentElement,
-	storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !==
-	'undefined'
+	storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !== 'undefined'
 		? localStorage
 		: null
 ): Theme {
@@ -52,12 +50,10 @@ export function toggleTheme(
 
 export function bootTheme(
 	root: HTMLElement = document.documentElement,
-	storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !==
-	'undefined'
+	storage: Pick<Storage, 'getItem' | 'setItem'> | null = typeof localStorage !== 'undefined'
 		? localStorage
 		: null,
-	matchMedia: ((query: string) => { matches: boolean }) | null = typeof window !==
-	'undefined'
+	matchMedia: ((query: string) => { matches: boolean }) | null = typeof window !== 'undefined'
 		? window.matchMedia.bind(window)
 		: null
 ): Theme {

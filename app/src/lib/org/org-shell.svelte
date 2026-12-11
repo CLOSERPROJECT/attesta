@@ -21,10 +21,7 @@
 		taskRouteInstanceSegment,
 		type ActNowRow
 	} from './worklist-home.js';
-	import {
-		manySubmitRecapNeedsFetch,
-		manySubmitRecapVisible
-	} from './worklist-overview.js';
+	import { manySubmitRecapNeedsFetch, manySubmitRecapVisible } from './worklist-overview.js';
 
 	type Props = {
 		stream: string;

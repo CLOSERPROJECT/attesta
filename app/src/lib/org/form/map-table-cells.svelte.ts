@@ -38,9 +38,7 @@ export class MapTableCells {
 				...(parent && typeof parent === 'object' ? parent : {})
 			} as Record<string, unknown>;
 			delete out[rowKey];
-			this.#setValue(
-				Object.keys(out).length === 0 ? undefined : (out as SchemaObjectValue)
-			);
+			this.#setValue(Object.keys(out).length === 0 ? undefined : (out as SchemaObjectValue));
 			return;
 		}
 
@@ -56,9 +54,6 @@ export class MapTableCells {
 		const row = {
 			...((value?.[rowKey] as SchemaObjectValue | undefined) ?? {})
 		} as Record<string, unknown>;
-		this.#setRow(
-			rowKey,
-			writeObjectRowMapCell(row, column, cell) as SchemaObjectValue | undefined
-		);
+		this.#setRow(rowKey, writeObjectRowMapCell(row, column, cell) as SchemaObjectValue | undefined);
 	};
 }

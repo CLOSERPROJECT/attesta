@@ -110,9 +110,7 @@ const addrDA = (): TaskAddress => ({
 describe('BoardTimelineModel visibility', () => {
 	test('forMyRole filter: mine shown; other-role sibling hidden', () => {
 		const view = multiLotView();
-		view.steps[0]!.rows![1]!.substeps = [
-			lotSub('CO-1', { orgActionable: true, forMyRole: true })
-		];
+		view.steps[0]!.rows![1]!.substeps = [lotSub('CO-1', { orgActionable: true, forMyRole: true })];
 
 		const projected = projectVisibleSteps(view, {
 			showAll: false,
@@ -122,11 +120,7 @@ describe('BoardTimelineModel visibility', () => {
 		});
 		expect(projected).toHaveLength(1);
 		expect(projected[0]!.rows).toHaveLength(2);
-		expect(
-			projected[0]!.rows!.every((r) =>
-				r.substeps.every((s) => s.sub.forMyRole)
-			)
-		).toBe(true);
+		expect(projected[0]!.rows!.every((r) => r.substeps.every((s) => s.sub.forMyRole))).toBe(true);
 
 		const otherRoleSibling = multiLotView();
 		const mineOnly = projectVisibleSteps(otherRoleSibling, {
@@ -152,9 +146,7 @@ describe('BoardTimelineModel visibility', () => {
 			forMyRole: false,
 			status: 'available'
 		});
-		expect(
-			timelineSubstepShown(actionableNotMine, { showAll: false })
-		).toBe(false);
+		expect(timelineSubstepShown(actionableNotMine, { showAll: false })).toBe(false);
 	});
 
 	test('forMyRole done is shown', () => {
@@ -187,9 +179,7 @@ describe('BoardTimelineModel visibility', () => {
 			'lot_processing.CO-1'
 		]);
 		expect(
-			projected[0]!.rows!.filter((r) =>
-				r.substeps.some((s) => s.sub.orgActionable)
-			)
+			projected[0]!.rows!.filter((r) => r.substeps.some((s) => s.sub.orgActionable))
 		).toHaveLength(1);
 	});
 
@@ -268,16 +258,12 @@ describe('BoardTimelineModel visibility', () => {
 		model.setScope(stream, instance);
 		model.setView(view);
 		expect(model.addressVisible(addrDA())).toBe(true);
-		expect(
-			model.addressVisible({ ...addrDA(), jobInstanceId: 'XX-9' })
-		).toBe(false);
+		expect(model.addressVisible({ ...addrDA(), jobInstanceId: 'XX-9' })).toBe(false);
 	});
 
 	test('many actionables → applyLoadPolicy leaves selection empty', () => {
 		const view = multiLotView();
-		view.steps[0]!.rows![1]!.substeps = [
-			lotSub('CO-1', { orgActionable: true, forMyRole: true })
-		];
+		view.steps[0]!.rows![1]!.substeps = [lotSub('CO-1', { orgActionable: true, forMyRole: true })];
 		const syncUrl = vi.fn();
 		const model = new BoardTimelineModel({
 			syncUrl,
@@ -536,9 +522,7 @@ describe('BoardTimelineModel just-completed pin', () => {
 
 		model.pinJustCompleted(addrDA(), 'sub-9');
 		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
-		expect(model.visibleSteps[0]!.rows![0]!.row.id).toBe(
-			'lot_processing.DA-1'
-		);
+		expect(model.visibleSteps[0]!.rows![0]!.row.id).toBe('lot_processing.DA-1');
 
 		expect(
 			timelineSubstepShown(done, {
@@ -546,8 +530,7 @@ describe('BoardTimelineModel just-completed pin', () => {
 				stream,
 				instance,
 				justCompleted: {
-					has: (a) =>
-						a.jobInstanceId === 'DA-1' && a.taskId === 'weigh'
+					has: (a) => a.jobInstanceId === 'DA-1' && a.taskId === 'weigh'
 				}
 			})
 		).toBe(true);
@@ -569,9 +552,7 @@ describe('BoardTimelineModel just-completed pin', () => {
 		model.select(addrCO());
 		expect(pin.get()).toBeNull();
 		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
-		expect(model.visibleSteps[0]!.rows![0]!.row.id).toBe(
-			'lot_processing.CO-1'
-		);
+		expect(model.visibleSteps[0]!.rows![0]!.row.id).toBe('lot_processing.CO-1');
 
 		model.pinJustCompleted(addrDA());
 		model.clearSelection();
@@ -585,9 +566,7 @@ describe('BoardTimelineModel just-completed pin', () => {
 			taskId: 'weigh'
 		});
 		expect(pin.get()).toBeNull();
-		expect(model.visibleSteps[0]!.rows![0]!.row.id).toBe(
-			'lot_processing.CO-1'
-		);
+		expect(model.visibleSteps[0]!.rows![0]!.row.id).toBe('lot_processing.CO-1');
 	});
 
 	test('select same pinned address keeps pin', () => {

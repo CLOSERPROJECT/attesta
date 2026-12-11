@@ -80,10 +80,7 @@ export type TaskDeepLinkTarget =
 	| { kind: 'myStream'; stream: string }
 	| { kind: 'my' };
 
-function instanceFor(
-	job: WorklistJob,
-	jobInstanceId: string
-): WorklistInstance | null {
+function instanceFor(job: WorklistJob, jobInstanceId: string): WorklistInstance | null {
 	return job.instances.find((inst) => inst.id === jobInstanceId) ?? null;
 }
 
@@ -152,10 +149,7 @@ export function resolvePostCommitNavigation(
 	return resolveInstanceHome(asScope(stream, instance), jobInstanceId);
 }
 
-function resolveInstanceHome(
-	scope: StreamNavScope,
-	fallbackInstance: string
-): PostCommitTarget {
+function resolveInstanceHome(scope: StreamNavScope, fallbackInstance: string): PostCommitTarget {
 	const instance = scope.instance || fallbackInstance;
 	if (scope.stream && instance) {
 		return { kind: 'home', stream: scope.stream, instance };
@@ -204,40 +198,19 @@ export function resolveTaskDeepLink(
 		const isStart = taskIds[0] === taskId;
 		if (isStart) {
 			if (!job?.canStart) {
-				return resolveUnmountableTaskTarget(
-					stream,
-					instance,
-					jobId,
-					jobInstanceId,
-					true,
-					worklist
-				);
+				return resolveUnmountableTaskTarget(stream, instance, jobId, jobInstanceId, true, worklist);
 			}
 			return { kind: 'task' };
 		}
 		if (taskIds.includes(taskId)) {
 			return { kind: 'task' };
 		}
-		return resolveUnmountableTaskTarget(
-			stream,
-			instance,
-			jobId,
-			jobInstanceId,
-			true,
-			worklist
-		);
+		return resolveUnmountableTaskTarget(stream, instance, jobId, jobInstanceId, true, worklist);
 	}
 
 	const inst = job ? instanceFor(job, jobInstanceId) : null;
 	if (!job || !inst) {
-		return resolveUnmountableTaskTarget(
-			stream,
-			instance,
-			jobId,
-			jobInstanceId,
-			false,
-			worklist
-		);
+		return resolveUnmountableTaskTarget(stream, instance, jobId, jobInstanceId, false, worklist);
 	}
 
 	if (viewerMayAct(inst, taskId)) {
@@ -247,14 +220,7 @@ export function resolveTaskDeepLink(
 	if (taskIsUnavailable(worklist, jobId, jobInstanceId, taskId)) {
 		return { kind: 'task' };
 	}
-	return resolveUnmountableTaskTarget(
-		stream,
-		instance,
-		jobId,
-		jobInstanceId,
-		false,
-		worklist
-	);
+	return resolveUnmountableTaskTarget(stream, instance, jobId, jobInstanceId, false, worklist);
 }
 
 /** Exit from Task without Commit: `home` when scoped (Play → stream dashboard). */

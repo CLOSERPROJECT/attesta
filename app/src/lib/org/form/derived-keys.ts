@@ -15,12 +15,7 @@ export type DerivedKeyEntry = {
 export function encodeFormPath(segments: readonly string[]): string {
 	if (segments.length === 0) return '';
 	if (segments.some((s) => s.includes('.'))) {
-		return (
-			'/' +
-			segments
-				.map((s) => s.replace(/~/g, '~0').replace(/\//g, '~1'))
-				.join('/')
-		);
+		return '/' + segments.map((s) => s.replace(/~/g, '~0').replace(/\//g, '~1')).join('/');
 	}
 	return segments.join('.');
 }

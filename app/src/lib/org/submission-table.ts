@@ -14,9 +14,7 @@ export function formatSubmissionTimestamp(
 }
 
 /** Prefer human-facing userName; fall back to userId. */
-export function formatSubmissionUser(
-	item: { userName?: string; userId?: string }
-): string {
+export function formatSubmissionUser(item: { userName?: string; userId?: string }): string {
 	const name = item.userName?.trim();
 	if (name) return name;
 	const id = item.userId?.trim();

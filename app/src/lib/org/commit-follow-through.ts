@@ -1,9 +1,5 @@
 import type { CommitOutcome } from './commit-port.js';
-import {
-	normalizeTaskAddress,
-	taskAddressKey,
-	type TaskAddress
-} from './task-address.js';
+import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from './task-address.js';
 import {
 	resolveCommitFollowUp,
 	resolveContinueNavigation,
@@ -11,14 +7,11 @@ import {
 } from './worklist-nav.js';
 
 /** Post-Commit follow-through: stay on form, or leave to a server target. */
-export type CommitFollowThrough =
-	| { kind: 'stay' }
-	| { kind: 'navigate'; target: PostCommitTarget };
+export type CommitFollowThrough = { kind: 'stay' } | { kind: 'navigate'; target: PostCommitTarget };
 
 /** Continue after stay: same-address reload, or navigate out. */
 export type ContinueFollowThrough =
-	| { kind: 'reload' }
-	| { kind: 'navigate'; target: PostCommitTarget };
+	{ kind: 'reload' } | { kind: 'navigate'; target: PostCommitTarget };
 
 export type CommitFollowThroughDeps = {
 	clearLinksStay: () => void;
@@ -32,15 +25,11 @@ export type CommitFollowThroughDeps = {
  * Play Commit (empty instance) navigates to the minted instance home.
  */
 export function decideCommitFollowThrough(
-	outcome: Pick<
-		CommitOutcome,
-		'navigation' | 'jobInstanceId' | 'nextTaskFormBundle'
-	>,
+	outcome: Pick<CommitOutcome, 'navigation' | 'jobInstanceId' | 'nextTaskFormBundle'>,
 	current: Pick<TaskAddress, 'stream' | 'instance' | 'jobId'>
 ): CommitFollowThrough {
 	const instance =
-		current.instance ||
-		(outcome.navigation !== 'stay' ? outcome.jobInstanceId : current.instance);
+		current.instance || (outcome.navigation !== 'stay' ? outcome.jobInstanceId : current.instance);
 	const followUp = resolveCommitFollowUp(
 		outcome.navigation,
 		current.stream,
@@ -58,10 +47,7 @@ export function decideCommitFollowThrough(
  * Same-address Task Continue reloads the form instead of navigating.
  */
 export function decideContinueFollowThrough(
-	outcome: Pick<
-		CommitOutcome,
-		'continueNavigation' | 'jobInstanceId' | 'nextTaskFormBundle'
-	>,
+	outcome: Pick<CommitOutcome, 'continueNavigation' | 'jobInstanceId' | 'nextTaskFormBundle'>,
 	current: TaskAddress
 ): ContinueFollowThrough {
 	const target = resolveContinueNavigation(

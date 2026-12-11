@@ -103,7 +103,7 @@ export function parseTaskHref(
 ): { address: TaskAddress; seed: Record<string, string> } | null {
 	let path = href.trim();
 	if (!path) return null;
-	let seed: Record<string, string> = {};
+	const seed: Record<string, string> = {};
 	try {
 		const asUrl = new URL(path, 'http://board.local');
 		path = asUrl.pathname;

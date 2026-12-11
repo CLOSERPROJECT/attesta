@@ -149,10 +149,7 @@
 	row-gap: var(--form-cols-row-gap);
 	grid-template-columns: repeat(
 		auto-fit,
-		minmax(
-			min(100%, max(var(--form-cols-min), calc((100% - var(--form-cols-gap)) / 2))),
-			1fr
-		)
+		minmax(min(100%, max(var(--form-cols-min), calc((100% - var(--form-cols-gap)) / 2))), 1fr)
 	);
 }
 
@@ -165,13 +162,7 @@
 	row-gap: var(--form-cols-row-gap);
 	grid-template-columns: repeat(
 		auto-fit,
-		minmax(
-			min(
-				100%,
-				max(var(--form-cols-min), calc((100% - 2 * var(--form-cols-gap)) / 3))
-			),
-			1fr
-		)
+		minmax(min(100%, max(var(--form-cols-min), calc((100% - 2 * var(--form-cols-gap)) / 3))), 1fr)
 	);
 }
 

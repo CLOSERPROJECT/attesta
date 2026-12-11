@@ -250,9 +250,7 @@
 					form={live.form}
 					class={[
 						'flex flex-col gap-3 [&_button[type=submit]]:mt-4',
-						submitStart
-							? '[&_button[type=submit]]:ms-auto'
-							: '[&_button[type=submit]]:self-end'
+						submitStart ? '[&_button[type=submit]]:ms-auto' : '[&_button[type=submit]]:self-end'
 					]}
 				/>
 				{#if submitStart}
@@ -266,7 +264,9 @@
 			</div>
 		</fieldset>
 	{:else}
-		<p class="text-sm text-muted-foreground" data-testid="live-form-missing">{m.form_unavailable()}</p>
+		<p class="text-sm text-muted-foreground" data-testid="live-form-missing">
+			{m.form_unavailable()}
+		</p>
 	{/if}
 
 	{#if submitError}

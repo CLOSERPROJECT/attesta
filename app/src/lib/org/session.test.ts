@@ -6,7 +6,7 @@ import { orgDraftStorageKey, memoryStorage, readStoredDraft } from './draft-stor
 import type { LoadDomainPort } from './load-port.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 import { DEFAULT_DRAFT_DEBOUNCE_MS, OrgSession, type DraftPersistClock } from './session.svelte.js';
-import { emptyWorklist, type LoadResult, type Worklist } from './types.js';
+import { emptyWorklist, type LoadResult } from './types.js';
 
 function manualClock(): DraftPersistClock & { flush: () => void } {
 	const pending = new Map<unknown, () => void>();

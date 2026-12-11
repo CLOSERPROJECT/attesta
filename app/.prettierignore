@@ -7,3 +7,6 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Cursor skills / docs with intentional +++ markers that are not valid JS
+/.cursor/

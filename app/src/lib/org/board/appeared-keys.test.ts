@@ -6,7 +6,7 @@ describe('absorbAppearedKeys', () => {
 	test('null seen seeds next without appearing', () => {
 		const { seen, appeared } = absorbAppearedKeys(null, ['a', 'b']);
 		expect(appeared).toEqual([]);
-		expect([...seen].sort()).toEqual(['a', 'b']);
+		expect(seen).toEqual(new Set(['a', 'b']));
 	});
 
 	test('empty next with null seen stays unseeded', () => {

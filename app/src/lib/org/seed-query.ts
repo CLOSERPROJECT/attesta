@@ -33,10 +33,7 @@ export function takeSeedQueryParams(href: string): {
 }
 
 export type SeedQueryDraftBag = {
-	getDraft: (
-		taskPath: string,
-		draftInstanceKey: string
-	) => Record<string, unknown> | null;
+	getDraft: (taskPath: string, draftInstanceKey: string) => Record<string, unknown> | null;
 	seedDraft: (
 		taskPath: string,
 		draftInstanceKey: string,

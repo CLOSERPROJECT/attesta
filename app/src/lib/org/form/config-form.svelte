@@ -2,16 +2,14 @@
 	import { BasicForm, type FormState } from '@sjsf/form';
 	import { setShadcnContext } from '#lib/shadcn/set-shadcn-context.js';
 	import { untrack } from 'svelte';
+	import type { ClassValue } from 'svelte/elements';
 	import { setChromeContext } from './chrome-context.js';
-	import {
-		setConfigFormContext,
-		type ConfigFormDerivedContext
-	} from './config-form-context.js';
+	import { setConfigFormContext, type ConfigFormDerivedContext } from './config-form-context.js';
 	import type { CreateConfigFormResult } from './create-config-form.svelte.js';
 
 	type Props = {
-		form: FormState<any>;
-		class?: string;
+		form: FormState<Record<string, unknown>>;
+		class?: ClassValue;
 	};
 
 	let { form, class: className }: Props = $props();

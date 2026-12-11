@@ -94,9 +94,7 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 	};
 }
 
-export function createHttpTaskRecapPort(
-	options: HttpTaskRecapPortOptions = {}
-): TaskRecapPort {
+export function createHttpTaskRecapPort(options: HttpTaskRecapPortOptions = {}): TaskRecapPort {
 	const fetchFn = options.fetch ?? fetch;
 	const base = options.baseUrl ?? '';
 

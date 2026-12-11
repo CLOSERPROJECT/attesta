@@ -1,11 +1,7 @@
 import * as m from '#lib/paraglide/messages.js';
 
 import { streamScopeQuery } from '../stream-scope.js';
-import {
-	TimelineLoadError,
-	type TimelineLoadQuery,
-	type TimelinePort
-} from './timeline-port.js';
+import { TimelineLoadError, type TimelineLoadQuery, type TimelinePort } from './timeline-port.js';
 import type { TimelineView } from './types.js';
 
 export type HttpTimelinePortOptions = {
@@ -13,9 +9,7 @@ export type HttpTimelinePortOptions = {
 	baseUrl?: string;
 };
 
-export function createHttpTimelinePort(
-	options: HttpTimelinePortOptions = {}
-): TimelinePort {
+export function createHttpTimelinePort(options: HttpTimelinePortOptions = {}): TimelinePort {
 	const fetchFn = options.fetch ?? fetch;
 	const base = options.baseUrl ?? '';
 

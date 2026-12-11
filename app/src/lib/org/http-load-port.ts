@@ -10,9 +10,7 @@ export type HttpLoadDomainPortOptions = {
 	baseUrl?: string;
 };
 
-export function createHttpLoadDomainPort(
-	options: HttpLoadDomainPortOptions = {}
-): LoadDomainPort {
+export function createHttpLoadDomainPort(options: HttpLoadDomainPortOptions = {}): LoadDomainPort {
 	const fetchFn = options.fetch ?? fetch;
 	const base = options.baseUrl ?? '';
 

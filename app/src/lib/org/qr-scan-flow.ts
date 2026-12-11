@@ -6,15 +6,8 @@ import { qrResolveFailedMessage, QrResolveHttpError } from './qr-resolve-port.js
 import type { PostCommitTarget } from './worklist-nav.js';
 
 export type QrScanDraftBag = {
-	getDraft: (
-		taskPath: string,
-		draftInstanceKey: string
-	) => Record<string, unknown> | null;
-	setDraft: (
-		taskPath: string,
-		draftInstanceKey: string,
-		value: Record<string, unknown>
-	) => void;
+	getDraft: (taskPath: string, draftInstanceKey: string) => Record<string, unknown> | null;
+	setDraft: (taskPath: string, draftInstanceKey: string, value: Record<string, unknown>) => void;
 	rememberOpenSeed?: (taskPath: string, seed: Record<string, string>) => void;
 };
 
@@ -71,10 +64,8 @@ export async function runQrScan(
 		...outcome.seed
 	});
 	const fromInstance = (deps.instance ?? '').trim();
-	const toInstance =
-		outcome.target.kind === 'task' ? outcome.target.instance.trim() : '';
-	const switched =
-		Boolean(fromInstance) && Boolean(toInstance) && fromInstance !== toInstance;
+	const toInstance = outcome.target.kind === 'task' ? outcome.target.instance.trim() : '';
+	const switched = Boolean(fromInstance) && Boolean(toInstance) && fromInstance !== toInstance;
 	if (switched) {
 		deps.toast(m.scan_switched_instance());
 	}

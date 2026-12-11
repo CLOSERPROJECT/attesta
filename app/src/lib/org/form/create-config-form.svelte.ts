@@ -13,10 +13,7 @@ import { resolver } from '@sjsf/form/resolvers/compat';
 import { icons } from '@sjsf/lucide-icons';
 import * as m from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
-import {
-	ConfigForm,
-	type ConfigFormDerivedEntry
-} from './config-form.svelte.js';
+import { ConfigForm, type ConfigFormDerivedEntry } from './config-form.svelte.js';
 import { syncDeepLocalToDraft } from './deep-local-draft-sync.svelte.js';
 import { theme } from './form-theme.js';
 import { createAjvFormValidator } from './ajv-form-validator.js';
@@ -26,7 +23,11 @@ import {
 	resolveSchemaDateDefaultSentinels
 } from './schema-defaults.js';
 
-export type { ConfigForm, ConfigFormDerivedEntry, ConfigFormOptions } from './config-form.svelte.js';
+export type {
+	ConfigForm,
+	ConfigFormDerivedEntry,
+	ConfigFormOptions
+} from './config-form.svelte.js';
 
 export type ConfigFormSchemas = {
 	schema: Schema;
@@ -151,13 +152,10 @@ export function createConfigForm<T extends Record<string, unknown>>(
 	}
 
 	let local = $state($state.snapshot(seededValue) as T);
-	const disposeLocalDraftSync = syncDeepLocalToDraft(
-		() => local as Record<string, unknown>,
-		{
-			seedDraft: (next) => options.seedValue(next as T),
-			setDraft: (next) => setValue(next as T)
-		}
-	);
+	const disposeLocalDraftSync = syncDeepLocalToDraft(() => local as Record<string, unknown>, {
+		seedDraft: (next) => options.seedValue(next as T),
+		setDraft: (next) => setValue(next as T)
+	});
 	const form = createForm<T>({
 		theme,
 		get schema() {

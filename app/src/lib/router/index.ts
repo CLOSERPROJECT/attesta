@@ -1,9 +1,6 @@
 import { createRouter } from 'sv-router';
 
-import {
-	BOARD_TASK_SEARCH_KEY,
-	encodeBoardTaskParam
-} from '../org/board/board-url.js';
+import { BOARD_TASK_SEARCH_KEY, encodeBoardTaskParam } from '../org/board/board-url.js';
 import { orgRouteCoordsFromPath } from '../org/nav-place.js';
 import { orgSession } from '../org/org-app.svelte.js';
 import { applyUrlSeed, takeSeedQueryParams } from '../org/seed-query.js';
@@ -28,8 +25,7 @@ export const { p, navigate, isActive, route } = createRouter({
 				const coords = orgRouteCoordsFromPath({ pathname });
 				const addr = normalizeTaskAddress(coords);
 
-				const href =
-					typeof window !== 'undefined' ? window.location.href : '';
+				const href = typeof window !== 'undefined' ? window.location.href : '';
 				if (href) {
 					const { seed, strippedHref } = takeSeedQueryParams(href);
 					if (Object.keys(seed).length > 0) {
@@ -68,10 +64,7 @@ export const { p, navigate, isActive, route } = createRouter({
 						});
 					}
 					if (gate.kind === 'myStream' || gate.kind === 'my') {
-						const href =
-							gate.kind === 'my'
-								? '/my'
-								: `/my/streams/org-${gate.stream}/`;
+						const href = gate.kind === 'my' ? '/my' : `/my/streams/org-${gate.stream}/`;
 						if (typeof window !== 'undefined') {
 							window.location.assign(href);
 						}

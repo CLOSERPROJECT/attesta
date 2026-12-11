@@ -15,9 +15,7 @@ export type QrApplyNavigate = {
 	seed: Record<string, unknown>;
 };
 
-export type QrApplyOutcome =
-	| QrApplyNavigate
-	| { kind: 'error'; message: string };
+export type QrApplyOutcome = QrApplyNavigate | { kind: 'error'; message: string };
 
 function seedAsStrings(seed: Record<string, unknown> | undefined): Record<string, string> {
 	if (!seed) return {};
@@ -59,10 +57,7 @@ export function qrNavigateTarget(nav: QrNavigate, stream: string): PostCommitTar
 	};
 }
 
-export function interpretQrResolve(
-	result: QrResolveResult,
-	stream: string
-): QrApplyOutcome {
+export function interpretQrResolve(result: QrResolveResult, stream: string): QrApplyOutcome {
 	if (result.error?.message) {
 		return { kind: 'error', message: result.error.message };
 	}
@@ -70,7 +65,7 @@ export function interpretQrResolve(
 	if (!nav) {
 		return { kind: 'error', message: qrResolveFailedMessage() };
 	}
-	const coords = qrDraftCoords(nav, result.seed);
+	const coords = qrDraftCoords(nav, result.seed ?? undefined);
 	return {
 		kind: 'navigate',
 		target: qrNavigateTarget(nav, stream),

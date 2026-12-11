@@ -186,10 +186,7 @@ describe('apply follow-through', () => {
 		const clearLinksStay = vi.fn();
 		const navigate = vi.fn();
 		const reload = vi.fn(async () => undefined);
-		await applyContinueFollowThrough(
-			{ kind: 'reload' },
-			{ clearLinksStay, navigate, reload }
-		);
+		await applyContinueFollowThrough({ kind: 'reload' }, { clearLinksStay, navigate, reload });
 		expect(clearLinksStay).toHaveBeenCalledOnce();
 		expect(reload).toHaveBeenCalledOnce();
 		expect(navigate).not.toHaveBeenCalled();

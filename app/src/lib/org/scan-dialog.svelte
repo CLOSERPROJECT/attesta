@@ -81,13 +81,7 @@
 				data-testid="scan-camera"
 			>
 				{#if open}
-					<video
-						class="size-full object-cover"
-						use:video
-						autoplay
-						muted
-						playsinline
-					></video>
+					<video class="size-full object-cover" use:video autoplay muted playsinline></video>
 				{/if}
 			</div>
 			{#if camError}
@@ -109,11 +103,7 @@
 					bind:value={manual}
 					disabled={busy}
 				/>
-				<Button
-					type="submit"
-					data-testid="scan-manual-submit"
-					disabled={busy || !manual.trim()}
-				>
+				<Button type="submit" data-testid="scan-manual-submit" disabled={busy || !manual.trim()}>
 					{#if busy}
 						…
 					{:else}

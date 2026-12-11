@@ -76,9 +76,7 @@ describe('HttpCommitDomainPort', () => {
 		});
 		expect(got.submissionId).toBe('2026-11-13T12:00:01Z');
 		expect(parseCommitResult(sampleResult).submissionId).toBeUndefined();
-		expect(
-			parseCommitResult({ ...sampleResult, submissionId: 12 }).submissionId
-		).toBeUndefined();
+		expect(parseCommitResult({ ...sampleResult, submissionId: 12 }).submissionId).toBeUndefined();
 	});
 
 	test('parses revision only when it is a non-negative integer', () => {
@@ -101,9 +99,7 @@ describe('HttpCommitDomainPort', () => {
 						canStart: false,
 						repeatable: true,
 						taskIds: ['repeat'],
-						tasks: [
-							{ id: 'repeat', title: 'Repeat', roles: ['operator'], submit: 'many' }
-						],
+						tasks: [{ id: 'repeat', title: 'Repeat', roles: ['operator'], submit: 'many' }],
 						instances: [
 							{
 								id: 'S1',
@@ -121,9 +117,7 @@ describe('HttpCommitDomainPort', () => {
 
 	test('POST /api/org/commit sends stream + instance query with body', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			expect(String(input)).toBe(
-				'/api/org/commit?stream=pv-recovery&instance=261102-1'
-			);
+			expect(String(input)).toBe('/api/org/commit?stream=pv-recovery&instance=261102-1');
 			expect(init?.method).toBe('POST');
 			expect(init?.credentials).toBe('include');
 			expect(JSON.parse(String(init?.body))).toEqual({
@@ -245,9 +239,7 @@ describe('HttpCommitDomainPort', () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			expect(url).not.toContain('/api/runs');
-			expect(url).toBe(
-				'https://host.example/api/org/commit?stream=pv-recovery&instance=261102-1'
-			);
+			expect(url).toBe('https://host.example/api/org/commit?stream=pv-recovery&instance=261102-1');
 			return new Response(JSON.stringify(sampleResult), { status: 200 });
 		});
 		const port = createHttpCommitDomainPort({

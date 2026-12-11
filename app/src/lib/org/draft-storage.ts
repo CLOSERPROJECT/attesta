@@ -7,11 +7,7 @@ export type StorageLike = {
 
 export const DRAFT_STORAGE_PREFIX = 'attesta:org-draft:';
 
-export function orgDraftStoragePrefix(
-	org: string,
-	stream: string,
-	userId: string
-): string {
+export function orgDraftStoragePrefix(org: string, stream: string, userId: string): string {
 	return `${DRAFT_STORAGE_PREFIX}${org}:${stream}:${userId}:`;
 }
 

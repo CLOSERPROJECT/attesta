@@ -35,20 +35,11 @@ export function getSjsfTranslation(locale: Locale): Translation {
 			}: {
 				title: string;
 				index: number;
-			}) =>
-				m.form_multi_schema_option_label_with_title(
-					{ title, index: index + 1 },
-					opt
-				),
-			'key-input-title': ({ name }: { name: string }) =>
-				m.form_key_input_title({ name }, opt),
+			}) => m.form_multi_schema_option_label_with_title({ title, index: index + 1 }, opt),
+			'key-input-title': ({ name }: { name: string }) => m.form_key_input_title({ name }, opt),
 			'component-not-found': ({ type }: { type: string }) =>
 				m.form_component_not_found({ type }, opt),
-			'validation-process-error': ({
-				error
-			}: {
-				error: { reason: string };
-			}) => {
+			'validation-process-error': ({ error }: { error: { reason: string } }) => {
 				switch (error.reason) {
 					case 'aborted':
 						return m.form_validation_aborted({}, opt);

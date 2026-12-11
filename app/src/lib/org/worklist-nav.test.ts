@@ -138,15 +138,7 @@ describe('post-Commit navigation adapter', () => {
 describe('Task deep link + exit', () => {
 	test('unauthorized Task URL → instance home; unavailable stays for blockedReason', () => {
 		expect(
-			resolveTaskDeepLink(
-				stream,
-				instance,
-				'intake',
-				'NIR-1',
-				'palletWeight',
-				false,
-				adminWorklist
-			)
+			resolveTaskDeepLink(stream, instance, 'intake', 'NIR-1', 'palletWeight', false, adminWorklist)
 		).toEqual({ kind: 'home', stream, instance });
 
 		const withBlocked: typeof adminWorklist = {
@@ -165,15 +157,7 @@ describe('Task deep link + exit', () => {
 			]
 		};
 		expect(
-			resolveTaskDeepLink(
-				stream,
-				instance,
-				'intake',
-				'NIR-1',
-				'palletWeight',
-				false,
-				withBlocked
-			)
+			resolveTaskDeepLink(stream, instance, 'intake', 'NIR-1', 'palletWeight', false, withBlocked)
 		).toEqual({ kind: 'task' });
 
 		expect(
@@ -223,9 +207,7 @@ describe('Task deep link + exit', () => {
 		expect(
 			resolveUnmountableTaskTarget(stream, instance, 'intake', 'NIR-1', false, adminWorklist)
 		).toEqual({ kind: 'home', stream, instance });
-		expect(
-			resolveUnmountableTaskTarget(stream, '', 'intake', '', true, adminWorklist)
-		).toEqual({
+		expect(resolveUnmountableTaskTarget(stream, '', 'intake', '', true, adminWorklist)).toEqual({
 			kind: 'myStream',
 			stream
 		});
@@ -253,14 +235,7 @@ describe('Task deep link + exit', () => {
 			instance
 		});
 		expect(
-			resolveCommitFollowUp(
-				'task',
-				stream,
-				'NIR-advance',
-				'intake',
-				'NIR-advance',
-				nextBundle
-			)
+			resolveCommitFollowUp('task', stream, 'NIR-advance', 'intake', 'NIR-advance', nextBundle)
 		).toEqual({
 			kind: 'task',
 			stream,
@@ -272,22 +247,13 @@ describe('Task deep link + exit', () => {
 	});
 
 	test('Continue uses continueNavigation only', () => {
-		expect(
-			resolveContinueNavigation('overview', stream, instance, 'intake', 'T1', null)
-		).toEqual({
+		expect(resolveContinueNavigation('overview', stream, instance, 'intake', 'T1', null)).toEqual({
 			kind: 'home',
 			stream,
 			instance
 		});
 		expect(
-			resolveContinueNavigation(
-				'task',
-				stream,
-				'NIR-advance',
-				'intake',
-				'NIR-advance',
-				nextBundle
-			)
+			resolveContinueNavigation('task', stream, 'NIR-advance', 'intake', 'NIR-advance', nextBundle)
 		).toEqual({
 			kind: 'task',
 			stream,

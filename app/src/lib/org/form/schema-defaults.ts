@@ -1,4 +1,5 @@
 import type { Schema } from '@sjsf/form';
+import type { SchemaValue } from '@sjsf/form/core';
 import { createFormMerger } from '@sjsf/form/mergers/modern';
 import { createAjvFormValidator } from './ajv-form-validator.js';
 
@@ -119,6 +120,6 @@ export function mergeSchemaDefaultsIntoFormData<T extends Record<string, unknown
 	const merger = createFormMerger({ validator, schema: resolvedSchema });
 	return merger.mergeFormDataAndSchemaDefaults({
 		schema: resolvedSchema,
-		formData: resolvedFormData
+		formData: resolvedFormData as SchemaValue
 	}) as T;
 }

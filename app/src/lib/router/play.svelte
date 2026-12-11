@@ -6,9 +6,7 @@
 
 	const coords = $derived(orgRouteCoordsFromPath({ pathname: route.pathname }));
 	const stream = $derived(coords.stream);
-	const scope = $derived.by((): BoardScope | null =>
-		stream ? { kind: 'boot', stream } : null
-	);
+	const scope = $derived.by((): BoardScope | null => (stream ? { kind: 'boot', stream } : null));
 </script>
 
 {#if scope}

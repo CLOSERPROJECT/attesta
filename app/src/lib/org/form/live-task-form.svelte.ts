@@ -28,11 +28,7 @@ export class LiveTaskForm {
 	#options: LiveTaskFormOptions;
 	#formInit: Promise<void> | undefined;
 
-	constructor(
-		plan: TaskFormPlan,
-		ports: LiveTaskFormPorts,
-		options: LiveTaskFormOptions = {}
-	) {
+	constructor(plan: TaskFormPlan, ports: LiveTaskFormPorts, options: LiveTaskFormOptions = {}) {
 		this.#plan = plan;
 		this.#ports = ports;
 		this.#options = options;
@@ -87,25 +83,18 @@ export class LiveTaskForm {
 
 	#mountForm = (): void => {
 		const ports = this.#ports;
-		const form = createConfigForm(
-			() => this.#plan.schemas,
-			ports.getValue,
-			ports.setValue,
-			{
-				seedValue: ports.seedValue,
-				...(this.#plan.derived !== undefined ? { derived: this.#plan.derived } : {}),
-				getDomain: ports.getDomain,
-				getCatalogs: ports.getCatalogs,
-				onSubmit: ports.onSubmit
-					? (value) => {
-							void ports.onSubmit?.(
-								this.#plan.sealSubmission(value as Record<string, unknown>)
-							);
-						}
-					: undefined,
-				onSubmitError: ports.onSubmitError
-			}
-		);
+		const form = createConfigForm(() => this.#plan.schemas, ports.getValue, ports.setValue, {
+			seedValue: ports.seedValue,
+			...(this.#plan.derived !== undefined ? { derived: this.#plan.derived } : {}),
+			getDomain: ports.getDomain,
+			getCatalogs: ports.getCatalogs,
+			onSubmit: ports.onSubmit
+				? (value) => {
+						void ports.onSubmit?.(this.#plan.sealSubmission(value as Record<string, unknown>));
+					}
+				: undefined,
+			onSubmitError: ports.onSubmitError
+		});
 		(form as FormState<Record<string, unknown>> & { liveTaskForm?: LiveTaskForm }).liveTaskForm =
 			this;
 		this.#form = form;

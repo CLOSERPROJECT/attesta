@@ -20,9 +20,7 @@ describe('many-recap loading-row wire', () => {
 		expect(loadingBranch).toContain('ManyRecapStatus');
 		expect(loadingBranch).not.toContain('many-recap-table-scroll');
 
-		const readyBranch = src.match(
-			/\{:else if entry\}([\s\S]*?)\{\/if\}/
-		)?.[1];
+		const readyBranch = src.match(/\{:else if entry\}([\s\S]*?)\{\/if\}/)?.[1];
 		expect(readyBranch).toBeTruthy();
 		expect(readyBranch).toContain('many-recap-table-scroll');
 		expect(readyBranch).toContain('ManySubmissionsTable');
@@ -36,10 +34,7 @@ describe('many-recap loading-row wire', () => {
 	});
 
 	test('ManySubmissionsTable has no loading branch', () => {
-		const src = readFileSync(
-			join(import.meta.dirname, '../many-submissions-table.svelte'),
-			'utf8'
-		);
+		const src = readFileSync(join(import.meta.dirname, '../many-submissions-table.svelte'), 'utf8');
 		expect(src).not.toContain('loading');
 		expect(src).not.toContain('many-recap-loading-row');
 		expect(src).toContain('data-testid="many-recap-empty-row"');

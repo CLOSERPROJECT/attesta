@@ -42,9 +42,11 @@ describe('board-url ?task= sync', () => {
 			jobInstanceId: 'NIR-1',
 			taskId: 'register'
 		});
-		expect(
-			readBoardTaskFromSearch(new URLSearchParams('task=a/b/c'))
-		).toEqual({ jobId: 'a', jobInstanceId: 'b', taskId: 'c' });
+		expect(readBoardTaskFromSearch(new URLSearchParams('task=a/b/c'))).toEqual({
+			jobId: 'a',
+			jobInstanceId: 'b',
+			taskId: 'c'
+		});
 		expect(readBoardTaskFromSearch({ task: 'x/y/z' })).toEqual({
 			jobId: 'x',
 			jobInstanceId: 'y',
@@ -60,9 +62,9 @@ describe('board-url ?task= sync', () => {
 				taskId: 'register'
 			})
 		).toBe('/pv-recovery/i/NIR-1?task=intake%2FNIR-1%2Fregister');
-		expect(
-			boardHrefWithTask('/pv-recovery/i/NIR-1?task=intake/NIR-1/register', null)
-		).toBe('/pv-recovery/i/NIR-1');
+		expect(boardHrefWithTask('/pv-recovery/i/NIR-1?task=intake/NIR-1/register', null)).toBe(
+			'/pv-recovery/i/NIR-1'
+		);
 	});
 
 	test('address helpers + focus match', () => {
@@ -77,10 +79,7 @@ describe('board-url ?task= sync', () => {
 		expect(addressFromBoardTask('pv-recovery', 'NIR-1', focus)).toEqual(addr);
 		expect(focusMatchesAddress(focus, addr)).toBe(true);
 		expect(
-			focusMatchesAddress(
-				{ jobId: 'intake', jobInstanceId: 'other', taskId: 'register' },
-				addr
-			)
+			focusMatchesAddress({ jobId: 'intake', jobInstanceId: 'other', taskId: 'register' }, addr)
 		).toBe(false);
 	});
 
@@ -103,11 +102,7 @@ describe('board-url ?task= sync', () => {
 	});
 
 	test('parseTaskHref accepts Play boot …/new/{job}/{ji}/{task}', () => {
-		const parsed = parseTaskHref(
-			'/app/pv-recovery/new/intake/new/truckArrive',
-			'pv-recovery',
-			''
-		);
+		const parsed = parseTaskHref('/app/pv-recovery/new/intake/new/truckArrive', 'pv-recovery', '');
 		expect(parsed?.address).toEqual(
 			normalizeTaskAddress({
 				stream: 'pv-recovery',

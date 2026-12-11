@@ -26,10 +26,7 @@
 </script>
 
 {#if items.length > 0}
-	<div
-		class={['flex flex-wrap', compact ? 'gap-1' : 'gap-2']}
-		data-testid="task-http-links"
-	>
+	<div class={['flex flex-wrap', compact ? 'gap-1' : 'gap-2']} data-testid="task-http-links">
 		{#each items as item, index (`${item.label}:${item.url}:${index}`)}
 			<Button
 				type="button"

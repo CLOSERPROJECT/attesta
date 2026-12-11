@@ -17,9 +17,9 @@ describe('draft-storage keys', () => {
 		expect(orgDraftStoragePrefix('feragame', 'pv-recovery', 'u1')).toBe(
 			'attesta:org-draft:feragame:pv-recovery:u1:'
 		);
-		expect(
-			orgDraftStorageKey('feragame', 'pv-recovery', 'u1', 'register::NIR-1')
-		).toBe('attesta:org-draft:feragame:pv-recovery:u1:register::NIR-1');
+		expect(orgDraftStorageKey('feragame', 'pv-recovery', 'u1', 'register::NIR-1')).toBe(
+			'attesta:org-draft:feragame:pv-recovery:u1:register::NIR-1'
+		);
 	});
 });
 
@@ -63,25 +63,10 @@ describe('loadDirtyDraftsForIdentity', () => {
 	test('loads drafts for org/stream/user prefix and ignores other streams', () => {
 		const storage = memoryStorage();
 		const ownA = orgDraftStorageKey('feragame', 'pv-recovery', 'u1', 'register::inst-1');
-		const ownB = orgDraftStorageKey(
-			'feragame',
-			'pv-recovery',
-			'u1',
-			'palletWeight::inst-1'
-		);
-		const otherStream = orgDraftStorageKey(
-			'feragame',
-			'other',
-			'u1',
-			'register::inst-1'
-		);
+		const ownB = orgDraftStorageKey('feragame', 'pv-recovery', 'u1', 'palletWeight::inst-1');
+		const otherStream = orgDraftStorageKey('feragame', 'other', 'u1', 'register::inst-1');
 		const otherOrg = orgDraftStorageKey('other', 'pv-recovery', 'u1', 'register::inst-1');
-		const otherUser = orgDraftStorageKey(
-			'feragame',
-			'pv-recovery',
-			'u2',
-			'register::inst-1'
-		);
+		const otherUser = orgDraftStorageKey('feragame', 'pv-recovery', 'u2', 'register::inst-1');
 		const unrelated = 'some-other-app-key';
 
 		writeStoredDraft(storage, ownA, { field: 'a' });

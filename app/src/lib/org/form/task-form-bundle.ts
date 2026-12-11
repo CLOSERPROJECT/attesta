@@ -60,18 +60,14 @@ export function planFromTaskFormBundle(
 ): TaskFormPlan {
 	const seededFields = opts.seededFields ?? [];
 	const uiSchema =
-		seededFields.length > 0
-			? lockSeededUiSchema(bundle.uiSchema, seededFields)
-			: bundle.uiSchema;
+		seededFields.length > 0 ? lockSeededUiSchema(bundle.uiSchema, seededFields) : bundle.uiSchema;
 	const chrome =
 		seededFields.length > 0
 			? chromeForSeededFields(seededFields, bundle.chrome ?? [])
 			: (bundle.chrome ?? []);
 	const baseKey = bundle.projectionKey ?? '';
 	const projectionKey =
-		seededFields.length > 0
-			? `${baseKey}#seed:${[...seededFields].sort().join(',')}`
-			: baseKey;
+		seededFields.length > 0 ? `${baseKey}#seed:${[...seededFields].sort().join(',')}` : baseKey;
 	return {
 		surface: bundle.surface,
 		schemas: {

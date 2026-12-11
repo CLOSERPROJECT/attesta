@@ -6,10 +6,7 @@ export type StreamScope = {
 };
 
 /** Append stream (+ optional instance) query params for /api/org/* ports. */
-export function appendStreamScope(
-	params: URLSearchParams,
-	scope: StreamScope
-): URLSearchParams {
+export function appendStreamScope(params: URLSearchParams, scope: StreamScope): URLSearchParams {
 	params.set('stream', scope.stream);
 	const instance = scope.instance?.trim();
 	if (instance) {

@@ -1,5 +1,7 @@
 import type { Schema, UiSchemaRoot } from '@sjsf/form';
 import { untrack } from 'svelte';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+
 import { getAtPath, setAtPath } from './derived-keys.js';
 import { evaluateSafe } from './jsonata-safe.js';
 
@@ -38,10 +40,10 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 	#derived: Record<string, NormalizedDerived>;
 	#getDomain: () => unknown;
 	#getCatalogs: () => unknown;
-	#overrides = new Set<string>();
+	#overrides = new SvelteSet<string>();
 	#overrideEpoch = $state(0);
 	/** $state so derivedLeaf can track computed() after async apply. */
-	#computed = $state(new Map<string, unknown>());
+	#computed = $state(new SvelteMap<string, unknown>());
 	#generation = 0;
 	#applying = false;
 	#pending: Promise<void> = Promise.resolve();
@@ -105,21 +107,21 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 
 	restore = (path: string): void => {
 		if (!this.#overrides.has(path)) return;
-		this.#overrides = new Set(this.#overrides);
+		this.#overrides = new SvelteSet(this.#overrides);
 		this.#overrides.delete(path);
 		this.#overrideEpoch += 1;
 	};
 
 	restoreAll = (): void => {
 		if (this.#overrides.size === 0) return;
-		this.#overrides = new Set();
+		this.#overrides = new SvelteSet();
 		this.#overrideEpoch += 1;
 	};
 
 	/** Plan/projection swap — replace derived map; clear overrides; re-apply. */
 	replaceDerived = (derived: Record<string, ConfigFormDerivedEntry>): void => {
 		this.#derived = normalizeDerived(derived);
-		this.#overrides = new Set();
+		this.#overrides = new SvelteSet();
 		this.#overrideEpoch += 1;
 		this.#scheduleApply();
 	};
@@ -134,7 +136,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 			return;
 		}
 		if (entry?.overridable && !this.#overrides.has(path)) {
-			this.#overrides = new Set(this.#overrides);
+			this.#overrides = new SvelteSet(this.#overrides);
 			this.#overrides.add(path);
 			this.#overrideEpoch += 1;
 		}
@@ -151,7 +153,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 		const prev = untrack(() => this.value);
 		let merged = next as Record<string, unknown>;
 		let overridesChanged = false;
-		const nextOverrides = new Set(this.#overrides);
+		const nextOverrides = new SvelteSet(this.#overrides);
 
 		for (const [path, entry] of Object.entries(this.#derived)) {
 			const nextAt = getAtPath(next, path);
@@ -188,8 +190,8 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 		const data = untrack(() => $state.snapshot(this.value));
 		const domain = untrack(() => this.#getDomain());
 		const catalogs = untrack(() => this.#getCatalogs());
-		const overrides = untrack(() => new Set(this.#overrides));
-		const computed = new Map<string, unknown>();
+		const overrides = untrack(() => new SvelteSet(this.#overrides));
+		const computed = new SvelteMap<string, unknown>();
 		let next = data as Record<string, unknown>;
 
 		for (const [path, entry] of Object.entries(this.#derived)) {

@@ -42,9 +42,7 @@ describe('HttpTimelinePort', () => {
 
 	test('GET /api/org/timeline with stream and instance', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			expect(String(input)).toBe(
-				'/api/org/timeline?stream=pv-recovery&instance=261102-1'
-			);
+			expect(String(input)).toBe('/api/org/timeline?stream=pv-recovery&instance=261102-1');
 			expect(init?.method).toBe('GET');
 			return new Response(JSON.stringify(instanceView), {
 				status: 200,
@@ -59,13 +57,9 @@ describe('HttpTimelinePort', () => {
 	});
 
 	test('non-OK response becomes TimelineLoadError', async () => {
-		const fetchFn = vi.fn(
-			async () => new Response('organization required', { status: 403 })
-		);
+		const fetchFn = vi.fn(async () => new Response('organization required', { status: 403 }));
 		const port = createHttpTimelinePort({ fetch: fetchFn });
-		await expect(port.load({ stream: 'pv-recovery' })).rejects.toBeInstanceOf(
-			TimelineLoadError
-		);
+		await expect(port.load({ stream: 'pv-recovery' })).rejects.toBeInstanceOf(TimelineLoadError);
 		await expect(port.load({ stream: 'pv-recovery' })).rejects.toMatchObject({
 			status: 403
 		});

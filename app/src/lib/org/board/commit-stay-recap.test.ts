@@ -74,12 +74,10 @@ describe('ManyLandSurface (Option C)', () => {
 	});
 
 	test('discard → empty-compose when N=0, else done-band', () => {
-		expect(
-			reduceManyLand('composing', { type: 'discard', submissionCount: 0 })
-		).toBe('empty-compose');
-		expect(
-			reduceManyLand('composing', { type: 'discard', submissionCount: 2 })
-		).toBe('done-band');
+		expect(reduceManyLand('composing', { type: 'discard', submissionCount: 0 })).toBe(
+			'empty-compose'
+		);
+		expect(reduceManyLand('composing', { type: 'discard', submissionCount: 2 })).toBe('done-band');
 	});
 
 	test('visibility is mode-only (no submissionCount / confirmRecap race)', () => {
@@ -146,9 +144,7 @@ describe('embedded-task-panel many land surface', () => {
 		expect(panel).toMatch(
 			/function onFormCommitted\([\s\S]*reduceManyLand\(manySurface, \{ type: 'commitSuccess' \}\)/
 		);
-		expect(panel).toMatch(
-			/function discardComposer\(\)[\s\S]*type: 'discard'/
-		);
+		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
 		// Locked stay land: Done-band only (no Add / composer region).
 		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
 	});
@@ -168,7 +164,7 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).not.toContain('pb-3');
 		expect(band).toContain('many-recap-muted-shell');
 		expect(band).toContain('border border-border');
-		expect(band).toContain("@lucide/svelte/icons/check");
+		expect(band).toContain('@lucide/svelte/icons/check');
 		expect(band).toContain('bg-muted/60');
 		expect(band).not.toContain('border-0 border-b');
 		expect(band).toContain('muted={true}');
@@ -183,10 +179,7 @@ describe('many-recap done band form-active chrome', () => {
 	});
 
 	test('Done(N) CSS insets scroll host; no pad-on-scroll, overlays, bar, or mask', () => {
-		const css = readFileSync(
-			join(import.meta.dirname, '../timeline/org-timeline.css'),
-			'utf8'
-		);
+		const css = readFileSync(join(import.meta.dirname, '../timeline/org-timeline.css'), 'utf8');
 		expect(css).toContain('--many-recap-done-pad-x');
 		/* Plain recap sits in the embed body pad: no negative-margin breakout. */
 		expect(css).not.toMatch(/--org-embed-pad-x\)\s*\*\s*-2/);
@@ -221,28 +214,17 @@ describe('many-recap done band form-active chrome', () => {
 			/tbody\s+tr\s*\{[^}]*transition:\s*background-color\s+var\(--many-recap-wash-ms\)/s
 		);
 
-		const recapHost = readFileSync(
-			join(import.meta.dirname, 'board-many-recap.svelte'),
-			'utf8'
-		);
+		const recapHost = readFileSync(join(import.meta.dirname, 'board-many-recap.svelte'), 'utf8');
 		expect(recapHost).toContain('board-many-recap');
 		expect(recapHost).toContain('many-recap-table-scroll');
 		/* Slice 1: overflow-x on host; CSS keeps scrollbar theming only. */
 		expect(recapHost).toContain('overflow-x-auto');
-		expect(css).not.toMatch(
-			/\.many-recap-table-scroll\s*\{[^}]*overflow-x:\s*auto/s
-		);
+		expect(css).not.toMatch(/\.many-recap-table-scroll\s*\{[^}]*overflow-x:\s*auto/s);
 		/* th/td weight lives on ManySubmissionsTable (font-semibold / font-normal). */
-		expect(css).not.toMatch(
-			/\.embed-many-recap-band\s+th\s*\{[^}]*font-weight:/s
-		);
-		expect(css).not.toMatch(
-			/\.embed-many-recap-band\s+td\s*\{[^}]*font-weight:/s
-		);
+		expect(css).not.toMatch(/\.embed-many-recap-band\s+th\s*\{[^}]*font-weight:/s);
+		expect(css).not.toMatch(/\.embed-many-recap-band\s+td\s*\{[^}]*font-weight:/s);
 		/* Trigger vertical pad is host py-2; CSS only owns --many-recap-done-pad-x. */
-		expect(css).not.toMatch(
-			/\.many-recap-done-collapse-trigger\s*\{[^}]*padding-block:/s
-		);
+		expect(css).not.toMatch(/\.many-recap-done-collapse-trigger\s*\{[^}]*padding-block:/s);
 
 		const table = readFileSync(
 			join(import.meta.dirname, '../many-submissions-table.svelte'),
@@ -261,7 +243,7 @@ describe('many-recap done band form-active chrome', () => {
 		expect(table).not.toContain('many-recap-edge-start');
 		expect(table).not.toContain('many-recap-edge-end');
 		expect(table).not.toContain('data-just-completed-fade');
-		expect(table).toContain('data-just-completed={emphasize ? \'1\' : undefined}');
+		expect(table).toContain("data-just-completed={emphasize ? '1' : undefined}");
 		expect(table).toContain('claimJustCompletedWash');
 	});
 });

@@ -5,7 +5,7 @@
 
 	declare module '@sjsf/form' {
 		interface FoundationalComponents {
-			radioTilesWidget: {};
+			radioTilesWidget: Record<string, never>;
 		}
 		interface ComponentProps {
 			/** Compatible with selectWidget so `ui:components.selectWidget: radioTilesWidget` typechecks. */

@@ -173,11 +173,7 @@ async function stubOrgApis(page: Page) {
 			return;
 		}
 		const title =
-			taskId === 'register'
-				? 'Registrazione'
-				: taskId === 'startLot'
-					? 'Apri lotto'
-					: taskId;
+			taskId === 'register' ? 'Registrazione' : taskId === 'startLot' ? 'Apri lotto' : taskId;
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
@@ -195,9 +191,7 @@ async function stubOrgApis(page: Page) {
 test('instance route auto-opens sole actionable and soft-focuses URL', async ({ page }) => {
 	await stubOrgApis(page);
 	await page.goto(homePath);
-	await expect(page).toHaveURL(
-		new RegExp(`${homePath}\\?task=intake%2F${instance}%2Fregister`)
-	);
+	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=intake%2F${instance}%2Fregister`));
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page.getByTestId('board-chrome-label')).toHaveText('Camion A');
 	await expect(page.locator('.js-show-all-filter')).toBeVisible();
@@ -217,9 +211,7 @@ test('Can start deep link soft-lands on board with focus', async ({ page }) => {
 test('act-now deep link soft-lands on board embed', async ({ page }) => {
 	await stubOrgApis(page);
 	await page.goto(`${homePath}/intake/${instance}/register`);
-	await expect(page).toHaveURL(
-		new RegExp(`${homePath}\\?task=intake%2F${instance}%2Fregister`)
-	);
+	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=intake%2F${instance}%2Fregister`));
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();
@@ -281,10 +273,7 @@ test('Play route shows timeline accordion and start embed', async ({ page }) => 
 	await stubOrgApis(page);
 	await page.goto(playPath);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute(
-		'data-board-scope',
-		'boot'
-	);
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'boot');
 	await expect(page.getByTestId('board-chrome')).toBeVisible();
 	await expect(page.getByTestId('board-chrome-stream')).toHaveText('Riciclo');
 	await expect(page.getByTestId('board-chrome-label')).toHaveCount(0);
@@ -336,20 +325,14 @@ test('Play Commit soft-navs to instance board without task route', async ({ page
 		});
 	});
 	await page.goto(playPath);
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute(
-		'data-board-scope',
-		'boot'
-	);
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'boot');
 	await expect(page.getByTestId('actionable-embed')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
 	const hitsBefore = taskFormHits;
 	await page.locator('form button[type=submit]').click();
 	await expect(page).toHaveURL(new RegExp(`/app/${stream}/i/${instance}`));
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute(
-		'data-board-scope',
-		'instance'
-	);
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'instance');
 	await expect(page.getByTestId('actionable-embed')).toBeVisible();
 	// Soft-nav must not bounce through a dedicated task route.
 	await expect(page).not.toHaveURL(new RegExp(`/i/${instance}/intake/`));
@@ -359,14 +342,10 @@ test('Play Commit soft-navs to instance board without task route', async ({ page
 test('start Task seed.* is stripped from the URL', async ({ page }) => {
 	await stubOrgApis(page);
 	// Provisional start needs Worklist canStart (intake is suppressed on instance scope).
-	await page.goto(
-		`${homePath}/lot_processing/new/startLot?seed.lotId=L-wait&keep=1`
-	);
+	await page.goto(`${homePath}/lot_processing/new/startLot?seed.lotId=L-wait&keep=1`);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page).toHaveURL(
-		new RegExp(
-			`/app/${stream}/i/${instance}\\?.*task=lot_processing%2Fnew%2FstartLot`
-		)
+		new RegExp(`/app/${stream}/i/${instance}\\?.*task=lot_processing%2Fnew%2FstartLot`)
 	);
 	expect(page.url()).not.toContain('seed.lotId');
 	expect(page.url()).toContain('keep=1');

@@ -2,10 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import * as m from '#lib/paraglide/messages.js';
 
-import {
-	evaluateChromeEntry,
-	formatChromeEvalValue
-} from './live-task-chrome.svelte.js';
+import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
 import { operatorFromLoad } from './operator-identity.js';
 import { utcCalendarDateISO } from './schema-defaults.js';
 
@@ -30,13 +27,7 @@ describe('evaluateChromeEntry $operator', () => {
 			displayName: 'Ada',
 			roles: ['administration']
 		});
-		const got = await evaluateChromeEntry(
-			'$operator.displayName',
-			{},
-			{},
-			undefined,
-			operator
-		);
+		const got = await evaluateChromeEntry('$operator.displayName', {}, {}, undefined, operator);
 		expect(got).toEqual({ value: 'Ada', error: null });
 	});
 

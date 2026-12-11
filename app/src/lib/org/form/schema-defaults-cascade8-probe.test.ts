@@ -63,8 +63,7 @@ describe('cascade #8 schema defaults on authored date $today', () => {
 	test('missing date re-merge on resolved schema yields ISO, never $today', () => {
 		const today = localCalendarDateISO();
 		const resolved = resolveSchemaDateDefaultSentinels(schema, today);
-		const dateDefault = (resolved.properties as Record<string, Schema> | undefined)?.date
-			?.default;
+		const dateDefault = (resolved.properties as Record<string, Schema> | undefined)?.date?.default;
 		expect(dateDefault).toBe(today);
 		expect(dateDefault).not.toBe(TODAY_DEFAULT_SENTINEL);
 

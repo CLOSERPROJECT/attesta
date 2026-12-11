@@ -151,9 +151,7 @@
 	const passportsAsideVisible = $derived(
 		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
 	);
-	const dppRevealButtonVisible = $derived(
-		passports.length > 0 && model.dppRevealButtonVisible
-	);
+	const dppRevealButtonVisible = $derived(passports.length > 0 && model.dppRevealButtonVisible);
 
 	function togglePassportsAside() {
 		if (passportsUserRevealed) {
@@ -426,18 +424,16 @@
 		}
 
 		let cancelled = false;
-		void passportsPort
-			.load({ stream: s, instance: inst })
-			.then(
-				(result) => {
-					if (cancelled) return;
-					passports = result.passports;
-				},
-				() => {
-					if (cancelled) return;
-					passports = [];
-				}
-			);
+		void passportsPort.load({ stream: s, instance: inst }).then(
+			(result) => {
+				if (cancelled) return;
+				passports = result.passports;
+			},
+			() => {
+				if (cancelled) return;
+				passports = [];
+			}
+		);
 
 		return () => {
 			cancelled = true;
@@ -446,7 +442,7 @@
 </script>
 
 <div
-	class="org-timeline-page process-page flex min-h-0 min-w-0 w-full max-w-7xl flex-auto flex-col bg-[var(--org-elev-0)] px-0 py-3 mx-auto sm:p-3"
+	class="org-timeline-page process-page mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-auto flex-col bg-[var(--org-elev-0)] px-0 py-3 sm:p-3"
 	data-testid="org-timeline"
 	data-org-board="1"
 	data-board-scope={scope.kind}

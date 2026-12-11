@@ -83,9 +83,7 @@ const emptyCoords = (): OrgRouteCoords => ({
 	taskId: ''
 });
 
-export function orgRouteCoordsFromPath(input: {
-	pathname: string;
-}): OrgRouteCoords {
+export function orgRouteCoordsFromPath(input: { pathname: string }): OrgRouteCoords {
 	const segments = orgPathSegments(input.pathname);
 	if (segments.length === 0) {
 		return emptyCoords();
@@ -123,9 +121,7 @@ export function orgRouteCoordsFromPath(input: {
  * Place kind from stripped route.pathname only (base already removed).
  * Segment shapes match the §6 Routes table — not route.params.
  */
-export function navPlaceKindFromRoute(input: {
-	pathname: string;
-}): NavPlaceRouteKind {
+export function navPlaceKindFromRoute(input: { pathname: string }): NavPlaceRouteKind {
 	const segments = orgPathSegments(input.pathname);
 	if (segments.length === 0) {
 		return 'app-root';
@@ -174,19 +170,13 @@ export type NavPlaceChrome = {
 	jobTitleLine: string | null;
 };
 
-function authoredJobTitle(
-	worklist: Worklist | null | undefined,
-	jobId: string
-): string | null {
+function authoredJobTitle(worklist: Worklist | null | undefined, jobId: string): string | null {
 	const title = worklistJobFor(worklist, jobId)?.title?.trim();
 	return title || null;
 }
 
 /** Task muted line: Job.title · instance label when both exist. */
-function taskJobContextLine(
-	jobTitle: string | null,
-	instanceLabel: string
-): string | null {
+function taskJobContextLine(jobTitle: string | null, instanceLabel: string): string | null {
 	const inst = instanceLabel.trim();
 	if (jobTitle && inst) return `${jobTitle} · ${inst}`;
 	if (jobTitle) return jobTitle;
@@ -224,16 +214,7 @@ function instanceLabelFromWorklist(
  * Back from Task → instance home. Play chrome matches home (board owns back to `/my` stream).
  */
 export function resolveNavPlace(input: NavPlaceInput): NavPlaceChrome {
-	const {
-		kind,
-		stream,
-		instance,
-		jobId,
-		jobInstanceId,
-		taskId,
-		provisionalJob,
-		worklist
-	} = input;
+	const { kind, stream, instance, jobId, jobInstanceId, taskId, provisionalJob, worklist } = input;
 
 	if (kind === 'app-root') {
 		return {

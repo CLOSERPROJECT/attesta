@@ -36,10 +36,10 @@ describe('runQrScan', () => {
 			'https://plant.example/app/pv-recovery?entityId=P1'
 		);
 		expect(result).toBe('navigated');
-		expect(resolve).toHaveBeenCalledWith(
-			'https://plant.example/app/pv-recovery?entityId=P1',
-			{ stream: 'pv-recovery', instance: '261102-1' }
-		);
+		expect(resolve).toHaveBeenCalledWith('https://plant.example/app/pv-recovery?entityId=P1', {
+			stream: 'pv-recovery',
+			instance: '261102-1'
+		});
 		expect(drafts.get('line/weigh::L1')).toEqual({
 			palletId: 'P1'
 		});

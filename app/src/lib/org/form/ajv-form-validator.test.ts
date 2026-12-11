@@ -35,9 +35,9 @@ describe('Ajv Draft validator', () => {
 		const validator = createAjvFormValidator<Record<string, unknown>>();
 
 		expect(validator.isValid(ifThenSchema, ifThenSchema, { mode: 'single' })).toBe(true);
-		expect(
-			validator.isValid(ifThenSchema, ifThenSchema, { mode: 'dual', detail: 'ok' })
-		).toBe(true);
+		expect(validator.isValid(ifThenSchema, ifThenSchema, { mode: 'dual', detail: 'ok' })).toBe(
+			true
+		);
 
 		expect(validator.isValid(ifThenSchema, ifThenSchema, { mode: 'dual' })).toBe(false);
 	});
@@ -87,8 +87,7 @@ describe('containerReg leaf Ajv', () => {
 
 		const deps = (schema as { dependencies?: Record<string, unknown> }).dependencies ?? {};
 		const matDep = deps.material as
-			| { required?: string[]; properties?: Record<string, unknown> }
-			| undefined;
+			{ required?: string[]; properties?: Record<string, unknown> } | undefined;
 		expect(matDep?.required).toEqual(['weight']);
 		expect(matDep?.properties).toHaveProperty('weight');
 		expect(matDep?.properties).toHaveProperty('incomplete');
@@ -129,10 +128,7 @@ describe('containerReg leaf Ajv', () => {
 });
 
 describe('weigh leaf Ajv', () => {
-	const leaf = substepConfig(
-		loadFeragameConfig(feragameConfigYaml).jobs.lot_processing,
-		'weigh'
-	);
+	const leaf = substepConfig(loadFeragameConfig(feragameConfigYaml).jobs.lot_processing, 'weigh');
 	const schema = (leaf?.schema ?? null) as Schema | null;
 	const validator = createAjvFormValidator<Record<string, unknown>>();
 
@@ -153,12 +149,8 @@ describe('weigh leaf Ajv', () => {
 		const tareDep = deps.tareKind as { oneOf?: unknown[] } | undefined;
 		expect(tareDep?.oneOf).toHaveLength(2);
 
-		expect(
-			validator.isValid(schema!, schema!, { ...base, tareKind: 'industrial' })
-		).toBe(true);
-		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'custom' })).toBe(
-			false
-		);
+		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'industrial' })).toBe(true);
+		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'custom' })).toBe(false);
 		expect(
 			validator.isValid(schema!, schema!, {
 				...base,

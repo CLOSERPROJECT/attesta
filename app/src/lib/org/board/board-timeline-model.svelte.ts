@@ -1,4 +1,5 @@
 import { createContext } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
 
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
 import { outlineLetter } from '../timeline/outline-label.js';
@@ -21,10 +22,7 @@ import {
 	embedBodyKey,
 	type EmbedSeed
 } from './board-embed-open.svelte.js';
-import {
-	BoardJustCompleted,
-	boardJustCompleted
-} from './board-just-completed.svelte.js';
+import { BoardJustCompleted, boardJustCompleted } from './board-just-completed.svelte.js';
 import { BoardRowAppeared } from './board-row-appeared.svelte.js';
 import {
 	timelinePresentation,
@@ -121,11 +119,7 @@ function addressKey(addr: TaskAddress): string {
 
 function focusEquals(a: BoardTaskFocus | null, b: BoardTaskFocus | null): boolean {
 	if (a == null || b == null) return a === b;
-	return (
-		a.jobId === b.jobId &&
-		a.jobInstanceId === b.jobInstanceId &&
-		a.taskId === b.taskId
-	);
+	return a.jobId === b.jobId && a.jobInstanceId === b.jobInstanceId && a.taskId === b.taskId;
 }
 
 /**
@@ -137,7 +131,7 @@ export function actionableSeededRefsFromTimeline(
 	_opts: { showAll?: boolean } = {}
 ): SeededTaskRef[] {
 	const out: SeededTaskRef[] = [];
-	const seen = new Set<string>();
+	const seen = new SvelteSet<string>();
 	for (const sub of walkSubsteps(view)) {
 		if (!sub.orgActionable || !sub.href) continue;
 		const parsed = parseTaskHref(sub.href, view.stream, view.instance);
@@ -156,7 +150,7 @@ export function actionableAddressesFromTimeline(
 	_opts: { showAll?: boolean } = {}
 ): TaskAddress[] {
 	const out: TaskAddress[] = [];
-	const seen = new Set<string>();
+	const seen = new SvelteSet<string>();
 	for (const sub of walkSubsteps(view)) {
 		if (!sub.orgActionable || !sub.href) continue;
 		const parsed = parseTaskHref(sub.href, view.stream, view.instance);
@@ -172,7 +166,7 @@ export function actionableAddressesFromTimeline(
 /** Addresses that need progressive task-recap preload (many and/or known submissions). */
 export function recapAddressesFromTimeline(view: TimelineView): TaskAddress[] {
 	const out: TaskAddress[] = [];
-	const seen = new Set<string>();
+	const seen = new SvelteSet<string>();
 	for (const sub of walkSubsteps(view)) {
 		if (!sub.href) continue;
 		const hasMany = Boolean(sub.submitMany);
@@ -189,9 +183,7 @@ export function recapAddressesFromTimeline(view: TimelineView): TaskAddress[] {
 	return out;
 }
 
-export function firstActionableAddress(
-	view: TimelineView
-): TaskAddress | null {
+export function firstActionableAddress(view: TimelineView): TaskAddress | null {
 	return actionableAddressesFromTimeline(view)[0] ?? null;
 }
 
@@ -202,9 +194,7 @@ export function soleActionableSeededRef(view: TimelineView): SeededTaskRef | nul
 }
 
 /** Auto-open candidate: only when the board has exactly one actionable Task. */
-export function soleActionableAddress(
-	view: TimelineView
-): TaskAddress | null {
+export function soleActionableAddress(view: TimelineView): TaskAddress | null {
 	return soleActionableSeededRef(view)?.address ?? null;
 }
 
@@ -213,10 +203,7 @@ export function soleActionableAddress(
  * Default filter is forMyRole (any status); orgActionable is act-now / auto-open only.
  * Focus + justCompleted pin deep-links and post-commit cards outside the role filter.
  */
-export function timelineSubstepShown(
-	sub: TimelineSubstep,
-	opts: TimelineShowFilter
-): boolean {
+export function timelineSubstepShown(sub: TimelineSubstep, opts: TimelineShowFilter): boolean {
 	if (opts.showAll) return true;
 	if (sub.forMyRole) return true;
 	if (!sub.href || opts.stream == null) return false;
@@ -230,10 +217,7 @@ export function timelineSubstepShown(
 }
 
 /** True when the board already has a card for this Task (instance-scoped). */
-export function addressVisibleOnTimeline(
-	view: TimelineView,
-	addr: TaskAddress
-): boolean {
+export function addressVisibleOnTimeline(view: TimelineView, addr: TaskAddress): boolean {
 	for (const sub of walkSubsteps(view)) {
 		if (!sub.href) continue;
 		const parsed = parseTaskHref(sub.href, view.stream, view.instance);
@@ -259,10 +243,7 @@ function parseSubAddress(
 }
 
 /** Project the filtered outline with marks keyed to original indices (stable). */
-export function projectVisibleSteps(
-	view: TimelineView,
-	opts: TimelineShowFilter
-): VisibleStep[] {
+export function projectVisibleSteps(view: TimelineView, opts: TimelineShowFilter): VisibleStep[] {
 	const stream = opts.stream ?? view.stream;
 	const instance = opts.instance ?? view.instance;
 	const out: VisibleStep[] = [];
@@ -538,9 +519,7 @@ export class BoardTimelineModel {
 	collapseAllBodies(): void {
 		const view = this.view;
 		if (view) {
-			this.#embed.closeAll(
-				actionableAddressesFromTimeline(view, { showAll: true })
-			);
+			this.#embed.closeAll(actionableAddressesFromTimeline(view, { showAll: true }));
 		}
 		const orphan = this.orphanFocus;
 		if (orphan) this.#embed.setOpen(orphan, false);
@@ -558,5 +537,4 @@ export class BoardTimelineModel {
 	}
 }
 
-export const [getBoardTimelineModel, setBoardTimelineModel] =
-	createContext<BoardTimelineModel>();
+export const [getBoardTimelineModel, setBoardTimelineModel] = createContext<BoardTimelineModel>();

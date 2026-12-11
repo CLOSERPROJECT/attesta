@@ -67,12 +67,9 @@ function defaultScrollBy(el: HTMLElement, deltaY: number): void {
  * when it is shorter than that area. If taller, pin its top under the occlusion.
  */
 export function scrollFormIntoView(el: HTMLElement, opts: ScrollFormIntoViewOpts = {}): void {
-	const viewportTop =
-		opts.viewportTop ?? defaultViewport().top;
-	const viewportBottom =
-		opts.viewportBottom ?? defaultViewport().bottom;
-	const topInset =
-		opts.topInset !== undefined ? opts.topInset : readTopOcclusion(el);
+	const viewportTop = opts.viewportTop ?? defaultViewport().top;
+	const viewportBottom = opts.viewportBottom ?? defaultViewport().bottom;
+	const topInset = opts.topInset !== undefined ? opts.topInset : readTopOcclusion(el);
 	const margin = opts.margin ?? 8;
 	const usableTop = viewportTop + topInset;
 	const usableBottom = viewportBottom;

@@ -26,12 +26,8 @@
 	const HIGHLIGHT_HOLD_MS = 4000;
 	const HIGHLIGHT_FADE_MS = 700;
 
-	let {
-		table,
-		highlightSubmissionId,
-		muted = false,
-		'data-testid': testId = 'many-submissions-table'
-	}: Props = $props();
+	let { table, highlightSubmissionId, muted = false, 'data-testid': testId }: Props = $props();
+	const resolvedTestId = $derived(testId ?? 'many-submissions-table');
 
 	const tone = $derived(muted ? 'text-muted-foreground' : 'text-foreground');
 
@@ -62,22 +58,22 @@
 	});
 </script>
 
-<table class={['w-max min-w-full border-collapse text-sm', tone]} data-testid={testId}>
+<table class={['w-max min-w-full border-collapse text-sm', tone]} data-testid={resolvedTestId}>
 	<thead>
 		<tr class="border-b border-border text-left">
 			{#each table.columns as col (col.key)}
-				<th class={['whitespace-nowrap px-2 py-2 align-top font-semibold', tone]}>
+				<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 					{col.title}
 				</th>
 			{/each}
-			<th class={['whitespace-nowrap px-2 py-2 align-top font-semibold', tone]}>
+			<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 				{m.recap_timestamp()}
 			</th>
-			<th class={['whitespace-nowrap px-2 py-2 align-top font-semibold', tone]}>
+			<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 				{m.recap_user()}
 			</th>
 			{#if showLinksColumn}
-				<th class={['whitespace-nowrap px-2 py-2 align-top font-semibold', tone]}>
+				<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 					{m.recap_links()}
 				</th>
 			{/if}
@@ -96,32 +92,26 @@
 			>
 				{#each table.columns as col (col.key)}
 					{@const cell = row.cells[col.key]}
-					<td class={['whitespace-nowrap px-2 py-2 font-normal', tone]}>
+					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
 						{#if typeof cell === 'boolean'}
 							{#if cell}
-								<Check
-									class="inline-block size-4"
-									aria-label={recapBoolAriaLabel(true)}
-								/>
+								<Check class="inline-block size-4" aria-label={recapBoolAriaLabel(true)} />
 							{:else}
-								<X
-									class="inline-block size-4"
-									aria-label={recapBoolAriaLabel(false)}
-								/>
+								<X class="inline-block size-4" aria-label={recapBoolAriaLabel(false)} />
 							{/if}
 						{:else}
 							{formatFactValue(cell)}
 						{/if}
 					</td>
 				{/each}
-				<td class={['whitespace-nowrap px-2 py-2 font-normal', tone]}>
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
 					{formatSubmissionTimestamp(row.timestamp)}
 				</td>
-				<td class={['whitespace-nowrap px-2 py-2 font-normal', tone]}>
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
 					{formatSubmissionUser(row)}
 				</td>
 				{#if showLinksColumn}
-					<td class={['whitespace-nowrap px-2 py-2 font-normal', tone]}>
+					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
 						{#if (row.links?.length ?? 0) > 0}
 							<HttpLinkStrip items={row.links ?? []} compact />
 						{/if}
@@ -130,7 +120,7 @@
 			</tr>
 		{:else}
 			<tr class="border-b border-border last:border-0" data-testid="many-recap-empty-row">
-				<td class={['whitespace-nowrap px-2 py-2 font-normal', tone]} colspan={colCount}>
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]} colspan={colCount}>
 					{m.no_data_yet()}
 				</td>
 			</tr>

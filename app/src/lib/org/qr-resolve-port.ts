@@ -26,10 +26,7 @@ export type QrResolveResult = {
 };
 
 export type QrResolvePort = {
-	resolve(
-		raw: string,
-		scope: { stream: string; instance?: string }
-	): Promise<QrResolveResult>;
+	resolve(raw: string, scope: { stream: string; instance?: string }): Promise<QrResolveResult>;
 };
 
 export class QrResolveHttpError extends Error {

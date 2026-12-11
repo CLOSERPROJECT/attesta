@@ -1,16 +1,17 @@
 import { describe, expect, test } from 'vitest';
+import type { SchemaObjectValue } from '@sjsf/form/core';
 import { MapTableCells } from './map-table-cells.svelte.js';
 
 describe('MapTableCells', () => {
 	test('omit stays omit (undefined→undefined no-op)', () => {
-		let value: Record<string, unknown> | undefined;
+		let value: SchemaObjectValue | undefined;
 		const rowCalls: unknown[] = [];
 		const setValueCalls: unknown[] = [];
 		const cells = new MapTableCells({
 			getValue: () => value,
 			setValue: (next) => {
 				setValueCalls.push(next);
-				value = next as Record<string, unknown> | undefined;
+				value = next ?? undefined;
 			},
 			setRow: (rowKey, cell) => {
 				rowCalls.push([rowKey, cell]);
@@ -23,14 +24,14 @@ describe('MapTableCells', () => {
 	});
 
 	test('null on omit stays omit (never invents null key)', () => {
-		let value: Record<string, unknown> | undefined;
+		let value: SchemaObjectValue | undefined;
 		const rowCalls: unknown[] = [];
 		const setValueCalls: unknown[] = [];
 		const cells = new MapTableCells({
 			getValue: () => value,
 			setValue: (next) => {
 				setValueCalls.push(next);
-				value = next as Record<string, unknown> | undefined;
+				value = next ?? undefined;
 			},
 			setRow: (rowKey, cell) => {
 				rowCalls.push([rowKey, cell]);
@@ -43,12 +44,12 @@ describe('MapTableCells', () => {
 	});
 
 	test('undefined on filled cell drops draft key', () => {
-		let value: Record<string, unknown> | undefined = { a: 'done', b: 'partial' };
+		let value: SchemaObjectValue | undefined = { a: 'done', b: 'partial' };
 		const rowCalls: unknown[] = [];
 		const cells = new MapTableCells({
 			getValue: () => value,
 			setValue: (next) => {
-				value = next as Record<string, unknown> | undefined;
+				value = next ?? undefined;
 			},
 			setRow: (rowKey, cell) => {
 				rowCalls.push([rowKey, cell]);
@@ -61,11 +62,11 @@ describe('MapTableCells', () => {
 	});
 
 	test('undefined on sole filled cell drops map to undefined', () => {
-		let value: Record<string, unknown> | undefined = { a: 'done' };
+		let value: SchemaObjectValue | undefined = { a: 'done' };
 		const cells = new MapTableCells({
 			getValue: () => value,
 			setValue: (next) => {
-				value = next as Record<string, unknown> | undefined;
+				value = next ?? undefined;
 			},
 			setRow: () => {
 				throw new Error('setRow must not run on stock clear');
@@ -76,12 +77,12 @@ describe('MapTableCells', () => {
 	});
 
 	test('null on filled cell drops draft key (never write Domain null)', () => {
-		let value: Record<string, unknown> | undefined = { a: 'done' };
+		let value: SchemaObjectValue | undefined = { a: 'done' };
 		const rowCalls: unknown[] = [];
 		const cells = new MapTableCells({
 			getValue: () => value,
 			setValue: (next) => {
-				value = next as Record<string, unknown> | undefined;
+				value = next ?? undefined;
 			},
 			setRow: (rowKey, cell) => {
 				rowCalls.push([rowKey, cell]);
@@ -93,12 +94,12 @@ describe('MapTableCells', () => {
 	});
 
 	test('enum write goes through setRow', () => {
-		let value: Record<string, unknown> | undefined;
+		let value: SchemaObjectValue | undefined;
 		const rowCalls: unknown[] = [];
 		const cells = new MapTableCells({
 			getValue: () => value,
 			setValue: (next) => {
-				value = next as Record<string, unknown> | undefined;
+				value = next ?? undefined;
 			},
 			setRow: (rowKey, cell) => {
 				rowCalls.push([rowKey, cell]);

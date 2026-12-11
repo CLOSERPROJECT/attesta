@@ -1,8 +1,5 @@
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
-import {
-	focusMatchesAddress,
-	type BoardTaskFocus
-} from './board-url.js';
+import { focusMatchesAddress, type BoardTaskFocus } from './board-url.js';
 
 /** Session-sticky just-completed pin: one active address under available-only. */
 export type JustCompletedPin = {
@@ -18,10 +15,7 @@ export class BoardJustCompleted {
 	#pin = $state.raw<JustCompletedPin | null>(null);
 
 	pin(address: TaskAddress, submissionId?: string): void {
-		this.#pin =
-			submissionId === undefined
-				? { address }
-				: { address, submissionId };
+		this.#pin = submissionId === undefined ? { address } : { address, submissionId };
 	}
 
 	clear(): void {
@@ -40,11 +34,7 @@ export class BoardJustCompleted {
 	}
 
 	/** Focus moved: drop pin when leaving the pinned task. */
-	onFocusChange(
-		next: BoardTaskFocus | null,
-		_stream: string,
-		_instance: string
-	): void {
+	onFocusChange(next: BoardTaskFocus | null, _stream: string, _instance: string): void {
 		const pin = this.#pin;
 		if (!pin) return;
 		if (next != null && focusMatchesAddress(next, pin.address)) return;

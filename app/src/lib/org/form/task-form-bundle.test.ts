@@ -45,14 +45,9 @@ describe('task-form-bundle', () => {
 	});
 
 	test('findTaskFormBundle selects by address including provisional empty id', () => {
-		const bundles = [
-			sampleBundle({ taskId: 'register', jobInstanceId: '' }),
-			sampleBundle()
-		];
+		const bundles = [sampleBundle({ taskId: 'register', jobInstanceId: '' }), sampleBundle()];
 		expect(findTaskFormBundle(bundles, 'intake', 'register', '')?.taskId).toBe('register');
-		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', 'NIR-1')?.taskId).toBe(
-			'codiceFir'
-		);
+		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', 'NIR-1')?.taskId).toBe('codiceFir');
 		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', '')).toBeNull();
 		expect(findTaskFormBundle([], 'intake', 'register', '')).toBeNull();
 	});
@@ -92,14 +87,15 @@ describe('task-form-bundle', () => {
 			chromeFieldIds: []
 		});
 		const plan = planFromTaskFormBundle(bundle, { seededFields: ['lotId'] });
-		expect(plan.schemas.uiSchema.lotId).toMatchObject({
+		const uiSchema = plan.schemas.uiSchema as TaskFormBundle['uiSchema'] & Record<string, unknown>;
+		expect(uiSchema.lotId).toMatchObject({
 			'ui:components': {
 				stringField: 'readonlyField',
 				enumField: 'readonlyField'
 			},
 			'ui:options': { chromeId: 'lotId' }
 		});
-		expect(plan.schemas.uiSchema.note).toEqual({
+		expect(uiSchema.note).toEqual({
 			'ui:components': { stringField: 'enumField' }
 		});
 		expect(plan.chrome).toContainEqual({

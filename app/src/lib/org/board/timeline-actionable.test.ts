@@ -17,9 +17,7 @@ const base = {
 	status: 'active'
 } as const;
 
-function viewWithActionables(
-	hrefs: { substepId: string; href: string }[]
-): TimelineView {
+function viewWithActionables(hrefs: { substepId: string; href: string }[]): TimelineView {
 	return {
 		...base,
 		steps: [
@@ -292,9 +290,7 @@ describe('timelineSubstepShown', () => {
 			orgActionable: true,
 			forMyRole: false
 		};
-		expect(timelineSubstepShown(actionableNotMine, { showAll: false })).toBe(
-			false
-		);
+		expect(timelineSubstepShown(actionableNotMine, { showAll: false })).toBe(false);
 		expect(
 			timelineSubstepShown(lockedFocusedNonMine, {
 				showAll: false,
@@ -323,8 +319,7 @@ describe('timelineSubstepShown', () => {
 				stream,
 				instance,
 				justCompleted: {
-					has: (a) =>
-						a.jobInstanceId === 'CO-1' && a.taskId === 'weigh'
+					has: (a) => a.jobInstanceId === 'CO-1' && a.taskId === 'weigh'
 				}
 			})
 		).toBe(true);

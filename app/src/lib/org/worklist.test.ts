@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-	emptyWorklist,
-	orderedTaskIds,
-	taskById,
-	worklistJobFor,
-	type Worklist
-} from './types.js';
+import { emptyWorklist, orderedTaskIds, taskById, worklistJobFor, type Worklist } from './types.js';
 
 describe('worklist helpers', () => {
 	test('emptyWorklist has no jobs', () => {

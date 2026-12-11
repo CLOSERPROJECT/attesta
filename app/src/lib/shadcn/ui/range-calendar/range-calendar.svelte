@@ -1,55 +1,55 @@
 <script lang="ts">
-	import { isEqualMonth, type DateValue } from "@internationalized/date";
-	import { RangeCalendar as RangeCalendarPrimitive } from "bits-ui";
-	import type { ButtonVariant } from "#lib/shadcn/ui/button/index.js";
-	import { getLocale } from "#lib/paraglide/runtime.js";
-	import { cn, type WithoutChildrenOrChild } from "#lib/shadcn/utils.js";
-	import RangeCalendarCaption from "./range-calendar-caption.svelte";
-	import RangeCalendarCell from "./range-calendar-cell.svelte";
-	import RangeCalendarDay from "./range-calendar-day.svelte";
-	import RangeCalendarGridBody from "./range-calendar-grid-body.svelte";
-	import RangeCalendarGridHead from "./range-calendar-grid-head.svelte";
-	import RangeCalendarGridRow from "./range-calendar-grid-row.svelte";
-	import RangeCalendarGrid from "./range-calendar-grid.svelte";
-	import RangeCalendarHeadCell from "./range-calendar-head-cell.svelte";
-	import RangeCalendarHeader from "./range-calendar-header.svelte";
-	import RangeCalendarMonth from "./range-calendar-month.svelte";
-	import RangeCalendarMonths from "./range-calendar-months.svelte";
-	import RangeCalendarNav from "./range-calendar-nav.svelte";
-	import RangeCalendarNextButton from "./range-calendar-next-button.svelte";
-	import RangeCalendarPrevButton from "./range-calendar-prev-button.svelte";
-	import type { Snippet } from "svelte";
+	import { isEqualMonth, type DateValue } from '@internationalized/date';
+	import { RangeCalendar as RangeCalendarPrimitive } from 'bits-ui';
+	import type { ButtonVariant } from '#lib/shadcn/ui/button/index.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { cn, type WithoutChildrenOrChild } from '#lib/shadcn/utils.js';
+	import RangeCalendarCaption from './range-calendar-caption.svelte';
+	import RangeCalendarCell from './range-calendar-cell.svelte';
+	import RangeCalendarDay from './range-calendar-day.svelte';
+	import RangeCalendarGridBody from './range-calendar-grid-body.svelte';
+	import RangeCalendarGridHead from './range-calendar-grid-head.svelte';
+	import RangeCalendarGridRow from './range-calendar-grid-row.svelte';
+	import RangeCalendarGrid from './range-calendar-grid.svelte';
+	import RangeCalendarHeadCell from './range-calendar-head-cell.svelte';
+	import RangeCalendarHeader from './range-calendar-header.svelte';
+	import RangeCalendarMonth from './range-calendar-month.svelte';
+	import RangeCalendarMonths from './range-calendar-months.svelte';
+	import RangeCalendarNav from './range-calendar-nav.svelte';
+	import RangeCalendarNextButton from './range-calendar-next-button.svelte';
+	import RangeCalendarPrevButton from './range-calendar-prev-button.svelte';
+	import type { Snippet } from 'svelte';
 
 	let {
 		ref = $bindable(null),
 		value = $bindable(),
 		placeholder = $bindable(),
-		weekdayFormat = "short",
+		weekdayFormat = 'short',
 		class: className,
-		buttonVariant = "ghost",
-		captionLayout = "label",
+		buttonVariant = 'ghost',
+		captionLayout = 'label',
 		locale = getLocale(),
 		months: monthsProp,
 		years,
 		monthFormat: monthFormatProp,
-		yearFormat = "numeric",
+		yearFormat = 'numeric',
 		day,
 		disableDaysOutsideMonth = false,
 		...restProps
 	}: WithoutChildrenOrChild<RangeCalendarPrimitive.RootProps> & {
 		buttonVariant?: ButtonVariant;
-		captionLayout?: "dropdown" | "dropdown-months" | "dropdown-years" | "label";
-		months?: RangeCalendarPrimitive.MonthSelectProps["months"];
-		years?: RangeCalendarPrimitive.YearSelectProps["years"];
-		monthFormat?: RangeCalendarPrimitive.MonthSelectProps["monthFormat"];
-		yearFormat?: RangeCalendarPrimitive.YearSelectProps["yearFormat"];
+		captionLayout?: 'dropdown' | 'dropdown-months' | 'dropdown-years' | 'label';
+		months?: RangeCalendarPrimitive.MonthSelectProps['months'];
+		years?: RangeCalendarPrimitive.YearSelectProps['years'];
+		monthFormat?: RangeCalendarPrimitive.MonthSelectProps['monthFormat'];
+		yearFormat?: RangeCalendarPrimitive.YearSelectProps['yearFormat'];
 		day?: Snippet<[{ day: DateValue; outsideMonth: boolean }]>;
 	} = $props();
 
 	const monthFormat = $derived.by(() => {
 		if (monthFormatProp) return monthFormatProp;
-		if (captionLayout.startsWith("dropdown")) return "short";
-		return "long";
+		if (captionLayout.startsWith('dropdown')) return 'short';
+		return 'long';
 	});
 </script>
 
@@ -60,7 +60,7 @@
 	{weekdayFormat}
 	{disableDaysOutsideMonth}
 	class={cn(
-		"p-3 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(8)] group/calendar bg-background p-3 [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
+		'group/calendar bg-background p-3 p-3 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent',
 		className
 	)}
 	{locale}
@@ -108,7 +108,7 @@
 											{#if day}
 												{@render day({
 													day: date,
-													outsideMonth: !isEqualMonth(date, month.value),
+													outsideMonth: !isEqualMonth(date, month.value)
 												})}
 											{:else}
 												<RangeCalendarDay />

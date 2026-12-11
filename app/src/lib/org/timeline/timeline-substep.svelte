@@ -142,7 +142,12 @@
 			aria-label={statusChipLabel}
 		>
 			{#if doneByMe}
-				<User class="status-done-by-me-icon" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+				<User
+					class="status-done-by-me-icon"
+					fill="currentColor"
+					strokeWidth={0}
+					aria-hidden="true"
+				/>
 			{/if}
 			{statusChipLabel}
 		</span>
@@ -171,7 +176,7 @@
 			onOpenChange={onBodyOpenChange}
 		>
 			<Collapsible.Trigger
-				class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+				class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />
@@ -207,8 +212,7 @@
 						onOpenChange={(next) => timelineModel.setBodyOpen(address, next, seed)}
 						onFocus={() => timelineModel.select(address, seed)}
 						onCommitted={(outcome) =>
-							board.onCommitted(address, outcome, { submitMany: !!substep.submitMany })
-						}
+							board.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
 						onAcceptStale={() => board.acceptStale(address)}
 					/>
 				{:else}
@@ -236,7 +240,7 @@
 			bind:open={detailsOpen}
 		>
 			<Collapsible.Trigger
-				class="substep-accordion-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+				class="substep-accordion-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />

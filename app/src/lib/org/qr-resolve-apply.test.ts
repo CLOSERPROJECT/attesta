@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-	interpretQrResolve,
-	takeColdEntityIdRaw
-} from './qr-resolve-apply.js';
+import { interpretQrResolve, takeColdEntityIdRaw } from './qr-resolve-apply.js';
 
 describe('interpretQrResolve', () => {
 	test('one candidate → flat weigh target + draft key + seed', () => {
@@ -62,8 +59,6 @@ describe('takeColdEntityIdRaw', () => {
 
 	test('absent entityId yields null raw', () => {
 		expect(takeColdEntityIdRaw('https://plant.example/app/pv-recovery').raw).toBeNull();
-		expect(
-			takeColdEntityIdRaw('https://plant.example/app/pv-recovery?entityId=').raw
-		).toBeNull();
+		expect(takeColdEntityIdRaw('https://plant.example/app/pv-recovery?entityId=').raw).toBeNull();
 	});
 });

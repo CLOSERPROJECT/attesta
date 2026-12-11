@@ -119,8 +119,8 @@
 	<header class="grid gap-1">
 		<h1 class="text-lg font-semibold text-foreground">Many-recap lab</h1>
 		<p class="text-sm text-muted-foreground">
-			Left: plain BoardManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive.
-			Each demo sits in open available-substep chrome.
+			Left: plain BoardManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive. Each
+			demo sits in open available-substep chrome.
 		</p>
 	</header>
 
@@ -130,23 +130,13 @@
 				<h2 class="text-sm font-semibold text-foreground">{row.label}</h2>
 				<p class="text-xs text-muted-foreground">{row.note}</p>
 			</div>
-			<div
-				class={[
-					'grid gap-4',
-					'md:grid-cols-2 md:items-start md:gap-x-4 md:gap-y-2'
-				]}
-			>
-				<p
-					class={[
-						'text-xs font-medium uppercase tracking-wide text-muted-foreground',
-						'order-1'
-					]}
-				>
+			<div class={['grid gap-4', 'md:grid-cols-2 md:items-start md:gap-x-4 md:gap-y-2']}>
+				<p class={['text-xs font-medium tracking-wide text-muted-foreground uppercase', 'order-1']}>
 					Plain (substep)
 				</p>
 				<p
 					class={[
-						'text-xs font-medium uppercase tracking-wide text-muted-foreground',
+						'text-xs font-medium tracking-wide text-muted-foreground uppercase',
 						'order-3 md:order-2'
 					]}
 				>
@@ -163,11 +153,7 @@
 					</LabActiveSubstepShell>
 				</div>
 				<div class={['min-w-0', 'order-4']}>
-					<LabActiveSubstepShell
-						mark="1.2"
-						title={`Done band · ${row.label}`}
-						composerOpen={true}
-					>
+					<LabActiveSubstepShell mark="1.2" title={`Done band · ${row.label}`} composerOpen={true}>
 						<ManyRecapDoneBand
 							address={row.address}
 							formActive={true}

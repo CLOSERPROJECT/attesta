@@ -4,6 +4,18 @@
  * Later → keys in next but not seen are newly appeared; merge into seen.
  */
 export function absorbAppearedKeys(
+	seen: null,
+	next: Iterable<string>
+): { seen: Set<string> | null; appeared: string[] };
+export function absorbAppearedKeys(
+	seen: ReadonlySet<string>,
+	next: Iterable<string>
+): { seen: Set<string>; appeared: string[] };
+export function absorbAppearedKeys(
+	seen: ReadonlySet<string> | null,
+	next: Iterable<string>
+): { seen: Set<string> | null; appeared: string[] };
+export function absorbAppearedKeys(
 	seen: ReadonlySet<string> | null,
 	next: Iterable<string>
 ): { seen: Set<string> | null; appeared: string[] } {

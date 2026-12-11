@@ -28,17 +28,11 @@
  * open step/row Active chip is separate.
  */
 .org-timeline-page
-	:is(
-		.stream-timeline-step-summary,
-		.stream-timeline-row-summary,
-		.substep-accordion-summary
-	) {
+	:is(.stream-timeline-step-summary, .stream-timeline-row-summary, .substep-accordion-summary) {
 	--org-nest-header-opacity: var(--org-chrome-header-opacity);
 }
 
-.org-timeline-page
-	[data-nest='substep'][data-state='open']
-	.substep-accordion-summary,
+.org-timeline-page [data-nest='substep'][data-state='open'] .substep-accordion-summary,
 .org-timeline-page
 	[data-nest='substep']:is(
 		[data-status='available'],
@@ -59,11 +53,7 @@
 }
 
 .org-timeline-page
-	:is(
-		.stream-timeline-step-summary,
-		.stream-timeline-row-summary,
-		.substep-accordion-summary
-	)
+	:is(.stream-timeline-step-summary, .stream-timeline-row-summary, .substep-accordion-summary)
 	:is(.timeline-header-line, [data-slot='accordion-trigger-icon']) {
 	opacity: var(--org-nest-header-opacity);
 	transition: opacity var(--org-chrome-opacity-ms) ease;
@@ -71,11 +61,7 @@
 
 /* Direct paint on hover — var-only flips can fail to retarget opacity transitions. */
 .org-timeline-page
-	:is(
-		.stream-timeline-step-summary,
-		.stream-timeline-row-summary,
-		.substep-accordion-summary
-	):hover
+	:is(.stream-timeline-step-summary, .stream-timeline-row-summary, .substep-accordion-summary):hover
 	:is(.timeline-header-line, [data-slot='accordion-trigger-icon']) {
 	opacity: 1;
 }
@@ -84,17 +70,13 @@
  * Closed substep hover → same nest opacity as when that status is open
  * (so chrome restore is not capped at the quieter closed card opacity).
  */
-.org-timeline-page
-	[data-nest='substep'][data-status='done']:not([data-state='open']):hover,
-.org-timeline-page
-	[data-nest='substep'][data-status='idle']:not([data-state='open']):hover {
+.org-timeline-page [data-nest='substep'][data-status='done']:not([data-state='open']):hover,
+.org-timeline-page [data-nest='substep'][data-status='idle']:not([data-state='open']):hover {
 	opacity: 0.8;
 }
 
-.org-timeline-page
-	[data-nest='substep'][data-status='skipped']:not([data-state='open']):hover,
-.org-timeline-page
-	[data-nest='substep'][data-status='terminated']:not([data-state='open']):hover {
+.org-timeline-page [data-nest='substep'][data-status='skipped']:not([data-state='open']):hover,
+.org-timeline-page [data-nest='substep'][data-status='terminated']:not([data-state='open']):hover {
 	opacity: 0.5;
 }
 
@@ -163,8 +145,12 @@
 
 :is(.dark *) .org-timeline-page [data-nest='substep'][data-status='done']:not([data-state='open']),
 :is(.dark *) .org-timeline-page [data-nest='substep'][data-status='idle']:not([data-state='open']),
-:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='skipped']:not([data-state='open']),
-:is(.dark *) .org-timeline-page [data-nest='substep'][data-status='terminated']:not([data-state='open']) {
+:is(.dark *)
+	.org-timeline-page
+	[data-nest='substep'][data-status='skipped']:not([data-state='open']),
+:is(.dark *)
+	.org-timeline-page
+	[data-nest='substep'][data-status='terminated']:not([data-state='open']) {
 	opacity: 0.5;
 }
 

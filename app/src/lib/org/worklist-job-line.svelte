@@ -90,7 +90,7 @@
 					stroke-dashoffset={ringOffset}
 				/>
 			</svg>
-			<span class={['tabular-nums leading-none text-muted-foreground', ring.countClass]}>
+			<span class={['leading-none text-muted-foreground tabular-nums', ring.countClass]}>
 				{done}/{total}
 			</span>
 		</span>

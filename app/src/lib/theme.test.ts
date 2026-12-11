@@ -35,22 +35,14 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
 describe('theme', () => {
 	test('prefers stored attesta_theme over OS', () => {
 		const storage = memoryStorage({ [THEME_STORAGE_KEY]: 'dark' });
-		expect(
-			getPreferredTheme(storage, () => ({ matches: false }))
-		).toBe('dark');
+		expect(getPreferredTheme(storage, () => ({ matches: false }))).toBe('dark');
 		storage.setItem(THEME_STORAGE_KEY, 'light');
-		expect(
-			getPreferredTheme(storage, () => ({ matches: true }))
-		).toBe('light');
+		expect(getPreferredTheme(storage, () => ({ matches: true }))).toBe('light');
 	});
 
 	test('falls back to prefers-color-scheme', () => {
-		expect(getPreferredTheme(memoryStorage(), () => ({ matches: true }))).toBe(
-			'dark'
-		);
-		expect(getPreferredTheme(memoryStorage(), () => ({ matches: false }))).toBe(
-			'light'
-		);
+		expect(getPreferredTheme(memoryStorage(), () => ({ matches: true }))).toBe('dark');
+		expect(getPreferredTheme(memoryStorage(), () => ({ matches: false }))).toBe('light');
 	});
 
 	function fakeRoot(initialDark = false): HTMLElement {

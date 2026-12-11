@@ -26,10 +26,7 @@
 		type UiSchemaDefinition
 	} from '@sjsf/form';
 	import type { SchemaObjectValue, SchemaValue } from '@sjsf/form/core';
-	import {
-		createObjectContext,
-		setObjectContext
-	} from '@sjsf/form/fields/object/context.svelte';
+	import { createObjectContext, setObjectContext } from '@sjsf/form/fields/object/context.svelte';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import { MapTableCells } from './map-table-cells.svelte.js';
@@ -85,11 +82,7 @@
 		const order = objCtx.propertiesOrder();
 		const sample = order[0];
 		if (!sample) return false;
-		const rowCfg = objCtx.propertyConfig(
-			config,
-			sample,
-			objCtx.isAdditionalProperty(sample)
-		);
+		const rowCfg = objCtx.propertyConfig(config, sample, objCtx.isAdditionalProperty(sample));
 		return isObjectPropsSchema(rowCfg.schema);
 	});
 
@@ -98,11 +91,7 @@
 		const order = objCtx.propertiesOrder();
 		const sample = order[0];
 		if (!sample) return [] as string[];
-		const rowCfg = objCtx.propertyConfig(
-			config,
-			sample,
-			objCtx.isAdditionalProperty(sample)
-		);
+		const rowCfg = objCtx.propertyConfig(config, sample, objCtx.isAdditionalProperty(sample));
 		return objectRowMapColumnKeys(rowCfg.schema.properties);
 	});
 
@@ -111,11 +100,7 @@
 		const order = objCtx.propertiesOrder();
 		const sample = order[0];
 		if (!sample) return columns.value;
-		const rowCfg = objCtx.propertyConfig(
-			config,
-			sample,
-			objCtx.isAdditionalProperty(sample)
-		);
+		const rowCfg = objCtx.propertyConfig(config, sample, objCtx.isAdditionalProperty(sample));
 		return rowCfg.schema.title ?? columns.value;
 	});
 
@@ -183,11 +168,7 @@
 		const order = objCtx.propertiesOrder();
 		const sample = order[0];
 		if (!sample) return column;
-		const rowCfg = objCtx.propertyConfig(
-			config,
-			sample,
-			objCtx.isAdditionalProperty(sample)
-		);
+		const rowCfg = objCtx.propertyConfig(config, sample, objCtx.isAdditionalProperty(sample));
 		return cellConfig(rowCfg, column).title;
 	}
 </script>
@@ -217,11 +198,7 @@
 		</thead>
 		<tbody>
 			{#each objCtx.propertiesOrder() as rowKey (objCtx.key(rowKey))}
-				{@const rowCfg = objCtx.propertyConfig(
-					config,
-					rowKey,
-					objCtx.isAdditionalProperty(rowKey)
-				)}
+				{@const rowCfg = objCtx.propertyConfig(config, rowKey, objCtx.isAdditionalProperty(rowKey))}
 				<tr data-testid="map-row" data-row={rowKey}>
 					<td class="map-table-id"><code>{rowKey}</code></td>
 					{#if objectMap}
@@ -232,8 +209,7 @@
 								<Field
 									type="field"
 									bind:value={
-										() =>
-											(value?.[rowKey] as SchemaObjectValue | undefined)?.[col] as undefined,
+										() => (value?.[rowKey] as SchemaObjectValue | undefined)?.[col] as undefined,
 										(v) => setCell(rowKey, col, v)
 									}
 									config={cellCfg}
@@ -248,10 +224,7 @@
 						<td data-testid="map-cell" data-col="value">
 							<Field
 								type="field"
-								bind:value={
-									() => value?.[rowKey] as undefined,
-									(v) => setScalarCell(rowKey, v)
-								}
+								bind:value={() => value?.[rowKey] as undefined, (v) => setScalarCell(rowKey, v)}
 								config={cellCfg}
 								uiOption={(opt) => retrieveUiOption(ctx, cellCfg, opt)}
 								translate={retrieveTranslate(ctx, cellCfg)}

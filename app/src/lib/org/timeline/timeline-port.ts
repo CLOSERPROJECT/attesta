@@ -11,9 +11,7 @@ export class TimelineLoadError extends Error {
 }
 
 /** Load query: stream alone (boot) or stream+instance. Never boot=1. */
-export type TimelineLoadQuery =
-	| { stream: string }
-	| { stream: string; instance: string };
+export type TimelineLoadQuery = { stream: string } | { stream: string; instance: string };
 
 export type TimelinePort = {
 	load(query: TimelineLoadQuery): Promise<TimelineView>;

@@ -33,7 +33,14 @@ describe('nestStatusChipVisible', () => {
 	});
 
 	test('shows every status including available when nest chips are on', () => {
-		for (const status of ['available', 'pending', 'locked', 'idle', 'done', 'terminated'] as const) {
+		for (const status of [
+			'available',
+			'pending',
+			'locked',
+			'idle',
+			'done',
+			'terminated'
+		] as const) {
 			expect(nestStatusChipVisible(status, { nestStatusChips: true })).toBe(true);
 		}
 	});

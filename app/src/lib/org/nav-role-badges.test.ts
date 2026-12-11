@@ -22,9 +22,7 @@ describe('navRoleBadgesFromLoad', () => {
 
 describe('splitNavRoleBadges', () => {
 	test('single role has no overflow', () => {
-		expect(
-			splitNavRoleBadges([{ id: 'a', label: 'A', palette: 'blue' }])
-		).toEqual({
+		expect(splitNavRoleBadges([{ id: 'a', label: 'A', palette: 'blue' }])).toEqual({
 			primary: { id: 'a', label: 'A', palette: 'blue' },
 			overflow: []
 		});

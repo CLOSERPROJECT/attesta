@@ -796,9 +796,7 @@
 /* Same horizontal gutter as embed-panel-body; table text sits inside muted bg.
    Done(N) root also carries muted-shell for text tone — exclude it so frame pad
    stays 0 and the table can full-bleed to the outer border. */
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-muted-shell:not(.many-recap-done-collapse) {
+.org-timeline-page .embed-many-recap-band .many-recap-muted-shell:not(.many-recap-done-collapse) {
 	padding-inline: calc(var(--org-embed-pad-x) * 2);
 	padding-block: calc(var(--spacing) * 3);
 }

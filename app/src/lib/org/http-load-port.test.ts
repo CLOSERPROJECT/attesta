@@ -43,9 +43,7 @@ describe('HttpLoadDomainPort', () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			const url = String(input);
 			expect(url).not.toContain('/api/runs');
-			expect(url).toBe(
-				'https://host.example/api/org/domain?stream=pv-recovery&instance=T-1'
-			);
+			expect(url).toBe('https://host.example/api/org/domain?stream=pv-recovery&instance=T-1');
 			return new Response(JSON.stringify(sample), { status: 200 });
 		});
 		const port = createHttpLoadDomainPort({
@@ -56,9 +54,7 @@ describe('HttpLoadDomainPort', () => {
 	});
 
 	test('non-OK response becomes LoadDomainError', async () => {
-		const fetchFn = vi.fn(
-			async () => new Response('organization required', { status: 403 })
-		);
+		const fetchFn = vi.fn(async () => new Response('organization required', { status: 403 }));
 		const port = createHttpLoadDomainPort({ fetch: fetchFn });
 		await expect(port.load(scope)).rejects.toBeInstanceOf(LoadDomainError);
 		await expect(port.load(scope)).rejects.toMatchObject({ status: 403 });

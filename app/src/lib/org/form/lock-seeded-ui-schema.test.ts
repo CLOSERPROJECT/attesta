@@ -13,7 +13,7 @@ describe('lockSeededUiSchema', () => {
 				'ui:components': { stringField: 'enumField' }
 			}
 		} as UiSchemaRoot;
-		const locked = lockSeededUiSchema(ui, ['lotId']);
+		const locked = lockSeededUiSchema(ui, ['lotId']) as UiSchemaRoot & Record<string, unknown>;
 		expect(locked.lotId).toEqual({
 			'ui:components': {
 				stringField: 'readonlyField',
@@ -35,7 +35,9 @@ describe('lockSeededUiSchema', () => {
 		const ui = {
 			lotId: { 'ui:components': { stringField: 'enumField' } }
 		} as UiSchemaRoot;
-		expect(lockSeededUiSchema(ui, ['lotId'], 'hiddenField').lotId).toEqual({
+		const locked = lockSeededUiSchema(ui, ['lotId'], 'hiddenField') as UiSchemaRoot &
+			Record<string, unknown>;
+		expect(locked.lotId).toEqual({
 			'ui:components': {
 				stringField: 'hiddenField',
 				enumField: 'hiddenField'
@@ -47,10 +49,12 @@ describe('lockSeededUiSchema', () => {
 
 describe('chromeForSeededFields', () => {
 	test('adds readonly chrome expr for seeded fields not already present', () => {
-		expect(chromeForSeededFields(['lotId'], [{ id: 'hint', kind: 'readonly', expr: '1' }])).toEqual([
-			{ id: 'hint', kind: 'readonly', expr: '1' },
-			{ id: 'lotId', kind: 'readonly', expr: '$.lotId' }
-		]);
+		expect(chromeForSeededFields(['lotId'], [{ id: 'hint', kind: 'readonly', expr: '1' }])).toEqual(
+			[
+				{ id: 'hint', kind: 'readonly', expr: '1' },
+				{ id: 'lotId', kind: 'readonly', expr: '$.lotId' }
+			]
+		);
 	});
 
 	test('skips ids already in chrome', () => {

@@ -1,3 +1,5 @@
+import { SvelteMap } from 'svelte/reactivity';
+
 import type {
 	CommitDomainPort,
 	CommitOutcome,
@@ -60,7 +62,7 @@ export class OrgSession {
 	readonly #storage: StorageLike | null;
 	readonly #debounceMs: number;
 	readonly #clock: DraftPersistClock;
-	readonly #pendingTimers = new Map<string, unknown>();
+	readonly #pendingTimers = new SvelteMap<string, unknown>();
 	// Plain Set: observers only gate Commit notifications, never render.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	readonly #commitObservers = new Set<CommitObserver>();

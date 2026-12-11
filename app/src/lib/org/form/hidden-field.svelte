@@ -3,7 +3,7 @@
 
 	declare module '@sjsf/form' {
 		interface FoundationalComponents {
-			hiddenField: {};
+			hiddenField: Record<string, never>;
 		}
 		interface ComponentProps {
 			hiddenField: FieldCommonProps<string | undefined>;
@@ -12,7 +12,7 @@
 			hiddenField: 'value';
 		}
 		interface ActionFields {
-			hiddenField: {};
+			hiddenField: Record<string, never>;
 		}
 		interface UiOptions {
 			/** When true, paint Config title if the bound string is non-empty. */
@@ -25,11 +25,7 @@
 	import type { ComponentProps } from '@sjsf/form';
 	import { shouldPaintPresenceMark } from './presence-mark.js';
 
-	let {
-		value = $bindable(),
-		config,
-		uiOption
-	}: ComponentProps['hiddenField'] = $props();
+	let { value = $bindable(), config, uiOption }: ComponentProps['hiddenField'] = $props();
 
 	const showMark = $derived(shouldPaintPresenceMark(uiOption('presenceMark'), value));
 	const label = $derived((uiOption('title') ?? config.title ?? '').trim());
@@ -37,7 +33,7 @@
 
 {#if showMark}
 	<span
-		class="presence-mark text-muted-foreground shrink-0 self-center text-sm"
+		class="presence-mark shrink-0 self-center text-sm text-muted-foreground"
 		data-presence-mark
 		data-testid="presence-mark"
 		aria-label={label || undefined}

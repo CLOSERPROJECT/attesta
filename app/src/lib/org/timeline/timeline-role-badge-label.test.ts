@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-	timelineRoleBadgeLabel,
-	timelineRoleBadgesVisible
-} from './timeline-role-badge-label.js';
+import { timelineRoleBadgeLabel, timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
 
 describe('timelineRoleBadgeLabel', () => {
 	test('prefers trimmed label over id', () => {
@@ -13,9 +10,7 @@ describe('timelineRoleBadgeLabel', () => {
 	});
 
 	test('falls back to id when label empty', () => {
-		expect(timelineRoleBadgeLabel({ id: 'dep1', label: '  ', palette: 'fallback' })).toBe(
-			'dep1'
-		);
+		expect(timelineRoleBadgeLabel({ id: 'dep1', label: '  ', palette: 'fallback' })).toBe('dep1');
 		expect(timelineRoleBadgeLabel({ id: 'dep1', label: '', palette: 'cyan' })).toBe('dep1');
 	});
 });

@@ -12,10 +12,7 @@
 	let { class: className }: Props = $props();
 </script>
 
-<span
-	class={['draft-bozza-mark', className]}
-	data-testid="draft-bozza-mark"
->
+<span class={['draft-bozza-mark', className]} data-testid="draft-bozza-mark">
 	<Pencil class="draft-bozza-mark__icon" aria-hidden="true" />
 	{m.draft_bozza()}
 </span>

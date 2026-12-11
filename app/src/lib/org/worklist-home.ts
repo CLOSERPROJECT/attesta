@@ -40,9 +40,7 @@ export type CanStartRow = {
 };
 
 /** Home act-now peer: actionable Task or Can start Job. */
-export type ActNowRow =
-	| ({ kind: 'task' } & AvailableRow)
-	| ({ kind: 'start' } & CanStartRow);
+export type ActNowRow = ({ kind: 'task' } & AvailableRow) | ({ kind: 'start' } & CanStartRow);
 
 function taskChrome(job: WorklistJob, taskId: string): WorklistTask | null {
 	return job.tasks.find((t) => t.id === taskId) ?? null;
@@ -128,9 +126,7 @@ function pushAvailableRow(
 /**
  * Sort: Job → instance → Config taskIds (flat actionable leaves only).
  */
-export function availableRowsFromWorklist(
-	worklist: Worklist | null | undefined
-): AvailableRow[] {
+export function availableRowsFromWorklist(worklist: Worklist | null | undefined): AvailableRow[] {
 	const jobs = worklist?.jobs;
 	if (!jobs?.length) return [];
 	const out: AvailableRow[] = [];
@@ -147,9 +143,7 @@ export function availableRowsFromWorklist(
 }
 
 /** `canStart` is already viewer-scoped on the wire. */
-export function canStartRowsFromWorklist(
-	worklist: Worklist | null | undefined
-): CanStartRow[] {
+export function canStartRowsFromWorklist(worklist: Worklist | null | undefined): CanStartRow[] {
 	const jobs = worklist?.jobs;
 	if (!jobs?.length) return [];
 	const out: CanStartRow[] = [];
@@ -173,9 +167,7 @@ export function canStartRowsFromWorklist(
  * Home act-now: actionable Tasks first (availableRows order), then Can start
  * Jobs. Peer kinds in one flat list — no In progress / Completed.
  */
-export function actNowRowsFromWorklist(
-	worklist: Worklist | null | undefined
-): ActNowRow[] {
+export function actNowRowsFromWorklist(worklist: Worklist | null | undefined): ActNowRow[] {
 	const tasks: ActNowRow[] = availableRowsFromWorklist(worklist).map((row) => ({
 		kind: 'task',
 		...row
@@ -210,9 +202,7 @@ export type CompletedRow = {
  * Finished Job instances (Config taskIds via instanceTaskProgress:
  * include when done >= total). Order: Worklist Job → instance.
  */
-export function completedRowsFromWorklist(
-	worklist: Worklist | null | undefined
-): CompletedRow[] {
+export function completedRowsFromWorklist(worklist: Worklist | null | undefined): CompletedRow[] {
 	const jobs = worklist?.jobs;
 	if (!jobs?.length) return [];
 	const out: CompletedRow[] = [];

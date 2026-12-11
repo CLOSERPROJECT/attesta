@@ -1,18 +1,9 @@
 <script lang="ts">
-	import {
-		getComponent,
-		getFieldErrors,
-		getFormContext,
-		type ComponentProps
-	} from '@sjsf/form';
+	import { getComponent, getFieldErrors, getFormContext, type ComponentProps } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
 
-	let {
-		config,
-		value = $bindable(),
-		uiOption
-	}: ComponentProps['checkboxOnlyField'] = $props();
+	let { config, value = $bindable(), uiOption }: ComponentProps['checkboxOnlyField'] = $props();
 
 	const ctx = getFormContext();
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
@@ -31,11 +22,7 @@
 	{errors}
 >
 	<!-- size-9 hit target (input-like chrome); default checkbox inside; no text label. -->
-	<label
-		class="checkbox-only-hit size-9 shrink-0"
-		data-slot="input"
-		title={label}
-	>
+	<label class="checkbox-only-hit size-9 shrink-0" data-slot="input" title={label}>
 		<input
 			type="checkbox"
 			class="checkbox-only"

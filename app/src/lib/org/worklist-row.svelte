@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { ClassValue, HTMLAnchorAttributes } from 'svelte/elements';
+	import type { ClassValue, HTMLAnchorAttributes, HTMLAttributes } from 'svelte/elements';
 
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -55,9 +55,9 @@
 	</div>
 {/snippet}
 
-{#if clickable}
+{#if clickable && href}
 	<a
-		href={href!}
+		{href}
 		class={[
 			'block rounded-lg border-y border-r border-border bg-card px-4 py-3 hover:bg-muted',
 			accent ? 'border-l-2' : 'border-l border-border',
@@ -78,7 +78,7 @@
 		]}
 		style:border-left-color={accent || undefined}
 		data-job-accent={accent || undefined}
-		{...rest}
+		{...rest as HTMLAttributes<HTMLDivElement>}
 	>
 		{@render body()}
 	</div>

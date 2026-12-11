@@ -4,7 +4,7 @@
 
 	declare module '@sjsf/form' {
 		interface FoundationalComponents {
-			compactArrayItemField: {};
+			compactArrayItemField: Record<string, never>;
 		}
 		interface ComponentProps {
 			compactArrayItemField: FieldCommonProps<SchemaValue> & {
@@ -15,7 +15,7 @@
 			compactArrayItemField: 'value';
 		}
 		interface ActionFields {
-			compactArrayItemField: {};
+			compactArrayItemField: Record<string, never>;
 		}
 	}
 </script>
@@ -123,7 +123,8 @@
 		min-width: 0;
 	}
 
-	.compact-array-item :global([data-layout='object-properties'] > *:has([data-testid='checkbox-only'])),
+	.compact-array-item
+		:global([data-layout='object-properties'] > *:has([data-testid='checkbox-only'])),
 	.compact-array-item :global([data-layout='object-properties'] > *:has([data-presence-mark])) {
 		flex: 0 0 auto;
 		flex-shrink: 0;
@@ -135,7 +136,9 @@
 	}
 
 	.compact-array-item
-		:global([data-layout='object-properties'] > *:has([data-testid='checkbox-only']) [data-slot='field']),
+		:global(
+			[data-layout='object-properties'] > *:has([data-testid='checkbox-only']) [data-slot='field']
+		),
 	.compact-array-item
 		:global([data-layout='object-properties'] > *:has([data-presence-mark]) [data-slot='field']) {
 		width: auto;

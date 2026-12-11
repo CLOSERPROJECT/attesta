@@ -35,9 +35,7 @@ describe('submission-table helpers', () => {
 	test('recapRowMatchesSubmissionId matches submissionId', () => {
 		const id = '2026-11-13T12:00:01Z';
 		expect(recapRowMatchesSubmissionId({ submissionId: id }, id)).toBe(true);
-		expect(
-			recapRowMatchesSubmissionId({ submissionId: '2026-11-13T12:00:00Z' }, id)
-		).toBe(false);
+		expect(recapRowMatchesSubmissionId({ submissionId: '2026-11-13T12:00:00Z' }, id)).toBe(false);
 		expect(recapRowMatchesSubmissionId({ submissionId: id }, undefined)).toBe(false);
 		expect(recapRowMatchesSubmissionId({ submissionId: id }, '')).toBe(false);
 	});

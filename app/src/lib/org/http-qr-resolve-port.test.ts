@@ -6,9 +6,7 @@ import { QrResolveHttpError } from './qr-resolve-port.js';
 describe('HttpQrResolvePort', () => {
 	test('POST /api/org/qr-resolve sends stream (+ optional instance)', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-			expect(String(input)).toBe(
-				'/api/org/qr-resolve?stream=pv-recovery&instance=261102-1'
-			);
+			expect(String(input)).toBe('/api/org/qr-resolve?stream=pv-recovery&instance=261102-1');
 			expect(init?.method).toBe('POST');
 			expect(init?.credentials).toBe('include');
 			expect(JSON.parse(String(init?.body))).toEqual({
@@ -29,10 +27,10 @@ describe('HttpQrResolvePort', () => {
 		});
 
 		const port = createHttpQrResolvePort({ fetch: fetchFn });
-		const got = await port.resolve(
-			'https://plant.example/app/pv-recovery?entityId=P1',
-			{ stream: 'pv-recovery', instance: '261102-1' }
-		);
+		const got = await port.resolve('https://plant.example/app/pv-recovery?entityId=P1', {
+			stream: 'pv-recovery',
+			instance: '261102-1'
+		});
 		expect(got.error).toBeUndefined();
 		expect(got.navigate?.taskId).toBe('weigh');
 		expect(got.seed?.palletId).toBe('P1');
@@ -82,8 +80,8 @@ describe('HttpQrResolvePort', () => {
 	test('non-OK non-422 throws QrResolveHttpError', async () => {
 		const fetchFn = vi.fn(async () => new Response('boom', { status: 500 }));
 		const port = createHttpQrResolvePort({ fetch: fetchFn });
-		await expect(
-			port.resolve('x', { stream: 'pv-recovery' })
-		).rejects.toBeInstanceOf(QrResolveHttpError);
+		await expect(port.resolve('x', { stream: 'pv-recovery' })).rejects.toBeInstanceOf(
+			QrResolveHttpError
+		);
 	});
 });

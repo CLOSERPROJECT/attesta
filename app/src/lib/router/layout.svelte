@@ -24,6 +24,7 @@
 	import { runQrScan } from '#lib/org/qr-scan-flow.js';
 	import { orgToast } from '#lib/org/toast.svelte.js';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
+
 	import { navigateOrgTarget } from '#lib/router/navigate-target.js';
 	import { route } from '#lib/router/index.js';
 	import { toggleTheme } from '#lib/theme.js';
@@ -89,12 +90,7 @@
 
 	onMount(() => {
 		isDark = document.documentElement.classList.contains('dark');
-		if (
-			coords.stream &&
-			coords.instance &&
-			!orgSession.result &&
-			!orgSession.loading
-		) {
+		if (coords.stream && coords.instance && !orgSession.result && !orgSession.loading) {
 			void orgSession.hydrate({ stream: coords.stream, instance: coords.instance });
 		}
 	});
@@ -149,7 +145,7 @@
 						height="32"
 						class="size-8 shrink-0 -translate-y-0.5 object-contain"
 					/>
-					<span class="hidden text-base font-semibold leading-none tracking-[0.01em] sm:inline">
+					<span class="hidden text-base leading-none font-semibold tracking-[0.01em] sm:inline">
 						{m.brand_attesta()}
 					</span>
 				</a>

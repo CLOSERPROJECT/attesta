@@ -19,9 +19,7 @@ export type HttpCommitDomainPortOptions = {
 };
 
 /** Keep finite taskId→N maps; drop empty / non-object (mirrors Go omitempty). */
-export function parseSubmissionCounts(
-	raw: unknown
-): Record<string, number> | undefined {
+export function parseSubmissionCounts(raw: unknown): Record<string, number> | undefined {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
 	const out: Record<string, number> = {};
 	for (const [taskId, n] of Object.entries(raw as Record<string, unknown>)) {
@@ -84,10 +82,10 @@ function parseContinueNavigation(raw: unknown): ContinueNavigation | null {
 export function parseCommitResult(raw: unknown): CommitResult {
 	const body = raw as CommitResult;
 	const linksRaw = Array.isArray((raw as { links?: unknown })?.links)
-		? ((raw as { links: unknown[] }).links)
+		? (raw as { links: unknown[] }).links
 		: [];
 	const errorsRaw = Array.isArray((raw as { httpErrors?: unknown })?.httpErrors)
-		? ((raw as { httpErrors: unknown[] }).httpErrors)
+		? (raw as { httpErrors: unknown[] }).httpErrors
 		: [];
 	const links: HttpLinkItem[] = [];
 	for (const item of linksRaw) {
@@ -98,24 +96,16 @@ export function parseCommitResult(raw: unknown): CommitResult {
 	const nextBundle = parseOptionalTaskFormBundle(
 		(raw as { nextTaskFormBundle?: unknown })?.nextTaskFormBundle
 	);
-	const navigation = parseCommitNavigation(
-		(raw as { navigation?: unknown })?.navigation
-	);
+	const navigation = parseCommitNavigation((raw as { navigation?: unknown })?.navigation);
 	const continueNavigation =
 		navigation === 'stay'
-			? parseContinueNavigation(
-					(raw as { continueNavigation?: unknown })?.continueNavigation
-				)
+			? parseContinueNavigation((raw as { continueNavigation?: unknown })?.continueNavigation)
 			: null;
 	const { submissionId: submissionRaw, revision: revisionRaw, ...rest } = body;
 	const submissionId =
-		typeof submissionRaw === 'string' && submissionRaw.trim() !== ''
-			? submissionRaw
-			: undefined;
+		typeof submissionRaw === 'string' && submissionRaw.trim() !== '' ? submissionRaw : undefined;
 	const revision =
-		typeof revisionRaw === 'number' &&
-		Number.isInteger(revisionRaw) &&
-		revisionRaw >= 0
+		typeof revisionRaw === 'number' && Number.isInteger(revisionRaw) && revisionRaw >= 0
 			? revisionRaw
 			: undefined;
 	return {

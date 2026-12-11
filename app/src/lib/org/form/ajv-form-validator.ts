@@ -1,7 +1,4 @@
-import {
-	createFormValidator,
-	DEFAULT_AJV_CONFIG
-} from '@sjsf/ajv8-validator';
+import { createFormValidator, DEFAULT_AJV_CONFIG } from '@sjsf/ajv8-validator';
 import type {
 	FieldValueValidator,
 	FormValueValidator,

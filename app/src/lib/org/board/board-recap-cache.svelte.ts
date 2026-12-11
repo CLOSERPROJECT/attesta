@@ -1,4 +1,5 @@
 import { createContext } from 'svelte';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import { createHttpTaskRecapPort } from '../http-task-recap-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
@@ -41,10 +42,10 @@ export class BoardRecapCache {
 
 	#scopeKey = '';
 	#queue: TaskAddress[] = [];
-	#queued = new Set<string>();
+	#queued = new SvelteSet<string>();
 	#inflight = 0;
 	#gen = 0;
-	#controllers = new Map<string, AbortController>();
+	#controllers = new SvelteMap<string, AbortController>();
 	/** Survives beginScope once (Play→instance soft-nav). */
 	#carryReady: BoardRecapEntry[] = [];
 	#waiters = new FetchWaiters();
@@ -349,7 +350,5 @@ export function resolveBoardRecapCache(ctx: BoardRecapCache | undefined): BoardR
 
 /** Context cache when set; otherwise the process-wide singleton (prod board). */
 export function getBoardRecapCache(): BoardRecapCache {
-	return resolveBoardRecapCache(
-		hasBoardRecapCache() ? getBoardRecapCacheOrThrow() : undefined
-	);
+	return resolveBoardRecapCache(hasBoardRecapCache() ? getBoardRecapCacheOrThrow() : undefined);
 }

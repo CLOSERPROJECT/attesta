@@ -13,12 +13,7 @@
 		children: Snippet;
 	};
 
-	let {
-		mark = '1.1',
-		title = 'Lab substep',
-		composerOpen = false,
-		children
-	}: Props = $props();
+	let { mark = '1.1', title = 'Lab substep', composerOpen = false, children }: Props = $props();
 
 	const status = 'available';
 	const statusChipLabel = streamStatusLabel(status);
@@ -52,20 +47,13 @@
 		data-testid="actionable-embed"
 	>
 		<div
-			class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 min-w-0 max-w-full w-full items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))]"
+			class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 w-full max-w-full min-w-0 items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)]"
 		>
 			<TimelineHeaderLine {mark} {title} {trail} />
 		</div>
 		<div class="min-w-0">
-			<div
-				class="substep-embed"
-				data-composer={composerOpen ? 'open' : 'closed'}
-				data-open="1"
-			>
-				<div
-					class="substep-org-body grid w-full min-w-0 gap-11"
-					data-testid="embed-panel-body"
-				>
+			<div class="substep-embed" data-composer={composerOpen ? 'open' : 'closed'} data-open="1">
+				<div class="substep-org-body grid w-full min-w-0 gap-11" data-testid="embed-panel-body">
 					{@render children()}
 				</div>
 			</div>

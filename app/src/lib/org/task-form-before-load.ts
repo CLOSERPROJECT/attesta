@@ -10,10 +10,7 @@ export type TaskFormBeforeLoadDeps = {
 	mount: TaskFormMount;
 	session: {
 		result: { worklist: Worklist } | null;
-		getDraft: (
-			taskPath: string,
-			draftInstanceKey: string
-		) => Record<string, unknown> | null;
+		getDraft: (taskPath: string, draftInstanceKey: string) => Record<string, unknown> | null;
 		seedDraft: (
 			taskPath: string,
 			draftInstanceKey: string,
@@ -27,9 +24,7 @@ export type TaskFormBeforeLoadDeps = {
 	 * On gate deny — return `navigate(...)` so caller can `throw` it
 	 * (sv-router hooks pattern).
 	 */
-	navigateRedirect: (
-		target: Exclude<TaskDeepLinkTarget, { kind: 'task' }>
-	) => Promise<unknown>;
+	navigateRedirect: (target: Exclude<TaskDeepLinkTarget, { kind: 'task' }>) => Promise<unknown>;
 	/** Optional href for `?seed.*` (defaults to window.location.href in browser). */
 	href?: string;
 	replaceHref?: (href: string) => void;
@@ -48,9 +43,7 @@ export async function runTaskFormBeforeLoad(
 	const coords = orgRouteCoordsFromPath({ pathname });
 	const addr = normalizeTaskAddress(coords);
 
-	const href =
-		deps.href ??
-		(typeof window !== 'undefined' ? window.location.href : '');
+	const href = deps.href ?? (typeof window !== 'undefined' ? window.location.href : '');
 	if (href) {
 		const { seed, strippedHref } = takeSeedQueryParams(href);
 		if (Object.keys(seed).length > 0) {

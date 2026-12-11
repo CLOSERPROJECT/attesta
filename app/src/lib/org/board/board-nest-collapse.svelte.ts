@@ -13,5 +13,4 @@ export class BoardNestCollapse {
 	}
 }
 
-export const [getBoardNestCollapse, setBoardNestCollapse] =
-	createContext<BoardNestCollapse>();
+export const [getBoardNestCollapse, setBoardNestCollapse] = createContext<BoardNestCollapse>();
