@@ -798,33 +798,6 @@
 	--many-recap-done-pad-x: calc(var(--org-embed-pad-x) * 4 / 3 + var(--spacing) * 2);
 }
 
-/*
- * Plain BoardManyRecap host: 1× token inset (status + scroll parent). With the
- * scroll’s −2× body breakout below, ready table chrome nets 1× from the card
- * edge. Skip muted-shell (owns its pad). Done(N) zeros this below.
- */
-.org-timeline-page
-	.substep-embed
-	[data-testid='embed-panel-body']
-	.board-many-recap:not(.many-recap-muted-shell) {
-	padding-inline: var(--org-embed-pad-x);
-}
-
-/*
- * Plain unmuted ready table: cancel embed-panel-body inline pad (full-bleed).
- * Anchored on the padded body — not .embed-many-recap-band — so lab plain
- * (BoardManyRecap direct) and Done-band unmuted both break out. Skips muted-
- * shell hosts (keep inset). Status empty/loading/error stay outside the scroll
- * host. Done(N) collapse-content rule below supersedes (higher specificity).
- */
-.org-timeline-page
-	.substep-embed
-	[data-testid='embed-panel-body']
-	:not(.many-recap-muted-shell)
-	> .many-recap-table-scroll {
-	margin-inline: calc(var(--org-embed-pad-x) * -2);
-}
-
 /* Same horizontal gutter as embed-panel-body; table text sits inside muted bg.
    Done(N) root also carries muted-shell for text tone — exclude it so frame pad
    stays 0 and the table can full-bleed to the outer border. */
@@ -883,17 +856,6 @@
 	[data-slot='accordion-trigger-icon'] {
 	stroke-width: 2.5;
 	color: var(--foreground);
-}
-
-/* Done: zero host pad (plain 1× rule above); scroll owns --many-recap-done-pad-x. */
-.org-timeline-page
-	.substep-embed
-	[data-testid='embed-panel-body']
-	.embed-many-recap-band
-	.many-recap-done-collapse-content
-	.board-many-recap {
-	padding-inline: 0;
-	margin-inline: 0;
 }
 
 /* Inset scrollport = card − 2×pad. No pad-inline: padding scrolls away and

@@ -186,24 +186,10 @@ describe('many-recap done band form-active chrome', () => {
 			'utf8'
 		);
 		expect(css).toContain('--many-recap-done-pad-x');
-		/* Plain BoardManyRecap host: 1× embed pad; muted-shell skipped. */
-		expect(css).toMatch(
-			/\[data-testid=['"]embed-panel-body['"]\]\s+\.board-many-recap:not\(\.many-recap-muted-shell\)\s*\{[^}]*padding-inline:\s*var\(--org-embed-pad-x\)/s
-		);
-		/* Plain unmuted ready table cancels embed-panel-body pad — not band-only
-		   (lab plain mounts BoardManyRecap with no .embed-many-recap-band). */
-		expect(css).toMatch(
-			/\[data-testid=['"]embed-panel-body['"]\]\s+:not\(\.many-recap-muted-shell\)\s*>\s*\.many-recap-table-scroll\s*\{[^}]*margin-inline:\s*calc\(var\(--org-embed-pad-x\)\s*\*\s*-2\)/s
-		);
-		expect(css).not.toMatch(
-			/\.embed-many-recap-band\s+:not\(\.many-recap-muted-shell\)\s*>\s*\.many-recap-table-scroll/
-		);
+		/* Plain recap sits in the embed body pad: no negative-margin breakout. */
+		expect(css).not.toMatch(/--org-embed-pad-x\)\s*\*\s*-2/);
 		expect(css).toMatch(
 			/\.many-recap-done-collapse-trigger\s*\{[^}]*padding-inline:\s*var\(--many-recap-done-pad-x\)/s
-		);
-		/* Done zeros host pad so scroll margin alone owns the gutter. */
-		expect(css).toMatch(
-			/\.many-recap-done-collapse-content\s+\.board-many-recap\s*\{[^}]*padding-inline:\s*0/s
 		);
 		expect(css).toMatch(
 			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*margin-inline:\s*var\(--many-recap-done-pad-x\)/s
