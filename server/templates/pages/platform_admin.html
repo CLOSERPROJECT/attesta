@@ -11,6 +11,10 @@
     {{ template "platform_admin_streams_panel" . }}
   {{ else }}
     <section class="panel-section">
+      {{ if .Confirmation }}
+        <p class="confirmation" data-toast>{{ t .Confirmation }}</p>
+      {{ end }}
+
       {{ if .PendingOrgCreationRequests }}
         <div class="panel-block">
           <div class="panel-heading">

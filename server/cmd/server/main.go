@@ -3784,6 +3784,11 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 	nextPage := min(currentPage+1, totalPages)
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.identity)
 	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
+	confirmationKey := strings.TrimSpace(confirmation)
+	confirmationOut := confirmationKey
+	if confirmationKey != "" && s.flashCodeFromURL(r, flashDetailQueryKey) != "" {
+		confirmationOut = s.flashMessage(r, confirmationKey)
+	}
 	view := PlatformAdminView{
 		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body", "", ""),
 		ActivePanel: "organizations",
@@ -3805,7 +3810,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 		MatchedOrganizations:       orgPage.Total,
 		Organizations:              rows,
 		PendingOrgCreationRequests: pendingRows,
-		Confirmation:               s.flashMessage(r, confirmation),
+		Confirmation:               confirmationOut,
 		OrganizationError:          errs.Organization,
 		OrganizationDialogAction:   errs.DialogAction,
 		OrganizationDialogSlug:     errs.OrgSlug,

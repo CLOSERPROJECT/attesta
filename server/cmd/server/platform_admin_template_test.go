@@ -381,6 +381,28 @@ func TestPlatformAdminCategoriesPanelErrorWhenFormClosed(t *testing.T) {
 	}
 }
 
+func TestPlatformAdminOrganizationsConfirmationUsesDataToast(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+
+	view := PlatformAdminView{
+		ActivePanel:  "organizations",
+		Confirmation: paConfirmationOrganizationUpdated,
+	}
+
+	var out bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&out, "platform_admin_main", view); err != nil {
+		t.Fatalf("render platform_admin_main: %v", err)
+	}
+	body := out.String()
+
+	if !strings.Contains(body, testCatalogT(t, paConfirmationOrganizationUpdated)) {
+		t.Fatalf("expected confirmation text, got:\n%s", body)
+	}
+	if !strings.Contains(body, `<p class="confirmation" data-toast>`) {
+		t.Fatalf("expected <p class=\"confirmation\" data-toast>, got:\n%s", body)
+	}
+}
+
 func TestPlatformAdminCategoriesConfirmationUsesDataToast(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
