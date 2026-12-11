@@ -1459,6 +1459,7 @@ func (s *Server) pageBase(r *http.Request, body, workflowKey, workflowName strin
 		WorkflowKey:      strings.TrimSpace(workflowKey),
 		WorkflowName:     strings.TrimSpace(workflowName),
 		LocaleNext:       localeNextFromRequest(r),
+		ToastError:       s.flashCodeMessage(r, toastErrorQueryKey),
 	}
 	if base.WorkflowKey != "" {
 		base.WorkflowPath = streamPath(base.WorkflowKey)
@@ -2102,7 +2103,6 @@ func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
 		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
 		signedIn = true
 	}
-	base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 	categories, err := loadTaxonomyTree(r.Context(), s.store)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2225,7 +2225,6 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
 	base := s.pageBaseForUser(r, user, "home_picker_body", "", "")
-	base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
 		DiscoveryStreams:           discoveryStreams,
@@ -5501,9 +5500,6 @@ func (s *Server) buildWorkflowHomeView(ctx context.Context, r *http.Request, use
 	preview.HideStatus = true
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
-	if r != nil {
-		base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
-	}
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
@@ -5556,9 +5552,6 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
-	if r != nil {
-		base.ToastError = s.flashCodeMessage(r, toastErrorQueryKey)
-	}
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),

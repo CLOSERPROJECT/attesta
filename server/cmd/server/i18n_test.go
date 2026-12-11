@@ -369,6 +369,16 @@ func TestToastErrorMessageResolvesCatalogCode(t *testing.T) {
 	}
 }
 
+func TestPageBaseSetsToastErrorFromFlash(t *testing.T) {
+	server := &Server{catalogs: loadTestCatalogs(t)}
+	req := httptest.NewRequest(http.MethodGet, "/?"+toastErrorQueryKey+"="+toastInstanceNameRequiredCode, nil)
+	got := server.pageBase(req, "", "", "").ToastError
+	want := loadTestCatalogs(t)[defaultLocale].T(toastInstanceNameRequiredCode)
+	if got != want {
+		t.Fatalf("pageBase.ToastError = %q, want %q", got, want)
+	}
+}
+
 func TestStreamFilterStatusCatalogKey(t *testing.T) {
 	if got := streamFilterStatusCatalogKey("pending"); got != "stream_status_pending" {
 		t.Fatalf("filter fallback key = %q", got)
