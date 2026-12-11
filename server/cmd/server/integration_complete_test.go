@@ -44,12 +44,19 @@ func TestIntegrationCompleteSubstepWithMongoAndCerbos(t *testing.T) {
 
 	t.Run("allowed dep1 completion", func(t *testing.T) {
 		processID := seedIntegrationProcess(t, db, store)
-		server := integrationServer(store, authorizer)
+		server := integrationServer(t, store, authorizer, map[string]AccountUser{
+			"dep1-session": {
+				IdentityUserID: "u1",
+				Email:          "dep1@example.com",
+				RoleSlugs:      []string{"dep1"},
+				Status:         "active",
+			},
+		})
 
 		req := httptest.NewRequest(http.MethodPost, "/process/"+processID.Hex()+"/substep/1.1/complete", strings.NewReader("value=%7B%22status%22%3A%22ok%22%7D"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("HX-Request", "true")
-		req.AddCookie(&http.Cookie{Name: "demo_user", Value: "u1|dep1"})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "dep1-session"})
 		rr := httptest.NewRecorder()
 
 		server.handleCompleteSubstep(rr, req, processID.Hex(), "1.1")
@@ -78,12 +85,19 @@ func TestIntegrationCompleteSubstepWithMongoAndCerbos(t *testing.T) {
 
 	t.Run("denied dep2 completion", func(t *testing.T) {
 		processID := seedIntegrationProcess(t, db, store)
-		server := integrationServer(store, authorizer)
+		server := integrationServer(t, store, authorizer, map[string]AccountUser{
+			"dep2-session": {
+				IdentityUserID: "u2",
+				Email:          "dep2@example.com",
+				RoleSlugs:      []string{"dep2"},
+				Status:         "active",
+			},
+		})
 
 		req := httptest.NewRequest(http.MethodPost, "/process/"+processID.Hex()+"/substep/1.1/complete", strings.NewReader("value=%7B%22status%22%3A%22ok%22%7D"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.Header.Set("HX-Request", "true")
-		req.AddCookie(&http.Cookie{Name: "demo_user", Value: "u2|dep2"})
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "dep2-session"})
 		rr := httptest.NewRecorder()
 
 		server.handleCompleteSubstep(rr, req, processID.Hex(), "1.1")
@@ -170,12 +184,17 @@ func TestIntegrationMongoGridFSAttachmentRoundTrip(t *testing.T) {
 	}
 }
 
-func integrationServer(store Store, authorizer Authorizer) *Server {
+func integrationServer(t *testing.T, store Store, authorizer Authorizer, sessions map[string]AccountUser) *Server {
+	t.Helper()
+	now := time.Now().UTC()
 	return &Server{
-		store:      store,
-		tmpl:       testTemplates(),
-		authorizer: authorizer,
-		sse:        newSSEHub(),
+		store:       store,
+		tmpl:        testTemplates(),
+		authorizer:  authorizer,
+		sse:         newSSEHub(),
+		enforceAuth: true,
+		identity:    testIdentityForSessions(now, sessions),
+		now:         func() time.Time { return now },
 		configProvider: func() (RuntimeConfig, error) {
 			return testFormataRuntimeConfig(), nil
 		},
