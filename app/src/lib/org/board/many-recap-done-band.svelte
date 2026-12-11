@@ -51,7 +51,7 @@
 					{m.embed_many_done_count({ count: rowCount })}
 				</span>
 			</Collapsible.Trigger>
-			<Collapsible.Content class="many-recap-done-collapse-content min-w-0 px-0 pt-0 pb-3">
+			<Collapsible.Content class="many-recap-done-collapse-content min-w-0 px-0 pt-0">
 				<BoardManyRecap
 					{address}
 					empty={false}

@@ -163,6 +163,7 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).toContain('many-recap-done-collapse');
 		expect(band).toContain('many-recap-done-collapse-trigger');
 		expect(band).toContain('many-recap-done-collapse-content');
+		expect(band).not.toContain('pb-3');
 		expect(band).toContain('many-recap-muted-shell');
 		expect(band).toContain('border border-border');
 		expect(band).toContain("@lucide/svelte/icons/check");
@@ -185,11 +186,30 @@ describe('many-recap done band form-active chrome', () => {
 			'utf8'
 		);
 		expect(css).toContain('--many-recap-done-pad-x');
+		/* Plain BoardManyRecap host: 1× embed pad; muted-shell skipped. */
+		expect(css).toMatch(
+			/\[data-testid=['"]embed-panel-body['"]\]\s+\.board-many-recap:not\(\.many-recap-muted-shell\)\s*\{[^}]*padding-inline:\s*var\(--org-embed-pad-x\)/s
+		);
+		/* Plain unmuted ready table cancels embed-panel-body pad — not band-only
+		   (lab plain mounts BoardManyRecap with no .embed-many-recap-band). */
+		expect(css).toMatch(
+			/\[data-testid=['"]embed-panel-body['"]\]\s+:not\(\.many-recap-muted-shell\)\s*>\s*\.many-recap-table-scroll\s*\{[^}]*margin-inline:\s*calc\(var\(--org-embed-pad-x\)\s*\*\s*-2\)/s
+		);
+		expect(css).not.toMatch(
+			/\.embed-many-recap-band\s+:not\(\.many-recap-muted-shell\)\s*>\s*\.many-recap-table-scroll/
+		);
 		expect(css).toMatch(
 			/\.many-recap-done-collapse-trigger\s*\{[^}]*padding-inline:\s*var\(--many-recap-done-pad-x\)/s
 		);
+		/* Done zeros host pad so scroll margin alone owns the gutter. */
+		expect(css).toMatch(
+			/\.many-recap-done-collapse-content\s+\.board-many-recap\s*\{[^}]*padding-inline:\s*0/s
+		);
 		expect(css).toMatch(
 			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*margin-inline:\s*var\(--many-recap-done-pad-x\)/s
+		);
+		expect(css).toMatch(
+			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*padding-block:\s*calc\(var\(--spacing\)\s*\*\s*3\)/s
 		);
 		expect(css).toMatch(
 			/\.many-recap-done-collapse-content\s+\.many-recap-table-scroll\s*\{[^}]*scrollbar-gutter:\s*auto/s
@@ -217,7 +237,24 @@ describe('many-recap done band form-active chrome', () => {
 			join(import.meta.dirname, 'board-many-recap.svelte'),
 			'utf8'
 		);
+		expect(recapHost).toContain('board-many-recap');
 		expect(recapHost).toContain('many-recap-table-scroll');
+		/* Slice 1: overflow-x on host; CSS keeps scrollbar theming only. */
+		expect(recapHost).toContain('overflow-x-auto');
+		expect(css).not.toMatch(
+			/\.many-recap-table-scroll\s*\{[^}]*overflow-x:\s*auto/s
+		);
+		/* th/td weight lives on ManySubmissionsTable (font-semibold / font-normal). */
+		expect(css).not.toMatch(
+			/\.embed-many-recap-band\s+th\s*\{[^}]*font-weight:/s
+		);
+		expect(css).not.toMatch(
+			/\.embed-many-recap-band\s+td\s*\{[^}]*font-weight:/s
+		);
+		/* Trigger vertical pad is host py-2; CSS only owns --many-recap-done-pad-x. */
+		expect(css).not.toMatch(
+			/\.many-recap-done-collapse-trigger\s*\{[^}]*padding-block:/s
+		);
 
 		const table = readFileSync(
 			join(import.meta.dirname, '../many-submissions-table.svelte'),
@@ -231,6 +268,8 @@ describe('many-recap done band form-active chrome', () => {
 		expect(table).not.toContain('pl-0');
 		expect(table).not.toContain('pr-0');
 		expect(table).toContain('px-2');
+		expect(table).toContain('font-semibold');
+		expect(table).toContain('font-normal');
 		expect(table).not.toContain('many-recap-edge-start');
 		expect(table).not.toContain('many-recap-edge-end');
 		expect(table).not.toContain('data-just-completed-fade');

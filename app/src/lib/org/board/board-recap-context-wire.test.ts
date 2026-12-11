@@ -33,5 +33,10 @@ describe('board recap cache context wire', () => {
 		expect(src).toContain('ManyRecapDoneBand');
 		expect(src).toContain('BoardManyRecap');
 		expect(src).toContain('formActive={true}');
+		/* Plain column: BoardManyRecap direct under lab shell (no band). */
+		expect(src).toMatch(
+			/title=\{`Plain · \$\{row\.label\}`\}>\s*<BoardManyRecap/s
+		);
+		expect(src).toContain('muted={false}');
 	});
 });

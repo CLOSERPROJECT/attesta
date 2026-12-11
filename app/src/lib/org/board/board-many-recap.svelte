@@ -56,7 +56,7 @@
 
 <div
 	class={[
-		'min-w-0',
+		'board-many-recap min-w-0',
 		showShell && 'many-recap-muted-shell rounded-md bg-muted/60 p-3 text-muted-foreground'
 	]}
 	data-testid={testId}
@@ -73,7 +73,7 @@
 			message={entry?.error ?? m.could_not_load_recap()}
 		/>
 	{:else if entry}
-		<div class="many-recap-table-scroll min-w-0">
+		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
 			<ManySubmissionsTable
 				table={entry.table}
 				{muted}
