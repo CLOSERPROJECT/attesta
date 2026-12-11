@@ -1,5 +1,11 @@
 {{/* Used on /my to render the stream picker (home_picker_body). */}}
 
+{{ define "home_error_banner" }}
+  {{ if .Error }}
+    <div class="error">{{ t .Error }}</div>
+  {{ end }}
+{{ end }}
+
 {{ define "my_home_your_turn" }}
   <section id="my-home-your-turn"
            class="my-home-attention"
@@ -166,7 +172,7 @@
             <span>{{ t .Confirmation }}</span>
           </p>
         {{ end }}
-        {{ template "error_banner.html" . }}
+        {{ template "home_error_banner" . }}
         <div class="my-home-quick-actions-list">
           <a class="btn btn-lg btn-secondary" href="/admin/streams">
             {{ template "icon-layers-2" . }}
@@ -220,7 +226,7 @@
             <span>{{ t .Confirmation }}</span>
           </p>
         {{ end }}
-        {{ template "error_banner.html" . }}
+        {{ template "home_error_banner" . }}
         {{ if .DiscoveryCatalog }}
           {{ template "home_stream_discovery_catalog" .DiscoveryCatalog }}
         {{ else if .DiscoveryStreams }}

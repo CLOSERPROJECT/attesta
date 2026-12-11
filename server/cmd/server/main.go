@@ -2238,7 +2238,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:        s.flashMessage(r, s.flashCodeFromURL(r, homeErrorQueryKey)),
+		Error:        s.flashCodeFromURL(r, homeErrorQueryKey),
 		Confirmation: s.flashCodeFromURL(r, homeConfirmationQueryKey),
 	}
 	if key := s.flashCodeFromURL(r, "notice"); key != "" {

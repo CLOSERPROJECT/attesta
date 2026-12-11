@@ -300,3 +300,26 @@ func TestHomePickerBodyTemplateRendersCreateStreamAction(t *testing.T) {
 		}
 	}
 }
+
+func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+	const key = "home_stream_not_found"
+	want := testCatalogT(t, key)
+
+	var out bytes.Buffer
+	view := HomeWorkflowPickerView{
+		PageBase: PageBase{Body: "home_picker_body"},
+		Error:    key,
+	}
+	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
+		t.Fatalf("render home_picker_body template: %v", err)
+	}
+	body := out.String()
+
+	if !strings.Contains(body, `class="error"`) || !strings.Contains(body, want) {
+		t.Fatalf("expected error banner with catalog text for %q, got:\n%s", key, body)
+	}
+	if strings.Contains(body, key) {
+		t.Fatalf("error banner must resolve catalog key via t, found raw key in:\n%s", body)
+	}
+}
