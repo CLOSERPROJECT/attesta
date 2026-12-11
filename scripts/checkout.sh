@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
+# Per-checkout local environment: .env, ports, Compose project name, submodules.
 set -euo pipefail
 
 ROOT_DIR="${ATTESTA_ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-DEFAULTS_FILE="${ROOT_DIR}/scripts/dev-ports.env"
-WORKTREE_ENV_FILE="${ROOT_DIR}/.env.worktree"
+DEFAULTS_FILE="${ROOT_DIR}/scripts/classic-ports.env"
+CHECKOUT_ENV_NAME=".env.checkout"
+LEGACY_CHECKOUT_ENV_NAME=".env.worktree"
+CHECKOUT_ENV_FILE="${ROOT_DIR}/${CHECKOUT_ENV_NAME}"
 PORT_KEYS=(
   PORT VITE_PORT APP_PORT MONGODB_PORT CERBOS_PORT
   MAILPIT_SMTP_PORT MAILPIT_UI_PORT APPWRITE_HTTP_PORT
@@ -93,21 +96,23 @@ COMPOSE_PROJECT_NAME="${INITIAL_COMPOSE_PROJECT_NAME:-$(default_compose_project_
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/worktree-env.sh <command>
+Usage: scripts/checkout.sh <command>
 
 Commands:
-  print         Print resolved ports, URLs, and Compose project name
-  export        Same as print, prefixed with `export `
+  init          dotenv + ports + submodules, then info (idempotent)
+  dotenv        Ensure .env exists (primary copy, else .env.example); never overwrite
+  ports [--classic|--generated]
+                Write .env.checkout if missing; never overwrite. Default: classic
+                ports on the primary checkout, generated ports elsewhere
+  submodules    Initialize git submodules
+  info          Print resolved ports, URLs, and Compose project name
+  export        Same as info, prefixed with `export `
   project-name  Print this checkout's Compose-safe project name
-  repository-id Print the stable identity shared by this clone's worktrees
-  ensure-dotenv Ensure .env exists (primary copy, else .env.example); never overwrite
-  write         Write available ports if missing; never overwrite
-  write --classic
-                Write classic defaults if .env.worktree is missing
+  repository-id Print the stable identity shared by this clone's checkouts
 
 Generated ports are deterministic for the checkout and service label. If a
 candidate is busy or already selected, allocation walks forward until free.
-Edit .env.worktree afterward for any manual override.
+Edit .env.checkout afterward for any manual override.
 USAGE
 }
 
@@ -255,14 +260,14 @@ seed_port() {
   echo $((10000 + checksum % 10000))
 }
 
-reserve_sibling_worktree_ports() {
+reserve_sibling_checkout_ports() {
   local current line checkout env_file env_line port worktree_output
   current="$(canonical_path "${ROOT_DIR}")"
   if ! git -C "${ROOT_DIR}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     return 0
   fi
   if ! worktree_output="$(git -C "${ROOT_DIR}" worktree list --porcelain 2>/dev/null)"; then
-    fail "could not enumerate sibling Git worktrees for port allocation"
+    fail "could not enumerate sibling Git checkouts for port allocation"
   fi
   while IFS= read -r line; do
     [[ "${line}" == worktree\ * ]] || continue
@@ -270,7 +275,8 @@ reserve_sibling_worktree_ports() {
     [[ -d "${checkout}" ]] || continue
     checkout="$(canonical_path "${checkout}")"
     [[ "${checkout}" != "${current}" ]] || continue
-    env_file="${checkout}/.env.worktree"
+    env_file="${checkout}/${CHECKOUT_ENV_NAME}"
+    [[ -f "${env_file}" ]] || env_file="${checkout}/${LEGACY_CHECKOUT_ENV_NAME}"
     [[ -f "${env_file}" ]] || continue
     while IFS= read -r env_line || [[ -n "${env_line}" ]]; do
       if [[ "${env_line}" =~ ^(PORT|[A-Z][A-Z0-9_]*_PORT)=([0-9]+)$ ]]; then
@@ -309,8 +315,8 @@ branch_name() {
 
 allocate_ports() {
   local reserved reserved_output
-  if ! reserved_output="$(reserve_sibling_worktree_ports)"; then
-    fail "could not reserve sibling worktree ports"
+  if ! reserved_output="$(reserve_sibling_checkout_ports)"; then
+    fail "could not reserve sibling checkout ports"
   fi
   while IFS= read -r reserved; do
     [[ -n "${reserved}" ]] && ALLOCATED_PORTS+=("${reserved}")
@@ -336,12 +342,12 @@ load_resolved() {
   set -a
   # shellcheck disable=SC1090
   source "${DEFAULTS_FILE}"
-  if [[ -f "${WORKTREE_ENV_FILE}" ]]; then
+  if [[ -f "${CHECKOUT_ENV_FILE}" ]]; then
     # Once persisted, this file is authoritative. Inherited shell variables or
     # values copied through .env must never collapse separate Compose projects.
     unset COMPOSE_PROJECT_NAME
     # shellcheck disable=SC1090
-    source "${WORKTREE_ENV_FILE}"
+    source "${CHECKOUT_ENV_FILE}"
     COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(default_compose_project_name)}"
   else
     COMPOSE_PROJECT_NAME="${INITIAL_COMPOSE_PROJECT_NAME:-$(default_compose_project_name)}"
@@ -367,10 +373,10 @@ load_resolved() {
 }
 
 load_project_name() {
-  if [[ -f "${WORKTREE_ENV_FILE}" ]]; then
+  if [[ -f "${CHECKOUT_ENV_FILE}" ]]; then
     unset COMPOSE_PROJECT_NAME
     # shellcheck disable=SC1090
-    source "${WORKTREE_ENV_FILE}"
+    source "${CHECKOUT_ENV_FILE}"
     COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-$(default_compose_project_name)}"
   else
     COMPOSE_PROJECT_NAME="${INITIAL_COMPOSE_PROJECT_NAME:-$(default_compose_project_name)}"
@@ -382,7 +388,7 @@ write_ports_file() {
   local header="$1"
   validate_compose_project_name
   validate_ports
-  PORT_WRITE_TEMP="${WORKTREE_ENV_FILE}.tmp.$$-${RANDOM}"
+  PORT_WRITE_TEMP="${CHECKOUT_ENV_FILE}.tmp.$$-${RANDOM}"
   {
     echo "${header}"
     local key
@@ -391,22 +397,45 @@ write_ports_file() {
     done
     printf 'COMPOSE_PROJECT_NAME=%s\n' "${COMPOSE_PROJECT_NAME}"
   } >"${PORT_WRITE_TEMP}"
-  if [[ -e "${WORKTREE_ENV_FILE}" ]]; then
+  if [[ -e "${CHECKOUT_ENV_FILE}" ]]; then
     rm -f -- "${PORT_WRITE_TEMP}"
     PORT_WRITE_TEMP=""
-    echo "keeping existing ${WORKTREE_ENV_FILE}"
+    echo "keeping existing ${CHECKOUT_ENV_FILE}"
     return 0
   fi
-  mv "${PORT_WRITE_TEMP}" "${WORKTREE_ENV_FILE}"
+  mv "${PORT_WRITE_TEMP}" "${CHECKOUT_ENV_FILE}"
   PORT_WRITE_TEMP=""
-  echo "wrote ${WORKTREE_ENV_FILE}"
+  echo "wrote ${CHECKOUT_ENV_FILE}"
 }
 
-cmd_write() {
-  if [[ "${1:-}" == "--classic" ]]; then
-    [[ $# -eq 1 ]] || fail "write --classic accepts no port values"
-  else
-    [[ $# -eq 0 ]] || fail "write accepts no port values; edit .env.worktree after generation"
+migrate_legacy_checkout_env() {
+  local legacy="${ROOT_DIR}/${LEGACY_CHECKOUT_ENV_NAME}"
+  [[ ! -e "${CHECKOUT_ENV_FILE}" && -f "${legacy}" && ! -L "${legacy}" ]] || return 0
+  mv "${legacy}" "${CHECKOUT_ENV_FILE}"
+  echo "renamed ${LEGACY_CHECKOUT_ENV_NAME} to ${CHECKOUT_ENV_NAME}" >&2
+}
+
+is_primary_checkout() {
+  local primary
+  primary="$(checkout_primary_root || true)"
+  [[ -n "${primary}" && "$(canonical_path "${primary}")" == "$(canonical_path "${ROOT_DIR}")" ]]
+}
+
+cmd_ports() {
+  local mode="auto"
+  case "${1:-}" in
+    "") ;;
+    --classic) mode="classic" ;;
+    --generated) mode="generated" ;;
+    *) fail "ports accepts --classic or --generated; edit ${CHECKOUT_ENV_NAME} after generation" ;;
+  esac
+  [[ $# -le 1 ]] || fail "ports accepts --classic or --generated; edit ${CHECKOUT_ENV_NAME} after generation"
+  if [[ "${mode}" == "auto" ]]; then
+    if is_primary_checkout; then
+      mode="classic"
+    else
+      mode="generated"
+    fi
   fi
 
   trap cleanup_port_write EXIT
@@ -415,16 +444,16 @@ cmd_write() {
   trap 'exit 129' HUP
   acquire_port_allocation_lock
 
-  if [[ -f "${WORKTREE_ENV_FILE}" ]]; then
-    echo "keeping existing ${WORKTREE_ENV_FILE}"
+  if [[ -f "${CHECKOUT_ENV_FILE}" ]]; then
+    echo "keeping existing ${CHECKOUT_ENV_FILE}"
     finish_port_write
     return 0
   fi
 
-  if [[ "${1:-}" == "--classic" ]]; then
+  if [[ "${mode}" == "classic" ]]; then
     load_resolved
     write_ports_file \
-      "# Generated classic ports from scripts/dev-ports.env. Edit freely; not overwritten."
+      "# Generated classic ports from scripts/classic-ports.env. Edit freely; not overwritten."
     finish_port_write
     return 0
   fi
@@ -434,12 +463,12 @@ cmd_write() {
   local branch
   branch="$(branch_name)"
   write_ports_file \
-    "# Generated ports for worktree ${COMPOSE_PROJECT_NAME} (branch ${branch}).
+    "# Generated ports for checkout ${COMPOSE_PROJECT_NAME} (branch ${branch}).
 # Seed includes checkout identity. Edit freely; not overwritten."
   finish_port_write
 }
 
-cmd_print() {
+cmd_info() {
   load_resolved
   local key
   for key in "${RESOLVED_KEYS[@]}"; do
@@ -469,13 +498,14 @@ checkout_primary_root() {
     | awk '/^worktree / { print substr($0, 10); exit }'
 }
 
-cmd_ensure_dotenv() {
+cmd_dotenv() {
+  [[ $# -eq 0 ]] || fail "dotenv accepts no arguments"
   local dotenv="${ROOT_DIR}/.env"
   local example="${ROOT_DIR}/.env.example"
   local primary primary_dotenv
 
   if [[ -e "${dotenv}" ]]; then
-    echo "ensure-dotenv: .env already present"
+    echo "dotenv: .env already present"
     return 0
   fi
 
@@ -486,7 +516,7 @@ cmd_ensure_dotenv() {
       primary_dotenv="${primary}/.env"
       if [[ -f "${primary_dotenv}" && ! -L "${primary_dotenv}" ]]; then
         cp "${primary_dotenv}" "${dotenv}"
-        echo "ensure-dotenv: copied .env from primary worktree"
+        echo "dotenv: copied .env from primary checkout"
         return 0
       fi
     fi
@@ -494,24 +524,49 @@ cmd_ensure_dotenv() {
 
   if [[ -f "${example}" && ! -L "${example}" ]]; then
     cp "${example}" "${dotenv}"
-    echo "ensure-dotenv: created .env from .env.example"
+    echo "dotenv: created .env from .env.example"
     return 0
   fi
 
   fail ".env is missing and neither a primary .env nor .env.example was available"
 }
 
+cmd_submodules() {
+  [[ $# -eq 0 ]] || fail "submodules accepts no arguments"
+  git -C "${ROOT_DIR}" submodule update --init --recursive && return 0
+  # Linked checkouts sometimes ship formata-arch with a broken module gitdir;
+  # go generate only needs the tree on disk.
+  [[ -e "${ROOT_DIR}/server/cmd/server/formata-arch/package.json" ]] \
+    || fail "git submodules are missing; run: git submodule update --init --recursive"
+}
+
+cmd_init() {
+  [[ $# -eq 0 ]] || fail "init accepts no arguments"
+  cmd_dotenv
+  cmd_ports
+  cmd_submodules
+  cmd_info
+}
+
 main() {
   local command="${1:-}"
   shift || true
   case "${command}" in
-    print) cmd_print "$@" ;;
+    ""|-h|--help)
+      usage
+      return 0
+      ;;
+  esac
+  migrate_legacy_checkout_env
+  case "${command}" in
+    init) cmd_init "$@" ;;
+    dotenv) cmd_dotenv "$@" ;;
+    ports) cmd_ports "$@" ;;
+    submodules) cmd_submodules "$@" ;;
+    info) cmd_info "$@" ;;
     export) cmd_export "$@" ;;
     project-name) cmd_project_name "$@" ;;
     repository-id) cmd_repository_id "$@" ;;
-    ensure-dotenv) cmd_ensure_dotenv "$@" ;;
-    write) cmd_write "$@" ;;
-    ""|-h|--help) usage ;;
     *)
       echo "unknown command: ${command}" >&2
       usage >&2

@@ -1,12 +1,12 @@
 # Docker Compose and Coolify
 
-Compose and Coolify/deploy reference for Attesta. For day-1 local setup (clone, `mise run worktree:init` / `infra:up` / `dev`, Appwrite prepare/seed), use [QUICKSTART.md](QUICKSTART.md). Product overview and host env vars live in [README.md](README.md) and `.env.example`.
+Compose and Coolify/deploy reference for Attesta. For day-1 local setup (clone, `mise run checkout:init` / `services:up` / `dev`, Appwrite prepare/seed), use [QUICKSTART.md](QUICKSTART.md). Product overview and host env vars live in [README.md](README.md) and `.env.example`.
 
 All Docker-related files live under `deployment/`. Scripts under `scripts/` remain the source of truth; this doc caches layout and gotchas.
 
 ## Services
 
-Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base and a local override). Host ports come from `.env.worktree` (defaults shown below).
+Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base and a local override). Host ports come from `.env.checkout` (defaults shown below).
 
 ### MongoDB
 
@@ -24,7 +24,7 @@ Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base a
 ### Appwrite
 
 - **Baseline**: `deployment/docker-compose.coolify.yaml`
-- **Local override**: `deployment/appwrite/docker-compose.worktree.yaml`
+- **Local override**: `deployment/docker-compose.local-override.yaml`
 - **Env template**: `deployment/appwrite/.env.appwrite.example`
 - **Purpose**: identity, teams, memberships, labels, and org asset storage
 
@@ -41,8 +41,8 @@ Also in the local compose file (not the Coolify focus of this doc): Mailpit (`ax
 
 | Path | Role |
 | --- | --- |
-| `docker-compose.local.yaml` | Local Compose entry (infra + optional Attesta) |
-| `appwrite/docker-compose.worktree.yaml` | Local-only override: worktree ports, resource labels, scoped names |
+| `docker-compose.local.yaml` | Local Compose entry (services + optional Attesta) |
+| `docker-compose.local-override.yaml` | Local-only override: checkout ports, resource labels, scoped names |
 | `appwrite/.env.appwrite.example` | Appwrite env template for local include |
 | `Dockerfile.local` | Local Attesta image |
 | `Dockerfile.org-http` | Plant HttpPort peer |
@@ -51,49 +51,51 @@ Also in the local compose file (not the Coolify focus of this doc): Mailpit (`ax
 | `Dockerfile.coolify` | Coolify Attesta image |
 | `coolify-entrypoint.sh` | Coolify entrypoint (`prepare` then server when seeding) |
 
-## Worktree Compose
+## Per-checkout Compose
 
-`scripts/worktree-compose.sh` is the Compose entrypoint for one isolated stack per checkout. Mise tasks (`infra:up`, `docker`, `infra:down`, `infra:reset`, …) call it.
+`scripts/services.sh` is the Compose entrypoint for one isolated stack per checkout. The `services:*` mise tasks and `docker` call it.
 
 Mechanics:
 
-- Requires Docker Compose **2.24.4+** locally for the worktree override.
-- Loads ports from `.env.worktree` (generated once; later manual edits are preserved) via `scripts/worktree-env.sh`.
+- Requires Docker Compose **2.24.4+** locally for the local override.
+- Loads ports from `.env.checkout` (generated once; later manual edits are preserved) via `scripts/checkout.sh`.
 - Sets `COMPOSE_PROJECT_NAME` to `attesta-<slug>-<checksum>` from the checkout’s canonical path so containers, networks, and volumes never collide across primary, linked, or independent clones—even when directory names match.
-- Local Compose applies `docker-compose.worktree.yaml` to the Coolify base. The Coolify file itself has no includes, avoiding the PR preview include resolver.
-- `mise run infra:up` / `worktree-compose.sh up` starts infrastructure only; `mise run docker` / `up-app` also runs the containerized Attesta service. Host development uses `mise run dev` (see QUICKSTART).
+- Local Compose applies `docker-compose.local-override.yaml` to the Coolify base. The Coolify file itself has no includes, avoiding the PR preview include resolver.
+- `mise run services:up` / `services.sh up` starts dependency services only; `mise run docker` / `services.sh up --with-attesta` also runs the containerized Attesta service. Host development uses `mise run dev` (see QUICKSTART).
 
-Demo data is not a volume copy between worktrees. Empty stacks get demo fixtures from the Go prepare/seed path documented in [QUICKSTART.md](QUICKSTART.md).
+Demo data is not a volume copy between checkouts. Empty stacks get demo fixtures from the Go prepare/seed path documented in [QUICKSTART.md](QUICKSTART.md).
 
 ## Verify setup
 
 ```bash
-source <(bash scripts/worktree-env.sh export)
+source <(bash scripts/checkout.sh export)
 curl "http://localhost:${CERBOS_PORT}/_cerbos/health"
 ```
 
-`bash scripts/worktree-env.sh print` lists the current checkout’s ports and URLs.
+`mise run checkout:info` lists the current checkout’s ports and URLs.
 
 ## Lifecycle
 
 ```bash
-# Remove only this worktree's containers and networks; keep its data
-mise run infra:down
+# Remove only this checkout's containers and networks; keep its data
+mise run services:down
 
-# Remove only this worktree's containers, networks, and volumes
-mise run infra:reset
+# Remove this checkout's containers, networks, and volumes (asks first)
+mise run services:wipe
+mise run services:wipe -- --yes   # no prompt
 
-# Same as reset after an interactive confirmation
-mise run infra:purge
+# Rebuild and recreate one service (default org-http)
+mise run services:rebuild
+mise run services:rebuild -- appwrite-api
 
-# Preview orphaned Attesta Docker resources left by deleted worktrees
-mise run worktree:gc
+# Preview Docker resources left by deleted checkouts
+mise run services:prune
 
 # Remove only the resources reported as orphaned
-mise run worktree:gc:apply
+mise run services:prune -- --apply
 ```
 
-Cleanup only considers resources carrying this clone’s repository identity and the exact worktree owner. Foreign-clone and unlabeled resources are skipped. `mise run infra:reset` and `mise run infra:purge` inspect every volume in the current Compose project and fail closed if any ownership label is missing or different.
+Cleanup only considers resources carrying this clone’s repository identity and the exact checkout owner. Foreign-clone and unlabeled resources are skipped. `mise run services:wipe` inspects every volume in the current Compose project and fail closed if any ownership label is missing or different.
 
 ## Coolify
 

@@ -4,58 +4,53 @@ bun = "1.4.2"
 ripgrep = "latest"
 "pipx:djlint" = "1.46.2"
 
-# --- Public: checkout + infra + work ---
+# Naming: <noun>:<verb>. Public tasks cover the daily loop; hidden tasks are
+# the pieces they compose (`mise tasks ls --hidden`).
 
-[tasks."worktree:init"]
-description = "Prepare this checkout: .env, ports, and submodules (no Docker)."
-run = [
-  "bash scripts/worktree-env.sh ensure-dotenv",
-  "mise run worktree:env",
-  "mise run submodule:init",
-  "bash scripts/worktree-env.sh print",
-]
+# --- Public ---
 
-[tasks."infra:up"]
-description = "Bring up this checkout's Compose infrastructure (Mongo, Appwrite, …)."
-run = [
-  "mise run worktree:init",
-  "bash scripts/worktree-compose.sh up",
-]
+[tasks."checkout:init"]
+description = "Prepare this checkout: .env, ports, submodules (no Docker). Idempotent."
+run = "bash scripts/checkout.sh init"
 
-[tasks."infra:down"]
-description = "Remove this checkout's containers and networks (keeps volumes)."
-run = "bash scripts/worktree-compose.sh down"
+[tasks."checkout:info"]
+description = "Show this checkout's ports, URLs, and Compose project name."
+run = "bash scripts/checkout.sh info"
 
-[tasks."infra:status"]
-description = "Show this checkout's Compose service status."
-run = "bash scripts/worktree-compose.sh ps"
+[tasks."services:up"]
+description = "Start this checkout's dependency services (Mongo, Appwrite, Cerbos, Mailpit, org-http)."
+depends = ["checkout:init"]
+run = "bash scripts/services.sh up"
 
-[tasks."infra:logs"]
-description = "Tail this checkout's Compose logs."
-run = "bash scripts/worktree-compose.sh logs"
+[tasks."services:down"]
+description = "Remove this checkout's service containers and networks (keeps data)."
+run = "bash scripts/services.sh down"
 
-[tasks."docker"]
-description = "Build and run the full local stack in Docker (no host hot reload)."
-run = [
-  "mise run worktree:init",
-  "bash scripts/worktree-compose.sh up-app --build",
-]
+[tasks."services:status"]
+description = "Show this checkout's service status."
+run = "bash scripts/services.sh status"
+
+[tasks."services:logs"]
+description = "Follow this checkout's service logs."
+run = "bash scripts/services.sh logs"
 
 [tasks."dev"]
-description = "Host hot reload (Go + Vite + /app); brings infra up first."
-run = [
-  "mise run infra:up",
-  "bash deployment/scripts/dev-host.sh",
-]
+description = "Host hot reload (Go + Vite + /app); starts services first."
+depends = ["services:up"]
+run = "bash scripts/dev.sh all"
 
-[tasks."test"]
-description = "Unit suite: worktree scripts, CSS lint, /app Vitest, Go tests."
+[tasks."docker"]
+description = "Build and run Attesta in Docker with its services (no host hot reload)."
+depends = ["checkout:init"]
+run = "bash scripts/services.sh up --build --with-attesta"
+
+[tasks."check"]
+description = "Script tests, web lint, /app unit tests, Go unit tests."
 run = [
-  "mise run test:worktree",
-  "mise run css:lint",
-  "mise run app:test:unit",
-  "mise run goa:generate",
-  "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test $(go list ./... | grep -v \"/gen\")'",
+  "mise run scripts:test",
+  "mise run web:lint",
+  "mise run app:test",
+  "mise run server:test",
 ]
 
 [tasks."seed"]
@@ -63,190 +58,126 @@ description = "Demo fixture seed. Empty-only by default; --replace rewrites. Fer
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-source deployment/scripts/dev-env.sh
+source scripts/lib/host-env.sh
 cd server
 go run ./cmd/server seed "$@"
 '''
 
-# --- Hidden: infra maintenance ---
+# --- Hidden: services ---
 
-[tasks."infra:reset"]
+[tasks."services:wipe"]
 hide = true
-description = "Remove this checkout's stack, including volumes."
-run = "bash scripts/worktree-compose.sh down-v"
-
-[tasks."infra:purge"]
-hide = true
-description = "Purge this checkout's volumes after confirmation (next infra:up can re-seed)."
+description = "Delete this checkout's service data after confirmation (--yes skips). Next services:up re-seeds."
 raw = true
-run = "bash deployment/scripts/infra-purge.sh"
+run = "bash scripts/services.sh wipe"
 
-[tasks."org-http:rebuild"]
+[tasks."services:rebuild"]
 hide = true
-description = "Rebuild and recreate only org-http (use after services/org-http changes)."
+description = "Rebuild and recreate one service (default org-http), e.g. after services/org-http changes."
+depends = ["checkout:init"]
+run = "bash scripts/services.sh rebuild"
+
+[tasks."services:prune"]
+hide = true
+description = "Preview Docker resources left by deleted checkouts; pass -- --apply to remove them."
+run = "bash scripts/services.sh prune"
+
+# --- Hidden: server (Go) ---
+
+[tasks."server:dev"]
+hide = true
+description = "Go server with air hot reload on PORT."
+run = "bash scripts/dev.sh server"
+
+[tasks."server:generate"]
+hide = true
+description = "Generate Goa code and the OpenAPI spec."
 run = [
-  "mise run worktree:env",
-  "bash deployment/scripts/org-http-rebuild.sh",
+  "bash scripts/checkout.sh submodules",
+  "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go generate ./design'",
 ]
 
-# --- Hidden: worktree helpers ---
-
-[tasks."submodule:init"]
+[tasks."server:test"]
 hide = true
-description = "Initialize git submodules required by embedded assets."
-run = '''
-#!/usr/bin/env bash
-git submodule update --init --recursive || {
-  # Linked worktrees sometimes ship formata-arch files with a broken
-  # module gitdir; go generate only needs the tree on disk.
-  test -e server/cmd/server/formata-arch/package.json
-}
-'''
+description = "Go unit tests."
+depends = ["server:generate"]
+run = "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test $(go list ./... | grep -v \"/gen\")'"
 
-[tasks."worktree:env"]
+[tasks."server:test:integration"]
 hide = true
-description = "Write .env.worktree if missing: classic ports on the primary checkout, generated ports elsewhere."
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-source deployment/scripts/dev-lib.sh
-if is_primary_worktree "$(git rev-parse --show-toplevel)"; then
-  bash scripts/worktree-env.sh write --classic
-else
-  bash scripts/worktree-env.sh write
-fi
-'''
+description = "Go integration tests (requires services:up)."
+run = "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test -tags=integration $(go list ./... | grep -v \"/gen\")'"
 
-[tasks."worktree:gc"]
+[tasks."server:coverage"]
 hide = true
-description = "Preview Attesta Docker resources orphaned by removed worktrees."
-run = "bash scripts/worktree-gc.sh"
+description = "Go unit tests with a coverage gate (COVER_MIN, default 90)."
+depends = ["server:generate"]
+run = "bash scripts/check/go-coverage.sh"
 
-[tasks."worktree:gc:apply"]
+# --- Hidden: web (server-rendered assets) ---
+
+[tasks."web:dev"]
 hide = true
-description = "Remove Attesta Docker resources confirmed orphaned by worktree:gc."
-run = "bash scripts/worktree-gc.sh --apply"
+description = "Vite dev server (HMR) on VITE_PORT."
+run = "bash scripts/dev.sh web"
 
-# --- Hidden: host-dev pieces ---
-
-[tasks."dev:server"]
+[tasks."web:build"]
 hide = true
-description = "Hot reload Go server (ports from .env.worktree; macOS-safe restart)."
+description = "Build web assets with Vite."
+run = "sh -c 'cd web && bun install && bun run build'"
+
+[tasks."web:lint"]
+hide = true
+description = "CSS lint: no template inline styles, breakpoint guard, stylelint."
 run = [
-  "mise run goa:generate",
-  "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go mod tidy'",
-  "bash deployment/scripts/dev-stop-local.sh --server-only",
-  "sh -c 'cd server && go install github.com/air-verse/air@latest'",
-  '''
-#!/usr/bin/env bash
-set -euo pipefail
-source deployment/scripts/dev-env.sh
-bash deployment/scripts/dev-stop-local.sh --ports-only
-cd server
-bin="$(go env GOBIN)"
-if [ -z "$bin" ]; then bin="$(go env GOPATH)/bin"; fi
-"$bin/air" -c .air.toml
-''',
+  "bash scripts/check/template-inline-styles.sh",
+  "bash scripts/check/css-breakpoints.sh",
+  "sh -c 'cd web && { [ -d node_modules ] || bun install; } && bun run lint:css'",
 ]
 
-[tasks."dev:web"]
-hide = true
-description = "Vite dev server (HMR) on VITE_PORT from .env.worktree."
-run = [
-  "bash deployment/scripts/dev-stop-local.sh --web-only",
-  "sh -c 'cd web && bun install'",
-  '''
-#!/usr/bin/env bash
-set -euo pipefail
-source deployment/scripts/dev-env.sh
-cd web
-bun run dev -- --port "$VITE_PORT" --strictPort
-''',
-]
+# --- Hidden: app (SvelteKit /app) ---
 
-[tasks."dev:app"]
+[tasks."app:dev"]
 hide = true
-description = "SvelteKit app (HMR) on APP_PORT; Go proxies /app when APP_DEV_SERVER is set."
-run = [
-  "bash deployment/scripts/dev-stop-local.sh --app-only",
-  "sh -c 'cd app && bun install'",
-  '''
-#!/usr/bin/env bash
-set -euo pipefail
-source deployment/scripts/dev-env.sh
-cd app
-bun run dev -- --port "$APP_PORT" --strictPort
-''',
-]
-
-# --- Hidden: build / generate / quality ---
+description = "SvelteKit /app (HMR) on APP_PORT; Go proxies /app when APP_DEV_SERVER is set."
+run = "bash scripts/dev.sh app"
 
 [tasks."app:build"]
 hide = true
 description = "Build the SvelteKit /app static shell into app/build."
 run = "sh -c 'cd app && bun install && bun run build'"
 
-[tasks."app:test:unit"]
+[tasks."app:test"]
 hide = true
-description = "Run SvelteKit /app Vitest unit tests (non-watch)."
+description = "SvelteKit /app Vitest unit tests (non-watch)."
 run = "sh -c 'cd app && { [ -d node_modules ] || bun install; } && bun run test:unit -- --run'"
 
-[tasks."goa:generate"]
-hide = true
-description = "Generate Goa code and OpenAPI spec."
-run = [
-  "mise run submodule:init",
-  "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go generate ./design'",
-]
-
-[tasks."test:integration"]
-hide = true
-description = "Run backend integration tests (requires Compose Mongo/Cerbos)."
-run = "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go test -tags=integration $(go list ./... | grep -v \"/gen\")'"
-
-[tasks."test:worktree"]
-hide = true
-description = "Run worktree lifecycle and Compose safety tests."
-run = [
-  "bash deployment/scripts/dev-lib_test.sh",
-  "bash deployment/scripts/worktree-env_test.sh",
-  "bash deployment/scripts/dev-env_test.sh",
-  "bash deployment/scripts/worktree-compose_test.sh",
-  "bash deployment/scripts/worktree-gc_test.sh",
-]
-
-[tasks."css:lint"]
-hide = true
-description = "CSS lint (template inline styles + breakpoint guard + stylelint)."
-run = [
-  "bash deployment/scripts/check-template-inline-styles.sh",
-  "bash deployment/scripts/check-css-breakpoints.sh",
-  "cd web && { [ -d node_modules ] || bun install; }",
-  "cd web && bun run lint:css",
-]
+# --- Hidden: templates (djLint) ---
 
 [tasks."templates:fmt"]
 hide = true
 description = "Format Go html/template files under server/templates (djLint golang profile)."
-run = "bash scripts/djlint.sh server/templates --reformat --quiet"
+run = "bash scripts/check/djlint.sh server/templates --reformat --quiet"
 
 [tasks."templates:check"]
 hide = true
 description = "Check Go html/template formatting under server/templates (djLint)."
-run = "bash scripts/djlint.sh server/templates --check"
+run = "bash scripts/check/djlint.sh server/templates --check"
 
 [tasks."templates:lint"]
 hide = true
 description = "Lint Go html/template files under server/templates (djLint)."
-run = "bash scripts/djlint.sh server/templates --lint"
+run = "bash scripts/check/djlint.sh server/templates --lint"
 
-[tasks."cover"]
+# --- Hidden: scripts ---
+
+[tasks."scripts:test"]
 hide = true
-description = "Run backend tests with a 90% coverage gate."
+description = "Checkout, services, and host-dev script tests."
 run = [
-  "mise run test:worktree",
-  "mise run css:lint",
-  "mise run app:test:unit",
-  "mise run goa:generate",
-  "bash deployment/scripts/cover-go.sh",
+  "bash scripts/test/common_test.sh",
+  "bash scripts/test/checkout_test.sh",
+  "bash scripts/test/host-env_test.sh",
+  "bash scripts/test/services_test.sh",
+  "bash scripts/test/prune_test.sh",
 ]

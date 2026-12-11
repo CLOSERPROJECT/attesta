@@ -12,11 +12,11 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf -- "$tmpdir"' EXIT
 primary="${tmpdir}/primary"
 linked="${tmpdir}/linked"
-mkdir -p "${primary}/deployment/scripts" "${primary}/scripts"
-cp "${ROOT}/deployment/scripts/dev-env.sh" "${primary}/deployment/scripts/dev-env.sh"
-cp "${ROOT}/deployment/scripts/dev-lib.sh" "${primary}/deployment/scripts/dev-lib.sh"
-cp "${ROOT}/scripts/worktree-env.sh" "${primary}/scripts/worktree-env.sh"
-cp "${ROOT}/scripts/dev-ports.env" "${primary}/scripts/dev-ports.env"
+mkdir -p "${primary}/scripts/lib"
+cp "${ROOT}/scripts/lib/host-env.sh" "${primary}/scripts/lib/host-env.sh"
+cp "${ROOT}/scripts/lib/common.sh" "${primary}/scripts/lib/common.sh"
+cp "${ROOT}/scripts/checkout.sh" "${primary}/scripts/checkout.sh"
+cp "${ROOT}/scripts/classic-ports.env" "${primary}/scripts/classic-ports.env"
 
 cat >"${primary}/.env" <<'EOF'
 MONGODB_URI=mongodb://primary.example:27099/attesta
@@ -33,8 +33,8 @@ git -C "${primary}" add .
 git -C "${primary}" -c user.name=Test -c user.email=test@example.com commit -qm initial
 git -C "${primary}" worktree add -q -b linked "${linked}"
 
-ATTESTA_ROOT_DIR="${primary}" bash "${primary}/scripts/worktree-env.sh" write --classic >/dev/null
-ATTESTA_ROOT_DIR="${linked}" bash "${linked}/scripts/worktree-env.sh" write --classic >/dev/null
+ATTESTA_ROOT_DIR="${primary}" bash "${primary}/scripts/checkout.sh" ports --classic >/dev/null
+ATTESTA_ROOT_DIR="${linked}" bash "${linked}/scripts/checkout.sh" ports --classic >/dev/null
 sed -i.bak \
   -e 's/^PORT=.*/PORT=13000/' \
   -e 's/^VITE_PORT=.*/VITE_PORT=13001/' \
@@ -42,10 +42,10 @@ sed -i.bak \
   -e 's/^CERBOS_PORT=.*/CERBOS_PORT=13003/' \
   -e 's/^MAILPIT_SMTP_PORT=.*/MAILPIT_SMTP_PORT=13004/' \
   -e 's/^APPWRITE_HTTP_PORT=.*/APPWRITE_HTTP_PORT=13005/' \
-  "${linked}/.env.worktree"
-rm "${linked}/.env.worktree.bak"
+  "${linked}/.env.checkout"
+rm "${linked}/.env.checkout.bak"
 
-# mktemp may yield /var/... while git/worktree-env resolve /private/var/... on macOS.
+# mktemp may yield /var/... while git/checkout.sh resolve /private/var/... on macOS.
 primary_root="$(git -C "${primary}" rev-parse --show-toplevel)"
 linked_root="$(git -C "${linked}" rev-parse --show-toplevel)"
 
@@ -53,7 +53,7 @@ primary_output="$({
   cd "${primary}"
   APPWRITE_ENDPOINT=https://shell.primary.example/v1 bash -c '
     set -euo pipefail
-    source deployment/scripts/dev-env.sh
+    source scripts/lib/host-env.sh
     printf "%s\n" \
       "MONGODB_URI=${MONGODB_URI}" \
       "CERBOS_URL=${CERBOS_URL}" \
@@ -91,7 +91,7 @@ override_output="$({
   cd "${primary}"
   VITE_DEV_SERVER=http://localhost:9999 bash -c '
     set -euo pipefail
-    source deployment/scripts/dev-env.sh
+    source scripts/lib/host-env.sh
     printf "%s\n" "VITE_DEV_SERVER=${VITE_DEV_SERVER}"
   '
 })"
@@ -104,7 +104,7 @@ loopback_output="$({
   PUBLIC_BASE_URL=http://localhost:3000 bash -c '
     set -euo pipefail
     unset VITE_DEV_SERVER
-    source deployment/scripts/dev-env.sh
+    source scripts/lib/host-env.sh
     printf "%s\n" "VITE_DEV_SERVER=${VITE_DEV_SERVER}" "VITE_PORT=${VITE_PORT}"
   '
 })"
@@ -119,7 +119,7 @@ linked_output="$({
   cd "${linked}"
   APPWRITE_ENDPOINT=https://unsafe.example/v1 COMPOSE_PROJECT_NAME=unsafe bash -c '
     set -euo pipefail
-    source deployment/scripts/dev-env.sh
+    source scripts/lib/host-env.sh
     printf "%s\n" \
       "PORT=${PORT}" \
       "VITE_PORT=${VITE_PORT}" \
@@ -146,7 +146,7 @@ grep -qx 'APPWRITE_ENDPOINT=http://localhost:13005/v1' <<<"${linked_output}" \
 grep -qx 'SMTP_HOST=localhost' <<<"${linked_output}" || fail "linked SMTP host is not isolated"
 grep -qx 'SMTP_PORT=13004' <<<"${linked_output}" || fail "linked SMTP port is not isolated"
 # Linked checkouts inherit a copied primary .env (Tailscale PUBLIC); they must
-# keep worktree-env localhost origins, not restore the Tailscale URL.
+# keep checkout.sh localhost origins, not restore the Tailscale URL.
 grep -qx 'PUBLIC_BASE_URL=http://localhost:13000' <<<"${linked_output}" \
   || fail "linked worktree restored primary Tailscale PUBLIC_BASE_URL"
 grep -qx 'VITE_DEV_SERVER=http://localhost:13001' <<<"${linked_output}" \
@@ -157,11 +157,11 @@ fi
 
 # Invalid persisted ports fail before a host process can start with fallback
 # endpoints from .env or the shell.
-sed -i.bak 's/^VITE_PORT=.*/VITE_PORT=13000/' "${linked}/.env.worktree"
-rm "${linked}/.env.worktree.bak"
+sed -i.bak 's/^VITE_PORT=.*/VITE_PORT=13000/' "${linked}/.env.checkout"
+rm "${linked}/.env.checkout.bak"
 if (
   cd "${linked}"
-  bash -c 'set -euo pipefail; source deployment/scripts/dev-env.sh; echo survived'
+  bash -c 'set -euo pipefail; source scripts/lib/host-env.sh; echo survived'
 ) >"${tmpdir}/invalid-out" 2>"${tmpdir}/invalid-error"; then
   fail "invalid worktree environment unexpectedly succeeded"
 fi
@@ -171,4 +171,4 @@ fi
 grep -q 'must use different ports' "${tmpdir}/invalid-error" \
   || fail "dev environment hid the exporter failure"
 
-echo "ok: dev-env_test"
+echo "ok: host-env_test"

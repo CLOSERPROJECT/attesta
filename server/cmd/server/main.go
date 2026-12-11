@@ -2641,7 +2641,7 @@ func (s *Server) serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filena
 		}
 	}
 	if foundPath == "" {
-		http.Error(w, "OpenAPI spec not found. Run `mise run goa:generate`.", http.StatusNotFound)
+		http.Error(w, "OpenAPI spec not found. Run `mise run server:generate`.", http.StatusNotFound)
 		return
 	}
 	data, err := os.ReadFile(foundPath)

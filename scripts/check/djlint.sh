@@ -7,7 +7,7 @@
 # omits Homebrew and mise shims; probe common install locations too.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "${root}"
 
 find_cmd() {

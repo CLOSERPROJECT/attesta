@@ -76,7 +76,7 @@ common_env=(
   "FOREIGN_ROOT=${tmpdir}/missing-in-another-clone"
 )
 
-env "${common_env[@]}" bash "${ROOT}/scripts/worktree-gc.sh" >"${tmpdir}/dry-run"
+env "${common_env[@]}" bash "${ROOT}/scripts/services.sh" prune >"${tmpdir}/dry-run"
 grep -q 'would remove Attesta Compose project orphan-stack' "${tmpdir}/dry-run" \
   || fail "dry-run did not report the orphaned project"
 if grep -q 'container rm\|network rm\|volume rm' "${tmpdir}/calls"; then
@@ -94,7 +94,7 @@ grep -q 'network ls --filter label=eu.forkbomb.attesta.managed=true --filter lab
   || fail "candidate networks were not scoped to this repository clone"
 
 : >"${tmpdir}/calls"
-env "${common_env[@]}" NETWORK_BUSY=1 bash "${ROOT}/scripts/worktree-gc.sh" --apply \
+env "${common_env[@]}" NETWORK_BUSY=1 bash "${ROOT}/scripts/services.sh" prune --apply \
   >"${tmpdir}/apply" 2>"${tmpdir}/apply.err"
 grep -q '^container rm -f orphan-container$' "${tmpdir}/calls" \
   || fail "apply did not remove the orphaned project's containers"
@@ -124,14 +124,14 @@ assert_enumeration_failure() {
   local name="$1"
   shift
   : >"${tmpdir}/calls"
-  if env "${common_env[@]}" "$@" bash "${ROOT}/scripts/worktree-gc.sh" --apply \
+  if env "${common_env[@]}" "$@" bash "${ROOT}/scripts/services.sh" prune --apply \
       >"${tmpdir}/${name}.out" 2>"${tmpdir}/${name}.err"; then
     fail "${name} enumeration failure did not fail closed"
   fi
   if grep -Eq '^(container|network|volume) rm ' "${tmpdir}/calls"; then
     fail "${name} enumeration failure removed Docker resources"
   fi
-  grep -q 'garbage collection aborted\|cleanup aborted' "${tmpdir}/${name}.err" \
+  grep -q 'prune aborted\|cleanup aborted' "${tmpdir}/${name}.err" \
     || fail "${name} enumeration failure did not explain the abort"
 }
 
@@ -144,4 +144,4 @@ assert_enumeration_failure project-containers 'FAIL_DOCKER_PREFIX=ps -aq '
 assert_enumeration_failure project-networks 'FAIL_DOCKER_PREFIX=network ls -q '
 assert_enumeration_failure project-volumes 'FAIL_DOCKER_PREFIX=volume ls -q '
 
-echo "ok: worktree-gc_test"
+echo "ok: prune_test"
