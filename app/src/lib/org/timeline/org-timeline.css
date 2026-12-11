@@ -201,7 +201,7 @@
 	background: var(--org-leaf-elev);
 }
 
-/* Act-now embed body open → quiet every other nest summary (ancestors + siblings). */
+/* Act-now embed body open → quiet every nest summary except open substeps. */
 .org-timeline-page[data-act-now-open='true']
 	:is(.stream-timeline-step-summary, .stream-timeline-row-summary, .substep-accordion-summary) {
 	opacity: var(--org-header-dim-opacity);
@@ -209,12 +209,7 @@
 }
 
 .org-timeline-page[data-act-now-open='true']
-	[data-nest='substep'][data-state='open']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
-	> :is(.substep-embed-host, .substep-accordion)[data-state='open']
+	.substep-accordion[data-state='open']
 	> .substep-accordion-summary {
 	opacity: 1;
 }
