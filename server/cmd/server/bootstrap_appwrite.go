@@ -28,7 +28,7 @@ const (
 	appwriteBootstrap429MaxDelay    = 16 * time.Second
 )
 
-// Must match Appwrite's project-key allowlist (no sessions.read in 1.8.x).
+// Must match Appwrite's project-key allowlist (no sessions.read).
 var appwriteBootstrapKeyScopes = []string{
 	"users.read",
 	"users.write",

@@ -299,7 +299,7 @@ awk -v total="$total" -v min="$min" "BEGIN { exit ((total+0) < (min+0)) ? 1 : 0 
 ]
 
 [tasks."seed"]
-description = "Apply integrated demo fixture (identity + taxonomy + catalog + org). Empty-only by default; --replace rewrites. Feragame scopes - config / domain / identity / full. See seed --help."
+description = "Apply integrated demo fixture (identity + taxonomy + catalog + org). Empty-only by default; --replace rewrites. Feragame scopes - config / domain / identity / full. See mise run seed -- --help."
 run = '''
 #!/usr/bin/env bash
 

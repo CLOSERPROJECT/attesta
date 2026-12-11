@@ -49,7 +49,7 @@ services:
       - default
       - appwrite
 
-  # Plant HttpPort peer. Browser never calls it; host task:dev uses ORG_HTTP_PORT.
+  # Plant HttpPort peer. Browser never calls it; host `mise run dev` uses ORG_HTTP_PORT.
   org-http:
     restart: !reset null
     <<: *owner

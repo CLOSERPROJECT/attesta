@@ -24,7 +24,7 @@ cd attesta
 cp .env.example .env
 ```
 
-Ports and Compose identity live in gitignored `.env.worktree` (written once by bootstrap; later edits are preserved). Appwrite runtime credentials after prepare live in `.env.appwrite`.
+Ports and Compose identity live in gitignored `.env.worktree` (written once by `mise run start`; later edits are preserved). Appwrite runtime credentials after prepare live in `.env.appwrite`.
 
 ## Local checkout settings
 
@@ -112,7 +112,7 @@ Demo data comes only from the Go seed (`attesta seed` / `ATTESTA_SEED`). Product
 - If the marker org exists but Feragame Domain is still empty (pre-staging seed), run `mise run seed --replace` or `mise run seed:feragame-full` once.
 - Memory-backed Domain clears on server restart; re-run `mise run seed` (or `mise run seed:feragame-full` / `--replace`) after a Memory-backed restart if you need the fixture again. Normal host-dev with Mongo uses durable Domain stores.
 
-See `attesta seed --help` (via `mise run seed --help`).
+See `attesta seed --help` (via `mise run seed -- --help`).
 
 ## Migration notes
 
