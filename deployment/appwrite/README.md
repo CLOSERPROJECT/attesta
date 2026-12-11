@@ -21,24 +21,33 @@ Stop the old project with its original Compose configuration (do not use
 `down -v`). Disable concurrent deployments for the maintenance window. On
 the Docker host, use the new Compose file and the existing runtime environment.
 
+Each version's API server creates its missing platform tables at startup, and `migrate` refuses to run ("Console is not ready yet") until it has. So start the API at each version first, then run `migrate` inside it.
+
 ```bash
 # Set these to the original project and runtime environment, not a new preview.
+# Coolify: PROJECT is the resource UUID, RUNTIME_ENV is /data/coolify/applications/$PROJECT/.env.
 compose=(docker compose --project-name "$PROJECT" --env-file "$RUNTIME_ENV" \
   -f deployment/docker-compose.coolify.yaml)
 # For local data, select deployment/docker-compose.local.yaml instead.
 "${compose[@]}" config --format json | jq -r '.volumes[].name'
 # Stop here if the existing MariaDB or storage volume names do not match.
-(
-  set -e
-  "${compose[@]}" up -d --wait appwrite-mariadb appwrite-redis
-  for version in 1.9.5 1.9.10 2.8.0; do
-    APPWRITE_MIGRATION_VERSION="$version" \
-      "${compose[@]}" run --rm --no-deps -T --entrypoint migrate appwrite-api
+"${compose[@]}" up -d --wait appwrite-mariadb appwrite-redis
+
+upgrade() {
+  export APPWRITE_MIGRATION_VERSION="$1"
+  "${compose[@]}" up -d --no-deps appwrite-api || return 1
+  for _ in $(seq 60); do
+    "${compose[@]}" exec -T appwrite-api sh -c \
+      'curl -fsS -H "Host: $_APP_DOMAIN" http://localhost/v1/health/version' && break
+    sleep 5
   done
-)
+  "${compose[@]}" exec -T appwrite-api migrate
+}
+upgrade 1.9.5 && upgrade 1.9.10 && upgrade 2.8.0
+"${compose[@]}" down  # never -v; deploy afterwards starts the full stack
 ```
 
-Proceed with deployment only after all three runs report `Migration completed`.
+Deploy only after each `upgrade` reports `Migration completed`.
 Restore the backups before retrying a failed migration. The
 [upstream upgrade guide](https://appwrite.io/docs/advanced/self-hosting/production/updates)
 explains why `1.9.5` cannot be skipped when coming from `1.8.x`.
