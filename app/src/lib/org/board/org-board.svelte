@@ -490,7 +490,7 @@
 					</span>
 				{/if}
 			</span>
-			{#if model.chrome.instanceStatusChip}
+			{#if model.presentation.instanceStatusChip}
 				<span class="timeline-header-trail mr-0 shrink-0">
 					<span
 						class="status"

@@ -48,11 +48,11 @@
 	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips
+			nestStatusChips: timelineModel.presentation.nestStatusChips
 		})
 	);
 	const roleBadges = $derived(
-		timelineRoleBadgesVisible(timelineModel.chrome.roleBadges, substep.roleBadges)
+		timelineRoleBadgesVisible(timelineModel.presentation.roleBadges, substep.roleBadges)
 	);
 	const submissions = $derived(substep.submissions ?? []);
 	const statusClass = $derived(status ? `substep-${status}` : '');

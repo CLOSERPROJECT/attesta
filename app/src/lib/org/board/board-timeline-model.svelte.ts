@@ -26,10 +26,11 @@ import {
 	boardJustCompleted
 } from './board-just-completed.svelte.js';
 import { BoardRowAppeared } from './board-row-appeared.svelte.js';
-import { boardChromePolicy, type BoardChromePolicy } from './board-chrome-policy.js';
+import {
+	timelinePresentation,
+	type TimelinePresentation
+} from '../timeline/timeline-presentation.js';
 import { timelineRowIds } from './timeline-row-ids.js';
-
-export type { BoardChromePolicy };
 
 /** Actionable timeline card with optional `?seed.*` from its href. */
 export type SeededTaskRef = {
@@ -343,25 +344,25 @@ export class BoardTimelineModel {
 		this.#rowAppeared = opts.rowAppeared ?? new BoardRowAppeared();
 	}
 
-	get chrome(): BoardChromePolicy {
-		return boardChromePolicy(this.view?.status, this.showAll);
+	get presentation(): TimelinePresentation {
+		return timelinePresentation(this.view?.status, this.showAll);
 	}
 
 	/** Projection: Show-all toggle or done-stream archive. */
 	get effectiveShowAll(): boolean {
-		return this.chrome.projectAll;
+		return this.presentation.projectAll;
 	}
 
 	get showAllFilterVisible(): boolean {
-		return !!this.view && this.chrome.showAllFilterVisible;
+		return !!this.view && this.presentation.showAllFilterVisible;
 	}
 
 	get passportsAsideAutoVisible(): boolean {
-		return this.chrome.passportsAsideAutoVisible;
+		return this.presentation.passportsAsideAutoVisible;
 	}
 
 	get dppRevealButtonVisible(): boolean {
-		return !!this.view && this.chrome.dppRevealButtonVisible;
+		return !!this.view && this.presentation.dppRevealButtonVisible;
 	}
 
 	get visibleSteps(): VisibleStep[] {
@@ -369,7 +370,7 @@ export class BoardTimelineModel {
 		if (!view) return [];
 		void this.#justCompleted.get();
 		return projectVisibleSteps(view, {
-			showAll: this.chrome.projectAll,
+			showAll: this.presentation.projectAll,
 			focus: this.selection,
 			stream: this.stream || view.stream,
 			instance: this.instance || view.instance,
@@ -380,7 +381,7 @@ export class BoardTimelineModel {
 	get actionableAddresses(): TaskAddress[] {
 		const view = this.view;
 		if (!view) return [];
-		return actionableAddressesFromTimeline(view, { showAll: this.chrome.projectAll });
+		return actionableAddressesFromTimeline(view, { showAll: this.presentation.projectAll });
 	}
 
 	get soleActionable(): TaskAddress | null {
@@ -391,7 +392,7 @@ export class BoardTimelineModel {
 
 	/** Role-filter empty: no forMyRole / focus / pin cards when not projectAll. */
 	get isEmpty(): boolean {
-		if (this.chrome.projectAll) return false;
+		if (this.presentation.projectAll) return false;
 		if (!this.view) return false;
 		return this.visibleSteps.length === 0;
 	}
