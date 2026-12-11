@@ -258,6 +258,83 @@ func TestHandleLoginCreatesPlatformAdminSessionCookie(t *testing.T) {
 	}
 }
 
+
+func TestSessionCookieNameIsPortScoped(t *testing.T) {
+	reqA := httptest.NewRequest(http.MethodGet, "http://localhost:3000/", nil)
+	reqB := httptest.NewRequest(http.MethodGet, "http://localhost:15383/", nil)
+	reqBare := httptest.NewRequest(http.MethodGet, "https://attesta.example/", nil)
+
+	if got, want := sessionCookieName(reqA), "attesta_session_3000"; got != want {
+		t.Fatalf("port 3000 cookie name = %q, want %q", got, want)
+	}
+	if got, want := sessionCookieName(reqB), "attesta_session_15383"; got != want {
+		t.Fatalf("port 15383 cookie name = %q, want %q", got, want)
+	}
+	if sessionCookieName(reqA) == sessionCookieName(reqB) {
+		t.Fatal("expected distinct cookie names for distinct localhost ports")
+	}
+	if got, want := sessionCookieName(reqBare), "attesta_session"; got != want {
+		t.Fatalf("host-only cookie name = %q, want %q", got, want)
+	}
+}
+
+func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
+	server := &Server{
+		tmpl:        testTemplates(),
+		now:         func() time.Time { return now },
+		enforceAuth: true,
+	}
+
+	form := url.Values{}
+	form.Set("email", "admin@example.com")
+	form.Set("password", "change-me")
+	form.Set("next", "/admin/organizations")
+	loginReq := httptest.NewRequest(http.MethodPost, "http://localhost:3000/login", strings.NewReader(form.Encode()))
+	loginReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	loginRec := httptest.NewRecorder()
+	server.handleLogin(loginRec, loginReq)
+
+	cookies := loginRec.Result().Cookies()
+	var sessionCookie *http.Cookie
+	for _, cookie := range cookies {
+		if cookie.Name == "attesta_session_3000" && cookie.Value != "" {
+			sessionCookie = cookie
+			break
+		}
+	}
+	if sessionCookie == nil {
+		t.Fatalf("expected attesta_session_3000 cookie, got %#v", cookies)
+	}
+	for _, cookie := range cookies {
+		if cookie.Name == "attesta_session" && cookie.MaxAge >= 0 && cookie.Value != "" {
+			t.Fatalf("legacy unscoped session cookie should be cleared on port-scoped login, got %#v", cookie)
+		}
+	}
+
+	samePortReq := httptest.NewRequest(http.MethodGet, "http://localhost:3000/admin", nil)
+	samePortReq.AddCookie(sessionCookie)
+	if _, _, err := server.currentUser(samePortReq); err != nil {
+		t.Fatalf("same-port currentUser: %v", err)
+	}
+
+	otherPortReq := httptest.NewRequest(http.MethodGet, "http://localhost:15383/admin", nil)
+	otherPortReq.AddCookie(sessionCookie)
+	if _, _, err := server.currentUser(otherPortReq); err == nil {
+		t.Fatal("expected platform admin cookie from :3000 to be ignored on :15383")
+	}
+
+	// Browser-shared legacy name must not authenticate once ports are in use.
+	legacyReq := httptest.NewRequest(http.MethodGet, "http://localhost:15383/admin", nil)
+	legacyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	if _, _, err := server.currentUser(legacyReq); err == nil {
+		t.Fatal("expected legacy attesta_session cookie to be ignored on a port-scoped host")
+	}
+}
+
 func TestHandleLoginPlatformAdminRejectsInvalidPassword(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")

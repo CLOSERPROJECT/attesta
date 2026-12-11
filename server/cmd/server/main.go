@@ -920,6 +920,47 @@ func shouldSecureCookie(r *http.Request) bool {
 	return r.TLS != nil
 }
 
+
+// sessionCookieBaseName is the production/default cookie when the request Host has no
+// port (typical reverse-proxy deployments). Local worktrees listen on distinct
+// localhost ports; browsers do not isolate cookies by port, so the name is suffixed
+// with the request port to keep parallel checkouts from sharing sessions.
+const sessionCookieBaseName = "attesta_session"
+
+func requestHostPort(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	host := strings.TrimSpace(r.Host)
+	if host == "" && r.URL != nil {
+		host = strings.TrimSpace(r.URL.Host)
+	}
+	if host == "" {
+		return ""
+	}
+	_, port, err := net.SplitHostPort(host)
+	if err != nil {
+		return ""
+	}
+	return port
+}
+
+func sessionCookieName(r *http.Request) string {
+	if port := requestHostPort(r); port != "" {
+		return sessionCookieBaseName + "_" + port
+	}
+	return sessionCookieBaseName
+}
+
+func clearSessionCookies(w http.ResponseWriter, r *http.Request) {
+	name := sessionCookieName(r)
+	clearCookie(w, r, name)
+	// Drop the legacy unscoped name so an older shared localhost cookie cannot linger.
+	if name != sessionCookieBaseName {
+		clearCookie(w, r, sessionCookieBaseName)
+	}
+}
+
 const (
 	emailVerificationResendCookie   = "attesta_verify_resend"
 	emailVerificationResendCooldown = 60 * time.Second
@@ -1217,7 +1258,7 @@ func (s *Server) ensurePlatformAdminOwnsOrganization(ctx context.Context, orgSlu
 }
 
 func (s *Server) readSession(r *http.Request) (*IdentitySession, error) {
-	cookie, err := r.Cookie("attesta_session")
+	cookie, err := r.Cookie(sessionCookieName(r))
 	if err != nil {
 		return nil, err
 	}
@@ -1247,7 +1288,7 @@ func (s *Server) readSession(r *http.Request) (*IdentitySession, error) {
 }
 
 func sessionSecretFromRequest(r *http.Request) (string, error) {
-	cookie, err := r.Cookie("attesta_session")
+	cookie, err := r.Cookie(sessionCookieName(r))
 	if err != nil {
 		return "", err
 	}
@@ -2620,8 +2661,12 @@ func (s *Server) writeSessionCookie(w http.ResponseWriter, r *http.Request, sess
 	if strings.TrimSpace(session.Secret) == "" {
 		return errors.New("session secret required")
 	}
+	name := sessionCookieName(r)
+	if name != sessionCookieBaseName {
+		clearCookie(w, r, sessionCookieBaseName)
+	}
 	http.SetCookie(w, &http.Cookie{
-		Name:     "attesta_session",
+		Name:     name,
 		Value:    session.Secret,
 		Path:     "/",
 		Expires:  session.ExpiresAt,
@@ -2851,14 +2896,14 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if cookie, err := r.Cookie("attesta_session"); err == nil && strings.TrimSpace(cookie.Value) != "" {
+	if cookie, err := r.Cookie(sessionCookieName(r)); err == nil && strings.TrimSpace(cookie.Value) != "" {
 		if s.identity != nil && !isPlatformAdminSessionValue(cookie.Value) {
 			if deleteErr := s.identity.DeleteSession(r.Context(), strings.TrimSpace(cookie.Value)); deleteErr != nil {
 				logRequestError(r, deleteErr, "failed to delete session during logout")
 			}
 		}
 	}
-	clearCookie(w, r, "attesta_session")
+	clearSessionCookies(w, r)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
