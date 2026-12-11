@@ -91,15 +91,8 @@ func buildSubstepViews(def WorkflowDef, process *Process, workflowKey string, ac
 			reasonKey = "stream_substep_reason_locked"
 		} else if status == "done" {
 			reasonKey = "stream_substep_reason_done"
-		} else if status == processStatusTerminated {
-			reasonKey = "stream_chrome_ended_early_title"
-			detail = literalMessage(terminationReason)
-			if detail.Text == "" {
-				detail = catalogMessage("stream_chrome_no_reason")
-			}
-		} else if status == "skipped" {
-			reasonKey = "stream_chrome_ended_early_title"
-			detail = catalogMessage("stream_substep_skipped_detail")
+		} else if status == processStatusTerminated || status == "skipped" {
+			reasonKey, detail = endedEarlyChrome(status, terminationReason)
 		} else if !orgAuthorized {
 			reasonKey = "stream_substep_reason_org_forbidden"
 		} else if len(matchingRoles) == 0 {

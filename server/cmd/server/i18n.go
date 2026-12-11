@@ -94,6 +94,21 @@ func literalMessage(text string) Message {
 	return Message{Text: text}
 }
 
+func endedEarlyChrome(status, reason string) (reasonKey string, detail Message) {
+	switch status {
+	case processStatusTerminated:
+		detail = literalMessage(reason)
+		if detail.Text == "" {
+			detail = catalogMessage("stream_chrome_no_reason")
+		}
+		return "stream_chrome_ended_early_title", detail
+	case "skipped":
+		return "stream_chrome_ended_early_title", catalogMessage("stream_substep_skipped_detail")
+	default:
+		return "", Message{}
+	}
+}
+
 func (m Message) IsZero() bool {
 	return m.Key == "" && strings.TrimSpace(m.Text) == ""
 }

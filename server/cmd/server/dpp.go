@@ -235,15 +235,8 @@ func buildDPPTraceabilitySubstep(ctx timelineSubstepBuildContext) TimelineSubste
 		digest = digestPayload(progress.Data)
 		values = dppTraceValues(sub, progress)
 		attachments = buildSubstepAttachments(ctx.workflowKey, process, progress.Data)
-	case processStatusTerminated:
-		reasonKey = "stream_chrome_ended_early_title"
-		detail = literalMessage(state.terminationReason)
-		if detail.Text == "" {
-			detail = catalogMessage("stream_chrome_no_reason")
-		}
-	case "skipped":
-		reasonKey = "stream_chrome_ended_early_title"
-		detail = catalogMessage("stream_substep_skipped_detail")
+	case processStatusTerminated, "skipped":
+		reasonKey, detail = endedEarlyChrome(status, state.terminationReason)
 	}
 
 	processID := ""

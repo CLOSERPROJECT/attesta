@@ -391,6 +391,51 @@ func TestStreamFilterStatusCatalogKey(t *testing.T) {
 	}
 }
 
+func TestEndedEarlyChrome(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, reason, wantKey, wantDetailKey, wantDetailText string
+	}{
+		{
+			name:           "terminated with reason",
+			status:         processStatusTerminated,
+			reason:         "supplier cancelled",
+			wantKey:        "stream_chrome_ended_early_title",
+			wantDetailText: "supplier cancelled",
+		},
+		{
+			name:          "terminated empty reason",
+			status:        processStatusTerminated,
+			wantKey:       "stream_chrome_ended_early_title",
+			wantDetailKey: "stream_chrome_no_reason",
+		},
+		{
+			name:          "skipped",
+			status:        "skipped",
+			reason:        "ignored",
+			wantKey:       "stream_chrome_ended_early_title",
+			wantDetailKey: "stream_substep_skipped_detail",
+		},
+		{
+			name:   "non-match",
+			status: "done",
+			reason: "n/a",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gotKey, gotDetail := endedEarlyChrome(tc.status, tc.reason)
+			if gotKey != tc.wantKey {
+				t.Fatalf("reasonKey = %q, want %q", gotKey, tc.wantKey)
+			}
+			if gotDetail.Key != tc.wantDetailKey {
+				t.Fatalf("detail.Key = %q, want %q", gotDetail.Key, tc.wantDetailKey)
+			}
+			if gotDetail.Text != tc.wantDetailText {
+				t.Fatalf("detail.Text = %q, want %q", gotDetail.Text, tc.wantDetailText)
+			}
+		})
+	}
+}
+
 func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 	byLocale, _ := parseTestLocaleTemplates(t)
 	server := &Server{tmplByLocale: byLocale}
