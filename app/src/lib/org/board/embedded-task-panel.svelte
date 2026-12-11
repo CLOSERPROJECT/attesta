@@ -1,5 +1,4 @@
 <script lang="ts">
-	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
@@ -11,7 +10,7 @@
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from '../timeline/types.js';
 	import { boardFormCache, type BoardFormEntry } from './board-form-cache.svelte.js';
-	import { boardRecapCache } from './board-recap-cache.svelte.js';
+	import { getBoardRecapCache } from './board-recap-cache.svelte.js';
 	import BoardOnceRecap from './board-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import {
@@ -76,9 +75,10 @@
 	const bundle = $derived(entry?.bundle ?? null);
 	const error = $derived(entry?.error ?? null);
 	const key = $derived(taskAddressKey(address));
+	const recapCache = getBoardRecapCache();
 	const recapEntry = $derived.by(() => {
-		void boardRecapCache.entries;
-		return boardRecapCache.get(key);
+		void recapCache.entries;
+		return recapCache.get(key);
 	});
 	const showOnceRecap = $derived(
 		Boolean(confirmRecap) ||
@@ -97,7 +97,8 @@
 		});
 	});
 
-	const composerVisible = $derived(showComposer(manySurface));
+	/** Land surface can say composing on a done/locked leaf; no composer without orgActionable. */
+	const composerVisible = $derived(orgActionable && showComposer(manySurface));
 	const doneBandVisible = $derived(showDoneBand(manySurface));
 
 	/** One-shot per confirmRecap edge — parent onOpenChange identity must not re-close Add. */
@@ -244,19 +245,19 @@
 	{#if open}
 		<div
 			id={bodyId}
-			class={['substep-org-body w-full min-w-0 gap-2', previewLocked && 'substep-form-preview']}
+			class={[
+				'substep-org-body grid w-full min-w-0 gap-11',
+				previewLocked && 'substep-form-preview'
+			]}
 			data-testid="embed-panel-body"
 			data-preview-locked={previewLocked ? '1' : undefined}
 		>
 			{#if submitMany}
 				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
-					<ManyRecapDoneBand {address} />
+					<ManyRecapDoneBand {address} formActive={composerVisible} />
 				{/if}
 				{#if orgActionable}
-					<div
-						class={doneBandVisible ? 'pt-5' : undefined}
-						data-testid="embed-composer-region"
-					>
+					<div data-testid="embed-composer-region">
 						{#if !composerVisible}
 							<div class="flex justify-center">
 								<Button
@@ -273,19 +274,10 @@
 							</div>
 						{:else}
 							<div
-								class="outline-none pt-2 pb-2"
+								class="outline-none"
 								data-testid="embed-form-pane"
 								bind:this={formPaneEl}
 							>
-								{#if manySurface === 'composing'}
-									<h3
-										class="m-0 mb-8 flex items-center gap-1.5 border-b border-border pb-2 text-sm font-bold text-foreground"
-										data-testid="embed-many-new-entry-title"
-									>
-										<PencilIcon class="size-3.5 shrink-0" aria-hidden="true" />
-										{m.embed_many_new_entry()}
-									</h3>
-								{/if}
 								{@render formPane()}
 							</div>
 						{/if}

@@ -1,10 +1,9 @@
-/** Board projection + presentation chrome from stream status and the Show-all toggle. */
-export type BoardChromePolicy = {
+/** Timeline projection and presentation from stream status and the Show-all toggle. */
+export type TimelinePresentation = {
 	projectAll: boolean;
 	showAllFilterVisible: boolean;
 	nestStatusChips: boolean;
 	roleBadges: boolean;
-	lockedFade: boolean;
 	instanceStatusChip: boolean;
 	/** Done/archive: show Passports aside when data exists. Active: hide until user reveals. */
 	passportsAsideAutoVisible: boolean;
@@ -12,44 +11,41 @@ export type BoardChromePolicy = {
 	dppRevealButtonVisible: boolean;
 };
 
-const activeActionable: BoardChromePolicy = {
+const activeActionable: TimelinePresentation = {
 	projectAll: false,
 	showAllFilterVisible: true,
 	nestStatusChips: true,
 	roleBadges: false,
-	lockedFade: true,
 	instanceStatusChip: false,
 	passportsAsideAutoVisible: false,
 	dppRevealButtonVisible: true
 };
 
-const activeShowAll: BoardChromePolicy = {
+const activeShowAll: TimelinePresentation = {
 	projectAll: true,
 	showAllFilterVisible: true,
 	nestStatusChips: true,
 	roleBadges: true,
-	lockedFade: true,
 	instanceStatusChip: false,
 	passportsAsideAutoVisible: false,
 	dppRevealButtonVisible: true
 };
 
-const doneArchive: BoardChromePolicy = {
+const doneArchive: TimelinePresentation = {
 	projectAll: true,
 	showAllFilterVisible: false,
 	nestStatusChips: false,
 	roleBadges: false,
-	lockedFade: false,
 	instanceStatusChip: true,
 	passportsAsideAutoVisible: true,
 	dppRevealButtonVisible: false
 };
 
-/** Done = archive chrome; otherwise toggle picks forMyRole filter vs show-all. */
-export function boardChromePolicy(
+/** Done = archive presentation; otherwise toggle picks forMyRole filter vs show-all. */
+export function timelinePresentation(
 	status: string | undefined | null,
 	showAllToggle: boolean
-): BoardChromePolicy {
+): TimelinePresentation {
 	if (status === 'done') return doneArchive;
 	return showAllToggle ? activeShowAll : activeActionable;
 }

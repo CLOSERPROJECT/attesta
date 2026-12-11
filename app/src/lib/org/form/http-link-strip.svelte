@@ -5,9 +5,11 @@
 	type Props = {
 		items: readonly HttpLinkItem[];
 		errors?: readonly string[];
+		/** Recap table rows: short controls that match text-sm line rhythm. */
+		compact?: boolean;
 	};
 
-	let { items, errors = [] }: Props = $props();
+	let { items, errors = [], compact = false }: Props = $props();
 
 	function openLink(item: HttpLinkItem) {
 		if (item.action === 'download') {
@@ -24,13 +26,19 @@
 </script>
 
 {#if items.length > 0}
-	<div class="flex flex-wrap gap-2" data-testid="task-http-links">
+	<div
+		class={['flex flex-wrap', compact ? 'gap-1' : 'gap-2']}
+		data-testid="task-http-links"
+	>
 		{#each items as item, index (`${item.label}:${item.url}:${index}`)}
 			<Button
 				type="button"
 				variant="outline"
-				size="sm"
-				class="border-foreground/25 bg-[var(--input)] dark:border-foreground/30"
+				size={compact ? 'xs' : 'sm'}
+				class={[
+					'border-foreground/25 bg-[var(--input)] dark:border-foreground/30',
+					compact && 'h-5 min-h-5 px-2 text-xs leading-none'
+				]}
 				data-testid="task-http-link"
 				onclick={() => openLink(item)}
 			>

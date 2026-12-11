@@ -24,7 +24,7 @@
 	const user = $derived(formatSubmissionUser(row));
 </script>
 
-<div class="once-submission-table" data-testid={testId}>
+<div class="once-submission-table grid w-max max-w-full gap-3" data-testid={testId}>
 	<table class="w-max max-w-full border-collapse text-sm">
 		<tbody>
 			{#each columns as column (column.key)}

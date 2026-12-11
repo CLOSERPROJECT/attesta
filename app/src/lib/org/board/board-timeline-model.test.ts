@@ -633,12 +633,11 @@ describe('done stream chrome policy', () => {
 		model.setView(view);
 
 		expect(model.showAll).toBe(false);
-		expect(model.chrome).toMatchObject({
+		expect(model.presentation).toMatchObject({
 			projectAll: true,
 			showAllFilterVisible: false,
 			nestStatusChips: false,
 			roleBadges: false,
-			lockedFade: false,
 			instanceStatusChip: true,
 			passportsAsideAutoVisible: true,
 			dppRevealButtonVisible: false
@@ -656,18 +655,18 @@ describe('done stream chrome policy', () => {
 		model.setScope(stream, instance);
 		model.setView(multiLotView());
 
-		expect(model.chrome.projectAll).toBe(false);
-		expect(model.chrome.nestStatusChips).toBe(true);
-		expect(model.chrome.instanceStatusChip).toBe(false);
-		expect(model.chrome.passportsAsideAutoVisible).toBe(false);
+		expect(model.presentation.projectAll).toBe(false);
+		expect(model.presentation.nestStatusChips).toBe(true);
+		expect(model.presentation.instanceStatusChip).toBe(false);
+		expect(model.presentation.passportsAsideAutoVisible).toBe(false);
 		expect(model.dppRevealButtonVisible).toBe(true);
 		expect(model.showAllFilterVisible).toBe(true);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
 
 		model.setShowAll(true);
-		expect(model.chrome.projectAll).toBe(true);
-		expect(model.chrome.roleBadges).toBe(true);
-		expect(model.chrome.dppRevealButtonVisible).toBe(true);
+		expect(model.presentation.projectAll).toBe(true);
+		expect(model.presentation.roleBadges).toBe(true);
+		expect(model.presentation.dppRevealButtonVisible).toBe(true);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
 	});
 });

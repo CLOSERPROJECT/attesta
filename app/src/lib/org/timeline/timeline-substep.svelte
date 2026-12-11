@@ -48,11 +48,11 @@
 	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips
+			nestStatusChips: timelineModel.presentation.nestStatusChips
 		})
 	);
 	const roleBadges = $derived(
-		timelineRoleBadgesVisible(timelineModel.chrome.roleBadges, substep.roleBadges)
+		timelineRoleBadgesVisible(timelineModel.presentation.roleBadges, substep.roleBadges)
 	);
 	const submissions = $derived(substep.submissions ?? []);
 	const statusClass = $derived(status ? `substep-${status}` : '');
@@ -150,7 +150,10 @@
 {/snippet}
 
 <li
-	class={['substep', statusClass]}
+	class={[
+		'substep relative w-full min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+		statusClass
+	]}
 	data-nest="substep"
 	data-status={status || undefined}
 	data-state={nestOpen ? 'open' : 'closed'}
@@ -159,7 +162,7 @@
 >
 	{#if address}
 		<Collapsible.Root
-			class="substep-accordion js-process-substep-panel substep-embed-host"
+			class="substep-accordion js-process-substep-panel substep-embed-host group grid w-full min-w-0 gap-0"
 			data-substep-id={substep.substepId}
 			data-testid="actionable-embed"
 			data-state={bodyOpen ? 'open' : 'closed'}
@@ -167,17 +170,19 @@
 			open={bodyOpen}
 			onOpenChange={onBodyOpenChange}
 		>
-			<Collapsible.Trigger class="substep-accordion-summary substep-card-link w-full items-center hover:no-underline">
+			<Collapsible.Trigger
+				class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />
 				{:else}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} />
 				{/if}
 			</Collapsible.Trigger>
-			<Collapsible.Content>
+			<Collapsible.Content class="min-w-0">
 				{#if showTaskPanel}
 					{#if previewLocked && substep.blockedReason}
-						<div class="substep-details">
+						<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 							<p
 								class="m-0 whitespace-pre-line text-secondary-foreground"
 								data-testid="task-blocked-reason"
@@ -207,7 +212,7 @@
 						onAcceptStale={() => board.acceptStale(address)}
 					/>
 				{:else}
-					<div class="substep-details">
+					<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 						{#if substep.blockedReason}
 							<p
 								class="m-0 whitespace-pre-line text-secondary-foreground"
@@ -224,21 +229,23 @@
 		</Collapsible.Root>
 	{:else}
 		<Collapsible.Root
-			class="substep-accordion js-process-substep-panel"
+			class="substep-accordion js-process-substep-panel group grid w-full min-w-0 gap-0"
 			data-substep-id={substep.substepId}
 			data-testid={focused ? 'focused-substep' : undefined}
 			aria-labelledby={headingId}
 			bind:open={detailsOpen}
 		>
-			<Collapsible.Trigger class="substep-accordion-summary w-full items-center hover:no-underline">
+			<Collapsible.Trigger
+				class="substep-accordion-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />
 				{:else}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} />
 				{/if}
 			</Collapsible.Trigger>
-			<Collapsible.Content>
-				<div class="substep-details">
+			<Collapsible.Content class="min-w-0">
+				<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 					{#if substep.blockedReason}
 						<p
 							class="m-0 whitespace-pre-line text-secondary-foreground"

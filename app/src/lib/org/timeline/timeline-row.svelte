@@ -26,7 +26,7 @@
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
 	const showStatusChip = $derived(
 		nestStatusChipVisible(status, {
-			nestStatusChips: timelineModel.chrome.nestStatusChips
+			nestStatusChips: timelineModel.presentation.nestStatusChips
 		})
 	);
 	const visibleSubsteps = $derived(projected.substeps);
@@ -69,7 +69,7 @@
 </script>
 
 <Collapsible.Root
-	class="stream-timeline-row-accordion"
+	class="stream-timeline-row-accordion group box-border w-full min-w-0 overflow-visible"
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
 	data-nest="row"
 	data-status={status || undefined}
@@ -79,7 +79,9 @@
 	{open}
 	{onOpenChange}
 >
-	<Collapsible.Trigger class="stream-timeline-row-summary w-full items-center hover:no-underline">
+	<Collapsible.Trigger
+		class="stream-timeline-row-summary relative box-border flex min-h-11 min-w-0 max-w-full w-full cursor-pointer items-center gap-2 rounded-none py-2 pl-[var(--org-pad-l)] pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] hover:no-underline"
+	>
 		{#if showStatusChip}
 			<TimelineHeaderLine {mark} title={row.label}>
 				{#snippet trail()}
@@ -90,8 +92,10 @@
 			<TimelineHeaderLine {mark} title={row.label} />
 		{/if}
 	</Collapsible.Trigger>
-	<Collapsible.Content>
-		<ul class="stream-timeline-substeps">
+	<Collapsible.Content class="min-w-0 group-data-[state=open]:pt-3">
+		<ul
+			class="stream-timeline-substeps box-border mt-0 mb-0 ml-[var(--org-pad-l)] mr-0 flex w-[calc(100%-var(--org-pad-l))] max-w-[calc(100%-var(--org-pad-l))] min-w-0 list-none flex-col gap-(--org-gap-leaf) p-0"
+		>
 			{#each visibleSubsteps as entry (entry.sub.substepId)}
 				<TimelineSubstep
 					substep={entry.sub}

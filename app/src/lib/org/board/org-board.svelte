@@ -446,7 +446,7 @@
 </script>
 
 <div
-	class="org-timeline-page process-page"
+	class="org-timeline-page process-page flex min-h-0 min-w-0 w-full max-w-7xl flex-auto flex-col bg-[var(--org-elev-0)] px-0 py-3 mx-auto sm:p-3"
 	data-testid="org-timeline"
 	data-org-board="1"
 	data-board-scope={scope.kind}
@@ -456,8 +456,11 @@
 	data-act-now-open={actNowOpen ? 'true' : 'false'}
 	data-route-key={scopeKey}
 >
-	<div class="org-timeline-toolbar" data-testid="board-chrome">
-		<header class="org-timeline-header flex items-center gap-2">
+	<div
+		class="org-timeline-toolbar mb-3 flex items-center justify-between gap-3 px-4 max-sm:flex-wrap max-sm:gap-y-2 sm:px-0"
+		data-testid="board-chrome"
+	>
+		<header class="org-timeline-header flex min-w-0 flex-1 items-center gap-2 max-sm:min-w-0">
 			<Button
 				href={dashboardHref}
 				variant="outline"
@@ -471,31 +474,39 @@
 			>
 				<ArrowLeft class="size-4" />
 			</Button>
-			<span class="timeline-header-line min-w-0">
-				<span class="timeline-header-index" data-testid="board-chrome-stream">
+			<span class="timeline-header-line flex min-w-0 flex-[0_1_auto] flex-col gap-0">
+				<span
+					class="timeline-header-index min-w-0 truncate text-xs text-secondary-foreground"
+					data-testid="board-chrome-stream"
+				>
 					{streamTitle || stream}
 				</span>
 				{#if scope.kind === 'instance'}
-					<span class="timeline-header-title" data-testid="board-chrome-label">
+					<span
+						class="timeline-header-title min-w-0 text-sm font-semibold text-foreground"
+						data-testid="board-chrome-label"
+					>
 						{view?.label || instance}
 					</span>
 				{/if}
-				{#if model.chrome.instanceStatusChip}
-					<span class="timeline-header-trail">
-						<span
-							class="status"
-							data-status="completed"
-							data-testid="board-chrome-status"
-							aria-label={m.stream_status_done()}
-						>
-							{m.stream_status_done()}
-						</span>
-					</span>
-				{/if}
 			</span>
+			{#if model.presentation.instanceStatusChip}
+				<span class="timeline-header-trail mr-0 shrink-0">
+					<span
+						class="status"
+						data-status="completed"
+						data-testid="board-chrome-status"
+						aria-label={m.stream_status_done()}
+					>
+						{m.stream_status_done()}
+					</span>
+				</span>
+			{/if}
 		</header>
 		{#if view}
-			<div class="stream-show-all-filter">
+			<div
+				class="stream-show-all-filter flex shrink-0 items-center justify-end gap-2 max-sm:w-full max-sm:flex-1 max-sm:basis-full max-sm:justify-end"
+			>
 				{#if model.showAllFilterVisible}
 					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
 						<Checkbox
@@ -548,8 +559,8 @@
 			{error}
 		</p>
 	{:else}
-		<div class="org-board-main-grid">
-			<div class="org-board-timeline-col">
+		<div class="org-board-main-grid grid min-w-0 grid-cols-1 items-start gap-4">
+			<div class="org-board-timeline-col min-w-0">
 				{#if orphanFocus}
 					<section class="mb-6" data-testid="orphan-focus-embed">
 						<EmbeddedTaskPanel
@@ -567,7 +578,7 @@
 				{/if}
 
 				{#if view}
-					<div class="process-stream-block">
+					<div class="process-stream-block flex min-w-0 flex-col">
 						<div class="js-show-all-filter-root stream-show-all-filter-root">
 							{#if actionableOnlyEmpty}
 								<div
@@ -581,7 +592,7 @@
 									</p>
 								</div>
 							{:else}
-								<div class="stream-timeline-list">
+								<div class="stream-timeline-list grid min-w-0 gap-(--org-gap-step) pb-[80dvh]">
 									{#each model.visibleSteps as vs (vs.step.stepId)}
 										<TimelineStep projected={vs} {stream} {instance} />
 									{/each}
@@ -593,17 +604,20 @@
 			</div>
 
 			{#if passportsAsideVisible}
-				<aside class="org-board-passports-aside" data-testid="org-board-passports">
+				<aside
+					class="org-board-passports-aside order-[-1] min-w-0 rounded-lg border border-border bg-[var(--org-elev-3)] p-3 sm:sticky sm:top-4 sm:order-0"
+					data-testid="org-board-passports"
+				>
 					<Collapsible.Root bind:open={passportsAsideOpen}>
 						<Collapsible.Trigger
-							class="org-board-passports-trigger w-full items-center hover:no-underline"
+							class="org-board-passports-trigger flex min-h-0 w-full items-center gap-2 rounded-none p-0 hover:no-underline"
 						>
-							<h2 class="text-sm font-medium">{m.org_board_passports_heading()}</h2>
+							<h2 class="m-0 text-sm font-medium">{m.org_board_passports_heading()}</h2>
 						</Collapsible.Trigger>
 						<Collapsible.Content>
-							<ul class="org-board-passports-list">
+							<ul class="org-board-passports-list m-0 flex list-none flex-col gap-3 p-0">
 								{#each passports as passport (passport.subjectId)}
-									<li class="org-board-passports-item">
+									<li class="org-board-passports-item flex min-w-0 flex-col items-start gap-0.5">
 										<span class="text-sm">{passport.label}</span>
 										{#if passport.issuedAt}
 											<span class="text-xs text-muted-foreground">

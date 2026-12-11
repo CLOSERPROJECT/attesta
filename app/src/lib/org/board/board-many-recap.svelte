@@ -1,31 +1,45 @@
 <script lang="ts">
-	import Inbox from '@lucide/svelte/icons/inbox';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import ManySubmissionsTable from '../many-submissions-table.svelte';
-	import { EMPTY_TASK_RECAP_TABLE } from '../task-recap-port.js';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { boardJustCompleted } from './board-just-completed.svelte.js';
-	import { boardRecapCache } from './board-recap-cache.svelte.js';
+	import { getBoardRecapCache } from './board-recap-cache.svelte.js';
 	import { pinSubmissionIdForAddress } from './just-completed-recap-row.js';
 	import { manyRecapPaint } from './many-recap-paint.js';
+	import ManyRecapStatus from './many-recap-status.svelte';
 
 	type Props = {
 		address: TaskAddress;
 		/** Known N=0 — show empty without requiring a cache fetch. */
 		empty?: boolean;
+		/**
+		 * Composer open / form to work: muted text (and shell unless `shell` overrides).
+		 * When false (Done-band only, leaf done): normal table chrome.
+		 */
+		muted?: boolean;
+		/**
+		 * Draw the muted bg/pad shell. Defaults to `muted`. Set false when a parent
+		 * (e.g. Done(N) collapsible) already owns the framed shell.
+		 */
+		shell?: boolean;
 		'data-testid'?: string;
 	};
 
 	let {
 		address,
 		empty = false,
+		muted = false,
+		shell,
 		'data-testid': testId = 'board-many-recap'
 	}: Props = $props();
 
+	const showShell = $derived(shell ?? muted);
+	const recapCache = getBoardRecapCache();
+
 	const entry = $derived.by(() => {
-		void boardRecapCache.entries;
-		return boardRecapCache.get(taskAddressKey(address));
+		void recapCache.entries;
+		return recapCache.get(taskAddressKey(address));
 	});
 
 	const paint = $derived(
@@ -40,26 +54,31 @@
 	);
 </script>
 
-<div class="min-w-0" data-testid={testId}>
+<div
+	class={[
+		'board-many-recap min-w-0',
+		showShell && 'many-recap-muted-shell rounded-md bg-muted/60 p-3 text-muted-foreground'
+	]}
+	data-testid={testId}
+	data-muted={muted ? '1' : '0'}
+	data-shell={showShell ? '1' : '0'}
+>
 	{#if paint === 'forced-empty'}
-		<div
-			class="flex items-center justify-center gap-2 rounded-md bg-muted/60 px-3 py-3 text-muted-foreground"
-			data-testid="many-recap-empty"
-		>
-			<Inbox class="size-4 shrink-0" aria-hidden="true" />
-			<p class="m-0 text-sm">{m.no_data_yet()}</p>
-		</div>
+		<ManyRecapStatus variant="empty" message={m.no_data_yet()} />
 	{:else if paint === 'loading-table'}
-		<ManySubmissionsTable
-			table={entry?.table ?? EMPTY_TASK_RECAP_TABLE}
-			loading={true}
-			{highlightSubmissionId}
-		/>
+		<ManyRecapStatus variant="loading" message={m.loading_recap()} {muted} />
 	{:else if paint === 'error'}
-		<p class="text-sm text-red-700" role="alert" data-testid="many-recap-error">
-			{entry?.error ?? m.could_not_load_recap()}
-		</p>
+		<ManyRecapStatus
+			variant="error"
+			message={entry?.error ?? m.could_not_load_recap()}
+		/>
 	{:else if entry}
-		<ManySubmissionsTable table={entry.table} {highlightSubmissionId} />
+		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
+			<ManySubmissionsTable
+				table={entry.table}
+				{muted}
+				{highlightSubmissionId}
+			/>
+		</div>
 	{/if}
 </div>

@@ -244,12 +244,12 @@
 	data-seeded-fields={seededFields.length ? seededFields.join(',') : undefined}
 >
 	{#if live?.form}
-		<fieldset disabled={disabled || orgSession.committing} class="space-y-4">
+		<fieldset disabled={disabled || orgSession.committing} class="space-y-3">
 			<div class={submitStart ? 'relative' : undefined}>
 				<ConfigForm
 					form={live.form}
 					class={[
-						'flex flex-col gap-4 [&_button[type=submit]]:mt-6',
+						'flex flex-col gap-3 [&_button[type=submit]]:mt-4',
 						submitStart
 							? '[&_button[type=submit]]:ms-auto'
 							: '[&_button[type=submit]]:self-end'

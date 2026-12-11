@@ -1,3 +1,5 @@
+import { createContext } from 'svelte';
+
 import { createHttpTaskRecapPort } from '../http-task-recap-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
 import {
@@ -101,11 +103,7 @@ export class BoardRecapCache {
 	/** Seed after Commit — skips network for this address. */
 	putReady(addr: TaskAddress, table: TaskRecapTable): void {
 		const key = taskAddressKey(addr);
-		this.#controllers.get(key)?.abort();
-		this.#controllers.delete(key);
-		this.#queued.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#waiters.settle(key);
+		this.#dropInflight(key);
 		const entry: BoardRecapEntry = {
 			key,
 			address: addr,
@@ -116,6 +114,34 @@ export class BoardRecapCache {
 		this.#setEntry(entry);
 		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
 		this.#carryReady.push(entry);
+	}
+
+	/** Lab / test seed — loading without enqueueing a fetch. */
+	putLoading(addr: TaskAddress): void {
+		const key = taskAddressKey(addr);
+		this.#dropInflight(key);
+		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
+		this.#setEntry({
+			key,
+			address: addr,
+			status: 'loading',
+			table: EMPTY_TASK_RECAP_TABLE,
+			error: null
+		});
+	}
+
+	/** Lab / test seed — error without enqueueing a fetch. */
+	putError(addr: TaskAddress, message: string): void {
+		const key = taskAddressKey(addr);
+		this.#dropInflight(key);
+		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
+		this.#setEntry({
+			key,
+			address: addr,
+			status: 'error',
+			table: EMPTY_TASK_RECAP_TABLE,
+			error: message
+		});
 	}
 
 	/**
@@ -162,6 +188,14 @@ export class BoardRecapCache {
 		this.#controllers.clear();
 		this.#inflight = 0;
 		this.#waiters.settleAll();
+	}
+
+	#dropInflight(key: string): void {
+		this.#controllers.get(key)?.abort();
+		this.#controllers.delete(key);
+		this.#queued.delete(key);
+		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#waiters.settle(key);
 	}
 
 	#setEntry(entry: BoardRecapEntry): void {
@@ -302,3 +336,20 @@ export function createBoardRecapCache(options: BoardRecapCacheOptions = {}): Boa
 
 /** Process-wide board recap cache so soft-nav keeps ready entries. */
 export const boardRecapCache = createBoardRecapCache();
+
+const [getBoardRecapCacheOrThrow, setBoardRecapCache, hasBoardRecapCache] =
+	createContext<BoardRecapCache>();
+
+export { setBoardRecapCache };
+
+/** Prefer an injected cache; otherwise the process-wide singleton. */
+export function resolveBoardRecapCache(ctx: BoardRecapCache | undefined): BoardRecapCache {
+	return ctx ?? boardRecapCache;
+}
+
+/** Context cache when set; otherwise the process-wide singleton (prod board). */
+export function getBoardRecapCache(): BoardRecapCache {
+	return resolveBoardRecapCache(
+		hasBoardRecapCache() ? getBoardRecapCacheOrThrow() : undefined
+	);
+}

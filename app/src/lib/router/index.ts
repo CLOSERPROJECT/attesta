@@ -17,6 +17,7 @@ import layout from './layout.svelte';
 export const { p, navigate, isActive, route } = createRouter({
 	layout,
 	'/': () => import('./root.svelte'),
+	'/dev/many-recap': () => import('./dev-many-recap.svelte'),
 	'/:stream': () => import('./stream.svelte'),
 	'/:stream/new': () => import('./play.svelte'),
 	'/:stream/i/:instance': () => import('./home.svelte'),

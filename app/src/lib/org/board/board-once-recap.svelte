@@ -3,7 +3,7 @@
 
 	import OnceSubmissionTable from '../once-submission-table.svelte';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
-	import { boardRecapCache } from './board-recap-cache.svelte.js';
+	import { getBoardRecapCache } from './board-recap-cache.svelte.js';
 
 	type Props = {
 		address: TaskAddress;
@@ -12,9 +12,11 @@
 
 	let { address, 'data-testid': testId }: Props = $props();
 
+	const recapCache = getBoardRecapCache();
+
 	const entry = $derived.by(() => {
-		void boardRecapCache.entries;
-		return boardRecapCache.get(taskAddressKey(address));
+		void recapCache.entries;
+		return recapCache.get(taskAddressKey(address));
 	});
 </script>
 
