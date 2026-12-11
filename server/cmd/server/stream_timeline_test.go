@@ -39,6 +39,7 @@ func testStreamTimelineView() StreamTimelineView {
 
 func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "stream_timeline", testStreamTimelineView()); err != nil {
@@ -61,7 +62,7 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		`data-substep-id="1.1"`,
 		`class="substep-details"`,
 		`class="stream-step-summary-meta"`,
-		`<span class="status" aria-label="` + testTimelineStatusAria(t, "available") + `">` + testTimelineStatusLabel(t, "available") + `</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("available")) + `">` + cat.StreamTimelineStatus("available") + `</span>`,
 		"Production",
 		"Acme Org",
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,

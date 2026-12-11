@@ -379,15 +379,16 @@ func TestPageBaseSetsToastErrorFromFlash(t *testing.T) {
 	}
 }
 
-func TestStreamFilterStatusCatalogKey(t *testing.T) {
-	if got := streamFilterStatusCatalogKey("pending"); got != "stream_status_pending" {
-		t.Fatalf("filter fallback key = %q", got)
+func TestCatalogStreamFilterStatus(t *testing.T) {
+	cat := loadTestCatalogs(t)[defaultLocale]
+	if got := cat.StreamFilterStatus("pending"); got != cat.StreamTimelineStatus("pending") {
+		t.Fatalf("StreamFilterStatus(pending) = %q, want timeline label %q", got, cat.StreamTimelineStatus("pending"))
 	}
-	if got := streamFilterStatusCatalogKey("active"); got != "stream_filter_status_active" {
-		t.Fatalf("filter key = %q", got)
+	if got := cat.StreamFilterStatus("pending"); got == "" || got == "pending" {
+		t.Fatalf("StreamFilterStatus(pending) = %q, want catalog timeline label", got)
 	}
-	if got := testFilterStatusLabel(t, "active"); got == "" || got == "active" {
-		t.Fatalf("testFilterStatusLabel(active) = %q, want catalog label", got)
+	if got := cat.StreamFilterStatus("active"); got == "" || got == "active" {
+		t.Fatalf("StreamFilterStatus(active) = %q, want catalog label", got)
 	}
 }
 

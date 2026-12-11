@@ -30,6 +30,7 @@ func testSubstepShellView() StreamTimelineSubstepView {
 
 func TestSubstepShellTemplateRendersTerminatedStatus(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	view := testSubstepShellView()
 	view.Substep.Status = processStatusTerminated
@@ -43,7 +44,7 @@ func TestSubstepShellTemplateRendersTerminatedStatus(t *testing.T) {
 
 	for _, want := range []string{
 		`class="substep substep-terminated"`,
-		`<span class="status" aria-label="` + testTimelineStatusAria(t, "terminated") + `">` + testTimelineStatusLabel(t, "terminated") + `</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("terminated")) + `">` + cat.StreamTimelineStatus("terminated") + `</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
@@ -53,6 +54,7 @@ func TestSubstepShellTemplateRendersTerminatedStatus(t *testing.T) {
 
 func TestSubstepShellTemplateRendersSkippedStatus(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	view := testSubstepShellView()
 	view.Substep.Status = "skipped"
@@ -66,7 +68,7 @@ func TestSubstepShellTemplateRendersSkippedStatus(t *testing.T) {
 
 	for _, want := range []string{
 		`class="substep substep-skipped"`,
-		`<span class="status" aria-label="` + testTimelineStatusAria(t, "skipped") + `">skipped</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("skipped")) + `">skipped</span>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered substep shell, got: %s", want, body)
@@ -76,6 +78,7 @@ func TestSubstepShellTemplateRendersSkippedStatus(t *testing.T) {
 
 func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "substep_shell", testSubstepShellView()); err != nil {
@@ -89,7 +92,7 @@ func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 		`class="substep-accordion js-process-substep-panel"`,
 		`data-substep-id="1.1"`,
 		`class="substep-details"`,
-		`<span class="status" aria-label="` + testTimelineStatusAria(t, "available") + `">` + testTimelineStatusLabel(t, "available") + `</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("available")) + `">` + cat.StreamTimelineStatus("available") + `</span>`,
 		"Capture batch data",
 	} {
 		if !strings.Contains(body, want) {
@@ -136,12 +139,13 @@ func TestSubstepShellSummaryIsFocusable(t *testing.T) {
 
 func TestSubstepShellStatusHasAccessibleLabel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "substep_shell", testSubstepShellView()); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, `aria-label="`+testTimelineStatusAria(t, "available")+`"`) {
+	if !strings.Contains(body, `aria-label="`+cat.T("stream_chrome_status_aria", "status", cat.StreamTimelineStatus("available"))+`"`) {
 		t.Fatalf("expected status aria-label, got: %s", body)
 	}
 }

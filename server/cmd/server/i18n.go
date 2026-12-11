@@ -125,37 +125,24 @@ func (c Catalog) Has(key string) bool {
 	return ok
 }
 
-func streamTimelineStatusCatalogKey(status string) string {
-	switch strings.TrimSpace(status) {
-	case "available", "pending", "locked", "idle", "done", "terminated":
-		return "stream_status_" + strings.TrimSpace(status)
-	default:
-		return ""
-	}
-}
-
-func streamFilterStatusCatalogKey(status string) string {
-	switch strings.TrimSpace(status) {
-	case "all", "available", "active", "done", "terminated":
-		return "stream_filter_status_" + strings.TrimSpace(status)
-	default:
-		return streamTimelineStatusCatalogKey(status)
-	}
-}
-
-func catalogStatusLabel(cat Catalog, key string, status string) string {
-	if key == "" {
-		return strings.TrimSpace(status)
-	}
-	return cat.T(key)
-}
-
 func (c Catalog) StreamTimelineStatus(status string) string {
-	return catalogStatusLabel(c, streamTimelineStatusCatalogKey(status), status)
+	s := strings.TrimSpace(status)
+	switch s {
+	case "available", "pending", "locked", "idle", "done", "terminated":
+		return c.T("stream_status_" + s)
+	default:
+		return s
+	}
 }
 
 func (c Catalog) StreamFilterStatus(status string) string {
-	return catalogStatusLabel(c, streamFilterStatusCatalogKey(status), status)
+	s := strings.TrimSpace(status)
+	switch s {
+	case "all", "available", "active", "done", "terminated":
+		return c.T("stream_filter_status_" + s)
+	default:
+		return c.StreamTimelineStatus(status)
+	}
 }
 
 func loadCatalogs(dir string) (Catalogs, error) {
