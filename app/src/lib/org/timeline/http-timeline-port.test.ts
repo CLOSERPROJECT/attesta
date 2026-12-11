@@ -40,6 +40,21 @@ describe('HttpTimelinePort', () => {
 		expect(fetchFn).toHaveBeenCalledOnce();
 	});
 
+	test('GET /api/org/timeline with stream + preview=1 (locked blueprint)', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe('/api/org/timeline?stream=pv-recovery&preview=1');
+			return new Response(JSON.stringify(bootView), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		});
+
+		const port = createHttpTimelinePort({ fetch: fetchFn, baseUrl: '' });
+		const got = await port.load({ stream: 'pv-recovery', preview: true });
+		expect(got).toEqual(bootView);
+		expect(fetchFn).toHaveBeenCalledOnce();
+	});
+
 	test('GET /api/org/timeline with stream and instance', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			expect(String(input)).toBe('/api/org/timeline?stream=pv-recovery&instance=261102-1');

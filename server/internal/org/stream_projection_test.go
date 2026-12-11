@@ -76,6 +76,43 @@ func TestProjectStreamTimelineBootEmptyDomainAnchorTodo(t *testing.T) {
 	}
 }
 
+func TestProjectStreamTimelineBootPreviewEachAsTasksNoRows(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := FixtureAllRolesOp()
+
+	tl := ProjectStreamTimeline(cfg, EmptyDomain(), op, TimelineBootPreview())
+	if len(tl.Steps) != 2 {
+		t.Fatalf("steps = %#v, want intake + lot_processing", tl.Steps)
+	}
+
+	intake := tl.Steps[0]
+	if len(intake.Tasks) == 0 {
+		t.Fatal("preview intake tasks empty")
+	}
+	if intake.Tasks[0].State != TaskStatusTodo {
+		t.Fatalf("preview anchor first = %#v, want todo (SPA force-locks)", intake.Tasks[0])
+	}
+
+	lots := tl.Steps[1]
+	if lots.JobID != "lot_processing" {
+		t.Fatalf("lots job = %q", lots.JobID)
+	}
+	if len(lots.Rows) != 0 {
+		t.Fatalf("preview each rows = %#v, want none (form-only, no hollow lots)", lots.Rows)
+	}
+	if len(lots.Tasks) == 0 {
+		t.Fatal("preview each must emit chrome Tasks")
+	}
+	for i, task := range lots.Tasks {
+		if task.State != TaskStatusUpcoming {
+			t.Fatalf("preview each task[%d] = %#v, want upcoming", i, task)
+		}
+	}
+}
+
 func streamProjectionCfg() OrgConfig {
 	cfg := streamWorklistCfg()
 	intake := cfg.Jobs.Values["intake"].(Job)

@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
+	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleStep } from './timeline-model.svelte.js';
 	import { displayStepTitle } from './outline-label.js';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
@@ -18,6 +19,7 @@
 	let { projected, stream = '', instance = '' }: Props = $props();
 
 	const timelineModel = getTimelineModel();
+	const timeline = getTimelineEmbed();
 
 	const step = $derived(projected.step);
 	const stepDomId = $derived(`stream-timeline-step-${step.stepId}`);
@@ -34,7 +36,8 @@
 	const visibleRows = $derived(projected.rows ?? []);
 	const visibleSubsteps = $derived(projected.substeps ?? []);
 
-	let open = $state(Boolean(untrack(() => step.expanded)));
+	// Preview: open nests even when API rollup is locked (Expanded false).
+	let open = $state(Boolean(untrack(() => timeline.forcePreviewLocked || step.expanded)));
 
 	function onOpenChange(next: boolean) {
 		open = next;

@@ -84,13 +84,14 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 
 // ProjectStreamTimeline projects Config.Stream.Steps for one TimelineFocus.
 // Boot: blueprint skeleton; anchor once-step from ProjectWorklistAll/canStart; each → no rows.
+// BootPreview: same, but each-jobs emit locked chrome Tasks (form-only, no hollow rows).
 // Instance: membership-filtered Worklist for the anchor id.
 func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, focus TimelineFocus) StreamTimeline {
 	if cfg.Stream == nil {
 		return StreamTimeline{}
 	}
 	if focus.IsBoot() {
-		return projectStreamTimelineBoot(cfg, domain, op)
+		return projectStreamTimelineBoot(cfg, domain, op, focus.IsBootPreview())
 	}
 	instanceID, ok := focus.InstanceID()
 	if !ok || instanceID == "" {
@@ -123,7 +124,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 	return out
 }
 
-func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity) StreamTimeline {
+func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity, preview bool) StreamTimeline {
 	wl := ProjectWorklistAll(cfg, domain, op)
 	anchorJob := cfg.Stream.Instance.Job
 	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
@@ -142,7 +143,12 @@ func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity
 			Title: job.Title,
 		}
 		if step.Each != nil {
-			tlStep.Rows = []StreamTimelineRow{}
+			// Play: empty Rows/Tasks (hollow). Preview: locked chrome Tasks, still no Rows.
+			if preview {
+				tlStep.Tasks = timelineTasksFromChrome(job, wlJob, nil, nil)
+			} else {
+				tlStep.Rows = []StreamTimelineRow{}
+			}
 		} else if step.Job == anchorJob {
 			tlStep.Tasks = projectBootAnchorTasks(job, wlJob)
 		} else {

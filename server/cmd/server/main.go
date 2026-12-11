@@ -391,6 +391,7 @@ type HomeView struct {
 	ProcessGroups       []ProcessStatusGroup
 	Preview             StreamInstanceDetailView
 	ShowPreview         bool
+	PreviewIframeSrc    string // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
 	LiveUpdates   bool   // stream-list SSE (Formata list channel or Org domain-revision)
 	OrgEventsURL  string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
 }
@@ -5650,7 +5651,8 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		StatusFilter:        statusFilter,
 		FilterOptions:       filterOptions,
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
-		ShowPreview:         false,
+		ShowPreview:         true,
+		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey),
 		LiveUpdates:  opts.LiveUpdates,
 		OrgEventsURL: orgEventsURL(opts.OrgEventsStream, scope.Org),
 	}

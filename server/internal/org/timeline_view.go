@@ -150,13 +150,18 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 				label = title
 			}
 		}
+		steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
+		if focus.IsBootPreview() {
+			// Locked rollups would otherwise stay collapsed (act-now expand only).
+			steps = expandAllTimelineNests(forceTimelineStepsNonActionable(steps))
+		}
 		return TimelineView{
 			Mode:     TimelineModeBoot,
 			Stream:   streamKey,
 			Instance: "",
 			Label:    label,
 			Status:   "",
-			Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles),
+			Steps:    steps,
 		}
 	}
 
@@ -182,6 +187,31 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		Status:   status,
 		Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles),
 	}
+}
+
+func forceTimelineStepsNonActionable(steps []TimelineStepDTO) []TimelineStepDTO {
+	for i := range steps {
+		for j := range steps[i].Substeps {
+			steps[i].Substeps[j].OrgActionable = false
+		}
+		for r := range steps[i].Rows {
+			for j := range steps[i].Rows[r].Substeps {
+				steps[i].Rows[r].Substeps[j].OrgActionable = false
+			}
+		}
+	}
+	return steps
+}
+
+// expandAllTimelineNests opens every step/row (browse blueprint; Formata public preview parity).
+func expandAllTimelineNests(steps []TimelineStepDTO) []TimelineStepDTO {
+	for i := range steps {
+		steps[i].Expanded = true
+		for r := range steps[i].Rows {
+			steps[i].Rows[r].Expanded = true
+		}
+	}
+	return steps
 }
 
 // BuildOrgTimelineSteps enriches a ProjectStreamTimeline with Href / submissions / flags.
@@ -492,6 +522,11 @@ func AppOrgInstancePath(streamKey, instanceID string) string {
 // AppOrgPlayPath is the SPA Play board (/app/{stream}/new).
 func AppOrgPlayPath(streamKey string) string {
 	return "/app/" + strings.TrimSpace(streamKey) + "/new"
+}
+
+// AppOrgPreviewPath is the SPA locked preview board (/app/{stream}/preview).
+func AppOrgPreviewPath(streamKey string) string {
+	return "/app/" + strings.TrimSpace(streamKey) + "/preview"
 }
 
 // AppOrgTaskPath is the SPA Task form path under instance home.

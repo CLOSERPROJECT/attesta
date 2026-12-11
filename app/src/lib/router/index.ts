@@ -17,6 +17,7 @@ export const { p, navigate, isActive, route } = createRouter({
 	'/dev/many-recap': () => import('./dev-many-recap.svelte'),
 	'/:stream': () => import('./stream.svelte'),
 	'/:stream/new': () => import('./play.svelte'),
+	'/:stream/preview': () => import('./preview.svelte'),
 	'/:stream/i/:instance': () => import('./home.svelte'),
 	'/:stream/i/:instance/:jobId/:jobInstanceId/:taskId': {
 		'/': () => import('./task.svelte'),

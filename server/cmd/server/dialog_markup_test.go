@@ -208,4 +208,52 @@ func TestStreamPreviewDialogPageScopedMarkup(t *testing.T) {
 	if strings.Contains(body, `stream-preview-dialog-card`) {
 		t.Fatal("expected stream preview card sizing class removed from markup")
 	}
+	if strings.Contains(body, "<iframe") {
+		t.Fatalf("Formata preview must use stream_timeline, not iframe, got:\n%s", body)
+	}
+}
+
+func TestStreamPreviewDialogOrgIframeMarkup(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+
+	var out bytes.Buffer
+	view := HomeView{
+		PageBase: PageBase{
+			WorkflowKey:  "org-pv-recovery",
+			WorkflowPath: "/my/streams/org-pv-recovery",
+			WorkflowName: "Org stream",
+		},
+		StatusFilter:      "all",
+		Sort:              "time_desc",
+		FilterOptions:     testHomeFilterOptions(),
+		ProcessGroups:     testHomeActiveProcessGroups(nil, "all", "time_desc", 1),
+		ShowPreview:       true,
+		PreviewIframeSrc:  "/app/pv-recovery/preview",
+	}
+	if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
+		t.Fatalf("render home_body: %v", err)
+	}
+	body := out.String()
+
+	previewStart := strings.Index(body, `class="stream-preview-body"`)
+	if previewStart == -1 {
+		t.Fatalf("expected stream-preview-body, got:\n%s", body)
+	}
+	previewEnd := strings.Index(body[previewStart:], `</div>`)
+	if previewEnd == -1 {
+		t.Fatal("expected closing div for stream-preview-body")
+	}
+	previewBody := body[previewStart : previewStart+previewEnd]
+	for _, want := range []string{
+		`<iframe`,
+		`src="/app/pv-recovery/preview"`,
+		`title="` + testCatalogT(t, "stream_chrome_preview_title") + `"`,
+	} {
+		if !strings.Contains(previewBody, want) {
+			t.Fatalf("expected %q in org preview body, got:\n%s", want, previewBody)
+		}
+	}
+	if strings.Contains(previewBody, `stream-timeline`) || strings.Contains(previewBody, `class="timeline"`) {
+		t.Fatalf("org preview must not embed stream_timeline HTML, got:\n%s", previewBody)
+	}
 }

@@ -165,8 +165,15 @@ func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
 	if !strings.Contains(body, `name="filter"`) || !strings.Contains(body, `value="done"`) {
 		t.Fatalf("dashboard must expose active/done filter, got:\n%s", body)
 	}
-	if strings.Contains(body, "View preview") || strings.Contains(body, "stream-preview-dialog") {
-		t.Fatalf("Org dashboard must hide Formata preview, got:\n%s", body)
+	if !strings.Contains(body, "View preview") {
+		t.Fatalf("Org dashboard must show View preview, got:\n%s", body)
+	}
+	if !strings.Contains(body, `id="stream-preview-dialog"`) {
+		t.Fatalf("Org dashboard must include stream-preview-dialog, got:\n%s", body)
+	}
+	wantPreviewSrc := `src="/app/pv-recovery/preview"`
+	if !strings.Contains(body, wantPreviewSrc) || !strings.Contains(body, "<iframe") {
+		t.Fatalf("Org dashboard preview must iframe %s, got:\n%s", wantPreviewSrc, body)
 	}
 	if strings.Contains(body, "New instance") || strings.Contains(body, "data-start-stream-name") {
 		t.Fatalf("Org Play must not prompt for instance name, got:\n%s", body)

@@ -101,7 +101,10 @@ func (h *API) handleTimeline(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "stream required", http.StatusBadRequest)
 		return
 	}
-	focus, focusErr := ResolveTimelineFocus(r.URL.Query().Get("instance"))
+	focus, focusErr := ResolveTimelineFocusWithPreview(
+		r.URL.Query().Get("instance"),
+		r.URL.Query().Get("preview"),
+	)
 	if focusErr != nil {
 		http.Error(w, "instance required", http.StatusBadRequest)
 		return

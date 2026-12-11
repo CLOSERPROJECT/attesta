@@ -15,6 +15,7 @@ import { createTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 import {
 	timelineScopeKey,
 	createTimelineSession,
+	timelineQueryForScope,
 	type TimelineScope,
 	type NavigateToInstance
 } from './timeline-session.svelte.js';
@@ -296,6 +297,27 @@ describe('timelineScopeKey', () => {
 				instance: '261102-1'
 			})
 		).toBe('pv-recovery|261102-1|instance');
+	});
+
+	test('preview boot is distinct from Play boot', () => {
+		expect(timelineScopeKey({ kind: 'boot', stream: 'pv-recovery', preview: true })).toBe(
+			'pv-recovery||preview'
+		);
+		expect(timelineScopeKey({ kind: 'boot', stream: 'pv-recovery' })).not.toBe(
+			timelineScopeKey({ kind: 'boot', stream: 'pv-recovery', preview: true })
+		);
+	});
+});
+
+describe('timelineQueryForScope', () => {
+	test('preview boot requests preview=1', () => {
+		expect(timelineQueryForScope({ kind: 'boot', stream: 'pv-recovery', preview: true })).toEqual({
+			stream: 'pv-recovery',
+			preview: true
+		});
+		expect(timelineQueryForScope({ kind: 'boot', stream: 'pv-recovery' })).toEqual({
+			stream: 'pv-recovery'
+		});
 	});
 });
 

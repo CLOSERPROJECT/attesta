@@ -116,6 +116,7 @@
 	const stream = $derived(scope.stream);
 	const instance = $derived(scope.kind === 'instance' ? scope.instance : '');
 	const isBoot = $derived(scope.kind === 'boot');
+	const isPreview = $derived(scope.kind === 'boot' && scope.preview === true);
 	let streamTitle = $state('');
 	let shellPainted = $state(false);
 	/** After a deep-link gate deny, do not auto-focus first actionable. */
@@ -310,9 +311,17 @@
 		},
 		confirmRecapFor,
 		onCommitted,
-		acceptStale: (addr) => session.acceptStale(addr)
+		acceptStale: (addr) => session.acceptStale(addr),
+		get forcePreviewLocked() {
+			return isPreview;
+		}
 	};
 	setTimelineEmbed(timelineApi);
+
+	$effect(() => {
+		if (!isPreview) return;
+		model.setShowAll(true);
+	});
 
 	onMount(() => {
 		shellPainted = true;
@@ -359,11 +368,20 @@
 		if (!shellPainted || loading) return;
 		void scopeKey;
 		void isBoot;
+		void isPreview;
 		void model.effectiveShowAll;
 		void model.view;
 		void model.selection;
 
-		const addrs: TaskAddress[] = [...model.actionableAddresses];
+		const addrs: TaskAddress[] = isPreview
+			? model.visibleSteps.flatMap((step) => {
+					const leafs = [
+						...(step.substeps ?? []),
+						...(step.rows ?? []).flatMap((row) => row.substeps)
+					];
+					return leafs.flatMap((leaf) => (leaf.address ? [leaf.address] : []));
+				})
+			: [...model.actionableAddresses];
 		if (model.selection) {
 			addrs.push(addressFromTimelineTask(stream, instance, model.selection));
 		}
@@ -376,9 +394,15 @@
 			if (view && !isBoot) {
 				timelineRecapCache.enqueue(recapAddressesFromTimeline(view));
 			}
+			if (isPreview) {
+				for (const addr of addrs) {
+					if (!model.isBodyOpen(addr)) model.setBodyOpen(addr, true);
+				}
+			}
 		});
 
-		if (!focusFromUrl && !model.selection && !suppressAutoFocus) {
+		// Preview opens every leaf body (no Commit); Play/instance keep sole-actionable policy.
+		if (!isPreview && !focusFromUrl && !model.selection && !suppressAutoFocus) {
 			model.applyLoadPolicy();
 		}
 	});
@@ -449,6 +473,7 @@
 	data-testid="org-timeline"
 	data-org-board="1"
 	data-board-scope={scope.kind}
+	data-board-preview={isPreview ? '1' : undefined}
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
 	data-substep-open={substepBodyOpen ? 'true' : 'false'}
@@ -460,19 +485,21 @@
 		data-testid="board-chrome"
 	>
 		<header class="org-timeline-header flex min-w-0 flex-1 items-center gap-2 max-sm:min-w-0">
-			<Button
-				href={dashboardHref}
-				variant="outline"
-				size="icon"
-				class="shrink-0"
-				aria-label={m.nav_back()}
-				data-testid="board-chrome-back"
-				data-sveltekit-reload
-				rel="external"
-				target="_self"
-			>
-				<ArrowLeft class="size-4" />
-			</Button>
+			{#if !isPreview}
+				<Button
+					href={dashboardHref}
+					variant="outline"
+					size="icon"
+					class="shrink-0"
+					aria-label={m.nav_back()}
+					data-testid="board-chrome-back"
+					data-sveltekit-reload
+					rel="external"
+					target="_self"
+				>
+					<ArrowLeft class="size-4" />
+				</Button>
+			{/if}
 			<span class="timeline-header-line flex min-w-0 flex-[0_1_auto] flex-col gap-0">
 				<span
 					class="timeline-header-index min-w-0 truncate text-xs text-secondary-foreground"
@@ -506,7 +533,7 @@
 			<div
 				class="stream-show-all-filter flex shrink-0 items-center justify-end gap-2 max-sm:w-full max-sm:flex-1 max-sm:basis-full max-sm:justify-end"
 			>
-				{#if model.showAllFilterVisible}
+				{#if model.showAllFilterVisible && !isPreview}
 					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
 						<Checkbox
 							class="js-show-all-filter border-foreground/35 bg-background shadow-none"

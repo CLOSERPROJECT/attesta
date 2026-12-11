@@ -352,6 +352,18 @@ func TestAppOrgSeededStartTaskPath(t *testing.T) {
 	}
 }
 
+func TestAppOrgPreviewPath(t *testing.T) {
+	got := AppOrgPreviewPath("pv-recovery")
+	want := "/app/pv-recovery/preview"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	got = AppOrgPreviewPath("  pv-recovery  ")
+	if got != want {
+		t.Fatalf("trim: got %q, want %q", got, want)
+	}
+}
+
 func TestAppOrgPlayTaskPath(t *testing.T) {
 	got := AppOrgPlayTaskPath("pv-recovery", "intake", "", "truckArrive")
 	want := "/app/pv-recovery/new/intake/new/truckArrive"
@@ -392,6 +404,53 @@ func TestBuildOrgTimelineViewBootTodoHref(t *testing.T) {
 	wantHref := AppOrgPlayTaskPath("pv-recovery", "intake", "", taskID)
 	if start.Href != wantHref {
 		t.Fatalf("boot href = %q, want %q", start.Href, wantHref)
+	}
+}
+
+func TestBuildOrgTimelineViewBootPreviewEachFormsNoRows(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := FixtureAllRolesOp()
+	view := BuildOrgTimelineView(cfg, EmptyDomain(), op, "pv-recovery", TimelineBootPreview())
+	if view.Mode != TimelineModeBoot {
+		t.Fatalf("mode = %q, want %q", view.Mode, TimelineModeBoot)
+	}
+	if len(view.Steps) < 2 {
+		t.Fatalf("preview steps = %#v", view.Steps)
+	}
+	start := view.Steps[0].Substeps[0]
+	if start.OrgActionable {
+		t.Fatalf("preview start must not be orgActionable: %#v", start)
+	}
+	if start.Href == "" {
+		t.Fatal("preview start needs href for locked form panel")
+	}
+	lots := view.Steps[1]
+	if len(lots.Rows) != 0 {
+		t.Fatalf("preview each rows = %#v, want none", lots.Rows)
+	}
+	if len(lots.Substeps) == 0 {
+		t.Fatal("preview each must expose Task substeps (form-only)")
+	}
+	for _, sub := range lots.Substeps {
+		if sub.OrgActionable {
+			t.Fatalf("preview each substep actionable: %#v", sub)
+		}
+		if sub.Href == "" {
+			t.Fatalf("preview each substep missing href: %#v", sub)
+		}
+	}
+	for _, step := range view.Steps {
+		if !step.Expanded {
+			t.Fatalf("BootPreview must expand nests, step %#v", step)
+		}
+		for _, row := range step.Rows {
+			if !row.Expanded {
+				t.Fatalf("BootPreview must expand rows, row %#v", row)
+			}
+		}
 	}
 }
 

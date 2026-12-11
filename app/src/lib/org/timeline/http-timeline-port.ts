@@ -17,7 +17,8 @@ export function createHttpTimelinePort(options: HttpTimelinePortOptions = {}): T
 		async load(query: TimelineLoadQuery) {
 			const qs = streamScopeQuery({
 				stream: query.stream,
-				instance: 'instance' in query ? query.instance : undefined
+				instance: 'instance' in query ? query.instance : undefined,
+				preview: !('instance' in query) && query.preview === true
 			});
 			const res = await fetchFn(`${base}/api/org/timeline?${qs}`, {
 				method: 'GET',

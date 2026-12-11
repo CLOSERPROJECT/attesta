@@ -142,6 +142,9 @@ func TestHomeTemplateRendersSidebarAndReadOnlyPreview(t *testing.T) {
 	if strings.Contains(body, `class="substep substep-available"`) {
 		t.Fatalf("did not expect preview to render status-colored substep class, got: %s", body)
 	}
+	if strings.Contains(body, "<iframe") {
+		t.Fatalf("Formata preview must keep stream_timeline HTML (no iframe), got: %s", body)
+	}
 }
 
 func TestHomeTemplateGatesStartControl(t *testing.T) {

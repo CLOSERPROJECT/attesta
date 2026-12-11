@@ -19,10 +19,7 @@
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
 	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
-	import {
-		timelineSubstepPreviewLocked,
-		timelineSubstepShowsTaskPanel
-	} from './timeline-substep-embed.js';
+	import { embedForcePreviewLocked, embedShowsTaskPanel } from './timeline-substep-embed.js';
 	import { timelineSubstepTrailVisible } from './timeline-substep-trail.js';
 	import type { TimelineSubstep } from './types.js';
 
@@ -89,26 +86,19 @@
 	});
 	const confirmRecap = $derived(address ? timeline.confirmRecapFor(address) : false);
 	const justCompleted = $derived(address ? timelineJustCompleted.has(address) : false);
-	const showTaskPanel = $derived(
-		timelineSubstepShowsTaskPanel({
-			hasAddress: !!address,
-			orgActionable: !!substep.orgActionable,
-			confirmRecap,
-			justCompleted,
-			submissionCount: submissions.length,
-			streamStatus: status
-		})
-	);
-	const previewLocked = $derived(
-		timelineSubstepPreviewLocked({
-			hasAddress: !!address,
-			orgActionable: !!substep.orgActionable,
-			confirmRecap,
-			justCompleted,
-			submissionCount: submissions.length,
-			streamStatus: status ?? ''
-		})
-	);
+	const forcePreviewLocked = $derived(timeline.forcePreviewLocked);
+	const panelGate = $derived({
+		forcePreviewLocked,
+		hasAddress: !!address,
+		orgActionable: !!substep.orgActionable,
+		confirmRecap,
+		justCompleted,
+		submissionCount: submissions.length,
+		streamStatus: status ?? ''
+	});
+	const showTaskPanel = $derived(embedShowsTaskPanel(panelGate));
+	const previewLocked = $derived(embedForcePreviewLocked(panelGate));
+	const orgActionable = $derived(forcePreviewLocked ? false : !!substep.orgActionable);
 	const bodyOpen = $derived(address ? timelineModel.isBodyOpen(address, seed) : false);
 
 	let detailsOpen = $state(false);
@@ -162,7 +152,7 @@
 	data-nest="substep"
 	data-status={status || undefined}
 	data-state={nestOpen ? 'open' : 'closed'}
-	data-org-actionable={substep.orgActionable ? 'true' : undefined}
+	data-org-actionable={orgActionable ? 'true' : undefined}
 	data-board-focused={focused ? 'true' : undefined}
 >
 	{#if address}
@@ -204,7 +194,7 @@
 						{submissions}
 						{focused}
 						{confirmRecap}
-						orgActionable={!!substep.orgActionable}
+						{orgActionable}
 						{previewLocked}
 						disabled={previewLocked}
 						open={bodyOpen}

@@ -10,8 +10,10 @@ export class TimelineLoadError extends Error {
 	}
 }
 
-/** Load query: stream alone (boot) or stream+instance. Never boot=1. */
-export type TimelineLoadQuery = { stream: string } | { stream: string; instance: string };
+/** Load query: stream alone (boot), stream+preview (locked blueprint), or stream+instance. */
+export type TimelineLoadQuery =
+	| { stream: string; preview?: boolean }
+	| { stream: string; instance: string };
 
 export type TimelinePort = {
 	load(query: TimelineLoadQuery): Promise<TimelineView>;

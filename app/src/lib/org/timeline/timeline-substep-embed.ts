@@ -40,3 +40,39 @@ export function timelineSubstepPreviewLocked(opts: {
 	if (opts.confirmRecap || opts.justCompleted) return false;
 	return opts.submissionCount === 0;
 }
+
+type EmbedPanelGate = {
+	forcePreviewLocked: boolean;
+	hasAddress: boolean;
+	orgActionable: boolean;
+	confirmRecap: boolean;
+	justCompleted: boolean;
+	submissionCount: number;
+	streamStatus?: string;
+};
+
+export function embedForcePreviewLocked(opts: EmbedPanelGate): boolean {
+	if (!opts.forcePreviewLocked) {
+		return timelineSubstepPreviewLocked({
+			hasAddress: opts.hasAddress,
+			orgActionable: opts.orgActionable,
+			confirmRecap: opts.confirmRecap,
+			justCompleted: opts.justCompleted,
+			submissionCount: opts.submissionCount,
+			streamStatus: opts.streamStatus ?? ''
+		});
+	}
+	return opts.hasAddress;
+}
+
+export function embedShowsTaskPanel(opts: EmbedPanelGate): boolean {
+	if (opts.forcePreviewLocked) return opts.hasAddress;
+	return timelineSubstepShowsTaskPanel({
+		hasAddress: opts.hasAddress,
+		orgActionable: opts.orgActionable,
+		confirmRecap: opts.confirmRecap,
+		justCompleted: opts.justCompleted,
+		submissionCount: opts.submissionCount,
+		streamStatus: opts.streamStatus
+	});
+}

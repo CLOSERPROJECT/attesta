@@ -18,6 +18,7 @@ export type TimelineEmbedApi = {
 	confirmRecapFor: (addr: TaskAddress) => boolean;
 	onCommitted: (addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) => void;
 	acceptStale: (addr: TaskAddress) => void;
+	forcePreviewLocked: boolean;
 };
 
 export const [getTimelineEmbed, setTimelineEmbed] = createContext<TimelineEmbedApi>();

@@ -4,7 +4,7 @@ import type { Worklist } from './types.js';
 import { worklistJobFor } from './types.js';
 import { resolveTaskExit, type PostCommitTarget } from './worklist-nav.js';
 
-export type NavPlaceRouteKind = 'app-root' | 'stream' | 'play' | 'home' | 'task';
+export type NavPlaceRouteKind = 'app-root' | 'stream' | 'play' | 'preview' | 'home' | 'task';
 
 /** Org path segments after base strip (trailing slash normalized). */
 export function orgPathSegments(pathname: string): string[] {
@@ -49,6 +49,10 @@ export function orgPlayPath(stream: string): string {
 	return `/${stream}/new`;
 }
 
+export function orgPreviewPath(stream: string): string {
+	return `/${stream}/preview`;
+}
+
 export function orgHomePath(stream: string, instance: string): string {
 	return `/${stream}/i/${instance}`;
 }
@@ -65,7 +69,7 @@ export function orgTaskPath(
 
 /**
  * Place coords from pathname only (base already removed).
- * §6: / | /{stream} | /{stream}/new | /{stream}/i/{instance} | …/task
+ * §6: / | /{stream} | /{stream}/new | /{stream}/preview | /{stream}/i/{instance} | …/task
  */
 export type OrgRouteCoords = {
 	stream: string;
@@ -95,7 +99,7 @@ export function orgRouteCoordsFromPath(input: { pathname: string }): OrgRouteCoo
 	if (segments.length === 1) {
 		return { ...emptyCoords(), stream };
 	}
-	if (segments.length === 2 && segments[1] === 'new') {
+	if (segments.length === 2 && (segments[1] === 'new' || segments[1] === 'preview')) {
 		return { ...emptyCoords(), stream };
 	}
 	if (segments[1] === 'i') {
@@ -135,6 +139,9 @@ export function navPlaceKindFromRoute(input: { pathname: string }): NavPlaceRout
 	}
 	if (segments.length === 2 && segments[1] === 'new') {
 		return 'play';
+	}
+	if (segments.length === 2 && segments[1] === 'preview') {
+		return 'preview';
 	}
 	if (segments[1] === 'i') {
 		if (segments.length === 3 && segments[2]) {
@@ -243,7 +250,7 @@ export function resolveNavPlace(input: NavPlaceInput): NavPlaceChrome {
 		};
 	}
 
-	if (kind === 'play') {
+	if (kind === 'play' || kind === 'preview') {
 		return {
 			showBack: false,
 			backTarget: { kind: 'myStream', stream },

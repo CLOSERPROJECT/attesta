@@ -56,7 +56,15 @@
                 {{ template "icon-close" . }}
               </button>
             </header>
-            <div class="stream-preview-body">{{ template "stream_timeline" .Preview.StreamTimeline }}</div>
+            <div class="stream-preview-body">
+              {{ if .PreviewIframeSrc }}
+                <iframe src="{{ .PreviewIframeSrc }}"
+                        title="{{ t `stream_chrome_preview_title` }}"
+                        loading="lazy"></iframe>
+              {{ else }}
+                {{ template "stream_timeline" .Preview.StreamTimeline }}
+              {{ end }}
+            </div>
           </div>
         </dialog>
       {{ end }}

@@ -92,6 +92,16 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if strings.Contains(body, `data-org-scope=`) || strings.Contains(body, `data-org-events-stream=`) {
 		t.Fatalf("admin list must not expose split scope/stream attrs, got:\n%s", body)
 	}
+	if !strings.Contains(body, "View preview") {
+		t.Fatalf("admin list must show View preview, got:\n%s", body)
+	}
+	if !strings.Contains(body, `id="stream-preview-dialog"`) {
+		t.Fatalf("admin list must include stream-preview-dialog, got:\n%s", body)
+	}
+	wantPreviewSrc := `src="` + org.AppOrgPreviewPath("pv-recovery") + `"`
+	if !strings.Contains(body, wantPreviewSrc) || !strings.Contains(body, "<iframe") {
+		t.Fatalf("admin list preview must iframe %s, got:\n%s", wantPreviewSrc, body)
+	}
 	assertNoOrgScopeCookie(t, rec)
 }
 

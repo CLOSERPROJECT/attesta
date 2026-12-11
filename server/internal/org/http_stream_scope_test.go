@@ -94,6 +94,47 @@ func TestHandleTimelineBoot(t *testing.T) {
 	}
 }
 
+func TestHandleTimelineBootPreview(t *testing.T) {
+	_, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	h := &API{
+		DomainLoader: loader,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/timeline?stream=pv-recovery&preview=1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("preview status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var got TimelineView
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Mode != TimelineModeBoot || got.Instance != "" {
+		t.Fatalf("preview scope = %#v", got)
+	}
+	if len(got.Steps) < 2 {
+		t.Fatalf("preview steps = %#v", got.Steps)
+	}
+	if got.Steps[0].Substeps[0].OrgActionable {
+		t.Fatalf("preview start must not be orgActionable: %#v", got.Steps[0].Substeps[0])
+	}
+	lots := got.Steps[1]
+	if len(lots.Rows) != 0 {
+		t.Fatalf("preview each rows = %#v", lots.Rows)
+	}
+	if len(lots.Substeps) == 0 {
+		t.Fatal("preview each must expose Task substeps")
+	}
+	for _, step := range got.Steps {
+		if !step.Expanded {
+			t.Fatalf("BootPreview API must expand nests, step %#v", step)
+		}
+	}
+}
+
 func TestHandleTimelineScopedToStreamInstance(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckA := commitTruckArrive(t, c)
