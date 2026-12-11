@@ -23,7 +23,7 @@ _Avoid_: One Domain per Org stream instance; Formata Stream instance; Process pr
 **Domain store**: The persistence of Domain (entities + submit entries). Commit writes are optimistic: concurrent writers retry the Commit's gates against the current **Domain revision** instead of overwriting.\
 _Avoid_: Forms writing entities directly
 
-**Domain revision**: The count of writes to one Org stream's Domain, +1 per write; boards compare it to know their projections are stale. See [ADR-0015](../adr/0015-org-domain-change-feed.md).\
+**Domain revision**: The count of writes to one Org stream's Domain, +1 per write; timelines compare it to know their projections are stale. See [ADR-0015](../adr/0015-org-domain-change-feed.md).\
 _Avoid_: version (Config version is a different noun), etag
 
 ### Org stream
@@ -57,10 +57,10 @@ _Avoid_: Repeatable Task groups for multi-submit; calling cardinality “repeata
 **doneWhen**: Authored Task gate that makes a `submit: many` leaf Worklist/stream **done** when true (boolean Domain expression, or set-completion form). Mandatory on `many`; forbidden on `once`. See [ADR-0008](../adr/0008-org-task-submit-cardinality.md) and [`done-when-spec.md`](done-when-spec.md).\
 _Avoid_: sealed; inferring terminality from readyWhen shape; using doneWhen on once; treating Submission presence alone as many-done
 
-**idle** (timeline): Stream chrome for a `submit: many` Task that is `unavailable` with ≥1 Submission and **doneWhen** false. Distinct from **locked** (unavailable, N=0 Submissions) and **done** (once has Submission, or many **doneWhen** true). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
+**idle** (timeline): Stream status for a `submit: many` Task that is `unavailable` with ≥1 Submission and **doneWhen** false. Distinct from **locked** (unavailable, N=0 Submissions) and **done** (once has Submission, or many **doneWhen** true). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
 _Avoid_: Calling idle “done” without Config **doneWhen**; treating idle as Worklist TaskStatus; conflating idle with locked
 
-**forMyRole** (timeline): Server-stamped flag when the viewer’s Config roles intersect the Task’s allowed roles (any status). Default board Show-all-off filter; **orgActionable** remains act-now only.\
+**forMyRole** (timeline): Server-stamped flag when the viewer’s Config roles intersect the Task’s allowed roles (any status). Default timeline Show-all-off filter; **orgActionable** remains act-now only.\
 _Avoid_: Filtering the default list on orgActionable alone; treating forMyRole as Commit eligibility
 
 **Job instance**: One occurrence of a repeatable Job within the Org stream Domain. Distinct from Domain entities the Config may mint for the same real-world beat.\
@@ -95,8 +95,8 @@ _Avoid_: Stream role; conflating with Org admin standing; Operator (the default 
 **Org catalogs** / `$catalogs`: Authored bag on Org Config for stable org knowledge (lookups, enums, labels). Not Domain entities, not the Role catalog, not Chrome.\
 _Avoid_: Treating catalogs as Domain kinds; conflating with Role catalog or Chrome display catalog
 
-**Chrome**: Task display catalog (not submit facts). Not the operator board (see **Worklist**).\
-_Avoid_: Naming the Worklist “Chrome”
+**Chrome**: Task display catalog (not submit facts). Not **Timeline presentation**.\
+_Avoid_: Naming the Worklist or timeline paint “Chrome”
 
 ### Passport / DPP
 
@@ -129,27 +129,30 @@ _Avoid_: Folding Drafts into Commit; SPA re-deriving post-Commit destination
 **Load**: Bring Worklist and Active Config context into the operator UI for one Org stream instance. Keyed by (org, stream, Org stream instance). See [ADR-0005](../adr/0005-org-worklist-server-projection.md) and [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Whole-config execution id as the load key; org-only Load without stream and instance
 
-**Worklist**: Operator board for one Org stream instance: act-now Jobs and Task statuses. Finished rediscovery is the `/my` dashboard and timeline. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
-_Avoid_: Job surface; Chrome; Operator home (the `/my` landing); peer home bands for In progress / Completed; plant-wide Worklist across instances
+**Worklist**: Server projection of act-now Jobs and Task statuses for one Org stream instance, rendered as the `/app` timeline. Finished rediscovery is the `/my` dashboard and timeline. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
+_Avoid_: Job surface; Chrome; board; Operator home (the `/my` landing); peer home bands for In progress / Completed; plant-wide Worklist across instances
 
-**Recap**: Board overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
+**Recap**: Timeline overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
 _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriving the table from Domain
 
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
 _Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
 
+**Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles: which chips, badges and controls show, and how each nest is painted. Derived in the SPA, never authored in Config.\
+_Avoid_: chrome (the Task display catalog); board chrome; styling from stream status directly
+
 ## Historical / rejected
 
 Do not revive as Org nouns. Living multi-pass work is **submit cardinality** `many` + **readyWhen** + **doneWhen** (see [ADR-0008](../adr/0008-org-task-submit-cardinality.md)). Sibling / Domain prerequisites live in **readyWhen** (and Job **startsWhen** for start)—not Unlock. Finished rediscovery for Org streams is `/my`, not Archive.
 
-**sealed**: Rejected stream/Worklist status for a finished many leaf. Living chrome reuses **done** when **doneWhen** is true.\
+**sealed**: Rejected stream/Worklist status for a finished many leaf. Living status reuses **done** when **doneWhen** is true.\
 _Avoid_: Reviving sealed beside idle/done/locked
 
 **Archive**: Former `/app` surface listing past/completed Job instances into overview. Removed for Org streams ([ADR-0014](../adr/0014-org-config-as-stream.md)); `/my` dashboard done filter replaces it.\
 _Avoid_: Reviving Archive on `/app`; day→shift→lot Archive hierarchy
 
 **Job instance overview**: Former read-only Job-instance surface reached from Archive. Removed for Org streams ([ADR-0014](../adr/0014-org-config-as-stream.md)); `/my` instance timeline replaces it.\
-_Avoid_: Treating overview as the operator board
+_Avoid_: Treating overview as the operator timeline
 
 **Unlock order**: Former in-Job sibling-order gate (optional `unlockFrom` predecessor) and Worklist status `locked`. Removed from the platform; Config rejects authored `unlockFrom`.\
 _Avoid_: Reintroducing Unlock as platform law; calling readyWhen “unlock”
@@ -166,4 +169,4 @@ _Avoid_: Calling a Task group a Task; jobs all the way down
 
 **LoadRunPort** / **AuthPort** / **AuthorizerPort** / **HttpPort** / **Task form bundle**: Retired or seam-only names. Living operator nouns are **Load**, **Commit**, **Worklist**, **OperatorIdentity**. Side-effect and projection Decisions: [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0010](../adr/0010-org-http-side-effects.md).
 
-**Step** / **Substep** / **Step instance**: Experiment names for Job / Task / Job instance. Timeline step+row chrome is **branch**, not “step / step instance”.
+**Step** / **Substep** / **Step instance**: Experiment names for Job / Task / Job instance. Timeline step+row nests are **branch**, not “step / step instance”.

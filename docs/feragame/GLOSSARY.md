@@ -32,7 +32,7 @@ _Avoid_: boolean `processed`; container register as the writer of this status
 **progress**: Plant row fact on some entities (e.g. pallet): unset, `partial`, or `done`.
 
 **incomplete**: Plant Domain fact on a **container**: booked weight for the current lot is frozen while the physical bin may continue on a later register. Distinct from lot session status.\
-_Avoid_: Treating incomplete as operator-board status or progress
+_Avoid_: Treating incomplete as operator-timeline status or progress
 
 ### Jobs and roles
 

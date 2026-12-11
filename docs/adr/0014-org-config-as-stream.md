@@ -10,6 +10,6 @@ Org Config work needs Stream-shaped discovery and timelines without a Domain per
 
 **Amended by [ADR-0017](0017-platform-admin-org-stream-seam.md):** Platform Admin stream access is under `/admin/streams/…` (Formata at `/admin/streams/<stream>/…`; Org at `/admin/streams/org/<org>/<stream>/…`) with `platform_admin` auth—not `AccountUser.OrgSlug`, cookies, or `/my` `org--` bridges.
 
-**Considered options:** (1) Domain per stream instance — rejected: plant-wide rules (one open lot, carry-over containers, plant-scoped ids) need one Domain per stream. (2) Run Org plants on Formata/Process — rejected: the Org executor stays a dumb Config evaluator. (3) Plant-wide `/app` board — rejected: every operator route is instance-scoped; cold QR jumps into the right instance.
+**Considered options:** (1) Domain per stream instance — rejected: plant-wide rules (one open lot, carry-over containers, plant-scoped ids) need one Domain per stream. (2) Run Org plants on Formata/Process — rejected: the Org executor stays a dumb Config evaluator. (3) Plant-wide `/app` timeline — rejected: every operator route is instance-scoped; cold QR jumps into the right instance.
 
 **Rejected:** Sharing entities across streams of the same org; Stream-only features (substep overrides, termination, delete, Formata builder, Stream DPP, `/events`) for Org-backed streams.
