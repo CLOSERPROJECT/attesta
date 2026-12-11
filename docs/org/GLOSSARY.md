@@ -2,7 +2,7 @@
 
 Single-organization operating picture: one or more **Org streams**, each a versioned **Org Config** with its own accumulating **Domain**. Operators work **Org stream instances** (filtered views over Domain) in `/app`; discovery and timelines live on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md). Platform Admin reaches the same Org-backed streams under `/admin/streams/org/<org>/<stream>/…` (path-scoped; not affiliation)—see [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).
 
-**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0017). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
+**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0018). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
 
 ## Language
 
@@ -57,10 +57,13 @@ _Avoid_: Repeatable Task groups for multi-submit; calling cardinality “repeata
 **doneWhen**: Authored Task gate that makes a `submit: many` leaf Worklist/stream **done** when true (boolean Domain expression, or set-completion form). Mandatory on `many`; forbidden on `once`. See [ADR-0008](../adr/0008-org-task-submit-cardinality.md) and [`done-when-spec.md`](done-when-spec.md).\
 _Avoid_: sealed; inferring terminality from readyWhen shape; using doneWhen on once; treating Submission presence alone as many-done
 
-**idle** (timeline): Stream status for a `submit: many` Task that is `unavailable` with ≥1 Submission and **doneWhen** false. Distinct from **locked** (unavailable, N=0 Submissions) and **done** (once has Submission, or many **doneWhen** true). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md).\
-_Avoid_: Calling idle “done” without Config **doneWhen**; treating idle as Worklist TaskStatus; conflating idle with locked
+**Task status**: The projected state of a Task on a Job instance, one vocabulary for the Worklist, timeline, `/my` and `/app`: **todo** (ready, the viewer’s Config role may complete it), **active** (ready, another role’s turn), **upcoming** (not ready, no history), **idle** (many, has history, not ready, **doneWhen** false), **done**. Projected, never persisted. See [ADR-0018](../adr/0018-org-task-status-vocabulary.md).\
+_Avoid_: The retired words under Historical / rejected; Formata Stream status words for Org Tasks
 
-**forMyRole** (timeline): Server-stamped flag when the viewer’s Config roles intersect the Task’s allowed roles (any status). Default timeline Show-all-off filter; **orgActionable** remains act-now only.\
+**idle**: Task status for a `submit: many` Task with ≥1 Submission that is not ready and whose **doneWhen** is false. Distinct from **upcoming** (not ready, N=0 Submissions) and **done** (once has Submission, or many **doneWhen** true). See [ADR-0008](../adr/0008-org-task-submit-cardinality.md) and [ADR-0018](../adr/0018-org-task-status-vocabulary.md).\
+_Avoid_: Calling idle “done” without Config **doneWhen**; conflating idle with upcoming
+
+**forMyRole** (timeline): Server-stamped flag when the viewer’s Config roles intersect the Task’s allowed roles (any status). Default timeline Show-all-off filter; **orgActionable** (true exactly when status is **todo**) remains act-now only.\
 _Avoid_: Filtering the default list on orgActionable alone; treating forMyRole as Commit eligibility
 
 **Job instance**: One occurrence of a repeatable Job within the Org stream Domain. Distinct from Domain entities the Config may mint for the same real-world beat.\
@@ -129,7 +132,7 @@ _Avoid_: Folding Drafts into Commit; SPA re-deriving post-Commit destination
 **Load**: Bring Worklist and Active Config context into the operator UI for one Org stream instance. Keyed by (org, stream, Org stream instance). See [ADR-0005](../adr/0005-org-worklist-server-projection.md) and [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Whole-config execution id as the load key; org-only Load without stream and instance
 
-**Worklist**: Server projection of act-now Jobs and Task statuses for one Org stream instance, rendered as the `/app` timeline. Finished rediscovery is the `/my` dashboard and timeline. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
+**Worklist**: Server projection of act-now Jobs and **Task status** values for one Org stream instance, rendered as the `/app` timeline. Finished rediscovery is the `/my` dashboard and timeline. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Job surface; Chrome; board; Operator home (the `/my` landing); peer home bands for In progress / Completed; plant-wide Worklist across instances
 
 **Recap**: Timeline overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
@@ -146,7 +149,7 @@ _Avoid_: chrome (the Task display catalog); board chrome; styling from stream st
 Do not revive as Org nouns. Living multi-pass work is **submit cardinality** `many` + **readyWhen** + **doneWhen** (see [ADR-0008](../adr/0008-org-task-submit-cardinality.md)). Sibling / Domain prerequisites live in **readyWhen** (and Job **startsWhen** for start)—not Unlock. Finished rediscovery for Org streams is `/my`, not Archive.
 
 **sealed**: Rejected stream/Worklist status for a finished many leaf. Living status reuses **done** when **doneWhen** is true.\
-_Avoid_: Reviving sealed beside idle/done/locked
+_Avoid_: Reviving sealed beside idle/done/upcoming
 
 **Archive**: Former `/app` surface listing past/completed Job instances into overview. Removed for Org streams ([ADR-0014](../adr/0014-org-config-as-stream.md)); `/my` dashboard done filter replaces it.\
 _Avoid_: Reviving Archive on `/app`; day→shift→lot Archive hierarchy
@@ -168,5 +171,8 @@ _Avoid_: Calling a Task group a Task; jobs all the way down
 **Whole-config execution** (historical name `Config run`): One “run of the config” with its own Domain — replaced by one Domain per Org stream + repeated Job instances / Org stream instances.
 
 **LoadRunPort** / **AuthPort** / **AuthorizerPort** / **HttpPort** / **Task form bundle**: Retired or seam-only names. Living operator nouns are **Load**, **Commit**, **Worklist**, **OperatorIdentity**. Side-effect and projection Decisions: [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0010](../adr/0010-org-http-side-effects.md).
+
+**actionable** / **available** / **unavailable** (Worklist) and **available** / **pending** / **locked** (Org timeline), and “Next” as the chip for **upcoming**: Retired Task status names, replaced by **todo** / **active** / **upcoming** / **idle** / **done**. See [ADR-0018](../adr/0018-org-task-status-vocabulary.md).\
+_Avoid_: Reviving split server/timeline status names; `available` for the other-role state
 
 **Step** / **Substep** / **Step instance**: Experiment names for Job / Task / Job instance. Timeline step+row nests are **branch**, not “step / step instance”.
