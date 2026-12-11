@@ -67,7 +67,7 @@ GS1 Digital Link / Digital Product Passport for external verification.
 
 ## ✅ Requirements
 
-Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Node.js, Bun):
+Install [mise](https://mise.jdx.dev/installing-mise.html) and Docker with Docker Compose 2.24.4+, then install the pinned toolchain (Go, Bun):
 
 ```bash
 mise trust
@@ -80,43 +80,44 @@ mise install
 
 ## ⚡ Quick Start
 
-Clone the repo and create local environment settings:
+Clone the repo and prepare the checkout:
 
 ```bash
 git clone https://github.com/CLOSERPROJECT/attesta
 cd attesta
-cp .env.example .env
+mise trust
+mise install
+mise run checkout:init
 ```
 
-Start local infrastructure, then run the app in development mode:
+Start the dependency services and run the app with host hot reload:
 
 ```bash
-mise run start
 mise run dev
 ```
 
-`mise run start` brings up Compose infrastructure for this checkout. With
-`ATTESTA_SEED=true` (worktree-env default), it runs prepare so Appwrite can
-bootstrap and the demo seed can apply when credentials exist. Full prepare,
-seed, and Feragame scope details live in [QUICKSTART.md](QUICKSTART.md).
+`dev` starts the services first (`mise run services:up`). With `ATTESTA_SEED=true`
+(checkout default), `services:up` runs prepare so Appwrite can bootstrap and the
+demo seed can apply when credentials exist. Full prepare, seed, and Feragame scope
+details live in [QUICKSTART.md](QUICKSTART.md).
 
-For the complete stack in Docker instead, use `mise run start:docker` (see
+To run Attesta itself in Docker too, use `mise run docker` (see
 [DOCKER.md](DOCKER.md) and [QUICKSTART.md](QUICKSTART.md)).
 
 Resolved URLs and ports for this checkout:
 
 ```bash
-bash scripts/worktree-env.sh print
+mise run checkout:info
 ```
 
-Primary defaults (when `.env.worktree` is absent) follow `.env.example` /
-`scripts/dev-ports.env` — typically app on `PORT` (default `3000`), Appwrite on
-`APPWRITE_HTTP_PORT`, and Mailpit on `MAILPIT_UI_PORT`.
+The primary checkout gets classic ports from `scripts/classic-ports.env` —
+typically app on `PORT` (default `3000`), Appwrite on `APPWRITE_HTTP_PORT`, and
+Mailpit on `MAILPIT_UI_PORT`.
 
 ### Git worktrees
 
 Parallel checkouts keep isolated ports and a path-qualified Compose project
-in gitignored `.env.worktree`. See [QUICKSTART.md](QUICKSTART.md) for local setup
+in gitignored `.env.checkout`. See [QUICKSTART.md](QUICKSTART.md) for local setup
 and [DOCKER.md](DOCKER.md) for stopping or cleaning up a checkout.
 
 **[🔝 back to top](#toc)**

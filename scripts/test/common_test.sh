@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-# shellcheck source=deployment/scripts/dev-lib.sh
-source "$ROOT/deployment/scripts/dev-lib.sh"
+# shellcheck source=scripts/lib/common.sh
+source "$ROOT/scripts/lib/common.sh"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -25,8 +25,8 @@ printf 'PORT=4000\nVITE_PORT=5000\n' >"$tmp"
 [[ -z "$(read_env_key "$tmp" "MISSING")" ]] || fail "read_env_key MISSING should be empty"
 rm -f "$tmp"
 
-# process_cwd must not abort under pipefail when the PID is gone (dev-stop-local).
+# process_cwd must not abort under pipefail when the PID is gone (dev.sh stop).
 cwd="$(process_cwd 99999999)"
 [[ -z "$cwd" ]] || fail "expected empty cwd for missing pid, got $cwd"
 
-echo "ok: dev-lib_test"
+echo "ok: common_test"

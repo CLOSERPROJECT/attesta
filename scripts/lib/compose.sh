@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared Docker Compose compatibility check for worktree lifecycle scripts.
+# Docker Compose compatibility check for services.sh. Source only.
 
 require_compose_version() {
   local version major minor patch

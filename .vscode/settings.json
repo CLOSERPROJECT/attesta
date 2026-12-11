@@ -2,7 +2,7 @@
   "djlint.enableLinting": true,
   "djlint.useVenv": false,
   "djlint.useTildeAsIndent": false,
-  "djlint.executablePath": "scripts/djlint.sh",
+  "djlint.executablePath": "scripts/check/djlint.sh",
   "[html]": {
     "editor.defaultFormatter": "monosans.djlint"
   }

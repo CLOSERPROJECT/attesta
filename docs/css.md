@@ -170,23 +170,23 @@ All other dynamic theming uses `data-*`, not inline custom properties.
 ## Build and lint
 
 ```bash
-cd web && npm run build   # → web/dist/assets/main.css (served at /static/)
-mise run css:lint
+mise run web:build          # → web/dist/assets/main.css (served at /static/)
+mise run web:lint
 mise run templates:fmt        # optional: format server/templates with djLint
 mise run templates:check      # format gate (no write)
 ```
 
-`mise run css:lint`:
+`mise run web:lint`:
 
-1. Template inline styles — `deployment/scripts/check-template-inline-styles.sh`
+1. Template inline styles — `scripts/check/template-inline-styles.sh`
 2. Breakpoint guard — no literal `@media (width … px)` outside `breakpoints.css`
 3. stylelint — no hex/rgb outside `tokens.css`, no new `!important`
 
-Go `html/template` files under `server/templates/` are formatted with **djLint** (`djlint.toml`, profile `golang`) — not Prettier or the built-in HTML formatter. CLI and the editor both call `scripts/djlint.sh` (mise-pinned).
+Go `html/template` files under `server/templates/` are formatted with **djLint** (`djlint.toml`, profile `golang`) — not Prettier or the built-in HTML formatter. CLI and the editor both call `scripts/check/djlint.sh` (mise-pinned).
 
 ## Adding new UI
 
-Follow `.agents/skills/attesta-ui-components` (tier → place → tracer). Then run `mise run css:lint`.
+Follow `.agents/skills/attesta-ui-components` (tier → place → tracer). Then run `mise run web:lint`.
 
 ## Out of scope
 

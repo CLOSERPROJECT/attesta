@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Shared helpers for worktree / host-dev scripts. Source only; do not execute.
+# Shared helpers for checkout / host-dev scripts. Source only; do not execute.
 
-primary_worktree_root() {
-  git worktree list --porcelain | awk '/^worktree / { print substr($0, 10); exit }'
+# The primary checkout is the first entry of `git worktree list`; linked
+# checkouts get generated ports, the primary keeps classic ones.
+primary_checkout_root() {
+  git -C "${1:-.}" worktree list --porcelain 2>/dev/null \
+    | awk '/^worktree / { print substr($0, 10); exit }'
 }
 
-is_primary_worktree() {
+is_primary_checkout() {
   local root="$1"
   local primary
-  primary="$(primary_worktree_root)"
-  [[ -n "$primary" && "$root" == "$primary" ]]
+  primary="$(primary_checkout_root "$root")"
+  [[ -n "$primary" ]] || return 1
+  [[ "$(cd "$root" && pwd -P)" == "$(cd "$primary" && pwd -P)" ]]
 }
 
 process_cwd() {
@@ -19,7 +23,7 @@ process_cwd() {
     return 0
   fi
   # macOS: lsof cwd. Never fail the caller: with `set -o pipefail`, a vanished
-  # PID makes `lsof|awk` non-zero and would abort `dev-stop-local.sh`.
+  # PID makes `lsof|awk` non-zero and would abort `dev.sh stop`.
   lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | awk '/^n/ { print substr($0, 2); exit }' || true
   return 0
 }

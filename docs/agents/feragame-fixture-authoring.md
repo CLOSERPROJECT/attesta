@@ -13,7 +13,7 @@ Plant nouns: [`docs/feragame/GLOSSARY.md`](../feragame/GLOSSARY.md). Org platfor
 5. **Org HTTP tests** — update [`server/cmd/server/org_test.go`](../../server/cmd/server/org_test.go) (and any other `cmd/server` org API paths) for the new Commit payloads and job counts (`intake` / `lot_processing`).
 6. **SPA fixture importers** — update `app/src/lib/org` tests that parse `$org-fixtures` or hardcode plant task ids / schemas.
 7. **Verify** — `go test ./internal/org/`, `go test ./cmd/server/ -run Living`, and `bun run test:unit -- --run src/lib/org` from `app/`.
-8. **Local stacks** — after fixture YAML shape changes, re-seed Feragame scopes as in [`QUICKSTART.md`](../../QUICKSTART.md) (`mise run seed:feragame-config`, `seed:feragame-domain`, `seed:feragame-identity`, `seed:feragame-full`; `--keep-domain` where noted).
+8. **Local stacks** — after fixture YAML shape changes, re-seed Feragame scopes as in [`QUICKSTART.md`](../../QUICKSTART.md) (`mise run seed -- --feragame-config`, `--feragame-domain`, `--feragame-identity`, `--feragame-full`; `--keep-domain` where noted).
 
 Every follower above lands in the same commit/PR as the YAML.
 

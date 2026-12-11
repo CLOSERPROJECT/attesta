@@ -25,6 +25,15 @@ jobs:
           submodules: true
       - name: 🥢 Set up mise toolchain
         uses: jdx/mise-action@v3
-      - name: 🧪 Run tests (Go cover + SPA vitest)
-        run: COVER_MIN=90.0 mise run cover
+      - name: 🐚 Script tests
+        run: mise run scripts:test
+        shell: bash
+      - name: 🎨 Web lint
+        run: mise run web:lint
+        shell: bash
+      - name: 🧩 App unit tests
+        run: mise run app:test
+        shell: bash
+      - name: 🧪 Go tests (coverage gate)
+        run: COVER_MIN=90.0 mise run server:coverage
         shell: bash

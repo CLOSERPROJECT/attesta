@@ -1,7 +1,7 @@
 include:
   - path:
       - ./docker-compose.coolify.yaml
-      - ./appwrite/docker-compose.worktree.yaml
+      - ./docker-compose.local-override.yaml
     project_directory: ..
     env_file:
       - ./appwrite/.env.appwrite.example

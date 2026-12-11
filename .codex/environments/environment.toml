@@ -10,6 +10,6 @@ icon = "run"
 command = "mise run dev"
 
 [[actions]]
-name = "Purge worktree data"
+name = "Wipe checkout data"
 icon = "tool"
-command = "mise run purge"
+command = "mise run services:wipe"

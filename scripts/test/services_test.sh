@@ -40,7 +40,7 @@ APPWRITE_HTTP_PORT=28080 \
     -f "${ROOT}/deployment/docker-compose.local.yaml" \
     config --format json >"${tmpdir}/local-b.json"
 
-node -e '
+bun -e '
   const fs = require("node:fs");
   const [standalonePath, localAPath, localBPath, ownerA] = process.argv.slice(1);
   const standalone = JSON.parse(fs.readFileSync(standalonePath, "utf8"));
@@ -103,8 +103,8 @@ node -e '
 cat >"${tmpdir}/bin/bash" <<'EOF'
 #!/bin/bash
 set -euo pipefail
-if [[ "${1:-}" == */scripts/worktree-env.sh && "${FAIL_WORKTREE_ENV:-0}" == "1" ]]; then
-  echo "simulated invalid worktree environment" >&2
+if [[ "${1:-}" == */scripts/checkout.sh && "${FAIL_CHECKOUT_ENV:-0}" == "1" ]]; then
+  echo "simulated invalid checkout environment" >&2
   exit 23
 fi
 exec /bin/bash "$@"
@@ -146,7 +146,7 @@ if [[ " $* " == *" config --services "* ]]; then
   exit 0
 fi
 printf '%s\n' "$*" >>"${DOCKER_CALLS_FILE}"
-# Capture ephemeral compose override file contents at call time (cleaned up after up-app).
+# Capture ephemeral compose override file contents at call time (cleaned up after up --with-attesta).
 prev=""
 for arg in "$@"; do
   if [[ "${prev}" == "-f" || "${prev}" == "--file" ]]; then
@@ -172,16 +172,16 @@ exit 1
 EOF
 chmod +x "${tmpdir}/bin/bash" "${tmpdir}/bin/docker" "${tmpdir}/bin/go"
 
-expected_project="$(/bin/bash "${ROOT}/scripts/worktree-env.sh" project-name)"
+expected_project="$(/bin/bash "${ROOT}/scripts/checkout.sh" project-name)"
 
 grep -Fq 'go run ./cmd/server prepare --policy=worktree' \
-  "${ROOT}/scripts/worktree-compose.sh" \
-  || fail "worktree-compose does not invoke attesta prepare with worktree policy"
+  "${ROOT}/scripts/services.sh" \
+  || fail "services.sh does not invoke attesta prepare with worktree policy"
 grep -Fq 'ATTESTA_ROOT_DIR="${ROOT_DIR}"' \
-  "${ROOT}/scripts/worktree-compose.sh" \
-  || fail "worktree-compose does not export ATTESTA_ROOT_DIR for prepare"
-grep -Fq 'ATTESTA_SEED_COMMAND' "${ROOT}/scripts/worktree-compose.sh" \
-  && fail "worktree-compose still exposes retired ATTESTA_SEED_COMMAND hatch"
+  "${ROOT}/scripts/services.sh" \
+  || fail "services.sh does not export ATTESTA_ROOT_DIR for prepare"
+grep -Fq 'ATTESTA_SEED_COMMAND' "${ROOT}/scripts/services.sh" \
+  && fail "services.sh still exposes retired ATTESTA_SEED_COMMAND hatch"
 [[ ! -e "${ROOT}/deployment/attesta-appwrite-ready.sh" ]] \
   || fail "retired attesta-appwrite-ready.sh still present"
 grep -Fq './attesta prepare' "${ROOT}/deployment/coolify-entrypoint.sh" \
@@ -204,19 +204,19 @@ grep -Eq 'load_appwrite_runtime_env|^[[:space:]]*\.[[:space:]]' "${ROOT}/deploym
   && fail "Coolify entrypoint still sources runtime Appwrite env in shell"
 
 if PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
-  FAIL_WORKTREE_ENV=1 COMPOSE_PROJECT_NAME=stale-project \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" ps \
+  FAIL_CHECKOUT_ENV=1 COMPOSE_PROJECT_NAME=stale-project \
+  /bin/bash "${ROOT}/scripts/services.sh" status \
   >"${tmpdir}/env-failure.out" 2>"${tmpdir}/env-failure.err"; then
-  fail "Compose continued after worktree environment export failed"
+  fail "Compose continued after checkout environment export failed"
 fi
-grep -q 'simulated invalid worktree environment' "${tmpdir}/env-failure.err" \
-  || fail "worktree environment failure was hidden"
+grep -q 'simulated invalid checkout environment' "${tmpdir}/env-failure.err" \
+  || fail "checkout environment failure was hidden"
 [[ ! -e "${tmpdir}/calls" ]] \
-  || fail "Docker was called after worktree environment export failed"
+  || fail "Docker was called after checkout environment export failed"
 
 if PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   DOCKER_COMPOSE_VERSION=2.24.3 \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" config \
+  /bin/bash "${ROOT}/scripts/services.sh" config \
   >"${tmpdir}/old-compose.out" 2>"${tmpdir}/old-compose.err"; then
   fail "Compose older than 2.24.4 was accepted"
 fi
@@ -227,9 +227,9 @@ grep -q 'Docker Compose 2.24.4 or newer is required' "${tmpdir}/old-compose.err"
 
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   DOCKER_ENV_FILE="${tmpdir}/repository-ids" \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" up
+  /bin/bash "${ROOT}/scripts/services.sh" up
 
-expected_repository_id="$(/bin/bash "${ROOT}/scripts/worktree-env.sh" repository-id)"
+expected_repository_id="$(/bin/bash "${ROOT}/scripts/checkout.sh" repository-id)"
 if grep -Fvxq "${expected_repository_id}" "${tmpdir}/repository-ids"; then
   fail "Compose resources did not receive the stable repository identity"
 fi
@@ -254,8 +254,8 @@ assert_up_app_call_order() {
   local line services
   while IFS= read -r line; do
     if [[ "${line}" == "attesta-prepare" ]]; then
-      [[ "${infra_up}" -eq 1 ]] || fail "up-app ran prepare before infra compose up"
-      [[ "${attesta_up}" -eq 0 ]] || fail "up-app ran prepare after attesta up"
+      [[ "${infra_up}" -eq 1 ]] || fail "up --with-attesta ran prepare before infra compose up"
+      [[ "${attesta_up}" -eq 0 ]] || fail "up --with-attesta ran prepare after attesta up"
       prepare=1
       continue
     fi
@@ -265,22 +265,22 @@ assert_up_app_call_order() {
     services="${services#--build }"
     services="${services#--remove-orphans }"
     if [[ "${services}" == "attesta" ]]; then
-      [[ "${prepare}" -eq 1 ]] || fail "up-app started attesta before prepare"
+      [[ "${prepare}" -eq 1 ]] || fail "up --with-attesta started attesta before prepare"
       attesta_up=1
     elif [[ " ${services} " == *" mongodb "* ]]; then
-      [[ "${prepare}" -eq 0 ]] || fail "up-app started infra after prepare"
-      [[ "${attesta_up}" -eq 0 ]] || fail "up-app started infra after attesta"
+      [[ "${prepare}" -eq 0 ]] || fail "up --with-attesta started infra after prepare"
+      [[ "${attesta_up}" -eq 0 ]] || fail "up --with-attesta started infra after attesta"
       if [[ " ${services} " == *" attesta "* ]]; then
-        fail "up-app infra compose up unexpectedly includes attesta"
+        fail "up --with-attesta infra compose up unexpectedly includes attesta"
       fi
       infra_up=1
     fi
   done <"${calls_file}"
-  [[ "${infra_up}" -eq 1 ]] || fail "up-app did not start infrastructure services"
-  [[ "${prepare}" -eq 1 ]] || fail "up-app did not run attesta prepare after infra up"
-  [[ "${attesta_up}" -eq 1 ]] || fail "up-app did not start attesta after prepare"
+  [[ "${infra_up}" -eq 1 ]] || fail "up --with-attesta did not start infrastructure services"
+  [[ "${prepare}" -eq 1 ]] || fail "up --with-attesta did not run attesta prepare after infra up"
+  [[ "${attesta_up}" -eq 1 ]] || fail "up --with-attesta did not start attesta after prepare"
   ! grep -Eq '(^|[[:space:]])run([[:space:]]|$)' "${calls_file}" \
-    || fail "up-app used docker run instead of compose up"
+    || fail "up --with-attesta used docker run instead of compose up"
 }
 
 # Preserve a pre-existing checkout .env.appwrite across absent/present mount cases.
@@ -303,15 +303,15 @@ trap 'restore_env_appwrite; rm -rf -- "$tmpdir"' EXIT
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   DOCKER_PUBLIC_BASE_URL_FILE="${tmpdir}/container-public-base-url" \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" up-app --build
+  /bin/bash "${ROOT}/scripts/services.sh" up --build --with-attesta
 assert_up_app_call_order "${tmpdir}/calls"
 grep -q ' up -d --build attesta$' "${tmpdir}/calls" \
   || fail "containerized start did not build and start only the Attesta service"
 ! grep -q 'COMPOSE_OVERRIDE_BEGIN' "${tmpdir}/calls" \
-  || fail "up-app mounted .env.appwrite when the host file was absent"
+  || fail "up --with-attesta mounted .env.appwrite when the host file was absent"
 ! grep -Fq '/app/.env.appwrite' "${tmpdir}/calls" \
-  || fail "up-app referenced .env.appwrite mount when the host file was absent"
-docker_app_port="$(/bin/bash "${ROOT}/scripts/worktree-env.sh" print | awk -F= '$1 == "DOCKER_APP_PORT" { print $2 }')"
+  || fail "up --with-attesta referenced .env.appwrite mount when the host file was absent"
+docker_app_port="$(/bin/bash "${ROOT}/scripts/checkout.sh" info | awk -F= '$1 == "DOCKER_APP_PORT" { print $2 }')"
 expected_public_base_url="http://localhost:${docker_app_port}"
 if grep -Fvxq "${expected_public_base_url}" "${tmpdir}/container-public-base-url"; then
   fail "containerized start did not pass DOCKER_APP_PORT PUBLIC_BASE_URL to Compose"
@@ -326,12 +326,12 @@ else
 fi
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" up-app --build
+  /bin/bash "${ROOT}/scripts/services.sh" up --build --with-attesta
 assert_up_app_call_order "${tmpdir}/calls"
 grep -q 'COMPOSE_OVERRIDE_BEGIN' "${tmpdir}/calls" \
-  || fail "up-app did not pass a compose override when .env.appwrite exists"
+  || fail "up --with-attesta did not pass a compose override when .env.appwrite exists"
 grep -Fq "${ROOT}/.env.appwrite:/app/.env.appwrite:ro" "${tmpdir}/calls" \
-  || fail "up-app override did not bind-mount .env.appwrite read-only into attesta"
+  || fail "up --with-attesta override did not bind-mount .env.appwrite read-only into attesta"
 if [[ "${created_env_appwrite}" -eq 1 ]]; then
   rm -f -- "${ROOT}/.env.appwrite"
   created_env_appwrite=0
@@ -349,12 +349,12 @@ for forbidden in \
 done
 
 task_list="$(mise tasks ls --json)"
-grep -Eq '"name"[[:space:]]*:[[:space:]]*"start:docker"' <<<"${task_list}" \
-  || fail "mise does not expose the containerized Attesta start path"
+grep -Eq '"name"[[:space:]]*:[[:space:]]*"docker"' <<<"${task_list}" \
+  || fail "mise does not expose the containerized Attesta docker path"
 
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" stop
+  /bin/bash "${ROOT}/scripts/services.sh" stop
 grep -q -- "--project-name ${expected_project} .* stop$" "${tmpdir}/calls" \
   || fail "stop did not stay scoped to this Compose project"
 if grep -q -- ' -v\|--volumes' "${tmpdir}/calls"; then
@@ -364,46 +364,61 @@ fi
 : >"${tmpdir}/calls"
 if PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   VOLUME_OWNER_MODE=mismatch \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" down-v \
+  /bin/bash "${ROOT}/scripts/services.sh" wipe --yes \
   >"${tmpdir}/unsafe-down.out" 2>"${tmpdir}/unsafe-down.err"; then
-  fail "down-v accepted a managed volume owned by another worktree"
+  fail "wipe accepted a managed volume owned by another checkout"
 fi
 grep -q 'refusing to remove volumes' "${tmpdir}/unsafe-down.err" \
-  || fail "down-v ownership refusal was not explained"
+  || fail "wipe ownership refusal was not explained"
 if grep -q ' down -v ' "${tmpdir}/calls"; then
-  fail "down-v reached Compose after the ownership mismatch"
+  fail "wipe reached Compose after the ownership mismatch"
 fi
 
 : >"${tmpdir}/calls"
 if PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   VOLUME_OWNER_MODE=unlabeled \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" down-v \
+  /bin/bash "${ROOT}/scripts/services.sh" wipe --yes \
   >"${tmpdir}/unlabeled-down.out" 2>"${tmpdir}/unlabeled-down.err"; then
-  fail "down-v accepted an unlabeled legacy project volume"
+  fail "wipe accepted an unlabeled legacy project volume"
 fi
 grep -q 'missing or mismatched Attesta ownership labels' "${tmpdir}/unlabeled-down.err" \
   || fail "unlabeled legacy volume refusal was not explained"
 if grep -q ' down -v ' "${tmpdir}/calls"; then
-  fail "down-v reached Compose after finding an unlabeled legacy volume"
+  fail "wipe reached Compose after finding an unlabeled legacy volume"
 fi
 
 : >"${tmpdir}/calls"
 if PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
   VOLUME_ENUMERATION_FAILURE=1 \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" down-v \
+  /bin/bash "${ROOT}/scripts/services.sh" wipe --yes \
   >"${tmpdir}/enumeration-down.out" 2>"${tmpdir}/enumeration-down.err"; then
-  fail "down-v continued after volume enumeration failed"
+  fail "wipe continued after volume enumeration failed"
 fi
 grep -q 'ownership could not be verified' "${tmpdir}/enumeration-down.err" \
   || fail "volume enumeration failure was not explained"
 if grep -q ' down -v ' "${tmpdir}/calls"; then
-  fail "down-v reached Compose after volume enumeration failed"
+  fail "wipe reached Compose after volume enumeration failed"
 fi
 
 : >"${tmpdir}/calls"
 PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
-  /bin/bash "${ROOT}/scripts/worktree-compose.sh" down-v
+  /bin/bash "${ROOT}/scripts/services.sh" wipe --yes
 grep -q -- "--project-name ${expected_project} .* down -v --remove-orphans$" "${tmpdir}/calls" \
-  || fail "down-v did not remove only this Compose project's volumes"
+  || fail "wipe did not remove only this Compose project's volumes"
 
-echo "ok: worktree-compose_test"
+: >"${tmpdir}/calls"
+PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
+  /bin/bash "${ROOT}/scripts/services.sh" wipe <<<"no" >"${tmpdir}/wipe-cancel.out"
+grep -q 'Wipe cancelled' "${tmpdir}/wipe-cancel.out" \
+  || fail "unconfirmed wipe did not cancel"
+if grep -q ' down -v ' "${tmpdir}/calls"; then
+  fail "unconfirmed wipe reached Compose"
+fi
+
+: >"${tmpdir}/calls"
+PATH="${tmpdir}/bin:${PATH}" DOCKER_CALLS_FILE="${tmpdir}/calls" \
+  /bin/bash "${ROOT}/scripts/services.sh" rebuild
+grep -q -- "--project-name ${expected_project} .* up -d --build --force-recreate --remove-orphans --no-deps org-http$" "${tmpdir}/calls" \
+  || fail "rebuild did not default to recreating only org-http"
+
+echo "ok: services_test"

@@ -1,0 +1,5 @@
+{
+  "setup-worktree-unix": [
+    "mise trust --yes && mise install && mise run checkout:init"
+  ]
+}

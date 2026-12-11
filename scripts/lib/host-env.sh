@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# Source from mise host-dev tasks (do not execute as main).
-# Usage from repo root:
-#   set -a
-#   # shellcheck disable=SC1091
-#   source deployment/scripts/dev-env.sh
-#   set +a
+# Host-process environment (.env + checkout ports/URLs). Source only, from the
+# repo root: `source scripts/lib/host-env.sh`.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-# If sourced from a worktree mise, prefer git toplevel as repo root
+# If sourced from a linked checkout's mise, prefer git toplevel as repo root
 if git rev-parse --show-toplevel >/dev/null 2>&1; then
   REPO_ROOT="$(git rev-parse --show-toplevel)"
 fi
-# shellcheck source=deployment/scripts/dev-lib.sh
-source "$SCRIPT_DIR/dev-lib.sh"
+# shellcheck source=scripts/lib/common.sh
+source "$SCRIPT_DIR/common.sh"
 
 _is_primary=0
-is_primary_worktree "$REPO_ROOT" && _is_primary=1
-if [[ "$_is_primary" -eq 0 && ! -f "$REPO_ROOT/.env.worktree" ]]; then
-  echo "error: ${REPO_ROOT}/.env.worktree is missing" >&2
-  echo "run: bash scripts/worktree-env.sh write" >&2
+is_primary_checkout "$REPO_ROOT" && _is_primary=1
+if [[ "$_is_primary" -eq 0 && ! -f "$REPO_ROOT/.env.checkout" && ! -f "$REPO_ROOT/.env.worktree" ]]; then
+  echo "error: ${REPO_ROOT}/.env.checkout is missing" >&2
+  echo "run: mise run checkout:init" >&2
   return 1 2>/dev/null || exit 1
 fi
 
@@ -30,8 +26,8 @@ _shell_has_app=0
 [[ -n "${APP_PORT+x}" ]] && _shell_has_app=1 && _shell_app="$APP_PORT"
 unset PORT VITE_PORT APP_PORT 2>/dev/null || true
 load_env_file "$REPO_ROOT/.env"
-# worktree-env export always stamps localhost origins. Primary checkouts may
-# restore PUBLIC_BASE_URL from .env / shell (e.g. Tailscale); linked worktrees
+# checkout.sh export always stamps localhost origins. Primary checkouts may
+# restore PUBLIC_BASE_URL from .env / shell (e.g. Tailscale); linked checkouts
 # keep the localhost stamp so Vite stays on loopback.
 _had_public_base_url=0
 _had_vite_dev_server=0
@@ -40,7 +36,7 @@ _had_vite_dev_server=0
 [[ -n "${VITE_DEV_SERVER:-}" ]] && _had_vite_dev_server=1 && _keep_vite_dev_server="$VITE_DEV_SERVER"
 
 # Primary checkouts may intentionally point host processes at external dev
-# services. Linked worktrees always replace these with their isolated stack.
+# services. Linked checkouts always replace these with their isolated stack.
 _primary_endpoint_keys=(MONGODB_URI CERBOS_URL APPWRITE_ENDPOINT SMTP_HOST SMTP_PORT)
 _primary_endpoint_set=()
 _primary_endpoint_values=()
@@ -54,10 +50,10 @@ if [[ "$_is_primary" -eq 1 ]]; then
   done
 fi
 
-if ! _worktree_exports="$(bash "$REPO_ROOT/scripts/worktree-env.sh" export)"; then
+if ! _checkout_exports="$(bash "$REPO_ROOT/scripts/checkout.sh" export)"; then
   return 1 2>/dev/null || exit 1
 fi
-eval "$_worktree_exports"
+eval "$_checkout_exports"
 if [[ "$_is_primary" -eq 1 ]]; then
   [[ "$_shell_has_port" -eq 1 ]] && export PORT="$_shell_port"
   [[ "$_shell_has_vite" -eq 1 ]] && export VITE_PORT="$_shell_vite"

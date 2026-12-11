@@ -1,31 +1,39 @@
 #!/usr/bin/env bash
-# Shared Compose entrypoint for one fully isolated stack per worktree.
+# Compose services for this checkout: one isolated stack per checkout.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="${ROOT_DIR}/deployment/docker-compose.local.yaml"
-# shellcheck source=scripts/require-compose-version.sh
-source "${ROOT_DIR}/scripts/require-compose-version.sh"
+# shellcheck source=scripts/lib/compose.sh
+source "${ROOT_DIR}/scripts/lib/compose.sh"
+# shellcheck source=scripts/lib/prune.sh
+source "${ROOT_DIR}/scripts/lib/prune.sh"
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/worktree-compose.sh <command>
+Usage: scripts/services.sh <command>
 
 Commands:
-  up [--build]  Start this worktree's infrastructure
-  up-app [--build]
-                Start infrastructure and the containerized Attesta app
-  stop          Stop this worktree's infrastructure containers
-  down          Remove this worktree's containers and networks; keep volumes
-  down-v        Remove this worktree's containers, networks, and volumes
-  ps            Show this worktree's Compose status
-  logs          Follow this worktree's Compose logs
+  up [--build] [--with-attesta]
+                Start this checkout's dependency services (Mongo, Appwrite,
+                Cerbos, Mailpit, org-http) and run attesta prepare.
+                --with-attesta also starts Attesta itself in a container.
+  stop          Stop this checkout's containers
+  down          Remove this checkout's containers and networks; keep volumes
+  wipe [--yes]  Remove this checkout's containers, networks, and volumes
+                (asks for confirmation unless --yes)
+  status        Show this checkout's Compose status
+  logs          Follow this checkout's Compose logs
   config        Render the resolved Compose configuration
+  rebuild [service]
+                Rebuild and recreate one service (default: org-http)
+  prune [--apply]
+                Remove resources left by deleted checkouts (dry run by default)
 USAGE
 }
 
 load_env() {
-  local worktree_exports
+  local checkout_exports
   cd "${ROOT_DIR}"
   if [[ -f "${ROOT_DIR}/.env" ]]; then
     set -a
@@ -33,14 +41,15 @@ load_env() {
     source "${ROOT_DIR}/.env"
     set +a
   fi
-  if ! worktree_exports="$(bash "${ROOT_DIR}/scripts/worktree-env.sh" export)"; then
-    echo "error: could not resolve this worktree's environment" >&2
+  if ! checkout_exports="$(bash "${ROOT_DIR}/scripts/checkout.sh" export)"; then
+    echo "error: could not resolve this checkout's environment" >&2
     return 1
   fi
-  eval "${worktree_exports}"
+  eval "${checkout_exports}"
   ATTESTA_ROOT_DIR="${ROOT_DIR}"
+  # Compose contract: these names feed ownership labels on existing volumes.
   ATTESTA_WORKTREE_ROOT="$(cd "${ROOT_DIR}" && pwd -P)"
-  ATTESTA_REPOSITORY_ID="$(bash "${ROOT_DIR}/scripts/worktree-env.sh" repository-id)"
+  ATTESTA_REPOSITORY_ID="$(bash "${ROOT_DIR}/scripts/checkout.sh" repository-id)"
   export COMPOSE_PROJECT_NAME ATTESTA_SEED ATTESTA_ROOT_DIR ATTESTA_WORKTREE_ROOT ATTESTA_REPOSITORY_ID
 }
 
@@ -51,7 +60,7 @@ compose() {
     "$@"
 }
 
-infra_services() {
+dependency_services() {
   compose config --services | while IFS= read -r service; do
     [[ "${service}" == "attesta" ]] || echo "${service}"
   done
@@ -78,28 +87,19 @@ verify_volume_ownership() {
 }
 
 # Worktree-policy prepare (ADR-0004): Go owns gate/wait/bootstrap/env/seed.
-maybe_run_attesta_prepare() {
+run_attesta_prepare() {
   echo "running attesta prepare (ATTESTA_SEED=${ATTESTA_SEED:-false})"
   (cd "${ROOT_DIR}/server" && go run ./cmd/server prepare --policy=worktree)
 }
 
-up() {
-  local build=0
-  if [[ "${1:-}" == "--build" ]]; then
-    build=1
-    shift
-  fi
-  [[ $# -eq 0 ]] || {
-    echo "error: up accepts only --build" >&2
-    exit 1
-  }
-
+start_dependency_services() {
+  local build="$1"
   local services=()
   while IFS= read -r service; do
     [[ -n "${service}" ]] && services+=("${service}")
-  done < <(infra_services)
+  done < <(dependency_services)
   [[ ${#services[@]} -gt 0 ]] || {
-    echo "error: Compose configuration contains no infrastructure services" >&2
+    echo "error: Compose configuration contains no dependency services" >&2
     exit 1
   }
   if [[ "${build}" -eq 1 ]]; then
@@ -107,44 +107,13 @@ up() {
   else
     compose up -d --remove-orphans "${services[@]}"
   fi
-  maybe_run_attesta_prepare
-  compose ps
 }
 
-up_app() {
-  local build=0
+start_attesta_container() {
+  local build="$1"
   local override=""
-  local -a attesta_compose
-  if [[ "${1:-}" == "--build" ]]; then
-    build=1
-    shift
-  fi
-  [[ $# -eq 0 ]] || {
-    echo "error: up-app accepts only --build" >&2
-    exit 1
-  }
-
-  # Override host-dev PUBLIC_BASE_URL (from PORT) with the containerized publish port.
-  PUBLIC_BASE_URL="http://localhost:${DOCKER_APP_PORT}"
-  export PUBLIC_BASE_URL
-
-  local services=()
   local status=0
-  while IFS= read -r service; do
-    [[ -n "${service}" ]] && services+=("${service}")
-  done < <(infra_services)
-  [[ ${#services[@]} -gt 0 ]] || {
-    echo "error: Compose configuration contains no infrastructure services" >&2
-    exit 1
-  }
-  if [[ "${build}" -eq 1 ]]; then
-    compose up -d --build --remove-orphans "${services[@]}"
-  else
-    compose up -d --remove-orphans "${services[@]}"
-  fi
-  maybe_run_attesta_prepare
-
-  attesta_compose=(
+  local -a attesta_compose=(
     docker compose
     --project-name "${COMPOSE_PROJECT_NAME}"
     -f "${COMPOSE_FILE}"
@@ -166,31 +135,96 @@ EOF
     "${attesta_compose[@]}" up -d attesta || status=$?
   fi
   [[ -z "${override}" ]] || rm -f -- "${override}"
-  [[ "${status}" -eq 0 ]] || return "${status}"
+  return "${status}"
+}
+
+up() {
+  local build=0 with_attesta=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --build) build=1 ;;
+      --with-attesta) with_attesta=1 ;;
+      *)
+        echo "error: up accepts only --build and --with-attesta" >&2
+        exit 1
+        ;;
+    esac
+    shift
+  done
+
+  if [[ "${with_attesta}" -eq 1 ]]; then
+    # Override host-dev PUBLIC_BASE_URL (from PORT) with the containerized publish port.
+    PUBLIC_BASE_URL="http://localhost:${DOCKER_APP_PORT}"
+    export PUBLIC_BASE_URL
+  fi
+
+  start_dependency_services "${build}"
+  run_attesta_prepare
+  if [[ "${with_attesta}" -eq 1 ]]; then
+    start_attesta_container "${build}"
+  fi
   compose ps
+}
+
+wipe() {
+  local confirmed=0
+  case "${1:-}" in
+    "") ;;
+    --yes) confirmed=1 ;;
+    *)
+      echo "error: wipe accepts only --yes" >&2
+      exit 1
+      ;;
+  esac
+  [[ $# -le 1 ]] || {
+    echo "error: wipe accepts only --yes" >&2
+    exit 1
+  }
+  if [[ "${confirmed}" -eq 0 ]]; then
+    local answer
+    read -r -p "This deletes this checkout's MongoDB and Appwrite data. Type WIPE to continue: " answer
+    if [[ "${answer}" != "WIPE" ]]; then
+      echo "Wipe cancelled."
+      return 0
+    fi
+  fi
+  verify_volume_ownership
+  compose down -v --remove-orphans
+}
+
+rebuild() {
+  local service="${1:-org-http}"
+  [[ $# -le 1 ]] || {
+    echo "error: rebuild accepts one service name" >&2
+    exit 1
+  }
+  compose up -d --build --force-recreate --remove-orphans --no-deps "${service}"
 }
 
 main() {
   local command="${1:-}"
   shift || true
-  if [[ "${command}" == "" || "${command}" == "-h" || "${command}" == "--help" ]]; then
-    usage
-    return 0
-  fi
+  case "${command}" in
+    ""|-h|--help)
+      usage
+      return 0
+      ;;
+    prune)
+      prune_main "$@"
+      return
+      ;;
+  esac
   load_env
   require_compose_version
   case "${command}" in
     up) up "$@" ;;
-    up-app) up_app "$@" ;;
     stop) compose stop ;;
     down) compose down --remove-orphans ;;
-    down-v)
-      verify_volume_ownership
-      compose down -v --remove-orphans
-      ;;
-    ps) compose ps ;;
+    wipe) wipe "$@" ;;
+    status) compose ps ;;
     logs) compose logs -f ;;
     config) compose config ;;
+    rebuild) rebuild "$@" ;;
     *)
       echo "unknown command: ${command}" >&2
       usage >&2
