@@ -23,11 +23,25 @@ git submodule update --init --recursive || {
 }
 '''
 
+[tasks."worktree:env"]
+hide = true
+description = "Write .env.worktree if missing: classic ports on the primary checkout, generated ports elsewhere."
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+source deployment/scripts/dev-lib.sh
+if is_primary_worktree "$(git rev-parse --show-toplevel)"; then
+  bash scripts/worktree-env.sh write --classic
+else
+  bash scripts/worktree-env.sh write
+fi
+'''
+
 [tasks."start"]
 description = "Bring up this worktree's isolated infrastructure stack."
 run = [
   "mise run submodule:init",
-  "bash scripts/worktree-env.sh write",
+  "mise run worktree:env",
   "bash scripts/worktree-compose.sh up",
 ]
 
@@ -35,7 +49,7 @@ run = [
 hide = true
 description = "Rebuild and recreate only org-http (use after services/org-http changes)."
 run = [
-  "bash scripts/worktree-env.sh write",
+  "mise run worktree:env",
   '''
 #!/usr/bin/env bash
 
@@ -58,7 +72,7 @@ docker compose --project-name "${COMPOSE_PROJECT_NAME}" \
 description = "Build and run the full local stack in Docker without hot reload."
 run = [
   "mise run submodule:init",
-  "bash scripts/worktree-env.sh write",
+  "mise run worktree:env",
   "bash scripts/worktree-compose.sh up-app --build",
 ]
 
