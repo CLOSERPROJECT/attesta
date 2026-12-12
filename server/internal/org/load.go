@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // LoadResult is the SPA hydrate for an org: viewer-scoped Worklist + Active
@@ -201,7 +202,19 @@ func (l *DomainLoader) loadTaskBundle(
 		// Blueprint schema: empty subject, no stream membership / act-now gate.
 		ref.JobInstanceID = ""
 		ref.StreamInstanceID = ""
-		return BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+		bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+		if err != nil {
+			return nil, err
+		}
+		// Soften empty-domain readonly → `null` so SPA does not paint chrome-failed
+		// when Active Config still has instance lookups (fixture may be ahead of Mongo).
+		softenBootPreviewReadonlyChrome(
+			bundle.Chrome,
+			EmptyDomain(),
+			op,
+			time.Now().UTC().Format("2006-01-02"),
+		)
+		return bundle, nil
 	}
 
 	var wl Worklist
