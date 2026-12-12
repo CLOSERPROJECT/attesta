@@ -130,7 +130,7 @@ func (c Catalog) Has(key string) bool {
 func (c Catalog) StreamTimelineStatus(status string) string {
 	s := strings.TrimSpace(status)
 	switch s {
-	case "available", "locked", "done", "terminated":
+	case "available", "active", "locked", "done", "terminated":
 		return c.T("stream_status_" + s)
 	default:
 		return s
