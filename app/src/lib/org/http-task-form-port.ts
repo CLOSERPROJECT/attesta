@@ -1,16 +1,22 @@
 import * as m from '#lib/paraglide/messages.js';
 
 import type { TaskFormBundle } from './form/task-form-bundle.js';
-import { appendStreamScope } from './stream-scope.js';
+import { appendStreamScope, orgFromPageSearch } from './stream-scope.js';
 import { TaskFormError, type TaskFormPort, type TaskFormRequest } from './task-form-port.js';
 
 export type HttpTaskFormPortOptions = {
 	fetch?: typeof fetch;
 	/** Origin prefix; empty = same-origin (Go hosts `/app` + `/api/org/…`). */
 	baseUrl?: string;
+	/** Override page search for PA `org=` (tests / non-DOM). Default: window.location.search. */
+	pageSearch?: string | URLSearchParams;
 };
 
-function taskFormUrl(base: string, req: TaskFormRequest): string {
+function taskFormUrl(
+	base: string,
+	req: TaskFormRequest,
+	pageSearch?: string | URLSearchParams
+): string {
 	const params = new URLSearchParams({
 		jobId: req.jobId,
 		taskId: req.taskId
@@ -18,7 +24,12 @@ function taskFormUrl(base: string, req: TaskFormRequest): string {
 	if (req.jobInstanceId !== undefined) {
 		params.set('jobInstanceId', req.jobInstanceId);
 	}
-	appendStreamScope(params, { stream: req.stream, instance: req.instance });
+	const org =
+		req.org?.trim() ||
+		orgFromPageSearch(
+			pageSearch ?? (typeof window !== 'undefined' ? window.location.search : '')
+		);
+	appendStreamScope(params, { stream: req.stream, instance: req.instance, org });
 	return `${base}/api/org/task-form?${params}`;
 }
 
@@ -28,7 +39,7 @@ export function createHttpTaskFormPort(options: HttpTaskFormPortOptions = {}): T
 
 	return {
 		async fetch(req) {
-			const res = await fetchFn(taskFormUrl(base, req), {
+			const res = await fetchFn(taskFormUrl(base, req, options.pageSearch), {
 				method: 'GET',
 				credentials: 'include',
 				headers: { Accept: 'application/json' },

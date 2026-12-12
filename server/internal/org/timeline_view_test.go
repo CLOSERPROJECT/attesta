@@ -353,14 +353,26 @@ func TestAppOrgSeededStartTaskPath(t *testing.T) {
 }
 
 func TestAppOrgPreviewPath(t *testing.T) {
-	got := AppOrgPreviewPath("pv-recovery")
+	got := AppOrgPreviewPath("pv-recovery", "")
 	want := "/app/pv-recovery/preview"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	got = AppOrgPreviewPath("  pv-recovery  ")
+	got = AppOrgPreviewPath("  pv-recovery  ", "")
 	if got != want {
 		t.Fatalf("trim: got %q, want %q", got, want)
+	}
+}
+
+func TestAppOrgPreviewPathStampsOrg(t *testing.T) {
+	got := AppOrgPreviewPath("pv-recovery", "feragame")
+	want := "/app/pv-recovery/preview?org=feragame"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	got = AppOrgPreviewPath("pv-recovery", "  feragame  ")
+	if got != want {
+		t.Fatalf("trim org: got %q, want %q", got, want)
 	}
 }
 

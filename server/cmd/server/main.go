@@ -5652,7 +5652,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		FilterOptions:       filterOptions,
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         true,
-		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey),
+		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey, scope.Org),
 		LiveUpdates:  opts.LiveUpdates,
 		OrgEventsURL: orgEventsURL(opts.OrgEventsStream, scope.Org),
 	}

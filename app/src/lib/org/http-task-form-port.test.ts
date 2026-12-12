@@ -55,6 +55,17 @@ describe('HttpTaskFormPort', () => {
 		await port.fetch({ ...play, jobId: 'intake', taskId: 'truckArrive' });
 	});
 
+	test('stamps org from page URL search under preview', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe(
+				'/api/org/task-form?jobId=intake&taskId=truckArrive&stream=pv-recovery&org=feragame'
+			);
+			return new Response(JSON.stringify(sample), { status: 200 });
+		});
+		const port = createHttpTaskFormPort({ fetch: fetchFn, pageSearch: '?org=feragame' });
+		await port.fetch({ ...play, jobId: 'intake', taskId: 'truckArrive' });
+	});
+
 	test('sends empty jobInstanceId and new for provisional wire shapes', async () => {
 		const urls: string[] = [];
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {

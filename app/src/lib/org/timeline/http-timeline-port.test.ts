@@ -55,6 +55,42 @@ describe('HttpTimelinePort', () => {
 		expect(fetchFn).toHaveBeenCalledOnce();
 	});
 
+	test('GET /api/org/timeline stamps org when provided on query', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe(
+				'/api/org/timeline?stream=pv-recovery&preview=1&org=feragame'
+			);
+			return new Response(JSON.stringify(bootView), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		});
+
+		const port = createHttpTimelinePort({ fetch: fetchFn, baseUrl: '' });
+		await port.load({ stream: 'pv-recovery', preview: true, org: 'feragame' });
+		expect(fetchFn).toHaveBeenCalledOnce();
+	});
+
+	test('GET /api/org/timeline stamps org from page URL search under preview', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe(
+				'/api/org/timeline?stream=pv-recovery&preview=1&org=feragame'
+			);
+			return new Response(JSON.stringify(bootView), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		});
+
+		const port = createHttpTimelinePort({
+			fetch: fetchFn,
+			baseUrl: '',
+			pageSearch: '?org=feragame'
+		});
+		await port.load({ stream: 'pv-recovery', preview: true });
+		expect(fetchFn).toHaveBeenCalledOnce();
+	});
+
 	test('GET /api/org/timeline with stream and instance', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			expect(String(input)).toBe('/api/org/timeline?stream=pv-recovery&instance=261102-1');

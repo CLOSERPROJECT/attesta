@@ -171,7 +171,7 @@ func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
 	if !strings.Contains(body, `id="stream-preview-dialog"`) {
 		t.Fatalf("Org dashboard must include stream-preview-dialog, got:\n%s", body)
 	}
-	wantPreviewSrc := `src="/app/pv-recovery/preview"`
+	wantPreviewSrc := `src="/app/pv-recovery/preview?org=feragame"`
 	if !strings.Contains(body, wantPreviewSrc) || !strings.Contains(body, "<iframe") {
 		t.Fatalf("Org dashboard preview must iframe %s, got:\n%s", wantPreviewSrc, body)
 	}

@@ -525,8 +525,13 @@ func AppOrgPlayPath(streamKey string) string {
 }
 
 // AppOrgPreviewPath is the SPA locked preview board (/app/{stream}/preview).
-func AppOrgPreviewPath(streamKey string) string {
-	return "/app/" + strings.TrimSpace(streamKey) + "/preview"
+// Non-empty orgScope adds ?org= (PA needs it; affiliates may stamp too — gate ignores).
+func AppOrgPreviewPath(streamKey, orgScope string) string {
+	path := "/app/" + strings.TrimSpace(streamKey) + "/preview"
+	if org := strings.TrimSpace(orgScope); org != "" {
+		return path + "?org=" + url.QueryEscape(org)
+	}
+	return path
 }
 
 // AppOrgTaskPath is the SPA Task form path under instance home.

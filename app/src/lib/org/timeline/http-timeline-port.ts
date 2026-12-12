@@ -1,12 +1,14 @@
 import * as m from '#lib/paraglide/messages.js';
 
-import { streamScopeQuery } from '../stream-scope.js';
+import { orgFromPageSearch, streamScopeQuery } from '../stream-scope.js';
 import { TimelineLoadError, type TimelineLoadQuery, type TimelinePort } from './timeline-port.js';
 import type { TimelineView } from './types.js';
 
 export type HttpTimelinePortOptions = {
 	fetch?: typeof fetch;
 	baseUrl?: string;
+	/** Override page search for PA `org=` (tests / non-DOM). Default: window.location.search. */
+	pageSearch?: string | URLSearchParams;
 };
 
 export function createHttpTimelinePort(options: HttpTimelinePortOptions = {}): TimelinePort {
@@ -15,10 +17,17 @@ export function createHttpTimelinePort(options: HttpTimelinePortOptions = {}): T
 
 	return {
 		async load(query: TimelineLoadQuery) {
+			const org =
+				query.org?.trim() ||
+				orgFromPageSearch(
+					options.pageSearch ??
+						(typeof window !== 'undefined' ? window.location.search : '')
+				);
 			const qs = streamScopeQuery({
 				stream: query.stream,
 				instance: 'instance' in query ? query.instance : undefined,
-				preview: !('instance' in query) && query.preview === true
+				preview: !('instance' in query) && query.preview === true,
+				org
 			});
 			const res = await fetchFn(`${base}/api/org/timeline?${qs}`, {
 				method: 'GET',

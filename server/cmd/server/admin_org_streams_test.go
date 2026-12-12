@@ -98,7 +98,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if !strings.Contains(body, `id="stream-preview-dialog"`) {
 		t.Fatalf("admin list must include stream-preview-dialog, got:\n%s", body)
 	}
-	wantPreviewSrc := `src="` + org.AppOrgPreviewPath("pv-recovery") + `"`
+	wantPreviewSrc := `src="/app/pv-recovery/preview?org=feragame"`
 	if !strings.Contains(body, wantPreviewSrc) || !strings.Contains(body, "<iframe") {
 		t.Fatalf("admin list preview must iframe %s, got:\n%s", wantPreviewSrc, body)
 	}
