@@ -9,6 +9,8 @@ export type TimelinePresentation = {
 	passportsAsideAutoVisible: boolean;
 	/** Active only: DPP control next to Show-all that reveals the Passports aside. */
 	dppRevealButtonVisible: boolean;
+	/** Done archive: closed cards do not fade. */
+	archive: boolean;
 };
 
 const activeActionable: TimelinePresentation = {
@@ -18,7 +20,8 @@ const activeActionable: TimelinePresentation = {
 	roleBadges: false,
 	instanceStatusChip: false,
 	passportsAsideAutoVisible: false,
-	dppRevealButtonVisible: true
+	dppRevealButtonVisible: true,
+	archive: false
 };
 
 const activeShowAll: TimelinePresentation = {
@@ -28,7 +31,8 @@ const activeShowAll: TimelinePresentation = {
 	roleBadges: true,
 	instanceStatusChip: false,
 	passportsAsideAutoVisible: false,
-	dppRevealButtonVisible: true
+	dppRevealButtonVisible: true,
+	archive: false
 };
 
 const doneArchive: TimelinePresentation = {
@@ -38,7 +42,8 @@ const doneArchive: TimelinePresentation = {
 	roleBadges: false,
 	instanceStatusChip: true,
 	passportsAsideAutoVisible: true,
-	dppRevealButtonVisible: false
+	dppRevealButtonVisible: false,
+	archive: true
 };
 
 /** Done = archive presentation; otherwise toggle picks forMyRole filter vs show-all. */

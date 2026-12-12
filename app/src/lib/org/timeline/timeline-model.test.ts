@@ -9,8 +9,7 @@ import { TimelineRowAppeared } from './timeline-row-appeared.svelte.js';
 import {
 	TimelineModel,
 	addressVisibleOnTimeline,
-	hasOpenActNowSubstepBody,
-	isActNowStreamStatus,
+	actNowOpenIndex,
 	projectVisibleSteps,
 	timelineSubstepShown
 } from './timeline-model.svelte.js';
@@ -338,14 +337,14 @@ describe('TimelineModel visibility', () => {
 		});
 		model.setBodyOpen(addrDA(), true);
 		model.setBodyOpen(addrCO(), true);
-		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		expect(model.actNowOpen.pageActNowOpen).toBe(true);
 		model.closeLeavesUnder(view.steps[0]!.rows![0]!.substeps);
 		expect(model.isBodyOpen(addrDA())).toBe(false);
 		expect(model.isBodyOpen(addrCO())).toBe(true);
-		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		expect(model.actNowOpen.pageActNowOpen).toBe(true);
 		model.closeLeavesUnder(view.steps[0]!.rows![1]!.substeps);
 		expect(model.isBodyOpen(addrCO())).toBe(false);
-		expect(model.hasOpenActNowSubstepBody).toBe(false);
+		expect(model.actNowOpen.pageActNowOpen).toBe(false);
 	});
 
 	test('hasOpenSubstepBody tracks embed body map', () => {
@@ -361,16 +360,7 @@ describe('TimelineModel visibility', () => {
 		expect(model.hasOpenSubstepBody).toBe(false);
 	});
 
-	test('isActNowStreamStatus matches todo/active', () => {
-		expect(isActNowStreamStatus('todo')).toBe(true);
-		expect(isActNowStreamStatus('active')).toBe(true);
-		expect(isActNowStreamStatus('done')).toBe(false);
-		expect(isActNowStreamStatus('upcoming')).toBe(false);
-		expect(isActNowStreamStatus('idle')).toBe(false);
-		expect(isActNowStreamStatus(undefined)).toBe(false);
-	});
-
-	test('hasOpenActNowSubstepBody ignores open done/upcoming bodies', () => {
+	test('actNowOpen ignores open done/upcoming bodies', () => {
 		const syncUrl = vi.fn();
 		const embed = new TimelineEmbedOpen();
 		const model = new TimelineModel({ syncUrl, embedOpen: embed });
@@ -383,9 +373,9 @@ describe('TimelineModel visibility', () => {
 			lotSub('CO-1', { orgActionable: false, forMyRole: false, status: 'done' })
 		];
 		model.setView(view);
-		expect(model.hasOpenActNowSubstepBody).toBe(false);
+		expect(model.actNowOpen.pageActNowOpen).toBe(false);
 		model.setBodyOpen(addrDA(), true);
-		expect(model.hasOpenActNowSubstepBody).toBe(true);
+		expect(model.actNowOpen.pageActNowOpen).toBe(true);
 		model.setBodyOpen(addrDA(), false);
 		const addrCO = (): TaskAddress => ({
 			stream,
@@ -397,13 +387,13 @@ describe('TimelineModel visibility', () => {
 		});
 		model.setBodyOpen(addrCO(), true);
 		expect(model.hasOpenSubstepBody).toBe(true);
-		expect(model.hasOpenActNowSubstepBody).toBe(false);
+		expect(model.actNowOpen.pageActNowOpen).toBe(false);
 		expect(
-			hasOpenActNowSubstepBody(view, {
+			actNowOpenIndex(view, {
 				stream,
 				instance,
 				isBodyOpen: (addr, seed) => embed.isOpen(addr, seed)
-			})
+			}).pageActNowOpen
 		).toBe(false);
 	});
 
@@ -726,5 +716,62 @@ describe('TimelineModel row appeared (SSE nest rows)', () => {
 		model.setView(multiLotView());
 		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
 		expect(model.isRowJustAppeared('lot_processing.CO-1')).toBe(false);
+	});
+});
+
+describe('actNowOpenIndex', () => {
+	const sub = (id: string, status: TaskStatus): TimelineSubstep => ({
+		substepId: id,
+		title: id,
+		status,
+		href: `/app/s/i/inst/job/ji/${id}`
+	});
+	const view: TimelineView = {
+		stream: 's',
+		instance: 'inst',
+		label: 'L',
+		status: 'active',
+		steps: [
+			{
+				stepId: 'A',
+				title: 'A',
+				substepCount: 1,
+				expanded: true,
+				rows: [
+					{ id: 'r1', label: 'r1', expanded: true, substeps: [sub('t1', 'todo')] },
+					{ id: 'r2', label: 'r2', expanded: true, substeps: [sub('t2', 'todo')] }
+				]
+			},
+			{ stepId: 'B', title: 'B', substepCount: 1, expanded: true, substeps: [sub('t3', 'todo')] },
+			{ stepId: 'C', title: 'C', substepCount: 1, expanded: true, substeps: [sub('a1', 'active')] }
+		]
+	};
+	const lookup = (open: string[]) => ({
+		stream: 's',
+		instance: 'inst',
+		isBodyOpen: (addr: { taskId: string }) => open.includes(addr.taskId)
+	});
+
+	test('open todo gates the page and marks ancestors only', () => {
+		const idx = actNowOpenIndex(view, lookup(['t1']));
+		expect(idx).toEqual({ pageActNowOpen: true, stepIds: ['A'], rowIds: ['r1'] });
+	});
+	test('direct step substep marks its step', () => {
+		expect(actNowOpenIndex(view, lookup(['t3']))).toEqual({
+			pageActNowOpen: true,
+			stepIds: ['B'],
+			rowIds: []
+		});
+	});
+	test('open active body does not gate the page', () => {
+		expect(actNowOpenIndex(view, lookup(['a1']))).toEqual({
+			pageActNowOpen: false,
+			stepIds: [],
+			rowIds: []
+		});
+	});
+	test('closed bodies and null view are empty', () => {
+		expect(actNowOpenIndex(view, lookup([])).pageActNowOpen).toBe(false);
+		expect(actNowOpenIndex(null, lookup(['t1'])).pageActNowOpen).toBe(false);
 	});
 });

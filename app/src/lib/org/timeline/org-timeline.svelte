@@ -11,6 +11,7 @@
 	import { fetchStreamTitle } from '../stream-meta.js';
 	import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { createHttpTimelinePort } from './http-timeline-port.js';
+	import { pageChromeAttrs } from './timeline-chrome.js';
 	import TimelineStep from './timeline-step.svelte';
 	import { navigateOrgTarget, orgMyStreamDashboardPath } from '../../router/navigate-target.js';
 	import { navigate } from '../../router/index.js';
@@ -150,7 +151,7 @@
 	const actionableOnlyEmpty = $derived(model.isEmpty);
 	/** Page attrs: any open body vs act-now-open fade gate. */
 	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
-	const actNowOpen = $derived(model.hasOpenActNowSubstepBody);
+	const pageChrome = $derived(pageChromeAttrs({ actNowOpen: model.actNowOpen.pageActNowOpen }));
 	const passportsAsideVisible = $derived(
 		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
 	);
@@ -452,7 +453,7 @@
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
 	data-substep-open={substepBodyOpen ? 'true' : 'false'}
-	data-act-now-open={actNowOpen ? 'true' : 'false'}
+	{...pageChrome}
 	data-route-key={scopeKey}
 >
 	<div
