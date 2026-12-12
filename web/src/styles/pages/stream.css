@@ -216,6 +216,13 @@
   gap: var(--space-4);
 }
 
+.stream-preview-body iframe {
+  display: block;
+  width: 100%;
+  height: min(640px, calc(100vh - 14rem));
+  border: 0;
+}
+
 /* Closest tokens to ~640–900: sm-up (640+) through lg-down (<1024). */
 @media (--sm-up) and (--lg-down) {
   .stream-page .page-header-actions {
