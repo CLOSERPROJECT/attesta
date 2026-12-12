@@ -11,7 +11,7 @@
   - signed in as the three Config roles
 - A DOM audit of target sizes, gaps, font sizes, contrast, and where Submit sits relative to the fold.
 
-Screenshots live in the gitignored `factory-mobile-ui-sources/screens/` folder. They are cited by file name, e.g. `phone-light-09a-…`.
+Eleven of the 96 screenshots are kept in [`factory-mobile-ui-screens/`](factory-mobile-ui-screens/) and linked where they are cited. Besides the cited ones, the folder holds the phone view scrolled to Submit, a deep board on phone, and the tablet and dark-theme versions of the Codici FIR form.
 
 ---
 
@@ -62,7 +62,7 @@ It never lands as a Feragame-named branch in an executor. Each finding below say
 - **Depth.** Three page transitions after sign-in, then up to three accordion levels, before the first field. The board opens a Task by itself only when exactly one is actionable for the viewer (`board-timeline-model.svelte.ts`, `applyLoadPolicy`).
 - **Entry points.** The `/my` “Your turn” band lists only Formata streams, not Org streams (`server/cmd/server/attention_your_turn.go`). An Operator therefore can’t jump from home to their next Task. The QR scan is the only shortcut, and only Pesa bancale has a QR rule (`lot-pallet-weigh` in the fixture).
 - **Task forms.** Each Feragame Task is one scrolling form with no sections. Field counts are 0–9, and Codici FIR (9 fields, 3 of them readonly) is the longest. Submit sits at the end and is not sticky. Many-submit Tasks “stay” and show a Done (N) recap; once-Tasks “advance” to the next Task.
-- **Phone vs tablet.** At 820 px the two-column form layout fits a whole Task with Submit in view (`tablet-light-12a-…`). On a 390 px phone the same Task runs 1.2–2.9 screens.
+- **Phone vs tablet.** At 820 px the two-column form layout fits a whole Task with Submit in view ([tablet-light-12a](factory-mobile-ui-screens/tablet-light-12a-task-pesa-bancale-logistic-truckA-viewport-top.png)). On a 390 px phone the same Task runs 1.2–2.9 screens.
 
 ---
 
@@ -78,7 +78,7 @@ Verdicts are: **meets**, **partial** or **gap**. Where a recommendation lands is
   - Org streams are missing from “Your turn”.
   - The Scan button lives in a nav bar that is not sticky, so after scrolling an Operator must return to the top to scan.
   - QR resolve covers one Task.
-  - The board header shows the internal instance id (`261102-2`) rather than the truck the operator sees (`phone-light-09a-…`).
+  - The board header shows the internal instance id (`261102-2`) rather than the truck the operator sees ([phone-light-09a](factory-mobile-ui-screens/phone-light-09a-task-codici-fir-admin-truckB-viewport-top.png)).
 - **Recommendation.**
   - Put Org Worklist items in “Your turn”, deep-linking to `?task=`. (a)
   - On phone, keep Scan reachable at all times, for example as a bottom action. (a)
@@ -90,14 +90,14 @@ Verdicts are: **meets**, **partial** or **gap**. Where a recommendation lands is
 - **Evidence.** Everything a step needs should fit in the viewport, or be split into step-sized subsets (ISO 9241-125 §5.1.2). Pure scrolling lost on overview and SUS for long forms (Harms et al.), although short linear forms scroll fine (Mavletova & Couper). The primary action should not need a scroll (§7).
 - **Attesta today.**
   - On phone, Submit is below the fold on every multi-field Task: Codici FIR 2.85 screens, Pesa bancale 2.41, Registrazione contenitori 2.11 (DOM audit).
-  - Before the first field, the nav bar, toolbar and three dimmed ancestor headers fill roughly the top 70% of the first screen (`phone-light-12a-…`).
-  - After a many-submit Commit, the “New” button is half hidden under the sticky Task header, and the rest of the screen is a list of greyed “Next” rows (`phone-light-15-post-commit-…`).
+  - Before the first field, the nav bar, toolbar and three dimmed ancestor headers fill roughly the top 70% of the first screen ([phone-light-12a](factory-mobile-ui-screens/phone-light-12a-task-pesa-bancale-logistic-truckA-viewport-top.png)).
+  - After a many-submit Commit, the “New” button is half hidden under the sticky Task header, and the rest of the screen is a list of greyed “Next” rows ([phone-light-15-post-commit](factory-mobile-ui-screens/phone-light-15-post-commit-task-codici-fir.png)).
   - Tablet meets the standard.
 - **Recommendation.**
   - While a Task is open on a phone, collapse its ancestors into a one-line breadcrumb. (a)
   - Pin a Submit bar to the bottom of the viewport. (a)
   - For long Tasks, add an optional Config field-group capability, rendered as sections with “k of n” on phones and as today on tablets. (b)
-  - Keep short Tasks such as Segna avanzamento and Apri lotto as they are; they already fit (`phone-light-06a-…`).
+  - Keep short Tasks such as Segna avanzamento and Apri lotto as they are; they already fit ([phone-light-06a](factory-mobile-ui-screens/phone-light-06a-task-markprogress-line-truckA-viewport-top.png)).
 
 ### 3. Touch targets are consumer-sized, and many are below that. Verdict: gap
 
@@ -126,8 +126,8 @@ Verdicts are: **meets**, **partial** or **gap**. Where a recommendation lands is
 
 - **Evidence.** Show each value next to its unit and limit, so the operator doesn’t have to remember them (Wickens’ proximity-compatibility principle; Hollifield & Perez “embed normal”). Numeric entry should carry engineering units, flexible decimals and input limits (Rockwell ISA-101 summary; §5.2, §6 #6).
 - **Attesta today.**
-  - Units appear only where an author typed them into a title. “Peso medio pannello (kg)” sits directly beside a unit-less “Peso” (`phone-light-12a-…`).
-  - “Peso lordo camion”, “Peso camion dopo scarico” and readonly “Peso camion (prima): 700” carry no unit (`phone-light-09a-…`).
+  - Units appear only where an author typed them into a title. “Peso medio pannello (kg)” sits directly beside a unit-less “Peso” ([phone-light-12a](factory-mobile-ui-screens/phone-light-12a-task-pesa-bancale-logistic-truckA-viewport-top.png)).
+  - “Peso lordo camion”, “Peso camion dopo scarico” and readonly “Peso camion (prima): 700” carry no unit ([phone-light-09a](factory-mobile-ui-screens/phone-light-09a-task-codici-fir-admin-truckB-viewport-top.png)).
   - Data-report rows show bare numbers, except the Δ row.
   - The fixture has no `maximum` anywhere, only `exclusiveMinimum: 0`, so a typo like `70000` for `700` passes.
   - No numeric field sets `inputmode`.
@@ -141,7 +141,7 @@ Verdicts are: **meets**, **partial** or **gap**. Where a recommendation lands is
 
 - **Evidence.** Input errors should be easy to recover from: block illegal values, validate inline, and let the user fix one field without redoing the entry. When a format is required, the system should reject the value and alert the operator (ISO 9241-110; Rockwell ISA-101; §6 #10).
 - **Attesta today.**
-  - Submitting an empty Italian form produces the browser’s own English bubble, “Please fill out this field.”, which disappears on the next touch (`phone-light-09c-…`). This is native constraint validation; the form has no `novalidate`.
+  - Submitting an empty Italian form produces the browser’s own English bubble, “Please fill out this field.”, which disappears on the next touch ([phone-light-09c](factory-mobile-ui-screens/phone-light-09c-task-codici-fir-admin-truckB-empty-submit-error.png)). This is native constraint validation; the form has no `novalidate`.
   - The Ajv path, when it is reached, writes one `path: message; …` string under the form.
   - Server Commit errors (`Commit denied: <body>`, with an English body) render at the top of the board, often off-screen from the form (`org-board.svelte`).
   - Nothing moves focus or scrolls to the first invalid field.
@@ -205,11 +205,11 @@ Verdicts are: **meets**, **partial** or **gap**. Where a recommendation lands is
     - The Δ weight row pairs its colour with an icon.
     - The open Task header is the one strong colour.
   - **Against salience:**
-    - Role badges use saturated Config palettes. The Line role is solid orange-red in the nav (`phone-light-06a-…`), which reads as an alarm.
+    - Role badges use saturated Config palettes. The Line role is solid orange-red in the nav ([phone-light-06a](factory-mobile-ui-screens/phone-light-06a-task-markprogress-line-truckA-viewport-top.png)), which reads as an alarm.
     - Status chips are 11 px. “Next” and “Done” chip text is `#7a847c`, about 3.9:1 on white (below WCAG’s 4.5:1), and fainter still on dimmed rows.
     - Ancestor headers are dimmed to 35% opacity.
-    - Placeholders are light grey on light-grey field fill and are hard to tell from values (`phone-light-09a-…`). The derived “Pannelli” field looks like an empty input.
-    - Task titles truncate on phone: “Registrazione …”, “Segna avanzame…”, “Verifica …” (`phone-light-15-…`).
+    - Placeholders are light grey on light-grey field fill and are hard to tell from values ([phone-light-09a](factory-mobile-ui-screens/phone-light-09a-task-codici-fir-admin-truckB-viewport-top.png)). The derived “Pannelli” field looks like an empty input.
+    - Task titles truncate on phone: “Registrazione …”, “Segna avanzame…”, “Verifica …” ([phone-light-15](factory-mobile-ui-screens/phone-light-15-post-commit-task-codici-fir.png)).
 - **Recommendation.**
   - Render roles in muted or outline style, and keep red, orange and amber out of the role palette. (c)(d)
   - Make status text at least 12–14 px with at least 4.5:1 contrast. (c)
@@ -223,9 +223,9 @@ Verdicts are: **meets**, **partial** or **gap**. Where a recommendation lands is
   - Second-language readers did worse under time pressure (Peres et al.).
   - Italian law ties safety information for migrant workers to a check that they understand the language (D.Lgs. 81/2008 art. 36; §4).
 - **Attesta today.**
-  - Config copy is shown verbatim in Italian, while the SPA chrome follows browser locale. With an English browser, one screen mixes “Cliente / Numero FIR” with “Show all / Collapse all / Done (1) / Discard / Submit / Active / Next” (`phone-light-09a-…`).
+  - Config copy is shown verbatim in Italian, while the SPA chrome follows browser locale. With an English browser, one screen mixes “Cliente / Numero FIR” with “Show all / Collapse all / Done (1) / Discard / Submit / Active / Next” ([phone-light-09a](factory-mobile-ui-screens/phone-light-09a-task-codici-fir-admin-truckB-viewport-top.png)).
   - Platform errors, native validation and several fallbacks are English only.
-  - The scan field asks to “Paste entityId or URL” (`phone-light-08-…`).
+  - The scan field asks to “Paste entityId or URL” ([phone-light-08](factory-mobile-ui-screens/phone-light-08-scan-dialog-viewport.png)).
   - The SPA catalog hard-codes the Feragame noun “truck” (`scan_switched_instance`), which also breaks the dumb-executor rule.
 - **Recommendation.**
   - Let Org Config declare the plant locale, so the chrome follows the plant rather than the device, with a user override. (b)
