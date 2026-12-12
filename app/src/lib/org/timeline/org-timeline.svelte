@@ -36,6 +36,7 @@
 		TimelineNestCollapse,
 		setTimelineNestCollapse
 	} from './timeline-nest-collapse.svelte.js';
+	import { leafAddressesFromVisibleSteps } from './timeline-preview-bodies.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 	import { stayAftermath } from './commit-stay-recap.js';
 	import {
@@ -374,13 +375,7 @@
 		void model.selection;
 
 		const addrs: TaskAddress[] = isPreview
-			? model.visibleSteps.flatMap((step) => {
-					const leafs = [
-						...(step.substeps ?? []),
-						...(step.rows ?? []).flatMap((row) => row.substeps)
-					];
-					return leafs.flatMap((leaf) => (leaf.address ? [leaf.address] : []));
-				})
+			? leafAddressesFromVisibleSteps(model.visibleSteps)
 			: [...model.actionableAddresses];
 		if (model.selection) {
 			addrs.push(addressFromTimelineTask(stream, instance, model.selection));
@@ -394,14 +389,10 @@
 			if (view && !isBoot) {
 				timelineRecapCache.enqueue(recapAddressesFromTimeline(view));
 			}
-			if (isPreview) {
-				for (const addr of addrs) {
-					if (!model.isBodyOpen(addr)) model.setBodyOpen(addr, true);
-				}
-			}
 		});
 
-		// Preview opens every leaf body (no Commit); Play/instance keep sole-actionable policy.
+		// Preview: nests open via forcePreviewLocked; leaf bodies stay closed until clicked.
+		// Play/instance keep sole-actionable auto-focus.
 		if (!isPreview && !focusFromUrl && !model.selection && !suppressAutoFocus) {
 			model.applyLoadPolicy();
 		}

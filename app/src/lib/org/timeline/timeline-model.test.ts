@@ -318,6 +318,49 @@ describe('TimelineModel visibility', () => {
 		expect(model.isBodyOpen(addrDA())).toBe(false);
 	});
 
+	test('collapseAllBodies closes non-actionable preview leaves', () => {
+		const syncUrl = vi.fn();
+		const embed = new TimelineEmbedOpen();
+		const model = new TimelineModel({ syncUrl, embedOpen: embed });
+		model.setScope(stream, '');
+		model.setView({
+			stream,
+			instance: '',
+			label: stream,
+			status: 'active',
+			steps: [
+				{
+					stepId: '1',
+					title: 'Ingresso',
+					substepCount: 1,
+					expanded: false,
+					substeps: [
+						{
+							substepId: 'intake.register',
+							title: 'Register',
+							status: 'upcoming',
+							orgActionable: false,
+							forMyRole: true,
+							href: `/app/${stream}/new/intake/new/register`
+						}
+					]
+				}
+			]
+		});
+		const addr: TaskAddress = {
+			stream,
+			instance: '',
+			jobId: 'intake',
+			jobInstanceId: '',
+			taskId: 'register',
+			provisionalJob: true
+		};
+		model.setBodyOpen(addr, true);
+		expect(model.isBodyOpen(addr)).toBe(true);
+		model.collapseAllBodies();
+		expect(model.isBodyOpen(addr)).toBe(false);
+	});
+
 	test('closeLeavesUnder closes only listed branch leaves and clears act-now gate', () => {
 		const syncUrl = vi.fn();
 		const embed = new TimelineEmbedOpen();

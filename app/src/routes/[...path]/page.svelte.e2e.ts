@@ -35,7 +35,7 @@ const bootTimelineStub = {
 };
 
 /** Boot preview: locked forms + each-job Tasks (no hollow rows).
- * `expanded: false` mirrors locked-rollup API before BootPreview expand — SPA must still open nests. */
+ * `expanded: false` mirrors locked-rollup API — SPA still opens step nests; leaf bodies stay closed. */
 const previewTimelineStub = {
 	stream,
 	instance: '',
@@ -362,17 +362,26 @@ test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) 
 	await expect(page.getByTestId('board-chrome-back')).toHaveCount(0);
 	await expect(page.locator('.stream-timeline-step')).toHaveCount(2);
 	await expect(page.locator('.stream-timeline-row')).toHaveCount(0);
-	// Stub sends expanded:false; preview policy still opens step nests + leaf bodies.
+	// Stub sends expanded:false; preview opens step nests, keeps leaf bodies closed.
 	await expect(page.locator('.stream-timeline-step[data-state=open]')).toHaveCount(2);
-	await expect(page.getByTestId('actionable-embed')).toHaveCount(2);
-	await expect(page.getByTestId('embedded-task-panel').first()).toHaveAttribute(
-		'data-preview-locked',
-		'1'
-	);
-	await expect(page.getByTestId('embed-form-pane').first()).toBeVisible();
-	await expect(page.getByTestId('task-register')).toBeVisible();
-	await expect(page.getByRole('textbox', { name: 'Nota' })).toBeVisible();
-	await expect(page.locator('form button[type=submit]')).toHaveCount(0);
+	const embeds = page.getByTestId('actionable-embed');
+	await expect(embeds).toHaveCount(2);
+	await expect(embeds.nth(0)).toHaveAttribute('data-state', 'closed');
+	await expect(embeds.nth(1)).toHaveAttribute('data-state', 'closed');
+
+	await embeds.first().getByRole('button').click();
+	await expect(embeds.nth(0)).toHaveAttribute('data-state', 'open');
+	await expect(embeds.nth(1)).toHaveAttribute('data-state', 'closed');
+	const openPanel = embeds.nth(0).getByTestId('embedded-task-panel');
+	await expect(openPanel).toHaveAttribute('data-preview-locked', '1');
+	await expect(embeds.nth(0).getByTestId('embed-form-pane')).toBeVisible();
+	await expect(embeds.nth(0).getByTestId('task-register')).toBeVisible();
+	await expect(embeds.nth(0).getByRole('textbox', { name: 'Nota' })).toBeVisible();
+	await expect(embeds.nth(0).locator('form button[type=submit]')).toHaveCount(0);
+
+	await page.getByTestId('collapse-all').click();
+	await expect(embeds.nth(0)).toHaveAttribute('data-state', 'closed');
+	await expect(embeds.nth(1)).toHaveAttribute('data-state', 'closed');
 });
 
 test('Play Commit soft-navs to instance timeline without task route', async ({ page }) => {

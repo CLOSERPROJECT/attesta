@@ -509,12 +509,9 @@ export class TimelineModel {
 	}
 
 	collapseAllBodies(): void {
-		const view = this.view;
-		if (view) {
-			this.#embed.closeAll(actionableAddressesFromTimeline(view, { showAll: true }));
-		}
-		const orphan = this.orphanFocus;
-		if (orphan) this.#embed.setOpen(orphan, false);
+		// Every open embed — not only orgActionable. Preview leaves are locked
+		// (orgActionable false) but still expand for form reading.
+		this.#embed.clear();
 	}
 
 	/**
