@@ -40,7 +40,7 @@ export type SeedQueryDraftBag = {
 		value: Record<string, unknown>,
 		seededFields?: readonly string[]
 	) => void;
-	/** Keep seed field names after URL strip so the board form can lock. */
+	/** Keep seed field names after URL strip so the timeline form can lock. */
 	rememberOpenSeed?: (taskPath: string, seed: Record<string, string>) => void;
 	/** Unseeded provisional open — drop prior seed lock pointer. */
 	clearOpenSeed?: (taskPath: string) => void;

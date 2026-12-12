@@ -420,7 +420,7 @@ describe('OrgSession', () => {
 		expect(outcome?.nextTaskFormBundle).toEqual(next);
 	});
 
-	test('navigation stay parks Commit links until clearLinksStay (board stay clears for recap)', async () => {
+	test('navigation stay parks Commit links until clearLinksStay (timeline stay clears for recap)', async () => {
 		const commit = vi.fn(async () => ({
 			org: 'feragame',
 			jobInstanceId: 'T1',

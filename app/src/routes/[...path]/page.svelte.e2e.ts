@@ -200,7 +200,7 @@ test('instance route auto-opens sole actionable and soft-focuses URL', async ({ 
 	await expect(page.locator('.substep-card-link[href]')).toHaveCount(0);
 });
 
-test('Can start deep link soft-lands on board with focus', async ({ page }) => {
+test('Can start deep link soft-lands on timeline with focus', async ({ page }) => {
 	await stubOrgApis(page);
 	await page.goto(`${homePath}/lot_processing/new/startLot`);
 	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=`));
@@ -208,7 +208,7 @@ test('Can start deep link soft-lands on board with focus', async ({ page }) => {
 	await expect(page.getByTestId('task-startLot')).toBeVisible();
 });
 
-test('act-now deep link soft-lands on board embed', async ({ page }) => {
+test('act-now deep link soft-lands on timeline embed', async ({ page }) => {
 	await stubOrgApis(page);
 	await page.goto(`${homePath}/intake/${instance}/register`);
 	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=intake%2F${instance}%2Fregister`));
@@ -217,7 +217,7 @@ test('act-now deep link soft-lands on board embed', async ({ page }) => {
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();
 });
 
-test('upcoming Task shows blockedReason on board', async ({ page }) => {
+test('upcoming Task shows blockedReason on timeline', async ({ page }) => {
 	await stubOrgApis(page);
 	await page.goto(`${homePath}/intake/${instance}/palletWeight`);
 	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=`));
@@ -288,7 +288,7 @@ test('Play route shows timeline accordion and start embed', async ({ page }) => 
 	await expect(page.getByTestId('play-embed')).toHaveCount(0);
 });
 
-test('Play Commit soft-navs to instance board without task route', async ({ page }) => {
+test('Play Commit soft-navs to instance timeline without task route', async ({ page }) => {
 	await stubOrgApis(page);
 	let taskFormHits = 0;
 	await page.unroute('**/api/org/task-form**');

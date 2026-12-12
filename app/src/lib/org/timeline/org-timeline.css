@@ -1,5 +1,5 @@
 /*
- * Org SPA board timeline. Tunable tokens below; opacity model parked in
+ * Org SPA timeline. Tunable tokens below; opacity model parked in
  * org-timeline-opacity.parked.css (not imported).
  */
 
@@ -611,7 +611,7 @@
  * Track/thumb mix into --org-leaf-elev here (elev is set on the leaf host).
  */
 .org-timeline-page .many-recap-table-scroll {
-	/* overflow-x-auto lives on the BoardManyRecap host */
+	/* overflow-x-auto lives on the TimelineManyRecap host */
 	scrollbar-gutter: stable;
 	--org-scrollbar-track: color-mix(
 		in srgb,

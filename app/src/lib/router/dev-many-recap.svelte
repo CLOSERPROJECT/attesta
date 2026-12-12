@@ -1,10 +1,10 @@
 <script lang="ts">
-	import BoardManyRecap from '../org/board/board-many-recap.svelte';
+	import TimelineManyRecap from '../org/timeline/timeline-many-recap.svelte';
 	import {
-		createBoardRecapCache,
-		setBoardRecapCache
-	} from '../org/board/board-recap-cache.svelte.js';
-	import ManyRecapDoneBand from '../org/board/many-recap-done-band.svelte';
+		createTimelineRecapCache,
+		setTimelineRecapCache
+	} from '../org/timeline/timeline-recap-cache.svelte.js';
+	import ManyRecapDoneBand from '../org/timeline/many-recap-done-band.svelte';
 	import { normalizeTaskAddress, type TaskAddress } from '../org/task-address.js';
 	import {
 		EMPTY_TASK_RECAP_TABLE,
@@ -67,8 +67,8 @@
 		fetch: () => new Promise<TaskRecapTable>(() => {})
 	};
 
-	const cache = createBoardRecapCache({ taskRecap: neverFetch });
-	setBoardRecapCache(cache);
+	const cache = createTimelineRecapCache({ taskRecap: neverFetch });
+	setTimelineRecapCache(cache);
 	cache.beginScope('dev-many-recap');
 
 	const rows: LabRow[] = [
@@ -119,8 +119,8 @@
 	<header class="grid gap-1">
 		<h1 class="text-lg font-semibold text-foreground">Many-recap lab</h1>
 		<p class="text-sm text-muted-foreground">
-			Left: plain BoardManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive. Each
-			demo sits in open todo-substep chrome.
+			Left: plain TimelineManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive.
+			Each demo sits in open todo-substep chrome.
 		</p>
 	</header>
 
@@ -144,7 +144,7 @@
 				</p>
 				<div class={['min-w-0', 'order-2 md:order-3']}>
 					<LabActiveSubstepShell mark="1.1" title={`Plain · ${row.label}`}>
-						<BoardManyRecap
+						<TimelineManyRecap
 							address={row.address}
 							empty={row.empty ?? false}
 							muted={false}

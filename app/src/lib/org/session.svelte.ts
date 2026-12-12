@@ -79,8 +79,8 @@ export class OrgSession {
 	lastHttpErrors = $state.raw<string[]>([]);
 	drafts = $state.raw<Record<string, DraftEntry>>({});
 	/**
-	 * Seed captured for a Task path after URL strip (board soft-nav loses `?seed.*`).
-	 * Board embeds with an href seed prop do not need this; deep-links do.
+	 * Seed captured for a Task path after URL strip (timeline soft-nav loses `?seed.*`).
+	 * Timeline embeds with an href seed prop do not need this; deep-links do.
 	 */
 	openSeeds = $state.raw<Record<string, Record<string, string>>>({});
 

@@ -5,8 +5,8 @@
 
 	import { p } from '../router/index.js';
 	import { hrefOrgTarget } from '../router/navigate-target.js';
-	import { boardRecapCache } from './board/board-recap-cache.svelte.js';
-	import BoardManyRecap from './board/board-many-recap.svelte';
+	import { timelineRecapCache } from './timeline/timeline-recap-cache.svelte.js';
+	import TimelineManyRecap from './timeline/timeline-many-recap.svelte';
 	import { draftAddressForTask } from './drafts.js';
 	import { streamInstanceLabel } from './nav-place.js';
 	import { orgSession } from './org-app.svelte.js';
@@ -65,14 +65,14 @@
 		const s = stream;
 		const i = instance;
 		const rows = actNow;
-		boardRecapCache.beginScope(`home|${s}|${i}`);
+		timelineRecapCache.beginScope(`home|${s}|${i}`);
 		const addrs: TaskAddress[] = [];
 		for (const row of rows) {
 			if (row.kind !== 'task') continue;
 			if (!manySubmitRecapNeedsFetch(row.submit, row.submissionCount)) continue;
 			addrs.push(rowAddress(row));
 		}
-		if (addrs.length > 0) boardRecapCache.enqueue(addrs);
+		if (addrs.length > 0) timelineRecapCache.enqueue(addrs);
 	});
 
 	function rowHasDirtyDraft(row: Extract<ActNowRow, { kind: 'task' }>): boolean {
@@ -146,7 +146,7 @@
 									/>
 								</WorklistRow>
 								{#if manySubmitRecapVisible(row.submit)}
-									<BoardManyRecap
+									<TimelineManyRecap
 										address={addr}
 										empty={!manySubmitRecapNeedsFetch(row.submit, row.submissionCount)}
 										data-testid="home-many-recap"

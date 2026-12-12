@@ -2,7 +2,7 @@
  * Role chroma for Org SPA pills (ported from Formata role-palette + tokens).
  * Consumed via data-role-palette → --role-chroma / --role-chroma-bar.
  * White-bg pill styles live in role-pill.css; solid nav block in nav-roles.css.
- * Scope: timeline board (.org-timeline-page) and topbar (.role-chroma-scope).
+ * Scope: timeline (.org-timeline-page) and topbar (.role-chroma-scope).
  * Palette may sit on a descendant or on the scope element itself.
  * --role-*-bar is the light-scheme (deeper) leg for solid fills (nav role block).
  */

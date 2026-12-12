@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
-	import { getBoardTimelineModel, type VisibleRow } from '../board/board-timeline-model.svelte.js';
+	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineSubstep from './timeline-substep.svelte';
@@ -15,7 +15,7 @@
 
 	let { projected, stream = '', instance = '' }: Props = $props();
 
-	const timelineModel = getBoardTimelineModel();
+	const timelineModel = getTimelineModel();
 
 	const row = $derived(projected.row);
 	const mark = $derived(projected.mark);

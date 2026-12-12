@@ -4,13 +4,13 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
-	import { getBoardEmbed } from '../board/board-context.js';
-	import { getBoardTimelineModel } from '../board/board-timeline-model.svelte.js';
-	import { boardFormCache } from '../board/board-form-cache.svelte.js';
-	import { boardJustCompleted } from '../board/board-just-completed.svelte.js';
-	import { getBoardNestCollapse } from '../board/board-nest-collapse.svelte.js';
-	import EmbeddedTaskPanel from '../board/embedded-task-panel.svelte';
-	import { parseTaskHref } from '../board/board-url.js';
+	import { getTimelineEmbed } from './timeline-context.js';
+	import { getTimelineModel } from './timeline-model.svelte.js';
+	import { timelineFormCache } from './timeline-form-cache.svelte.js';
+	import { timelineJustCompleted } from './timeline-just-completed.svelte.js';
+	import { getTimelineNestCollapse } from './timeline-nest-collapse.svelte.js';
+	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
+	import { parseTaskHref } from './timeline-url.js';
 	import DraftBozzaMark from '../draft-bozza-mark.svelte';
 	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
@@ -36,9 +36,9 @@
 
 	let { substep, mark, stream = '', instance = '' }: Props = $props();
 
-	const board = getBoardEmbed();
-	const timelineModel = getBoardTimelineModel();
-	const nestCollapse = getBoardNestCollapse();
+	const timeline = getTimelineEmbed();
+	const timelineModel = getTimelineModel();
+	const nestCollapse = getTimelineNestCollapse();
 
 	const domId = $derived(substep.substepId.replaceAll('.', '-'));
 	const headingId = $derived(`substep-${domId}-heading`);
@@ -83,12 +83,12 @@
 		return timelineModel.isSelected(address, seed);
 	});
 	const entry = $derived.by(() => {
-		void boardFormCache.entries;
+		void timelineFormCache.entries;
 		if (!address) return undefined;
-		return boardFormCache.get(taskAddressKey(address));
+		return timelineFormCache.get(taskAddressKey(address));
 	});
-	const confirmRecap = $derived(address ? board.confirmRecapFor(address) : false);
-	const justCompleted = $derived(address ? boardJustCompleted.has(address) : false);
+	const confirmRecap = $derived(address ? timeline.confirmRecapFor(address) : false);
+	const justCompleted = $derived(address ? timelineJustCompleted.has(address) : false);
 	const showTaskPanel = $derived(
 		timelineSubstepShowsTaskPanel({
 			hasAddress: !!address,
@@ -212,8 +212,8 @@
 						onOpenChange={(next) => timelineModel.setBodyOpen(address, next, seed)}
 						onFocus={() => timelineModel.select(address, seed)}
 						onCommitted={(outcome) =>
-							board.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
-						onAcceptStale={() => board.acceptStale(address)}
+							timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
+						onAcceptStale={() => timeline.acceptStale(address)}
 					/>
 				{:else}
 					<div class="substep-details grid gap-3 px-3 pt-0 pb-3">

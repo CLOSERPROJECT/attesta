@@ -1,6 +1,6 @@
 import { createRouter } from 'sv-router';
 
-import { BOARD_TASK_SEARCH_KEY, encodeBoardTaskParam } from '../org/board/board-url.js';
+import { TIMELINE_TASK_SEARCH_KEY, encodeTimelineTaskParam } from '../org/timeline/timeline-url.js';
 import { orgRouteCoordsFromPath } from '../org/nav-place.js';
 import { orgSession } from '../org/org-app.svelte.js';
 import { applyUrlSeed, takeSeedQueryParams } from '../org/seed-query.js';
@@ -10,7 +10,7 @@ import { resolveTaskDeepLink } from '../org/worklist-nav.js';
 import layout from './layout.svelte';
 
 // Longer Task paths first; sv-router also requires equal path length per pattern.
-// Legacy Task paths soft-land on the board with `?task=` (no separate Task remount).
+// Legacy Task paths soft-land on the timeline with `?task=` (no separate Task remount).
 export const { p, navigate, isActive, route } = createRouter({
 	layout,
 	'/': () => import('./root.svelte'),
@@ -74,7 +74,7 @@ export const { p, navigate, isActive, route } = createRouter({
 				}
 
 				const search: Record<string, string> = {
-					[BOARD_TASK_SEARCH_KEY]: encodeBoardTaskParam({
+					[TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam({
 						jobId: addr.jobId,
 						jobInstanceId: addr.jobInstanceId,
 						taskId: addr.taskId
@@ -82,7 +82,7 @@ export const { p, navigate, isActive, route } = createRouter({
 				};
 				if (typeof window !== 'undefined') {
 					for (const [key, value] of new URL(window.location.href).searchParams) {
-						if (key === BOARD_TASK_SEARCH_KEY || key.startsWith('seed.')) continue;
+						if (key === TIMELINE_TASK_SEARCH_KEY || key.startsWith('seed.')) continue;
 						search[key] = value;
 					}
 				}

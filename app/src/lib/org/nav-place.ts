@@ -211,7 +211,7 @@ function instanceLabelFromWorklist(
 
 /**
  * Place chrome DTO for org nav: label + back law only.
- * Back from Task → instance home. Play chrome matches home (board owns back to `/my` stream).
+ * Back from Task → instance home. Play chrome matches home (timeline owns back to `/my` stream).
  */
 export function resolveNavPlace(input: NavPlaceInput): NavPlaceChrome {
 	const { kind, stream, instance, jobId, jobInstanceId, taskId, provisionalJob, worklist } = input;
