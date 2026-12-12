@@ -11,7 +11,8 @@ describe('timelinePresentation', () => {
 			roleBadges: false,
 			instanceStatusChip: false,
 			passportsAsideAutoVisible: false,
-			dppRevealButtonVisible: true
+			dppRevealButtonVisible: true,
+			archive: false
 		});
 	});
 
@@ -23,7 +24,8 @@ describe('timelinePresentation', () => {
 			roleBadges: true,
 			instanceStatusChip: false,
 			passportsAsideAutoVisible: false,
-			dppRevealButtonVisible: true
+			dppRevealButtonVisible: true,
+			archive: false
 		});
 	});
 
@@ -35,7 +37,8 @@ describe('timelinePresentation', () => {
 			roleBadges: false,
 			instanceStatusChip: true,
 			passportsAsideAutoVisible: true,
-			dppRevealButtonVisible: false
+			dppRevealButtonVisible: false,
+			archive: true
 		};
 		expect(timelinePresentation('done', false)).toEqual(expected);
 		expect(timelinePresentation('done', true)).toEqual(expected);

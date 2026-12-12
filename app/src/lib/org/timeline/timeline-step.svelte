@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
+	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineModel, type VisibleStep } from './timeline-model.svelte.js';
 	import { displayStepTitle } from './outline-label.js';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
@@ -36,6 +37,17 @@
 
 	let open = $state(Boolean(untrack(() => step.expanded)));
 
+	const chrome = $derived(
+		nestChromeAttrs({
+			nest: 'step',
+			status,
+			open,
+			pageActNowOpen: timelineModel.actNowOpen.pageActNowOpen,
+			containsOpenActNow: timelineModel.actNowOpen.stepIds.includes(step.stepId),
+			archive: timelineModel.presentation.archive
+		})
+	);
+
 	function onOpenChange(next: boolean) {
 		open = next;
 		if (!next) {
@@ -48,8 +60,7 @@
 <Collapsible.Root
 	class="stream-timeline-step group box-border w-full min-w-0 overflow-visible"
 	id={stepDomId}
-	data-nest="step"
-	data-status={status || undefined}
+	{...chrome}
 	{open}
 	{onOpenChange}
 >

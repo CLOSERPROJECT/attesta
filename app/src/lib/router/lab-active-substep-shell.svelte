@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 
 	import TimelineHeaderLine from '../org/timeline/timeline-header-line.svelte';
+	import { nestChromeAttrs } from '../org/timeline/timeline-chrome.js';
 	import { streamStatusLabel } from '../org/timeline/stream-status-label.js';
 
 	type Props = {
@@ -17,6 +18,14 @@
 
 	const status = 'todo';
 	const statusChipLabel = streamStatusLabel(status);
+	const chrome = nestChromeAttrs({
+		nest: 'substep',
+		status,
+		open: true,
+		pageActNowOpen: false,
+		containsOpenActNow: false,
+		archive: false
+	});
 </script>
 
 {#snippet trail()}
@@ -26,7 +35,6 @@
 <div
 	class={[
 		'substep',
-		'substep-todo',
 		'relative',
 		'w-full',
 		'min-w-0',
@@ -35,9 +43,7 @@
 		'focus-visible:outline-offset-2',
 		'focus-visible:outline-primary'
 	]}
-	data-nest="substep"
-	data-status={status}
-	data-state="open"
+	{...chrome}
 	data-org-actionable="true"
 	data-testid="lab-active-substep-shell"
 >
