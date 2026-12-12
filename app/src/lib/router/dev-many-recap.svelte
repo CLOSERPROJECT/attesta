@@ -120,7 +120,7 @@
 		<h1 class="text-lg font-semibold text-foreground">Many-recap lab</h1>
 		<p class="text-sm text-muted-foreground">
 			Left: plain BoardManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive. Each
-			demo sits in open available-substep chrome.
+			demo sits in open todo-substep chrome.
 		</p>
 	</header>
 

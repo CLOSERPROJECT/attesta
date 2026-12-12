@@ -7,18 +7,10 @@ import {
 	formatSubmissionCount,
 	manySubmitRecapNeedsFetch,
 	manySubmitRecapVisible,
-	recapBoolAriaLabel,
-	taskStatusLabel
+	recapBoolAriaLabel
 } from './worklist-overview.js';
 
 describe('worklist-overview helpers (Task chrome)', () => {
-	test('taskStatusLabel maps four-value status via Paraglide', () => {
-		expect(taskStatusLabel('unavailable')).toBe(m.status_unavailable());
-		expect(taskStatusLabel('available')).toBe(m.status_available());
-		expect(taskStatusLabel('actionable')).toBe(m.status_actionable());
-		expect(taskStatusLabel('done')).toBe(m.status_done());
-	});
-
 	test('formatFactValue stringifies non-bool recap values', () => {
 		expect(formatFactValue(null)).toBe('—');
 		expect(formatFactValue('x')).toBe('x');

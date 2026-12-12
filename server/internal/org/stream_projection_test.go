@@ -4,25 +4,25 @@ import (
 	"testing"
 )
 
-func TestMapWorklistStatusToStreamState(t *testing.T) {
+func TestViewerScopedStatus(t *testing.T) {
 	cases := []struct {
-		name  string
-		in    TaskStatus
-		many  bool
-		count int
-		want  StreamSubstepState
+		name           string
+		readiness      taskReadiness
+		eligible       bool
+		hasManyHistory bool
+		want           TaskStatus
 	}{
-		{"actionable", TaskStatusActionable, false, 0, StreamSubstepAvailable},
-		{"available", TaskStatusAvailable, false, 0, StreamSubstepPending},
-		{"unavailable once", TaskStatusUnavailable, false, 0, StreamSubstepLocked},
-		{"unavailable many no subs", TaskStatusUnavailable, true, 0, StreamSubstepLocked},
-		{"unavailable many with subs", TaskStatusUnavailable, true, 2, StreamSubstepIdle},
-		{"done", TaskStatusDone, false, 0, StreamSubstepDone},
-		{"done many", TaskStatusDone, true, 0, StreamSubstepDone},
+		{"ready, viewer role", taskReady, true, false, TaskStatusTodo},
+		{"ready, other role", taskReady, false, false, TaskStatusActive},
+		{"ready many with history stays role-split", taskReady, false, true, TaskStatusActive},
+		{"not ready, no history", taskNotReady, true, false, TaskStatusUpcoming},
+		{"not ready many with history", taskNotReady, true, true, TaskStatusIdle},
+		{"finished", taskFinished, true, false, TaskStatusDone},
+		{"finished many", taskFinished, false, true, TaskStatusDone},
 	}
 	for _, tc := range cases {
-		if got := MapWorklistStatusToStreamState(tc.in, tc.many, tc.count); got != tc.want {
-			t.Fatalf("%s: %q → %q, want %q", tc.name, tc.in, got, tc.want)
+		if got := viewerScopedStatus(tc.readiness, tc.eligible, tc.hasManyHistory); got != tc.want {
+			t.Fatalf("%s: got %q, want %q", tc.name, got, tc.want)
 		}
 	}
 }
@@ -36,7 +36,7 @@ func mustTimelineInstance(t *testing.T, id string) TimelineFocus {
 	return focus
 }
 
-func TestProjectStreamTimelineBootEmptyDomainAnchorAvailable(t *testing.T) {
+func TestProjectStreamTimelineBootEmptyDomainAnchorTodo(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
 		t.Fatal(err)
@@ -55,12 +55,12 @@ func TestProjectStreamTimelineBootEmptyDomainAnchorAvailable(t *testing.T) {
 	if len(intake.Tasks) == 0 {
 		t.Fatal("intake tasks empty")
 	}
-	if intake.Tasks[0].State != StreamSubstepAvailable {
-		t.Fatalf("anchor first task = %q (%s), want available", intake.Tasks[0].State, intake.Tasks[0].ID)
+	if intake.Tasks[0].State != TaskStatusTodo {
+		t.Fatalf("anchor first task = %q (%s), want todo", intake.Tasks[0].State, intake.Tasks[0].ID)
 	}
 	for i := 1; i < len(intake.Tasks); i++ {
-		if intake.Tasks[i].State != StreamSubstepLocked {
-			t.Fatalf("intake task[%d] = %#v, want locked", i, intake.Tasks[i])
+		if intake.Tasks[i].State != TaskStatusUpcoming {
+			t.Fatalf("intake task[%d] = %#v, want upcoming", i, intake.Tasks[i])
 		}
 	}
 
@@ -243,11 +243,11 @@ func TestProjectStreamTimelineOnceAndEachNotYetStarted(t *testing.T) {
 	if len(intake.Tasks) != 3 {
 		t.Fatalf("intake tasks = %#v", intake.Tasks)
 	}
-	if intake.Tasks[0].State != StreamSubstepDone {
+	if intake.Tasks[0].State != TaskStatusDone {
 		t.Fatalf("arrive = %q, want done", intake.Tasks[0].State)
 	}
-	if intake.Tasks[2].State != StreamSubstepAvailable {
-		t.Fatalf("check = %q, want available (actionable→available)", intake.Tasks[2].State)
+	if intake.Tasks[2].State != TaskStatusTodo {
+		t.Fatalf("check = %q, want todo", intake.Tasks[2].State)
 	}
 
 	lots := tl.Steps[1]
@@ -268,10 +268,10 @@ func TestProjectStreamTimelineOnceAndEachNotYetStarted(t *testing.T) {
 		if len(row.Tasks) != 3 {
 			t.Fatalf("row tasks = %#v", row.Tasks)
 		}
-		if row.Tasks[0].State != StreamSubstepAvailable {
-			t.Fatalf("start on %s = %q, want available", row.ID, row.Tasks[0].State)
+		if row.Tasks[0].State != TaskStatusTodo {
+			t.Fatalf("start on %s = %q, want todo", row.ID, row.Tasks[0].State)
 		}
-		if row.Tasks[1].State != StreamSubstepLocked || row.Tasks[2].State != StreamSubstepLocked {
+		if row.Tasks[1].State != TaskStatusUpcoming || row.Tasks[2].State != TaskStatusUpcoming {
 			t.Fatalf("later tasks on %s = %#v", row.ID, row.Tasks)
 		}
 	}
@@ -321,8 +321,8 @@ func TestProjectStreamTimelineNotYetStartedShowsBlockedReason(t *testing.T) {
 		t.Fatalf("missing L-wait row: %#v", lots.Rows)
 	}
 	start := waiting.Tasks[0]
-	if start.State != StreamSubstepLocked {
-		t.Fatalf("start state = %q, want locked", start.State)
+	if start.State != TaskStatusUpcoming {
+		t.Fatalf("start state = %q, want upcoming", start.State)
 	}
 	if start.BlockedReason != "Linea occupata on T-A" {
 		t.Fatalf("blockedReason = %q", start.BlockedReason)
@@ -359,17 +359,17 @@ func TestProjectStreamTimelineMapsEveryWorklistStatusIncludingBlockedReason(t *t
 	for _, task := range tasks {
 		byID[task.ID] = task
 	}
-	if byID["arrive"].State != StreamSubstepDone {
+	if byID["arrive"].State != TaskStatusDone {
 		t.Fatalf("arrive = %q", byID["arrive"].State)
 	}
-	if byID["register"].State != StreamSubstepAvailable {
-		t.Fatalf("register actionable→available = %q", byID["register"].State)
+	if byID["register"].State != TaskStatusTodo {
+		t.Fatalf("register todo = %q", byID["register"].State)
 	}
-	if byID["office"].State != StreamSubstepPending {
-		t.Fatalf("office available→pending = %q", byID["office"].State)
+	if byID["office"].State != TaskStatusActive {
+		t.Fatalf("office active = %q", byID["office"].State)
 	}
-	if byID["check"].State != StreamSubstepLocked {
-		t.Fatalf("check unavailable→locked = %q", byID["check"].State)
+	if byID["check"].State != TaskStatusUpcoming {
+		t.Fatalf("check upcoming = %q", byID["check"].State)
 	}
 	if byID["check"].BlockedReason != "waiting on weigh for T1" {
 		t.Fatalf("blockedReason = %q", byID["check"].BlockedReason)
@@ -381,11 +381,11 @@ func TestProjectStreamTimelineMapsEveryWorklistStatusIncludingBlockedReason(t *t
 	for _, task := range officeTasks {
 		officeByID[task.ID] = task
 	}
-	if officeByID["office"].State != StreamSubstepAvailable {
-		t.Fatalf("office for office role = %q, want available", officeByID["office"].State)
+	if officeByID["office"].State != TaskStatusTodo {
+		t.Fatalf("office for office role = %q, want todo", officeByID["office"].State)
 	}
-	if officeByID["register"].State != StreamSubstepPending {
-		t.Fatalf("register for office = %q, want pending", officeByID["register"].State)
+	if officeByID["register"].State != TaskStatusActive {
+		t.Fatalf("register for office = %q, want active", officeByID["register"].State)
 	}
 }
 
@@ -427,7 +427,7 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	for _, task := range tl.Steps[0].Tasks {
 		intakeByID[task.ID] = task
 	}
-	if intakeByID["register"].State != StreamSubstepDone {
+	if intakeByID["register"].State != TaskStatusDone {
 		t.Fatalf("register many doneWhen = %q, want done", intakeByID["register"].State)
 	}
 	row := tl.Steps[1].Rows[0]
@@ -437,7 +437,7 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	if row.Label != "Lotto L1" {
 		t.Fatalf("label = %q", row.Label)
 	}
-	if row.Tasks[0].State != StreamSubstepDone || row.Tasks[1].State != StreamSubstepDone || row.Tasks[2].State != StreamSubstepDone {
+	if row.Tasks[0].State != TaskStatusDone || row.Tasks[1].State != TaskStatusDone || row.Tasks[2].State != TaskStatusDone {
 		t.Fatalf("tasks = %#v", row.Tasks)
 	}
 }

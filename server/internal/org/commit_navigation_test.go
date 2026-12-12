@@ -81,8 +81,8 @@ func TestNextAdvanceTaskRefSkipsAdvanceTargetFalse(t *testing.T) {
 	if !ok {
 		t.Fatal("missing demo instance")
 	}
-	if inst.Tasks["park"] != TaskStatusActionable {
-		t.Fatalf("park = %q, want actionable so skip can be observed", inst.Tasks["park"])
+	if inst.Tasks["park"] != TaskStatusTodo {
+		t.Fatalf("park = %q, want todo so skip can be observed", inst.Tasks["park"])
 	}
 	if _, ok := NextAdvanceTaskRef(cfg, wl, "demo", "X1"); ok {
 		t.Fatal("NextAdvanceTaskRef must skip park when advanceTarget is false")

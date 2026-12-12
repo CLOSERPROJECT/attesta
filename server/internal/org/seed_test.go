@@ -482,16 +482,16 @@ func TestSeedDemoStagedDomainSplitRoleWorklists(t *testing.T) {
 	lineRefs := CollectActionableTaskRefs(line.Config, line.Worklist)
 
 	if !hasActionableRef(adminRefs, "intake", "weightCheck", SeedTruckBID) {
-		t.Fatalf("administration actionable missing weightCheck@%s: %#v", SeedTruckBID, adminRefs)
+		t.Fatalf("administration todo missing weightCheck@%s: %#v", SeedTruckBID, adminRefs)
 	}
 	if hasActionableRef(adminRefs, "intake", "weightCheck", SeedTruckID) {
-		t.Fatalf("truck A weightCheck must be done, not actionable: %#v", adminRefs)
+		t.Fatalf("truck A weightCheck must be done, not todo: %#v", adminRefs)
 	}
 	if hasActionableRef(adminRefs, "lot_processing", "weigh", SeedLoadDAID) {
 		t.Fatalf("administration must not see weigh: %#v", adminRefs)
 	}
 	if hasActionableRef(adminRefs, "lot_processing", "lock", SeedLoadCOID) {
-		t.Fatalf("finished lot lock must not stay actionable: %#v", adminRefs)
+		t.Fatalf("finished lot lock must not stay todo: %#v", adminRefs)
 	}
 	if hasActionableRef(logRefs, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("logistic must not see weightCheck: %#v", logRefs)
@@ -645,8 +645,8 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if !ok || truckB.Tasks["truckArrive"] != TaskStatusDone {
 		t.Fatalf("truck B intake = %#v", truckB)
 	}
-	if truckB.Tasks["weightCheck"] != TaskStatusActionable {
-		t.Fatalf("truck B weightCheck = %q, want actionable (intake incomplete)", truckB.Tasks["weightCheck"])
+	if truckB.Tasks["weightCheck"] != TaskStatusTodo {
+		t.Fatalf("truck B weightCheck = %q, want todo (intake incomplete)", truckB.Tasks["weightCheck"])
 	}
 	if truckB.Finished {
 		t.Fatal("truck B intake must not be finished")
@@ -670,8 +670,8 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if !ok || openLot.Tasks["startLot"] != TaskStatusDone {
 		t.Fatalf("open lot %s = %#v", SeedLoadDAID, openLot)
 	}
-	if openLot.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("open lot weigh = %q, want actionable after partial weigh", openLot.Tasks["weigh"])
+	if openLot.Tasks["weigh"] != TaskStatusTodo {
+		t.Fatalf("open lot weigh = %q, want todo after partial weigh", openLot.Tasks["weigh"])
 	}
 	if openLot.Finished {
 		t.Fatal("open lot must not be finished")
@@ -748,7 +748,7 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatal(err)
 	}
 	tlB := ProjectStreamTimeline(cfg, got, op, tlBFocus)
-	var startState StreamSubstepState
+	var startState TaskStatus
 	var startBlocked string
 	for _, step := range tlB.Steps {
 		if step.JobID != "lot_processing" {
@@ -765,8 +765,8 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 			startBlocked = row.Tasks[0].BlockedReason
 		}
 	}
-	if startState == StreamSubstepLocked {
-		t.Fatalf("truck B Apri lotto state = %q, want not locked", startState)
+	if startState == TaskStatusUpcoming {
+		t.Fatalf("truck B Apri lotto state = %q, want not upcoming", startState)
 	}
 	if startBlocked != "" {
 		t.Fatalf("truck B Apri lotto blockedReason = %q, want empty", startBlocked)

@@ -62,8 +62,8 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 		{
 			JobID: "intake", Title: "Ingresso",
 			Tasks: []org.StreamTimelineTask{
-				{ID: "arrive", Title: "Arrive", State: org.StreamSubstepDone},
-				{ID: "check", Title: "Check", State: org.StreamSubstepAvailable},
+				{ID: "arrive", Title: "Arrive", State: org.TaskStatusDone},
+				{ID: "check", Title: "Check", State: org.TaskStatusTodo},
 			},
 		},
 		{
@@ -72,18 +72,18 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 				{
 					ID: "L-open", Label: "Lotto L-open",
 					Tasks: []org.StreamTimelineTask{
-						{ID: "startLot", Title: "Apri lotto", State: org.StreamSubstepDone},
-						{ID: "weigh", Title: "Pesa", State: org.StreamSubstepAvailable},
+						{ID: "startLot", Title: "Apri lotto", State: org.TaskStatusDone},
+						{ID: "weigh", Title: "Pesa", State: org.TaskStatusTodo},
 					},
 				},
 				{
 					ID: "L-wait", Label: "Lotto L-wait",
 					Tasks: []org.StreamTimelineTask{
 						{
-							ID: "startLot", Title: "Apri lotto", State: org.StreamSubstepAvailable,
+							ID: "startLot", Title: "Apri lotto", State: org.TaskStatusTodo,
 							BlockedReason: "",
 						},
-						{ID: "weigh", Title: "Pesa", State: org.StreamSubstepLocked},
+						{ID: "weigh", Title: "Pesa", State: org.TaskStatusUpcoming},
 					},
 				},
 			},
@@ -101,7 +101,10 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 		t.Fatalf("once href = %q", steps[0].Substeps[0].Href)
 	}
 	if steps[0].Substeps[0].OrgActionable || !steps[0].Substeps[1].OrgActionable {
-		t.Fatalf("org actionable flags = done=%v available=%v", steps[0].Substeps[0].OrgActionable, steps[0].Substeps[1].OrgActionable)
+		t.Fatalf("org actionable flags = done=%v todo=%v", steps[0].Substeps[0].OrgActionable, steps[0].Substeps[1].OrgActionable)
+	}
+	if !steps[0].Substeps[0].OrgTask || !steps[1].Rows[0].Substeps[1].OrgTask {
+		t.Fatalf("Org-backed substeps must carry OrgTask, got %#v", steps[0].Substeps[0])
 	}
 	if steps[0].Substeps[0].SubmitMany || !steps[0].Substeps[1].SubmitMany {
 		t.Fatalf("submitMany flags = arrive=%v check=%v", steps[0].Substeps[0].SubmitMany, steps[0].Substeps[1].SubmitMany)
@@ -167,7 +170,8 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 				Substeps: []TimelineSubstep{{
 					SubstepID:     "lot_processing/startLot",
 					Title:         "Apri lotto",
-					Status:        "locked",
+					Status:        "upcoming",
+					OrgTask:       true,
 					BlockedReason: "Linea occupata: lotto L-open",
 					Href:          "/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L-wait",
 				}},
@@ -185,7 +189,8 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 		"Lavorazione ×2",
 		"Lotto L-wait",
 		"Linea occupata: lotto L-open",
-		`class="substep substep-locked"`,
+		`class="substep"`,
+		`data-task-status="upcoming"`,
 		`class="substep-accordion js-process-substep-panel"`,
 	} {
 		if !strings.Contains(body, want) {
@@ -193,10 +198,10 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 		}
 	}
 	if strings.Contains(body, "Open in /app") {
-		t.Fatalf("locked Org card must not render Open in /app, got:\n%s", body)
+		t.Fatalf("upcoming Org card must not render Open in /app, got:\n%s", body)
 	}
 	if strings.Contains(body, `class="substep-card-link"`) {
-		t.Fatalf("locked non-actionable must stay accordion, got:\n%s", body)
+		t.Fatalf("upcoming non-actionable must stay accordion, got:\n%s", body)
 	}
 }
 
@@ -206,7 +211,8 @@ func TestSubstepShellRendersOrgActionableCardLink(t *testing.T) {
 		Substep: TimelineSubstep{
 			SubstepID:     "intake.check",
 			Title:         "Check",
-			Status:        "available",
+			Status:        "todo",
+			OrgTask:       true,
 			OrgActionable: true,
 			SubmitMany:    true,
 			Href:          "/app/pv-recovery/i/T1/intake/T1/check",
@@ -234,10 +240,10 @@ func TestSubstepShellRendersOrgActionableCardLink(t *testing.T) {
 		}
 	}
 	if strings.Contains(body, "Open in /app") {
-		t.Fatalf("available card must not render Open in /app, got:\n%s", body)
+		t.Fatalf("todo card must not render Open in /app, got:\n%s", body)
 	}
 	if strings.Contains(body, `class="substep-accordion`) {
-		t.Fatalf("many+available must use card link, not accordion, got:\n%s", body)
+		t.Fatalf("many+todo must use card link, not accordion, got:\n%s", body)
 	}
 	cardIdx := strings.Index(body, `class="substep-card-link"`)
 	subsIdx := strings.Index(body, `class="substep-org-submissions"`)
@@ -253,6 +259,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 			SubstepID: "intake.arrive",
 			Title:     "Arrive",
 			Status:    "done",
+			OrgTask:   true,
 			Href:      "/app/pv-recovery/i/T1/intake/T1/arrive",
 			Submissions: []TimelineSubmissionView{
 				{Timestamp: "2026-11-19T10:00:00Z", TimestampHuman: "2026-11-19 10:00 UTC", UserID: "ops@test"},
@@ -285,7 +292,8 @@ func TestSubstepShellOmitsEmptySubmissionsShell(t *testing.T) {
 		Substep: TimelineSubstep{
 			SubstepID:     "intake.check",
 			Title:         "Check",
-			Status:        "available",
+			Status:        "todo",
+			OrgTask:       true,
 			OrgActionable: true,
 			Href:          "/app/pv-recovery/i/T1/intake/T1/check",
 		},
@@ -299,7 +307,7 @@ func TestSubstepShellOmitsEmptySubmissionsShell(t *testing.T) {
 		t.Fatalf("empty submissions must omit shell, got:\n%s", body)
 	}
 	if !strings.Contains(body, `class="substep-card-link"`) {
-		t.Fatalf("once-available must still be card link, got:\n%s", body)
+		t.Fatalf("once-todo must still be card link, got:\n%s", body)
 	}
 	if strings.Contains(body, "Open in /app") {
 		t.Fatalf("must not render Open in /app, got:\n%s", body)
@@ -312,7 +320,8 @@ func TestSubstepShellOmitsDataOrgActionableWhenNotActionable(t *testing.T) {
 		Substep: TimelineSubstep{
 			SubstepID: "intake.check",
 			Title:     "Check",
-			Status:    "locked",
+			Status:    "active",
+			OrgTask:   true,
 			Href:      "/app/pv-recovery/i/T1/intake/T1/check",
 		},
 	}
@@ -323,5 +332,46 @@ func TestSubstepShellOmitsDataOrgActionableWhenNotActionable(t *testing.T) {
 	body := out.String()
 	if strings.Contains(body, `data-org-actionable="true"`) {
 		t.Fatalf("non-actionable must omit data-org-actionable, got:\n%s", body)
+	}
+}
+
+// Org "active" (another role's turn) must not pick up Formata .substep-active,
+// and every Org Task status gets its own chip label.
+func TestSubstepShellOrgTaskStatusHookAndLabel(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
+	for status, want := range map[string]string{
+		"todo":     "To do",
+		"active":   "Active",
+		"upcoming": "Upcoming",
+		"idle":     "Idle",
+		"done":     "Done",
+	} {
+		view := StreamTimelineSubstepView{Substep: TimelineSubstep{
+			SubstepID: "intake.check",
+			Title:     "Check",
+			Status:    status,
+			OrgTask:   true,
+		}}
+		var out strings.Builder
+		if err := tmpl.ExecuteTemplate(&out, "substep_shell", view); err != nil {
+			t.Fatal(err)
+		}
+		body := out.String()
+		if got := cat.TaskStatus(status); got != want {
+			t.Fatalf("TaskStatus(%s) = %q, want %q", status, got, want)
+		}
+		for _, wantFrag := range []string{
+			`class="substep"`,
+			`data-task-status="` + status + `"`,
+			`">` + want + `</span>`,
+		} {
+			if !strings.Contains(body, wantFrag) {
+				t.Fatalf("%s: expected %q in:\n%s", status, wantFrag, body)
+			}
+		}
+		if strings.Contains(body, "substep-"+status+`"`) {
+			t.Fatalf("%s: Org shell must not emit Formata substep-%s class, got:\n%s", status, status, body)
+		}
 	}
 }

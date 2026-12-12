@@ -13,7 +13,6 @@
 
 	/* Stream status */
 	--stream-available: var(--color-lime-500);
-	--stream-active: var(--color-blue-500);
 	--stream-done: var(--color-gray-400);
 
 	/* Header hover */
@@ -51,7 +50,6 @@
 
 	/* Stream status */
 	--stream-available: var(--primary);
-	--stream-active: var(--color-blue-400);
 	--stream-done: var(--color-gray-500);
 
 	/* Header hover */
@@ -162,7 +160,7 @@
 	border-bottom: 1px solid color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
 }
 
-/* Rest leaves (done / locked / …) */
+/* Rest leaves (done / upcoming / …) */
 .org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary:hover,
 .org-timeline-page .substep-embed-host[data-state='open'] .substep-accordion-summary:hover {
 	background: color-mix(
@@ -174,19 +172,11 @@
 
 /* Act-now leaves */
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-accordion[data-state='open']
 	> .substep-accordion-summary:hover,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-embed-host[data-state='open']
 	.substep-accordion-summary:hover {
 	background: color-mix(
@@ -216,19 +206,11 @@
 
 /* Act-now open leaf: solid primary header (matches nest-border open set). */
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-accordion[data-state='open']
 	> .substep-accordion-summary,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-embed-host[data-state='open']
 	> .substep-accordion-summary {
 	background: var(--primary);
@@ -237,19 +219,11 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-accordion[data-state='open']
 	> .substep-accordion-summary:hover,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-embed-host[data-state='open']
 	> .substep-accordion-summary:hover {
 	background: color-mix(
@@ -260,11 +234,7 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-index {
@@ -272,11 +242,7 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-title {
@@ -284,11 +250,7 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	[data-slot='accordion-trigger-icon'] {
@@ -297,85 +259,48 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-trail
-	.status:not([data-status='terminated']) {
+	.status {
 	color: var(--primary-foreground);
 	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
 	box-shadow: none;
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-trail
-	.status[data-status='available']::before {
+	.status[data-status='todo']::before {
 	background-color: var(--stream-available);
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-trail
-	.status[data-status='active']::before {
-	background-color: var(--stream-active);
-}
-
+	.status[data-status='active']::before,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
-	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
-	> .substep-accordion-summary
-	.timeline-header-trail
-	.status[data-status='pending']::before,
-.org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-trail
 	.status[data-status='done']::before,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-trail
-	.status[data-status='locked']::before {
+	.status[data-status='upcoming']::before {
 	background-color: color-mix(in srgb, var(--primary-foreground) 65%, transparent);
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-header-trail
@@ -385,11 +310,7 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.draft-bozza-mark {
@@ -398,11 +319,7 @@
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	:is(.substep-accordion[data-state='open'], .substep-embed-host[data-state='open'])
 	> .substep-accordion-summary
 	.timeline-role-pill {
@@ -434,14 +351,11 @@
 
 /* Leaf host: --org-leaf-elev is the only leaf surface; chrome derives from it. */
 .org-timeline-page .substep,
-.org-timeline-page .substep-available,
+.org-timeline-page .substep-todo,
 .org-timeline-page .substep-active,
-.org-timeline-page .substep-pending,
 .org-timeline-page .substep-done,
 .org-timeline-page .substep-idle,
-.org-timeline-page .substep-locked,
-.org-timeline-page .substep-skipped,
-.org-timeline-page .substep-terminated,
+.org-timeline-page .substep-upcoming,
 .org-timeline-page [data-nest='substep'] {
 	--org-leaf-elev: var(--org-elev-3);
 	--input: color-mix(in srgb, var(--org-input-ink) var(--org-input-mix), var(--org-leaf-elev));
@@ -459,12 +373,7 @@
 	border-radius: 0;
 }
 
-.org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	) {
+.org-timeline-page [data-nest='substep']:is([data-status='todo'], [data-status='active']) {
 	--org-leaf-elev: var(--org-elev-act-now);
 }
 
@@ -537,20 +446,12 @@
 .org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)),
 .org-timeline-page [data-nest='substep']:hover,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)[data-state='open'] {
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])[data-state='open'] {
 	border-color: var(--org-nest-border);
 }
 
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)[data-state='open'] {
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])[data-state='open'] {
 	border-width: 0 var(--org-nest-lead-width) var(--org-nest-lead-width) var(--org-nest-lead-width);
 }
 
@@ -623,7 +524,7 @@
 	align-items: center;
 	justify-content: flex-start;
 	box-sizing: border-box;
-	width: 5.75rem; /* fits "terminated" */
+	width: 5.75rem;
 	gap: 0.35em;
 	margin: 0;
 	padding: 0.2rem 0.35rem;
@@ -661,54 +562,35 @@
 	color: var(--stream-done);
 }
 
-.org-timeline-page .timeline-header-trail .status[data-status='available'] {
+.org-timeline-page .timeline-header-trail .status[data-status='todo'] {
 	color: var(--secondary-foreground);
 	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
 	box-shadow: 0 0 0 1px var(--stream-available);
 }
 
-.org-timeline-page .timeline-header-trail .status[data-status='available']::before {
+.org-timeline-page .timeline-header-trail .status[data-status='todo']::before {
 	background-color: var(--stream-available);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='active'] {
-	color: var(--stream-active);
-	background-color: color-mix(in srgb, var(--stream-active) 12%, transparent);
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='done'],
 .org-timeline-page .timeline-header-trail .status[data-status='idle'],
-.org-timeline-page .timeline-header-trail .status[data-status='pending'],
-.org-timeline-page .timeline-header-trail .status[data-status='locked'] {
+.org-timeline-page .timeline-header-trail .status[data-status='active'],
+.org-timeline-page .timeline-header-trail .status[data-status='upcoming'] {
 	color: var(--secondary-foreground);
 	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
 }
 
 .org-timeline-page .timeline-header-trail .status[data-status='done']::before,
-.org-timeline-page .timeline-header-trail .status[data-status='locked']::before,
-.org-timeline-page .timeline-header-trail .status[data-status='pending']::before {
+.org-timeline-page .timeline-header-trail .status[data-status='upcoming']::before,
+.org-timeline-page .timeline-header-trail .status[data-status='active']::before {
 	background-color: var(--stream-done);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='terminated'] {
-	color: var(--destructive);
-	background-color: color-mix(in srgb, var(--destructive) 12%, transparent);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='skipped'] {
-	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
 }
 
 /* Act-now leaves: soft chips darken in light (stream-tint chips keep their hue). */
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.timeline-header-trail
-	.status:not([data-status='active']):not([data-status='terminated']) {
+	.status {
 	background-color: color-mix(
 		in srgb,
 		var(--org-act-now-chip-bg) var(--org-act-now-chip-bg-mix),
@@ -905,19 +787,11 @@
 	}
 
 	.org-timeline-page
-		[data-nest='substep']:is(
-			[data-status='available'],
-			[data-status='active'],
-			[data-status='pending']
-		)
+		[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 		.substep-accordion[data-state='open']
 		> .substep-accordion-summary,
 	.org-timeline-page
-		[data-nest='substep']:is(
-			[data-status='available'],
-			[data-status='active'],
-			[data-status='pending']
-		)
+		[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 		.substep-embed-host[data-state='open']
 		> .substep-accordion-summary {
 		background: var(--primary);

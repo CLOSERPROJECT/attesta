@@ -2,6 +2,7 @@
 
 **Status:** implemented on `feat/org-done-when` (2026-12-03).  
 **Amends:** [ADR-0008](../adr/0008-org-task-submit-cardinality.md), [docs/org/GLOSSARY.md](GLOSSARY.md) (`idle`, **finished**, **doneWhen**), [org-config-authoring.md](../agents/org-config-authoring.md), Feragame fixture.  
+**Status words:** [ADR-0018](../adr/0018-org-task-status-vocabulary.md) (`todo` | `active` | `upcoming` | `idle` | `done`).  
 **Prior scratch (non-authoritative):** `.scratch/board-chrome-followups/sealed-many-done-when/DESIGN.md`, `submit-many-inactive-status/RESEARCH.md`.
 
 This document is the product/platform contract. §3 Feragame mapping matches the landed fixture on this branch; plant field names elsewhere remain authored Config choices where noted.
@@ -25,7 +26,7 @@ Operators need many Tasks to become **done** under authored Domain law, without 
 - Every Task with `submit: many` **must** author **`doneWhen`**. Config validate **rejects** many without it.
 - `doneWhen` on `submit: once` is **forbidden** (validate reject). Once stays Submission-done only.
 - When `doneWhen` evaluates **true** → Worklist **`done`** → stream **`done`** (reuse existing chrome; **no** new `sealed` status).
-- When `doneWhen` is **false** and the leaf is unavailable with history → stream **`idle`** remains (incomplete by the author’s rule, or waiting).
+- When `doneWhen` is **false** and the leaf is not ready with history → **`idle`** remains (incomplete by the author’s rule, or waiting).
 - Commit on a many Task that is `doneWhen`-true **fails** (same class of error as once-done).
 - Evaluate Done (**once** has Submission **or** **many** `doneWhen` true) **before** `readyWhen`. Terminal wins if both would be true (bad Config).
 
@@ -38,7 +39,7 @@ Many are no longer ignored for finished. `/my` done filter and archive chrome fo
 ### 2.3 One logic for plant gates: entity Domain
 
 - Plant **`readyWhen`** and **`doneWhen`** should key off **entity Domain** (and catalogs / `$instance` / `$stream` as today), **not** `$domain.submissions[taskId=…]` sibling checks.
-- Platform may still use Submissions for: once → done, submission counts, idle vs locked (N=0), Done-band / recap chrome. That is **not** plant gate authoring.
+- Platform may still use Submissions for: once → done, submission counts, idle vs upcoming (N=0), Done-band / recap chrome. That is **not** plant gate authoring.
 - Feragame intake today gates on truckArrive / weightCheck **Submission** counts; implement must move those to **truck (or equivalent) entity fields** written by Task transforms.
 - Authoring docs should stop recommending `$domain.submissions` in `readyWhen` as normal practice (escape hatch only, if kept at all).
 
@@ -47,8 +48,8 @@ Many are no longer ignored for finished. `/my` done filter and archive chrome fo
 | Situation | Stream chrome |
 | --- | --- |
 | many, `doneWhen` true | **done** |
-| many, unavailable, N≥1 Submissions, `doneWhen` false | **idle** |
-| many, unavailable, N=0 | **locked** |
+| many, not ready, N≥1 Submissions, `doneWhen` false | **idle** |
+| many, not ready, N=0 | **upcoming** |
 | once, has Submission | **done** |
 
 ### 2.5 Two authoring shapes for `doneWhen`
@@ -92,7 +93,7 @@ As in `server/internal/org/fixtures/feragame-config.yaml` (this branch).
 | `lot_processing.markProgress` | many | Lot open ∧ ≥1 weighted pallet not `progress=done` (as today) | Set completion: all pallets on lot have `progress = "done"` (shape B) |
 | `lot_processing.containerReg` | many | Lot open (as today) | Boolean Domain: lot `status = "fullyProcessed"` (shape A; not pallet-set completion) |
 
-Set completion **may flip false** if Domain later gains an incomplete entity while the chapter is still open (e.g. new unweighted pallet) → leaf leaves **done** and can become actionable again. That is intended.
+Set completion **may flip false** if Domain later gains an incomplete entity while the chapter is still open (e.g. new unweighted pallet) → leaf leaves **done** and can become `todo` again. That is intended.
 
 ---
 
@@ -111,7 +112,7 @@ Set completion **may flip false** if Domain later gains an incomplete entity whi
 
 Order is suggestive; split into small PRs.
 
-1. **ADR-0008 amend** — many may become done via `doneWhen`; idle = unavailable + history + not doneWhen; finished includes many doneWhen.
+1. **ADR-0008 amend** — many may become done via `doneWhen`; idle = not ready + history + not doneWhen; finished includes many doneWhen.
 2. **Glossary** — add **doneWhen**; amend **idle** and **finished**; Avoid calling idle done; Avoid Submission checks as normal readyWhen style.
 3. **Config schema + validate** — parse `doneWhen` (bool expr and/or set form); mandatory on many; forbidden on once.
 4. **Eval** — same bindings as `readyWhen` for boolean form; set form implements non-empty ∧ ∀ each.
@@ -138,7 +139,7 @@ Dumb executor: no Feragame-named branches; plant names stay in Config.
 ## 7. Acceptance (UAT after implement)
 
 1. After weightCheck sets truck fully unloaded, Codici FIR is stream **done** (not Inattivo); no further FIR Commit.
-2. After all pallets on an open lot are weighed, Pesa bancale is **done**; adding a new unweighted pallet makes it not done / actionable again if `readyWhen` allows.
+2. After all pallets on an open lot are weighed, Pesa bancale is **done**; adding a new unweighted pallet makes it not done / `todo` again if `readyWhen` allows.
 3. After all pallets have `progress = done`, Segna avanzamento is **done** (same reopen rule if Domain grows).
 4. Job instance is not **finished** until every many on that Job has `doneWhen` true (and all once done).
 5. Config with `submit: many` and no `doneWhen` fails validate; `doneWhen` on once fails validate.

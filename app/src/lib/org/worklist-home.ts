@@ -39,7 +39,7 @@ export type CanStartRow = {
 	firstTaskId: string;
 };
 
-/** Home act-now peer: actionable Task or Can start Job. */
+/** Home act-now peer: todo Task or Can start Job. */
 export type ActNowRow = ({ kind: 'task' } & AvailableRow) | ({ kind: 'start' } & CanStartRow);
 
 function taskChrome(job: WorklistJob, taskId: string): WorklistTask | null {
@@ -124,7 +124,7 @@ function pushAvailableRow(
 }
 
 /**
- * Sort: Job → instance → Config taskIds (flat actionable leaves only).
+ * Sort: Job → instance → Config taskIds (flat todo leaves only).
  */
 export function availableRowsFromWorklist(worklist: Worklist | null | undefined): AvailableRow[] {
 	const jobs = worklist?.jobs;
@@ -134,7 +134,7 @@ export function availableRowsFromWorklist(worklist: Worklist | null | undefined)
 		for (const inst of job.instances ?? []) {
 			const progress = instanceTaskProgress(job, inst);
 			for (const taskId of jobConfigTaskIds(job)) {
-				if (inst.tasks[taskId] !== 'actionable') continue;
+				if (inst.tasks[taskId] !== 'todo') continue;
 				pushAvailableRow(out, job, inst, taskId, progress);
 			}
 		}
@@ -164,7 +164,7 @@ export function canStartRowsFromWorklist(worklist: Worklist | null | undefined):
 }
 
 /**
- * Home act-now: actionable Tasks first (availableRows order), then Can start
+ * Home act-now: todo Tasks first (availableRows order), then Can start
  * Jobs. Peer kinds in one flat list — no In progress / Completed.
  */
 export function actNowRowsFromWorklist(worklist: Worklist | null | undefined): ActNowRow[] {

@@ -85,8 +85,8 @@ func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 			if len(row.Tasks) == 0 || row.Tasks[0].ID != "startLot" {
 				t.Fatalf("lot B timeline tasks = %#v", row.Tasks)
 			}
-			if row.Tasks[0].State == StreamSubstepLocked {
-				t.Fatalf("Apri lotto state = %q, want not locked (per-truck line-busy)", row.Tasks[0].State)
+			if row.Tasks[0].State == TaskStatusUpcoming {
+				t.Fatalf("Apri lotto state = %q, want not upcoming (per-truck line-busy)", row.Tasks[0].State)
 			}
 			if row.Tasks[0].BlockedReason != "" {
 				t.Fatalf("blockedReason = %q, want empty", row.Tasks[0].BlockedReason)

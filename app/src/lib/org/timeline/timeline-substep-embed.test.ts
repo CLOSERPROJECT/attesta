@@ -16,7 +16,7 @@ describe('timelineSubstepShowsTaskPanel', () => {
 				confirmRecap: true,
 				justCompleted: true,
 				submissionCount: 3,
-				streamStatus: 'locked'
+				streamStatus: 'upcoming'
 			})
 		).toBe(false);
 	});
@@ -33,21 +33,21 @@ describe('timelineSubstepShowsTaskPanel', () => {
 		).toBe(true);
 	});
 
-	test('locked Next + href (no history) → panel + previewLocked', () => {
-		const locked = {
+	test('upcoming + href (no history) → panel + previewLocked', () => {
+		const upcoming = {
 			hasAddress: true,
 			orgActionable: false,
 			confirmRecap: false,
 			justCompleted: false,
 			submissionCount: 0,
-			streamStatus: 'locked'
+			streamStatus: 'upcoming'
 		};
-		expect(timelineSubstepShowsTaskPanel(locked)).toBe(true);
-		expect(timelineSubstepPreviewLocked(locked)).toBe(true);
+		expect(timelineSubstepShowsTaskPanel(upcoming)).toBe(true);
+		expect(timelineSubstepPreviewLocked(upcoming)).toBe(true);
 	});
 
 	test('idle/done without history → no panel', () => {
-		for (const streamStatus of ['idle', 'done', 'pending', 'skipped']) {
+		for (const streamStatus of ['idle', 'done', 'active']) {
 			expect(
 				timelineSubstepShowsTaskPanel({
 					hasAddress: true,
@@ -61,19 +61,19 @@ describe('timelineSubstepShowsTaskPanel', () => {
 		}
 	});
 
-	test('locked after stay: confirmRecap / justCompleted / submissions keep panel', () => {
-		const locked = {
+	test('upcoming after stay: confirmRecap / justCompleted / submissions keep panel', () => {
+		const upcoming = {
 			hasAddress: true,
 			orgActionable: false,
 			confirmRecap: false,
 			justCompleted: false,
 			submissionCount: 0,
-			streamStatus: 'locked'
+			streamStatus: 'upcoming'
 		};
-		expect(timelineSubstepShowsTaskPanel(locked)).toBe(true);
-		expect(timelineSubstepShowsTaskPanel({ ...locked, confirmRecap: true })).toBe(true);
-		expect(timelineSubstepShowsTaskPanel({ ...locked, justCompleted: true })).toBe(true);
-		expect(timelineSubstepShowsTaskPanel({ ...locked, submissionCount: 1 })).toBe(true);
+		expect(timelineSubstepShowsTaskPanel(upcoming)).toBe(true);
+		expect(timelineSubstepShowsTaskPanel({ ...upcoming, confirmRecap: true })).toBe(true);
+		expect(timelineSubstepShowsTaskPanel({ ...upcoming, justCompleted: true })).toBe(true);
+		expect(timelineSubstepShowsTaskPanel({ ...upcoming, submissionCount: 1 })).toBe(true);
 	});
 });
 
@@ -84,14 +84,14 @@ describe('timelineSubstepPreviewLocked', () => {
 		confirmRecap: false,
 		justCompleted: false,
 		submissionCount: 0,
-		streamStatus: 'locked'
+		streamStatus: 'upcoming'
 	};
 
-	test('locked Next + address → preview', () => {
+	test('upcoming + address → preview', () => {
 		expect(timelineSubstepPreviewLocked(base)).toBe(true);
 	});
 
-	test('not when actionable, history, or non-locked', () => {
+	test('not when actionable, history, or non-upcoming', () => {
 		expect(timelineSubstepPreviewLocked({ ...base, orgActionable: true })).toBe(false);
 		expect(timelineSubstepPreviewLocked({ ...base, confirmRecap: true })).toBe(false);
 		expect(timelineSubstepPreviewLocked({ ...base, justCompleted: true })).toBe(false);

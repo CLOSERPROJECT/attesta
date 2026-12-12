@@ -1,8 +1,8 @@
-import type { Worklist } from './types.js';
+import type { TaskStatus, Worklist } from './types.js';
 import { worklistJobFor } from './types.js';
 
 /**
- * When a Task leaf is unavailable, return authored blockedReason (pass-through)
+ * When a Task leaf is not ready (upcoming / idle), return authored blockedReason (pass-through)
  * or null when absent. Used so deep links stay on the Task page instead of
  * bouncing to instance home.
  */
@@ -16,13 +16,13 @@ export function taskBlockedReason(
 	if (!job) return null;
 	const inst = job.instances.find((row) => row.id === jobInstanceId);
 	if (!inst) return null;
-	if (inst.tasks[taskId] !== 'unavailable') return null;
+	if (!isNotReady(inst.tasks[taskId])) return null;
 	const reason = inst.blockedReasons?.[taskId]?.trim();
 	return reason || null;
 }
 
-/** True when the addressed leaf is projected unavailable (show blocked chrome). */
-export function taskIsUnavailable(
+/** True when the addressed leaf is projected not ready (show blocked chrome). */
+export function taskIsNotReady(
 	worklist: Worklist | null | undefined,
 	jobId: string,
 	jobInstanceId: string,
@@ -30,5 +30,9 @@ export function taskIsUnavailable(
 ): boolean {
 	const job = worklistJobFor(worklist, jobId);
 	const inst = job?.instances.find((row) => row.id === jobInstanceId);
-	return inst?.tasks[taskId] === 'unavailable';
+	return isNotReady(inst?.tasks[taskId]);
+}
+
+function isNotReady(status: TaskStatus | undefined): boolean {
+	return status === 'upcoming' || status === 'idle';
 }

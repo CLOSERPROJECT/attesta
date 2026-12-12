@@ -113,7 +113,7 @@ func TestValidateTaskSubmitCardinality(t *testing.T) {
 	}
 }
 
-func TestSubmitManyStaysActionableAcrossTwoCommits(t *testing.T) {
+func TestSubmitManyStaysTodoAcrossTwoCommits(t *testing.T) {
 	c := submitCardinalityCommitter(t, nil)
 	op := OperatorIdentity{UserID: "ada", Org: "cardorg", Roles: []string{"operator"}}
 
@@ -135,8 +135,8 @@ func TestSubmitManyStaysActionableAcrossTwoCommits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := first.Worklist.Jobs[0].Instances[0].Tasks["repeat"]; got != TaskStatusActionable {
-		t.Fatalf("after first many Commit status = %q, want actionable", got)
+	if got := first.Worklist.Jobs[0].Instances[0].Tasks["repeat"]; got != TaskStatusTodo {
+		t.Fatalf("after first many Commit status = %q, want todo", got)
 	}
 	if got := first.Worklist.Jobs[0].Instances[0].Tasks["start"]; got != TaskStatusDone {
 		t.Fatalf("once start status = %q, want done", got)
@@ -151,8 +151,8 @@ func TestSubmitManyStaysActionableAcrossTwoCommits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := second.Worklist.Jobs[0].Instances[0].Tasks["repeat"]; got != TaskStatusActionable {
-		t.Fatalf("after second many Commit status = %q, want actionable", got)
+	if got := second.Worklist.Jobs[0].Instances[0].Tasks["repeat"]; got != TaskStatusTodo {
+		t.Fatalf("after second many Commit status = %q, want todo", got)
 	}
 	if len(second.Domain.Submissions) != subsAfterFirst+1 {
 		t.Fatalf("submissions = %d, want %d (append)", len(second.Domain.Submissions), subsAfterFirst+1)
@@ -287,8 +287,8 @@ func TestRemainingWorkIgnoresSubmitMany(t *testing.T) {
 	if inst.Tasks["start"] != TaskStatusDone || inst.Tasks["finish"] != TaskStatusDone {
 		t.Fatalf("once statuses = %#v", inst.Tasks)
 	}
-	if inst.Tasks["repeat"] != TaskStatusActionable {
-		t.Fatalf("many status = %q, want actionable", inst.Tasks["repeat"])
+	if inst.Tasks["repeat"] != TaskStatusTodo {
+		t.Fatalf("many status = %q, want todo", inst.Tasks["repeat"])
 	}
 	if worklistInstanceHasRemainingWork(cfg, wl, "session", "S1") {
 		t.Fatal("many must not block finished-band remaining-work")

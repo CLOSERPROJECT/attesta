@@ -248,11 +248,11 @@ func TestCommitRegisterReadyWhenAfterArrive(t *testing.T) {
 	if !ok {
 		t.Fatal("missing intake instance")
 	}
-	if inst.Tasks["register"] != TaskStatusActionable {
-		t.Fatalf("register = %q, want actionable after arrive readyWhen", inst.Tasks["register"])
+	if inst.Tasks["register"] != TaskStatusTodo {
+		t.Fatalf("register = %q, want todo after arrive readyWhen", inst.Tasks["register"])
 	}
-	if inst.Tasks["weightCheck"] != TaskStatusUnavailable {
-		t.Fatalf("weightCheck = %q, want unavailable until ≥1 lot (readyWhen)", inst.Tasks["weightCheck"])
+	if inst.Tasks["weightCheck"] != TaskStatusUpcoming {
+		t.Fatalf("weightCheck = %q, want upcoming until ≥1 lot (readyWhen)", inst.Tasks["weightCheck"])
 	}
 }
 

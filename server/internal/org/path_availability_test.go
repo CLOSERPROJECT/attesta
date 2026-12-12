@@ -145,18 +145,18 @@ func TestSequenceOkForPathIsNotDoneAndStartsWhen(t *testing.T) {
 	}
 }
 
-func TestProjectTaskStatusMapsPathAvailability(t *testing.T) {
+func TestProjectTaskReadinessMapsPathAvailability(t *testing.T) {
 	cfg := intakePathCfg()
 	domain := Domain{Submissions: []Submission{sub("intake", "truckArrive", "T1")}}
 
-	if got := projectTaskStatus(cfg, domain, "intake", "truckArrive", "T1"); got != TaskStatusDone {
-		t.Fatalf("truckArrive status = %q", got)
+	if got := projectTaskReadiness(cfg, domain, "intake", "truckArrive", "T1"); got != taskFinished {
+		t.Fatalf("truckArrive readiness = %v", got)
 	}
-	if got := projectTaskStatus(cfg, domain, "intake", "register", "T1"); got != TaskStatusAvailable {
-		t.Fatalf("register status = %q, want available (no locked)", got)
+	if got := projectTaskReadiness(cfg, domain, "intake", "register", "T1"); got != taskReady {
+		t.Fatalf("register readiness = %v, want ready (no sibling gate)", got)
 	}
-	if got := projectTaskStatus(cfg, domain, "intake", "weightCheck", "T1"); got != TaskStatusAvailable {
-		t.Fatalf("weightCheck status = %q, want available (no Unlock lock)", got)
+	if got := projectTaskReadiness(cfg, domain, "intake", "weightCheck", "T1"); got != taskReady {
+		t.Fatalf("weightCheck readiness = %v, want ready (no Unlock gate)", got)
 	}
 }
 

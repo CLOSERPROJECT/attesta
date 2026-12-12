@@ -158,7 +158,7 @@ func TestLockLoadSkipsPassportChromeWithoutOptIn(t *testing.T) {
 	}
 }
 
-// Provisional / locked Next schema preview uses empty/"new" JobInstanceID.
+// Provisional / upcoming schema preview uses empty/"new" JobInstanceID.
 // Injecting passportSnapshot without a subject left chromeDisplay empty and the
 // SPA painted chrome-display-missing on Feragame lock (Verifica dati e DPP).
 func TestProvisionalLockOmitsPassportChromeWithoutSubject(t *testing.T) {

@@ -35,7 +35,7 @@ const chrome: { intake: WorklistTask[]; lot_processing: WorklistTask[] } = {
 	]
 };
 
-/** Viewer-scoped Worklists (not-done leaf is actionable vs available). */
+/** Viewer-scoped Worklists (not-done leaf is todo vs active). */
 const adminWorklist: Worklist = {
 	jobs: [
 		{
@@ -50,12 +50,12 @@ const adminWorklist: Worklist = {
 				{
 					id: 'NIR-1',
 					label: 'NIR-1',
-					tasks: { register: 'done', palletWeight: 'available' }
+					tasks: { register: 'done', palletWeight: 'active' }
 				},
 				{
 					id: 'NIR-2',
 					label: 'Camion B',
-					tasks: { register: 'actionable', palletWeight: 'unavailable' }
+					tasks: { register: 'todo', palletWeight: 'upcoming' }
 				}
 			]
 		},
@@ -71,7 +71,7 @@ const adminWorklist: Worklist = {
 				{
 					id: 'CO-1',
 					label: 'Lotto CO-1',
-					tasks: { startLot: 'done', markProgress: 'available' }
+					tasks: { startLot: 'done', markProgress: 'active' }
 				}
 			]
 		}
@@ -92,12 +92,12 @@ const logisticWorklist: Worklist = {
 				{
 					id: 'NIR-1',
 					label: 'NIR-1',
-					tasks: { register: 'done', palletWeight: 'actionable' }
+					tasks: { register: 'done', palletWeight: 'todo' }
 				},
 				{
 					id: 'NIR-2',
 					label: 'Camion B',
-					tasks: { register: 'available', palletWeight: 'unavailable' }
+					tasks: { register: 'active', palletWeight: 'upcoming' }
 				}
 			]
 		},
@@ -113,7 +113,7 @@ const logisticWorklist: Worklist = {
 				{
 					id: 'CO-1',
 					label: 'Lotto CO-1',
-					tasks: { startLot: 'done', markProgress: 'available' }
+					tasks: { startLot: 'done', markProgress: 'active' }
 				}
 			]
 		}
@@ -134,12 +134,12 @@ const lineWorklist: Worklist = {
 				{
 					id: 'NIR-1',
 					label: 'NIR-1',
-					tasks: { register: 'done', palletWeight: 'available' }
+					tasks: { register: 'done', palletWeight: 'active' }
 				},
 				{
 					id: 'NIR-2',
 					label: 'Camion B',
-					tasks: { register: 'available', palletWeight: 'unavailable' }
+					tasks: { register: 'active', palletWeight: 'upcoming' }
 				}
 			]
 		},
@@ -155,7 +155,7 @@ const lineWorklist: Worklist = {
 				{
 					id: 'CO-1',
 					label: 'Lotto CO-1',
-					tasks: { startLot: 'done', markProgress: 'actionable' }
+					tasks: { startLot: 'done', markProgress: 'todo' }
 				}
 			]
 		}
@@ -176,12 +176,12 @@ const allRolesWorklist: Worklist = {
 				{
 					id: 'NIR-1',
 					label: 'NIR-1',
-					tasks: { register: 'done', palletWeight: 'actionable' }
+					tasks: { register: 'done', palletWeight: 'todo' }
 				},
 				{
 					id: 'NIR-2',
 					label: 'Camion B',
-					tasks: { register: 'actionable', palletWeight: 'unavailable' }
+					tasks: { register: 'todo', palletWeight: 'upcoming' }
 				}
 			]
 		},
@@ -197,7 +197,7 @@ const allRolesWorklist: Worklist = {
 				{
 					id: 'CO-1',
 					label: 'Lotto CO-1',
-					tasks: { startLot: 'done', markProgress: 'actionable' }
+					tasks: { startLot: 'done', markProgress: 'todo' }
 				}
 			]
 		}
@@ -264,7 +264,7 @@ describe('worklist-home bands', () => {
 		expect(taskRouteInstanceSegment('NIR-1')).toBe('NIR-1');
 	});
 
-	test('actNowRows: actionable first, Can start after; keys discriminate kinds', () => {
+	test('actNowRows: todo first, Can start after; keys discriminate kinds', () => {
 		const rows = actNowRowsFromWorklist(adminWorklist);
 		expect(rows.map((r) => (r.kind === 'task' ? r.taskId : `start:${r.jobId}`))).toEqual([
 			'register',
@@ -336,7 +336,7 @@ describe('worklist-home bands', () => {
 						{
 							id: 'NIR-1',
 							label: 'NIR-1',
-							tasks: { register: 'done', palletWeight: 'actionable' }
+							tasks: { register: 'done', palletWeight: 'todo' }
 						},
 						{
 							id: 'NIR-done',
@@ -346,7 +346,7 @@ describe('worklist-home bands', () => {
 						{
 							id: 'NIR-2',
 							label: 'Camion B',
-							tasks: { register: 'actionable', palletWeight: 'unavailable' }
+							tasks: { register: 'todo', palletWeight: 'upcoming' }
 						}
 					]
 				},
@@ -361,7 +361,7 @@ describe('worklist-home bands', () => {
 						{
 							id: 'CO-1',
 							label: 'Lotto CO-1',
-							tasks: { startLot: 'done', markProgress: 'available' }
+							tasks: { startLot: 'done', markProgress: 'active' }
 						},
 						{
 							id: 'CO-done',
@@ -414,7 +414,7 @@ describe('worklist-home bands', () => {
 						{
 							id: 'NIR-open',
 							label: 'Open',
-							tasks: { register: 'actionable', palletWeight: 'unavailable' }
+							tasks: { register: 'todo', palletWeight: 'upcoming' }
 						},
 						{
 							id: 'NIR-done',

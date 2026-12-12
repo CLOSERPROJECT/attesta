@@ -78,7 +78,7 @@ describe('HttpTimelinePort', () => {
 						{
 							substepId: 'intake.truckArrive',
 							title: 'Truck arrive',
-							status: 'available',
+							status: 'todo',
 							roleBadges: [
 								{ id: 'dep1', label: 'Depot', palette: 'blue' },
 								{ id: 'ops', label: 'Ops', palette: 'emerald' }
@@ -116,7 +116,7 @@ describe('HttpTimelinePort', () => {
 						{
 							substepId: 'intake.truckArrive',
 							title: 'Truck arrive',
-							status: 'locked',
+							status: 'upcoming',
 							orgActionable: false,
 							forMyRole: true
 						}

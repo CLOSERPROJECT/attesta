@@ -15,7 +15,7 @@
 
 	let { mark = '1.1', title = 'Lab substep', composerOpen = false, children }: Props = $props();
 
-	const status = 'available';
+	const status = 'todo';
 	const statusChipLabel = streamStatusLabel(status);
 </script>
 
@@ -26,7 +26,7 @@
 <div
 	class={[
 		'substep',
-		'substep-available',
+		'substep-todo',
 		'relative',
 		'w-full',
 		'min-w-0',

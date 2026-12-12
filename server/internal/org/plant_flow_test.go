@@ -136,7 +136,7 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		t.Fatal("missing intake")
 	}
 	inst, ok := worklistInstance(intake, truckID)
-	if !ok || inst.Tasks["register"] != TaskStatusActionable {
+	if !ok || inst.Tasks["register"] != TaskStatusTodo {
 		t.Fatalf("register after arrive = %#v", inst)
 	}
 
@@ -154,7 +154,7 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		t.Fatal("missing intake on Commit worklist")
 	}
 	instAfter, ok := worklistInstance(intakeAfter, truckID)
-	if !ok || instAfter.Tasks["register"] != TaskStatusActionable {
+	if !ok || instAfter.Tasks["register"] != TaskStatusTodo {
 		t.Fatalf("register after first Commit = %#v", instAfter)
 	}
 
@@ -176,11 +176,11 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	}
 	intake, _ = worklistJobByID(mid.Worklist, "intake")
 	inst, _ = worklistInstance(intake, truckID)
-	if inst.Tasks["register"] != TaskStatusActionable {
+	if inst.Tasks["register"] != TaskStatusTodo {
 		t.Fatalf("register still many = %q", inst.Tasks["register"])
 	}
-	if inst.Tasks["weightCheck"] != TaskStatusActionable {
-		t.Fatalf("weightCheck after ≥1 lot = %q, want actionable", inst.Tasks["weightCheck"])
+	if inst.Tasks["weightCheck"] != TaskStatusTodo {
+		t.Fatalf("weightCheck after ≥1 lot = %q, want todo", inst.Tasks["weightCheck"])
 	}
 
 	wc, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
@@ -234,17 +234,17 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	if lotInst.Tasks["startLot"] != TaskStatusDone {
 		t.Fatalf("startLot after Commit = %q, want done", lotInst.Tasks["startLot"])
 	}
-	if lotInst.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("weigh after startLot = %q, want actionable", lotInst.Tasks["weigh"])
+	if lotInst.Tasks["weigh"] != TaskStatusTodo {
+		t.Fatalf("weigh after startLot = %q, want todo", lotInst.Tasks["weigh"])
 	}
-	if lotInst.Tasks["markProgress"] != TaskStatusUnavailable {
-		t.Fatalf("markProgress after startLot (before weigh) = %q, want unavailable", lotInst.Tasks["markProgress"])
+	if lotInst.Tasks["markProgress"] != TaskStatusUpcoming {
+		t.Fatalf("markProgress after startLot (before weigh) = %q, want upcoming", lotInst.Tasks["markProgress"])
 	}
-	if lotInst.Tasks["containerReg"] != TaskStatusActionable {
-		t.Fatalf("containerReg after startLot = %q, want actionable", lotInst.Tasks["containerReg"])
+	if lotInst.Tasks["containerReg"] != TaskStatusTodo {
+		t.Fatalf("containerReg after startLot = %q, want todo", lotInst.Tasks["containerReg"])
 	}
-	if lotInst.Tasks["closeLot"] != TaskStatusUnavailable {
-		t.Fatalf("closeLot before weigh+progress = %q, want unavailable", lotInst.Tasks["closeLot"])
+	if lotInst.Tasks["closeLot"] != TaskStatusUpcoming {
+		t.Fatalf("closeLot before weigh+progress = %q, want upcoming", lotInst.Tasks["closeLot"])
 	}
 	if _, has := lotInst.Tasks["openTurno"]; has {
 		t.Fatalf("openTurno must not project: %#v", lotInst.Tasks)
@@ -264,8 +264,8 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	if lotInst.Tasks["weigh"] != TaskStatusDone {
 		t.Fatalf("weigh after all pallets = %q, want done (set-form doneWhen)", lotInst.Tasks["weigh"])
 	}
-	if lotInst.Tasks["markProgress"] != TaskStatusActionable {
-		t.Fatalf("markProgress after weigh = %q, want actionable", lotInst.Tasks["markProgress"])
+	if lotInst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress after weigh = %q, want todo", lotInst.Tasks["markProgress"])
 	}
 	last := weighed.Domain.Submissions[len(weighed.Domain.Submissions)-1]
 	if last.TaskID != "weigh" {

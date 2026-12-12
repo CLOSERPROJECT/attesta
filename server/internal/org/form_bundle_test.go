@@ -109,7 +109,7 @@ func TestLoadJSONOmitsBulkTaskFormBundlesWhenCanStart(t *testing.T) {
 		t.Fatalf("home Load bundles = %#v, want empty (lazy task-form)", result.TaskFormBundles)
 	}
 	if len(result.Roles) == 0 {
-		t.Fatal("Load must ship viewer roles for Available affordances")
+		t.Fatal("Load must ship viewer roles for the todo vs active split")
 	}
 
 	raw, err := json.Marshal(result)
@@ -126,7 +126,7 @@ func TestLoadJSONOmitsBulkTaskFormBundlesWhenCanStart(t *testing.T) {
 	}
 }
 
-func TestLoadOmitsBulkWhileAddressedFetchServesAvailable(t *testing.T) {
+func TestLoadOmitsBulkWhileAddressedFetchServesTodo(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	all := FixtureAllRolesOp()
 	truckID := commitTruckArrive(t, c)
@@ -143,7 +143,7 @@ func TestLoadOmitsBulkWhileAddressedFetchServesAvailable(t *testing.T) {
 	if err != nil || provisional == nil {
 		t.Fatalf("addressed register: %v %#v", err, provisional)
 	}
-	// Parallel trucks: Nuovo camion / provisional truckArrive stays available.
+	// Parallel trucks: Nuovo camion / provisional truckArrive stays todo.
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), all, "intake", "truckArrive", ""); err != nil {
 		t.Fatalf("provisional truckArrive while prior incomplete: %v", err)
 	}
@@ -447,7 +447,7 @@ func TestCommitNextBundleNotBulk(t *testing.T) {
 		t.Fatalf("advance Navigation = %q", committed.Navigation)
 	}
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), all, "intake", "weightCheck", truckID); err == nil {
-		t.Fatal("addressed weightCheck must deny after it leaves available")
+		t.Fatal("addressed weightCheck must deny after it is done")
 	}
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), all, "intake", "truckArrive", ""); err != nil {
 		t.Fatalf("provisional truckArrive while canStart: %v", err)
@@ -505,18 +505,18 @@ func TestFeragameConfigCommitsWalkAdvanceAndHandoff(t *testing.T) {
 		t.Fatalf("stay bundle = %#v, want markProgress", loaded.NextTaskFormBundle)
 	}
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), opLine, "lot_processing", "containerReg", lotID); err != nil {
-		t.Fatalf("line viewer must mount available containerReg: %v", err)
+		t.Fatalf("line viewer must mount active containerReg: %v", err)
 	}
 	lpWL, ok := worklistJobByID(loaded.Worklist, "lot_processing")
 	if !ok {
 		t.Fatal("missing lot_processing worklist")
 	}
 	inst, ok := worklistInstance(lpWL, lotID)
-	if !ok || inst.Tasks["containerReg"] != TaskStatusAvailable {
-		t.Fatalf("containerReg status = %#v, want available (logistic-only)", inst)
+	if !ok || inst.Tasks["containerReg"] != TaskStatusActive {
+		t.Fatalf("containerReg status = %#v, want active (logistic-only)", inst)
 	}
-	if inst.Tasks["markProgress"] != TaskStatusActionable {
-		t.Fatalf("markProgress = %q, want actionable (many + leftover rows)", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress = %q, want todo (many + leftover rows)", inst.Tasks["markProgress"])
 	}
 }
 

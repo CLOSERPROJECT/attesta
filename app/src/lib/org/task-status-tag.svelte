@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { ClassValue } from 'svelte/elements';
 
+	import { streamStatusLabel } from './timeline/stream-status-label.js';
 	import type { TaskStatus } from './types.js';
-	import { taskStatusLabel } from './worklist-overview.js';
 
 	type Props = {
 		status: TaskStatus;
@@ -11,11 +11,11 @@
 
 	let { status, class: className }: Props = $props();
 
-	/** Experiment step-chrome `.status` tones (unavailable/done gray, available primary, Per te active). */
+	/** Experiment step-chrome `.status` tones (todo blue, active primary, rest gray). */
 	const tone = $derived(
-		status === 'actionable'
+		status === 'todo'
 			? 'border-[#5385d1] text-[#5385d1] bg-[color-mix(in_srgb,#5385d1_5%,transparent)]'
-			: status === 'available'
+			: status === 'active'
 				? 'border-primary text-primary bg-[color-mix(in_srgb,var(--primary)_5%,transparent)]'
 				: 'border-[#b3b3b3] text-[#b3b3b3] bg-[color-mix(in_srgb,#b3b3b3_5%,transparent)]'
 	);
@@ -29,5 +29,5 @@
 	]}
 	data-status={status}
 >
-	{taskStatusLabel(status)}
+	{streamStatusLabel(status)}
 </span>

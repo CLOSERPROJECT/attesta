@@ -53,8 +53,8 @@ function adminWorklist(): Worklist {
 						label: 'Advance',
 						tasks: {
 							register: 'done',
-							codiceFir: 'actionable',
-							palletWeight: 'unavailable'
+							codiceFir: 'todo',
+							palletWeight: 'upcoming'
 						}
 					}
 				]
@@ -117,7 +117,7 @@ describe('TaskFormMount', () => {
 		expect(fetch).toHaveBeenCalledOnce();
 	});
 
-	test('applyGate blocked for unavailable leaf exposes reason without fetch', () => {
+	test('applyGate blocked for upcoming leaf exposes reason without fetch', () => {
 		const fetch = vi.fn(async () => sample);
 		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
 		const wl: Worklist = {
@@ -131,7 +131,7 @@ describe('TaskFormMount', () => {
 							tasks: {
 								register: 'done',
 								codiceFir: 'done',
-								palletWeight: 'unavailable'
+								palletWeight: 'upcoming'
 							},
 							blockedReasons: { palletWeight: 'Linea occupata' }
 						}

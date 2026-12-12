@@ -19,11 +19,11 @@ func TestEvaluateReadyWhenOmitIsTrue(t *testing.T) {
 func TestEvaluateReadyWhenLiteralAndDomainExpr(t *testing.T) {
 	ok, err := evaluateReadyWhen(EmptyDomain(), "false", "", nil)
 	if err != nil || ok {
-		t.Fatalf("false → unavailable, got ok=%v err=%v", ok, err)
+		t.Fatalf("false → not ready, got ok=%v err=%v", ok, err)
 	}
 	ok, err = evaluateReadyWhen(EmptyDomain(), "true", "", nil)
 	if err != nil || !ok {
-		t.Fatalf("true → available, got ok=%v err=%v", ok, err)
+		t.Fatalf("true → ready, got ok=%v err=%v", ok, err)
 	}
 
 	empty := EmptyDomain()

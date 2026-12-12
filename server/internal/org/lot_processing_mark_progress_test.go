@@ -55,8 +55,8 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 	cfg := mustActiveConfig(t, c)
 	wl := projectWorklistUnfiltered(cfg, mustDomain(t, c), adminOp())
 	inst, _ := worklistInstance(worklistMustJob(t, wl, "lot_processing"), loadID)
-	if inst.Tasks["markProgress"] != TaskStatusUnavailable {
-		t.Fatalf("markProgress before weigh = %q, want unavailable", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusUpcoming {
+		t.Fatalf("markProgress before weigh = %q, want upcoming", inst.Tasks["markProgress"])
 	}
 	if rows := markProgressRowIDs(mustDomain(t, c), loadID); len(rows) != 0 {
 		t.Fatalf("unweighed rows = %#v, want none", rows)
@@ -100,8 +100,8 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 	}
 	afterWeigh := projectWorklistUnfiltered(cfg, weighted, adminOp())
 	inst, _ = worklistInstance(worklistMustJob(t, afterWeigh, "lot_processing"), loadID)
-	if inst.Tasks["markProgress"] != TaskStatusActionable {
-		t.Fatalf("markProgress after one weigh = %q, want actionable", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress after one weigh = %q, want todo", inst.Tasks["markProgress"])
 	}
 	result := commitMarkProgress(t, c, loadID, map[string]any{
 		loadID + ".1": "partial",

@@ -22,8 +22,8 @@ const bootTimelineStub = {
 				{
 					substepId: 'intake.register',
 					title: 'Registrazione',
-					status: 'available',
-					statusLabel: 'available',
+					status: 'todo',
+					statusLabel: 'todo',
 					orgActionable: true,
 					href: playStartHref
 				}
@@ -48,16 +48,16 @@ const timelineStub = {
 				{
 					substepId: 'intake.register',
 					title: 'Registrazione',
-					status: 'available',
-					statusLabel: 'available',
+					status: 'todo',
+					statusLabel: 'todo',
 					orgActionable: true,
 					href: `${homePath}/intake/${instance}/register`
 				},
 				{
 					substepId: 'intake.palletWeight',
 					title: 'Peso pallet',
-					status: 'locked',
-					statusLabel: 'locked',
+					status: 'upcoming',
+					statusLabel: 'upcoming',
 					blockedReason: 'Linea occupata: lotto L2 (camion T-B)',
 					href: `${homePath}/intake/${instance}/palletWeight`
 				}
@@ -91,7 +91,7 @@ const homeLoad = {
 					{
 						id: instance,
 						label: 'Camion A',
-						tasks: { register: 'actionable', palletWeight: 'unavailable' },
+						tasks: { register: 'todo', palletWeight: 'upcoming' },
 						blockedReasons: {
 							palletWeight: 'Linea occupata: lotto L2 (camion T-B)'
 						}
@@ -217,7 +217,7 @@ test('act-now deep link soft-lands on board embed', async ({ page }) => {
 	await expect(page.getByTestId('embedded-task-panel')).toBeVisible();
 });
 
-test('unavailable Task shows blockedReason on board', async ({ page }) => {
+test('upcoming Task shows blockedReason on board', async ({ page }) => {
 	await stubOrgApis(page);
 	await page.goto(`${homePath}/intake/${instance}/palletWeight`);
 	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=`));
@@ -229,7 +229,7 @@ test('unavailable Task shows blockedReason on board', async ({ page }) => {
 
 test('unauthorized Task URL redirects to instance timeline', async ({ page }) => {
 	await stubOrgApis(page);
-	// available (other role) → not unavailable → redirect home → SPA timeline
+	// active (other role) → not upcoming → redirect home → SPA timeline
 	const loadOtherRole = {
 		...homeLoad,
 		worklist: {
@@ -240,7 +240,7 @@ test('unauthorized Task URL redirects to instance timeline', async ({ page }) =>
 						{
 							id: instance,
 							label: 'Camion A',
-							tasks: { register: 'done', palletWeight: 'available' }
+							tasks: { register: 'done', palletWeight: 'active' }
 						}
 					]
 				}

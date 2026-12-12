@@ -82,7 +82,7 @@ describe('HttpTaskFormPort', () => {
 		]);
 	});
 
-	test('sends real jobInstanceId for available Task mount', async () => {
+	test('sends real jobInstanceId for active Task mount', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			expect(String(input)).toBe(
 				'/api/org/task-form?jobId=intake&taskId=codiceFir&jobInstanceId=NIR-261019-NO-1&stream=pv-recovery&instance=T-1'

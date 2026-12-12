@@ -4,19 +4,6 @@ import (
 	"strings"
 )
 
-// StreamSubstepState is the /my timeline vocabulary for one Task (§4 mapping).
-type StreamSubstepState string
-
-const (
-	StreamSubstepAvailable StreamSubstepState = "available"
-	StreamSubstepPending   StreamSubstepState = "pending"
-	StreamSubstepLocked    StreamSubstepState = "locked"
-	// Idle: submit:many with ≥1 Submission whose readyWhen is currently false —
-	// not locked (work already happened) and not done (may reopen). ADR-0008.
-	StreamSubstepIdle StreamSubstepState = "idle"
-	StreamSubstepDone StreamSubstepState = "done"
-)
-
 const (
 	StreamInstanceActive = "active"
 	StreamInstanceDone   = "done"
@@ -59,33 +46,12 @@ type StreamTimelineRow struct {
 	Tasks    []StreamTimelineTask
 }
 
-// StreamTimelineTask is one Task on a timeline step/row with mapped state.
+// StreamTimelineTask is one Task on a timeline step/row with its Worklist status.
 type StreamTimelineTask struct {
 	ID            string
 	Title         string
-	State         StreamSubstepState
+	State         TaskStatus
 	BlockedReason string
-}
-
-// MapWorklistStatusToStreamState maps Worklist TaskStatus → Stream substep state (§4).
-// submitMany + submissionCount distinguish unavailable→locked (never started) from
-// unavailable→idle (many with history, readyWhen false).
-func MapWorklistStatusToStreamState(status TaskStatus, submitMany bool, submissionCount int) StreamSubstepState {
-	switch status {
-	case TaskStatusActionable:
-		return StreamSubstepAvailable
-	case TaskStatusAvailable:
-		return StreamSubstepPending
-	case TaskStatusUnavailable:
-		if submitMany && submissionCount > 0 {
-			return StreamSubstepIdle
-		}
-		return StreamSubstepLocked
-	case TaskStatusDone:
-		return StreamSubstepDone
-	default:
-		return StreamSubstepLocked
-	}
 }
 
 // ListStreamInstances returns one summary per anchor Job instance.
@@ -180,7 +146,7 @@ func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity
 		} else if step.Job == anchorJob {
 			tlStep.Tasks = projectBootAnchorTasks(job, wlJob)
 		} else {
-			tlStep.Tasks = timelineTasksFromChrome(job, wlJob, nil, nil, nil)
+			tlStep.Tasks = timelineTasksFromChrome(job, wlJob, nil, nil)
 		}
 		out.Steps = append(out.Steps, tlStep)
 	}
@@ -188,7 +154,7 @@ func projectStreamTimelineBoot(cfg OrgConfig, domain Domain, op OperatorIdentity
 }
 
 // projectBootAnchorTasks maps Play/unfiltered Worklist canStart onto the once-step
-// Task list (same StreamSubstep vocabulary as provisional instance leaves).
+// Task list.
 func projectBootAnchorTasks(job Job, wlJob WorklistJob) []StreamTimelineTask {
 	ordered := OrderedTaskIDs(job.Tasks)
 	out := make([]StreamTimelineTask, 0, len(ordered))
@@ -198,12 +164,10 @@ func projectBootAnchorTasks(job Job, wlJob WorklistJob) []StreamTimelineTask {
 		if title == "" {
 			title = taskID
 		}
-		task := StreamTimelineTask{ID: taskID, Title: title, State: StreamSubstepLocked}
+		task := StreamTimelineTask{ID: taskID, Title: title, State: TaskStatusUpcoming}
 		if i == 0 && wlJob.CanStart {
 			// CanStart already folds startsWhen, first-Task readyWhen, and roles.
-			task.State = MapWorklistStatusToStreamState(
-				viewerScopedStatus(TaskStatusAvailable, true), false, 0,
-			)
+			task.State = TaskStatusTodo
 		}
 		out = append(out, task)
 	}
@@ -292,9 +256,9 @@ func firstAnchorSubmissionTime(domain Domain, jobID, instanceID string) string {
 func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTimelineTask {
 	inst, ok := worklistInstance(wlJob, instanceID)
 	if !ok {
-		return timelineTasksFromChrome(job, wlJob, nil, nil, nil)
+		return timelineTasksFromChrome(job, wlJob, nil, nil)
 	}
-	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons, inst.SubmissionCounts)
+	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons)
 }
 
 func projectEachRows(cfg OrgConfig, domain Domain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, streamInstanceID string) []StreamTimelineRow {
@@ -310,7 +274,7 @@ func projectEachRows(cfg OrgConfig, domain Domain, job Job, step StreamStep, wlJ
 				ID:       id,
 				Label:    inst.Label,
 				Finished: inst.Finished,
-				Tasks:    timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons, inst.SubmissionCounts),
+				Tasks:    timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons),
 			})
 			continue
 		}
@@ -354,27 +318,27 @@ func provisionalStartTasks(cfg OrgConfig, domain Domain, job Job, ordered []stri
 		if title == "" {
 			title = taskID
 		}
-		task := StreamTimelineTask{ID: taskID, Title: title, State: StreamSubstepLocked}
+		task := StreamTimelineTask{ID: taskID, Title: title, State: TaskStatusUpcoming}
 		if i == 0 {
 			tc, ok := TaskByID(job.Tasks, taskID)
-			status := TaskStatusAvailable
+			readiness := taskReady
 			if ok {
-				status = foldReadyWhen(domain, TaskStatusAvailable, tc, "", cfg.Catalogs, stream)
-				if status == TaskStatusUnavailable {
+				readiness = foldReadyWhen(domain, taskReady, tc, "", cfg.Catalogs, stream)
+				if readiness == taskNotReady {
 					if reason := evaluateBlockedReason(domain, taskPayload(tc), "", cfg.Catalogs, stream); reason != "" {
 						task.BlockedReason = reason
 					}
 				}
 			}
 			eligible := rolesIntersect(op.Roles, chrome.Roles)
-			task.State = MapWorklistStatusToStreamState(viewerScopedStatus(status, eligible), false, 0)
+			task.State = viewerScopedStatus(readiness, eligible, false)
 		}
 		out = append(out, task)
 	}
 	return out
 }
 
-func timelineTasksFromChrome(job Job, wlJob WorklistJob, statuses map[string]TaskStatus, blocked map[string]string, counts map[string]int) []StreamTimelineTask {
+func timelineTasksFromChrome(job Job, wlJob WorklistJob, statuses map[string]TaskStatus, blocked map[string]string) []StreamTimelineTask {
 	ordered := OrderedTaskIDs(job.Tasks)
 	out := make([]StreamTimelineTask, 0, len(ordered))
 	for _, taskID := range ordered {
@@ -383,12 +347,12 @@ func timelineTasksFromChrome(job Job, wlJob WorklistJob, statuses map[string]Tas
 		if title == "" {
 			title = taskID
 		}
-		task := StreamTimelineTask{ID: taskID, Title: title, State: StreamSubstepLocked}
+		task := StreamTimelineTask{ID: taskID, Title: title, State: TaskStatusUpcoming}
 		if statuses != nil {
 			if st, ok := statuses[taskID]; ok {
-				task.State = MapWorklistStatusToStreamState(st, chrome.Submit == submitMany, counts[taskID])
+				task.State = st
 			}
-			if task.State == StreamSubstepLocked && blocked != nil {
+			if task.State == TaskStatusUpcoming && blocked != nil {
 				task.BlockedReason = blocked[taskID]
 			}
 		}

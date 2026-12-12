@@ -24,7 +24,7 @@ const sampleResult = {
 					{
 						id: 'NIR-261019-NO-1',
 						label: 'NIR-261019-NO-1',
-						tasks: { register: 'done' as const, codiceFir: 'available' as const }
+						tasks: { register: 'done' as const, codiceFir: 'active' as const }
 					}
 				]
 			},
@@ -104,7 +104,7 @@ describe('HttpCommitDomainPort', () => {
 							{
 								id: 'S1',
 								label: 'Session',
-								tasks: { repeat: 'actionable' },
+								tasks: { repeat: 'todo' },
 								submissionCounts: { repeat: 2 }
 							}
 						]

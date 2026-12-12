@@ -78,7 +78,10 @@
   }
 }
 
-.substep-available {
+/* Org Task statuses (ADR-0018) ride data-task-status so Org "active" (another
+   role's turn) never picks up Formata .substep-active. */
+.substep-available,
+[data-task-status="todo"] {
   border-color: var(--substep-available);
   background: var(--substep-available-muted);
 }
@@ -89,12 +92,14 @@
   opacity: 0.7;
 }
 
-.substep-done {
+.substep-done,
+[data-task-status="done"] {
   border-color: var(--substep-done);
   background: var(--substep-done-muted);
 }
 
-.substep-locked {
+.substep-locked,
+[data-task-status="upcoming"] {
   opacity: 0.3;
   border-color: var(--substep-done);
   background: var(--substep-done-muted);
@@ -140,7 +145,8 @@
   padding: 2px var(--space-2);
 }
 
-.substep-available .status {
+.substep-available .status,
+[data-task-status="todo"] .status {
   border-color: var(--stream-available);
   color: var(--stream-available);
   background-color: color-mix(in srgb, var(--stream-available) 5%, transparent);
@@ -152,13 +158,15 @@
   background-color: color-mix(in srgb, var(--stream-active) 5%, transparent);
 }
 
-.substep-done .status {
+.substep-done .status,
+[data-task-status="done"] .status {
   border-color: var(--stream-done);
   color: var(--stream-done);
   background-color: color-mix(in srgb, var(--stream-done) 5%, transparent);
 }
 
-.substep-locked .status {
+.substep-locked .status,
+[data-task-status="upcoming"] .status {
   border-color: var(--stream-done);
   color: var(--stream-done);
   background-color: color-mix(in srgb, var(--stream-done) 5%, transparent);
@@ -288,11 +296,17 @@
     align-items: flex-start;
   }
 
-  .substep.substep-done .substep-accordion[open] > .substep-accordion-summary {
+  .substep.substep-done .substep-accordion[open] > .substep-accordion-summary,
+  .substep[data-task-status="done"]
+    .substep-accordion[open]
+    > .substep-accordion-summary {
     background: var(--substep-done-muted);
   }
 
-  .substep.substep-available .substep-accordion[open] > .substep-accordion-summary {
+  .substep.substep-available .substep-accordion[open] > .substep-accordion-summary,
+  .substep[data-task-status="todo"]
+    .substep-accordion[open]
+    > .substep-accordion-summary {
     background: var(--substep-available-muted);
   }
 
@@ -300,7 +314,10 @@
     background: var(--substep-available-muted);
   }
 
-  .substep.substep-locked .substep-accordion[open] > .substep-accordion-summary {
+  .substep.substep-locked .substep-accordion[open] > .substep-accordion-summary,
+  .substep[data-task-status="upcoming"]
+    .substep-accordion[open]
+    > .substep-accordion-summary {
     border-color: var(--substep-done);
     background: var(--substep-done-muted);
   }

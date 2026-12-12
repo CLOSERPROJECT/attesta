@@ -59,7 +59,7 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 	if got := timelineStatusLabel(" terminated "); got != "TERMINATED" {
 		t.Fatalf("terminated = %q", got)
 	}
-	if got := timelineStatusLabel(" available "); got != "available" {
+	if got := timelineStatusLabel(" todo "); got != "todo" {
 		t.Fatalf("default = %q", got)
 	}
 	if got := humanReadableTimelineTime(time.Time{}); got != "" {
@@ -89,14 +89,14 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 		t.Fatalf("empty seed field = %q", got)
 	}
 
-	got, ok := aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepState("weird")})
+	got, ok := aggregateTaskStatuses([]TaskStatus{TaskStatus("weird")})
 	if ok || got != "" {
 		t.Fatalf("unknown states = %q ok=%v", got, ok)
 	}
-	if kids := timelineChildStatusesFromSubsteps([]TimelineSubstepDTO{{Status: ""}, {Status: "available"}}); len(kids) != 1 || kids[0] != StreamSubstepAvailable {
+	if kids := timelineChildStatusesFromSubsteps([]TimelineSubstepDTO{{Status: ""}, {Status: "todo"}}); len(kids) != 1 || kids[0] != TaskStatusTodo {
 		t.Fatalf("substep kids = %#v", kids)
 	}
-	if kids := timelineChildStatusesFromRows([]TimelineRowDTO{{Status: ""}, {Status: "locked"}}); len(kids) != 1 || kids[0] != StreamSubstepLocked {
+	if kids := timelineChildStatusesFromRows([]TimelineRowDTO{{Status: ""}, {Status: "upcoming"}}); len(kids) != 1 || kids[0] != TaskStatusUpcoming {
 		t.Fatalf("row kids = %#v", kids)
 	}
 }
@@ -442,7 +442,7 @@ func TestBuildOrgTimelineMissingJobFallsBack(t *testing.T) {
 	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{}, Values: map[string]any{}}}
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
 	steps := BuildOrgTimelineSteps(cfg, EmptyDomain(), StreamTimeline{Steps: []StreamTimelineStep{
-		{JobID: "missing", Title: "", Tasks: []StreamTimelineTask{{ID: "t", Title: "", State: StreamSubstepAvailable}}},
+		{JobID: "missing", Title: "", Tasks: []StreamTimelineTask{{ID: "t", Title: "", State: TaskStatusTodo}}},
 	}}, hrefs, "", nil)
 	if len(steps) != 1 || steps[0].Title != "missing" {
 		t.Fatalf("empty step title falls back to job id: %#v", steps)
@@ -457,10 +457,10 @@ func TestBuildOrgTimelineMissingJobFallsBack(t *testing.T) {
 	}}}
 	steps = BuildOrgTimelineSteps(cfg, EmptyDomain(), StreamTimeline{Steps: []StreamTimelineStep{
 		{JobID: "each", Title: "Each", Rows: []StreamTimelineRow{
-			{ID: "L1", Label: "L1", Tasks: []StreamTimelineTask{{ID: "start", Title: "Start", State: StreamSubstepLocked}}},
+			{ID: "L1", Label: "L1", Tasks: []StreamTimelineTask{{ID: "start", Title: "Start", State: TaskStatusUpcoming}}},
 		}},
 	}}, hrefs, "", nil)
-	if len(steps) != 1 || len(steps[0].Rows) != 1 || steps[0].Rows[0].Status != string(StreamSubstepLocked) {
+	if len(steps) != 1 || len(steps[0].Rows) != 1 || steps[0].Rows[0].Status != string(TaskStatusUpcoming) {
 		t.Fatalf("each-row status = %#v", steps)
 	}
 }
@@ -677,21 +677,21 @@ func TestWorklistAndPathAvailabilityEdges(t *testing.T) {
 	if worklistInstanceHasRemainingWork(cfg, wl, "j", "T") {
 		t.Fatal("missing instance remaining")
 	}
-	wl.Jobs[0].Instances = []WorklistInstance{{ID: "T", Tasks: map[string]TaskStatus{"once": TaskStatusDone, "many": TaskStatusActionable}}}
+	wl.Jobs[0].Instances = []WorklistInstance{{ID: "T", Tasks: map[string]TaskStatus{"once": TaskStatusDone, "many": TaskStatusTodo}}}
 	wl.Jobs[0].TaskIDs = []string{"once", "many"}
 	if worklistInstanceHasRemainingWork(cfg, wl, "j", "T") {
 		t.Fatal("many skipped; once done → no remaining")
 	}
-	wl.Jobs[0].Instances[0].Tasks["once"] = TaskStatusActionable
+	wl.Jobs[0].Instances[0].Tasks["once"] = TaskStatusTodo
 	if !worklistInstanceHasRemainingWork(cfg, wl, "j", "T") {
-		t.Fatal("actionable once → remaining")
+		t.Fatal("todo once → remaining")
 	}
 
 	cfg.Jobs.Keys = []string{"missing", "bad", "j"}
 	cfg.Jobs.Values["bad"] = 1
 	refs := CollectActionableTaskRefs(cfg, Worklist{Jobs: []WorklistJob{
 		{JobID: "j", CanStart: true, TaskIDs: []string{"once"}, Instances: []WorklistInstance{
-			{ID: "T", Tasks: map[string]TaskStatus{"once": TaskStatusActionable, "ghost": TaskStatusActionable}},
+			{ID: "T", Tasks: map[string]TaskStatus{"once": TaskStatusTodo, "ghost": TaskStatusTodo}},
 		}},
 	}})
 	if len(refs) < 1 {
@@ -872,9 +872,6 @@ func TestEnsureDPPSnapshotChromeAndScopeFromConfig(t *testing.T) {
 }
 
 func TestMapApplyCommitErrorAndStreamDefaults(t *testing.T) {
-	if got := MapWorklistStatusToStreamState(TaskStatus("nope"), false, 0); got != StreamSubstepLocked {
-		t.Fatalf("default map = %q", got)
-	}
 	instFocus, err := TimelineInstance("T1")
 	if err != nil {
 		t.Fatal(err)

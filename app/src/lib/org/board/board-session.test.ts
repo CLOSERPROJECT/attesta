@@ -40,7 +40,7 @@ function bootView(stream = 'pv-recovery'): TimelineView {
 					{
 						substepId: 'intake.truckArrive',
 						title: 'Truck arrive',
-						status: 'available',
+						status: 'todo',
 						orgActionable: true,
 						href: `/app/${stream}/new/intake/new/truckArrive`
 					}
@@ -72,7 +72,7 @@ function instanceView(
 					{
 						substepId: 'intake.register',
 						title: 'Register',
-						status: 'available',
+						status: 'todo',
 						orgActionable: true,
 						href: `/app/${stream}/i/${instance}/intake/${instance}/register`
 					}

@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestLoadTaskBundleProvisionalAndAvailable(t *testing.T) {
+func TestLoadTaskBundleProvisionalAndTodo(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	admin := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 
@@ -65,7 +65,7 @@ func TestLoadTaskBundleIndependentOfHomeBulk(t *testing.T) {
 	}
 }
 
-func TestLoadTaskBundleMountsAvailableRegardlessOfRole(t *testing.T) {
+func TestLoadTaskBundleMountsActiveRegardlessOfRole(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
 	_ = commitStartLot(t, c, loadID)
@@ -73,7 +73,7 @@ func TestLoadTaskBundleMountsAvailableRegardlessOfRole(t *testing.T) {
 	admin := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	adminBundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID)
 	if err != nil {
-		t.Fatalf("admin weigh must mount available: %v", err)
+		t.Fatalf("admin weigh must mount active: %v", err)
 	}
 	if adminBundle.TaskID != "weigh" {
 		t.Fatalf("admin bundle = %s", bundleAddress(adminBundle))

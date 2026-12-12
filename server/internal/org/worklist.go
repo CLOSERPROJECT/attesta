@@ -2,17 +2,30 @@ package org
 
 import "strings"
 
-// TaskStatus is the Worklist chrome vocabulary for one Task on a Job instance.
+// TaskStatus is the one Org Task status vocabulary shared by the Worklist,
+// timeline DTO, /my and /app (ADR-0018). Projected per viewer, never persisted.
 // Path Done (once Submission, or many doneWhen true) yields done; otherwise
-// available then readyWhen (false ⇒ unavailable) and role eligibility
-// (available vs actionable). Done is evaluated before readyWhen.
+// readyWhen false yields idle (many with history) or upcoming, and a ready
+// Task splits by role eligibility into todo vs active.
 type TaskStatus string
 
 const (
-	TaskStatusUnavailable TaskStatus = "unavailable"
-	TaskStatusAvailable   TaskStatus = "available"
-	TaskStatusActionable  TaskStatus = "actionable"
-	TaskStatusDone        TaskStatus = "done"
+	TaskStatusTodo     TaskStatus = "todo"
+	TaskStatusActive   TaskStatus = "active"
+	TaskStatusUpcoming TaskStatus = "upcoming"
+	TaskStatusIdle     TaskStatus = "idle"
+	TaskStatusDone     TaskStatus = "done"
+)
+
+// taskReadiness is the pre-role fold (path Done, then readyWhen). Private so a
+// ready-but-unsplit Task never leaks as a public status: active means another
+// role's turn, not "ready, role not yet applied".
+type taskReadiness int
+
+const (
+	taskNotReady taskReadiness = iota
+	taskReady
+	taskFinished
 )
 
 // Worklist is the server-projected operator board for one org.
@@ -43,11 +56,10 @@ type WorklistJob struct {
 }
 
 // WorklistInstance is one Job instance's viewer-scoped Task status map.
-// Leaf statuses are unavailable | available | actionable | done.
 // SubmissionCounts is Domain Submission N per flat leaf taskId;
 // omitted when empty. Overview uses this for many-submit chrome without recap.
 // Finished is platform law: every once Task is done and every many doneWhen is true.
-// BlockedReasons carries blockedReason text for unavailable leaves only.
+// BlockedReasons carries blockedReason text for not-ready (upcoming / idle) leaves only.
 type WorklistInstance struct {
 	ID               string                `json:"id"`
 	Label            string                `json:"label"`
@@ -61,8 +73,8 @@ type WorklistInstance struct {
 // stream instance, keeping only member Job instances (§3 / §4). canStart first-Task
 // readyWhen and leaf readyWhen/blockedReason bind $stream. submit: once (default)
 // is done after Submission; submit: many is done when doneWhen is true.
-// Not-done leaves fold readyWhen (false ⇒ unavailable), else split by role
-// eligibility into available vs actionable (ADR-0005).
+// Not-done leaves fold readyWhen (false ⇒ upcoming, or idle for many with
+// history), else split by role eligibility into todo vs active (ADR-0018).
 func ProjectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
 	return projectWorklist(cfg, domain, op, streamBindingFrom(cfg, streamInstanceID), true)
 }
@@ -133,26 +145,27 @@ func projectWorklistJob(cfg OrgConfig, domain Domain, jobID string, job Job, op 
 		}
 		tasks := make(map[string]TaskStatus, len(ordered))
 		blocked := map[string]string{}
+		counts := countFlatLeafSubmissions(domain.Submissions, jobID, inst.ID)
 		for i, taskID := range ordered {
 			tc, ok := TaskByID(job.Tasks, taskID)
-			path := projectTaskStatus(cfg, domain, jobID, taskID, inst.ID)
-			status := path
+			readiness := projectTaskReadiness(cfg, domain, jobID, taskID, inst.ID)
 			if ok {
-				status = foldReadyWhen(domain, path, tc, inst.ID, cfg.Catalogs, stream)
-				if status == TaskStatusUnavailable {
+				readiness = foldReadyWhen(domain, readiness, tc, inst.ID, cfg.Catalogs, stream)
+				if readiness == taskNotReady {
 					if reason := evaluateBlockedReason(domain, taskPayload(tc), inst.ID, cfg.Catalogs, stream); reason != "" {
 						blocked[taskID] = reason
 					}
 				}
 			}
 			eligible := i < len(chrome) && rolesIntersect(op.Roles, chrome[i].Roles)
-			tasks[taskID] = viewerScopedStatus(status, eligible)
+			hasManyHistory := ok && taskSubmitMany(tc) && counts[taskID] > 0
+			tasks[taskID] = viewerScopedStatus(readiness, eligible, hasManyHistory)
 		}
 		wlInst := WorklistInstance{
 			ID:               inst.ID,
 			Label:            inst.Label,
 			Tasks:            tasks,
-			SubmissionCounts: countFlatLeafSubmissions(domain.Submissions, jobID, inst.ID),
+			SubmissionCounts: counts,
 		}
 		if len(blocked) > 0 {
 			wlInst.BlockedReasons = blocked
@@ -199,24 +212,23 @@ func projectWorklistTasks(tasks []TaskConfig, ordered []string) []WorklistTask {
 	return out
 }
 
-func pathAvailabilityStatus(ev PathAvailability) TaskStatus {
+func pathReadiness(ev PathAvailability) taskReadiness {
 	if ev.Done {
-		return TaskStatusDone
+		return taskFinished
 	}
-	return TaskStatusAvailable
+	return taskReady
 }
 
-// foldReadyWhen applies Task readyWhen after path says available-not-done.
+// foldReadyWhen applies Task readyWhen after path says not done.
 // Same semantics as Commit (readyWhenOkForCommit): omit/blank ⇒ true; fail ⇒ false.
-// False ⇒ unavailable (caller must not role-split).
-func foldReadyWhen(domain Domain, path TaskStatus, task TaskConfig, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) TaskStatus {
-	if path != TaskStatusAvailable {
-		return path
+func foldReadyWhen(domain Domain, readiness taskReadiness, task TaskConfig, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) taskReadiness {
+	if readiness != taskReady {
+		return readiness
 	}
 	if !readyWhenOkForCommit(domain, taskPayload(task), jobInstanceID, catalogs, stream...) {
-		return TaskStatusUnavailable
+		return taskNotReady
 	}
-	return path
+	return readiness
 }
 
 // worklistInstanceIsFinished: every once Task done and every many doneWhen true
@@ -257,21 +269,27 @@ func evaluateBlockedReason(domain Domain, task map[string]any, jobInstanceID str
 	return s
 }
 
-// viewerScopedStatus maps path Available into actionable when the viewer
-// intersects Config roles; otherwise leaves available for handoff.
-// unavailable / done pass through (no role split).
-func viewerScopedStatus(path TaskStatus, eligible bool) TaskStatus {
-	if path != TaskStatusAvailable {
-		return path
+// viewerScopedStatus projects readiness into a Task status. Only a ready Task
+// splits by role; a not-ready submit: many Task with Submissions is idle, not
+// upcoming, because work already happened there (ADR-0008).
+func viewerScopedStatus(readiness taskReadiness, eligible, hasManyHistory bool) TaskStatus {
+	switch readiness {
+	case taskFinished:
+		return TaskStatusDone
+	case taskReady:
+		if eligible {
+			return TaskStatusTodo
+		}
+		return TaskStatusActive
 	}
-	if eligible {
-		return TaskStatusActionable
+	if hasManyHistory {
+		return TaskStatusIdle
 	}
-	return TaskStatusAvailable
+	return TaskStatusUpcoming
 }
 
-func projectTaskStatus(cfg OrgConfig, domain Domain, jobID, taskID, jobInstanceID string) TaskStatus {
-	return pathAvailabilityStatus(EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: jobID, TaskID: taskID}, jobInstanceID))
+func projectTaskReadiness(cfg OrgConfig, domain Domain, jobID, taskID, jobInstanceID string) taskReadiness {
+	return pathReadiness(EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: jobID, TaskID: taskID}, jobInstanceID))
 }
 
 func countFlatLeafSubmissions(subs []Submission, jobID, jobInstanceID string) map[string]int {
@@ -367,7 +385,7 @@ func worklistInstanceHasRemainingWork(cfg OrgConfig, wl Worklist, jobID, jobInst
 	return false
 }
 
-// ActionableTaskRef addresses one Worklist-actionable Task on an instance.
+// ActionableTaskRef addresses one Worklist todo Task on an instance.
 type ActionableTaskRef struct {
 	JobID            string
 	TaskID           string
@@ -376,8 +394,8 @@ type ActionableTaskRef struct {
 }
 
 // CollectActionableTaskRefs walks Worklist in Org Config Job order: provisional
-// first Task when canStart (empty jobInstanceId), then every actionable leaf on
-// each instance. canStart / actionable statuses are already viewer-scoped by
+// first Task when canStart (empty jobInstanceId), then every todo leaf on
+// each instance. canStart / todo statuses are already viewer-scoped by
 // ProjectWorklist.
 func CollectActionableTaskRefs(cfg OrgConfig, wl Worklist) []ActionableTaskRef {
 	byJob := make(map[string]WorklistJob, len(wl.Jobs))
@@ -414,7 +432,7 @@ func CollectActionableTaskRefs(cfg OrgConfig, wl Worklist) []ActionableTaskRef {
 				if _, ok := TaskByID(job.Tasks, taskID); !ok {
 					continue
 				}
-				if inst.Tasks[taskID] != TaskStatusActionable {
+				if inst.Tasks[taskID] != TaskStatusTodo {
 					continue
 				}
 				out = append(out, ActionableTaskRef{
@@ -447,7 +465,7 @@ func NormalizeJobInstanceID(jobInstanceID string) string {
 	return id
 }
 
-// NextAdvanceTaskRef picks the first projected flat actionable Task on
+// NextAdvanceTaskRef picks the first projected flat todo Task on
 // jobInstanceID that allows advanceTarget (ADR-0006 auto-advance). Empty
 // jobInstanceID never advances.
 func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string) (ActionableTaskRef, bool) {
@@ -471,7 +489,7 @@ func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string)
 		}
 	}
 	for _, taskID := range job.TaskIDs {
-		if inst.Tasks[taskID] != TaskStatusActionable {
+		if inst.Tasks[taskID] != TaskStatusTodo {
 			continue
 		}
 		if leaf, ok := TaskByID(cfgTasks, taskID); ok && !taskAdvanceTarget(map[string]any(leaf)) {
@@ -488,8 +506,8 @@ func NextAdvanceTaskRef(cfg OrgConfig, wl Worklist, jobID, jobInstanceID string)
 
 // ViewerMayMountTask reports whether addressed Task form hydrate is in board
 // scope (org/stream Worklist), not role mount — role remains Commit law (Cerbos):
-// CollectActionableTaskRefs (act-now); unavailable or available on an existing
-// instance (Next/locked schema preview; done forbidden); or provisional
+// CollectActionableTaskRefs (act-now); upcoming, idle or active on an existing
+// instance (schema preview; done forbidden); or provisional
 // empty/"new" JobInstanceID for a non-start Task (seeded schema preview —
 // BuildTaskFormBundle with empty bindings, no mint). Provisional start stays
 // CollectActionable-only.
@@ -515,8 +533,12 @@ func ViewerMayMountTask(cfg OrgConfig, wl Worklist, ref ActionableTaskRef, viewe
 	if !ok {
 		return false
 	}
-	st := inst.Tasks[ref.TaskID]
-	return st == TaskStatusUnavailable || st == TaskStatusAvailable
+	switch inst.Tasks[ref.TaskID] {
+	case TaskStatusUpcoming, TaskStatusIdle, TaskStatusActive:
+		return true
+	default:
+		return false
+	}
 }
 
 func containsString(ss []string, want string) bool {

@@ -3,7 +3,13 @@
   {{ $substepDomID := replace .Substep.SubstepID "." "-" }}
   {{ $orgCardLink := and (not .Substep.Body) .Substep.OrgActionable .Substep.Href }}
   {{ $orgSubmissionsRow := and $orgCardLink .Substep.SubmitMany .Substep.Submissions }}
-<li class="substep{{ if not .HideStatus }} substep-{{ $shell.Status }}{{ end }}"
+  {{ $statusLabel := streamTimelineStatus $shell.Status }}
+  {{ if $shell.OrgTask }}
+    {{ $statusLabel = taskStatus $shell.Status }}
+  {{ end }}
+<li class="substep{{ if and (not .HideStatus) (not $shell.OrgTask) }} substep-{{ $shell.Status }}{{ end }}"
+    {{ if and (not .HideStatus) $shell.OrgTask }}data-task-status="{{ $shell.Status }}"
+    {{ end }}
     data-role-palette="{{ $shell.Palette }}"
     data-viewer-owned="{{ if .Substep.ViewerOwned }}true{{ else }}false{{ end }}"
     {{ if .Substep.OrgActionable }}data-org-actionable="true"
@@ -21,7 +27,7 @@
       </div>
       {{ if not .HideStatus }}
         <span class="status"
-              aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
+              aria-label="{{ t "stream_chrome_status_aria" "status" $statusLabel }}">{{ $statusLabel }}</span>
       {{ end }}
     </a>
     {{ if $orgSubmissionsRow }}
@@ -82,7 +88,7 @@
         </div>
         {{ if not .HideStatus }}
           <span class="status"
-                aria-label="{{ t "stream_chrome_status_aria" "status" (streamTimelineStatus $shell.Status) }}">{{ streamTimelineStatus $shell.Status }}</span>
+                aria-label="{{ t "stream_chrome_status_aria" "status" $statusLabel }}">{{ $statusLabel }}</span>
         {{ end }}
         <span class="substep-accordion-chevron" aria-hidden="true">{{ template "icon-chevron-down" . }}</span>
       </summary>

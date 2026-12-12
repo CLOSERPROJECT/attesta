@@ -21,8 +21,8 @@ const taskChrome = [
 ];
 
 function worklistFor(viewer: 'admin' | 'logistic'): Worklist {
-	const pallet = viewer === 'logistic' ? 'actionable' : 'available';
-	const codice = viewer === 'admin' ? 'actionable' : 'available';
+	const pallet = viewer === 'logistic' ? 'todo' : 'active';
+	const codice = viewer === 'admin' ? 'todo' : 'active';
 	return {
 		jobs: [
 			{
@@ -48,7 +48,7 @@ function worklistFor(viewer: 'admin' | 'logistic'): Worklist {
 						tasks: {
 							register: 'done',
 							codiceFir: codice,
-							palletWeight: 'unavailable'
+							palletWeight: 'upcoming'
 						}
 					}
 				]
@@ -136,7 +136,7 @@ describe('post-Commit navigation adapter', () => {
 });
 
 describe('Task deep link + exit', () => {
-	test('unauthorized Task URL → instance home; unavailable stays for blockedReason', () => {
+	test('unauthorized Task URL → instance home; upcoming stays for blockedReason', () => {
 		expect(
 			resolveTaskDeepLink(stream, instance, 'intake', 'NIR-1', 'palletWeight', false, adminWorklist)
 		).toEqual({ kind: 'home', stream, instance });
@@ -149,7 +149,7 @@ describe('Task deep link + exit', () => {
 						{
 							id: 'NIR-1',
 							label: 'NIR-1',
-							tasks: { register: 'done', palletWeight: 'unavailable' },
+							tasks: { register: 'done', palletWeight: 'upcoming' },
 							blockedReasons: { palletWeight: 'Linea occupata' }
 						}
 					]
@@ -186,7 +186,7 @@ describe('Task deep link + exit', () => {
 		).toEqual({ kind: 'home', stream, instance });
 	});
 
-	test('provisional non-start mounts for locked Next schema preview', () => {
+	test('provisional non-start mounts for upcoming schema preview', () => {
 		expect(
 			resolveTaskDeepLink(stream, instance, 'intake', 'new', 'codiceFir', true, adminWorklist)
 		).toEqual({ kind: 'task' });

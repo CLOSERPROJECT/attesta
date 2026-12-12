@@ -69,11 +69,12 @@ export type WorklistInstance = {
 	submissionCounts?: Record<string, number>;
 	/** Server: every submit: once Task done (many ignored). */
 	finished?: boolean;
-	/** Server: blockedReason text for unavailable leaves only. */
+	/** Server: blockedReason text for not-ready (upcoming / idle) leaves only. */
 	blockedReasons?: Record<string, string>;
 };
 
-export type TaskStatus = 'unavailable' | 'available' | 'actionable' | 'done';
+/** One Org Task status vocabulary for Worklist and timeline (ADR-0018). */
+export type TaskStatus = 'todo' | 'active' | 'upcoming' | 'idle' | 'done';
 
 /** URL / wire sentinel for provisional Job start (empty jobInstanceId). */
 export const PROVISIONAL_JOB_INSTANCE_ID = 'new';
