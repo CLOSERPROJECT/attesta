@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
+import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
+
 import * as m from '#lib/paraglide/messages.js';
 
 import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
+import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
 import { utcCalendarDateISO } from './schema-defaults.js';
 
@@ -54,6 +57,34 @@ describe('evaluateChromeEntry $today', () => {
 			undefined
 		);
 		expect(got).toEqual({ value: dateStamp, error: null });
+	});
+});
+
+describe('feragame intake.register truckWeightBefore chrome', () => {
+	const register = taskConfig(loadFeragameConfig(feragameConfigYaml).jobs.intake, 'register')!;
+	const chrome = register.chrome as Record<string, { kind?: string; expr?: string }>;
+	const expr = chrome.truckWeightBefore?.expr ?? '';
+
+	test('fixture authors truckWeightBefore readonly expr', () => {
+		expect(chrome.truckWeightBefore?.kind).toBe('readonly');
+		expect(expr.length).toBeGreaterThan(0);
+	});
+
+	/** BootPreview: EmptyDomain + stub/no subject — must not surface chrome-failed. */
+	test('BootPreview empty domain paints without chrome-failed', async () => {
+		const got = await evaluateChromeEntry(expr, {}, { truck: {}, lot: {} }, { id: 'new' });
+		expect(got.error).toBeNull();
+		expect(got.value).toBeNull();
+	});
+
+	test('live truck lastScaleReading still paints', async () => {
+		const got = await evaluateChromeEntry(
+			expr,
+			{},
+			{ truck: { T1: { lastScaleReading: 1200 } } },
+			{ id: 'T1' }
+		);
+		expect(got).toEqual({ value: '1200', error: null });
 	});
 });
 
