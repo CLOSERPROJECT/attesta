@@ -4,6 +4,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="${ROOT_DIR}/deployment/docker-compose.local.yaml"
+# shellcheck source=scripts/lib/common.sh
+source "${ROOT_DIR}/scripts/lib/common.sh"
 # shellcheck source=scripts/lib/compose.sh
 source "${ROOT_DIR}/scripts/lib/compose.sh"
 # shellcheck source=scripts/lib/prune.sh
@@ -88,7 +90,6 @@ verify_volume_ownership() {
 
 # Worktree-policy prepare (ADR-0004): Go owns gate/wait/bootstrap/env/seed.
 run_attesta_prepare() {
-  echo "running attesta prepare (ATTESTA_SEED=${ATTESTA_SEED:-false})"
   (cd "${ROOT_DIR}/server" && go run ./cmd/server prepare --policy=worktree)
 }
 
@@ -103,9 +104,9 @@ start_dependency_services() {
     exit 1
   }
   if [[ "${build}" -eq 1 ]]; then
-    compose up -d --build --remove-orphans "${services[@]}"
+    run_quiet compose up -d --build --remove-orphans "${services[@]}"
   else
-    compose up -d --remove-orphans "${services[@]}"
+    run_quiet compose up -d --remove-orphans "${services[@]}"
   fi
 }
 
@@ -163,7 +164,10 @@ up() {
   if [[ "${with_attesta}" -eq 1 ]]; then
     start_attesta_container "${build}"
   fi
-  compose ps
+  # `mise run dev` prints its own URL list; only the container path needs the table.
+  if [[ "${with_attesta}" -eq 1 ]]; then
+    compose ps
+  fi
 }
 
 wipe() {

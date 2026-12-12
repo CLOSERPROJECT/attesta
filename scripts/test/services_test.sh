@@ -242,7 +242,9 @@ if grep ' up -d ' "${tmpdir}/calls" | sed -E 's/.* up -d (--build )?--remove-orp
   fail "host-dev up unexpectedly starts the attesta container"
 fi
 grep -q '^attesta-prepare$' "${tmpdir}/calls" || fail "attesta prepare did not run after infra up"
-grep -q ' ps$' "${tmpdir}/calls" || fail "status call missing"
+if grep -q ' ps$' "${tmpdir}/calls"; then
+  fail "host-dev up printed the Compose status table"
+fi
 ! grep -q 'relabel' "${tmpdir}/calls" \
   || fail "compose up still invoked retired volume relabel"
 ! grep -q '^data ' "${tmpdir}/calls" \

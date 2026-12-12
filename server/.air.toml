@@ -8,3 +8,10 @@ tmp_dir = "tmp"
   exclude_dir = ["tmp", "vendor", "node_modules"]
   delay = 200
   stop_on_error = true
+
+[log]
+  # Drops the per-directory "watching ..." lines; compiler errors still print.
+  main_only = true
+
+[misc]
+  startup_banner = ""

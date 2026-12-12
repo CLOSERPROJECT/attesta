@@ -82,5 +82,3 @@ else
   export VITE_DEV_SERVER=
 fi
 export APP_DEV_SERVER="http://localhost:${APP_PORT}"
-
-echo "Attesta ${PUBLIC_BASE_URL} (vite :${VITE_PORT}, app :${APP_PORT} → /app)"
