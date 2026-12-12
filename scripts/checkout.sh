@@ -400,12 +400,10 @@ write_ports_file() {
   if [[ -e "${CHECKOUT_ENV_FILE}" ]]; then
     rm -f -- "${PORT_WRITE_TEMP}"
     PORT_WRITE_TEMP=""
-    echo "keeping existing ${CHECKOUT_ENV_FILE}"
     return 0
   fi
   mv "${PORT_WRITE_TEMP}" "${CHECKOUT_ENV_FILE}"
   PORT_WRITE_TEMP=""
-  echo "wrote ${CHECKOUT_ENV_FILE}"
 }
 
 migrate_legacy_checkout_env() {
@@ -445,7 +443,6 @@ cmd_ports() {
   acquire_port_allocation_lock
 
   if [[ -f "${CHECKOUT_ENV_FILE}" ]]; then
-    echo "keeping existing ${CHECKOUT_ENV_FILE}"
     finish_port_write
     return 0
   fi
@@ -505,7 +502,6 @@ cmd_dotenv() {
   local primary primary_dotenv
 
   if [[ -e "${dotenv}" ]]; then
-    echo "dotenv: .env already present"
     return 0
   fi
 
@@ -516,7 +512,6 @@ cmd_dotenv() {
       primary_dotenv="${primary}/.env"
       if [[ -f "${primary_dotenv}" && ! -L "${primary_dotenv}" ]]; then
         cp "${primary_dotenv}" "${dotenv}"
-        echo "dotenv: copied .env from primary checkout"
         return 0
       fi
     fi
@@ -524,7 +519,6 @@ cmd_dotenv() {
 
   if [[ -f "${example}" && ! -L "${example}" ]]; then
     cp "${example}" "${dotenv}"
-    echo "dotenv: created .env from .env.example"
     return 0
   fi
 
@@ -533,7 +527,7 @@ cmd_dotenv() {
 
 cmd_submodules() {
   [[ $# -eq 0 ]] || fail "submodules accepts no arguments"
-  git -C "${ROOT_DIR}" submodule update --init --recursive && return 0
+  git -C "${ROOT_DIR}" submodule update --init --recursive --quiet && return 0
   # Linked checkouts sometimes ship formata-arch with a broken module gitdir;
   # go generate only needs the tree on disk.
   [[ -e "${ROOT_DIR}/server/cmd/server/formata-arch/package.json" ]] \
@@ -545,7 +539,6 @@ cmd_init() {
   cmd_dotenv
   cmd_ports
   cmd_submodules
-  cmd_info
 }
 
 main() {

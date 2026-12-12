@@ -36,8 +36,13 @@ run = "bash scripts/services.sh logs"
 
 [tasks."dev"]
 description = "Host hot reload (Go + Vite + /app); starts services first."
-depends = ["services:up"]
-run = "bash scripts/dev.sh all"
+depends = ["checkout:init"]
+# URLs print first so they show before the slow service start; dev.sh all prints them again once the servers listen.
+run = [
+  "bash scripts/dev.sh urls",
+  "bash scripts/services.sh up",
+  "bash scripts/dev.sh all",
+]
 
 [tasks."docker"]
 description = "Build and run Attesta in Docker with its services (no host hot reload)."

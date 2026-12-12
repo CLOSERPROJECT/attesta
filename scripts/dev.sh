@@ -15,6 +15,7 @@ Commands:
   server        Go server with air hot reload on PORT
   web           Vite dev server (HMR) on VITE_PORT
   app           SvelteKit /app (HMR) on APP_PORT; Go proxies /app to it
+  urls          Print the URLs this checkout serves
   stop [--server|--web|--app|--ports] [repo_root]
                 Stop host-dev processes owned by this checkout only.
                 --ports only verifies PORT/VITE_PORT/APP_PORT are not held
@@ -107,10 +108,10 @@ cmd_stop() {
 cmd_server() {
   cd "${ROOT_DIR}"
   bash scripts/checkout.sh submodules
-  (cd server && GOCACHE="${GOCACHE:-/tmp/gocache-attesta}" go generate ./design)
-  (cd server && GOCACHE="${GOCACHE:-/tmp/gocache-attesta}" go mod tidy)
+  (cd server && GOCACHE="${GOCACHE:-/tmp/gocache-attesta}" run_quiet go generate ./design)
+  (cd server && GOCACHE="${GOCACHE:-/tmp/gocache-attesta}" run_quiet go mod tidy)
   cmd_stop --server
-  (cd server && go install github.com/air-verse/air@latest)
+  (cd server && run_quiet go install github.com/air-verse/air@latest)
   # shellcheck source=scripts/lib/host-env.sh
   source scripts/lib/host-env.sh
   cmd_stop --ports
@@ -124,7 +125,7 @@ cmd_server() {
 cmd_web() {
   cd "${ROOT_DIR}"
   cmd_stop --web
-  (cd web && bun install)
+  (cd web && run_quiet bun install)
   # shellcheck source=scripts/lib/host-env.sh
   source scripts/lib/host-env.sh
   cd web
@@ -134,11 +135,42 @@ cmd_web() {
 cmd_app() {
   cd "${ROOT_DIR}"
   cmd_stop --app
-  (cd app && bun install)
+  (cd app && run_quiet bun install)
   # shellcheck source=scripts/lib/host-env.sh
   source scripts/lib/host-env.sh
   cd app
   exec bun run dev -- --port "$APP_PORT" --strictPort
+}
+
+# Subshell: host-env.sh exports the whole dev environment and `return 1`s when
+# the checkout is not initialised.
+show_urls() {
+  (
+    cd "${ROOT_DIR}"
+    # shellcheck source=scripts/lib/host-env.sh
+    source scripts/lib/host-env.sh
+    print_urls
+  )
+}
+
+# Ports bind only after install/generate/build, so listening on all three is
+# the cheapest "everything started" signal that needs no process cooperation.
+show_urls_when_ready() {
+  local timeout="${ATTESTA_DEV_READY_TIMEOUT_SECONDS:-300}"
+  (
+    cd "${ROOT_DIR}"
+    # shellcheck source=scripts/lib/host-env.sh
+    source scripts/lib/host-env.sh
+    local deadline=$((SECONDS + timeout))
+    until tcp_port_listening "$PORT" && tcp_port_listening "$VITE_PORT" && tcp_port_listening "$APP_PORT"; do
+      if ((SECONDS >= deadline)); then
+        echo "warning: dev servers not all listening after ${timeout}s" >&2
+        exit 0
+      fi
+      sleep 1
+    done
+    print_urls
+  )
 }
 
 cmd_all() {
@@ -149,6 +181,10 @@ cmd_all() {
   local web_pid=$!
   bash "$self" app &
   local app_pid=$!
+  show_urls_when_ready &
+  local ready_pid=$!
+  # shellcheck disable=SC2064
+  trap "kill ${ready_pid} 2>/dev/null || true" EXIT
   wait "$server_pid" "$web_pid" "$app_pid"
 }
 
@@ -157,6 +193,7 @@ main() {
   shift || true
   case "${command}" in
     all) cmd_all "$@" ;;
+    urls) show_urls ;;
     server) cmd_server "$@" ;;
     web) cmd_web "$@" ;;
     app) cmd_app "$@" ;;
