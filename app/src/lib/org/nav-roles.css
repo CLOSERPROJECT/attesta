@@ -1,9 +1,10 @@
 /*
  * Org topbar role block: solid chroma with white text, same height as nav icon buttons (h-9).
  * Uses --role-chroma-bar so the fill stays saturated (and white text readable) in dark mode.
+ * Class, not test id: overflow roles render in a portaled popover outside nav-roles.
  */
 
-[data-testid='nav-roles'] {
+.nav-role-block {
 	display: inline-flex;
 	flex-wrap: nowrap;
 	align-items: center;
@@ -23,14 +24,14 @@
 	white-space: nowrap;
 }
 
-[data-testid='nav-roles'] .nav-roles-icon {
+.nav-role-block .nav-roles-icon {
 	width: 0.875rem;
 	height: 0.875rem;
 	flex-shrink: 0;
 	color: inherit;
 }
 
-[data-testid='nav-roles'] [data-testid='nav-role-chip'] {
+.nav-role-block [data-testid='nav-role-chip'] {
 	color: inherit;
 }
 

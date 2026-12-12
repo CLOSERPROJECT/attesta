@@ -8,7 +8,6 @@
 	import type { TimelineRoleBadge } from './timeline/types.js';
 
 	import './timeline/role-palette.css';
-	import './timeline/role-pill.css';
 	import './nav-roles.css';
 
 	type Props = {
@@ -22,7 +21,7 @@
 
 {#if split.primary}
 	<div
-		class="role-chroma-scope"
+		class="role-chroma-scope nav-role-block"
 		data-role-palette={split.primary.palette || 'fallback'}
 		data-testid="nav-roles"
 	>
@@ -36,15 +35,12 @@
 					+{split.overflow.length}
 				</Popover.Trigger>
 				<Popover.Content class="role-chroma-scope w-auto min-w-0 p-2" align="end" sideOffset={6}>
-					<div class="flex flex-col items-start gap-1" data-testid="nav-roles-overflow">
+					<div class="flex flex-col items-end gap-1" data-testid="nav-roles-overflow">
 						{#each split.overflow as badge (badge.id)}
-							<span
-								class="timeline-role-pill"
-								data-role-palette={badge.palette || 'fallback'}
-								data-testid="nav-role-chip"
-							>
-								{timelineRoleBadgeLabel(badge)}
-							</span>
+							<div class="nav-role-block" data-role-palette={badge.palette || 'fallback'}>
+								<User class="nav-roles-icon" aria-hidden="true" />
+								<span data-testid="nav-role-chip">{timelineRoleBadgeLabel(badge)}</span>
+							</div>
 						{/each}
 					</div>
 				</Popover.Content>
