@@ -152,7 +152,7 @@ describe('OrgSession', () => {
 						{
 							id: 'NIR-1',
 							label: 'NIR-1',
-							tasks: { register: 'done' as const, codiceFir: 'available' as const }
+							tasks: { register: 'done' as const, codiceFir: 'active' as const }
 						}
 					]
 				},

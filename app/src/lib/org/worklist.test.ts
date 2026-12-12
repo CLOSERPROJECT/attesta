@@ -39,7 +39,7 @@ describe('worklist helpers', () => {
 						{
 							id: 'CO-1',
 							label: 'Lotto CO-1',
-							tasks: { startLot: 'done', markProgress: 'available' }
+							tasks: { startLot: 'done', markProgress: 'active' }
 						}
 					]
 				}
@@ -47,7 +47,7 @@ describe('worklist helpers', () => {
 		};
 		expect(worklistJobFor(worklist, 'lot_processing')?.canStart).toBe(false);
 		expect(worklistJobFor(worklist, 'lot_processing')?.instances[0]?.tasks.markProgress).toBe(
-			'available'
+			'active'
 		);
 		expect(worklistJobFor(worklist, 'missing')).toBeNull();
 		expect(worklistJobFor(null, 'intake')).toBeNull();
@@ -89,7 +89,7 @@ describe('worklist helpers', () => {
 					repeatable: true,
 					taskIds: ['repeat'],
 					tasks: [{ id: 'repeat', title: 'Repeat', roles: ['operator'], submit: 'many' }],
-					instances: [{ id: 'S1', label: 'Session', tasks: { repeat: 'actionable' } }]
+					instances: [{ id: 'S1', label: 'Session', tasks: { repeat: 'todo' } }]
 				}
 			]
 		};
@@ -110,7 +110,7 @@ describe('worklist helpers', () => {
 						{
 							id: 'S1',
 							label: 'Session',
-							tasks: { start: 'done', repeat: 'actionable' },
+							tasks: { start: 'done', repeat: 'todo' },
 							submissionCounts: { start: 1 }
 						}
 					]
@@ -131,7 +131,7 @@ describe('worklist helpers', () => {
 						{
 							id: 'S1',
 							label: 'Session',
-							tasks: { repeat: 'actionable' },
+							tasks: { repeat: 'todo' },
 							submissionCounts: { repeat: 3 }
 						}
 					]

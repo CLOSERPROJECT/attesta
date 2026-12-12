@@ -34,11 +34,7 @@
 
 .org-timeline-page [data-nest='substep'][data-state='open'] .substep-accordion-summary,
 .org-timeline-page
-	[data-nest='substep']:is(
-		[data-status='available'],
-		[data-status='active'],
-		[data-status='pending']
-	)
+	[data-nest='substep']:is([data-status='todo'], [data-status='active'])
 	.substep-accordion-summary {
 	--org-nest-header-opacity: 1;
 }
@@ -88,16 +84,16 @@
 	[data-nest='step'][data-state='open']
 	> .stream-timeline-step-summary
 	.timeline-header-trail
-	.status:is([data-status='available'], [data-status='active'], [data-status='pending']),
+	.status:is([data-status='todo'], [data-status='active']),
 .org-timeline-page:not([data-act-now-open='true'])
 	[data-nest='row'][data-state='open']
 	> .stream-timeline-row-summary
 	.timeline-header-trail
-	.status:is([data-status='available'], [data-status='active'], [data-status='pending']) {
+	.status:is([data-status='todo'], [data-status='active']) {
 	opacity: 0.2;
 }
 
-/* Locked / Next: empty disabled form preview (gate copy stays opaque above). */
+/* Upcoming: empty disabled form preview (gate copy stays opaque above). */
 .org-timeline-page .substep-embed [data-testid='embed-panel-body'],
 .org-timeline-page .substep-embed .substep-form-preview {
 	transition: opacity var(--org-chrome-opacity-ms) ease;
@@ -119,7 +115,7 @@
  * |---------|--------------------------------|---------------------------------------------------|----------------------------|----------------|
  * | step    | green on :hover only*          | n/a                                               | open hairline; wash open+:hover | header-line+chevron nest token; Active chip 0.2 when gate full |
  * | row     | green on :hover only*          | n/a                                               | same                       | same           |
- * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done/idle open 0.8 · locked 0.2→0.5 hover/open | open hairline; wash open+:hover | open or act-now → 1; else nest token |
+ * | substep | status tint on :hover or [open]| act-now 1 · history closed 0.45 (dark 0.5) · done/idle open 0.8 · upcoming 0.2→0.5 hover/open | open hairline; wash open+:hover | open or act-now → 1; else nest token |
  *
  * * Child-list :hover suppresses parent step/row green border. Open alone does not sticky-keep it.
  * Opacity tweens via --org-chrome-opacity-ms on nest / header / status / preview targets.
@@ -130,9 +126,8 @@
 	transition: opacity var(--org-chrome-opacity-ms) ease;
 }
 
-.org-timeline-page [data-nest='substep'][data-status='available'],
-.org-timeline-page [data-nest='substep'][data-status='active'],
-.org-timeline-page [data-nest='substep'][data-status='pending'] {
+.org-timeline-page [data-nest='substep'][data-status='todo'],
+.org-timeline-page [data-nest='substep'][data-status='active'] {
 	opacity: 1;
 }
 
@@ -164,15 +159,15 @@
 	opacity: 0.5;
 }
 
-.org-timeline-page [data-nest='substep'][data-status='locked'] {
+.org-timeline-page [data-nest='substep'][data-status='upcoming'] {
 	opacity: 0.2;
 }
 
-.org-timeline-page [data-nest='substep'][data-status='locked']:is(:hover, [data-state='open']) {
+.org-timeline-page [data-nest='substep'][data-status='upcoming']:is(:hover, [data-state='open']) {
 	opacity: 0.5;
 }
 
-.org-timeline-page[data-stream-status='done'] [data-nest='substep'][data-status='locked'] {
+.org-timeline-page[data-stream-status='done'] [data-nest='substep'][data-status='upcoming'] {
 	opacity: 1;
 }
 

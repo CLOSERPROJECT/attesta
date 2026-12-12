@@ -1,7 +1,7 @@
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 import { createHttpTaskFormPort } from './http-task-form-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from './task-address.js';
-import { taskBlockedReason, taskIsUnavailable } from './task-blocked.js';
+import { taskBlockedReason, taskIsNotReady } from './task-blocked.js';
 import type { TaskFormPort } from './task-form-port.js';
 import type { Worklist } from './types.js';
 import { resolveTaskDeepLink, type TaskDeepLinkTarget } from './worklist-nav.js';
@@ -38,7 +38,7 @@ export class TaskFormMount {
 	status = $state<TaskFormMountStatus>('idle');
 	addressKey = $state.raw<string | null>(null);
 	error = $state.raw<string | null>(null);
-	/** Authored blockedReason when status is blocked; null → show status_unavailable. */
+	/** Authored blockedReason when status is blocked; null when the Config authors none. */
 	blockedReason = $state.raw<string | null>(null);
 	redirect = $state.raw<Exclude<TaskDeepLinkTarget, { kind: 'task' }> | null>(null);
 
@@ -80,7 +80,7 @@ export class TaskFormMount {
 		if (gate.kind === 'task') {
 			if (
 				!current.provisionalJob &&
-				taskIsUnavailable(worklist, current.jobId, current.jobInstanceId, current.taskId)
+				taskIsNotReady(worklist, current.jobId, current.jobInstanceId, current.taskId)
 			) {
 				this.#abort?.abort();
 				this.#gen += 1;

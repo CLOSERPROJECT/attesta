@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 const (
@@ -135,6 +137,18 @@ func (c Catalog) StreamTimelineStatus(status string) string {
 	}
 }
 
+// TaskStatus labels an Org Task status (ADR-0018), apart from the Formata
+// StreamTimelineStatus words: Org "active" is another role's turn.
+func (c Catalog) TaskStatus(status string) string {
+	s := strings.TrimSpace(status)
+	switch org.TaskStatus(s) {
+	case org.TaskStatusTodo, org.TaskStatusActive, org.TaskStatusUpcoming, org.TaskStatusIdle, org.TaskStatusDone:
+		return c.T("stream_status_" + s)
+	default:
+		return s
+	}
+}
+
 func (c Catalog) StreamFilterStatus(status string) string {
 	s := strings.TrimSpace(status)
 	switch s {
@@ -240,6 +254,7 @@ func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template
 		"tm":                   cat.Message,
 		"streamTimelineStatus": cat.StreamTimelineStatus,
 		"streamFilterStatus":   cat.StreamFilterStatus,
+		"taskStatus":           cat.TaskStatus,
 		"lang":                 func() string { return locale },
 		"locales": func() []TemplateLocale {
 			return chromeLocales(locale)

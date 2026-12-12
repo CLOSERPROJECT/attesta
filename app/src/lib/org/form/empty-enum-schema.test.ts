@@ -1,5 +1,5 @@
 /**
- * Provisional locked weigh (and any enumReads with zero rows) must not ship
+ * Provisional upcoming weigh (and any enumReads with zero rows) must not ship
  * `"enum": []` — Ajv treats empty enum as invalid schema and createForm throws,
  * which unmounts the whole board into SvelteKit's 500 page.
  */

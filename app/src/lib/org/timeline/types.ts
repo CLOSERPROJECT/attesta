@@ -1,5 +1,7 @@
 /** GET /api/org/timeline — enriched Org instance timeline (server projection). */
 
+import type { TaskStatus } from '../types.js';
+
 export type TimelineSubmission = {
 	timestamp?: string;
 	timestampHuman?: string;
@@ -16,7 +18,7 @@ export type TimelineRoleBadge = {
 export type TimelineSubstep = {
 	substepId: string;
 	title: string;
-	status: string;
+	status: TaskStatus;
 	statusLabel?: string;
 	orgActionable?: boolean;
 	/** Substep matches at least one of the operator's roles (any status). Default board filter. */
@@ -34,7 +36,7 @@ export type TimelineRow = {
 	id: string;
 	label: string;
 	expanded: boolean;
-	status?: string;
+	status?: TaskStatus;
 	statusLabel?: string;
 	substeps: TimelineSubstep[];
 };
@@ -44,7 +46,7 @@ export type TimelineStep = {
 	title: string;
 	substepCount: number;
 	expanded: boolean;
-	status?: string;
+	status?: TaskStatus;
 	statusLabel?: string;
 	substeps?: TimelineSubstep[];
 	rows?: TimelineRow[];

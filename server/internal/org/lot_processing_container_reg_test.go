@@ -53,7 +53,7 @@ func seedSecondSULoad(t *testing.T, c *TaskCommitter) string {
 	return firstLoadID(result.Domain)
 }
 
-func TestContainerRegActionableOnOpenLotWithoutMarkProgress(t *testing.T) {
+func TestContainerRegTodoOnOpenLotWithoutMarkProgress(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, lotID := seedLotReadyAfterWeigh(t, c)
 	domain := mustDomain(t, c)
@@ -64,8 +64,8 @@ func TestContainerRegActionableOnOpenLotWithoutMarkProgress(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lot_processing")
 	}
-	if inst.Tasks["containerReg"] != TaskStatusActionable {
-		t.Fatalf("containerReg = %q, want actionable on open lot", inst.Tasks["containerReg"])
+	if inst.Tasks["containerReg"] != TaskStatusTodo {
+		t.Fatalf("containerReg = %q, want todo on open lot", inst.Tasks["containerReg"])
 	}
 }
 

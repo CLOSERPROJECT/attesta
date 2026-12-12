@@ -8,9 +8,9 @@ describe('streamStatusLabel', () => {
 	test('maps known statuses to plain paraglide labels', () => {
 		expect(streamStatusLabel('done')).toBe(m.stream_status_done());
 		expect(streamStatusLabel('idle')).toBe(m.stream_status_idle());
-		expect(streamStatusLabel('available')).toBe(m.stream_status_available());
-		expect(streamStatusLabel('locked')).toBe(m.stream_status_locked());
-		expect(streamStatusLabel('pending')).toBe(m.stream_status_locked());
+		expect(streamStatusLabel('todo')).toBe(m.stream_status_todo());
+		expect(streamStatusLabel('active')).toBe(m.stream_status_active());
+		expect(streamStatusLabel('upcoming')).toBe(m.stream_status_upcoming());
 	});
 
 	test('uses done-by-me label when doneByMe is set on done', () => {
@@ -27,13 +27,13 @@ describe('streamStatusLabel', () => {
 
 describe('nestStatusChipVisible', () => {
 	test('suppresses all chips when nestStatusChips is off', () => {
-		for (const status of ['available', 'locked', 'done'] as const) {
+		for (const status of ['todo', 'upcoming', 'done'] as const) {
 			expect(nestStatusChipVisible(status, { nestStatusChips: false })).toBe(false);
 		}
 	});
 
-	test('shows every status including available when nest chips are on', () => {
-		for (const status of ['available', 'pending', 'locked', 'idle', 'done'] as const) {
+	test('shows every status including todo when nest chips are on', () => {
+		for (const status of ['todo', 'active', 'upcoming', 'idle', 'done'] as const) {
 			expect(nestStatusChipVisible(status, { nestStatusChips: true })).toBe(true);
 		}
 	});

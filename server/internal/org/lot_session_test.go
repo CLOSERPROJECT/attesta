@@ -38,11 +38,11 @@ func TestLotSessionStaysOpenUntilCloseLot(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lot_processing instance")
 	}
-	if inst.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("weigh mid-session = %q, want actionable", inst.Tasks["weigh"])
+	if inst.Tasks["weigh"] != TaskStatusTodo {
+		t.Fatalf("weigh mid-session = %q, want todo", inst.Tasks["weigh"])
 	}
-	if inst.Tasks["markProgress"] != TaskStatusActionable {
-		t.Fatalf("markProgress after one weigh = %q, want actionable", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress after one weigh = %q, want todo", inst.Tasks["markProgress"])
 	}
 	if _, has := inst.Tasks["openTurno"]; has {
 		t.Fatalf("openTurno must not project: %#v", inst.Tasks)
@@ -77,8 +77,8 @@ func TestCloseLotDeniedUntilWeighedAndLoaded(t *testing.T) {
 		}
 		wl := projectWorklistUnfiltered(mustActiveConfig(t, c), mustDomain(t, c), adminOp())
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "lot_processing"), loadID)
-		if inst.Tasks["closeLot"] != TaskStatusUnavailable {
-			t.Fatalf("closeLot %s status = %q, want unavailable", when, inst.Tasks["closeLot"])
+		if inst.Tasks["closeLot"] != TaskStatusUpcoming {
+			t.Fatalf("closeLot %s status = %q, want upcoming", when, inst.Tasks["closeLot"])
 		}
 	}
 

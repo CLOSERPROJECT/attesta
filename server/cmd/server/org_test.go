@@ -323,12 +323,12 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 		if j.JobID != "intake" || len(j.Instances) != 1 {
 			continue
 		}
-		if j.Instances[0].Tasks["register"] == org.TaskStatusActionable {
+		if j.Instances[0].Tasks["register"] == org.TaskStatusTodo {
 			registerOpen = true
 		}
 	}
 	if !registerOpen {
-		t.Fatalf("Commit worklist intake register not actionable: %#v", committed.Worklist)
+		t.Fatalf("Commit worklist intake register not todo: %#v", committed.Worklist)
 	}
 
 	loadReq := httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truckID, nil)
@@ -360,7 +360,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 		if j.JobID == "intake" {
 			intakeCanStart = j.CanStart
 			if len(j.Instances) != 1 || j.Instances[0].Tasks["truckArrive"] != org.TaskStatusDone ||
-				j.Instances[0].Tasks["register"] != org.TaskStatusActionable {
+				j.Instances[0].Tasks["register"] != org.TaskStatusTodo {
 				t.Fatalf("intake worklist = %#v", j)
 			}
 		}

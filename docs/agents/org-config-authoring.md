@@ -81,7 +81,7 @@ doneWhen:
 
 ### `blockedReason` (Task, optional)
 
-JSONata string evaluated when `readyWhen` is false; shown next to the unavailable Task on the `/my` timeline. Compile-checked at Config load; evaluation happens with Worklist projection.
+JSONata string evaluated when `readyWhen` is false; shown next to the `upcoming` Task on the `/my` timeline. Compile-checked at Config load; evaluation happens with Worklist projection.
 
 ### `recap` (Task, optional)
 

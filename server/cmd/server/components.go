@@ -316,7 +316,10 @@ func effectiveSubstepBodyMode(v SubstepBodyView) SubstepBodyMode {
 
 // SubstepShellDisplay is resolved shell chrome for substep_shell (body-first, summary fallback).
 type SubstepShellDisplay struct {
-	Status    string
+	Status string
+	// OrgTask keeps Org Task statuses (ADR-0018) off the Formata substep-<status>
+	// classes and labels: both vocabularies say "active" for different states.
+	OrgTask   bool
 	Palette   string
 	DoneAt    string
 	DoneAtISO string
@@ -339,6 +342,7 @@ func substepShellDisplay(sub TimelineSubstep) SubstepShellDisplay {
 	}
 	return SubstepShellDisplay{
 		Status:    sub.Status,
+		OrgTask:   sub.OrgTask,
 		Palette:   sub.Palette,
 		DoneAt:    sub.DoneAt,
 		DoneAtISO: sub.DoneAtISO,
@@ -361,7 +365,8 @@ type TimelineSubstep struct {
 	Title         string
 	Selected      bool
 	ViewerOwned   bool
-	OrgActionable bool // Org act-now (available); Formata leaves false
+	OrgTask       bool // Status is an Org Task status (ADR-0018); Formata leaves false
+	OrgActionable bool // Org act-now (todo); Formata leaves false
 	SubmitMany    bool // Org submit: many; Formata leaves false
 	Body          *SubstepBodyView
 	Palette       string

@@ -33,7 +33,7 @@ const worklist: Worklist = {
 				{
 					id: 'NIR-2',
 					label: 'Camion B',
-					tasks: { register: 'actionable', palletWeight: 'unavailable' }
+					tasks: { register: 'todo', palletWeight: 'upcoming' }
 				}
 			]
 		}
@@ -281,7 +281,7 @@ describe('resolveNavPlace', () => {
 						{
 							id: 'NIR-1',
 							label: 'NIR-1',
-							tasks: { codiceFir: 'actionable' }
+							tasks: { codiceFir: 'todo' }
 						}
 					]
 				}

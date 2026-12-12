@@ -28,7 +28,7 @@ const lotProcessingTaskIds = [
 	'lock'
 ];
 
-type TaskStatus = 'unavailable' | 'available' | 'actionable' | 'done';
+type TaskStatus = 'todo' | 'active' | 'upcoming' | 'done';
 
 function sub(
 	jobId: string,
@@ -82,11 +82,11 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 	const pallets = entityMap(domain, 'pallet');
 	const tasks: Record<string, TaskStatus> = {
 		startLot: 'done',
-		weigh: 'unavailable',
-		markProgress: 'unavailable',
-		containerReg: 'unavailable',
-		closeLot: 'unavailable',
-		lock: 'unavailable'
+		weigh: 'upcoming',
+		markProgress: 'upcoming',
+		containerReg: 'upcoming',
+		closeLot: 'upcoming',
+		lock: 'upcoming'
 	};
 	const openLot = Object.values(lots).some((lot) => lot?.status === 'open');
 	const openLotIds = new Set(
@@ -101,15 +101,13 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 			facts?.progress !== 'done'
 	);
 
-	tasks.weigh = openLot ? 'actionable' : 'unavailable';
-	tasks.markProgress = openLot && hasWeightedUnfinishedPallet ? 'actionable' : 'unavailable';
-	tasks.containerReg = openLot ? 'actionable' : 'unavailable';
-	tasks.closeLot = 'unavailable';
+	tasks.weigh = openLot ? 'todo' : 'upcoming';
+	tasks.markProgress = openLot && hasWeightedUnfinishedPallet ? 'todo' : 'upcoming';
+	tasks.containerReg = openLot ? 'todo' : 'upcoming';
+	tasks.closeLot = 'upcoming';
 	const lotFacts = lots[lotInst.id];
 	tasks.lock =
-		lotFacts?.status === 'fullyProcessed' && lotFacts?.locked !== true
-			? 'actionable'
-			: 'unavailable';
+		lotFacts?.status === 'fullyProcessed' && lotFacts?.locked !== true ? 'todo' : 'upcoming';
 
 	return {
 		jobs: [
@@ -226,7 +224,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 			let navigation: CommitResult['navigation'] = 'home';
 			if (lotInst) {
 				for (const taskId of lotProcessingTaskIds) {
-					if (lotInst.tasks[taskId] !== 'actionable') continue;
+					if (lotInst.tasks[taskId] !== 'todo') continue;
 					nextTaskFormBundle = {
 						jobId: 'lot_processing',
 						taskId,
@@ -297,8 +295,8 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 		const afterStart = worklistJobFor(session.result!.worklist, 'lot_processing')?.instances[0]
 			?.tasks;
 		expect(afterStart?.startLot).toBe('done');
-		expect(afterStart?.markProgress).toBe('actionable');
-		expect(afterStart?.containerReg).toBe('actionable');
+		expect(afterStart?.markProgress).toBe('todo');
+		expect(afterStart?.containerReg).toBe('todo');
 
 		expect(
 			(
@@ -317,10 +315,10 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 		).toBe(loadId);
 		expect(
 			worklistJobFor(session.result!.worklist, 'lot_processing')?.instances[0]?.tasks.markProgress
-		).toBe('unavailable');
+		).toBe('upcoming');
 		expect(
 			worklistJobFor(session.result!.worklist, 'lot_processing')?.instances[0]?.tasks.containerReg
-		).toBe('actionable');
+		).toBe('todo');
 
 		expect(
 			(
@@ -357,7 +355,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 		expect(worklistJobFor(session.result!.worklist, 'lot_processing')?.canStart).toBe(true);
 		expect(
 			worklistJobFor(session.result!.worklist, 'lot_processing')?.instances[0]?.tasks.containerReg
-		).toBe('actionable');
+		).toBe('todo');
 		expect(
 			worklistJobFor(session.result!.worklist, 'lot_processing')?.instances[0]?.tasks
 		).not.toHaveProperty('openTurno');

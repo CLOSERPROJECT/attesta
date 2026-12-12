@@ -8,7 +8,7 @@ import (
 )
 
 // LoadResult is the SPA hydrate for an org: viewer-scoped Worklist + Active
-// Config version metadata (+ OperatorIdentity roles for Available affordances).
+// Config version metadata (+ OperatorIdentity roles for the todo vs active split).
 // Full Domain / Org Config stay server-side (json:"-" for Go callers); they are
 // not on the wire. ADR-0006: home Load omits bulk Task form bundles — Task
 // routes fetch via LoadTaskBundle; Commit returns next + nextTaskFormBundle when advancing.
@@ -121,7 +121,7 @@ func domainSnapshot(ctx context.Context, domains DomainStore, scope Scope) (Doma
 }
 
 // LoadTaskBundle returns one Task form bundle for jobId+taskId+jobInstanceId
-// (empty or "new" = provisional start or locked Next schema preview).
+// (empty or "new" = provisional start or upcoming schema preview).
 // Denied when outside viewer Worklist / ViewerMayMountTask scope.
 func (l *DomainLoader) LoadTaskBundle(
 	ctx context.Context,

@@ -114,7 +114,7 @@ func (p TimelineHrefPolicy) TaskHref(jobID, jobInstanceID, taskID string) string
 	return AppOrgTaskPath(p.streamKey, p.streamInstanceID, jobID, jobInstanceID, taskID)
 }
 
-// SeededStartHref seeds a provisional each-Job Task (start or locked Next preview).
+// SeededStartHref seeds a provisional each-Job Task (start or upcoming preview).
 func (p TimelineHrefPolicy) SeededStartHref(jobID, taskID, seedField, seedValue string) string {
 	if p.readOnly {
 		return ""
@@ -205,19 +205,19 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 			tlStep.Title = fmt.Sprintf("%s ×%d", title, len(step.Rows))
 			tlStep.SubstepCount = len(step.Rows)
 			tlStep.Rows = buildOrgTimelineRows(cfg, job, step, domain, hrefs, viewerUserID, viewerRoles)
-			if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromRows(tlStep.Rows)); ok {
+			if status, ok := aggregateTaskStatuses(timelineChildStatusesFromRows(tlStep.Rows)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		} else {
 			jobInstanceID := hrefs.streamInstanceID
 			tlStep.Substeps = buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, jobInstanceID, step.Tasks, hrefs, false, "", domain, viewerUserID, viewerRoles)
-			if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
+			if status, ok := aggregateTaskStatuses(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		}
-		// Board load: open only nests that roll up to act-now (available/pending); substep bodies stay client-collapsed.
+		// Board load: open only nests that roll up to act-now (todo/active); substep bodies stay client-collapsed.
 		tlStep.Expanded = timelineNestExpanded(tlStep.Status)
 		out = append(out, tlStep)
 	}
@@ -238,7 +238,7 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 			Label:    label,
 			Substeps: buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, row.ID, row.Tasks, hrefs, !exists, seedField, domain, viewerUserID, viewerRoles),
 		}
-		if status, ok := aggregateStreamSubstepStates(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
+		if status, ok := aggregateTaskStatuses(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
 			group.Status = string(status)
 			group.StatusLabel = timelineStatusLabel(group.Status)
 		}
@@ -248,77 +248,77 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 	return rows
 }
 
-// timelineNestExpanded: board load opens step/row nests that need attention (Active / pending).
+// timelineNestExpanded: board load opens step/row nests that need attention (todo / active).
 func timelineNestExpanded(status string) bool {
-	switch StreamSubstepState(status) {
-	case StreamSubstepAvailable, StreamSubstepPending:
+	switch TaskStatus(status) {
+	case TaskStatusTodo, TaskStatusActive:
 		return true
 	default:
 		return false
 	}
 }
 
-// aggregateStreamSubstepStates rolls up child states attention-first:
-// available → pending → locked → idle → done.
-// ok is false when states is empty (no status / omit chip).
-func aggregateStreamSubstepStates(states []StreamSubstepState) (StreamSubstepState, bool) {
-	if len(states) == 0 {
+// aggregateTaskStatuses rolls up child statuses attention-first:
+// todo → active → upcoming → idle → done.
+// ok is false when statuses is empty (no status / omit chip).
+func aggregateTaskStatuses(statuses []TaskStatus) (TaskStatus, bool) {
+	if len(statuses) == 0 {
 		return "", false
 	}
-	hasPending := false
-	hasLocked := false
+	hasActive := false
+	hasUpcoming := false
 	hasIdle := false
 	allDone := true
-	for _, s := range states {
+	for _, s := range statuses {
 		switch s {
-		case StreamSubstepAvailable:
-			return StreamSubstepAvailable, true
-		case StreamSubstepPending:
-			hasPending = true
+		case TaskStatusTodo:
+			return TaskStatusTodo, true
+		case TaskStatusActive:
+			hasActive = true
 			allDone = false
-		case StreamSubstepLocked:
-			hasLocked = true
+		case TaskStatusUpcoming:
+			hasUpcoming = true
 			allDone = false
-		case StreamSubstepIdle:
+		case TaskStatusIdle:
 			hasIdle = true
 			allDone = false
-		case StreamSubstepDone:
+		case TaskStatusDone:
 		default:
 			allDone = false
 		}
 	}
 	switch {
-	case hasPending:
-		return StreamSubstepPending, true
-	case hasLocked:
-		return StreamSubstepLocked, true
+	case hasActive:
+		return TaskStatusActive, true
+	case hasUpcoming:
+		return TaskStatusUpcoming, true
 	case hasIdle:
-		return StreamSubstepIdle, true
+		return TaskStatusIdle, true
 	case allDone:
-		return StreamSubstepDone, true
+		return TaskStatusDone, true
 	default:
 		return "", false
 	}
 }
 
-func timelineChildStatusesFromSubsteps(substeps []TimelineSubstepDTO) []StreamSubstepState {
-	out := make([]StreamSubstepState, 0, len(substeps))
+func timelineChildStatusesFromSubsteps(substeps []TimelineSubstepDTO) []TaskStatus {
+	out := make([]TaskStatus, 0, len(substeps))
 	for _, sub := range substeps {
 		if sub.Status == "" {
 			continue
 		}
-		out = append(out, StreamSubstepState(sub.Status))
+		out = append(out, TaskStatus(sub.Status))
 	}
 	return out
 }
 
-func timelineChildStatusesFromRows(rows []TimelineRowDTO) []StreamSubstepState {
-	out := make([]StreamSubstepState, 0, len(rows))
+func timelineChildStatusesFromRows(rows []TimelineRowDTO) []TaskStatus {
+	out := make([]TaskStatus, 0, len(rows))
 	for _, row := range rows {
 		if row.Status == "" {
 			continue
 		}
-		out = append(out, StreamSubstepState(row.Status))
+		out = append(out, TaskStatus(row.Status))
 	}
 	return out
 }
@@ -338,7 +338,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			Status:        status,
 			StatusLabel:   timelineStatusLabel(status),
 			BlockedReason: strings.TrimSpace(task.BlockedReason),
-			OrgActionable: !hrefs.readOnly && task.State == StreamSubstepAvailable,
+			OrgActionable: !hrefs.readOnly && task.State == TaskStatusTodo,
 			ForMyRole:     rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, ref)),
 			RoleBadges:    roleBadgesForPath(cfg, ref),
 		}
@@ -346,14 +346,14 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			sub.SubmitMany = TaskSubmitMany(tc)
 		}
 		// Href: existing instances always; provisional uses jobInstance=new + seed
-		// (start actionable + locked Next schema preview — no mint until Commit).
+		// (start todo + upcoming schema preview — no mint until Commit).
 		switch {
 		case provisional:
 			sub.Href = hrefs.SeededStartHref(jobID, task.ID, seedField, jobInstanceID)
 		default:
 			sub.Href = hrefs.TaskHref(jobID, jobInstanceID, task.ID)
 			sub.Submissions = OrgTimelineSubmissions(domain, jobID, jobInstanceID, task.ID)
-			sub.DoneByMe = task.State == StreamSubstepDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
+			sub.DoneByMe = task.State == TaskStatusDone && timelineSubmissionByViewer(sub.Submissions, viewerUserID)
 		}
 		out = append(out, sub)
 	}
@@ -515,7 +515,7 @@ func AppOrgPlayTaskPath(streamKey, jobID, jobInstanceID, taskID string) string {
 		strings.TrimSpace(taskID)
 }
 
-// AppOrgSeededStartTaskPath seeds a provisional each-Job Task (start or locked preview).
+// AppOrgSeededStartTaskPath seeds a provisional each-Job Task (start or upcoming preview).
 func AppOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedField, seedValue string) string {
 	path := AppOrgTaskPath(streamKey, streamInstanceID, jobID, "new", taskID)
 	field := strings.TrimSpace(seedField)

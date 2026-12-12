@@ -112,7 +112,7 @@ Set completion **may flip false** if Domain later gains an incomplete entity whi
 
 Order is suggestive; split into small PRs.
 
-1. **ADR-0008 amend** — many may become done via `doneWhen`; idle = unavailable + history + not doneWhen; finished includes many doneWhen.
+1. **ADR-0008 amend** — many may become done via `doneWhen`; idle = not ready + history + not doneWhen; finished includes many doneWhen.
 2. **Glossary** — add **doneWhen**; amend **idle** and **finished**; Avoid calling idle done; Avoid Submission checks as normal readyWhen style.
 3. **Config schema + validate** — parse `doneWhen` (bool expr and/or set form); mandatory on many; forbidden on once.
 4. **Eval** — same bindings as `readyWhen` for boolean form; set form implements non-empty ∧ ∀ each.

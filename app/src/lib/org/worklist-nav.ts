@@ -1,6 +1,6 @@
 import type { CommitNavigation, ContinueNavigation } from './commit-port.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
-import { taskIsUnavailable } from './task-blocked.js';
+import { taskIsNotReady } from './task-blocked.js';
 import type { Worklist, WorklistInstance, WorklistJob } from './types.js';
 import { worklistJobFor } from './types.js';
 
@@ -85,7 +85,7 @@ function instanceFor(job: WorklistJob, jobInstanceId: string): WorklistInstance 
 }
 
 function viewerMayAct(inst: WorklistInstance, taskId: string): boolean {
-	return inst.tasks[taskId] === 'actionable';
+	return inst.tasks[taskId] === 'todo';
 }
 
 /**
@@ -162,10 +162,10 @@ function resolveInstanceHome(scope: StreamNavScope, fallbackInstance: string): P
 
 /**
  * Deep-link gate: provisional Start when Worklist canStart + first Task;
- * provisional non-start when the Task is on the Job (locked Next schema preview —
+ * provisional non-start when the Task is on the Job (upcoming schema preview —
  * same ViewerMayMountTask law as task-form). Play (`play: true`) skips the
  * Worklist canStart check — task-form is the gate. Existing instance must be
- * projected actionable / unavailable or redirect Home.
+ * projected todo / upcoming / idle or redirect Home.
  */
 export function resolveTaskDeepLink(
 	stream: string,
@@ -216,8 +216,8 @@ export function resolveTaskDeepLink(
 	if (viewerMayAct(inst, taskId)) {
 		return { kind: 'task' };
 	}
-	// Unavailable leaves stay mounted so blockedReason can surface (§6).
-	if (taskIsUnavailable(worklist, jobId, jobInstanceId, taskId)) {
+	// Not-ready leaves stay mounted so blockedReason can surface (§6).
+	if (taskIsNotReady(worklist, jobId, jobInstanceId, taskId)) {
 		return { kind: 'task' };
 	}
 	return resolveUnmountableTaskTarget(stream, instance, jobId, jobInstanceId, false, worklist);

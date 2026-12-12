@@ -29,7 +29,7 @@ function viewWithActionables(hrefs: { substepId: string; href: string }[]): Time
 				substeps: hrefs.map((h) => ({
 					substepId: h.substepId,
 					title: h.substepId,
-					status: 'available',
+					status: 'todo',
 					orgActionable: true,
 					href: h.href
 				}))
@@ -108,7 +108,7 @@ describe('soleActionableAddress', () => {
 						{
 							substepId: 'intake.truckArrive',
 							title: 'Truck arrive',
-							status: 'available',
+							status: 'todo',
 							orgActionable: true,
 							href: '/app/pv-recovery/new/intake/new/truckArrive'
 						}
@@ -128,7 +128,7 @@ describe('soleActionableAddress', () => {
 });
 
 describe('actionableAddressesFromTimeline', () => {
-	test('excludes locked Next; does not bulk-preload non-actionable forms', () => {
+	test('excludes upcoming; does not bulk-preload non-actionable forms', () => {
 		const view: TimelineView = {
 			...base,
 			steps: [
@@ -141,14 +141,14 @@ describe('actionableAddressesFromTimeline', () => {
 						{
 							substepId: 'intake.register',
 							title: 'Register',
-							status: 'available',
+							status: 'todo',
 							orgActionable: true,
 							href: '/app/pv-recovery/i/261102-1/intake/261102-1/register'
 						},
 						{
 							substepId: 'intake.photos',
 							title: 'Photos',
-							status: 'locked',
+							status: 'upcoming',
 							orgActionable: false,
 							href: '/app/pv-recovery/i/261102-1/intake/261102-1/photos'
 						}
@@ -181,7 +181,7 @@ describe('recapAddressesFromTimeline', () => {
 						{
 							substepId: 'intake.photos',
 							title: 'Photos',
-							status: 'available',
+							status: 'todo',
 							orgActionable: true,
 							submitMany: true,
 							href: '/app/pv-recovery/i/261102-1/intake/261102-1/photos'
@@ -189,7 +189,7 @@ describe('recapAddressesFromTimeline', () => {
 						{
 							substepId: 'intake.skip',
 							title: 'Skip',
-							status: 'available',
+							status: 'todo',
 							href: '/app/pv-recovery/i/261102-1/intake/261102-1/skip'
 						}
 					]
@@ -218,14 +218,14 @@ describe('recapAddressesFromTimeline', () => {
 								{
 									substepId: 'lot_processing.markProgress',
 									title: 'Segna avanzamento',
-									status: 'locked',
+									status: 'upcoming',
 									submitMany: true,
 									href: '/app/pv-recovery/i/261102-1/lot_processing/new/markProgress?seed.lotId=L1'
 								},
 								{
 									substepId: 'lot_processing.weigh',
 									title: 'Pesa',
-									status: 'locked',
+									status: 'upcoming',
 									href: '/app/pv-recovery/i/261102-1/lot_processing/DA-1/weigh',
 									submissions: [{ timestamp: '2024-01-01T00:00:00Z' }]
 								}
@@ -245,7 +245,7 @@ describe('timelineSubstepShown', () => {
 	const notMine: TimelineSubstep = {
 		substepId: 'lot_processing.weigh',
 		title: 'Pesa',
-		status: 'locked',
+		status: 'upcoming',
 		orgActionable: false,
 		forMyRole: false,
 		href: `/app/${stream}/i/${instance}/lot_processing/CO-1/weigh`
@@ -270,7 +270,7 @@ describe('timelineSubstepShown', () => {
 		expect(timelineSubstepShown(notMine, { showAll: false })).toBe(false);
 	});
 
-	test('showAll false + forMyRole true locked → shown', () => {
+	test('showAll false + forMyRole true upcoming → shown', () => {
 		expect(timelineSubstepShown(lockedMine, { showAll: false })).toBe(true);
 	});
 
@@ -286,7 +286,7 @@ describe('timelineSubstepShown', () => {
 	test('orgActionable alone does not show; focus/justCompleted pin non-mine', () => {
 		const actionableNotMine: TimelineSubstep = {
 			...notMine,
-			status: 'available',
+			status: 'todo',
 			orgActionable: true,
 			forMyRole: false
 		};

@@ -348,7 +348,7 @@ func injectCatalogEnumOnProperty(schemaProperties, uiSchema map[string]any, prop
 func injectEnumOnSchemaProperty(schemaProperties map[string]any, property string, ids []string) bool {
 	// Ajv rejects empty enum arrays as invalid schema ("enum undefined") and
 	// crashes the SPA form mount — omit the keyword when the read is empty
-	// (provisional / locked preview with no instance rows).
+	// (provisional / upcoming preview with no instance rows).
 	stamp := func(prop map[string]any) map[string]any {
 		next := cloneMapJSON(prop)
 		if len(ids) == 0 {

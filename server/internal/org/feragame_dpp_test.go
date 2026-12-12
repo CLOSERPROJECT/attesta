@@ -105,8 +105,8 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 			break
 		}
 	}
-	if lockStatus != TaskStatusActionable {
-		t.Fatalf("lot_processing/lock after closeLot = %q, want actionable; job=%#v", lockStatus, lp)
+	if lockStatus != TaskStatusTodo {
+		t.Fatalf("lot_processing/lock after closeLot = %q, want todo; job=%#v", lockStatus, lp)
 	}
 
 	lockBundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), op, "lot_processing", "lock", loadID)
@@ -207,8 +207,8 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 		if inst.ID != loadID {
 			continue
 		}
-		if status := inst.Tasks["lock"]; status == TaskStatusActionable {
-			t.Fatalf("lot_processing/lock after issue = %q, want not actionable", status)
+		if status := inst.Tasks["lock"]; status == TaskStatusTodo {
+			t.Fatalf("lot_processing/lock after issue = %q, want not todo", status)
 		}
 	}
 }

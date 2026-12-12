@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import type { TaskAddress } from '../task-address.js';
 import type { TimelineSubstep, TimelineView } from '../timeline/types.js';
+import type { TaskStatus } from '../types.js';
 import { BoardEmbedOpen } from './board-embed-open.svelte.js';
 import { BoardJustCompleted } from './board-just-completed.svelte.js';
 import { BoardRowAppeared } from './board-row-appeared.svelte.js';
@@ -27,13 +28,13 @@ const instance = base.instance;
 
 function lotSub(
 	lotId: string,
-	opts: { orgActionable?: boolean; forMyRole?: boolean; status?: string } = {}
+	opts: { orgActionable?: boolean; forMyRole?: boolean; status?: TaskStatus } = {}
 ): TimelineSubstep {
 	const orgActionable = opts.orgActionable ?? false;
 	return {
 		substepId: 'lot_processing.weigh',
 		title: 'Pesa',
-		status: opts.status ?? (orgActionable ? 'available' : 'locked'),
+		status: opts.status ?? (orgActionable ? 'todo' : 'upcoming'),
 		orgActionable,
 		forMyRole: opts.forMyRole ?? orgActionable,
 		href: `/app/${stream}/i/${instance}/lot_processing/${lotId}/weigh`
@@ -81,7 +82,7 @@ function soleActionableView(): TimelineView {
 					{
 						substepId: 'intake.register',
 						title: 'Register',
-						status: 'available',
+						status: 'todo',
 						orgActionable: true,
 						forMyRole: true,
 						href: `/app/${stream}/i/${instance}/intake/${instance}/register`
@@ -137,14 +138,14 @@ describe('BoardTimelineModel visibility', () => {
 		const lockedMine = lotSub('DA-1', {
 			orgActionable: false,
 			forMyRole: true,
-			status: 'locked'
+			status: 'upcoming'
 		});
 		expect(timelineSubstepShown(lockedMine, { showAll: false })).toBe(true);
 
 		const actionableNotMine = lotSub('CO-1', {
 			orgActionable: true,
 			forMyRole: false,
-			status: 'available'
+			status: 'todo'
 		});
 		expect(timelineSubstepShown(actionableNotMine, { showAll: false })).toBe(false);
 	});
@@ -164,7 +165,7 @@ describe('BoardTimelineModel visibility', () => {
 			lotSub('CO-1', {
 				orgActionable: false,
 				forMyRole: true,
-				status: 'locked'
+				status: 'upcoming'
 			})
 		];
 		const projected = projectVisibleSteps(view, {
@@ -324,7 +325,7 @@ describe('BoardTimelineModel visibility', () => {
 		model.setScope(stream, instance);
 		const view = multiLotView();
 		view.steps[0]!.rows![1]!.substeps = [
-			lotSub('CO-1', { orgActionable: true, forMyRole: true, status: 'available' })
+			lotSub('CO-1', { orgActionable: true, forMyRole: true, status: 'todo' })
 		];
 		model.setView(view);
 		const addrCO = (): TaskAddress => ({
@@ -360,23 +361,23 @@ describe('BoardTimelineModel visibility', () => {
 		expect(model.hasOpenSubstepBody).toBe(false);
 	});
 
-	test('isActNowStreamStatus matches available/pending', () => {
-		expect(isActNowStreamStatus('available')).toBe(true);
-		expect(isActNowStreamStatus('active')).toBe(false);
-		expect(isActNowStreamStatus('pending')).toBe(true);
+	test('isActNowStreamStatus matches todo/active', () => {
+		expect(isActNowStreamStatus('todo')).toBe(true);
+		expect(isActNowStreamStatus('active')).toBe(true);
 		expect(isActNowStreamStatus('done')).toBe(false);
-		expect(isActNowStreamStatus('locked')).toBe(false);
+		expect(isActNowStreamStatus('upcoming')).toBe(false);
+		expect(isActNowStreamStatus('idle')).toBe(false);
 		expect(isActNowStreamStatus(undefined)).toBe(false);
 	});
 
-	test('hasOpenActNowSubstepBody ignores open done/locked bodies', () => {
+	test('hasOpenActNowSubstepBody ignores open done/upcoming bodies', () => {
 		const syncUrl = vi.fn();
 		const embed = new BoardEmbedOpen();
 		const model = new BoardTimelineModel({ syncUrl, embedOpen: embed });
 		model.setScope(stream, instance);
 		const view = multiLotView();
 		view.steps[0]!.rows![0]!.substeps = [
-			lotSub('DA-1', { orgActionable: true, forMyRole: true, status: 'available' })
+			lotSub('DA-1', { orgActionable: true, forMyRole: true, status: 'todo' })
 		];
 		view.steps[0]!.rows![1]!.substeps = [
 			lotSub('CO-1', { orgActionable: false, forMyRole: false, status: 'done' })
@@ -436,7 +437,7 @@ describe('BoardTimelineModel visibility', () => {
 								{
 									substepId: 'lot_processing.startLot',
 									title: 'Apri lotto',
-									status: 'available',
+									status: 'todo',
 									orgActionable: true,
 									forMyRole: true,
 									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L1`
@@ -451,7 +452,7 @@ describe('BoardTimelineModel visibility', () => {
 								{
 									substepId: 'lot_processing.startLot',
 									title: 'Apri lotto',
-									status: 'available',
+									status: 'todo',
 									orgActionable: true,
 									forMyRole: true,
 									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L2`
@@ -485,7 +486,7 @@ describe('BoardTimelineModel just-completed pin', () => {
 			lotSub('CO-1', {
 				orgActionable: false,
 				forMyRole: false,
-				status: 'locked'
+				status: 'upcoming'
 			})
 		];
 		return view;

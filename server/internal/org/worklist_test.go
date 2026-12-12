@@ -92,11 +92,11 @@ func TestLoadJSONWorklistIntakeStatuses(t *testing.T) {
 	if inst.Tasks["truckArrive"] != TaskStatusDone {
 		t.Fatalf("truckArrive = %q, want done", inst.Tasks["truckArrive"])
 	}
-	if inst.Tasks["register"] != TaskStatusActionable {
-		t.Fatalf("register = %q, want actionable (many)", inst.Tasks["register"])
+	if inst.Tasks["register"] != TaskStatusTodo {
+		t.Fatalf("register = %q, want todo (many)", inst.Tasks["register"])
 	}
-	if inst.Tasks["weightCheck"] != TaskStatusActionable {
-		t.Fatalf("weightCheck = %q, want actionable", inst.Tasks["weightCheck"])
+	if inst.Tasks["weightCheck"] != TaskStatusTodo {
+		t.Fatalf("weightCheck = %q, want todo", inst.Tasks["weightCheck"])
 	}
 
 	scoped, err := loader.LoadForStreamInstance(t.Context(), FeragameScope(), FixtureAllRolesOp(), truckID)
@@ -166,11 +166,11 @@ func TestLoadJSONWorklistLotProcessingSubmissionDone(t *testing.T) {
 	if inst.Tasks["startLot"] != TaskStatusDone {
 		t.Fatalf("startLot = %q, want done", inst.Tasks["startLot"])
 	}
-	if inst.Tasks["markProgress"] != TaskStatusActionable {
-		t.Fatalf("markProgress = %q, want actionable (many + leftover)", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress = %q, want todo (many + leftover)", inst.Tasks["markProgress"])
 	}
-	if inst.Tasks["containerReg"] != TaskStatusActionable {
-		t.Fatalf("containerReg = %q, want actionable (open lot; FixtureAllRoles includes logistic)", inst.Tasks["containerReg"])
+	if inst.Tasks["containerReg"] != TaskStatusTodo {
+		t.Fatalf("containerReg = %q, want todo (open lot; FixtureAllRoles includes logistic)", inst.Tasks["containerReg"])
 	}
 }
 
@@ -267,8 +267,8 @@ func TestHandleCommitJSONIncludesWorklist(t *testing.T) {
 	if inst.Tasks["truckArrive"] != TaskStatusDone {
 		t.Fatalf("truckArrive = %q, want done", inst.Tasks["truckArrive"])
 	}
-	if inst.Tasks["register"] != TaskStatusActionable {
-		t.Fatalf("register = %q, want actionable", inst.Tasks["register"])
+	if inst.Tasks["register"] != TaskStatusTodo {
+		t.Fatalf("register = %q, want todo", inst.Tasks["register"])
 	}
 	lp, _ := worklistJobByID(got.Worklist, "lot_processing")
 	if lp.CanStart {
@@ -304,11 +304,11 @@ func TestCommitResultWorklistMatchesPostCommitDomain(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing lot_processing instance %s", lotID)
 	}
-	if inst.Tasks["markProgress"] != TaskStatusActionable {
-		t.Fatalf("markProgress = %q, want actionable after partial mark (many)", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress = %q, want todo after partial mark (many)", inst.Tasks["markProgress"])
 	}
-	if inst.Tasks["containerReg"] != TaskStatusAvailable {
-		t.Fatalf("containerReg = %q, want available for line viewer (open lot)", inst.Tasks["containerReg"])
+	if inst.Tasks["containerReg"] != TaskStatusActive {
+		t.Fatalf("containerReg = %q, want active for line viewer (open lot)", inst.Tasks["containerReg"])
 	}
 	want := projectWorklistUnfiltered(mustActiveConfig(t, c), result.Domain, lineOp)
 	rawGot, _ := json.Marshal(result.Worklist)
@@ -386,7 +386,7 @@ func worklistTaskByIDOrFatal(t *testing.T, job WorklistJob, taskID string) Workl
 	return chrome
 }
 
-func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
+func TestProjectWorklistViewerRoleSplitTodoActive(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
 	_ = commitStartLot(t, c, loadID)
@@ -419,17 +419,17 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 	if !ok {
 		t.Fatal("logistic missing lot_processing instance")
 	}
-	if adminInst.Tasks["weigh"] != TaskStatusAvailable {
-		t.Fatalf("admin weigh = %q, want available (wrong role)", adminInst.Tasks["weigh"])
+	if adminInst.Tasks["weigh"] != TaskStatusActive {
+		t.Fatalf("admin weigh = %q, want active (wrong role)", adminInst.Tasks["weigh"])
 	}
-	if lineInst.Tasks["weigh"] != TaskStatusAvailable {
-		t.Fatalf("line weigh = %q, want available (wrong role)", lineInst.Tasks["weigh"])
+	if lineInst.Tasks["weigh"] != TaskStatusActive {
+		t.Fatalf("line weigh = %q, want active (wrong role)", lineInst.Tasks["weigh"])
 	}
-	if logInst.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("logistic weigh = %q, want actionable (open lot)", logInst.Tasks["weigh"])
+	if logInst.Tasks["weigh"] != TaskStatusTodo {
+		t.Fatalf("logistic weigh = %q, want todo (open lot)", logInst.Tasks["weigh"])
 	}
-	if logInst.Tasks["containerReg"] != TaskStatusActionable {
-		t.Fatalf("logistic containerReg = %q, want actionable", logInst.Tasks["containerReg"])
+	if logInst.Tasks["containerReg"] != TaskStatusTodo {
+		t.Fatalf("logistic containerReg = %q, want todo", logInst.Tasks["containerReg"])
 	}
 
 	adminIntake, _ := worklistJobByID(adminWL, "intake")
@@ -442,20 +442,20 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 	if !ok {
 		t.Fatal("logistic missing intake instance")
 	}
-	if adminTruck.Tasks["weightCheck"] != TaskStatusActionable {
-		t.Fatalf("admin weightCheck = %q, want actionable", adminTruck.Tasks["weightCheck"])
+	if adminTruck.Tasks["weightCheck"] != TaskStatusTodo {
+		t.Fatalf("admin weightCheck = %q, want todo", adminTruck.Tasks["weightCheck"])
 	}
-	if logTruck.Tasks["weightCheck"] != TaskStatusAvailable {
-		t.Fatalf("logistic weightCheck = %q, want available (handoff)", logTruck.Tasks["weightCheck"])
+	if logTruck.Tasks["weightCheck"] != TaskStatusActive {
+		t.Fatalf("logistic weightCheck = %q, want active (handoff)", logTruck.Tasks["weightCheck"])
 	}
 
 	adminRefs := CollectActionableTaskRefs(cfg, adminWL)
 	logRefs := CollectActionableTaskRefs(cfg, logWL)
 	if hasActionableRef(adminRefs, "lot_processing", "weigh", loadID) {
-		t.Fatalf("administration Available affordances must exclude weigh: %#v", adminRefs)
+		t.Fatalf("administration todo affordances must exclude weigh: %#v", adminRefs)
 	}
 	if !hasActionableRef(logRefs, "lot_processing", "weigh", loadID) {
-		t.Fatalf("logistic Available affordances must include weigh: %#v", logRefs)
+		t.Fatalf("logistic todo affordances must include weigh: %#v", logRefs)
 	}
 
 	adminLoaded, err := loader.Load(t.Context(), FeragameScope(), admin)
@@ -470,7 +470,7 @@ func TestProjectWorklistViewerRoleSplitAvailableAffordances(t *testing.T) {
 		t.Fatal("home Load must omit bulk Task form bundles for all viewers")
 	}
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID); err != nil {
-		t.Fatalf("administration addressed fetch must mount available weigh: %v", err)
+		t.Fatalf("administration addressed fetch must mount active weigh: %v", err)
 	}
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), logistic, "lot_processing", "weigh", loadID); err != nil {
 		t.Fatalf("logistic addressed fetch must allow weigh: %v", err)
@@ -505,8 +505,8 @@ func TestProjectWorklistFlatRegisterMintsLotWithoutGroup(t *testing.T) {
 	if !ok {
 		t.Fatal("missing truck instance")
 	}
-	if inst.Tasks["register"] != TaskStatusActionable {
-		t.Fatalf("register = %q, want actionable", inst.Tasks["register"])
+	if inst.Tasks["register"] != TaskStatusTodo {
+		t.Fatalf("register = %q, want todo", inst.Tasks["register"])
 	}
 	loadID := firstLoadID(result.Domain)
 	if loadID == "" {
@@ -530,8 +530,8 @@ func TestProjectWorklistFlatWeighTouchesPallet(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lot_processing instance")
 	}
-	if inst.Tasks["weigh"] != TaskStatusActionable {
-		t.Fatalf("weigh = %q, want actionable (many + leftover pallet)", inst.Tasks["weigh"])
+	if inst.Tasks["weigh"] != TaskStatusTodo {
+		t.Fatalf("weigh = %q, want todo (many + leftover pallet)", inst.Tasks["weigh"])
 	}
 	last := result.Domain.Submissions[len(result.Domain.Submissions)-1]
 	if last.TaskID != "weigh" || !entitiesTouchedHas(last.EntitiesTouched, "patch", "pallet", palletID) {
@@ -590,13 +590,13 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		cfg := cfgFor(leaf("gated", nil))
 		wl := projectWorklistUnfiltered(cfg, domainUnlocked, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusActionable {
-			t.Fatalf("omit + eligible = %q, want actionable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusTodo {
+			t.Fatalf("omit + eligible = %q, want todo", inst.Tasks["gated"])
 		}
 		wlOther := projectWorklistUnfiltered(cfg, domainUnlocked, other)
 		instOther, _ := worklistInstance(worklistMustJob(t, wlOther, "gateJob"), "I1")
-		if instOther.Tasks["gated"] != TaskStatusAvailable {
-			t.Fatalf("omit + ineligible = %q, want available", instOther.Tasks["gated"])
+		if instOther.Tasks["gated"] != TaskStatusActive {
+			t.Fatalf("omit + ineligible = %q, want active", instOther.Tasks["gated"])
 		}
 	})
 
@@ -604,8 +604,8 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		cfg := cfgFor(leaf("gated", "true"))
 		wl := projectWorklistUnfiltered(cfg, domainUnlocked, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusActionable {
-			t.Fatalf("true = %q, want actionable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusTodo {
+			t.Fatalf("true = %q, want todo", inst.Tasks["gated"])
 		}
 	})
 
@@ -613,22 +613,22 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		cfg := cfgFor(leaf("gated", "false"))
 		wl := projectWorklistUnfiltered(cfg, domainUnlocked, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusUnavailable {
-			t.Fatalf("false + eligible = %q, want unavailable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusUpcoming {
+			t.Fatalf("false + eligible = %q, want upcoming", inst.Tasks["gated"])
 		}
 		wlOther := projectWorklistUnfiltered(cfg, domainUnlocked, other)
 		instOther, _ := worklistInstance(worklistMustJob(t, wlOther, "gateJob"), "I1")
-		if instOther.Tasks["gated"] != TaskStatusUnavailable {
-			t.Fatalf("false + ineligible = %q, want unavailable (not available)", instOther.Tasks["gated"])
+		if instOther.Tasks["gated"] != TaskStatusUpcoming {
+			t.Fatalf("false + ineligible = %q, want upcoming (not active)", instOther.Tasks["gated"])
 		}
 		if refs := CollectActionableTaskRefs(cfg, wl); hasActionableRef(refs, "gateJob", "gated", "I1") {
-			t.Fatalf("unavailable must not be CollectActionable: %#v", refs)
+			t.Fatalf("upcoming must not be CollectActionable: %#v", refs)
 		}
 		if !ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, op.Roles) {
-			t.Fatal("unavailable + eligible role → mount for Next/locked schema preview")
+			t.Fatal("upcoming + eligible role → mount for upcoming schema preview")
 		}
 		if !ViewerMayMountTask(cfg, wl, ActionableTaskRef{JobID: "gateJob", TaskID: "gated", JobInstanceID: "I1"}, other.Roles) {
-			t.Fatal("unavailable + ineligible role must mount")
+			t.Fatal("upcoming + ineligible role must mount")
 		}
 	})
 
@@ -636,8 +636,8 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		cfg := cfgFor(leaf("gated", "   "))
 		wl := projectWorklistUnfiltered(cfg, domainUnlocked, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusActionable {
-			t.Fatalf("blank = %q, want actionable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusTodo {
+			t.Fatalf("blank = %q, want todo", inst.Tasks["gated"])
 		}
 	})
 
@@ -645,8 +645,8 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		cfg := cfgFor(leaf("gated", 1))
 		wl := projectWorklistUnfiltered(cfg, domainUnlocked, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusUnavailable {
-			t.Fatalf("invalid = %q, want unavailable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusUpcoming {
+			t.Fatalf("invalid = %q, want upcoming", inst.Tasks["gated"])
 		}
 	})
 
@@ -654,15 +654,15 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		cfg := cfgFor(leaf("gated", "$count($domain.widget.*) >= 1"))
 		wl := projectWorklistUnfiltered(cfg, domainUnlocked, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusUnavailable {
-			t.Fatalf("no widget = %q, want unavailable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusUpcoming {
+			t.Fatalf("no widget = %q, want upcoming", inst.Tasks["gated"])
 		}
 		withWidget := domainUnlocked
 		putKind(&withWidget, "widget", EntityMap{"W1": {"n": 1}})
 		wl = projectWorklistUnfiltered(cfg, withWidget, op)
 		inst, _ = worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusActionable {
-			t.Fatalf("with widget = %q, want actionable", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusTodo {
+			t.Fatalf("with widget = %q, want todo", inst.Tasks["gated"])
 		}
 	})
 
@@ -672,8 +672,8 @@ func TestProjectWorklistReadyWhenFold(t *testing.T) {
 		empty.JobInstances = []JobInstance{{JobID: "gateJob", ID: "I1", Label: "inst"}}
 		wl := projectWorklistUnfiltered(cfg, empty, op)
 		inst, _ := worklistInstance(worklistMustJob(t, wl, "gateJob"), "I1")
-		if inst.Tasks["gated"] != TaskStatusUnavailable {
-			t.Fatalf("readyWhen false = %q, want unavailable (no locked)", inst.Tasks["gated"])
+		if inst.Tasks["gated"] != TaskStatusUpcoming {
+			t.Fatalf("readyWhen false = %q, want upcoming", inst.Tasks["gated"])
 		}
 	})
 

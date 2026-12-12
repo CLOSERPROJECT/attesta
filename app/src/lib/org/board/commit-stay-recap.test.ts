@@ -145,7 +145,7 @@ describe('embedded-task-panel many land surface', () => {
 			/function onFormCommitted\([\s\S]*reduceManyLand\(manySurface, \{ type: 'commitSuccess' \}\)/
 		);
 		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
-		// Locked stay land: Done-band only (no Add / composer region).
+		// Non-actionable stay land: Done-band only (no Add / composer region).
 		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
 	});
 });

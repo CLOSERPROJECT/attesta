@@ -142,7 +142,7 @@ func matchQrCandidates(wl Worklist, match QrMatch) []QrNavigate {
 			continue
 		}
 		for _, inst := range job.Instances {
-			if inst.Tasks[taskID] == TaskStatusActionable {
+			if inst.Tasks[taskID] == TaskStatusTodo {
 				out = append(out, QrNavigate{
 					JobID:         jobID,
 					JobInstanceID: inst.ID,

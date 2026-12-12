@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestLockedOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
+func TestUpcomingOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
 	_ = commitStartLot(t, c, loadID)
@@ -22,29 +22,29 @@ func TestLockedOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line", "administration"}}
 	view := BuildOrgTimelineView(cfg, domain, op, "pv-recovery", mustTimelineInstance(t, truckID))
 
-	var locked []TimelineSubstepDTO
+	var upcoming []TimelineSubstepDTO
 	for _, step := range view.Steps {
 		for _, sub := range step.Substeps {
-			if sub.Status == string(StreamSubstepLocked) {
-				locked = append(locked, sub)
+			if sub.Status == string(TaskStatusUpcoming) {
+				upcoming = append(upcoming, sub)
 			}
 		}
 		for _, row := range step.Rows {
 			for _, sub := range row.Substeps {
-				if sub.Status == string(StreamSubstepLocked) {
-					locked = append(locked, sub)
+				if sub.Status == string(TaskStatusUpcoming) {
+					upcoming = append(upcoming, sub)
 				}
 			}
 		}
 	}
-	if len(locked) == 0 {
-		t.Fatal("expected at least one locked substep after startLot")
+	if len(upcoming) == 0 {
+		t.Fatal("expected at least one upcoming substep after startLot")
 	}
 
 	hydrated := 0
-	for _, sub := range locked {
+	for _, sub := range upcoming {
 		if strings.TrimSpace(sub.Href) == "" {
-			t.Fatalf("locked %s on started instance missing href (got empty)", sub.SubstepID)
+			t.Fatalf("upcoming %s on started instance missing href (got empty)", sub.SubstepID)
 		}
 		jobID, taskID, ok := strings.Cut(sub.SubstepID, ".")
 		if !ok {
@@ -56,19 +56,19 @@ func TestLockedOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 		}
 		bundle, err := loader.LoadTaskBundleForStreamInstance(t.Context(), FeragameScope(), op, jobID, taskID, ji, truckID)
 		if err != nil {
-			t.Fatalf("locked %s href=%q hydrate: %v", sub.SubstepID, sub.Href, err)
+			t.Fatalf("upcoming %s href=%q hydrate: %v", sub.SubstepID, sub.Href, err)
 		}
 		if bundle == nil || bundle.TaskID != taskID {
-			t.Fatalf("locked %s bundle = %#v", sub.SubstepID, bundle)
+			t.Fatalf("upcoming %s bundle = %#v", sub.SubstepID, bundle)
 		}
 		hydrated++
 	}
 	if hydrated == 0 {
-		t.Fatal("expected to hydrate at least one locked form")
+		t.Fatal("expected to hydrate at least one upcoming form")
 	}
 }
 
-func TestProvisionalLockedNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
+func TestProvisionalUpcomingNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 	cfg := OrgConfig{
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
@@ -90,15 +90,15 @@ func TestProvisionalLockedNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 		Rows: []StreamTimelineRow{{
 			ID: "L-wait", Label: "Lotto L-wait",
 			Tasks: []StreamTimelineTask{
-				{ID: "startLot", Title: "Apri lotto", State: StreamSubstepAvailable},
-				{ID: "weigh", Title: "Pesa", State: StreamSubstepLocked},
+				{ID: "startLot", Title: "Apri lotto", State: TaskStatusTodo},
+				{ID: "weigh", Title: "Pesa", State: TaskStatusUpcoming},
 			},
 		}},
 	}}}
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
 	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", []string{"logistic"})
 	weigh := steps[0].Rows[0].Substeps[1]
-	if weigh.Status != string(StreamSubstepLocked) {
+	if weigh.Status != string(TaskStatusUpcoming) {
 		t.Fatalf("status = %q", weigh.Status)
 	}
 	wantHref := "/app/pv-recovery/i/T1/lot_processing/new/weigh?seed.lotId=L-wait"
@@ -135,7 +135,7 @@ func TestProvisionalLockedNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 	}
 }
 
-func TestProvisionalLockedNonStartHydrateViaLoader(t *testing.T) {
+func TestProvisionalUpcomingNonStartHydrateViaLoader(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
 	_ = loadID
@@ -158,14 +158,14 @@ func TestProvisionalLockedNonStartHydrateViaLoader(t *testing.T) {
 				continue
 			}
 			for _, sub := range row.Substeps {
-				if sub.Status == string(StreamSubstepLocked) && strings.TrimSpace(sub.Href) != "" {
+				if sub.Status == string(TaskStatusUpcoming) && strings.TrimSpace(sub.Href) != "" {
 					provisionalLocked = append(provisionalLocked, sub)
 				}
 			}
 		}
 	}
 	if len(provisionalLocked) == 0 {
-		t.Fatal("expected provisional locked non-start with href before startLot")
+		t.Fatal("expected provisional upcoming non-start with href before startLot")
 	}
 
 	for _, sub := range provisionalLocked {
@@ -180,10 +180,10 @@ func TestProvisionalLockedNonStartHydrateViaLoader(t *testing.T) {
 			t.Context(), FeragameScope(), op, jobID, taskID, "new", truckID,
 		)
 		if err != nil {
-			t.Fatalf("provisional locked %s href=%q hydrate: %v", sub.SubstepID, sub.Href, err)
+			t.Fatalf("provisional upcoming %s href=%q hydrate: %v", sub.SubstepID, sub.Href, err)
 		}
 		if bundle == nil || bundle.TaskID != taskID {
-			t.Fatalf("provisional locked %s bundle = %#v", sub.SubstepID, bundle)
+			t.Fatalf("provisional upcoming %s bundle = %#v", sub.SubstepID, bundle)
 		}
 	}
 }

@@ -4,18 +4,18 @@ export type StreamStatusLabelOpts = {
 	doneByMe?: boolean;
 };
 
-/** Paraglide label for timeline nest/substep status codes (ADR-0013). */
+/** Paraglide label for Org Task status codes on timeline nests/substeps (ADR-0013, ADR-0018). */
 export function streamStatusLabel(status: string, opts?: StreamStatusLabelOpts): string {
 	if (opts?.doneByMe && status === 'done') {
 		return m.stream_status_done_me();
 	}
 	switch (status) {
-		case 'available':
-			return m.stream_status_available();
-		// pending stays a distinct stream state; GUI chip matches locked (Next / Prossimo).
-		case 'pending':
-		case 'locked':
-			return m.stream_status_locked();
+		case 'todo':
+			return m.stream_status_todo();
+		case 'active':
+			return m.stream_status_active();
+		case 'upcoming':
+			return m.stream_status_upcoming();
 		case 'idle':
 			return m.stream_status_idle();
 		case 'done':

@@ -60,8 +60,8 @@ func TestProjectWorklistFinishedMatchesSPARule(t *testing.T) {
 		if !ok {
 			t.Fatal("missing instance")
 		}
-		if inst.Tasks["register"] != TaskStatusActionable {
-			t.Fatalf("many leaf = %q, want actionable", inst.Tasks["register"])
+		if inst.Tasks["register"] != TaskStatusTodo {
+			t.Fatalf("many leaf = %q, want todo", inst.Tasks["register"])
 		}
 		if inst.Finished {
 			t.Fatal("want finished=false while many doneWhen is false")
@@ -128,8 +128,8 @@ func TestProjectWorklistBlockedReasonWhenReadyWhenFalse(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lot instance")
 	}
-	if inst.Tasks["weigh"] != TaskStatusUnavailable {
-		t.Fatalf("weigh = %q, want unavailable", inst.Tasks["weigh"])
+	if inst.Tasks["weigh"] != TaskStatusUpcoming {
+		t.Fatalf("weigh = %q, want upcoming", inst.Tasks["weigh"])
 	}
 	got := inst.BlockedReasons["weigh"]
 	want := "lot L1 not open on T-A"

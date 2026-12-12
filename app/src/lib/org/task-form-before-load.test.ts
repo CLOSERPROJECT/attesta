@@ -182,7 +182,7 @@ describe('runTaskFormBeforeLoad', () => {
 		expect(mount.status).toBe('ready');
 	});
 
-	test('unavailable leaf with blockedReason stays without fetching', async () => {
+	test('upcoming leaf with blockedReason stays without fetching', async () => {
 		const fetch = vi.fn(async () => sample);
 		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
 		const wl: Worklist = {
@@ -194,7 +194,7 @@ describe('runTaskFormBeforeLoad', () => {
 						{
 							id: 'L1',
 							label: 'L1',
-							tasks: { register: 'done', codiceFir: 'done', palletWeight: 'unavailable' },
+							tasks: { register: 'done', codiceFir: 'done', palletWeight: 'upcoming' },
 							blockedReasons: { palletWeight: 'Linea occupata' }
 						}
 					]

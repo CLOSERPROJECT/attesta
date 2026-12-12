@@ -43,8 +43,8 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 		{
 			JobID: "intake", Title: "Ingresso",
 			Tasks: []StreamTimelineTask{
-				{ID: "arrive", Title: "Arrive", State: StreamSubstepDone},
-				{ID: "check", Title: "Check", State: StreamSubstepAvailable},
+				{ID: "arrive", Title: "Arrive", State: TaskStatusDone},
+				{ID: "check", Title: "Check", State: TaskStatusTodo},
 			},
 		},
 		{
@@ -53,15 +53,15 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 				{
 					ID: "L-open", Label: "Lotto L-open",
 					Tasks: []StreamTimelineTask{
-						{ID: "startLot", Title: "Apri lotto", State: StreamSubstepDone},
-						{ID: "weigh", Title: "Pesa", State: StreamSubstepAvailable},
+						{ID: "startLot", Title: "Apri lotto", State: TaskStatusDone},
+						{ID: "weigh", Title: "Pesa", State: TaskStatusTodo},
 					},
 				},
 				{
 					ID: "L-wait", Label: "Lotto L-wait",
 					Tasks: []StreamTimelineTask{
-						{ID: "startLot", Title: "Apri lotto", State: StreamSubstepAvailable},
-						{ID: "weigh", Title: "Pesa", State: StreamSubstepLocked},
+						{ID: "startLot", Title: "Apri lotto", State: TaskStatusTodo},
+						{ID: "weigh", Title: "Pesa", State: TaskStatusUpcoming},
 					},
 				},
 			},
@@ -80,14 +80,14 @@ func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 		t.Fatalf("once href = %q", steps[0].Substeps[0].Href)
 	}
 	if steps[0].Substeps[0].OrgActionable || !steps[0].Substeps[1].OrgActionable {
-		t.Fatalf("org actionable flags = done=%v available=%v", steps[0].Substeps[0].OrgActionable, steps[0].Substeps[1].OrgActionable)
+		t.Fatalf("org todo flags = done=%v todo=%v", steps[0].Substeps[0].OrgActionable, steps[0].Substeps[1].OrgActionable)
 	}
 	stepsMine := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "ops@test", nil)
 	if !stepsMine[0].Substeps[0].DoneByMe {
 		t.Fatalf("arrive done by ops@test → DoneByMe, got %#v", stepsMine[0].Substeps[0])
 	}
 	if stepsMine[0].Substeps[1].DoneByMe {
-		t.Fatalf("check still available → not DoneByMe, got %#v", stepsMine[0].Substeps[1])
+		t.Fatalf("check still todo → not DoneByMe, got %#v", stepsMine[0].Substeps[1])
 	}
 	if stepsMine[1].Rows[0].Substeps[0].DoneByMe {
 		t.Fatalf("startLot by line@test → not DoneByMe for ops, got %#v", stepsMine[1].Rows[0].Substeps[0])
@@ -190,15 +190,15 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 		{
 			JobID: "once_mixed", Title: "Once mixed",
 			Tasks: []StreamTimelineTask{
-				{ID: "a", Title: "A", State: StreamSubstepDone},
-				{ID: "b", Title: "B", State: StreamSubstepAvailable},
+				{ID: "a", Title: "A", State: TaskStatusDone},
+				{ID: "b", Title: "B", State: TaskStatusTodo},
 			},
 		},
 		{
 			JobID: "once_done", Title: "Once done",
 			Tasks: []StreamTimelineTask{
-				{ID: "a", Title: "A", State: StreamSubstepDone},
-				{ID: "b", Title: "B", State: StreamSubstepDone},
+				{ID: "a", Title: "A", State: TaskStatusDone},
+				{ID: "b", Title: "B", State: TaskStatusDone},
 			},
 		},
 		{
@@ -207,15 +207,15 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 				{
 					ID: "L1", Label: "L1",
 					Tasks: []StreamTimelineTask{
-						{ID: "start", Title: "Start", State: StreamSubstepDone},
-						{ID: "weigh", Title: "Weigh", State: StreamSubstepAvailable},
+						{ID: "start", Title: "Start", State: TaskStatusDone},
+						{ID: "weigh", Title: "Weigh", State: TaskStatusTodo},
 					},
 				},
 				{
 					ID: "L2", Label: "L2",
 					Tasks: []StreamTimelineTask{
-						{ID: "start", Title: "Start", State: StreamSubstepDone},
-						{ID: "weigh", Title: "Weigh", State: StreamSubstepDone},
+						{ID: "start", Title: "Start", State: TaskStatusDone},
+						{ID: "weigh", Title: "Weigh", State: TaskStatusDone},
 					},
 				},
 			},
@@ -226,8 +226,8 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 				{
 					ID: "L1", Label: "L1", Finished: true,
 					Tasks: []StreamTimelineTask{
-						{ID: "start", Title: "Start", State: StreamSubstepDone},
-						{ID: "weigh", Title: "Weigh", State: StreamSubstepDone},
+						{ID: "start", Title: "Start", State: TaskStatusDone},
+						{ID: "weigh", Title: "Weigh", State: TaskStatusDone},
 					},
 				},
 			},
@@ -242,8 +242,8 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 				{
 					ID: "L1", Label: "L1", Finished: true,
 					Tasks: []StreamTimelineTask{
-						{ID: "start", Title: "Start", State: StreamSubstepDone},
-						{ID: "weigh", Title: "Weigh", State: StreamSubstepAvailable},
+						{ID: "start", Title: "Start", State: TaskStatusDone},
+						{ID: "weigh", Title: "Weigh", State: TaskStatusTodo},
 					},
 				},
 			},
@@ -256,34 +256,34 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 		t.Fatalf("steps = %#v", steps)
 	}
 
-	if steps[0].Status != string(StreamSubstepAvailable) {
-		t.Fatalf("once-step mixed → available, got %q", steps[0].Status)
+	if steps[0].Status != string(TaskStatusTodo) {
+		t.Fatalf("once-step mixed → todo, got %q", steps[0].Status)
 	}
-	if steps[1].Status != string(StreamSubstepDone) {
+	if steps[1].Status != string(TaskStatusDone) {
 		t.Fatalf("all done → done, got %q", steps[1].Status)
 	}
-	if steps[2].Status != string(StreamSubstepAvailable) {
-		t.Fatalf("each-step one actionable row → available, got %q", steps[2].Status)
+	if steps[2].Status != string(TaskStatusTodo) {
+		t.Fatalf("each-step one todo row → todo, got %q", steps[2].Status)
 	}
-	if steps[2].Rows[0].Status != string(StreamSubstepAvailable) {
-		t.Fatalf("actionable row status = %q", steps[2].Rows[0].Status)
+	if steps[2].Rows[0].Status != string(TaskStatusTodo) {
+		t.Fatalf("todo row status = %q", steps[2].Rows[0].Status)
 	}
-	if steps[3].Status != string(StreamSubstepDone) {
+	if steps[3].Status != string(TaskStatusDone) {
 		t.Fatalf("each-step all rows done → done, got %q", steps[3].Status)
 	}
-	if steps[3].Rows[0].Status != string(StreamSubstepDone) {
+	if steps[3].Rows[0].Status != string(TaskStatusDone) {
 		t.Fatalf("done row status = %q", steps[3].Rows[0].Status)
 	}
 	if steps[4].Status != "" || steps[4].StatusLabel != "" {
 		t.Fatalf("each-step 0 rows → empty status, got status=%q label=%q", steps[4].Status, steps[4].StatusLabel)
 	}
-	if steps[5].Rows[0].Status != string(StreamSubstepAvailable) {
-		t.Fatalf("finished-ish row still with available child → available, got %q", steps[5].Rows[0].Status)
+	if steps[5].Rows[0].Status != string(TaskStatusTodo) {
+		t.Fatalf("finished-ish row still with todo child → todo, got %q", steps[5].Rows[0].Status)
 	}
-	if steps[5].Status != string(StreamSubstepAvailable) {
-		t.Fatalf("finished-ish step rollup → available, got %q", steps[5].Status)
+	if steps[5].Status != string(TaskStatusTodo) {
+		t.Fatalf("finished-ish step rollup → todo, got %q", steps[5].Status)
 	}
-	if steps[0].StatusLabel != string(StreamSubstepAvailable) {
+	if steps[0].StatusLabel != string(TaskStatusTodo) {
 		t.Fatalf("StatusLabel parity = %q", steps[0].StatusLabel)
 	}
 	if !steps[0].Expanded || !steps[2].Expanded || !steps[5].Expanded {
@@ -293,47 +293,47 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 		t.Fatalf("non-act-now steps Expanded = %#v %#v %#v", steps[1].Expanded, steps[3].Expanded, steps[4].Expanded)
 	}
 	if !steps[2].Rows[0].Expanded || steps[3].Rows[0].Expanded {
-		t.Fatalf("row Expanded available=%v done=%v", steps[2].Rows[0].Expanded, steps[3].Rows[0].Expanded)
+		t.Fatalf("row Expanded todo=%v done=%v", steps[2].Rows[0].Expanded, steps[3].Rows[0].Expanded)
 	}
 }
 
 func TestTimelineNestExpanded(t *testing.T) {
-	if !timelineNestExpanded(string(StreamSubstepAvailable)) || !timelineNestExpanded(string(StreamSubstepPending)) {
-		t.Fatal("available/pending should expand")
+	if !timelineNestExpanded(string(TaskStatusTodo)) || !timelineNestExpanded(string(TaskStatusActive)) {
+		t.Fatal("todo/active should expand")
 	}
-	for _, s := range []string{"", string(StreamSubstepLocked), string(StreamSubstepIdle), string(StreamSubstepDone)} {
+	for _, s := range []string{"", string(TaskStatusUpcoming), string(TaskStatusIdle), string(TaskStatusDone)} {
 		if timelineNestExpanded(s) {
 			t.Fatalf("%q should not expand", s)
 		}
 	}
 }
 
-func TestTimelineAggregateStreamSubstepStates(t *testing.T) {
-	if _, ok := aggregateStreamSubstepStates(nil); ok {
+func TestTimelineAggregateTaskStatuses(t *testing.T) {
+	if _, ok := aggregateTaskStatuses(nil); ok {
 		t.Fatal("empty must omit")
 	}
-	got, ok := aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepDone, StreamSubstepAvailable, StreamSubstepLocked})
-	if !ok || got != StreamSubstepAvailable {
-		t.Fatalf("attention-first available = %q ok=%v", got, ok)
+	got, ok := aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusTodo, TaskStatusUpcoming})
+	if !ok || got != TaskStatusTodo {
+		t.Fatalf("attention-first todo = %q ok=%v", got, ok)
 	}
-	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepLocked, StreamSubstepPending})
-	if !ok || got != StreamSubstepPending {
-		t.Fatalf("pending over locked = %q ok=%v", got, ok)
+	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusUpcoming, TaskStatusActive})
+	if !ok || got != TaskStatusActive {
+		t.Fatalf("active over upcoming = %q ok=%v", got, ok)
 	}
-	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepDone, StreamSubstepLocked})
-	if !ok || got != StreamSubstepLocked {
-		t.Fatalf("locked over done = %q ok=%v", got, ok)
+	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusUpcoming})
+	if !ok || got != TaskStatusUpcoming {
+		t.Fatalf("upcoming over done = %q ok=%v", got, ok)
 	}
-	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepDone, StreamSubstepIdle})
-	if !ok || got != StreamSubstepIdle {
+	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusIdle})
+	if !ok || got != TaskStatusIdle {
 		t.Fatalf("idle over done = %q ok=%v", got, ok)
 	}
-	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepLocked, StreamSubstepIdle})
-	if !ok || got != StreamSubstepLocked {
-		t.Fatalf("locked over idle = %q ok=%v", got, ok)
+	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusUpcoming, TaskStatusIdle})
+	if !ok || got != TaskStatusUpcoming {
+		t.Fatalf("upcoming over idle = %q ok=%v", got, ok)
 	}
-	got, ok = aggregateStreamSubstepStates([]StreamSubstepState{StreamSubstepDone, StreamSubstepDone})
-	if !ok || got != StreamSubstepDone {
+	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusDone})
+	if !ok || got != TaskStatusDone {
 		t.Fatalf("all done = %q ok=%v", got, ok)
 	}
 }
@@ -365,7 +365,7 @@ func TestAppOrgPlayTaskPath(t *testing.T) {
 	}
 }
 
-func TestBuildOrgTimelineViewBootActionableHref(t *testing.T) {
+func TestBuildOrgTimelineViewBootTodoHref(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
 		t.Fatal(err)
@@ -481,10 +481,10 @@ func TestBuildOrgTimelineStepsForMyRole(t *testing.T) {
 				"intake": Job{
 					Title: "Ingresso",
 					Tasks: []TaskConfig{
-						{"id": "mineLocked", "title": "Mine locked", "roles": []any{"ops"}},
-						{"id": "otherPending", "title": "Other pending", "roles": []any{"office"}},
+						{"id": "mineUpcoming", "title": "Mine upcoming", "roles": []any{"ops"}},
+						{"id": "otherActive", "title": "Other active", "roles": []any{"office"}},
 						{"id": "mineDone", "title": "Mine done", "roles": []any{"ops"}},
-						{"id": "mineAvailable", "title": "Mine available", "roles": []any{"ops"}},
+						{"id": "mineTodo", "title": "Mine todo", "roles": []any{"ops"}},
 					},
 				},
 			},
@@ -498,10 +498,10 @@ func TestBuildOrgTimelineStepsForMyRole(t *testing.T) {
 	timeline := StreamTimeline{Steps: []StreamTimelineStep{{
 		JobID: "intake", Title: "Ingresso",
 		Tasks: []StreamTimelineTask{
-			{ID: "mineLocked", Title: "Mine locked", State: StreamSubstepLocked},
-			{ID: "otherPending", Title: "Other pending", State: StreamSubstepPending},
-			{ID: "mineDone", Title: "Mine done", State: StreamSubstepDone},
-			{ID: "mineAvailable", Title: "Mine available", State: StreamSubstepAvailable},
+			{ID: "mineUpcoming", Title: "Mine upcoming", State: TaskStatusUpcoming},
+			{ID: "otherActive", Title: "Other active", State: TaskStatusActive},
+			{ID: "mineDone", Title: "Mine done", State: TaskStatusDone},
+			{ID: "mineTodo", Title: "Mine todo", State: TaskStatusTodo},
 		},
 	}}}
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
@@ -509,13 +509,13 @@ func TestBuildOrgTimelineStepsForMyRole(t *testing.T) {
 	if len(steps) != 1 || len(steps[0].Substeps) != 4 {
 		t.Fatalf("steps = %#v", steps)
 	}
-	locked, other, done, available := steps[0].Substeps[0], steps[0].Substeps[1], steps[0].Substeps[2], steps[0].Substeps[3]
+	upcoming, other, done, todo := steps[0].Substeps[0], steps[0].Substeps[1], steps[0].Substeps[2], steps[0].Substeps[3]
 
-	if !locked.ForMyRole {
-		t.Fatalf("my-role locked → forMyRole true, got %#v", locked)
+	if !upcoming.ForMyRole {
+		t.Fatalf("my-role upcoming → forMyRole true, got %#v", upcoming)
 	}
 	if other.ForMyRole {
-		t.Fatalf("other-role pending → forMyRole false, got %#v", other)
+		t.Fatalf("other-role active → forMyRole false, got %#v", other)
 	}
 	if !done.ForMyRole {
 		t.Fatalf("my-role done → forMyRole true, got %#v", done)
@@ -523,8 +523,8 @@ func TestBuildOrgTimelineStepsForMyRole(t *testing.T) {
 	if done.DoneByMe {
 		t.Fatalf("done by someone-else → not DoneByMe, got %#v", done)
 	}
-	if !available.OrgActionable || !available.ForMyRole {
-		t.Fatalf("actionable → orgActionable+forMyRole true, got %#v", available)
+	if !todo.OrgActionable || !todo.ForMyRole {
+		t.Fatalf("todo → orgActionable+forMyRole true, got %#v", todo)
 	}
 }
 
@@ -550,7 +550,7 @@ func TestBuildOrgTimelineStepsDoneByMeIdleNever(t *testing.T) {
 	timeline := StreamTimeline{Steps: []StreamTimelineStep{{
 		JobID: "intake", Title: "Ingresso",
 		Tasks: []StreamTimelineTask{
-			{ID: "recheck", Title: "Recheck", State: StreamSubstepIdle},
+			{ID: "recheck", Title: "Recheck", State: TaskStatusIdle},
 		},
 	}}}
 	hrefs := TimelineHrefPolicyFromFocus("pv-recovery", mustTimelineInstance(t, "T1"))
@@ -559,7 +559,7 @@ func TestBuildOrgTimelineStepsDoneByMeIdleNever(t *testing.T) {
 		t.Fatalf("steps = %#v", steps)
 	}
 	idle := steps[0].Substeps[0]
-	if idle.Status != string(StreamSubstepIdle) || idle.DoneByMe {
+	if idle.Status != string(TaskStatusIdle) || idle.DoneByMe {
 		t.Fatalf("idle with viewer submission → not DoneByMe, got %#v", idle)
 	}
 }
@@ -589,8 +589,8 @@ func TestBuildOrgTimelineViewWithReadOnlyHrefPolicy(t *testing.T) {
 	timeline := StreamTimeline{Steps: []StreamTimelineStep{{
 		JobID: "intake", Title: "Ingresso",
 		Tasks: []StreamTimelineTask{
-			{ID: "arrive", Title: "Arrive", State: StreamSubstepDone},
-			{ID: "check", Title: "Check", State: StreamSubstepAvailable},
+			{ID: "arrive", Title: "Arrive", State: TaskStatusDone},
+			{ID: "check", Title: "Check", State: TaskStatusTodo},
 		},
 	}}}
 
