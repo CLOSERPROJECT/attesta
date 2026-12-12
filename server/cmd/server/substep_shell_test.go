@@ -128,6 +128,23 @@ func TestSubstepShellSummaryIsFocusable(t *testing.T) {
 	}
 }
 
+func TestSubstepShellDisabledAvailableUsesActiveLabel(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+	cat := loadTestCatalogs(t)[defaultLocale]
+	view := testSubstepShellView()
+	view.Substep.Body.Disabled = true
+
+	var out bytes.Buffer
+	if err := tmpl.ExecuteTemplate(&out, "substep_shell", view); err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	body := out.String()
+	want := `>` + cat.T("stream_status_active") + `</span>`
+	if !strings.Contains(body, `substep-active`) || !strings.Contains(body, want) {
+		t.Fatalf("expected substep-active with %q, got: %s", want, body)
+	}
+}
+
 func TestSubstepShellStatusHasAccessibleLabel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	cat := loadTestCatalogs(t)[defaultLocale]

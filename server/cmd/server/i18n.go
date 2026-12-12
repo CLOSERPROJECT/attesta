@@ -130,15 +130,16 @@ func (c Catalog) Has(key string) bool {
 func (c Catalog) StreamTimelineStatus(status string) string {
 	s := strings.TrimSpace(status)
 	switch s {
-	case "available", "pending", "locked", "idle", "done", "terminated":
+	case "available", "active", "locked", "done", "terminated":
 		return c.T("stream_status_" + s)
 	default:
 		return s
 	}
 }
 
-// TaskStatus labels an Org Task status (ADR-0018), apart from the Formata
-// StreamTimelineStatus words: Org "active" is another role's turn.
+// TaskStatus labels an Org Task status (ADR-0018). Kept apart from
+// StreamTimelineStatus (Formata substeps) because both say "active" for
+// different states.
 func (c Catalog) TaskStatus(status string) string {
 	s := strings.TrimSpace(status)
 	switch org.TaskStatus(s) {

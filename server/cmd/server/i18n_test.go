@@ -381,11 +381,11 @@ func TestPageBaseSetsToastErrorFromFlash(t *testing.T) {
 
 func TestCatalogStreamFilterStatus(t *testing.T) {
 	cat := loadTestCatalogs(t)[defaultLocale]
-	if got := cat.StreamFilterStatus("pending"); got != cat.StreamTimelineStatus("pending") {
-		t.Fatalf("StreamFilterStatus(pending) = %q, want timeline label %q", got, cat.StreamTimelineStatus("pending"))
+	if got := cat.StreamFilterStatus("locked"); got != cat.StreamTimelineStatus("locked") {
+		t.Fatalf("StreamFilterStatus(locked) = %q, want timeline label %q", got, cat.StreamTimelineStatus("locked"))
 	}
-	if got := cat.StreamFilterStatus("pending"); got == "" || got == "pending" {
-		t.Fatalf("StreamFilterStatus(pending) = %q, want catalog timeline label", got)
+	if got := cat.StreamFilterStatus("locked"); got == "" || got == "locked" {
+		t.Fatalf("StreamFilterStatus(locked) = %q, want catalog timeline label", got)
 	}
 	if got := cat.StreamFilterStatus("active"); got == "" || got == "active" {
 		t.Fatalf("StreamFilterStatus(active) = %q, want catalog label", got)
