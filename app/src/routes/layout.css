@@ -27,7 +27,7 @@
 	--accent-foreground: #12210c;
 	--destructive: #c0392b;
 	--border: #dde2e0;
-	/* Lighter than board elev-0 (9%) so fields stay soft on the page. */
+	/* Lighter than timeline elev-0 (9%) so fields stay soft on the page. */
 	--input: color-mix(in srgb, var(--primary) 4%, #ffffff);
 	--placeholder: color-mix(in srgb, var(--foreground) 18%, var(--input));
 	--ring: #1e6f5c;
@@ -50,7 +50,7 @@
 	--card: #1d1f2b;
 	--card-foreground: #ebf5f4;
 	/*
-	 * Portal popovers can't inherit board leaf elev; keep elev-3 parity on --card
+	 * Portal popovers can't inherit timeline leaf elev; keep elev-3 parity on --card
 	 * (same 14% lift as --org-elev-3). Do not lift to act-now (26%).
 	 */
 	--popover: color-mix(in srgb, #fff 14%, var(--card));
@@ -67,7 +67,7 @@
 	--accent-foreground: #ebf5f4;
 	--destructive: #ff6b5f;
 	--border: rgb(255 255 255 / 10%);
-	/* Page defaults; board Task leaves override via --org-leaf-elev. */
+	/* Page defaults; timeline Task leaves override via --org-leaf-elev. */
 	--input: color-mix(in srgb, #fff 8%, var(--card));
 	/* Barely lifted off the field fill so placeholders don't read as values. */
 	--placeholder: color-mix(in srgb, var(--foreground) 9%, var(--input));

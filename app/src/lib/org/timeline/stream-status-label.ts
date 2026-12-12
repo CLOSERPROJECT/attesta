@@ -25,7 +25,7 @@ export function streamStatusLabel(status: string, opts?: StreamStatusLabelOpts):
 	}
 }
 
-/** Nest/step/row chip: board chrome may suppress all nest chips (done archive). */
+/** Nest/step/row chip: timeline chrome may suppress all nest chips (done archive). */
 export function nestStatusChipVisible(
 	status: string | undefined | null,
 	opts: { nestStatusChips: boolean }

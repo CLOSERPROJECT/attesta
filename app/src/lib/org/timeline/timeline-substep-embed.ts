@@ -3,7 +3,7 @@
  * (many land / Done-band / once-recap / upcoming form preview) vs read-only blocked/empty copy.
  *
  * Does not choose which Collapsible mounts — address always uses one shell;
- * open state lives on BoardEmbedOpen and survives readyWhen / lock flips.
+ * open state lives on TimelineEmbedOpen and survives readyWhen / lock flips.
  * orgActionable only gates Add / composer inside the panel.
  */
 export function timelineSubstepShowsTaskPanel(opts: {

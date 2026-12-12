@@ -42,7 +42,7 @@ export type CommitResult = {
 	 * Omitted when the wire lacks a string id.
 	 */
 	submissionId?: string;
-	/** Server-projected board after this Commit (same projector as Load). */
+	/** Server-projected timeline after this Commit (same projector as Load). */
 	worklist: Worklist;
 	/** Explicit destination: stay | task | overview | home. */
 	navigation: CommitNavigation;

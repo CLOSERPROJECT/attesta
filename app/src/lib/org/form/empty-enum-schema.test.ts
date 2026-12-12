@@ -1,7 +1,7 @@
 /**
  * Provisional upcoming weigh (and any enumReads with zero rows) must not ship
  * `"enum": []` — Ajv treats empty enum as invalid schema and createForm throws,
- * which unmounts the whole board into SvelteKit's 500 page.
+ * which unmounts the whole timeline into SvelteKit's 500 page.
  */
 import { describe, expect, test } from 'vitest';
 import type { Schema } from '@sjsf/form';
@@ -26,7 +26,7 @@ function weighLikeSchema(palletEnum: unknown): Schema {
 }
 
 describe('empty enum schema (provisional weigh preview)', () => {
-	test('Ajv rejects empty enum array (would 500 the board)', () => {
+	test('Ajv rejects empty enum array (would 500 the timeline)', () => {
 		const validator = createAjvFormValidator();
 		const schema = weighLikeSchema([]);
 		expect(() => validator.isValid(schema, schema, {})).toThrow(/schema is invalid|enum/i);

@@ -113,16 +113,13 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).not.toMatch(/const embed = \$derived\(!!\(substep\.orgActionable && address\)\)/);
 		// Recap chrome lives in EmbeddedTaskPanel, not a second accordion body.
 		expect(src).not.toMatch(/import ManyRecapDoneBand/);
-		expect(src).not.toMatch(/import BoardOnceRecap/);
+		expect(src).not.toMatch(/import TimelineOnceRecap/);
 		expect(src).toContain('m.substep_nothing_to_preview()');
 		expect(src).not.toContain('No data form configured for this substep');
 	});
 
 	test('EmbeddedTaskPanel previewLocked mounts disabled form, not once-recap-only', () => {
-		const src = readFileSync(
-			join(import.meta.dirname, '../board/embedded-task-panel.svelte'),
-			'utf8'
-		);
+		const src = readFileSync(join(import.meta.dirname, './embedded-task-panel.svelte'), 'utf8');
 		expect(src).toContain('previewLocked');
 		expect(src).toContain('substep-form-preview');
 		expect(src).toContain('formDisabled');

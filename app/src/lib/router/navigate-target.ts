@@ -1,5 +1,5 @@
 import { navigate, p } from './index.js';
-import { BOARD_TASK_SEARCH_KEY, encodeBoardTaskParam } from '../org/board/board-url.js';
+import { TIMELINE_TASK_SEARCH_KEY, encodeTimelineTaskParam } from '../org/timeline/timeline-url.js';
 import type { PostCommitTarget } from '../org/worklist-nav.js';
 
 /** Org catalog key for /my stream dashboard (matches server orgCatalogKey). */
@@ -7,7 +7,7 @@ export function orgMyStreamDashboardPath(stream: string): string {
 	return `/my/streams/org-${stream}/`;
 }
 
-/** SPA instance home (timeline board). Prefer this over legacy /my Org instance URLs. */
+/** SPA instance home (timeline). Prefer this over legacy /my Org instance URLs. */
 export function orgSpaInstanceHomePath(stream: string, instance: string): string {
 	return p('/:stream/i/:instance', {
 		params: { stream, instance }
@@ -20,10 +20,10 @@ export function orgMyInstanceTimelinePath(stream: string, instance: string): str
 }
 
 /**
- * Board soft-focus href: `/{stream}/i/{instance}?task=jobId/jobInstanceId/taskId`.
- * Legacy path-shaped Task URLs rewrite here so the board stays mounted.
+ * Timeline soft-focus href: `/{stream}/i/{instance}?task=jobId/jobInstanceId/taskId`.
+ * Legacy path-shaped Task URLs rewrite here so the timeline stays mounted.
  */
-export function orgSpaBoardTaskPath(target: {
+export function orgSpaTimelineTaskPath(target: {
 	stream: string;
 	instance: string;
 	jobId: string;
@@ -31,12 +31,12 @@ export function orgSpaBoardTaskPath(target: {
 	taskId: string;
 }): string {
 	const base = orgSpaInstanceHomePath(target.stream, target.instance);
-	const task = encodeBoardTaskParam({
+	const task = encodeTimelineTaskParam({
 		jobId: target.jobId,
 		jobInstanceId: target.jobInstanceId,
 		taskId: target.taskId
 	});
-	return `${base}?${BOARD_TASK_SEARCH_KEY}=${encodeURIComponent(task)}`;
+	return `${base}?${TIMELINE_TASK_SEARCH_KEY}=${encodeURIComponent(task)}`;
 }
 
 /** Resolve ADR-0006 / ADR-0014 target to an href for `<a>` / Button `href` navigation. */
@@ -50,7 +50,7 @@ export function hrefOrgTarget(target: PostCommitTarget): string {
 	if (target.kind === 'home') {
 		return orgSpaInstanceHomePath(target.stream, target.instance);
 	}
-	return orgSpaBoardTaskPath(target);
+	return orgSpaTimelineTaskPath(target);
 }
 
 /** Programmatic navigate; return value is for `throw` inside sv-router hooks. */
@@ -76,7 +76,7 @@ export function navigateOrgTargetAsync(target: PostCommitTarget): Promise<unknow
 			instance: target.instance
 		},
 		search: {
-			[BOARD_TASK_SEARCH_KEY]: encodeBoardTaskParam({
+			[TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam({
 				jobId: target.jobId,
 				jobInstanceId: target.jobInstanceId,
 				taskId: target.taskId

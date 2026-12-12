@@ -11,7 +11,7 @@ export type LoadResult = {
 	/** Viewer OperatorIdentity projection for chrome `$operator` (not Cerbos). */
 	userId: string;
 	displayName: string;
-	/** Viewer Config role slugs (OperatorIdentity; board chrome, not Cerbos). */
+	/** Viewer Config role slugs (OperatorIdentity; timeline chrome, not Cerbos). */
 	roles: string[];
 	/** RoleDefs meta for roles (topbar chips; same shape as timeline role badges). */
 	roleBadges?: TimelineRoleBadge[];
@@ -22,7 +22,7 @@ export type LoadResult = {
 	revision?: number;
 };
 
-/** Server-projected operator board (startsWhen / readyWhen; done after once Submission). */
+/** Server-projected operator timeline (startsWhen / readyWhen; done after once Submission). */
 export type Worklist = {
 	jobs: WorklistJob[];
 };
@@ -33,7 +33,7 @@ export type TaskSubmit = 'once' | 'many';
 export type WorklistTask = {
 	id: string;
 	title: string;
-	/** Authored Config role slugs for board chrome (slug∩roles; not Cerbos). */
+	/** Authored Config role slugs for timeline chrome (slug∩roles; not Cerbos). */
 	roles: string[];
 	/**
 	 * once (default) | many — In progress / Completed ignore many (ADR-0008).
@@ -49,7 +49,7 @@ export type WorklistJob = {
 	/** Authored Job display name (chrome; not the instance-label CEL). */
 	title?: string;
 	startLabel?: string;
-	/** Authored CSS color for board Job card left border (chrome). */
+	/** Authored CSS color for timeline Job card left border (chrome). */
 	color?: string;
 	/** Authored Task id order for chrome iteration. */
 	taskIds: string[];

@@ -1,5 +1,5 @@
 /*
- * PARKED — previous Org board timeline opacity / chrome-fade model.
+ * PARKED — previous Org timeline opacity / chrome-fade model.
  * Not imported. Kept as reference while the opacity model is redesigned.
  * Live file: org-timeline.css (pointer comments mark former seams).
  * Restored by copying rules back (or @import) once the new model is agreed.
@@ -12,7 +12,7 @@
 }
 
 /*
- * Open act-now gate — BoardTimelineModel.hasOpenActNowSubstepBody stamps data-act-now-open.
+ * Open act-now gate — TimelineModel.hasOpenActNowSubstepBody stamps data-act-now-open.
  * CSS only consumes the attr (no :has status matrix).
  */
 .org-timeline-page[data-act-now-open='true'] {

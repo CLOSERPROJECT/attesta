@@ -45,7 +45,7 @@ describe('hrefOrgTarget', () => {
 		);
 	});
 
-	test('task target is board soft-focus ?task=', () => {
+	test('task target is timeline soft-focus ?task=', () => {
 		expect(
 			hrefOrgTarget({
 				kind: 'task',

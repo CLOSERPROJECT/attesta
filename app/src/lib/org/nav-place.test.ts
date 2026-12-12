@@ -187,7 +187,7 @@ describe('resolveNavPlace', () => {
 		});
 	});
 
-	test('play: Home label, no back (board owns back to my stream)', () => {
+	test('play: Home label, no back (timeline owns back to my stream)', () => {
 		expect(
 			resolveNavPlace({
 				kind: 'play',

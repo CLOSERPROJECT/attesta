@@ -21,7 +21,7 @@ export type TimelineSubstep = {
 	status: TaskStatus;
 	statusLabel?: string;
 	orgActionable?: boolean;
-	/** Substep matches at least one of the operator's roles (any status). Default board filter. */
+	/** Substep matches at least one of the operator's roles (any status). Default timeline filter. */
 	forMyRole?: boolean;
 	/** Viewer has a submission on this done substep — modifies the Done chip label. */
 	doneByMe?: boolean;
