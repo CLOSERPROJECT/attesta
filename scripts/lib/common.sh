@@ -94,9 +94,9 @@ run_quiet() {
 # The only setup output of `mise run dev`. Needs host-env.sh sourced.
 print_urls() {
   printf '%-14s %s\n\n' "Attesta" "${PUBLIC_BASE_URL}"
+  printf '%-14s %s\n' "Appwrite" "${APPWRITE_CONSOLE_URL}"
+  printf '%-14s %s\n\n' "Mailpit" "${MAILPIT_UI_URL}"
   printf '%-14s %s\n' \
-    "Appwrite" "${APPWRITE_CONSOLE_URL}" \
-    "Mailpit" "${MAILPIT_UI_URL}" \
     "App (Vite)" "http://localhost:${APP_PORT}/app" \
     "Web (Vite)" "http://localhost:${VITE_PORT}" \
     "Cerbos" "${CERBOS_URL}" \
