@@ -193,6 +193,74 @@ func TestHandleTaskFormPlayWithoutInstance(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("non-Play without instance = %d, want 400", rec.Code)
 	}
+	if body := strings.TrimSpace(rec.Body.String()); body != "instance required" {
+		t.Fatalf("non-Play body = %q, want instance required", body)
+	}
+}
+
+// BootPreview leaf hrefs are Play-shaped (no stream instance). Schema TaskForm must
+// hydrate with preview=1 — otherwise every non-anchor substep surfaces "instance required".
+func TestHandleTaskFormBootPreviewWithoutInstance(t *testing.T) {
+	_, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	h := &API{
+		DomainLoader: loader,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/timeline?stream=pv-recovery&preview=1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("preview timeline = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var view TimelineView
+	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	var hrefs []string
+	for _, step := range view.Steps {
+		for _, sub := range step.Substeps {
+			if strings.TrimSpace(sub.Href) != "" {
+				hrefs = append(hrefs, sub.Href)
+			}
+		}
+	}
+	if len(hrefs) < 2 {
+		t.Fatalf("preview hrefs = %#v, want several locked leaves", hrefs)
+	}
+	hydrated := 0
+	for _, href := range hrefs {
+		path := strings.TrimPrefix(href, "/app/")
+		path = strings.Split(path, "?")[0]
+		parts := strings.Split(path, "/")
+		// {stream}/new/{job}/{jobInstance}/{task}
+		if len(parts) != 5 || parts[1] != "new" {
+			t.Fatalf("unexpected preview href %q", href)
+		}
+		jobID, jobInstanceID, taskID := parts[2], parts[3], parts[4]
+		q := "stream=pv-recovery&preview=1&jobId=" + jobID + "&taskId=" + taskID + "&jobInstanceId=" + jobInstanceID
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/task-form?"+q, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("preview task-form %s → %d body=%q (want schema, not instance required)",
+				q, rec.Code, strings.TrimSpace(rec.Body.String()))
+		}
+		if strings.Contains(rec.Body.String(), "instance required") {
+			t.Fatalf("preview task-form %s still says instance required", q)
+		}
+		var wire TaskFormBundle
+		if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
+			t.Fatalf("preview task-form %s json: %v", q, err)
+		}
+		if wire.TaskID != taskID || wire.JobID != jobID {
+			t.Fatalf("preview wire = %#v, want %s/%s", wire, jobID, taskID)
+		}
+		hydrated++
+	}
+	if hydrated == 0 {
+		t.Fatal("expected to hydrate at least one BootPreview form")
+	}
 }
 
 func TestHandleCommitPlayWithoutInstance(t *testing.T) {

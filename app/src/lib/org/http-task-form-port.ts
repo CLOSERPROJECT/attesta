@@ -29,7 +29,12 @@ function taskFormUrl(
 		orgFromPageSearch(
 			pageSearch ?? (typeof window !== 'undefined' ? window.location.search : '')
 		);
-	appendStreamScope(params, { stream: req.stream, instance: req.instance, org });
+	appendStreamScope(params, {
+		stream: req.stream,
+		instance: req.instance,
+		preview: req.preview,
+		org
+	});
 	return `${base}/api/org/task-form?${params}`;
 }
 

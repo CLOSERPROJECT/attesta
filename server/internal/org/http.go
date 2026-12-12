@@ -353,23 +353,38 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
-	instanceID := strings.TrimSpace(q.Get("instance"))
-	if play {
-		instanceID = ""
-	} else {
-		if instanceID == "" {
-			http.Error(w, "instance required", http.StatusBadRequest)
-			return
-		}
-		if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
-			return
-		}
+	focus, focusErr := ResolveTimelineFocusWithPreview(q.Get("instance"), q.Get("preview"))
+	if focusErr != nil {
+		http.Error(w, "instance required", http.StatusBadRequest)
+		return
 	}
-
-	bundle, err := h.DomainLoader.LoadTaskBundleForStreamInstance(
-		r.Context(), scope, op, jobID, taskID, jobInstanceID, instanceID,
-	)
+	var bundle *TaskFormBundle
+	var err error
+	if focus.IsBootPreview() {
+		bundle, err = h.DomainLoader.LoadTaskBundleForBootPreview(
+			r.Context(), scope, op, jobID, taskID, jobInstanceID,
+		)
+	} else {
+		play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
+		instanceID := ""
+		if id, ok := focus.InstanceID(); ok {
+			instanceID = id
+		}
+		if play {
+			instanceID = ""
+		} else {
+			if instanceID == "" {
+				http.Error(w, "instance required", http.StatusBadRequest)
+				return
+			}
+			if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
+				return
+			}
+		}
+		bundle, err = h.DomainLoader.LoadTaskBundleForStreamInstance(
+			r.Context(), scope, op, jobID, taskID, jobInstanceID, instanceID,
+		)
+	}
 	if err != nil {
 		if errors.Is(err, ErrTaskBundleForbidden) {
 			http.Error(w, "forbidden", http.StatusForbidden)

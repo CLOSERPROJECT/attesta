@@ -430,4 +430,33 @@ describe('TimelineFormCache', () => {
 		expect(fetch).toHaveBeenCalledTimes(2);
 		cache.dispose();
 	});
+
+	test('BootPreview scope stamps preview on TaskFormPort fetch', async () => {
+		const fetch = vi.fn<TaskFormPort['fetch']>(async (req) => {
+			expect(req.preview).toBe(true);
+			expect(req.instance).toBeUndefined();
+			return {
+				...bundle(req.taskId),
+				jobInstanceId: '',
+				surface: 'live'
+			};
+		});
+		const cache = createTimelineFormCache({
+			taskForm: { fetch } satisfies TaskFormPort
+		});
+		cache.beginScope('pv-recovery||preview', { preview: true });
+		const leaf = normalizeTaskAddress({
+			stream: 'pv-recovery',
+			instance: '',
+			jobId: 'lot_processing',
+			jobInstanceId: 'new',
+			taskId: 'startLot'
+		});
+		cache.enqueue([leaf]);
+		await vi.waitFor(() => {
+			expect(cache.get(taskAddressKey(leaf))?.status).toBe('ready');
+		});
+		expect(fetch).toHaveBeenCalledOnce();
+		cache.dispose();
+	});
 });

@@ -139,6 +139,27 @@ func (l *DomainLoader) LoadTaskBundleForStreamInstance(
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID, streamInstanceID string,
 ) (*TaskFormBundle, error) {
+	return l.loadTaskBundle(ctx, scope, op, jobID, taskID, jobInstanceID, streamInstanceID, false)
+}
+
+// LoadTaskBundleForBootPreview returns locked schema/chrome for SPA /preview
+// (no stream instance, no ViewerMayMountTask — blueprint only).
+func (l *DomainLoader) LoadTaskBundleForBootPreview(
+	ctx context.Context,
+	scope Scope,
+	op OperatorIdentity,
+	jobID, taskID, jobInstanceID string,
+) (*TaskFormBundle, error) {
+	return l.loadTaskBundle(ctx, scope, op, jobID, taskID, jobInstanceID, "", true)
+}
+
+func (l *DomainLoader) loadTaskBundle(
+	ctx context.Context,
+	scope Scope,
+	op OperatorIdentity,
+	jobID, taskID, jobInstanceID, streamInstanceID string,
+	bootPreview bool,
+) (*TaskFormBundle, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return nil, err
@@ -170,17 +191,24 @@ func (l *DomainLoader) LoadTaskBundleForStreamInstance(
 		domain = EmptyDomain()
 	}
 
-	var wl Worklist
-	if strings.TrimSpace(streamInstanceID) == "" {
-		wl = projectWorklistUnfiltered(cfg, domain, op)
-	} else {
-		wl = ProjectWorklist(cfg, domain, op, streamInstanceID)
-	}
 	ref := ActionableTaskRef{
 		JobID:            jobID,
 		TaskID:           taskID,
 		JobInstanceID:    jobInstanceID,
 		StreamInstanceID: strings.TrimSpace(streamInstanceID),
+	}
+	if bootPreview {
+		// Blueprint schema: empty subject, no stream membership / act-now gate.
+		ref.JobInstanceID = ""
+		ref.StreamInstanceID = ""
+		return BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	}
+
+	var wl Worklist
+	if ref.StreamInstanceID == "" {
+		wl = projectWorklistUnfiltered(cfg, domain, op)
+	} else {
+		wl = ProjectWorklist(cfg, domain, op, ref.StreamInstanceID)
 	}
 	if !ViewerMayMountTask(cfg, wl, ref, op.Roles) {
 		return nil, ErrTaskBundleForbidden

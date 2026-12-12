@@ -139,7 +139,9 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			loading = true;
 			error = '';
 			const key = timelineScopeKey(scope);
-			formCache.beginScope(key);
+			formCache.beginScope(key, {
+				preview: scope.kind === 'boot' && scope.preview === true
+			});
 			recapCache.beginScope(key);
 		}
 		applyScopeToModel(scope);

@@ -66,6 +66,40 @@ describe('HttpTaskFormPort', () => {
 		await port.fetch({ ...play, jobId: 'intake', taskId: 'truckArrive' });
 	});
 
+	test('BootPreview sends preview=1 without instance', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe(
+				'/api/org/task-form?jobId=lot_processing&taskId=startLot&jobInstanceId=new&stream=pv-recovery&preview=1'
+			);
+			return new Response(JSON.stringify(sample), { status: 200 });
+		});
+		const port = createHttpTaskFormPort({ fetch: fetchFn });
+		await port.fetch({
+			stream: 'pv-recovery',
+			preview: true,
+			jobId: 'lot_processing',
+			taskId: 'startLot',
+			jobInstanceId: 'new'
+		});
+	});
+
+	test('BootPreview stamps org + preview=1 from page search', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			expect(String(input)).toBe(
+				'/api/org/task-form?jobId=intake&taskId=register&jobInstanceId=new&stream=pv-recovery&preview=1&org=feragame'
+			);
+			return new Response(JSON.stringify(sample), { status: 200 });
+		});
+		const port = createHttpTaskFormPort({ fetch: fetchFn, pageSearch: '?org=feragame&preview=1' });
+		await port.fetch({
+			stream: 'pv-recovery',
+			preview: true,
+			jobId: 'intake',
+			taskId: 'register',
+			jobInstanceId: 'new'
+		});
+	});
+
 	test('sends empty jobInstanceId and new for provisional wire shapes', async () => {
 		const urls: string[] = [];
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
