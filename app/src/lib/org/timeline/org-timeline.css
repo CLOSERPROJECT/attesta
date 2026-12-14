@@ -77,11 +77,6 @@
 	--org-scrollbar-thumb-hover-mix: 40%;
 }
 
-/* Stream View dialog embed: let host --card show through (not page --background). */
-.org-timeline-page[data-board-preview='1'] {
-	--org-elev-0: transparent;
-}
-
 .org-timeline-page {
 	/* Geometry */
 	--org-pad-l: calc(var(--spacing) * 3);

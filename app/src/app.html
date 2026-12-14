@@ -5,7 +5,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
 		<!-- Blocking theme class + canvas colors before linked CSS (FOUC). Tokens match layout.css.
-		     Preview embed (/…/preview): leave canvas transparent so the host dialog --card shows through. -->
+		     Preview embed (/…/preview): paint --card (same as Attesta .dialog-card), not page --background. -->
 		<script>
 			(function () {
 				try {
@@ -31,9 +31,11 @@
 				color-scheme: dark;
 				background-color: #1f242e;
 			}
-			html[data-preview-embed],
+			html[data-preview-embed] {
+				background-color: #fff;
+			}
 			html[data-preview-embed].dark {
-				background-color: transparent;
+				background-color: #1d1f2b;
 			}
 		</style>
 		%sveltekit.head%
