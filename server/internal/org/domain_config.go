@@ -18,6 +18,9 @@ type DomainConfig struct {
 type EntityKindSpec struct {
 	Fields []string         `json:"fields,omitempty" yaml:"fields"`
 	Number *EntityNumbering `json:"number,omitempty" yaml:"number"`
+	// OpenWhile keeps an entity open after the Org stream instance that minted it
+	// closes, for as long as it holds over the entity's facts (`$`; no variables).
+	OpenWhile string `json:"openWhile,omitempty" yaml:"openWhile"`
 }
 
 // EntityNumbering declares how Commit numbers a kind's mints (ADR-0021).
@@ -29,7 +32,7 @@ type EntityNumbering struct {
 
 // Variables each numbering expression may read. They are checked statically
 // because an unbound variable evaluates to undefined, and `'C-' & $nn` would
-// quietly mint the id `C-`.
+// quietly mint the id `C-`. openWhile reads none.
 var (
 	numberBucketVars = []string{"day"}
 	numberIDVars     = []string{"n", "day", "yymmdd"}
@@ -93,6 +96,9 @@ func validateDomainConfig(cfg OrgConfig) error {
 				return err
 			}
 		}
+		if err := validateExprVariables("domain.entities."+kind+".openWhile", spec.OpenWhile, nil); err != nil {
+			return err
+		}
 	}
 	if err := validateTransformsAgainstDomain(cfg); err != nil {
 		return err
@@ -116,24 +122,37 @@ func validateNumbering(kind string, spec EntityKindSpec) error {
 		{"bucket", n.Bucket, numberBucketVars},
 		{"id", n.ID, numberIDVars},
 	} {
-		if strings.TrimSpace(e.expr) == "" {
-			continue
-		}
-		if _, err := jsonata.Compile(e.expr); err != nil {
-			return fmt.Errorf("org: %s.%s: %w", path, e.name, err)
-		}
-		for _, name := range numberingVars(e.expr) {
-			if !containsString(e.allowed, name) {
-				return fmt.Errorf("org: %s.%s: $%s is not bound (allowed: $%s)", path, e.name, name, strings.Join(e.allowed, ", $"))
-			}
+		if err := validateExprVariables(path+"."+e.name, e.expr, e.allowed); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// numberingVars lists the variables an expression reads, minus function calls and
+// validateExprVariables compiles expr and rejects any variable outside allowed.
+// A blank expression is absent, not an error.
+func validateExprVariables(path, expr string, allowed []string) error {
+	if strings.TrimSpace(expr) == "" {
+		return nil
+	}
+	if _, err := jsonata.Compile(expr); err != nil {
+		return fmt.Errorf("org: %s: %w", path, err)
+	}
+	for _, name := range exprVariables(expr) {
+		if containsString(allowed, name) {
+			continue
+		}
+		if len(allowed) == 0 {
+			return fmt.Errorf("org: %s: $%s is not bound (no variables are)", path, name)
+		}
+		return fmt.Errorf("org: %s: $%s is not bound (allowed: $%s)", path, name, strings.Join(allowed, ", $"))
+	}
+	return nil
+}
+
+// exprVariables lists the variables an expression reads, minus function calls and
 // anything inside a quoted literal.
-func numberingVars(expr string) []string {
+func exprVariables(expr string) []string {
 	stripped := quotedLiteralRE.ReplaceAllString(expr, "''")
 	seen := map[string]struct{}{}
 	var out []string
