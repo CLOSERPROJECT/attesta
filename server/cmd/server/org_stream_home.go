@@ -77,7 +77,7 @@ func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
 	return base + "?" + enc
 }
 
-func orgHistoryCardHref(workflowPath, zoom, from, to, streamKey string, card org.HistoryCard) string {
+func orgHistoryCardHref(workflowPath, zoom, from, to, streamKey string, card org.HistoryCard, detailHref func(string) string) string {
 	switch strings.TrimSpace(zoom) {
 	case "range":
 		day := strings.TrimSpace(card.Day)
@@ -100,7 +100,14 @@ func orgHistoryCardHref(workflowPath, zoom, from, to, streamKey string, card org
 		if link := strings.TrimSpace(card.DigitalLink); link != "" {
 			return link
 		}
-		if id := strings.TrimSpace(card.StreamInstanceID); id != "" && strings.TrimSpace(streamKey) != "" {
+		id := strings.TrimSpace(card.StreamInstanceID)
+		if id == "" {
+			return ""
+		}
+		if detailHref != nil {
+			return detailHref(id)
+		}
+		if strings.TrimSpace(streamKey) != "" {
 			return org.AppOrgInstancePath(streamKey, id)
 		}
 		return ""
@@ -129,17 +136,21 @@ func orgActNowItemHref(streamKey, instanceID string, item org.ActNowItem) string
 	return org.AppOrgTaskPath(streamKey, instanceID, item.JobID, jobInstanceID, item.TaskID)
 }
 
-func mapOrgActNowView(streamKey string, board org.ActNow) *StreamActNowView {
+func mapOrgActNowView(streamKey string, board org.ActNow, detailHref func(string) string) *StreamActNowView {
 	out := &StreamActNowView{
 		HeadingKey: "stream_act_now_heading",
 		EmptyKey:   "stream_act_now_empty",
 		Cards:      make([]StreamActNowCardView, 0, len(board.Cards)),
 	}
 	for _, card := range board.Cards {
+		cardHref := org.AppOrgInstancePath(streamKey, card.InstanceID)
+		if detailHref != nil {
+			cardHref = detailHref(card.InstanceID)
+		}
 		viewCard := StreamActNowCardView{
 			InstanceID: card.InstanceID,
 			Label:      card.Label,
-			DetailHref: org.AppOrgInstancePath(streamKey, card.InstanceID),
+			DetailHref: cardHref,
 			Items:      make([]StreamActNowItemView, 0, len(card.Items)),
 		}
 		if ts := strings.TrimSpace(card.WaitSince); ts != "" {
@@ -163,7 +174,7 @@ func mapOrgActNowView(streamKey string, board org.ActNow) *StreamActNowView {
 	return out
 }
 
-func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCfg org.OrgConfig, scope org.Scope, streamKey, workflowPath string) *StreamHistoryView {
+func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCfg org.OrgConfig, scope org.Scope, streamKey, workflowPath string, detailHref func(string) string) *StreamHistoryView {
 	now := time.Now()
 	if s.now != nil {
 		now = s.now()
@@ -196,7 +207,7 @@ func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCf
 	view.Zoom = hist.Zoom
 	view.From = hist.From
 	view.To = hist.To
-	view.Cards = mapOrgHistoryCards(workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards)
+	view.Cards = mapOrgHistoryCards(workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards, detailHref)
 	return view
 }
 
@@ -220,10 +231,10 @@ func orgHistoryZoomOptions(orgCfg org.OrgConfig, workflowPath, selected, from, t
 	return out
 }
 
-func mapOrgHistoryCards(workflowPath, zoom, from, to, streamKey string, cards []org.HistoryCard) []StreamHistoryCardView {
+func mapOrgHistoryCards(workflowPath, zoom, from, to, streamKey string, cards []org.HistoryCard, detailHref func(string) string) []StreamHistoryCardView {
 	out := make([]StreamHistoryCardView, 0, len(cards))
 	for _, card := range cards {
-		href := orgHistoryCardHref(workflowPath, zoom, from, to, streamKey, card)
+		href := orgHistoryCardHref(workflowPath, zoom, from, to, streamKey, card, detailHref)
 		viewCard := StreamHistoryCardView{
 			Key:      card.Key,
 			Title:    card.Title,
