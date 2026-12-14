@@ -37,6 +37,10 @@
 		setTimelineNestCollapse
 	} from './timeline-nest-collapse.svelte.js';
 	import { bootPreviewPresentation } from './boot-preview-presentation.js';
+	import {
+		GUEST_COMPACT_PAGE_PAD,
+		GUEST_TIMELINE_BOTTOM_SPACER
+	} from '../../preview-embed-canvas.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 	import { stayAftermath } from './commit-stay-recap.js';
 	import {
@@ -478,7 +482,7 @@
 <div
 	class={[
 		'org-timeline-page process-page mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-auto flex-col bg-[var(--org-elev-0)]',
-		chrome.compactPagePad ? 'px-4 pb-4' : 'px-0 py-3 sm:p-3'
+		chrome.compactPagePad ? GUEST_COMPACT_PAGE_PAD : 'px-0 py-3 sm:p-3'
 	]}
 	data-testid="org-timeline"
 	data-org-board="1"
@@ -637,7 +641,7 @@
 								<div
 									class={[
 										'stream-timeline-list grid min-w-0 gap-(--org-gap-step)',
-										chrome.timelineBottomSpacer && 'pb-[80dvh]'
+										chrome.timelineBottomSpacer && GUEST_TIMELINE_BOTTOM_SPACER
 									]}
 								>
 									{#each model.visibleSteps as vs (vs.step.stepId)}
