@@ -357,6 +357,8 @@ test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) 
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'boot');
 	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-preview', '1');
+	// Live board uses pb-[80dvh] scroll pad; preview must not inherit that empty region.
+	await expect(page.locator('.stream-timeline-list')).toHaveCSS('padding-bottom', '0px');
 	await expect(page.getByTestId('org-nav')).toHaveCount(0);
 	await expect(page.getByTestId('nav-scan')).toHaveCount(0);
 	await expect(page.getByTestId('board-chrome-back')).toHaveCount(0);

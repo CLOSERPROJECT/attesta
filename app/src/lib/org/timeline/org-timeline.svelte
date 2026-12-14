@@ -617,7 +617,12 @@
 									</p>
 								</div>
 							{:else}
-								<div class="stream-timeline-list grid min-w-0 gap-(--org-gap-step) pb-[80dvh]">
+								<div
+									class={[
+										'stream-timeline-list grid min-w-0 gap-(--org-gap-step)',
+										!isPreview && 'pb-[80dvh]'
+									]}
+								>
 									{#each model.visibleSteps as vs (vs.step.stepId)}
 										<TimelineStep projected={vs} {stream} {instance} />
 									{/each}
