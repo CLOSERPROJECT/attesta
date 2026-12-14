@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
+	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
@@ -57,6 +58,17 @@
 
 	let open = $state(Boolean(untrack(() => row.expanded)));
 
+	const chrome = $derived(
+		nestChromeAttrs({
+			nest: 'row',
+			status,
+			open,
+			pageActNowOpen: timelineModel.actNowOpen.pageActNowOpen,
+			containsOpenActNow: timelineModel.actNowOpen.rowIds.includes(row.id),
+			archive: timelineModel.presentation.archive
+		})
+	);
+
 	function onOpenChange(next: boolean) {
 		open = next;
 		if (!next) {
@@ -68,8 +80,7 @@
 <Collapsible.Root
 	class="stream-timeline-row-accordion group box-border w-full min-w-0 overflow-visible"
 	id={`stream-timeline-row-${row.id.replaceAll('.', '-')}`}
-	data-nest="row"
-	data-status={status || undefined}
+	{...chrome}
 	data-just-appeared={phase === 'on' ? '1' : undefined}
 	data-just-appeared-fade={phase === 'fade' ? '1' : undefined}
 	data-testid={phase !== 'off' ? 'timeline-row-just-appeared' : undefined}
@@ -77,7 +88,7 @@
 	{onOpenChange}
 >
 	<Collapsible.Trigger
-		class="stream-timeline-row-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
+		class="timeline-nest-header stream-timeline-row-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 	>
 		{#if showStatusChip}
 			<TimelineHeaderLine {mark} title={row.label}>

@@ -67,7 +67,7 @@
 	--accent-foreground: #ebf5f4;
 	--destructive: #ff6b5f;
 	--border: rgb(255 255 255 / 10%);
-	/* Page defaults; timeline Task leaves override via --org-leaf-elev. */
+	/* Page defaults; timeline Task leaves override via --org-nest-elev. */
 	--input: color-mix(in srgb, #fff 8%, var(--card));
 	/* Barely lifted off the field fill so placeholders don't read as values. */
 	--placeholder: color-mix(in srgb, var(--foreground) 9%, var(--input));

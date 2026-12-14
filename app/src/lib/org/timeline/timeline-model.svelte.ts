@@ -19,6 +19,7 @@ import {
 } from './timeline-embed-open.svelte.js';
 import { TimelineJustCompleted, timelineJustCompleted } from './timeline-just-completed.svelte.js';
 import { TimelineRowAppeared } from './timeline-row-appeared.svelte.js';
+import { isActNow } from './timeline-chrome.js';
 import { timelinePresentation, type TimelinePresentation } from './timeline-presentation.js';
 import { timelineRowIds } from './timeline-row-ids.js';
 
@@ -78,31 +79,39 @@ function walkSubsteps(view: TimelineView): TimelineSubstep[] {
 	return out;
 }
 
-/** Act-now stream statuses that drive page chrome fade when a body is open. */
-export function isActNowStreamStatus(status: string | undefined | null): boolean {
-	return status === 'todo' || status === 'active';
-}
+export type ActNowOpenIndex = {
+	/** An open `todo` body exists: gates the page header fade. */
+	pageActNowOpen: boolean;
+	/** Steps and rows holding that substep; their headers stay lit. */
+	stepIds: readonly string[];
+	rowIds: readonly string[];
+};
 
-/**
- * True when any timeline embed body that rolls up to act-now is open.
- * Used for page `data-act-now-open` (ancestor / non-act-now fade), not hover paint.
- */
-export function hasOpenActNowSubstepBody(
+export function actNowOpenIndex(
 	view: TimelineView | null,
 	opts: {
 		stream: string;
 		instance: string;
 		isBodyOpen: (addr: TaskAddress, seed?: EmbedSeed) => boolean;
 	}
-): boolean {
-	if (!view) return false;
+): ActNowOpenIndex {
+	if (!view) return { pageActNowOpen: false, stepIds: [], rowIds: [] };
+	const open = new SvelteSet<TimelineSubstep>();
 	for (const sub of walkSubsteps(view)) {
-		if (!isActNowStreamStatus(sub.status) || !sub.href) continue;
+		if (!isActNow(sub.status) || !sub.href) continue;
 		const parsed = parseTaskHref(sub.href, opts.stream, opts.instance);
-		if (!parsed) continue;
-		if (opts.isBodyOpen(parsed.address, parsed.seed)) return true;
+		if (parsed && opts.isBodyOpen(parsed.address, parsed.seed)) open.add(sub);
 	}
-	return false;
+	const stepIds: string[] = [];
+	const rowIds: string[] = [];
+	for (const step of view.steps) {
+		const rowHits = (step.rows ?? []).filter((row) => row.substeps.some((s) => open.has(s)));
+		for (const row of rowHits) rowIds.push(row.id);
+		if (rowHits.length > 0 || (step.substeps ?? []).some((s) => open.has(s))) {
+			stepIds.push(step.stepId);
+		}
+	}
+	return { pageActNowOpen: open.size > 0, stepIds, rowIds };
 }
 
 function addressKey(addr: TaskAddress): string {
@@ -302,6 +311,15 @@ export class TimelineModel {
 	#justCompleted: TimelineJustCompleted;
 	#rowAppeared: TimelineRowAppeared;
 
+	#actNowOpen = $derived.by(() => {
+		void this.#embed.opened;
+		return actNowOpenIndex(this.view, {
+			stream: this.stream,
+			instance: this.instance,
+			isBodyOpen: (addr, seed) => this.#embed.isOpen(addr, seed)
+		});
+	});
+
 	view = $state.raw<TimelineView | null>(null);
 	showAll = $state(false);
 	stream = $state('');
@@ -396,17 +414,9 @@ export class TimelineModel {
 		return Object.keys(this.#embed.opened).length > 0;
 	}
 
-	/** True when an open embed body is act-now (page chrome: data-act-now-open fade gate). */
-	get hasOpenActNowSubstepBody(): boolean {
-		void this.#embed.opened;
-		void this.view;
-		void this.stream;
-		void this.instance;
-		return hasOpenActNowSubstepBody(this.view, {
-			stream: this.stream,
-			instance: this.instance,
-			isBodyOpen: (addr, seed) => this.#embed.isOpen(addr, seed)
-		});
+	/** Open `todo` bodies for the page fade gate and lit ancestors. */
+	get actNowOpen(): ActNowOpenIndex {
+		return this.#actNowOpen;
 	}
 
 	addressVisible(addr: TaskAddress): boolean {
