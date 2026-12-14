@@ -326,3 +326,72 @@ func ratioValue(c HistoryCard, label string) float64 {
 	}
 	return -1
 }
+
+func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
+		t.Fatal(err)
+	}
+	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := configs.Get(t.Context(), FeragameScope(), version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Stream == nil || cfg.Stream.History == nil {
+		t.Fatal("feragame fixture missing stream.history")
+	}
+
+	open, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	truckOpen := false
+	for _, inst := range open.JobInstances {
+		if inst.JobID == "intake" && inst.ID == SeedTruckID {
+			truckOpen = true
+			break
+		}
+	}
+	if !truckOpen {
+		t.Fatalf("seed truck A %s must still be open", SeedTruckID)
+	}
+	if open.Entities["lot"][SeedLoadCOID] == nil {
+		t.Fatalf("locked lot %s missing from Open Domain", SeedLoadCOID)
+	}
+	if open.Entities["lot"][SeedLoadCOID]["locked"] != true {
+		t.Fatalf("lot %s facts = %#v, want locked", SeedLoadCOID, open.Entities["lot"][SeedLoadCOID])
+	}
+
+	board := ProjectActNow(cfg, open, OperatorIdentity{
+		UserID: "logistic", Org: "feragame", Roles: []string{"logistic"},
+	})
+	if !actNowHas(board, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("Act now must still list open work on truck A: %#v", board)
+	}
+
+	day := "2026-11-02"
+	histDomain, err := ReadHistoryDomain(t.Context(), domains, cfg, FeragameScope(), day, day)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hist, err := ProjectHistory(cfg, histDomain, HistoryQuery{Zoom: "lot", From: day, To: day}, FeragameScope(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, c := range hist.Cards {
+		if c.Key == SeedLoadCOID {
+			found = true
+			if c.StreamInstanceID != SeedTruckID {
+				t.Fatalf("lot card stream instance = %q, want %s", c.StreamInstanceID, SeedTruckID)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("History lot zoom missing locked %s: %#v", SeedLoadCOID, historyCardKeys(hist))
+	}
+}
