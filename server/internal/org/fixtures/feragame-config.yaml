@@ -9,6 +9,7 @@
 
 id: feragame-config
 org: feragame
+timezone: Europe/Rome
 # Authored catalog for Identity seed + timeline badges; task roles: stay in this slug set.
 roles:
     - slug: administration

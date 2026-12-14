@@ -1051,6 +1051,7 @@ func TestParseFeragameConfigFixtureErrorPaths(t *testing.T) {
 	}
 	cfg, err := ParseFeragameConfigFixture([]byte(`
 id: mini
+timezone: UTC
 org: acme
 domain:
   entities:
@@ -1082,6 +1083,7 @@ steps:
 	// SeedFixtureConfigStore with missing org
 	noOrg, err := ParseFeragameConfigFixture([]byte(`
 id: mini
+timezone: UTC
 stream:
   key: mini
   title: Mini

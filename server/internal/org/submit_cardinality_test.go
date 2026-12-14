@@ -39,9 +39,10 @@ func submitCardinalityConfig() OrgConfig {
 		"onSubmit": map[string]any{"transform": []any{}},
 	}
 	return OrgConfig{
-		ID:     "submit-cardinality",
-		Org:    "cardorg",
-		Stream: streamForAnchor("card", "Cardinality", "session"),
+		ID:       "submit-cardinality",
+		Timezone: "UTC",
+		Org:      "cardorg",
+		Stream:   streamForAnchor("card", "Cardinality", "session"),
 		Jobs: OrderedObject{
 			Keys: []string{"session"},
 			Values: map[string]any{

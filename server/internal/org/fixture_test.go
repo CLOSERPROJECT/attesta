@@ -14,6 +14,9 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if cfg.Timezone != "Europe/Rome" {
+		t.Fatalf("timezone = %q", cfg.Timezone)
+	}
 	roles := rolesAllowedForTask(cfg, "intake", "truckArrive")
 	if len(roles) != 1 || roles[0] != "administration" {
 		t.Fatalf("truckArrive rolesAllowed = %#v, want [administration]", roles)
@@ -432,6 +435,9 @@ func TestLoadSecondStreamConfigFixture(t *testing.T) {
 	}
 	if cfg.Org != "second-org" {
 		t.Fatalf("org = %q", cfg.Org)
+	}
+	if cfg.Timezone != "Europe/Rome" {
+		t.Fatalf("timezone = %q", cfg.Timezone)
 	}
 	if _, ok := cfg.Jobs.Get("work"); !ok {
 		t.Fatal("missing work job")

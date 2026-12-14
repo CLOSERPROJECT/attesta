@@ -33,10 +33,11 @@ func syntheticDPPConfig() OrgConfig {
 		},
 	}
 	return OrgConfig{
-		ID:      "passport-synth",
-		Org:     "synth",
-		Version: "v1",
-		Stream:  streamForAnchor("synth", "Synth", "issue"),
+		ID:       "passport-synth",
+		Timezone: "UTC",
+		Org:      "synth",
+		Version:  "v1",
+		Stream:   streamForAnchor("synth", "Synth", "issue"),
 		DPP: &DPPConfig{
 			Subject: DPPSubjectConfig{Entity: "widget"},
 			Identity: DPPIdentityConfig{

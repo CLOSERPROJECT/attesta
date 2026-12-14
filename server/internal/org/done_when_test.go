@@ -76,9 +76,10 @@ func TestValidateDoneWhenSetForm(t *testing.T) {
 
 func TestValidateDoneWhenEntityKind(t *testing.T) {
 	cfg := OrgConfig{
-		ID:  "dw",
-		Org: "dworg",
-		Stream: streamForAnchor("dw", "DoneWhen", "session"),
+		ID:       "dw",
+		Timezone: "UTC",
+		Org:      "dworg",
+		Stream:   streamForAnchor("dw", "DoneWhen", "session"),
 		Domain: map[string]any{
 			"entities": map[string]any{
 				"pallet": map[string]any{"fields": []any{}},

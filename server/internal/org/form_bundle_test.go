@@ -521,8 +521,9 @@ func TestFeragameConfigCommitsWalkAdvanceAndHandoff(t *testing.T) {
 
 func flatSchemaDefaultsProbeConfig() OrgConfig {
 	return OrgConfig{
-		ID:      "probe",
-		Version: "1",
+		ID:       "probe",
+		Timezone: "UTC",
+		Version:  "1",
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
 			Values: map[string]any{
@@ -588,8 +589,9 @@ func TestBuildTaskFormBundleFlatSeedsSchemaDefaults(t *testing.T) {
 
 func TestBuildTaskFormBundleFlatRequiredEnumSeedsOnlySingleton(t *testing.T) {
 	cfg := OrgConfig{
-		ID:      "probe",
-		Version: "1",
+		ID:       "probe",
+		Timezone: "UTC",
+		Version:  "1",
 		Jobs: OrderedObject{
 			Keys: []string{"job"},
 			Values: map[string]any{
@@ -644,8 +646,9 @@ func TestBuildTaskFormBundleFlatRequiredEnumSeedsOnlySingleton(t *testing.T) {
 
 func TestBuildTaskFormBundleObjectMapKeepsRowAndFormDefaults(t *testing.T) {
 	cfg := OrgConfig{
-		ID:      "probe",
-		Version: "1",
+		ID:       "probe",
+		Timezone: "UTC",
+		Version:  "1",
 		Domain: map[string]any{
 			"entities": map[string]any{
 				"pallet": map[string]any{},
@@ -795,10 +798,11 @@ func authoredInitialDataProbeConfig(initialData any) OrgConfig {
 		task["initialData"] = initialData
 	}
 	return OrgConfig{
-		ID:      "seed-probe",
-		Org:     "seedorg",
-		Version: "1",
-		Stream:  streamForAnchor("probe", "Probe", "probe"),
+		ID:       "seed-probe",
+		Timezone: "UTC",
+		Org:      "seedorg",
+		Version:  "1",
+		Stream:   streamForAnchor("probe", "Probe", "probe"),
 		Domain: map[string]any{
 			"entities": map[string]any{
 				"item": map[string]any{},
@@ -1006,8 +1010,9 @@ func TestCommitAuthoredInitialDataTaskUsesClientValue(t *testing.T) {
 
 func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 	cfg := OrgConfig{
-		ID:      "probe",
-		Version: "1",
+		ID:       "probe",
+		Timezone: "UTC",
+		Version:  "1",
 		Domain: map[string]any{
 			"entities": map[string]any{
 				"pallet": map[string]any{},
