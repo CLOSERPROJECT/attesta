@@ -7,13 +7,36 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 ## Rules
 
 - **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
-- **Transforms:** `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
+- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
 - **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds entity kinds only; Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
 - **Plant time zone:** `timezone` is a required top-level IANA name (`Europe/Rome`; not `Local`) — Config validation rejects a missing or unloadable zone. `$today` is the plant day in that zone in every expression (transforms, `readyWhen`, `doneWhen`, reads, labels, `each`, `initialData`, `dataReport`, DPP, QR, `onSubmit.http`, boot preview), never UTC. Commit uses its own clock; reads use the wall clock at request time. The SPA does not compute a day: it takes `$today` from the Task form bundle (`bindings.today`). Changing the zone affects later days only ([ADR-0021](../adr/0021-org-entity-numbering.md)).
 - **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`** + mandatory **`doneWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
+
+## Entity numbering (`domain.entities.<kind>.number`)
+
+A kind that needs progressive ids (a truck per day, a lot per client and day, a plant-wide container) declares its numbering on the kind ([ADR-0021](../adr/0021-org-entity-numbering.md); glossary **Entity number**). Commit takes the next number in the same Domain write that mints the entity, so concurrent Commits never mint the same number and a failed or retried Commit consumes none. Do not count `$domain` in an `id` expression.
+
+```yaml
+domain:
+  entities:
+    lot:
+      fields: [client, clientProgressive, …]
+      number:
+        bucket: client & '/' & $day          # optional; one counter per distinct value
+        field: clientProgressive             # optional; receives $n as a fact (must be in fields)
+        id: client & '-' & $yymmdd & '-' & $string($n)
+```
+
+- **`bucket`** is evaluated over the new entity's facts (`$` is the minted `set`, after evaluation). With no `bucket`, the kind has one counter. It must evaluate to a non-empty string.
+- **`id`** is required and evaluated over the same facts. Its value is the entity id.
+- **Variables:** `bucket` may read only `$day`; `id` may read only `$n`, `$day` and `$yymmdd`. `$day` is the plant day of the Commit (`$today`), `$yymmdd` its compact form (`261029`). Validation rejects any other variable, including `$domain`, `$today` and local `$x :=` or lambda parameters, because an unbound variable is undefined and `'C-' & $nn` would silently mint `C-`. Variables inside quoted literals are not read.
+- **Transforms:** a `mint` or `mintMany` of a numbered kind must not carry `id` (Config rejects it; an unnumbered kind still requires one). No op may `set` the kind's `number.field`. The `as` alias sees the assigned id and the field. `mintMany` numbers each mint in order. Config load checks this by parsing every Task transform against `domain.entities`.
+- **Never reused.** Counters only go forward, entities are not deleted, and an id is fixed at mint, so correcting a fact does not renumber. Past buckets are kept.
+- **Changing `number`** on a kind that already has entities can mint an id that collides with an existing one (Commit then fails with `duplicate-id`). Reseed the Domain with the Config, or keep new ids disjoint from old ones.
+- **`$next.<kind>` in readonly chrome** previews the number a mint would get from the current draft. It must name a numbered kind (validated across the whole Config). The Task form bundle ships the kind's counters (`numbering`) only for Tasks whose chrome names `$next`; the SPA evaluates `bucket` over the draft with `$day` set to the bundle's `today`. The bucket therefore reads the draft's fields of the same name (Feragame: `client`). It never reserves a number, so the Commit may get a later one. Boot preview has no counters, so `$next` paints empty there.
 
 ## Roles catalog (`roles`)
 
