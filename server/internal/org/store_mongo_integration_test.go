@@ -40,7 +40,7 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 	if err := domains.Put(ctx, Scope{Org: org, Stream: "main"}, domain); err != nil {
 		t.Fatal(err)
 	}
-	got, err := domains.Get(ctx, Scope{Org: org, Stream: "main"})
+	got, err := domains.GetOpen(ctx, Scope{Org: org, Stream: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 	if err := configs.SetActiveVersion(ctx, Scope{Org: org, Stream: "main"}, "missing"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("set active missing: %v", err)
 	}
-	if _, err := domains.Get(ctx, Scope{Org: "no-such-org", Stream: "main"}); !errors.Is(err, ErrNotFound) {
+	if _, err := domains.GetOpen(ctx, Scope{Org: "no-such-org", Stream: "main"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing domain: %v", err)
 	}
 }
@@ -127,7 +127,7 @@ func TestMongoStoresSurviveReconnect(t *testing.T) {
 	// New store handles on the same DB simulate process restart with shared cluster.
 	domains2 := NewMongoDomainStore(db)
 	configs2 := NewMongoConfigStore(db)
-	got, err := domains2.Get(ctx, Scope{Org: org, Stream: "main"})
+	got, err := domains2.GetOpen(ctx, Scope{Org: org, Stream: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestMongoSeedDemoWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := domains.Get(ctx, Scope{Org: seeded.Org, Stream: seeded.Stream.Key})
+	got, err := domains.GetOpen(ctx, Scope{Org: seeded.Org, Stream: seeded.Stream.Key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestMongoDomainUpdateConcurrentAppendsAllLand(t *testing.T) {
 	}
 	wg.Wait()
 
-	got, err := domains.Get(ctx, Scope{Org: org, Stream: "main"})
+	got, err := domains.GetOpen(ctx, Scope{Org: org, Stream: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestMongoCommitConcurrentMintsDistinctIDs(t *testing.T) {
 			t.Fatalf("minted ids = %v, want exactly 261029-1 to 261029-%d", seen, n)
 		}
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 	if calls != 2 {
 		t.Fatalf("fn calls = %d, want 2 (stale attempt retried)", calls)
 	}
-	got, err := domains.Get(ctx, Scope{Org: org, Stream: "main"})
+	got, err := domains.GetOpen(ctx, Scope{Org: org, Stream: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,11 +402,11 @@ func TestMongoStreamsOfOneOrgKeepSeparateDomainsAndActiveVersions(t *testing.T) 
 	if err != nil || activeB != other.Version {
 		t.Fatalf("active B = %q err=%v", activeB, err)
 	}
-	gotA, err := domains.Get(ctx, scopeA)
+	gotA, err := domains.GetOpen(ctx, scopeA)
 	if err != nil || gotA.Kind("truck")["T-A"]["mark"] != "a" || len(gotA.Kind("item")) != 0 {
 		t.Fatalf("domain A = %#v err=%v", gotA, err)
 	}
-	gotB, err := domains.Get(ctx, scopeB)
+	gotB, err := domains.GetOpen(ctx, scopeB)
 	if err != nil || gotB.Kind("item")["I-B"]["mark"] != "b" || len(gotB.Kind("truck")) != 0 {
 		t.Fatalf("domain B = %#v err=%v", gotB, err)
 	}

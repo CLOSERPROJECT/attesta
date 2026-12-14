@@ -28,7 +28,7 @@ func (l *DomainLoader) LoadTaskRecap(
 		return TaskRecapTable{}, fmt.Errorf("org: stores required")
 	}
 
-	domain, err := l.Domains.Get(ctx, scope)
+	domain, err := l.Domains.GetOpen(ctx, scope)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return TaskRecapTable{}, ErrNotFound

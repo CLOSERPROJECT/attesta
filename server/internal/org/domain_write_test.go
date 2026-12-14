@@ -182,7 +182,7 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredFactChange(t *testing.T) {
 	if err != nil || revision != 1 {
 		t.Fatalf("revision = %d err=%v, want the failed Update unwritten", revision, err)
 	}
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil || got.Kind("lot")["L1"]["client"] != "NO" || len(got.Submissions) != 1 {
 		t.Fatalf("stored = %#v err=%v", got, err)
 	}

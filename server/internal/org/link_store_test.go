@@ -89,7 +89,7 @@ func TestCommitPersistsLinksAndReadableByAddressAndTimestamp(t *testing.T) {
 		t.Fatalf("stored links = %#v", stored)
 	}
 
-	domain, err := domains.Get(t.Context(), FeragameScope())
+	domain, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestCommitLinkStoreFailureDoesNotFailOrRollback(t *testing.T) {
 	if result.Domain.Kind("lot")[loadID]["client"] != "CO" {
 		t.Fatalf("domain missing after link store failure: %#v", result.Domain.Kind("lot"))
 	}
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

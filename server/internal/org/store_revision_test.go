@@ -18,7 +18,7 @@ func (s snapshotDomainStore) Revision(context.Context, Scope) (int64, error) {
 	return s.revision, s.revisionErr
 }
 
-func (s snapshotDomainStore) Get(context.Context, Scope) (Domain, error) {
+func (s snapshotDomainStore) GetOpen(context.Context, Scope) (Domain, error) {
 	return Domain{}, s.getErr
 }
 

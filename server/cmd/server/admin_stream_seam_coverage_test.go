@@ -18,11 +18,11 @@ type adminSeamErrDomainStore struct {
 	err error
 }
 
-func (s adminSeamErrDomainStore) Get(ctx context.Context, scope org.Scope) (org.Domain, error) {
+func (s adminSeamErrDomainStore) GetOpen(ctx context.Context, scope org.Scope) (org.Domain, error) {
 	if s.err != nil {
 		return org.Domain{}, s.err
 	}
-	return s.DomainStore.Get(ctx, scope)
+	return s.DomainStore.GetOpen(ctx, scope)
 }
 
 // Memory/Mongo Put always stamps Stream.Key from scope; this wrapper forces a blank

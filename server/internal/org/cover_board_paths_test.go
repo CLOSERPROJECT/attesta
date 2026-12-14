@@ -520,12 +520,12 @@ type nthDomainGetStore struct {
 	err       error
 }
 
-func (s *nthDomainGetStore) Get(ctx context.Context, scope Scope) (Domain, error) {
+func (s *nthDomainGetStore) GetOpen(ctx context.Context, scope Scope) (Domain, error) {
 	s.n++
 	if s.failAt > 0 && s.n == s.failAt {
 		return Domain{}, s.err
 	}
-	return s.DomainStore.Get(ctx, scope)
+	return s.DomainStore.GetOpen(ctx, scope)
 }
 
 func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {

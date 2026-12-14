@@ -103,7 +103,7 @@ func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Req
 	}
 	domain := org.EmptyDomain()
 	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.Get(r.Context(), scope); domainErr == nil {
+		if loaded, domainErr := s.orgDomains.GetOpen(r.Context(), scope); domainErr == nil {
 			domain = loaded
 		} else if !errors.Is(domainErr, org.ErrNotFound) {
 			http.NotFound(w, r)

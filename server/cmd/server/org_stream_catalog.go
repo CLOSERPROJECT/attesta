@@ -245,7 +245,7 @@ func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg str
 		scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
 		orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 		if err == nil {
-			domain, domainErr := s.orgDomains.Get(ctx, scope)
+			domain, domainErr := s.orgDomains.GetOpen(ctx, scope)
 			if domainErr != nil && !errors.Is(domainErr, org.ErrNotFound) {
 				return PublicStreamCardView{}, domainErr
 			}

@@ -176,7 +176,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		}
 	}
 	if req.StreamInstanceID != "" && jobInstanceID != "" {
-		domainForMember, err := c.Domains.Get(ctx, scope)
+		domainForMember, err := c.Domains.GetOpen(ctx, scope)
 		if err != nil {
 			if !errors.Is(err, ErrNotFound) {
 				return CommitResult{}, err

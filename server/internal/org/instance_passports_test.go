@@ -20,7 +20,7 @@ func TestCollectInstancePassportsScopesToStreamInstance(t *testing.T) {
 	c.Now = func() time.Time { return time.Date(2026, 11, 4, 14, 0, 0, 0, time.UTC) }
 
 	loadA, _ := seedFullyProcessedLoad(t, c)
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestCollectInstancePassportsScopesToStreamInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err = c.Domains.Get(t.Context(), FeragameScope())
+	domain, err = c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestHandlePassportsScopedToStreamInstance(t *testing.T) {
 	c.Now = func() time.Time { return time.Date(2026, 11, 4, 14, 0, 0, 0, time.UTC) }
 
 	loadA, _ := seedFullyProcessedLoad(t, c)
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +385,7 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 	t.Run("collect passports failure", func(t *testing.T) {
 		c.DPPs = NewMemoryDPPStore()
 		loadA, _ := seedFullyProcessedLoad(t, c)
-		domain, err := c.Domains.Get(t.Context(), FeragameScope())
+		domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -421,7 +421,7 @@ type getErrDomainStore struct {
 	err error
 }
 
-func (s getErrDomainStore) Get(context.Context, Scope) (Domain, error) {
+func (s getErrDomainStore) GetOpen(context.Context, Scope) (Domain, error) {
 	return EmptyDomain(), s.err
 }
 
@@ -432,12 +432,12 @@ type nthGetDomainStore struct {
 	err    error
 }
 
-func (s *nthGetDomainStore) Get(ctx context.Context, scope Scope) (Domain, error) {
+func (s *nthGetDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, error) {
 	s.n++
 	if s.n == s.failAt {
 		return EmptyDomain(), s.err
 	}
-	return s.DomainStore.Get(ctx, scope)
+	return s.DomainStore.GetOpen(ctx, scope)
 }
 
 type getErrDPPStore struct {

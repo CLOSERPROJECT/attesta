@@ -102,7 +102,7 @@ func benchTemplates(b testing.TB) (Domain, Domain, OrgConfig) {
 			benchCommit(b, c, scope, logi, CommitRequest{TaskPath: "lot_processing/closeLot", JobInstanceID: lot, Value: map[string]any{}})
 			benchCommit(b, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{"ack": true}})
 		}
-		d, err := domains.Get(context.Background(), scope)
+		d, err := domains.GetOpen(context.Background(), scope)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -423,7 +423,7 @@ func BenchmarkMongoDomainStore(b *testing.B) {
 	b.Run(fmt.Sprintf("get/trucks=%d", n), func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			got, err := store.Get(context.Background(), scope)
+			got, err := store.GetOpen(context.Background(), scope)
 			if err != nil {
 				b.Fatal(err)
 			}

@@ -35,7 +35,7 @@ func TestCommitStartLotStartingNewTwiceDeniesDuplicate(t *testing.T) {
 		t.Fatalf("second startingNew must prep-deny: %v", err)
 	}
 
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

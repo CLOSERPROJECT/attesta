@@ -187,7 +187,7 @@ func (h *API) handlePassports(w http.ResponseWriter, r *http.Request) {
 
 	domain := EmptyDomain()
 	if h.DomainLoader.Domains != nil {
-		if loaded, domainErr := h.DomainLoader.Domains.Get(r.Context(), scope); domainErr == nil {
+		if loaded, domainErr := h.DomainLoader.Domains.GetOpen(r.Context(), scope); domainErr == nil {
 			domain = loaded
 		} else if !errors.Is(domainErr, ErrNotFound) {
 			http.Error(w, "failed to load passports", http.StatusInternalServerError)
@@ -758,7 +758,7 @@ func (h *API) ensureStreamInstance(
 		http.Error(w, "org domain store required", http.StatusInternalServerError)
 		return false
 	}
-	domain, err := h.DomainLoader.Domains.Get(ctx, scope)
+	domain, err := h.DomainLoader.Domains.GetOpen(ctx, scope)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "instance not found", http.StatusNotFound)

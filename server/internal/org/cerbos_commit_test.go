@@ -101,7 +101,7 @@ func TestCommitWeightCheckDeniedViaCerbosWhenReadyWhenFails(t *testing.T) {
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
 		t.Fatalf("err = %v", err)
 	}
-	before, err := domains.Get(t.Context(), FeragameScope())
+	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestCommitLotRegisterAllowedViaCerbosWhenReadyWhenOk(t *testing.T) {
 	c, domains, _ := testTaskCommitter(t, NewCerbosAuthorizer(pdp.URL, pdp.Client(), time.Now))
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	truckID := commitTruckArrive(t, c)
-	before, err := domains.Get(t.Context(), FeragameScope())
+	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestCommitOutOfOrderDoesNotMutateExistingDomain(t *testing.T) {
 	c, domains, _ := testTaskCommitter(t, NewCerbosAuthorizer(pdp.URL, pdp.Client(), time.Now))
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	truckID := commitTruckArrive(t, c)
-	before, err := domains.Get(t.Context(), FeragameScope())
+	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestCommitOutOfOrderDoesNotMutateExistingDomain(t *testing.T) {
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
 		t.Fatalf("weightCheck before register should deny via readyWhen: %v", err)
 	}
-	after, err := domains.Get(t.Context(), FeragameScope())
+	after, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestCommitTruckArriveDeniedViaCerbosWhenRoleDisallowed(t *testing.T) {
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
 		t.Fatalf("err = %v", err)
 	}
-	if _, getErr := domains.Get(t.Context(), FeragameScope()); getErr == nil {
+	if _, getErr := domains.GetOpen(t.Context(), FeragameScope()); getErr == nil {
 		t.Fatal("domain should remain unset when Cerbos denies")
 	}
 }

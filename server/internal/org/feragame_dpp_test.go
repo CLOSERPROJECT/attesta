@@ -23,7 +23,7 @@ func seedFullyProcessedLoad(t *testing.T, c *TaskCommitter) (loadID, lotID strin
 	commitMarkProgressAllDone(t, c, lotID, loadID)
 	_ = commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 100.0))
 	_ = commitCloseLot(t, c, lotID)
-	stored, err := c.Domains.Get(t.Context(), FeragameScope())
+	stored, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

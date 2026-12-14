@@ -84,7 +84,7 @@ func TestEnsureLivingStoresDoesNotSeed(t *testing.T) {
 	}
 	server := &Server{orgDomains: domains}
 	server.ensureOrgStores()
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	if _, has := commitWire["domain"]; has {
 		t.Fatalf("Commit JSON must omit domain: %#v", commitWire["domain"])
 	}
-	domain, err := server.orgDomains.Get(t.Context(), org.FeragameScope())
+	domain, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -473,7 +473,7 @@ func TestLivingCommitAuthorizerDeny(t *testing.T) {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 
-	domain, err := server.orgDomains.Get(t.Context(), org.FeragameScope())
+	domain, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil && !errors.Is(err, org.ErrNotFound) {
 		t.Fatal(err)
 	}

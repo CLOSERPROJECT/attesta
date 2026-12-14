@@ -5625,7 +5625,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	}
 	domain := org.EmptyDomain()
 	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.Get(ctx, scope); domainErr == nil {
+		if loaded, domainErr := s.orgDomains.GetOpen(ctx, scope); domainErr == nil {
 			domain = loaded
 		} else if !errors.Is(domainErr, org.ErrNotFound) {
 			logRequestError(r, domainErr, "failed to load Org Domain for stream %s", workflowKey)
@@ -5954,7 +5954,7 @@ func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, us
 	}
 	domain := org.EmptyDomain()
 	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.Get(r.Context(), scope); domainErr == nil {
+		if loaded, domainErr := s.orgDomains.GetOpen(r.Context(), scope); domainErr == nil {
 			domain = loaded
 		} else if !errors.Is(domainErr, org.ErrNotFound) {
 			http.Error(w, "process not found", http.StatusNotFound)

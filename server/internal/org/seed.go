@@ -141,7 +141,7 @@ func seedDemoBoth(ctx context.Context, domains DomainStore, configs ConfigStore,
 		if domains == nil {
 			return cfg, nil
 		}
-		domain, err := domains.Get(ctx, scope)
+		domain, err := domains.GetOpen(ctx, scope)
 		switch {
 		case err == nil:
 			if opts.SkipEmptyDomainStaging || !domainSeedEmpty(domain) {

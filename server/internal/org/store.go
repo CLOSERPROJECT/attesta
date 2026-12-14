@@ -35,7 +35,8 @@ func ScopeFromConfig(cfg OrgConfig) (Scope, error) {
 
 // DomainStore persists the stream Domain document.
 type DomainStore interface {
-	Get(ctx context.Context, scope Scope) (Domain, error)
+	// GetOpen returns the Domain Config expressions bind (ADR-0020).
+	GetOpen(ctx context.Context, scope Scope) (Domain, error)
 	// Revision counts successful writes to scope: 0 when no Domain is stored, and
 	// exactly +1 per successful Put or Update. Clients compare revisions to detect
 	// writes they did not see, so the +1 step is part of the contract.
@@ -85,7 +86,7 @@ func NewMemoryDomainStore() *MemoryDomainStore {
 	}
 }
 
-func (s *MemoryDomainStore) Get(_ context.Context, scope Scope) (Domain, error) {
+func (s *MemoryDomainStore) GetOpen(_ context.Context, scope Scope) (Domain, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return EmptyDomain(), ErrNotFound

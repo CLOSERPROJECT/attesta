@@ -153,7 +153,7 @@ func streamDocs[T any](ctx context.Context, coll *mongo.Collection, filter bson.
 	return cur.Err()
 }
 
-func (s *MongoDomainStore) Get(ctx context.Context, scope Scope) (Domain, error) {
+func (s *MongoDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return EmptyDomain(), ErrNotFound

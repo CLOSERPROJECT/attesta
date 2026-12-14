@@ -54,7 +54,7 @@ func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 		t.Fatalf("lot A status = %#v, want open", started.Domain.Kind("lot")[lotA])
 	}
 
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

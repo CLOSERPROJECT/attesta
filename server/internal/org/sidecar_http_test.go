@@ -118,7 +118,7 @@ func TestCommitHTTPUnconfiguredDoesNotRollbackDomain(t *testing.T) {
 	if len(result.HttpErrors) != 1 {
 		t.Fatalf("httpErrors = %#v", result.HttpErrors)
 	}
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

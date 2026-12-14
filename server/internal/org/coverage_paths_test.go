@@ -1236,7 +1236,7 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 
 type errDomainStore struct{ err error }
 
-func (e *errDomainStore) Get(context.Context, Scope) (Domain, error) { return Domain{}, e.err }
+func (e *errDomainStore) GetOpen(context.Context, Scope) (Domain, error) { return Domain{}, e.err }
 func (e *errDomainStore) Revision(context.Context, Scope) (int64, error) {
 	return 0, e.err
 }
@@ -1300,7 +1300,7 @@ func TestChromeCompileHelpersAndSequenceEdges(t *testing.T) {
 	if err := domains.Put(t.Context(), Scope{Org: "o", Stream: "test"}, Domain{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := domains.Get(t.Context(), Scope{Org: "missing", Stream: "test"}); !errors.Is(err, ErrNotFound) {
+	if _, err := domains.GetOpen(t.Context(), Scope{Org: "missing", Stream: "test"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Get missing = %v", err)
 	}
 }

@@ -32,7 +32,7 @@ func TestSeedDemoSetsActiveConfigWithoutWipe(t *testing.T) {
 		t.Fatalf("active = %q", version)
 	}
 
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,10 +85,10 @@ func TestSeedDemoPrunesRetiredStreams(t *testing.T) {
 	if _, err := configs.Get(t.Context(), orphanScope, "1"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("orphan config = %v, want ErrNotFound", err)
 	}
-	if _, err := domains.Get(t.Context(), orphanScope); !errors.Is(err, ErrNotFound) {
+	if _, err := domains.GetOpen(t.Context(), orphanScope); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("orphan domain = %v, want ErrNotFound", err)
 	}
-	got, err := domains.Get(t.Context(), fixture)
+	got, err := domains.GetOpen(t.Context(), fixture)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,10 +136,10 @@ func TestSeedDemoKeepDomainPrunesRetiredStreams(t *testing.T) {
 	if len(streams) != 1 || streams[0] != fixture.Stream {
 		t.Fatalf("active streams = %v, want [%q]", streams, fixture.Stream)
 	}
-	if _, err := domains.Get(t.Context(), orphanScope); !errors.Is(err, ErrNotFound) {
+	if _, err := domains.GetOpen(t.Context(), orphanScope); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("orphan domain survived keep-domain: %v", err)
 	}
-	got, err := domains.Get(t.Context(), fixture)
+	got, err := domains.GetOpen(t.Context(), fixture)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestSeedDemoWipesDomainAndSeedsStagedFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := domains.Get(t.Context(), mustScope(t, cfg))
+	got, err := domains.GetOpen(t.Context(), mustScope(t, cfg))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestSeedDemoFillsMissingDomainWithoutWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := domains.Get(t.Context(), mustScope(t, cfg))
+	got, err := domains.GetOpen(t.Context(), mustScope(t, cfg))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestSeedDemoFillsEmptyDomainWithoutWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := domains.Get(t.Context(), mustScope(t, cfg))
+	got, err := domains.GetOpen(t.Context(), mustScope(t, cfg))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestSeedDemoSkipEmptyDomainStaging(t *testing.T) {
 	if cfg.Org != "feragame" {
 		t.Fatalf("cfg = %#v", cfg)
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 	if version != DefaultFixtureVersion {
 		t.Fatalf("active = %q", version)
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestSeedDemoFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -401,7 +401,7 @@ func TestSeedDemoFeragameDomainWipesAndStages(t *testing.T) {
 	if cfg.Org != "feragame" || cfg.Version != DefaultFixtureVersion {
 		t.Fatalf("cfg = %#v", cfg)
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 	if cfg.Org != "feragame" || cfg.Version != DefaultFixtureVersion {
 		t.Fatalf("cfg = %#v", cfg)
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +569,7 @@ func TestSeedDemoReplaceIsNotHarnessRunsAPI(t *testing.T) {
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := domains.Get(t.Context(), FeragameScope()); err != nil && !errors.Is(err, ErrNotFound) {
+	if _, err := domains.GetOpen(t.Context(), FeragameScope()); err != nil && !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
 }

@@ -54,7 +54,7 @@ func TestCommitRegisterIntegrationCerbosPolicy(t *testing.T) {
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
 		t.Fatalf("logistic should be denied: %v", err)
 	}
-	if _, getErr := denyDomains.Get(t.Context(), FeragameScope()); getErr == nil {
+	if _, getErr := denyDomains.GetOpen(t.Context(), FeragameScope()); getErr == nil {
 		t.Fatal("domain should remain unset on deny")
 	}
 	_ = domains

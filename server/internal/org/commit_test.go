@@ -92,7 +92,7 @@ func TestCommitStampsMintedEntitiesWithCommitTime(t *testing.T) {
 	if got := result.Domain.EntityMeta["truck"][result.JobInstanceID].CreatedAt; !got.Equal(want) {
 		t.Fatalf("truck CreatedAt = %v, want Commit time %v", got, want)
 	}
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ func TestCommitRejectsWhenAuthorizerDenies(t *testing.T) {
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
 		t.Fatalf("err = %v", err)
 	}
-	_, getErr := domains.Get(t.Context(), FeragameScope())
+	_, getErr := domains.GetOpen(t.Context(), FeragameScope())
 	if getErr == nil {
 		t.Fatal("domain should remain unset when Authorizer denies")
 	}
@@ -259,7 +259,7 @@ func TestCommitRegisterReadyWhenAfterArrive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestHandleCommitHappyPath(t *testing.T) {
 		t.Fatalf("Commit JSON missing worklist: %#v", wire)
 	}
 
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +396,7 @@ func TestCommitNumbersTrucksPerPlantDay(t *testing.T) {
 	if got := commitTruckArrive(t, c); got != "261030-1" {
 		t.Fatalf("next day's first truck = %q, want the counter restarted", got)
 	}
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +414,7 @@ func TestCommitNumbersLotsPerClientAndDay(t *testing.T) {
 	if co1 != "CO-261029-1" || da1 != "DA-261029-1" {
 		t.Fatalf("lots = %s, %s, want the first of each client on the day", co1, da1)
 	}
-	stored, err := c.Domains.Get(t.Context(), FeragameScope())
+	stored, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +488,7 @@ func TestCommitFailureAfterNumberedMintConsumesNoNumber(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "missing-id") {
 		t.Fatalf("err = %v, want the patch of a missing id to fail the Commit", err)
 	}
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
