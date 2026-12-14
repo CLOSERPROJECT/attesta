@@ -6,6 +6,7 @@ package org
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"os"
 	"slices"
@@ -264,9 +265,18 @@ func TestMongoCommitConcurrentMintsDistinctIDs(t *testing.T) {
 		}
 		seen[id] = true
 	}
+	// A lost race retries without consuming its number, so the ids have no gaps.
+	for i := 1; i <= n; i++ {
+		if id := fmt.Sprintf("261029-%d", i); !seen[id] {
+			t.Fatalf("minted ids = %v, want exactly 261029-1 to 261029-%d", seen, n)
+		}
+	}
 	got, err := domains.Get(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got.Counters["truck"]["2026-10-29"] != int64(n) {
+		t.Fatalf("truck counters = %#v, want %d", got.Counters["truck"], n)
 	}
 	if len(got.Submissions) != n || len(got.Kind("truck")) != n {
 		t.Fatalf("submissions=%d trucks=%d, want %d each", len(got.Submissions), len(got.Kind("truck")), n)

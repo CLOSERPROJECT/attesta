@@ -61,9 +61,19 @@ func domainBag(d Domain) map[string]any {
 var submissionsBindingRE = regexp.MustCompile(`\$domain\s*(\.\s*submissions\b|\[\s*["']submissions["']\s*\])`)
 
 // validateNoSubmissionsBinding rejects Config strings that read $domain.submissions, which
-// domainBag no longer binds. It walks the stored JSON encoding so every expression
-// string is covered without a per-field walker.
+// domainBag no longer binds.
 func validateNoSubmissionsBinding(cfg OrgConfig) error {
+	return walkConfigStrings(cfg, func(path, s string) error {
+		if submissionsBindingRE.MatchString(s) {
+			return fmt.Errorf("%s: $domain.submissions is not bound (ADR-0020)", path)
+		}
+		return nil
+	})
+}
+
+// walkConfigStrings calls fn on every string of the Config's stored JSON encoding, so every
+// expression is covered without a per-field walker. Keys are visited in sorted order.
+func walkConfigStrings(cfg OrgConfig, fn func(path, s string) error) error {
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return err
@@ -72,18 +82,16 @@ func validateNoSubmissionsBinding(cfg OrgConfig) error {
 	if err := json.Unmarshal(raw, &tree); err != nil {
 		return err
 	}
-	return findSubmissionsBinding(tree, "")
+	return walkStrings(tree, "", fn)
 }
 
-func findSubmissionsBinding(node any, path string) error {
+func walkStrings(node any, path string, fn func(path, s string) error) error {
 	switch v := node.(type) {
 	case string:
-		if submissionsBindingRE.MatchString(v) {
-			return fmt.Errorf("%s: $domain.submissions is not bound (ADR-0020)", path)
-		}
+		return fn(path, v)
 	case []any:
 		for i, item := range v {
-			if err := findSubmissionsBinding(item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+			if err := walkStrings(item, fmt.Sprintf("%s[%d]", path, i), fn); err != nil {
 				return err
 			}
 		}
@@ -98,7 +106,7 @@ func findSubmissionsBinding(node any, path string) error {
 			if path != "" {
 				child = path + "." + k
 			}
-			if err := findSubmissionsBinding(v[k], child); err != nil {
+			if err := walkStrings(v[k], child, fn); err != nil {
 				return err
 			}
 		}

@@ -1,6 +1,7 @@
 package org
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -199,5 +200,32 @@ func TestMutateStampsMintedEntitiesButNotPatches(t *testing.T) {
 	}
 	if len(unstamped.EntityMeta) != 0 {
 		t.Fatalf("zero CreatedAt must leave EntityMeta empty, got %#v", unstamped.EntityMeta)
+	}
+}
+
+func TestMutateNumberedMintSetsCounterAndRefusesATakenNumber(t *testing.T) {
+	domain := EmptyDomain()
+	setCounter(&domain, "lot", "CO/2026-10-29", 2)
+	mint := func(id string, n int64) MutateRequest {
+		return MutateRequest{
+			JobID: "intake", TaskID: "register", UserID: "ada",
+			Ops: []MutateOp{MintOp{Entity: "lot", ID: id, Set: map[string]any{}, Number: &EntityNumber{Bucket: "CO/2026-10-29", N: n}}},
+		}
+	}
+
+	got, err := Mutate(domain, mint("CO-3", 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Counters["lot"]["CO/2026-10-29"] != 3 || domain.Counters["lot"]["CO/2026-10-29"] != 2 {
+		t.Fatalf("counters after = %#v, before = %#v", got.Counters, domain.Counters)
+	}
+
+	for _, n := range []int64{2, 4} {
+		_, err := Mutate(domain, mint("CO-x", n))
+		var me MutateError
+		if !errors.As(err, &me) || me.Kind != "number-taken" {
+			t.Fatalf("number %d: err = %v, want number-taken", n, err)
+		}
 	}
 }

@@ -12,6 +12,14 @@ type MintOp struct {
 	Entity EntityType
 	ID     string
 	Set    map[string]any
+	// Number is the counter value this mint took; Mutate refuses it when the bucket has moved.
+	Number *EntityNumber
+}
+
+// EntityNumber is one number taken from a kind's counter bucket (ADR-0021).
+type EntityNumber struct {
+	Bucket string
+	N      int64
 }
 
 // PatchOp merges facts; null values unset keys.
@@ -66,6 +74,13 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 			}
 			if _, exists := (*m)[o.ID]; exists {
 				return Domain{}, MutateError{Kind: "duplicate-id", Entity: o.Entity, ID: o.ID}
+			}
+			if o.Number != nil {
+				kind := string(o.Entity)
+				if o.Number.N != next.Counters[kind][o.Number.Bucket]+1 {
+					return Domain{}, MutateError{Kind: "number-taken", Entity: o.Entity, ID: o.ID}
+				}
+				setCounter(&next, kind, o.Number.Bucket, o.Number.N)
 			}
 			(*m)[o.ID] = cloneFacts(o.Set)
 			stampEntity(&next, string(o.Entity), o.ID, req.CreatedAt)

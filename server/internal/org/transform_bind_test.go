@@ -26,7 +26,8 @@ func TestBindThenMintManyUsesReshapedDollar(t *testing.T) {
 				map[string]any{"key": "plastic", "label": "Plastic"},
 			},
 		},
-		Entities: map[string]EntityKindSpec{"container": {}},
+		Today:    "2026-10-29",
+		Entities: map[string]EntityKindSpec{"container": {Number: &EntityNumbering{ID: "'C-' & $string($n)"}}},
 		Transform: []any{
 			map[string]any{
 				"op": "bind",
@@ -45,7 +46,6 @@ func TestBindThenMintManyUsesReshapedDollar(t *testing.T) {
 				"op":     "mintMany",
 				"entity": "container",
 				"count":  "$count($.rows)",
-				"id":     "'C-' & $string($index + 1)",
 				"set": map[string]any{
 					"weight":      "$.rows[$index].weight",
 					"material":    "$.rows[$index].material",
@@ -61,10 +61,16 @@ func TestBindThenMintManyUsesReshapedDollar(t *testing.T) {
 		t.Fatalf("ops = %#v", got.Request.Ops)
 	}
 	m0 := got.Request.Ops[0].(MintOp)
+	if m0.Number == nil || m0.Number.N != 1 || m0.Number.Bucket != "" {
+		t.Fatalf("mint0 number = %#v, want the plant-wide counter's first number", m0.Number)
+	}
 	if m0.ID != "C-1" || m0.Set["material"] != "Glass" || m0.Set["weight"] != 10.0 || m0.Set["sourceLotId"] != "L1" {
 		t.Fatalf("mint0 = %#v", m0)
 	}
 	m1 := got.Request.Ops[1].(MintOp)
+	if m1.Number == nil || m1.Number.N != 2 {
+		t.Fatalf("mint1 number = %#v", m1.Number)
+	}
 	if m1.ID != "C-2" || m1.Set["material"] != "Plastic" || m1.Set["weight"] != 4.5 {
 		t.Fatalf("mint1 = %#v", m1)
 	}
@@ -151,4 +157,108 @@ func asTransformError(err error, dest *TransformError) bool {
 	}
 	*dest = te
 	return true
+}
+
+func lotNumbering() map[string]EntityKindSpec {
+	return map[string]EntityKindSpec{
+		"lot": {
+			Fields: []string{"client", "seq"},
+			Number: &EntityNumbering{
+				Bucket: "client & '/' & $day",
+				Field:  "seq",
+				ID:     "client & '-' & $yymmdd & '-' & $string($n)",
+			},
+		},
+		"pallet": {},
+	}
+}
+
+func TestNumberedMintTakesNextNumberOfItsBucketAndAliasSeesIt(t *testing.T) {
+	domain := EmptyDomain()
+	setCounter(&domain, "lot", "CO/2026-10-29", 4)
+	setCounter(&domain, "lot", "SU/2026-10-29", 9)
+	got, err := RunTransform(domain, RunTransformInput{
+		Facts:    map[string]any{"client": "CO"},
+		Today:    "2026-10-29",
+		Entities: lotNumbering(),
+		Transform: []any{
+			map[string]any{"op": "mint", "entity": "lot", "as": "lot", "set": map[string]any{"client": "$.client"}},
+			map[string]any{"op": "mint", "entity": "lot", "set": map[string]any{"client": `"SU"`}},
+			map[string]any{"op": "mint", "entity": "lot", "set": map[string]any{"client": `"NEW"`}},
+			map[string]any{"op": "mint", "entity": "pallet", "id": `$lot.id & "." & $string($lot.seq)`, "set": map[string]any{"lotId": "$lot.id"}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []struct {
+		id     string
+		bucket string
+		n      int64
+	}{{"CO-261029-5", "CO/2026-10-29", 5}, {"SU-261029-10", "SU/2026-10-29", 10}, {"NEW-261029-1", "NEW/2026-10-29", 1}}
+	for i, w := range want {
+		mint := got.Request.Ops[i].(MintOp)
+		if mint.ID != w.id || mint.Number == nil || mint.Number.Bucket != w.bucket || mint.Number.N != w.n {
+			t.Fatalf("mint %d = %#v (number %#v), want %+v", i, mint, mint.Number, w)
+		}
+		if mint.Set["seq"] != float64(w.n) {
+			t.Fatalf("mint %d seq = %#v, want the number as a fact", i, mint.Set["seq"])
+		}
+	}
+	pallet := got.Request.Ops[3].(MintOp)
+	if pallet.ID != "CO-261029-5.5" || pallet.Number != nil || pallet.Set["lotId"] != "CO-261029-5" {
+		t.Fatalf("pallet = %#v, want the alias to see the assigned id and field", pallet)
+	}
+	if domain.Counters["lot"]["CO/2026-10-29"] != 4 {
+		t.Fatalf("RunTransform must not change its input Domain: %#v", domain.Counters)
+	}
+}
+
+func TestNumberedMintManyNumbersInOrder(t *testing.T) {
+	got, err := RunTransform(EmptyDomain(), RunTransformInput{
+		Facts:    map[string]any{},
+		Today:    "2026-10-29",
+		Entities: map[string]EntityKindSpec{"lot": {Number: &EntityNumbering{Bucket: "$day", ID: "$yymmdd & '-' & $string($n)"}}},
+		Transform: []any{
+			map[string]any{"op": "mintMany", "entity": "lot", "count": "3", "set": map[string]any{"i": "$index"}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"261029-1", "261029-2", "261029-3"} {
+		mint := got.Request.Ops[i].(MintOp)
+		if mint.ID != id || mint.Number.N != int64(i+1) || mint.Set["i"] != i {
+			t.Fatalf("mint %d = %#v", i, mint)
+		}
+	}
+}
+
+func TestNumberedMintErrors(t *testing.T) {
+	mint := func(set map[string]any) []any {
+		return []any{map[string]any{"op": "mint", "entity": "lot", "set": set}}
+	}
+	tests := []struct {
+		name     string
+		today    string
+		entities map[string]EntityKindSpec
+		facts    map[string]any
+		set      map[string]any
+		want     string
+	}{
+		{"no plant day", "", lotNumbering(), nil, map[string]any{"client": `"CO"`}, "needs a plant day"},
+		{"bucket undefined", "2026-10-29", map[string]EntityKindSpec{"lot": {Number: &EntityNumbering{Bucket: "client", ID: "$string($n)"}}}, nil, map[string]any{}, "number bucket must evaluate to a non-empty string"},
+		{"id undefined", "2026-10-29", map[string]EntityKindSpec{"lot": {Number: &EntityNumbering{ID: "missing"}}}, nil, map[string]any{}, "number id must evaluate to a non-empty string"},
+		{"id does not evaluate", "2026-10-29", map[string]EntityKindSpec{"lot": {Number: &EntityNumbering{ID: "$number('x')"}}}, nil, map[string]any{}, "jsonata"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := RunTransform(EmptyDomain(), RunTransformInput{
+				Facts: map[string]any{}, Today: tc.today, Entities: tc.entities, Transform: mint(tc.set),
+			})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
 }
