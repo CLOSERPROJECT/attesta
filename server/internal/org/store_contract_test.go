@@ -27,7 +27,7 @@ func TestMongoDomainStoreContract(t *testing.T) {
 	runDomainStoreContract(t, func(*testing.T) DomainStore { return NewMongoDomainStore(db) })
 }
 
-func contractMongoDB(t *testing.T) *mongo.Database {
+func contractMongoDB(t testing.TB) *mongo.Database {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
