@@ -198,3 +198,80 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredEntityChange(t *testing.T) {
 		t.Fatalf("err = %v, want the structural failure", err)
 	}
 }
+
+func TestDeriveDomainWriteCounters(t *testing.T) {
+	mintLot := func(id string) MutateRequest {
+		return MutateRequest{JobID: "j", TaskID: "t", UserID: "ada", Ops: []MutateOp{MintOp{Entity: "lot", ID: id}}}
+	}
+	before := writeTestBefore()
+	before.Counters = map[string]map[string]int64{"lot": {"NO/2026-10-29": 3, "SU/2026-10-29": 1}}
+
+	after := writeTestAfter(t, before, mintLot("L2"))
+	setCounter(&after, "lot", "NO/2026-10-29", 4)
+	setCounter(&after, "lot", "SU/2026-10-30", 1)
+	if _, err := deriveDomainWrite(before, after); err == nil || !strings.Contains(err.Error(), "advanced") {
+		t.Fatalf("two increments for one mint: err = %v", err)
+	}
+
+	setCounter(&after, "lot", "SU/2026-10-30", 0)
+	delete(after.Counters["lot"], "SU/2026-10-30")
+	write, err := deriveDomainWrite(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(write.Counters) != 1 || write.Counters[0] != (counterWrite{Kind: "lot", Bucket: "NO/2026-10-29", N: 4}) {
+		t.Fatalf("counters = %#v, want only the bucket that moved", write.Counters)
+	}
+	if !domainsEquivalent(write.applyTo(before), after) {
+		t.Fatalf("applyTo(before) = %#v, want %#v", write.applyTo(before).Counters, after.Counters)
+	}
+	if before.Counters["lot"]["NO/2026-10-29"] != 3 {
+		t.Fatalf("applyTo must not change its input: %#v", before.Counters)
+	}
+
+	mintTwo := writeTestAfter(t, before, MutateRequest{
+		JobID: "j", TaskID: "t", UserID: "ada",
+		Ops: []MutateOp{MintOp{Entity: "lot", ID: "L2"}, MintOp{Entity: "lot", ID: "L3"}},
+	})
+	setCounter(&mintTwo, "lot", "NO/2026-10-29", 4)
+	setCounter(&mintTwo, "lot", "CO/2026-10-29", 1)
+	write, err = deriveDomainWrite(before, mintTwo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(write.Counters) != 2 || write.Counters[0].Bucket != "CO/2026-10-29" || write.Counters[1].N != 4 {
+		t.Fatalf("counters = %#v, want a new bucket and an advanced one, sorted", write.Counters)
+	}
+}
+
+func TestDeriveDomainWriteRejectsCounterChangesNoMintAccountsFor(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(after *Domain)
+		want   string
+	}{
+		{"counter went down", func(d *Domain) { setCounter(d, "lot", "b", 1) }, "back"},
+		{"bucket removed", func(d *Domain) { delete(d.Counters["lot"], "b") }, "removed counter"},
+		{"kind removed", func(d *Domain) { d.Counters = nil }, "removed counter"},
+		{"increment without a mint", func(d *Domain) { setCounter(d, "lot", "b", 3) }, "advanced"},
+		{"new bucket without a mint", func(d *Domain) { setCounter(d, "lot", "c", 1) }, "advanced"},
+		{"increment for another kind's mint", func(d *Domain) {
+			putKind(d, "pallet", EntityMap{"P1": {}})
+			d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada", EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "pallet", ID: "P1"}}})
+			setCounter(d, "lot", "b", 3)
+		}, "advanced"},
+		{"zero counter", func(d *Domain) { setCounter(d, "lot", "c", 0) }, "to 0"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			before := writeTestBefore()
+			setCounter(&before, "lot", "b", 2)
+			after := cloneDomain(before)
+			tc.mutate(&after)
+			_, err := deriveDomainWrite(before, after)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}

@@ -83,6 +83,7 @@ func TestMongoCodecAndValidationWithoutDB(t *testing.T) {
 		{JobID: "intake", TaskID: "lock", JobInstanceID: "a.b", UserID: "bob", Facts: map[string]any{}},
 	}
 	domain.JobInstances = []JobInstance{{JobID: "intake", ID: "a.b", Label: "L"}}
+	setCounter(&domain, "lot", "NO/2026-10-29", 3)
 	scope := Scope{Org: "org", Stream: "main"}
 
 	recs := newDomainRecords(scope, 7, wholeDomainWrite(domain))
@@ -99,6 +100,9 @@ func TestMongoCodecAndValidationWithoutDB(t *testing.T) {
 	}
 	if !got.EntityMeta["lot"]["a.b"].CreatedAt.Equal(domain.EntityMeta["lot"]["a.b"].CreatedAt) {
 		t.Fatalf("decoded meta = %#v", got.EntityMeta)
+	}
+	if got.Counters["lot"]["NO/2026-10-29"] != 3 {
+		t.Fatalf("decoded counters = %#v", got.Counters)
 	}
 	if len(got.Submissions) != 2 || got.Submissions[0].Facts["p.q"] != "r" || got.Submissions[1].TaskID != "lock" {
 		t.Fatalf("decoded submissions = %#v", got.Submissions)
@@ -132,6 +136,9 @@ func roundTripRecords(t testing.TB, scope Scope, d Domain) Domain {
 	}
 	for _, doc := range recs.JobInstances {
 		asm.addJobInstance(bsonRoundTrip(t, doc))
+	}
+	for _, doc := range recs.Counters {
+		asm.addCounter(bsonRoundTrip(t, doc))
 	}
 	return asm.domain
 }

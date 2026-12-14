@@ -10,6 +10,9 @@ type Domain struct {
 	Submissions  []Submission                     `json:"submissions"`
 	JobInstances []JobInstance                    `json:"jobInstances"`
 	EntityMeta   map[string]map[string]EntityMeta `json:"-"`
+	// Counters holds the last number each numbered entity kind took, per bucket
+	// (ADR-0021). It is storage state like EntityMeta: expressions never see it.
+	Counters map[string]map[string]int64 `json:"-"`
 }
 
 // EntityMeta is platform metadata (ADR-0020), kept out of facts so Config never
@@ -87,6 +90,16 @@ func nonNilEntityMap(m EntityMap) EntityMap {
 func putKind(d *Domain, kind string, m EntityMap) {
 	ensureEntities(d)
 	d.Entities[kind] = nonNilEntityMap(m)
+}
+
+func setCounter(d *Domain, kind, bucket string, n int64) {
+	if d.Counters == nil {
+		d.Counters = map[string]map[string]int64{}
+	}
+	if d.Counters[kind] == nil {
+		d.Counters[kind] = map[string]int64{}
+	}
+	d.Counters[kind][bucket] = n
 }
 
 func ensureEntities(d *Domain) {
