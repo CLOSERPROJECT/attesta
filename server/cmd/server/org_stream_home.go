@@ -10,57 +10,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// Defaults: zoom=range; to=plant today; from=to−6d (seven inclusive plant days).
-// Blank or unsupported zoom → range. Unparseable dates → same defaults.
-func orgHistoryQueryDefaults(orgCfg org.OrgConfig, now time.Time, q url.Values) (zoom, from, to string) {
-	defTo := org.PlantDay(orgCfg, now)
-	if defTo == "" {
-		defTo = now.UTC().Format(time.DateOnly)
-	}
-	defFrom := shiftPlantDay(defTo, -6)
-
-	zoom = strings.TrimSpace(q.Get("zoom"))
-	from = strings.TrimSpace(q.Get("from"))
-	to = strings.TrimSpace(q.Get("to"))
-
-	if !orgHistoryZoomConfigured(orgCfg, zoom) {
-		zoom = orgHistoryDefaultZoom(orgCfg)
-	}
-	if !validPlantDay(from) || !validPlantDay(to) || from > to {
-		from, to = defFrom, defTo
-	}
-	return zoom, from, to
-}
-
-func orgHistoryDefaultZoom(cfg org.OrgConfig) string {
-	if cfg.Stream == nil {
-		return ""
-	}
-	return org.DefaultHistoryZoomKey(cfg.Stream.History)
-}
-
-func orgHistoryZoomConfigured(cfg org.OrgConfig, zoom string) bool {
-	zoom = strings.TrimSpace(zoom)
-	if zoom == "" || cfg.Stream == nil || cfg.Stream.History == nil {
-		return false
-	}
-	_, err := org.FindHistoryZoom(cfg.Stream.History, zoom)
-	return err == nil
-}
-
-func validPlantDay(day string) bool {
-	_, err := time.Parse(time.DateOnly, strings.TrimSpace(day))
-	return err == nil
-}
-
-func shiftPlantDay(day string, deltaDays int) string {
-	t, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		return day
-	}
-	return t.AddDate(0, 0, deltaDays).Format(time.DateOnly)
-}
-
 func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
 	base := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/") + "/"
 	vals := url.Values{}
@@ -203,34 +152,26 @@ func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCf
 	if s.now != nil {
 		now = s.now()
 	}
-	zoom, from, to := orgHistoryQueryDefaults(orgCfg, now, r.URL.Query())
+	qv := r.URL.Query()
+	hist, err := org.PresentHistory(ctx, s.orgDomains, orgCfg, scope, org.HistoryQuery{
+		Zoom: qv.Get("zoom"),
+		From: qv.Get("from"),
+		To:   qv.Get("to"),
+	}, now, s.orgDPPs)
 	view := &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
-		Zoom:        zoom,
-		From:        from,
-		To:          to,
+		Zoom:        hist.Zoom,
+		From:        hist.From,
+		To:          hist.To,
 		QueryBase:   workflowPath,
-		ZoomOptions: orgHistoryZoomOptions(orgCfg, workflowPath, zoom, from, to),
+		ZoomOptions: orgHistoryZoomOptions(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To),
 		Cards:       nil,
 	}
-
-	if s.orgDomains == nil {
-		return view
-	}
-	histDomain, err := org.ReadHistoryDomain(ctx, s.orgDomains, orgCfg, scope, from, to)
 	if err != nil {
-		logRequestError(r, err, "failed to load Org History Domain for stream %s", streamKey)
+		logRequestError(r, err, "failed to present Org History for stream %s", streamKey)
 		return view
 	}
-	hist, err := org.ProjectHistory(orgCfg, histDomain, org.HistoryQuery{Zoom: zoom, From: from, To: to}, scope, s.orgDPPs)
-	if err != nil {
-		logRequestError(r, err, "failed to project Org History for stream %s", streamKey)
-		return view
-	}
-	view.Zoom = hist.Zoom
-	view.From = hist.From
-	view.To = hist.To
 	view.Cards = mapOrgHistoryCards(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards, detailHref)
 	return view
 }

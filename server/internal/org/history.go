@@ -65,6 +65,73 @@ type historyEntity struct {
 	day   string
 }
 
+// PresentHistory is the History present-board entry: resolve default zoom/window, load Domain, project cards.
+// Blank or unsupported Zoom and unparseable/inverted From/To are replaced (default zoom; seven inclusive plant days ending at now).
+// A nil store returns the resolved query with no cards.
+func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time, dpps DPPStore) (History, error) {
+	q = resolveHistoryQuery(cfg, q, now)
+	out := History{Zoom: q.Zoom, From: q.From, To: q.To}
+	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
+		return out, nil
+	}
+	domain, err := ReadHistoryDomain(ctx, store, cfg, scope, q.From, q.To)
+	if err != nil {
+		return out, err
+	}
+	hist, err := ProjectHistory(cfg, domain, q, scope, dpps)
+	if err != nil {
+		return out, err
+	}
+	return hist, nil
+}
+
+// resolveHistoryQuery fills Zoom/From/To when blank, unsupported, or not a valid inclusive plant-day window.
+func resolveHistoryQuery(cfg OrgConfig, q HistoryQuery, now time.Time) HistoryQuery {
+	defTo := PlantDay(cfg, now)
+	if defTo == "" {
+		defTo = now.UTC().Format(time.DateOnly)
+	}
+	defFrom := shiftPlantDay(defTo, -6)
+
+	zoom := strings.TrimSpace(q.Zoom)
+	from := strings.TrimSpace(q.From)
+	to := strings.TrimSpace(q.To)
+
+	if !historyZoomConfigured(cfg, zoom) {
+		if cfg.Stream != nil {
+			zoom = DefaultHistoryZoomKey(cfg.Stream.History)
+		} else {
+			zoom = ""
+		}
+	}
+	if !validPlantDay(from) || !validPlantDay(to) || from > to {
+		from, to = defFrom, defTo
+	}
+	return HistoryQuery{Zoom: zoom, From: from, To: to}
+}
+
+func historyZoomConfigured(cfg OrgConfig, zoom string) bool {
+	zoom = strings.TrimSpace(zoom)
+	if zoom == "" || cfg.Stream == nil || cfg.Stream.History == nil {
+		return false
+	}
+	_, err := FindHistoryZoom(cfg.Stream.History, zoom)
+	return err == nil
+}
+
+func validPlantDay(day string) bool {
+	_, err := time.Parse(time.DateOnly, strings.TrimSpace(day))
+	return err == nil
+}
+
+func shiftPlantDay(day string, deltaDays int) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return day
+	}
+	return t.AddDate(0, 0, deltaDays).Format(time.DateOnly)
+}
+
 // ReadHistoryDomain loads focus entities in the plant-day window plus related kinds.
 func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, from, to string) (Domain, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {

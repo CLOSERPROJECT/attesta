@@ -303,6 +303,40 @@ func TestReadHistoryDomainWindow(t *testing.T) {
 	}
 }
 
+func TestPresentHistoryDefaultsAndLoad(t *testing.T) {
+	cfg := historyInlineCfg()
+	rome := mustLoc("Europe/Rome")
+	now := time.Date(2026, 3, 12, 15, 0, 0, 0, rome)
+
+	empty, err := PresentHistory(context.Background(), nil, cfg, Scope{}, HistoryQuery{}, now, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if empty.Zoom != "range" || empty.From != "2026-03-06" || empty.To != "2026-03-12" || len(empty.Cards) != 0 {
+		t.Fatalf("nil store defaults = %#v", empty)
+	}
+
+	store := NewMemoryDomainStore()
+	scope := Scope{Org: "synth", Stream: "pv-recovery"}
+	if err := store.Put(context.Background(), scope, historyDomainLockedOpenTruck()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := PresentHistory(context.Background(), store, cfg, scope, HistoryQuery{
+		Zoom: "not-a-zoom",
+		From: "bogus",
+		To:   "also-bogus",
+	}, now, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Zoom != "range" || got.From != "2026-03-06" || got.To != "2026-03-12" {
+		t.Fatalf("resolved query = zoom %q from %q to %q", got.Zoom, got.From, got.To)
+	}
+	if len(got.Cards) == 0 {
+		t.Fatal("expected projected cards for default window covering seed plant day")
+	}
+}
+
 func historyCardKeys(h History) []string {
 	out := make([]string, len(h.Cards))
 	for i, c := range h.Cards {
