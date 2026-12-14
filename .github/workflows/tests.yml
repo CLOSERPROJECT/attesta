@@ -34,6 +34,17 @@ jobs:
       - name: 🧩 App unit tests
         run: mise run app:test
         shell: bash
+      # Service containers cannot override the command, and the replica set must be initiated before tests connect.
+      - name: 🍃 Start Mongo replica set
+        run: |
+          docker run -d --name mongo -p 27017:27017 mongo:7.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 30); do docker exec mongo mongosh --quiet --eval 'db.hello().ok' && break; sleep 2; done
+          docker exec mongo mongosh --quiet --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]})"
+          for i in $(seq 1 30); do [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && exit 0; sleep 2; done
+          exit 1
+        shell: bash
       - name: 🧪 Go tests (coverage gate)
         run: COVER_MIN=90.0 mise run server:coverage
         shell: bash
+        env:
+          MONGODB_URI: mongodb://localhost:27017/?replicaSet=rs0
