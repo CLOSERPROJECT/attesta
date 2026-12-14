@@ -3,14 +3,6 @@ import type { ChromeEntry, TaskFormPlan } from './task-form-plan.js';
 import type { DerivedKeyEntry } from './derived-keys.js';
 import { chromeForSeededFields, lockSeededUiSchema } from './lock-seeded-ui-schema.js';
 
-/** What a draft needs to preview one numbered kind's next number (`$next.<kind>`). */
-export type NumberPreview = {
-	/** JSONata over the draft with `$day` bound; absent means one counter for the kind. */
-	bucket?: string;
-	/** Last number taken per bucket. */
-	last: Record<string, number>;
-};
-
 /** Wire Task form bundle from org Load/Commit. */
 export type TaskFormBundle = {
 	jobId: string;
@@ -29,8 +21,8 @@ export type TaskFormBundle = {
 	sealFieldIds: string[];
 	projectionKey?: string;
 	bindings: Record<string, unknown>;
-	/** Present only when the Task's readonly chrome names `$next.<kind>`. */
-	numbering?: Record<string, NumberPreview>;
+	/** Kind → peeked next N for `$next.<kind>` (server PreviewEntityNumber; does not reserve). */
+	numbering?: Record<string, number>;
 };
 
 export function bundleMatches(
@@ -111,9 +103,10 @@ export function todayFromBundleBindings(bindings: Record<string, unknown>): stri
 	return typeof raw === 'string' && raw !== '' ? raw : undefined;
 }
 
+/** Server-peeked `$next.<kind>` map; undefined when the bundle omitted numbering. */
 export function numberingFromBundle(
 	bundle: Pick<TaskFormBundle, 'numbering'>
-): Record<string, NumberPreview> | undefined {
+): Record<string, number> | undefined {
 	return bundle.numbering;
 }
 

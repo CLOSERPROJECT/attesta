@@ -85,8 +85,8 @@ func TestTaskFormBundleBindsPlantDay(t *testing.T) {
 		t.Fatalf("bindings.today = %q, want plant day %q or %q", today, before, after)
 	}
 
-	if _, ok := bundle.Numbering["lot"]; !ok {
-		t.Fatalf("numbering = %#v, want the lot counters the progressiveNumber chrome previews", bundle.Numbering)
+	if got := bundle.Numbering["lot"]; got < 1 {
+		t.Fatalf("numbering = %#v, want a peeked $next.lot for progressiveNumber chrome", bundle.Numbering)
 	}
 }
 

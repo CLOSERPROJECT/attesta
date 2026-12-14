@@ -81,15 +81,39 @@ func TestPreviewAndAssignShareBucketResolution(t *testing.T) {
 	}
 }
 
-func TestNumberPreviewForChromeCopiesLast(t *testing.T) {
-	last := map[string]int64{"CO/2026-10-29": 1}
-	got := numberPreviewForChrome(EntityNumbering{Bucket: "client & '/' & $day", ID: "$string($n)"}, last)
-	if got.Bucket != "client & '/' & $day" || !reflect.DeepEqual(got.Last, last) {
-		t.Fatalf("preview = %#v", got)
+func TestNumberingForChromePeeksNextWithoutReserving(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
 	}
-	got.Last["CO/2026-10-29"] = 99
-	if last["CO/2026-10-29"] != 1 {
-		t.Fatal("numberPreviewForChrome must copy last")
+	domain := EmptyDomain()
+	setCounter(&domain, "lot", "CO/2026-10-29", 2)
+	chrome := []ChromeRule{{ID: "progressiveNumber", Kind: "readonly", Expr: "$next.lot"}}
+	before := map[string]map[string]int64{"lot": {"CO/2026-10-29": 2}}
+
+	got := numberingForChrome(cfg, domain, chrome, map[string]any{"client": "CO"}, "2026-10-29")
+	if !reflect.DeepEqual(got, map[string]int64{"lot": 3}) {
+		t.Fatalf("numbering = %#v, want lot→3", got)
+	}
+	if !reflect.DeepEqual(domain.Counters, before) {
+		t.Fatalf("peek reserved counters: %#v", domain.Counters)
+	}
+	// Missing client still peeks a bucket (JSONata concatenates); not the CO counter.
+	if got := numberingForChrome(cfg, domain, chrome, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"lot": 1}) {
+		t.Fatalf("draft without client = %#v, want lot→1 for a fresh bucket", got)
+	}
+	if got := numberingForChrome(cfg, domain, chrome, map[string]any{"client": "CO"}, ""); got != nil {
+		t.Fatalf("missing plant day must omit kind, got %#v", got)
+	}
+	strictCfg := OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+		"lot": {Number: &EntityNumbering{Bucket: "client", ID: "$string($n)"}},
+	}}}
+	if got := numberingForChrome(strictCfg, domain, chrome, map[string]any{}, "2026-10-29"); got != nil {
+		t.Fatalf("bucket expr that fails must omit kind, got %#v", got)
+	}
+	plantWide := []ChromeRule{{ID: "n", Kind: "readonly", Expr: "$next.container"}}
+	if got := numberingForChrome(cfg, EmptyDomain(), plantWide, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"container": 1}) {
+		t.Fatalf("plant-wide numbering = %#v, want container→1", got)
 	}
 }
 

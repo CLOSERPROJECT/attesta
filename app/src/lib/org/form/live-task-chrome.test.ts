@@ -1,16 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { parse as parseYaml } from 'yaml';
-
 import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
 
 import * as m from '#lib/paraglide/messages.js';
 
-import {
-	evaluateChromeEntry,
-	formatChromeEvalValue,
-	previewNextNumbers
-} from './live-task-chrome.svelte.js';
+import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
 import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
 
@@ -154,11 +148,6 @@ describe('operatorFromLoad', () => {
 });
 
 describe('$next.<kind> preview', () => {
-	const doc = parseYaml(feragameConfigYaml) as {
-		domain: { entities: { lot: { number: { bucket: string } } } };
-	};
-	const bucket = doc.domain.entities.lot.number.bucket;
-	const numbering = { lot: { bucket, last: { 'CO/2026-10-29': 2, 'SU/2026-10-29': 7 } } };
 	const register = taskConfig(loadFeragameConfig(feragameConfigYaml).jobs.intake, 'register')!;
 	const chrome = register.chrome as Record<string, { expr?: string }>;
 
@@ -166,39 +155,7 @@ describe('$next.<kind> preview', () => {
 		expect(chrome.progressiveNumber?.expr).toBe('$next.lot');
 	});
 
-	test('the draft client picks the bucket: CO continues, an unseen client starts at 1', async () => {
-		expect(await previewNextNumbers(numbering, { client: 'CO' }, '2026-10-29')).toEqual({ lot: 3 });
-		expect(await previewNextNumbers(numbering, { client: 'DA' }, '2026-10-29')).toEqual({ lot: 1 });
-	});
-
-	test('a new day restarts every client bucket', async () => {
-		expect(await previewNextNumbers(numbering, { client: 'CO' }, '2026-10-30')).toEqual({ lot: 1 });
-	});
-
-	test('a kind without a bucket previews from the empty-bucket counter', async () => {
-		expect(await previewNextNumbers({ container: { last: { '': 4 } } }, {}, '2026-10-29')).toEqual({
-			container: 5
-		});
-		expect(await previewNextNumbers({ container: { last: {} } }, {}, '2026-10-29')).toEqual({
-			container: 1
-		});
-	});
-
-	test('a bucket that does not evaluate previews nothing for the kind', async () => {
-		const got = await previewNextNumbers(
-			{ lot: { bucket: 'client', last: {} }, truck: { last: { '': 1 } } },
-			{},
-			'2026-10-29'
-		);
-		expect(got).toEqual({ truck: 2 });
-	});
-
-	test('without a plant day or numbering $next stays unbound', async () => {
-		expect(await previewNextNumbers(numbering, { client: 'CO' }, undefined)).toBeUndefined();
-		expect(await previewNextNumbers(undefined, { client: 'CO' }, '2026-10-29')).toBeUndefined();
-	});
-
-	test('chrome reads the preview through $next', async () => {
+	test('chrome binds server-peeked $next without client bucket eval', async () => {
 		const got = await evaluateChromeEntry(
 			'$next.lot',
 			{ client: 'CO' },

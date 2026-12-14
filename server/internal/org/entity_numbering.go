@@ -2,7 +2,6 @@ package org
 
 import (
 	"fmt"
-	"maps"
 )
 
 // Entity numbering (ADR-0021): Commit assigns via assignEntityNumber; chrome preview
@@ -72,10 +71,36 @@ func assignEntityNumber(working *Domain, kind EntityType, spec EntityNumbering, 
 	return id, &preview, nil
 }
 
-// numberPreviewForChrome ships the bucket expression and last-taken counters for
-// SPA $next evaluation. Next values are not reserved here.
-func numberPreviewForChrome(spec EntityNumbering, last map[string]int64) NumberPreview {
-	copied := map[string]int64{}
-	maps.Copy(copied, last)
-	return NumberPreview{Bucket: spec.Bucket, Last: copied}
+// numberingForChrome peeks $next.<kind> for readonly chrome over a draft snapshot.
+// Kinds whose bucket cannot resolve (missing draft fields) are omitted. Does not
+// reserve counters (ADR-0021). Live draft edits that change the bucket are not
+// re-peeked here — callers must rebuild the bundle with a fresh draft.
+func numberingForChrome(cfg OrgConfig, domain Domain, chrome []ChromeRule, draft map[string]any, day string) map[string]int64 {
+	var out map[string]int64
+	seen := map[string]struct{}{}
+	for _, c := range chrome {
+		if c.Kind != "readonly" {
+			continue
+		}
+		for _, m := range nextKindRE.FindAllStringSubmatch(c.Expr, -1) {
+			kind := m[1]
+			if _, ok := seen[kind]; ok {
+				continue
+			}
+			seen[kind] = struct{}{}
+			spec := cfg.Domain.Entities[kind].Number
+			if spec == nil {
+				continue
+			}
+			preview, err := PreviewEntityNumber(domain.Counters, EntityType(kind), *spec, draft, day)
+			if err != nil {
+				continue
+			}
+			if out == nil {
+				out = map[string]int64{}
+			}
+			out[kind] = preview.N
+		}
+	}
+	return out
 }
