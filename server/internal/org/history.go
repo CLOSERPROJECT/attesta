@@ -78,11 +78,40 @@ func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope
 	if err != nil {
 		return out, err
 	}
-	hist, err := ProjectHistory(cfg, domain, q, scope, dpps)
+	links, err := loadHistoryDigitalLinks(ctx, dpps, scope, domain, cfg.Stream.History.Entity)
+	if err != nil {
+		return out, err
+	}
+	hist, err := ProjectHistory(cfg, domain, q, links)
 	if err != nil {
 		return out, err
 	}
 	return hist, nil
+}
+
+// loadHistoryDigitalLinks prefetches DigitalLink strings for focus-entity ids (nil dpps → nil map).
+func loadHistoryDigitalLinks(ctx context.Context, dpps DPPStore, scope Scope, domain Domain, kind string) (map[string]string, error) {
+	if dpps == nil {
+		return nil, nil
+	}
+	ents := domain.Entities[kind]
+	if len(ents) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(ents))
+	for id := range ents {
+		rec, err := dpps.Get(ctx, scope, id)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		if rec.DigitalLink != "" {
+			out[id] = rec.DigitalLink
+		}
+	}
+	return out, nil
 }
 
 // resolveHistoryQuery fills Zoom/From/To when blank, unsupported, or not a valid inclusive plant-day window.
@@ -166,8 +195,8 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 }
 
 // ProjectHistory aggregates History over a Domain already loaded for the window.
-// dpps may be nil (DigitalLink stays empty).
-func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, dpps DPPStore) (History, error) {
+// digitalLinks maps entity id → DigitalLink (nil/missing → empty DigitalLink on leaf cards).
+func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, digitalLinks map[string]string) (History, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return History{}, nil
 	}
@@ -219,7 +248,7 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, d
 	out := History{Zoom: zoomCfg.Key, From: from, To: to, Cards: make([]HistoryCard, 0, len(order))}
 	for _, key := range order {
 		b := buckets[key]
-		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, scope, dpps)
+		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, digitalLinks)
 		if err != nil {
 			return History{}, err
 		}
@@ -235,8 +264,7 @@ func projectHistoryCard(
 	entities []historyEntity,
 	days map[string]struct{},
 	ev *exprDomain,
-	scope Scope,
-	dpps DPPStore,
+	digitalLinks map[string]string,
 ) (HistoryCard, error) {
 	mode := HistoryZoomGroupMode(zoom)
 	cardDay := ""
@@ -274,7 +302,7 @@ func projectHistoryCard(
 		card.DayBars = bars
 	}
 	if mode == HistoryZoomByEntity && len(entities) == 1 {
-		if err := attachEntityLeafLinks(&card, hist, zoom, entities[0], ev, scope, dpps); err != nil {
+		if err := attachEntityLeafLinks(&card, hist, zoom, entities[0], ev, digitalLinks); err != nil {
 			return HistoryCard{}, err
 		}
 	}
@@ -282,8 +310,8 @@ func projectHistoryCard(
 }
 
 // attachEntityLeafLinks sets EntityID, StreamInstanceID from the drill-parent's
-// groupBy when present, and DigitalLink when a Passport exists.
-func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZoom, ent historyEntity, ev *exprDomain, scope Scope, dpps DPPStore) error {
+// groupBy when present, and DigitalLink from a prefetched map when present.
+func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZoom, ent historyEntity, ev *exprDomain, digitalLinks map[string]string) error {
 	card.EntityID = ent.id
 	if parent, ok := historyZoomParent(hist, zoom.Key); ok && strings.TrimSpace(parent.GroupBy) != "" {
 		b := historyBindings(ev, ent.id, ent.day)
@@ -293,17 +321,7 @@ func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZ
 		}
 		card.StreamInstanceID = historyString(value)
 	}
-	if dpps == nil {
-		return nil
-	}
-	rec, err := dpps.Get(context.Background(), scope, ent.id)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil
-		}
-		return err
-	}
-	card.DigitalLink = rec.DigitalLink
+	card.DigitalLink = digitalLinks[ent.id]
 	return nil
 }
 
