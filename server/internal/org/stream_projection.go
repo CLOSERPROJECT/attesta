@@ -71,7 +71,7 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		wl := projectWorklist(cfg, ev, op, members.stream, members)
 		steps := projectStepProgress(wl, members)
 		status := StreamInstanceActive
-		if streamInstanceIsDone(wl, members) {
+		if streamInstanceFinished(members, worklistFinished(wl)) {
 			status = StreamInstanceDone
 		}
 		out = append(out, StreamInstanceSummary{
@@ -215,35 +215,64 @@ func projectStepProgress(wl Worklist, members *streamMembers) []StreamStepProgre
 	return out
 }
 
-func streamInstanceIsDone(wl Worklist, members *streamMembers) bool {
-	wlJob, ok := worklistJobByID(wl, members.anchorJob)
-	if !ok {
+// streamInstanceFinished is the one rule for an Org stream instance being finished
+// (ADR-0020): its anchor Job instance and every Job instance its each steps
+// select are finished. /my and closing both ask it, so they cannot drift.
+func streamInstanceFinished(m *streamMembers, finished func(jobID, jobInstanceID string) bool) bool {
+	if !finished(m.anchorJob, m.id) {
 		return false
 	}
-	inst, ok := worklistInstance(wlJob, members.id)
-	if !ok || !inst.Finished {
-		return false
-	}
-	for _, step := range members.steps {
+	for _, step := range m.steps {
 		if step.Each == nil {
 			continue
 		}
-		ids, err := members.eachIDs(step.Each)
+		ids, err := m.eachIDs(step.Each)
 		if err != nil {
 			return false
 		}
-		eachJob, ok := worklistJobByID(wl, step.Job)
-		if !ok {
-			if len(ids) > 0 {
-				return false
-			}
-			continue
-		}
 		for _, id := range ids {
-			row, ok := worklistInstance(eachJob, id)
-			if !ok || !row.Finished {
+			if !finished(step.Job, id) {
 				return false
 			}
+		}
+	}
+	return true
+}
+
+// worklistFinished reads Finished off a projected Worklist.
+func worklistFinished(wl Worklist) func(jobID, jobInstanceID string) bool {
+	return func(jobID, jobInstanceID string) bool {
+		wlJob, ok := worklistJobByID(wl, jobID)
+		if !ok {
+			return false
+		}
+		inst, ok := worklistInstance(wlJob, jobInstanceID)
+		return ok && inst.Finished
+	}
+}
+
+// jobInstanceFinished is worklistFinished for one Job instance without projecting
+// a Worklist. Finished means every Task is done, and path readiness alone decides
+// that (viewerScopedStatus maps taskFinished to done for every viewer).
+func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID string) bool {
+	if !hasJobInstance(ev.Domain, jobID, jobInstanceID) {
+		return false
+	}
+	jobVal, ok := cfg.Jobs.Get(jobID)
+	if !ok {
+		return false
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return false
+	}
+	ordered := OrderedTaskIDs(job.Tasks)
+	if len(ordered) == 0 {
+		return false
+	}
+	for _, taskID := range ordered {
+		if projectTaskReadiness(cfg, ev, jobID, taskID, jobInstanceID) != taskFinished {
+			return false
 		}
 	}
 	return true
