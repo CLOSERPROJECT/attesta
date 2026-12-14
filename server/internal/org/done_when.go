@@ -158,10 +158,12 @@ func evaluateDoneWhenSet(ev *exprDomain, set DoneWhenSet, jobInstanceID string, 
 	if err != nil {
 		return false, err
 	}
-	bindings := ev.bindings(jobInstanceID, stream)
+	each, err := compileExpr(set.Each, ev.bindings(jobInstanceID, stream))
+	if err != nil {
+		return false, err
+	}
 	for _, id := range ids {
-		facts := entities[id]
-		value, err := evaluateExpr(set.Each, facts, bindings)
+		value, err := each.eval(entities[id])
 		if err != nil {
 			return false, err
 		}

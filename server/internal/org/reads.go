@@ -51,10 +51,17 @@ func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel s
 		bindings["instance"] = inst
 	}
 
+	// Compiled on the first entity, so an empty Domain never reports a bad where.
+	var where *compiledExpr
 	ids := make([]string, 0)
 	for id, facts := range entities {
 		if read.Where != "" {
-			ok, err := evaluateExpr(read.Where, facts, bindings)
+			if where == nil {
+				if where, err = compileExpr(read.Where, bindings); err != nil {
+					return nil, err
+				}
+			}
+			ok, err := where.eval(facts)
 			if err != nil {
 				return nil, err
 			}
