@@ -124,6 +124,31 @@ func orgHistoryDayBarHref(workflowPath, day string) string {
 	return orgHistoryQueryURL(workflowPath, "day", day, day)
 }
 
+// orgPresentBoardPaths is the PresentBoard href policy for one assembly site (/my vs admin).
+// Nil TaskHref / PreviewHref omit those links (read-only cards / no SPA preview).
+type orgPresentBoardPaths struct {
+	DetailHref  func(instanceID string) string
+	TaskHref    func(streamKey, instanceID string, item org.ActNowItem) string
+	PreviewHref func(streamKey, orgScope string) string
+}
+
+func appOrgPresentBoardPaths(streamKey string) orgPresentBoardPaths {
+	streamKey = strings.TrimSpace(streamKey)
+	return orgPresentBoardPaths{
+		DetailHref:  func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
+		TaskHref:    orgActNowItemHref,
+		PreviewHref: org.AppOrgPreviewPath,
+	}
+}
+
+func adminOrgPresentBoardPaths(orgSlug, streamKey string) orgPresentBoardPaths {
+	orgSlug = strings.TrimSpace(orgSlug)
+	streamKey = strings.TrimSpace(streamKey)
+	return orgPresentBoardPaths{
+		DetailHref: func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+	}
+}
+
 // Provisional Act now start uses JobInstanceID "new" in the SPA Task path.
 func orgActNowItemHref(streamKey, instanceID string, item org.ActNowItem) string {
 	if !item.Actionable || strings.TrimSpace(streamKey) == "" || strings.TrimSpace(instanceID) == "" {
@@ -136,7 +161,7 @@ func orgActNowItemHref(streamKey, instanceID string, item org.ActNowItem) string
 	return org.AppOrgTaskPath(streamKey, instanceID, item.JobID, jobInstanceID, item.TaskID)
 }
 
-func mapOrgActNowView(streamKey string, board org.ActNow, detailHref func(string) string) *StreamActNowView {
+func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardPaths) *StreamActNowView {
 	out := &StreamActNowView{
 		HeadingKey: "stream_act_now_heading",
 		EmptyKey:   "stream_act_now_empty",
@@ -144,8 +169,8 @@ func mapOrgActNowView(streamKey string, board org.ActNow, detailHref func(string
 	}
 	for _, card := range board.Cards {
 		var cardHref string
-		if detailHref != nil {
-			cardHref = detailHref(card.InstanceID)
+		if paths.DetailHref != nil {
+			cardHref = paths.DetailHref(card.InstanceID)
 		} else {
 			cardHref = org.AppOrgInstancePath(streamKey, card.InstanceID)
 		}
@@ -165,10 +190,14 @@ func mapOrgActNowView(streamKey string, board org.ActNow, detailHref func(string
 			}
 		}
 		for _, item := range card.Items {
+			href := ""
+			if paths.TaskHref != nil {
+				href = paths.TaskHref(streamKey, card.InstanceID, item)
+			}
 			viewCard.Items = append(viewCard.Items, StreamActNowItemView{
 				Title: item.Title,
 				Kind:  item.Kind,
-				Href:  orgActNowItemHref(streamKey, card.InstanceID, item),
+				Href:  href,
 			})
 		}
 		out.Cards = append(out.Cards, viewCard)

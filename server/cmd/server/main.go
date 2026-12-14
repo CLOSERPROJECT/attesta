@@ -5595,11 +5595,13 @@ func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request,
 type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
-	DetailHref      func(instanceID string) string
+	Paths           orgPresentBoardPaths
 	Breadcrumbs     BreadcrumbsView
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
+	// Observer forces empty Roles for Act now projection; path policy stays separate.
+	Observer bool
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5608,7 +5610,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		DetailHref:      func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
+		Paths:           appOrgPresentBoardPaths(streamKey),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
@@ -5631,11 +5633,20 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			logRequestError(r, domainErr, "failed to load Org Domain for stream %s", workflowKey)
 		}
 	}
+	roles := append([]string(nil), user.RoleSlugs...)
+	if opts.Observer {
+		roles = nil
+	}
 	op := org.OperatorIdentity{
 		Org:   scope.Org,
-		Roles: append([]string(nil), user.RoleSlugs...),
+		Roles: roles,
 	}
 	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
+
+	previewSrc := ""
+	if opts.Paths.PreviewHref != nil {
+		previewSrc = opts.Paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
+	}
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	base.WorkflowPath = path
@@ -5644,8 +5655,8 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		Breadcrumbs:         opts.Breadcrumbs,
 		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
 		Error:               workflowError,
-		ShowPreview:         true,
-		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey, scope.Org),
+		ShowPreview:         previewSrc != "",
+		PreviewIframeSrc:    previewSrc,
 		LiveUpdates:         opts.LiveUpdates,
 		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
 		OrgPresentBoard:     true,
@@ -5658,9 +5669,9 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op), opts.DetailHref)
+	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op), opts.Paths)
 	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path, opts.DetailHref)
+		view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path, opts.Paths.DetailHref)
 	}
 	return view
 }

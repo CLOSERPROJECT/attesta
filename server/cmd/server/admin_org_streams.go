@@ -80,11 +80,12 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, admin, streamKey, cfg, "", orgWorkflowHomeOptions{
 		Scope:           scope,
 		PathBase:        pathBase,
-		DetailHref:      func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+		Paths:           adminOrgPresentBoardPaths(orgSlug, streamKey),
 		Breadcrumbs:     buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      false,
+		Observer:        true,
 	})
 	if isHTMXRequest(r) {
 		s.renderStreamDashboardResults(w, r, view)
