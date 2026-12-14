@@ -5600,7 +5600,7 @@ type orgWorkflowHomeOptions struct {
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
-	PresentBoard    bool // /my true; admin flips in PR 4.2
+	PresentBoard    bool
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
