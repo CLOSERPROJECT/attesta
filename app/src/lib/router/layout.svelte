@@ -103,7 +103,12 @@
 	});
 </script>
 
-<div class="flex min-h-svh flex-col bg-background text-foreground">
+<div
+	class={[
+		'flex min-h-svh flex-col text-foreground',
+		placeKind !== 'preview' && 'bg-background'
+	]}
+>
 	{#if placeKind !== 'preview'}
 		<nav
 			class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm"

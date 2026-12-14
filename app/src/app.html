@@ -4,16 +4,21 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
-		<!-- Blocking theme class + canvas colors before linked CSS (FOUC). Tokens match layout.css. -->
+		<!-- Blocking theme class + canvas colors before linked CSS (FOUC). Tokens match layout.css.
+		     Preview embed (/…/preview): leave canvas transparent so the host dialog --card shows through. -->
 		<script>
 			(function () {
 				try {
+					var root = document.documentElement;
+					if (/\/preview\/?$/.test(location.pathname)) {
+						root.setAttribute('data-preview-embed', '');
+					}
 					var t = localStorage.getItem('attesta_theme');
 					if (
 						t === 'dark' ||
 						(t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 					) {
-						document.documentElement.classList.add('dark');
+						root.classList.add('dark');
 					}
 				} catch (e) {}
 			})();
@@ -25,6 +30,10 @@
 			html.dark {
 				color-scheme: dark;
 				background-color: #1f242e;
+			}
+			html[data-preview-embed],
+			html[data-preview-embed].dark {
+				background-color: transparent;
 			}
 		</style>
 		%sveltekit.head%
