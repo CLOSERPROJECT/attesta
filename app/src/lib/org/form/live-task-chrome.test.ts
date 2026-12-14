@@ -104,6 +104,12 @@ describe('BootPreview server-softened chrome wire', () => {
 		);
 		expect(got).toEqual({ value: null, error: m.chrome_failed() });
 	});
+
+	/** Server materializes `$operator.displayName` — SPA BootPreview has no OrgSession Load. */
+	test('materialized operator literal paints without getOperator', async () => {
+		const got = await evaluateChromeEntry('"Ada"', {}, {}, undefined);
+		expect(got).toEqual({ value: 'Ada', error: null });
+	});
 });
 
 describe('operatorFromLoad', () => {
