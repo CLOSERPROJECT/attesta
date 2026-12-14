@@ -61,3 +61,8 @@ export function bootTheme(
 	applyTheme(theme, root, storage);
 	return theme;
 }
+
+/** Parent shell (/my) writes attesta_theme; iframe gets StorageEvent from that doc. */
+export function shouldResyncThemeFromStorageKey(key: string | null): boolean {
+	return key === null || key === THEME_STORAGE_KEY;
+}

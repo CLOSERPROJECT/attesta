@@ -5,6 +5,7 @@ import {
 	applyTheme,
 	bootTheme,
 	getPreferredTheme,
+	shouldResyncThemeFromStorageKey,
 	toggleTheme
 } from './theme.js';
 
@@ -91,5 +92,21 @@ describe('theme', () => {
 		const storage = memoryStorage({ [THEME_STORAGE_KEY]: 'dark' });
 		expect(bootTheme(root, storage, () => ({ matches: false }))).toBe('dark');
 		expect(root.classList.contains('dark')).toBe(true);
+	});
+
+	test('shouldResyncThemeFromStorageKey only for attesta_theme or clear', () => {
+		expect(shouldResyncThemeFromStorageKey(THEME_STORAGE_KEY)).toBe(true);
+		expect(shouldResyncThemeFromStorageKey(null)).toBe(true);
+		expect(shouldResyncThemeFromStorageKey('other')).toBe(false);
+	});
+
+	test('bootTheme after storage change matches shell write (iframe sync path)', () => {
+		const root = fakeRoot(true);
+		const storage = memoryStorage({ [THEME_STORAGE_KEY]: 'dark' });
+		expect(root.classList.contains('dark')).toBe(true);
+		storage.setItem(THEME_STORAGE_KEY, 'light');
+		expect(shouldResyncThemeFromStorageKey(THEME_STORAGE_KEY)).toBe(true);
+		expect(bootTheme(root, storage, () => ({ matches: true }))).toBe('light');
+		expect(root.classList.contains('dark')).toBe(false);
 	});
 });

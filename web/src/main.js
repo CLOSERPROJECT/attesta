@@ -182,6 +182,32 @@ if (themeToggle) {
     setTheme(current === "dark" ? "light" : "dark");
   });
 }
+
+// Org stream View preview: iframe boots theme from attesta_theme once. Reopening
+// after a shell toggle keeps the old document — reload when the dialog opens.
+(() => {
+  const dialog = document.getElementById("stream-preview-dialog");
+  if (!(dialog instanceof HTMLDialogElement)) {
+    return;
+  }
+  const iframe = dialog.querySelector(".stream-preview-body iframe");
+  if (!(iframe instanceof HTMLIFrameElement)) {
+    return;
+  }
+  iframe.addEventListener("load", () => {
+    iframe.dataset.themeBooted = "1";
+  });
+  dialog.addEventListener("toggle", () => {
+    if (!dialog.open || iframe.dataset.themeBooted !== "1") {
+      return;
+    }
+    const src = iframe.getAttribute("src");
+    if (!src) {
+      return;
+    }
+    iframe.src = src;
+  });
+})();
 const root = document.querySelector("[data-process-id]");
 const processId = root?.dataset?.processId;
 const workflowKey = root?.dataset?.workflowKey;
