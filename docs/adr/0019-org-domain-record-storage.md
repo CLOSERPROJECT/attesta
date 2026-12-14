@@ -39,10 +39,7 @@ Each Org stream's Domain is one Mongo document holding every entity, Submission 
 
 ## Migration
 
-1. **Guard release.** A release that refuses to read or write an `org_domains` document marked migrated ships first. A rolled-back binary then fails loudly instead of serving a frozen Domain.
-2. **Migrating release.** The store migrates a stream lazily, on its first access, inside one transaction. It reads the old document (under 16 MB by construction), writes the records in array order, writes the head at the old revision, and marks the old document migrated. Documents written before revisions existed migrate to revision 1. Every process that opens the store goes through the same path, the seed CLIs included.
-
-Rolling back past the migrating release needs a reverse export that must exist before release, and it only works while the stream would still fit in one document.
+None. Attesta has no production Domains, so the record store replaces the one-document store outright: `org_domains` is dropped and Domains are reseeded from the fixtures. There is no guard release, lazy migration or reverse export.
 
 ## Consequences
 
