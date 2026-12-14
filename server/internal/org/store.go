@@ -171,6 +171,7 @@ func (s *MemoryDomainStore) DeleteExceptStream(_ context.Context, org, keepStrea
 			continue
 		}
 		delete(s.byKey, key)
+		delete(s.revisions, key)
 	}
 	return nil
 }

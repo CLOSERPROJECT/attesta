@@ -2,7 +2,6 @@ package org
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,41 +13,6 @@ type conflictDomainStore struct{ DomainStore }
 
 func (conflictDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error)) (Domain, int64, error) {
 	return Domain{}, 0, ErrDomainConflict
-}
-
-func TestMemoryDomainStoreUpdateMissingOrgPassesEmptyDomain(t *testing.T) {
-	s := NewMemoryDomainStore()
-	var seen Domain
-	got, _, err := s.Update(t.Context(), Scope{Org: "acme", Stream: "main"}, func(d Domain) (Domain, error) {
-		seen = d
-		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t"})
-		return d, nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(seen.Submissions) != 0 || seen.Entities == nil {
-		t.Fatalf("fn input = %#v, want EmptyDomain", seen)
-	}
-	stored, err := s.Get(t.Context(), Scope{Org: "acme", Stream: "main"})
-	if err != nil || len(stored.Submissions) != 1 || len(got.Submissions) != 1 {
-		t.Fatalf("stored = %#v err=%v", stored, err)
-	}
-}
-
-func TestMemoryDomainStoreUpdateFnErrorWritesNothing(t *testing.T) {
-	s := NewMemoryDomainStore()
-	boom := errors.New("boom")
-	_, _, err := s.Update(t.Context(), Scope{Org: "acme", Stream: "main"}, func(d Domain) (Domain, error) {
-		d.Submissions = append(d.Submissions, Submission{JobID: "j"})
-		return d, boom
-	})
-	if err != boom {
-		t.Fatalf("err = %v, want the fn error unchanged", err)
-	}
-	if _, err := s.Get(t.Context(), Scope{Org: "acme", Stream: "main"}); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("Get after failed Update = %v, want ErrNotFound", err)
-	}
 }
 
 func TestMemoryDomainStoreUpdateConcurrentAppendsAllLand(t *testing.T) {

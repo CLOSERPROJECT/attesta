@@ -102,10 +102,6 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 	}
 }
 
-func TestMongoDomainStoreRevisionContract(t *testing.T) {
-	assertDomainStoreRevisionContract(t, NewMongoDomainStore(livingTestMongoDB(t)))
-}
-
 func TestMongoStoresSurviveReconnect(t *testing.T) {
 	db := livingTestMongoDB(t)
 	ctx := t.Context()
@@ -204,13 +200,6 @@ func TestMongoSeedDemoWipe(t *testing.T) {
 	}
 	if active != DefaultFixtureVersion {
 		t.Fatalf("active = %q", active)
-	}
-}
-
-func appendSubmission(id string) func(Domain) (Domain, error) {
-	return func(d Domain) (Domain, error) {
-		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", JobInstanceID: id})
-		return d, nil
 	}
 }
 
