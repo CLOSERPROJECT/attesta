@@ -313,38 +313,9 @@ func mintEntity(working *Domain, input RunTransformInput, entity EntityType, idE
 	return id, set, nil, nil
 }
 
-// numberEntity takes the next number of the entity's bucket in working, writes it to the
-// number field of facts, and returns the id the kind's id expression gives it.
+// numberEntity assigns the kind's next Entity number at Commit (ADR-0021).
 func numberEntity(working *Domain, kind EntityType, spec EntityNumbering, facts map[string]any, day string) (string, *EntityNumber, error) {
-	yymmdd := compactDay(day)
-	if yymmdd == "" {
-		return "", nil, TransformError{Kind: "type", Message: fmt.Sprintf("numbering %s needs a plant day (is the Config timezone usable?)", kind)}
-	}
-	bucket := ""
-	if spec.Bucket != "" {
-		got, err := evaluateExpr(spec.Bucket, facts, ExprBindings{"day": day})
-		if err != nil {
-			return "", nil, TransformError{Kind: "jsonata", Message: err.Error()}
-		}
-		bucket, err = requireNonEmptyString(got, string(kind)+" number bucket")
-		if err != nil {
-			return "", nil, err
-		}
-	}
-	n := working.Counters[string(kind)][bucket] + 1
-	if spec.Field != "" {
-		facts[spec.Field] = float64(n)
-	}
-	got, err := evaluateExpr(spec.ID, facts, ExprBindings{"n": float64(n), "day": day, "yymmdd": yymmdd})
-	if err != nil {
-		return "", nil, TransformError{Kind: "jsonata", Message: err.Error()}
-	}
-	id, err := requireNonEmptyString(got, string(kind)+" number id")
-	if err != nil {
-		return "", nil, err
-	}
-	setCounter(working, string(kind), bucket, n)
-	return id, &EntityNumber{Bucket: bucket, N: n}, nil
+	return assignEntityNumber(working, kind, spec, facts, day)
 }
 
 func applyMintLocally(working *Domain, entity EntityType, id string, set map[string]any) {

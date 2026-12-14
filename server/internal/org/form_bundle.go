@@ -3,7 +3,6 @@ package org
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -176,9 +175,7 @@ func numberingForChrome(cfg OrgConfig, domain Domain, chrome []ChromeRule) map[s
 			if out == nil {
 				out = map[string]NumberPreview{}
 			}
-			last := map[string]int64{}
-			maps.Copy(last, domain.Counters[m[1]])
-			out[m[1]] = NumberPreview{Bucket: numbering.Bucket, Last: last}
+			out[m[1]] = numberPreviewForChrome(*numbering, domain.Counters[m[1]])
 		}
 	}
 	return out
