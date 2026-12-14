@@ -985,7 +985,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 	if len(got) != 2 || got[1].ID != "ghost" || got[1].Title != "ghost" {
 		t.Fatalf("missing task chrome = %#v", got)
 	}
-	if worklistInstanceIsFinished(Job{}, WorklistInstance{}) {
+	if jobInstanceFinished(OrgConfig{}, newExprDomain(EmptyDomain(), nil, ""), "j", "i") {
 		t.Fatal("no tasks finished")
 	}
 

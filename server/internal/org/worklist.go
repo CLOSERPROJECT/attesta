@@ -171,7 +171,7 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		if len(blocked) > 0 {
 			wlInst.BlockedReasons = blocked
 		}
-		wlInst.Finished = worklistInstanceIsFinished(job, wlInst)
+		wlInst.Finished = jobInstanceFinished(cfg, ev, jobID, inst.ID)
 		instances = append(instances, wlInst)
 	}
 
@@ -254,21 +254,6 @@ func foldReadyWhen(ev *exprDomain, readiness taskReadiness, task TaskConfig, job
 		return taskNotReady
 	}
 	return readiness
-}
-
-// worklistInstanceIsFinished: every once Task done and every many doneWhen true
-// (projected as TaskStatusDone). No Tasks ⇒ not finished.
-func worklistInstanceIsFinished(job Job, inst WorklistInstance) bool {
-	ordered := OrderedTaskIDs(job.Tasks)
-	if len(ordered) == 0 {
-		return false
-	}
-	for _, tid := range ordered {
-		if inst.Tasks[tid] != TaskStatusDone {
-			return false
-		}
-	}
-	return true
 }
 
 func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID string, stream *streamBinding) string {

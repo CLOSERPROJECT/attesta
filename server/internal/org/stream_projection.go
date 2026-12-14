@@ -251,9 +251,10 @@ func worklistFinished(wl Worklist) func(jobID, jobInstanceID string) bool {
 	}
 }
 
-// jobInstanceFinished is worklistFinished for one Job instance without projecting
-// a Worklist. Finished means every Task is done, and path readiness alone decides
-// that (viewerScopedStatus maps taskFinished to done for every viewer).
+// jobInstanceFinished is the one Job-instance finished leaf: every Task's path
+// readiness is finished (once done / many doneWhen). Worklist Finished stamps
+// and closing both call it so they cannot drift; streamInstanceFinished only
+// folds membership over this predicate.
 func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID string) bool {
 	if !hasJobInstance(ev.Domain, jobID, jobInstanceID) {
 		return false
