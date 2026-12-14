@@ -4,6 +4,7 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<!-- Blocking theme class + canvas colors before linked CSS (FOUC). Tokens match layout.css. -->
 		<script>
 			(function () {
 				try {
@@ -17,6 +18,15 @@
 				} catch (e) {}
 			})();
 		</script>
+		<style>
+			html {
+				background-color: #fafcfb;
+			}
+			html.dark {
+				color-scheme: dark;
+				background-color: #1f242e;
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
