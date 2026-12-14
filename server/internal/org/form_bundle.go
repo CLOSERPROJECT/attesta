@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // TaskFormBundle is the minimum payload to mount one Task form without
@@ -76,7 +77,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 
 	streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, ref.JobInstanceID, ref.StreamInstanceID)
 	stream := streamBindingFrom(cfg, streamID)
-	ev := newExprDomain(domain, cfg.Catalogs)
+	ev := configExprDomain(cfg, domain, time.Now())
 	projected, err := projectTaskForm(ev, payload, ref.JobInstanceID, jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID), stream)
 	if err != nil {
 		return nil, err
@@ -174,6 +175,9 @@ func evaluateDataReports(chrome []ChromeRule, bindings map[string]any) error {
 	}
 	if stream, ok := bindings["stream"]; ok {
 		vars["stream"] = stream
+	}
+	if today, ok := bindings["today"]; ok {
+		vars["today"] = today
 	}
 	display := map[string]any{}
 	for _, c := range reports {

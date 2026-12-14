@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 )
 
 // InstancePassportDTO is one issued Passport for the Org instance board aside.
@@ -42,7 +43,7 @@ func CollectInstancePassports(
 		return nil, err
 	}
 
-	ev := newExprDomain(domain, cfg.Catalogs)
+	ev := configExprDomain(cfg, domain, time.Now())
 	members := resolveStreamMembers(cfg, ev, instanceID)
 	seen := map[string]struct{}{}
 	out := make([]InstancePassportDTO, 0)

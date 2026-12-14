@@ -125,23 +125,23 @@ func TestValidateDoneWhenEntityKind(t *testing.T) {
 }
 
 func TestEvaluateDoneWhenBoolean(t *testing.T) {
-	ok, err := evaluateDoneWhen(newExprDomain(EmptyDomain(), nil), "false", "")
+	ok, err := evaluateDoneWhen(newExprDomain(EmptyDomain(), nil, ""), "false", "")
 	if err != nil || ok {
 		t.Fatalf("false → not done, got ok=%v err=%v", ok, err)
 	}
-	ok, err = evaluateDoneWhen(newExprDomain(EmptyDomain(), nil), "true", "")
+	ok, err = evaluateDoneWhen(newExprDomain(EmptyDomain(), nil, ""), "true", "")
 	if err != nil || !ok {
 		t.Fatalf("true → done, got ok=%v err=%v", ok, err)
 	}
 
 	empty := EmptyDomain()
-	ok, err = evaluateDoneWhen(newExprDomain(empty, nil), `$lookup($domain.truck, $instance.id).fullyUnloaded = true`, "T1")
+	ok, err = evaluateDoneWhen(newExprDomain(empty, nil, ""), `$lookup($domain.truck, $instance.id).fullyUnloaded = true`, "T1")
 	if err != nil || ok {
 		t.Fatalf("missing flag → not done, got ok=%v err=%v", ok, err)
 	}
 	withFlag := empty
 	putKind(&withFlag, "truck", EntityMap{"T1": {"fullyUnloaded": true}})
-	ok, err = evaluateDoneWhen(newExprDomain(withFlag, nil), `$lookup($domain.truck, $instance.id).fullyUnloaded = true`, "T1")
+	ok, err = evaluateDoneWhen(newExprDomain(withFlag, nil, ""), `$lookup($domain.truck, $instance.id).fullyUnloaded = true`, "T1")
 	if err != nil || !ok {
 		t.Fatalf("flag set → done, got ok=%v err=%v", ok, err)
 	}
@@ -155,7 +155,7 @@ func TestEvaluateDoneWhenSetForm(t *testing.T) {
 	}
 
 	empty := EmptyDomain()
-	ok, err := evaluateDoneWhen(newExprDomain(empty, nil), set, "L1")
+	ok, err := evaluateDoneWhen(newExprDomain(empty, nil, ""), set, "L1")
 	if err != nil || ok {
 		t.Fatalf("empty match → not done, got ok=%v err=%v", ok, err)
 	}
@@ -165,7 +165,7 @@ func TestEvaluateDoneWhenSetForm(t *testing.T) {
 		"P1": {"lotId": "L1", "weight": 10},
 		"P2": {"lotId": "L1"},
 	})
-	ok, err = evaluateDoneWhen(newExprDomain(partial, nil), set, "L1")
+	ok, err = evaluateDoneWhen(newExprDomain(partial, nil, ""), set, "L1")
 	if err != nil || ok {
 		t.Fatalf("partial set → not done, got ok=%v err=%v", ok, err)
 	}
@@ -175,7 +175,7 @@ func TestEvaluateDoneWhenSetForm(t *testing.T) {
 		"P1": {"lotId": "L1", "weight": 10},
 		"P2": {"lotId": "L1", "weight": 20},
 	})
-	ok, err = evaluateDoneWhen(newExprDomain(complete, nil), set, "L1")
+	ok, err = evaluateDoneWhen(newExprDomain(complete, nil, ""), set, "L1")
 	if err != nil || !ok {
 		t.Fatalf("all each → done, got ok=%v err=%v", ok, err)
 	}
@@ -184,7 +184,7 @@ func TestEvaluateDoneWhenSetForm(t *testing.T) {
 	putKind(&otherLot, "pallet", EntityMap{
 		"P9": {"lotId": "L2", "weight": 1},
 	})
-	ok, err = evaluateDoneWhen(newExprDomain(otherLot, nil), set, "L1")
+	ok, err = evaluateDoneWhen(newExprDomain(otherLot, nil, ""), set, "L1")
 	if err != nil || ok {
 		t.Fatalf("where matches none → not done, got ok=%v err=%v", ok, err)
 	}

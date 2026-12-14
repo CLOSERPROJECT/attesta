@@ -147,9 +147,8 @@ func issueDPP(
 	ctx context.Context,
 	store DPPStore,
 	cfg OrgConfig,
-	domain Domain,
+	ev *exprDomain,
 	subjectID string,
-	catalogs map[string]any,
 	bindings ExprBindings,
 	issuedAt string,
 ) (passportIssue, error) {
@@ -168,14 +167,14 @@ func issueDPP(
 	}
 
 	entity := strings.TrimSpace(cfg.DPP.Subject.Entity)
-	if _, ok := domain.Kind(entity)[subjectID]; !ok {
+	if _, ok := ev.Kind(entity)[subjectID]; !ok {
 		return passportIssue{}, &CommitError{
 			Kind:    "prep",
 			Message: fmt.Sprintf("passport subject %s/%s not found in Domain", entity, subjectID),
 		}
 	}
 
-	evalBindings := mergeBindings(domainBindings(domain, subjectID, catalogs), bindings)
+	evalBindings := mergeBindings(ev.bindings(subjectID, nil), bindings)
 	evalBindings = mergeBindings(evalBindings, ExprBindings{"subjectId": subjectID})
 
 	identity, err := evalDPPIdentity(cfg.DPP.Identity, evalBindings)

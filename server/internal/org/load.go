@@ -152,7 +152,7 @@ func (l *DomainLoader) LoadTaskBundleForBootPreview(
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID string,
 ) (*TaskFormBundle, error) {
-	bundle, err := l.loadBootPreviewTaskBundle(ctx, scope, jobID, taskID)
+	bundle, cfg, err := l.loadBootPreviewTaskBundle(ctx, scope, jobID, taskID)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ func (l *DomainLoader) LoadTaskBundleForBootPreview(
 		bundle.Chrome,
 		EmptyDomain(),
 		op,
-		time.Now().UTC().Format("2006-01-02"),
+		plantDay(cfg, time.Now()),
 	)
 	return bundle, nil
 }
@@ -169,32 +169,33 @@ func (l *DomainLoader) loadBootPreviewTaskBundle(
 	ctx context.Context,
 	scope Scope,
 	jobID, taskID string,
-) (*TaskFormBundle, error) {
+) (*TaskFormBundle, OrgConfig, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
-		return nil, err
+		return nil, OrgConfig{}, err
 	}
 	jobID = strings.TrimSpace(jobID)
 	taskID = strings.TrimSpace(taskID)
 	if jobID == "" || taskID == "" {
-		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+		return nil, OrgConfig{}, fmt.Errorf("org: org, jobId, and taskId required")
 	}
 	if l.Domains == nil || l.Configs == nil {
-		return nil, fmt.Errorf("org: stores required")
+		return nil, OrgConfig{}, fmt.Errorf("org: stores required")
 	}
 
 	version, err := l.Configs.ActiveVersion(ctx, scope)
 	if err != nil {
-		return nil, err
+		return nil, OrgConfig{}, err
 	}
 	cfg, err := l.Configs.Get(ctx, scope, version)
 	if err != nil {
-		return nil, err
+		return nil, OrgConfig{}, err
 	}
 
 	// Blueprint schema: empty subject, no stream membership / act-now gate.
 	ref := ActionableTaskRef{JobID: jobID, TaskID: taskID}
-	return BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	return bundle, cfg, err
 }
 
 func (l *DomainLoader) loadTaskBundle(

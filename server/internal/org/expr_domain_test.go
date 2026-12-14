@@ -23,7 +23,7 @@ func exprDomainFixture() Domain {
 
 func TestExprDomainBagNotMutated(t *testing.T) {
 	d := exprDomainFixture()
-	ev := newExprDomain(d, nil)
+	ev := newExprDomain(d, nil, "")
 	// Entity facts are shared with d, so compare against a detached copy.
 	want := deepCloneJSON(domainBag(d))
 	exprs := []string{
@@ -50,7 +50,7 @@ func TestExprDomainBagNotMutated(t *testing.T) {
 }
 
 func TestExprDomainBindingsAreFreshPerCall(t *testing.T) {
-	ev := newExprDomain(exprDomainFixture(), nil)
+	ev := newExprDomain(exprDomainFixture(), nil, "")
 	ids, err := ev.resolveRead(ReadDef{Entity: "lot", Where: `$instance.label = "Lotto L1"`, Key: "id"}, "L1", "Lotto L1", nil)
 	if err != nil || !reflect.DeepEqual(ids, []string{"L1", "L2"}) {
 		t.Fatalf("resolveRead = %v, %v", ids, err)
@@ -69,7 +69,7 @@ func TestExprDomainBindingsAreFreshPerCall(t *testing.T) {
 func TestBuildFormBindingsShape(t *testing.T) {
 	d := exprDomainFixture()
 	catalogs := map[string]any{"tareKinds": []any{map[string]any{"key": "euro", "weight": 25}}}
-	b := buildFormBindings(newExprDomain(d, catalogs), ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "L1"},
+	b := buildFormBindings(newExprDomain(d, catalogs, ""), ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "L1"},
 		&streamBinding{Key: "pv-recovery", ID: "T1"})
 
 	inst, _ := b["instance"].(map[string]any)
@@ -89,7 +89,7 @@ func TestBuildFormBindingsShape(t *testing.T) {
 		t.Fatalf("domain bag binds submissions: %#v", b["domain"])
 	}
 
-	bare := buildFormBindings(newExprDomain(d, nil), ActionableTaskRef{JobID: "intake", TaskID: "register"}, nil)
+	bare := buildFormBindings(newExprDomain(d, nil, ""), ActionableTaskRef{JobID: "intake", TaskID: "register"}, nil)
 	if _, has := bare["instance"]; has {
 		t.Fatalf("instance bound without a Job instance: %#v", bare["instance"])
 	}

@@ -50,7 +50,7 @@ func TestLockLoadRecapExposesLivePassportSnapshot(t *testing.T) {
 		t.Fatalf("chromeDisplay.%s missing: %#v", DPPSnapshotChromeID, display)
 	}
 
-	want, err := newExprDomain(domain, cfg.Catalogs).passportSnapshot(cfg.DPP.Snapshot.Expr, "W-7")
+	want, err := newExprDomain(domain, cfg.Catalogs, "").passportSnapshot(cfg.DPP.Snapshot.Expr, "W-7")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -42,7 +42,7 @@ func TestRunSubmitHTTPEffectsSuccess(t *testing.T) {
 			Body:    `{ "lotId": $lot.id, "labels": [$keys($sift($domain.pallet, function($v){$v.lotId = $lot.id}))] }`,
 			HasBody: true,
 		},
-	}, map[string]any{"client": "acme", "palletCount": 1.0}, ExprBindings{"lot": map[string]any{"id": "acme-1"}}, domain, "acme-1", nil, "feragame")
+	}, map[string]any{"client": "acme", "palletCount": 1.0}, ExprBindings{"lot": map[string]any{"id": "acme-1"}}, newExprDomain(domain, nil, ""), "acme-1", "feragame")
 
 	if len(result.Errors) != 0 {
 		t.Fatalf("errors = %#v", result.Errors)
@@ -74,7 +74,7 @@ func TestRunSubmitHTTPEffectsContinuesAfterPortFailure(t *testing.T) {
 	result := runSubmitHTTPEffects(t.Context(), port, []SubmitHttpEffect{
 		{Method: `"POST"`, URL: `"/effects/labels"`, Label: `"Labels"`, Action: "link"},
 		{Method: `"POST"`, URL: `"/effects/register-csv"`, Label: `"CSV"`, Action: "download"},
-	}, map[string]any{}, nil, EmptyDomain(), "", nil, "feragame")
+	}, map[string]any{}, nil, newExprDomain(EmptyDomain(), nil, ""), "", "feragame")
 
 	if len(result.Errors) != 1 || result.Errors[0] != "printer down" {
 		t.Fatalf("errors = %#v", result.Errors)
@@ -110,7 +110,7 @@ func TestRunSubmitHTTPEffectsUsesQrEndpointBinding(t *testing.T) {
 			)]}`,
 			HasBody: true,
 		},
-	}, map[string]any{}, ExprBindings{"qrEndpoint": "https://plant.example/app"}, domain, "truck-1", nil, "feragame")
+	}, map[string]any{}, ExprBindings{"qrEndpoint": "https://plant.example/app"}, newExprDomain(domain, nil, ""), "truck-1", "feragame")
 
 	if len(result.Errors) != 0 {
 		t.Fatalf("errors = %#v", result.Errors)

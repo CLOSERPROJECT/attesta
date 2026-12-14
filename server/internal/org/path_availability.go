@@ -1,5 +1,7 @@
 package org
 
+import "time"
+
 // PathAvailability is path Done law for one TaskPathRef on a Job instance:
 // once → Submission; many → doneWhen true. startsWhen / readyWhen stay outside.
 type PathAvailability struct {
@@ -9,7 +11,7 @@ type PathAvailability struct {
 // EvaluatePathAvailability is path Done law (Org Config + Domain Submissions / doneWhen).
 // Sibling Unlock / unlockFrom are not platform gates — plants use readyWhen.
 func EvaluatePathAvailability(cfg OrgConfig, domain Domain, ref TaskPathRef, jobInstanceID string) PathAvailability {
-	return evaluatePathAvailability(cfg, newExprDomain(domain, cfg.Catalogs), ref, jobInstanceID)
+	return evaluatePathAvailability(cfg, configExprDomain(cfg, domain, time.Now()), ref, jobInstanceID)
 }
 
 func evaluatePathAvailability(cfg OrgConfig, ev *exprDomain, ref TaskPathRef, jobInstanceID string) PathAvailability {

@@ -1,12 +1,15 @@
 package org
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // JobInstanceBelongsToStream reports whether a Job instance is in the filtered
 // view for Org stream instance S (§3 membership): the anchor instance with id S,
 // or an each-step Job whose id is selected by that step's where with $stream.id = S.
 func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstanceID, streamInstanceID string) bool {
-	return resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs), streamInstanceID).has(jobID, jobInstanceID)
+	return resolveStreamMembers(cfg, configExprDomain(cfg, domain, time.Now()), streamInstanceID).has(jobID, jobInstanceID)
 }
 
 // Each-step reads scan the whole Domain; resolve once per stream instance.
@@ -95,7 +98,7 @@ func ResolveStreamInstanceID(cfg OrgConfig, domain Domain, jobID, jobInstanceID 
 	if jobInstanceID == "" {
 		return ""
 	}
-	ev := newExprDomain(domain, cfg.Catalogs)
+	ev := configExprDomain(cfg, domain, time.Now())
 	for _, anchor := range domain.JobInstances {
 		if anchor.JobID != cfg.Stream.Instance.Job {
 			continue

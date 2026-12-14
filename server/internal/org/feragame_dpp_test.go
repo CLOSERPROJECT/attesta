@@ -139,7 +139,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantSnap, err := newExprDomain(domain, cfg.Catalogs).passportSnapshot(cfg.DPP.Snapshot.Expr, loadID)
+	wantSnap, err := newExprDomain(domain, cfg.Catalogs, "").passportSnapshot(cfg.DPP.Snapshot.Expr, loadID)
 	if err != nil {
 		t.Fatal(err)
 	}

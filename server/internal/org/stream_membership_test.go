@@ -76,7 +76,7 @@ func TestResolveReadBindsStream(t *testing.T) {
 			"L-B1": {"truckId": "T-B"},
 		},
 	}
-	ids, err := newExprDomain(domain, nil).resolveRead(ReadDef{
+	ids, err := newExprDomain(domain, nil, "").resolveRead(ReadDef{
 		Entity: "lot",
 		Where:  "truckId = $stream.id",
 		Key:    "id",

@@ -2,6 +2,7 @@ package org
 
 import (
 	"strings"
+	"time"
 )
 
 const (
@@ -60,7 +61,7 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		return nil
 	}
 	anchorJob := cfg.Stream.Instance.Job
-	ev := newExprDomain(domain, cfg.Catalogs)
+	ev := configExprDomain(cfg, domain, time.Now())
 	out := make([]StreamInstanceSummary, 0)
 	for _, inst := range domain.JobInstances {
 		if inst.JobID != anchorJob {
@@ -99,7 +100,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 	if !ok || instanceID == "" {
 		return StreamTimeline{}
 	}
-	ev := newExprDomain(domain, cfg.Catalogs)
+	ev := configExprDomain(cfg, domain, time.Now())
 	members := resolveStreamMembers(cfg, ev, instanceID)
 	wl := projectWorklist(cfg, ev, op, members.stream, members)
 	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}

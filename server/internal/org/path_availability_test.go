@@ -149,13 +149,13 @@ func TestProjectTaskReadinessMapsPathAvailability(t *testing.T) {
 	cfg := intakePathCfg()
 	domain := Domain{Submissions: []Submission{sub("intake", "truckArrive", "T1")}}
 
-	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs), "intake", "truckArrive", "T1"); got != taskFinished {
+	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs, ""), "intake", "truckArrive", "T1"); got != taskFinished {
 		t.Fatalf("truckArrive readiness = %v", got)
 	}
-	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs), "intake", "register", "T1"); got != taskReady {
+	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs, ""), "intake", "register", "T1"); got != taskReady {
 		t.Fatalf("register readiness = %v, want ready (no sibling gate)", got)
 	}
-	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs), "intake", "weightCheck", "T1"); got != taskReady {
+	if got := projectTaskReadiness(cfg, newExprDomain(domain, cfg.Catalogs, ""), "intake", "weightCheck", "T1"); got != taskReady {
 		t.Fatalf("weightCheck readiness = %v, want ready (no Unlock gate)", got)
 	}
 }

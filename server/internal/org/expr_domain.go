@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"time"
 )
 
 // exprDomain is a Domain as expressions see it. Build one per projection call and
@@ -12,15 +13,23 @@ import (
 type exprDomain struct {
 	Domain
 	catalogs map[string]any
+	today    string
 	bag      map[string]any
 }
 
-func newExprDomain(d Domain, catalogs map[string]any) *exprDomain {
-	return &exprDomain{Domain: d, catalogs: catalogs}
+// today is the plant day $today binds; "" leaves it unbound.
+func newExprDomain(d Domain, catalogs map[string]any, today string) *exprDomain {
+	return &exprDomain{Domain: d, catalogs: catalogs, today: today}
+}
+
+// configExprDomain is the entry for reads, which evaluate at request time: $today is the plant
+// day of now. Commit evaluates against its own clock, so it uses newExprDomain with plantDay.
+func configExprDomain(cfg OrgConfig, d Domain, now time.Time) *exprDomain {
+	return newExprDomain(d, cfg.Catalogs, plantDay(cfg, now))
 }
 
 // bindings returns a fresh top-level map on every call: callers add $instance.label,
-// $today, $value and aliases. The shared $domain bag below it must stay untouched.
+// $value and aliases. The shared $domain bag below it must stay untouched.
 func (e *exprDomain) bindings(jobInstanceID string, stream *streamBinding) ExprBindings {
 	if e.bag == nil {
 		e.bag = domainBag(e.Domain)
@@ -28,6 +37,9 @@ func (e *exprDomain) bindings(jobInstanceID string, stream *streamBinding) ExprB
 	b := ExprBindings{
 		"domain":   e.bag,
 		"catalogs": catalogsBag(e.catalogs),
+	}
+	if e.today != "" {
+		b["today"] = e.today
 	}
 	if jobInstanceID != "" {
 		b["instance"] = map[string]any{"id": jobInstanceID}
