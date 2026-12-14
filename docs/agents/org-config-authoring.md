@@ -9,7 +9,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
 - **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
-- **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds entity kinds only; Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
+- **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds the **Open Domain** only (entity kinds of open Org stream instances, plus plant-scoped records that never closed); Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
 - **Plant time zone:** `timezone` is a required top-level IANA name (`Europe/Rome`; not `Local`) — Config validation rejects a missing or unloadable zone. `$today` is the plant day in that zone in every expression (transforms, `readyWhen`, `doneWhen`, reads, labels, `each`, `initialData`, `dataReport`, DPP, QR, `onSubmit.http`, boot preview), never UTC. Commit uses its own clock; reads use the wall clock at request time. The SPA does not compute a day: it takes `$today` from the Task form bundle (`bindings.today`). Changing the zone affects later days only ([ADR-0021](../adr/0021-org-entity-numbering.md)).
 - **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`** + mandatory **`doneWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
@@ -79,6 +79,28 @@ Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, 
 Provisional `each` timeline rows open the Job start Task with query seed `?seed.<field>=` (Feragame: `seed.lotId` from the row entity id when `instanceId` is `$.lotId`). Fields present in that URL/QR seed for the form open are operator-locked (readonly or hidden)—not re-picked. Unseeded Worklist `startLabel` / Play start without seed keeps the Config enum or select. Plant law stays in Config; this is platform seed UX, not a plant-named executor branch. Do not narrow `each.where` to hide provisional rows: accordion select-in-row is fixed by seeding start, not by shrinking membership.
 
 **Finished rule (no new field):** a Job instance is finished when every `submit: once` Task on it is done **and** every `submit: many` Task’s **`doneWhen`** is true ([ADR-0008](../adr/0008-org-task-submit-cardinality.md); glossary **finished**). End a Job with a once-only closing Task when the chapter needs a terminal once beat; many leaves still must seal via **`doneWhen`**.
+
+### Closing and the Open Domain
+
+Expressions, Commit gates, Worklist and the stream list bind the **Open Domain** only ([ADR-0020](../adr/0020-org-open-domain.md)). An Org stream instance **closes in the Commit that finishes it**: the same finished rule `/my` already uses (anchor Job instance finished, and every Job instance each `each` step selects finished). That Commit stamps the instance's Job instances, their Submissions, and every entity those Submissions **minted**. An entity the instance only patched is never stamped with that close. Records written outside every stream instance stay open; this ADR gives no way to close them. Closing is final—no reopen.
+
+Because `$domain` omits closed records, **counts and uniqueness over plant history undercount silently**. Do not encode running totals or “how many X ever” in expressions; numbered ids use [`number`](#entity-numbering-domainentitieskindnumber) ([ADR-0021](../adr/0021-org-entity-numbering.md)). Any other history rule needs a platform feature, not a Config expression.
+
+**`repeatable: false` and Job `startsWhen`** (including `all`) quantify over **open** Job instances only. A closed instance no longer blocks starting another of the same Job.
+
+Closing is checked only for the Commit's own instance, so Config must finish an instance through its own Tasks, and must not let the finished rule become true before the instance's work is over.
+
+### `openWhile` (entity kind)
+
+An entity kind may declare `openWhile`, a boolean expression over that entity's facts (`$` is the entity; no `$variables`, no `$domain`). When the minting instance closes, each minted entity whose `openWhile` still holds stays **open and carried** (owned by the instance, still in `$domain`). It closes in the first later Commit that patches it and leaves `openWhile` false (or when the kind no longer declares `openWhile`). Evaluation is Commit-time only; a runtime error fails the Commit.
+
+```yaml
+domain:
+  entities:
+    container:
+      fields: [weight, material, incomplete, …]
+      openWhile: incomplete = true
+```
 
 ### `doneWhen` (Task, required on `submit: many`)
 
