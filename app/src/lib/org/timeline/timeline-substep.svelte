@@ -4,6 +4,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
+	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel } from './timeline-model.svelte.js';
 	import { timelineFormCache } from './timeline-form-cache.svelte.js';
@@ -52,7 +53,6 @@
 		timelineRoleBadgesVisible(timelineModel.presentation.roleBadges, substep.roleBadges)
 	);
 	const submissions = $derived(substep.submissions ?? []);
-	const statusClass = $derived(status ? `substep-${status}` : '');
 
 	const parsed = $derived(substep.href ? parseTaskHref(substep.href, stream, instance) : null);
 	const address = $derived(parsed?.address ?? null);
@@ -103,6 +103,16 @@
 
 	let detailsOpen = $state(false);
 	const nestOpen = $derived(address ? bodyOpen : detailsOpen);
+	const chrome = $derived(
+		nestChromeAttrs({
+			nest: 'substep',
+			status,
+			open: nestOpen,
+			pageActNowOpen: timelineModel.actNowOpen.pageActNowOpen,
+			containsOpenActNow: false,
+			archive: timelineModel.presentation.archive
+		})
+	);
 	$effect(() => {
 		const e = nestCollapse.epoch;
 		if (e === 0) return;
@@ -145,13 +155,8 @@
 {/snippet}
 
 <li
-	class={[
-		'substep relative w-full min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-		statusClass
-	]}
-	data-nest="substep"
-	data-status={status || undefined}
-	data-state={nestOpen ? 'open' : 'closed'}
+	class="substep relative w-full min-w-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+	{...chrome}
 	data-org-actionable={orgActionable ? 'true' : undefined}
 	data-board-focused={focused ? 'true' : undefined}
 >
@@ -166,7 +171,7 @@
 			onOpenChange={onBodyOpenChange}
 		>
 			<Collapsible.Trigger
-				class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
+				class="timeline-nest-header substep-accordion-summary substep-card-link relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />
@@ -230,7 +235,7 @@
 			bind:open={detailsOpen}
 		>
 			<Collapsible.Trigger
-				class="substep-accordion-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
+				class="timeline-nest-header substep-accordion-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 			>
 				{#if showTrail}
 					<TimelineHeaderLine {mark} title={substep.title} titleId={headingId} {trail} />

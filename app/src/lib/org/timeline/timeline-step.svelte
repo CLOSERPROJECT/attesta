@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
+	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleStep } from './timeline-model.svelte.js';
 	import { displayStepTitle } from './outline-label.js';
@@ -38,6 +39,17 @@
 
 	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(step.expanded))));
 
+	const chrome = $derived(
+		nestChromeAttrs({
+			nest: 'step',
+			status,
+			open,
+			pageActNowOpen: timelineModel.actNowOpen.pageActNowOpen,
+			containsOpenActNow: timelineModel.actNowOpen.stepIds.includes(step.stepId),
+			archive: timelineModel.presentation.archive
+		})
+	);
+
 	function onOpenChange(next: boolean) {
 		open = next;
 		if (!next) {
@@ -50,13 +62,12 @@
 <Collapsible.Root
 	class="stream-timeline-step group box-border w-full min-w-0 overflow-visible"
 	id={stepDomId}
-	data-nest="step"
-	data-status={status || undefined}
+	{...chrome}
 	{open}
 	{onOpenChange}
 >
 	<Collapsible.Trigger
-		class="stream-timeline-step-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
+		class="timeline-nest-header stream-timeline-step-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 		id={summaryDomId}
 		aria-labelledby={summaryDomId}
 	>
