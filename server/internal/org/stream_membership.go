@@ -90,17 +90,19 @@ func streamBindingFrom(cfg OrgConfig, streamInstanceID string) *streamBinding {
 // or "" when unbound (Play / unknown). Anchor Job instances are themselves; each
 // rows reverse-lookup via membership.
 func ResolveStreamInstanceID(cfg OrgConfig, domain Domain, jobID, jobInstanceID string) string {
-	if cfg.Stream == nil || jobID == "" {
-		return ""
+	if id, settled := streamInstanceWithoutDomain(cfg, jobID, jobInstanceID); settled {
+		return id
 	}
-	if jobID == cfg.Stream.Instance.Job {
-		return jobInstanceID
+	return resolveStreamInstanceIDWith(cfg, configExprDomain(cfg, domain, time.Now()), jobID, jobInstanceID)
+}
+
+// resolveStreamInstanceIDWith is ResolveStreamInstanceID over a caller-built ev, so
+// a Commit resolves with its own clock and one binding.
+func resolveStreamInstanceIDWith(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID string) string {
+	if id, settled := streamInstanceWithoutDomain(cfg, jobID, jobInstanceID); settled {
+		return id
 	}
-	if jobInstanceID == "" {
-		return ""
-	}
-	ev := configExprDomain(cfg, domain, time.Now())
-	for _, anchor := range domain.JobInstances {
+	for _, anchor := range ev.JobInstances {
 		if anchor.JobID != cfg.Stream.Instance.Job {
 			continue
 		}
@@ -109,6 +111,20 @@ func ResolveStreamInstanceID(cfg OrgConfig, domain Domain, jobID, jobInstanceID 
 		}
 	}
 	return ""
+}
+
+// streamInstanceWithoutDomain settles the cases that need no Domain: no stream,
+// an anchor (its own instance), or an each row with no id yet.
+func streamInstanceWithoutDomain(cfg OrgConfig, jobID, jobInstanceID string) (id string, settled bool) {
+	switch {
+	case cfg.Stream == nil || jobID == "":
+		return "", true
+	case jobID == cfg.Stream.Instance.Job:
+		return jobInstanceID, true
+	case jobInstanceID == "":
+		return "", true
+	}
+	return "", false
 }
 
 // EffectiveStreamInstanceID prefers ResolveStreamInstanceID; when unbound (e.g.
