@@ -21,7 +21,7 @@ type OrgConfig struct {
 	Version string `json:"version"`
 	// Timezone is the IANA plant zone that defines the day `$today` binds.
 	Timezone string         `json:"timezone"`
-	Domain   map[string]any `json:"domain,omitempty"`
+	Domain   DomainConfig   `json:"domain,omitzero"`
 	Catalogs map[string]any `json:"catalogs,omitempty"`
 	QR       *QrConfig      `json:"qr,omitempty"`
 	DPP      *DPPConfig     `json:"dpp,omitempty"`
@@ -41,7 +41,7 @@ func (c *OrgConfig) UnmarshalJSON(data []byte) error {
 		Org      string          `json:"org,omitempty"`
 		Version  string          `json:"version"`
 		Timezone string          `json:"timezone"`
-		Domain   map[string]any  `json:"domain,omitempty"`
+		Domain   DomainConfig    `json:"domain,omitzero"`
 		Catalogs map[string]any  `json:"catalogs,omitempty"`
 		QR       *QrConfig       `json:"qr,omitempty"`
 		DPP      *DPPConfig      `json:"dpp,omitempty"`

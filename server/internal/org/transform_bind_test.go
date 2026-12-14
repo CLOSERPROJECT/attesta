@@ -26,7 +26,7 @@ func TestBindThenMintManyUsesReshapedDollar(t *testing.T) {
 				map[string]any{"key": "plastic", "label": "Plastic"},
 			},
 		},
-		Allowed: map[string]struct{}{"container": {}},
+		Entities: map[string]EntityKindSpec{"container": {}},
 		Transform: []any{
 			map[string]any{
 				"op": "bind",
@@ -47,8 +47,8 @@ func TestBindThenMintManyUsesReshapedDollar(t *testing.T) {
 				"count":  "$count($.rows)",
 				"id":     "'C-' & $string($index + 1)",
 				"set": map[string]any{
-					"weight":       "$.rows[$index].weight",
-					"material":     "$.rows[$index].material",
+					"weight":      "$.rows[$index].weight",
+					"material":    "$.rows[$index].material",
 					"sourceLotId": "$.sourceLotId",
 				},
 			},
@@ -78,8 +78,8 @@ func TestBindThenMintAndPatch(t *testing.T) {
 	domain := EmptyDomain()
 	putKind(&domain, "lot", EntityMap{"L1": {"client": "NO"}})
 	got, err := RunTransform(domain, RunTransformInput{
-		Facts: map[string]any{"rawClient": "SU", "note": "n"},
-		Allowed: map[string]struct{}{"lot": {}},
+		Facts:    map[string]any{"rawClient": "SU", "note": "n"},
+		Entities: map[string]EntityKindSpec{"lot": {}},
 		Transform: []any{
 			map[string]any{"op": "bind", "expr": `{"client": rawClient, "id": "L2"}`},
 			map[string]any{

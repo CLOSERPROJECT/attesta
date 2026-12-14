@@ -80,11 +80,11 @@ func TestMutateMintsAndAppendsSubmission(t *testing.T) {
 }
 
 func TestMutateRecordsEntitiesTouchedFromMintManyAndPatchEach(t *testing.T) {
-	allowed := map[string]struct{}{"lot": {}, "pallet": {}}
+	entities := map[string]EntityKindSpec{"lot": {}, "pallet": {}}
 	tr, err := RunTransform(EmptyDomain(), RunTransformInput{
 		JobID: "intake", TaskID: "register", JobInstanceID: "L1", UserID: "ada",
-		Facts:   map[string]any{"L1.1": map[string]any{}, "L1.2": map[string]any{}},
-		Allowed: allowed,
+		Facts:    map[string]any{"L1.1": map[string]any{}, "L1.2": map[string]any{}},
+		Entities: entities,
 		Transform: []any{
 			map[string]any{"op": "mint", "entity": "lot", "id": `"L1"`, "set": map[string]any{"client": `"NO"`}},
 			map[string]any{"op": "mintMany", "entity": "pallet", "count": "2", "id": `"L1." & $string($index+1)`, "set": map[string]any{"lotId": `"L1"`}},

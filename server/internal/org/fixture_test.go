@@ -71,27 +71,27 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if cfg.Catalogs["turni"] != nil {
 		t.Fatal("catalogs.turni must be dropped")
 	}
-	entities, _ := cfg.Domain["entities"].(map[string]any)
-	if entities["workingDay"] != nil || entities["shift"] != nil {
+	entities := cfg.Domain.Entities
+	_, hasWorkingDay := entities["workingDay"]
+	_, hasShift := entities["shift"]
+	if hasWorkingDay || hasShift {
 		t.Fatalf("domain.entities must omit workingDay/shift: %#v", entities)
 	}
-	if entities["truck"] == nil || entities["lot"] == nil {
+	_, hasTruck := entities["truck"]
+	_, hasLot := entities["lot"]
+	if !hasTruck || !hasLot {
 		t.Fatalf("domain.entities missing truck/lot: %#v", entities)
 	}
-	truckFields, _ := entities["truck"].(map[string]any)
-	fields, _ := truckFields["fields"].([]any)
-	for _, f := range fields {
-		s, _ := f.(string)
+	fields := entities["truck"].Fields
+	for _, s := range fields {
 		switch s {
 		case "workingDayId", "date", "turno":
 			t.Fatalf("truck.fields must omit calendar stamps, got %#v", fields)
 		}
 	}
-	lotFields, _ := entities["lot"].(map[string]any)
-	lotFieldList, _ := lotFields["fields"].([]any)
+	lotFieldList := entities["lot"].Fields
 	hasStatus := false
-	for _, f := range lotFieldList {
-		s, _ := f.(string)
+	for _, s := range lotFieldList {
 		if s == "status" {
 			hasStatus = true
 		}
@@ -180,7 +180,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	}
 	hasFullyUnloaded := false
 	for _, f := range fields {
-		if s, _ := f.(string); s == "fullyUnloaded" {
+		if f == "fullyUnloaded" {
 			hasFullyUnloaded = true
 			break
 		}

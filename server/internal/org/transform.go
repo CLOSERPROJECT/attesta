@@ -69,7 +69,7 @@ type RunTransformInput struct {
 	UserID        string
 	Facts         map[string]any
 	Transform     any
-	Allowed       map[string]struct{} // entity kinds from config domain.entities; empty = unrestricted
+	Entities      map[string]EntityKindSpec // config domain.entities; empty = unrestricted
 	Catalogs      map[string]any
 	// Today is calendar YYYY-MM-DD ($today) for plant date-stamp mint exprs.
 	Today string
@@ -82,7 +82,7 @@ type RunTransformResult struct {
 	Bindings ExprBindings
 }
 
-func parseTransformOps(transform any, allowed map[string]struct{}) ([]transformOp, error) {
+func parseTransformOps(transform any, entities map[string]EntityKindSpec) ([]transformOp, error) {
 	rawList, ok := transform.([]any)
 	if !ok {
 		return nil, TransformError{Kind: "invalid-transform", Message: "transform must be an array of ops"}
@@ -99,26 +99,26 @@ func parseTransformOps(transform any, allowed map[string]struct{}) ([]transformO
 		}
 		switch opName {
 		case "mint":
-			entity, set, err := requireEntitySet(m, allowed, "mint")
+			entity, set, err := requireEntitySet(m, entities, "mint")
 			if err != nil {
 				return nil, err
 			}
 			as, _ := m["as"].(string)
 			ops = append(ops, transformMintOp{Entity: entity, As: as, ID: m["id"], Set: set})
 		case "mintMany":
-			entity, set, err := requireEntitySet(m, allowed, "mintMany")
+			entity, set, err := requireEntitySet(m, entities, "mintMany")
 			if err != nil {
 				return nil, err
 			}
 			ops = append(ops, transformMintManyOp{Entity: entity, Count: m["count"], ID: m["id"], Set: set})
 		case "patchEach":
-			entity, set, err := requireEntitySet(m, allowed, "patchEach")
+			entity, set, err := requireEntitySet(m, entities, "patchEach")
 			if err != nil {
 				return nil, err
 			}
 			ops = append(ops, transformPatchEachOp{Entity: entity, Set: set})
 		case "patch":
-			entity, set, err := requireEntitySet(m, allowed, "patch")
+			entity, set, err := requireEntitySet(m, entities, "patch")
 			if err != nil {
 				return nil, err
 			}
@@ -139,13 +139,13 @@ func parseTransformOps(transform any, allowed map[string]struct{}) ([]transformO
 	return ops, nil
 }
 
-func requireEntitySet(m map[string]any, allowed map[string]struct{}, op string) (EntityType, map[string]any, error) {
+func requireEntitySet(m map[string]any, entities map[string]EntityKindSpec, op string) (EntityType, map[string]any, error) {
 	entityRaw, _ := m["entity"].(string)
 	if entityRaw == "" {
 		return "", nil, TransformError{Kind: "invalid-transform", Message: op + " requires entity + set"}
 	}
-	if len(allowed) > 0 {
-		if _, ok := allowed[entityRaw]; !ok {
+	if len(entities) > 0 {
+		if _, ok := entities[entityRaw]; !ok {
 			return "", nil, TransformError{
 				Kind:    "invalid-transform",
 				Message: fmt.Sprintf("%s entity %q not in domain.entities", op, entityRaw),
@@ -280,7 +280,7 @@ func applyPatchLocally(working *Domain, entity EntityType, id string, set map[st
 
 // RunTransform evaluates authored bind/mint/mintMany/patch/patchEach ops into a MutateRequest.
 func RunTransform(domain Domain, input RunTransformInput) (RunTransformResult, error) {
-	parsed, err := parseTransformOps(input.Transform, input.Allowed)
+	parsed, err := parseTransformOps(input.Transform, input.Entities)
 	if err != nil {
 		return RunTransformResult{}, err
 	}
@@ -413,88 +413,4 @@ func mergeBindings(base, extra ExprBindings) ExprBindings {
 		out[k] = v
 	}
 	return out
-}
-
-// EntityKindsFromConfig returns domain.entities keys; nil means unrestricted.
-func EntityKindsFromConfig(cfg OrgConfig) map[string]struct{} {
-	if cfg.Domain == nil {
-		return nil
-	}
-	raw, ok := cfg.Domain["entities"]
-	if !ok {
-		return nil
-	}
-	entities, ok := raw.(map[string]any)
-	if !ok || len(entities) == 0 {
-		return nil
-	}
-	out := make(map[string]struct{}, len(entities))
-	for kind := range entities {
-		out[kind] = struct{}{}
-	}
-	return out
-}
-
-// EntityFieldsFromConfig returns domain.entities.<kind>.fields name lists.
-// Kinds without a fields list are omitted. Malformed fields → error.
-func EntityFieldsFromConfig(cfg OrgConfig) (map[string][]string, error) {
-	out := map[string][]string{}
-	if cfg.Domain == nil {
-		return out, nil
-	}
-	raw, ok := cfg.Domain["entities"]
-	if !ok {
-		return out, nil
-	}
-	entities, ok := raw.(map[string]any)
-	if !ok {
-		return nil, fmt.Errorf("org: domain.entities must be an object")
-	}
-	for kind, v := range entities {
-		em, ok := v.(map[string]any)
-		if !ok {
-			continue
-		}
-		fieldsRaw, ok := em["fields"]
-		if !ok || fieldsRaw == nil {
-			continue
-		}
-		names, err := entityFieldNames(kind, fieldsRaw)
-		if err != nil {
-			return nil, err
-		}
-		out[kind] = names
-	}
-	return out, nil
-}
-
-func entityFieldNames(kind string, fieldsRaw any) ([]string, error) {
-	switch list := fieldsRaw.(type) {
-	case []string:
-		out := make([]string, 0, len(list))
-		for i, s := range list {
-			s = strings.TrimSpace(s)
-			if s == "" {
-				return nil, fmt.Errorf("org: domain.entities.%s.fields[%d] must be a non-empty string", kind, i)
-			}
-			out = append(out, s)
-		}
-		return out, nil
-	case []any:
-		out := make([]string, 0, len(list))
-		for i, item := range list {
-			s, ok := item.(string)
-			if !ok {
-				return nil, fmt.Errorf("org: domain.entities.%s.fields[%d] must be a string", kind, i)
-			}
-			s = strings.TrimSpace(s)
-			if s == "" {
-				return nil, fmt.Errorf("org: domain.entities.%s.fields[%d] must be a non-empty string", kind, i)
-			}
-			out = append(out, s)
-		}
-		return out, nil
-	default:
-		return nil, fmt.Errorf("org: domain.entities.%s.fields must be a list", kind)
-	}
 }

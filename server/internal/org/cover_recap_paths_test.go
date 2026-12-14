@@ -96,7 +96,7 @@ func TestValidateRecapConfigEdges(t *testing.T) {
 	}
 
 	cfg = validStreamCfg()
-	cfg.Domain = map[string]any{}
+	cfg.Domain = DomainConfig{}
 	intake = cfg.Jobs.Values["intake"].(Job)
 	intake.Tasks = []TaskConfig{{
 		"id": "arrive",
@@ -111,13 +111,9 @@ func TestValidateRecapConfigEdges(t *testing.T) {
 	}
 
 	cfg = validStreamCfg()
-	cfg.Domain = map[string]any{
-		"entities": map[string]any{
-			"lot": map[string]any{"fields": "not-a-list"},
-		},
-	}
-	if err := ValidateRecapConfig(cfg); err == nil {
-		t.Fatal("want EntityFieldsFromConfig error")
+	cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{"lot": {Fields: []string{" "}}}}
+	if err := ValidateOrgConfig(cfg); err == nil || !strings.Contains(err.Error(), "fields[0] must be a non-empty string") {
+		t.Fatalf("blank field name = %v", err)
 	}
 
 	streamFail := validStreamCfg()
@@ -226,7 +222,7 @@ func TestProjectTaskRecapSkipsEmptyTouchIDAndEmptyFactKey(t *testing.T) {
 
 	flat := OrgConfig{
 		Jobs: OrderedObject{
-			Keys: []string{"j"},
+			Keys:   []string{"j"},
 			Values: map[string]any{"j": Job{Tasks: []TaskConfig{{"id": "t"}}}},
 		},
 	}

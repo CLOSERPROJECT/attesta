@@ -67,7 +67,7 @@ func applyConfigCommit(
 		UserID:        userID,
 		Facts:         prep.Facts,
 		Transform:     transform,
-		Allowed:       EntityKindsFromConfig(cfg),
+		Entities:      cfg.Domain.Entities,
 		Catalogs:      cfg.Catalogs,
 		Today:         today,
 		Stream:        stream,

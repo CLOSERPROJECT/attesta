@@ -7,16 +7,10 @@ import (
 
 func recapBaseCfg(task TaskConfig) OrgConfig {
 	cfg := validStreamCfg()
-	cfg.Domain = map[string]any{
-		"entities": map[string]any{
-			"lot": map[string]any{
-				"fields": []any{"numeroFir", "netWeight", "truckId"},
-			},
-			"truck": map[string]any{
-				"fields": []any{"truckWeight"},
-			},
-		},
-	}
+	cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{
+		"lot":   {Fields: []string{"numeroFir", "netWeight", "truckId"}},
+		"truck": {Fields: []string{"truckWeight"}},
+	}}
 	intake := cfg.Jobs.Values["intake"].(Job)
 	intake.Tasks = []TaskConfig{task}
 	cfg.Jobs.Values["intake"] = intake
@@ -28,7 +22,7 @@ func TestValidateRecapConfig(t *testing.T) {
 	cases := []struct {
 		name     string
 		task     TaskConfig
-		domain   map[string]any // nil → keep recapBaseCfg domain
+		domain   *DomainConfig  // nil → keep recapBaseCfg domain
 		catalogs map[string]any // nil → no catalogs
 		wantErr  string
 	}{
@@ -108,11 +102,7 @@ func TestValidateRecapConfig(t *testing.T) {
 					"columns": []any{map[string]any{"field": "numeroFir"}},
 				},
 			},
-			domain: map[string]any{
-				"entities": map[string]any{
-					"lot": map[string]any{},
-				},
-			},
+			domain:  &DomainConfig{Entities: map[string]EntityKindSpec{"lot": {}}},
 			wantErr: "must declare fields",
 		},
 		{
@@ -244,7 +234,7 @@ func TestValidateRecapConfig(t *testing.T) {
 			t.Parallel()
 			cfg := recapBaseCfg(tc.task)
 			if tc.domain != nil {
-				cfg.Domain = tc.domain
+				cfg.Domain = *tc.domain
 			}
 			if tc.catalogs != nil {
 				cfg.Catalogs = tc.catalogs
@@ -278,19 +268,12 @@ func TestValidateOrgConfigRunsRecap(t *testing.T) {
 	}
 }
 
-func TestEntityFieldsFromConfig(t *testing.T) {
+func TestDomainConfigFieldsByKind(t *testing.T) {
 	t.Parallel()
-	got, err := EntityFieldsFromConfig(OrgConfig{
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"lot":   map[string]any{"fields": []any{"a", "b"}},
-				"truck": map[string]any{},
-			},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := DomainConfig{Entities: map[string]EntityKindSpec{
+		"lot":   {Fields: []string{"a", "b"}},
+		"truck": {},
+	}}.fieldsByKind()
 	if len(got["lot"]) != 2 || got["lot"][0] != "a" || got["lot"][1] != "b" {
 		t.Fatalf("lot fields = %#v", got["lot"])
 	}

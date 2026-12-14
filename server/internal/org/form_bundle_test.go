@@ -649,11 +649,7 @@ func TestBuildTaskFormBundleObjectMapKeepsRowAndFormDefaults(t *testing.T) {
 		ID:       "probe",
 		Timezone: "UTC",
 		Version:  "1",
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"pallet": map[string]any{},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"pallet": {}}},
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
 			Values: map[string]any{
@@ -803,11 +799,7 @@ func authoredInitialDataProbeConfig(initialData any) OrgConfig {
 		Org:      "seedorg",
 		Version:  "1",
 		Stream:   streamForAnchor("probe", "Probe", "probe"),
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"item": map[string]any{},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"item": {}}},
 		Catalogs: map[string]any{
 			"materials": []any{
 				map[string]any{"key": "glass", "label": "Glass"},
@@ -1013,11 +1005,7 @@ func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 		ID:       "probe",
 		Timezone: "UTC",
 		Version:  "1",
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"pallet": map[string]any{},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"pallet": {}}},
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
 			Values: map[string]any{

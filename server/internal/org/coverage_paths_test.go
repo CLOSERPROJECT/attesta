@@ -657,7 +657,7 @@ func TestParseReadDefAndResolveReadEdges(t *testing.T) {
 }
 
 func TestParseTransformOpsAndRunTransformErrors(t *testing.T) {
-	allowed := map[string]struct{}{"lot": {}, "pallet": {}}
+	allowed := map[string]EntityKindSpec{"lot": {}, "pallet": {}}
 	if _, err := parseTransformOps("nope", allowed); err == nil {
 		t.Fatal("non-array")
 	}
@@ -731,8 +731,8 @@ func TestParseTransformOpsAndRunTransformErrors(t *testing.T) {
 	putKind(&domain, "pallet", EntityMap{"L1.1": {"lotId": "L1"}})
 	got, err := RunTransform(domain, RunTransformInput{
 		JobID: "intake", TaskID: "register", JobInstanceID: "L1", UserID: "ada",
-		Facts:   map[string]any{"L1.1": map[string]any{"weight": 1}},
-		Allowed: allowed,
+		Facts:    map[string]any{"L1.1": map[string]any{"weight": 1}},
+		Entities: allowed,
 		Transform: []any{
 			map[string]any{"op": "mint", "entity": "lot", "id": `"L2"`, "as": "lot", "set": map[string]any{"client": `"X"`}},
 			map[string]any{"op": "mintMany", "entity": "pallet", "count": "1", "id": `"L2.1"`, "set": map[string]any{"lotId": `"L2"`}},
@@ -752,13 +752,10 @@ func TestParseTransformOpsAndRunTransformErrors(t *testing.T) {
 	if EntityKindsFromConfig(OrgConfig{}) != nil {
 		t.Fatal("nil domain")
 	}
-	if EntityKindsFromConfig(OrgConfig{Domain: map[string]any{}}) != nil {
+	if EntityKindsFromConfig(OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{}}}) != nil {
 		t.Fatal("no entities")
 	}
-	if EntityKindsFromConfig(OrgConfig{Domain: map[string]any{"entities": "x"}}) != nil {
-		t.Fatal("bad entities")
-	}
-	kinds := EntityKindsFromConfig(OrgConfig{Domain: map[string]any{"entities": map[string]any{"lot": map[string]any{}}}})
+	kinds := EntityKindsFromConfig(OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{"lot": {}}}})
 	if _, ok := kinds["lot"]; !ok {
 		t.Fatalf("kinds = %#v", kinds)
 	}
@@ -1076,7 +1073,7 @@ steps:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Org != "acme" || cfg.Domain == nil || len(cfg.Roles) != 1 {
+	if cfg.Org != "acme" || cfg.Domain.Entities == nil || len(cfg.Roles) != 1 {
 		t.Fatalf("mini cfg = %#v", cfg)
 	}
 

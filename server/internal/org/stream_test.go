@@ -11,11 +11,7 @@ func validStreamCfg() OrgConfig {
 		Timezone: "UTC",
 		Org:      "synth",
 		Version:  "v1",
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"lot": map[string]any{"fields": []any{"truckId"}},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"lot": {Fields: []string{"truckId"}}}},
 		Stream: &StreamConfig{
 			Key:   "pv-recovery",
 			Title: "Recupero materiali da pannelli fotovoltaici",
