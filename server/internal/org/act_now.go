@@ -67,7 +67,7 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 			board := projectOpenInstanceBoard(cfg, ev, op, inst.ID)
 			var items []ActNowItem
 			if observer {
-				items = actNowItemsObserver(cfg, ev, board.wl, board.members)
+				items = actNowItemsObserver(cfg, board.wl)
 			} else {
 				items = actNowItemsFromWorklist(cfg, board.wl)
 			}
@@ -144,8 +144,8 @@ func actNowItemsFromWorklist(cfg OrgConfig, wl Worklist) []ActNowItem {
 
 // actNowItemsObserver lists ready work without role gating: every leaf whose
 // viewer-scoped status is todo or active (ready + role split), plus provisional
-// starts that hold ignoring roles (anchor canStart stays false).
-func actNowItemsObserver(cfg OrgConfig, ev *exprDomain, wl Worklist, members *streamMembers) []ActNowItem {
+// starts from Worklist canStart (empty-roles board is role-blind; anchor stays false).
+func actNowItemsObserver(cfg OrgConfig, wl Worklist) []ActNowItem {
 	byJob := make(map[string]WorklistJob, len(wl.Jobs))
 	for _, j := range wl.Jobs {
 		byJob[j.JobID] = j
@@ -165,7 +165,7 @@ func actNowItemsObserver(cfg OrgConfig, ev *exprDomain, wl Worklist, members *st
 			continue
 		}
 		ordered := OrderedTaskIDs(job.Tasks)
-		if observerCanStart(cfg, ev, jobID, job, members) && len(ordered) > 0 {
+		if wlJob.CanStart && len(ordered) > 0 {
 			first := ordered[0]
 			if _, ok := TaskByID(job.Tasks, first); ok {
 				out = append(out, ActNowItem{
@@ -199,26 +199,6 @@ func actNowItemsObserver(cfg OrgConfig, ev *exprDomain, wl Worklist, members *st
 		}
 	}
 	return out
-}
-
-func observerCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, members *streamMembers) bool {
-	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
-	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
-	ordered := OrderedTaskIDs(job.Tasks)
-	stream := (*streamBinding)(nil)
-	if members != nil {
-		stream = members.stream
-	}
-	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
-		canStart = false
-	}
-	if canStart && len(ordered) > 0 {
-		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
-			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
-			canStart = false
-		}
-	}
-	return canStart
 }
 
 func actNowTaskTitle(wl Worklist, jobID, taskID string) string {

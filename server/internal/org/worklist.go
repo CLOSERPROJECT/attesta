@@ -128,26 +128,16 @@ func projectWorklist(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, stream 
 }
 
 func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op OperatorIdentity, stream *streamBinding, members *streamMembers) WorklistJob {
-	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
-	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
-
 	ordered := OrderedTaskIDs(job.Tasks)
 	chrome := projectWorklistTasks(job.Tasks, ordered)
-	// Cheap canStart gates before first-Task readyWhen (JSONata).
-	// Instance-scoped Worklist: anchor canStart would open a sibling stream
-	// instance; Play owns that affordance (ADR-0014 / #361).
-	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
-		canStart = false
+	// Empty roles = observer board: canStart is role-blind so Act now can
+	// read the same bit; todo|active still comes from the role split below.
+	roleBlind := len(op.Roles) == 0
+	var firstRoles []string
+	if len(chrome) > 0 {
+		firstRoles = chrome[0].Roles
 	}
-	if canStart && (len(chrome) == 0 || !rolesIntersect(op.Roles, chrome[0].Roles)) {
-		canStart = false
-	}
-	if canStart && len(ordered) > 0 {
-		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
-			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
-			canStart = false
-		}
-	}
+	canStart := jobCanStart(cfg, ev, jobID, job, firstRoles, op.Roles, stream, members, roleBlind)
 
 	instances := make([]WorklistInstance, 0)
 	for _, inst := range ev.jobInstancesFor(jobID) {
@@ -196,6 +186,30 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		Tasks:      chrome,
 		Instances:  instances,
 	}
+}
+
+// jobCanStart folds startsWhen, instance-scoped anchor suppression, optional
+// first-Task role gate, and first-Task readyWhen into the board canStart bit.
+// roleBlind skips the role gate (observer Act now); Play/operator boards pass false.
+// Instance-scoped anchor canStart would open a sibling stream; Play owns that
+// affordance (ADR-0014 / #361).
+func jobCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, firstTaskRoles, viewerRoles []string, stream *streamBinding, members *streamMembers, roleBlind bool) bool {
+	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
+	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
+	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
+		canStart = false
+	}
+	if canStart && !roleBlind && (len(firstTaskRoles) == 0 || !rolesIntersect(viewerRoles, firstTaskRoles)) {
+		canStart = false
+	}
+	ordered := OrderedTaskIDs(job.Tasks)
+	if canStart && len(ordered) > 0 {
+		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
+			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
+			canStart = false
+		}
+	}
+	return canStart
 }
 
 func projectWorklistTasks(tasks []TaskConfig, ordered []string) []WorklistTask {
