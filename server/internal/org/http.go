@@ -113,17 +113,23 @@ func (h *API) handleTimeline(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	instanceID := ""
-	if id, ok := focus.InstanceID(); ok {
-		instanceID = id
-		if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
-			return
-		}
-	}
-
 	domain := EmptyDomain()
 	var revision int64
-	if h.DomainLoader.Domains != nil {
+	if instanceID, ok := focus.InstanceID(); ok {
+		// Revision first, as in domainSnapshot: it must not be newer than the Domain.
+		var revErr error
+		if h.DomainLoader.Domains != nil {
+			revision, revErr = h.DomainLoader.Domains.Revision(r.Context(), scope)
+		}
+		if revErr != nil {
+			http.Error(w, "failed to load timeline", http.StatusInternalServerError)
+			return
+		}
+		domain, ok = h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID)
+		if !ok {
+			return
+		}
+	} else if h.DomainLoader.Domains != nil {
 		var domainErr error
 		domain, revision, domainErr = domainSnapshot(r.Context(), h.DomainLoader.Domains, scope)
 		if domainErr != nil {
@@ -181,18 +187,9 @@ func (h *API) handlePassports(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
+	domain, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID)
+	if !ok {
 		return
-	}
-
-	domain := EmptyDomain()
-	if h.DomainLoader.Domains != nil {
-		if loaded, domainErr := h.DomainLoader.Domains.GetOpen(r.Context(), scope); domainErr == nil {
-			domain = loaded
-		} else if !errors.Is(domainErr, ErrNotFound) {
-			http.Error(w, "failed to load passports", http.StatusInternalServerError)
-			return
-		}
 	}
 
 	passports := []InstancePassportDTO{}
@@ -377,7 +374,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "instance required", http.StatusBadRequest)
 				return
 			}
-			if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
+			if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
 				return
 			}
 		}
@@ -426,7 +423,7 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	scope, _, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
+	scope, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
 	if !ok {
 		return
 	}
@@ -441,7 +438,7 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	list, err := h.DomainLoader.LoadTaskRecap(r.Context(), scope, addr)
+	list, err := h.DomainLoader.LoadTaskRecap(r.Context(), scope, instanceID, addr)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "task recap not found", http.StatusNotFound)
@@ -494,7 +491,7 @@ func (h *API) handleCommit(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "instance required", http.StatusBadRequest)
 			return
 		}
-		if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
+		if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
 			return
 		}
 	}
@@ -534,7 +531,7 @@ func (h *API) handleQrResolve(w http.ResponseWriter, r *http.Request) {
 	}
 	instanceID := strings.TrimSpace(r.URL.Query().Get("instance"))
 	if instanceID != "" {
-		if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
+		if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
 			return
 		}
 	}
@@ -681,7 +678,7 @@ func (h *API) requireStreamAndInstance(
 		return Scope{}, "", false
 	}
 	if requireInstance {
-		if !h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID) {
+		if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
 			return Scope{}, "", false
 		}
 	}
@@ -747,31 +744,29 @@ func streamPlayStart(cfg OrgConfig) *StreamPlayStart {
 	return &StreamPlayStart{JobID: jobID, TaskID: ordered[0]}
 }
 
+// ensureStreamInstance answers 404 unless the instance exists, and returns the
+// Domain it read for that instance (ReadStreamInstanceDomain).
 func (h *API) ensureStreamInstance(
 	w http.ResponseWriter,
 	ctx context.Context,
 	scope Scope,
 	cfg OrgConfig,
 	instanceID string,
-) bool {
+) (Domain, bool) {
 	if h.DomainLoader == nil || h.DomainLoader.Domains == nil {
 		http.Error(w, "org domain store required", http.StatusInternalServerError)
-		return false
+		return Domain{}, false
 	}
-	domain, err := h.DomainLoader.Domains.GetOpen(ctx, scope)
+	domain, err := ReadStreamInstanceDomain(ctx, h.DomainLoader.Domains, cfg, scope, instanceID)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "instance not found", http.StatusNotFound)
-			return false
+			return Domain{}, false
 		}
 		http.Error(w, "failed to resolve instance", http.StatusInternalServerError)
-		return false
+		return Domain{}, false
 	}
-	if !StreamInstanceExists(cfg, domain, instanceID) {
-		http.Error(w, "instance not found", http.StatusNotFound)
-		return false
-	}
-	return true
+	return domain, true
 }
 
 func writeCommitError(w http.ResponseWriter, err error) {

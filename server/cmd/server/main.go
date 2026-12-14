@@ -5952,16 +5952,11 @@ func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, us
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
-	domain := org.EmptyDomain()
-	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.GetOpen(r.Context(), scope); domainErr == nil {
-			domain = loaded
-		} else if !errors.Is(domainErr, org.ErrNotFound) {
-			http.Error(w, "process not found", http.StatusNotFound)
-			return
-		}
+	if s.orgDomains == nil {
+		http.Error(w, "process not found", http.StatusNotFound)
+		return
 	}
-	if !org.StreamInstanceExists(orgCfg, domain, instanceID) {
+	if _, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, orgCfg, scope, instanceID); err != nil {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}

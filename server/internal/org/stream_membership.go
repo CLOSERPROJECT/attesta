@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"strings"
 	"time"
 )
@@ -132,6 +133,27 @@ func StreamInstanceExists(cfg OrgConfig, domain Domain, instanceID string) bool 
 		}
 	}
 	return false
+}
+
+// ReadStreamInstanceDomain returns the Domain a projection of one Org stream
+// instance reads: the Open Domain while the instance is open, else the records it
+// closed with (ADR-0020). ErrNotFound when no such instance exists.
+func ReadStreamInstanceDomain(ctx context.Context, domains DomainStore, cfg OrgConfig, scope Scope, instanceID string) (Domain, error) {
+	open, err := domains.GetOpen(ctx, scope)
+	if err != nil {
+		return EmptyDomain(), err
+	}
+	if StreamInstanceExists(cfg, open, instanceID) {
+		return open, nil
+	}
+	closed, err := domains.GetInstance(ctx, scope, instanceID)
+	if err != nil {
+		return EmptyDomain(), err
+	}
+	if !StreamInstanceExists(cfg, closed, instanceID) {
+		return EmptyDomain(), ErrNotFound
+	}
+	return closed, nil
 }
 
 // IsAnchorStartTask reports whether jobID/taskID is the anchor Job's first Task (Play).

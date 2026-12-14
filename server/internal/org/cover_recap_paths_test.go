@@ -259,21 +259,21 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 	if _, err := (&DomainLoader{
 		Domains: domains,
 		Configs: activeVersionErrStore{ConfigStore: loader.Configs, err: errors.New("active boom")},
-	}).LoadTaskRecap(t.Context(), FeragameScope(), addr); err == nil || !strings.Contains(err.Error(), "active boom") {
+	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr); err == nil || !strings.Contains(err.Error(), "active boom") {
 		t.Fatalf("ActiveVersion = %v", err)
 	}
 
 	if _, err := (&DomainLoader{
 		Domains: domains,
 		Configs: getConfigErrStore{ConfigStore: loader.Configs, err: errors.New("get cfg boom")},
-	}).LoadTaskRecap(t.Context(), FeragameScope(), addr); err == nil || !strings.Contains(err.Error(), "get cfg boom") {
+	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr); err == nil || !strings.Contains(err.Error(), "get cfg boom") {
 		t.Fatalf("Configs.Get = %v", err)
 	}
 
 	if _, err := (&DomainLoader{
 		Domains: domains, Configs: loader.Configs,
 		LinkStore: &errLinkStore{err: errors.New("links boom")},
-	}).LoadTaskRecap(t.Context(), FeragameScope(), addr); err == nil || !strings.Contains(err.Error(), "links boom") {
+	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr); err == nil || !strings.Contains(err.Error(), "links boom") {
 		t.Fatalf("LinkStore = %v", err)
 	}
 
@@ -282,6 +282,7 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 	version := "v-bad"
 	badCfg := OrgConfig{
 		Version: version,
+		Stream:  streamForAnchor("main", "Main", "intake"),
 		Jobs: OrderedObject{
 			Keys:   []string{"intake"},
 			Values: map[string]any{"intake": "not-job"},
@@ -294,7 +295,7 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := (&DomainLoader{Domains: domains, Configs: badJobs}).LoadTaskRecap(
-		t.Context(), FeragameScope(), addr,
+		t.Context(), FeragameScope(), truckID, addr,
 	); err == nil || !strings.Contains(err.Error(), "is not a Job") {
 		t.Fatalf("ProjectTaskRecap = %v", err)
 	}

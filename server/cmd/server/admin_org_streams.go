@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
@@ -101,16 +100,12 @@ func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Req
 		http.NotFound(w, r)
 		return
 	}
-	domain := org.EmptyDomain()
-	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.GetOpen(r.Context(), scope); domainErr == nil {
-			domain = loaded
-		} else if !errors.Is(domainErr, org.ErrNotFound) {
-			http.NotFound(w, r)
-			return
-		}
+	if s.orgDomains == nil {
+		http.NotFound(w, r)
+		return
 	}
-	if !org.StreamInstanceExists(orgCfg, domain, instanceID) {
+	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, orgCfg, scope, instanceID)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}

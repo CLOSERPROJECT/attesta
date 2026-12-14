@@ -348,10 +348,10 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("domain get fails after ensure", func(t *testing.T) {
+	t.Run("domain read fails", func(t *testing.T) {
 		h := &API{
 			DomainLoader: &DomainLoader{
-				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 2, err: errors.New("boom")},
+				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 1, err: errors.New("boom")},
 				Configs: loader.Configs,
 			},
 			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
@@ -360,15 +360,15 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
-		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "failed to load passports") {
+		if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "failed to resolve instance") {
 			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 		}
 	})
 
-	t.Run("domain missing after ensure", func(t *testing.T) {
+	t.Run("domain missing", func(t *testing.T) {
 		h := &API{
 			DomainLoader: &DomainLoader{
-				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 2, err: ErrNotFound},
+				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 1, err: ErrNotFound},
 				Configs: loader.Configs,
 			},
 			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
@@ -377,8 +377,8 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/passports?stream=pv-recovery&instance="+truckA, nil))
-		if rec.Code != http.StatusOK {
-			t.Fatalf("status = %d body=%s, want 200 with empty domain", rec.Code, rec.Body.String())
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d body=%s, want 404", rec.Code, rec.Body.String())
 		}
 	})
 

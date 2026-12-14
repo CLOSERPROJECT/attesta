@@ -379,6 +379,36 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		}
 	})
 
+	t.Run("closed instance reads by address", func(t *testing.T) {
+		closed := newAdminOrgStreamServer(t)
+		if _, _, err := closed.orgDomains.Update(t.Context(), org.FeragameScope(), func(d org.Domain) (org.Domain, error) {
+			for i, inst := range d.JobInstances {
+				if inst.ID == org.SeedTruckID {
+					d.JobInstances[i].Closing = org.Closing{Instance: org.SeedTruckID, At: time.Date(2026, 11, 19, 11, 0, 0, 0, time.UTC)}
+				}
+			}
+			return d, nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		open, err := closed.orgDomains.GetOpen(t.Context(), org.FeragameScope())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, inst := range open.JobInstances {
+			if inst.ID == org.SeedTruckID {
+				t.Fatal("seed truck must have left the Open Domain")
+			}
+		}
+		req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
+		req.AddCookie(adminCookie)
+		rec := httptest.NewRecorder()
+		closed.handleAdminStreamRoutes(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("closed instance page = %d, want 200", rec.Code)
+		}
+	})
+
 	t.Run("domain store hard error", func(t *testing.T) {
 		server.orgDomains = adminSeamErrDomainStore{
 			DomainStore: server.orgDomains,
