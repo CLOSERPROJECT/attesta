@@ -35,7 +35,8 @@ var _ DomainStore = (*MongoDomainStore)(nil)
 // MongoDomainStore persists each stream's Domain as records (ADR-0019): one per
 // entity, Submission and Job instance, plus a head holding the revision. Every
 // write is one transaction that moves the head from r to r+1, so Mongo's write
-// conflict on the head is the concurrency check. Needs Mongo as a replica set.
+// conflict on the head is the concurrency check. Records carry their closing
+// stamp (ADR-0020) and open reads filter on it. Needs Mongo as a replica set.
 type MongoDomainStore struct {
 	db *mongo.Database
 
@@ -85,14 +86,29 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 	unique := func(keys bson.D) mongo.IndexModel {
 		return mongo.IndexModel{Keys: keys, Options: options.Index().SetUnique(true)}
 	}
-	byRev := unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "rev", Value: 1}, {Key: "i", Value: 1}})
+	plain := func(keys bson.D) mongo.IndexModel { return mongo.IndexModel{Keys: keys} }
+	scoped := func(fields ...string) bson.D {
+		keys := bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}}
+		for _, f := range fields {
+			keys = append(keys, bson.E{Key: f, Value: 1})
+		}
+		return keys
+	}
+	byRev := unique(scoped("rev", "i"))
+	// Open reads match closedAt: null and sort by write order.
+	openOrdered := plain(scoped("closedAt", "rev", "i"))
+	byInstance := plain(scoped("instance"))
 	for coll, models := range map[*mongo.Collection][]mongo.IndexModel{
-		s.entities():    {unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "kind", Value: 1}, {Key: "id", Value: 1}})},
-		s.submissions(): {byRev},
-		s.counters():    {unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "kind", Value: 1}, {Key: "bucket", Value: 1}})},
+		s.entities(): {
+			unique(scoped("kind", "id")),
+			plain(scoped("closedAt")),
+			byInstance,
+		},
+		s.submissions(): {byRev, openOrdered, byInstance},
+		s.counters():    {unique(scoped("kind", "bucket"))},
 		s.jobInstances(): {
-			byRev,
-			unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "jobId", Value: 1}, {Key: "id", Value: 1}}),
+			byRev, openOrdered, byInstance,
+			unique(scoped("jobId", "id")),
 		},
 	} {
 		if _, err := coll.Indexes().CreateMany(ctx, models); err != nil {
@@ -107,9 +123,27 @@ func scopeFilter(scope Scope) bson.D {
 	return bson.D{{Key: "org", Value: scope.Org}, {Key: "stream", Value: scope.Stream}}
 }
 
-// readDomain assembles the stream's Domain. Call it inside a snapshot
+// domainSelector picks the records a read assembles.
+type domainSelector struct {
+	// match narrows each record collection beyond the scope.
+	match bson.D
+	// counters loads every counter.
+	counters bool
+	// touched also fetches, by address, the entities the Submissions read touched.
+	touched bool
+}
+
+// openSelector reads the Open Domain; `closedAt: null` also matches records
+// that were never stamped.
+var openSelector = domainSelector{match: bson.D{{Key: "closedAt", Value: nil}}, counters: true}
+
+func instanceSelector(id string) domainSelector {
+	return domainSelector{match: bson.D{{Key: "instance", Value: id}}, touched: true}
+}
+
+// readDomain assembles the records sel picks. Call it inside a snapshot
 // transaction so the reads see one revision.
-func (s *MongoDomainStore) readDomain(sc context.Context, scope Scope) (Domain, int64, bool, error) {
+func (s *MongoDomainStore) readDomain(sc context.Context, scope Scope, sel domainSelector) (Domain, int64, bool, error) {
 	var head domainHeadDoc
 	err := s.heads().FindOne(sc, bson.D{{Key: "_id", Value: scopeKey(scope)}}).Decode(&head)
 	if errors.Is(err, mongo.ErrNoDocuments) {
@@ -120,7 +154,7 @@ func (s *MongoDomainStore) readDomain(sc context.Context, scope Scope) (Domain, 
 	}
 
 	asm := newDomainAssembler()
-	filter := scopeFilter(scope)
+	filter := append(scopeFilter(scope), sel.match...)
 	ordered := options.Find().SetSort(bson.D{{Key: "rev", Value: 1}, {Key: "i", Value: 1}})
 	if err := streamDocs(sc, s.entities(), filter, nil, asm.addEntity); err != nil {
 		return Domain{}, 0, false, err
@@ -131,10 +165,45 @@ func (s *MongoDomainStore) readDomain(sc context.Context, scope Scope) (Domain, 
 	if err := streamDocs(sc, s.jobInstances(), filter, ordered, asm.addJobInstance); err != nil {
 		return Domain{}, 0, false, err
 	}
-	if err := streamDocs(sc, s.counters(), filter, nil, asm.addCounter); err != nil {
-		return Domain{}, 0, false, err
+	if sel.counters {
+		if err := streamDocs(sc, s.counters(), scopeFilter(scope), nil, asm.addCounter); err != nil {
+			return Domain{}, 0, false, err
+		}
+	}
+	if sel.touched {
+		if err := s.readTouchedEntities(sc, scope, asm); err != nil {
+			return Domain{}, 0, false, err
+		}
 	}
 	return asm.domain, head.Revision, true, nil
+}
+
+// readTouchedEntities adds the entities the assembled Submissions touched that
+// the read did not already match: another instance, or the plant, owns them.
+func (s *MongoDomainStore) readTouchedEntities(sc context.Context, scope Scope, asm *domainAssembler) error {
+	missing := map[string][]string{}
+	seen := map[entityKey]struct{}{}
+	for _, sub := range asm.domain.Submissions {
+		for _, touch := range sub.EntitiesTouched {
+			key := entityKey{touch.Entity, touch.ID}
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			if _, have := asm.domain.Entities[touch.Entity][touch.ID]; !have {
+				missing[touch.Entity] = append(missing[touch.Entity], touch.ID)
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	clauses := make(bson.A, 0, len(missing))
+	for kind, ids := range missing {
+		clauses = append(clauses, bson.D{{Key: "kind", Value: kind}, {Key: "id", Value: bson.D{{Key: "$in", Value: ids}}}})
+	}
+	filter := append(scopeFilter(scope), bson.E{Key: "$or", Value: clauses})
+	return streamDocs(sc, s.entities(), filter, nil, asm.addEntity)
 }
 
 func streamDocs[T any](ctx context.Context, coll *mongo.Collection, filter bson.D, opts *options.FindOptions, add func(T)) error {
@@ -154,6 +223,36 @@ func streamDocs[T any](ctx context.Context, coll *mongo.Collection, filter bson.
 }
 
 func (s *MongoDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, error) {
+	return s.read(ctx, scope, openSelector, "get")
+}
+
+func (s *MongoDomainStore) GetInstance(ctx context.Context, scope Scope, instanceID string) (Domain, error) {
+	if instanceID == "" {
+		return EmptyDomain(), ErrNotFound
+	}
+	domain, err := s.read(ctx, scope, instanceSelector(instanceID), "get instance")
+	if err != nil {
+		return EmptyDomain(), err
+	}
+	if !domainHasRecords(domain) {
+		return EmptyDomain(), ErrNotFound
+	}
+	return domain, nil
+}
+
+func domainHasRecords(d Domain) bool {
+	if len(d.JobInstances) > 0 || len(d.Submissions) > 0 {
+		return true
+	}
+	for _, byID := range d.Entities {
+		if len(byID) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *MongoDomainStore) read(ctx context.Context, scope Scope, sel domainSelector, op string) (Domain, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return EmptyDomain(), ErrNotFound
@@ -163,11 +262,11 @@ func (s *MongoDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, er
 	}
 	sess, err := s.db.Client().StartSession()
 	if err != nil {
-		return EmptyDomain(), domainTxnError("get", err)
+		return EmptyDomain(), domainTxnError(op, err)
 	}
 	defer sess.EndSession(ctx)
 	out, err := sess.WithTransaction(ctx, func(sc mongo.SessionContext) (any, error) {
-		domain, _, found, err := s.readDomain(sc, scope)
+		domain, _, found, err := s.readDomain(sc, scope, sel)
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +279,7 @@ func (s *MongoDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, er
 		return EmptyDomain(), ErrNotFound
 	}
 	if err != nil {
-		return EmptyDomain(), domainTxnError("get", err)
+		return EmptyDomain(), domainTxnError(op, err)
 	}
 	return out.(Domain), nil
 }
@@ -314,11 +413,12 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 	}()
 	sc := mongo.NewSessionContext(ctx, sess)
 
-	current, revision, found, err := s.readDomain(sc, scope)
+	current, revision, found, err := s.readDomain(sc, scope, openSelector)
 	if err != nil {
 		return Domain{}, 0, domainWriteError(err)
 	}
-	next, err := fn(current)
+	// deriveDomainWrite needs current untouched, so fn gets a copy.
+	next, err := fn(cloneDomain(current))
 	if err != nil {
 		return Domain{}, 0, err
 	}
@@ -363,31 +463,131 @@ func (s *MongoDomainStore) advanceHead(sc context.Context, scope Scope, revision
 
 func (s *MongoDomainStore) writeRecords(sc context.Context, scope Scope, rev int64, write domainWrite) error {
 	recs := newDomainRecords(scope, rev, write)
+	// The head compare-and-swap already ordered this write after every other, so a
+	// duplicate here is an id that a closed record, which this read never saw, holds.
 	if err := s.insertRecords(sc, domainRecords{Entities: recs.Entities}); err != nil {
+		return closedRecordError(err)
+	}
+	if err := s.patchEntities(sc, scope, write); err != nil {
 		return err
 	}
+	if err := s.closeEntities(sc, scope, write.ClosedEntities); err != nil {
+		return err
+	}
+	if err := s.upsertCounters(sc, recs.Counters); err != nil {
+		return err
+	}
+	if err := s.insertRecords(sc, domainRecords{Submissions: recs.Submissions}); err != nil {
+		return err
+	}
+	if err := s.insertRecords(sc, domainRecords{JobInstances: recs.JobInstances}); err != nil {
+		return closedRecordError(err)
+	}
+	if err := s.closeJobInstances(sc, scope, write.ClosedJobInstances); err != nil {
+		return err
+	}
+	return s.closeSubmissions(sc, scope, write.ClosedJobInstances)
+}
+
+func closedRecordError(err error) error {
+	if mongo.IsDuplicateKeyError(err) {
+		return fmt.Errorf("%w: %v", ErrClosedRecord, err)
+	}
+	return err
+}
+
+// openRecordFilter selects one open record, so a write never reaches a closed one.
+func openRecordFilter(scope Scope, fields ...bson.E) bson.D {
+	return append(scopeFilter(scope), append(fields, bson.E{Key: "closedAt", Value: nil})...)
+}
+
+func (s *MongoDomainStore) patchEntities(sc context.Context, scope Scope, write domainWrite) error {
 	var patches []mongo.WriteModel
 	for _, e := range write.Entities {
 		if e.Minted {
 			continue
 		}
 		patches = append(patches, mongo.NewUpdateOneModel().
-			SetFilter(bson.D{{Key: "org", Value: scope.Org}, {Key: "stream", Value: scope.Stream}, {Key: "kind", Value: e.Kind}, {Key: "id", Value: e.ID}}).
+			SetFilter(openRecordFilter(scope, bson.E{Key: "kind", Value: e.Kind}, bson.E{Key: "id", Value: e.ID})).
 			SetUpdate(bson.D{{Key: "$set", Value: bson.D{{Key: "facts", Value: encodeStringKeyedMap(e.Facts)}}}}))
 	}
-	if len(patches) > 0 {
-		res, err := s.entities().BulkWrite(sc, patches)
-		if err != nil {
+	return bulkUpdateAll(sc, s.entities(), patches, "patched")
+}
+
+// closingSet is the $set that stamps a record. A carried record has an owner and
+// no closing time.
+func closingSet(c Closing) bson.D {
+	set := bson.D{{Key: "instance", Value: c.Instance}}
+	if c.Closed() {
+		set = append(set, bson.E{Key: "closedAt", Value: c.At})
+	}
+	return bson.D{{Key: "$set", Value: set}}
+}
+
+func (s *MongoDomainStore) closeEntities(sc context.Context, scope Scope, closes []entityClose) error {
+	models := make([]mongo.WriteModel, len(closes))
+	for i, c := range closes {
+		models[i] = mongo.NewUpdateOneModel().
+			SetFilter(openRecordFilter(scope, bson.E{Key: "kind", Value: c.Kind}, bson.E{Key: "id", Value: c.ID})).
+			SetUpdate(closingSet(c.Closing))
+	}
+	return bulkUpdateAll(sc, s.entities(), models, "closed")
+}
+
+func (s *MongoDomainStore) closeJobInstances(sc context.Context, scope Scope, closes []jobInstanceClose) error {
+	models := make([]mongo.WriteModel, len(closes))
+	for i, c := range closes {
+		models[i] = mongo.NewUpdateOneModel().
+			SetFilter(openRecordFilter(scope, bson.E{Key: "jobId", Value: c.JobID}, bson.E{Key: "id", Value: c.ID})).
+			SetUpdate(closingSet(c.Closing))
+	}
+	return bulkUpdateAll(sc, s.jobInstances(), models, "closed")
+}
+
+// closeSubmissions stamps the Submissions already stored for each Job instance
+// this write closes. Run it after the inserts so the Commit's own Submission is
+// stamped too (it is also stamped when inserted).
+func (s *MongoDomainStore) closeSubmissions(sc context.Context, scope Scope, closes []jobInstanceClose) error {
+	type stamp struct {
+		instance string
+		at       int64
+	}
+	byStamp := map[stamp]map[string][]string{}
+	closing := map[stamp]Closing{}
+	for _, c := range closes {
+		k := stamp{c.Closing.Instance, c.Closing.At.UnixNano()}
+		if byStamp[k] == nil {
+			byStamp[k] = map[string][]string{}
+		}
+		byStamp[k][c.JobID] = append(byStamp[k][c.JobID], c.ID)
+		closing[k] = c.Closing
+	}
+	for k, jobs := range byStamp {
+		clauses := make(bson.A, 0, len(jobs))
+		for jobID, ids := range jobs {
+			clauses = append(clauses, bson.D{{Key: "jobId", Value: jobID}, {Key: "jobInstanceId", Value: bson.D{{Key: "$in", Value: ids}}}})
+		}
+		if _, err := s.submissions().UpdateMany(sc, openRecordFilter(scope, bson.E{Key: "$or", Value: clauses}), closingSet(closing[k])); err != nil {
 			return err
 		}
-		if res.MatchedCount != int64(len(patches)) {
-			return fmt.Errorf("org mongo domain update: patched %d of %d entity records", res.MatchedCount, len(patches))
-		}
 	}
-	if err := s.upsertCounters(sc, recs.Counters); err != nil {
+	return nil
+}
+
+// bulkUpdateAll runs one UpdateOne per record and requires each to match: a
+// record the filter cannot reach is closed or missing.
+func bulkUpdateAll(sc context.Context, coll *mongo.Collection, models []mongo.WriteModel, verb string) error {
+	if len(models) == 0 {
+		return nil
+	}
+	res, err := coll.BulkWrite(sc, models)
+	if err != nil {
 		return err
 	}
-	return s.insertRecords(sc, domainRecords{Submissions: recs.Submissions, JobInstances: recs.JobInstances})
+	if res.MatchedCount != int64(len(models)) {
+		return fmt.Errorf("org mongo domain update: %s %d of %d %s records", verb, res.MatchedCount, len(models), coll.Name())
+	}
+	return nil
 }
 
 // upsertCounters sets each counter whole. The head's compare-and-swap already
@@ -421,6 +621,9 @@ func commitDomainTxn(ctx context.Context, sc mongo.SessionContext, sess mongo.Se
 
 // domainWriteError turns the races a Domain write can lose into errDomainRetry.
 func domainWriteError(err error) error {
+	if errors.Is(err, ErrClosedRecord) {
+		return err
+	}
 	if errors.Is(err, errDomainRetry) || mongo.IsDuplicateKeyError(err) {
 		return errDomainRetry
 	}

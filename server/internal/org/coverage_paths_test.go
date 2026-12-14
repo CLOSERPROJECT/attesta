@@ -1237,6 +1237,9 @@ func TestPrepRowAndLoaderEdges(t *testing.T) {
 type errDomainStore struct{ err error }
 
 func (e *errDomainStore) GetOpen(context.Context, Scope) (Domain, error) { return Domain{}, e.err }
+func (e *errDomainStore) GetInstance(context.Context, Scope, string) (Domain, error) {
+	return Domain{}, e.err
+}
 func (e *errDomainStore) Revision(context.Context, Scope) (int64, error) {
 	return 0, e.err
 }

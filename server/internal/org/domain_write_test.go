@@ -275,3 +275,128 @@ func TestDeriveDomainWriteRejectsCounterChangesNoMintAccountsFor(t *testing.T) {
 		})
 	}
 }
+
+func TestDeriveDomainWriteClosings(t *testing.T) {
+	closed := Closing{Instance: "T1", At: time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)}
+	carried := Closing{Instance: "T1"}
+	before := writeTestBefore()
+	before.JobInstances = append(before.JobInstances, JobInstance{JobID: "lot_processing", ID: "L1", Label: "L1"})
+	putKind(&before, "container", EntityMap{"C1": {"incomplete": true}})
+	setEntityClosing(&before, "container", "C1", carried)
+
+	after := cloneDomain(before)
+	after.JobInstances[0].Closing = closed
+	after.JobInstances[1].Closing = closed
+	setEntityClosing(&after, "lot", "L1", closed)
+	setEntityClosing(&after, "container", "C1", closed)
+	after.Submissions = append(after.Submissions, Submission{
+		JobID: "lot_processing", TaskID: "lock", JobInstanceID: "L1",
+		EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "label", ID: "LB1"}, {Op: "mint", Entity: "bin", ID: "B1"}},
+	})
+	putKind(&after, "label", EntityMap{"LB1": {}})
+	putKind(&after, "bin", EntityMap{"B1": {}})
+	setEntityClosing(&after, "label", "LB1", closed)
+	setEntityClosing(&after, "bin", "B1", carried)
+
+	write, err := deriveDomainWrite(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(write.ClosedJobInstances) != 2 || write.ClosedJobInstances[0] != (jobInstanceClose{JobID: "intake", ID: "L1", Closing: closed}) ||
+		write.ClosedJobInstances[1].JobID != "lot_processing" {
+		t.Fatalf("closed Job instances = %#v", write.ClosedJobInstances)
+	}
+	want := []entityClose{{"container", "C1", closed}, {"lot", "L1", closed}}
+	if len(write.ClosedEntities) != 2 || write.ClosedEntities[0] != want[0] || write.ClosedEntities[1] != want[1] {
+		t.Fatalf("closed entities = %#v, want %#v (a carried one closing, sorted; minted ones carry their own stamp)", write.ClosedEntities, want)
+	}
+	for _, e := range write.Entities {
+		switch e.ID {
+		case "LB1":
+			if e.Meta.Closing != closed {
+				t.Fatalf("minted label stamp = %+v", e.Meta.Closing)
+			}
+		case "B1":
+			if e.Meta.Closing != carried {
+				t.Fatalf("minted bin stamp = %+v, want carried", e.Meta.Closing)
+			}
+		}
+	}
+	if !domainsEquivalent(write.applyTo(before), after) {
+		t.Fatalf("applyTo(before) differs from after:\n got %#v\nwant %#v", write.applyTo(before), after)
+	}
+	if before.JobInstances[0].Closing != (Closing{}) {
+		t.Fatal("applyTo must not change its input")
+	}
+	if got := write.submissionClosings()[jobKey{"intake", "L1"}]; got != closed {
+		t.Fatalf("Submissions of a closed Job instance take its stamp, got %+v", got)
+	}
+}
+
+func TestDeriveDomainWriteAppendedJobInstanceCarriesItsStamp(t *testing.T) {
+	closed := Closing{Instance: "T9", At: time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)}
+	before := writeTestBefore()
+	after := writeTestAfter(t, before, MutateRequest{
+		JobID: "intake", TaskID: "arrive", JobInstanceID: "T9", UserID: "ada",
+		NewJobInstance: &JobInstance{JobID: "intake", ID: "T9", Label: "T9", Closing: closed},
+	})
+	write, err := deriveDomainWrite(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(write.ClosedJobInstances) != 0 || write.JobInstances[0].Closing != closed {
+		t.Fatalf("write = %#v, want the new Job instance to carry its stamp and no close of an old one", write)
+	}
+	if got := write.submissionClosings()[jobKey{"intake", "T9"}]; got != closed {
+		t.Fatalf("its Submission must be stamped too, got %+v", got)
+	}
+}
+
+func TestDeriveDomainWriteRefusesRestamping(t *testing.T) {
+	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
+	later := at.Add(time.Hour)
+	tests := []struct {
+		name         string
+		beforeStamp  Closing
+		afterStamp   Closing
+		onJobInstace bool
+		want         string
+	}{
+		{"unset a carried owner", Closing{Instance: "T1"}, Closing{}, false, "not allowed"},
+		{"reassign a carried record", Closing{Instance: "T1"}, Closing{Instance: "T2"}, false, "not allowed"},
+		{"move to another owner while closing", Closing{Instance: "T1"}, Closing{Instance: "T2", At: at}, false, "not allowed"},
+		{"reopen a closed record", Closing{Instance: "T1", At: at}, Closing{}, false, "not allowed"},
+		{"re-time a closed record", Closing{Instance: "T1", At: at}, Closing{Instance: "T1", At: later}, false, "not allowed"},
+		{"closing time with no owner", Closing{}, Closing{At: at}, false, "without an Org stream instance"},
+		{"carry a Job instance", Closing{}, Closing{Instance: "T1"}, true, "closes with a closing time"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			before := writeTestBefore()
+			if tc.onJobInstace {
+				before.JobInstances[0].Closing = tc.beforeStamp
+			} else {
+				setEntityClosing(&before, "lot", "L1", tc.beforeStamp)
+			}
+			after := cloneDomain(before)
+			if tc.onJobInstace {
+				after.JobInstances[0].Closing = tc.afterStamp
+			} else {
+				setEntityClosing(&after, "lot", "L1", tc.afterStamp)
+			}
+			if _, err := deriveDomainWrite(before, after); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+
+	t.Run("reordered Job instances", func(t *testing.T) {
+		before := writeTestBefore()
+		before.JobInstances = append(before.JobInstances, JobInstance{JobID: "intake", ID: "L2"})
+		after := cloneDomain(before)
+		after.JobInstances[0], after.JobInstances[1] = after.JobInstances[1], after.JobInstances[0]
+		if _, err := deriveDomainWrite(before, after); err == nil || !strings.Contains(err.Error(), "reordered") {
+			t.Fatalf("err = %v, want a reorder refused", err)
+		}
+	})
+}

@@ -248,6 +248,37 @@ func TestSeedDemoFillsEmptyDomainWithoutWipe(t *testing.T) {
 	assertStagedDemoDomain(t, got)
 }
 
+func TestSeedDemoKeepsAStreamWhoseInstancesAreAllClosed(t *testing.T) {
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	scope := FeragameScope()
+	if err := domains.Put(t.Context(), scope, closingFixture()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := domains.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		for i := range d.JobInstances {
+			d.JobInstances[i].Closing = Closing{Instance: d.JobInstances[i].ID, At: closeT1}
+		}
+		return d, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	open, err := domains.GetOpen(t.Context(), scope)
+	if err != nil || len(open.JobInstances) != 0 || len(open.Submissions) != 0 {
+		t.Fatalf("open read = %#v err=%v, want nothing open", open, err)
+	}
+
+	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if revision, err := domains.Revision(t.Context(), scope); err != nil || revision != 2 {
+		t.Fatalf("revision = %d err=%v, want the closed stream left alone at 2", revision, err)
+	}
+	if owned, err := domains.GetInstance(t.Context(), scope, "T1"); err != nil || len(owned.JobInstances) == 0 {
+		t.Fatalf("closed instance after seed = %#v err=%v", owned, err)
+	}
+}
+
 func TestSeedDemoSkipEmptyDomainStaging(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()

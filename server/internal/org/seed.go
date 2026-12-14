@@ -2,7 +2,6 @@ package org
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -136,25 +135,16 @@ func seedDemoBoth(ctx context.Context, domains DomainStore, configs ConfigStore,
 	if err != nil {
 		return OrgConfig{}, err
 	}
-	needDomain := opts.WipeDomain
-	if !needDomain {
+	if !opts.WipeDomain {
 		if domains == nil {
 			return cfg, nil
 		}
-		domain, err := domains.GetOpen(ctx, scope)
-		switch {
-		case err == nil:
-			if opts.SkipEmptyDomainStaging || !domainSeedEmpty(domain) {
-				return cfg, nil
-			}
-			needDomain = true
-		case errors.Is(err, ErrNotFound):
-			if opts.SkipEmptyDomainStaging {
-				return cfg, nil
-			}
-			needDomain = true
-		default:
+		empty, err := domainSeedEmpty(ctx, domains, scope)
+		if err != nil {
 			return OrgConfig{}, err
+		}
+		if !empty || opts.SkipEmptyDomainStaging {
+			return cfg, nil
 		}
 	}
 	if domains == nil {
@@ -189,10 +179,24 @@ func seedDemoFeragameEmptyDomain(ctx context.Context, domains DomainStore, confi
 	return cfg, nil
 }
 
-// domainSeedEmpty is true when Domain has no JobInstances and no Submissions
-// (entities alone do not count as staged demo data).
-func domainSeedEmpty(d Domain) bool {
-	return len(d.JobInstances) == 0 && len(d.Submissions) == 0
+// domainSeedEmpty is true when nothing is stored for scope, or only a bare Put
+// of no JobInstances and no Submissions (entities alone do not count as staged
+// demo data). The Open Domain cannot decide this: a stream whose instances are
+// all closed reads as empty, and seeding it would overwrite them. A stream with
+// closed instances has been Committed to, so its revision is past the Put's.
+func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (bool, error) {
+	revision, err := domains.Revision(ctx, scope)
+	if err != nil || revision == 0 {
+		return err == nil, err
+	}
+	if revision > 1 {
+		return false, nil
+	}
+	open, err := domains.GetOpen(ctx, scope)
+	if err != nil {
+		return false, err
+	}
+	return len(open.JobInstances) == 0 && len(open.Submissions) == 0, nil
 }
 
 // seedStagedDemoDomain wipes then Commits the parallel-truck demo matrix:

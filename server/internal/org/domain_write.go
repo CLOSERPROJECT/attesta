@@ -8,13 +8,26 @@ import (
 
 // domainWrite is what an Update changed, derived from the Domain it returned
 // rather than reported by the callback (ADR-0019): appended Submissions and Job
-// instances, the entities those Submissions say they touched, and the counters
-// the mints of numbered kinds moved (ADR-0021).
+// instances, the entities those Submissions say they touched, the counters the
+// mints of numbered kinds moved (ADR-0021), and the closing stamps it set on
+// records that already existed (ADR-0020). Appended records carry their stamps.
 type domainWrite struct {
-	Submissions  []Submission
-	JobInstances []JobInstance
-	Entities     []entityWrite
-	Counters     []counterWrite
+	Submissions        []Submission
+	JobInstances       []JobInstance
+	Entities           []entityWrite
+	Counters           []counterWrite
+	ClosedJobInstances []jobInstanceClose
+	ClosedEntities     []entityClose
+}
+
+type jobInstanceClose struct {
+	JobID, ID string
+	Closing   Closing
+}
+
+type entityClose struct {
+	Kind, ID string
+	Closing  Closing
 }
 
 // counterWrite is a counter's after-value, written whole.
@@ -28,7 +41,8 @@ type entityWrite struct {
 	Minted   bool
 	// Facts are the after-facts, written whole: a null patch has already unset its key.
 	Facts map[string]any
-	// Meta is set for mints only; a patch never changes it.
+	// Meta is set for mints only; a patch never changes it, and closing a
+	// patched entity is an entityClose.
 	Meta EntityMeta
 }
 
@@ -46,8 +60,12 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 		Submissions:  after.Submissions[len(before.Submissions):],
 		JobInstances: after.JobInstances[len(before.JobInstances):],
 	}
+	closedJobs, err := deriveJobInstanceCloses(before.JobInstances, after.JobInstances)
+	if err != nil {
+		return domainWrite{}, err
+	}
+	write.ClosedJobInstances = closedJobs
 
-	type entityKey struct{ kind, id string }
 	at := map[entityKey]int{}
 	mints := map[string]int{}
 	for _, sub := range write.Submissions {
@@ -71,6 +89,9 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 				}
 				write.Entities[i].Minted = true
 				write.Entities[i].Meta = after.EntityMeta[touch.Entity][touch.ID]
+				if err := checkClosingStamp(write.Entities[i].Meta.Closing); err != nil {
+					return domainWrite{}, fmt.Errorf("org: update minted %s/%s: %w", touch.Entity, touch.ID, err)
+				}
 				mints[touch.Entity]++
 			case "patch":
 				if !existed && !write.Entities[i].Minted {
@@ -100,7 +121,110 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 		return domainWrite{}, err
 	}
 	write.Counters = counters
+	closedEntities, err := deriveEntityCloses(before, after)
+	if err != nil {
+		return domainWrite{}, err
+	}
+	write.ClosedEntities = closedEntities
+	for _, inst := range write.JobInstances {
+		if err := checkJobInstanceStamp(inst.Closing); err != nil {
+			return domainWrite{}, fmt.Errorf("org: update appended Job instance %s/%s: %w", inst.JobID, inst.ID, err)
+		}
+	}
 	return write, nil
+}
+
+// checkJobInstanceStamp: a Job instance is never carried, so a stamp has a time.
+func checkJobInstanceStamp(c Closing) error {
+	if !c.isZero() && !c.Closed() {
+		return fmt.Errorf("a Job instance closes with a closing time")
+	}
+	return checkClosingStamp(c)
+}
+
+// checkClosingStamp holds a stamp to its shape: a closing time needs an owner.
+func checkClosingStamp(c Closing) error {
+	if c.Instance == "" && !c.At.IsZero() {
+		return fmt.Errorf("closing time without an Org stream instance")
+	}
+	return nil
+}
+
+// closingStep allows only the two moves a closing makes: nothing to an owner
+// (zero to {S,·}), and a carried record to closed ({S,0} to {S,t}). A stamp is
+// never unset, reassigned or moved back, so a closed instance is never reopened.
+func closingStep(before, after Closing) (changed bool, err error) {
+	if before.equal(after) {
+		return false, nil
+	}
+	if err := checkClosingStamp(after); err != nil {
+		return false, err
+	}
+	switch {
+	case before.isZero():
+		return true, nil
+	case before.Instance == after.Instance && !before.Closed() && after.Closed():
+		return true, nil
+	}
+	return false, fmt.Errorf("closing %v to %v is not allowed: a stamp is never unset, reassigned or moved back", before, after)
+}
+
+func deriveJobInstanceCloses(before, after []JobInstance) ([]jobInstanceClose, error) {
+	var out []jobInstanceClose
+	for i, was := range before {
+		now := after[i]
+		if was.key() != now.key() {
+			return nil, fmt.Errorf("org: update reordered Job instances (%s/%s became %s/%s)", was.JobID, was.ID, now.JobID, now.ID)
+		}
+		changed, err := closingStep(was.Closing, now.Closing)
+		if err != nil {
+			return nil, fmt.Errorf("org: update of Job instance %s/%s: %w", was.JobID, was.ID, err)
+		}
+		if !changed {
+			continue
+		}
+		if err := checkJobInstanceStamp(now.Closing); err != nil {
+			return nil, fmt.Errorf("org: update of Job instance %s/%s: %w", was.JobID, was.ID, err)
+		}
+		out = append(out, jobInstanceClose{JobID: was.JobID, ID: was.ID, Closing: now.Closing})
+	}
+	return out, nil
+}
+
+// deriveEntityCloses finds stamp changes on entities that existed before. A
+// minted entity carries its stamp in its own write.
+func deriveEntityCloses(before, after Domain) ([]entityClose, error) {
+	seen := map[entityKey]struct{}{}
+	var out []entityClose
+	for _, meta := range []map[string]map[string]EntityMeta{before.EntityMeta, after.EntityMeta} {
+		for kind, byID := range meta {
+			for id := range byID {
+				key := entityKey{kind, id}
+				if _, dup := seen[key]; dup {
+					continue
+				}
+				seen[key] = struct{}{}
+				if _, existed := before.Entities[kind][id]; !existed {
+					continue
+				}
+				was, now := before.EntityMeta[kind][id].Closing, after.EntityMeta[kind][id].Closing
+				changed, err := closingStep(was, now)
+				if err != nil {
+					return nil, fmt.Errorf("org: update of %s/%s: %w", kind, id, err)
+				}
+				if changed {
+					out = append(out, entityClose{Kind: kind, ID: id, Closing: now})
+				}
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
 }
 
 // deriveCounterWrites holds counters to what a mint can do: each takes one
@@ -149,19 +273,72 @@ func deriveCounterWrites(before, after map[string]map[string]int64, mints map[st
 // applyTo returns d with the write applied, leaving d unchanged.
 func (w domainWrite) applyTo(d Domain) Domain {
 	out := cloneDomain(d)
-	out.Submissions = append(out.Submissions, cloneSubmissions(w.Submissions)...)
-	out.JobInstances = append(out.JobInstances, w.JobInstances...)
+	w.apply(&out)
+	return out
+}
+
+// apply writes into d, which the caller owns.
+func (w domainWrite) apply(d *Domain) {
+	ensureEntities(d)
+	d.Submissions = append(d.Submissions, cloneSubmissions(w.Submissions)...)
+	d.JobInstances = append(d.JobInstances, w.JobInstances...)
 	for _, e := range w.Entities {
-		if out.Entities[e.Kind] == nil {
-			out.Entities[e.Kind] = EntityMap{}
+		if d.Entities[e.Kind] == nil {
+			d.Entities[e.Kind] = EntityMap{}
 		}
-		out.Entities[e.Kind][e.ID] = cloneFacts(e.Facts)
-		if e.Minted && !e.Meta.CreatedAt.IsZero() {
-			stampEntity(&out, e.Kind, e.ID, e.Meta.CreatedAt)
+		d.Entities[e.Kind][e.ID] = cloneFacts(e.Facts)
+		if e.Minted {
+			setEntityMeta(d, e.Kind, e.ID, e.Meta)
 		}
 	}
 	for _, c := range w.Counters {
-		setCounter(&out, c.Kind, c.Bucket, c.N)
+		setCounter(d, c.Kind, c.Bucket, c.N)
+	}
+	if len(w.ClosedJobInstances) > 0 {
+		at := make(map[jobKey]int, len(d.JobInstances))
+		for i, inst := range d.JobInstances {
+			at[inst.key()] = i
+		}
+		for _, c := range w.ClosedJobInstances {
+			if i, ok := at[jobKey{c.JobID, c.ID}]; ok {
+				d.JobInstances[i].Closing = c.Closing
+			}
+		}
+	}
+	for _, c := range w.ClosedEntities {
+		setEntityClosing(d, c.Kind, c.ID, c.Closing)
+	}
+}
+
+// reusesClosedID reports a minted entity or appended Job instance whose id a
+// closed record of full holds. The write came from the Open Domain, so a record
+// of full that the Open Domain lacked is closed.
+func (w domainWrite) reusesClosedID(full Domain) bool {
+	for _, e := range w.Entities {
+		if _, held := full.Entities[e.Kind][e.ID]; held && e.Minted {
+			return true
+		}
+	}
+	for _, inst := range w.JobInstances {
+		if hasJobInstance(full, inst.JobID, inst.ID) {
+			return true
+		}
+	}
+	return false
+}
+
+// submissionClosings maps each Job instance this write closes, or appends
+// already closed, to its stamp. A Submission takes its Job instance's stamp
+// (ADR-0020), so a store stamps the Submissions it holds and inserts.
+func (w domainWrite) submissionClosings() map[jobKey]Closing {
+	out := map[jobKey]Closing{}
+	for _, inst := range w.JobInstances {
+		if inst.Closing.Closed() {
+			out[inst.key()] = inst.Closing
+		}
+	}
+	for _, c := range w.ClosedJobInstances {
+		out[jobKey{c.JobID, c.ID}] = c.Closing
 	}
 	return out
 }
@@ -176,9 +353,16 @@ func normalizedDomain(d Domain) Domain {
 	out := cloneDomain(d)
 	for kind, m := range out.EntityMeta {
 		for id, meta := range m {
-			m[id] = EntityMeta{CreatedAt: meta.CreatedAt.UTC()}
+			if meta.isZero() {
+				delete(m, id)
+				continue
+			}
+			m[id] = EntityMeta{CreatedAt: meta.CreatedAt.UTC(), Closing: Closing{Instance: meta.Closing.Instance, At: meta.Closing.At.UTC()}}
 		}
 		out.EntityMeta[kind] = m
+	}
+	for i, inst := range out.JobInstances {
+		out.JobInstances[i].Closing.At = inst.Closing.At.UTC()
 	}
 	for kind, m := range out.Entities {
 		if len(m) == 0 {

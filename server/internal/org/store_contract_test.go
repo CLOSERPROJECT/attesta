@@ -64,6 +64,12 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"a failed update leaves counters unchanged", contractCountersUpdateError},
 		{"delete except stream", contractDeleteExceptStream},
 		{"scopes are independent", contractIndependentScopes},
+		{"closing splits the open read from the instance read", contractClosingSplitsOpenFromInstance},
+		{"closing stamps are never unset or reassigned", contractClosingRefusesRestamp},
+		{"closed records are out of reach of a write", contractClosedRecordsAreOutOfReach},
+		{"put keeps closing stamps", contractPutKeepsStamps},
+		{"update may mutate its argument in place", contractUpdateMayMutateItsArgument},
+		{"instance reads are scoped", contractInstanceReadsAreScoped},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
