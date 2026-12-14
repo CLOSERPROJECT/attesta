@@ -72,6 +72,22 @@ type WorklistInstance struct {
 	BlockedReasons   map[string]string     `json:"blockedReasons,omitempty"`
 }
 
+// openInstanceBoard is membership + viewer Worklist for one open Org stream instance.
+// Act now, instance list, and timeline consume this once-per-instance scan.
+type openInstanceBoard struct {
+	members *streamMembers
+	wl      Worklist
+}
+
+// projectOpenInstanceBoard resolves stream membership and projects the instance Worklist once.
+func projectOpenInstanceBoard(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, streamInstanceID string) openInstanceBoard {
+	members := resolveStreamMembers(cfg, ev, streamInstanceID)
+	return openInstanceBoard{
+		members: members,
+		wl:      projectWorklist(cfg, ev, op, members.stream, members),
+	}
+}
+
 // ProjectWorklist evaluates startsWhen into canStart + Task statuses for one Org
 // stream instance, keeping only member Job instances (§3 / §4). canStart first-Task
 // readyWhen and leaf readyWhen/blockedReason bind $stream. submit: once (default)
@@ -80,8 +96,7 @@ type WorklistInstance struct {
 // history), else split by role eligibility into todo vs active (ADR-0018).
 func ProjectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
 	ev := configExprDomain(cfg, domain, time.Now())
-	members := resolveStreamMembers(cfg, ev, streamInstanceID)
-	return projectWorklist(cfg, ev, op, members.stream, members)
+	return projectOpenInstanceBoard(cfg, ev, op, streamInstanceID).wl
 }
 
 // ProjectWorklistAll is the unfiltered board (QR resolve, stream list, Play).

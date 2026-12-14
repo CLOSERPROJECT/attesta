@@ -64,13 +64,12 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 		wg.Add(1)
 		go func(i int, inst JobInstance) {
 			defer wg.Done()
-			members := resolveStreamMembers(cfg, ev, inst.ID)
-			wl := projectWorklist(cfg, ev, op, members.stream, members)
+			board := projectOpenInstanceBoard(cfg, ev, op, inst.ID)
 			var items []ActNowItem
 			if observer {
-				items = actNowItemsObserver(cfg, ev, wl, members)
+				items = actNowItemsObserver(cfg, ev, board.wl, board.members)
 			} else {
-				items = actNowItemsFromWorklist(cfg, wl)
+				items = actNowItemsFromWorklist(cfg, board.wl)
 			}
 			if len(items) == 0 {
 				return
@@ -80,7 +79,7 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 				card: ActNowCard{
 					InstanceID: inst.ID,
 					Label:      inst.Label,
-					WaitSince:  latestMemberSubmissionTime(domain, members),
+					WaitSince:  latestMemberSubmissionTime(domain, board.members),
 					Items:      items,
 				},
 			}
