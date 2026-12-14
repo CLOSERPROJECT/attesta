@@ -17,6 +17,7 @@
 		chromeDisplayFromBundleBindings,
 		domainFromBundleBindings,
 		planFromTaskFormBundle,
+		todayFromBundleBindings,
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
@@ -173,6 +174,7 @@
 				getCatalogs: () => liveCatalogs(),
 				getChromeDisplayBag: () => chromeDisplayFromBundleBindings(bundle.bindings),
 				getInstance: () => bundleInstance(),
+				getToday: () => todayFromBundleBindings(bundle.bindings),
 				getOperator: () => orgSession.operator(),
 				onSubmit: (value) => {
 					void submitSealed(value);

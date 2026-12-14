@@ -11,7 +11,6 @@ import type {
 import { isChromeTone } from './chrome-tone.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
-import { utcCalendarDateISO } from './schema-defaults.js';
 import type { ChromeDataReport, TaskFormPlan } from './task-form-plan.js';
 
 export type LiveTaskFormPorts = {
@@ -25,6 +24,8 @@ export type LiveTaskFormPorts = {
 	/** Server `bindings.chromeDisplay` bag for `kind: dataReport` (Load/Commit only). */
 	getChromeDisplayBag?: () => Record<string, unknown> | undefined;
 	getInstance?: () => unknown;
+	/** Plant day (`$today`) from the bundle bindings; undefined leaves it unbound. */
+	getToday?: () => string | undefined;
 	/** Chrome eval `$operator` — not readyWhen. */
 	getOperator?: () => OperatorIdentity | undefined;
 	onSubmit?: (value: Record<string, unknown>) => void | Promise<void>;
@@ -46,9 +47,12 @@ function chromeBindings(
 	catalogs: unknown | undefined,
 	instance: unknown | undefined,
 	operator: OperatorIdentity | undefined,
-	today: string = utcCalendarDateISO()
+	today: string | undefined
 ): Record<string, unknown> {
-	const bindings: Record<string, unknown> = { domain, today };
+	const bindings: Record<string, unknown> = { domain };
+	if (today !== undefined) {
+		bindings.today = today;
+	}
 	if (catalogs !== undefined) {
 		bindings.catalogs = catalogs;
 	}
@@ -67,12 +71,13 @@ export async function evaluateChromeEntry(
 	domain: unknown,
 	instance: unknown | undefined,
 	operator?: OperatorIdentity,
-	catalogs?: unknown
+	catalogs?: unknown,
+	today?: string
 ): Promise<ChromeDisplay> {
 	const result = await evaluateSafe(
 		expr,
 		sealableDraft,
-		chromeBindings(domain, catalogs, instance, operator)
+		chromeBindings(domain, catalogs, instance, operator, today)
 	);
 	if (!result.ok) {
 		return { value: null, error: formatJsonataError(result.error) };
@@ -181,6 +186,7 @@ export function startLiveTaskChrome(
 			void ports.getCatalogs?.();
 			void JSON.stringify(ports.getChromeDisplayBag?.() ?? null);
 			void ports.getInstance?.();
+			void ports.getToday?.();
 			void ports.getOperator?.();
 			schedule();
 		});
@@ -216,6 +222,7 @@ async function applyChrome(
 	const chromeDisplayBag = untrack(() => ports.getChromeDisplayBag?.());
 	const instance = untrack(() => ports.getInstance?.());
 	const operator = untrack(() => ports.getOperator?.());
+	const today = untrack(() => ports.getToday?.());
 
 	const next: Record<string, ChromeDisplay> = {};
 	for (const entry of plan.chrome) {
@@ -229,7 +236,8 @@ async function applyChrome(
 				domain,
 				instance,
 				operator,
-				catalogs
+				catalogs,
+				today
 			);
 		}
 	}

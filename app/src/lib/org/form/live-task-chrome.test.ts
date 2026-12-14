@@ -7,7 +7,6 @@ import * as m from '#lib/paraglide/messages.js';
 import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
 import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
-import { utcCalendarDateISO } from './schema-defaults.js';
 
 describe('formatChromeEvalValue', () => {
 	test('undefined → chrome-failed', () => {
@@ -41,22 +40,35 @@ describe('evaluateChromeEntry $operator', () => {
 });
 
 describe('evaluateChromeEntry $today', () => {
-	test('binds UTC YYYY-MM-DD matching Commit/transform semantics', async () => {
-		const today = utcCalendarDateISO();
+	test('binds the plant day it is given', async () => {
+		const got = await evaluateChromeEntry(
+			'$today',
+			{},
+			{},
+			undefined,
+			undefined,
+			undefined,
+			'2026-11-03'
+		);
+		expect(got).toEqual({ value: '2026-11-03', error: null });
+	});
+
+	test('without a plant day $today stays unbound → chrome-failed, never a local guess', async () => {
 		const got = await evaluateChromeEntry('$today', {}, {}, undefined);
-		expect(got).toEqual({ value: today, error: null });
+		expect(got).toEqual({ value: null, error: m.chrome_failed() });
 	});
 
 	test('progressive-style dateStamp uses $today', async () => {
-		const today = utcCalendarDateISO();
-		const dateStamp = today.replaceAll('-', '').slice(2);
 		const got = await evaluateChromeEntry(
 			"$substring($replace($today, '-', ''), 2)",
 			{},
 			{},
-			undefined
+			undefined,
+			undefined,
+			undefined,
+			'2026-11-03'
 		);
-		expect(got).toEqual({ value: dateStamp, error: null });
+		expect(got).toEqual({ value: '261103', error: null });
 	});
 });
 

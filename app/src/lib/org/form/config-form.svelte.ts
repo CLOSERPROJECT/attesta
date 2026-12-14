@@ -22,6 +22,8 @@ export type ConfigFormOptions<T extends Record<string, unknown> = Record<string,
 	 */
 	getDomain?: () => unknown;
 	getCatalogs?: () => unknown;
+	/** Plant day bound as `$today` when defined. */
+	getToday?: () => string | undefined;
 };
 
 type NormalizedDerived = {
@@ -40,6 +42,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 	#derived: Record<string, NormalizedDerived>;
 	#getDomain: () => unknown;
 	#getCatalogs: () => unknown;
+	#getToday: () => string | undefined;
 	#overrides = new SvelteSet<string>();
 	#overrideEpoch = $state(0);
 	/** $state so derivedLeaf can track computed() after async apply. */
@@ -55,6 +58,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 		this.#derived = normalizeDerived(options.derived);
 		this.#getDomain = options.getDomain ?? (() => undefined);
 		this.#getCatalogs = options.getCatalogs ?? (() => undefined);
+		this.#getToday = options.getToday ?? (() => undefined);
 		this.value = $state.snapshot(options.initialValue) as T;
 
 		watchDerivedApply({
@@ -190,12 +194,22 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 		const data = untrack(() => $state.snapshot(this.value));
 		const domain = untrack(() => this.#getDomain());
 		const catalogs = untrack(() => this.#getCatalogs());
+		const today = untrack(() => this.#getToday());
 		const overrides = untrack(() => new SvelteSet(this.#overrides));
 		const computed = new SvelteMap<string, unknown>();
 		let next = data as Record<string, unknown>;
 
 		for (const [path, entry] of Object.entries(this.#derived)) {
-			const result = await evaluateSafe(entry.expr, {}, { data, domain, catalogs });
+			const result = await evaluateSafe(
+				entry.expr,
+				{},
+				{
+					data,
+					domain,
+					catalogs,
+					...(today !== undefined ? { today } : {})
+				}
+			);
 			if (generation !== this.#generation) return;
 			if (!result.ok) continue;
 			computed.set(path, result.value);

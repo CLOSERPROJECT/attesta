@@ -38,6 +38,9 @@ const authoredDateSchema = {
 	}
 } as Schema;
 
+/** Bundle `bindings.today` — the plant day, which need not equal the operator-local day. */
+const plantDay = '2026-11-03';
+
 describe('cascade #8 schema defaults on authored date $today', () => {
 	const schema = authoredDateSchema;
 	const props = (schema.properties ?? {}) as Record<string, Schema>;
@@ -48,7 +51,7 @@ describe('cascade #8 schema defaults on authored date $today', () => {
 	});
 
 	test('empty-draft authored date value includes today’s ISO date', () => {
-		const today = localCalendarDateISO();
+		const today = plantDay;
 		const merged = mergeSchemaDefaultsIntoFormData(schema, {}, today);
 		expect(merged).toMatchObject({
 			date: today
@@ -61,7 +64,7 @@ describe('cascade #8 schema defaults on authored date $today', () => {
 	});
 
 	test('missing date re-merge on resolved schema yields ISO, never $today', () => {
-		const today = localCalendarDateISO();
+		const today = plantDay;
 		const resolved = resolveSchemaDateDefaultSentinels(schema, today);
 		const dateDefault = (resolved.properties as Record<string, Schema> | undefined)?.date?.default;
 		expect(dateDefault).toBe(today);
@@ -78,8 +81,14 @@ describe('cascade #8 schema defaults on authored date $today', () => {
 		expect(remerged.date).not.toBe(TODAY_DEFAULT_SENTINEL);
 	});
 
+	test('without a bundle day, falls back to the operator-local date', () => {
+		const resolved = resolveSchemaDateDefaultSentinels(schema);
+		const dateDefault = (resolved.properties as Record<string, Schema> | undefined)?.date?.default;
+		expect(dateDefault).toBe(localCalendarDateISO());
+	});
+
 	test('partial draft date is not clobbered by schema defaults', () => {
-		const today = localCalendarDateISO();
+		const today = plantDay;
 		const merged = mergeSchemaDefaultsIntoFormData(
 			schema,
 			{ date: '2020-01-15', mode: 'whole-day' },
@@ -94,7 +103,7 @@ describe('cascade #8 schema defaults on authored date $today', () => {
 	// Go seedFormDefaultsFromSchema copies authored default: "$today" into
 	// bundle initialData verbatim; merge must rewrite before the date-picker.
 	test('bundle initialData $today date becomes today’s ISO, never $today', () => {
-		const today = localCalendarDateISO();
+		const today = plantDay;
 		const merged = mergeSchemaDefaultsIntoFormData(
 			schema,
 			{ date: TODAY_DEFAULT_SENTINEL, mode: 'multi' },
