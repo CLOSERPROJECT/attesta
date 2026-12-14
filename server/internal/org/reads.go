@@ -30,15 +30,19 @@ func parseReadDef(raw any) (ReadDef, error) {
 
 // ResolveRead returns entity ids matching an authored read (where + key).
 func ResolveRead(domain Domain, read ReadDef, jobInstanceID, jobInstanceLabel string, catalogs map[string]any, stream ...*streamBinding) ([]string, error) {
-	entities, err := listEntities(domain, read.Entity)
-	if err != nil {
-		return nil, err
-	}
 	var streamRef *streamBinding
 	if len(stream) > 0 {
 		streamRef = stream[0]
 	}
-	bindings := domainBindingsWith(domain, "", catalogs, "", streamRef)
+	return newExprDomain(domain, catalogs).resolveRead(read, jobInstanceID, jobInstanceLabel, streamRef)
+}
+
+func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel string, stream *streamBinding) ([]string, error) {
+	entities, err := listEntities(e.Domain, read.Entity)
+	if err != nil {
+		return nil, err
+	}
+	bindings := e.bindings("", stream)
 	if jobInstanceID != "" {
 		inst := map[string]any{"id": jobInstanceID}
 		if jobInstanceLabel != "" {

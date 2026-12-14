@@ -42,6 +42,7 @@ func CollectInstancePassports(
 		return nil, err
 	}
 
+	ev := newExprDomain(domain, cfg.Catalogs)
 	seen := map[string]struct{}{}
 	out := make([]InstancePassportDTO, 0)
 	for _, ref := range passportOptInTaskRefs(cfg) {
@@ -53,10 +54,10 @@ func CollectInstancePassports(
 			if subjectID == "" {
 				continue
 			}
-			if !JobInstanceBelongsToStream(cfg, domain, ref.JobID, subjectID, instanceID) {
+			if !jobInstanceBelongsToStream(cfg, ev, ref.JobID, subjectID, instanceID) {
 				continue
 			}
-			if !EvaluatePathAvailability(cfg, domain, ref, subjectID).Done {
+			if !evaluatePathAvailability(cfg, ev, ref, subjectID).Done {
 				continue
 			}
 			if _, dup := seen[subjectID]; dup {

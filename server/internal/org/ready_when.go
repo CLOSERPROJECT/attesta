@@ -14,12 +14,12 @@ func readyWhenFromTask(task map[string]any) any {
 
 // readyWhenOkForCommit evaluates Task readyWhen over Domain into a compact boolean.
 // Omit / null / blank ⇒ true (experiment parity). Invalid or eval failure ⇒ false (fail closed).
-func readyWhenOkForCommit(domain Domain, task map[string]any, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) bool {
+func readyWhenOkForCommit(ev *exprDomain, task map[string]any, jobInstanceID string, stream ...*streamBinding) bool {
 	var streamRef *streamBinding
 	if len(stream) > 0 {
 		streamRef = stream[0]
 	}
-	ok, err := evaluateReadyWhen(domain, readyWhenFromTask(task), jobInstanceID, catalogs, streamRef)
+	ok, err := evaluateReadyWhen(ev, readyWhenFromTask(task), jobInstanceID, streamRef)
 	if err != nil {
 		return false
 	}
@@ -27,7 +27,7 @@ func readyWhenOkForCommit(domain Domain, task map[string]any, jobInstanceID stri
 }
 
 // evaluateReadyWhen runs an optional readyWhen JSONata boolean over Domain ($domain).
-func evaluateReadyWhen(domain Domain, expression any, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) (bool, error) {
+func evaluateReadyWhen(ev *exprDomain, expression any, jobInstanceID string, stream ...*streamBinding) (bool, error) {
 	if expression == nil {
 		return true, nil
 	}
@@ -42,7 +42,7 @@ func evaluateReadyWhen(domain Domain, expression any, jobInstanceID string, cata
 	if len(stream) > 0 {
 		streamRef = stream[0]
 	}
-	value, err := evaluateExpr(s, nil, domainBindingsWith(domain, jobInstanceID, catalogs, "", streamRef))
+	value, err := evaluateExpr(s, nil, ev.bindings(jobInstanceID, streamRef))
 	if err != nil {
 		return false, err
 	}

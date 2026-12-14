@@ -6,6 +6,10 @@ import "strings"
 // view for Org stream instance S (§3 membership): the anchor instance with id S,
 // or an each-step Job whose id is selected by that step's where with $stream.id = S.
 func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstanceID, streamInstanceID string) bool {
+	return jobInstanceBelongsToStream(cfg, newExprDomain(domain, cfg.Catalogs), jobID, jobInstanceID, streamInstanceID)
+}
+
+func jobInstanceBelongsToStream(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID, streamInstanceID string) bool {
 	if cfg.Stream == nil || streamInstanceID == "" || jobID == "" || jobInstanceID == "" {
 		return false
 	}
@@ -16,7 +20,7 @@ func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstance
 		if step.Job != jobID || step.Each == nil {
 			continue
 		}
-		ids, err := selectStreamEachIDs(cfg, domain, step.Each, streamInstanceID)
+		ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
 		if err != nil {
 			return false
 		}
@@ -25,13 +29,12 @@ func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstance
 	return false
 }
 
-func selectStreamEachIDs(cfg OrgConfig, domain Domain, each *StreamEach, streamInstanceID string) ([]string, error) {
-	stream := streamBindingFrom(cfg, streamInstanceID)
-	return ResolveRead(domain, ReadDef{
+func selectStreamEachIDs(cfg OrgConfig, ev *exprDomain, each *StreamEach, streamInstanceID string) ([]string, error) {
+	return ev.resolveRead(ReadDef{
 		Entity: EntityType(each.Entity),
 		Where:  each.Where,
 		Key:    "id",
-	}, "", "", cfg.Catalogs, stream)
+	}, "", "", streamBindingFrom(cfg, streamInstanceID))
 }
 
 func streamBindingFrom(cfg OrgConfig, streamInstanceID string) *streamBinding {
@@ -58,11 +61,12 @@ func ResolveStreamInstanceID(cfg OrgConfig, domain Domain, jobID, jobInstanceID 
 	if jobInstanceID == "" {
 		return ""
 	}
+	ev := newExprDomain(domain, cfg.Catalogs)
 	for _, anchor := range domain.JobInstances {
 		if anchor.JobID != cfg.Stream.Instance.Job {
 			continue
 		}
-		if JobInstanceBelongsToStream(cfg, domain, jobID, jobInstanceID, anchor.ID) {
+		if jobInstanceBelongsToStream(cfg, ev, jobID, jobInstanceID, anchor.ID) {
 			return anchor.ID
 		}
 	}

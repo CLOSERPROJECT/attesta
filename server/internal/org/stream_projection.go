@@ -60,15 +60,16 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		return nil
 	}
 	anchorJob := cfg.Stream.Instance.Job
+	ev := newExprDomain(domain, cfg.Catalogs)
 	out := make([]StreamInstanceSummary, 0)
 	for _, inst := range domain.JobInstances {
 		if inst.JobID != anchorJob {
 			continue
 		}
-		wl := ProjectWorklist(cfg, domain, op, inst.ID)
-		steps := projectStepProgress(cfg, domain, wl, inst.ID)
+		wl := projectWorklist(cfg, ev, op, streamBindingFrom(cfg, inst.ID), true)
+		steps := projectStepProgress(cfg, ev, wl, inst.ID)
 		status := StreamInstanceActive
-		if streamInstanceIsDone(cfg, domain, wl, inst.ID) {
+		if streamInstanceIsDone(cfg, ev, wl, inst.ID) {
 			status = StreamInstanceDone
 		}
 		out = append(out, StreamInstanceSummary{
@@ -97,8 +98,9 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 	if !ok || instanceID == "" {
 		return StreamTimeline{}
 	}
-	wl := ProjectWorklist(cfg, domain, op, instanceID)
+	ev := newExprDomain(domain, cfg.Catalogs)
 	stream := streamBindingFrom(cfg, instanceID)
+	wl := projectWorklist(cfg, ev, op, stream, true)
 	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
 	for _, step := range cfg.Stream.Steps {
 		jobVal, ok := cfg.Jobs.Get(step.Job)
@@ -115,7 +117,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 			Title: job.Title,
 		}
 		if step.Each != nil {
-			tlStep.Rows = projectEachRows(cfg, domain, job, step, wlJob, op, stream, instanceID)
+			tlStep.Rows = projectEachRows(cfg, ev, job, step, wlJob, op, stream, instanceID)
 		} else {
 			tlStep.Tasks = projectOnceTasks(job, wlJob, instanceID)
 		}
@@ -180,12 +182,12 @@ func projectBootAnchorTasks(job Job, wlJob WorklistJob) []StreamTimelineTask {
 	return out
 }
 
-func projectStepProgress(cfg OrgConfig, domain Domain, wl Worklist, streamInstanceID string) []StreamStepProgress {
+func projectStepProgress(cfg OrgConfig, ev *exprDomain, wl Worklist, streamInstanceID string) []StreamStepProgress {
 	out := make([]StreamStepProgress, 0, len(cfg.Stream.Steps))
 	for _, step := range cfg.Stream.Steps {
 		prog := StreamStepProgress{JobID: step.Job}
 		if step.Each != nil {
-			ids, err := selectStreamEachIDs(cfg, domain, step.Each, streamInstanceID)
+			ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
 			if err != nil {
 				out = append(out, prog)
 				continue
@@ -211,7 +213,7 @@ func projectStepProgress(cfg OrgConfig, domain Domain, wl Worklist, streamInstan
 	return out
 }
 
-func streamInstanceIsDone(cfg OrgConfig, domain Domain, wl Worklist, streamInstanceID string) bool {
+func streamInstanceIsDone(cfg OrgConfig, ev *exprDomain, wl Worklist, streamInstanceID string) bool {
 	anchor := cfg.Stream.Instance.Job
 	wlJob, ok := worklistJobByID(wl, anchor)
 	if !ok {
@@ -225,7 +227,7 @@ func streamInstanceIsDone(cfg OrgConfig, domain Domain, wl Worklist, streamInsta
 		if step.Each == nil {
 			continue
 		}
-		ids, err := selectStreamEachIDs(cfg, domain, step.Each, streamInstanceID)
+		ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
 		if err != nil {
 			return false
 		}
@@ -267,8 +269,8 @@ func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTim
 	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons)
 }
 
-func projectEachRows(cfg OrgConfig, domain Domain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, streamInstanceID string) []StreamTimelineRow {
-	ids, err := selectStreamEachIDs(cfg, domain, step.Each, streamInstanceID)
+func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, streamInstanceID string) []StreamTimelineRow {
+	ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
 	if err != nil {
 		return nil
 	}
@@ -286,17 +288,17 @@ func projectEachRows(cfg OrgConfig, domain Domain, job Job, step StreamStep, wlJ
 		}
 		rows = append(rows, StreamTimelineRow{
 			ID:       id,
-			Label:    labelForPendingEachRow(cfg, domain, job, step.Each.Entity, id, stream),
+			Label:    labelForPendingEachRow(ev, job, step.Each.Entity, id, stream),
 			Finished: false,
-			Tasks:    provisionalStartTasks(cfg, domain, job, ordered, wlJob, op, stream),
+			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, stream),
 		})
 	}
 	return rows
 }
 
-func labelForPendingEachRow(cfg OrgConfig, domain Domain, job Job, entity, rowID string, stream *streamBinding) string {
+func labelForPendingEachRow(ev *exprDomain, job Job, entity, rowID string, stream *streamBinding) string {
 	facts := map[string]any{"id": rowID, "lotId": rowID}
-	if m := domain.Kind(entity); m != nil {
+	if m := ev.Kind(entity); m != nil {
 		if entityFacts, ok := m[rowID]; ok {
 			for k, v := range entityFacts {
 				facts[k] = v
@@ -305,7 +307,7 @@ func labelForPendingEachRow(cfg OrgConfig, domain Domain, job Job, entity, rowID
 	}
 	facts["id"] = rowID
 	facts["lotId"] = rowID
-	labelRaw, err := evaluateExpr(job.Label, facts, domainBindingsWith(domain, "", cfg.Catalogs, "", stream))
+	labelRaw, err := evaluateExpr(job.Label, facts, ev.bindings("", stream))
 	if err != nil || labelRaw == nil {
 		return rowID
 	}
@@ -316,7 +318,7 @@ func labelForPendingEachRow(cfg OrgConfig, domain Domain, job Job, entity, rowID
 	return s
 }
 
-func provisionalStartTasks(cfg OrgConfig, domain Domain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) []StreamTimelineTask {
+func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) []StreamTimelineTask {
 	out := make([]StreamTimelineTask, 0, len(ordered))
 	for i, taskID := range ordered {
 		chrome, _ := worklistTaskByID(wlJob, taskID)
@@ -329,9 +331,9 @@ func provisionalStartTasks(cfg OrgConfig, domain Domain, job Job, ordered []stri
 			tc, ok := TaskByID(job.Tasks, taskID)
 			readiness := taskReady
 			if ok {
-				readiness = foldReadyWhen(domain, taskReady, tc, "", cfg.Catalogs, stream)
+				readiness = foldReadyWhen(ev, taskReady, tc, "", stream)
 				if readiness == taskNotReady {
-					if reason := evaluateBlockedReason(domain, taskPayload(tc), "", cfg.Catalogs, stream); reason != "" {
+					if reason := evaluateBlockedReason(ev, taskPayload(tc), "", stream); reason != "" {
 						task.BlockedReason = reason
 					}
 				}
