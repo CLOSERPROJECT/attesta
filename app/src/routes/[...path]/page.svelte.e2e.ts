@@ -182,7 +182,7 @@ const registerBundle = {
 	chrome: [],
 	chromeFieldIds: [],
 	sealFieldIds: [],
-	bindings: { domain: { submissions: [], jobInstances: [] } }
+	bindings: { domain: { jobInstances: [] } }
 };
 
 async function stubOrgApis(page: Page) {
