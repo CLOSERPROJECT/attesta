@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -128,4 +130,154 @@ func orgActNowItemHref(streamKey, instanceID string, item org.ActNowItem) string
 		jobInstanceID = "new"
 	}
 	return org.AppOrgTaskPath(streamKey, instanceID, item.JobID, jobInstanceID, item.TaskID)
+}
+
+func mapOrgActNowView(streamKey string, board org.ActNow) *StreamActNowView {
+	out := &StreamActNowView{
+		HeadingKey: "stream_act_now_heading",
+		EmptyKey:   "stream_act_now_empty",
+		Cards:      make([]StreamActNowCardView, 0, len(board.Cards)),
+	}
+	for _, card := range board.Cards {
+		viewCard := StreamActNowCardView{
+			InstanceID: card.InstanceID,
+			Label:      card.Label,
+			DetailHref: org.AppOrgInstancePath(streamKey, card.InstanceID),
+			Items:      make([]StreamActNowItemView, 0, len(card.Items)),
+		}
+		if ts := strings.TrimSpace(card.WaitSince); ts != "" {
+			if parsed, err := time.Parse(time.RFC3339, ts); err == nil {
+				viewCard.WaitSince = humanReadableTraceabilityTime(parsed)
+				viewCard.WaitSinceISO = rfc3339UTC(parsed)
+			} else {
+				viewCard.WaitSince = ts
+				viewCard.WaitSinceISO = ts
+			}
+		}
+		for _, item := range card.Items {
+			viewCard.Items = append(viewCard.Items, StreamActNowItemView{
+				Title: item.Title,
+				Kind:  item.Kind,
+				Href:  orgActNowItemHref(streamKey, card.InstanceID, item),
+			})
+		}
+		out.Cards = append(out.Cards, viewCard)
+	}
+	return out
+}
+
+func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCfg org.OrgConfig, scope org.Scope, streamKey, workflowPath string) *StreamHistoryView {
+	now := time.Now()
+	if s.now != nil {
+		now = s.now()
+	}
+	zoom, from, to := orgHistoryQueryDefaults(orgCfg, now, r.URL.Query())
+	view := &StreamHistoryView{
+		HeadingKey:  "stream_history_heading",
+		EmptyKey:    "stream_history_empty",
+		Zoom:        zoom,
+		From:        from,
+		To:          to,
+		QueryBase:   workflowPath,
+		ZoomOptions: orgHistoryZoomOptions(orgCfg, workflowPath, zoom, from, to),
+		Cards:       nil,
+	}
+
+	if s.orgDomains == nil {
+		return view
+	}
+	histDomain, err := org.ReadHistoryDomain(ctx, s.orgDomains, orgCfg, scope, from, to)
+	if err != nil {
+		logRequestError(r, err, "failed to load Org History Domain for stream %s", streamKey)
+		return view
+	}
+	hist, err := org.ProjectHistory(orgCfg, histDomain, org.HistoryQuery{Zoom: zoom, From: from, To: to}, scope, s.orgDPPs)
+	if err != nil {
+		logRequestError(r, err, "failed to project Org History for stream %s", streamKey)
+		return view
+	}
+	view.Zoom = hist.Zoom
+	view.From = hist.From
+	view.To = hist.To
+	view.Cards = mapOrgHistoryCards(workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards)
+	return view
+}
+
+func orgHistoryZoomOptions(orgCfg org.OrgConfig, workflowPath, selected, from, to string) []StreamHistoryZoomOptionView {
+	if orgCfg.Stream == nil || orgCfg.Stream.History == nil {
+		return nil
+	}
+	out := make([]StreamHistoryZoomOptionView, 0, len(orgCfg.Stream.History.Zoom))
+	for _, z := range orgCfg.Stream.History.Zoom {
+		key := strings.TrimSpace(z.Key)
+		if key == "" {
+			continue
+		}
+		out = append(out, StreamHistoryZoomOptionView{
+			Key:      key,
+			Label:    "stream_history_zoom_" + key,
+			Selected: key == selected,
+			Href:     orgHistoryQueryURL(workflowPath, key, from, to),
+		})
+	}
+	return out
+}
+
+func mapOrgHistoryCards(workflowPath, zoom, from, to, streamKey string, cards []org.HistoryCard) []StreamHistoryCardView {
+	out := make([]StreamHistoryCardView, 0, len(cards))
+	for _, card := range cards {
+		viewCard := StreamHistoryCardView{
+			Key:      card.Key,
+			Title:    card.Title,
+			Day:      card.Day,
+			Measures: mapOrgHistoryMeasures(card.Measures),
+			Ratios:   mapOrgHistoryRatios(card.Ratios),
+			DayBars:  mapOrgHistoryDayBars(workflowPath, card.DayBars),
+			Href:     orgHistoryCardHref(workflowPath, zoom, from, to, streamKey, card),
+		}
+		out = append(out, viewCard)
+	}
+	return out
+}
+
+func mapOrgHistoryMeasures(in []org.HistoryMeasureValue) []StreamHistoryMeasureView {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]StreamHistoryMeasureView, 0, len(in))
+	for _, m := range in {
+		out = append(out, StreamHistoryMeasureView{
+			Label: m.Label,
+			Unit:  m.Unit,
+			Value: m.Value,
+			By:    m.By,
+		})
+	}
+	return out
+}
+
+func mapOrgHistoryRatios(in []org.HistoryRatioValue) []StreamHistoryRatioView {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]StreamHistoryRatioView, 0, len(in))
+	for _, r := range in {
+		out = append(out, StreamHistoryRatioView{Label: r.Label, Value: r.Value})
+	}
+	return out
+}
+
+func mapOrgHistoryDayBars(workflowPath string, bars []org.HistoryDayBar) []StreamHistoryDayBarView {
+	if len(bars) == 0 {
+		return nil
+	}
+	out := make([]StreamHistoryDayBarView, 0, len(bars))
+	for _, bar := range bars {
+		out = append(out, StreamHistoryDayBarView{
+			Day:      bar.Day,
+			Measures: mapOrgHistoryMeasures(bar.Measures),
+			Href:     orgHistoryDayBarHref(workflowPath, bar.Day),
+		})
+	}
+	return out
 }
