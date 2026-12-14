@@ -9,6 +9,7 @@ type timelineFocusKind uint8
 
 const (
 	timelineFocusBoot timelineFocusKind = iota
+	timelineFocusBootPreview
 	timelineFocusInstance
 )
 
@@ -21,6 +22,11 @@ type TimelineFocus struct {
 // TimelineBoot is the not-yet-instanced Play / boot timeline focus.
 func TimelineBoot() TimelineFocus {
 	return TimelineFocus{kind: timelineFocusBoot}
+}
+
+// TimelineBootPreview is boot blueprint for SPA /preview: each-jobs as locked Tasks, no rows.
+func TimelineBootPreview() TimelineFocus {
+	return TimelineFocus{kind: timelineFocusBootPreview}
 }
 
 // TimelineInstance is focus on one stream instance. Blank id returns an error.
@@ -41,9 +47,31 @@ func ResolveTimelineFocus(instanceQuery string) (TimelineFocus, error) {
 	return TimelineInstance(instanceQuery)
 }
 
-// IsBoot reports whether this focus is Boot (no instance yet).
+// ResolveTimelineFocusWithPreview maps instance + preview query.
+// preview=1 with blank instance ⇒ BootPreview; preview is ignored when instance is set.
+func ResolveTimelineFocusWithPreview(instanceQuery, previewQuery string) (TimelineFocus, error) {
+	instanceQuery = strings.TrimSpace(instanceQuery)
+	if instanceQuery != "" {
+		return TimelineInstance(instanceQuery)
+	}
+	if previewQueryTruthy(previewQuery) {
+		return TimelineBootPreview(), nil
+	}
+	return TimelineBoot(), nil
+}
+
+func previewQueryTruthy(raw string) bool {
+	return strings.TrimSpace(raw) == "1"
+}
+
+// IsBoot reports whether this focus is Boot or BootPreview (no instance yet).
 func (f TimelineFocus) IsBoot() bool {
-	return f.kind == timelineFocusBoot
+	return f.kind == timelineFocusBoot || f.kind == timelineFocusBootPreview
+}
+
+// IsBootPreview reports the locked SPA /preview blueprint focus.
+func (f TimelineFocus) IsBootPreview() bool {
+	return f.kind == timelineFocusBootPreview
 }
 
 // InstanceID returns the instance id when focus is Instance.

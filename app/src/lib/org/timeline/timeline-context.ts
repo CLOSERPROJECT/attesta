@@ -2,6 +2,7 @@ import { createContext } from 'svelte';
 
 import type { CommitOutcome } from '../commit-port.js';
 import type { TaskAddress } from '../task-address.js';
+import type { BootPreviewPresentation } from './boot-preview-presentation.js';
 import type { TimelineFormEntry } from './timeline-form-cache.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
 
@@ -18,6 +19,8 @@ export type TimelineEmbedApi = {
 	confirmRecapFor: (addr: TaskAddress) => boolean;
 	onCommitted: (addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) => void;
 	acceptStale: (addr: TaskAddress) => void;
+	/** BootPreview nest/leaf/body/lock policy (Play boot/instance = inactive). */
+	presentation: BootPreviewPresentation;
 };
 
 export const [getTimelineEmbed, setTimelineEmbed] = createContext<TimelineEmbedApi>();

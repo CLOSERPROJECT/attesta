@@ -104,106 +104,110 @@
 </script>
 
 <div class="flex min-h-svh flex-col bg-background text-foreground">
-	<nav
-		class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm"
-		data-testid="org-nav"
-	>
-		<div class="flex min-w-0 items-center gap-2">
-			{#if place.showBack}
+	{#if placeKind !== 'preview'}
+		<nav
+			class="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-3 text-sm"
+			data-testid="org-nav"
+		>
+			<div class="flex min-w-0 items-center gap-2">
+				{#if place.showBack}
+					<Button
+						type="button"
+						variant="outline"
+						size="icon"
+						aria-label={m.nav_back()}
+						data-testid="nav-back"
+						onclick={() => navigateOrgTarget(place.backTarget)}
+					>
+						<ArrowLeft class="size-4" />
+					</Button>
+					<div class="min-w-0 text-left" data-testid="nav-place">
+						{#if place.jobTitleLine}
+							<p class="truncate text-xs text-muted-foreground" data-testid="nav-place-job-title">
+								{place.jobTitleLine}
+							</p>
+						{/if}
+						<p class="truncate font-semibold text-foreground" data-testid="nav-place-primary">
+							{place.primaryLabel}
+						</p>
+					</div>
+				{:else}
+					<a
+						href="/"
+						class="inline-flex min-w-0 items-center gap-1 text-foreground no-underline hover:no-underline"
+						data-testid="nav-brand"
+						aria-label={m.brand_attesta()}
+					>
+						<img
+							src={attestaMark}
+							alt=""
+							aria-hidden="true"
+							width="32"
+							height="32"
+							class="size-8 shrink-0 -translate-y-0.5 object-contain"
+						/>
+						<span class="hidden text-base leading-none font-semibold tracking-[0.01em] sm:inline">
+							{m.brand_attesta()}
+						</span>
+					</a>
+				{/if}
+			</div>
+
+			<div class="flex shrink-0 items-center gap-2">
 				<Button
 					type="button"
 					variant="outline"
 					size="icon"
-					aria-label={m.nav_back()}
-					data-testid="nav-back"
-					onclick={() => navigateOrgTarget(place.backTarget)}
-				>
-					<ArrowLeft class="size-4" />
-				</Button>
-				<div class="min-w-0 text-left" data-testid="nav-place">
-					{#if place.jobTitleLine}
-						<p class="truncate text-xs text-muted-foreground" data-testid="nav-place-job-title">
-							{place.jobTitleLine}
-						</p>
-					{/if}
-					<p class="truncate font-semibold text-foreground" data-testid="nav-place-primary">
-						{place.primaryLabel}
-					</p>
-				</div>
-			{:else}
-				<a
-					href="/"
-					class="inline-flex min-w-0 items-center gap-1 text-foreground no-underline hover:no-underline"
-					data-testid="nav-brand"
-					aria-label={m.brand_attesta()}
-				>
-					<img
-						src={attestaMark}
-						alt=""
-						aria-hidden="true"
-						width="32"
-						height="32"
-						class="size-8 shrink-0 -translate-y-0.5 object-contain"
-					/>
-					<span class="hidden text-base leading-none font-semibold tracking-[0.01em] sm:inline">
-						{m.brand_attesta()}
-					</span>
-				</a>
-			{/if}
-		</div>
-
-		<div class="flex shrink-0 items-center gap-2">
-			<Button
-				type="button"
-				variant="outline"
-				size="icon"
-				aria-label={isDark ? m.theme_to_light() : m.theme_to_dark()}
-				title={isDark ? m.theme_to_light() : m.theme_to_dark()}
-				data-testid="theme-toggle"
-				onclick={() => {
-					const next = toggleTheme();
-					isDark = next === 'dark';
-				}}
-			>
-				{#if isDark}
-					<Sun class="size-4" />
-				{:else}
-					<Moon class="size-4" />
-				{/if}
-			</Button>
-			{#if coords.stream}
-				<Button
-					type="button"
-					variant="outline"
-					size="default"
-					aria-label={m.nav_scan()}
-					data-testid="nav-scan"
-					disabled={scanBusy}
+					aria-label={isDark ? m.theme_to_light() : m.theme_to_dark()}
+					title={isDark ? m.theme_to_light() : m.theme_to_dark()}
+					data-testid="theme-toggle"
 					onclick={() => {
-						scanOpen = true;
+						const next = toggleTheme();
+						isDark = next === 'dark';
 					}}
 				>
-					<Scan class="size-4" />
-					{m.nav_scan()}
+					{#if isDark}
+						<Sun class="size-4" />
+					{:else}
+						<Moon class="size-4" />
+					{/if}
 				</Button>
-			{/if}
-			{#if roleBadges.length > 0}
-				<NavRoles badges={roleBadges} />
-			{/if}
-		</div>
-	</nav>
+				{#if coords.stream}
+					<Button
+						type="button"
+						variant="outline"
+						size="default"
+						aria-label={m.nav_scan()}
+						data-testid="nav-scan"
+						disabled={scanBusy}
+						onclick={() => {
+							scanOpen = true;
+						}}
+					>
+						<Scan class="size-4" />
+						{m.nav_scan()}
+					</Button>
+				{/if}
+				{#if roleBadges.length > 0}
+					<NavRoles badges={roleBadges} />
+				{/if}
+			</div>
+		</nav>
+	{/if}
 
 	<main class="flex min-h-0 flex-1 flex-col">
 		{@render children()}
 	</main>
 
-	<ScanDialog
-		open={scanOpen}
-		busy={scanBusy}
-		onOpenChange={(next) => {
-			scanOpen = next;
-		}}
-		onScan={handleRaw}
-	/>
+	{#if placeKind !== 'preview'}
+		<ScanDialog
+			open={scanOpen}
+			busy={scanBusy}
+			onOpenChange={(next) => {
+				scanOpen = next;
+			}}
+			onScan={handleRaw}
+		/>
+	{/if}
 	<OrgToast />
 </div>

@@ -74,6 +74,11 @@
 	--ring: #1cc195;
 }
 
+/* Stream View dialog embed: body (Tailwind base) uses --background; match Attesta .dialog-card. */
+html[data-preview-embed] {
+	--background: var(--card);
+}
+
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);

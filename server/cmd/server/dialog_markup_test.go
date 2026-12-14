@@ -199,7 +199,7 @@ func TestStreamPreviewDialogPageScopedMarkup(t *testing.T) {
 		`class="dialog"`,
 		`class="dialog-card"`,
 		`class="stream-preview-body"`,
-		testCatalogT(t, "stream_chrome_preview_title"),
+		testCatalogT(t, "stream_chrome_preview_title", "name", "Demo workflow"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in stream preview dialog markup, got excerpt:\n%s", want, body)
@@ -207,5 +207,61 @@ func TestStreamPreviewDialogPageScopedMarkup(t *testing.T) {
 	}
 	if strings.Contains(body, `stream-preview-dialog-card`) {
 		t.Fatal("expected stream preview card sizing class removed from markup")
+	}
+	if strings.Contains(body, "<iframe") {
+		t.Fatalf("Formata preview must use stream_timeline, not iframe, got:\n%s", body)
+	}
+}
+
+func TestStreamPreviewDialogOrgIframeMarkup(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+
+	var out bytes.Buffer
+	view := HomeView{
+		PageBase: PageBase{
+			WorkflowKey:  "org-pv-recovery",
+			WorkflowPath: "/my/streams/org-pv-recovery",
+			WorkflowName: "Org stream",
+		},
+		StatusFilter:      "all",
+		Sort:              "time_desc",
+		FilterOptions:     testHomeFilterOptions(),
+		ProcessGroups:     testHomeActiveProcessGroups(nil, "all", "time_desc", 1),
+		ShowPreview:       true,
+		PreviewIframeSrc:  "/app/pv-recovery/preview",
+	}
+	if err := tmpl.ExecuteTemplate(&out, "home_body", view); err != nil {
+		t.Fatalf("render home_body: %v", err)
+	}
+	body := out.String()
+
+	previewStart := strings.Index(body, `stream-preview-body`)
+	if previewStart == -1 {
+		t.Fatalf("expected stream-preview-body, got:\n%s", body)
+	}
+	// Nested loading empty-state + iframe; take through the iframe close tag.
+	previewSlice := body[previewStart:]
+	iframeEnd := strings.Index(previewSlice, `</iframe>`)
+	if iframeEnd == -1 {
+		t.Fatalf("expected iframe in org preview body, got:\n%s", previewSlice)
+	}
+	previewBody := previewSlice[:iframeEnd+len(`</iframe>`)]
+	for _, want := range []string{
+		`stream-preview-body--iframe`,
+		`data-preview-state="loading"`,
+		`data-stream-preview-loading`,
+		`stream-preview-loading`,
+		testCatalogT(t, "stream_chrome_preview_loading"),
+		`<iframe`,
+		`data-stream-preview-iframe`,
+		`src="/app/pv-recovery/preview"`,
+		`title="` + testCatalogT(t, "stream_chrome_preview_title", "name", "Org stream") + `"`,
+	} {
+		if !strings.Contains(previewBody, want) {
+			t.Fatalf("expected %q in org preview body, got:\n%s", want, previewBody)
+		}
+	}
+	if strings.Contains(previewBody, `stream-timeline`) || strings.Contains(previewBody, `class="timeline"`) {
+		t.Fatalf("org preview must not embed stream_timeline HTML, got:\n%s", previewBody)
 	}
 }

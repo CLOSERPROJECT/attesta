@@ -9,6 +9,7 @@ import {
 	orgMyInstancePath,
 	orgPathSegments,
 	orgPlayPath,
+	orgPreviewPath,
 	orgRouteCoordsFromPath,
 	orgTaskPath,
 	resolveNavPlace,
@@ -76,6 +77,19 @@ describe('§6 Routes table (pathname after /app base strip)', () => {
 			taskId: ''
 		});
 		expect(orgPlayPath('pv-recovery')).toBe('/pv-recovery/new');
+	});
+
+	test('/app/{stream}/preview → preview (locked embed board)', () => {
+		expect(navPlaceKindFromRoute({ pathname: '/pv-recovery/preview' })).toBe('preview');
+		expect(navPlaceKindFromRoute({ pathname: '/pv-recovery/preview/' })).toBe('preview');
+		expect(orgRouteCoordsFromPath({ pathname: '/pv-recovery/preview' })).toEqual({
+			stream: 'pv-recovery',
+			instance: '',
+			jobId: '',
+			jobInstanceId: '',
+			taskId: ''
+		});
+		expect(orgPreviewPath('pv-recovery')).toBe('/pv-recovery/preview');
 	});
 
 	test('/app/{stream}/i/{instance} → home (instance Worklist)', () => {
@@ -197,6 +211,26 @@ describe('resolveNavPlace', () => {
 				jobInstanceId: '',
 				taskId: 'register',
 				provisionalJob: true,
+				worklist
+			})
+		).toEqual({
+			showBack: false,
+			backTarget: { kind: 'myStream', stream: 'pv-recovery' },
+			primaryLabel: m.fallback_home(),
+			jobTitleLine: null
+		});
+	});
+
+	test('preview: Home label, no back (iframe embed strips chrome)', () => {
+		expect(
+			resolveNavPlace({
+				kind: 'preview',
+				stream: 'pv-recovery',
+				instance: '',
+				jobId: '',
+				jobInstanceId: '',
+				taskId: '',
+				provisionalJob: false,
 				worklist
 			})
 		).toEqual({

@@ -3,6 +3,7 @@
 	import * as Collapsible from '#lib/shadcn/ui/collapsible/index.js';
 
 	import { nestChromeAttrs } from './timeline-chrome.js';
+	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
 	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
@@ -17,6 +18,7 @@
 	let { projected, stream = '', instance = '' }: Props = $props();
 
 	const timelineModel = getTimelineModel();
+	const timeline = getTimelineEmbed();
 
 	const row = $derived(projected.row);
 	const mark = $derived(projected.mark);
@@ -56,7 +58,7 @@
 		};
 	});
 
-	let open = $state(Boolean(untrack(() => row.expanded)));
+	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(row.expanded))));
 
 	const chrome = $derived(
 		nestChromeAttrs({

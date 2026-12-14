@@ -47,7 +47,7 @@
           <div class="dialog-card">
             <header class="dialog-head">
               <div>
-                <h3 class="dialog-title">{{ t "stream_chrome_preview_title" }}</h3>
+                <h3 class="dialog-title">{{ t "stream_chrome_preview_title" "name" .WorkflowName }}</h3>
                 <p class="dialog-subtitle">{{ t "stream_chrome_preview_subtitle" }}</p>
               </div>
               <button type="button"
@@ -56,7 +56,28 @@
                 {{ template "icon-close" . }}
               </button>
             </header>
-            <div class="stream-preview-body">{{ template "stream_timeline" .Preview.StreamTimeline }}</div>
+            <div class="stream-preview-body{{ if .PreviewIframeSrc }} stream-preview-body--iframe{{ end }}"
+                 {{ if .PreviewIframeSrc }}data-preview-state="loading"{{ end }}>
+              {{ if .PreviewIframeSrc }}
+                <div class="stream-preview-loading empty-state"
+                     data-stream-preview-loading
+                     data-label-loading="{{ t `stream_chrome_preview_loading` }}"
+                     data-label-slow="{{ t `stream_chrome_preview_loading_slow` }}"
+                     role="status"
+                     aria-live="polite">
+                  {{ template "icon-loading" . }}
+                  <p class="empty-state-title"
+                     data-stream-preview-loading-text>{{ t "stream_chrome_preview_loading" }}</p>
+                </div>
+                <iframe src="{{ .PreviewIframeSrc }}"
+                        class="stream-preview-iframe"
+                        title="{{ t `stream_chrome_preview_title` `name` .WorkflowName }}"
+                        data-stream-preview-iframe
+                        loading="lazy"></iframe>
+              {{ else }}
+                {{ template "stream_timeline" .Preview.StreamTimeline }}
+              {{ end }}
+            </div>
           </div>
         </dialog>
       {{ end }}

@@ -21,7 +21,7 @@ export type DomainChange = OwnDomainChange | { origin: 'foreign'; revision: numb
 
 /** Timeline facts the policy needs. */
 export type TimelineRefreshFacts = {
-	scopeKind: 'boot' | 'instance';
+	scopeKind: 'boot' | 'preview' | 'instance';
 	hasView: boolean;
 };
 

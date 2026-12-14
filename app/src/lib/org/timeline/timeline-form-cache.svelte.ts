@@ -31,6 +31,11 @@ export type TimelineFormCacheOptions = {
 	concurrency?: number;
 };
 
+export type TimelineFormScopeOptions = {
+	/** BootPreview schema forms (`preview=1`); ignored when address has instance. */
+	preview?: boolean;
+};
+
 const DEFAULT_CONCURRENCY = 5;
 
 /**
@@ -46,6 +51,7 @@ export class TimelineFormCache {
 	entries = $state.raw<Record<string, TimelineFormEntry>>({});
 
 	#scopeKey = '';
+	#preview = false;
 	#queue: TaskAddress[] = [];
 	#queued = new SvelteSet<string>();
 	#inflight = 0;
@@ -68,10 +74,11 @@ export class TimelineFormCache {
 	}
 
 	/** Abort prior scope, clear queue; re-apply staged putReady carry. */
-	beginScope(scopeKey: string): void {
+	beginScope(scopeKey: string, opts?: TimelineFormScopeOptions): void {
 		if (this.#scopeKey === scopeKey) return;
 		this.#abortAll();
 		this.#scopeKey = scopeKey;
+		this.#preview = opts?.preview === true;
 		this.#queue = [];
 		this.#queued.clear();
 		this.#bumpDraftOnReady.clear();
@@ -83,6 +90,17 @@ export class TimelineFormCache {
 			next[entry.key] = entry;
 		}
 		this.entries = next;
+	}
+
+	#taskFormRequest(addr: TaskAddress) {
+		return {
+			stream: addr.stream,
+			instance: addr.instance || undefined,
+			preview: this.#preview && !addr.instance.trim() ? true : undefined,
+			jobId: addr.jobId,
+			taskId: addr.taskId,
+			jobInstanceId: wireJobInstanceId(addr)
+		};
 	}
 
 	/** Enqueue addresses not yet ready/loading; pump up to concurrency. */
@@ -237,6 +255,7 @@ export class TimelineFormCache {
 	dispose(): void {
 		this.#abortAll();
 		this.#scopeKey = '';
+		this.#preview = false;
 		this.#queue = [];
 		this.#queued.clear();
 		this.#bumpDraftOnReady.clear();
@@ -312,13 +331,7 @@ export class TimelineFormCache {
 		this.#controllers.set(key, ac);
 
 		try {
-			const bundle = await this.taskFormPort.fetch({
-				stream: addr.stream,
-				instance: addr.instance || undefined,
-				jobId: addr.jobId,
-				taskId: addr.taskId,
-				jobInstanceId: wireJobInstanceId(addr)
-			});
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			const current = this.entries[key];
 			if (current?.status !== 'ready') return;
@@ -363,13 +376,7 @@ export class TimelineFormCache {
 		});
 
 		try {
-			const bundle = await this.taskFormPort.fetch({
-				stream: addr.stream,
-				instance: addr.instance || undefined,
-				jobId: addr.jobId,
-				taskId: addr.taskId,
-				jobInstanceId: wireJobInstanceId(addr)
-			});
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			const priorGen = this.entries[key]?.draftGeneration ?? draftGeneration;
 			const bump = this.#bumpDraftOnReady.has(key);

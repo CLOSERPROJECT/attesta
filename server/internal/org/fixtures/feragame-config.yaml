@@ -290,7 +290,10 @@ steps:
                     before: truckWeightAfter
                     layoutNewRow: true
                     expr: >-
-                        $lookup($domain.truck, $instance.id).lastScaleReading
+                        (
+                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
+                          $type($prev) = 'number' ? $prev : null
+                        )
                 lotNetWeight:
                     kind: readonly
                     title: Peso netto lotto

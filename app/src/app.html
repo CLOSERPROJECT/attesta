@@ -4,19 +4,40 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<!-- Blocking theme class + canvas colors before linked CSS (FOUC).
+		     Preview embed FOUC --card hexes: keep in sync with previewEmbedFoucCss() in preview-embed-canvas.ts. -->
 		<script>
 			(function () {
 				try {
+					var root = document.documentElement;
+					if (/\/preview\/?$/.test(location.pathname)) {
+						root.setAttribute('data-preview-embed', '');
+					}
 					var t = localStorage.getItem('attesta_theme');
 					if (
 						t === 'dark' ||
 						(t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 					) {
-						document.documentElement.classList.add('dark');
+						root.classList.add('dark');
 					}
 				} catch (e) {}
 			})();
 		</script>
+		<style>
+			html {
+				background-color: #fafcfb;
+			}
+			html.dark {
+				color-scheme: dark;
+				background-color: #1f242e;
+			}
+			html[data-preview-embed] {
+				background-color: #fff;
+			}
+			html[data-preview-embed].dark {
+				background-color: #1d1f2b;
+			}
+		</style>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

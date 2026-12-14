@@ -222,6 +222,7 @@
 				provisionalJob={address.provisionalJob}
 				{seed}
 				disabled={formDisabled}
+				omitSubmit={previewLocked}
 				submitStart={submitMany && manySurface === 'composing' ? discardAction : undefined}
 				onCommitted={onFormCommitted}
 			/>

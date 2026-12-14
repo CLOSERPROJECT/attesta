@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
+import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
+
 import * as m from '#lib/paraglide/messages.js';
 
 import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
+import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
 import { utcCalendarDateISO } from './schema-defaults.js';
 
@@ -54,6 +57,59 @@ describe('evaluateChromeEntry $today', () => {
 			undefined
 		);
 		expect(got).toEqual({ value: dateStamp, error: null });
+	});
+});
+
+describe('feragame intake.register truckWeightBefore chrome', () => {
+	const register = taskConfig(loadFeragameConfig(feragameConfigYaml).jobs.intake, 'register')!;
+	const chrome = register.chrome as Record<string, { kind?: string; expr?: string }>;
+	const expr = chrome.truckWeightBefore?.expr ?? '';
+
+	test('fixture authors truckWeightBefore readonly expr', () => {
+		expect(chrome.truckWeightBefore?.kind).toBe('readonly');
+		expect(expr.length).toBeGreaterThan(0);
+	});
+
+	/** BootPreview: EmptyDomain + stub/no subject — must not surface chrome-failed. */
+	test('BootPreview empty domain paints without chrome-failed', async () => {
+		const got = await evaluateChromeEntry(expr, {}, { truck: {}, lot: {} }, { id: 'new' });
+		expect(got.error).toBeNull();
+		expect(got.value).toBeNull();
+	});
+
+	test('live truck lastScaleReading still paints', async () => {
+		const got = await evaluateChromeEntry(
+			expr,
+			{},
+			{ truck: { T1: { lastScaleReading: 1200 } } },
+			{ id: 'T1' }
+		);
+		expect(got).toEqual({ value: '1200', error: null });
+	});
+});
+
+/** Paint-ready wire from ChromeForBootPreview — SPA eval stays dumb (no preview mode). */
+describe('BootPreview paint-ready chrome wire', () => {
+	/** Stale Mongo Active Config still serves bare lookup; server returns literal `null`. */
+	test('literal null paints empty without chrome-failed', async () => {
+		const got = await evaluateChromeEntry('null', {}, { truck: {} }, { id: 'new' });
+		expect(got).toEqual({ value: null, error: null });
+	});
+
+	test('bare lookup still chrome-failed client-side (server must paint-ready)', async () => {
+		const got = await evaluateChromeEntry(
+			'$lookup($domain.truck, $instance.id).lastScaleReading',
+			{},
+			{ truck: {} },
+			{ id: 'new' }
+		);
+		expect(got).toEqual({ value: null, error: m.chrome_failed() });
+	});
+
+	/** Server materializes `$operator.displayName` — SPA BootPreview has no OrgSession Load. */
+	test('materialized operator literal paints without getOperator', async () => {
+		const got = await evaluateChromeEntry('"Ada"', {}, {}, undefined);
+		expect(got).toEqual({ value: 'Ada', error: null });
 	});
 });
 

@@ -15,6 +15,7 @@ import { createTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 import {
 	timelineScopeKey,
 	createTimelineSession,
+	timelineQueryForScope,
 	type TimelineScope,
 	type NavigateToInstance
 } from './timeline-session.svelte.js';
@@ -297,6 +298,27 @@ describe('timelineScopeKey', () => {
 			})
 		).toBe('pv-recovery|261102-1|instance');
 	});
+
+	test('preview scope is distinct from Play boot', () => {
+		expect(timelineScopeKey({ kind: 'preview', stream: 'pv-recovery' })).toBe(
+			'pv-recovery||preview'
+		);
+		expect(timelineScopeKey({ kind: 'boot', stream: 'pv-recovery' })).not.toBe(
+			timelineScopeKey({ kind: 'preview', stream: 'pv-recovery' })
+		);
+	});
+});
+
+describe('timelineQueryForScope', () => {
+	test('preview scope requests preview=1', () => {
+		expect(timelineQueryForScope({ kind: 'preview', stream: 'pv-recovery' })).toEqual({
+			stream: 'pv-recovery',
+			preview: true
+		});
+		expect(timelineQueryForScope({ kind: 'boot', stream: 'pv-recovery' })).toEqual({
+			stream: 'pv-recovery'
+		});
+	});
 });
 
 describe('TimelineSession', () => {
@@ -317,6 +339,43 @@ describe('TimelineSession', () => {
 		expect(session.error).toBe('');
 		expect(session.scopeKey).toBe('pv-recovery||boot');
 		expect(model.view).toEqual(view);
+	});
+
+	test('load preview uses TimelineLoadQuery { stream, preview: true } and stamps form cache', async () => {
+		const view = bootView();
+		const formFetch = vi.fn(async (req) => {
+			expect(req.preview).toBe(true);
+			return formBundle({
+				jobId: req.jobId,
+				taskId: req.taskId,
+				jobInstanceId: req.jobInstanceId ?? ''
+			});
+		});
+		const timeline = fakeTimeline(async (q) => {
+			expect(q).toEqual({ stream: 'pv-recovery', preview: true });
+			return view;
+		});
+		const { session, formCache } = harness(
+			{ kind: 'preview', stream: 'pv-recovery' },
+			timeline,
+			{ formFetch }
+		);
+
+		await session.load();
+
+		expect(timeline.loads).toEqual([{ stream: 'pv-recovery', preview: true }]);
+		expect(session.scopeKey).toBe('pv-recovery||preview');
+		formCache.enqueue([
+			normalizeTaskAddress({
+				stream: 'pv-recovery',
+				instance: '',
+				jobId: 'intake',
+				jobInstanceId: '',
+				taskId: 'register'
+			})
+		]);
+		await vi.waitFor(() => expect(formFetch).toHaveBeenCalled());
+		expect(formFetch.mock.calls[0]?.[0]?.preview).toBe(true);
 	});
 
 	test('load instance uses TimelineLoadQuery { stream, instance }', async () => {

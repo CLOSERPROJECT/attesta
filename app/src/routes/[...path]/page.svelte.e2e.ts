@@ -4,7 +4,9 @@ const stream = 'pv-recovery';
 const instance = 'NIR-1';
 const homePath = `/app/${stream}/i/${instance}`;
 const playPath = `/app/${stream}/new`;
+const previewPath = `/app/${stream}/preview`;
 const playStartHref = `${playPath}/intake/new/register`;
+const playLotStartHref = `${playPath}/lot_processing/new/startLot`;
 
 const bootTimelineStub = {
 	stream,
@@ -26,6 +28,56 @@ const bootTimelineStub = {
 					statusLabel: 'todo',
 					orgActionable: true,
 					href: playStartHref
+				}
+			]
+		}
+	]
+};
+
+/** Boot preview: locked forms + each-job Tasks (no hollow rows).
+ * `expanded: false` mirrors locked-rollup API — SPA still opens step nests; leaf bodies stay closed. */
+const previewTimelineStub = {
+	stream,
+	instance: '',
+	mode: 'boot',
+	label: stream,
+	status: 'active',
+	steps: [
+		{
+			stepId: '1',
+			title: 'Ingresso',
+			substepCount: 1,
+			expanded: false,
+			status: 'locked',
+			statusLabel: 'locked',
+			substeps: [
+				{
+					substepId: 'intake.register',
+					title: 'Registrazione',
+					status: 'locked',
+					statusLabel: 'locked',
+					orgActionable: false,
+					forMyRole: true,
+					href: playStartHref
+				}
+			]
+		},
+		{
+			stepId: '2',
+			title: 'Lavorazione',
+			substepCount: 1,
+			expanded: false,
+			status: 'locked',
+			statusLabel: 'locked',
+			substeps: [
+				{
+					substepId: 'lot_processing.startLot',
+					title: 'Apri lotto',
+					status: 'locked',
+					statusLabel: 'locked',
+					orgActionable: false,
+					forMyRole: true,
+					href: playLotStartHref
 				}
 			]
 		}
@@ -119,7 +171,12 @@ const registerBundle = {
 	jobInstanceId: '',
 	title: 'Registrazione',
 	surface: 'live',
-	schema: { type: 'object', properties: {} },
+	schema: {
+		type: 'object',
+		properties: {
+			note: { type: 'string', title: 'Nota' }
+		}
+	},
 	uiSchema: {},
 	initialData: {},
 	chrome: [],
@@ -152,10 +209,16 @@ async function stubOrgApis(page: Page) {
 	await page.route('**/api/org/timeline**', async (route) => {
 		const url = new URL(route.request().url());
 		const hasInstance = Boolean(url.searchParams.get('instance')?.trim());
+		const isPreview = url.searchParams.get('preview') === '1';
+		const body = hasInstance
+			? timelineStub
+			: isPreview
+				? previewTimelineStub
+				: bootTimelineStub;
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
-			body: JSON.stringify(hasInstance ? timelineStub : bootTimelineStub)
+			body: JSON.stringify(body)
 		});
 	});
 	await page.route('**/api/org/task-form**', async (route) => {
@@ -288,7 +351,48 @@ test('Play route shows timeline accordion and start embed', async ({ page }) => 
 	await expect(page.getByTestId('play-embed')).toHaveCount(0);
 });
 
+test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) => {
+	await stubOrgApis(page);
+	await page.goto(previewPath);
+	await expect(page.getByTestId('org-timeline')).toBeVisible();
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'preview');
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-preview', '1');
+	// Live board uses pb-[80dvh] scroll pad; preview must not inherit that empty region.
+	await expect(page.locator('.stream-timeline-list')).toHaveCSS('padding-bottom', '0px');
+	// Preview inset: page pb-4 only (dialog --space-4); sticky chrome flush to iframe top.
+	await expect(page.getByTestId('org-timeline')).toHaveCSS('padding-bottom', '16px');
+	await expect(page.getByTestId('board-chrome')).toHaveCSS('position', 'sticky');
+	await expect(page.getByTestId('board-chrome')).toHaveCSS('padding-top', '0px');
+	await expect(page.getByTestId('org-nav')).toHaveCount(0);
+	await expect(page.getByTestId('nav-scan')).toHaveCount(0);
+	await expect(page.getByTestId('board-chrome-back')).toHaveCount(0);
+	await expect(page.getByTestId('board-chrome-stream')).toHaveCount(0);
+	await expect(page.locator('.stream-timeline-step')).toHaveCount(2);
+	await expect(page.locator('.stream-timeline-row')).toHaveCount(0);
+	// Stub sends expanded:false; preview opens step nests, keeps leaf bodies closed.
+	await expect(page.locator('.stream-timeline-step[data-state=open]')).toHaveCount(2);
+	const embeds = page.getByTestId('actionable-embed');
+	await expect(embeds).toHaveCount(2);
+	await expect(embeds.nth(0)).toHaveAttribute('data-state', 'closed');
+	await expect(embeds.nth(1)).toHaveAttribute('data-state', 'closed');
+
+	await embeds.first().getByRole('button').click();
+	await expect(embeds.nth(0)).toHaveAttribute('data-state', 'open');
+	await expect(embeds.nth(1)).toHaveAttribute('data-state', 'closed');
+	const openPanel = embeds.nth(0).getByTestId('embedded-task-panel');
+	await expect(openPanel).toHaveAttribute('data-preview-locked', '1');
+	await expect(embeds.nth(0).getByTestId('embed-form-pane')).toBeVisible();
+	await expect(embeds.nth(0).getByTestId('task-register')).toBeVisible();
+	await expect(embeds.nth(0).getByRole('textbox', { name: 'Nota' })).toBeVisible();
+	await expect(embeds.nth(0).locator('form button[type=submit]')).toHaveCount(0);
+
+	await page.getByTestId('collapse-all').click();
+	await expect(embeds.nth(0)).toHaveAttribute('data-state', 'closed');
+	await expect(embeds.nth(1)).toHaveAttribute('data-state', 'closed');
+});
+
 test('Play Commit soft-navs to instance timeline without task route', async ({ page }) => {
+
 	await stubOrgApis(page);
 	let taskFormHits = 0;
 	await page.unroute('**/api/org/task-form**');

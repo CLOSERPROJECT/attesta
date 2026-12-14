@@ -21,6 +21,7 @@
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
+	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 
 	type Props = {
 		stream: string;
@@ -32,6 +33,8 @@
 		jobInstanceId: string;
 		bundle: TaskFormBundle;
 		disabled?: boolean;
+		/** Preview / locked chrome: omit Commit (do not leave a disabled submit). */
+		omitSubmit?: boolean;
 		/** Provisional Start (mint.startingNew); also mint when instance is blank. */
 		provisionalJob?: boolean;
 		/**
@@ -52,11 +55,18 @@
 		jobInstanceId,
 		bundle,
 		disabled = false,
+		omitSubmit = false,
 		provisionalJob = false,
 		seed = {},
 		submitStart,
 		onCommitted
 	}: Props = $props();
+
+	setTaskFormSubmitContext({
+		get omitSubmit() {
+			return omitSubmit;
+		}
+	});
 
 	const path = $derived(taskPath(jobId, taskId));
 	const hrefSeed = $derived.by(() => {

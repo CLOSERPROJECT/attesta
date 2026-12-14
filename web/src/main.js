@@ -182,6 +182,149 @@ if (themeToggle) {
     setTheme(current === "dark" ? "light" : "dark");
   });
 }
+
+// Org stream View preview: thin DOM adapter around PreviewHandshake steps
+// (app/src/lib/preview-handshake.ts). Wire TYPE/SOURCE locked by vitest contract.
+//
+// Message protocol (same-origin only):
+//   { type: "attesta:org-preview-ready", source: "attesta-org-preview" }
+// Host checks event.source === iframe.contentWindow and event.origin.
+(() => {
+  const PREVIEW_READY_TYPE = "attesta:org-preview-ready";
+  const PREVIEW_READY_SOURCE = "attesta-org-preview";
+  const SLOW_HINT_MS = 8_000;
+  const READY_TIMEOUT_MS = 12_000;
+
+  const dialog = document.getElementById("stream-preview-dialog");
+  if (!(dialog instanceof HTMLDialogElement)) {
+    return;
+  }
+  const frameBody = dialog.querySelector(".stream-preview-body--iframe");
+  const iframe = dialog.querySelector("[data-stream-preview-iframe]");
+  const loading = dialog.querySelector("[data-stream-preview-loading]");
+  if (
+    !(frameBody instanceof HTMLElement) ||
+    !(iframe instanceof HTMLIFrameElement) ||
+    !(loading instanceof HTMLElement)
+  ) {
+    return;
+  }
+
+  const loadingText = loading.querySelector(
+    "[data-stream-preview-loading-text]",
+  );
+  const labelLoading = loading.dataset.labelLoading || "";
+  const labelSlow = loading.dataset.labelSlow || "";
+
+  // Mirrored createHostPreviewHandshake (no cross-package import from web).
+  let slowHintTimeout = 0;
+  let readyTimeout = 0;
+  let revealed = false;
+
+  const setLoadingCopy = (kind) => {
+    const label = kind === "slow" ? labelSlow : labelLoading;
+    if (loadingText instanceof HTMLElement && label) {
+      loadingText.textContent = label;
+    }
+  };
+
+  const dispose = () => {
+    if (slowHintTimeout) {
+      window.clearTimeout(slowHintTimeout);
+      slowHintTimeout = 0;
+    }
+    if (readyTimeout) {
+      window.clearTimeout(readyTimeout);
+      readyTimeout = 0;
+    }
+  };
+
+  const reveal = () => {
+    if (revealed) {
+      return;
+    }
+    revealed = true;
+    dispose();
+    frameBody.dataset.previewState = "ready";
+  };
+
+  const reset = () => {
+    revealed = false;
+    frameBody.dataset.previewState = "loading";
+    setLoadingCopy("loading");
+    dispose();
+    slowHintTimeout = window.setTimeout(() => {
+      if (!revealed) {
+        setLoadingCopy("slow");
+      }
+    }, SLOW_HINT_MS);
+    readyTimeout = window.setTimeout(reveal, READY_TIMEOUT_MS);
+  };
+
+  const acceptMessage = (data) => {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      data.type !== PREVIEW_READY_TYPE ||
+      data.source !== PREVIEW_READY_SOURCE
+    ) {
+      return false;
+    }
+    reveal();
+    return true;
+  };
+
+  const onClosed = () => {
+    dispose();
+  };
+
+  const onOpened = ({ themeBooted, hasSrc }) => {
+    if (!themeBooted) {
+      if (!revealed) {
+        reset();
+      }
+      return { reloadSrc: false };
+    }
+    if (!hasSrc) {
+      return { reloadSrc: false };
+    }
+    reset();
+    return { reloadSrc: true };
+  };
+
+  iframe.addEventListener("load", () => {
+    iframe.dataset.themeBooted = "1";
+  });
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== iframe.contentWindow) {
+      return;
+    }
+    if (event.origin !== window.location.origin) {
+      return;
+    }
+    acceptMessage(event.data);
+  });
+
+  dialog.addEventListener("toggle", () => {
+    if (!dialog.open) {
+      onClosed();
+      return;
+    }
+    const src = iframe.getAttribute("src");
+    const { reloadSrc } = onOpened({
+      themeBooted: iframe.dataset.themeBooted === "1",
+      hasSrc: Boolean(src),
+    });
+    if (reloadSrc && src) {
+      iframe.src = src;
+    }
+  });
+
+  if (dialog.open) {
+    reset();
+  }
+})();
 const root = document.querySelector("[data-process-id]");
 const processId = root?.dataset?.processId;
 const workflowKey = root?.dataset?.workflowKey;

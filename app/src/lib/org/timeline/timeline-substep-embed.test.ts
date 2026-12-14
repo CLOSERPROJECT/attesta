@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+	embedForcePreviewLocked,
+	embedShowsTaskPanel,
 	timelineSubstepPreviewLocked,
 	timelineSubstepShowsTaskPanel
 } from './timeline-substep-embed.js';
@@ -101,11 +103,54 @@ describe('timelineSubstepPreviewLocked', () => {
 	});
 });
 
+describe('embed force-preview (stream /preview board)', () => {
+	const available = {
+		hasAddress: true,
+		orgActionable: true,
+		confirmRecap: false,
+		justCompleted: false,
+		submissionCount: 0,
+		streamStatus: 'available'
+	};
+
+	test('forceLeafLocked locks any addressed leaf, including available', () => {
+		expect(embedForcePreviewLocked({ forceLeafLocked: true, ...available })).toBe(true);
+		expect(embedForcePreviewLocked({ forceLeafLocked: false, ...available })).toBe(false);
+		expect(
+			embedForcePreviewLocked({
+				forceLeafLocked: true,
+				hasAddress: false,
+				orgActionable: false,
+				confirmRecap: false,
+				justCompleted: false,
+				submissionCount: 0,
+				streamStatus: 'locked'
+			})
+		).toBe(false);
+	});
+
+	test('embedShowsTaskPanel force-opens panel for every address', () => {
+		expect(embedShowsTaskPanel({ forceLeafLocked: true, ...available })).toBe(true);
+		expect(
+			embedShowsTaskPanel({
+				forceLeafLocked: true,
+				hasAddress: false,
+				orgActionable: true,
+				confirmRecap: false,
+				justCompleted: false,
+				submissionCount: 0,
+				streamStatus: 'available'
+			})
+		).toBe(false);
+		expect(embedShowsTaskPanel({ forceLeafLocked: false, ...available })).toBe(true);
+	});
+});
+
 describe('timeline-substep shell wiring', () => {
 	test('one address host; body gate is showTaskPanel, not orgActionable-only mount', () => {
 		const src = readFileSync(join(import.meta.dirname, 'timeline-substep.svelte'), 'utf8');
-		expect(src).toContain('timelineSubstepShowsTaskPanel');
-		expect(src).toContain('timelineSubstepPreviewLocked');
+		expect(src).toContain('embedShowsTaskPanel');
+		expect(src).toContain('embedForcePreviewLocked');
 		expect(src).toContain('previewLocked');
 		expect(src).not.toContain('timelineSubstepUsesEmbed');
 		expect(src).toMatch(/\{#if address\}/);
@@ -123,6 +168,7 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).toContain('previewLocked');
 		expect(src).toContain('substep-form-preview');
 		expect(src).toContain('formDisabled');
+		expect(src).toContain('omitSubmit={previewLocked}');
 		expect(src).toMatch(/!orgActionable && !previewLocked/);
 	});
 });
