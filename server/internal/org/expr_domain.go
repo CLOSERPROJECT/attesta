@@ -20,10 +20,10 @@ type exprDomain struct {
 	bagOnce        sync.Once
 	indexOnce      sync.Once
 	jobsByID       map[string][]JobInstance
-	subsByInst     map[jobKey]map[string]int  // job+instance → taskID → count
-	subsHas        map[jobKey]map[string]bool // job+instance → taskID → present
-	fieldIndexOnce sync.Map                   // entity+"\x00"+field → *sync.Once
-	fieldIndex     sync.Map                   // entity+"\x00"+field → map[string][]string
+	subsByInst     map[jobKey]map[string]int
+	subsHas        map[jobKey]map[string]bool
+	fieldIndexOnce sync.Map
+	fieldIndex     sync.Map
 }
 
 // today is the plant day $today binds; "" leaves it unbound.
