@@ -132,7 +132,8 @@ func shiftPlantDay(day string, deltaDays int) string {
 	return t.AddDate(0, 0, deltaDays).Format(time.DateOnly)
 }
 
-// ReadHistoryDomain loads focus entities in the plant-day window plus related kinds.
+// ReadHistoryDomain loads focus entities in the plant-day window plus related
+// entities that reference those focus ids (not whole-kind streams).
 func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, from, to string) (Domain, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return EmptyDomain(), nil
@@ -149,8 +150,12 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 	out := EmptyDomain()
 	out.Entities[h.Entity] = entities
 	out.EntityMeta = map[string]map[string]EntityMeta{h.Entity: meta}
+	focusIDs := make([]string, 0, len(entities))
+	for id := range entities {
+		focusIDs = append(focusIDs, id)
+	}
 	for _, kind := range h.Related {
-		rel, relMeta, err := store.ListEntitiesByKind(ctx, scope, kind)
+		rel, relMeta, err := store.ListEntitiesReferencing(ctx, scope, kind, focusIDs)
 		if err != nil {
 			return EmptyDomain(), err
 		}

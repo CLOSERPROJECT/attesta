@@ -27,11 +27,13 @@ func historyDomainLockedOpenTruck() Domain {
 		"P1": {"lotId": "L1"},
 		"P2": {"lotId": "L1"},
 		"P3": {"lotId": "L2"},
+		"P4": {"lotId": "L4"},
 	})
 	putKind(&d, "container", EntityMap{
 		"C1": {"sourceLotId": "L1", "weight": 30.0, "material": "glass"},
 		"C2": {"sourceLotId": "L1", "weight": 10.0, "material": "alu"},
 		"C3": {"sourceLotId": "L2", "weight": 5.0, "material": "glass"},
+		"C4": {"sourceLotId": "L4", "weight": 1.0, "material": "glass"},
 	})
 	d.EntityMeta = map[string]map[string]EntityMeta{
 		"lot": {
@@ -39,6 +41,18 @@ func historyDomainLockedOpenTruck() Domain {
 			"L2": {CreatedAt: created},
 			"L3": {CreatedAt: created},
 			"L4": {CreatedAt: created.Add(24 * time.Hour)},
+		},
+		"pallet": {
+			"P1": {CreatedAt: created},
+			"P2": {CreatedAt: created},
+			"P3": {CreatedAt: created},
+			"P4": {CreatedAt: created.Add(24 * time.Hour)},
+		},
+		"container": {
+			"C1": {CreatedAt: created},
+			"C2": {CreatedAt: created},
+			"C3": {CreatedAt: created},
+			"C4": {CreatedAt: created.Add(24 * time.Hour)},
 		},
 	}
 	d.JobInstances = []JobInstance{
@@ -298,8 +312,11 @@ func TestReadHistoryDomainWindow(t *testing.T) {
 	if len(got.Entities["lot"]) != 3 {
 		t.Fatalf("focus window = %#v, want L1 L2 L3", got.Entities["lot"])
 	}
-	if len(got.Entities["pallet"]) != 3 || len(got.Entities["container"]) != 3 {
-		t.Fatalf("related whole-stream = pallet %#v container %#v", got.Entities["pallet"], got.Entities["container"])
+	if len(got.Entities["pallet"]) != 3 || got.Entities["pallet"]["P4"] != nil {
+		t.Fatalf("related bound to focus = pallet %#v, want P1–P3 only", got.Entities["pallet"])
+	}
+	if len(got.Entities["container"]) != 3 || got.Entities["container"]["C4"] != nil {
+		t.Fatalf("related bound to focus = container %#v, want C1–C3 only", got.Entities["container"])
 	}
 }
 

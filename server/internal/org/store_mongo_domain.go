@@ -637,14 +637,24 @@ func domainWriteError(err error) error {
 }
 
 func (s *MongoDomainStore) ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error) {
-	return s.listEntities(ctx, scope, kind, &from, &to)
+	return s.listEntities(ctx, scope, kind, &from, &to, nil)
 }
 
 func (s *MongoDomainStore) ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error) {
-	return s.listEntities(ctx, scope, kind, nil, nil)
+	return s.listEntities(ctx, scope, kind, nil, nil, nil)
 }
 
-func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind string, from, to *time.Time) (EntityMap, map[string]EntityMeta, error) {
+func (s *MongoDomainStore) ListEntitiesReferencing(ctx context.Context, scope Scope, kind string, refIDs []string) (EntityMap, map[string]EntityMeta, error) {
+	refs := make([]string, 0, len(refIDs))
+	for _, id := range refIDs {
+		if id != "" {
+			refs = append(refs, id)
+		}
+	}
+	return s.listEntities(ctx, scope, kind, nil, nil, refs)
+}
+
+func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind string, from, to *time.Time, refIDs []string) (EntityMap, map[string]EntityMeta, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
@@ -660,12 +670,30 @@ func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind s
 	if err != nil {
 		return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("org mongo domain list entities: %w", err)
 	}
+	if refIDs != nil && len(refIDs) == 0 {
+		return EntityMap{}, map[string]EntityMeta{}, nil
+	}
 	filter := append(scopeFilter(scope), bson.E{Key: "kind", Value: kind})
 	if from != nil && to != nil {
 		filter = append(filter, bson.E{Key: "createdAt", Value: bson.D{
 			{Key: "$gte", Value: *from},
 			{Key: "$lt", Value: *to},
 		}})
+	}
+	if refIDs != nil {
+		factValues := bson.D{{Key: "$map", Value: bson.D{
+			{Key: "input", Value: bson.D{{Key: "$objectToArray", Value: bson.D{{Key: "$ifNull", Value: bson.A{"$facts", bson.D{}}}}}}},
+			{Key: "as", Value: "f"},
+			{Key: "in", Value: "$$f.v"},
+		}}}
+		overlap := bson.D{{Key: "$setIntersection", Value: bson.A{factValues, refIDs}}}
+		filter = append(filter, bson.E{Key: "$expr", Value: bson.D{{
+			Key: "$gt",
+			Value: bson.A{
+				bson.D{{Key: "$size", Value: overlap}},
+				0,
+			},
+		}}})
 	}
 	asm := newDomainAssembler()
 	if err := streamDocs(ctx, s.entities(), filter, nil, asm.addEntity); err != nil {

@@ -70,6 +70,10 @@ type DomainStore interface {
 	ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error)
 	// ListEntitiesByKind returns every entity of kind in the stream, open or closed.
 	ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error)
+	// ListEntitiesReferencing returns entities of kind (open or closed) that carry
+	// at least one top-level string fact equal to a value in refIDs. Empty refIDs
+	// yields empty maps. ErrNotFound when no Domain head exists for scope.
+	ListEntitiesReferencing(ctx context.Context, scope Scope, kind string, refIDs []string) (EntityMap, map[string]EntityMeta, error)
 }
 
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
@@ -233,7 +237,7 @@ func (s *MemoryDomainStore) ListEntitiesByCreatedAt(_ context.Context, scope Sco
 	if !ok {
 		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
 	}
-	entities, meta := listDomainEntities(domain, kind, &from, &to)
+	entities, meta := listDomainEntities(domain, kind, &from, &to, nil)
 	return entities, meta, nil
 }
 
@@ -248,12 +252,58 @@ func (s *MemoryDomainStore) ListEntitiesByKind(_ context.Context, scope Scope, k
 	if !ok {
 		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
 	}
-	entities, meta := listDomainEntities(domain, kind, nil, nil)
+	entities, meta := listDomainEntities(domain, kind, nil, nil, nil)
 	return entities, meta, nil
 }
 
+func (s *MemoryDomainStore) ListEntitiesReferencing(_ context.Context, scope Scope, kind string, refIDs []string) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	domain, ok := s.byKey[scopeKey(scope)]
+	if !ok {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	if len(refIDs) == 0 {
+		return EntityMap{}, map[string]EntityMeta{}, nil
+	}
+	entities, meta := listDomainEntities(domain, kind, nil, nil, refIDSet(refIDs))
+	return entities, meta, nil
+}
+
+func refIDSet(refIDs []string) map[string]struct{} {
+	out := make(map[string]struct{}, len(refIDs))
+	for _, id := range refIDs {
+		if id == "" {
+			continue
+		}
+		out[id] = struct{}{}
+	}
+	return out
+}
+
+func entityFactsReference(facts map[string]any, refs map[string]struct{}) bool {
+	if len(refs) == 0 {
+		return false
+	}
+	for _, v := range facts {
+		s, ok := v.(string)
+		if !ok || s == "" {
+			continue
+		}
+		if _, hit := refs[s]; hit {
+			return true
+		}
+	}
+	return false
+}
+
 // listDomainEntities clones entities of kind; when from/to are set, keeps CreatedAt in [from, to).
-func listDomainEntities(domain Domain, kind string, from, to *time.Time) (EntityMap, map[string]EntityMeta) {
+// When refs is non-nil, keeps only entities with a top-level string fact in refs.
+func listDomainEntities(domain Domain, kind string, from, to *time.Time, refs map[string]struct{}) (EntityMap, map[string]EntityMeta) {
 	entities := EntityMap{}
 	meta := map[string]EntityMeta{}
 	for id, facts := range domain.Entities[kind] {
@@ -263,6 +313,9 @@ func listDomainEntities(domain Domain, kind string, from, to *time.Time) (Entity
 			if at.Before(*from) || !at.Before(*to) {
 				continue
 			}
+		}
+		if refs != nil && !entityFactsReference(facts, refs) {
+			continue
 		}
 		entities[id] = cloneFacts(facts)
 		meta[id] = em
