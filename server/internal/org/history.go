@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"sort"
@@ -146,7 +147,7 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, d
 	out := History{Zoom: zoomCfg.Key, From: from, To: to, Cards: make([]HistoryCard, 0, len(order))}
 	for _, key := range order {
 		b := buckets[key]
-		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev)
+		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, scope, dpps)
 		if err != nil {
 			return History{}, err
 		}
@@ -162,6 +163,8 @@ func projectHistoryCard(
 	entities []historyEntity,
 	days map[string]struct{},
 	ev *exprDomain,
+	scope Scope,
+	dpps DPPStore,
 ) (HistoryCard, error) {
 	cardDay := ""
 	if zoom.Key == "day" {
@@ -197,7 +200,38 @@ func projectHistoryCard(
 		}
 		card.DayBars = bars
 	}
+	if zoom.Key == "lot" && len(entities) == 1 {
+		if err := attachLotLinks(&card, hist, entities[0], ev, scope, dpps); err != nil {
+			return HistoryCard{}, err
+		}
+	}
 	return card, nil
+}
+
+// attachLotLinks sets lot-zoom EntityID, StreamInstanceID (truck groupBy), and
+// DigitalLink when a Passport exists. Href assembly stays in the page layer.
+func attachLotLinks(card *HistoryCard, hist *StreamHistory, ent historyEntity, ev *exprDomain, scope Scope, dpps DPPStore) error {
+	card.EntityID = ent.id
+	if truckZoom, err := findHistoryZoom(hist, "truck"); err == nil && strings.TrimSpace(truckZoom.GroupBy) != "" {
+		b := historyBindings(ev, ent.id, ent.day)
+		value, err := evaluateExpr(truckZoom.GroupBy, ent.facts, b)
+		if err != nil {
+			return fmt.Errorf("org: history lot stream instance of %s: %w", ent.id, err)
+		}
+		card.StreamInstanceID = historyString(value)
+	}
+	if dpps == nil {
+		return nil
+	}
+	rec, err := dpps.Get(context.Background(), scope, ent.id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	card.DigitalLink = rec.DigitalLink
+	return nil
 }
 
 func historyDayBars(hist *StreamHistory, entities []historyEntity, ev *exprDomain) ([]HistoryDayBar, error) {

@@ -224,6 +224,54 @@ func TestProjectHistoryNonNumericMeasureIsZero(t *testing.T) {
 	}
 }
 
+func TestProjectHistoryLotLinks(t *testing.T) {
+	cfg := historyInlineCfg()
+	domain := historyDomainLockedOpenTruck()
+	scope := Scope{Org: "synth", Stream: "pv-recovery"}
+
+	noDPP, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"}, scope, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var l1 HistoryCard
+	for _, c := range noDPP.Cards {
+		if c.Key == "L1" {
+			l1 = c
+		}
+	}
+	if l1.EntityID != "L1" || l1.StreamInstanceID != "T1" || l1.DigitalLink != "" {
+		t.Fatalf("nil dpp lot link = %#v", l1)
+	}
+
+	dpps := NewMemoryDPPStore()
+	if err := dpps.Create(context.Background(), DPPRecord{
+		Org: scope.Org, Stream: scope.Stream, SubjectID: "L1",
+		GTIN: "1", Lot: "L1", Serial: "1", DigitalLink: "https://example.test/dl/L1",
+		IssuedAt: "2026-03-11T12:00:00Z", Snapshot: map[string]any{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	withDPP, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"}, scope, dpps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range withDPP.Cards {
+		if c.Key != "L1" {
+			continue
+		}
+		if c.DigitalLink != "https://example.test/dl/L1" || c.StreamInstanceID != "T1" {
+			t.Fatalf("dpp lot link = %#v", c)
+		}
+	}
+	truck, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "truck", From: "2026-03-11", To: "2026-03-11"}, scope, dpps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if truck.Cards[0].DigitalLink != "" || truck.Cards[0].EntityID != "" {
+		t.Fatalf("truck zoom must leave lot links empty: %#v", truck.Cards[0])
+	}
+}
+
 func TestReadHistoryDomainWindow(t *testing.T) {
 	cfg := historyInlineCfg()
 	store := NewMemoryDomainStore()
