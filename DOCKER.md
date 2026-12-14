@@ -10,8 +10,8 @@ Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base a
 
 ### MongoDB
 
-- **Image**: `mongo:7.0`
-- **Host port**: `${MONGODB_PORT:-27017}` → 27017
+- **Image**: `mongo:7.0`, run as a one-node replica set `rs0`; the healthcheck initiates it and reports healthy once a primary is elected
+- **Host port**: `${MONGODB_PORT:-27017}` → 27017; host processes connect with `mongodb://localhost:${MONGODB_PORT:-27017}/?directConnection=true` because the member name `mongodb` only resolves inside Docker
 - **Auth**: disabled for local demo
 
 ### Cerbos
@@ -32,7 +32,7 @@ Local stack: `deployment/docker-compose.local.yaml` (includes the Coolify base a
 
 - **Local image**: build from `deployment/Dockerfile.local`
 - **Container port**: 3000 (`${DOCKER_APP_PORT:-3030}` on the host when run via `mise run docker`)
-- **Mongo**: `mongodb://mongodb:27017`
+- **Mongo**: `mongodb://mongodb:27017/?replicaSet=rs0`
 - **Cerbos**: `http://cerbos:3592`
 
 Also in the local compose file (not the Coolify focus of this doc): Mailpit (`axllent/mailpit:v1.29.3`) and the plant `org-http` peer (`deployment/Dockerfile.org-http`).

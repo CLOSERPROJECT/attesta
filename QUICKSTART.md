@@ -60,6 +60,8 @@ mise run docker
 
 Builds and runs Attesta with its services on `DOCKER_APP_PORT` without hot reload. Docker reuses unchanged build layers.
 
+Mongo runs as a one-node replica set initiated by its healthcheck. If Mongo won't start or the app cannot reach it, run `mise run services:wipe`.
+
 Stop / wipe / prune: see [DOCKER.md](DOCKER.md). After `mise run services:wipe`, the next `services:up` can re-apply the Go demo seed when credentials exist.
 
 ## Bootstrap Appwrite
