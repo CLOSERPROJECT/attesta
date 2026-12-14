@@ -30,12 +30,14 @@ type ActNowItem struct {
 }
 
 // ProjectActNow projects Act now over the Open Domain for one viewer.
+// Empty op.Roles → observer (read-only ready Tasks on every open instance).
 // From PR 4.1, Act now is the page source for the Org home; ListStreamInstances
 // remains for catalog / timeline helpers until PR 4.3.
 func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 	if cfg.Stream == nil {
 		return ActNow{}
 	}
+	observer := len(op.Roles) == 0
 	anchorJob := cfg.Stream.Instance.Job
 	ev := configExprDomain(cfg, domain, time.Now())
 	cards := make([]ActNowCard, 0)
@@ -45,7 +47,12 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 		}
 		members := resolveStreamMembers(cfg, ev, inst.ID)
 		wl := projectWorklist(cfg, ev, op, members.stream, members)
-		items := actNowItemsFromWorklist(cfg, wl)
+		var items []ActNowItem
+		if observer {
+			items = actNowItemsObserver(cfg, ev, wl, members)
+		} else {
+			items = actNowItemsFromWorklist(cfg, wl)
+		}
 		if len(items) == 0 {
 			continue
 		}
@@ -103,6 +110,85 @@ func actNowItemsFromWorklist(cfg OrgConfig, wl Worklist) []ActNowItem {
 		})
 	}
 	return out
+}
+
+// actNowItemsObserver lists ready work without role gating: every leaf whose
+// viewer-scoped status is todo or active (ready + role split), plus provisional
+// starts that hold ignoring roles (anchor canStart stays false).
+func actNowItemsObserver(cfg OrgConfig, ev *exprDomain, wl Worklist, members *streamMembers) []ActNowItem {
+	byJob := make(map[string]WorklistJob, len(wl.Jobs))
+	for _, j := range wl.Jobs {
+		byJob[j.JobID] = j
+	}
+	out := make([]ActNowItem, 0)
+	for _, jobID := range cfg.Jobs.Keys {
+		jobVal, ok := cfg.Jobs.Get(jobID)
+		if !ok {
+			continue
+		}
+		job, ok := AsJob(jobVal)
+		if !ok {
+			continue
+		}
+		wlJob, ok := byJob[jobID]
+		if !ok {
+			continue
+		}
+		ordered := OrderedTaskIDs(job.Tasks)
+		if observerCanStart(cfg, ev, jobID, job, members) && len(ordered) > 0 {
+			first := ordered[0]
+			if _, ok := TaskByID(job.Tasks, first); ok {
+				out = append(out, ActNowItem{
+					JobID:         jobID,
+					TaskID:        first,
+					JobInstanceID: "",
+					Title:         actNowTaskTitle(wl, jobID, first),
+					Kind:          "start",
+					Actionable:    false,
+				})
+			}
+		}
+		for _, inst := range wlJob.Instances {
+			for _, taskID := range ordered {
+				if _, ok := TaskByID(job.Tasks, taskID); !ok {
+					continue
+				}
+				st := inst.Tasks[taskID]
+				if st != TaskStatusTodo && st != TaskStatusActive {
+					continue
+				}
+				out = append(out, ActNowItem{
+					JobID:         jobID,
+					TaskID:        taskID,
+					JobInstanceID: inst.ID,
+					Title:         actNowTaskTitle(wl, jobID, taskID),
+					Kind:          "todo",
+					Actionable:    false,
+				})
+			}
+		}
+	}
+	return out
+}
+
+func observerCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, members *streamMembers) bool {
+	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
+	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
+	ordered := OrderedTaskIDs(job.Tasks)
+	stream := (*streamBinding)(nil)
+	if members != nil {
+		stream = members.stream
+	}
+	if canStart && len(ordered) > 0 {
+		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
+			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
+			canStart = false
+		}
+	}
+	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
+		canStart = false
+	}
+	return canStart
 }
 
 func actNowTaskTitle(wl Worklist, jobID, taskID string) string {
