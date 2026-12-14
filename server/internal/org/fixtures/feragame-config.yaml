@@ -289,12 +289,7 @@ steps:
                     kind: readonly
                     title: Progressivo cliente
                     after: client
-                    expr: >-
-                        (
-                          $dateStamp := $substring($replace($today, '-', ''), 2);
-                          $prefix := $.client & '-' & $dateStamp & '-';
-                          $count($filter($keys($domain.lot), function($k){ $substring($string($k), 0, $length($prefix)) = $prefix })) + 1
-                        )
+                    expr: $next.lot
                 truckWeightBefore:
                     kind: readonly
                     title: Peso camion (prima)

@@ -12,6 +12,7 @@ import { isChromeTone } from './chrome-tone.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
 import type { ChromeDataReport, TaskFormPlan } from './task-form-plan.js';
+import type { NumberPreview } from './task-form-bundle.js';
 
 export type LiveTaskFormPorts = {
 	getValue: () => Record<string, unknown>;
@@ -26,6 +27,8 @@ export type LiveTaskFormPorts = {
 	getInstance?: () => unknown;
 	/** Plant day (`$today`) from the bundle bindings; undefined leaves it unbound. */
 	getToday?: () => string | undefined;
+	/** Counters behind `$next.<kind>`; undefined leaves `$next` unbound. */
+	getNumbering?: () => Record<string, NumberPreview> | undefined;
 	/** Chrome eval `$operator` — not readyWhen. */
 	getOperator?: () => OperatorIdentity | undefined;
 	onSubmit?: (value: Record<string, unknown>) => void | Promise<void>;
@@ -47,11 +50,15 @@ function chromeBindings(
 	catalogs: unknown | undefined,
 	instance: unknown | undefined,
 	operator: OperatorIdentity | undefined,
-	today: string | undefined
+	today: string | undefined,
+	next: Record<string, number> | undefined
 ): Record<string, unknown> {
 	const bindings: Record<string, unknown> = { domain };
 	if (today !== undefined) {
 		bindings.today = today;
+	}
+	if (next !== undefined) {
+		bindings.next = next;
 	}
 	if (catalogs !== undefined) {
 		bindings.catalogs = catalogs;
@@ -72,17 +79,43 @@ export async function evaluateChromeEntry(
 	instance: unknown | undefined,
 	operator?: OperatorIdentity,
 	catalogs?: unknown,
-	today?: string
+	today?: string,
+	next?: Record<string, number>
 ): Promise<ChromeDisplay> {
 	const result = await evaluateSafe(
 		expr,
 		sealableDraft,
-		chromeBindings(domain, catalogs, instance, operator, today)
+		chromeBindings(domain, catalogs, instance, operator, today, next)
 	);
 	if (!result.ok) {
 		return { value: null, error: formatJsonataError(result.error) };
 	}
 	return formatChromeEvalValue(result.value);
+}
+
+/**
+ * `$next.<kind>`: the number the draft's mint would take today. Display-only: it reserves
+ * nothing, so the Commit may get a later number. The bucket reads the draft's fields of the
+ * same name, so a draft without them previews the first number of an empty-looking bucket.
+ */
+export async function previewNextNumbers(
+	numbering: Record<string, NumberPreview> | undefined,
+	draft: Record<string, unknown>,
+	today: string | undefined
+): Promise<Record<string, number> | undefined> {
+	if (numbering === undefined || today === undefined) return undefined;
+	const next: Record<string, number> = {};
+	for (const [kind, preview] of Object.entries(numbering)) {
+		let bucket = '';
+		if (preview.bucket) {
+			const got = await evaluateSafe(preview.bucket, draft, { day: today });
+			if (!got.ok || typeof got.value !== 'string' || got.value === '') continue;
+			bucket = got.value;
+		}
+		const last = Object.hasOwn(preview.last, bucket) ? preview.last[bucket]! : 0;
+		next[kind] = last + 1;
+	}
+	return next;
 }
 
 function normalizeRow(raw: unknown): ChromeRecapRowDisplay | null {
@@ -187,6 +220,7 @@ export function startLiveTaskChrome(
 			void JSON.stringify(ports.getChromeDisplayBag?.() ?? null);
 			void ports.getInstance?.();
 			void ports.getToday?.();
+			void ports.getNumbering?.();
 			void ports.getOperator?.();
 			schedule();
 		});
@@ -223,6 +257,11 @@ async function applyChrome(
 	const instance = untrack(() => ports.getInstance?.());
 	const operator = untrack(() => ports.getOperator?.());
 	const today = untrack(() => ports.getToday?.());
+	const nextNumbers = await previewNextNumbers(
+		untrack(() => ports.getNumbering?.()),
+		sealableDraft,
+		today
+	);
 
 	const next: Record<string, ChromeDisplay> = {};
 	for (const entry of plan.chrome) {
@@ -237,7 +276,8 @@ async function applyChrome(
 				instance,
 				operator,
 				catalogs,
-				today
+				today,
+				nextNumbers
 			);
 		}
 	}

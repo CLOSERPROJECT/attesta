@@ -1133,18 +1133,7 @@ func TestBuildTaskFormBundleProvisionalStartLotBindsStream(t *testing.T) {
 }
 
 func TestTaskFormBundleShipsCountersForNextReferences(t *testing.T) {
-	cfg, err := LoadFeragameConfigFixture()
-	if err != nil {
-		t.Fatal(err)
-	}
-	intake := cfg.Jobs.Values["intake"].(Job)
-	register, _ := TaskByID(intake.Tasks, "register")
-	register["chrome"].(map[string]any)["progressiveNumber"].(map[string]any)["expr"] = "$next.lot"
-
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
-	if err := c.Configs.Put(t.Context(), FeragameScope(), DefaultFixtureVersion, cfg); err != nil {
-		t.Fatal(err)
-	}
 	truckID := plantCommitArrive(t, c)
 	plantCommitRegister(t, c, truckID, registerLotValue())
 
@@ -1178,9 +1167,6 @@ func TestTaskFormBundleNumberingStartsEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	intake := cfg.Jobs.Values["intake"].(Job)
-	register, _ := TaskByID(intake.Tasks, "register")
-	register["chrome"].(map[string]any)["progressiveNumber"].(map[string]any)["expr"] = "$next.lot"
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register", JobInstanceID: "261029-1"})
 	if err != nil {
 		t.Fatal(err)

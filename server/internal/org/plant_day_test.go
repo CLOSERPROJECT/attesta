@@ -85,21 +85,8 @@ func TestTaskFormBundleBindsPlantDay(t *testing.T) {
 		t.Fatalf("bindings.today = %q, want plant day %q or %q", today, before, after)
 	}
 
-	var expr string
-	for _, rule := range bundle.Chrome {
-		if rule.ID == "progressiveNumber" {
-			expr = rule.Expr
-		}
-	}
-	if expr == "" {
-		t.Fatal("progressiveNumber chrome missing")
-	}
-	got, err := evaluateExpr(expr, map[string]any{"client": "CO"}, ExprBindings(bundle.Bindings))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n, ok := got.(float64); !ok || n < 1 {
-		t.Fatalf("progressiveNumber = %#v, want a number from the bundle bindings", got)
+	if _, ok := bundle.Numbering["lot"]; !ok {
+		t.Fatalf("numbering = %#v, want the lot counters the progressiveNumber chrome previews", bundle.Numbering)
 	}
 }
 

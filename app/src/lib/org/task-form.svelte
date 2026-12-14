@@ -16,6 +16,7 @@
 		catalogsFromBundleBindings,
 		chromeDisplayFromBundleBindings,
 		domainFromBundleBindings,
+		numberingFromBundle,
 		planFromTaskFormBundle,
 		todayFromBundleBindings,
 		type TaskFormBundle
@@ -175,6 +176,7 @@
 				getChromeDisplayBag: () => chromeDisplayFromBundleBindings(bundle.bindings),
 				getInstance: () => bundleInstance(),
 				getToday: () => todayFromBundleBindings(bundle.bindings),
+				getNumbering: () => numberingFromBundle(bundle),
 				getOperator: () => orgSession.operator(),
 				onSubmit: (value) => {
 					void submitSealed(value);
