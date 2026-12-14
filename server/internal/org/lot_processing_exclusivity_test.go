@@ -267,7 +267,6 @@ func plantCommitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitRes
 	return result
 }
 
-
 func plantCommitWeigh(t *testing.T, c *TaskCommitter, lotID, palletID string, weight float64) CommitResult {
 	t.Helper()
 	result, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{

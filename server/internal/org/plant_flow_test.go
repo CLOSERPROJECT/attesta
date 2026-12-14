@@ -185,7 +185,7 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 
 	wc, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value:    map[string]any{},
+		Value: map[string]any{},
 	})
 	if err != nil {
 		t.Fatal(err)

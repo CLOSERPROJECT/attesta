@@ -1117,7 +1117,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		t.Fatal("mintMany set expr")
 	}
 	if _, err := RunTransform(EmptyDomain(), RunTransformInput{
-		Facts: map[string]any{"a": map[string]any{}},
+		Facts:     map[string]any{"a": map[string]any{}},
 		Transform: []any{map[string]any{"op": "patchEach", "entity": "lot", "set": map[string]any{"x": `$bogus(`}}},
 	}); err == nil {
 		t.Fatal("patchEach set expr")

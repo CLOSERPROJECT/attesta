@@ -157,7 +157,7 @@ func TestCommitOutOfOrderDoesNotMutateExistingDomain(t *testing.T) {
 
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value:    map[string]any{},
+		Value: map[string]any{},
 	})
 	var ce *CommitError
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
