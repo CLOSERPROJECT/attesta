@@ -115,13 +115,8 @@ func loadHistoryDigitalLinks(ctx context.Context, dpps DPPStore, scope Scope, do
 }
 
 // resolveHistoryQuery fills Zoom/From/To when blank, unsupported, or not a valid inclusive plant-day window.
+// When the plant day is unbound, blank/invalid From/To stay empty — no silent UTC window (ADR-0021).
 func resolveHistoryQuery(cfg OrgConfig, q HistoryQuery, now time.Time) HistoryQuery {
-	defTo := PlantDay(cfg, now)
-	if defTo == "" {
-		defTo = now.UTC().Format(time.DateOnly)
-	}
-	defFrom := shiftPlantDay(defTo, -6)
-
 	zoom := strings.TrimSpace(q.Zoom)
 	from := strings.TrimSpace(q.From)
 	to := strings.TrimSpace(q.To)
@@ -134,7 +129,11 @@ func resolveHistoryQuery(cfg OrgConfig, q HistoryQuery, now time.Time) HistoryQu
 		}
 	}
 	if !validPlantDay(from) || !validPlantDay(to) || from > to {
-		from, to = defFrom, defTo
+		if defFrom, defTo, ok := defaultHistoryPlantDays(cfg, now); ok {
+			from, to = defFrom, defTo
+		} else {
+			from, to = "", ""
+		}
 	}
 	return HistoryQuery{Zoom: zoom, From: from, To: to}
 }
@@ -146,19 +145,6 @@ func historyZoomConfigured(cfg OrgConfig, zoom string) bool {
 	}
 	_, err := FindHistoryZoom(cfg.Stream.History, zoom)
 	return err == nil
-}
-
-func validPlantDay(day string) bool {
-	_, err := time.Parse(time.DateOnly, strings.TrimSpace(day))
-	return err == nil
-}
-
-func shiftPlantDay(day string, deltaDays int) string {
-	t, err := time.Parse(time.DateOnly, day)
-	if err != nil {
-		return day
-	}
-	return t.AddDate(0, 0, deltaDays).Format(time.DateOnly)
 }
 
 // ReadHistoryDomain loads focus entities in the plant-day window plus related
@@ -351,34 +337,6 @@ func historyDayBars(hist *StreamHistory, entities []historyEntity, ev *exprDomai
 		bars = append(bars, HistoryDayBar{Day: d, Measures: measures})
 	}
 	return bars, nil
-}
-
-func plantDayTimeRange(cfg OrgConfig, from, to string) (time.Time, time.Time, error) {
-	from = strings.TrimSpace(from)
-	to = strings.TrimSpace(to)
-	if from == "" || to == "" {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history from and to plant days are required")
-	}
-	if cfg.Timezone == "" || cfg.Timezone == "Local" {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history requires a plant timezone")
-	}
-	loc, err := loadPlantLocation(cfg.Timezone)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history timezone: %w", err)
-	}
-	start, err := time.ParseInLocation(time.DateOnly, from, loc)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history from %q: %w", from, err)
-	}
-	endDay, err := time.ParseInLocation(time.DateOnly, to, loc)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history to %q: %w", to, err)
-	}
-	if endDay.Before(start) {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history to %q is before from %q", to, from)
-	}
-	end := endDay.AddDate(0, 0, 1)
-	return start.UTC(), end.UTC(), nil
 }
 
 func historyClosedEntities(cfg OrgConfig, domain Domain) ([]historyEntity, error) {
