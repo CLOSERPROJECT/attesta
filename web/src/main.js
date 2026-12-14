@@ -183,9 +183,8 @@ if (themeToggle) {
   });
 }
 
-// Org stream View preview: host shows a muted loading empty-state until the
-// guest posts attesta:org-preview-ready (timeline paint-ready). Theme reopen
-// reassigns iframe.src — reset loading so the placeholder returns.
+// Org stream View preview: thin DOM adapter around PreviewHandshake steps
+// (app/src/lib/preview-handshake.ts). Wire TYPE/SOURCE locked by vitest contract.
 //
 // Message protocol (same-origin only):
 //   { type: "attesta:org-preview-ready", source: "attesta-org-preview" }
@@ -216,17 +215,20 @@ if (themeToggle) {
   );
   const labelLoading = loading.dataset.labelLoading || "";
   const labelSlow = loading.dataset.labelSlow || "";
+
+  // Mirrored createHostPreviewHandshake (no cross-package import from web).
   let slowHintTimeout = 0;
   let readyTimeout = 0;
   let revealed = false;
 
-  const setLoadingCopy = (label) => {
+  const setLoadingCopy = (kind) => {
+    const label = kind === "slow" ? labelSlow : labelLoading;
     if (loadingText instanceof HTMLElement && label) {
       loadingText.textContent = label;
     }
   };
 
-  const clearLoadTimers = () => {
+  const dispose = () => {
     if (slowHintTimeout) {
       window.clearTimeout(slowHintTimeout);
       slowHintTimeout = 0;
@@ -237,31 +239,57 @@ if (themeToggle) {
     }
   };
 
-  const revealPreview = () => {
+  const reveal = () => {
     if (revealed) {
       return;
     }
     revealed = true;
-    clearLoadTimers();
+    dispose();
     frameBody.dataset.previewState = "ready";
   };
 
-  const armLoadTimers = () => {
-    clearLoadTimers();
-    slowHintTimeout = window.setTimeout(() => {
-      if (!revealed) {
-        setLoadingCopy(labelSlow);
-      }
-    }, SLOW_HINT_MS);
-    // Reveal anyway so a hung guest never leaves the dialog blank forever.
-    readyTimeout = window.setTimeout(revealPreview, READY_TIMEOUT_MS);
-  };
-
-  const resetLoading = () => {
+  const reset = () => {
     revealed = false;
     frameBody.dataset.previewState = "loading";
-    setLoadingCopy(labelLoading);
-    armLoadTimers();
+    setLoadingCopy("loading");
+    dispose();
+    slowHintTimeout = window.setTimeout(() => {
+      if (!revealed) {
+        setLoadingCopy("slow");
+      }
+    }, SLOW_HINT_MS);
+    readyTimeout = window.setTimeout(reveal, READY_TIMEOUT_MS);
+  };
+
+  const acceptMessage = (data) => {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      data.type !== PREVIEW_READY_TYPE ||
+      data.source !== PREVIEW_READY_SOURCE
+    ) {
+      return false;
+    }
+    reveal();
+    return true;
+  };
+
+  const onClosed = () => {
+    dispose();
+  };
+
+  const onOpened = ({ themeBooted, hasSrc }) => {
+    if (!themeBooted) {
+      if (!revealed) {
+        reset();
+      }
+      return { reloadSrc: false };
+    }
+    if (!hasSrc) {
+      return { reloadSrc: false };
+    }
+    reset();
+    return { reloadSrc: true };
   };
 
   iframe.addEventListener("load", () => {
@@ -275,40 +303,26 @@ if (themeToggle) {
     if (event.origin !== window.location.origin) {
       return;
     }
-    const data = event.data;
-    if (
-      !data ||
-      typeof data !== "object" ||
-      data.type !== PREVIEW_READY_TYPE ||
-      data.source !== PREVIEW_READY_SOURCE
-    ) {
-      return;
-    }
-    revealPreview();
+    acceptMessage(event.data);
   });
 
   dialog.addEventListener("toggle", () => {
     if (!dialog.open) {
-      clearLoadTimers();
-      return;
-    }
-    // First open: iframe may still be on its initial lazy load — arm timeout only.
-    if (iframe.dataset.themeBooted !== "1") {
-      if (!revealed) {
-        resetLoading();
-      }
+      onClosed();
       return;
     }
     const src = iframe.getAttribute("src");
-    if (!src) {
-      return;
+    const { reloadSrc } = onOpened({
+      themeBooted: iframe.dataset.themeBooted === "1",
+      hasSrc: Boolean(src),
+    });
+    if (reloadSrc && src) {
+      iframe.src = src;
     }
-    resetLoading();
-    iframe.src = src;
   });
 
   if (dialog.open) {
-    resetLoading();
+    reset();
   }
 })();
 const root = document.querySelector("[data-process-id]");
