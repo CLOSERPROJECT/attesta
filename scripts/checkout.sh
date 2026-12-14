@@ -355,7 +355,7 @@ load_resolved() {
   set +a
   validate_compose_project_name
   validate_ports
-  MONGODB_URI="mongodb://localhost:${MONGODB_PORT}"
+  MONGODB_URI="mongodb://localhost:${MONGODB_PORT}/?directConnection=true"
   CERBOS_URL="http://localhost:${CERBOS_PORT}"
   APPWRITE_ENDPOINT="http://localhost:${APPWRITE_HTTP_PORT}/v1"
   APPWRITE_CONSOLE_URL="http://localhost:${APPWRITE_HTTP_PORT}"
