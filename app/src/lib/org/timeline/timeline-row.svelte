@@ -88,7 +88,7 @@
 	{onOpenChange}
 >
 	<Collapsible.Trigger
-		class="stream-timeline-row-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
+		class="timeline-nest-header stream-timeline-row-summary relative box-border flex min-h-11 w-full max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)] hover:no-underline"
 	>
 		{#if showStatusChip}
 			<TimelineHeaderLine {mark} title={row.label}>

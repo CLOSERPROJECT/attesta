@@ -53,7 +53,7 @@
 		data-testid="actionable-embed"
 	>
 		<div
-			class="substep-accordion-summary substep-card-link relative box-border flex min-h-11 w-full max-w-full min-w-0 items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)]"
+			class="timeline-nest-header substep-accordion-summary substep-card-link relative box-border flex min-h-11 w-full max-w-full min-w-0 items-center gap-2 rounded-none py-2 pr-[calc(var(--org-chevron-pad)+var(--org-chevron-slot))] pl-[var(--org-pad-l)]"
 		>
 			<TimelineHeaderLine {mark} {title} {trail} />
 		</div>

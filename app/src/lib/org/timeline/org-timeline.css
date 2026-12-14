@@ -1,10 +1,9 @@
 /*
  * Org SPA timeline. Paint law lives in timeline-chrome.ts and arrives as
- * data-* hooks (data-act-now, data-header-dim, data-fade); this file only maps
- * hooks to tokens. data-status selectors below colour chips, never opacity.
+ * data-* hooks (data-nest, data-state, data-act-now, data-header-dim,
+ * data-fade); this file only maps hooks to tokens. data-status selectors
+ * colour chips, never opacity.
  */
-
-/* ---- Tokens ---- */
 
 .org-timeline-page {
 	/* Elevation */
@@ -21,10 +20,16 @@
 	/* Header hover */
 	--org-header-hover: #ffffff;
 	--org-header-hover-mix: 10%;
+	--org-chevron-ink: color-mix(
+		in srgb,
+		var(--foreground) 58%,
+		transparent
+	); /* not --muted-foreground */
 
 	/* Status chip */
 	--org-chip-bg: #ffffff;
 	--org-chip-bg-mix: 25%;
+	--org-chip-ring: var(--stream-available);
 	--org-act-now-chip-bg: var(--primary);
 	--org-act-now-chip-bg-mix: 5%;
 
@@ -39,44 +44,7 @@
 	--org-scrollbar-track-mix: 8%;
 	--org-scrollbar-thumb-mix: 22%;
 	--org-scrollbar-thumb-hover-mix: 36%;
-}
 
-.dark .org-timeline-page {
-	/* Elevation */
-	--org-elev-0: var(--background);
-	--org-elev-1: color-mix(in srgb, #fff 5%, var(--background));
-	--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
-	--org-elev-3: color-mix(in srgb, #fff 15%, var(--background));
-	--org-elev-act-now: color-mix(in srgb, #fff 30%, var(--background));
-
-	/* Stream status */
-	--stream-available: var(--primary);
-	--stream-done: var(--color-gray-500);
-
-	/* Header hover */
-	--org-header-hover: #ffffff;
-	--org-header-hover-mix: 5%;
-
-	/* Status chip */
-	--org-chip-bg: #ffffff;
-	--org-chip-bg-mix: 7%;
-	--org-act-now-chip-bg: var(--org-chip-bg);
-	--org-act-now-chip-bg-mix: var(--org-chip-bg-mix);
-
-	/* Input / placeholder */
-	--org-input-ink: var(--background);
-	--org-input-mix: 20%;
-	--org-placeholder-ink: var(--foreground);
-	--org-placeholder-mix: 20%;
-
-	/* Scrollbar */
-	--org-scrollbar-ink: #ffffff;
-	--org-scrollbar-track-mix: 10%;
-	--org-scrollbar-thumb-mix: 24%;
-	--org-scrollbar-thumb-hover-mix: 40%;
-}
-
-.org-timeline-page {
 	/* Geometry */
 	--org-pad-l: calc(var(--spacing) * 3);
 	--org-embed-pad-x: calc(var(--spacing) * 3);
@@ -105,637 +73,489 @@
 	--org-header-dim-ms: 180ms;
 	--org-fade-soft: 0.7;
 	--org-fade-strong: 0.5;
-}
 
-@media (width < 640px) {
-	.org-timeline-page {
+	@media (width < 640px) {
 		--org-pad-l: calc(var(--spacing) * 1.5);
 		--org-embed-pad-x: calc(var(--spacing) * 1.5);
 	}
-}
 
-/* ---- Layout ---- */
+	.dark & {
+		--org-elev-1: color-mix(in srgb, #fff 5%, var(--background));
+		--org-elev-2: color-mix(in srgb, #fff 10%, var(--background));
+		--org-elev-3: color-mix(in srgb, #fff 15%, var(--background));
+		--org-elev-act-now: color-mix(in srgb, #fff 30%, var(--background));
+		--stream-available: var(--primary);
+		--stream-done: var(--color-gray-500);
+		--org-header-hover-mix: 5%;
+		--org-chip-bg-mix: 7%;
+		--org-act-now-chip-bg: var(--org-chip-bg);
+		--org-act-now-chip-bg-mix: var(--org-chip-bg-mix);
+		--org-input-ink: var(--background);
+		--org-input-mix: 20%;
+		--org-placeholder-mix: 20%;
+		--org-scrollbar-ink: #ffffff;
+		--org-scrollbar-track-mix: 10%;
+		--org-scrollbar-thumb-mix: 24%;
+		--org-scrollbar-thumb-hover-mix: 40%;
+	}
 
-.org-timeline-page .stream-timeline-step {
-	--org-branch-elev: var(--org-elev-1);
-	background: var(--org-branch-elev);
-	/* Hairline = next nest elev (row); thick left is the nest accent. */
-	border-style: solid;
-	border-width: 1px 1px 1px var(--org-nest-lead-width);
-	border-color: var(--org-elev-2);
-}
+	/* ---- Nest hosts: one surface per data-nest; hairline is the next nest's elev ---- */
 
-.org-timeline-page .stream-timeline-row-accordion {
-	--org-branch-elev: var(--org-elev-2);
-	background: var(--org-branch-elev);
-	/* Hairline = next nest elev (leaf); thick left is the nest accent. */
-	border-style: solid;
-	border-width: 1px 1px 1px var(--org-nest-lead-width);
-	border-color: var(--org-elev-3);
-	box-shadow: 0 0 0 2px transparent;
-}
+	[data-nest] {
+		background: var(--org-nest-elev);
+		border-style: solid;
+		border-color: var(--org-nest-hairline);
+	}
 
-/* SSE appear ring (JS data attrs; CSS owns the fade). */
-.org-timeline-page .stream-timeline-row-accordion[data-just-appeared] {
-	box-shadow: 0 0 0 2px var(--ring);
-	transition: none;
-}
+	[data-nest='step'] {
+		--org-nest-elev: var(--org-elev-1);
+		--org-nest-hairline: var(--org-elev-2);
+	}
 
-.org-timeline-page .stream-timeline-row-accordion[data-just-appeared-fade] {
-	box-shadow: 0 0 0 2px transparent;
-	transition: box-shadow var(--sse-appear-ring-ms) ease;
-}
+	[data-nest='row'] {
+		--org-nest-elev: var(--org-elev-2);
+		--org-nest-hairline: var(--org-elev-3);
+		box-shadow: 0 0 0 2px transparent;
+	}
 
-/* Leaf host: --org-leaf-elev is the only leaf surface; chrome derives from it. */
-.org-timeline-page [data-nest='substep'] {
-	--org-leaf-elev: var(--org-elev-3);
-	--input: color-mix(in srgb, var(--org-input-ink) var(--org-input-mix), var(--org-leaf-elev));
-	--placeholder: color-mix(
-		in srgb,
-		var(--org-placeholder-ink) var(--org-placeholder-mix),
-		var(--input)
-	);
-	--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
-	background: var(--org-leaf-elev);
-	/* Last nest: no wrapping hairline — thick left only. */
-	border-style: solid;
-	border-width: 0 0 0 var(--org-nest-lead-width);
-	border-color: var(--org-leaf-elev);
-	border-radius: 0;
-}
+	:is([data-nest='step'], [data-nest='row']) {
+		border-width: 1px 1px 1px var(--org-nest-lead-width);
+	}
 
-/* Open headers: hairline + resting surface + hover wash (closed hover is nest border only). */
-.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
-	background: var(--org-branch-elev);
-	border-bottom: 1px solid color-mix(in srgb, var(--org-branch-elev) 92%, var(--foreground));
-}
+	/* SSE appear ring (JS data attrs; CSS owns the fade). */
+	.stream-timeline-row-accordion[data-just-appeared] {
+		box-shadow: 0 0 0 2px var(--ring);
+		transition: none;
+	}
 
-.org-timeline-page
-	.stream-timeline-row-accordion[data-state='open']
-	> .stream-timeline-row-summary {
-	border-bottom: 1px solid color-mix(in srgb, var(--org-branch-elev) 92%, var(--foreground));
-}
+	.stream-timeline-row-accordion[data-just-appeared-fade] {
+		box-shadow: 0 0 0 2px transparent;
+		transition: box-shadow var(--sse-appear-ring-ms) ease;
+	}
 
-.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary:hover,
-.org-timeline-page
-	.stream-timeline-row-accordion[data-state='open']
-	> .stream-timeline-row-summary:hover {
-	background: color-mix(
-		in srgb,
-		var(--org-header-hover) var(--org-header-hover-mix),
-		var(--org-branch-elev)
-	);
-}
+	/* Leaf: --org-nest-elev is the only surface; embed chrome derives from it. */
+	[data-nest='substep'] {
+		--org-nest-elev: var(--org-elev-3);
+		--org-nest-hairline: var(--org-nest-elev);
+		--input: color-mix(in srgb, var(--org-input-ink) var(--org-input-mix), var(--org-nest-elev));
+		--placeholder: color-mix(
+			in srgb,
+			var(--org-placeholder-ink) var(--org-placeholder-mix),
+			var(--input)
+		);
+		--org-soft-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
+		/* Last nest: no wrapping hairline, thick left only. */
+		border-width: 0 0 0 var(--org-nest-lead-width);
+		border-radius: 0;
+	}
 
-.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary {
-	background: var(--org-leaf-elev);
-	border-bottom: 1px solid color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
-}
-
-.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary:hover {
-	background: color-mix(
-		in srgb,
-		var(--org-header-hover) var(--org-header-hover-mix),
-		var(--org-leaf-elev)
-	);
-}
-
-/* Nest accent: thick left lights via border-color (child nest hover yields to child). */
-.org-timeline-page
+	/* Nest accent: thick left lights via border-color (child nest hover yields to child). */
 	[data-nest='step']:hover:not(:has(.stream-timeline-rows:hover, .stream-timeline-substeps:hover)),
-.org-timeline-page [data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)),
-.org-timeline-page [data-nest='substep']:hover {
-	border-color: var(--org-nest-border);
-}
-
-/* Chevron column: visibility from nest data-state (not aria display toggles). */
-.org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon'],
-.org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon'],
-.org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon'] {
-	position: absolute;
-	top: 50%;
-	right: var(--org-chevron-pad);
-	width: var(--org-chevron-slot);
-	height: var(--org-chevron-slot);
-	margin: 0 !important;
-	transform: translateY(-50%);
-	color: color-mix(in srgb, var(--foreground) 58%, transparent); /* not --muted-foreground */
-	display: block;
-}
-
-.org-timeline-page .stream-timeline-step-summary [data-slot='accordion-trigger-icon']:last-of-type,
-.org-timeline-page .stream-timeline-row-summary [data-slot='accordion-trigger-icon']:last-of-type,
-.org-timeline-page .substep-accordion-summary [data-slot='accordion-trigger-icon']:last-of-type {
-	display: none;
-}
-
-.org-timeline-page
-	.stream-timeline-step[data-state='open']
-	> .stream-timeline-step-summary
-	[data-slot='accordion-trigger-icon']:first-of-type,
-.org-timeline-page
-	.stream-timeline-row-accordion[data-state='open']
-	> .stream-timeline-row-summary
-	[data-slot='accordion-trigger-icon']:first-of-type,
-.org-timeline-page
-	.substep-accordion[data-state='open']
-	> .substep-accordion-summary
-	[data-slot='accordion-trigger-icon']:first-of-type,
-.org-timeline-page
-	.substep-embed-host[data-state='open']
-	> .substep-accordion-summary
-	[data-slot='accordion-trigger-icon']:first-of-type {
-	display: none;
-}
-
-.org-timeline-page
-	.stream-timeline-step[data-state='open']
-	> .stream-timeline-step-summary
-	[data-slot='accordion-trigger-icon']:last-of-type,
-.org-timeline-page
-	.stream-timeline-row-accordion[data-state='open']
-	> .stream-timeline-row-summary
-	[data-slot='accordion-trigger-icon']:last-of-type,
-.org-timeline-page
-	.substep-accordion[data-state='open']
-	> .substep-accordion-summary
-	[data-slot='accordion-trigger-icon']:last-of-type,
-.org-timeline-page
-	.substep-embed-host[data-state='open']
-	> .substep-accordion-summary
-	[data-slot='accordion-trigger-icon']:last-of-type {
-	display: block;
-}
-
-.org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	background: var(--org-leaf-elev);
-}
-
-.org-timeline-page .substep-embed [data-testid='embed-panel-body'][data-preview-locked],
-.org-timeline-page .substep-embed .substep-form-preview {
-	pointer-events: none;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-list'].embed-tabs-list {
-	margin-left: calc(var(--spacing) * 2);
-	margin-right: calc(var(--spacing) * 2); /* clear absolute chevron column */
-	width: auto;
-	height: auto;
-	min-width: 0;
-	flex-shrink: 0;
-	gap: calc(var(--spacing) * 1);
-	padding: 0;
-	border: none;
-	border-radius: var(--radius);
-	background: var(--org-leaf-elev);
-	justify-content: flex-start;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger {
-	flex: 0 0 auto;
-	height: calc(var(--spacing) * 9);
-	min-height: calc(var(--spacing) * 9);
-	gap: calc(var(--spacing) * 1.5);
-	padding: 0 calc(var(--spacing) * 2.5);
-	border: none;
-	border-radius: var(--radius);
-	box-shadow: none;
-	background: transparent;
-	color: var(--foreground);
-	justify-content: center;
-	text-align: center;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger svg {
-	width: 1rem;
-	height: 1rem;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger::after {
-	content: none;
-	display: none;
-}
-
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger:hover {
-	background: color-mix(in srgb, var(--foreground) 6%, transparent);
-	color: var(--foreground);
-}
-
-.org-timeline-page
-	.substep-embed
-	[data-slot='tabs-trigger'].embed-tabs-trigger[data-state='active'],
-.org-timeline-page .substep-embed [data-slot='tabs-trigger'].embed-tabs-trigger[data-active] {
-	background: color-mix(in srgb, var(--primary) 12%, transparent);
-	color: var(--foreground);
-	box-shadow: none;
-}
-
-/* Embed body owns uniform inset (block matches inline gutter). */
-.org-timeline-page .substep-embed [data-testid='embed-panel-body'] {
-	padding: calc(var(--org-embed-pad-x) * 2);
-}
-
-/*
- * Classic many-recap scrollbars via ::-webkit-scrollbar (Safari + Chromium).
- * Do not set scrollbar-color/width on the shared rule: Blink then paints its
- * native (rounded) thumb and ignores our square webkit thumb. Firefox gets
- * the standard properties in the @supports (-moz-appearance) block below.
- * Track/thumb mix into --org-leaf-elev here (elev is set on the leaf host).
- */
-.org-timeline-page .many-recap-table-scroll {
-	/* overflow-x-auto lives on the TimelineManyRecap host */
-	scrollbar-gutter: stable;
-	--org-scrollbar-track: color-mix(
-		in srgb,
-		var(--org-scrollbar-ink) var(--org-scrollbar-track-mix),
-		var(--org-leaf-elev)
-	);
-	--org-scrollbar-thumb: color-mix(
-		in srgb,
-		var(--org-scrollbar-ink) var(--org-scrollbar-thumb-mix),
-		var(--org-leaf-elev)
-	);
-	--org-scrollbar-thumb-hover: color-mix(
-		in srgb,
-		var(--org-scrollbar-ink) var(--org-scrollbar-thumb-hover-mix),
-		var(--org-leaf-elev)
-	);
-}
-
-.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar {
-	-webkit-appearance: none;
-	appearance: none;
-	width: var(--org-scrollbar-size, 10px);
-	height: var(--org-scrollbar-size, 10px);
-	background: var(--org-scrollbar-track);
-}
-
-.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-track {
-	background: var(--org-scrollbar-track);
-}
-
-.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-thumb {
-	background: var(--org-scrollbar-thumb);
-	background-clip: padding-box;
-	border: var(--org-scrollbar-thumb-inset, 2px) solid transparent;
-	border-radius: 0;
-}
-
-.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-thumb:hover {
-	background: var(--org-scrollbar-thumb-hover);
-}
-
-.org-timeline-page .many-recap-table-scroll::-webkit-scrollbar-corner {
-	background: var(--org-scrollbar-track);
-}
-
-@supports (-moz-appearance: none) {
-	.org-timeline-page .many-recap-table-scroll {
-		scrollbar-width: auto;
-		scrollbar-color: var(--org-scrollbar-thumb) var(--org-scrollbar-track);
+	[data-nest='row']:hover:not(:has(.stream-timeline-substeps:hover)),
+	[data-nest='substep']:hover {
+		border-color: var(--org-nest-border);
 	}
-}
 
-.org-timeline-page .embed-many-recap-band,
-.org-timeline-page .substep-embed .once-submission-table {
-	/* Match nest hairlines: soft rule on the current leaf elev. */
-	--border: color-mix(in srgb, var(--org-leaf-elev) 92%, var(--foreground));
-}
+	/* ---- Nest header (step / row / substep share .timeline-nest-header) ---- */
 
-.org-timeline-page .embed-many-recap-band {
-	/* Done(N) horizontal gutter (trigger pad + scroll margin). */
-	--many-recap-done-pad-x: calc(var(--org-embed-pad-x) * 4 / 3 + var(--spacing) * 2);
-}
+	.timeline-nest-header {
+		transition: opacity var(--org-header-dim-ms) ease;
 
-/* Same horizontal gutter as embed-panel-body; table text sits inside muted bg.
-   Done(N) root also carries muted-shell for text tone — exclude it so frame pad
-   stays 0 and the table can full-bleed to the outer border. */
-.org-timeline-page .embed-many-recap-band .many-recap-muted-shell:not(.many-recap-done-collapse) {
-	padding-inline: calc(var(--org-embed-pad-x) * 2);
-	padding-block: calc(var(--spacing) * 3);
-}
+		[data-slot='accordion-trigger-icon'] {
+			position: absolute;
+			top: 50%;
+			right: var(--org-chevron-pad);
+			width: var(--org-chevron-slot);
+			height: var(--org-chevron-slot);
+			margin: 0 !important;
+			transform: translateY(-50%);
+			color: var(--org-chevron-ink);
+			display: block;
 
-/* Done(N) frame: border + radius clip; trigger border-b is full-bleed. */
-.org-timeline-page .embed-many-recap-band .many-recap-done-collapse {
-	/* Slightly stronger than band `--border` (92% elev); hover stays primary. */
-	border-color: color-mix(in srgb, var(--org-leaf-elev) 88%, var(--foreground));
-	transition: border-color 180ms ease;
-}
+			&:last-of-type {
+				display: none;
+			}
+		}
+	}
 
-.org-timeline-page .embed-many-recap-band .many-recap-done-collapse:hover {
-	border-color: var(--primary);
-}
+	/* Closed shows the first chevron, open the last (nest data-state, not aria display toggles). */
+	[data-state='open'] > .timeline-nest-header {
+		background: var(--org-nest-elev);
+		border-bottom: 1px solid color-mix(in srgb, var(--org-nest-elev) 92%, var(--foreground));
 
-.org-timeline-page .embed-many-recap-band .many-recap-done-collapse-trigger {
-	/* Vertical pad is host py-2 (+ min-h-11). */
-	padding-inline: var(--many-recap-done-pad-x);
-	/* Full-bleed rule under Fatto — edge to edge of the Done card. */
-	border-width: 0 0 1px;
-	border-style: solid;
-	border-bottom-color: var(--border);
-	transition: border-bottom-color 180ms ease;
-}
+		&:hover {
+			background: color-mix(
+				in srgb,
+				var(--org-header-hover) var(--org-header-hover-mix),
+				var(--org-nest-elev)
+			);
+		}
 
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-done-collapse[data-state='closed']
-	.many-recap-done-collapse-trigger {
-	border-bottom-color: transparent;
-}
+		[data-slot='accordion-trigger-icon']:first-of-type {
+			display: none;
+		}
 
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-done-collapse[data-state='open']
-	.many-recap-done-collapse-trigger {
-	border-bottom-color: var(--border);
-}
+		[data-slot='accordion-trigger-icon']:last-of-type {
+			display: block;
+		}
+	}
 
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-done-collapse:hover[data-state='open']
-	.many-recap-done-collapse-trigger {
-	border-bottom-color: color-mix(in srgb, var(--org-leaf-elev) 78%, var(--foreground));
-}
-
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-done-collapse-trigger
-	[data-slot='accordion-trigger-icon'] {
-	stroke-width: 2.5;
-	color: var(--foreground);
-}
-
-/* Inset scrollport = card − 2×pad. No pad-inline: padding scrolls away and
-   overflowing tr borders paint into it. Table stays flush inside.
-   Vertical pad lives here (not on collapse content) so top/bottom match. */
-.org-timeline-page
-	.embed-many-recap-band
-	.many-recap-done-collapse-content
-	.many-recap-table-scroll {
-	margin-inline: var(--many-recap-done-pad-x);
-	padding-block: calc(var(--spacing) * 3);
-	scrollbar-gutter: auto;
-}
-
-/* Muted cell color only while form-active shell is present. */
-.org-timeline-page .embed-many-recap-band .many-recap-muted-shell th,
-.org-timeline-page .embed-many-recap-band .many-recap-muted-shell td {
-	color: var(--muted-foreground);
-}
-
-/* Just-completed: transparent primary bg on the row; JS clears data-just-completed to fade. */
-.org-timeline-page .embed-many-recap-band tbody tr {
-	background-color: transparent;
-	transition: background-color var(--many-recap-wash-ms) ease;
-}
-
-.org-timeline-page .embed-many-recap-band tbody tr[data-just-completed] {
-	background-color: color-mix(in srgb, var(--primary) 12%, transparent);
-}
-
-/* ---- Paint hooks (values stamped by timeline-chrome.ts) ---- */
-
-/* data-header-dim: quiet the header row only, never the nest body. */
-.org-timeline-page
-	:is(.stream-timeline-step-summary, .stream-timeline-row-summary, .substep-accordion-summary) {
-	transition: opacity var(--org-header-dim-ms) ease;
-}
-
-.org-timeline-page
+	/* data-header-dim: quiet the header row only, never the nest body. Substep hosts the header one wrapper down. */
 	:is([data-nest='step'], [data-nest='row'])[data-header-dim='true']
-	> :is(.stream-timeline-step-summary, .stream-timeline-row-summary),
-.org-timeline-page [data-nest='substep'][data-header-dim='true'] .substep-accordion-summary {
-	opacity: var(--org-header-dim-opacity);
-}
-
-.org-timeline-page
-	:is(
-		.stream-timeline-step-summary,
-		.stream-timeline-row-summary,
-		.substep-accordion-summary
-	):hover {
-	opacity: 1;
-}
-
-/* data-fade: closed substep cards by status (step/row never carry it). */
-.org-timeline-page [data-nest='substep'][data-fade] {
-	transition: opacity var(--org-header-dim-ms) ease;
-}
-
-.org-timeline-page [data-nest='substep'][data-fade='soft'] {
-	opacity: var(--org-fade-soft);
-}
-
-.org-timeline-page [data-nest='substep'][data-fade='strong'] {
-	opacity: var(--org-fade-strong);
-}
-
-.org-timeline-page [data-nest='substep'][data-fade]:hover {
-	opacity: 1;
-}
-
-/* data-act-now: green elevation; open card gets the solid primary header. */
-.org-timeline-page [data-act-now='true'] {
-	--org-leaf-elev: var(--org-elev-act-now);
-}
-
-.org-timeline-page [data-act-now='true'][data-state='open'] {
-	border-color: var(--org-nest-border);
-	border-width: 0 var(--org-nest-lead-width) var(--org-nest-lead-width) var(--org-nest-lead-width);
-}
-
-.org-timeline-page [data-act-now='true'][data-state='open'] .substep-accordion-summary {
-	background: var(--primary);
-	color: var(--primary-foreground);
-	border-bottom-color: var(--primary);
-}
-
-.org-timeline-page [data-act-now='true'][data-state='open'] .substep-accordion-summary:hover {
-	background: color-mix(
-		in srgb,
-		var(--primary-foreground) var(--org-header-hover-mix),
-		var(--primary)
-	);
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.timeline-header-index {
-	color: color-mix(in srgb, var(--primary-foreground) 72%, transparent);
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.timeline-header-title {
-	color: var(--primary-foreground);
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	[data-slot='accordion-trigger-icon'] {
-	color: #fff;
-	opacity: 1;
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.timeline-header-trail
-	.status {
-	color: var(--primary-foreground);
-	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
-	box-shadow: none;
-}
-
-/* Act-now implies a todo chip; keep its dot green on the primary header. */
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.timeline-header-trail
-	.status::before {
-	background-color: var(--stream-available);
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.timeline-header-trail
-	.status
-	.status-done-by-me-icon {
-	color: var(--primary-foreground);
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.draft-bozza-mark {
-	color: var(--primary-foreground);
-	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
-}
-
-.org-timeline-page
-	[data-act-now='true'][data-state='open']
-	.substep-accordion-summary
-	.timeline-role-pill {
-	color: var(--primary-foreground);
-	background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
-	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-foreground) 32%, transparent);
-}
-
-/* ---- Status colour lookups ---- */
-
-.org-timeline-page .org-timeline-header .status[data-status='completed'] {
-	color: var(--stream-available);
-	background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
-}
-
-.org-timeline-page .timeline-header-trail .status {
-	display: inline-flex;
-	align-items: center;
-	justify-content: flex-start;
-	box-sizing: border-box;
-	width: 5.75rem;
-	gap: 0.35em;
-	margin: 0;
-	padding: 0.2rem 0.35rem;
-	border: none;
-	border-radius: var(--radius);
-	font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
-	font-size: 0.6875rem;
-	font-weight: var(--font-weight-medium);
-	letter-spacing: 0.02em;
-	text-transform: none;
-	line-height: 1.25;
-	white-space: nowrap;
-	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
-}
-
-.org-timeline-page .timeline-header-trail .status::before {
-	content: '';
-	width: var(--org-status-lead);
-	height: var(--org-status-lead);
-	border-radius: 999px;
-	background-color: currentColor; /* not the background shorthand; it resets clip */
-	flex-shrink: 0;
-}
-
-.org-timeline-page .timeline-header-trail .status[data-done-by-me='true']::before {
-	content: none;
-	display: none;
-}
-
-.org-timeline-page .timeline-header-trail .status .status-done-by-me-icon {
-	width: 0.625rem;
-	height: 0.625rem;
-	flex-shrink: 0;
-	color: var(--stream-done);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='todo'] {
-	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
-	box-shadow: 0 0 0 1px var(--stream-available);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='todo']::before {
-	background-color: var(--stream-available);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='done'],
-.org-timeline-page .timeline-header-trail .status[data-status='idle'],
-.org-timeline-page .timeline-header-trail .status[data-status='active'],
-.org-timeline-page .timeline-header-trail .status[data-status='upcoming'] {
-	color: var(--secondary-foreground);
-	background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
-}
-
-.org-timeline-page .timeline-header-trail .status[data-status='done']::before,
-.org-timeline-page .timeline-header-trail .status[data-status='upcoming']::before,
-.org-timeline-page .timeline-header-trail .status[data-status='active']::before {
-	background-color: var(--stream-done);
-}
-
-/* Act-now chips: soft tint darkens in light (stream-tint chips keep their hue). */
-.org-timeline-page [data-act-now='true'] .timeline-header-trail .status {
-	background-color: color-mix(
-		in srgb,
-		var(--org-act-now-chip-bg) var(--org-act-now-chip-bg-mix),
-		transparent
-	);
-}
-
-/* ---- Mobile: sticky open headers ---- */
-
-@media (width < 768px) {
-	.org-timeline-page .stream-timeline-step[data-state='open'] > .stream-timeline-step-summary {
-		position: sticky;
-		top: 0;
-		background: var(--org-branch-elev);
-		z-index: 10;
+		> .timeline-nest-header:not(:hover),
+	[data-nest='substep'][data-header-dim='true'] .timeline-nest-header:not(:hover) {
+		opacity: var(--org-header-dim-opacity);
 	}
 
-	/* Yield sticky to open substep; keep relative so chevron still anchors here. */
-	.org-timeline-page
-		.stream-timeline-step[data-state='open']:has(.substep-accordion[data-state='open'])
-		> .stream-timeline-step-summary {
-		position: relative;
-		top: auto;
-		z-index: auto;
+	/* data-fade: closed substep cards by status (step/row never carry it). */
+	[data-nest='substep'][data-fade] {
+		transition: opacity var(--org-header-dim-ms) ease;
+
+		&[data-fade='soft'] {
+			opacity: var(--org-fade-soft);
+		}
+
+		&[data-fade='strong'] {
+			opacity: var(--org-fade-strong);
+		}
+
+		&:hover {
+			opacity: 1;
+		}
 	}
 
-	.org-timeline-page .substep-accordion[data-state='open'] > .substep-accordion-summary {
-		position: sticky;
-		top: 0;
-		background: var(--org-leaf-elev);
-		z-index: 10;
+	/* data-act-now: green elevation; open card gets the solid primary header via token overrides. */
+	[data-act-now='true'] {
+		--org-nest-elev: var(--org-elev-act-now);
 	}
 
-	.org-timeline-page [data-act-now='true'][data-state='open'] .substep-accordion-summary {
-		background: var(--primary);
+	[data-act-now='true'][data-state='open'] {
+		border-color: var(--org-nest-border);
+		border-width: 0 var(--org-nest-lead-width) var(--org-nest-lead-width) var(--org-nest-lead-width);
+
+		.timeline-nest-header {
+			--org-nest-elev: var(--primary);
+			--org-header-hover: var(--primary-foreground);
+			--org-chevron-ink: #fff;
+			--foreground: var(--primary-foreground);
+			--secondary-foreground: var(--primary-foreground);
+			--stream-done: var(--primary-foreground);
+			--org-chip-ring: transparent;
+			--org-act-now-chip-bg: var(--primary-foreground);
+			--org-act-now-chip-bg-mix: 14%;
+			color: var(--primary-foreground);
+			border-bottom-color: var(--primary);
+
+			/* Index alone sits dimmer than the title; it reads --secondary-foreground like the chip. */
+			.timeline-header-index {
+				color: color-mix(in srgb, var(--primary-foreground) 72%, transparent);
+			}
+
+			/* Pill colour comes from its own --role-chroma, and the draft mark's own tint is 10%. */
+			.draft-bozza-mark,
+			.timeline-role-pill {
+				background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
+			}
+
+			.timeline-role-pill {
+				color: var(--primary-foreground);
+				box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-foreground) 32%, transparent);
+			}
+		}
+	}
+
+	/* ---- Embed ---- */
+
+	.substep-embed {
+		[data-testid='embed-panel-body'] {
+			background: var(--org-nest-elev);
+			/* Body owns the uniform inset (block matches inline gutter). */
+			padding: calc(var(--org-embed-pad-x) * 2);
+
+			&[data-preview-locked] {
+				pointer-events: none;
+			}
+		}
+
+		.substep-form-preview {
+			pointer-events: none;
+		}
+
+		[data-slot='tabs-list'].embed-tabs-list {
+			margin-left: calc(var(--spacing) * 2);
+			margin-right: calc(var(--spacing) * 2); /* clear absolute chevron column */
+			width: auto;
+			height: auto;
+			min-width: 0;
+			flex-shrink: 0;
+			gap: calc(var(--spacing) * 1);
+			padding: 0;
+			border: none;
+			border-radius: var(--radius);
+			background: var(--org-nest-elev);
+			justify-content: flex-start;
+		}
+
+		[data-slot='tabs-trigger'].embed-tabs-trigger {
+			flex: 0 0 auto;
+			height: calc(var(--spacing) * 9);
+			min-height: calc(var(--spacing) * 9);
+			gap: calc(var(--spacing) * 1.5);
+			padding: 0 calc(var(--spacing) * 2.5);
+			border: none;
+			border-radius: var(--radius);
+			box-shadow: none;
+			background: transparent;
+			color: var(--foreground);
+			justify-content: center;
+			text-align: center;
+
+			svg {
+				width: 1rem;
+				height: 1rem;
+			}
+
+			&::after {
+				content: none;
+			}
+
+			&:hover {
+				background: color-mix(in srgb, var(--foreground) 6%, transparent);
+			}
+
+			&[data-state='active'],
+			&[data-active] {
+				background: color-mix(in srgb, var(--primary) 12%, transparent);
+				box-shadow: none;
+			}
+		}
+	}
+
+	/*
+	 * Classic many-recap scrollbars via ::-webkit-scrollbar (Safari + Chromium).
+	 * Do not set scrollbar-color/width on the shared rule: Blink then paints its
+	 * native (rounded) thumb and ignores our square webkit thumb. Firefox gets
+	 * the standard properties in the @supports (-moz-appearance) block below.
+	 * Track/thumb mix into --org-nest-elev here (set on the leaf host).
+	 */
+	.many-recap-table-scroll {
+		/* overflow-x-auto lives on the TimelineManyRecap host */
+		scrollbar-gutter: stable;
+		--org-scrollbar-track: color-mix(
+			in srgb,
+			var(--org-scrollbar-ink) var(--org-scrollbar-track-mix),
+			var(--org-nest-elev)
+		);
+		--org-scrollbar-thumb: color-mix(
+			in srgb,
+			var(--org-scrollbar-ink) var(--org-scrollbar-thumb-mix),
+			var(--org-nest-elev)
+		);
+		--org-scrollbar-thumb-hover: color-mix(
+			in srgb,
+			var(--org-scrollbar-ink) var(--org-scrollbar-thumb-hover-mix),
+			var(--org-nest-elev)
+		);
+
+		&::-webkit-scrollbar {
+			-webkit-appearance: none;
+			appearance: none;
+			width: var(--org-scrollbar-size);
+			height: var(--org-scrollbar-size);
+			background: var(--org-scrollbar-track);
+		}
+
+		&::-webkit-scrollbar-track,
+		&::-webkit-scrollbar-corner {
+			background: var(--org-scrollbar-track);
+		}
+
+		&::-webkit-scrollbar-thumb {
+			background: var(--org-scrollbar-thumb);
+			background-clip: padding-box;
+			border: var(--org-scrollbar-thumb-inset) solid transparent;
+			border-radius: 0;
+		}
+
+		&::-webkit-scrollbar-thumb:hover {
+			background: var(--org-scrollbar-thumb-hover);
+		}
+
+		@supports (-moz-appearance: none) {
+			scrollbar-width: auto;
+			scrollbar-color: var(--org-scrollbar-thumb) var(--org-scrollbar-track);
+		}
+	}
+
+	.embed-many-recap-band,
+	.substep-embed .once-submission-table {
+		/* Match nest hairlines: soft rule on the current leaf elev. */
+		--border: color-mix(in srgb, var(--org-nest-elev) 92%, var(--foreground));
+	}
+
+	.embed-many-recap-band {
+		/* Done(N) horizontal gutter (trigger pad + scroll margin). */
+		--many-recap-done-pad-x: calc(var(--org-embed-pad-x) * 4 / 3 + var(--spacing) * 2);
+
+		/* Same horizontal gutter as embed-panel-body; table text sits inside muted bg.
+		   Done(N) root also carries muted-shell for text tone — exclude it so frame pad
+		   stays 0 and the table can full-bleed to the outer border. */
+		.many-recap-muted-shell:not(.many-recap-done-collapse) {
+			padding-inline: calc(var(--org-embed-pad-x) * 2);
+			padding-block: calc(var(--spacing) * 3);
+		}
+
+		/* Muted cell color only while form-active shell is present. */
+		.many-recap-muted-shell th,
+		.many-recap-muted-shell td {
+			color: var(--muted-foreground);
+		}
+
+		/* Done(N) frame: border + radius clip; trigger border-b is full-bleed. */
+		.many-recap-done-collapse {
+			/* Slightly stronger than band `--border` (92% elev); hover stays primary. */
+			border-color: color-mix(in srgb, var(--org-nest-elev) 88%, var(--foreground));
+			transition: border-color 180ms ease;
+
+			&:hover {
+				border-color: var(--primary);
+			}
+
+			&[data-state='closed'] .many-recap-done-collapse-trigger {
+				border-bottom-color: transparent;
+			}
+
+			&[data-state='open'] .many-recap-done-collapse-trigger {
+				border-bottom-color: var(--border);
+			}
+
+			&:hover[data-state='open'] .many-recap-done-collapse-trigger {
+				border-bottom-color: color-mix(in srgb, var(--org-nest-elev) 78%, var(--foreground));
+			}
+		}
+
+		.many-recap-done-collapse-trigger {
+			/* Vertical pad is host py-2 (+ min-h-11). */
+			padding-inline: var(--many-recap-done-pad-x);
+			/* Full-bleed rule under Fatto — edge to edge of the Done card. */
+			border-width: 0 0 1px;
+			border-style: solid;
+			border-bottom-color: var(--border);
+			transition: border-bottom-color 180ms ease;
+
+			[data-slot='accordion-trigger-icon'] {
+				stroke-width: 2.5;
+				color: var(--foreground);
+			}
+		}
+
+		/* Inset scrollport = card − 2×pad. No pad-inline: padding scrolls away and
+		   overflowing tr borders paint into it. Table stays flush inside.
+		   Vertical pad lives here (not on collapse content) so top/bottom match. */
+		.many-recap-done-collapse-content .many-recap-table-scroll {
+			margin-inline: var(--many-recap-done-pad-x);
+			padding-block: calc(var(--spacing) * 3);
+			scrollbar-gutter: auto;
+		}
+
+		/* Just-completed: transparent primary bg on the row; JS clears data-just-completed to fade. */
+		tbody tr {
+			background-color: transparent;
+			transition: background-color var(--many-recap-wash-ms) ease;
+		}
+
+		tbody tr[data-just-completed] {
+			background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+		}
+	}
+
+	/* ---- Status chips ---- */
+
+	.org-timeline-header .status[data-status='completed'] {
+		color: var(--stream-available);
+		background-color: color-mix(in srgb, var(--stream-available) 12%, transparent);
+	}
+
+	.timeline-header-trail .status {
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-start;
+		box-sizing: border-box;
+		width: 5.75rem;
+		gap: 0.35em;
+		margin: 0;
+		padding: 0.2rem 0.35rem;
+		border: none;
+		border-radius: var(--radius);
+		font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+		font-size: 0.6875rem;
+		font-weight: var(--font-weight-medium);
+		letter-spacing: 0.02em;
+		text-transform: none;
+		line-height: 1.25;
+		white-space: nowrap;
+		color: var(--secondary-foreground);
+		background-color: color-mix(in srgb, var(--org-chip-bg) var(--org-chip-bg-mix), transparent);
+
+		/* Dot colour per status via --org-chip-dot; idle sets none and stays currentColor. */
+		&::before {
+			content: '';
+			width: var(--org-status-lead);
+			height: var(--org-status-lead);
+			border-radius: 999px;
+			background-color: var(
+				--org-chip-dot,
+				currentColor
+			); /* not the background shorthand; it resets clip */
+			flex-shrink: 0;
+		}
+
+		&[data-done-by-me='true']::before {
+			content: none;
+		}
+
+		.status-done-by-me-icon {
+			width: 0.625rem;
+			height: 0.625rem;
+			flex-shrink: 0;
+			color: var(--stream-done);
+		}
+
+		&[data-status='todo'] {
+			--org-chip-dot: var(--stream-available);
+			box-shadow: 0 0 0 1px var(--org-chip-ring);
+		}
+
+		&:is([data-status='done'], [data-status='active'], [data-status='upcoming']) {
+			--org-chip-dot: var(--stream-done);
+		}
+	}
+
+	/* Act-now chips: soft tint darkens in light (stream-tint chips keep their hue). */
+	[data-act-now='true'] .timeline-header-trail .status {
+		background-color: color-mix(
+			in srgb,
+			var(--org-act-now-chip-bg) var(--org-act-now-chip-bg-mix),
+			transparent
+		);
+	}
+
+	/* ---- Mobile: sticky open headers (rows stay put) ---- */
+
+	@media (width < 768px) {
+		:is([data-nest='step'], [data-nest='substep'] > *)[data-state='open'] > .timeline-nest-header {
+			position: sticky;
+			top: 0;
+			z-index: 10;
+		}
+
+		/* Yield sticky to open substep; keep relative so chevron still anchors here. */
+		[data-nest='step'][data-state='open']:has([data-nest='substep'][data-state='open'])
+			> .timeline-nest-header {
+			position: relative;
+			top: auto;
+			z-index: auto;
+		}
 	}
 }
 
