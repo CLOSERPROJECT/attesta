@@ -462,7 +462,8 @@
 <div
 	class={[
 		'org-timeline-page process-page mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-auto flex-col bg-[var(--org-elev-0)]',
-		isPreview ? 'px-4 py-0' : 'px-0 py-3 sm:p-3'
+		/* Preview: H-pad + bottom pad via --space-4 (px-4/pb-4); top pad lives on sticky chrome. */
+		isPreview ? 'px-4 pb-4' : 'px-0 py-3 sm:p-3'
 	]}
 	data-testid="org-timeline"
 	data-org-board="1"
@@ -477,7 +478,8 @@
 	<div
 		class={[
 			'org-timeline-toolbar mb-3 flex items-center justify-between gap-3 max-sm:flex-wrap max-sm:gap-y-2',
-			!isPreview && 'px-4 sm:px-0'
+			!isPreview && 'px-4 sm:px-0',
+			isPreview && 'sticky top-0 z-20 bg-[var(--org-elev-0)] pt-4'
 		]}
 		data-testid="board-chrome"
 	>
