@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"strings"
 	"sync"
@@ -103,6 +104,7 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 			unique(scoped("kind", "id")),
 			plain(scoped("closedAt")),
 			byInstance,
+			plain(scoped("kind", "createdAt")),
 		},
 		s.submissions(): {byRev, openOrdered, byInstance},
 		s.counters():    {unique(scoped("kind", "bucket"))},
@@ -632,6 +634,52 @@ func domainWriteError(err error) error {
 		return errDomainRetry
 	}
 	return domainTxnError("update", err)
+}
+
+func (s *MongoDomainStore) ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error) {
+	return s.listEntities(ctx, scope, kind, &from, &to)
+}
+
+func (s *MongoDomainStore) ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error) {
+	return s.listEntities(ctx, scope, kind, nil, nil)
+}
+
+func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind string, from, to *time.Time) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, err
+	}
+	var head domainHeadDoc
+	err = s.heads().FindOne(ctx, bson.D{{Key: "_id", Value: scopeKey(scope)}}).Decode(&head)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	if err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("org mongo domain list entities: %w", err)
+	}
+	filter := append(scopeFilter(scope), bson.E{Key: "kind", Value: kind})
+	if from != nil && to != nil {
+		filter = append(filter, bson.E{Key: "createdAt", Value: bson.D{
+			{Key: "$gte", Value: *from},
+			{Key: "$lt", Value: *to},
+		}})
+	}
+	asm := newDomainAssembler()
+	if err := streamDocs(ctx, s.entities(), filter, nil, asm.addEntity); err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("org mongo domain list entities: %w", err)
+	}
+	entities := asm.domain.Entities[kind]
+	if entities == nil {
+		entities = EntityMap{}
+	}
+	meta := asm.domain.EntityMeta[kind]
+	if meta == nil {
+		meta = map[string]EntityMeta{}
+	}
+	return cloneEntityMap(entities), maps.Clone(meta), nil
 }
 
 func (s *MongoDomainStore) DeleteExceptStream(ctx context.Context, org, keepStream string) error {
