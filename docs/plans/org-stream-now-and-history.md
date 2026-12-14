@@ -47,11 +47,11 @@ domain:
         id: "client & '-' & $yymmdd & '-' & $n"
     container:
       number: {id: "'C-' & $n"}           # no bucket: one plant-wide counter
+      openWhile: 'incomplete = true'      # carried past its truck's close (ADR-0020)
 
 stream:
   instance:
-    job: intake
-    closedWhen: <expr over the instance>  # closed instances leave the Open Domain
+    job: intake                           # closes in the Commit that finishes it (ADR-0020)
   history:
     entity: lot
     closedWhen: '$.locked = true'
@@ -110,10 +110,10 @@ Attesta is not in production, so this phase breaks persistence outright: no guar
 ### Phase 2: evaluation
 
 - **PR 2.1** `perf(org): build Domain bindings once per projection`. *Parallel, any time.* Build the `$domain` bag once per projection or request and share it read-only; drop the JSON round-trip clone; compute `each` membership once per stream projection instead of once per Job instance. The benchmark is the acceptance check: the 20-truck list build must drop from 26 s to well under a second, and growth must be about linear.
-- **PR 2.2** `feat(org): evaluate days in the plant time zone`. Top-level `timezone` in Org Config, validated; `$today` bound in every binding (transforms, chrome, `readyWhen`, form bundle, boot preview) in that zone; `app/src/lib/org/form/schema-defaults.ts` follows it. Fixes the unbound `$today` in Feragame's `progressiveNumber` chrome.
+- **PR 2.2** `feat(org)!: evaluate days in the plant time zone`. Required top-level `timezone` in Org Config (ADR-0021), validated; `$today` bound in every binding (transforms, chrome, `readyWhen`, form bundle, boot preview) in that zone; `app/src/lib/org/form/schema-defaults.ts` follows it. Fixes the unbound `$today` in Feragame's `progressiveNumber` chrome.
 - **PR 2.3** `feat(org)!: number entities from Config-declared counters`. `domain.entities.<kind>.number` (`bucket`, `field`, `id`), parsed into a typed entity-kind struct (today `OrgConfig.Domain` is `map[string]any`); counters as records written in the Commit transaction; `$day` and `$yymmdd` from the Commit time in the plant zone; `$next.<kind>` preview binding for chrome; validation (no `id` on a numbered mint, `field` declared, bucket and id read only the entity, `$day`, `$yymmdd`, `$n`). Feragame fixture: truck (daily), lot (client and day), container (plant-wide); delete the three duplicated prefix counts. Update `intake_register_progressive_test.go`, `commit_http_test.go`, `transform_bind_test.go`, `services/org-http/artifacts_test.go`, and any test asserting truck ids, which now restart daily.
 - **PR 2.4** `refactor(org)!: remove Submissions from expression bindings`. *Parallel after 0.2.* Move `parked-loaded-extracted.yaml:45` (`$domain.submissions[taskId="weigh"]`) onto entity facts; drop Submissions from `domainBindingsWith` and the duplicate in `buildFormBindings`; validation rejects `$domain.submissions`; the Task form bundle stops shipping Submissions ([ADR-0005](../adr/0005-org-worklist-server-projection.md)); check the SPA's use of bundle bindings.
-- **PR 2.5** `feat(org): bind only the Open Domain`. Depends on 1.2 and 2.4. `stream.instance.closedWhen`; `DomainStore` reads for the Open Domain and for closed-entity queries; Worklist, Load, Commit and QR resolve bind the Open Domain; Passports and QR lookups of closed entities go through the query read. Extend the benchmark: 1,000 trucks with 20 open must build the page in under 200 ms of server time.
+- **PR 2.5** `feat(org): bind only the Open Domain`. Depends on 1.2 and 2.4. Per [ADR-0020](../adr/0020-org-open-domain.md): the Commit that finishes an instance stamps its Job instances, Submissions and minted entities closed in the same write; entity kinds may declare `openWhile` (Feragame containers); `DomainStore` reads for the Open Domain and for closed-entity queries; Worklist, Load, Commit and QR resolve bind the Open Domain; Passports and QR lookups of closed entities go through the query read. Extend the benchmark: 1,000 trucks with 20 open must build the page in under 200 ms of server time.
 
 ### Phase 3: projections
 
@@ -147,9 +147,17 @@ Attesta is not in production, so this phase breaks persistence outright: no guar
 - **Formata keeps its page.** Org pages branch on `isOrgKind()`.
 - **Change streams stay out of scope.** ADR-0015's in-process change feed is unchanged, even though the replica set makes change streams possible.
 
-## 6. Open questions (settled in PR 0.2)
+## 6. Settled in PR 0.2
 
-- Plant-scoped kinds not selected by any `each` (Feragame containers carried between lots): do they stay in the Open Domain forever, or does the kind declare its own `closedWhen`?
-- What `stream.instance.closedWhen` means when an instance's last Task is done but a plant-wide rule still references it.
-- Whether History counts a closed lot whose Passport has not been issued yet.
-- Retention of past numbering buckets (keep all, or prune after a period).
+[ADR-0020](../adr/0020-org-open-domain.md) and [ADR-0021](../adr/0021-org-entity-numbering.md) settle the earlier open questions:
+
+- **Closing.** An instance closes in the Commit that finishes it, by the rule `/my` already uses. There is no close op and no `closedWhen` on the instance, because a Feragame truck has no fixed last Task.
+- **Carried entities.** Kinds such as containers declare `openWhile` and stay in the Open Domain past their instance's close.
+- **Lots and the Open Domain.** Lots close with their truck, so the truck's rules keep seeing them. History shows a lot from its own `closedWhen`, with or without a Passport.
+- **Number buckets.** Past buckets are kept.
+- **Time zone.** `timezone` is required.
+
+Still open, for the PR that meets them:
+
+- The shape of `$next.<kind>`, if chrome is evaluated in the SPA (PR 2.3).
+- Closing records written outside every stream instance.
