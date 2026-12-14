@@ -183,30 +183,133 @@ if (themeToggle) {
   });
 }
 
-// Org stream View preview: iframe boots theme from attesta_theme once. Reopening
-// after a shell toggle keeps the old document — reload when the dialog opens.
+// Org stream View preview: host shows a muted loading empty-state until the
+// guest posts attesta:org-preview-ready (timeline paint-ready). Theme reopen
+// reassigns iframe.src — reset loading so the placeholder returns.
+//
+// Message protocol (same-origin only):
+//   { type: "attesta:org-preview-ready", source: "attesta-org-preview" }
+// Host checks event.source === iframe.contentWindow and event.origin.
 (() => {
+  const PREVIEW_READY_TYPE = "attesta:org-preview-ready";
+  const PREVIEW_READY_SOURCE = "attesta-org-preview";
+  const SLOW_HINT_MS = 8_000;
+  const READY_TIMEOUT_MS = 12_000;
+
   const dialog = document.getElementById("stream-preview-dialog");
   if (!(dialog instanceof HTMLDialogElement)) {
     return;
   }
-  const iframe = dialog.querySelector(".stream-preview-body iframe");
-  if (!(iframe instanceof HTMLIFrameElement)) {
+  const frameBody = dialog.querySelector(".stream-preview-body--iframe");
+  const iframe = dialog.querySelector("[data-stream-preview-iframe]");
+  const loading = dialog.querySelector("[data-stream-preview-loading]");
+  if (
+    !(frameBody instanceof HTMLElement) ||
+    !(iframe instanceof HTMLIFrameElement) ||
+    !(loading instanceof HTMLElement)
+  ) {
     return;
   }
+
+  const loadingText = loading.querySelector(
+    "[data-stream-preview-loading-text]",
+  );
+  const labelLoading = loading.dataset.labelLoading || "";
+  const labelSlow = loading.dataset.labelSlow || "";
+  let slowHintTimeout = 0;
+  let readyTimeout = 0;
+  let revealed = false;
+
+  const setLoadingCopy = (label) => {
+    if (loadingText instanceof HTMLElement && label) {
+      loadingText.textContent = label;
+    }
+  };
+
+  const clearLoadTimers = () => {
+    if (slowHintTimeout) {
+      window.clearTimeout(slowHintTimeout);
+      slowHintTimeout = 0;
+    }
+    if (readyTimeout) {
+      window.clearTimeout(readyTimeout);
+      readyTimeout = 0;
+    }
+  };
+
+  const revealPreview = () => {
+    if (revealed) {
+      return;
+    }
+    revealed = true;
+    clearLoadTimers();
+    frameBody.dataset.previewState = "ready";
+  };
+
+  const armLoadTimers = () => {
+    clearLoadTimers();
+    slowHintTimeout = window.setTimeout(() => {
+      if (!revealed) {
+        setLoadingCopy(labelSlow);
+      }
+    }, SLOW_HINT_MS);
+    // Reveal anyway so a hung guest never leaves the dialog blank forever.
+    readyTimeout = window.setTimeout(revealPreview, READY_TIMEOUT_MS);
+  };
+
+  const resetLoading = () => {
+    revealed = false;
+    frameBody.dataset.previewState = "loading";
+    setLoadingCopy(labelLoading);
+    armLoadTimers();
+  };
+
   iframe.addEventListener("load", () => {
     iframe.dataset.themeBooted = "1";
   });
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== iframe.contentWindow) {
+      return;
+    }
+    if (event.origin !== window.location.origin) {
+      return;
+    }
+    const data = event.data;
+    if (
+      !data ||
+      typeof data !== "object" ||
+      data.type !== PREVIEW_READY_TYPE ||
+      data.source !== PREVIEW_READY_SOURCE
+    ) {
+      return;
+    }
+    revealPreview();
+  });
+
   dialog.addEventListener("toggle", () => {
-    if (!dialog.open || iframe.dataset.themeBooted !== "1") {
+    if (!dialog.open) {
+      clearLoadTimers();
+      return;
+    }
+    // First open: iframe may still be on its initial lazy load — arm timeout only.
+    if (iframe.dataset.themeBooted !== "1") {
+      if (!revealed) {
+        resetLoading();
+      }
       return;
     }
     const src = iframe.getAttribute("src");
     if (!src) {
       return;
     }
+    resetLoading();
     iframe.src = src;
   });
+
+  if (dialog.open) {
+    resetLoading();
+  }
 })();
 const root = document.querySelector("[data-process-id]");
 const processId = root?.dataset?.processId;

@@ -235,17 +235,25 @@ func TestStreamPreviewDialogOrgIframeMarkup(t *testing.T) {
 	}
 	body := out.String()
 
-	previewStart := strings.Index(body, `class="stream-preview-body"`)
+	previewStart := strings.Index(body, `stream-preview-body`)
 	if previewStart == -1 {
 		t.Fatalf("expected stream-preview-body, got:\n%s", body)
 	}
-	previewEnd := strings.Index(body[previewStart:], `</div>`)
-	if previewEnd == -1 {
-		t.Fatal("expected closing div for stream-preview-body")
+	// Nested loading empty-state + iframe; take through the iframe close tag.
+	previewSlice := body[previewStart:]
+	iframeEnd := strings.Index(previewSlice, `</iframe>`)
+	if iframeEnd == -1 {
+		t.Fatalf("expected iframe in org preview body, got:\n%s", previewSlice)
 	}
-	previewBody := body[previewStart : previewStart+previewEnd]
+	previewBody := previewSlice[:iframeEnd+len(`</iframe>`)]
 	for _, want := range []string{
+		`stream-preview-body--iframe`,
+		`data-preview-state="loading"`,
+		`data-stream-preview-loading`,
+		`stream-preview-loading`,
+		testCatalogT(t, "stream_chrome_preview_loading"),
 		`<iframe`,
+		`data-stream-preview-iframe`,
 		`src="/app/pv-recovery/preview"`,
 		`title="` + testCatalogT(t, "stream_chrome_preview_title", "name", "Org stream") + `"`,
 	} {

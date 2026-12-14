@@ -216,17 +216,64 @@
   gap: var(--space-4);
 }
 
-/* Iframe-only: cancel .dialog-card padding on sides + bottom (head stays inset). */
-.stream-preview-body:has(> iframe) {
+/* Iframe stack: loading overlay + guest frame share one cell; full-bleed when ready. */
+.stream-preview-body--iframe {
+  grid-template: 1fr / 1fr;
+  gap: 0;
+  min-height: min(480px, calc(100vh - 18rem));
+}
+
+.stream-preview-body--iframe[data-preview-state="ready"] {
   margin-inline: calc(-1 * var(--space-4));
   margin-bottom: calc(-1 * var(--space-4));
 }
 
-.stream-preview-body iframe {
+.stream-preview-body--iframe > .stream-preview-loading,
+.stream-preview-body--iframe > .stream-preview-iframe {
+  grid-area: 1 / 1;
+}
+
+.stream-preview-loading {
+  z-index: 1;
+  min-height: min(480px, calc(100vh - 18rem));
+  gap: var(--space-3);
+  border-style: none;
+  background: var(--muted);
+}
+
+.stream-preview-body--iframe[data-preview-state="ready"] > .stream-preview-loading {
+  display: none;
+}
+
+.stream-preview-loading .icon-svg {
+  margin-bottom: 0;
+  animation: stream-preview-spin 0.85s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-preview-loading .icon-svg {
+    animation: none;
+  }
+}
+
+@keyframes stream-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stream-preview-iframe {
   display: block;
   width: 100%;
   height: min(640px, calc(100vh - 14rem));
   border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stream-preview-body--iframe[data-preview-state="ready"] > .stream-preview-iframe {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* Closest tokens to ~640–900: sm-up (640+) through lg-down (<1024). */

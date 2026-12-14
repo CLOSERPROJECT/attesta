@@ -58,9 +58,11 @@
 
 	type Props = {
 		scope: TimelineScope;
+		/** Preview iframe host: fire once timeline has data (or error) enough to paint. */
+		onPaintReady?: () => void | Promise<void>;
 	};
 
-	let { scope }: Props = $props();
+	let { scope, onPaintReady }: Props = $props();
 
 	const nestCollapse = new TimelineNestCollapse();
 	setTimelineNestCollapse(nestCollapse);
@@ -322,6 +324,14 @@
 	$effect(() => {
 		if (!isPreview) return;
 		model.setShowAll(true);
+	});
+
+	// Stream dialog iframe: signal paint-ready after load settles (view or error), not DOMContentLoaded.
+	$effect(() => {
+		if (!isPreview || !onPaintReady) return;
+		if (loading) return;
+		if (!view && !error) return;
+		void onPaintReady();
 	});
 
 	onMount(() => {
