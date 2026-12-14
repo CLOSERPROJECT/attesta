@@ -199,7 +199,7 @@ func TestStreamPreviewDialogPageScopedMarkup(t *testing.T) {
 		`class="dialog"`,
 		`class="dialog-card"`,
 		`class="stream-preview-body"`,
-		testCatalogT(t, "stream_chrome_preview_title"),
+		testCatalogT(t, "stream_chrome_preview_title", "name", "Demo workflow"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in stream preview dialog markup, got excerpt:\n%s", want, body)
@@ -247,7 +247,7 @@ func TestStreamPreviewDialogOrgIframeMarkup(t *testing.T) {
 	for _, want := range []string{
 		`<iframe`,
 		`src="/app/pv-recovery/preview"`,
-		`title="` + testCatalogT(t, "stream_chrome_preview_title") + `"`,
+		`title="` + testCatalogT(t, "stream_chrome_preview_title", "name", "Org stream") + `"`,
 	} {
 		if !strings.Contains(previewBody, want) {
 			t.Fatalf("expected %q in org preview body, got:\n%s", want, previewBody)

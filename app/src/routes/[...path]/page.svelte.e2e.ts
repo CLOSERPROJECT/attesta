@@ -360,6 +360,7 @@ test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) 
 	await expect(page.getByTestId('org-nav')).toHaveCount(0);
 	await expect(page.getByTestId('nav-scan')).toHaveCount(0);
 	await expect(page.getByTestId('board-chrome-back')).toHaveCount(0);
+	await expect(page.getByTestId('board-chrome-stream')).toHaveCount(0);
 	await expect(page.locator('.stream-timeline-step')).toHaveCount(2);
 	await expect(page.locator('.stream-timeline-row')).toHaveCount(0);
 	// Stub sends expanded:false; preview opens step nests, keeps leaf bodies closed.

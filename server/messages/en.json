@@ -266,7 +266,7 @@
 	"stream_chrome_sort_progress_asc": "Least advanced",
 	"stream_chrome_sort_status": "Status",
 	"stream_chrome_view_preview": "View preview",
-	"stream_chrome_preview_title": "Stream preview",
+	"stream_chrome_preview_title": "Stream preview — {name}",
 	"stream_chrome_preview_subtitle": "Inspect the stream timeline and form structure in read-only mode",
 	"stream_chrome_config_error_title": "Stream configuration issue",
 	"stream_chrome_config_error_lead": "This stream cannot start new processes until its organization and role references are fixed.",

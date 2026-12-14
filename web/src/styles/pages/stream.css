@@ -216,6 +216,12 @@
   gap: var(--space-4);
 }
 
+/* Iframe-only: cancel .dialog-card padding on sides + bottom (head stays inset). */
+.stream-preview-body:has(> iframe) {
+  margin-inline: calc(-1 * var(--space-4));
+  margin-bottom: calc(-1 * var(--space-4));
+}
+
 .stream-preview-body iframe {
   display: block;
   width: 100%;

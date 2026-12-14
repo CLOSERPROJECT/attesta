@@ -460,7 +460,10 @@
 </script>
 
 <div
-	class="org-timeline-page process-page mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-auto flex-col bg-[var(--org-elev-0)] px-0 py-3 sm:p-3"
+	class={[
+		'org-timeline-page process-page mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-auto flex-col bg-[var(--org-elev-0)]',
+		isPreview ? 'px-4 py-0' : 'px-0 py-3 sm:p-3'
+	]}
 	data-testid="org-timeline"
 	data-org-board="1"
 	data-board-scope={scope.kind}
@@ -472,7 +475,10 @@
 	data-route-key={scopeKey}
 >
 	<div
-		class="org-timeline-toolbar mb-3 flex items-center justify-between gap-3 px-4 max-sm:flex-wrap max-sm:gap-y-2 sm:px-0"
+		class={[
+			'org-timeline-toolbar mb-3 flex items-center justify-between gap-3 max-sm:flex-wrap max-sm:gap-y-2',
+			!isPreview && 'px-4 sm:px-0'
+		]}
 		data-testid="board-chrome"
 	>
 		<header class="org-timeline-header flex min-w-0 flex-1 items-center gap-2 max-sm:min-w-0">
@@ -492,12 +498,14 @@
 				</Button>
 			{/if}
 			<span class="timeline-header-line flex min-w-0 flex-[0_1_auto] flex-col gap-0">
-				<span
-					class="timeline-header-index min-w-0 truncate text-xs text-secondary-foreground"
-					data-testid="board-chrome-stream"
-				>
-					{streamTitle || stream}
-				</span>
+				{#if !isPreview}
+					<span
+						class="timeline-header-index min-w-0 truncate text-xs text-secondary-foreground"
+						data-testid="board-chrome-stream"
+					>
+						{streamTitle || stream}
+					</span>
+				{/if}
 				{#if scope.kind === 'instance'}
 					<span
 						class="timeline-header-title min-w-0 text-sm font-semibold text-foreground"
