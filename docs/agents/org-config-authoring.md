@@ -72,6 +72,19 @@ stream:
 
 Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `each.entity` is in `domain.entities`; `each.where` compiles. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
 
+### `stream.history` (optional)
+
+Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md)). When present: `entity`, `closedWhen`, at least one `zoom`, optional `related` / `measures` / `ratios`. Zoom **keys are Config data** (any unique string)—not plant-named platform branches. Grouping is authored per zoom:
+
+| Mode | Authored fields | Card key |
+| ---- | --------------- | -------- |
+| Entity leaf | `by: entity` (or omit `by` with no `groupBy`) | entity id |
+| Plant day | `by: day` | plant day |
+| Whole window | `by: range` | `range` (day bars) |
+| Expr group | `groupBy: <expr>` (`by` forbidden) | expr result |
+
+`drill: <zoomKey>` is the next History zoom on card click (must name another zoom; omit on the leaf). Entity-leaf cards take `StreamInstanceID` from the drill-parent’s `groupBy` when that parent groups by expr (Passport / timeline hrefs stay in the page layer). Default query zoom prefers a `by: range` zoom, else the first authored zoom. Do not hard-code plant nouns (`truck` / `lot`) as executor law—keep them as Feragame zoom keys and wire drill/groupBy in YAML.
+
 **Membership caveat:** a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is one of the entity ids that `each` selects with `$stream.id = S`. That only works when the row Job’s `instanceId` equals the selected entity id (Feragame: `instanceId: $.lotId`). Validation cannot check this statically—author it that way.
 
 ### Seed-bound provisional start

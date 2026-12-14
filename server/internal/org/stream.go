@@ -55,11 +55,14 @@ type HistoryRatio struct {
 	Over  string `json:"over" yaml:"over"`
 }
 
-// HistoryZoom enables one platform zoom key and optional group/title exprs.
+// HistoryZoom is one authored History zoom. Key is Config data (not platform law).
+// Grouping is by groupBy expr, or by (entity|day|range); drill names the next zoom key.
 type HistoryZoom struct {
 	Key     string `json:"key" yaml:"key"`
+	By      string `json:"by,omitempty" yaml:"by,omitempty"`
 	Title   string `json:"title,omitempty" yaml:"title,omitempty"`
 	GroupBy string `json:"groupBy,omitempty" yaml:"groupBy,omitempty"`
+	Drill   string `json:"drill,omitempty" yaml:"drill,omitempty"`
 }
 
 // streamForAnchor builds a minimal required stream section for synthetic Configs.
@@ -163,8 +166,73 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 
 var historyMeasureVars = []string{"id", "day", "domain"}
 var historyTitleVars = []string{"id", "day", "domain"}
-var historyZoomKeys = map[string]struct{}{
-	"lot": {}, "truck": {}, "day": {}, "range": {},
+
+// History zoom grouping modes (platform calendar / entity identity — not plant nouns).
+const (
+	HistoryZoomByEntity = "entity"
+	HistoryZoomByDay    = "day"
+	HistoryZoomByRange  = "range"
+	historyZoomByGroup  = "groupBy"
+)
+
+// HistoryZoomGroupMode returns entity, day, range, or groupBy for z.
+func HistoryZoomGroupMode(z HistoryZoom) string {
+	if strings.TrimSpace(z.GroupBy) != "" {
+		return historyZoomByGroup
+	}
+	switch strings.TrimSpace(z.By) {
+	case "", HistoryZoomByEntity:
+		return HistoryZoomByEntity
+	case HistoryZoomByDay:
+		return HistoryZoomByDay
+	case HistoryZoomByRange:
+		return HistoryZoomByRange
+	default:
+		return strings.TrimSpace(z.By)
+	}
+}
+
+// FindHistoryZoom returns the authored zoom with key, or an error if missing.
+func FindHistoryZoom(hist *StreamHistory, zoom string) (HistoryZoom, error) {
+	zoom = strings.TrimSpace(zoom)
+	if hist == nil {
+		return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not configured", zoom)
+	}
+	if zoom == "" {
+		return HistoryZoom{}, fmt.Errorf("org: history zoom is required")
+	}
+	for _, z := range hist.Zoom {
+		if strings.TrimSpace(z.Key) == zoom {
+			return z, nil
+		}
+	}
+	return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not configured", zoom)
+}
+
+// DefaultHistoryZoomKey prefers a by:range zoom, else the first authored zoom key.
+func DefaultHistoryZoomKey(hist *StreamHistory) string {
+	if hist == nil || len(hist.Zoom) == 0 {
+		return ""
+	}
+	for _, z := range hist.Zoom {
+		if HistoryZoomGroupMode(z) == HistoryZoomByRange {
+			return strings.TrimSpace(z.Key)
+		}
+	}
+	return strings.TrimSpace(hist.Zoom[0].Key)
+}
+
+func historyZoomParent(hist *StreamHistory, childKey string) (HistoryZoom, bool) {
+	childKey = strings.TrimSpace(childKey)
+	if hist == nil || childKey == "" {
+		return HistoryZoom{}, false
+	}
+	for _, z := range hist.Zoom {
+		if strings.TrimSpace(z.Drill) == childKey {
+			return z, true
+		}
+	}
+	return HistoryZoom{}, false
 }
 
 func validateStreamHistory(cfg OrgConfig) error {
@@ -274,35 +342,43 @@ func validateStreamHistory(cfg OrgConfig) error {
 		if key == "" {
 			return fmt.Errorf("org: %s.key is required", path)
 		}
-		if _, ok := historyZoomKeys[key]; !ok {
-			return fmt.Errorf("org: %s.key %q must be lot, truck, day, or range", path, key)
-		}
 		if _, dup := seenZoom[key]; dup {
 			return fmt.Errorf("org: %s.key %q is duplicated", path, key)
 		}
 		seenZoom[key] = struct{}{}
 		groupBy := strings.TrimSpace(z.GroupBy)
-		switch key {
-		case "lot":
-			if groupBy != "" {
-				return fmt.Errorf("org: %s.groupBy is forbidden for lot", path)
-			}
-		case "truck":
-			if groupBy == "" {
-				return fmt.Errorf("org: %s.groupBy is required for truck", path)
+		by := strings.TrimSpace(z.By)
+		if groupBy != "" {
+			if by != "" {
+				return fmt.Errorf("org: %s.by is forbidden when groupBy is set", path)
 			}
 			if err := validateExprVariables(path+".groupBy", z.GroupBy, historyMeasureVars); err != nil {
 				return err
 			}
-		case "day", "range":
-			if groupBy != "" {
-				return fmt.Errorf("org: %s.groupBy is forbidden for %s", path, key)
+		} else {
+			switch by {
+			case "", HistoryZoomByEntity, HistoryZoomByDay, HistoryZoomByRange:
+			default:
+				return fmt.Errorf("org: %s.by %q must be entity, day, or range", path, by)
 			}
+		}
+		drill := strings.TrimSpace(z.Drill)
+		if drill != "" && drill == key {
+			return fmt.Errorf("org: %s.drill must not reference itself", path)
 		}
 		if strings.TrimSpace(z.Title) != "" {
 			if err := validateExprVariables(path+".title", z.Title, historyTitleVars); err != nil {
 				return err
 			}
+		}
+	}
+	for i, z := range h.Zoom {
+		drill := strings.TrimSpace(z.Drill)
+		if drill == "" {
+			continue
+		}
+		if _, ok := seenZoom[drill]; !ok {
+			return fmt.Errorf("org: stream.history.zoom[%d].drill %q is not a zoom key", i, drill)
 		}
 	}
 	return nil

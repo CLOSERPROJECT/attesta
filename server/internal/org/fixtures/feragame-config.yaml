@@ -46,10 +46,10 @@ stream:
         ratios:
             - {label: Resa, of: Recuperato, over: Netto}
         zoom:
-            - {key: lot, title: "'Lotto ' & $id"}
-            - {key: truck, groupBy: '$.truckId', title: "'Camion ' & $id"}
-            - {key: day, title: '$day'}
-            - {key: range, title: "'Periodo'"}
+            - {key: lot, by: entity, title: "'Lotto ' & $id"}
+            - {key: truck, groupBy: '$.truckId', drill: lot, title: "'Camion ' & $id"}
+            - {key: day, by: day, drill: truck, title: '$day'}
+            - {key: range, by: range, drill: day, title: "'Periodo'"}
 domain:
     entities:
         truck:

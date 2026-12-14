@@ -26,7 +26,7 @@ type HistoryCard struct {
 	Measures []HistoryMeasureValue
 	Ratios   []HistoryRatioValue
 	DayBars  []HistoryDayBar
-	// Lot-zoom link data (empty at coarser zooms). Page builds hrefs in 4.1.
+	// Entity-leaf link data (empty at coarser zooms). Page builds hrefs.
 	EntityID         string
 	DigitalLink      string
 	StreamInstanceID string
@@ -108,7 +108,7 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, d
 		return History{}, err
 	}
 	hist := cfg.Stream.History
-	zoomCfg, err := findHistoryZoom(hist, q.Zoom)
+	zoomCfg, err := FindHistoryZoom(hist, q.Zoom)
 	if err != nil {
 		return History{}, err
 	}
@@ -166,8 +166,9 @@ func projectHistoryCard(
 	scope Scope,
 	dpps DPPStore,
 ) (HistoryCard, error) {
+	mode := HistoryZoomGroupMode(zoom)
 	cardDay := ""
-	if zoom.Key == "day" {
+	if mode == HistoryZoomByDay {
 		cardDay = key
 	} else if len(days) == 1 {
 		for d := range days {
@@ -193,30 +194,30 @@ func projectHistoryCard(
 		Measures: measures,
 		Ratios:   historyRatiosAfter(hist, measures),
 	}
-	if zoom.Key == "range" {
+	if mode == HistoryZoomByRange {
 		bars, err := historyDayBars(hist, entities, ev)
 		if err != nil {
 			return HistoryCard{}, err
 		}
 		card.DayBars = bars
 	}
-	if zoom.Key == "lot" && len(entities) == 1 {
-		if err := attachLotLinks(&card, hist, entities[0], ev, scope, dpps); err != nil {
+	if mode == HistoryZoomByEntity && len(entities) == 1 {
+		if err := attachEntityLeafLinks(&card, hist, zoom, entities[0], ev, scope, dpps); err != nil {
 			return HistoryCard{}, err
 		}
 	}
 	return card, nil
 }
 
-// attachLotLinks sets lot-zoom EntityID, StreamInstanceID (truck groupBy), and
-// DigitalLink when a Passport exists. Href assembly stays in the page layer.
-func attachLotLinks(card *HistoryCard, hist *StreamHistory, ent historyEntity, ev *exprDomain, scope Scope, dpps DPPStore) error {
+// attachEntityLeafLinks sets EntityID, StreamInstanceID from the drill-parent's
+// groupBy when present, and DigitalLink when a Passport exists.
+func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZoom, ent historyEntity, ev *exprDomain, scope Scope, dpps DPPStore) error {
 	card.EntityID = ent.id
-	if truckZoom, err := findHistoryZoom(hist, "truck"); err == nil && strings.TrimSpace(truckZoom.GroupBy) != "" {
+	if parent, ok := historyZoomParent(hist, zoom.Key); ok && strings.TrimSpace(parent.GroupBy) != "" {
 		b := historyBindings(ev, ent.id, ent.day)
-		value, err := evaluateExpr(truckZoom.GroupBy, ent.facts, b)
+		value, err := evaluateExpr(parent.GroupBy, ent.facts, b)
 		if err != nil {
-			return fmt.Errorf("org: history lot stream instance of %s: %w", ent.id, err)
+			return fmt.Errorf("org: history stream instance of %s: %w", ent.id, err)
 		}
 		card.StreamInstanceID = historyString(value)
 	}
@@ -260,22 +261,6 @@ func historyDayBars(hist *StreamHistory, entities []historyEntity, ev *exprDomai
 		bars = append(bars, HistoryDayBar{Day: d, Measures: measures})
 	}
 	return bars, nil
-}
-
-func findHistoryZoom(hist *StreamHistory, zoom string) (HistoryZoom, error) {
-	zoom = strings.TrimSpace(zoom)
-	if zoom == "" {
-		return HistoryZoom{}, fmt.Errorf("org: history zoom is required")
-	}
-	if _, ok := historyZoomKeys[zoom]; !ok {
-		return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not supported", zoom)
-	}
-	for _, z := range hist.Zoom {
-		if strings.TrimSpace(z.Key) == zoom {
-			return z, nil
-		}
-	}
-	return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not configured", zoom)
 }
 
 func plantDayTimeRange(cfg OrgConfig, from, to string) (time.Time, time.Time, error) {
@@ -330,14 +315,14 @@ func historyClosedEntities(cfg OrgConfig, domain Domain) ([]historyEntity, error
 }
 
 func historyGroupKey(zoom HistoryZoom, ent historyEntity, ev *exprDomain) (string, error) {
-	switch zoom.Key {
-	case "lot":
+	switch HistoryZoomGroupMode(zoom) {
+	case HistoryZoomByEntity:
 		return ent.id, nil
-	case "day":
+	case HistoryZoomByDay:
 		return ent.day, nil
-	case "range":
-		return "range", nil
-	case "truck":
+	case HistoryZoomByRange:
+		return HistoryZoomByRange, nil
+	case historyZoomByGroup:
 		b := historyBindings(ev, ent.id, ent.day)
 		value, err := evaluateExpr(zoom.GroupBy, ent.facts, b)
 		if err != nil {
@@ -345,7 +330,7 @@ func historyGroupKey(zoom HistoryZoom, ent historyEntity, ev *exprDomain) (strin
 		}
 		return historyString(value), nil
 	default:
-		return "", fmt.Errorf("org: history zoom %q is not supported", zoom.Key)
+		return "", fmt.Errorf("org: history zoom %q has unsupported grouping", zoom.Key)
 	}
 }
 
@@ -356,7 +341,7 @@ func evalHistoryTitle(zoom HistoryZoom, key, day string, entities []historyEntit
 	}
 	var facts map[string]any
 	id := key
-	if zoom.Key == "lot" && len(entities) == 1 {
+	if HistoryZoomGroupMode(zoom) == HistoryZoomByEntity && len(entities) == 1 {
 		id = entities[0].id
 		facts = entities[0].facts
 	}
