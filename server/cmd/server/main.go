@@ -394,6 +394,10 @@ type HomeView struct {
 	PreviewIframeSrc    string // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
 	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
 	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
+	// Org present board (Act now + History). Zero value keeps Formata / legacy admin list.
+	OrgPresentBoard bool
+	ActNow          *StreamActNowView
+	History         *StreamHistoryView // nil when Config has no stream.history
 }
 
 type LoginView struct {
@@ -5596,6 +5600,7 @@ type orgWorkflowHomeOptions struct {
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
+	PresentBoard    bool // /my true; admin leaves false until PR 4.2
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5608,6 +5613,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      true,
+		PresentBoard:    true,
 	})
 }
 

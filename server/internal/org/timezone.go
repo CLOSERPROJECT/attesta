@@ -36,6 +36,13 @@ func validateTimezone(cfg OrgConfig) error {
 	return nil
 }
 
+// PlantDay is the plant calendar day for t under cfg.Timezone (YYYY-MM-DD).
+// It returns "" when the zone is unusable so `$today` stays unbound; falling back
+// to UTC would put night work on the wrong day.
+func PlantDay(cfg OrgConfig, t time.Time) string {
+	return plantDay(cfg, t)
+}
+
 // plantDay is the one place that turns (now, Config) into the day `$today` binds. It returns ""
 // when the zone is unusable so `$today` stays unbound; falling back to UTC would put night work
 // on the wrong day.
