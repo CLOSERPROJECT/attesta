@@ -118,33 +118,30 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 
 	ordered := OrderedTaskIDs(job.Tasks)
 	chrome := projectWorklistTasks(job.Tasks, ordered)
-	// Provisional start has no instance yet; evaluate first-Task readyWhen over Domain (+ $stream).
+	// Cheap canStart gates before first-Task readyWhen (JSONata).
+	// Instance-scoped Worklist: anchor canStart would open a sibling stream
+	// instance; Play owns that affordance (ADR-0014 / #361).
+	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
+		canStart = false
+	}
+	if canStart && (len(chrome) == 0 || !rolesIntersect(op.Roles, chrome[0].Roles)) {
+		canStart = false
+	}
 	if canStart && len(ordered) > 0 {
 		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
 			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
 			canStart = false
 		}
 	}
-	if canStart && (len(chrome) == 0 || !rolesIntersect(op.Roles, chrome[0].Roles)) {
-		canStart = false
-	}
-	// Instance-scoped Worklist: anchor canStart would open a sibling stream
-	// instance; Play owns that affordance (ADR-0014 / #361).
-	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
-		canStart = false
-	}
 
 	instances := make([]WorklistInstance, 0)
-	for _, inst := range ev.JobInstances {
-		if inst.JobID != jobID {
-			continue
-		}
+	for _, inst := range ev.jobInstancesFor(jobID) {
 		if members != nil && !members.has(jobID, inst.ID) {
 			continue
 		}
 		tasks := make(map[string]TaskStatus, len(ordered))
 		blocked := map[string]string{}
-		counts := countFlatLeafSubmissions(ev.Submissions, jobID, inst.ID)
+		counts := ev.submissionCounts(jobID, inst.ID)
 		for i, taskID := range ordered {
 			tc, ok := TaskByID(job.Tasks, taskID)
 			readiness := projectTaskReadiness(cfg, ev, jobID, taskID, inst.ID)

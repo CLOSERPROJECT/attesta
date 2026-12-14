@@ -2,6 +2,7 @@ package org
 
 import (
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -40,28 +41,58 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 	observer := len(op.Roles) == 0
 	anchorJob := cfg.Stream.Instance.Job
 	ev := configExprDomain(cfg, domain, time.Now())
-	cards := make([]ActNowCard, 0)
+	ev.ensureIndexes()
+	_ = ev.bindings("", nil) // shared $domain bag before parallel workers
+
+	anchors := make([]JobInstance, 0)
 	for _, inst := range domain.JobInstances {
-		if inst.JobID != anchorJob {
-			continue
+		if inst.JobID == anchorJob {
+			anchors = append(anchors, inst)
 		}
-		members := resolveStreamMembers(cfg, ev, inst.ID)
-		wl := projectWorklist(cfg, ev, op, members.stream, members)
-		var items []ActNowItem
-		if observer {
-			items = actNowItemsObserver(cfg, ev, wl, members)
-		} else {
-			items = actNowItemsFromWorklist(cfg, wl)
+	}
+	if len(anchors) == 0 {
+		return ActNow{}
+	}
+
+	type slot struct {
+		card ActNowCard
+		ok   bool
+	}
+	slots := make([]slot, len(anchors))
+	var wg sync.WaitGroup
+	for i, inst := range anchors {
+		wg.Add(1)
+		go func(i int, inst JobInstance) {
+			defer wg.Done()
+			members := resolveStreamMembers(cfg, ev, inst.ID)
+			wl := projectWorklist(cfg, ev, op, members.stream, members)
+			var items []ActNowItem
+			if observer {
+				items = actNowItemsObserver(cfg, ev, wl, members)
+			} else {
+				items = actNowItemsFromWorklist(cfg, wl)
+			}
+			if len(items) == 0 {
+				return
+			}
+			slots[i] = slot{
+				ok: true,
+				card: ActNowCard{
+					InstanceID: inst.ID,
+					Label:      inst.Label,
+					WaitSince:  latestMemberSubmissionTime(domain, members),
+					Items:      items,
+				},
+			}
+		}(i, inst)
+	}
+	wg.Wait()
+
+	cards := make([]ActNowCard, 0, len(anchors))
+	for _, s := range slots {
+		if s.ok {
+			cards = append(cards, s.card)
 		}
-		if len(items) == 0 {
-			continue
-		}
-		cards = append(cards, ActNowCard{
-			InstanceID: inst.ID,
-			Label:      inst.Label,
-			WaitSince:  latestMemberSubmissionTime(domain, members),
-			Items:      items,
-		})
 	}
 	sort.SliceStable(cards, func(i, j int) bool {
 		a, b := cards[i].WaitSince, cards[j].WaitSince
@@ -179,14 +210,14 @@ func observerCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, memb
 	if members != nil {
 		stream = members.stream
 	}
+	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
+		canStart = false
+	}
 	if canStart && len(ordered) > 0 {
 		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
 			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
 			canStart = false
 		}
-	}
-	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
-		canStart = false
 	}
 	return canStart
 }
