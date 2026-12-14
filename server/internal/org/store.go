@@ -138,6 +138,15 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	if err != nil {
 		return Domain{}, 0, err
 	}
+	// The Mongo store persists only the derived write, so every Commit test through
+	// this store also proves the derived write reproduces the callback's result.
+	write, err := deriveDomainWrite(current, next)
+	if err != nil {
+		return Domain{}, 0, err
+	}
+	if !domainsEquivalent(write.applyTo(current), next) {
+		return Domain{}, 0, fmt.Errorf("org: update result differs from the write derived from its Submissions")
+	}
 	s.byKey[key] = cloneDomain(next)
 	s.revisions[key]++
 	return next, s.revisions[key], nil
