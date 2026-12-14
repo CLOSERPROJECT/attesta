@@ -1,0 +1,284 @@
+package org
+
+import (
+	"context"
+	"testing"
+)
+
+func actNowDualRoleCfg() OrgConfig {
+	cfg := streamWorklistCfg()
+	intake := cfg.Jobs.Values["intake"].(Job)
+	intake.Tasks = []TaskConfig{
+		{"id": "arrive", "roles": []any{"ops"}, "submit": "once"},
+		{"id": "audit", "roles": []any{"audit"}, "submit": "once"},
+		{"id": "check", "roles": []any{"ops"}, "submit": "once"},
+	}
+	cfg.Jobs.Values["intake"] = intake
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.Tasks = []TaskConfig{
+		{
+			"id": "start", "roles": []any{"ops"},
+			"readyWhen": `$count($domain.lot.*[truckId = $stream.id and $not(status = "open")]) >= 1`,
+		},
+		{"id": "weigh", "roles": []any{"ops"}, "submit": "many", "doneWhen": "false"},
+		{"id": "close", "roles": []any{"ops"}, "submit": "once"},
+	}
+	cfg.Jobs.Values["lot_processing"] = lp
+	return cfg
+}
+
+func TestProjectActNowEmptyDomain(t *testing.T) {
+	cfg := actNowDualRoleCfg()
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	got := ProjectActNow(cfg, EmptyDomain(), op)
+	if len(got.Cards) != 0 {
+		t.Fatalf("cards = %#v, want none", got.Cards)
+	}
+}
+
+func TestProjectActNowNoStream(t *testing.T) {
+	cfg := actNowDualRoleCfg()
+	cfg.Stream = nil
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	domain := EmptyDomain()
+	domain.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
+	got := ProjectActNow(cfg, domain, op)
+	if len(got.Cards) != 0 {
+		t.Fatalf("cards = %#v, want none", got.Cards)
+	}
+}
+
+func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
+	cfg := actNowDualRoleCfg()
+	ops := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	audit := OperatorIdentity{UserID: "a", Org: "synth", Roles: []string{"audit"}}
+	other := OperatorIdentity{UserID: "x", Org: "synth", Roles: []string{"other"}}
+
+	domain := EmptyDomain()
+	domain.Entities = map[string]EntityMap{
+		"lot": {
+			"L1": {"truckId": "T1", "status": "registered"},
+		},
+	}
+	domain.JobInstances = []JobInstance{
+		{JobID: "intake", ID: "T1", Label: "Truck 1"},
+		{JobID: "intake", ID: "T2", Label: "Truck 2"},
+		{JobID: "intake", ID: "T3", Label: "Truck 3"},
+	}
+	domain.Submissions = []Submission{
+		{
+			JobID: "intake", TaskID: "arrive", JobInstanceID: "T1",
+			Timestamp: "2026-11-19T12:00:00Z", UserID: "u", Facts: map[string]any{},
+		},
+		{
+			JobID: "intake", TaskID: "arrive", JobInstanceID: "T2",
+			Timestamp: "2026-11-19T10:00:00Z", UserID: "u", Facts: map[string]any{},
+		},
+		// T3: no submissions → empty WaitSince sorts last when it has items.
+	}
+
+	opsBoard := ProjectActNow(cfg, domain, ops)
+	if len(opsBoard.Cards) != 3 {
+		t.Fatalf("ops cards = %#v, want 3", opsBoard.Cards)
+	}
+	// Oldest wait first: T2 (10:00), T1 (12:00), T3 (empty last).
+	if opsBoard.Cards[0].InstanceID != "T2" || opsBoard.Cards[0].WaitSince != "2026-11-19T10:00:00Z" {
+		t.Fatalf("first = %#v, want T2 @ 10:00", opsBoard.Cards[0])
+	}
+	if opsBoard.Cards[1].InstanceID != "T1" || opsBoard.Cards[1].WaitSince != "2026-11-19T12:00:00Z" {
+		t.Fatalf("second = %#v, want T1 @ 12:00", opsBoard.Cards[1])
+	}
+	if opsBoard.Cards[2].InstanceID != "T3" || opsBoard.Cards[2].WaitSince != "" {
+		t.Fatalf("third = %#v, want T3 empty wait", opsBoard.Cards[2])
+	}
+
+	t1 := opsBoard.Cards[1]
+	if hasActNowItem(t1.Items, "intake", "arrive", "T1") {
+		t.Fatalf("arrive done must not appear: %#v", t1.Items)
+	}
+	if !hasActNowItem(t1.Items, "intake", "check", "T1") {
+		t.Fatalf("ops todo missing check@T1: %#v", t1.Items)
+	}
+	if hasActNowItem(t1.Items, "intake", "audit", "T1") {
+		t.Fatalf("ops must not see audit role leaf: %#v", t1.Items)
+	}
+	start := findActNowItem(t1.Items, "lot_processing", "start", "")
+	if start == nil {
+		t.Fatalf("ops missing provisional start on T1: %#v", t1.Items)
+	}
+	if start.Kind != "start" || start.JobInstanceID != "" || !start.Actionable {
+		t.Fatalf("start item = %#v", start)
+	}
+	check := findActNowItem(t1.Items, "intake", "check", "T1")
+	if check == nil || check.Kind != "todo" || !check.Actionable {
+		t.Fatalf("check item = %#v", check)
+	}
+	if hasActNowItem(t1.Items, "intake", "arrive", "") {
+		t.Fatalf("anchor start must not appear on instance card: %#v", t1.Items)
+	}
+
+	auditBoard := ProjectActNow(cfg, domain, audit)
+	if len(auditBoard.Cards) != 3 {
+		t.Fatalf("audit cards = %#v, want 3 (audit leaf ready on each)", auditBoard.Cards)
+	}
+	for _, card := range auditBoard.Cards {
+		if !hasActNowItem(card.Items, "intake", "audit", card.InstanceID) {
+			t.Fatalf("audit missing audit@%s: %#v", card.InstanceID, card.Items)
+		}
+		if hasActNowItem(card.Items, "intake", "check", card.InstanceID) {
+			t.Fatalf("audit must not see ops check: %#v", card.Items)
+		}
+		if hasActNowItem(card.Items, "lot_processing", "start", "") {
+			t.Fatalf("audit must not see ops start: %#v", card.Items)
+		}
+	}
+
+	otherBoard := ProjectActNow(cfg, domain, other)
+	if len(otherBoard.Cards) != 0 {
+		t.Fatalf("other-role cards = %#v, want none", otherBoard.Cards)
+	}
+}
+
+func TestProjectActNowObserverReadOnlyReady(t *testing.T) {
+	cfg := actNowDualRoleCfg()
+	observer := OperatorIdentity{UserID: "admin", Org: "synth", Roles: nil}
+	ops := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+
+	domain := EmptyDomain()
+	domain.Entities = map[string]EntityMap{
+		"lot": {"L1": {"truckId": "T1", "status": "registered"}},
+	}
+	domain.JobInstances = []JobInstance{
+		{JobID: "intake", ID: "T1", Label: "Truck 1"},
+	}
+	domain.Submissions = []Submission{
+		{
+			JobID: "intake", TaskID: "arrive", JobInstanceID: "T1",
+			Timestamp: "2026-11-19T12:00:00Z", UserID: "u", Facts: map[string]any{},
+		},
+	}
+
+	opsBoard := ProjectActNow(cfg, domain, ops)
+	obsBoard := ProjectActNow(cfg, domain, observer)
+	if len(obsBoard.Cards) != 1 {
+		t.Fatalf("observer cards = %#v, want 1", obsBoard.Cards)
+	}
+	items := obsBoard.Cards[0].Items
+	if len(items) == 0 {
+		t.Fatal("observer items empty")
+	}
+	for _, it := range items {
+		if it.Actionable {
+			t.Fatalf("observer item must not be actionable: %#v", it)
+		}
+	}
+	// audit is active for ops (wrong role) but still ready → observer lists it.
+	if findActNowItem(opsBoard.Cards[0].Items, "intake", "audit", "T1") != nil {
+		t.Fatal("ops must not collect audit as actionable")
+	}
+	audit := findActNowItem(items, "intake", "audit", "T1")
+	if audit == nil || audit.Kind != "todo" {
+		t.Fatalf("observer missing ready audit: %#v", items)
+	}
+	check := findActNowItem(items, "intake", "check", "T1")
+	if check == nil {
+		t.Fatalf("observer missing ready check: %#v", items)
+	}
+	start := findActNowItem(items, "lot_processing", "start", "")
+	if start == nil || start.Kind != "start" || start.Actionable {
+		t.Fatalf("observer start = %#v", start)
+	}
+	if findActNowItem(items, "intake", "arrive", "") != nil {
+		t.Fatalf("observer must keep anchor canStart false: %#v", items)
+	}
+}
+
+func TestProjectActNowFeragameRoleBoards(t *testing.T) {
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
+		t.Fatal(err)
+	}
+	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := configs.Get(t.Context(), FeragameScope(), version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, err := domains.GetOpen(context.Background(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	admin := ProjectActNow(cfg, open, OperatorIdentity{
+		UserID: "administration", Org: "feragame", Roles: []string{"administration"},
+	})
+	logistic := ProjectActNow(cfg, open, OperatorIdentity{
+		UserID: "logistic", Org: "feragame", Roles: []string{"logistic"},
+	})
+	line := ProjectActNow(cfg, open, OperatorIdentity{
+		UserID: "line", Org: "feragame", Roles: []string{"line"},
+	})
+	observer := ProjectActNow(cfg, open, OperatorIdentity{
+		UserID: "platform", Org: "feragame", Roles: nil,
+	})
+
+	if !actNowHas(admin, "intake", "weightCheck", SeedTruckBID) {
+		t.Fatalf("administration missing weightCheck@%s: %#v", SeedTruckBID, admin)
+	}
+	if actNowHas(admin, "intake", "weightCheck", SeedTruckID) {
+		t.Fatalf("truck A weightCheck must be done: %#v", admin)
+	}
+	if actNowHas(admin, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("administration must not see weigh: %#v", admin)
+	}
+	if actNowHas(logistic, "intake", "weightCheck", SeedTruckBID) {
+		t.Fatalf("logistic must not see weightCheck: %#v", logistic)
+	}
+	if !actNowHas(logistic, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("logistic missing weigh@%s: %#v", SeedLoadDAID, logistic)
+	}
+	if actNowHas(line, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("line must not see weigh: %#v", line)
+	}
+	if len(observer.Cards) == 0 {
+		t.Fatal("observer board empty")
+	}
+	for _, card := range observer.Cards {
+		for _, it := range card.Items {
+			if it.Actionable {
+				t.Fatalf("observer actionable: %#v", it)
+			}
+		}
+	}
+	if !actNowHas(observer, "lot_processing", "weigh", SeedLoadDAID) {
+		t.Fatalf("observer missing ready weigh: %#v", observer)
+	}
+	if !actNowHas(observer, "intake", "weightCheck", SeedTruckBID) {
+		t.Fatalf("observer missing ready weightCheck: %#v", observer)
+	}
+}
+
+func hasActNowItem(items []ActNowItem, jobID, taskID, jobInstanceID string) bool {
+	return findActNowItem(items, jobID, taskID, jobInstanceID) != nil
+}
+
+func findActNowItem(items []ActNowItem, jobID, taskID, jobInstanceID string) *ActNowItem {
+	for i := range items {
+		if items[i].JobID == jobID && items[i].TaskID == taskID && items[i].JobInstanceID == jobInstanceID {
+			return &items[i]
+		}
+	}
+	return nil
+}
+
+func actNowHas(board ActNow, jobID, taskID, jobInstanceID string) bool {
+	for _, card := range board.Cards {
+		if hasActNowItem(card.Items, jobID, taskID, jobInstanceID) {
+			return true
+		}
+	}
+	return false
+}
