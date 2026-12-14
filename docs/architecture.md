@@ -41,9 +41,11 @@ Appwrite ──session / teams / membership──► both /my and /app+/api/org
 Cerbos   ──one PDP, split policies──────► Stream (substep, formata, org_admin, …)
                                          Org   (resource task / action commit)
 Mongo    ──one DB, split collections────► Formata: processes, formata_*, GridFS
-                                         Org:    org_domains, org_configs,
-                                                 org_active_config, org_dpps,
-                                                 org_submission_links
+                                         Org:    org_domain_heads, org_domain_entities,
+                                                 org_domain_submissions,
+                                                 org_domain_job_instances,
+                                                 org_configs, org_active_config,
+                                                 org_dpps, org_submission_links
                                                  (keys include stream; Active
                                                   Config and Domain are per
                                                   (org, stream))
