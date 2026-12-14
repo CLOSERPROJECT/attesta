@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
@@ -297,55 +296,6 @@ func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrg
 		out = append(out, PublicStreamCardOrgView{
 			Name:     name,
 			Initials: organizationInitials(name),
-		})
-	}
-	return out
-}
-
-func orgStreamInstanceCardsWithHref(cfg org.OrgConfig, domain org.Domain, op org.OperatorIdentity, detailHref func(instanceID string) string) []StreamInstanceCard {
-	summaries := org.ListStreamInstances(cfg, domain, op)
-	out := make([]StreamInstanceCard, 0, len(summaries))
-	for _, sum := range summaries {
-		done, total := 0, 0
-		for _, step := range sum.Steps {
-			done += step.Done
-			total += step.Total
-		}
-		percent := 0
-		if total > 0 {
-			percent = int(float64(done) / float64(total) * 100)
-		}
-		createdAt, createdAtISO := "", ""
-		var createdAtTime time.Time
-		if ts := strings.TrimSpace(sum.CreatedAt); ts != "" {
-			if parsed, err := time.Parse(time.RFC3339, ts); err == nil {
-				createdAtTime = parsed
-				createdAt = humanReadableTraceabilityTime(parsed)
-				createdAtISO = rfc3339UTC(parsed)
-			} else {
-				createdAt = ts
-				createdAtISO = ts
-			}
-		}
-		status := sum.Status
-		if status == "" {
-			status = processStatusActive
-		}
-		href := ""
-		if detailHref != nil {
-			href = detailHref(sum.ID)
-		}
-		out = append(out, StreamInstanceCard{
-			ID:            sum.ID,
-			Name:          strings.TrimSpace(sum.Label),
-			Status:        status,
-			DetailHref:    href,
-			CreatedAt:     createdAt,
-			CreatedAtISO:  createdAtISO,
-			CreatedAtTime: createdAtTime,
-			DoneSubsteps:  done,
-			TotalSubsteps: total,
-			Percent:       percent,
 		})
 	}
 	return out

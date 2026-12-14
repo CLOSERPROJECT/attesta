@@ -5600,7 +5600,6 @@ type orgWorkflowHomeOptions struct {
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
-	PresentBoard    bool
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5614,7 +5613,6 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
 		AllowStart:      true,
-		PresentBoard:    true,
 	})
 }
 
@@ -5650,6 +5648,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey, scope.Org),
 		LiveUpdates:         opts.LiveUpdates,
 		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
+		OrgPresentBoard:     true,
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
@@ -5659,24 +5658,10 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-
-	if opts.PresentBoard {
-		view.OrgPresentBoard = true
-		view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op), opts.DetailHref)
-		if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-			view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path, opts.DetailHref)
-		}
-		return view
+	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op), opts.DetailHref)
+	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
+		view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path, opts.DetailHref)
 	}
-
-	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
-	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	processes := orgStreamInstanceCardsWithHref(orgCfg, domain, op, opts.DetailHref)
-	view.Sort = sortKey
-	view.StatusFilter = statusFilter
-	view.FilterOptions = buildHomeFilterOptions(processes)
-	view.ProcessGroups = []ProcessStatusGroup{buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)}
 	return view
 }
 

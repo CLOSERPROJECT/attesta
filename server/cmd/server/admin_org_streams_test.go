@@ -117,6 +117,9 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if strings.Contains(body, `stream-instance-card-progress-line`) || strings.Contains(body, `role="progressbar"`) {
 		t.Fatalf("admin present board must not render progress-card markup, got:\n%s", body)
 	}
+	if strings.Contains(body, `name="filter"`) || strings.Contains(body, `stream-status-filter`) {
+		t.Fatalf("admin present board must not expose status filter rail, got:\n%s", body)
+	}
 	if !strings.Contains(body, `id="stream-history"`) {
 		t.Fatalf("admin list must show History when fixture has stream.history, got:\n%s", body)
 	}
