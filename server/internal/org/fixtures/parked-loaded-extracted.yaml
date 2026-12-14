@@ -33,28 +33,15 @@ chrome:
               $kind := $str($facts.tareKind);
               $type($kind) = "string" ? ($kind = "custom" ? $num($facts.customTareWeight) : $num($filter($tareKinds, function($t){$t.key = $kind})[0].weight)) : undefined
             )};
-            $weighCount := function($facts){(
-              $w := $facts.weights;
-              $type($w) = "object" ? $count($keys($w)) : 0
-            )};
             $sumPallet := function($lotId, $doneOnly){(
               $vals := $domain.pallet.*[lotId=$lotId][$doneOnly ? progress="done" : true].weight[$type($)="number"];
               $safeSum($vals)
             )};
             $totalTare := function($lotId){(
-              $subs := $append([], $domain.submissions[taskId="weigh"]);
-              $count($subs)=0 ? 0 : $safeSum($map($subs, function($s){(
-                $facts := $s.facts;
-                $type($facts.weights) = "object" ? (
-                  $t := $resolveTare($facts);
-                  $type($t) = "number" ? $t * $weighCount($facts) : 0
-                ) : (
-                  $rows := $append([], $facts.*[$type($) = "object"]);
-                  $count($rows)=0 ? 0 : $safeSum($map($rows, function($r){(
-                    $t := $resolveTare($r);
-                    $type($t) = "number" ? $t : 0
-                  )}))
-                )
+              $pallets := $append([], $domain.pallet.*[lotId=$lotId][$exists(weight)]);
+              $safeSum($map($pallets, function($p){(
+                $t := $resolveTare($p);
+                $type($t) = "number" ? $t : 0
               )}))
             )};
             $secondaries := function($lotId){(

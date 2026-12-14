@@ -43,7 +43,7 @@ domain:
             fields: [client, clientProgressive, numeroFir, wasteCode, palletCount, netWeight, truckId, notes, status, locked, issued]
         pallet:
             # Per-row tare + IR/NIR at weigh time.
-            fields: [lotId, weight, tareKind, idoneita, panelCount, progress]
+            fields: [lotId, weight, tareKind, customTareWeight, idoneita, panelCount, progress]
         # weight = booked kg for sourceLotId; incomplete freeze; secondarySourceLotId from continued prior.
         container:
             fields: [weight, material, incomplete, sourceLotId, secondarySourceLotId]
@@ -597,6 +597,7 @@ steps:
                       set:
                         weight: $.weight
                         tareKind: $.tareKind
+                        customTareWeight: $.customTareWeight
                         idoneita: $.idoneita
                         panelCount: $.panelCount
             - id: markProgress
