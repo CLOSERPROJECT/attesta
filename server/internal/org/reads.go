@@ -28,15 +28,7 @@ func parseReadDef(raw any) (ReadDef, error) {
 	return ReadDef{Entity: EntityType(entity), Where: where, Key: key}, nil
 }
 
-// ResolveRead returns entity ids matching an authored read (where + key).
-func ResolveRead(domain Domain, read ReadDef, jobInstanceID, jobInstanceLabel string, catalogs map[string]any, stream ...*streamBinding) ([]string, error) {
-	var streamRef *streamBinding
-	if len(stream) > 0 {
-		streamRef = stream[0]
-	}
-	return newExprDomain(domain, catalogs).resolveRead(read, jobInstanceID, jobInstanceLabel, streamRef)
-}
-
+// resolveRead returns entity ids matching an authored read (where + key).
 func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel string, stream *streamBinding) ([]string, error) {
 	entities, err := listEntities(e.Domain, read.Entity)
 	if err != nil {

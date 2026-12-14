@@ -69,7 +69,7 @@ func TestExprDomainBindingsAreFreshPerCall(t *testing.T) {
 func TestBuildFormBindingsShape(t *testing.T) {
 	d := exprDomainFixture()
 	catalogs := map[string]any{"tareKinds": []any{map[string]any{"key": "euro", "weight": 25}}}
-	b := buildFormBindings(d, ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "L1"}, catalogs,
+	b := buildFormBindings(newExprDomain(d, catalogs), ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "L1"},
 		&streamBinding{Key: "pv-recovery", ID: "T1"})
 
 	inst, _ := b["instance"].(map[string]any)
@@ -89,7 +89,7 @@ func TestBuildFormBindingsShape(t *testing.T) {
 		t.Fatalf("domain bag binds submissions: %#v", b["domain"])
 	}
 
-	bare := buildFormBindings(d, ActionableTaskRef{JobID: "intake", TaskID: "register"}, nil)
+	bare := buildFormBindings(newExprDomain(d, nil), ActionableTaskRef{JobID: "intake", TaskID: "register"}, nil)
 	if _, has := bare["instance"]; has {
 		t.Fatalf("instance bound without a Job instance: %#v", bare["instance"])
 	}

@@ -284,11 +284,9 @@ func evalDPPString(raw any, label string, bindings ExprBindings) (string, error)
 // when onSubmit.passport is set — same passport.snapshot.expr as Commit freeze.
 const DPPSnapshotChromeID = "passportSnapshot"
 
-// EvalDPPSnapshot evaluates passport.snapshot.expr against Domain bindings.
-// Exported for Lock Load recap (same projection as freeze).
-func EvalDPPSnapshot(expr string, domain Domain, subjectID string, catalogs map[string]any, extra ExprBindings) (map[string]any, error) {
-	bindings := mergeBindings(domainBindings(domain, subjectID, catalogs), extra)
-	bindings = mergeBindings(bindings, ExprBindings{"subjectId": subjectID})
+// passportSnapshot evaluates passport.snapshot.expr for one subject, the same projection Commit freezes.
+func (e *exprDomain) passportSnapshot(expr, subjectID string) (map[string]any, error) {
+	bindings := mergeBindings(e.bindings(subjectID, nil), ExprBindings{"subjectId": subjectID})
 	return evalDPPSnapshot(expr, bindings)
 }
 

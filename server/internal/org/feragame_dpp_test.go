@@ -139,14 +139,14 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantSnap, err := EvalDPPSnapshot(cfg.DPP.Snapshot.Expr, domain, loadID, cfg.Catalogs, nil)
+	wantSnap, err := newExprDomain(domain, cfg.Catalogs).passportSnapshot(cfg.DPP.Snapshot.Expr, loadID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	gotJSON, _ := json.Marshal(loadSnap)
 	wantJSON, _ := json.Marshal(wantSnap)
 	if string(gotJSON) != string(wantJSON) {
-		t.Fatalf("Load chromeDisplay != EvalDPPSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
+		t.Fatalf("Load chromeDisplay != passportSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
 	}
 
 	locked, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{

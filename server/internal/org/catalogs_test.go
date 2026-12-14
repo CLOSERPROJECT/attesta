@@ -107,14 +107,14 @@ func TestRunTransformBindingsIncludeCatalogs(t *testing.T) {
 func TestBuildFormBindingsNoTareKindsInjection(t *testing.T) {
 	domain := EmptyDomain()
 	putKind(&domain, "lot", EntityMap{"L1": {"client": "NO"}})
-	bindings := buildFormBindings(domain, ActionableTaskRef{
-		JobID: "intake", TaskID: "palletWeight", JobInstanceID: "L1",
-	}, map[string]any{
+	bindings := buildFormBindings(newExprDomain(domain, map[string]any{
 		"tareKinds": []any{
 			map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
 			map[string]any{"key": "industrial", "label": "industriale (30 kg)", "weight": 30},
 		},
-	})
+	}), ActionableTaskRef{
+		JobID: "intake", TaskID: "palletWeight", JobInstanceID: "L1",
+	}, nil)
 	domainBag, _ := bindings["domain"].(map[string]any)
 	if _, has := domainBag["tareKinds"]; has {
 		t.Fatal("buildFormBindings must not copy tareKinds into domain")
@@ -133,15 +133,15 @@ func TestResolveReadWhereUsesCatalogs(t *testing.T) {
 			"L2": {"client": "SU"},
 		},
 	})
-	ids, err := ResolveRead(domain, ReadDef{
-		Entity: EntityType("lot"),
-		Where:  `client = $filter($catalogs.clients, function($c){$c.key = "nord"})[0].label`,
-		Key:    "id",
-	}, "", "", map[string]any{
+	ids, err := newExprDomain(domain, map[string]any{
 		"clients": []any{
 			map[string]any{"key": "nord", "label": "NO"},
 		},
-	})
+	}).resolveRead(ReadDef{
+		Entity: EntityType("lot"),
+		Where:  `client = $filter($catalogs.clients, function($c){$c.key = "nord"})[0].label`,
+		Key:    "id",
+	}, "", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

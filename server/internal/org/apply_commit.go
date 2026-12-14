@@ -48,7 +48,7 @@ func applyConfigCommit(
 	stream := streamBindingFrom(cfg, ResolveStreamInstanceID(cfg, domain, jobID, jobInstanceID))
 	var rowIDs []string
 	if needsRowProjection(task) {
-		ids, err := rowIDsForTask(domain, jobID, task, jobInstanceID, cfg.Catalogs, stream)
+		ids, err := rowIDsForTask(newExprDomain(domain, cfg.Catalogs), jobID, task, jobInstanceID, stream)
 		if err != nil {
 			return appliedCommit{}, &CommitError{Kind: "prep", Message: err.Error()}
 		}

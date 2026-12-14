@@ -12,11 +12,7 @@ type projectedForm struct {
 	Columns  *FormColumns
 }
 
-func projectTaskForm(domain Domain, task map[string]any, jobInstanceID, jobInstanceLabel string, catalogs map[string]any, stream ...*streamBinding) (projectedForm, error) {
-	var streamRef *streamBinding
-	if len(stream) > 0 {
-		streamRef = stream[0]
-	}
+func projectTaskForm(ev *exprDomain, task map[string]any, jobInstanceID, jobInstanceLabel string, streamRef *streamBinding) (projectedForm, error) {
 	schemaRaw, _ := task["schema"].(map[string]any)
 	if schemaRaw == nil {
 		schemaRaw = map[string]any{"type": "object", "properties": map[string]any{}}
@@ -42,7 +38,7 @@ func projectTaskForm(domain Domain, task map[string]any, jobInstanceID, jobInsta
 	enumCatalogs, _ := task["enumCatalogs"].(map[string]any)
 	if len(enumCatalogs) > 0 {
 		for _, property := range sortedStringKeys(enumCatalogs) {
-			keys, labels, err := resolveEnumCatalog(enumCatalogs[property], catalogs)
+			keys, labels, err := resolveEnumCatalog(enumCatalogs[property], ev.catalogs)
 			if err != nil {
 				return projectedForm{}, fmt.Errorf("enumCatalogs.%s: %w", property, err)
 			}
@@ -73,7 +69,7 @@ func projectTaskForm(domain Domain, task map[string]any, jobInstanceID, jobInsta
 			if err != nil {
 				return projectedForm{}, err
 			}
-			ids, err := ResolveRead(domain, read, jobInstanceID, jobInstanceLabel, catalogs, streamRef)
+			ids, err := ev.resolveRead(read, jobInstanceID, jobInstanceLabel, streamRef)
 			if err != nil {
 				return projectedForm{}, err
 			}
@@ -120,7 +116,7 @@ func projectTaskForm(domain Domain, task map[string]any, jobInstanceID, jobInsta
 			if err != nil {
 				return projectedForm{}, err
 			}
-			ids, err := ResolveRead(domain, read, jobInstanceID, jobInstanceLabel, catalogs, streamRef)
+			ids, err := ev.resolveRead(read, jobInstanceID, jobInstanceLabel, streamRef)
 			if err != nil {
 				return projectedForm{}, err
 			}

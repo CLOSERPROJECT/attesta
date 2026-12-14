@@ -184,7 +184,7 @@ func TestFixtureMarkProgressAdditionalPropertiesIsCellMap(t *testing.T) {
 }
 
 func markProgressRowIDs(domain Domain, openLotID string) []string {
-	ids, err := ResolveRead(domain, ReadDef{
+	ids, err := newExprDomain(domain, nil).resolveRead(ReadDef{
 		Entity: EntityType("pallet"),
 		Where:  "lotId = '" + openLotID + "' and $exists(weight) and $not(progress = 'done')",
 		Key:    "id",
