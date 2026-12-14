@@ -145,3 +145,128 @@ func TestValidateTaskConfigsAcceptsBlockedReason(t *testing.T) {
 		t.Fatalf("valid blockedReason: %v", err)
 	}
 }
+
+func validHistoryCfg() OrgConfig {
+	cfg := validStreamCfg()
+	cfg.Domain.Entities = map[string]EntityKindSpec{
+		"lot":       {Fields: []string{"truckId", "locked", "netWeight"}},
+		"pallet":    {Fields: []string{"lotId"}},
+		"container": {Fields: []string{"sourceLotId", "weight", "material"}},
+		"truck":     {Fields: []string{}},
+	}
+	cfg.Stream.History = &StreamHistory{
+		Entity:     "lot",
+		ClosedWhen: "$.locked = true",
+		Related:    []string{"pallet", "container"},
+		Measures: []HistoryMeasure{
+			{Label: "Netto", Expr: "$.netWeight", Unit: "kg"},
+			{Label: "Bancali", Expr: "$count($domain.pallet.*[lotId = $id])"},
+			{Label: "Recuperato", Over: "$domain.container.*[sourceLotId = $id]", Expr: "$.weight", By: "$.material", Unit: "kg"},
+		},
+		Ratios: []HistoryRatio{
+			{Label: "Resa", Of: "Recuperato", Over: "Netto"},
+		},
+		Zoom: []HistoryZoom{
+			{Key: "lot", Title: "'Lotto ' & $id"},
+			{Key: "truck", GroupBy: "$.truckId", Title: "'Camion ' & $id"},
+			{Key: "day", Title: "$day"},
+			{Key: "range", Title: "'Periodo'"},
+		},
+	}
+	return cfg
+}
+
+func TestValidateStreamHistoryAcceptsValid(t *testing.T) {
+	if err := ValidateStreamConfig(validHistoryCfg()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamHistoryAbsentOK(t *testing.T) {
+	cfg := validStreamCfg()
+	cfg.Stream.History = nil
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamHistoryRejects(t *testing.T) {
+	cases := []struct {
+		name string
+		mut  func(*OrgConfig)
+		want string
+	}{
+		{
+			name: "unknown entity",
+			mut:  func(c *OrgConfig) { c.Stream.History.Entity = "missing" },
+			want: "entity",
+		},
+		{
+			name: "closedWhen with domain",
+			mut:  func(c *OrgConfig) { c.Stream.History.ClosedWhen = "$domain.lot.*" },
+			want: "closedWhen",
+		},
+		{
+			name: "by without over",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Measures = []HistoryMeasure{
+					{Label: "X", Expr: "$.weight", By: "$.material"},
+				}
+				c.Stream.History.Ratios = nil
+			},
+			want: "over",
+		},
+		{
+			name: "ratio label miss",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Ratios = []HistoryRatio{{Label: "R", Of: "Missing", Over: "Netto"}}
+			},
+			want: "measure label",
+		},
+		{
+			name: "bad zoom key",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Zoom = []HistoryZoom{{Key: "week"}}
+			},
+			want: "lot, truck, day, or range",
+		},
+		{
+			name: "duplicate measure labels",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Measures = []HistoryMeasure{
+					{Label: "Netto", Expr: "$.netWeight"},
+					{Label: "Netto", Expr: "1"},
+				}
+				c.Stream.History.Ratios = nil
+			},
+			want: "duplicated",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validHistoryCfg()
+			tc.mut(&cfg)
+			err := ValidateStreamConfig(cfg)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err=%v, want containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestFeragameStreamHistoryRoundTrip(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Stream == nil || cfg.Stream.History == nil {
+		t.Fatal("feragame fixture missing stream.history")
+	}
+	h := cfg.Stream.History
+	if h.Entity != "lot" || h.ClosedWhen == "" || len(h.Zoom) != 4 {
+		t.Fatalf("history = %#v", h)
+	}
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}

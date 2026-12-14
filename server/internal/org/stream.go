@@ -26,6 +26,40 @@ type StreamConfig struct {
 	SubCategorySlug string         `json:"subCategorySlug,omitempty" yaml:"subCategorySlug,omitempty"`
 	Instance        StreamInstance `json:"instance" yaml:"instance"`
 	Steps           []StreamStep   `json:"steps" yaml:"steps"`
+	History         *StreamHistory `json:"history,omitempty" yaml:"history,omitempty"`
+}
+
+// StreamHistory is the optional stream.history block (ADR-0020 read-side filter).
+type StreamHistory struct {
+	Entity     string           `json:"entity" yaml:"entity"`
+	ClosedWhen string           `json:"closedWhen" yaml:"closedWhen"`
+	Related    []string         `json:"related,omitempty" yaml:"related,omitempty"`
+	Measures   []HistoryMeasure `json:"measures,omitempty" yaml:"measures,omitempty"`
+	Ratios     []HistoryRatio   `json:"ratios,omitempty" yaml:"ratios,omitempty"`
+	Zoom       []HistoryZoom    `json:"zoom,omitempty" yaml:"zoom,omitempty"`
+}
+
+// HistoryMeasure is one summed History measure (optionally broken down by key).
+type HistoryMeasure struct {
+	Label string `json:"label" yaml:"label"`
+	Expr  string `json:"expr" yaml:"expr"`
+	Over  string `json:"over,omitempty" yaml:"over,omitempty"`
+	By    string `json:"by,omitempty" yaml:"by,omitempty"`
+	Unit  string `json:"unit,omitempty" yaml:"unit,omitempty"`
+}
+
+// HistoryRatio is Of/Over after group sums; labels name measures.
+type HistoryRatio struct {
+	Label string `json:"label" yaml:"label"`
+	Of    string `json:"of" yaml:"of"`
+	Over  string `json:"over" yaml:"over"`
+}
+
+// HistoryZoom enables one platform zoom key and optional group/title exprs.
+type HistoryZoom struct {
+	Key     string `json:"key" yaml:"key"`
+	Title   string `json:"title,omitempty" yaml:"title,omitempty"`
+	GroupBy string `json:"groupBy,omitempty" yaml:"groupBy,omitempty"`
 }
 
 // streamForAnchor builds a minimal required stream section for synthetic Configs.
@@ -123,6 +157,153 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 	}
 	if !anchorJob.Repeatable {
 		return fmt.Errorf("org: stream.instance.job %q must be repeatable", anchor)
+	}
+	return validateStreamHistory(cfg)
+}
+
+var historyMeasureVars = []string{"id", "day", "domain"}
+var historyTitleVars = []string{"id", "day", "domain"}
+var historyZoomKeys = map[string]struct{}{
+	"lot": {}, "truck": {}, "day": {}, "range": {},
+}
+
+func validateStreamHistory(cfg OrgConfig) error {
+	if cfg.Stream == nil || cfg.Stream.History == nil {
+		return nil
+	}
+	h := cfg.Stream.History
+	kinds := EntityKindsFromConfig(cfg)
+	entity := strings.TrimSpace(h.Entity)
+	if entity == "" {
+		return fmt.Errorf("org: stream.history.entity is required")
+	}
+	if kinds == nil {
+		return fmt.Errorf("org: stream.history.entity %q not in domain.entities", entity)
+	}
+	if _, ok := kinds[entity]; !ok {
+		return fmt.Errorf("org: stream.history.entity %q not in domain.entities", entity)
+	}
+	closedWhen := strings.TrimSpace(h.ClosedWhen)
+	if closedWhen == "" {
+		return fmt.Errorf("org: stream.history.closedWhen is required")
+	}
+	if err := validateExprVariables("stream.history.closedWhen", closedWhen, nil); err != nil {
+		return err
+	}
+
+	seenRelated := map[string]struct{}{}
+	for i, raw := range h.Related {
+		kind := strings.TrimSpace(raw)
+		if kind == "" {
+			return fmt.Errorf("org: stream.history.related[%d] is required", i)
+		}
+		if kind == entity {
+			return fmt.Errorf("org: stream.history.related[%d] %q must differ from entity", i, kind)
+		}
+		if _, ok := kinds[kind]; !ok {
+			return fmt.Errorf("org: stream.history.related[%d] %q not in domain.entities", i, kind)
+		}
+		if _, dup := seenRelated[kind]; dup {
+			return fmt.Errorf("org: stream.history.related[%d] %q is duplicated", i, kind)
+		}
+		seenRelated[kind] = struct{}{}
+	}
+
+	measureLabels := map[string]struct{}{}
+	for i, m := range h.Measures {
+		path := fmt.Sprintf("stream.history.measures[%d]", i)
+		label := strings.TrimSpace(m.Label)
+		if label == "" {
+			return fmt.Errorf("org: %s.label is required", path)
+		}
+		if _, dup := measureLabels[label]; dup {
+			return fmt.Errorf("org: %s.label %q is duplicated", path, label)
+		}
+		measureLabels[label] = struct{}{}
+		if strings.TrimSpace(m.Expr) == "" {
+			return fmt.Errorf("org: %s.expr is required", path)
+		}
+		if err := validateExprVariables(path+".expr", m.Expr, historyMeasureVars); err != nil {
+			return err
+		}
+		by := strings.TrimSpace(m.By)
+		over := strings.TrimSpace(m.Over)
+		if by != "" && over == "" {
+			return fmt.Errorf("org: %s.over is required when by is set", path)
+		}
+		if over != "" {
+			if err := validateExprVariables(path+".over", m.Over, historyMeasureVars); err != nil {
+				return err
+			}
+		}
+		if by != "" {
+			if err := validateExprVariables(path+".by", m.By, historyMeasureVars); err != nil {
+				return err
+			}
+		}
+	}
+
+	for i, r := range h.Ratios {
+		path := fmt.Sprintf("stream.history.ratios[%d]", i)
+		if strings.TrimSpace(r.Label) == "" {
+			return fmt.Errorf("org: %s.label is required", path)
+		}
+		of := strings.TrimSpace(r.Of)
+		over := strings.TrimSpace(r.Over)
+		if of == "" {
+			return fmt.Errorf("org: %s.of is required", path)
+		}
+		if over == "" {
+			return fmt.Errorf("org: %s.over is required", path)
+		}
+		if _, ok := measureLabels[of]; !ok {
+			return fmt.Errorf("org: %s.of %q is not a measure label", path, of)
+		}
+		if _, ok := measureLabels[over]; !ok {
+			return fmt.Errorf("org: %s.over %q is not a measure label", path, over)
+		}
+	}
+
+	if len(h.Zoom) == 0 {
+		return fmt.Errorf("org: stream.history.zoom is required")
+	}
+	seenZoom := map[string]struct{}{}
+	for i, z := range h.Zoom {
+		path := fmt.Sprintf("stream.history.zoom[%d]", i)
+		key := strings.TrimSpace(z.Key)
+		if key == "" {
+			return fmt.Errorf("org: %s.key is required", path)
+		}
+		if _, ok := historyZoomKeys[key]; !ok {
+			return fmt.Errorf("org: %s.key %q must be lot, truck, day, or range", path, key)
+		}
+		if _, dup := seenZoom[key]; dup {
+			return fmt.Errorf("org: %s.key %q is duplicated", path, key)
+		}
+		seenZoom[key] = struct{}{}
+		groupBy := strings.TrimSpace(z.GroupBy)
+		switch key {
+		case "lot":
+			if groupBy != "" {
+				return fmt.Errorf("org: %s.groupBy is forbidden for lot", path)
+			}
+		case "truck":
+			if groupBy == "" {
+				return fmt.Errorf("org: %s.groupBy is required for truck", path)
+			}
+			if err := validateExprVariables(path+".groupBy", z.GroupBy, historyMeasureVars); err != nil {
+				return err
+			}
+		case "day", "range":
+			if groupBy != "" {
+				return fmt.Errorf("org: %s.groupBy is forbidden for %s", path, key)
+			}
+		}
+		if strings.TrimSpace(z.Title) != "" {
+			if err := validateExprVariables(path+".title", z.Title, historyTitleVars); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
