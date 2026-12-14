@@ -64,28 +64,39 @@ func orgHistoryDayBarHref(workflowPath, drillZoom, day string) string {
 	return orgHistoryQueryURL(workflowPath, drillZoom, day, day)
 }
 
-// orgPresentBoardPaths is the PresentBoard href policy for one assembly site (/my vs admin).
-// Nil TaskHref / PreviewHref omit those links (read-only cards / no SPA preview).
+// orgPresentBoardPaths is PresentBoard href policy. Nil TaskHref / PreviewHref omit those links.
 type orgPresentBoardPaths struct {
 	DetailHref  func(instanceID string) string
 	TaskHref    func(streamKey, instanceID string, item org.ActNowItem) string
 	PreviewHref func(streamKey, orgScope string) string
 }
 
-func appOrgPresentBoardPaths(streamKey string) orgPresentBoardPaths {
+// orgPresentBoardMode is one assembly site's PresentBoard policy: Act-now projection
+// (observer vs role-gated) and hrefs travel together so admin/app cannot desync.
+type orgPresentBoardMode struct {
+	Observer bool
+	Paths    orgPresentBoardPaths
+}
+
+func appOrgPresentBoardMode(streamKey string) orgPresentBoardMode {
 	streamKey = strings.TrimSpace(streamKey)
-	return orgPresentBoardPaths{
-		DetailHref:  func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
-		TaskHref:    orgActNowItemHref,
-		PreviewHref: org.AppOrgPreviewPath,
+	return orgPresentBoardMode{
+		Paths: orgPresentBoardPaths{
+			DetailHref:  func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
+			TaskHref:    orgActNowItemHref,
+			PreviewHref: org.AppOrgPreviewPath,
+		},
 	}
 }
 
-func adminOrgPresentBoardPaths(orgSlug, streamKey string) orgPresentBoardPaths {
+func adminOrgPresentBoardMode(orgSlug, streamKey string) orgPresentBoardMode {
 	orgSlug = strings.TrimSpace(orgSlug)
 	streamKey = strings.TrimSpace(streamKey)
-	return orgPresentBoardPaths{
-		DetailHref: func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+	return orgPresentBoardMode{
+		Observer: true,
+		Paths: orgPresentBoardPaths{
+			DetailHref: func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+		},
 	}
 }
 

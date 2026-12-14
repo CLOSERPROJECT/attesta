@@ -5595,13 +5595,11 @@ func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request,
 type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
-	Paths           orgPresentBoardPaths
+	Present         orgPresentBoardMode
 	Breadcrumbs     BreadcrumbsView
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
-	// Observer forces empty Roles for Act now projection; path policy stays separate.
-	Observer bool
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5610,7 +5608,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		Paths:           appOrgPresentBoardPaths(streamKey),
+		Present:         appOrgPresentBoardMode(streamKey),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
@@ -5626,7 +5624,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		orgCfg = org.OrgConfig{}
 	}
 	roles := append([]string(nil), user.RoleSlugs...)
-	if opts.Observer {
+	if opts.Present.Observer {
 		roles = nil
 	}
 	op := org.OperatorIdentity{
@@ -5648,9 +5646,10 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, boardErr, "failed to present Org board for stream %s", workflowKey)
 	}
 
+	paths := opts.Present.Paths
 	previewSrc := ""
-	if opts.Paths.PreviewHref != nil {
-		previewSrc = opts.Paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
+	if paths.PreviewHref != nil {
+		previewSrc = paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
 	}
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
@@ -5674,9 +5673,9 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, opts.Paths)
+	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, paths)
 	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, path, board.History, opts.Paths.DetailHref)
+		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, path, board.History, paths.DetailHref)
 	}
 	return view
 }
