@@ -1000,7 +1000,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 			}},
 		},
 	}
-	prog := projectStepProgress(cfg, newExprDomain(domain, cfg.Catalogs), Worklist{}, "T1")
+	prog := projectStepProgress(Worklist{}, resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs), "T1"))
 	if len(prog) != 1 || prog[0].Total != 0 {
 		t.Fatalf("each err progress = %#v", prog)
 	}

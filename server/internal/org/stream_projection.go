@@ -66,10 +66,11 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		if inst.JobID != anchorJob {
 			continue
 		}
-		wl := projectWorklist(cfg, ev, op, streamBindingFrom(cfg, inst.ID), true)
-		steps := projectStepProgress(cfg, ev, wl, inst.ID)
+		members := resolveStreamMembers(cfg, ev, inst.ID)
+		wl := projectWorklist(cfg, ev, op, members.stream, members)
+		steps := projectStepProgress(wl, members)
 		status := StreamInstanceActive
-		if streamInstanceIsDone(cfg, ev, wl, inst.ID) {
+		if streamInstanceIsDone(wl, members) {
 			status = StreamInstanceDone
 		}
 		out = append(out, StreamInstanceSummary{
@@ -99,8 +100,8 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 		return StreamTimeline{}
 	}
 	ev := newExprDomain(domain, cfg.Catalogs)
-	stream := streamBindingFrom(cfg, instanceID)
-	wl := projectWorklist(cfg, ev, op, stream, true)
+	members := resolveStreamMembers(cfg, ev, instanceID)
+	wl := projectWorklist(cfg, ev, op, members.stream, members)
 	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
 	for _, step := range cfg.Stream.Steps {
 		jobVal, ok := cfg.Jobs.Get(step.Job)
@@ -117,7 +118,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 			Title: job.Title,
 		}
 		if step.Each != nil {
-			tlStep.Rows = projectEachRows(cfg, ev, job, step, wlJob, op, stream, instanceID)
+			tlStep.Rows = projectEachRows(ev, job, step, wlJob, op, members)
 		} else {
 			tlStep.Tasks = projectOnceTasks(job, wlJob, instanceID)
 		}
@@ -182,12 +183,12 @@ func projectBootAnchorTasks(job Job, wlJob WorklistJob) []StreamTimelineTask {
 	return out
 }
 
-func projectStepProgress(cfg OrgConfig, ev *exprDomain, wl Worklist, streamInstanceID string) []StreamStepProgress {
-	out := make([]StreamStepProgress, 0, len(cfg.Stream.Steps))
-	for _, step := range cfg.Stream.Steps {
+func projectStepProgress(wl Worklist, members *streamMembers) []StreamStepProgress {
+	out := make([]StreamStepProgress, 0, len(members.steps))
+	for _, step := range members.steps {
 		prog := StreamStepProgress{JobID: step.Job}
 		if step.Each != nil {
-			ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
+			ids, err := members.eachIDs(step.Each)
 			if err != nil {
 				out = append(out, prog)
 				continue
@@ -203,7 +204,7 @@ func projectStepProgress(cfg OrgConfig, ev *exprDomain, wl Worklist, streamInsta
 			prog.Total = 1
 			wlJob, ok := worklistJobByID(wl, step.Job)
 			if ok {
-				if inst, ok := worklistInstance(wlJob, streamInstanceID); ok && inst.Finished {
+				if inst, ok := worklistInstance(wlJob, members.id); ok && inst.Finished {
 					prog.Done = 1
 				}
 			}
@@ -213,21 +214,20 @@ func projectStepProgress(cfg OrgConfig, ev *exprDomain, wl Worklist, streamInsta
 	return out
 }
 
-func streamInstanceIsDone(cfg OrgConfig, ev *exprDomain, wl Worklist, streamInstanceID string) bool {
-	anchor := cfg.Stream.Instance.Job
-	wlJob, ok := worklistJobByID(wl, anchor)
+func streamInstanceIsDone(wl Worklist, members *streamMembers) bool {
+	wlJob, ok := worklistJobByID(wl, members.anchorJob)
 	if !ok {
 		return false
 	}
-	inst, ok := worklistInstance(wlJob, streamInstanceID)
+	inst, ok := worklistInstance(wlJob, members.id)
 	if !ok || !inst.Finished {
 		return false
 	}
-	for _, step := range cfg.Stream.Steps {
+	for _, step := range members.steps {
 		if step.Each == nil {
 			continue
 		}
-		ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
+		ids, err := members.eachIDs(step.Each)
 		if err != nil {
 			return false
 		}
@@ -269,8 +269,8 @@ func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTim
 	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons)
 }
 
-func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, streamInstanceID string) []StreamTimelineRow {
-	ids, err := selectStreamEachIDs(cfg, ev, step.Each, streamInstanceID)
+func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
+	ids, err := members.eachIDs(step.Each)
 	if err != nil {
 		return nil
 	}
@@ -288,9 +288,9 @@ func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wl
 		}
 		rows = append(rows, StreamTimelineRow{
 			ID:       id,
-			Label:    labelForPendingEachRow(ev, job, step.Each.Entity, id, stream),
+			Label:    labelForPendingEachRow(ev, job, step.Each.Entity, id, members.stream),
 			Finished: false,
-			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, stream),
+			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream),
 		})
 	}
 	return rows
