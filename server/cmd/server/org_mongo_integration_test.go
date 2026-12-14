@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
-	"os"
 	"testing"
 	"time"
 
@@ -29,13 +28,7 @@ func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
 		t.Skipf("skip: mongo ping failed: %v", err)
 	}
 	db := client.Database("living_wiring_test")
-	t.Cleanup(func() {
-		_ = db.Collection("org_domains").Drop(context.Background())
-		_ = db.Collection("org_configs").Drop(context.Background())
-		_ = db.Collection("org_active_config").Drop(context.Background())
-		_ = db.Collection("org_submission_links").Drop(context.Background())
-		_ = db.Collection("org_dpps").Drop(context.Background())
-	})
+	t.Cleanup(func() { _ = db.Drop(context.Background()) })
 	server := &Server{store: NewMongoStore(db)}
 	server.ensureOrgStores()
 	if _, ok := server.orgDomains.(*org.MongoDomainStore); !ok {

@@ -86,24 +86,29 @@ func TestEntityMapsMutateClonePreferEntities(t *testing.T) {
 	}
 }
 
-func TestMongoCodecUsesEntities(t *testing.T) {
+func TestRecordCodecKeepsKindsAndIDsVerbatim(t *testing.T) {
 	domain := EmptyDomain()
-	putKind(&domain, "lot", EntityMap{"a.b": {"k.v": 1}})
+	putKind(&domain, "lot", EntityMap{"a.b": {"k.v": 1.5}, "x_y": {"n": 2.0}})
 	putKind(&domain, "kind.x", EntityMap{"id.1": {"f.g": true}})
+	putKind(&domain, "snake_kind", EntityMap{"snake_id": {"plain": "p"}})
 
-	doc := domainToMongoDoc(Scope{Org: "org", Stream: "main"}, domain)
-	if doc.Entities["lot"]["a_b"]["k_v"] != 1 {
-		t.Fatalf("encode load = %#v", doc.Entities)
+	recs := newDomainRecords(Scope{Org: "org", Stream: "main"}, 1, wholeDomainWrite(domain))
+	byKey := map[[2]string]domainEntityDoc{}
+	for _, doc := range recs.Entities {
+		byKey[[2]string{doc.Kind, doc.ID}] = doc
 	}
-	if doc.Entities["kind_x"]["id_1"]["f_g"] != true {
-		t.Fatalf("encode kind.x = %#v", doc.Entities)
+	if len(byKey) != 4 {
+		t.Fatalf("entity records = %#v, want one per entity", recs.Entities)
+	}
+	if byKey[[2]string{"lot", "a.b"}].Facts["k_v"] != 1.5 {
+		t.Fatalf("top-level fact keys keep the . to _ rewrite: %#v", byKey[[2]string{"lot", "a.b"}])
+	}
+	if byKey[[2]string{"kind.x", "id.1"}].Facts["f_g"] != true {
+		t.Fatalf("kind.x record = %#v", byKey[[2]string{"kind.x", "id.1"}])
 	}
 
-	got := domainFromMongoDoc(doc)
-	if got.Entities["lot"]["a.b"]["k.v"] != 1 {
-		t.Fatalf("decode Entities load = %#v", got.Entities)
-	}
-	if got.Entities["kind.x"]["id.1"]["f.g"] != true {
-		t.Fatalf("decode Entities extra = %#v", got.Entities)
+	got := roundTripRecords(t, Scope{Org: "org", Stream: "main"}, domain)
+	if !domainsEquivalent(got, domain) {
+		t.Fatalf("round trip\n got %#v\nwant %#v", got, domain)
 	}
 }

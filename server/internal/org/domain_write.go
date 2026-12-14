@@ -113,6 +113,12 @@ func domainsEquivalent(a, b Domain) bool {
 
 func normalizedDomain(d Domain) Domain {
 	out := cloneDomain(d)
+	for kind, m := range out.EntityMeta {
+		for id, meta := range m {
+			m[id] = EntityMeta{CreatedAt: meta.CreatedAt.UTC()}
+		}
+		out.EntityMeta[kind] = m
+	}
 	for kind, m := range out.Entities {
 		if len(m) == 0 {
 			delete(out.Entities, kind)

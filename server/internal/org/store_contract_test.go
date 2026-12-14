@@ -58,6 +58,7 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"update error is returned and writes nothing", contractUpdateError},
 		{"update on a missing scope starts from an empty domain", contractUpdateMissing},
 		{"mint then patch with a null unset", contractMintThenPatch},
+		{"creation time persists and a patch keeps it", contractCreatedAt},
 		{"delete except stream", contractDeleteExceptStream},
 		{"scopes are independent", contractIndependentScopes},
 	}
@@ -109,8 +110,13 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	putKind(&domain, "lot", EntityMap{
 		"NIR-1": {"client": "NO", "a.b": 1.5},
 		"a.b":   {"flag": true},
+		"x_y":   {"under": "score"},
 	})
 	putKind(&domain, "kind.x", EntityMap{"id.1": {"k.v": true}})
+	putKind(&domain, "snake_kind", EntityMap{"snake_id.2": {"n": 2.0}})
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"lot": {"NIR-1": {CreatedAt: time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)}},
+	}
 	// Descending timestamps: order is insertion order, not a sort of any field.
 	domain.Submissions = []Submission{
 		{JobID: "intake", TaskID: "register", JobInstanceID: "NIR-1", Timestamp: "2026-10-29T15:00:03Z", UserID: "ada", UserName: "Ada", Facts: map[string]any{"f.g": "h"}, EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "NIR-1"}}},
@@ -278,6 +284,45 @@ func contractMintThenPatch(t *testing.T, s DomainStore, org string) {
 	}
 	if len(got.JobInstances) != 1 || got.JobInstances[0].ID != "L1" {
 		t.Fatalf("job instances = %#v", got.JobInstances)
+	}
+}
+
+func contractCreatedAt(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	// Whole seconds: Mongo dates keep milliseconds.
+	minted := time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)
+	patched := minted.Add(time.Hour)
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		return Mutate(d, MutateRequest{
+			JobID: "intake", TaskID: "register", UserID: "ada", CreatedAt: minted,
+			Ops: []MutateOp{
+				MintOp{Entity: "lot", ID: "L1", Set: map[string]any{"client": "NO"}},
+				MintOp{Entity: "pallet", ID: "L1.1"},
+			},
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		return Mutate(d, MutateRequest{
+			JobID: "intake", TaskID: "weightCheck", UserID: "ada", CreatedAt: patched,
+			Ops: []MutateOp{PatchOp{Entity: "lot", ID: "L1", Set: map[string]any{"client": "SU"}}},
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := s.Get(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range [][2]string{{"lot", "L1"}, {"pallet", "L1.1"}} {
+		if at := got.EntityMeta[id[0]][id[1]].CreatedAt; !at.Equal(minted) {
+			t.Fatalf("%s/%s CreatedAt = %v, want the mint time %v", id[0], id[1], at, minted)
+		}
+	}
+	if got.Kind("lot")["L1"]["client"] != "SU" {
+		t.Fatalf("lot = %#v, want the patch applied", got.Kind("lot")["L1"])
 	}
 }
 

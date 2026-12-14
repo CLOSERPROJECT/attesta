@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -232,44 +231,45 @@ func TestMongoDomainUpdateConcurrentAppendsAllLand(t *testing.T) {
 	}
 }
 
-func TestMongoDomainUpdateLegacyDocWithoutRevision(t *testing.T) {
-	db := livingTestMongoDB(t)
-	ctx := t.Context()
-	domains := NewMongoDomainStore(db)
-	scope := Scope{Org: "mongo-update-legacy", Stream: "main"}
-	id := scopeKey(scope)
+func TestMongoCommitConcurrentMintsDistinctIDs(t *testing.T) {
+	domains := NewMongoDomainStore(livingTestMongoDB(t))
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	c.Domains = domains
+	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 
-	_, err := db.Collection(collectionOrgDomains).InsertOne(ctx, bson.M{
-		"_id":          id,
-		"org":          scope.Org,
-		"stream":       scope.Stream,
-		"entities":     bson.M{"lot": bson.M{"L1": bson.M{"client": "NO"}}},
-		"submissions":  bson.A{},
-		"jobInstances": bson.A{},
-	})
-	if err != nil {
-		t.Fatal(err)
+	// Under maxDomainUpdateAttempts so jittered retries cannot exhaust.
+	const n = 4
+	var wg sync.WaitGroup
+	ids := make(chan string, n)
+	for range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			res, err := c.Commit(context.Background(), FeragameScope(), op, CommitRequest{
+				TaskPath: "intake/truckArrive", Value: truckArriveValue(), Mint: startingNewMint(),
+			})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			ids <- res.JobInstanceID
+		}()
 	}
-	for _, sid := range []string{"a", "b"} {
-		if _, _, err := domains.Update(ctx, scope, appendSubmission(sid)); err != nil {
-			t.Fatal(err)
+	wg.Wait()
+	close(ids)
+	seen := map[string]bool{}
+	for id := range ids {
+		if seen[id] {
+			t.Fatalf("duplicate minted id %q", id)
 		}
+		seen[id] = true
 	}
-	got, err := domains.Get(ctx, scope)
+	got, err := domains.Get(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Submissions) != 2 || got.Kind("lot")["L1"]["client"] != "NO" {
-		t.Fatalf("domain = %#v", got)
-	}
-	var raw struct {
-		Revision int64 `bson:"revision"`
-	}
-	if err := db.Collection(collectionOrgDomains).FindOne(ctx, bson.M{"_id": id}).Decode(&raw); err != nil {
-		t.Fatal(err)
-	}
-	if raw.Revision != 2 {
-		t.Fatalf("revision = %d, want 2", raw.Revision)
+	if len(got.Submissions) != n || len(got.Kind("truck")) != n {
+		t.Fatalf("submissions=%d trucks=%d, want %d each", len(got.Submissions), len(got.Kind("truck")), n)
 	}
 }
 
@@ -483,12 +483,6 @@ func livingTestMongoDB(t *testing.T) *mongo.Database {
 		dbName = override + "_living_store_test"
 	}
 	db := client.Database(dbName)
-	t.Cleanup(func() {
-		_ = db.Collection(collectionOrgDomains).Drop(context.Background())
-		_ = db.Collection(collectionOrgConfigs).Drop(context.Background())
-		_ = db.Collection(collectionOrgActiveConfig).Drop(context.Background())
-		_ = db.Collection(collectionOrgDPPs).Drop(context.Background())
-		_ = db.Collection(collectionOrgSubmissionLinks).Drop(context.Background())
-	})
+	t.Cleanup(func() { _ = db.Drop(context.Background()) })
 	return db
 }
