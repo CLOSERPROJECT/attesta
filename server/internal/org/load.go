@@ -252,3 +252,92 @@ func (l *DomainLoader) loadTaskBundle(
 	}
 	return BuildTaskFormBundle(cfg, domain, ref)
 }
+
+// PeekTaskFormNumberingForStreamInstance peeks `$next.<kind>` over draft for a
+// mountable Task (same ViewerMayMountTask gate as LoadTaskBundle). ADR-0021: peek only.
+func (l *DomainLoader) PeekTaskFormNumberingForStreamInstance(
+	ctx context.Context,
+	scope Scope,
+	op OperatorIdentity,
+	jobID, taskID, jobInstanceID, streamInstanceID string,
+	draft map[string]any,
+) (map[string]int64, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	jobID = strings.TrimSpace(jobID)
+	taskID = strings.TrimSpace(taskID)
+	jobInstanceID = NormalizeJobInstanceID(jobInstanceID)
+	if jobID == "" || taskID == "" {
+		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+	}
+	if l.Domains == nil || l.Configs == nil {
+		return nil, fmt.Errorf("org: stores required")
+	}
+
+	version, err := l.Configs.ActiveVersion(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := l.Configs.Get(ctx, scope, version)
+	if err != nil {
+		return nil, err
+	}
+
+	domain, err := l.Domains.GetOpen(ctx, scope)
+	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		domain = EmptyDomain()
+	}
+
+	ref := ActionableTaskRef{
+		JobID:            jobID,
+		TaskID:           taskID,
+		JobInstanceID:    jobInstanceID,
+		StreamInstanceID: strings.TrimSpace(streamInstanceID),
+	}
+	var wl Worklist
+	if ref.StreamInstanceID == "" {
+		wl = projectWorklistUnfiltered(cfg, domain, op)
+	} else {
+		wl = ProjectWorklist(cfg, domain, op, ref.StreamInstanceID)
+	}
+	if !ViewerMayMountTask(cfg, wl, ref, op.Roles) {
+		return nil, ErrTaskBundleForbidden
+	}
+	return NumberingForTaskDraft(cfg, domain, jobID, taskID, draft, plantDay(cfg, time.Now()))
+}
+
+// PeekTaskFormNumberingForBootPreview peeks `$next.<kind>` over draft for SPA
+// /preview blueprint forms (empty Domain; no ViewerMayMountTask).
+func (l *DomainLoader) PeekTaskFormNumberingForBootPreview(
+	ctx context.Context,
+	scope Scope,
+	jobID, taskID string,
+	draft map[string]any,
+) (map[string]int64, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	jobID = strings.TrimSpace(jobID)
+	taskID = strings.TrimSpace(taskID)
+	if jobID == "" || taskID == "" {
+		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+	}
+	if l.Configs == nil {
+		return nil, fmt.Errorf("org: stores required")
+	}
+	version, err := l.Configs.ActiveVersion(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := l.Configs.Get(ctx, scope, version)
+	if err != nil {
+		return nil, err
+	}
+	return NumberingForTaskDraft(cfg, EmptyDomain(), jobID, taskID, draft, plantDay(cfg, time.Now()))
+}

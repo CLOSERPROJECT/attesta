@@ -12,11 +12,7 @@ export type HttpTaskFormPortOptions = {
 	pageSearch?: string | URLSearchParams;
 };
 
-function taskFormUrl(
-	base: string,
-	req: TaskFormRequest,
-	pageSearch?: string | URLSearchParams
-): string {
+function taskFormQuery(req: TaskFormRequest, pageSearch?: string | URLSearchParams): string {
 	const params = new URLSearchParams({
 		jobId: req.jobId,
 		taskId: req.taskId
@@ -35,7 +31,23 @@ function taskFormUrl(
 		preview: req.preview,
 		org
 	});
-	return `${base}/api/org/task-form?${params}`;
+	return params.toString();
+}
+
+function taskFormUrl(
+	base: string,
+	req: TaskFormRequest,
+	pageSearch?: string | URLSearchParams
+): string {
+	return `${base}/api/org/task-form?${taskFormQuery(req, pageSearch)}`;
+}
+
+function taskFormNumberingUrl(
+	base: string,
+	req: TaskFormRequest,
+	pageSearch?: string | URLSearchParams
+): string {
+	return `${base}/api/org/task-form/numbering?${taskFormQuery(req, pageSearch)}`;
 }
 
 export function createHttpTaskFormPort(options: HttpTaskFormPortOptions = {}): TaskFormPort {
@@ -60,4 +72,27 @@ export function createHttpTaskFormPort(options: HttpTaskFormPortOptions = {}): T
 			return (await res.json()) as TaskFormBundle;
 		}
 	};
+}
+
+/** POST draft → server-peeked `$next.<kind>` map (ADR-0021: does not reserve). */
+export async function peekTaskFormNumbering(
+	req: TaskFormRequest,
+	draft: Record<string, unknown>,
+	options: HttpTaskFormPortOptions = {}
+): Promise<Record<string, number> | undefined> {
+	const fetchFn = options.fetch ?? fetch;
+	const base = options.baseUrl ?? '';
+	const res = await fetchFn(taskFormNumberingUrl(base, req, options.pageSearch), {
+		method: 'POST',
+		credentials: 'include',
+		headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+		cache: 'no-store',
+		body: JSON.stringify({ draft })
+	});
+	if (!res.ok) {
+		const detail = (await res.text().catch(() => '')).trim();
+		throw new TaskFormError(detail || m.org_task_form_failed({ status: res.status }), res.status);
+	}
+	const body = (await res.json()) as { numbering?: Record<string, number> };
+	return body.numbering;
 }

@@ -22,6 +22,7 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
+	import { peekTaskFormNumbering } from './http-task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 
@@ -106,10 +107,17 @@
 	let seededFromBundle = $state(false);
 	let lastSeedKey = $state.raw('');
 	let lastAppliedOpenSeed = $state.raw('');
+	/** Live `$next` peeks over the current draft; falls back to the bundle seed peek. */
+	let liveNumbering = $state<Record<string, number> | undefined>(undefined);
+	let numberingPeekGen = 0;
 
 	function readDraft(): Record<string, unknown> {
 		void drafts;
 		return orgSession.getDraft(path, draftInstanceKey) ?? {};
+	}
+
+	function currentNumbering(): Record<string, number> | undefined {
+		return liveNumbering ?? numberingFromBundle(bundle);
 	}
 
 	function writeDraft(next: Record<string, unknown>) {
@@ -176,7 +184,7 @@
 				getChromeDisplayBag: () => chromeDisplayFromBundleBindings(bundle.bindings),
 				getInstance: () => bundleInstance(),
 				getToday: () => todayFromBundleBindings(bundle.bindings),
-				getNumbering: () => numberingFromBundle(bundle),
+				getNumbering: () => currentNumbering(),
 				getOperator: () => orgSession.operator(),
 				onSubmit: (value) => {
 					void submitSealed(value);
@@ -236,6 +244,7 @@
 			seededFromBundle = false;
 			submitError = null;
 			lastAppliedOpenSeed = '';
+			liveNumbering = undefined;
 		}
 
 		applyOpenSeedOnce();
@@ -244,6 +253,55 @@
 		if (live === null || live.plan.projectionKey !== compiled.projectionKey) {
 			ensureLive(compiled);
 		}
+	});
+
+	// Draft-aware `$next` re-peek (ADR-0021: server peek, no reserve).
+	$effect(() => {
+		const baseline = numberingFromBundle(bundle);
+		void drafts;
+		void path;
+		void draftInstanceKey;
+		void stream;
+		void instance;
+		void jobId;
+		void taskId;
+		void jobInstanceId;
+
+		if (baseline === undefined) {
+			liveNumbering = undefined;
+			return;
+		}
+
+		const draft = orgSession.getDraft(path, draftInstanceKey) ?? {};
+		const initial = bundle.initialData ?? {};
+		if (JSON.stringify(draft) === JSON.stringify(initial)) {
+			liveNumbering = baseline;
+			return;
+		}
+
+		const gen = ++numberingPeekGen;
+		const timer = setTimeout(() => {
+			void peekTaskFormNumbering(
+				{
+					stream,
+					instance: instance || undefined,
+					jobId,
+					taskId,
+					jobInstanceId
+				},
+				draft
+			)
+				.then((next) => {
+					if (gen !== numberingPeekGen) return;
+					liveNumbering = next ?? baseline;
+				})
+				.catch(() => {
+					if (gen !== numberingPeekGen) return;
+				});
+		}, 150);
+		return () => {
+			clearTimeout(timer);
+		};
 	});
 
 	onDestroy(() => disposeLive());

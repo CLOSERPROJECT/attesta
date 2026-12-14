@@ -73,8 +73,8 @@ func assignEntityNumber(working *Domain, kind EntityType, spec EntityNumbering, 
 
 // numberingForChrome peeks $next.<kind> for readonly chrome over a draft snapshot.
 // Kinds whose bucket cannot resolve (missing draft fields) are omitted. Does not
-// reserve counters (ADR-0021). Live draft edits that change the bucket are not
-// re-peeked here — callers must rebuild the bundle with a fresh draft.
+// reserve counters (ADR-0021). BuildTaskFormBundle peeks the seeded draft; live
+// edits re-peek via NumberingForTaskDraft (POST /api/org/task-form/numbering).
 func numberingForChrome(cfg OrgConfig, domain Domain, chrome []ChromeRule, draft map[string]any, day string) map[string]int64 {
 	var out map[string]int64
 	seen := map[string]struct{}{}

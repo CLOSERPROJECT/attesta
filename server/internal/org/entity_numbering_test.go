@@ -127,3 +127,33 @@ func TestPreviewEntityNumberErrors(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestNumberingForTaskDraftRePeeksBucket(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	domain := EmptyDomain()
+	setCounter(&domain, "lot", "CO/2026-10-29", 2)
+	day := "2026-10-29"
+
+	seeded, err := NumberingForTaskDraft(cfg, domain, "intake", "register", map[string]any{}, day)
+	if err != nil || !reflect.DeepEqual(seeded, map[string]int64{"lot": 1}) {
+		t.Fatalf("empty draft = %#v err=%v, want lot→1", seeded, err)
+	}
+	co, err := NumberingForTaskDraft(cfg, domain, "intake", "register", map[string]any{"client": "CO"}, day)
+	if err != nil || !reflect.DeepEqual(co, map[string]int64{"lot": 3}) {
+		t.Fatalf("client CO = %#v err=%v, want lot→3", co, err)
+	}
+	da, err := NumberingForTaskDraft(cfg, domain, "intake", "register", map[string]any{"client": "DA"}, day)
+	if err != nil || !reflect.DeepEqual(da, map[string]int64{"lot": 1}) {
+		t.Fatalf("client DA = %#v err=%v, want lot→1", da, err)
+	}
+	if working := domain.Counters["lot"]["CO/2026-10-29"]; working != 2 {
+		t.Fatalf("re-peek reserved counter: %d", working)
+	}
+	none, err := NumberingForTaskDraft(cfg, domain, "intake", "weightCheck", map[string]any{"client": "CO"}, day)
+	if err != nil || none != nil {
+		t.Fatalf("task without $next = %#v err=%v, want nil", none, err)
+	}
+}

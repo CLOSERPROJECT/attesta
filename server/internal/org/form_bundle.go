@@ -153,6 +153,32 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	return bundle, nil
 }
 
+// NumberingForTaskDraft peeks `$next.<kind>` for a Task's readonly chrome over
+// an arbitrary draft. Same law as BuildTaskFormBundle.Numbering; does not reserve
+// (ADR-0021). Unknown job/task returns an error; kinds that fail to resolve are omitted.
+func NumberingForTaskDraft(cfg OrgConfig, domain Domain, jobID, taskID string, draft map[string]any, day string) (map[string]int64, error) {
+	jobVal, ok := cfg.Jobs.Get(jobID)
+	if !ok {
+		return nil, fmt.Errorf("org: unknown job %q", jobID)
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return nil, fmt.Errorf("org: invalid job %q", jobID)
+	}
+	task, ok := TaskByID(job.Tasks, taskID)
+	if !ok {
+		return nil, fmt.Errorf("org: unknown task %s/%s", jobID, taskID)
+	}
+	payload := taskPayload(task)
+	if payload == nil {
+		return nil, fmt.Errorf("org: empty task payload %s/%s", jobID, taskID)
+	}
+	if draft == nil {
+		draft = map[string]any{}
+	}
+	return numberingForChrome(cfg, domain, readChromeRules(payload), draft, day), nil
+}
+
 // evaluateDataReports runs each dataReport chrome expr into bindings.chromeDisplay[id].
 // Input `$` is unused ({}); `$domain` / `$catalogs` (and `$instance` when present) come from bindings.
 // DPPSnapshotChromeID is skipped — filled by evaluateDPPSnapshotChrome (freeze parity).

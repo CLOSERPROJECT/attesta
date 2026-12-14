@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func bundleAddress(b *TaskFormBundle) string {
@@ -1174,5 +1175,57 @@ func TestTaskFormBundleNumberingPeeksEmptyDomain(t *testing.T) {
 	raw, err := json.Marshal(bundle.Numbering)
 	if err != nil || string(raw) != `{"lot":1}` {
 		t.Fatalf("numbering JSON = %s err=%v, want {\"lot\":1}", raw, err)
+	}
+}
+
+func TestHandleTaskFormNumberingRePeeksDraft(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	// Align Commit plant day with Load/peek wall clock (harness default Now is fixed).
+	c.Now = time.Now
+	truckID := plantCommitArrive(t, c)
+	plantCommitRegister(t, c, truckID, registerLotValue())
+
+	h := &API{
+		DomainLoader: loader,
+		Gate: func(w http.ResponseWriter, r *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+	}
+	url := "/api/org/task-form/numbering?stream=pv-recovery&jobId=intake&taskId=register&instance=" + truckID
+
+	post := func(draft map[string]any) map[string]int64 {
+		t.Helper()
+		body, err := json.Marshal(taskFormNumberingBody{Draft: draft})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, url, strings.NewReader(string(body)))
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+		}
+		var got taskFormNumberingResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Numbering
+	}
+
+	// Prior CO register reserved CO/<today>; empty draft peeks a different bucket → 1.
+	if got := post(map[string]any{}); got["lot"] != 1 {
+		t.Fatalf("empty draft numbering = %#v, want lot→1", got)
+	}
+	if got := post(map[string]any{"client": "CO"}); got["lot"] != 2 {
+		t.Fatalf("client CO numbering = %#v, want lot→2 (after one CO mint)", got)
+	}
+	if got := post(map[string]any{"client": "DA"}); got["lot"] != 1 {
+		t.Fatalf("client DA numbering = %#v, want lot→1", got)
+	}
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, url, nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET numbering status = %d, want 405", rec.Code)
 	}
 }
