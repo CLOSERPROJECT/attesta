@@ -1,0 +1,40 @@
+{{ define "stream_act_now_card" }}
+  <li class="stream-act-now-card">
+    <div class="stream-act-now-card-head">
+      {{ if .DetailHref }}
+        <a class="stream-act-now-card-title" href="{{ .DetailHref }}">
+          {{ if .Label }}
+            <span class="stream-act-now-card-name">{{ .Label }}</span>
+          {{ end }}
+          <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
+        </a>
+      {{ else }}
+        <span class="stream-act-now-card-title">
+          {{ if .Label }}
+            <span class="stream-act-now-card-name">{{ .Label }}</span>
+          {{ end }}
+          <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
+        </span>
+      {{ end }}
+      {{ if .WaitSinceISO }}
+        <span class="stream-act-now-card-wait">
+          {{ t "stream_act_now_waiting_since" }}
+          {{ template "local_datetime" (dict "ISO" .WaitSinceISO "Human" .WaitSince) }}
+        </span>
+      {{ end }}
+    </div>
+    {{ if .Items }}
+      <ul class="stream-act-now-card-items">
+        {{ range .Items }}
+          <li class="stream-act-now-card-item stream-act-now-card-item--{{ .Kind }}">
+            {{ if .Href }}
+              <a class="stream-act-now-card-item-link" href="{{ .Href }}">{{ .Title }}</a>
+            {{ else }}
+              <span class="stream-act-now-card-item-title">{{ .Title }}</span>
+            {{ end }}
+          </li>
+        {{ end }}
+      </ul>
+    {{ end }}
+  </li>
+{{ end }}

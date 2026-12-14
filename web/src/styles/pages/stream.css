@@ -23,6 +23,43 @@
   margin: 0;
 }
 
+.stream-present-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stream-present-board-main {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.stream-history-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.stream-history-zoom-option {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.stream-history-zoom-option.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--card));
+}
+
+.stream-history-window {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
 .stream-status-filter {
   display: flex;
   flex-direction: column;

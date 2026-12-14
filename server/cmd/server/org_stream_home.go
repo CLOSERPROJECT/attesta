@@ -226,6 +226,7 @@ func orgHistoryZoomOptions(orgCfg org.OrgConfig, workflowPath, selected, from, t
 func mapOrgHistoryCards(workflowPath, zoom, from, to, streamKey string, cards []org.HistoryCard) []StreamHistoryCardView {
 	out := make([]StreamHistoryCardView, 0, len(cards))
 	for _, card := range cards {
+		href := orgHistoryCardHref(workflowPath, zoom, from, to, streamKey, card)
 		viewCard := StreamHistoryCardView{
 			Key:      card.Key,
 			Title:    card.Title,
@@ -233,7 +234,8 @@ func mapOrgHistoryCards(workflowPath, zoom, from, to, streamKey string, cards []
 			Measures: mapOrgHistoryMeasures(card.Measures),
 			Ratios:   mapOrgHistoryRatios(card.Ratios),
 			DayBars:  mapOrgHistoryDayBars(workflowPath, card.DayBars),
-			Href:     orgHistoryCardHref(workflowPath, zoom, from, to, streamKey, card),
+			Href:     href,
+			LiveSwap: href != "" && strings.TrimSpace(zoom) != "lot",
 		}
 		out = append(out, viewCard)
 	}

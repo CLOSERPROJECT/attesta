@@ -258,6 +258,7 @@ type StreamHistoryCardView struct {
 	Ratios   []StreamHistoryRatioView
 	DayBars  []StreamHistoryDayBarView
 	Href     string
+	LiveSwap bool // true → hx swap into #stream-dashboard-results (drill); false → plain outbound
 }
 
 // StreamHistoryMeasureView is a summed History measure on a card or day bar.
