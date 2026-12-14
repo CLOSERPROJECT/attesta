@@ -3,6 +3,7 @@ package org
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 type unknownMutateOp struct{}
@@ -155,4 +156,48 @@ func asMutateError(err error, dest *MutateError) bool {
 		return true
 	}
 	return false
+}
+
+func TestMutateStampsMintedEntitiesButNotPatches(t *testing.T) {
+	minted := time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)
+	patched := minted.Add(time.Hour)
+	noSub := false
+
+	first, err := Mutate(EmptyDomain(), MutateRequest{
+		AppendSubmission: &noSub,
+		CreatedAt:        minted,
+		Ops:              []MutateOp{MintOp{Entity: "lot", ID: "L1", Set: map[string]any{"client": "NO"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := first.EntityMeta["lot"]["L1"].CreatedAt; !got.Equal(minted) {
+		t.Fatalf("minted CreatedAt = %v, want %v", got, minted)
+	}
+
+	second, err := Mutate(first, MutateRequest{
+		AppendSubmission: &noSub,
+		CreatedAt:        patched,
+		Ops:              []MutateOp{PatchOp{Entity: "lot", ID: "L1", Set: map[string]any{"client": "SU"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := second.EntityMeta["lot"]["L1"].CreatedAt; !got.Equal(minted) {
+		t.Fatalf("patched CreatedAt = %v, want the mint time %v", got, minted)
+	}
+	if _, ok := first.EntityMeta["lot"]["L1"]; !ok || len(first.EntityMeta["lot"]) != 1 {
+		t.Fatal("Mutate must not change its input's EntityMeta")
+	}
+
+	unstamped, err := Mutate(EmptyDomain(), MutateRequest{
+		AppendSubmission: &noSub,
+		Ops:              []MutateOp{MintOp{Entity: "lot", ID: "L2"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unstamped.EntityMeta) != 0 {
+		t.Fatalf("zero CreatedAt must leave EntityMeta empty, got %#v", unstamped.EntityMeta)
+	}
 }

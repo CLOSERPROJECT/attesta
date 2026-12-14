@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
@@ -325,6 +326,12 @@ func cloneDomain(d Domain) Domain {
 	}
 	for kind, m := range d.Entities {
 		out.Entities[kind] = cloneEntityMap(m)
+	}
+	for kind, m := range d.EntityMeta {
+		if out.EntityMeta == nil {
+			out.EntityMeta = make(map[string]map[string]EntityMeta, len(d.EntityMeta))
+		}
+		out.EntityMeta[kind] = maps.Clone(m)
 	}
 	if out.JobInstances == nil {
 		out.JobInstances = []JobInstance{}

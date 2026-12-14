@@ -3,6 +3,7 @@ package org
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // appliedCommit is the Domain outcome of applying one Task Commit
@@ -37,11 +38,12 @@ func applyConfigCommit(
 	jobInstanceID, userID, userName string,
 	value map[string]any,
 	transform any,
-	ts, today string,
+	now time.Time,
 	mintKind MintKind,
 ) (appliedCommit, error) {
 	jobID := ref.JobID
 	taskID := ref.TaskID
+	today := now.Format("2006-01-02")
 
 	stream := streamBindingFrom(cfg, ResolveStreamInstanceID(cfg, domain, jobID, jobInstanceID))
 	var rowIDs []string
@@ -75,7 +77,8 @@ func applyConfigCommit(
 	}
 
 	req := run.Request
-	req.Timestamp = ts
+	req.Timestamp = now.Format(time.RFC3339Nano)
+	req.CreatedAt = now
 	req.UserID = userID
 	req.UserName = userName
 

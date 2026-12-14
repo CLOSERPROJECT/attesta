@@ -3,6 +3,7 @@ package org
 import (
 	"encoding/json"
 	"testing"
+	"time"
 )
 
 func TestDomainEntitiesWireRoundTripWellKnownAndExtra(t *testing.T) {
@@ -75,6 +76,13 @@ func TestEntityMapsMutateClonePreferEntities(t *testing.T) {
 	cloned.Entities["lot"]["L1"]["client"] = "SU"
 	if got.Entities["lot"]["L1"]["client"] != "NO" {
 		t.Fatal("cloneDomain must deep-copy Entities")
+	}
+
+	got.EntityMeta = map[string]map[string]EntityMeta{"lot": {"L1": {CreatedAt: time.Unix(1, 0)}}}
+	cloned = cloneDomain(got)
+	cloned.EntityMeta["lot"]["L1"] = EntityMeta{}
+	if got.EntityMeta["lot"]["L1"].CreatedAt.IsZero() {
+		t.Fatal("cloneDomain must deep-copy EntityMeta")
 	}
 }
 
