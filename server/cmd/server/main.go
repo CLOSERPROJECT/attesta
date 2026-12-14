@@ -5625,14 +5625,6 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
 		orgCfg = org.OrgConfig{}
 	}
-	domain := org.EmptyDomain()
-	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.GetOpen(ctx, scope); domainErr == nil {
-			domain = loaded
-		} else if !errors.Is(domainErr, org.ErrNotFound) {
-			logRequestError(r, domainErr, "failed to load Org Domain for stream %s", workflowKey)
-		}
-	}
 	roles := append([]string(nil), user.RoleSlugs...)
 	if opts.Observer {
 		roles = nil
@@ -5642,6 +5634,19 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		Roles: roles,
 	}
 	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
+	now := time.Now()
+	if s.now != nil {
+		now = s.now()
+	}
+	qv := r.URL.Query()
+	board, boardErr := org.PresentBoard(ctx, s.orgDomains, orgCfg, scope, op, now, org.HistoryQuery{
+		Zoom: qv.Get("zoom"),
+		From: qv.Get("from"),
+		To:   qv.Get("to"),
+	}, s.orgDPPs)
+	if boardErr != nil {
+		logRequestError(r, boardErr, "failed to present Org board for stream %s", workflowKey)
+	}
 
 	previewSrc := ""
 	if opts.Paths.PreviewHref != nil {
@@ -5669,9 +5674,9 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op), opts.Paths)
+	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, opts.Paths)
 	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path, opts.Paths.DetailHref)
+		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, path, board.History, opts.Paths.DetailHref)
 	}
 	return view
 }

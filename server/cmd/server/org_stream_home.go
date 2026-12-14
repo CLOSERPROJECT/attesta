@@ -1,8 +1,6 @@
 package main
 
 import (
-	"context"
-	"net/http"
 	"net/url"
 	"strings"
 	"time"
@@ -147,18 +145,8 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCfg org.OrgConfig, scope org.Scope, streamKey, workflowPath string, detailHref func(string) string) *StreamHistoryView {
-	now := time.Now()
-	if s.now != nil {
-		now = s.now()
-	}
-	qv := r.URL.Query()
-	hist, err := org.PresentHistory(ctx, s.orgDomains, orgCfg, scope, org.HistoryQuery{
-		Zoom: qv.Get("zoom"),
-		From: qv.Get("from"),
-		To:   qv.Get("to"),
-	}, now, s.orgDPPs)
-	view := &StreamHistoryView{
+func mapOrgHistoryView(orgCfg org.OrgConfig, streamKey, workflowPath string, hist org.History, detailHref func(string) string) *StreamHistoryView {
+	return &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
 		Zoom:        hist.Zoom,
@@ -166,14 +154,8 @@ func (s *Server) buildOrgHistoryView(ctx context.Context, r *http.Request, orgCf
 		To:          hist.To,
 		QueryBase:   workflowPath,
 		ZoomOptions: orgHistoryZoomOptions(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To),
-		Cards:       nil,
+		Cards:       mapOrgHistoryCards(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards, detailHref),
 	}
-	if err != nil {
-		logRequestError(r, err, "failed to present Org History for stream %s", streamKey)
-		return view
-	}
-	view.Cards = mapOrgHistoryCards(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards, detailHref)
-	return view
 }
 
 func orgHistoryZoomOptions(orgCfg org.OrgConfig, workflowPath, selected, from, to string) []StreamHistoryZoomOptionView {
