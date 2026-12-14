@@ -143,9 +143,11 @@ func mapOrgActNowView(streamKey string, board org.ActNow, detailHref func(string
 		Cards:      make([]StreamActNowCardView, 0, len(board.Cards)),
 	}
 	for _, card := range board.Cards {
-		cardHref := org.AppOrgInstancePath(streamKey, card.InstanceID)
+		var cardHref string
 		if detailHref != nil {
 			cardHref = detailHref(card.InstanceID)
+		} else {
+			cardHref = org.AppOrgInstancePath(streamKey, card.InstanceID)
 		}
 		viewCard := StreamActNowCardView{
 			InstanceID: card.InstanceID,
