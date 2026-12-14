@@ -516,16 +516,19 @@ func contractListEntitiesByCreatedAt(t *testing.T, s DomainStore, org string) {
 	day1 := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
 	day2 := time.Date(2026, 3, 12, 10, 0, 0, 0, time.UTC)
 	domain := EmptyDomain()
+	closedAt := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
 	putKind(&domain, "lot", EntityMap{
-		"in":    {"n": 1},
-		"early": {"n": 0},
-		"late":  {"n": 2},
+		"in":     {"n": 1},
+		"closed": {"n": 9},
+		"early":  {"n": 0},
+		"late":   {"n": 2},
 	})
 	domain.EntityMeta = map[string]map[string]EntityMeta{
 		"lot": {
-			"early": {CreatedAt: day0},
-			"in":    {CreatedAt: day1},
-			"late":  {CreatedAt: day2},
+			"early":  {CreatedAt: day0},
+			"in":     {CreatedAt: day1},
+			"closed": {CreatedAt: day1, Closing: Closing{Instance: "T1", At: closedAt}},
+			"late":   {CreatedAt: day2},
 		},
 	}
 	if err := s.Put(t.Context(), scope, domain); err != nil {
@@ -538,11 +541,14 @@ func contractListEntitiesByCreatedAt(t *testing.T, s DomainStore, org string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got["in"]["n"] != 1 {
-		t.Fatalf("window = %#v, want only in", got)
+	if len(got) != 2 || got["in"]["n"] != 1 || got["closed"]["n"] != 9 {
+		t.Fatalf("window = %#v, want in and closed", got)
 	}
 	if !meta["in"].CreatedAt.Equal(day1) {
 		t.Fatalf("meta = %#v", meta)
+	}
+	if !meta["closed"].Closing.Closed() || meta["closed"].Closing.Instance != "T1" {
+		t.Fatalf("closed meta = %#v", meta["closed"])
 	}
 
 	if _, _, err := s.ListEntitiesByCreatedAt(t.Context(), Scope{Org: org, Stream: "missing"}, "lot", from, to); !errors.Is(err, ErrNotFound) {

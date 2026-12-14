@@ -56,6 +56,17 @@ func mustLoc(name string) *time.Location {
 	return loc
 }
 
+func TestProjectHistoryUnconfiguredZoom(t *testing.T) {
+	cfg := historyInlineCfg()
+	cfg.Stream.History.Zoom = []HistoryZoom{
+		{Key: "truck", GroupBy: "$.truckId", Title: "'Camion ' & $id"},
+	}
+	_, err := ProjectHistory(cfg, historyDomainLockedOpenTruck(), HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"}, Scope{}, nil)
+	if err == nil || err.Error() != `org: history zoom "lot" is not configured` {
+		t.Fatalf("unconfigured lot zoom = %v", err)
+	}
+}
+
 func TestProjectHistoryAbsentEmpty(t *testing.T) {
 	cfg := historyInlineCfg()
 	cfg.Stream.History = nil
