@@ -6,18 +6,21 @@ import (
 	"strings"
 )
 
-// softenBootPreviewReadonlyChrome rewrites readonly chrome that paints nothing under
-// EmptyDomain (no $instance) to the literal expr `null`. SPA formatChromeEvalValue maps
-// JSONata `undefined` to chrome-failed; BootPreview blueprint forms must not surface that
-// when Active Config still has instance/domain lookups (stale Mongo vs fixture).
-// Live / Play bundles are not passed through here. Eval errors are left alone so broken
-// exprs still surface; only nil / ErrUndefined results are softened.
+// ChromeForBootPreview returns paint-ready chrome for BootPreview (blueprint forms).
+// Readonly exprs that paint nothing under EmptyDomain (no $instance) become literal
+// `null`. SPA formatChromeEvalValue maps JSONata undefined → chrome-failed; live
+// TaskForm keeps that map — BootPreview must not share softened failure semantics.
 //
-// `$operator` chrome is special: BootPreview never hydrates OrgSession (Load requires an
-// instance), so SPA getOperator() is always missing. When Gate identity is bound and the
-// expr resolves, materialize a JSONata literal so Operatore corrente paints without
-// chrome-failed. Absent identity still softens to `null`.
-func softenBootPreviewReadonlyChrome(chrome []ChromeRule, domain Domain, op OperatorIdentity, today string) {
+// `$operator` is server-only here: BootPreview never hydrates OrgSession (Load needs
+// an instance), so SPA getOperator() is missing. When Gate identity is bound and the
+// expr resolves, materialize a JSONata literal so Operatore corrente paints. Absent
+// identity still softens to `null`. Eval errors are left alone so broken exprs still
+// surface; only nil / ErrUndefined results are softened. Live / Play bundles must
+// not call this.
+func ChromeForBootPreview(chrome []ChromeRule, domain Domain, op OperatorIdentity, today string) []ChromeRule {
+	out := make([]ChromeRule, len(chrome))
+	copy(out, chrome)
+
 	bindings := domainBindingsWith(domain, "", nil, today, nil)
 	userID := strings.TrimSpace(op.UserID)
 	displayName := strings.TrimSpace(op.DisplayName)
@@ -32,28 +35,29 @@ func softenBootPreviewReadonlyChrome(chrome []ChromeRule, domain Domain, op Oper
 			"roles":       op.Roles,
 		}
 	}
-	for i := range chrome {
-		if chrome[i].Kind != "readonly" {
+	for i := range out {
+		if out[i].Kind != "readonly" {
 			continue
 		}
-		expr := strings.TrimSpace(chrome[i].Expr)
+		expr := strings.TrimSpace(out[i].Expr)
 		if expr == "" || expr == "null" {
 			continue
 		}
-		val, err := evaluateExpr(chrome[i].Expr, map[string]any{}, bindings)
+		val, err := evaluateExpr(out[i].Expr, map[string]any{}, bindings)
 		if err != nil {
 			continue
 		}
 		if val == nil {
-			chrome[i].Expr = "null"
+			out[i].Expr = "null"
 			continue
 		}
 		if strings.Contains(expr, "$operator") {
 			if lit, ok := bootPreviewChromeLiteral(val); ok {
-				chrome[i].Expr = lit
+				out[i].Expr = lit
 			}
 		}
 	}
+	return out
 }
 
 // bootPreviewChromeLiteral encodes a soften-time eval result as a JSONata literal so the

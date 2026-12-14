@@ -88,14 +88,15 @@ describe('feragame intake.register truckWeightBefore chrome', () => {
 	});
 });
 
-describe('BootPreview server-softened chrome wire', () => {
-	/** Stale Mongo Active Config still serves bare lookup; server rewrites to `null`. */
+/** Paint-ready wire from ChromeForBootPreview — SPA eval stays dumb (no preview mode). */
+describe('BootPreview paint-ready chrome wire', () => {
+	/** Stale Mongo Active Config still serves bare lookup; server returns literal `null`. */
 	test('literal null paints empty without chrome-failed', async () => {
 		const got = await evaluateChromeEntry('null', {}, { truck: {} }, { id: 'new' });
 		expect(got).toEqual({ value: null, error: null });
 	});
 
-	test('bare lookup still chrome-failed client-side (server must soften)', async () => {
+	test('bare lookup still chrome-failed client-side (server must paint-ready)', async () => {
 		const got = await evaluateChromeEntry(
 			'$lookup($domain.truck, $instance.id).lastScaleReading',
 			{},

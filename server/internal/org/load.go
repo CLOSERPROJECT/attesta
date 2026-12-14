@@ -140,18 +140,61 @@ func (l *DomainLoader) LoadTaskBundleForStreamInstance(
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID, streamInstanceID string,
 ) (*TaskFormBundle, error) {
-	return l.loadTaskBundle(ctx, scope, op, jobID, taskID, jobInstanceID, streamInstanceID, false)
+	return l.loadTaskBundle(ctx, scope, op, jobID, taskID, jobInstanceID, streamInstanceID)
 }
 
 // LoadTaskBundleForBootPreview returns locked schema/chrome for SPA /preview
-// (no stream instance, no ViewerMayMountTask — blueprint only).
+// (no stream instance, no ViewerMayMountTask — blueprint only). Chrome is
+// paint-ready via ChromeForBootPreview; live LoadTaskBundle does not share that path.
 func (l *DomainLoader) LoadTaskBundleForBootPreview(
 	ctx context.Context,
 	scope Scope,
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID string,
 ) (*TaskFormBundle, error) {
-	return l.loadTaskBundle(ctx, scope, op, jobID, taskID, jobInstanceID, "", true)
+	bundle, err := l.loadBootPreviewTaskBundle(ctx, scope, jobID, taskID)
+	if err != nil {
+		return nil, err
+	}
+	bundle.Chrome = ChromeForBootPreview(
+		bundle.Chrome,
+		EmptyDomain(),
+		op,
+		time.Now().UTC().Format("2006-01-02"),
+	)
+	return bundle, nil
+}
+
+func (l *DomainLoader) loadBootPreviewTaskBundle(
+	ctx context.Context,
+	scope Scope,
+	jobID, taskID string,
+) (*TaskFormBundle, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	jobID = strings.TrimSpace(jobID)
+	taskID = strings.TrimSpace(taskID)
+	if jobID == "" || taskID == "" {
+		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+	}
+	if l.Domains == nil || l.Configs == nil {
+		return nil, fmt.Errorf("org: stores required")
+	}
+
+	version, err := l.Configs.ActiveVersion(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := l.Configs.Get(ctx, scope, version)
+	if err != nil {
+		return nil, err
+	}
+
+	// Blueprint schema: empty subject, no stream membership / act-now gate.
+	ref := ActionableTaskRef{JobID: jobID, TaskID: taskID}
+	return BuildTaskFormBundle(cfg, EmptyDomain(), ref)
 }
 
 func (l *DomainLoader) loadTaskBundle(
@@ -159,7 +202,6 @@ func (l *DomainLoader) loadTaskBundle(
 	scope Scope,
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID, streamInstanceID string,
-	bootPreview bool,
 ) (*TaskFormBundle, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
@@ -198,25 +240,6 @@ func (l *DomainLoader) loadTaskBundle(
 		JobInstanceID:    jobInstanceID,
 		StreamInstanceID: strings.TrimSpace(streamInstanceID),
 	}
-	if bootPreview {
-		// Blueprint schema: empty subject, no stream membership / act-now gate.
-		ref.JobInstanceID = ""
-		ref.StreamInstanceID = ""
-		bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
-		if err != nil {
-			return nil, err
-		}
-		// Soften empty-domain readonly → `null` so SPA does not paint chrome-failed
-		// when Active Config still has instance lookups (fixture may be ahead of Mongo).
-		softenBootPreviewReadonlyChrome(
-			bundle.Chrome,
-			EmptyDomain(),
-			op,
-			time.Now().UTC().Format("2006-01-02"),
-		)
-		return bundle, nil
-	}
-
 	var wl Worklist
 	if ref.StreamInstanceID == "" {
 		wl = projectWorklistUnfiltered(cfg, domain, op)
