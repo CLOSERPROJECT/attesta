@@ -36,8 +36,7 @@
 	const visibleRows = $derived(projected.rows ?? []);
 	const visibleSubsteps = $derived(projected.substeps ?? []);
 
-	// Preview: open nests even when API rollup is locked (Expanded false).
-	let open = $state(Boolean(untrack(() => timeline.forcePreviewLocked || step.expanded)));
+	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(step.expanded))));
 
 	function onOpenChange(next: boolean) {
 		open = next;

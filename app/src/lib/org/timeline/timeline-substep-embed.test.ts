@@ -113,12 +113,12 @@ describe('embed force-preview (stream /preview board)', () => {
 		streamStatus: 'available'
 	};
 
-	test('forcePreviewLocked locks any addressed leaf, including available', () => {
-		expect(embedForcePreviewLocked({ forcePreviewLocked: true, ...available })).toBe(true);
-		expect(embedForcePreviewLocked({ forcePreviewLocked: false, ...available })).toBe(false);
+	test('forceLeafLocked locks any addressed leaf, including available', () => {
+		expect(embedForcePreviewLocked({ forceLeafLocked: true, ...available })).toBe(true);
+		expect(embedForcePreviewLocked({ forceLeafLocked: false, ...available })).toBe(false);
 		expect(
 			embedForcePreviewLocked({
-				forcePreviewLocked: true,
+				forceLeafLocked: true,
 				hasAddress: false,
 				orgActionable: false,
 				confirmRecap: false,
@@ -130,10 +130,10 @@ describe('embed force-preview (stream /preview board)', () => {
 	});
 
 	test('embedShowsTaskPanel force-opens panel for every address', () => {
-		expect(embedShowsTaskPanel({ forcePreviewLocked: true, ...available })).toBe(true);
+		expect(embedShowsTaskPanel({ forceLeafLocked: true, ...available })).toBe(true);
 		expect(
 			embedShowsTaskPanel({
-				forcePreviewLocked: true,
+				forceLeafLocked: true,
 				hasAddress: false,
 				orgActionable: true,
 				confirmRecap: false,
@@ -142,7 +142,7 @@ describe('embed force-preview (stream /preview board)', () => {
 				streamStatus: 'available'
 			})
 		).toBe(false);
-		expect(embedShowsTaskPanel({ forcePreviewLocked: false, ...available })).toBe(true);
+		expect(embedShowsTaskPanel({ forceLeafLocked: false, ...available })).toBe(true);
 	});
 });
 

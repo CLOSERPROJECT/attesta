@@ -36,7 +36,7 @@
 		TimelineNestCollapse,
 		setTimelineNestCollapse
 	} from './timeline-nest-collapse.svelte.js';
-	import { leafAddressesFromVisibleSteps } from './timeline-preview-bodies.js';
+	import { bootPreviewPresentation } from './boot-preview-presentation.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 	import { stayAftermath } from './commit-stay-recap.js';
 	import {
@@ -119,7 +119,7 @@
 	const stream = $derived(scope.stream);
 	const instance = $derived(scope.kind === 'instance' ? scope.instance : '');
 	const isBoot = $derived(scope.kind === 'boot' || scope.kind === 'preview');
-	const isPreview = $derived(scope.kind === 'preview');
+	const presentation = $derived(bootPreviewPresentation(scope.kind));
 	let streamTitle = $state('');
 	let shellPainted = $state(false);
 	/** After a deep-link gate deny, do not auto-focus first actionable. */
@@ -315,20 +315,20 @@
 		confirmRecapFor,
 		onCommitted,
 		acceptStale: (addr) => session.acceptStale(addr),
-		get forcePreviewLocked() {
-			return isPreview;
+		get presentation() {
+			return presentation;
 		}
 	};
 	setTimelineEmbed(timelineApi);
 
 	$effect(() => {
-		if (!isPreview) return;
+		if (!presentation.forceShowAll) return;
 		model.setShowAll(true);
 	});
 
 	// Stream dialog iframe: signal paint-ready after load settles (view or error), not DOMContentLoaded.
 	$effect(() => {
-		if (!isPreview || !onPaintReady) return;
+		if (!presentation.active || !onPaintReady) return;
 		if (loading) return;
 		if (!view && !error) return;
 		void onPaintReady();
@@ -374,19 +374,20 @@
 		void key;
 	});
 
-	// After shell paint: preload actionable forms + recaps; auto-focus when sole actionable.
+	// After shell paint: preload forms + recaps; auto-focus when sole actionable (Play only).
 	$effect(() => {
 		if (!shellPainted || loading) return;
 		void scopeKey;
 		void isBoot;
-		void isPreview;
+		void presentation;
 		void model.effectiveShowAll;
 		void model.view;
 		void model.selection;
 
-		const addrs: TaskAddress[] = isPreview
-			? leafAddressesFromVisibleSteps(model.visibleSteps)
-			: [...model.actionableAddresses];
+		const addrs: TaskAddress[] = presentation.formPreloadAddresses({
+			visibleSteps: model.visibleSteps,
+			actionableAddresses: model.actionableAddresses
+		});
 		if (model.selection) {
 			addrs.push(addressFromTimelineTask(stream, instance, model.selection));
 		}
@@ -401,9 +402,12 @@
 			}
 		});
 
-		// Preview: nests open via forcePreviewLocked; leaf bodies stay closed until clicked.
-		// Play/instance keep sole-actionable auto-focus.
-		if (!isPreview && !focusFromUrl && !model.selection && !suppressAutoFocus) {
+		if (
+			!presentation.skipSoleActionableAutofocus &&
+			!focusFromUrl &&
+			!model.selection &&
+			!suppressAutoFocus
+		) {
 			model.applyLoadPolicy();
 		}
 	});
@@ -467,18 +471,19 @@
 			cancelled = true;
 		};
 	});
+
+	const chrome = $derived(presentation.chrome);
 </script>
 
 <div
 	class={[
 		'org-timeline-page process-page mx-auto flex min-h-0 w-full max-w-7xl min-w-0 flex-auto flex-col bg-[var(--org-elev-0)]',
-		/* Preview: H-pad + bottom pad via --space-4 (px-4/pb-4); no top inset. */
-		isPreview ? 'px-4 pb-4' : 'px-0 py-3 sm:p-3'
+		chrome.compactPagePad ? 'px-4 pb-4' : 'px-0 py-3 sm:p-3'
 	]}
 	data-testid="org-timeline"
 	data-org-board="1"
 	data-board-scope={scope.kind}
-	data-board-preview={isPreview ? '1' : undefined}
+	data-board-preview={chrome.markBoardPreview ? '1' : undefined}
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
 	data-substep-open={substepBodyOpen ? 'true' : 'false'}
@@ -488,13 +493,13 @@
 	<div
 		class={[
 			'org-timeline-toolbar mb-3 flex items-center justify-between gap-3 max-sm:flex-wrap max-sm:gap-y-2',
-			!isPreview && 'px-4 sm:px-0',
-			isPreview && 'sticky top-0 z-20 bg-[var(--org-elev-0)]'
+			chrome.toolbarContentInset && 'px-4 sm:px-0',
+			chrome.stickyToolbar && 'sticky top-0 z-20 bg-[var(--org-elev-0)]'
 		]}
 		data-testid="board-chrome"
 	>
 		<header class="org-timeline-header flex min-w-0 flex-1 items-center gap-2 max-sm:min-w-0">
-			{#if !isPreview}
+			{#if chrome.showBack}
 				<Button
 					href={dashboardHref}
 					variant="outline"
@@ -510,7 +515,7 @@
 				</Button>
 			{/if}
 			<span class="timeline-header-line flex min-w-0 flex-[0_1_auto] flex-col gap-0">
-				{#if !isPreview}
+				{#if chrome.showStreamEyebrow}
 					<span
 						class="timeline-header-index min-w-0 truncate text-xs text-secondary-foreground"
 						data-testid="board-chrome-stream"
@@ -544,7 +549,7 @@
 			<div
 				class="stream-show-all-filter flex shrink-0 items-center justify-end gap-2 max-sm:w-full max-sm:flex-1 max-sm:basis-full max-sm:justify-end"
 			>
-				{#if model.showAllFilterVisible && !isPreview}
+				{#if model.showAllFilterVisible && chrome.allowShowAllFilter}
 					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
 						<Checkbox
 							class="js-show-all-filter border-foreground/35 bg-background shadow-none"
@@ -632,7 +637,7 @@
 								<div
 									class={[
 										'stream-timeline-list grid min-w-0 gap-(--org-gap-step)',
-										!isPreview && 'pb-[80dvh]'
+										chrome.timelineBottomSpacer && 'pb-[80dvh]'
 									]}
 								>
 									{#each model.visibleSteps as vs (vs.step.stepId)}

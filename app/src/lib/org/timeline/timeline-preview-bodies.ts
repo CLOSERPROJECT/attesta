@@ -1,7 +1,7 @@
 import type { TaskAddress } from '../task-address.js';
 import type { VisibleStep } from './timeline-model.svelte.js';
 
-/** Leaf Task addresses under projected steps (preview form preload). Bodies stay closed. */
+/** Leaf Task addresses under projected steps. BootPreview preload policy lives in `bootPreviewPresentation`. */
 export function leafAddressesFromVisibleSteps(steps: VisibleStep[]): TaskAddress[] {
 	return steps.flatMap((step) => {
 		const leafs = [

@@ -57,8 +57,7 @@
 		};
 	});
 
-	// Preview: open nests even when API rollup is locked (Expanded false).
-	let open = $state(Boolean(untrack(() => timeline.forcePreviewLocked || row.expanded)));
+	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(row.expanded))));
 
 	function onOpenChange(next: boolean) {
 		open = next;

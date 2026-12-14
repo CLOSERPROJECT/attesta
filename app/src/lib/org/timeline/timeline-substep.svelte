@@ -86,9 +86,9 @@
 	});
 	const confirmRecap = $derived(address ? timeline.confirmRecapFor(address) : false);
 	const justCompleted = $derived(address ? timelineJustCompleted.has(address) : false);
-	const forcePreviewLocked = $derived(timeline.forcePreviewLocked);
+	const presentation = $derived(timeline.presentation);
 	const panelGate = $derived({
-		forcePreviewLocked,
+		forceLeafLocked: presentation.forceLeafLocked,
 		hasAddress: !!address,
 		orgActionable: !!substep.orgActionable,
 		confirmRecap,
@@ -98,7 +98,7 @@
 	});
 	const showTaskPanel = $derived(embedShowsTaskPanel(panelGate));
 	const previewLocked = $derived(embedForcePreviewLocked(panelGate));
-	const orgActionable = $derived(forcePreviewLocked ? false : !!substep.orgActionable);
+	const orgActionable = $derived(presentation.orgActionable(!!substep.orgActionable));
 	const bodyOpen = $derived(address ? timelineModel.isBodyOpen(address, seed) : false);
 
 	let detailsOpen = $state(false);

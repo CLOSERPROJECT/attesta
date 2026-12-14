@@ -42,7 +42,8 @@ export function timelineSubstepPreviewLocked(opts: {
 }
 
 type EmbedPanelGate = {
-	forcePreviewLocked: boolean;
+	/** From `BootPreviewPresentation.forceLeafLocked` (adapter). */
+	forceLeafLocked: boolean;
 	hasAddress: boolean;
 	orgActionable: boolean;
 	confirmRecap: boolean;
@@ -52,7 +53,7 @@ type EmbedPanelGate = {
 };
 
 export function embedForcePreviewLocked(opts: EmbedPanelGate): boolean {
-	if (!opts.forcePreviewLocked) {
+	if (!opts.forceLeafLocked) {
 		return timelineSubstepPreviewLocked({
 			hasAddress: opts.hasAddress,
 			orgActionable: opts.orgActionable,
@@ -66,7 +67,7 @@ export function embedForcePreviewLocked(opts: EmbedPanelGate): boolean {
 }
 
 export function embedShowsTaskPanel(opts: EmbedPanelGate): boolean {
-	if (opts.forcePreviewLocked) return opts.hasAddress;
+	if (opts.forceLeafLocked) return opts.hasAddress;
 	return timelineSubstepShowsTaskPanel({
 		hasAddress: opts.hasAddress,
 		orgActionable: opts.orgActionable,
