@@ -81,7 +81,6 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 	if len(opsBoard.Cards) != 3 {
 		t.Fatalf("ops cards = %#v, want 3", opsBoard.Cards)
 	}
-	// Oldest wait first: T2 (10:00), T1 (12:00), T3 (empty last).
 	if opsBoard.Cards[0].InstanceID != "T2" || opsBoard.Cards[0].WaitSince != "2026-11-19T10:00:00Z" {
 		t.Fatalf("first = %#v, want T2 @ 10:00", opsBoard.Cards[0])
 	}
@@ -258,6 +257,45 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 	}
 	if !actNowHas(observer, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("observer missing ready weightCheck: %#v", observer)
+	}
+}
+
+func TestProjectActNowOmitsClosedFromOpenDomain(t *testing.T) {
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
+		t.Fatal(err)
+	}
+	closedTruck := finishFeragameTruck(t, domains, configs)
+
+	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := configs.Get(t.Context(), FeragameScope(), version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open, err := domains.GetOpen(context.Background(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, inst := range open.JobInstances {
+		if inst.ID == closedTruck {
+			t.Fatalf("GetOpen still has closed truck %s", closedTruck)
+		}
+	}
+
+	board := ProjectActNow(cfg, open, OperatorIdentity{
+		UserID: "administration", Org: "feragame", Roles: []string{"administration"},
+	})
+	for _, card := range board.Cards {
+		if card.InstanceID == closedTruck {
+			t.Fatalf("closed instance in Act now: %#v", board.Cards)
+		}
+	}
+	if !actNowHas(board, "intake", "weightCheck", SeedTruckBID) {
+		t.Fatalf("open seed work missing after close: %#v", board)
 	}
 }
 
