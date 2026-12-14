@@ -12,7 +12,7 @@
 	const coords = $derived(orgRouteCoordsFromPath({ pathname: route.pathname }));
 	const stream = $derived(coords.stream);
 	const scope = $derived.by((): TimelineScope | null =>
-		stream ? { kind: 'boot', stream, preview: true } : null
+		stream ? { kind: 'preview', stream } : null
 	);
 
 	let notified = false;

@@ -118,8 +118,8 @@
 	const loading = $derived(session.loading);
 	const stream = $derived(scope.stream);
 	const instance = $derived(scope.kind === 'instance' ? scope.instance : '');
-	const isBoot = $derived(scope.kind === 'boot');
-	const isPreview = $derived(scope.kind === 'boot' && scope.preview === true);
+	const isBoot = $derived(scope.kind === 'boot' || scope.kind === 'preview');
+	const isPreview = $derived(scope.kind === 'preview');
 	let streamTitle = $state('');
 	let shellPainted = $state(false);
 	/** After a deep-link gate deny, do not auto-focus first actionable. */

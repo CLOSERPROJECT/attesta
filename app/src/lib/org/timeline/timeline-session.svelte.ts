@@ -13,9 +13,10 @@ import type { TimelineModel } from './timeline-model.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
 import { createDomainChangeTracker } from './domain-change-tracker.js';
 
-/** Route-edge scope: boot (Play / preview / not-instanced) or minted stream instance. */
+/** Route-edge scope: Play boot, locked /preview blueprint, or minted stream instance. */
 export type TimelineScope =
-	| { kind: 'boot'; stream: string; preview?: boolean }
+	| { kind: 'boot'; stream: string }
+	| { kind: 'preview'; stream: string }
 	| { kind: 'instance'; stream: string; instance: string };
 
 export type AdoptInstanceOptions = {
@@ -78,17 +79,21 @@ export type TimelineSession = {
 };
 
 export function timelineScopeKey(scope: TimelineScope): string {
+	if (scope.kind === 'preview') {
+		return `${scope.stream}||preview`;
+	}
 	if (scope.kind === 'boot') {
-		return scope.preview ? `${scope.stream}||preview` : `${scope.stream}||boot`;
+		return `${scope.stream}||boot`;
 	}
 	return `${scope.stream}|${scope.instance}|instance`;
 }
 
 export function timelineQueryForScope(scope: TimelineScope): TimelineLoadQuery {
+	if (scope.kind === 'preview') {
+		return { stream: scope.stream, preview: true };
+	}
 	if (scope.kind === 'boot') {
-		return scope.preview
-			? { stream: scope.stream, preview: true }
-			: { stream: scope.stream };
+		return { stream: scope.stream };
 	}
 	return { stream: scope.stream, instance: scope.instance };
 }
@@ -140,7 +145,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			error = '';
 			const key = timelineScopeKey(scope);
 			formCache.beginScope(key, {
-				preview: scope.kind === 'boot' && scope.preview === true
+				preview: scope.kind === 'preview'
 			});
 			recapCache.beginScope(key);
 		}
