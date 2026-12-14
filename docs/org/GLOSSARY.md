@@ -85,7 +85,7 @@ _Avoid_: Hard one-level child index as the only public address; bare substep id 
 _Avoid_: Locked (as the gate state word); encoding entity open/closed law; availableWhen; calling startsWhen “unlock”
 
 **readyWhen**: Task-level Domain readiness (boolean expression over Domain), combined with the Task’s role gate. Distinct from **startsWhen** and **doneWhen**; primary gate for Domain entity state.\
-_Avoid_: availableWhen; hiding unavailable Tasks; binding operator identity into the expression; overloading startsWhen for Domain facts; calling readyWhen “unlock”; `$domain.submissions` sibling checks as normal plant readyWhen style
+_Avoid_: availableWhen; hiding unavailable Tasks; binding operator identity into the expression; overloading startsWhen for Domain facts; calling readyWhen “unlock”; `$domain.submissions` (not bound; Config validation rejects it, ADR-0020)
 
 **Submission**: Record that a Task succeeded on a Job instance: time, actor, facts snapshot, and entitiesTouched (mint/patch of Domain entities by kind + id); keyed with Task path.\
 _Avoid_: Treating entity fields alone as completion; putting the submitter only inside form facts

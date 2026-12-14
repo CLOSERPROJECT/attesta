@@ -38,10 +38,10 @@ Many are no longer ignored for finished. `/my` done filter and archive chrome fo
 
 ### 2.3 One logic for plant gates: entity Domain
 
-- Plant **`readyWhen`** and **`doneWhen`** should key off **entity Domain** (and catalogs / `$instance` / `$stream` as today), **not** `$domain.submissions[taskId=…]` sibling checks.
+- Plant **`readyWhen`** and **`doneWhen`** should key off **entity Domain** (and catalogs / `$instance` / `$stream` as today), **never** `$domain.submissions[taskId=…]` sibling checks (rejected at validation, [ADR-0020](../adr/0020-org-open-domain.md)).
 - Platform may still use Submissions for: once → done, submission counts, idle vs upcoming (N=0), Done-band / recap chrome. That is **not** plant gate authoring.
 - Feragame intake today gates on truckArrive / weightCheck **Submission** counts; implement must move those to **truck (or equivalent) entity fields** written by Task transforms.
-- Authoring docs should stop recommending `$domain.submissions` in `readyWhen` as normal practice (escape hatch only, if kept at all).
+- Authoring docs do not mention `$domain.submissions` as an option: it is not bound and Config validation rejects it.
 
 ### 2.4 Chrome mapping (unchanged nouns)
 
@@ -144,4 +144,4 @@ Dumb executor: no Feragame-named branches; plant names stay in Config.
 4. Job instance is not **finished** until every many on that Job has `doneWhen` true (and all once done).
 5. Config with `submit: many` and no `doneWhen` fails validate; `doneWhen` on once fails validate.
 6. Empty pallet set does **not** make weigh/markProgress done (platform non-empty rule).
-7. Plant `readyWhen` / `doneWhen` in Feragame no longer depend on `$domain.submissions[…taskId…]` for intake seals (entity Domain only).
+7. Plant `readyWhen` / `doneWhen` in Feragame no longer depend on `$domain.submissions[…taskId…]` for intake seals (entity Domain only; the binding is removed).
