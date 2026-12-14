@@ -12,4 +12,6 @@ Operator chrome needs startsWhen and readyWhen. Copying those rules into the SPA
 
 **Amended by [ADR-0018](0018-org-task-status-vocabulary.md):** the status words above are the shared Worklist and timeline vocabulary.
 
+**Amended by [ADR-0020](0020-org-open-domain.md):** Task form bundles bind only the Open Domain and ship no Submissions.
+
 **Rejected:** Production TypeScript copies of startsWhen/readyWhen; a parallel viewer-id list beside status; shipping full Domain or Org Config for the SPA to re-project.
