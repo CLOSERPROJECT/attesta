@@ -145,7 +145,7 @@ func TestLineCannotStartLotProcessing(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, readyWhenGateAuthorizer{})
 	truckID, loadID := plantIntakeOneLot(t, c)
 	cfg := mustActiveConfig(t, c)
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +244,7 @@ func plantIntakeTwoLots(t *testing.T, c *TaskCommitter) (truckID, load1, load2 s
 
 func plantCommitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitResult {
 	t.Helper()
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,6 @@ func plantCommitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitRes
 	}
 	return result
 }
-
 
 func plantCommitWeigh(t *testing.T, c *TaskCommitter, lotID, palletID string, weight float64) CommitResult {
 	t.Helper()

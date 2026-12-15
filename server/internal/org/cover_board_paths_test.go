@@ -261,15 +261,15 @@ func TestHandleTimelineAndResolveScopeEdges(t *testing.T) {
 
 	// ensureStreamInstance: missing domain store / ErrNotFound domain
 	rec = httptest.NewRecorder()
-	if (&API{DomainLoader: &DomainLoader{Configs: loader.Configs}}).ensureStreamInstance(rec, t.Context(), FeragameScope(), OrgConfig{}, truck) {
+	if _, ok := (&API{DomainLoader: &DomainLoader{Configs: loader.Configs}}).ensureStreamInstance(rec, t.Context(), FeragameScope(), OrgConfig{}, truck); ok {
 		t.Fatal("nil domains must fail")
 	}
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("nil domains code = %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	if (&API{DomainLoader: &DomainLoader{Domains: &errDomainStore{err: ErrNotFound}, Configs: loader.Configs}}).
-		ensureStreamInstance(rec, t.Context(), FeragameScope(), OrgConfig{}, truck) {
+	if _, ok := (&API{DomainLoader: &DomainLoader{Domains: &errDomainStore{err: ErrNotFound}, Configs: loader.Configs}}).
+		ensureStreamInstance(rec, t.Context(), FeragameScope(), OrgConfig{}, truck); ok {
 		t.Fatal("domain not found must fail")
 	}
 	if rec.Code != http.StatusNotFound {
@@ -520,12 +520,12 @@ type nthDomainGetStore struct {
 	err       error
 }
 
-func (s *nthDomainGetStore) Get(ctx context.Context, scope Scope) (Domain, error) {
+func (s *nthDomainGetStore) GetOpen(ctx context.Context, scope Scope) (Domain, error) {
 	s.n++
 	if s.failAt > 0 && s.n == s.failAt {
 		return Domain{}, s.err
 	}
-	return s.DomainStore.Get(ctx, scope)
+	return s.DomainStore.GetOpen(ctx, scope)
 }
 
 func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
@@ -556,24 +556,24 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 		}
 	}
 
-	// Timeline: ensureStreamInstance OK, second Domains.Get fails
+	// Timeline: the one instance read fails
 	for _, tc := range []struct {
 		err  error
 		code int
 	}{
-		{ErrNotFound, http.StatusOK}, // EmptyDomain fallback
+		{ErrNotFound, http.StatusNotFound},
 		{errors.New("domain boom"), http.StatusInternalServerError},
 	} {
 		rec := httptest.NewRecorder()
 		(&API{
 			DomainLoader: &DomainLoader{
-				Domains: &nthDomainGetStore{DomainStore: loader.Domains, failAt: 2, err: tc.err},
+				Domains: &nthDomainGetStore{DomainStore: loader.Domains, failAt: 1, err: tc.err},
 				Configs: loader.Configs,
 			},
 			Gate: gateOK,
 		}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/timeline?stream=pv-recovery&instance="+truck, nil))
 		if rec.Code != tc.code {
-			t.Fatalf("timeline second get %v = %d, want %d", tc.err, rec.Code, tc.code)
+			t.Fatalf("timeline get %v = %d, want %d", tc.err, rec.Code, tc.code)
 		}
 	}
 
@@ -958,25 +958,25 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 
 	// LoadTaskRecap direct edges (HTTP cannot reach "submission address required")
 	l := &DomainLoader{Domains: loader.Domains, Configs: loader.Configs}
-	if _, err := l.LoadTaskRecap(t.Context(), Scope{}, SubmissionAddress{}); err == nil {
+	if _, err := l.LoadTaskRecap(t.Context(), Scope{}, "T", SubmissionAddress{}); err == nil {
 		t.Fatal("empty scope")
 	}
-	if _, err := l.LoadTaskRecap(t.Context(), FeragameScope(), SubmissionAddress{}); err == nil ||
+	if _, err := l.LoadTaskRecap(t.Context(), FeragameScope(), "T", SubmissionAddress{}); err == nil ||
 		!strings.Contains(err.Error(), "submission address required") {
 		t.Fatalf("addr required = %v", err)
 	}
-	if _, err := (&DomainLoader{}).LoadTaskRecap(t.Context(), FeragameScope(), SubmissionAddress{
+	if _, err := (&DomainLoader{}).LoadTaskRecap(t.Context(), FeragameScope(), "T", SubmissionAddress{
 		JobID: "j", JobInstanceID: "i", TaskID: "t",
 	}); err == nil || !strings.Contains(err.Error(), "stores required") {
 		t.Fatalf("stores = %v", err)
 	}
 	if _, err := (&DomainLoader{Domains: &errDomainStore{err: ErrNotFound}, Configs: loader.Configs}).LoadTaskRecap(
-		t.Context(), FeragameScope(), SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"},
+		t.Context(), FeragameScope(), "T", SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"},
 	); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("domain not found = %v", err)
 	}
 	if _, err := (&DomainLoader{Domains: &errDomainStore{err: errors.New("get boom")}, Configs: loader.Configs}).LoadTaskRecap(
-		t.Context(), FeragameScope(), SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"},
+		t.Context(), FeragameScope(), "T", SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"},
 	); err == nil || !strings.Contains(err.Error(), "get boom") {
 		t.Fatalf("domain boom = %v", err)
 	}
@@ -1117,7 +1117,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		t.Fatal("mintMany set expr")
 	}
 	if _, err := RunTransform(EmptyDomain(), RunTransformInput{
-		Facts: map[string]any{"a": map[string]any{}},
+		Facts:     map[string]any{"a": map[string]any{}},
 		Transform: []any{map[string]any{"op": "patchEach", "entity": "lot", "set": map[string]any{"x": `$bogus(`}}},
 	}); err == nil {
 		t.Fatal("patchEach set expr")

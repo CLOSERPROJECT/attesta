@@ -120,7 +120,7 @@ func TestMarkProgressUpcomingUntilWeigh(t *testing.T) {
 
 func mustDomain(t *testing.T, c *TaskCommitter) Domain {
 	t.Helper()
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

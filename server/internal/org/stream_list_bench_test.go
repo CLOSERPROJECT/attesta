@@ -102,7 +102,16 @@ func benchTemplates(b testing.TB) (Domain, Domain, OrgConfig) {
 			benchCommit(b, c, scope, logi, CommitRequest{TaskPath: "lot_processing/closeLot", JobInstanceID: lot, Value: map[string]any{}})
 			benchCommit(b, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{"ack": true}})
 		}
-		d, err := domains.Get(context.Background(), scope)
+		if finishAll {
+			// The finishing lock closes the truck; GetOpen drops it. Clones need the
+			// stamped records, so read the instance by address.
+			d, err := domains.GetInstance(context.Background(), scope, truck)
+			if err != nil {
+				b.Fatal(err)
+			}
+			return d
+		}
+		d, err := domains.GetOpen(context.Background(), scope)
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -148,44 +157,76 @@ func templateTruckID(d Domain) string {
 	return ""
 }
 
+// cloneRecordID rewrites ids that embed the template truck id; otherwise it
+// suffixes the destination id so plant-wide numbers (containers C-n) do not collide.
+func cloneRecordID(id, from, to string) string {
+	if from != "" && strings.Contains(id, from) {
+		return strings.ReplaceAll(id, from, to)
+	}
+	if id == "" {
+		return to
+	}
+	return id + "#" + to
+}
+
+func cloneClosing(c Closing, from, to string) Closing {
+	if c.isZero() {
+		return c
+	}
+	return Closing{Instance: cloneRecordID(c.Instance, from, to), At: c.At}
+}
+
 func appendClone(dst *Domain, src Domain, from, to string, tsOffset int) {
 	for kind, m := range src.Entities {
 		if dst.Entities[kind] == nil {
 			dst.Entities[kind] = EntityMap{}
 		}
 		for id, facts := range m {
-			dst.Entities[kind][strings.ReplaceAll(id, from, to)] = rewriteIDs(facts, from, to).(map[string]any)
+			dst.Entities[kind][cloneRecordID(id, from, to)] = rewriteIDs(facts, from, to).(map[string]any)
 		}
 	}
 	for kind, m := range src.EntityMeta {
 		for id, meta := range m {
-			stampEntity(dst, kind, strings.ReplaceAll(id, from, to), meta.CreatedAt)
+			setEntityMeta(dst, kind, cloneRecordID(id, from, to), EntityMeta{
+				CreatedAt: meta.CreatedAt,
+				Closing:   cloneClosing(meta.Closing, from, to),
+			})
 		}
 	}
 	for _, inst := range src.JobInstances {
 		dst.JobInstances = append(dst.JobInstances, JobInstance{
-			JobID: inst.JobID, ID: strings.ReplaceAll(inst.ID, from, to), Label: strings.ReplaceAll(inst.Label, from, to),
+			JobID:   inst.JobID,
+			ID:      cloneRecordID(inst.ID, from, to),
+			Label:   strings.ReplaceAll(inst.Label, from, to),
+			Closing: cloneClosing(inst.Closing, from, to),
 		})
 	}
 	for _, s := range src.Submissions {
-		s.JobInstanceID = strings.ReplaceAll(s.JobInstanceID, from, to)
+		s.JobInstanceID = cloneRecordID(s.JobInstanceID, from, to)
 		s.Timestamp = fmt.Sprintf("%s#%d", s.Timestamp, tsOffset)
 		s.Facts = rewriteIDs(s.Facts, from, to).(map[string]any)
 		touched := make([]EntityTouch, len(s.EntitiesTouched))
 		for i, t := range s.EntitiesTouched {
-			touched[i] = EntityTouch{Op: t.Op, Entity: t.Entity, ID: strings.ReplaceAll(t.ID, from, to)}
+			touched[i] = EntityTouch{Op: t.Op, Entity: t.Entity, ID: cloneRecordID(t.ID, from, to)}
 		}
 		s.EntitiesTouched = touched
 		dst.Submissions = append(dst.Submissions, s)
 	}
 }
 
-func benchDomain(n int, done, active Domain) Domain {
+// benchDomain builds n trucks: the last nOpen are in-progress clones; the rest
+// are finished clones that carry Closing stamps (absent from the Open Domain).
+func benchDomain(n, nOpen int, done, active Domain) Domain {
 	d := EmptyDomain()
 	dFrom, aFrom := templateTruckID(done), templateTruckID(active)
-	nActive := n / 20
+	if nOpen < 0 {
+		nOpen = 0
+	}
+	if nOpen > n {
+		nOpen = n
+	}
 	for i := 0; i < n; i++ {
-		if i >= n-nActive {
+		if i >= n-nOpen {
 			appendClone(&d, active, aFrom, fmt.Sprintf("%s-x%d", aFrom, i), i)
 		} else {
 			appendClone(&d, done, dFrom, fmt.Sprintf("%s-x%d", dFrom, i), i)
@@ -194,36 +235,38 @@ func benchDomain(n int, done, active Domain) Domain {
 	return d
 }
 
-// ListStreamInstances still grows about N^2 here (0.03 s at 5 trucks, 0.33 s at 20, 2 s at 50
-// on an M1 Pro; 100 takes about 8 s), so sizes stay small; the record benchmarks use larger sizes
-// because they stay linear.
-var (
-	benchListSizes = []int{5, 10, 20, 50}
-	benchBSONSizes = []int{100, 1000, 5000}
-)
+var benchBSONSizes = []int{100, 1000, 5000}
 
 func BenchmarkListStreamInstances(b *testing.B) {
 	done, active, cfg := benchTemplates(b)
 	op := FixtureAllRolesOp()
+	scope := FeragameScope()
 	b.Logf("template done: %d subs, %d jobInstances; active: %d subs", len(done.Submissions), len(done.JobInstances), len(active.Submissions))
-	for _, n := range benchListSizes {
-		d := benchDomain(n, done, active)
-		b.Run(fmt.Sprintf("trucks=%d", n), func(b *testing.B) {
+	cases := []struct{ n, open int }{
+		{20, 20},
+		{1000, 20},
+	}
+	for _, tc := range cases {
+		full := benchDomain(tc.n, tc.open, done, active)
+		store := NewMemoryDomainStore()
+		if err := store.Put(context.Background(), scope, full); err != nil {
+			b.Fatal(err)
+		}
+		b.Run(fmt.Sprintf("trucks=%d/open=%d", tc.n, tc.open), func(b *testing.B) {
 			b.ReportAllocs()
 			var got []StreamInstanceSummary
 			for i := 0; i < b.N; i++ {
+				d, err := store.GetOpen(context.Background(), scope)
+				if err != nil {
+					b.Fatal(err)
+				}
 				got = ListStreamInstances(cfg, d, op)
 			}
-			if len(got) != n {
-				b.Fatalf("got %d summaries want %d", len(got), n)
+			if len(got) != tc.open {
+				b.Fatalf("got %d summaries want %d open", len(got), tc.open)
 			}
-			nd := 0
-			for _, s := range got {
-				if s.Status == StreamInstanceDone {
-					nd++
-				}
-			}
-			b.ReportMetric(float64(nd), "done")
+			b.ReportMetric(float64(tc.n), "stored")
+			b.ReportMetric(float64(tc.open), "open")
 		})
 	}
 }
@@ -292,7 +335,7 @@ func BenchmarkDomainRecords(b *testing.B) {
 	done, active, _ := benchTemplates(b)
 	scope := FeragameScope()
 	for _, n := range benchBSONSizes {
-		d := benchDomain(n, done, active)
+		d := benchDomain(n, max(1, n/20), done, active)
 		raws := marshalRecords(b, newDomainRecords(scope, 1, wholeDomainWrite(d)))
 		records, bytes := raws.size()
 		b.Run(fmt.Sprintf("encode/trucks=%d", n), func(b *testing.B) {
@@ -353,12 +396,12 @@ func benchWeighRequest(d Domain, n, p int) CommitRequest {
 
 var benchLogisticOp = OperatorIdentity{UserID: "u-logi", Org: "feragame", Roles: []string{"logistic"}}
 
-// weighWrite is one real weigh Commit at n trucks: the write it derives, and the
-// bytes it sends against the whole-Domain rewrite of the one-document store.
+// weighWrite is one real weigh Commit against a Domain of n trucks with one open:
+// the write it derives, and the bytes it sends against the whole-Domain rewrite.
 func weighWrite(b testing.TB, n int) (write domainWrite, before Domain) {
 	b.Helper()
 	done, active, _ := benchTemplates(b)
-	before = benchDomain(n, done, active)
+	before = benchDomain(n, 1, done, active)
 	store := &captureDomainStore{DomainStore: NewMemoryDomainStore()}
 	if err := store.Put(context.Background(), FeragameScope(), before); err != nil {
 		b.Fatal(err)
@@ -407,8 +450,8 @@ func BenchmarkWeighWrite(b *testing.B) {
 }
 
 // BenchmarkMongoDomainStore needs MONGODB_URI (a replica set): it times a cold
-// Get and one weigh write against a Domain of n trucks. The write's callback
-// applies the captured write, so Commit's gate evaluation stays out of the time.
+// GetOpen and one weigh write against n trucks with one open. The write's
+// callback applies the captured write, so Commit's gate evaluation stays out.
 func BenchmarkMongoDomainStore(b *testing.B) {
 	if os.Getenv("MONGODB_URI") == "" {
 		b.Skip("MONGODB_URI not set")
@@ -420,19 +463,19 @@ func BenchmarkMongoDomainStore(b *testing.B) {
 	if err := store.Put(context.Background(), scope, before); err != nil {
 		b.Fatal(err)
 	}
-	b.Run(fmt.Sprintf("get/trucks=%d", n), func(b *testing.B) {
+	b.Run(fmt.Sprintf("getOpen/trucks=%d/open=1", n), func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			got, err := store.Get(context.Background(), scope)
+			got, err := store.GetOpen(context.Background(), scope)
 			if err != nil {
 				b.Fatal(err)
 			}
-			if len(got.Kind("truck")) != n {
-				b.Fatalf("got %d trucks, want %d", len(got.Kind("truck")), n)
+			if len(got.Kind("truck")) != 1 {
+				b.Fatalf("got %d open trucks, want 1", len(got.Kind("truck")))
 			}
 		}
 	})
-	b.Run(fmt.Sprintf("weighUpdate/trucks=%d", n), func(b *testing.B) {
+	b.Run(fmt.Sprintf("weighUpdate/trucks=%d/open=1", n), func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			_, _, err := store.Update(context.Background(), scope, func(d Domain) (Domain, error) {
@@ -443,6 +486,52 @@ func BenchmarkMongoDomainStore(b *testing.B) {
 			}
 		}
 	})
+}
+
+// BenchmarkCommitOpenDomain times one weigh Commit: 1 truck versus 100 trucks
+// with 99 closed. Open Domain binding should make them cost about the same.
+func BenchmarkCommitOpenDomain(b *testing.B) {
+	done, active, _ := benchTemplates(b)
+	scope := FeragameScope()
+	cases := []struct{ n, open int }{{1, 1}, {100, 1}}
+	for _, tc := range cases {
+		full := benchDomain(tc.n, tc.open, done, active)
+		req := benchWeighRequest(full, tc.n, 6)
+		b.Run(fmt.Sprintf("memory/trucks=%d/open=%d", tc.n, tc.open), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				b.StopTimer()
+				store := NewMemoryDomainStore()
+				if err := store.Put(context.Background(), scope, cloneDomain(full)); err != nil {
+					b.Fatal(err)
+				}
+				c := benchWeighCommitter(store)
+				b.StartTimer()
+				benchCommit(b, c, scope, benchLogisticOp, req)
+			}
+		})
+	}
+	if os.Getenv("MONGODB_URI") == "" {
+		return
+	}
+	mongo := NewMongoDomainStore(contractMongoDB(b))
+	for _, tc := range cases {
+		full := benchDomain(tc.n, tc.open, done, active)
+		req := benchWeighRequest(full, tc.n, 6)
+		b.Run(fmt.Sprintf("mongo/trucks=%d/open=%d", tc.n, tc.open), func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				b.StopTimer()
+				scopeI := Scope{Org: fmt.Sprintf("bench-%d-%d-%d", tc.n, tc.open, i), Stream: scope.Stream}
+				if err := mongo.Put(context.Background(), scopeI, cloneDomain(full)); err != nil {
+					b.Fatal(err)
+				}
+				c := benchWeighCommitter(mongo)
+				b.StartTimer()
+				benchCommit(b, c, scopeI, benchLogisticOp, req)
+			}
+		})
+	}
 }
 
 // Cost of one expression build, per piece: compile (what a cache would remove)
@@ -457,8 +546,8 @@ func BenchmarkExprPieces(b *testing.B) {
 		}
 	})
 	for _, n := range []int{100, 1000} {
-		d := benchDomain(n, done, active)
-		b.Run(fmt.Sprintf("domainBindingsWith/trucks=%d", n), func(b *testing.B) {
+		d := openDomain(benchDomain(n, max(1, n/20), done, active))
+		b.Run(fmt.Sprintf("domainBindingsWith/open≈%d", max(1, n/20)), func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
 				_ = domainBindingsWith(d, "x", nil, "", nil)

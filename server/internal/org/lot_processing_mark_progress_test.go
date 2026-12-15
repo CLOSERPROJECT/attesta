@@ -62,7 +62,7 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 		t.Fatalf("unweighed rows = %#v, want none", rows)
 	}
 
-	before, err := domains.Get(t.Context(), FeragameScope())
+	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 		t.Fatalf("unweighed markProgress err = %v", err)
 	}
 
-	domain, err := domains.Get(t.Context(), FeragameScope())
+	domain, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 func TestCommitMarkProgressRejectsEmptyBatch(t *testing.T) {
 	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, lotID := seedLotReadyAfterWeigh(t, c)
-	before, err := domains.Get(t.Context(), FeragameScope())
+	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestCommitMarkProgressRejectsEmptyBatch(t *testing.T) {
 		t.Fatalf("message = %q", ce.Message)
 	}
 
-	domain, err := domains.Get(t.Context(), FeragameScope())
+	domain, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

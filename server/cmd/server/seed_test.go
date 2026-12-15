@@ -222,7 +222,7 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 		t.Fatalf("Seed: %v", err)
 	}
 
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -446,7 +446,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	if version != org.DefaultFixtureVersion {
 		t.Fatalf("active = %q", version)
 	}
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,7 +499,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
 	if len(cats) != 0 {
 		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
 	}
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +542,7 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 	if _, err := identity.GetOrganizationBySlug(t.Context(), demoFeragameOrgSlug); !errors.Is(err, ErrIdentityNotFound) {
 		t.Fatalf("feragame Appwrite org must not be created: %v", err)
 	}
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -629,7 +629,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testin
 	if version != org.DefaultFixtureVersion {
 		t.Fatalf("active = %q", version)
 	}
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -709,7 +709,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	if len(cats) != 0 {
 		t.Fatalf("Formata taxonomy must be skipped: %d categories", len(cats))
 	}
-	got, err := domains.Get(t.Context(), org.FeragameScope())
+	got, err := domains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

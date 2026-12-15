@@ -185,9 +185,13 @@ func TestCommitPassportProducerIssuesOnce(t *testing.T) {
 		JobInstanceID: "W-9",
 		Value:         map[string]any{"ack": true},
 	})
+	// The lock finished W-9's instance, so it closed with the passport in the same write.
 	var ce *CommitError
-	if err == nil || !asCommitError(err, &ce) || ce.Kind != "passport-exists" {
-		t.Fatalf("second lock err = %v", err)
+	if err == nil || !asCommitError(err, &ce) || ce.Kind != "conflict" {
+		t.Fatalf("second lock err = %v, want conflict on the closed Job instance", err)
+	}
+	if got, err := passports.Get(t.Context(), Scope{Org: "synth", Stream: "synth"}, "W-9"); err != nil || got.Serial != "W-9" {
+		t.Fatalf("passport after the refused lock = %#v err=%v", got, err)
 	}
 }
 

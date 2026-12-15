@@ -104,12 +104,58 @@ func TestValidateOrgConfigNumbering(t *testing.T) {
 	}
 }
 
-func TestNumberingVars(t *testing.T) {
+func TestExprVariables(t *testing.T) {
 	t.Parallel()
-	got := numberingVars(`$a & '$b' & "$c" & $string($d) & $n & $n & ` + "`$e`" + ` & $.f`)
+	got := exprVariables(`$a & '$b' & "$c" & $string($d) & $n & $n & ` + "`$e`" + ` & $.f`)
 	// $string( is a call, so only its argument $d counts; literals and repeats drop out.
 	if strings.Join(got, ",") != "a,d,n" {
-		t.Fatalf("numberingVars = %v", got)
+		t.Fatalf("exprVariables = %v", got)
+	}
+}
+
+func TestValidateOrgConfigOpenWhile(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		openWhile string
+		want      string // "" = valid
+	}{
+		{"absent", "", ""},
+		{"over facts", "incomplete = true", ""},
+		{"context and function calls are fine", "$not($.done) and $exists($.x)", ""},
+		{"does not compile", "incomplete =", "domain.entities.lot.openWhile"},
+		{"$domain", "$count($domain.lot.*) > 0", "openWhile: $domain is not bound"},
+		{"$today", "$today = 'x'", "openWhile: $today is not bound"},
+		{"local variable", "($k := 1; $k = 1)", "openWhile: $k is not bound"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			cfg := validStreamCfg()
+			cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{"lot": {OpenWhile: tc.openWhile}}}
+			err := ValidateOrgConfig(cfg)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("ValidateOrgConfig = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("ValidateOrgConfig = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestOrgConfigOpenWhileJSONShape(t *testing.T) {
+	t.Parallel()
+	in := `{"id":"x","domain":{"entities":{"container":{"openWhile":"incomplete = true"}}},"jobs":{}}`
+	var cfg OrgConfig
+	if err := json.Unmarshal([]byte(in), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Domain.Entities["container"].OpenWhile; got != "incomplete = true" {
+		t.Fatalf("openWhile = %q", got)
 	}
 }
 

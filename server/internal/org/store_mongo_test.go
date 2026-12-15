@@ -33,7 +33,7 @@ func TestMongoCodecAndValidationWithoutDB(t *testing.T) {
 	if domains == nil {
 		t.Fatal("NewMongoDomainStore")
 	}
-	if _, err := domains.Get(context.Background(), Scope{}); !errors.Is(err, ErrNotFound) {
+	if _, err := domains.GetOpen(context.Background(), Scope{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("empty org get = %v", err)
 	}
 	if err := domains.Put(context.Background(), Scope{}, EmptyDomain()); err == nil {

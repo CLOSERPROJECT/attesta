@@ -1,0 +1,147 @@
+package org
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+// stampInstanceClosed stamps what the Commit that finishes Org stream instance
+// streamID will stamp: its member Job instances and the entities their
+// Submissions minted. It stands in for closing so the reads can be tested alone.
+func stampInstanceClosed(t *testing.T, domains DomainStore, cfg OrgConfig, streamID string) {
+	t.Helper()
+	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
+	if _, _, err := domains.Update(t.Context(), FeragameScope(), func(d Domain) (Domain, error) {
+		members := resolveStreamMembers(cfg, configExprDomain(cfg, d, at), streamID)
+		owned := map[jobKey]bool{}
+		for i, inst := range d.JobInstances {
+			if members.has(inst.JobID, inst.ID) {
+				d.JobInstances[i].Closing = Closing{Instance: streamID, At: at}
+				owned[inst.key()] = true
+			}
+		}
+		for _, sub := range d.Submissions {
+			if !owned[jobKey{sub.JobID, sub.JobInstanceID}] {
+				continue
+			}
+			for _, touch := range sub.EntitiesTouched {
+				if touch.Op == "mint" {
+					setEntityClosing(&d, touch.Entity, touch.ID, Closing{Instance: streamID, At: at})
+				}
+			}
+		}
+		return d, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReadStreamInstanceDomain(t *testing.T) {
+	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	truckA := commitTruckArrive(t, c)
+	truckB := commitTruckArrive(t, c)
+	scope := FeragameScope()
+
+	open, err := ReadStreamInstanceDomain(t.Context(), domains, cfg, scope, truckA)
+	if err != nil || len(open.Kind("truck")) != 2 {
+		t.Fatalf("open instance = %#v err=%v, want the Open Domain", open.Kind("truck"), err)
+	}
+
+	stampInstanceClosed(t, domains, cfg, truckA)
+	got, err := ReadStreamInstanceDomain(t.Context(), domains, cfg, scope, truckA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Kind("truck")) != 1 || got.Kind("truck")[truckA] == nil || len(got.Submissions) != 1 {
+		t.Fatalf("closed instance = %#v, want only truck A's records", got)
+	}
+	if rest, err := domains.GetOpen(t.Context(), scope); err != nil || len(rest.Kind("truck")) != 1 || rest.Kind("truck")[truckB] == nil {
+		t.Fatalf("open read = %#v err=%v, want only truck B", rest.Kind("truck"), err)
+	}
+
+	if _, err := ReadStreamInstanceDomain(t.Context(), domains, cfg, scope, "no-such"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown instance = %v, want ErrNotFound", err)
+	}
+	if _, err := ReadStreamInstanceDomain(t.Context(), NewMemoryDomainStore(), cfg, scope, truckA); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("empty store = %v, want ErrNotFound", err)
+	}
+	boom := errors.New("boom")
+	if _, err := ReadStreamInstanceDomain(t.Context(), &errDomainStore{err: boom}, cfg, scope, truckA); !errors.Is(err, boom) {
+		t.Fatalf("store error = %v, want it returned", err)
+	}
+}
+
+func TestHTTPReadsOfAClosedInstanceByAddress(t *testing.T) {
+	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	c.DPPs = NewMemoryDPPStore()
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loadA, _ := seedFullyProcessedLoad(t, c)
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	truckA, _ := stored.Kind("lot")[loadA]["truckId"].(string)
+	if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
+		TaskPath: "lot_processing/lock", JobInstanceID: loadA,
+		Value: map[string]any{"ack": true}, StreamInstanceID: truckA,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	truckB := commitTruckArrive(t, c)
+	stampInstanceClosed(t, domains, cfg, truckA)
+
+	api := &API{
+		DomainLoader: loader, DPPs: c.DPPs,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) { return adminOp(), true },
+	}
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		api.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+
+	rec := get("/api/org/timeline?stream=pv-recovery&instance=" + truckA)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("timeline = %d %s", rec.Code, rec.Body.String())
+	}
+	var view TimelineView
+	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	if view.Revision == 0 || len(view.Steps) == 0 {
+		t.Fatalf("timeline view = %#v", view)
+	}
+
+	rec = get("/api/org/passports?stream=pv-recovery&instance=" + truckA)
+	var passports InstancePassportsView
+	if err := json.Unmarshal(rec.Body.Bytes(), &passports); err != nil || rec.Code != http.StatusOK || len(passports.Passports) != 1 {
+		t.Fatalf("passports = %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = get("/api/org/task-recap?stream=pv-recovery&instance=" + truckA + "&jobId=intake&taskId=truckArrive&jobInstanceId=" + truckA)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("recap = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Truck B is open: its timeline reads the Open Domain, and A's recap address is not B's.
+	if rec = get("/api/org/timeline?stream=pv-recovery&instance=" + truckB); rec.Code != http.StatusOK {
+		t.Fatalf("open timeline = %d", rec.Code)
+	}
+	if rec = get("/api/org/timeline?stream=pv-recovery&instance=no-such"); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown timeline = %d, want 404", rec.Code)
+	}
+	if rec = get("/api/org/task-recap?stream=pv-recovery&instance=" + truckB + "&jobId=intake&taskId=truckArrive&jobInstanceId=" + truckA); rec.Code != http.StatusNotFound {
+		t.Fatalf("another instance's recap = %d, want 404", rec.Code)
+	}
+}

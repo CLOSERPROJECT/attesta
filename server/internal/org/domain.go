@@ -19,7 +19,25 @@ type Domain struct {
 // binds or patches it.
 type EntityMeta struct {
 	CreatedAt time.Time
+	Closing   Closing
 }
+
+// Closing is a record's closing stamp (ADR-0020). Instance names the Org stream
+// instance that owns the record; At is when it closed. At stays zero while a
+// carried entity's openWhile holds: owned, but still open.
+type Closing struct {
+	Instance string
+	At       time.Time
+}
+
+// Closed reports whether the record has left the Open Domain.
+func (c Closing) Closed() bool { return !c.At.IsZero() }
+
+func (c Closing) isZero() bool { return c.Instance == "" && c.At.IsZero() }
+
+func (c Closing) equal(o Closing) bool { return c.Instance == o.Instance && c.At.Equal(o.At) }
+
+func (m EntityMeta) isZero() bool { return m.CreatedAt.IsZero() && m.Closing.isZero() }
 
 type EntityMap map[string]map[string]any
 
@@ -45,10 +63,17 @@ type Submission struct {
 
 // JobInstance is one occurrence of a repeatable Job in the Domain.
 type JobInstance struct {
-	JobID string `json:"jobId"`
-	ID    string `json:"id"`
-	Label string `json:"label"`
+	JobID   string  `json:"jobId"`
+	ID      string  `json:"id"`
+	Label   string  `json:"label"`
+	Closing Closing `json:"-"`
 }
+
+type jobKey struct{ jobID, id string }
+
+type entityKey struct{ kind, id string }
+
+func (j JobInstance) key() jobKey { return jobKey{j.JobID, j.ID} }
 
 func EmptyDomain() Domain {
 	return Domain{
@@ -100,6 +125,27 @@ func setCounter(d *Domain, kind, bucket string, n int64) {
 		d.Counters[kind] = map[string]int64{}
 	}
 	d.Counters[kind][bucket] = n
+}
+
+// setEntityMeta stores meta whole; a zero meta leaves no entry.
+func setEntityMeta(d *Domain, kind, id string, meta EntityMeta) {
+	if meta.isZero() {
+		delete(d.EntityMeta[kind], id)
+		return
+	}
+	if d.EntityMeta == nil {
+		d.EntityMeta = map[string]map[string]EntityMeta{}
+	}
+	if d.EntityMeta[kind] == nil {
+		d.EntityMeta[kind] = map[string]EntityMeta{}
+	}
+	d.EntityMeta[kind][id] = meta
+}
+
+func setEntityClosing(d *Domain, kind, id string, c Closing) {
+	meta := d.EntityMeta[kind][id]
+	meta.Closing = c
+	setEntityMeta(d, kind, id, meta)
 }
 
 func ensureEntities(d *Domain) {

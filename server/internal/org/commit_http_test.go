@@ -66,7 +66,7 @@ func TestCommitRegisterRunsOnSubmitHTTP(t *testing.T) {
 		t.Fatalf("httpErrors = %#v", result.HttpErrors)
 	}
 
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestCommitHTTPFailureDoesNotRollbackDomain(t *testing.T) {
 		t.Fatalf("httpErrors = %#v", result.HttpErrors)
 	}
 
-	stored, err := domains.Get(t.Context(), FeragameScope())
+	stored, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

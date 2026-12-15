@@ -86,20 +86,20 @@ func TestCommitWeightCheckDeniedViaCerbosWhenReadyWhenFalse(t *testing.T) {
 	c, domains := committerWithReadyWhen(t, "weightCheck", "false", NewCerbosAuthorizer(pdp.URL, pdp.Client(), time.Now))
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	truckID, _, _ := commitIntakeThroughLotsClosed(t, c)
-	before, err := domains.Get(t.Context(), FeragameScope())
+	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value:    map[string]any{},
+		Value: map[string]any{},
 	})
 	var ce *CommitError
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
 		t.Fatalf("readyWhen false should deny via Cerbos: %v", err)
 	}
-	after, err := domains.Get(t.Context(), FeragameScope())
+	after, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestCommitWeightCheckAllowedViaCerbosWhenReadyWhenTrue(t *testing.T) {
 
 	result, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value:    map[string]any{},
+		Value: map[string]any{},
 	})
 	if err != nil {
 		t.Fatal(err)

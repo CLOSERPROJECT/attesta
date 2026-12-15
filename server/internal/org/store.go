@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"sort"
@@ -33,18 +34,29 @@ func ScopeFromConfig(cfg OrgConfig) (Scope, error) {
 	return Scope{Org: cfg.Org, Stream: cfg.Stream.Key}.Normalize()
 }
 
-// DomainStore persists the stream Domain document.
+// DomainStore persists the stream Domain: every record a Commit wrote, each
+// stamped closed or not (ADR-0020). Only closing writes stamps; the store never
+// evaluates Config.
 type DomainStore interface {
-	Get(ctx context.Context, scope Scope) (Domain, error)
+	// GetOpen returns the Open Domain: the records with no closing time, plus
+	// every counter. ErrNotFound when no Domain is stored.
+	GetOpen(ctx context.Context, scope Scope) (Domain, error)
+	// GetInstance returns the records owned by Org stream instance id (carried
+	// entities included), plus every entity its Submissions touched, closed or
+	// not. Counters are not loaded. ErrNotFound when the instance owns none.
+	GetInstance(ctx context.Context, scope Scope, instanceID string) (Domain, error)
 	// Revision counts successful writes to scope: 0 when no Domain is stored, and
 	// exactly +1 per successful Put or Update. Clients compare revisions to detect
 	// writes they did not see, so the +1 step is part of the contract.
 	Revision(ctx context.Context, scope Scope) (int64, error)
 	// Put overwrites unconditionally (seeds, wipes). Commit-path writes use Update.
 	Put(ctx context.Context, scope Scope, domain Domain) error
-	// Update runs fn on the current Domain (EmptyDomain when missing) and writes
-	// its result only if no other write landed in between. fn may run more than
-	// once and must not have side effects; its error is returned unchanged.
+	// Update runs fn on the current Open Domain (EmptyDomain when missing) and
+	// writes its result only if no other write landed in between. The result may
+	// append records and stamp closings (zero to {S,·}, {S,0} to {S,t}); anything
+	// else is an error. fn may run more than once and must not have side effects;
+	// its error is returned unchanged. A minted entity or appended Job instance
+	// whose id a closed record holds fails with ErrClosedRecord, not a retry.
 	// Returns the written Domain and the revision of this write, or
 	// ErrDomainConflict when retries are exhausted.
 	Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error)
@@ -71,7 +83,11 @@ var ErrNotFound = fmt.Errorf("org: not found")
 
 var ErrDomainConflict = fmt.Errorf("org: domain changed concurrently")
 
-// MemoryDomainStore is an in-memory DomainStore.
+// ErrClosedRecord means a write used an id that a closed record holds.
+var ErrClosedRecord = errors.New("org: id belongs to a closed record")
+
+// MemoryDomainStore is an in-memory DomainStore. It keeps the whole Domain and
+// derives the Open Domain on read.
 type MemoryDomainStore struct {
 	mu        sync.RWMutex
 	byKey     map[string]Domain
@@ -85,7 +101,7 @@ func NewMemoryDomainStore() *MemoryDomainStore {
 	}
 }
 
-func (s *MemoryDomainStore) Get(_ context.Context, scope Scope) (Domain, error) {
+func (s *MemoryDomainStore) GetOpen(_ context.Context, scope Scope) (Domain, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return EmptyDomain(), ErrNotFound
@@ -96,7 +112,25 @@ func (s *MemoryDomainStore) Get(_ context.Context, scope Scope) (Domain, error) 
 	if !ok {
 		return EmptyDomain(), ErrNotFound
 	}
-	return cloneDomain(domain), nil
+	return openDomain(domain), nil
+}
+
+func (s *MemoryDomainStore) GetInstance(_ context.Context, scope Scope, instanceID string) (Domain, error) {
+	scope, err := scope.Normalize()
+	if err != nil || instanceID == "" {
+		return EmptyDomain(), ErrNotFound
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	domain, ok := s.byKey[scopeKey(scope)]
+	if !ok {
+		return EmptyDomain(), ErrNotFound
+	}
+	out, owns := instanceDomain(domain, instanceID)
+	if !owns {
+		return EmptyDomain(), ErrNotFound
+	}
+	return out, nil
 }
 
 func (s *MemoryDomainStore) Revision(_ context.Context, scope Scope) (int64, error) {
@@ -130,24 +164,29 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := scopeKey(scope)
-	current, ok := s.byKey[key]
+	full, ok := s.byKey[key]
 	if !ok {
-		current = EmptyDomain()
+		full = EmptyDomain()
 	}
-	next, err := fn(cloneDomain(current))
+	open := openDomain(full)
+	next, err := fn(cloneDomain(open))
 	if err != nil {
 		return Domain{}, 0, err
 	}
 	// The Mongo store persists only the derived write, so every Commit test through
 	// this store also proves the derived write reproduces the callback's result.
-	write, err := deriveDomainWrite(current, next)
+	write, err := deriveDomainWrite(open, next)
 	if err != nil {
 		return Domain{}, 0, err
 	}
-	if !domainsEquivalent(write.applyTo(current), next) {
+	if !domainsEquivalent(write.applyTo(open), next) {
 		return Domain{}, 0, fmt.Errorf("org: update result differs from the write derived from its Submissions")
 	}
-	s.byKey[key] = cloneDomain(next)
+	if write.reusesClosedID(full) {
+		return Domain{}, 0, ErrClosedRecord
+	}
+	write.apply(&full)
+	s.byKey[key] = full
 	s.revisions[key]++
 	return next, s.revisions[key], nil
 }
@@ -325,6 +364,96 @@ func (s *MemoryConfigStore) DeleteExceptStream(_ context.Context, org, keepStrea
 		delete(s.byOrgVer, key)
 	}
 	return nil
+}
+
+// openDomain is the records of full that carry no closing time. A Submission is
+// closed with its Job instance (ADR-0020). The result shares nothing with full.
+func openDomain(full Domain) Domain {
+	closedJobs := map[jobKey]struct{}{}
+	for _, inst := range full.JobInstances {
+		if inst.Closing.Closed() {
+			closedJobs[inst.key()] = struct{}{}
+		}
+	}
+	return filterDomain(full,
+		func(kind, id string) bool { return !full.EntityMeta[kind][id].Closing.Closed() },
+		func(inst JobInstance) bool { return !inst.Closing.Closed() },
+		func(sub Submission) bool {
+			_, closed := closedJobs[jobKey{sub.JobID, sub.JobInstanceID}]
+			return !closed
+		},
+	)
+}
+
+// instanceDomain is the records Org stream instance id owns, plus every entity
+// its Submissions touched. owns is false when the instance owns no record.
+func instanceDomain(full Domain, id string) (out Domain, owns bool) {
+	ownedJobs := map[jobKey]struct{}{}
+	for _, inst := range full.JobInstances {
+		if inst.Closing.Instance == id {
+			ownedJobs[inst.key()] = struct{}{}
+		}
+	}
+	ownedSub := func(sub Submission) bool { _, ok := ownedJobs[jobKey{sub.JobID, sub.JobInstanceID}]; return ok }
+	keep := map[entityKey]struct{}{}
+	for kind, byID := range full.EntityMeta {
+		for entityID, meta := range byID {
+			if meta.Closing.Instance == id {
+				keep[entityKey{kind, entityID}] = struct{}{}
+				owns = true
+			}
+		}
+	}
+	for _, sub := range full.Submissions {
+		if !ownedSub(sub) {
+			continue
+		}
+		owns = true
+		for _, touch := range sub.EntitiesTouched {
+			keep[entityKey{touch.Entity, touch.ID}] = struct{}{}
+		}
+	}
+	owns = owns || len(ownedJobs) > 0
+	out = filterDomain(full,
+		func(kind, entityID string) bool { _, ok := keep[entityKey{kind, entityID}]; return ok },
+		func(inst JobInstance) bool { _, ok := ownedJobs[inst.key()]; return ok },
+		ownedSub,
+	)
+	out.Counters = nil
+	return out, owns
+}
+
+// filterDomain clones the records the predicates keep, and every counter.
+func filterDomain(full Domain, entity func(kind, id string) bool, job func(JobInstance) bool, submission func(Submission) bool) Domain {
+	out := EmptyDomain()
+	for kind, byID := range full.Entities {
+		kept := EntityMap{}
+		for id, facts := range byID {
+			if !entity(kind, id) {
+				continue
+			}
+			kept[id] = cloneFacts(facts)
+			setEntityMeta(&out, kind, id, full.EntityMeta[kind][id])
+		}
+		out.Entities[kind] = kept
+	}
+	for _, inst := range full.JobInstances {
+		if job(inst) {
+			out.JobInstances = append(out.JobInstances, inst)
+		}
+	}
+	for _, sub := range full.Submissions {
+		if submission(sub) {
+			sub.EntitiesTouched = append([]EntityTouch(nil), sub.EntitiesTouched...)
+			out.Submissions = append(out.Submissions, sub)
+		}
+	}
+	for kind, buckets := range full.Counters {
+		for bucket, n := range buckets {
+			setCounter(&out, kind, bucket, n)
+		}
+	}
+	return out
 }
 
 func cloneDomain(d Domain) Domain {

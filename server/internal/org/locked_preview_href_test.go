@@ -15,7 +15,7 @@ func TestUpcomingOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := domains.Get(t.Context(), FeragameScope())
+	domain, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestProvisionalUpcomingNonStartHydrateViaLoader(t *testing.T) {
 		t.Fatal(err)
 	}
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line", "administration"}}
-	domain, err := c.Domains.Get(t.Context(), FeragameScope())
+	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

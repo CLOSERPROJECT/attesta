@@ -45,6 +45,11 @@ func applyConfigCommit(
 	taskID := ref.TaskID
 	today := plantDay(cfg, now)
 
+	if mintKind == MintKindNone && !hasJobInstance(domain, jobID, jobInstanceID) {
+		// domain is the Open Domain: a Job instance missing from it is closed.
+		return appliedCommit{}, &CommitError{Kind: "conflict", Message: "job instance is closed"}
+	}
+
 	stream := streamBindingFrom(cfg, ResolveStreamInstanceID(cfg, domain, jobID, jobInstanceID))
 	var rowIDs []string
 	if needsRowProjection(task) {
@@ -107,6 +112,10 @@ func applyConfigCommit(
 	}
 
 	next, err := Mutate(domain, req)
+	if err != nil {
+		return appliedCommit{}, mapApplyCommitError(err)
+	}
+	next, err = closeAfterCommit(cfg, next, domain, jobID, resultInstanceID, now)
 	if err != nil {
 		return appliedCommit{}, mapApplyCommitError(err)
 	}

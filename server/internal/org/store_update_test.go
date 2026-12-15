@@ -33,7 +33,7 @@ func TestMemoryDomainStoreUpdateConcurrentAppendsAllLand(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	got, err := s.Get(t.Context(), Scope{Org: "acme", Stream: "main"})
+	got, err := s.GetOpen(t.Context(), Scope{Org: "acme", Stream: "main"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestCommitConcurrentMintsDistinctIDs(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

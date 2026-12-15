@@ -63,14 +63,14 @@ func TestStreamsKeepSeparateDomainsAndActiveVersions(t *testing.T) {
 		t.Fatalf("other active = %q err=%v", activeOther, err)
 	}
 
-	recDomain, err := domains.Get(t.Context(), recScope)
+	recDomain, err := domains.GetOpen(t.Context(), recScope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if recDomain.Kind("lot")["R1"]["client"] != "CO" || len(recDomain.Kind("item")) != 0 {
 		t.Fatalf("recycling domain leaked: %#v", recDomain)
 	}
-	otherDomain, err := domains.Get(t.Context(), otherScope)
+	otherDomain, err := domains.GetOpen(t.Context(), otherScope)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,7 +51,7 @@ func commitIntakeThroughLotsClosed(t *testing.T, c *TaskCommitter) (truckID, loa
 	if loadID == "" {
 		t.Fatal("expected minted lot")
 	}
-	stored, err := c.Domains.Get(t.Context(), FeragameScope())
+	stored, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func seedLotReadyAfterWeigh(t *testing.T, c *TaskCommitter) (loadID, lotInstance
 func completeIntakeThroughPalletWeight(t *testing.T, c *TaskCommitter, _ string) Domain {
 	t.Helper()
 	_, _ = seedLotReadyAfterWeigh(t, c)
-	stored, err := c.Domains.Get(t.Context(), FeragameScope())
+	stored, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 
 	wc, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value:    map[string]any{},
+		Value: map[string]any{},
 	})
 	if err != nil {
 		t.Fatal(err)

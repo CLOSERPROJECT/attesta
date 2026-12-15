@@ -176,7 +176,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		}
 	}
 	if req.StreamInstanceID != "" && jobInstanceID != "" {
-		domainForMember, err := c.Domains.Get(ctx, scope)
+		domainForMember, err := c.Domains.GetOpen(ctx, scope)
 		if err != nil {
 			if !errors.Is(err, ErrNotFound) {
 				return CommitResult{}, err
@@ -249,6 +249,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	})
 	if errors.Is(err, ErrDomainConflict) {
 		return CommitResult{}, &CommitError{Kind: "conflict", Message: "the data changed while saving; please retry"}
+	}
+	if errors.Is(err, ErrClosedRecord) {
+		return CommitResult{}, &CommitError{Kind: "mutate", Message: err.Error()}
 	}
 	if err != nil {
 		return CommitResult{}, err

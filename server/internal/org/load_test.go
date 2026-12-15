@@ -136,7 +136,7 @@ func TestMemoryStoresRoundTrip(t *testing.T) {
 	if err := domains.Put(t.Context(), FeragameScope(), domain); err != nil {
 		t.Fatal(err)
 	}
-	got, err := domains.Get(t.Context(), FeragameScope())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

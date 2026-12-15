@@ -111,7 +111,7 @@ func domainSnapshot(ctx context.Context, domains DomainStore, scope Scope) (Doma
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return Domain{}, 0, err
 	}
-	domain, err := domains.Get(ctx, scope)
+	domain, err := domains.GetOpen(ctx, scope)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			return Domain{}, 0, err
@@ -227,7 +227,7 @@ func (l *DomainLoader) loadTaskBundle(
 		return nil, err
 	}
 
-	domain, err := l.Domains.Get(ctx, scope)
+	domain, err := l.Domains.GetOpen(ctx, scope)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			return nil, err

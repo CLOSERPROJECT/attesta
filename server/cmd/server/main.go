@@ -392,8 +392,8 @@ type HomeView struct {
 	Preview             StreamInstanceDetailView
 	ShowPreview         bool
 	PreviewIframeSrc    string // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
-	LiveUpdates   bool   // stream-list SSE (Formata list channel or Org domain-revision)
-	OrgEventsURL  string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
+	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
+	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
 }
 
 type LoginView struct {
@@ -920,7 +920,6 @@ func shouldSecureCookie(r *http.Request) bool {
 	}
 	return r.TLS != nil
 }
-
 
 // sessionCookieBaseName is the production/default cookie when the request Host has no
 // port (typical reverse-proxy deployments). Local worktrees listen on distinct
@@ -2280,8 +2279,8 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:        s.flashCodeFromURL(r, homeErrorQueryKey),
-		Confirmation: s.flashCodeFromURL(r, homeConfirmationQueryKey),
+		Error:                      s.flashCodeFromURL(r, homeErrorQueryKey),
+		Confirmation:               s.flashCodeFromURL(r, homeConfirmationQueryKey),
 	}
 	if key := s.flashCodeFromURL(r, "notice"); key != "" {
 		view.Confirmation = key
@@ -5625,7 +5624,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	}
 	domain := org.EmptyDomain()
 	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.Get(ctx, scope); domainErr == nil {
+		if loaded, domainErr := s.orgDomains.GetOpen(ctx, scope); domainErr == nil {
 			domain = loaded
 		} else if !errors.Is(domainErr, org.ErrNotFound) {
 			logRequestError(r, domainErr, "failed to load Org Domain for stream %s", workflowKey)
@@ -5653,8 +5652,8 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         true,
 		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey, scope.Org),
-		LiveUpdates:  opts.LiveUpdates,
-		OrgEventsURL: orgEventsURL(opts.OrgEventsStream, scope.Org),
+		LiveUpdates:         opts.LiveUpdates,
+		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
@@ -5952,16 +5951,11 @@ func (s *Server) handleOrgProcessPage(w http.ResponseWriter, r *http.Request, us
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
-	domain := org.EmptyDomain()
-	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.Get(r.Context(), scope); domainErr == nil {
-			domain = loaded
-		} else if !errors.Is(domainErr, org.ErrNotFound) {
-			http.Error(w, "process not found", http.StatusNotFound)
-			return
-		}
+	if s.orgDomains == nil {
+		http.Error(w, "process not found", http.StatusNotFound)
+		return
 	}
-	if !org.StreamInstanceExists(orgCfg, domain, instanceID) {
+	if _, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, orgCfg, scope, instanceID); err != nil {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}

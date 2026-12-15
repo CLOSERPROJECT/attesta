@@ -64,6 +64,12 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"a failed update leaves counters unchanged", contractCountersUpdateError},
 		{"delete except stream", contractDeleteExceptStream},
 		{"scopes are independent", contractIndependentScopes},
+		{"closing splits the open read from the instance read", contractClosingSplitsOpenFromInstance},
+		{"closing stamps are never unset or reassigned", contractClosingRefusesRestamp},
+		{"closed records are out of reach of a write", contractClosedRecordsAreOutOfReach},
+		{"put keeps closing stamps", contractPutKeepsStamps},
+		{"update may mutate its argument in place", contractUpdateMayMutateItsArgument},
+		{"instance reads are scoped", contractInstanceReadsAreScoped},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -80,7 +86,7 @@ func appendSubmission(id string) func(Domain) (Domain, error) {
 }
 
 func contractGetMissing(t *testing.T, s DomainStore, org string) {
-	if _, err := s.Get(t.Context(), Scope{Org: org, Stream: "main"}); !errors.Is(err, ErrNotFound) {
+	if _, err := s.GetOpen(t.Context(), Scope{Org: org, Stream: "main"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Get = %v, want ErrNotFound", err)
 	}
 	revision, err := s.Revision(t.Context(), Scope{Org: org, Stream: "main"})
@@ -90,7 +96,7 @@ func contractGetMissing(t *testing.T, s DomainStore, org string) {
 }
 
 func contractInvalidScope(t *testing.T, s DomainStore, _ string) {
-	if _, err := s.Get(t.Context(), Scope{}); !errors.Is(err, ErrNotFound) {
+	if _, err := s.GetOpen(t.Context(), Scope{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Get = %v, want ErrNotFound", err)
 	}
 	if _, err := s.Revision(t.Context(), Scope{}); err == nil {
@@ -134,7 +140,7 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	if err := s.Put(t.Context(), scope, domain); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +151,7 @@ func contractPutGetRoundTrip(t *testing.T, s DomainStore, org string) {
 	if err := s.Put(t.Context(), scope, EmptyDomain()); err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.Get(t.Context(), scope)
+	got, err = s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +213,7 @@ func contractUpdateError(t *testing.T, s DomainStore, org string) {
 	if err != boom {
 		t.Fatalf("err = %v, want the fn error unchanged", err)
 	}
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil || len(got.Submissions) != 1 {
 		t.Fatalf("stored = %#v err=%v, want the failed Update unwritten", got, err)
 	}
@@ -219,7 +225,7 @@ func contractUpdateError(t *testing.T, s DomainStore, org string) {
 	if _, _, err := s.Update(t.Context(), missing, func(Domain) (Domain, error) { return Domain{}, boom }); err != boom {
 		t.Fatalf("err = %v, want the fn error unchanged", err)
 	}
-	if _, err := s.Get(t.Context(), missing); !errors.Is(err, ErrNotFound) {
+	if _, err := s.GetOpen(t.Context(), missing); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Get after failed first Update = %v, want ErrNotFound", err)
 	}
 }
@@ -240,7 +246,7 @@ func contractUpdateMissing(t *testing.T, s DomainStore, org string) {
 	if revision != 1 || len(got.Submissions) != 1 {
 		t.Fatalf("Update = revision %d domain %#v", revision, got)
 	}
-	stored, err := s.Get(t.Context(), scope)
+	stored, err := s.GetOpen(t.Context(), scope)
 	if err != nil || len(stored.Submissions) != 1 {
 		t.Fatalf("stored = %#v err=%v", stored, err)
 	}
@@ -272,7 +278,7 @@ func contractMintThenPatch(t *testing.T, s DomainStore, org string) {
 		t.Fatalf("patch Update = revision %d err=%v", revision, err)
 	}
 
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +321,7 @@ func contractCreatedAt(t *testing.T, s DomainStore, org string) {
 		t.Fatal(err)
 	}
 
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,14 +348,14 @@ func contractDeleteExceptStream(t *testing.T, s DomainStore, org string) {
 	if err := s.DeleteExceptStream(t.Context(), org, "keep"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Get(t.Context(), drop); !errors.Is(err, ErrNotFound) {
+	if _, err := s.GetOpen(t.Context(), drop); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("dropped stream Get = %v, want ErrNotFound", err)
 	}
 	if revision, err := s.Revision(t.Context(), drop); err != nil || revision != 0 {
 		t.Fatalf("dropped stream revision = %d err=%v, want 0", revision, err)
 	}
 	for _, scope := range []Scope{keep, otherOrg} {
-		got, err := s.Get(t.Context(), scope)
+		got, err := s.GetOpen(t.Context(), scope)
 		if err != nil || got.Kind("lot")["L1"]["client"] != "NO" {
 			t.Fatalf("%v must survive: %#v err=%v", scope, got, err)
 		}
@@ -369,11 +375,11 @@ func contractIndependentScopes(t *testing.T, s DomainStore, org string) {
 		t.Fatal(err)
 	}
 
-	gotA, err := s.Get(t.Context(), a)
+	gotA, err := s.GetOpen(t.Context(), a)
 	if err != nil || gotA.Kind("truck")["T-A"]["mark"] != "a" || len(gotA.Submissions) != 0 {
 		t.Fatalf("scope a = %#v err=%v", gotA, err)
 	}
-	gotB, err := s.Get(t.Context(), b)
+	gotB, err := s.GetOpen(t.Context(), b)
 	if err != nil || len(gotB.Kind("truck")) != 0 || len(gotB.Submissions) != 2 {
 		t.Fatalf("scope b = %#v err=%v", gotB, err)
 	}
@@ -411,7 +417,7 @@ func contractCounters(t *testing.T, s DomainStore, org string) {
 	if err := s.Put(t.Context(), scope, seeded); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil || !domainsEquivalent(got, seeded) {
 		t.Fatalf("Put/Get counters = %#v err=%v, want %#v", got.Counters, err, seeded.Counters)
 	}
@@ -422,7 +428,7 @@ func contractCounters(t *testing.T, s DomainStore, org string) {
 	if _, _, err := s.Update(t.Context(), scope, mintCounting("L2", "NEW/bucket")); err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.Get(t.Context(), scope)
+	got, err = s.GetOpen(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +443,7 @@ func contractCounters(t *testing.T, s DomainStore, org string) {
 	if err := s.Put(t.Context(), scope, domainFromKinds(map[string]EntityMap{"lot": {"L9": {}}})); err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.Get(t.Context(), scope)
+	got, err = s.GetOpen(t.Context(), scope)
 	if err != nil || len(got.Counters) != 0 {
 		t.Fatalf("Put must replace counters, got %#v err=%v", got.Counters, err)
 	}
@@ -452,7 +458,7 @@ func contractCounters(t *testing.T, s DomainStore, org string) {
 	if err := s.DeleteExceptStream(t.Context(), org, "main"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Get(t.Context(), other); !errors.Is(err, ErrNotFound) {
+	if _, err := s.GetOpen(t.Context(), other); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("dropped stream Get = %v, want ErrNotFound", err)
 	}
 	// Recreating a dropped scope starts its counters at zero, and the kept one is untouched.
@@ -460,7 +466,7 @@ func contractCounters(t *testing.T, s DomainStore, org string) {
 		t.Fatal(err)
 	}
 	for _, scope := range []Scope{scope, other} {
-		got, err = s.Get(t.Context(), scope)
+		got, err = s.GetOpen(t.Context(), scope)
 		if err != nil || got.Counters["lot"]["b"] != 1 {
 			t.Fatalf("%v counters = %#v err=%v, want b=1", scope, got.Counters, err)
 		}
@@ -492,7 +498,7 @@ func contractCountersUpdateError(t *testing.T, s DomainStore, org string) {
 	}); err == nil {
 		t.Fatal("want a counter write no mint accounts for refused")
 	}
-	got, err := s.Get(t.Context(), scope)
+	got, err := s.GetOpen(t.Context(), scope)
 	if err != nil || got.Counters["lot"]["b"] != 1 || len(got.Kind("lot")) != 1 {
 		t.Fatalf("stored = %#v err=%v, want the failed Updates unwritten", got, err)
 	}

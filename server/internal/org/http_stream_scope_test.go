@@ -370,14 +370,14 @@ func TestHandleCommitStreamIsolation(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("recycling commit = %d body=%s", rec.Code, rec.Body.String())
 	}
-	otherDomain, err := domains.Get(t.Context(), otherScope)
+	otherDomain, err := domains.GetOpen(t.Context(), otherScope)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(otherDomain.JobInstances) != 0 || len(otherDomain.Kind("item")) != 0 || len(otherDomain.Kind("truck")) != 0 {
 		t.Fatalf("other stream domain touched: %#v", otherDomain)
 	}
-	recDomain, err := domains.Get(t.Context(), recScope)
+	recDomain, err := domains.GetOpen(t.Context(), recScope)
 	if err != nil {
 		t.Fatal(err)
 	}

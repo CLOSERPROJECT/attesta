@@ -13,7 +13,7 @@ func TestLoadTaskRecapFactsWithoutLinks(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID := commitTruckArrive(t, c)
 
-	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), SubmissionAddress{
+	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: truckID, TaskID: "truckArrive",
 	})
 	if err != nil {
@@ -77,7 +77,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	_ = commitLotRegister(t, c, truckID, lot2)
 
 	addr := SubmissionAddress{JobID: "intake", JobInstanceID: truckID, TaskID: "register"}
-	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), addr)
+	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,21 +126,21 @@ func TestLoadTaskRecapRejectsNotDoneAndUnknown(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID := commitTruckArrive(t, c)
 
-	_, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), SubmissionAddress{
+	_, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: truckID, TaskID: "register",
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("not-done register = %v, want ErrNotFound", err)
 	}
 
-	_, err = loader.LoadTaskRecap(t.Context(), FeragameScope(), SubmissionAddress{
+	_, err = loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: "no-such", TaskID: "truckArrive",
 	})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown instance = %v, want ErrNotFound", err)
 	}
 
-	_, err = loader.LoadTaskRecap(t.Context(), FeragameScope(), SubmissionAddress{
+	_, err = loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: truckID, TaskID: "",
 	})
 	if err == nil || errors.Is(err, ErrNotFound) {

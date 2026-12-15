@@ -134,16 +134,7 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 }
 
 func stampEntity(d *Domain, kind, id string, createdAt time.Time) {
-	if createdAt.IsZero() {
-		return
-	}
-	if d.EntityMeta == nil {
-		d.EntityMeta = map[string]map[string]EntityMeta{}
-	}
-	if d.EntityMeta[kind] == nil {
-		d.EntityMeta[kind] = map[string]EntityMeta{}
-	}
-	d.EntityMeta[kind][id] = EntityMeta{CreatedAt: createdAt}
+	setEntityMeta(d, kind, id, EntityMeta{CreatedAt: createdAt})
 }
 
 func entityMap(d *Domain, entity EntityType) (*EntityMap, error) {

@@ -8,6 +8,11 @@ import (
 // Kinds, ids and entitiesTouched are stored verbatim as field values. Only the
 // top-level fact keys of entities and Submissions are map keys (weigh facts are
 // keyed by pallet id), so they keep the progress-key `.`→`_` rewrite.
+//
+// Every record doc carries its closing stamp (ADR-0020): instance names the Org
+// stream instance that owns it, closedAt is set once it closed. A carried entity
+// has instance without closedAt. Open reads match `closedAt: null`, which also
+// matches a missing field; BSON dates keep milliseconds.
 
 type domainHeadDoc struct {
 	ID       string `bson:"_id"`
@@ -25,6 +30,8 @@ type domainEntityDoc struct {
 	// BSON dates keep milliseconds; Domain times are finer. Millisecond order is
 	// what creation-day range queries need.
 	CreatedAt time.Time `bson:"createdAt,omitempty"`
+	Instance  string    `bson:"instance,omitempty"`
+	ClosedAt  time.Time `bson:"closedAt,omitempty"`
 }
 
 type domainSubmissionDoc struct {
@@ -40,6 +47,8 @@ type domainSubmissionDoc struct {
 	UserName        string         `bson:"userName,omitempty"`
 	Facts           map[string]any `bson:"facts"`
 	EntitiesTouched []EntityTouch  `bson:"entitiesTouched"`
+	Instance        string         `bson:"instance,omitempty"`
+	ClosedAt        time.Time      `bson:"closedAt,omitempty"`
 }
 
 // domainCounterDoc is one counter (ADR-0021). Kind and bucket are field
@@ -60,6 +69,9 @@ type domainJobInstanceDoc struct {
 	JobID  string `bson:"jobId"`
 	ID     string `bson:"id"`
 	Label  string `bson:"label"`
+	// Instance and ClosedAt are the closing stamp, as on the other records.
+	Instance string    `bson:"instance,omitempty"`
+	ClosedAt time.Time `bson:"closedAt,omitempty"`
 }
 
 func entityDoc(scope Scope, e entityWrite) domainEntityDoc {
@@ -68,12 +80,15 @@ func entityDoc(scope Scope, e entityWrite) domainEntityDoc {
 		Kind: e.Kind, ID: e.ID,
 		Facts:     encodeStringKeyedMap(e.Facts),
 		CreatedAt: e.Meta.CreatedAt,
+		Instance:  e.Meta.Closing.Instance,
+		ClosedAt:  e.Meta.Closing.At,
 	}
 }
 
-func submissionDocs(scope Scope, rev int64, subs []Submission) []domainSubmissionDoc {
+func submissionDocs(scope Scope, rev int64, subs []Submission, closings map[jobKey]Closing) []domainSubmissionDoc {
 	out := make([]domainSubmissionDoc, len(subs))
 	for i, s := range subs {
+		closing := closings[jobKey{s.JobID, s.JobInstanceID}]
 		out[i] = domainSubmissionDoc{
 			Org: scope.Org, Stream: scope.Stream, Rev: rev, I: i,
 			JobID:           s.JobID,
@@ -84,6 +99,8 @@ func submissionDocs(scope Scope, rev int64, subs []Submission) []domainSubmissio
 			UserName:        s.UserName,
 			Facts:           encodeStringKeyedMap(s.Facts),
 			EntitiesTouched: append([]EntityTouch(nil), s.EntitiesTouched...),
+			Instance:        closing.Instance,
+			ClosedAt:        closing.At,
 		}
 	}
 	return out
@@ -95,6 +112,7 @@ func jobInstanceDocs(scope Scope, rev int64, insts []JobInstance) []domainJobIns
 		out[i] = domainJobInstanceDoc{
 			Org: scope.Org, Stream: scope.Stream, Rev: rev, I: i,
 			JobID: inst.JobID, ID: inst.ID, Label: inst.Label,
+			Instance: inst.Closing.Instance, ClosedAt: inst.Closing.At,
 		}
 	}
 	return out
@@ -108,9 +126,9 @@ func counterDocs(scope Scope, counters []counterWrite) []domainCounterDoc {
 	return out
 }
 
-// domainRecords is every record a write inserts. Patches are separate: they
-// update an existing entity record in place. So are counters, except in a whole
-// Put, which inserts them.
+// domainRecords is every record a write inserts. Patches and closings of
+// existing records are separate: they update a record in place. So are counters,
+// except in a whole Put, which inserts them.
 type domainRecords struct {
 	Entities     []domainEntityDoc
 	Submissions  []domainSubmissionDoc
@@ -125,7 +143,7 @@ func newDomainRecords(scope Scope, rev int64, w domainWrite) domainRecords {
 			recs.Entities = append(recs.Entities, entityDoc(scope, e))
 		}
 	}
-	recs.Submissions = submissionDocs(scope, rev, w.Submissions)
+	recs.Submissions = submissionDocs(scope, rev, w.Submissions, w.submissionClosings())
 	recs.JobInstances = jobInstanceDocs(scope, rev, w.JobInstances)
 	recs.Counters = counterDocs(scope, w.Counters)
 	return recs
@@ -165,9 +183,10 @@ func (a *domainAssembler) addEntity(doc domainEntityDoc) {
 		a.domain.Entities[doc.Kind] = m
 	}
 	m[doc.ID] = decodeStringKeyedMap(doc.Facts)
-	if !doc.CreatedAt.IsZero() {
-		stampEntity(&a.domain, doc.Kind, doc.ID, doc.CreatedAt.UTC())
-	}
+	setEntityMeta(&a.domain, doc.Kind, doc.ID, EntityMeta{
+		CreatedAt: doc.CreatedAt.UTC(),
+		Closing:   Closing{Instance: doc.Instance, At: doc.ClosedAt.UTC()},
+	})
 }
 
 func (a *domainAssembler) addSubmission(doc domainSubmissionDoc) {
@@ -188,7 +207,10 @@ func (a *domainAssembler) addCounter(doc domainCounterDoc) {
 }
 
 func (a *domainAssembler) addJobInstance(doc domainJobInstanceDoc) {
-	a.domain.JobInstances = append(a.domain.JobInstances, JobInstance{JobID: doc.JobID, ID: doc.ID, Label: doc.Label})
+	a.domain.JobInstances = append(a.domain.JobInstances, JobInstance{
+		JobID: doc.JobID, ID: doc.ID, Label: doc.Label,
+		Closing: Closing{Instance: doc.Instance, At: doc.ClosedAt.UTC()},
+	})
 }
 
 func encodeStringKeyedMap(m map[string]any) map[string]any {

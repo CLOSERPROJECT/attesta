@@ -60,6 +60,8 @@ domain:
             # One plant-wide counter.
             number:
                 id: "'C-' & $string($n)"
+            # An incomplete container outlives its truck until a later containerReg continues it.
+            openWhile: incomplete = true
 # Stable catalog vocabulary for exprs ($catalogs.*) and enumCatalogs form selects.
 catalogs:
     clients:

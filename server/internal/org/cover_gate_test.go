@@ -18,7 +18,7 @@ func TestDemoCommitHelpersSeedLotProcessingReady(t *testing.T) {
 	if err := seedLotProcessingReadyDomain(t.Context(), domains, configs, FeragameScope()); err != nil {
 		t.Fatal(err)
 	}
-	domain, err := domains.Get(t.Context(), FeragameScope())
+	domain, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}

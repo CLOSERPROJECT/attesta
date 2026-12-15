@@ -96,7 +96,7 @@ func commitIntakeThroughPalletWeight(ctx context.Context, c *TaskCommitter, scop
 			return Domain{}, err
 		}
 	}
-	return c.Domains.Get(ctx, scope)
+	return c.Domains.GetOpen(ctx, scope)
 }
 
 // seedLotProcessingReadyDomain wipes stream Domain then Commits intake + startLot + weigh

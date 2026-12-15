@@ -8,12 +8,14 @@ import (
 )
 
 // LoadTaskRecap projects the overview table for addr (entity or submission mode)
-// and attaches LinkStore links keyed by each row's SubmissionID. Auth is Caller's
-// concern (Load-level Gate + org); this method does not Cerbos-authorize.
+// and attaches LinkStore links keyed by each row's SubmissionID. The Domain is
+// the one of Org stream instance streamInstanceID, open or closed. Auth is
+// Caller's concern (Load-level Gate + org); this method does not Cerbos-authorize.
 // Unknown address or no matching Submissions → ErrNotFound.
 func (l *DomainLoader) LoadTaskRecap(
 	ctx context.Context,
 	scope Scope,
+	streamInstanceID string,
 	addr SubmissionAddress,
 ) (TaskRecapTable, error) {
 	scope, err := scope.Normalize()
@@ -28,19 +30,6 @@ func (l *DomainLoader) LoadTaskRecap(
 		return TaskRecapTable{}, fmt.Errorf("org: stores required")
 	}
 
-	domain, err := l.Domains.Get(ctx, scope)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return TaskRecapTable{}, ErrNotFound
-		}
-		return TaskRecapTable{}, err
-	}
-
-	matched := submissionsMatching(domain.Submissions, addr)
-	if len(matched) == 0 {
-		return TaskRecapTable{}, ErrNotFound
-	}
-
 	version, err := l.Configs.ActiveVersion(ctx, scope)
 	if err != nil {
 		return TaskRecapTable{}, err
@@ -48,6 +37,14 @@ func (l *DomainLoader) LoadTaskRecap(
 	cfg, err := l.Configs.Get(ctx, scope, version)
 	if err != nil {
 		return TaskRecapTable{}, err
+	}
+
+	domain, err := ReadStreamInstanceDomain(ctx, l.Domains, cfg, scope, streamInstanceID)
+	if err != nil {
+		return TaskRecapTable{}, err
+	}
+	if len(submissionsMatching(domain.Submissions, addr)) == 0 {
+		return TaskRecapTable{}, ErrNotFound
 	}
 
 	table, err := ProjectTaskRecap(cfg, domain, addr)

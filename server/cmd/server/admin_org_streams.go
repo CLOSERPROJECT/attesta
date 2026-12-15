@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"net/http"
 	"strings"
 
@@ -82,7 +81,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 		Scope:           scope,
 		PathBase:        pathBase,
 		DetailHref:      func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
-		Breadcrumbs: buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
+		Breadcrumbs:     buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      false,
@@ -101,16 +100,12 @@ func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Req
 		http.NotFound(w, r)
 		return
 	}
-	domain := org.EmptyDomain()
-	if s.orgDomains != nil {
-		if loaded, domainErr := s.orgDomains.Get(r.Context(), scope); domainErr == nil {
-			domain = loaded
-		} else if !errors.Is(domainErr, org.ErrNotFound) {
-			http.NotFound(w, r)
-			return
-		}
+	if s.orgDomains == nil {
+		http.NotFound(w, r)
+		return
 	}
-	if !org.StreamInstanceExists(orgCfg, domain, instanceID) {
+	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, orgCfg, scope, instanceID)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -141,7 +136,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 	base.WorkflowPath = pathBase
 
 	return ProcessPageView{
-		PageBase:     base,
+		PageBase: base,
 		Breadcrumbs: buildAdminChromeBreadcrumbs(
 			pathBase,
 			cfg.Workflow.Name,

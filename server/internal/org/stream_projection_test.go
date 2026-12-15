@@ -2,6 +2,7 @@ package org
 
 import (
 	"testing"
+	"time"
 )
 
 func TestViewerScopedStatus(t *testing.T) {
@@ -190,8 +191,8 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 	}
 }
 
-func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
-	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+// finishedStreamFixture is one stream instance whose anchor and its only lot are finished.
+func finishedStreamFixture() (OrgConfig, Domain) {
 	cfg := streamProjectionCfg()
 	intake := cfg.Jobs.Values["intake"].(Job)
 	intake.Tasks = []TaskConfig{
@@ -226,6 +227,12 @@ func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 		sub("lot_processing", "start", "L1"),
 		sub("lot_processing", "close", "L1"),
 	}
+	return cfg, domain
+}
+
+func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	cfg, domain := finishedStreamFixture()
 
 	list := ListStreamInstances(cfg, domain, op)
 	if len(list) != 1 {
@@ -236,6 +243,35 @@ func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 	}
 	if list[0].Steps[1].Done != 1 || list[0].Steps[1].Total != 1 {
 		t.Fatalf("lot progress = %#v", list[0].Steps[1])
+	}
+}
+
+func TestStreamInstanceFinishedAgreesAcrossLookups(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	cfg, domain := finishedStreamFixture()
+	partial := cloneDomain(domain)
+	partial.Submissions = partial.Submissions[:len(partial.Submissions)-1]
+
+	for name, tc := range map[string]struct {
+		domain Domain
+		want   bool
+	}{"finished": {domain, true}, "lot close missing": {partial, false}} {
+		t.Run(name, func(t *testing.T) {
+			ev := configExprDomain(cfg, tc.domain, time.Now())
+			members := resolveStreamMembers(cfg, ev, "T1")
+			wl := projectWorklist(cfg, ev, op, members.stream, members)
+			if got := streamInstanceFinished(members, worklistFinished(wl)); got != tc.want {
+				t.Fatalf("worklist lookup = %v, want %v", got, tc.want)
+			}
+			byAddress := func(jobID, id string) bool { return jobInstanceFinished(cfg, ev, jobID, id) }
+			if got := streamInstanceFinished(members, byAddress); got != tc.want {
+				t.Fatalf("address lookup = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	ev := configExprDomain(cfg, domain, time.Now())
+	if jobInstanceFinished(cfg, ev, "intake", "missing") {
+		t.Fatal("a Job instance that does not exist is not finished")
 	}
 }
 
