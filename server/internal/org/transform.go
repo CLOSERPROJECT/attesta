@@ -175,28 +175,10 @@ func domainBindingsWithToday(domain Domain, jobInstanceID string, catalogs map[s
 }
 
 func domainBindingsWith(domain Domain, jobInstanceID string, catalogs map[string]any, today string, stream *streamBinding) ExprBindings {
-	entityMaps := domain.EntityMaps()
-	domainBag := make(map[string]any, len(entityMaps)+1)
-	for kind, m := range entityMaps {
-		domainBag[kind] = entityMapToAny(m)
-	}
-	// JSON field names (jobId, taskId, …) so readyWhen can filter like form bindings.
-	subs := make([]any, len(domain.Submissions))
-	for i, s := range domain.Submissions {
-		subs[i] = deepCloneJSON(s)
-	}
-	domainBag["submissions"] = subs
-	bindings := ExprBindings{
-		"domain":   domainBag,
-		"catalogs": catalogsBag(catalogs),
-	}
-	if jobInstanceID != "" {
-		bindings["instance"] = map[string]any{"id": jobInstanceID}
-	}
+	bindings := newExprDomain(domain, catalogs).bindings(jobInstanceID, stream)
 	if today != "" {
 		bindings["today"] = today
 	}
-	bindStream(bindings, stream)
 	return bindings
 }
 

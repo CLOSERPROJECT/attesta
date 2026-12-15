@@ -9,6 +9,10 @@ type PathAvailability struct {
 // EvaluatePathAvailability is path Done law (Org Config + Domain Submissions / doneWhen).
 // Sibling Unlock / unlockFrom are not platform gates — plants use readyWhen.
 func EvaluatePathAvailability(cfg OrgConfig, domain Domain, ref TaskPathRef, jobInstanceID string) PathAvailability {
+	return evaluatePathAvailability(cfg, newExprDomain(domain, cfg.Catalogs), ref, jobInstanceID)
+}
+
+func evaluatePathAvailability(cfg OrgConfig, ev *exprDomain, ref TaskPathRef, jobInstanceID string) PathAvailability {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
 	if !ok {
 		return PathAvailability{}
@@ -17,19 +21,19 @@ func EvaluatePathAvailability(cfg OrgConfig, domain Domain, ref TaskPathRef, job
 	if !ok {
 		return PathAvailability{}
 	}
-	return evaluateFlatPathAvailability(job, domain, ref, jobInstanceID, cfg.Catalogs)
+	return evaluateFlatPathAvailability(job, ev, ref, jobInstanceID)
 }
 
-func evaluateFlatPathAvailability(job Job, domain Domain, ref TaskPathRef, jobInstanceID string, catalogs map[string]any) PathAvailability {
+func evaluateFlatPathAvailability(job Job, ev *exprDomain, ref TaskPathRef, jobInstanceID string) PathAvailability {
 	tc, ok := TaskByID(job.Tasks, ref.TaskID)
 	if !ok {
 		return PathAvailability{}
 	}
 	many := taskSubmitMany(tc)
-	hasSubmission := hasFlatSubmissionOnInstance(domain.Submissions, ref.JobID, ref.TaskID, jobInstanceID)
+	hasSubmission := hasFlatSubmissionOnInstance(ev.Submissions, ref.JobID, ref.TaskID, jobInstanceID)
 	doneWhenOk := false
 	if many {
-		ok, err := evaluateDoneWhen(domain, doneWhenFromTask(taskPayload(tc)), jobInstanceID, catalogs)
+		ok, err := evaluateDoneWhen(ev, doneWhenFromTask(taskPayload(tc)), jobInstanceID)
 		doneWhenOk = err == nil && ok
 	}
 	done := (!many && hasSubmission) || (many && doneWhenOk)

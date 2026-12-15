@@ -848,25 +848,25 @@ func TestEnsureDPPSnapshotChromeAndScopeFromConfig(t *testing.T) {
 		t.Fatalf("nil raw rewrite = %#v %#v", chrome, raw)
 	}
 
-	if got := evaluateBlockedReason(EmptyDomain(), nil, "T1", nil, nil); got != "" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), nil, "T1", nil); got != "" {
 		t.Fatalf("nil task = %q", got)
 	}
-	if got := evaluateBlockedReason(EmptyDomain(), map[string]any{}, "T1", nil, nil); got != "" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), map[string]any{}, "T1", nil); got != "" {
 		t.Fatalf("missing reason = %q", got)
 	}
-	if got := evaluateBlockedReason(EmptyDomain(), map[string]any{"blockedReason": 1}, "T1", nil, nil); got != "" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), map[string]any{"blockedReason": 1}, "T1", nil); got != "" {
 		t.Fatalf("non-string = %q", got)
 	}
-	if got := evaluateBlockedReason(EmptyDomain(), map[string]any{"blockedReason": "   "}, "T1", nil, nil); got != "" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), map[string]any{"blockedReason": "   "}, "T1", nil); got != "" {
 		t.Fatalf("blank = %q", got)
 	}
-	if got := evaluateBlockedReason(EmptyDomain(), map[string]any{"blockedReason": "1 + 1"}, "T1", nil, nil); got != "" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), map[string]any{"blockedReason": "1 + 1"}, "T1", nil); got != "" {
 		t.Fatalf("non-string result = %q", got)
 	}
-	if got := evaluateBlockedReason(EmptyDomain(), map[string]any{"blockedReason": "'blocked'"}, "T1", nil, nil); got != "blocked" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), map[string]any{"blockedReason": "'blocked'"}, "T1", nil); got != "blocked" {
 		t.Fatalf("string result = %q", got)
 	}
-	if got := evaluateBlockedReason(EmptyDomain(), map[string]any{"blockedReason": "$nowhere"}, "T1", nil, nil); got != "" {
+	if got := evaluateBlockedReason(newExprDomain(EmptyDomain(), nil), map[string]any{"blockedReason": "$nowhere"}, "T1", nil); got != "" {
 		t.Fatalf("expr error = %q", got)
 	}
 }
@@ -1000,7 +1000,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 			}},
 		},
 	}
-	prog := projectStepProgress(cfg, domain, Worklist{}, "T1")
+	prog := projectStepProgress(Worklist{}, resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs), "T1"))
 	if len(prog) != 1 || prog[0].Total != 0 {
 		t.Fatalf("each err progress = %#v", prog)
 	}
@@ -1027,14 +1027,13 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		t.Fatal("missing job key")
 	}
 
-	labelCfg := OrgConfig{Catalogs: nil, Stream: &StreamConfig{Key: "truckId"}}
-	if got := labelForPendingEachRow(labelCfg, EmptyDomain(), Job{Label: `42`}, "lot", "R1", nil); got != "R1" {
+	if got := labelForPendingEachRow(newExprDomain(EmptyDomain(), nil), Job{Label: `42`}, "lot", "R1", nil); got != "R1" {
 		t.Fatalf("non-string label = %q", got)
 	}
-	if got := labelForPendingEachRow(labelCfg, EmptyDomain(), Job{Label: `""`}, "lot", "R1", nil); got != "R1" {
+	if got := labelForPendingEachRow(newExprDomain(EmptyDomain(), nil), Job{Label: `""`}, "lot", "R1", nil); got != "R1" {
 		t.Fatalf("blank label = %q", got)
 	}
-	provisional := provisionalStartTasks(OrgConfig{}, EmptyDomain(), Job{Tasks: []TaskConfig{{"id": "t"}}},
+	provisional := provisionalStartTasks(newExprDomain(EmptyDomain(), nil), Job{Tasks: []TaskConfig{{"id": "t"}}},
 		[]string{"t"}, WorklistJob{}, adminOp(), nil)
 	if len(provisional) != 1 || provisional[0].Title != "t" {
 		t.Fatalf("provisional title = %#v", provisional)

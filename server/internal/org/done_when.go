@@ -120,7 +120,7 @@ func ValidateDoneWhenConfig(cfg OrgConfig) error {
 
 // evaluateDoneWhen runs Task doneWhen over Domain. Omit/nil → false (not done).
 // Boolean form uses the same bindings as readyWhen; set form is non-empty ∧ ∀ each.
-func evaluateDoneWhen(domain Domain, expression any, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) (bool, error) {
+func evaluateDoneWhen(ev *exprDomain, expression any, jobInstanceID string, stream ...*streamBinding) (bool, error) {
 	if expression == nil {
 		return false, nil
 	}
@@ -133,36 +133,37 @@ func evaluateDoneWhen(domain Domain, expression any, jobInstanceID string, catal
 		streamRef = stream[0]
 	}
 	if set != nil {
-		return evaluateDoneWhenSet(domain, *set, jobInstanceID, catalogs, streamRef)
+		return evaluateDoneWhenSet(ev, *set, jobInstanceID, streamRef)
 	}
-	value, err := evaluateExpr(expr, nil, domainBindingsWith(domain, jobInstanceID, catalogs, "", streamRef))
+	value, err := evaluateExpr(expr, nil, ev.bindings(jobInstanceID, streamRef))
 	if err != nil {
 		return false, err
 	}
 	return truthy(value), nil
 }
 
-func evaluateDoneWhenSet(domain Domain, set DoneWhenSet, jobInstanceID string, catalogs map[string]any, stream *streamBinding) (bool, error) {
-	label := ""
-	ids, err := ResolveRead(domain, ReadDef{
+func evaluateDoneWhenSet(ev *exprDomain, set DoneWhenSet, jobInstanceID string, stream *streamBinding) (bool, error) {
+	ids, err := ev.resolveRead(ReadDef{
 		Entity: EntityType(set.Entity),
 		Where:  set.Where,
 		Key:    "id",
-	}, jobInstanceID, label, catalogs, stream)
+	}, jobInstanceID, "", stream)
 	if err != nil {
 		return false, err
 	}
 	if len(ids) == 0 {
 		return false, nil
 	}
-	entities, err := listEntities(domain, EntityType(set.Entity))
+	entities, err := listEntities(ev.Domain, EntityType(set.Entity))
 	if err != nil {
 		return false, err
 	}
-	bindings := domainBindingsWith(domain, jobInstanceID, catalogs, "", stream)
+	each, err := compileExpr(set.Each, ev.bindings(jobInstanceID, stream))
+	if err != nil {
+		return false, err
+	}
 	for _, id := range ids {
-		facts := entities[id]
-		value, err := evaluateExpr(set.Each, facts, bindings)
+		value, err := each.eval(entities[id])
 		if err != nil {
 			return false, err
 		}

@@ -76,7 +76,9 @@ type WorklistInstance struct {
 // Not-done leaves fold readyWhen (false ⇒ upcoming, or idle for many with
 // history), else split by role eligibility into todo vs active (ADR-0018).
 func ProjectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
-	return projectWorklist(cfg, domain, op, streamBindingFrom(cfg, streamInstanceID), true)
+	ev := newExprDomain(domain, cfg.Catalogs)
+	members := resolveStreamMembers(cfg, ev, streamInstanceID)
+	return projectWorklist(cfg, ev, op, members.stream, members)
 }
 
 // ProjectWorklistAll is the unfiltered board (QR resolve, stream list, Play).
@@ -87,10 +89,11 @@ func ProjectWorklistAll(cfg OrgConfig, domain Domain, op OperatorIdentity) Workl
 
 func projectWorklistUnfiltered(cfg OrgConfig, domain Domain, op OperatorIdentity) Worklist {
 	// Bind $stream.key (no id) so Play / plant-wide projection can still read the stream slug.
-	return projectWorklist(cfg, domain, op, streamBindingFrom(cfg, ""), false)
+	return projectWorklist(cfg, newExprDomain(domain, cfg.Catalogs), op, streamBindingFrom(cfg, ""), nil)
 }
 
-func projectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, stream *streamBinding, filterMembers bool) Worklist {
+// A nil members keeps every Job instance (the unfiltered board).
+func projectWorklist(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, stream *streamBinding, members *streamMembers) Worklist {
 	out := Worklist{Jobs: make([]WorklistJob, 0, cfg.Jobs.Len())}
 	for _, jobID := range cfg.Jobs.Keys {
 		jobVal, ok := cfg.Jobs.Get(jobID)
@@ -101,21 +104,21 @@ func projectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, stream *
 		if !ok {
 			continue
 		}
-		out.Jobs = append(out.Jobs, projectWorklistJob(cfg, domain, jobID, job, op, stream, filterMembers))
+		out.Jobs = append(out.Jobs, projectWorklistJob(cfg, ev, jobID, job, op, stream, members))
 	}
 	return out
 }
 
-func projectWorklistJob(cfg OrgConfig, domain Domain, jobID string, job Job, op OperatorIdentity, stream *streamBinding, filterMembers bool) WorklistJob {
+func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op OperatorIdentity, stream *streamBinding, members *streamMembers) WorklistJob {
 	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
-	canStart := CanStartJob(job, jobID, domain.Submissions, domain.JobInstances, refTask)
+	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
 
 	ordered := OrderedTaskIDs(job.Tasks)
 	chrome := projectWorklistTasks(job.Tasks, ordered)
 	// Provisional start has no instance yet; evaluate first-Task readyWhen over Domain (+ $stream).
 	if canStart && len(ordered) > 0 {
 		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
-			!readyWhenOkForCommit(domain, taskPayload(tc), "", cfg.Catalogs, stream) {
+			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
 			canStart = false
 		}
 	}
@@ -124,35 +127,28 @@ func projectWorklistJob(cfg OrgConfig, domain Domain, jobID string, job Job, op 
 	}
 	// Instance-scoped Worklist: anchor canStart would open a sibling stream
 	// instance; Play owns that affordance (ADR-0014 / #361).
-	if canStart && filterMembers && stream != nil && stream.ID != "" &&
-		cfg.Stream != nil && jobID == cfg.Stream.Instance.Job {
+	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
 		canStart = false
 	}
 
 	instances := make([]WorklistInstance, 0)
-	for _, inst := range domain.JobInstances {
+	for _, inst := range ev.JobInstances {
 		if inst.JobID != jobID {
 			continue
 		}
-		if filterMembers {
-			streamID := ""
-			if stream != nil {
-				streamID = stream.ID
-			}
-			if !JobInstanceBelongsToStream(cfg, domain, jobID, inst.ID, streamID) {
-				continue
-			}
+		if members != nil && !members.has(jobID, inst.ID) {
+			continue
 		}
 		tasks := make(map[string]TaskStatus, len(ordered))
 		blocked := map[string]string{}
-		counts := countFlatLeafSubmissions(domain.Submissions, jobID, inst.ID)
+		counts := countFlatLeafSubmissions(ev.Submissions, jobID, inst.ID)
 		for i, taskID := range ordered {
 			tc, ok := TaskByID(job.Tasks, taskID)
-			readiness := projectTaskReadiness(cfg, domain, jobID, taskID, inst.ID)
+			readiness := projectTaskReadiness(cfg, ev, jobID, taskID, inst.ID)
 			if ok {
-				readiness = foldReadyWhen(domain, readiness, tc, inst.ID, cfg.Catalogs, stream)
+				readiness = foldReadyWhen(ev, readiness, tc, inst.ID, stream)
 				if readiness == taskNotReady {
-					if reason := evaluateBlockedReason(domain, taskPayload(tc), inst.ID, cfg.Catalogs, stream); reason != "" {
+					if reason := evaluateBlockedReason(ev, taskPayload(tc), inst.ID, stream); reason != "" {
 						blocked[taskID] = reason
 					}
 				}
@@ -221,11 +217,11 @@ func pathReadiness(ev PathAvailability) taskReadiness {
 
 // foldReadyWhen applies Task readyWhen after path says not done.
 // Same semantics as Commit (readyWhenOkForCommit): omit/blank ⇒ true; fail ⇒ false.
-func foldReadyWhen(domain Domain, readiness taskReadiness, task TaskConfig, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) taskReadiness {
+func foldReadyWhen(ev *exprDomain, readiness taskReadiness, task TaskConfig, jobInstanceID string, stream ...*streamBinding) taskReadiness {
 	if readiness != taskReady {
 		return readiness
 	}
-	if !readyWhenOkForCommit(domain, taskPayload(task), jobInstanceID, catalogs, stream...) {
+	if !readyWhenOkForCommit(ev, taskPayload(task), jobInstanceID, stream...) {
 		return taskNotReady
 	}
 	return readiness
@@ -246,7 +242,7 @@ func worklistInstanceIsFinished(job Job, inst WorklistInstance) bool {
 	return true
 }
 
-func evaluateBlockedReason(domain Domain, task map[string]any, jobInstanceID string, catalogs map[string]any, stream *streamBinding) string {
+func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID string, stream *streamBinding) string {
 	if task == nil {
 		return ""
 	}
@@ -258,7 +254,7 @@ func evaluateBlockedReason(domain Domain, task map[string]any, jobInstanceID str
 	if !ok || strings.TrimSpace(expr) == "" {
 		return ""
 	}
-	value, err := evaluateExpr(expr, nil, domainBindingsWith(domain, jobInstanceID, catalogs, "", stream))
+	value, err := evaluateExpr(expr, nil, ev.bindings(jobInstanceID, stream))
 	if err != nil || value == nil {
 		return ""
 	}
@@ -288,8 +284,8 @@ func viewerScopedStatus(readiness taskReadiness, eligible, hasManyHistory bool) 
 	return TaskStatusUpcoming
 }
 
-func projectTaskReadiness(cfg OrgConfig, domain Domain, jobID, taskID, jobInstanceID string) taskReadiness {
-	return pathReadiness(EvaluatePathAvailability(cfg, domain, TaskPathRef{JobID: jobID, TaskID: taskID}, jobInstanceID))
+func projectTaskReadiness(cfg OrgConfig, ev *exprDomain, jobID, taskID, jobInstanceID string) taskReadiness {
+	return pathReadiness(evaluatePathAvailability(cfg, ev, TaskPathRef{JobID: jobID, TaskID: taskID}, jobInstanceID))
 }
 
 func countFlatLeafSubmissions(subs []Submission, jobID, jobInstanceID string) map[string]int {

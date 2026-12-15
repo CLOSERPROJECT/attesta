@@ -188,10 +188,11 @@ func benchDomain(n int, done, active Domain) Domain {
 	return d
 }
 
-// ListStreamInstances grows about N^2.5 here (0.8 s at 5 trucks, 26 s at 20 on an M1 Pro),
-// so sizes stay small; the BSON benchmarks use larger sizes because they stay linear.
+// ListStreamInstances still grows about N^2 here (0.03 s at 5 trucks, 0.33 s at 20, 2 s at 50
+// on an M1 Pro; 100 takes about 8 s), so sizes stay small; the BSON benchmarks use larger sizes
+// because they stay linear.
 var (
-	benchListSizes = []int{5, 10, 20}
+	benchListSizes = []int{5, 10, 20, 50}
 	benchBSONSizes = []int{100, 1000, 5000}
 )
 

@@ -22,6 +22,19 @@ func (e exprError) Error() string {
 
 // evaluateExpr runs a JSONata expression. ErrUndefined → (nil, nil) so callers can omit.
 func evaluateExpr(expression string, input any, bindings ExprBindings) (any, error) {
+	c, err := compileExpr(expression, bindings)
+	if err != nil {
+		return nil, err
+	}
+	return c.eval(input)
+}
+
+// compiledExpr lets a loop over entities compile and bind once, then Eval per entity.
+type compiledExpr struct {
+	expr *jsonata.Expr
+}
+
+func compileExpr(expression string, bindings ExprBindings) (*compiledExpr, error) {
 	expression = strings.TrimSpace(expression)
 	if expression == "" {
 		return nil, exprError{Kind: "compile", Message: "empty expression"}
@@ -39,7 +52,11 @@ func evaluateExpr(expression string, input any, bindings ExprBindings) (any, err
 			return nil, exprError{Kind: "compile", Message: err.Error()}
 		}
 	}
-	value, err := expr.Eval(input)
+	return &compiledExpr{expr: expr}, nil
+}
+
+func (c *compiledExpr) eval(input any) (any, error) {
+	value, err := c.expr.Eval(input)
 	if err != nil {
 		if errors.Is(err, jsonata.ErrUndefined) {
 			return nil, nil

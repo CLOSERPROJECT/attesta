@@ -216,7 +216,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			RolesAllowed:  rolesAllowedForPath(cfg, ref),
 			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
 			ReadyWhenOk: readyWhenOkForCommit(
-				domain, task, jobInstanceID, cfg.Catalogs,
+				newExprDomain(domain, cfg.Catalogs), task, jobInstanceID,
 				streamBindingFrom(cfg, streamID),
 			),
 		})

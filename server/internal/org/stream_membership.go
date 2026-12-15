@@ -6,17 +6,47 @@ import "strings"
 // view for Org stream instance S (§3 membership): the anchor instance with id S,
 // or an each-step Job whose id is selected by that step's where with $stream.id = S.
 func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstanceID, streamInstanceID string) bool {
-	if cfg.Stream == nil || streamInstanceID == "" || jobID == "" || jobInstanceID == "" {
+	return resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs), streamInstanceID).has(jobID, jobInstanceID)
+}
+
+// Each-step reads scan the whole Domain; resolve once per stream instance.
+type streamMembers struct {
+	ev        *exprDomain
+	steps     []StreamStep
+	anchorJob string
+	id        string
+	stream    *streamBinding
+	each      map[*StreamEach]eachResult
+}
+
+type eachResult struct {
+	ids []string
+	err error
+}
+
+func resolveStreamMembers(cfg OrgConfig, ev *exprDomain, streamInstanceID string) *streamMembers {
+	m := &streamMembers{ev: ev, id: streamInstanceID, stream: streamBindingFrom(cfg, streamInstanceID)}
+	if cfg.Stream != nil {
+		m.steps = cfg.Stream.Steps
+		m.anchorJob = cfg.Stream.Instance.Job
+	}
+	return m
+}
+
+// has: the anchor matches only its own id; the first each-step for the Job decides,
+// and a failing where means not a member.
+func (m *streamMembers) has(jobID, jobInstanceID string) bool {
+	if m.id == "" || jobID == "" || jobInstanceID == "" {
 		return false
 	}
-	if jobID == cfg.Stream.Instance.Job {
-		return jobInstanceID == streamInstanceID
+	if jobID == m.anchorJob {
+		return jobInstanceID == m.id
 	}
-	for _, step := range cfg.Stream.Steps {
+	for _, step := range m.steps {
 		if step.Job != jobID || step.Each == nil {
 			continue
 		}
-		ids, err := selectStreamEachIDs(cfg, domain, step.Each, streamInstanceID)
+		ids, err := m.eachIDs(step.Each)
 		if err != nil {
 			return false
 		}
@@ -25,13 +55,20 @@ func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstance
 	return false
 }
 
-func selectStreamEachIDs(cfg OrgConfig, domain Domain, each *StreamEach, streamInstanceID string) ([]string, error) {
-	stream := streamBindingFrom(cfg, streamInstanceID)
-	return ResolveRead(domain, ReadDef{
+func (m *streamMembers) eachIDs(each *StreamEach) ([]string, error) {
+	if r, ok := m.each[each]; ok {
+		return r.ids, r.err
+	}
+	ids, err := m.ev.resolveRead(ReadDef{
 		Entity: EntityType(each.Entity),
 		Where:  each.Where,
 		Key:    "id",
-	}, "", "", cfg.Catalogs, stream)
+	}, "", "", m.stream)
+	if m.each == nil {
+		m.each = map[*StreamEach]eachResult{}
+	}
+	m.each[each] = eachResult{ids: ids, err: err}
+	return ids, err
 }
 
 func streamBindingFrom(cfg OrgConfig, streamInstanceID string) *streamBinding {
@@ -58,11 +95,12 @@ func ResolveStreamInstanceID(cfg OrgConfig, domain Domain, jobID, jobInstanceID 
 	if jobInstanceID == "" {
 		return ""
 	}
+	ev := newExprDomain(domain, cfg.Catalogs)
 	for _, anchor := range domain.JobInstances {
 		if anchor.JobID != cfg.Stream.Instance.Job {
 			continue
 		}
-		if JobInstanceBelongsToStream(cfg, domain, jobID, jobInstanceID, anchor.ID) {
+		if resolveStreamMembers(cfg, ev, anchor.ID).has(jobID, jobInstanceID) {
 			return anchor.ID
 		}
 	}

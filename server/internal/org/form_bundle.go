@@ -289,38 +289,17 @@ func taskTitle(payload map[string]any, taskID string) string {
 }
 
 func buildFormBindings(domain Domain, ref ActionableTaskRef, catalogs map[string]any, stream ...*streamBinding) map[string]any {
-	// DomainSnapshot-shaped bag (JSON field names) for Chrome / dataReport JSONata.
-	subs := make([]any, len(domain.Submissions))
-	for i, s := range domain.Submissions {
-		subs[i] = deepCloneJSON(s)
-	}
-	maps := domain.EntityMaps()
-	domainBag := make(map[string]any, len(maps)+1)
-	for kind, m := range maps {
-		domainBag[kind] = entityMapToAny(m)
-	}
-	domainBag["submissions"] = subs
-	bindings := map[string]any{
-		"domain":   domainBag,
-		"catalogs": cloneMapJSON(catalogsBag(catalogs)),
-	}
-	if ref.JobInstanceID != "" {
-		inst := map[string]any{"id": ref.JobInstanceID}
-		if label := jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID); label != "" {
-			inst["label"] = label
-		}
-		bindings["instance"] = inst
-	}
 	var streamRef *streamBinding
 	if len(stream) > 0 {
 		streamRef = stream[0]
 	}
-	if streamRef != nil && streamRef.Key != "" {
-		s := map[string]any{"key": streamRef.Key}
-		if streamRef.ID != "" {
-			s["id"] = streamRef.ID
+	// DomainSnapshot-shaped bag (JSON field names) for Chrome / dataReport JSONata.
+	bindings := newExprDomain(domain, catalogs).bindings(ref.JobInstanceID, streamRef)
+	bindings["catalogs"] = cloneMapJSON(catalogsBag(catalogs))
+	if ref.JobInstanceID != "" {
+		if label := jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID); label != "" {
+			bindings["instance"] = map[string]any{"id": ref.JobInstanceID, "label": label}
 		}
-		bindings["stream"] = s
 	}
 	return bindings
 }

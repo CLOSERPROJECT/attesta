@@ -1557,13 +1557,13 @@ func TestCommitAuthorizerErrorAndReadyWhen(t *testing.T) {
 	if readyWhenFromTask(nil) != nil {
 		t.Fatal("nil task readyWhen")
 	}
-	if readyWhenOkForCommit(EmptyDomain(), map[string]any{"readyWhen": 1}, "", nil) {
+	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil), map[string]any{"readyWhen": 1}, "") {
 		t.Fatal("non-string readyWhen")
 	}
-	if !readyWhenOkForCommit(EmptyDomain(), map[string]any{"readyWhen": "   "}, "", nil) {
+	if !readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil), map[string]any{"readyWhen": "   "}, "") {
 		t.Fatal("blank readyWhen")
 	}
-	if readyWhenOkForCommit(EmptyDomain(), map[string]any{"readyWhen": "1+"}, "", nil) {
+	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil), map[string]any{"readyWhen": "1+"}, "") {
 		t.Fatal("bad readyWhen expr")
 	}
 	noSub := false
