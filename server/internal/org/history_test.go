@@ -156,6 +156,9 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if lot.Drill != "" {
+		t.Fatalf("lot drill = %q, want empty leaf", lot.Drill)
+	}
 	if len(lot.Cards) != 3 {
 		t.Fatalf("lot cards = %d, want 3 (L1 L2 L4)", len(lot.Cards))
 	}
@@ -178,6 +181,9 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if truck.Drill != "lot" {
+		t.Fatalf("truck drill = %q, want lot", truck.Drill)
+	}
 	if len(truck.Cards) != 2 || truck.Cards[0].Key != "T1" || truck.Cards[1].Key != "T2" {
 		t.Fatalf("truck cards = %#v", historyCardKeys(truck))
 	}
@@ -193,6 +199,9 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if day.Drill != "truck" {
+		t.Fatalf("day drill = %q, want truck", day.Drill)
+	}
 	if len(day.Cards) != 2 || day.Cards[0].Key != "2026-03-11" || day.Cards[1].Key != "2026-03-12" {
 		t.Fatalf("day cards = %#v", historyCardKeys(day))
 	}
@@ -200,6 +209,9 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 	rng, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "range", From: q.From, To: q.To}, nil)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if rng.Drill != "day" {
+		t.Fatalf("range drill = %q, want day", rng.Drill)
 	}
 	if len(rng.Cards) != 1 || rng.Cards[0].Key != "range" {
 		t.Fatalf("range cards = %#v", rng.Cards)
@@ -345,7 +357,7 @@ func TestPresentHistoryDefaultsAndLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty.Zoom != "range" || empty.From != "2026-03-06" || empty.To != "2026-03-12" || len(empty.Cards) != 0 {
+	if empty.Zoom != "range" || empty.From != "2026-03-06" || empty.To != "2026-03-12" || empty.Drill != "day" || len(empty.Cards) != 0 {
 		t.Fatalf("nil store defaults = %#v", empty)
 	}
 

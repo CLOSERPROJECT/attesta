@@ -5675,7 +5675,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	}
 	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, paths)
 	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, path, board.History, paths.DetailHref)
+		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, path, board.History, paths)
 	}
 	return view
 }

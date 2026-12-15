@@ -27,8 +27,8 @@ func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
 	return base + "?" + enc
 }
 
-func orgHistoryCardHref(workflowPath, from, to, streamKey string, zoom org.HistoryZoom, card org.HistoryCard, detailHref func(string) string) string {
-	drill := strings.TrimSpace(zoom.Drill)
+func orgHistoryCardHref(workflowPath, from, to, streamKey, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {
+	drill = strings.TrimSpace(drill)
 	if drill == "" {
 		if link := strings.TrimSpace(card.DigitalLink); link != "" {
 			return link
@@ -37,18 +37,16 @@ func orgHistoryCardHref(workflowPath, from, to, streamKey string, zoom org.Histo
 		if id == "" {
 			return ""
 		}
-		if detailHref != nil {
-			return detailHref(id)
+		if paths.DetailHref != nil {
+			return paths.DetailHref(id)
 		}
 		if strings.TrimSpace(streamKey) != "" {
 			return org.AppOrgInstancePath(streamKey, id)
 		}
 		return ""
 	}
+	// ProjectHistory sets Day for by:day cards; otherwise drill keeps the board window.
 	day := strings.TrimSpace(card.Day)
-	if day == "" && org.HistoryZoomGroupMode(zoom) == org.HistoryZoomByDay {
-		day = strings.TrimSpace(card.Key)
-	}
 	if day != "" {
 		return orgHistoryQueryURL(workflowPath, drill, day, day)
 	}
@@ -156,7 +154,7 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, streamKey, workflowPath string, hist org.History, detailHref func(string) string) *StreamHistoryView {
+func mapOrgHistoryView(orgCfg org.OrgConfig, streamKey, workflowPath string, hist org.History, paths orgPresentBoardPaths) *StreamHistoryView {
 	return &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
@@ -165,7 +163,7 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, streamKey, workflowPath string, his
 		To:          hist.To,
 		QueryBase:   workflowPath,
 		ZoomOptions: orgHistoryZoomOptions(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To),
-		Cards:       mapOrgHistoryCards(orgCfg, workflowPath, hist.Zoom, hist.From, hist.To, streamKey, hist.Cards, detailHref),
+		Cards:       mapOrgHistoryCards(workflowPath, hist, streamKey, paths),
 	}
 }
 
@@ -189,17 +187,11 @@ func orgHistoryZoomOptions(orgCfg org.OrgConfig, workflowPath, selected, from, t
 	return out
 }
 
-func mapOrgHistoryCards(orgCfg org.OrgConfig, workflowPath, zoom, from, to, streamKey string, cards []org.HistoryCard, detailHref func(string) string) []StreamHistoryCardView {
-	var zoomCfg org.HistoryZoom
-	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		if z, err := org.FindHistoryZoom(orgCfg.Stream.History, zoom); err == nil {
-			zoomCfg = z
-		}
-	}
-	drill := strings.TrimSpace(zoomCfg.Drill)
-	out := make([]StreamHistoryCardView, 0, len(cards))
-	for _, card := range cards {
-		href := orgHistoryCardHref(workflowPath, from, to, streamKey, zoomCfg, card, detailHref)
+func mapOrgHistoryCards(workflowPath string, hist org.History, streamKey string, paths orgPresentBoardPaths) []StreamHistoryCardView {
+	drill := strings.TrimSpace(hist.Drill)
+	out := make([]StreamHistoryCardView, 0, len(hist.Cards))
+	for _, card := range hist.Cards {
+		href := orgHistoryCardHref(workflowPath, hist.From, hist.To, streamKey, drill, card, paths)
 		viewCard := StreamHistoryCardView{
 			Key:      card.Key,
 			Title:    card.Title,

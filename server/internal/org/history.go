@@ -12,9 +12,11 @@ import (
 
 // History is the closed-entity board for one zoom and plant-day window.
 type History struct {
-	Zoom  string
-	From  string
-	To    string
+	Zoom string
+	From string
+	To   string
+	// Drill is the authored drill zoom key for Zoom (empty = entity leaf).
+	Drill string
 	Cards []HistoryCard
 }
 
@@ -70,7 +72,7 @@ type historyEntity struct {
 // A nil store returns the resolved query with no cards.
 func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time, dpps DPPStore) (History, error) {
 	q = resolveHistoryQuery(cfg, q, now)
-	out := History{Zoom: q.Zoom, From: q.From, To: q.To}
+	out := History{Zoom: q.Zoom, From: q.From, To: q.To, Drill: historyDrillForZoom(cfg, q.Zoom)}
 	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
 		return out, nil
 	}
@@ -231,7 +233,13 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, digitalLinks m
 	}
 	sort.Strings(order)
 
-	out := History{Zoom: zoomCfg.Key, From: from, To: to, Cards: make([]HistoryCard, 0, len(order))}
+	out := History{
+		Zoom:  zoomCfg.Key,
+		From:  from,
+		To:    to,
+		Drill: strings.TrimSpace(zoomCfg.Drill),
+		Cards: make([]HistoryCard, 0, len(order)),
+	}
 	for _, key := range order {
 		b := buckets[key]
 		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, digitalLinks)
@@ -241,6 +249,17 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, digitalLinks m
 		out.Cards = append(out.Cards, card)
 	}
 	return out, nil
+}
+
+func historyDrillForZoom(cfg OrgConfig, zoom string) string {
+	if cfg.Stream == nil || cfg.Stream.History == nil {
+		return ""
+	}
+	z, err := FindHistoryZoom(cfg.Stream.History, zoom)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(z.Drill)
 }
 
 func projectHistoryCard(
