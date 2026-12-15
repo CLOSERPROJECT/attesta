@@ -80,7 +80,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, admin, streamKey, cfg, "", orgWorkflowHomeOptions{
 		Scope:           scope,
 		PathBase:        pathBase,
-		Present:         adminOrgPresentBoardMode(orgSlug, streamKey),
+		Present:         adminOrgPresentBoardMode(orgSlug, streamKey, pathBase),
 		Breadcrumbs:     buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),

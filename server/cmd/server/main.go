@@ -5608,7 +5608,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		Present:         appOrgPresentBoardMode(streamKey),
+		Present:         appOrgPresentBoardMode(streamKey, path),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
@@ -5672,7 +5672,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	}
 	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, paths)
 	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, path, board.History, paths)
+		view.History = mapOrgHistoryView(orgCfg, cfg.OrgStreamKey, board.History, paths)
 	}
 	return view
 }
