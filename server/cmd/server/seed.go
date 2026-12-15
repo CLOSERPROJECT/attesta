@@ -44,9 +44,9 @@ type SeedDeps struct {
 	// Replace wipes Domain (+ DPPs when OrgDPPs is set). Only the
 	// seed command / mise run seed wires these — product boot (ensureOrgStores)
 	// must not call SeedDemo.
-	OrgDomains   org.DomainStore
-	OrgConfigs   org.ConfigStore
-	OrgDPPs      org.DPPStore
+	OrgDomains org.DomainStore
+	OrgConfigs org.ConfigStore
+	OrgDPPs    org.DPPStore
 	// OrgScope selects Feragame config/domain/identity/full or both (default).
 	// Feragame scopes skip Formata and bypass the empty-only marker; Domain wipe
 	// is default unless KeepDomain (config/identity only). Identity/full also
@@ -54,6 +54,9 @@ type SeedDeps struct {
 	OrgScope org.SeedScope
 	// KeepDomain leaves Domain untouched with Feragame config/identity scopes.
 	KeepDomain bool
+	// Plan, when set, stages simulated plant days wherever Domain is staged;
+	// nil keeps the two-truck matrix.
+	Plan *org.SeedPlanParams
 	// Nil picks a time-based source in Seed.
 	RNG     catalogStreamRNG
 	Fixture *demoFixture
@@ -179,9 +182,10 @@ func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
 	}
 	opts := org.SeedOptions{
 		WipeDomain: deps.Replace,
-		DPPs:  deps.OrgDPPs,
+		DPPs:       deps.OrgDPPs,
 		Scope:      deps.OrgScope,
 		KeepDomain: deps.KeepDomain,
+		Plan:       deps.Plan,
 	}
 	if _, err := org.SeedDemo(ctx, deps.OrgDomains, deps.OrgConfigs, opts); err != nil {
 		return fmt.Errorf("seed: org: %w", err)

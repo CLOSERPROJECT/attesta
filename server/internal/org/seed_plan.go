@@ -16,6 +16,27 @@ type SeedPlanParams struct {
 	RNG uint64
 }
 
+// DefaultSeedRNG is the fixed seed the CLI and prepare use, so a default seed
+// stages the same month every run.
+const DefaultSeedRNG uint64 = 20261102
+
+// FeragameSeedPlan is the plan for the `days` plant days ending on the plant
+// day of `to`. days == 0 returns nil: the two-truck matrix.
+func FeragameSeedPlan(days int, to time.Time, rng uint64) (*SeedPlanParams, error) {
+	if days < 0 {
+		return nil, fmt.Errorf("org seed plan: days %d is negative", days)
+	}
+	if days == 0 {
+		return nil, nil
+	}
+	loc, err := loadPlantLocation(feragameSeedProfile.Timezone)
+	if err != nil {
+		return nil, fmt.Errorf("org seed plan: %w", err)
+	}
+	last := plantMidnight(to, loc)
+	return &SeedPlanParams{From: last.AddDate(0, 0, 1-days), To: last, RNG: rng}, nil
+}
+
 // SeedEvent is one planned Task commit at plant time At.
 type SeedEvent struct {
 	At      time.Time

@@ -431,3 +431,47 @@ func TestPlanFeragameQueueHoldsAcrossSeedsAndEndDates(t *testing.T) {
 		}
 	}
 }
+
+func TestFeragameSeedPlanSpansDaysInPlantTime(t *testing.T) {
+	rome := mustLoc("Europe/Rome")
+	day := func(p *SeedPlanParams) (string, string) {
+		return p.From.In(rome).Format(time.DateOnly), p.To.In(rome).Format(time.DateOnly)
+	}
+
+	// 23:30 UTC on the 14th is already the 15th in Rome.
+	nearMidnight := time.Date(2026, 12, 14, 23, 30, 0, 0, time.UTC)
+	cases := []struct {
+		name             string
+		days             int
+		to               time.Time
+		wantFrom, wantTo string
+	}{
+		{"month", 30, nearMidnight, "2026-11-16", "2026-12-15"},
+		{"single day", 1, nearMidnight, "2026-12-15", "2026-12-15"},
+		{"to at utc midnight", 7, time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC), "2026-11-16", "2026-11-22"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, err := FeragameSeedPlan(tc.days, tc.to, 9)
+			if err != nil || p == nil {
+				t.Fatalf("plan = %v, %v", p, err)
+			}
+			from, to := day(p)
+			if from != tc.wantFrom || to != tc.wantTo {
+				t.Fatalf("span = %s..%s, want %s..%s", from, to, tc.wantFrom, tc.wantTo)
+			}
+			if p.RNG != 9 {
+				t.Fatalf("RNG = %d, want 9", p.RNG)
+			}
+		})
+	}
+}
+
+func TestFeragameSeedPlanZeroDaysIsTheMatrixAndNegativeIsRejected(t *testing.T) {
+	if p, err := FeragameSeedPlan(0, time.Now(), DefaultSeedRNG); p != nil || err != nil {
+		t.Fatalf("days 0 = %v, %v; want nil, nil", p, err)
+	}
+	if _, err := FeragameSeedPlan(-1, time.Now(), DefaultSeedRNG); err == nil {
+		t.Fatal("negative days must error")
+	}
+}

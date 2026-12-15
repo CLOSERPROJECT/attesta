@@ -7,6 +7,7 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -111,6 +112,10 @@ func withSeedSession(
 // Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
 // still opens for org stores; Formata writes are skipped inside Seed.
 func runSeedSession(ctx context.Context, args []string, replace bool, orgScope org.SeedScope, keepDomain bool, creds *appwriteRuntimeCredentials) error {
+	plan, err := seedPlanFromArgs(args, orgScope, replace, time.Now())
+	if err != nil {
+		return err
+	}
 	needIdentity := !seedScopeFeragame(orgScope) || seedScopeFeragameNeedsIdentity(orgScope)
 	if needIdentity && creds == nil {
 		if err := applyAppwriteRuntimeEnvFile(resolveAppwriteRuntimeEnvFile()); err != nil {
@@ -136,6 +141,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 			Replace:        replace,
 			OrgScope:       orgScope,
 			KeepDomain:     keepDomain,
+			Plan:           plan,
 		}
 		// Mongo CLI seed must rewrite Active Org Config (e.g. tasks array shape).
 		if ms, ok := sess.Store.(*MongoStore); ok && ms != nil && ms.db != nil {
@@ -154,7 +160,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 				log.Printf("seed: Feragame config ready (Active Config + empty Domain)")
 			}
 		case org.SeedScopeFeragameDomain:
-			log.Printf("seed: Feragame domain ready (Active Config + staged Domain)")
+			log.Printf("seed: Feragame domain ready (Active Config + staged Domain, %s)", seedPlanSummary(plan))
 		case org.SeedScopeFeragameIdentity:
 			if keepDomain {
 				log.Printf("seed: Feragame identity ready (Appwrite + Active Config; Domain kept)")
@@ -162,7 +168,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 				log.Printf("seed: Feragame identity ready (Appwrite + Active Config + empty Domain)")
 			}
 		case org.SeedScopeFeragameFull:
-			log.Printf("seed: Feragame full ready (Appwrite + Active Config + staged Domain)")
+			log.Printf("seed: Feragame full ready (Appwrite + Active Config + staged Domain, %s)", seedPlanSummary(plan))
 		default:
 			if replace {
 				log.Printf("seed: replaced demo fixture")
@@ -172,6 +178,13 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 		}
 		return nil
 	})
+}
+
+func seedPlanSummary(plan *org.SeedPlanParams) string {
+	if plan == nil {
+		return "matrix"
+	}
+	return fmt.Sprintf("%s..%s", plan.From.Format(time.DateOnly), plan.To.Format(time.DateOnly))
 }
 
 func openMongoStore(ctx context.Context) (Store, string, func(), error) {
