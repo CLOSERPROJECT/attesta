@@ -5600,6 +5600,8 @@ type orgWorkflowHomeOptions struct {
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
+	// OrgConfig, when non-nil, is used as Active Config (no second load).
+	OrgConfig *org.OrgConfig
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5618,10 +5620,16 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 
 func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts orgWorkflowHomeOptions) HomeView {
 	scope := opts.Scope
-	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
-	if err != nil {
-		logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
-		orgCfg = org.OrgConfig{}
+	var orgCfg org.OrgConfig
+	if opts.OrgConfig != nil {
+		orgCfg = *opts.OrgConfig
+	} else {
+		loaded, err := s.loadOrgActiveConfig(ctx, scope)
+		if err != nil {
+			logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
+		} else {
+			orgCfg = loaded
+		}
 	}
 	op := org.OperatorIdentity{
 		Org:       scope.Org,
