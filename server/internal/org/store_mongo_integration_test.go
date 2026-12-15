@@ -6,6 +6,7 @@ package org
 import (
 	"context"
 	"errors"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"os"
 	"slices"
 	"sync"
@@ -477,10 +478,7 @@ func TestMongoStreamsOfOneOrgKeepSeparateDPPsAndLinks(t *testing.T) {
 
 func livingTestMongoDB(t *testing.T) *mongo.Database {
 	t.Helper()
-	uri := os.Getenv("MONGODB_URI")
-	if uri == "" {
-		uri = "mongodb://localhost:27017"
-	}
+	uri := mongoenv.URI()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))

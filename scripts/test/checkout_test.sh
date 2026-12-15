@@ -67,7 +67,7 @@ grep -q '^PORT=12000$' "${tmpdir}/.env.checkout" || fail "overwrote existing POR
 
 # Resolved output drives both host processes and the Compose stack.
 resolved="$(ATTESTA_ROOT_DIR="${tmpdir}" bash "${SCRIPT}" info)"
-grep -q '^MONGODB_URI=mongodb://localhost:11003$' <<<"${resolved}" || fail "Mongo URL missing"
+grep -q '^MONGODB_URI=mongodb://localhost:11003/?directConnection=true$' <<<"${resolved}" || fail "Mongo URL missing"
 grep -q '^APPWRITE_ENDPOINT=http://localhost:11007/v1$' <<<"${resolved}" || fail "Appwrite URL missing"
 grep -q '^MAILPIT_UI_URL=http://localhost:11006$' <<<"${resolved}" || fail "Mailpit URL missing"
 grep -q '^APP_DEV_SERVER=http://localhost:11002$' <<<"${resolved}" || fail "APP_DEV_SERVER missing"

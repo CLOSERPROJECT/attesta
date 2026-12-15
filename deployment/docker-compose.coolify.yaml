@@ -165,6 +165,19 @@ services:
   mongodb:
     image: mongo:7.0
     restart: unless-stopped
+    # Replica set so Org commits can use transactions. The healthcheck initiates it: rs.status() throws on a fresh node, so rs.initiate runs once; later runs only wait for a primary.
+    command: [mongod, --replSet, rs0, --bind_ip_all, --oplogSize, "1024"]
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: '${SERVICE_NAME_MONGODB:-mongodb}:27017'}]}) }; quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 10s
     volumes:
       - mongodb_data:/data/db
 
@@ -196,7 +209,7 @@ services:
       dockerfile: deployment/Dockerfile.coolify
     restart: unless-stopped
     environment:
-      MONGODB_URI: mongodb://${SERVICE_NAME_MONGODB:-mongodb}:27017
+      MONGODB_URI: mongodb://${SERVICE_NAME_MONGODB:-mongodb}:27017/?replicaSet=rs0
       CERBOS_URL: http://${SERVICE_NAME_CERBOS:-cerbos}:3592
       APPWRITE_ENDPOINT: https://${SERVICE_FQDN_APPWRITE}/v1
       # Bare self-references preserve Preview environment overrides in Coolify.
@@ -222,10 +235,14 @@ services:
       ORG_HTTP_URL: http://${SERVICE_NAME_ORG_HTTP:-org-http}:8090
       ORG_HTTP_TOKEN: ${ORG_HTTP_TOKEN}
     depends_on:
-      - mongodb
-      - cerbos
-      - appwrite
-      - org-http
+      mongodb:
+        condition: service_healthy
+      cerbos:
+        condition: service_started
+      appwrite:
+        condition: service_started
+      org-http:
+        condition: service_started
 
 configs:
   appwrite-caddy:

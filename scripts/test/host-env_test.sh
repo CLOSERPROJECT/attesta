@@ -137,7 +137,7 @@ linked_output="$({
 grep -qx "ATTESTA_ROOT_DIR=${linked_root}" <<<"${linked_output}" \
   || fail "linked ATTESTA_ROOT_DIR is not the checkout root"
 grep -qx 'PORT=13000' <<<"${linked_output}" || fail "linked worktree ignored its persisted port"
-grep -qx 'MONGODB_URI=mongodb://localhost:13002' <<<"${linked_output}" \
+grep -qx 'MONGODB_URI=mongodb://localhost:13002/?directConnection=true' <<<"${linked_output}" \
   || fail "linked worktree retained the primary MongoDB endpoint"
 grep -qx 'CERBOS_URL=http://localhost:13003' <<<"${linked_output}" \
   || fail "linked worktree retained the primary Cerbos endpoint"

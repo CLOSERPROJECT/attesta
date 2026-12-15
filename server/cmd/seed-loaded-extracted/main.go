@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"os"
 	"time"
 
@@ -19,7 +20,7 @@ import (
 )
 
 func main() {
-	uri := env("MONGODB_URI", "mongodb://localhost:27017")
+	uri := mongoenv.URI()
 	dbName := env("MONGODB_DATABASE", "closer_demo")
 	ctx := context.Background()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(uri))

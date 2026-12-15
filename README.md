@@ -134,7 +134,8 @@ Common environment variables (see `.env.example` for local defaults):
   `MAILPIT_SMTP_PORT`, `MAILPIT_UI_PORT` - host ports for this checkout
 - `MONGODB_URI`, `CERBOS_URL`, `APPWRITE_ENDPOINT`, `SMTP_HOST`, `SMTP_PORT` -
   preserved for primary host development; linked worktrees resolve to isolated
-  local ports
+  local ports. Mongo runs as a one-node replica set, so host URIs need
+  `?directConnection=true`
 - `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY` - prepare writes runtime creds to
   checkout-scoped `.env.appwrite`
 - `PUBLIC_BASE_URL` - public origin for invite/reset/verify links (no trailing slash)

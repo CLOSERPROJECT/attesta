@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"log"
 	"path/filepath"
 	"strings"
@@ -174,7 +175,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 }
 
 func openMongoStore(ctx context.Context) (Store, string, func(), error) {
-	mongoURI := envOr("MONGODB_URI", "mongodb://localhost:27017")
+	mongoURI := mongoenv.URI()
 	client, err := mongo.Connect(ctx, options.Client().ApplyURI(mongoURI))
 	if err != nil {
 		return nil, "", nil, fmt.Errorf("mongo connect: %w", err)
