@@ -542,7 +542,8 @@ func contractListEntitiesByCreatedAt(t *testing.T, s DomainStore, org string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got["in"]["n"] != 1 || got["closed"]["n"] != 9 {
+	// Mongo decodes numeric facts as float64, Memory keeps int.
+	if len(got) != 2 || fmt.Sprint(got["in"]["n"]) != "1" || fmt.Sprint(got["closed"]["n"]) != "9" {
 		t.Fatalf("window = %#v, want in and closed", got)
 	}
 	if !meta["in"].CreatedAt.Equal(day1) {
