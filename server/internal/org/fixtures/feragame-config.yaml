@@ -35,6 +35,21 @@ stream:
           each:
               entity: lot
               where: truckId = $stream.id
+    history:
+        entity: lot
+        closedWhen: '$.locked = true'
+        related: [pallet, container]
+        measures:
+            - {label: Netto, expr: '$.netWeight', unit: kg}
+            - {label: Bancali, expr: '$count($domain.pallet.*[lotId = $id])'}
+            - {label: Recuperato, over: '$domain.container.*[sourceLotId = $id]', expr: '$.weight', by: '$.material', unit: kg}
+        ratios:
+            - {label: Resa, of: Recuperato, over: Netto}
+        zoom:
+            - {key: lot, title: "'Lotto ' & $id"}
+            - {key: truck, groupBy: '$.truckId', title: "'Camion ' & $id"}
+            - {key: day, title: '$day'}
+            - {key: range, title: "'Periodo'"}
 domain:
     entities:
         truck:

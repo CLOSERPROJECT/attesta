@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Scope identifies one stream of one org for Config, Domain, DPP, and link persistence.
@@ -63,6 +64,12 @@ type DomainStore interface {
 	// DeleteExceptStream removes every Domain for org whose stream key is not keepStream.
 	// Seed uses this to drop retired fixture stream keys while keeping keepStream.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
+	// ListEntitiesByCreatedAt returns every entity of kind whose CreatedAt is in
+	// [from, to) (half-open UTC instant range). Open and closed. ErrNotFound when
+	// no Domain head exists for scope (same empty policy as GetOpen).
+	ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error)
+	// ListEntitiesByKind returns every entity of kind in the stream, open or closed.
+	ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error)
 }
 
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
@@ -213,6 +220,54 @@ func (s *MemoryDomainStore) DeleteExceptStream(_ context.Context, org, keepStrea
 		delete(s.revisions, key)
 	}
 	return nil
+}
+
+func (s *MemoryDomainStore) ListEntitiesByCreatedAt(_ context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	domain, ok := s.byKey[scopeKey(scope)]
+	if !ok {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	entities, meta := listDomainEntities(domain, kind, &from, &to)
+	return entities, meta, nil
+}
+
+func (s *MemoryDomainStore) ListEntitiesByKind(_ context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	domain, ok := s.byKey[scopeKey(scope)]
+	if !ok {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	entities, meta := listDomainEntities(domain, kind, nil, nil)
+	return entities, meta, nil
+}
+
+// listDomainEntities clones entities of kind; when from/to are set, keeps CreatedAt in [from, to).
+func listDomainEntities(domain Domain, kind string, from, to *time.Time) (EntityMap, map[string]EntityMeta) {
+	entities := EntityMap{}
+	meta := map[string]EntityMeta{}
+	for id, facts := range domain.Entities[kind] {
+		em := domain.EntityMeta[kind][id]
+		if from != nil && to != nil {
+			at := em.CreatedAt
+			if at.Before(*from) || !at.Before(*to) {
+				continue
+			}
+		}
+		entities[id] = cloneFacts(facts)
+		meta[id] = em
+	}
+	return entities, meta
 }
 
 // MemoryConfigStore is an in-memory ConfigStore.

@@ -70,6 +70,9 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"put keeps closing stamps", contractPutKeepsStamps},
 		{"update may mutate its argument in place", contractUpdateMayMutateItsArgument},
 		{"instance reads are scoped", contractInstanceReadsAreScoped},
+		{"list entities by created at window", contractListEntitiesByCreatedAt},
+		{"list entities by kind includes open and closed", contractListEntitiesByKind},
+		{"list entities isolate kind and scope", contractListEntitiesKindAndScope},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -504,5 +507,126 @@ func contractCountersUpdateError(t *testing.T, s DomainStore, org string) {
 	}
 	if revision, err := s.Revision(t.Context(), scope); err != nil || revision != 1 {
 		t.Fatalf("revision = %d err=%v, want 1", revision, err)
+	}
+}
+
+func contractListEntitiesByCreatedAt(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	day0 := time.Date(2026, 3, 10, 10, 0, 0, 0, time.UTC)
+	day1 := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
+	day2 := time.Date(2026, 3, 12, 10, 0, 0, 0, time.UTC)
+	domain := EmptyDomain()
+	closedAt := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
+	putKind(&domain, "lot", EntityMap{
+		"in":     {"n": 1},
+		"closed": {"n": 9},
+		"early":  {"n": 0},
+		"late":   {"n": 2},
+	})
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"lot": {
+			"early":  {CreatedAt: day0},
+			"in":     {CreatedAt: day1},
+			"closed": {CreatedAt: day1, Closing: Closing{Instance: "T1", At: closedAt}},
+			"late":   {CreatedAt: day2},
+		},
+	}
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+
+	from := time.Date(2026, 3, 11, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 3, 12, 0, 0, 0, 0, time.UTC)
+	got, meta, err := s.ListEntitiesByCreatedAt(t.Context(), scope, "lot", from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["in"]["n"] != 1 || got["closed"]["n"] != 9 {
+		t.Fatalf("window = %#v, want in and closed", got)
+	}
+	if !meta["in"].CreatedAt.Equal(day1) {
+		t.Fatalf("meta = %#v", meta)
+	}
+	if !meta["closed"].Closing.Closed() || meta["closed"].Closing.Instance != "T1" {
+		t.Fatalf("closed meta = %#v", meta["closed"])
+	}
+
+	if _, _, err := s.ListEntitiesByCreatedAt(t.Context(), Scope{Org: org, Stream: "missing"}, "lot", from, to); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing scope = %v, want ErrNotFound", err)
+	}
+}
+
+func contractListEntitiesByKind(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	created := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
+	closedAt := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
+	domain := EmptyDomain()
+	putKind(&domain, "lot", EntityMap{
+		"open":   {"locked": false},
+		"closed": {"locked": true},
+	})
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"lot": {
+			"open":   {CreatedAt: created},
+			"closed": {CreatedAt: created, Closing: Closing{Instance: "T1", At: closedAt}},
+		},
+	}
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+
+	got, meta, err := s.ListEntitiesByKind(t.Context(), scope, "lot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["open"] == nil || got["closed"] == nil {
+		t.Fatalf("by kind = %#v, want open and closed", got)
+	}
+	if meta["closed"].Closing.Instance != "T1" || !meta["closed"].Closing.Closed() {
+		t.Fatalf("closed meta = %#v", meta["closed"])
+	}
+
+	empty, emptyMeta, err := s.ListEntitiesByKind(t.Context(), scope, "missing")
+	if err != nil || len(empty) != 0 || len(emptyMeta) != 0 {
+		t.Fatalf("empty kind = %#v %#v err=%v", empty, emptyMeta, err)
+	}
+}
+
+func contractListEntitiesKindAndScope(t *testing.T, s DomainStore, org string) {
+	a := Scope{Org: org, Stream: "a"}
+	b := Scope{Org: org, Stream: "b"}
+	created := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
+	da := EmptyDomain()
+	putKind(&da, "lot", EntityMap{"L-a": {"x": 1}})
+	putKind(&da, "pallet", EntityMap{"P-a": {"lotId": "L-a"}})
+	da.EntityMeta = map[string]map[string]EntityMeta{
+		"lot":    {"L-a": {CreatedAt: created}},
+		"pallet": {"P-a": {CreatedAt: created}},
+	}
+	db := EmptyDomain()
+	putKind(&db, "lot", EntityMap{"L-b": {"x": 2}})
+	db.EntityMeta = map[string]map[string]EntityMeta{
+		"lot": {"L-b": {CreatedAt: created}},
+	}
+	if err := s.Put(t.Context(), a, da); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(t.Context(), b, db); err != nil {
+		t.Fatal(err)
+	}
+
+	lots, _, err := s.ListEntitiesByKind(t.Context(), a, "lot")
+	if err != nil || len(lots) != 1 || lots["L-a"] == nil {
+		t.Fatalf("scope a lots = %#v err=%v", lots, err)
+	}
+	pallets, _, err := s.ListEntitiesByKind(t.Context(), a, "pallet")
+	if err != nil || len(pallets) != 1 || pallets["P-a"] == nil {
+		t.Fatalf("scope a pallets = %#v err=%v", pallets, err)
+	}
+	from := time.Date(2026, 3, 11, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 3, 12, 0, 0, 0, 0, time.UTC)
+	blots, _, err := s.ListEntitiesByCreatedAt(t.Context(), b, "lot", from, to)
+	if err != nil || len(blots) != 1 || blots["L-b"] == nil {
+		t.Fatalf("scope b window = %#v err=%v", blots, err)
 	}
 }
