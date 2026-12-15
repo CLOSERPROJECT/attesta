@@ -97,6 +97,19 @@
 		--org-scrollbar-track-mix: 10%;
 		--org-scrollbar-thumb-mix: 24%;
 		--org-scrollbar-thumb-hover-mix: 40%;
+		/* Stock --muted / --muted-foreground vanish on leaf elev; recap shell needs its own lift. */
+		--many-recap-muted-fg: color-mix(in srgb, var(--foreground) 72%, transparent);
+
+		.many-recap-muted-shell {
+			/* Resolve elev here so the mix tracks the leaf, not the page. */
+			background-color: color-mix(in srgb, #fff 12%, var(--org-nest-elev, var(--background)));
+			color: var(--many-recap-muted-fg);
+		}
+
+		.many-recap-muted-shell :is(th, td),
+		.many-recap-muted-shell .text-muted-foreground {
+			color: var(--many-recap-muted-fg);
+		}
 	}
 
 	/* ---- Nest hosts: one surface per data-nest; hairline is the next nest's elev ---- */
@@ -251,15 +264,9 @@
 				color: color-mix(in srgb, var(--primary-foreground) 72%, transparent);
 			}
 
-			/* Pill colour comes from its own --role-chroma, and the draft mark's own tint is 10%. */
-			.draft-bozza-mark,
-			.timeline-role-pill {
+			/* Draft soft-tints on the solid header; role pills keep their own chroma bg + color. */
+			.draft-bozza-mark {
 				background-color: color-mix(in srgb, var(--primary-foreground) 14%, transparent);
-			}
-
-			.timeline-role-pill {
-				color: var(--primary-foreground);
-				box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-foreground) 32%, transparent);
 			}
 		}
 	}
@@ -408,7 +415,7 @@
 		/* Muted cell color only while form-active shell is present. */
 		.many-recap-muted-shell th,
 		.many-recap-muted-shell td {
-			color: var(--muted-foreground);
+			color: var(--many-recap-muted-fg, var(--muted-foreground));
 		}
 
 		/* Done(N) frame: border + radius clip; trigger border-b is full-bleed. */
