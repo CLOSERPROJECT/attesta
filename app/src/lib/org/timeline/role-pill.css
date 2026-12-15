@@ -1,4 +1,4 @@
-/* White-bg role pills (not Formata’s chroma-tinted .role-pill). */
+/* Role pills: match .timeline-header-trail .status geometry; soft chroma wash on page bg. */
 
 :is(.org-timeline-page, .role-chroma-scope) .timeline-role-badges {
 	display: inline-flex;
@@ -9,7 +9,10 @@
 :is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill {
 	display: inline-flex;
 	align-items: center;
+	justify-content: flex-start;
 	box-sizing: border-box;
+	width: 5.75rem;
+	gap: 0.35em;
 	margin: 0;
 	/* Match .status padding; inset stroke so border does not grow the box. */
 	padding: 0.2rem 0.35rem;
@@ -21,9 +24,34 @@
 	font-weight: var(--font-weight-medium);
 	letter-spacing: 0.02em;
 	line-height: 1.25;
-	white-space: nowrap;
 	color: var(--role-chroma, var(--muted-foreground));
-	background-color: var(--background);
+	/* Wash from --role-chroma-bar so dark mode keeps a saturated tint (pastel --role-chroma vanishes on dark bg). */
+	background-color: color-mix(
+		in srgb,
+		var(--role-chroma-bar, var(--role-chroma, var(--muted-foreground))) 10%,
+		var(--background)
+	);
+}
+
+.dark :is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill {
+	background-color: color-mix(
+		in srgb,
+		var(--role-chroma-bar, var(--role-chroma, var(--muted-foreground))) 40%,
+		var(--background)
+	);
+}
+
+:is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill__icon {
+	width: 0.625rem;
+	height: 0.625rem;
+	flex-shrink: 0;
+}
+
+:is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill__label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* Button +N uses the same padding/type as span pills — do not font:inherit (nav text-sm). */
