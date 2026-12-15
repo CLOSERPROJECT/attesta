@@ -138,7 +138,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if !ok {
 		t.Fatalf("intake type %T", intakeAny)
 	}
-	if !intake.Repeatable || intake.Title != "Ingresso" || intake.StartLabel != "Nuovo camion" || intake.Color != "#ea580c" {
+	if !intake.Repeatable || intake.Title != "Ingresso camion" || intake.StartLabel != "Nuovo camion" || intake.Color != "#ea580c" {
 		t.Fatalf("intake = %#v", intake)
 	}
 	truckArrive, okArrive := TaskByID(intake.Tasks, "truckArrive")
@@ -206,8 +206,8 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 		t.Fatal("missing lot_processing")
 	}
 	lp := lpAny.(Job)
-	if lp.Title != "Lavorazione" {
-		t.Fatalf("lot_processing.Title = %q, want Lavorazione", lp.Title)
+	if lp.Title != "Lavorazione lotto" {
+		t.Fatalf("lot_processing.Title = %q, want Lavorazione lotto", lp.Title)
 	}
 	if lp.StartLabel != "Apri lotto" {
 		t.Fatalf("lot_processing.StartLabel = %q, want Apri lotto", lp.StartLabel)
@@ -243,8 +243,8 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if !ok || !taskOnSubmitDPP(map[string]any(lock)) {
 		t.Fatalf("lock onSubmit.passport = %#v", lock)
 	}
-	if title, _ := lock["title"].(string); title != "Verifica dati e DPP" {
-		t.Fatalf("lock title = %#v, want Verifica dati e DPP", lock["title"])
+	if title, _ := lock["title"].(string); title != "Verifica dati ed emetti DPP" {
+		t.Fatalf("lock title = %#v, want Verifica dati ed emetti DPP", lock["title"])
 	}
 	lockRW, _ := lock["readyWhen"].(string)
 	if strings.Contains(lockRW, "select") || strings.Contains(lockRW, "passport") {

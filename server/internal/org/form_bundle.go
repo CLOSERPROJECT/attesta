@@ -311,12 +311,6 @@ func evaluateDPPSnapshotChrome(
 }
 
 func taskTitle(payload map[string]any, taskID string) string {
-	schema, _ := payload["schema"].(map[string]any)
-	if schema != nil {
-		if title, ok := schema["title"].(string); ok && title != "" {
-			return title
-		}
-	}
 	if title, ok := payload["title"].(string); ok && title != "" {
 		return title
 	}

@@ -11,7 +11,7 @@ Org platform vocabulary: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md). Shared me
 **truck**: Intake truck row.\
 _Avoid_: Treating truck as the Passport subject; conflating with Job instance
 
-**fullyUnloaded**: Truck Domain bool meaning Codici FIR registration is sealed for that truck. Writers and gates: [`feragame-fixture-authoring.md`](../agents/feragame-fixture-authoring.md).\
+**fullyUnloaded**: Truck Domain bool meaning lot registration (`register`, "Scarica e registra lotti") is sealed for that truck. Writers and gates: [`feragame-fixture-authoring.md`](../agents/feragame-fixture-authoring.md).\
 _Avoid_: Inferring seal from weightCheck Submission count; a separate lot boolean for the same fact
 
 **lot**: One FIR/intake lot. Owns pallets; is the Passport subject.\
