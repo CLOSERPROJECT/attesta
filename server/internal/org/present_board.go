@@ -14,7 +14,7 @@ type Board struct {
 
 // PresentBoard is the Org stream present-board entry: load the Open Domain once,
 // project Act now, and present History for the query. Path and observer policy
-// stay with the caller (empty op.Roles → observer Act now).
+// stay with the caller (op.RoleBlind → observer Act now).
 func PresentBoard(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, op OperatorIdentity, now time.Time, q HistoryQuery, dpps DPPStore) (Board, error) {
 	domain := EmptyDomain()
 	var openErr error

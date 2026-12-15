@@ -130,14 +130,13 @@ func projectWorklist(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, stream 
 func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op OperatorIdentity, stream *streamBinding, members *streamMembers) WorklistJob {
 	ordered := OrderedTaskIDs(job.Tasks)
 	chrome := projectWorklistTasks(job.Tasks, ordered)
-	// Empty roles = observer board: canStart is role-blind so Act now can
+	// RoleBlind canStart skips the first-Task role gate so observer Act now can
 	// read the same bit; todo|active still comes from the role split below.
-	roleBlind := len(op.Roles) == 0
 	var firstRoles []string
 	if len(chrome) > 0 {
 		firstRoles = chrome[0].Roles
 	}
-	canStart := jobCanStart(cfg, ev, jobID, job, firstRoles, op.Roles, stream, members, roleBlind)
+	canStart := jobCanStart(cfg, ev, jobID, job, firstRoles, op.Roles, stream, members, op.RoleBlind)
 
 	instances := make([]WorklistInstance, 0)
 	for _, inst := range ev.jobInstancesFor(jobID) {
@@ -190,7 +189,7 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 
 // jobCanStart folds startsWhen, instance-scoped anchor suppression, optional
 // first-Task role gate, and first-Task readyWhen into the board canStart bit.
-// roleBlind skips the role gate (observer Act now); Play/operator boards pass false.
+// roleBlind skips the role gate (OperatorIdentity.RoleBlind); Play/operators pass false.
 // Instance-scoped anchor canStart would open a sibling stream; Play owns that
 // affordance (ADR-0014 / #361).
 func jobCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, firstTaskRoles, viewerRoles []string, stream *streamBinding, members *streamMembers, roleBlind bool) bool {

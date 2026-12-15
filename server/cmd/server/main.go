@@ -5623,13 +5623,10 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, err, "failed to load Org Config for stream %s", workflowKey)
 		orgCfg = org.OrgConfig{}
 	}
-	roles := append([]string(nil), user.RoleSlugs...)
-	if opts.Present.Observer {
-		roles = nil
-	}
 	op := org.OperatorIdentity{
-		Org:   scope.Org,
-		Roles: roles,
+		Org:       scope.Org,
+		Roles:     append([]string(nil), user.RoleSlugs...),
+		RoleBlind: opts.Present.Observer,
 	}
 	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
 	now := time.Now()

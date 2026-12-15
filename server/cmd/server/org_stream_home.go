@@ -70,9 +70,9 @@ type orgPresentBoardPaths struct {
 }
 
 // orgPresentBoardMode is one assembly site's PresentBoard policy: Act-now projection
-// (observer vs role-gated) and hrefs travel together so admin/app cannot desync.
+// (RoleBlind observer vs role-gated) and hrefs travel together so admin/app cannot desync.
 type orgPresentBoardMode struct {
-	Observer bool
+	Observer bool // maps to org.OperatorIdentity.RoleBlind
 	Paths    orgPresentBoardPaths
 }
 

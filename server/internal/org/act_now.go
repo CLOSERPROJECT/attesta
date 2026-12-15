@@ -31,14 +31,14 @@ type ActNowItem struct {
 }
 
 // ProjectActNow projects Act now over the Open Domain for one viewer.
-// Empty op.Roles → observer (read-only ready Tasks on every open instance).
+// op.RoleBlind → observer (read-only ready Tasks on every open instance).
 // Act now (+ History) is the Org stream page source; ListStreamInstances remains
 // for catalog counts, timeline label/status, pins, and tests.
 func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 	if cfg.Stream == nil {
 		return ActNow{}
 	}
-	observer := len(op.Roles) == 0
+	observer := op.RoleBlind
 	anchorJob := cfg.Stream.Instance.Job
 	ev := configExprDomain(cfg, domain, time.Now())
 	ev.ensureIndexes()
@@ -144,7 +144,7 @@ func actNowItemsFromWorklist(cfg OrgConfig, wl Worklist) []ActNowItem {
 
 // actNowItemsObserver lists ready work without role gating: every leaf whose
 // viewer-scoped status is todo or active (ready + role split), plus provisional
-// starts from Worklist canStart (empty-roles board is role-blind; anchor stays false).
+// starts from Worklist canStart (RoleBlind board; anchor stays false).
 func actNowItemsObserver(cfg OrgConfig, wl Worklist) []ActNowItem {
 	byJob := make(map[string]WorklistJob, len(wl.Jobs))
 	for _, j := range wl.Jobs {
