@@ -194,6 +194,153 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	}
 }
 
+func TestContainerRegChainBooksDeltaOfBinReading(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, lotID := seedLotReadyAfterWeigh(t, c)
+	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
+	cfg := mustActiveConfig(t, c)
+	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), op, "lot_processing", "containerReg", lotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var priorExpr string
+	for _, ch := range bundle.Chrome {
+		if ch.ID == "priorWeight" {
+			priorExpr = ch.Expr
+		}
+	}
+
+	incompleteID := func(d Domain) string {
+		for id, facts := range d.Kind("container") {
+			if facts["incomplete"] == true {
+				return id
+			}
+		}
+		t.Fatal("expected an incomplete container")
+		return ""
+	}
+	continueBin := func(d Domain, reading float64, incomplete bool) CommitResult {
+		v := map[string]any{"material": "polvereDiVetro", "weight": reading, "continuesContainerId": incompleteID(d)}
+		if incomplete {
+			v["incomplete"] = true
+		}
+		return commitContainerReg(t, c, lotID, v)
+	}
+
+	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 50.0, true))
+	second := continueBin(first.Domain, 120.0, true)
+	shown, err := evaluateExpr(priorExpr, map[string]any{"material": "polvereDiVetro"}, newExprDomain(second.Domain, cfg.Catalogs, "").bindings(lotID, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown != 120.0 {
+		t.Fatalf("priorWeight = %#v, want bin reading 120", shown)
+	}
+	third := continueBin(second.Domain, 200.0, false)
+
+	var booked []float64
+	for _, facts := range third.Domain.Kind("container") {
+		booked = append(booked, facts["weight"].(float64))
+	}
+	var total float64
+	for _, w := range booked {
+		total += w
+	}
+	if len(booked) != 3 || total != 200.0 {
+		t.Fatalf("booked weights = %v (sum %v), want three summing to the final bin reading 200", booked, total)
+	}
+}
+
+func TestContainerRegContinuationFallsBackToPriorWeight(t *testing.T) {
+	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, lotID := seedLotReadyAfterWeigh(t, c)
+	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
+	cfg := mustActiveConfig(t, c)
+	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), op, "lot_processing", "containerReg", lotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var priorExpr string
+	for _, ch := range bundle.Chrome {
+		if ch.ID == "priorWeight" {
+			priorExpr = ch.Expr
+		}
+	}
+
+	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 50.0, true))
+	var firstID string
+	for id, facts := range first.Domain.Kind("container") {
+		if facts["incomplete"] == true {
+			firstID = id
+			break
+		}
+	}
+	if firstID == "" {
+		t.Fatal("expected incomplete container")
+	}
+	second := commitContainerReg(t, c, lotID, map[string]any{
+		"material":             "polvereDiVetro",
+		"weight":               120.0,
+		"incomplete":           true,
+		"continuesContainerId": firstID,
+	})
+	var priorID string
+	for id, facts := range second.Domain.Kind("container") {
+		if facts["incomplete"] == true {
+			priorID = id
+			break
+		}
+	}
+	if priorID == "" {
+		t.Fatal("expected incomplete continuation")
+	}
+	if second.Domain.Kind("container")[priorID]["weight"] != 70.0 {
+		t.Fatalf("prior booked weight = %#v, want 70", second.Domain.Kind("container")[priorID]["weight"])
+	}
+
+	open, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(open.Kind("container")[priorID], "binWeight")
+	if err := domains.Put(t.Context(), FeragameScope(), open); err != nil {
+		t.Fatal(err)
+	}
+	stripped, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, has := stripped.Kind("container")[priorID]["binWeight"]; has {
+		t.Fatal("binWeight still present after strip")
+	}
+	shown, err := evaluateExpr(priorExpr, map[string]any{"material": "polvereDiVetro"}, newExprDomain(stripped, cfg.Catalogs, "").bindings(lotID, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown != 70.0 {
+		t.Fatalf("priorWeight = %#v, want prior.weight 70 when binWeight is absent", shown)
+	}
+
+	continued := commitContainerReg(t, c, lotID, map[string]any{
+		"material":             "polvereDiVetro",
+		"weight":               200.0,
+		"continuesContainerId": priorID,
+	})
+	var found bool
+	for id, facts := range continued.Domain.Kind("container") {
+		if id == priorID || id == firstID {
+			continue
+		}
+		if facts["weight"] == 130.0 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected continuation to book 200−prior.weight=130: %#v", continued.Domain.Kind("container"))
+	}
+}
+
 func TestContainerRegThenCloseLotPath(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	loadID, lotID := seedLotReadyAfterWeigh(t, c)

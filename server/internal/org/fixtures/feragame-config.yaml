@@ -69,9 +69,10 @@ domain:
         pallet:
             # Per-row tare + IR/NIR at weigh time.
             fields: [lotId, weight, tareKind, customTareWeight, idoneita, panelCount, progress]
-        # weight = booked kg for sourceLotId; incomplete freeze; secondarySourceLotId from continued prior.
+        # weight = booked kg for sourceLotId; binWeight = physical bin scale reading at booking,
+        # so a bin continued across many lots books reading minus the prior reading.
         container:
-            fields: [weight, material, incomplete, sourceLotId, secondarySourceLotId]
+            fields: [weight, binWeight, material, incomplete, sourceLotId, secondarySourceLotId]
             # One plant-wide counter.
             number:
                 id: "'C-' & $string($n)"
@@ -748,7 +749,10 @@ steps:
                           $type($key) != "string" or $length($trim($key)) = 0 ? null : (
                             $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
                             $ids := $keys($open);
-                            $count($ids) = 0 ? null : $lookup($open, $sort($ids)[0]).weight
+                            $count($ids) = 0 ? null : (
+                              $prior := $lookup($open, $sort($ids)[0]);
+                              $exists($prior.binWeight) ? $prior.binWeight : $prior.weight
+                            )
                           )
                         )
               onSubmit:
@@ -759,9 +763,11 @@ steps:
                           $key := $.material;
                           $cid := $.continuesContainerId;
                           $prior := $type($cid) = "string" and $length($trim($cid)) > 0 ? $lookup($domain.container, $cid) : null;
+                          $priorReading := $prior ? ($exists($prior.binWeight) ? $prior.binWeight : $prior.weight) : 0;
                           $merge([
                             {
-                              "weight": $prior ? $.weight - $prior.weight : $.weight,
+                              "weight": $.weight - $priorReading,
+                              "binWeight": $.weight,
                               "material": $key,
                               "incomplete": $.incomplete = true,
                               "sourceLotId": $instance.id,
@@ -774,6 +780,7 @@ steps:
                       entity: container
                       set:
                         weight: $.weight
+                        binWeight: $.binWeight
                         material: $.material
                         incomplete: $.incomplete
                         sourceLotId: $.sourceLotId

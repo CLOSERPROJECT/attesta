@@ -21,6 +21,9 @@ _Avoid_: load (former name); conflating with Job instance
 
 **container**: Booked material weight for a source lot; may stay **incomplete** while the physical bin continues on a later register.
 
+**bin reading** (`binWeight`): Scale reading of the physical bin when a **container** is booked. A continued bin books its new reading minus the prior container's bin reading, so a bin spanning many lots splits its weight exactly.\
+_Avoid_: Subtracting the prior container's booked `weight` (wrong from the third lot on)
+
 ### Lot session and row facts
 
 **lot session status**: Lifecycle state of a lot session on a **lot**: `open` | `fullyProcessed`.\
