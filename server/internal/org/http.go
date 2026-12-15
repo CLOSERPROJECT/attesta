@@ -332,25 +332,17 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 			r.Context(), scope, op, jobID, taskID, jobInstanceID,
 		)
 	} else {
-		play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
-		instanceID := ""
-		if id, ok := focus.InstanceID(); ok {
-			instanceID = id
+		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
+		if !liveOK {
+			return
 		}
-		if play {
-			instanceID = ""
-		} else {
-			if instanceID == "" {
-				http.Error(w, "instance required", http.StatusBadRequest)
-				return
-			}
-			if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
-				return
-			}
-		}
-		bundle, err = h.DomainLoader.LoadTaskBundleForStreamInstance(
-			r.Context(), scope, op, jobID, taskID, jobInstanceID, instanceID,
+		var mount taskFormMount
+		mount, err = h.DomainLoader.prepareTaskFormMountWithConfig(
+			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
 		)
+		if err == nil {
+			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref)
+		}
 	}
 	if err != nil {
 		if errors.Is(err, ErrTaskBundleForbidden) {
@@ -412,25 +404,17 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 			r.Context(), scope, jobID, taskID, req.Draft,
 		)
 	} else {
-		play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
-		instanceID := ""
-		if id, ok := focus.InstanceID(); ok {
-			instanceID = id
+		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
+		if !liveOK {
+			return
 		}
-		if play {
-			instanceID = ""
-		} else {
-			if instanceID == "" {
-				http.Error(w, "instance required", http.StatusBadRequest)
-				return
-			}
-			if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
-				return
-			}
-		}
-		numbering, err = h.DomainLoader.PeekTaskFormNumberingForStreamInstance(
-			r.Context(), scope, op, jobID, taskID, jobInstanceID, instanceID, req.Draft,
+		var mount taskFormMount
+		mount, err = h.DomainLoader.prepareTaskFormMountWithConfig(
+			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
 		)
+		if err == nil {
+			numbering, err = PeekTaskFormNumbering(mount, req.Draft)
+		}
 	}
 	if err != nil {
 		if errors.Is(err, ErrTaskBundleForbidden) {
@@ -450,6 +434,34 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(taskFormNumberingResponse{Numbering: numbering})
+}
+
+// resolveTaskFormLiveStream resolves Play vs open-instance for live Task form
+// routes (GET task-form and POST task-form/numbering). Boot preview skips this.
+func (h *API) resolveTaskFormLiveStream(
+	w http.ResponseWriter,
+	ctx context.Context,
+	scope Scope,
+	cfg OrgConfig,
+	focus TimelineFocus,
+	jobID, taskID, jobInstanceID string,
+) (streamInstanceID string, ok bool) {
+	play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
+	instanceID := ""
+	if id, ok := focus.InstanceID(); ok {
+		instanceID = id
+	}
+	if play {
+		return "", true
+	}
+	if instanceID == "" {
+		http.Error(w, "instance required", http.StatusBadRequest)
+		return "", false
+	}
+	if _, ok := h.ensureStreamInstance(w, ctx, scope, cfg, instanceID); !ok {
+		return "", false
+	}
+	return instanceID, true
 }
 
 // gateTaskForm authenticates and resolves stream/job/task query shared by GET

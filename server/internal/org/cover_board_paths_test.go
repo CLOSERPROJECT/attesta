@@ -589,7 +589,7 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 		t.Fatalf("qr bad json = %d", rec.Code)
 	}
 
-	// Task form HEAD already covered elsewhere; hit NotFound / forbidden-ish via nth active fail after scope resolve
+	// Task form reuses gateTaskForm Config (no second ActiveVersion).
 	rec = httptest.NewRecorder()
 	(&API{
 		DomainLoader: &DomainLoader{
@@ -599,8 +599,21 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 		Gate: gateOK,
 	}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
 		"/api/org/task-form?stream=pv-recovery&jobId=intake&taskId=truckArrive&instance="+truck, nil))
-	if rec.Code != http.StatusNotFound && rec.Code != http.StatusInternalServerError {
-		t.Fatalf("task-form second active = %d", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("task-form reuses gated config = %d", rec.Code)
+	}
+	// Mount prep GetOpen after ensureStreamInstance (non-Play Task).
+	rec = httptest.NewRecorder()
+	(&API{
+		DomainLoader: &DomainLoader{
+			Domains: &nthDomainGetStore{DomainStore: loader.Domains, failAt: 2, err: errors.New("mount get boom")},
+			Configs: loader.Configs,
+		},
+		Gate: gateOK,
+	}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-form?stream=pv-recovery&jobId=intake&taskId=register&jobInstanceId="+truck+"&instance="+truck, nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("task-form mount get = %d", rec.Code)
 	}
 
 	// Task recap: invalid address + domain boom + HEAD
