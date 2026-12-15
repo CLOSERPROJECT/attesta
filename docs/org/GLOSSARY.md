@@ -2,7 +2,7 @@
 
 Single-organization operating picture: one or more **Org streams**, each a versioned **Org Config** with its own accumulating **Domain**. Operators work **Org stream instances** (filtered views over Domain) in `/app`; discovery and timelines live on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md). Platform Admin reaches the same Org-backed streams under `/admin/streams/org/<org>/<stream>/…` (path-scoped; not affiliation)—see [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).
 
-**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0018). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
+**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0021). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
 
 ## Language
 
@@ -25,6 +25,12 @@ _Avoid_: Forms writing entities directly
 
 **Domain revision**: The count of writes to one Org stream's Domain, +1 per write; timelines compare it to know their projections are stale. See [ADR-0015](../adr/0015-org-domain-change-feed.md).\
 _Avoid_: version (Config version is a different noun), etag
+
+**Open Domain**: The part of an Org stream's Domain that Config expressions bind: the records of open Org stream instances plus plant-scoped records not yet closed. An instance and the entities it minted leave it in the Commit that finishes the instance. See [ADR-0020](../adr/0020-org-open-domain.md).\
+_Avoid_: Live Domain; active Domain; a Domain per instance; History's closed filter as leaving the Open Domain
+
+**Entity number**: The progressive the platform assigns at Commit to a minted entity of a numbered kind, from a per-bucket counter declared on the kind; the entity's id is built from it and it is never reused. See [ADR-0021](../adr/0021-org-entity-numbering.md).\
+_Avoid_: Count-based id expressions; auto-increment; renumbering on correction; an `id` on a numbered mint
 
 ### Org stream
 
@@ -140,6 +146,12 @@ _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriv
 
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
 _Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
+
+**Act now** (it: Adesso): The present half of an Org stream page: one card per open Org stream instance with Tasks in status **todo** for the viewer, plus Jobs the viewer can start. Platform Admin sees it read-only. See [ADR-0020](../adr/0020-org-open-domain.md).\
+_Avoid_: Worklist (one instance's projection); Operator home; progress cards; inbox
+
+**History** (it: Storico): The past half of an Org stream page: cards over entities that Config's History filter calls closed, at Config-declared zoom levels. Its filter is read-side and separate from closing out of the Open Domain. See [ADR-0020](../adr/0020-org-open-domain.md).\
+_Avoid_: Recap (Task Recap); Archive; done filter; treating History as the closed part of the Domain
 
 **Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles: which chips, badges and controls show, and how each nest is painted. Derived in the SPA, never authored in Config.\
 _Avoid_: chrome (the Task display catalog); board chrome; styling from stream status directly
