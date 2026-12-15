@@ -1,6 +1,6 @@
 # Master plan: Feragame month seed calibrated on plant production data
 
-Status: locked (2026-12-15). Slice 0 done on `feat/seed-work-slice-0`; slices 1–5 not started. Scope: the Feragame fixture, the Org demo seed (`server/internal/org/seed*.go`), the `attesta seed` CLI and QUICKSTART. No platform (executor) change.
+Status: implemented on `feat/seed-work` (2026-12-15); UAT passed (slice 5). Scope: the Feragame fixture, the Org demo seed (`server/internal/org/seed*.go`), the `attesta seed` CLI and QUICKSTART. No platform (executor) change.
 
 ## 1. Why
 
