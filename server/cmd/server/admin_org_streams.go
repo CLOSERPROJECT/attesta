@@ -85,6 +85,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      false,
+		PresentBoard:    true,
 	})
 	if isHTMXRequest(r) {
 		s.renderStreamDashboardResults(w, r, view)

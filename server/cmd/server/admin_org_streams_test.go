@@ -33,6 +33,29 @@ func newAdminOrgStreamServer(t *testing.T) *Server {
 	return server
 }
 
+// Seed plant day is 2026-11-02; align clock so default History window includes it (same as /my).
+func newAdminOrgStreamServerAligned(t *testing.T) *Server {
+	t.Helper()
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+
+	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
+	server := &Server{
+		authorizer:  fakeAuthorizer{},
+		store:       NewMemoryStore(),
+		tmpl:        parseTestTemplates(t),
+		enforceAuth: true,
+		now:         func() time.Time { return now },
+	}
+	server.ensureOrgStores()
+	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
+		WipeDomain: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return server
+}
+
 func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
@@ -54,7 +77,7 @@ func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {
 }
 
 func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
-	server := newAdminOrgStreamServer(t)
+	server := newAdminOrgStreamServerAligned(t)
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
@@ -65,12 +88,21 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
+	if !strings.Contains(body, `id="stream-act-now"`) {
+		t.Fatalf("admin list must show Act now section, got:\n%s", body)
+	}
 	if !strings.Contains(body, org.SeedTruckID) {
-		t.Fatalf("list must include seeded truck %s, got:\n%s", org.SeedTruckID, body)
+		t.Fatalf("Act now must include seeded truck %s, got:\n%s", org.SeedTruckID, body)
+	}
+	if !strings.Contains(body, org.SeedTruckBID) {
+		t.Fatalf("Act now must include seeded truck B %s, got:\n%s", org.SeedTruckBID, body)
 	}
 	wantHref := `href="/admin/streams/org/feragame/pv-recovery/` + org.SeedTruckID + `/"`
 	if !strings.Contains(body, wantHref) {
-		t.Fatalf("card DetailHref must be admin instance path %q, got:\n%s", wantHref, body)
+		t.Fatalf("Act now card DetailHref must be admin instance path %q, got:\n%s", wantHref, body)
+	}
+	if strings.Contains(body, `href="/app/`) {
+		t.Fatalf("admin Act now must not deep-link Task paths under /app/, got:\n%s", body)
 	}
 	if strings.Contains(body, "/my/streams/org-") {
 		t.Fatalf("admin list must not link into /my/streams/org-…, got:\n%s", body)
@@ -81,6 +113,15 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	}
 	if strings.Contains(body, "delete-workflow") || strings.Contains(body, "/delete") {
 		t.Fatalf("admin list must not expose Formata delete, got:\n%s", body)
+	}
+	if strings.Contains(body, `stream-instance-card-progress-line`) || strings.Contains(body, `role="progressbar"`) {
+		t.Fatalf("admin present board must not render progress-card markup, got:\n%s", body)
+	}
+	if !strings.Contains(body, `id="stream-history"`) {
+		t.Fatalf("admin list must show History when fixture has stream.history, got:\n%s", body)
+	}
+	if !strings.Contains(body, "2026-10-27") || !strings.Contains(body, "2026-11-02") {
+		t.Fatalf("default History window must be seven plant days ending today, got:\n%s", body)
 	}
 	if !strings.Contains(body, `data-stream-list-live="1"`) {
 		t.Fatalf("admin list must enable LiveUpdates, got:\n%s", body)
@@ -103,6 +144,25 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 		t.Fatalf("admin list preview must iframe %s, got:\n%s", wantPreviewSrc, body)
 	}
 	assertNoOrgScopeCookie(t, rec)
+
+	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?zoom=lot&from=2026-11-02&to=2026-11-02", nil)
+	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	lotRec := httptest.NewRecorder()
+	server.handleAdminStreamRoutes(lotRec, lotReq)
+	if lotRec.Code != http.StatusOK {
+		t.Fatalf("lot zoom status = %d", lotRec.Code)
+	}
+	lotBody := lotRec.Body.String()
+	if !strings.Contains(lotBody, org.SeedLoadCOID) {
+		t.Fatalf("lot zoom must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
+	}
+	wantAdminTimeline := adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID)
+	if !strings.Contains(lotBody, wantAdminTimeline) {
+		t.Fatalf("lot card without Digital Link must fall back to admin instance path %s, got:\n%s", wantAdminTimeline, lotBody)
+	}
+	if strings.Contains(lotBody, org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)) {
+		t.Fatalf("lot fallback must not use AppOrgInstancePath, got:\n%s", lotBody)
+	}
 }
 
 func TestHandleAdminOrgStreamListUnknownNotFound(t *testing.T) {
@@ -199,7 +259,7 @@ func TestHandleAdminOrgStreamMutationsFailClosed(t *testing.T) {
 
 func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 	// Cold-open UAT: resolve ADR-0017 Org admin URLs via the real mux (no catalog click).
-	server := newAdminOrgStreamServer(t)
+	server := newAdminOrgStreamServerAligned(t)
 	mux := server.newMux()
 	listPath := adminOrgStreamPath("feragame", "pv-recovery")
 	instancePath := adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID)
@@ -213,12 +273,18 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 			t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 		}
 		body := rec.Body.String()
+		if !strings.Contains(body, `id="stream-act-now"`) {
+			t.Fatalf("list must show Act now, got:\n%s", body)
+		}
 		if !strings.Contains(body, org.SeedTruckID) {
 			t.Fatalf("list missing seeded truck, got:\n%s", body)
 		}
 		wantHref := `href="` + instancePath + `"`
 		if !strings.Contains(body, wantHref) {
 			t.Fatalf("list must link admin instance %q, got:\n%s", wantHref, body)
+		}
+		if strings.Contains(body, `href="/app/`) {
+			t.Fatalf("list must not deep-link Task paths under /app/, got:\n%s", body)
 		}
 	})
 

@@ -5600,18 +5600,19 @@ type orgWorkflowHomeOptions struct {
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
-	PresentBoard    bool // /my true; admin leaves false until PR 4.2
+	PresentBoard    bool
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
 	path := streamPath(workflowKey)
+	streamKey := strings.TrimSpace(cfg.OrgStreamKey)
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
-		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey},
+		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		DetailHref:      func(id string) string { return streamInstancePath(workflowKey, id) },
+		DetailHref:      func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
-		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
+		OrgEventsStream: streamKey,
 		AllowStart:      true,
 		PresentBoard:    true,
 	})
@@ -5661,9 +5662,9 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 
 	if opts.PresentBoard {
 		view.OrgPresentBoard = true
-		view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op))
+		view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op), opts.DetailHref)
 		if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-			view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path)
+			view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path, opts.DetailHref)
 		}
 		return view
 	}
