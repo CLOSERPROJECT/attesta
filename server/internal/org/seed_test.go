@@ -773,7 +773,7 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatalf("truck A rows = %#v, want %s closed and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
 	}
 
-	// Truck B Apri lotto stays open while DA is open on truck A (per-truck line-busy).
+	// Truck B Apri lotto is blocked while DA is open on truck A (plant-wide one-open-lot).
 	tlBFocus, err := TimelineInstance(SeedTruckBID)
 	if err != nil {
 		t.Fatal(err)
@@ -796,10 +796,10 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 			startBlocked = row.Tasks[0].BlockedReason
 		}
 	}
-	if startState == TaskStatusUpcoming {
-		t.Fatalf("truck B Apri lotto state = %q, want not upcoming", startState)
+	if startState != TaskStatusUpcoming {
+		t.Fatalf("truck B Apri lotto state = %q, want upcoming", startState)
 	}
-	if startBlocked != "" {
-		t.Fatalf("truck B Apri lotto blockedReason = %q, want empty", startBlocked)
+	if !strings.Contains(startBlocked, "Linea occupata") || !strings.Contains(startBlocked, SeedLoadDAID) || !strings.Contains(startBlocked, SeedTruckID) {
+		t.Fatalf("truck B Apri lotto blockedReason = %q, want Linea occupata naming %s on %s", startBlocked, SeedLoadDAID, SeedTruckID)
 	}
 }

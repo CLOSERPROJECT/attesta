@@ -108,6 +108,8 @@ catalogs:
         - {key: alluminio, label: Alluminio}
         - {key: sopravaglio, label: Sopravaglio}
         - {key: polvereDiAspirazione, label: Polvere di aspirazione}
+        - {key: vetroGrosso, label: Vetro grosso}
+        - {key: cavi, label: Cavi}
     progress:
         - {key: partial, label: Parziale}
         - {key: done, label: Fatto}
@@ -452,16 +454,15 @@ steps:
         substeps:
             - id: startLot
               roles: [logistic]
-              # Demo drift (#365): one open lot per truck ($stream.id), not plant-wide.
-              # Revert: drop truckId = $stream.id filters; restore plant-wide open count.
+              # One open lot plant-wide; waiting-lot enum stays per truck.
               readyWhen: >-
                 (
-                  $count($domain.lot.*[truckId = $stream.id and status = "open"]) = 0
+                  $count($domain.lot.*[status = "open"]) = 0
                   and $count($domain.lot.*[truckId = $stream.id and $not(status = "fullyProcessed") and $not(status = "open")]) >= 1
                 )
               blockedReason: >-
                 (
-                  $openId := $keys($sift($domain.lot, function($v){$v.status = "open" and $v.truckId = $stream.id}))[0];
+                  $openId := $keys($sift($domain.lot, function($v){$v.status = "open"}))[0];
                   $exists($openId)
                     ? 'Linea occupata: lotto ' & $openId & ' (camion ' & $lookup($domain.lot, $openId).truckId & ')'
                     : ''

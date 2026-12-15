@@ -60,14 +60,20 @@ func TestFeragameFixtureSelectsProjectFromCatalogs(t *testing.T) {
 	cProps, _ := container.Schema["properties"].(map[string]any)
 	material, _ := cProps["material"].(map[string]any)
 	matEnum := schemaStringEnum(material)
-	if len(matEnum) != 8 || matEnum[0] != "polvereDiVetro" {
+	if len(matEnum) != 10 || matEnum[0] != "polvereDiVetro" {
 		t.Fatalf("containerReg material enum = %#v", matEnum)
+	}
+	if !contains(matEnum, "vetroGrosso") || !contains(matEnum, "cavi") {
+		t.Fatalf("containerReg material enum = %#v, want vetroGrosso and cavi", matEnum)
 	}
 	matUi, _ := container.UiSchema["material"].(map[string]any)
 	matOpts, _ := matUi["ui:options"].(map[string]any)
 	matNames := schemaStringList(matOpts["enumNames"])
-	if len(matNames) != 8 || matNames[0] != "Polvere di vetro" {
+	if len(matNames) != 10 || matNames[0] != "Polvere di vetro" {
 		t.Fatalf("containerReg material enumNames = %#v", matNames)
+	}
+	if !contains(matNames, "Vetro grosso") || !contains(matNames, "Cavi") {
+		t.Fatalf("containerReg material enumNames = %#v, want Vetro grosso and Cavi", matNames)
 	}
 
 	mark, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
