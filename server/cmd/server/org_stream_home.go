@@ -27,23 +27,17 @@ func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
 	return base + "?" + enc
 }
 
-func orgHistoryCardHref(from, to, streamKey, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {
+func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {
 	drill = strings.TrimSpace(drill)
 	if drill == "" {
 		if link := strings.TrimSpace(card.DigitalLink); link != "" {
 			return link
 		}
 		id := strings.TrimSpace(card.StreamInstanceID)
-		if id == "" {
+		if id == "" || paths.DetailHref == nil {
 			return ""
 		}
-		if paths.DetailHref != nil {
-			return paths.DetailHref(id)
-		}
-		if strings.TrimSpace(streamKey) != "" {
-			return org.AppOrgInstancePath(streamKey, id)
-		}
-		return ""
+		return paths.DetailHref(id)
 	}
 	if paths.HistoryQueryHref == nil {
 		return ""
@@ -65,8 +59,8 @@ func orgHistoryDayBarHref(paths orgPresentBoardPaths, drillZoom, day string) str
 	return paths.HistoryQueryHref(drillZoom, day, day)
 }
 
-// orgPresentBoardPaths is PresentBoard href policy. Nil TaskHref / PreviewHref omit those links.
-// HistoryQueryHref + HistoryBase own zoom/drill/day-bar navigation so /my vs admin stay on one seam.
+// orgPresentBoardPaths is PresentBoard href policy. Nil DetailHref / TaskHref / PreviewHref omit those links
+// (no AppOrgInstancePath escape). HistoryQueryHref + HistoryBase own zoom/drill/day-bar navigation.
 type orgPresentBoardPaths struct {
 	DetailHref       func(instanceID string) string
 	TaskHref         func(streamKey, instanceID string, item org.ActNowItem) string
@@ -136,11 +130,9 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 		Cards:      make([]StreamActNowCardView, 0, len(board.Cards)),
 	}
 	for _, card := range board.Cards {
-		var cardHref string
+		cardHref := ""
 		if paths.DetailHref != nil {
 			cardHref = paths.DetailHref(card.InstanceID)
-		} else {
-			cardHref = org.AppOrgInstancePath(streamKey, card.InstanceID)
 		}
 		viewCard := StreamActNowCardView{
 			InstanceID: card.InstanceID,
@@ -173,7 +165,7 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, streamKey string, hist org.History, paths orgPresentBoardPaths) *StreamHistoryView {
+func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths) *StreamHistoryView {
 	return &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
@@ -182,7 +174,7 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, streamKey string, hist org.History,
 		To:          hist.To,
 		QueryBase:   paths.HistoryBase,
 		ZoomOptions: orgHistoryZoomOptions(orgCfg, paths, hist.Zoom, hist.From, hist.To),
-		Cards:       mapOrgHistoryCards(hist, streamKey, paths),
+		Cards:       mapOrgHistoryCards(hist, paths),
 	}
 }
 
@@ -206,11 +198,11 @@ func orgHistoryZoomOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, sel
 	return out
 }
 
-func mapOrgHistoryCards(hist org.History, streamKey string, paths orgPresentBoardPaths) []StreamHistoryCardView {
+func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHistoryCardView {
 	drill := strings.TrimSpace(hist.Drill)
 	out := make([]StreamHistoryCardView, 0, len(hist.Cards))
 	for _, card := range hist.Cards {
-		href := orgHistoryCardHref(hist.From, hist.To, streamKey, drill, card, paths)
+		href := orgHistoryCardHref(hist.From, hist.To, drill, card, paths)
 		viewCard := StreamHistoryCardView{
 			Key:      card.Key,
 			Title:    card.Title,
