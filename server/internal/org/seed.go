@@ -48,6 +48,9 @@ type SeedOptions struct {
 	KeepDomain bool
 	// Scope selects Feragame config/domain/identity/full or both (default).
 	Scope SeedScope
+	// Plan, when non-nil, stages Domain via planFeragame + seedDrive instead of
+	// the two-truck matrix. Nil keeps SeedTruckID & co. for existing callers.
+	Plan *SeedPlanParams
 }
 
 // Deterministic demo Job instance ids for staged Domain (--replace rebuild).
@@ -101,6 +104,7 @@ func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opt
 		return seedDemoBoth(ctx, domains, configs, SeedOptions{
 			WipeDomain: true,
 			DPPs:       opts.DPPs,
+			Plan:       opts.Plan,
 		})
 	default:
 		if opts.KeepDomain {
@@ -150,7 +154,7 @@ func seedDemoBoth(ctx context.Context, domains DomainStore, configs ConfigStore,
 	if domains == nil {
 		return OrgConfig{}, fmt.Errorf("org: domain store required to seed Domain")
 	}
-	if err := seedStagedDemoDomain(ctx, domains, configs, opts.DPPs, scope); err != nil {
+	if err := seedStagedDemoDomain(ctx, domains, configs, opts.DPPs, scope, opts.Plan); err != nil {
 		return OrgConfig{}, err
 	}
 	return cfg, nil
@@ -199,7 +203,9 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 	return len(open.JobInstances) == 0 && len(open.Submissions) == 0, nil
 }
 
-// seedStagedDemoDomain wipes then Commits the parallel-truck demo matrix:
+// seedStagedDemoDomain wipes then stages Domain. When plan is non-nil it
+// replays planFeragame through seedDrive; otherwise it Commits the parallel-
+// truck demo matrix:
 //
 //	Truck A — weightCheck done; CO finished through lot_processing/lock (DPP);
 //	          DA open on the line with one pallet weighed.
@@ -208,7 +214,7 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 // When passports is set, org rows are deleted before Domain Put so deterministic
 // seed subject ids can Lock again after --replace / --feragame-domain / --feragame-full.
 // A nil passports store still stages Domain facts via an ephemeral DPPStore for lock.
-func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore, scope Scope) error {
+func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore, scope Scope, plan *SeedPlanParams) error {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return err
@@ -232,6 +238,13 @@ func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs Conf
 		Authorizer: AllowAllAuthorizer{},
 		DPPs:       dppStore,
 		Now:        func() time.Time { return time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC) },
+	}
+	if plan != nil {
+		events, err := planFeragame(*plan)
+		if err != nil {
+			return err
+		}
+		return seedDrive(ctx, c, scope, events)
 	}
 	admin := OperatorIdentity{UserID: "seed-admin", Org: org, Roles: []string{"administration"}}
 	logistic := OperatorIdentity{UserID: "seed-logistic", Org: org, Roles: []string{"logistic"}}
