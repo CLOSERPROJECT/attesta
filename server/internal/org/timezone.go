@@ -34,3 +34,12 @@ func plantDay(cfg OrgConfig, t time.Time) string {
 	}
 	return t.In(loc).Format(time.DateOnly)
 }
+
+// compactDay is the `$yymmdd` form of a plant day; "" when day is not YYYY-MM-DD.
+func compactDay(day string) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return ""
+	}
+	return t.Format("060102")
+}

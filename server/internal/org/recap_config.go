@@ -9,6 +9,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTimezone(cfg); err != nil {
 		return err
 	}
+	if err := validateDomainConfig(cfg); err != nil {
+		return err
+	}
 	if err := ValidateStreamConfig(cfg); err != nil {
 		return err
 	}
@@ -30,10 +33,7 @@ const taskRecapFieldID = "id"
 // ValidateRecapConfig walks Jobs/Tasks and checks optional Task recap blocks
 // against domain.entities.<kind>.fields (names only). Reserved field "id" is allowed.
 func ValidateRecapConfig(cfg OrgConfig) error {
-	fieldsByKind, err := EntityFieldsFromConfig(cfg)
-	if err != nil {
-		return err
-	}
+	fieldsByKind := cfg.Domain.fieldsByKind()
 	kinds := EntityKindsFromConfig(cfg)
 
 	if cfg.Jobs.Values == nil {

@@ -40,14 +40,26 @@ domain:
         truck:
             # fullyUnloaded: sealed by intake.weightCheck only (register doneWhen).
             fields: [truckWeight, lastScaleReading, fullyUnloaded]
+            # Trucks restart at 1 each plant day; the id is the Intake Job instance id.
+            number:
+                bucket: $day
+                id: $yymmdd & '-' & $string($n)
         lot:
             fields: [client, clientProgressive, numeroFir, wasteCode, palletCount, netWeight, truckId, notes, status, locked, issued]
+            # One counter per client and plant day; clientProgressive mirrors it.
+            number:
+                bucket: client & '/' & $day
+                field: clientProgressive
+                id: client & '-' & $yymmdd & '-' & $string($n)
         pallet:
             # Per-row tare + IR/NIR at weigh time.
             fields: [lotId, weight, tareKind, customTareWeight, idoneita, panelCount, progress]
         # weight = booked kg for sourceLotId; incomplete freeze; secondarySourceLotId from continued prior.
         container:
             fields: [weight, material, incomplete, sourceLotId, secondarySourceLotId]
+            # One plant-wide counter.
+            number:
+                id: "'C-' & $string($n)"
 # Stable catalog vocabulary for exprs ($catalogs.*) and enumCatalogs form selects.
 catalogs:
     clients:
@@ -196,8 +208,6 @@ steps:
                     - op: mint
                       entity: truck
                       as: truck
-                      id: >-
-                        $substring($replace($today, "-", ""), 2) & "-" & $string($count($domain.truck.*) + 1)
                       set:
                         truckWeight: $.truckWeight
                         lastScaleReading: $.truckWeight
@@ -279,12 +289,7 @@ steps:
                     kind: readonly
                     title: Progressivo cliente
                     after: client
-                    expr: >-
-                        (
-                          $dateStamp := $substring($replace($today, '-', ''), 2);
-                          $prefix := $.client & '-' & $dateStamp & '-';
-                          $count($filter($keys($domain.lot), function($k){ $substring($string($k), 0, $length($prefix)) = $prefix })) + 1
-                        )
+                    expr: $next.lot
                 truckWeightBefore:
                     kind: readonly
                     title: Peso camion (prima)
@@ -310,21 +315,8 @@ steps:
                     - op: mint
                       entity: lot
                       as: lot
-                      id: >-
-                        (
-                          $dateStamp := $substring($replace($today, '-', ''), 2);
-                          $prefix := $.client & '-' & $dateStamp & '-';
-                          $n := $count($filter($keys($domain.lot), function($k){ $substring($string($k), 0, $length($prefix)) = $prefix })) + 1;
-                          $.client & '-' & $dateStamp & '-' & $string($n)
-                        )
                       set:
                         client: $.client
-                        clientProgressive: >-
-                          (
-                            $dateStamp := $substring($replace($today, '-', ''), 2);
-                            $prefix := $.client & '-' & $dateStamp & '-';
-                            $count($filter($keys($domain.lot), function($k){ $substring($string($k), 0, $length($prefix)) = $prefix })) + 1
-                          )
                         numeroFir: $uppercase($.numeroFir)
                         wasteCode: $.wasteCode
                         palletCount: $.palletCount
@@ -763,7 +755,6 @@ steps:
                         )
                     - op: mint
                       entity: container
-                      id: "'C-' & $string($count($domain.container.*) + 1)"
                       set:
                         weight: $.weight
                         material: $.material

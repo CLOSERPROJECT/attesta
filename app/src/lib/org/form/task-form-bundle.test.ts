@@ -8,6 +8,7 @@ import {
 	chromeDisplayFromBundleBindings,
 	domainFromBundleBindings,
 	findTaskFormBundle,
+	numberingFromBundle,
 	planFromTaskFormBundle,
 	todayFromBundleBindings,
 	type TaskFormBundle
@@ -51,6 +52,12 @@ describe('task-form-bundle', () => {
 		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', 'NIR-1')?.taskId).toBe('codiceFir');
 		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', '')).toBeNull();
 		expect(findTaskFormBundle([], 'intake', 'register', '')).toBeNull();
+	});
+
+	test('numberingFromBundle reads the counters for $next previews', () => {
+		const numbering = { lot: { bucket: "client & '/' & $day", last: { 'CO/2026-10-29': 1 } } };
+		expect(numberingFromBundle(sampleBundle({ numbering }))).toEqual(numbering);
+		expect(numberingFromBundle(sampleBundle())).toBeUndefined();
 	});
 
 	test('todayFromBundleBindings reads the server plant day', () => {

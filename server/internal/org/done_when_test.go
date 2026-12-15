@@ -80,11 +80,7 @@ func TestValidateDoneWhenEntityKind(t *testing.T) {
 		Timezone: "UTC",
 		Org:      "dworg",
 		Stream:   streamForAnchor("dw", "DoneWhen", "session"),
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"pallet": map[string]any{"fields": []any{}},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"pallet": {Fields: []string{}}}},
 		Jobs: OrderedObject{
 			Keys: []string{"session"},
 			Values: map[string]any{

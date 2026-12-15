@@ -79,7 +79,7 @@ func TestRunTransformBindingsIncludeCatalogs(t *testing.T) {
 				},
 			},
 		},
-		Allowed: map[string]struct{}{"lot": {}},
+		Entities: map[string]EntityKindSpec{"lot": {}},
 		Catalogs: map[string]any{
 			"tareKinds": []any{
 				map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},

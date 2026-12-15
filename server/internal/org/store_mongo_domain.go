@@ -21,6 +21,7 @@ const (
 	collectionOrgDomainEntities     = "org_domain_entities"
 	collectionOrgDomainSubmissions  = "org_domain_submissions"
 	collectionOrgDomainJobInstances = "org_domain_job_instances"
+	collectionOrgDomainCounters     = "org_domain_counters"
 )
 
 const maxDomainUpdateAttempts = 5
@@ -62,6 +63,10 @@ func (s *MongoDomainStore) jobInstances() *mongo.Collection {
 	return s.db.Collection(collectionOrgDomainJobInstances)
 }
 
+func (s *MongoDomainStore) counters() *mongo.Collection {
+	return s.db.Collection(collectionOrgDomainCounters)
+}
+
 func domainTxnOptions() *options.TransactionOptions {
 	return options.Transaction().
 		SetReadConcern(readconcern.Snapshot()).
@@ -84,6 +89,7 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 	for coll, models := range map[*mongo.Collection][]mongo.IndexModel{
 		s.entities():    {unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "kind", Value: 1}, {Key: "id", Value: 1}})},
 		s.submissions(): {byRev},
+		s.counters():    {unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "kind", Value: 1}, {Key: "bucket", Value: 1}})},
 		s.jobInstances(): {
 			byRev,
 			unique(bson.D{{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "jobId", Value: 1}, {Key: "id", Value: 1}}),
@@ -102,7 +108,7 @@ func scopeFilter(scope Scope) bson.D {
 }
 
 // readDomain assembles the stream's Domain. Call it inside a snapshot
-// transaction so the four reads see one revision.
+// transaction so the reads see one revision.
 func (s *MongoDomainStore) readDomain(sc context.Context, scope Scope) (Domain, int64, bool, error) {
 	var head domainHeadDoc
 	err := s.heads().FindOne(sc, bson.D{{Key: "_id", Value: scopeKey(scope)}}).Decode(&head)
@@ -123,6 +129,9 @@ func (s *MongoDomainStore) readDomain(sc context.Context, scope Scope) (Domain, 
 		return Domain{}, 0, false, err
 	}
 	if err := streamDocs(sc, s.jobInstances(), filter, ordered, asm.addJobInstance); err != nil {
+		return Domain{}, 0, false, err
+	}
+	if err := streamDocs(sc, s.counters(), filter, nil, asm.addCounter); err != nil {
 		return Domain{}, 0, false, err
 	}
 	return asm.domain, head.Revision, true, nil
@@ -218,7 +227,7 @@ func (s *MongoDomainStore) Put(ctx context.Context, scope Scope, domain Domain) 
 		if err != nil {
 			return nil, err
 		}
-		for _, coll := range []*mongo.Collection{s.entities(), s.submissions(), s.jobInstances()} {
+		for _, coll := range []*mongo.Collection{s.entities(), s.submissions(), s.jobInstances(), s.counters()} {
 			if _, err := coll.DeleteMany(sc, scopeFilter(scope)); err != nil {
 				return nil, err
 			}
@@ -244,6 +253,11 @@ func (s *MongoDomainStore) insertRecords(sc context.Context, recs domainRecords)
 	}
 	if len(recs.JobInstances) > 0 {
 		if _, err := s.jobInstances().InsertMany(sc, anySlice(recs.JobInstances)); err != nil {
+			return err
+		}
+	}
+	if len(recs.Counters) > 0 {
+		if _, err := s.counters().InsertMany(sc, anySlice(recs.Counters)); err != nil {
 			return err
 		}
 	}
@@ -370,7 +384,27 @@ func (s *MongoDomainStore) writeRecords(sc context.Context, scope Scope, rev int
 			return fmt.Errorf("org mongo domain update: patched %d of %d entity records", res.MatchedCount, len(patches))
 		}
 	}
+	if err := s.upsertCounters(sc, recs.Counters); err != nil {
+		return err
+	}
 	return s.insertRecords(sc, domainRecords{Submissions: recs.Submissions, JobInstances: recs.JobInstances})
+}
+
+// upsertCounters sets each counter whole. The head's compare-and-swap already
+// proves no other write moved them since this transaction read them.
+func (s *MongoDomainStore) upsertCounters(sc context.Context, docs []domainCounterDoc) error {
+	if len(docs) == 0 {
+		return nil
+	}
+	models := make([]mongo.WriteModel, len(docs))
+	for i, doc := range docs {
+		models[i] = mongo.NewUpdateOneModel().
+			SetFilter(bson.D{{Key: "org", Value: doc.Org}, {Key: "stream", Value: doc.Stream}, {Key: "kind", Value: doc.Kind}, {Key: "bucket", Value: doc.Bucket}}).
+			SetUpdate(bson.D{{Key: "$set", Value: bson.D{{Key: "n", Value: doc.N}}}}).
+			SetUpsert(true)
+	}
+	_, err := s.counters().BulkWrite(sc, models)
+	return err
 }
 
 // commitDomainTxn retries only the commit when its outcome is unknown.
@@ -413,7 +447,7 @@ func (s *MongoDomainStore) DeleteExceptStream(ctx context.Context, org, keepStre
 	defer sess.EndSession(ctx)
 	filter := bson.D{{Key: "org", Value: org}, {Key: "stream", Value: bson.D{{Key: "$ne", Value: keepStream}}}}
 	_, err = sess.WithTransaction(ctx, func(sc mongo.SessionContext) (any, error) {
-		for _, coll := range []*mongo.Collection{s.heads(), s.entities(), s.submissions(), s.jobInstances()} {
+		for _, coll := range []*mongo.Collection{s.heads(), s.entities(), s.submissions(), s.jobInstances(), s.counters()} {
 			if _, err := coll.DeleteMany(sc, filter); err != nil {
 				return nil, err
 			}

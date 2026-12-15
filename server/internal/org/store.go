@@ -343,6 +343,11 @@ func cloneDomain(d Domain) Domain {
 		}
 		out.EntityMeta[kind] = maps.Clone(m)
 	}
+	for kind, buckets := range d.Counters {
+		for bucket, n := range buckets {
+			setCounter(&out, kind, bucket, n)
+		}
+	}
 	if out.JobInstances == nil {
 		out.JobInstances = []JobInstance{}
 	}

@@ -42,6 +42,16 @@ type domainSubmissionDoc struct {
 	EntitiesTouched []EntityTouch  `bson:"entitiesTouched"`
 }
 
+// domainCounterDoc is one counter (ADR-0021). Kind and bucket are field
+// values, never map keys, so buckets may hold `.` and `/`.
+type domainCounterDoc struct {
+	Org    string `bson:"org"`
+	Stream string `bson:"stream"`
+	Kind   string `bson:"kind"`
+	Bucket string `bson:"bucket"`
+	N      int64  `bson:"n"`
+}
+
 type domainJobInstanceDoc struct {
 	Org    string `bson:"org"`
 	Stream string `bson:"stream"`
@@ -90,12 +100,22 @@ func jobInstanceDocs(scope Scope, rev int64, insts []JobInstance) []domainJobIns
 	return out
 }
 
+func counterDocs(scope Scope, counters []counterWrite) []domainCounterDoc {
+	out := make([]domainCounterDoc, len(counters))
+	for i, c := range counters {
+		out[i] = domainCounterDoc{Org: scope.Org, Stream: scope.Stream, Kind: c.Kind, Bucket: c.Bucket, N: c.N}
+	}
+	return out
+}
+
 // domainRecords is every record a write inserts. Patches are separate: they
-// update an existing entity record in place.
+// update an existing entity record in place. So are counters, except in a whole
+// Put, which inserts them.
 type domainRecords struct {
 	Entities     []domainEntityDoc
 	Submissions  []domainSubmissionDoc
 	JobInstances []domainJobInstanceDoc
+	Counters     []domainCounterDoc
 }
 
 func newDomainRecords(scope Scope, rev int64, w domainWrite) domainRecords {
@@ -107,12 +127,18 @@ func newDomainRecords(scope Scope, rev int64, w domainWrite) domainRecords {
 	}
 	recs.Submissions = submissionDocs(scope, rev, w.Submissions)
 	recs.JobInstances = jobInstanceDocs(scope, rev, w.JobInstances)
+	recs.Counters = counterDocs(scope, w.Counters)
 	return recs
 }
 
 // wholeDomainWrite is the write that stores d from nothing: every entity minted.
 func wholeDomainWrite(d Domain) domainWrite {
 	w := domainWrite{Submissions: d.Submissions, JobInstances: d.JobInstances}
+	for kind, buckets := range d.Counters {
+		for bucket, n := range buckets {
+			w.Counters = append(w.Counters, counterWrite{Kind: kind, Bucket: bucket, N: n})
+		}
+	}
 	for kind, m := range d.Entities {
 		for id, facts := range m {
 			w.Entities = append(w.Entities, entityWrite{
@@ -155,6 +181,10 @@ func (a *domainAssembler) addSubmission(doc domainSubmissionDoc) {
 		Facts:           decodeStringKeyedMap(doc.Facts),
 		EntitiesTouched: doc.EntitiesTouched,
 	})
+}
+
+func (a *domainAssembler) addCounter(doc domainCounterDoc) {
+	setCounter(&a.domain, doc.Kind, doc.Bucket, doc.N)
 }
 
 func (a *domainAssembler) addJobInstance(doc domainJobInstanceDoc) {

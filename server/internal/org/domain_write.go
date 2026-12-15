@@ -3,15 +3,24 @@ package org
 import (
 	"fmt"
 	"reflect"
+	"sort"
 )
 
 // domainWrite is what an Update changed, derived from the Domain it returned
 // rather than reported by the callback (ADR-0019): appended Submissions and Job
-// instances, and the entities those Submissions say they touched.
+// instances, the entities those Submissions say they touched, and the counters
+// the mints of numbered kinds moved (ADR-0021).
 type domainWrite struct {
 	Submissions  []Submission
 	JobInstances []JobInstance
 	Entities     []entityWrite
+	Counters     []counterWrite
+}
+
+// counterWrite is a counter's after-value, written whole.
+type counterWrite struct {
+	Kind, Bucket string
+	N            int64
 }
 
 type entityWrite struct {
@@ -85,7 +94,56 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 			return domainWrite{}, fmt.Errorf("org: update changed %q entities beyond its Submissions (%d, want %d)", kind, len(after.Entities[kind]), want)
 		}
 	}
+
+	counters, err := deriveCounterWrites(before.Counters, after.Counters, mints)
+	if err != nil {
+		return domainWrite{}, err
+	}
+	write.Counters = counters
 	return write, nil
+}
+
+// deriveCounterWrites holds counters to what a mint can do: each takes one
+// number, so a kind's counters gain at most as much as it minted, and none goes
+// back or disappears.
+func deriveCounterWrites(before, after map[string]map[string]int64, mints map[string]int) ([]counterWrite, error) {
+	for kind, buckets := range before {
+		for bucket := range buckets {
+			if _, ok := after[kind][bucket]; !ok {
+				return nil, fmt.Errorf("org: update removed counter %s/%q", kind, bucket)
+			}
+		}
+	}
+	var out []counterWrite
+	gained := map[string]int64{}
+	for kind, buckets := range after {
+		for bucket, n := range buckets {
+			prev, existed := before[kind][bucket]
+			if n < 1 {
+				return nil, fmt.Errorf("org: update set counter %s/%q to %d", kind, bucket, n)
+			}
+			if n < prev {
+				return nil, fmt.Errorf("org: update moved counter %s/%q back (%d to %d)", kind, bucket, prev, n)
+			}
+			if existed && n == prev {
+				continue
+			}
+			gained[kind] += n - prev
+			out = append(out, counterWrite{Kind: kind, Bucket: bucket, N: n})
+		}
+	}
+	for kind, n := range gained {
+		if n > int64(mints[kind]) {
+			return nil, fmt.Errorf("org: update advanced %q counters by %d with %d mints", kind, n, mints[kind])
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Kind != out[j].Kind {
+			return out[i].Kind < out[j].Kind
+		}
+		return out[i].Bucket < out[j].Bucket
+	})
+	return out, nil
 }
 
 // applyTo returns d with the write applied, leaving d unchanged.
@@ -101,6 +159,9 @@ func (w domainWrite) applyTo(d Domain) Domain {
 		if e.Minted && !e.Meta.CreatedAt.IsZero() {
 			stampEntity(&out, e.Kind, e.ID, e.Meta.CreatedAt)
 		}
+	}
+	for _, c := range w.Counters {
+		setCounter(&out, c.Kind, c.Bucket, c.N)
 	}
 	return out
 }
@@ -131,6 +192,14 @@ func normalizedDomain(d Domain) Domain {
 	}
 	if len(out.EntityMeta) == 0 {
 		out.EntityMeta = nil
+	}
+	for kind, m := range out.Counters {
+		if len(m) == 0 {
+			delete(out.Counters, kind)
+		}
+	}
+	if len(out.Counters) == 0 {
+		out.Counters = nil
 	}
 	return out
 }

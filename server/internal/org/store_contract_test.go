@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
@@ -59,6 +60,8 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"update on a missing scope starts from an empty domain", contractUpdateMissing},
 		{"mint then patch with a null unset", contractMintThenPatch},
 		{"creation time persists and a patch keeps it", contractCreatedAt},
+		{"counters round trip through put and update", contractCounters},
+		{"a failed update leaves counters unchanged", contractCountersUpdateError},
 		{"delete except stream", contractDeleteExceptStream},
 		{"scopes are independent", contractIndependentScopes},
 	}
@@ -378,5 +381,122 @@ func contractIndependentScopes(t *testing.T, s DomainStore, org string) {
 	revB, _ := s.Revision(t.Context(), b)
 	if revA != 1 || revB != 2 {
 		t.Fatalf("revisions = %d, %d, want 1, 2", revA, revB)
+	}
+}
+
+// mintCounting mints one lot and takes its bucket's next number, the way a numbered Commit does.
+func mintCounting(id, bucket string) func(Domain) (Domain, error) {
+	return func(d Domain) (Domain, error) {
+		next, err := Mutate(d, MutateRequest{
+			JobID: "intake", TaskID: "register", UserID: "ada",
+			Ops: []MutateOp{MintOp{Entity: "lot", ID: id}},
+		})
+		if err != nil {
+			return Domain{}, err
+		}
+		setCounter(&next, "lot", bucket, next.Counters["lot"][bucket]+1)
+		return next, nil
+	}
+}
+
+func contractCounters(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	// Buckets are values, so separators and dots must survive storage.
+	buckets := []string{"NO/2026-10-29", "a.b", "", "x_y"}
+	seeded := EmptyDomain()
+	for i, bucket := range buckets {
+		setCounter(&seeded, "lot", bucket, int64(i+1))
+	}
+	setCounter(&seeded, "kind.x", "b.c", 7)
+	if err := s.Put(t.Context(), scope, seeded); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Get(t.Context(), scope)
+	if err != nil || !domainsEquivalent(got, seeded) {
+		t.Fatalf("Put/Get counters = %#v err=%v, want %#v", got.Counters, err, seeded.Counters)
+	}
+
+	if _, _, err := s.Update(t.Context(), scope, mintCounting("L1", "a.b")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Update(t.Context(), scope, mintCounting("L2", "NEW/bucket")); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Get(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]map[string]int64{
+		"lot":    {"NO/2026-10-29": 1, "a.b": 3, "": 3, "x_y": 4, "NEW/bucket": 1},
+		"kind.x": {"b.c": 7},
+	}
+	if !reflect.DeepEqual(got.Counters, want) {
+		t.Fatalf("counters = %#v, want %#v", got.Counters, want)
+	}
+
+	if err := s.Put(t.Context(), scope, domainFromKinds(map[string]EntityMap{"lot": {"L9": {}}})); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Get(t.Context(), scope)
+	if err != nil || len(got.Counters) != 0 {
+		t.Fatalf("Put must replace counters, got %#v err=%v", got.Counters, err)
+	}
+
+	other := Scope{Org: org, Stream: "other"}
+	if _, _, err := s.Update(t.Context(), other, mintCounting("L1", "b")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Update(t.Context(), scope, mintCounting("L1", "b")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteExceptStream(t.Context(), org, "main"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Get(t.Context(), other); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("dropped stream Get = %v, want ErrNotFound", err)
+	}
+	// Recreating a dropped scope starts its counters at zero, and the kept one is untouched.
+	if _, _, err := s.Update(t.Context(), other, mintCounting("L1", "b")); err != nil {
+		t.Fatal(err)
+	}
+	for _, scope := range []Scope{scope, other} {
+		got, err = s.Get(t.Context(), scope)
+		if err != nil || got.Counters["lot"]["b"] != 1 {
+			t.Fatalf("%v counters = %#v err=%v, want b=1", scope, got.Counters, err)
+		}
+	}
+}
+
+func contractCountersUpdateError(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	boom := errors.New("boom")
+	if _, _, err := s.Update(t.Context(), scope, mintCounting("L1", "b")); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		next, err := mintCounting("L2", "b")(d)
+		if err != nil {
+			return Domain{}, err
+		}
+		return next, boom
+	})
+	if err != boom {
+		t.Fatalf("err = %v, want the fn error unchanged", err)
+	}
+	// A write that changes a counter without the mint that accounts for it is refused whole.
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		d = cloneDomain(d)
+		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
+		setCounter(&d, "lot", "b", 5)
+		return d, nil
+	}); err == nil {
+		t.Fatal("want a counter write no mint accounts for refused")
+	}
+	got, err := s.Get(t.Context(), scope)
+	if err != nil || got.Counters["lot"]["b"] != 1 || len(got.Kind("lot")) != 1 {
+		t.Fatalf("stored = %#v err=%v, want the failed Updates unwritten", got, err)
+	}
+	if revision, err := s.Revision(t.Context(), scope); err != nil || revision != 1 {
+		t.Fatalf("revision = %d err=%v, want 1", revision, err)
 	}
 }

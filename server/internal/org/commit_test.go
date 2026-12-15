@@ -2,6 +2,7 @@ package org
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -377,4 +378,121 @@ func asCommitError(err error, dest **CommitError) bool {
 	}
 	*dest = ce
 	return true
+}
+
+func setPlantClock(c *TaskCommitter, day time.Time) {
+	c.Now = func() time.Time { return day }
+}
+
+func TestCommitNumbersTrucksPerPlantDay(t *testing.T) {
+	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	if got := commitTruckArrive(t, c); got != "261029-1" {
+		t.Fatalf("first truck = %q", got)
+	}
+	if got := commitTruckArrive(t, c); got != "261029-2" {
+		t.Fatalf("second truck = %q", got)
+	}
+	setPlantClock(c, time.Date(2026, 10, 30, 8, 0, 0, 0, time.UTC))
+	if got := commitTruckArrive(t, c); got != "261030-1" {
+		t.Fatalf("next day's first truck = %q, want the counter restarted", got)
+	}
+	stored, err := domains.Get(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int64{"2026-10-29": 2, "2026-10-30": 1}
+	for bucket, n := range want {
+		if stored.Counters["truck"][bucket] != n {
+			t.Fatalf("truck counters = %#v, want %#v", stored.Counters["truck"], want)
+		}
+	}
+}
+
+func TestCommitNumbersLotsPerClientAndDay(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, co1, da1 := plantIntakeTwoLots(t, c)
+	if co1 != "CO-261029-1" || da1 != "DA-261029-1" {
+		t.Fatalf("lots = %s, %s, want the first of each client on the day", co1, da1)
+	}
+	stored, err := c.Domains.Get(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{co1, da1} {
+		if stored.Kind("lot")[id]["clientProgressive"] != float64(1) {
+			t.Fatalf("%s clientProgressive = %#v, want 1", id, stored.Kind("lot")[id]["clientProgressive"])
+		}
+	}
+
+	second := registerLotValue()
+	second["numeroFir"] = "FIR-3"
+	second["truckWeightAfter"] = 300.0
+	registered := plantCommitRegister(t, c, truckID, second)
+	if _, ok := registered.Domain.Kind("lot")["CO-261029-2"]; !ok {
+		t.Fatalf("lots = %#v, want CO-261029-2", registered.Domain.Kind("lot"))
+	}
+
+	setPlantClock(c, time.Date(2026, 10, 30, 8, 0, 0, 0, time.UTC))
+	nextTruck := plantCommitArrive(t, c)
+	nextDay := plantCommitRegister(t, c, nextTruck, registerLotValue())
+	if _, ok := nextDay.Domain.Kind("lot")["CO-261030-1"]; !ok {
+		t.Fatalf("lots = %#v, want CO-261030-1 on the next day", nextDay.Domain.Kind("lot"))
+	}
+}
+
+func TestCommitNumbersContainersAcrossLots(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	lot1 := plantSeedOpenLotReadyForContainer(t, c)
+	first := commitContainerReg(t, c, lot1, containerRegValue("polvereDiVetro", 40.0))
+	if _, ok := first.Domain.Kind("container")["C-1"]; !ok {
+		t.Fatalf("containers = %#v, want C-1", first.Domain.Kind("container"))
+	}
+
+	// A second truck's lot has its own open slot, but the container counter is plant-wide.
+	truck2 := plantCommitArrive(t, c)
+	reg := plantCommitRegister(t, c, truck2, registerLotValue())
+	var lot2 string
+	for id := range reg.Domain.Kind("lot") {
+		if id != lot1 {
+			lot2 = id
+		}
+	}
+	_ = plantCommitStartLot(t, c, lot2)
+	_ = plantCommitWeigh(t, c, lot2, lot2+".1", 11)
+	_ = plantCommitWeigh(t, c, lot2, lot2+".2", 22)
+	second := commitContainerReg(t, c, lot2, containerRegValue("plastica", 20.0))
+	if _, ok := second.Domain.Kind("container")["C-2"]; !ok || len(second.Domain.Kind("container")) != 2 {
+		t.Fatalf("containers = %#v, want C-1 and C-2", second.Domain.Kind("container"))
+	}
+}
+
+func TestCommitFailureAfterNumberedMintConsumesNoNumber(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	intake := cfg.Jobs.Values["intake"].(Job)
+	arrive, _ := TaskByID(intake.Tasks, "truckArrive")
+	onSubmit := arrive["onSubmit"].(map[string]any)
+	onSubmit["transform"] = append(onSubmit["transform"].([]any), map[string]any{
+		"op": "patch", "entity": "truck", "id": `"missing"`, "set": map[string]any{"x": `"y"`},
+	})
+
+	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	if err := c.Configs.Put(t.Context(), FeragameScope(), DefaultFixtureVersion, cfg); err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
+		TaskPath: "intake/truckArrive", Value: truckArriveValue(), Mint: startingNewMint(),
+	})
+	if err == nil || !strings.Contains(err.Error(), "missing-id") {
+		t.Fatalf("err = %v, want the patch of a missing id to fail the Commit", err)
+	}
+	stored, err := domains.Get(t.Context(), FeragameScope())
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if len(stored.Counters) != 0 || len(stored.Kind("truck")) != 0 {
+		t.Fatalf("stored = counters %#v trucks %#v, want nothing written", stored.Counters, stored.Kind("truck"))
+	}
 }

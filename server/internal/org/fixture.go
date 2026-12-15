@@ -103,12 +103,8 @@ func ParseFeragameConfigFixture(raw []byte) (OrgConfig, error) {
 		Roles:    roleOrder,
 	}
 	if domainNode := child(doc, "domain"); domainNode != nil {
-		var domain any
-		if err := domainNode.Decode(&domain); err != nil {
+		if err := domainNode.Decode(&cfg.Domain); err != nil {
 			return OrgConfig{}, fmt.Errorf("decode domain: %w", err)
-		}
-		if m, ok := domain.(map[string]any); ok {
-			cfg.Domain = m
 		}
 	}
 	if catalogsNode := child(doc, "catalogs"); catalogsNode != nil {

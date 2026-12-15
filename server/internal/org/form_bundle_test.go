@@ -649,11 +649,7 @@ func TestBuildTaskFormBundleObjectMapKeepsRowAndFormDefaults(t *testing.T) {
 		ID:       "probe",
 		Timezone: "UTC",
 		Version:  "1",
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"pallet": map[string]any{},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"pallet": {}}},
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
 			Values: map[string]any{
@@ -803,11 +799,7 @@ func authoredInitialDataProbeConfig(initialData any) OrgConfig {
 		Org:      "seedorg",
 		Version:  "1",
 		Stream:   streamForAnchor("probe", "Probe", "probe"),
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"item": map[string]any{},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"item": {}}},
 		Catalogs: map[string]any{
 			"materials": []any{
 				map[string]any{"key": "glass", "label": "Glass"},
@@ -1013,11 +1005,7 @@ func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 		ID:       "probe",
 		Timezone: "UTC",
 		Version:  "1",
-		Domain: map[string]any{
-			"entities": map[string]any{
-				"pallet": map[string]any{},
-			},
-		},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"pallet": {}}},
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
 			Values: map[string]any{
@@ -1141,5 +1129,50 @@ func TestBuildTaskFormBundleProvisionalStartLotBindsStream(t *testing.T) {
 	}
 	if enums := lotIdEnum(loaded); !stringInList(loadID, enums) {
 		t.Fatalf("LoadTaskBundleForStreamInstance lotId enum = %#v, want %q", enums, loadID)
+	}
+}
+
+func TestTaskFormBundleShipsCountersForNextReferences(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID := plantCommitArrive(t, c)
+	plantCommitRegister(t, c, truckID, registerLotValue())
+
+	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), adminOp(), "intake", "register", truckID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := bundle.Numbering["lot"]
+	if !ok || len(bundle.Numbering) != 1 {
+		t.Fatalf("numbering = %#v, want only the lot kind the chrome names", bundle.Numbering)
+	}
+	if got.Bucket != "client & '/' & $day" || len(got.Last) != 1 || got.Last["CO/2026-10-29"] != 1 {
+		t.Fatalf("lot numbering = %#v, want the bucket expr and CO's last number", got)
+	}
+
+	weightCheck, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), adminOp(), "intake", "weightCheck", truckID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if weightCheck.Numbering != nil {
+		t.Fatalf("a Task with no $next must not carry counters: %#v", weightCheck.Numbering)
+	}
+	raw, err := json.Marshal(weightCheck)
+	if err != nil || strings.Contains(string(raw), `"numbering"`) {
+		t.Fatalf("bundle JSON = %s err=%v, want numbering omitted", raw, err)
+	}
+}
+
+func TestTaskFormBundleNumberingStartsEmpty(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register", JobInstanceID: "261029-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(bundle.Numbering["lot"].Last)
+	if err != nil || string(raw) != "{}" {
+		t.Fatalf("last JSON = %s err=%v, want an empty object the client can index", raw, err)
 	}
 }
