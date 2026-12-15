@@ -73,6 +73,7 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"list entities by created at window", contractListEntitiesByCreatedAt},
 		{"list entities by kind includes open and closed", contractListEntitiesByKind},
 		{"list entities isolate kind and scope", contractListEntitiesKindAndScope},
+		{"list entities referencing focus ids", contractListEntitiesReferencing},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -628,5 +629,46 @@ func contractListEntitiesKindAndScope(t *testing.T, s DomainStore, org string) {
 	blots, _, err := s.ListEntitiesByCreatedAt(t.Context(), b, "lot", from, to)
 	if err != nil || len(blots) != 1 || blots["L-b"] == nil {
 		t.Fatalf("scope b window = %#v err=%v", blots, err)
+	}
+}
+
+func contractListEntitiesReferencing(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	created := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
+	closedAt := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
+	domain := EmptyDomain()
+	putKind(&domain, "pallet", EntityMap{
+		"P-open":   {"lotId": "L1"},
+		"P-closed": {"lotId": "L1"},
+		"P-other":  {"lotId": "L2"},
+	})
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"pallet": {
+			"P-open":   {CreatedAt: created},
+			"P-closed": {CreatedAt: created, Closing: Closing{Instance: "T1", At: closedAt}},
+			"P-other":  {CreatedAt: created},
+		},
+	}
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+
+	got, meta, err := s.ListEntitiesReferencing(t.Context(), scope, "pallet", []string{"L1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["P-open"] == nil || got["P-closed"] == nil || got["P-other"] != nil {
+		t.Fatalf("referencing L1 = %#v, want P-open and P-closed", got)
+	}
+	if !meta["P-closed"].Closing.Closed() {
+		t.Fatalf("closed meta = %#v", meta["P-closed"])
+	}
+
+	empty, emptyMeta, err := s.ListEntitiesReferencing(t.Context(), scope, "pallet", nil)
+	if err != nil || len(empty) != 0 || len(emptyMeta) != 0 {
+		t.Fatalf("empty refs = %#v %#v err=%v", empty, emptyMeta, err)
+	}
+	if _, _, err := s.ListEntitiesReferencing(t.Context(), Scope{Org: org, Stream: "missing"}, "pallet", []string{"L1"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing scope = %v, want ErrNotFound", err)
 	}
 }

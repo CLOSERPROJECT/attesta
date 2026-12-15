@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 	_ "time/tzdata" // runtime images ship no zoneinfo
@@ -42,7 +43,7 @@ func PlantDay(cfg OrgConfig, t time.Time) string {
 
 // plantDay is the one place that turns (now, Config) into the day `$today` binds. It returns ""
 // when the zone is unusable so `$today` stays unbound; falling back to UTC would put night work
-// on the wrong day.
+// on the wrong day (ADR-0021).
 func plantDay(cfg OrgConfig, t time.Time) string {
 	if cfg.Timezone == "" || cfg.Timezone == "Local" {
 		return ""
@@ -61,4 +62,56 @@ func compactDay(day string) string {
 		return ""
 	}
 	return t.Format("060102")
+}
+
+func validPlantDay(day string) bool {
+	_, err := time.Parse(time.DateOnly, strings.TrimSpace(day))
+	return err == nil
+}
+
+func shiftPlantDay(day string, deltaDays int) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return day
+	}
+	return t.AddDate(0, 0, deltaDays).Format(time.DateOnly)
+}
+
+// defaultHistoryPlantDays is seven inclusive plant days ending at now's plant day.
+// ok is false when the plant day is unbound — callers must not invent a UTC window (ADR-0021).
+func defaultHistoryPlantDays(cfg OrgConfig, now time.Time) (from, to string, ok bool) {
+	to = plantDay(cfg, now)
+	if to == "" {
+		return "", "", false
+	}
+	return shiftPlantDay(to, -6), to, true
+}
+
+// plantDayTimeRange maps an inclusive plant-day window to half-open UTC [start, end).
+func plantDayTimeRange(cfg OrgConfig, from, to string) (time.Time, time.Time, error) {
+	from = strings.TrimSpace(from)
+	to = strings.TrimSpace(to)
+	if from == "" || to == "" {
+		return time.Time{}, time.Time{}, fmt.Errorf("org: history from and to plant days are required")
+	}
+	if cfg.Timezone == "" || cfg.Timezone == "Local" {
+		return time.Time{}, time.Time{}, fmt.Errorf("org: history requires a plant timezone")
+	}
+	loc, err := loadPlantLocation(cfg.Timezone)
+	if err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("org: history timezone: %w", err)
+	}
+	start, err := time.ParseInLocation(time.DateOnly, from, loc)
+	if err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("org: history from %q: %w", from, err)
+	}
+	endDay, err := time.ParseInLocation(time.DateOnly, to, loc)
+	if err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("org: history to %q: %w", to, err)
+	}
+	if endDay.Before(start) {
+		return time.Time{}, time.Time{}, fmt.Errorf("org: history to %q is before from %q", to, from)
+	}
+	end := endDay.AddDate(0, 0, 1)
+	return start.UTC(), end.UTC(), nil
 }

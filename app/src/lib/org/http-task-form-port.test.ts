@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { createHttpTaskFormPort } from './http-task-form-port.js';
+import { createHttpTaskFormPort, peekTaskFormNumbering } from './http-task-form-port.js';
 import { TaskFormError } from './task-form-port.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 
@@ -189,5 +189,44 @@ describe('HttpTaskFormPort', () => {
 				jobInstanceId: 'x'
 			})
 		).rejects.toMatchObject({ status: 403, message: 'forbidden' });
+	});
+});
+
+describe('peekTaskFormNumbering', () => {
+	test('POST draft to /api/org/task-form/numbering', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+			expect(String(input)).toBe(
+				'/api/org/task-form/numbering?jobId=intake&taskId=register&stream=pv-recovery&instance=T-1'
+			);
+			expect(init?.method).toBe('POST');
+			expect(init?.credentials).toBe('include');
+			expect(JSON.parse(String(init?.body))).toEqual({ draft: { client: 'CO' } });
+			return new Response(JSON.stringify({ numbering: { lot: 3 } }), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		});
+		const got = await peekTaskFormNumbering(
+			{ ...scoped, jobId: 'intake', taskId: 'register' },
+			{ client: 'CO' },
+			{ fetch: fetchFn }
+		);
+		expect(got).toEqual({ lot: 3 });
+	});
+
+	test('omitted numbering yields undefined', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(JSON.stringify({}), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' }
+				})
+		);
+		const got = await peekTaskFormNumbering(
+			{ ...play, jobId: 'intake', taskId: 'weightCheck' },
+			{},
+			{ fetch: fetchFn }
+		);
+		expect(got).toBeUndefined();
 	});
 });

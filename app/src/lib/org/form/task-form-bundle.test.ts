@@ -54,8 +54,8 @@ describe('task-form-bundle', () => {
 		expect(findTaskFormBundle([], 'intake', 'register', '')).toBeNull();
 	});
 
-	test('numberingFromBundle reads the counters for $next previews', () => {
-		const numbering = { lot: { bucket: "client & '/' & $day", last: { 'CO/2026-10-29': 1 } } };
+	test('numberingFromBundle reads server-peeked $next values', () => {
+		const numbering = { lot: 3 };
 		expect(numberingFromBundle(sampleBundle({ numbering }))).toEqual(numbering);
 		expect(numberingFromBundle(sampleBundle())).toBeUndefined();
 	});

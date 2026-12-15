@@ -198,43 +198,98 @@ func (l *DomainLoader) loadBootPreviewTaskBundle(
 	return bundle, cfg, err
 }
 
+// taskFormMount is Active Config + open Domain + plant day after ViewerMayMountTask.
+// Shared by LoadTaskBundle and numbering Peek so the mount gate lives once.
+type taskFormMount struct {
+	Config OrgConfig
+	Domain Domain
+	Day    string
+	Ref    ActionableTaskRef
+}
+
+// PeekTaskFormNumbering peeks `$next.<kind>` over draft for an already-gated mount.
+// Numbering stays NumberingForTaskDraft (ADR-0021: peek only).
+func PeekTaskFormNumbering(m taskFormMount, draft map[string]any) (map[string]int64, error) {
+	return NumberingForTaskDraft(m.Config, m.Domain, m.Ref.JobID, m.Ref.TaskID, draft, m.Day)
+}
+
 func (l *DomainLoader) loadTaskBundle(
 	ctx context.Context,
 	scope Scope,
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID, streamInstanceID string,
 ) (*TaskFormBundle, error) {
-	scope, err := scope.Normalize()
+	m, err := l.prepareTaskFormMount(ctx, scope, op, jobID, taskID, jobInstanceID, streamInstanceID)
 	if err != nil {
 		return nil, err
 	}
-	jobID = strings.TrimSpace(jobID)
-	taskID = strings.TrimSpace(taskID)
-	jobInstanceID = NormalizeJobInstanceID(jobInstanceID)
-	if jobID == "" || taskID == "" {
-		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+	return BuildTaskFormBundle(m.Config, m.Domain, m.Ref)
+}
+
+// PeekTaskFormNumberingForStreamInstance peeks `$next.<kind>` over draft for a
+// mountable Task (same prepareTaskFormMount gate as LoadTaskBundle). ADR-0021: peek only.
+func (l *DomainLoader) PeekTaskFormNumberingForStreamInstance(
+	ctx context.Context,
+	scope Scope,
+	op OperatorIdentity,
+	jobID, taskID, jobInstanceID, streamInstanceID string,
+	draft map[string]any,
+) (map[string]int64, error) {
+	m, err := l.prepareTaskFormMount(ctx, scope, op, jobID, taskID, jobInstanceID, streamInstanceID)
+	if err != nil {
+		return nil, err
+	}
+	return PeekTaskFormNumbering(m, draft)
+}
+
+// prepareTaskFormMount loads Active Config then gates open Domain + Worklist.
+func (l *DomainLoader) prepareTaskFormMount(
+	ctx context.Context,
+	scope Scope,
+	op OperatorIdentity,
+	jobID, taskID, jobInstanceID, streamInstanceID string,
+) (taskFormMount, error) {
+	scope, jobID, taskID, jobInstanceID, err := normalizeTaskFormAddress(scope, jobID, taskID, jobInstanceID)
+	if err != nil {
+		return taskFormMount{}, err
 	}
 	if l.Domains == nil || l.Configs == nil {
-		return nil, fmt.Errorf("org: stores required")
+		return taskFormMount{}, fmt.Errorf("org: stores required")
 	}
-
 	version, err := l.Configs.ActiveVersion(ctx, scope)
 	if err != nil {
-		return nil, err
+		return taskFormMount{}, err
 	}
 	cfg, err := l.Configs.Get(ctx, scope, version)
 	if err != nil {
-		return nil, err
+		return taskFormMount{}, err
 	}
+	return l.prepareTaskFormMountWithConfig(ctx, scope, op, cfg, jobID, taskID, jobInstanceID, streamInstanceID)
+}
 
+// prepareTaskFormMountWithConfig gates open Domain + Worklist using an already-resolved Config
+// (HTTP gateTaskForm). Does not reload Active Config.
+func (l *DomainLoader) prepareTaskFormMountWithConfig(
+	ctx context.Context,
+	scope Scope,
+	op OperatorIdentity,
+	cfg OrgConfig,
+	jobID, taskID, jobInstanceID, streamInstanceID string,
+) (taskFormMount, error) {
+	scope, jobID, taskID, jobInstanceID, err := normalizeTaskFormAddress(scope, jobID, taskID, jobInstanceID)
+	if err != nil {
+		return taskFormMount{}, err
+	}
+	if l.Domains == nil {
+		return taskFormMount{}, fmt.Errorf("org: stores required")
+	}
 	domain, err := l.Domains.GetOpen(ctx, scope)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
-			return nil, err
+			return taskFormMount{}, err
 		}
 		domain = EmptyDomain()
 	}
-
 	ref := ActionableTaskRef{
 		JobID:            jobID,
 		TaskID:           taskID,
@@ -248,7 +303,57 @@ func (l *DomainLoader) loadTaskBundle(
 		wl = ProjectWorklist(cfg, domain, op, ref.StreamInstanceID)
 	}
 	if !ViewerMayMountTask(cfg, wl, ref, op.Roles) {
-		return nil, ErrTaskBundleForbidden
+		return taskFormMount{}, ErrTaskBundleForbidden
 	}
-	return BuildTaskFormBundle(cfg, domain, ref)
+	return taskFormMount{
+		Config: cfg,
+		Domain: domain,
+		Day:    plantDay(cfg, time.Now()),
+		Ref:    ref,
+	}, nil
+}
+
+func normalizeTaskFormAddress(scope Scope, jobID, taskID, jobInstanceID string) (Scope, string, string, string, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return Scope{}, "", "", "", err
+	}
+	jobID = strings.TrimSpace(jobID)
+	taskID = strings.TrimSpace(taskID)
+	jobInstanceID = NormalizeJobInstanceID(jobInstanceID)
+	if jobID == "" || taskID == "" {
+		return Scope{}, "", "", "", fmt.Errorf("org: org, jobId, and taskId required")
+	}
+	return scope, jobID, taskID, jobInstanceID, nil
+}
+
+// PeekTaskFormNumberingForBootPreview peeks `$next.<kind>` over draft for SPA
+// /preview blueprint forms (empty Domain; no ViewerMayMountTask).
+func (l *DomainLoader) PeekTaskFormNumberingForBootPreview(
+	ctx context.Context,
+	scope Scope,
+	jobID, taskID string,
+	draft map[string]any,
+) (map[string]int64, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	jobID = strings.TrimSpace(jobID)
+	taskID = strings.TrimSpace(taskID)
+	if jobID == "" || taskID == "" {
+		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+	}
+	if l.Configs == nil {
+		return nil, fmt.Errorf("org: stores required")
+	}
+	version, err := l.Configs.ActiveVersion(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := l.Configs.Get(ctx, scope, version)
+	if err != nil {
+		return nil, err
+	}
+	return NumberingForTaskDraft(cfg, EmptyDomain(), jobID, taskID, draft, plantDay(cfg, time.Now()))
 }

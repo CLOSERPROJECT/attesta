@@ -1255,6 +1255,9 @@ func (e *errDomainStore) ListEntitiesByCreatedAt(context.Context, Scope, string,
 func (e *errDomainStore) ListEntitiesByKind(context.Context, Scope, string) (EntityMap, map[string]EntityMeta, error) {
 	return nil, nil, e.err
 }
+func (e *errDomainStore) ListEntitiesReferencing(context.Context, Scope, string, []string) (EntityMap, map[string]EntityMeta, error) {
+	return nil, nil, e.err
+}
 
 func TestChromeCompileHelpersAndSequenceEdges(t *testing.T) {
 	rules := readChromeRules(map[string]any{

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -136,15 +137,11 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if strings.Contains(body, `data-org-scope=`) || strings.Contains(body, `data-org-events-stream=`) {
 		t.Fatalf("admin list must not expose split scope/stream attrs, got:\n%s", body)
 	}
-	if !strings.Contains(body, "View preview") {
-		t.Fatalf("admin list must show View preview, got:\n%s", body)
+	if strings.Contains(body, "View preview") || strings.Contains(body, `id="stream-preview-dialog"`) {
+		t.Fatalf("admin list must omit SPA preview (read-only path policy), got:\n%s", body)
 	}
-	if !strings.Contains(body, `id="stream-preview-dialog"`) {
-		t.Fatalf("admin list must include stream-preview-dialog, got:\n%s", body)
-	}
-	wantPreviewSrc := `src="/app/pv-recovery/preview?org=feragame"`
-	if !strings.Contains(body, wantPreviewSrc) || !strings.Contains(body, "<iframe") {
-		t.Fatalf("admin list preview must iframe %s, got:\n%s", wantPreviewSrc, body)
+	if strings.Contains(body, `/app/pv-recovery/preview`) {
+		t.Fatalf("admin list must not iframe AppOrgPreviewPath, got:\n%s", body)
 	}
 	assertNoOrgScopeCookie(t, rec)
 
@@ -165,6 +162,64 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	}
 	if strings.Contains(lotBody, org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)) {
 		t.Fatalf("lot fallback must not use AppOrgInstancePath, got:\n%s", lotBody)
+	}
+}
+
+type countingOrgConfigStore struct {
+	org.ConfigStore
+	active int
+	gets   int
+}
+
+func (s *countingOrgConfigStore) ActiveVersion(ctx context.Context, scope org.Scope) (string, error) {
+	s.active++
+	return s.ConfigStore.ActiveVersion(ctx, scope)
+}
+
+func (s *countingOrgConfigStore) Get(ctx context.Context, scope org.Scope, version string) (org.OrgConfig, error) {
+	s.gets++
+	return s.ConfigStore.Get(ctx, scope, version)
+}
+
+func TestHandleAdminOrgStreamListLoadsActiveConfigOnce(t *testing.T) {
+	server := newAdminOrgStreamServerAligned(t)
+	counted := &countingOrgConfigStore{ConfigStore: server.orgConfigs}
+	server.orgConfigs = counted
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminStreamRoutes(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if counted.active != 1 || counted.gets != 1 {
+		t.Fatalf("Active Config loads = active:%d gets:%d, want 1 each (handler only)", counted.active, counted.gets)
+	}
+}
+
+func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	scope := org.FeragameScope()
+	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	if err != nil {
+		t.Fatalf("loadOrgActiveConfig: %v", err)
+	}
+	counted := &countingOrgConfigStore{ConfigStore: server.orgConfigs}
+	server.orgConfigs = counted
+
+	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
+	pathBase := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
+	admin := &AccountUser{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
+	req := httptest.NewRequest(http.MethodGet, pathBase+"/", nil)
+	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, "", orgWorkflowHomeOptions{
+		Scope:     scope,
+		PathBase:  pathBase,
+		Present:   adminOrgPresentBoardMode(scope.Org, scope.Stream, pathBase),
+		OrgConfig: &orgCfg,
+	})
+	if counted.active != 0 || counted.gets != 0 {
+		t.Fatalf("preloaded OrgConfig still hit store active:%d gets:%d", counted.active, counted.gets)
 	}
 }
 

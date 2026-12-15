@@ -17,6 +17,9 @@ type OperatorIdentity struct {
 	DisplayName string
 	Org         string
 	Roles       []string
+	// RoleBlind is observer Act now / role-blind Worklist canStart. Site modes
+	// (e.g. admin PresentBoard) set this; empty Roles alone does not.
+	RoleBlind bool
 }
 
 // Gate authenticates the caller; on failure it writes the HTTP error and returns ok=false.
@@ -55,6 +58,8 @@ func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/api/org/domain":
 		h.handleLoad(w, r)
+	case path == "/api/org/task-form/numbering":
+		h.handleTaskFormNumbering(w, r)
 	case path == "/api/org/task-form":
 		h.handleTaskForm(w, r)
 	case path == "/api/org/task-recap":
@@ -319,40 +324,8 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if h.Gate == nil || h.DomainLoader == nil {
-		http.Error(w, "org task-form not configured", http.StatusInternalServerError)
-		return
-	}
-	op, ok := h.Gate(w, r)
+	op, scope, cfg, focus, jobID, taskID, jobInstanceID, ok := h.gateTaskForm(w, r)
 	if !ok {
-		return
-	}
-	org := strings.TrimSpace(op.Org)
-	if org == "" {
-		http.Error(w, "organization required", http.StatusForbidden)
-		return
-	}
-	q := r.URL.Query()
-	jobID := strings.TrimSpace(q.Get("jobId"))
-	taskID := strings.TrimSpace(q.Get("taskId"))
-	jobInstanceID := q.Get("jobInstanceId")
-	if jobID == "" || taskID == "" {
-		http.Error(w, "jobId and taskId required", http.StatusBadRequest)
-		return
-	}
-
-	streamKey := strings.TrimSpace(q.Get("stream"))
-	if streamKey == "" {
-		http.Error(w, "stream required", http.StatusBadRequest)
-		return
-	}
-	scope, cfg, ok := h.resolveStreamScope(w, r.Context(), org, streamKey, h.DomainLoader.Configs)
-	if !ok {
-		return
-	}
-	focus, focusErr := ResolveTimelineFocusWithPreview(q.Get("instance"), q.Get("preview"))
-	if focusErr != nil {
-		http.Error(w, "instance required", http.StatusBadRequest)
 		return
 	}
 	var bundle *TaskFormBundle
@@ -362,25 +335,17 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 			r.Context(), scope, op, jobID, taskID, jobInstanceID,
 		)
 	} else {
-		play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
-		instanceID := ""
-		if id, ok := focus.InstanceID(); ok {
-			instanceID = id
+		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
+		if !liveOK {
+			return
 		}
-		if play {
-			instanceID = ""
-		} else {
-			if instanceID == "" {
-				http.Error(w, "instance required", http.StatusBadRequest)
-				return
-			}
-			if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
-				return
-			}
-		}
-		bundle, err = h.DomainLoader.LoadTaskBundleForStreamInstance(
-			r.Context(), scope, op, jobID, taskID, jobInstanceID, instanceID,
+		var mount taskFormMount
+		mount, err = h.DomainLoader.prepareTaskFormMountWithConfig(
+			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
 		)
+		if err == nil {
+			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref)
+		}
 	}
 	if err != nil {
 		if errors.Is(err, ErrTaskBundleForbidden) {
@@ -403,6 +368,147 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(bundle)
+}
+
+// taskFormNumberingBody is POST /api/org/task-form/numbering — draft facts for a
+// re-peek of `$next.<kind>` (ADR-0021: does not reserve).
+type taskFormNumberingBody struct {
+	Draft map[string]any `json:"draft"`
+}
+
+type taskFormNumberingResponse struct {
+	Numbering map[string]int64 `json:"numbering,omitempty"`
+}
+
+func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	op, scope, cfg, focus, jobID, taskID, jobInstanceID, ok := h.gateTaskForm(w, r)
+	if !ok {
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		http.Error(w, "failed to read body", http.StatusBadRequest)
+		return
+	}
+	var req taskFormNumberingBody
+	if len(body) > 0 {
+		if err := json.Unmarshal(body, &req); err != nil {
+			http.Error(w, "invalid json", http.StatusBadRequest)
+			return
+		}
+	}
+	var numbering map[string]int64
+	if focus.IsBootPreview() {
+		numbering, err = h.DomainLoader.PeekTaskFormNumberingForBootPreview(
+			r.Context(), scope, jobID, taskID, req.Draft,
+		)
+	} else {
+		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
+		if !liveOK {
+			return
+		}
+		var mount taskFormMount
+		mount, err = h.DomainLoader.prepareTaskFormMountWithConfig(
+			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
+		)
+		if err == nil {
+			numbering, err = PeekTaskFormNumbering(mount, req.Draft)
+		}
+	}
+	if err != nil {
+		if errors.Is(err, ErrTaskBundleForbidden) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		if errors.Is(err, ErrNotFound) {
+			http.Error(w, "active config not found", http.StatusNotFound)
+			return
+		}
+		http.Error(w, "failed to peek numbering", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(taskFormNumberingResponse{Numbering: numbering})
+}
+
+// resolveTaskFormLiveStream resolves Play vs open-instance for live Task form
+// routes (GET task-form and POST task-form/numbering). Boot preview skips this.
+func (h *API) resolveTaskFormLiveStream(
+	w http.ResponseWriter,
+	ctx context.Context,
+	scope Scope,
+	cfg OrgConfig,
+	focus TimelineFocus,
+	jobID, taskID, jobInstanceID string,
+) (streamInstanceID string, ok bool) {
+	play := IsAnchorStartTask(cfg, jobID, taskID) && NormalizeJobInstanceID(jobInstanceID) == ""
+	instanceID := ""
+	if id, ok := focus.InstanceID(); ok {
+		instanceID = id
+	}
+	if play {
+		return "", true
+	}
+	if instanceID == "" {
+		http.Error(w, "instance required", http.StatusBadRequest)
+		return "", false
+	}
+	if _, ok := h.ensureStreamInstance(w, ctx, scope, cfg, instanceID); !ok {
+		return "", false
+	}
+	return instanceID, true
+}
+
+// gateTaskForm authenticates and resolves stream/job/task query shared by GET
+// task-form and POST task-form/numbering.
+func (h *API) gateTaskForm(
+	w http.ResponseWriter,
+	r *http.Request,
+) (OperatorIdentity, Scope, OrgConfig, TimelineFocus, string, string, string, bool) {
+	if h.Gate == nil || h.DomainLoader == nil {
+		http.Error(w, "org task-form not configured", http.StatusInternalServerError)
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	op, gated := h.Gate(w, r)
+	if !gated {
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	org := strings.TrimSpace(op.Org)
+	if org == "" {
+		http.Error(w, "organization required", http.StatusForbidden)
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	q := r.URL.Query()
+	jobID := strings.TrimSpace(q.Get("jobId"))
+	taskID := strings.TrimSpace(q.Get("taskId"))
+	jobInstanceID := q.Get("jobInstanceId")
+	if jobID == "" || taskID == "" {
+		http.Error(w, "jobId and taskId required", http.StatusBadRequest)
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	streamKey := strings.TrimSpace(q.Get("stream"))
+	if streamKey == "" {
+		http.Error(w, "stream required", http.StatusBadRequest)
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	scope, cfg, scoped := h.resolveStreamScope(w, r.Context(), org, streamKey, h.DomainLoader.Configs)
+	if !scoped {
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	focus, focusErr := ResolveTimelineFocusWithPreview(q.Get("instance"), q.Get("preview"))
+	if focusErr != nil {
+		http.Error(w, "instance required", http.StatusBadRequest)
+		return OperatorIdentity{}, Scope{}, OrgConfig{}, TimelineFocus{}, "", "", "", false
+	}
+	return op, scope, cfg, focus, jobID, taskID, jobInstanceID, true
 }
 
 func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {

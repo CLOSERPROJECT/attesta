@@ -167,10 +167,10 @@ func validHistoryCfg() OrgConfig {
 			{Label: "Resa", Of: "Recuperato", Over: "Netto"},
 		},
 		Zoom: []HistoryZoom{
-			{Key: "lot", Title: "'Lotto ' & $id"},
-			{Key: "truck", GroupBy: "$.truckId", Title: "'Camion ' & $id"},
-			{Key: "day", Title: "$day"},
-			{Key: "range", Title: "'Periodo'"},
+			{Key: "lot", By: HistoryZoomByEntity, Title: "'Lotto ' & $id"},
+			{Key: "truck", GroupBy: "$.truckId", Drill: "lot", Title: "'Camion ' & $id"},
+			{Key: "day", By: HistoryZoomByDay, Drill: "truck", Title: "$day"},
+			{Key: "range", By: HistoryZoomByRange, Drill: "day", Title: "'Periodo'"},
 		},
 	}
 	return cfg
@@ -224,11 +224,29 @@ func TestValidateStreamHistoryRejects(t *testing.T) {
 			want: "measure label",
 		},
 		{
-			name: "bad zoom key",
+			name: "bad zoom by",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{{Key: "week"}}
+				c.Stream.History.Zoom = []HistoryZoom{{Key: "week", By: "week"}}
 			},
-			want: "lot, truck, day, or range",
+			want: "entity, day, or range",
+		},
+		{
+			name: "unknown drill",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Zoom = []HistoryZoom{
+					{Key: "lot", By: HistoryZoomByEntity, Drill: "missing"},
+				}
+			},
+			want: "drill",
+		},
+		{
+			name: "by with groupBy",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Zoom = []HistoryZoom{
+					{Key: "truck", By: HistoryZoomByEntity, GroupBy: "$.truckId"},
+				}
+			},
+			want: "by is forbidden",
 		},
 		{
 			name: "duplicate measure labels",

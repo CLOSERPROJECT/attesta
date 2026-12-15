@@ -3,7 +3,6 @@ package org
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -28,15 +27,8 @@ type TaskFormBundle struct {
 	SealFieldIDs   []string               `json:"sealFieldIds"`
 	ProjectionKey  string                 `json:"projectionKey,omitempty"`
 	Bindings       map[string]any         `json:"bindings"`
-	// Numbering feeds `$next.<kind>` in readonly chrome: one entry per numbered kind the chrome names.
-	Numbering map[string]NumberPreview `json:"numbering,omitempty"`
-}
-
-// NumberPreview is what the client needs to preview a kind's next number for a draft: the
-// bucket expression to evaluate over the draft, and each bucket's last number.
-type NumberPreview struct {
-	Bucket string           `json:"bucket,omitempty"`
-	Last   map[string]int64 `json:"last"`
+	// Numbering is kind → peeked next N for `$next.<kind>` over the seeded draft (ADR-0021: does not reserve).
+	Numbering map[string]int64 `json:"numbering,omitempty"`
 }
 
 // FormColumns labels for row / map-table Id header.
@@ -137,6 +129,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	if err := evaluateDPPSnapshotChrome(cfg, payload, ev, ref, bindings); err != nil {
 		return nil, err
 	}
+	day, _ := bindings["today"].(string)
 
 	bundle := &TaskFormBundle{
 		JobID:          ref.JobID,
@@ -155,33 +148,35 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		SealFieldIDs:   sealFieldIDs,
 		ProjectionKey:  projectionKey,
 		Bindings:       bindings,
-		Numbering:      numberingForChrome(cfg, domain, chrome),
+		Numbering:      numberingForChrome(cfg, domain, chrome, initial, day),
 	}
 	return bundle, nil
 }
 
-// numberingForChrome ships counters only for the numbered kinds the Task's readonly chrome
-// names with `$next.<kind>`, so other forms do not carry them.
-func numberingForChrome(cfg OrgConfig, domain Domain, chrome []ChromeRule) map[string]NumberPreview {
-	var out map[string]NumberPreview
-	for _, c := range chrome {
-		if c.Kind != "readonly" {
-			continue
-		}
-		for _, m := range nextKindRE.FindAllStringSubmatch(c.Expr, -1) {
-			numbering := cfg.Domain.Entities[m[1]].Number
-			if numbering == nil {
-				continue
-			}
-			if out == nil {
-				out = map[string]NumberPreview{}
-			}
-			last := map[string]int64{}
-			maps.Copy(last, domain.Counters[m[1]])
-			out[m[1]] = NumberPreview{Bucket: numbering.Bucket, Last: last}
-		}
+// NumberingForTaskDraft peeks `$next.<kind>` for a Task's readonly chrome over
+// an arbitrary draft. Same law as BuildTaskFormBundle.Numbering; does not reserve
+// (ADR-0021). Unknown job/task returns an error; kinds that fail to resolve are omitted.
+func NumberingForTaskDraft(cfg OrgConfig, domain Domain, jobID, taskID string, draft map[string]any, day string) (map[string]int64, error) {
+	jobVal, ok := cfg.Jobs.Get(jobID)
+	if !ok {
+		return nil, fmt.Errorf("org: unknown job %q", jobID)
 	}
-	return out
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return nil, fmt.Errorf("org: invalid job %q", jobID)
+	}
+	task, ok := TaskByID(job.Tasks, taskID)
+	if !ok {
+		return nil, fmt.Errorf("org: unknown task %s/%s", jobID, taskID)
+	}
+	payload := taskPayload(task)
+	if payload == nil {
+		return nil, fmt.Errorf("org: empty task payload %s/%s", jobID, taskID)
+	}
+	if draft == nil {
+		draft = map[string]any{}
+	}
+	return numberingForChrome(cfg, domain, readChromeRules(payload), draft, day), nil
 }
 
 // evaluateDataReports runs each dataReport chrome expr into bindings.chromeDisplay[id].

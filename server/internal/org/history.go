@@ -12,9 +12,11 @@ import (
 
 // History is the closed-entity board for one zoom and plant-day window.
 type History struct {
-	Zoom  string
-	From  string
-	To    string
+	Zoom string
+	From string
+	To   string
+	// Drill is the authored drill zoom key for Zoom (empty = entity leaf).
+	Drill string
 	Cards []HistoryCard
 }
 
@@ -26,7 +28,7 @@ type HistoryCard struct {
 	Measures []HistoryMeasureValue
 	Ratios   []HistoryRatioValue
 	DayBars  []HistoryDayBar
-	// Lot-zoom link data (empty at coarser zooms). Page builds hrefs in 4.1.
+	// Entity-leaf link data (empty at coarser zooms). Page builds hrefs.
 	EntityID         string
 	DigitalLink      string
 	StreamInstanceID string
@@ -65,7 +67,90 @@ type historyEntity struct {
 	day   string
 }
 
-// ReadHistoryDomain loads focus entities in the plant-day window plus related kinds.
+// PresentHistory is the History present-board entry: resolve default zoom/window, load Domain, project cards.
+// Blank or unsupported Zoom and unparseable/inverted From/To are replaced (default zoom; seven inclusive plant days ending at now).
+// A nil store returns the resolved query with no cards.
+func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time, dpps DPPStore) (History, error) {
+	q = resolveHistoryQuery(cfg, q, now)
+	out := History{Zoom: q.Zoom, From: q.From, To: q.To, Drill: historyDrillForZoom(cfg, q.Zoom)}
+	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
+		return out, nil
+	}
+	domain, err := ReadHistoryDomain(ctx, store, cfg, scope, q.From, q.To)
+	if err != nil {
+		return out, err
+	}
+	links, err := loadHistoryDigitalLinks(ctx, dpps, scope, domain, cfg.Stream.History.Entity)
+	if err != nil {
+		return out, err
+	}
+	hist, err := ProjectHistory(cfg, domain, q, links)
+	if err != nil {
+		return out, err
+	}
+	return hist, nil
+}
+
+// loadHistoryDigitalLinks prefetches DigitalLink strings for focus-entity ids (nil dpps → nil map).
+func loadHistoryDigitalLinks(ctx context.Context, dpps DPPStore, scope Scope, domain Domain, kind string) (map[string]string, error) {
+	if dpps == nil {
+		return nil, nil
+	}
+	ents := domain.Entities[kind]
+	if len(ents) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]string, len(ents))
+	for id := range ents {
+		rec, err := dpps.Get(ctx, scope, id)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			return nil, err
+		}
+		if rec.DigitalLink != "" {
+			out[id] = rec.DigitalLink
+		}
+	}
+	return out, nil
+}
+
+// resolveHistoryQuery fills Zoom/From/To when blank, unsupported, or not a valid inclusive plant-day window.
+// When the plant day is unbound, blank/invalid From/To stay empty — no silent UTC window (ADR-0021).
+func resolveHistoryQuery(cfg OrgConfig, q HistoryQuery, now time.Time) HistoryQuery {
+	zoom := strings.TrimSpace(q.Zoom)
+	from := strings.TrimSpace(q.From)
+	to := strings.TrimSpace(q.To)
+
+	if !historyZoomConfigured(cfg, zoom) {
+		if cfg.Stream != nil {
+			zoom = DefaultHistoryZoomKey(cfg.Stream.History)
+		} else {
+			zoom = ""
+		}
+	}
+	if !validPlantDay(from) || !validPlantDay(to) || from > to {
+		if defFrom, defTo, ok := defaultHistoryPlantDays(cfg, now); ok {
+			from, to = defFrom, defTo
+		} else {
+			from, to = "", ""
+		}
+	}
+	return HistoryQuery{Zoom: zoom, From: from, To: to}
+}
+
+func historyZoomConfigured(cfg OrgConfig, zoom string) bool {
+	zoom = strings.TrimSpace(zoom)
+	if zoom == "" || cfg.Stream == nil || cfg.Stream.History == nil {
+		return false
+	}
+	_, err := FindHistoryZoom(cfg.Stream.History, zoom)
+	return err == nil
+}
+
+// ReadHistoryDomain loads focus entities in the plant-day window plus related
+// entities that reference those focus ids (not whole-kind streams).
 func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, from, to string) (Domain, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return EmptyDomain(), nil
@@ -82,8 +167,12 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 	out := EmptyDomain()
 	out.Entities[h.Entity] = entities
 	out.EntityMeta = map[string]map[string]EntityMeta{h.Entity: meta}
+	focusIDs := make([]string, 0, len(entities))
+	for id := range entities {
+		focusIDs = append(focusIDs, id)
+	}
 	for _, kind := range h.Related {
-		rel, relMeta, err := store.ListEntitiesByKind(ctx, scope, kind)
+		rel, relMeta, err := store.ListEntitiesReferencing(ctx, scope, kind, focusIDs)
 		if err != nil {
 			return EmptyDomain(), err
 		}
@@ -94,8 +183,8 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 }
 
 // ProjectHistory aggregates History over a Domain already loaded for the window.
-// dpps may be nil (DigitalLink stays empty).
-func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, dpps DPPStore) (History, error) {
+// digitalLinks maps entity id → DigitalLink (nil/missing → empty DigitalLink on leaf cards).
+func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, digitalLinks map[string]string) (History, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return History{}, nil
 	}
@@ -108,7 +197,7 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, d
 		return History{}, err
 	}
 	hist := cfg.Stream.History
-	zoomCfg, err := findHistoryZoom(hist, q.Zoom)
+	zoomCfg, err := FindHistoryZoom(hist, q.Zoom)
 	if err != nil {
 		return History{}, err
 	}
@@ -144,16 +233,33 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, scope Scope, d
 	}
 	sort.Strings(order)
 
-	out := History{Zoom: zoomCfg.Key, From: from, To: to, Cards: make([]HistoryCard, 0, len(order))}
+	out := History{
+		Zoom:  zoomCfg.Key,
+		From:  from,
+		To:    to,
+		Drill: strings.TrimSpace(zoomCfg.Drill),
+		Cards: make([]HistoryCard, 0, len(order)),
+	}
 	for _, key := range order {
 		b := buckets[key]
-		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, scope, dpps)
+		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, digitalLinks)
 		if err != nil {
 			return History{}, err
 		}
 		out.Cards = append(out.Cards, card)
 	}
 	return out, nil
+}
+
+func historyDrillForZoom(cfg OrgConfig, zoom string) string {
+	if cfg.Stream == nil || cfg.Stream.History == nil {
+		return ""
+	}
+	z, err := FindHistoryZoom(cfg.Stream.History, zoom)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(z.Drill)
 }
 
 func projectHistoryCard(
@@ -163,11 +269,11 @@ func projectHistoryCard(
 	entities []historyEntity,
 	days map[string]struct{},
 	ev *exprDomain,
-	scope Scope,
-	dpps DPPStore,
+	digitalLinks map[string]string,
 ) (HistoryCard, error) {
+	mode := HistoryZoomGroupMode(zoom)
 	cardDay := ""
-	if zoom.Key == "day" {
+	if mode == HistoryZoomByDay {
 		cardDay = key
 	} else if len(days) == 1 {
 		for d := range days {
@@ -193,44 +299,34 @@ func projectHistoryCard(
 		Measures: measures,
 		Ratios:   historyRatiosAfter(hist, measures),
 	}
-	if zoom.Key == "range" {
+	if mode == HistoryZoomByRange {
 		bars, err := historyDayBars(hist, entities, ev)
 		if err != nil {
 			return HistoryCard{}, err
 		}
 		card.DayBars = bars
 	}
-	if zoom.Key == "lot" && len(entities) == 1 {
-		if err := attachLotLinks(&card, hist, entities[0], ev, scope, dpps); err != nil {
+	if mode == HistoryZoomByEntity && len(entities) == 1 {
+		if err := attachEntityLeafLinks(&card, hist, zoom, entities[0], ev, digitalLinks); err != nil {
 			return HistoryCard{}, err
 		}
 	}
 	return card, nil
 }
 
-// attachLotLinks sets lot-zoom EntityID, StreamInstanceID (truck groupBy), and
-// DigitalLink when a Passport exists. Href assembly stays in the page layer.
-func attachLotLinks(card *HistoryCard, hist *StreamHistory, ent historyEntity, ev *exprDomain, scope Scope, dpps DPPStore) error {
+// attachEntityLeafLinks sets EntityID, StreamInstanceID from the drill-parent's
+// groupBy when present, and DigitalLink from a prefetched map when present.
+func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZoom, ent historyEntity, ev *exprDomain, digitalLinks map[string]string) error {
 	card.EntityID = ent.id
-	if truckZoom, err := findHistoryZoom(hist, "truck"); err == nil && strings.TrimSpace(truckZoom.GroupBy) != "" {
+	if parent, ok := historyZoomParent(hist, zoom.Key); ok && strings.TrimSpace(parent.GroupBy) != "" {
 		b := historyBindings(ev, ent.id, ent.day)
-		value, err := evaluateExpr(truckZoom.GroupBy, ent.facts, b)
+		value, err := evaluateExpr(parent.GroupBy, ent.facts, b)
 		if err != nil {
-			return fmt.Errorf("org: history lot stream instance of %s: %w", ent.id, err)
+			return fmt.Errorf("org: history stream instance of %s: %w", ent.id, err)
 		}
 		card.StreamInstanceID = historyString(value)
 	}
-	if dpps == nil {
-		return nil
-	}
-	rec, err := dpps.Get(context.Background(), scope, ent.id)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return nil
-		}
-		return err
-	}
-	card.DigitalLink = rec.DigitalLink
+	card.DigitalLink = digitalLinks[ent.id]
 	return nil
 }
 
@@ -262,50 +358,6 @@ func historyDayBars(hist *StreamHistory, entities []historyEntity, ev *exprDomai
 	return bars, nil
 }
 
-func findHistoryZoom(hist *StreamHistory, zoom string) (HistoryZoom, error) {
-	zoom = strings.TrimSpace(zoom)
-	if zoom == "" {
-		return HistoryZoom{}, fmt.Errorf("org: history zoom is required")
-	}
-	if _, ok := historyZoomKeys[zoom]; !ok {
-		return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not supported", zoom)
-	}
-	for _, z := range hist.Zoom {
-		if strings.TrimSpace(z.Key) == zoom {
-			return z, nil
-		}
-	}
-	return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not configured", zoom)
-}
-
-func plantDayTimeRange(cfg OrgConfig, from, to string) (time.Time, time.Time, error) {
-	from = strings.TrimSpace(from)
-	to = strings.TrimSpace(to)
-	if from == "" || to == "" {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history from and to plant days are required")
-	}
-	if cfg.Timezone == "" || cfg.Timezone == "Local" {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history requires a plant timezone")
-	}
-	loc, err := loadPlantLocation(cfg.Timezone)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history timezone: %w", err)
-	}
-	start, err := time.ParseInLocation(time.DateOnly, from, loc)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history from %q: %w", from, err)
-	}
-	endDay, err := time.ParseInLocation(time.DateOnly, to, loc)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history to %q: %w", to, err)
-	}
-	if endDay.Before(start) {
-		return time.Time{}, time.Time{}, fmt.Errorf("org: history to %q is before from %q", to, from)
-	}
-	end := endDay.AddDate(0, 0, 1)
-	return start.UTC(), end.UTC(), nil
-}
-
 func historyClosedEntities(cfg OrgConfig, domain Domain) ([]historyEntity, error) {
 	hist := cfg.Stream.History
 	kind := hist.Entity
@@ -330,14 +382,14 @@ func historyClosedEntities(cfg OrgConfig, domain Domain) ([]historyEntity, error
 }
 
 func historyGroupKey(zoom HistoryZoom, ent historyEntity, ev *exprDomain) (string, error) {
-	switch zoom.Key {
-	case "lot":
+	switch HistoryZoomGroupMode(zoom) {
+	case HistoryZoomByEntity:
 		return ent.id, nil
-	case "day":
+	case HistoryZoomByDay:
 		return ent.day, nil
-	case "range":
-		return "range", nil
-	case "truck":
+	case HistoryZoomByRange:
+		return HistoryZoomByRange, nil
+	case historyZoomByGroup:
 		b := historyBindings(ev, ent.id, ent.day)
 		value, err := evaluateExpr(zoom.GroupBy, ent.facts, b)
 		if err != nil {
@@ -345,7 +397,7 @@ func historyGroupKey(zoom HistoryZoom, ent historyEntity, ev *exprDomain) (strin
 		}
 		return historyString(value), nil
 	default:
-		return "", fmt.Errorf("org: history zoom %q is not supported", zoom.Key)
+		return "", fmt.Errorf("org: history zoom %q has unsupported grouping", zoom.Key)
 	}
 }
 
@@ -356,7 +408,7 @@ func evalHistoryTitle(zoom HistoryZoom, key, day string, entities []historyEntit
 	}
 	var facts map[string]any
 	id := key
-	if zoom.Key == "lot" && len(entities) == 1 {
+	if HistoryZoomGroupMode(zoom) == HistoryZoomByEntity && len(entities) == 1 {
 		id = entities[0].id
 		facts = entities[0].facts
 	}

@@ -69,11 +69,10 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		if inst.JobID != anchorJob {
 			continue
 		}
-		members := resolveStreamMembers(cfg, ev, inst.ID)
-		wl := projectWorklist(cfg, ev, op, members.stream, members)
-		steps := projectStepProgress(wl, members)
+		board := projectOpenInstanceBoard(cfg, ev, op, inst.ID)
+		steps := projectStepProgress(board.wl, board.members)
 		status := StreamInstanceActive
-		if streamInstanceFinished(members, worklistFinished(wl)) {
+		if streamInstanceFinished(board.members, worklistFinished(board.wl)) {
 			status = StreamInstanceDone
 		}
 		out = append(out, StreamInstanceSummary{
@@ -103,8 +102,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 		return StreamTimeline{}
 	}
 	ev := configExprDomain(cfg, domain, time.Now())
-	members := resolveStreamMembers(cfg, ev, instanceID)
-	wl := projectWorklist(cfg, ev, op, members.stream, members)
+	board := projectOpenInstanceBoard(cfg, ev, op, instanceID)
 	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
 	for _, step := range cfg.Stream.Steps {
 		jobVal, ok := cfg.Jobs.Get(step.Job)
@@ -115,13 +113,13 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 		if !ok {
 			continue
 		}
-		wlJob, _ := worklistJobByID(wl, step.Job)
+		wlJob, _ := worklistJobByID(board.wl, step.Job)
 		tlStep := StreamTimelineStep{
 			JobID: step.Job,
 			Title: job.Title,
 		}
 		if step.Each != nil {
-			tlStep.Rows = projectEachRows(ev, job, step, wlJob, op, members)
+			tlStep.Rows = projectEachRows(ev, job, step, wlJob, op, board.members)
 		} else {
 			tlStep.Tasks = projectOnceTasks(job, wlJob, instanceID)
 		}
@@ -253,9 +251,10 @@ func worklistFinished(wl Worklist) func(jobID, jobInstanceID string) bool {
 	}
 }
 
-// jobInstanceFinished is worklistFinished for one Job instance without projecting
-// a Worklist. Finished means every Task is done, and path readiness alone decides
-// that (viewerScopedStatus maps taskFinished to done for every viewer).
+// jobInstanceFinished is the one Job-instance finished leaf: every Task's path
+// readiness is finished (once done / many doneWhen). Worklist Finished stamps
+// and closing both call it so they cannot drift; streamInstanceFinished only
+// folds membership over this predicate.
 func jobInstanceFinished(cfg OrgConfig, ev *exprDomain, jobID, jobInstanceID string) bool {
 	if !hasJobInstance(ev.Domain, jobID, jobInstanceID) {
 		return false

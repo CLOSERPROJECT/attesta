@@ -140,8 +140,9 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 
 func TestProjectActNowObserverReadOnlyReady(t *testing.T) {
 	cfg := actNowDualRoleCfg()
-	observer := OperatorIdentity{UserID: "admin", Org: "synth", Roles: nil}
+	observer := OperatorIdentity{UserID: "admin", Org: "synth", RoleBlind: true}
 	ops := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	emptyRoles := OperatorIdentity{UserID: "noroles", Org: "synth", Roles: nil}
 
 	domain := EmptyDomain()
 	domain.Entities = map[string]EntityMap{
@@ -190,6 +191,10 @@ func TestProjectActNowObserverReadOnlyReady(t *testing.T) {
 	if findActNowItem(items, "intake", "arrive", "") != nil {
 		t.Fatalf("observer must keep anchor canStart false: %#v", items)
 	}
+	// Empty Roles without RoleBlind is not observer — no platform-admin board.
+	if emptyBoard := ProjectActNow(cfg, domain, emptyRoles); len(emptyBoard.Cards) != 0 {
+		t.Fatalf("empty-roles (non-blind) cards = %#v, want none", emptyBoard.Cards)
+	}
 }
 
 func TestProjectActNowFeragameRoleBoards(t *testing.T) {
@@ -221,7 +226,7 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 		UserID: "line", Org: "feragame", Roles: []string{"line"},
 	})
 	observer := ProjectActNow(cfg, open, OperatorIdentity{
-		UserID: "platform", Org: "feragame", Roles: nil,
+		UserID: "platform", Org: "feragame", RoleBlind: true,
 	})
 
 	if !actNowHas(admin, "intake", "weightCheck", SeedTruckBID) {

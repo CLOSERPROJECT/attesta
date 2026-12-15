@@ -72,6 +72,22 @@ type WorklistInstance struct {
 	BlockedReasons   map[string]string     `json:"blockedReasons,omitempty"`
 }
 
+// openInstanceBoard is membership + viewer Worklist for one open Org stream instance.
+// Act now, instance list, and timeline consume this once-per-instance scan.
+type openInstanceBoard struct {
+	members *streamMembers
+	wl      Worklist
+}
+
+// projectOpenInstanceBoard resolves stream membership and projects the instance Worklist once.
+func projectOpenInstanceBoard(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, streamInstanceID string) openInstanceBoard {
+	members := resolveStreamMembers(cfg, ev, streamInstanceID)
+	return openInstanceBoard{
+		members: members,
+		wl:      projectWorklist(cfg, ev, op, members.stream, members),
+	}
+}
+
 // ProjectWorklist evaluates startsWhen into canStart + Task statuses for one Org
 // stream instance, keeping only member Job instances (§3 / §4). canStart first-Task
 // readyWhen and leaf readyWhen/blockedReason bind $stream. submit: once (default)
@@ -80,8 +96,7 @@ type WorklistInstance struct {
 // history), else split by role eligibility into todo vs active (ADR-0018).
 func ProjectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
 	ev := configExprDomain(cfg, domain, time.Now())
-	members := resolveStreamMembers(cfg, ev, streamInstanceID)
-	return projectWorklist(cfg, ev, op, members.stream, members)
+	return projectOpenInstanceBoard(cfg, ev, op, streamInstanceID).wl
 }
 
 // ProjectWorklistAll is the unfiltered board (QR resolve, stream list, Play).
@@ -113,26 +128,15 @@ func projectWorklist(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, stream 
 }
 
 func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op OperatorIdentity, stream *streamBinding, members *streamMembers) WorklistJob {
-	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
-	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
-
 	ordered := OrderedTaskIDs(job.Tasks)
 	chrome := projectWorklistTasks(job.Tasks, ordered)
-	// Cheap canStart gates before first-Task readyWhen (JSONata).
-	// Instance-scoped Worklist: anchor canStart would open a sibling stream
-	// instance; Play owns that affordance (ADR-0014 / #361).
-	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
-		canStart = false
+	// RoleBlind canStart skips the first-Task role gate so observer Act now can
+	// read the same bit; todo|active still comes from the role split below.
+	var firstRoles []string
+	if len(chrome) > 0 {
+		firstRoles = chrome[0].Roles
 	}
-	if canStart && (len(chrome) == 0 || !rolesIntersect(op.Roles, chrome[0].Roles)) {
-		canStart = false
-	}
-	if canStart && len(ordered) > 0 {
-		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
-			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
-			canStart = false
-		}
-	}
+	canStart := jobCanStart(cfg, ev, jobID, job, firstRoles, op.Roles, stream, members, op.RoleBlind)
 
 	instances := make([]WorklistInstance, 0)
 	for _, inst := range ev.jobInstancesFor(jobID) {
@@ -166,7 +170,7 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		if len(blocked) > 0 {
 			wlInst.BlockedReasons = blocked
 		}
-		wlInst.Finished = worklistInstanceIsFinished(job, wlInst)
+		wlInst.Finished = jobInstanceFinished(cfg, ev, jobID, inst.ID)
 		instances = append(instances, wlInst)
 	}
 
@@ -181,6 +185,30 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		Tasks:      chrome,
 		Instances:  instances,
 	}
+}
+
+// jobCanStart folds startsWhen, instance-scoped anchor suppression, optional
+// first-Task role gate, and first-Task readyWhen into the board canStart bit.
+// roleBlind skips the role gate (OperatorIdentity.RoleBlind); Play/operators pass false.
+// Instance-scoped anchor canStart would open a sibling stream; Play owns that
+// affordance (ADR-0014 / #361).
+func jobCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, firstTaskRoles, viewerRoles []string, stream *streamBinding, members *streamMembers, roleBlind bool) bool {
+	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
+	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
+	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
+		canStart = false
+	}
+	if canStart && !roleBlind && (len(firstTaskRoles) == 0 || !rolesIntersect(viewerRoles, firstTaskRoles)) {
+		canStart = false
+	}
+	ordered := OrderedTaskIDs(job.Tasks)
+	if canStart && len(ordered) > 0 {
+		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
+			!readyWhenOkForCommit(ev, taskPayload(tc), "", stream) {
+			canStart = false
+		}
+	}
+	return canStart
 }
 
 func projectWorklistTasks(tasks []TaskConfig, ordered []string) []WorklistTask {
@@ -225,21 +253,6 @@ func foldReadyWhen(ev *exprDomain, readiness taskReadiness, task TaskConfig, job
 		return taskNotReady
 	}
 	return readiness
-}
-
-// worklistInstanceIsFinished: every once Task done and every many doneWhen true
-// (projected as TaskStatusDone). No Tasks ⇒ not finished.
-func worklistInstanceIsFinished(job Job, inst WorklistInstance) bool {
-	ordered := OrderedTaskIDs(job.Tasks)
-	if len(ordered) == 0 {
-		return false
-	}
-	for _, tid := range ordered {
-		if inst.Tasks[tid] != TaskStatusDone {
-			return false
-		}
-	}
-	return true
 }
 
 func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID string, stream *streamBinding) string {
