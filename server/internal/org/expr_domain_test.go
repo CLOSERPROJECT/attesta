@@ -1,7 +1,9 @@
 package org
 
 import (
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -25,16 +27,16 @@ func TestExprDomainBagNotMutated(t *testing.T) {
 	// Entity facts are shared with d, so compare against a detached copy.
 	want := deepCloneJSON(domainBag(d))
 	exprs := []string{
-		`$domain ~> |submissions|{"x":1}|`,
+		`$domain ~> |lot|{"x":1}|`,
 		`$domain ~> |lot.*|{"x":1}, ["tags"]|`,
-		`$domain.submissions ~> |$|{"x":1}|`,
-		`$sort($domain.submissions, function($a, $b){ $a.timestamp > $b.timestamp })`,
-		`$domain.submissions^(timestamp)`,
-		`$append($domain.submissions, [{"x": 1}])`,
+		`$domain.lot ~> |$|{"x":1}|`,
+		`$sort($domain.lot.*, function($a, $b){ $a.client > $b.client })`,
+		`$domain.lot.*^(client)`,
+		`$append($domain.lot.*, [{"x": 1}])`,
 		`$merge([$domain.lot, {"L3": {}}])`,
 		`$spread($domain.lot)`,
 		`$sift($domain.lot, function($v){ $v.client = "CO" })`,
-		`$domain.submissions[taskId = "register"].facts`,
+		`$domain.lot.*[client = "CO"].tags`,
 		`$domain.lot.*[truckId = "T1"]`,
 	}
 	for _, expr := range exprs {
@@ -83,8 +85,8 @@ func TestBuildFormBindingsShape(t *testing.T) {
 	if tare["weight"] != 25.0 {
 		t.Fatalf("catalogs not JSON-normalized: %#v", tare["weight"])
 	}
-	if _, ok := b["domain"].(map[string]any)["submissions"].([]any); !ok {
-		t.Fatalf("domain.submissions = %T", b["domain"].(map[string]any)["submissions"])
+	if _, has := b["domain"].(map[string]any)["submissions"]; has {
+		t.Fatalf("domain bag binds submissions: %#v", b["domain"])
 	}
 
 	bare := buildFormBindings(d, ActionableTaskRef{JobID: "intake", TaskID: "register"}, nil)
@@ -93,5 +95,89 @@ func TestBuildFormBindingsShape(t *testing.T) {
 	}
 	if _, has := bare["stream"]; has {
 		t.Fatalf("stream bound without a binding: %#v", bare["stream"])
+	}
+}
+
+func TestDomainBagOmitsSubmissions(t *testing.T) {
+	d := exprDomainFixture()
+	if len(d.Submissions) == 0 {
+		t.Fatal("fixture must carry Submissions")
+	}
+	if _, has := domainBag(d)["submissions"]; has {
+		t.Fatal("domainBag binds submissions")
+	}
+}
+
+func TestValidateNoSubmissionsBinding(t *testing.T) {
+	const submissions = `$count($domain.submissions[taskId = "x"]) > 0`
+	build := func(mutate func(map[string]any)) OrgConfig {
+		raw := map[string]any{
+			"jobs": map[string]any{"j": map[string]any{
+				"tasks": []any{map[string]any{"id": "t"}},
+			}},
+		}
+		mutate(raw)
+		b, err := json.Marshal(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg OrgConfig
+		if err := json.Unmarshal(b, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	task := func(raw map[string]any) map[string]any {
+		return raw["jobs"].(map[string]any)["j"].(map[string]any)["tasks"].([]any)[0].(map[string]any)
+	}
+	rejected := map[string]func(map[string]any){
+		"readyWhen": func(r map[string]any) { task(r)["readyWhen"] = submissions },
+		"chrome":    func(r map[string]any) { task(r)["chrome"] = map[string]any{"x": map[string]any{"expr": submissions}} },
+		"transform": func(r map[string]any) {
+			task(r)["onSubmit"] = map[string]any{"transform": []any{map[string]any{"set": map[string]any{"a": submissions}}}}
+		},
+		"each.where": func(r map[string]any) {
+			r["stream"] = map[string]any{"steps": []any{map[string]any{"each": map[string]any{"where": submissions}}}}
+		},
+		"dpp":     func(r map[string]any) { r["dpp"] = map[string]any{"snapshot": map[string]any{"expr": submissions}} },
+		"bracket": func(r map[string]any) { task(r)["readyWhen"] = `$count($domain["submissions"])` },
+		"spaced":  func(r map[string]any) { task(r)["readyWhen"] = `$count($domain . submissions)` },
+	}
+	for name, mutate := range rejected {
+		err := validateNoSubmissionsBinding(build(mutate))
+		if err == nil || !strings.Contains(err.Error(), "$domain.submissions is not bound (ADR-0020)") {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+	}
+	ok := build(func(r map[string]any) { task(r)["readyWhen"] = `$count($domain.lot.*) > 0 and $domain.lot_submissions` })
+	if err := validateNoSubmissionsBinding(ok); err != nil {
+		t.Fatalf("entity expression rejected: %v", err)
+	}
+}
+
+func TestValidateOrgConfigAcceptsFixtures(t *testing.T) {
+	for name, load := range map[string]func() (OrgConfig, error){
+		"feragame": LoadFeragameConfigFixture, "second stream": LoadSecondStreamConfigFixture,
+	} {
+		cfg, err := load()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := ValidateOrgConfig(cfg); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}
+
+func BenchmarkValidateOrgConfig(b *testing.B) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		if err := ValidateOrgConfig(cfg); err != nil {
+			b.Fatal(err)
+		}
 	}
 }

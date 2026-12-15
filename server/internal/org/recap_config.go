@@ -18,7 +18,7 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := ValidateDoneWhenConfig(cfg); err != nil {
 		return err
 	}
-	return nil
+	return validateNoSubmissionsBinding(cfg)
 }
 
 // Reserved recap column field: entity map key (TaskRecapRow.key), not a Domain field.

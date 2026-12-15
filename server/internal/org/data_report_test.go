@@ -41,8 +41,8 @@ func dataReportProbeDomain() Domain {
 			"L2": {"netWeight": 300.0, "truckId": "T1", "client": "CO"},
 		},
 		"pallet": {
-			"P1": {"lotId": "L1", "weight": 125.0, "progress": "done"},
-			"P2": {"lotId": "L1", "weight": 100.0, "progress": "partial"},
+			"P1": {"lotId": "L1", "weight": 125.0, "tareKind": "euro", "progress": "done"},
+			"P2": {"lotId": "L1", "weight": 100.0, "tareKind": "euro", "progress": "partial"},
 		},
 		"container": {
 			"C1": {
@@ -54,13 +54,6 @@ func dataReportProbeDomain() Domain {
 			"C4": {"sourceLotId": "L1", "material": "mystery", "weight": 5.0},
 		},
 	})
-	d.Submissions = []Submission{{
-		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "2026-10-19-1st",
-		Facts: map[string]any{
-			"tareKind": "euro",
-			"weights":  map[string]any{"P1": map[string]any{}, "P2": map[string]any{}},
-		},
-	}}
 	return d
 }
 
@@ -333,5 +326,35 @@ func TestBuildTaskFormBundleDataReportBadExpr(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatalf("expected error, got bundle chromeDisplay=%#v", bundle.Bindings["chromeDisplay"])
+	}
+}
+
+func TestWeighCommitPersistsCustomTareWeightOnPallet(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, loadID := plantIntakeOneLot(t, c)
+	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line"}}
+	started, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
+		TaskPath:         "lot_processing/startLot",
+		Value:            map[string]any{"lotId": loadID},
+		Mint:             startingNewMint(),
+		StreamInstanceID: truckID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := weighValue(loadID+".1", 30)
+	value["tareKind"] = "custom"
+	value["customTareWeight"] = 15.0
+	result, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
+		TaskPath:      "lot_processing/weigh",
+		JobInstanceID: started.JobInstanceID,
+		Value:         value,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pallet := result.Domain.Kind("pallet")[loadID+".1"]
+	if pallet["tareKind"] != "custom" || pallet["customTareWeight"] != 15.0 {
+		t.Fatalf("pallet = %#v, want tareKind custom with customTareWeight 15", pallet)
 	}
 }

@@ -29,7 +29,7 @@ function sampleBundle(overrides: Partial<TaskFormBundle> = {}): TaskFormBundle {
 		chromeFieldIds: [],
 		sealFieldIds: ['codiceFir'],
 		bindings: {
-			domain: { lot: {}, pallet: {}, container: {}, submissions: [] },
+			domain: { lot: {}, pallet: {}, container: {} },
 			instance: { id: 'NIR-1', label: 'NIR-1' }
 		},
 		...overrides
@@ -118,8 +118,7 @@ describe('task-form-bundle', () => {
 				domain: {
 					lot: {},
 					pallet: {},
-					container: {},
-					submissions: []
+					container: {}
 				},
 				chromeDisplay: {
 					resultsReport: {
@@ -155,8 +154,7 @@ describe('task-form-bundle', () => {
 		expect(domainFromBundleBindings(bundle.bindings)).toEqual({
 			lot: {},
 			pallet: {},
-			container: {},
-			submissions: []
+			container: {}
 		});
 
 		const bag = chromeDisplayFromBundleBindings(bundle.bindings);
@@ -206,8 +204,7 @@ describe('task-form-bundle', () => {
 				domain: {
 					lot: {},
 					pallet: {},
-					container: {},
-					submissions: []
+					container: {}
 				},
 				chromeDisplay: {
 					registeredData: {

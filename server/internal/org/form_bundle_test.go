@@ -213,9 +213,8 @@ func TestLoadTaskBundlePalletWeightFlatForm(t *testing.T) {
 	if load, ok := domainBound["lot"].(map[string]any); !ok || len(load) == 0 {
 		t.Fatalf("bindings.domain.lot = %#v, want minted lot kind", domainBound["lot"])
 	}
-	subs, ok := domainBound["submissions"].([]any)
-	if !ok || len(subs) == 0 {
-		t.Fatalf("bindings.domain.submissions = %#v", domainBound["submissions"])
+	if _, has := domainBound["submissions"]; has {
+		t.Fatalf("bindings.domain.submissions = %#v, want absent", domainBound["submissions"])
 	}
 	if _, has := bundle.InitialData["weights"]; has {
 		t.Fatalf("flat weigh must not seed weights map; got %#v", bundle.InitialData)

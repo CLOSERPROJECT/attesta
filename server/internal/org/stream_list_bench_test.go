@@ -451,7 +451,7 @@ func BenchmarkExprPieces(b *testing.B) {
 	done, active, _ := benchTemplates(b)
 	b.Run("compile", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
-			if _, err := jsonata.Compile(`$count($domain.submissions[jobId = "intake" and taskId = "register"]) > 0`); err != nil {
+			if _, err := jsonata.Compile(`$count($domain.lot.*[truckId = $stream.id and status = "open"]) > 0`); err != nil {
 				b.Fatal(err)
 			}
 		}
