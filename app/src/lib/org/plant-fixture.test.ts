@@ -62,7 +62,7 @@ describe('feragame plant fixture ($org-fixtures)', () => {
 		expect(String(lock.readyWhen)).not.toContain('select');
 		expect(String(lock.readyWhen)).toContain('fullyProcessed');
 		expect(String(lock.readyWhen)).toContain('locked');
-		expect(lock.title).toBe('Verifica dati e DPP');
+		expect(lock.title).toBe('Verifica dati ed emetti DPP');
 	});
 
 	test('parallel trucks: truckArrive open; startLot scopes lots + Linea occupata', () => {

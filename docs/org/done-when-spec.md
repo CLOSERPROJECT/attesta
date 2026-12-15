@@ -13,7 +13,7 @@ This document is the product/platform contract. §3 Feragame mapping matches the
 
 `submit: many` never became Worklist/stream **done**. After `readyWhen` went false with history, the leaf showed stream **idle** (“Inattivo”).
 
-That is wrong when the plant chapter is **finished** (e.g. Codici FIR after the truck is fully unloaded). It is also weak UX when a **known set** is complete (all pallets weighed / marked) even though Domain might later grow.
+That is wrong when the plant chapter is **finished** (e.g. Scarica e registra lotti after the truck is fully unloaded). It is also weak UX when a **known set** is complete (all pallets weighed / marked) even though Domain might later grow.
 
 Operators need many Tasks to become **done** under authored Domain law, without renaming all idle to done and without Go heuristics that infer “sealed” from expression shape.
 
@@ -87,9 +87,9 @@ As in `server/internal/org/fixtures/feragame-config.yaml` (this branch).
 
 | Task | Cardinality | `readyWhen` intent | `doneWhen` intent |
 | --- | --- | --- | --- |
-| `intake.register` (Codici FIR) | many | Truck ready for FIR **and not** fully unloaded (entity Domain; replace Submission checks) | Truck **fully unloaded** (or agreed synonym) — flag set by weightCheck `onSubmit` |
-| `intake.weightCheck` (Controllo camion vs lotti) | once | Unchanged eligibility, but prefer Domain over Submission for “truck arrived” | n/a (once) — **must write** the unloaded / closed flag on Commit |
-| `lot_processing.weigh` (Pesa bancale) | many | Lot open ∧ ≥1 unweighted pallet (as today) | Set completion: all pallets on lot have `weight` (shape B) |
+| `intake.register` (Scarica e registra lotti) | many | Truck ready for FIR **and not** fully unloaded (entity Domain; replace Submission checks) | Truck **fully unloaded** (or agreed synonym) — flag set by weightCheck `onSubmit` |
+| `intake.weightCheck` (Quadra pesi e chiudi scarico) | once | Unchanged eligibility, but prefer Domain over Submission for “truck arrived” | n/a (once) — **must write** the unloaded / closed flag on Commit |
+| `lot_processing.weigh` (Pesa bancali) | many | Lot open ∧ ≥1 unweighted pallet (as today) | Set completion: all pallets on lot have `weight` (shape B) |
 | `lot_processing.markProgress` | many | Lot open ∧ ≥1 weighted pallet not `progress=done` (as today) | Set completion: all pallets on lot have `progress = "done"` (shape B) |
 | `lot_processing.containerReg` | many | Lot open (as today) | Boolean Domain: lot `status = "fullyProcessed"` (shape A; not pallet-set completion) |
 
@@ -138,8 +138,8 @@ Dumb executor: no Feragame-named branches; plant names stay in Config.
 
 ## 7. Acceptance (UAT after implement)
 
-1. After weightCheck sets truck fully unloaded, Codici FIR is stream **done** (not Inattivo); no further FIR Commit.
-2. After all pallets on an open lot are weighed, Pesa bancale is **done**; adding a new unweighted pallet makes it not done / `todo` again if `readyWhen` allows.
+1. After weightCheck sets truck fully unloaded, Scarica e registra lotti is stream **done** (not Inattivo); no further FIR Commit.
+2. After all pallets on an open lot are weighed, Pesa bancali is **done**; adding a new unweighted pallet makes it not done / `todo` again if `readyWhen` allows.
 3. After all pallets have `progress = done`, Segna avanzamento is **done** (same reopen rule if Domain grows).
 4. Job instance is not **finished** until every many on that Job has `doneWhen` true (and all once done).
 5. Config with `submit: many` and no `doneWhen` fails validate; `doneWhen` on once fails validate.
