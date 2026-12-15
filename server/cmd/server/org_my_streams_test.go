@@ -247,11 +247,12 @@ func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
 		t.Fatalf("observer status = %d", obsRec.Code)
 	}
 	obsBody := obsRec.Body.String()
-	if !strings.Contains(obsBody, org.SeedTruckBID) {
-		t.Fatalf("observer Act now must still list truck B, got:\n%s", obsBody)
+	// RoleBlind (observer) is set only by admin mode; empty roles is not observer.
+	if strings.Contains(obsBody, `class="stream-act-now-card"`) {
+		t.Fatalf("role-less viewer must get no Act now cards, got:\n%s", obsBody)
 	}
 	if strings.Contains(obsBody, wantTask) {
-		t.Fatalf("observer Act now items must omit task hrefs, got:\n%s", obsBody)
+		t.Fatalf("role-less viewer Act now items must omit task hrefs, got:\n%s", obsBody)
 	}
 }
 
