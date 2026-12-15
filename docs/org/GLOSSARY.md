@@ -20,7 +20,7 @@ _Avoid_: Implied “latest file on disk” without an (org, stream) pointer
 **Domain**: The Org stream’s accumulating facts: entities with stable ids plus append-only submission history. One Domain per Org stream.\
 _Avoid_: One Domain per Org stream instance; Formata Stream instance; Process progress bag
 
-**Domain store**: The persistence of Domain (entities + submit entries). Commit writes are optimistic: concurrent writers retry the Commit's gates against the current **Domain revision** instead of overwriting.\
+**Domain store**: The persistence of one Org stream's Domain as records, one per entity, Submission and Job instance, plus its **Domain revision**. Commit writes are optimistic: concurrent writers retry the Commit's gates against the current **Domain revision** instead of overwriting. See [ADR-0019](../adr/0019-org-domain-record-storage.md).\
 _Avoid_: Forms writing entities directly
 
 **Domain revision**: The count of writes to one Org stream's Domain, +1 per write; timelines compare it to know their projections are stale. See [ADR-0015](../adr/0015-org-domain-change-feed.md).\

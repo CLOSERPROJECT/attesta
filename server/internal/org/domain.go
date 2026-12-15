@@ -1,12 +1,21 @@
 package org
 
+import "time"
+
 // Domain is the org's accumulating facts (entities + submissions + job instances).
 // Entities kind names are Org Config vocabulary (e.g. load); EntityMaps shares
 // nested map headers with Entities (caller must clone before mutating).
 type Domain struct {
-	Entities     map[string]EntityMap `json:"entities"`
-	Submissions  []Submission         `json:"submissions"`
-	JobInstances []JobInstance        `json:"jobInstances"`
+	Entities     map[string]EntityMap             `json:"entities"`
+	Submissions  []Submission                     `json:"submissions"`
+	JobInstances []JobInstance                    `json:"jobInstances"`
+	EntityMeta   map[string]map[string]EntityMeta `json:"-"`
+}
+
+// EntityMeta is platform metadata (ADR-0020), kept out of facts so Config never
+// binds or patches it.
+type EntityMeta struct {
+	CreatedAt time.Time
 }
 
 type EntityMap map[string]map[string]any
@@ -20,11 +29,11 @@ type EntityTouch struct {
 
 // Submission records a successful Task Commit on a Job instance.
 type Submission struct {
-	JobID           string         `json:"jobId"`
-	TaskID          string         `json:"taskId"`
-	JobInstanceID   string         `json:"jobInstanceId,omitempty"`
-	Timestamp       string         `json:"timestamp"`
-	UserID          string         `json:"userId"`
+	JobID         string `json:"jobId"`
+	TaskID        string `json:"taskId"`
+	JobInstanceID string `json:"jobInstanceId,omitempty"`
+	Timestamp     string `json:"timestamp"`
+	UserID        string `json:"userId"`
 	// UserName is the human-facing actor label at Commit (email / display name).
 	UserName        string         `json:"userName,omitempty"`
 	Facts           map[string]any `json:"facts"`

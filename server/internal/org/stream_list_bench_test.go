@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -156,6 +157,11 @@ func appendClone(dst *Domain, src Domain, from, to string, tsOffset int) {
 			dst.Entities[kind][strings.ReplaceAll(id, from, to)] = rewriteIDs(facts, from, to).(map[string]any)
 		}
 	}
+	for kind, m := range src.EntityMeta {
+		for id, meta := range m {
+			stampEntity(dst, kind, strings.ReplaceAll(id, from, to), meta.CreatedAt)
+		}
+	}
 	for _, inst := range src.JobInstances {
 		dst.JobInstances = append(dst.JobInstances, JobInstance{
 			JobID: inst.JobID, ID: strings.ReplaceAll(inst.ID, from, to), Label: strings.ReplaceAll(inst.Label, from, to),
@@ -189,7 +195,7 @@ func benchDomain(n int, done, active Domain) Domain {
 }
 
 // ListStreamInstances still grows about N^2 here (0.03 s at 5 trucks, 0.33 s at 20, 2 s at 50
-// on an M1 Pro; 100 takes about 8 s), so sizes stay small; the BSON benchmarks use larger sizes
+// on an M1 Pro; 100 takes about 8 s), so sizes stay small; the record benchmarks use larger sizes
 // because they stay linear.
 var (
 	benchListSizes = []int{5, 10, 20, 50}
@@ -222,38 +228,221 @@ func BenchmarkListStreamInstances(b *testing.B) {
 	}
 }
 
-func BenchmarkDomainBSON(b *testing.B) {
+// rawRecords is the BSON a whole-Domain write sends, per record type.
+type rawRecords struct{ entities, submissions, jobInstances [][]byte }
+
+func marshalRecords(b testing.TB, recs domainRecords) rawRecords {
+	b.Helper()
+	marshalAll := func(n int, doc func(i int) any) [][]byte {
+		raws := make([][]byte, n)
+		for i := range raws {
+			raw, err := bson.Marshal(doc(i))
+			if err != nil {
+				b.Fatal(err)
+			}
+			raws[i] = raw
+		}
+		return raws
+	}
+	return rawRecords{
+		entities:     marshalAll(len(recs.Entities), func(i int) any { return recs.Entities[i] }),
+		submissions:  marshalAll(len(recs.Submissions), func(i int) any { return recs.Submissions[i] }),
+		jobInstances: marshalAll(len(recs.JobInstances), func(i int) any { return recs.JobInstances[i] }),
+	}
+}
+
+func (r rawRecords) size() (records, bytes int) {
+	for _, group := range [][][]byte{r.entities, r.submissions, r.jobInstances} {
+		records += len(group)
+		for _, raw := range group {
+			bytes += len(raw)
+		}
+	}
+	return records, bytes
+}
+
+func unmarshalRecords(b testing.TB, raws rawRecords) Domain {
+	b.Helper()
+	asm := newDomainAssembler()
+	for _, raw := range raws.entities {
+		var doc domainEntityDoc
+		if err := bson.Unmarshal(raw, &doc); err != nil {
+			b.Fatal(err)
+		}
+		asm.addEntity(doc)
+	}
+	for _, raw := range raws.submissions {
+		var doc domainSubmissionDoc
+		if err := bson.Unmarshal(raw, &doc); err != nil {
+			b.Fatal(err)
+		}
+		asm.addSubmission(doc)
+	}
+	for _, raw := range raws.jobInstances {
+		var doc domainJobInstanceDoc
+		if err := bson.Unmarshal(raw, &doc); err != nil {
+			b.Fatal(err)
+		}
+		asm.addJobInstance(doc)
+	}
+	return asm.domain
+}
+
+func BenchmarkDomainRecords(b *testing.B) {
 	done, active, _ := benchTemplates(b)
 	scope := FeragameScope()
 	for _, n := range benchBSONSizes {
 		d := benchDomain(n, done, active)
-		doc := domainToMongoDoc(scope, d)
-		raw, err := bson.Marshal(doc)
-		if err != nil {
-			b.Fatal(err)
-		}
-		b.Run(fmt.Sprintf("decode/trucks=%d", n), func(b *testing.B) {
-			b.ReportMetric(float64(len(raw))/1e6, "MB")
-			b.ReportMetric(float64(len(raw))/16777216*100, "pct16MB")
+		raws := marshalRecords(b, newDomainRecords(scope, 1, wholeDomainWrite(d)))
+		records, bytes := raws.size()
+		b.Run(fmt.Sprintf("encode/trucks=%d", n), func(b *testing.B) {
+			b.ReportMetric(float64(bytes)/1e6, "MB")
+			b.ReportMetric(float64(records), "records")
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				var out mongoDomainDoc
-				if err := bson.Unmarshal(raw, &out); err != nil {
-					b.Fatal(err)
-				}
-				_ = domainFromMongoDoc(out)
+				marshalRecords(b, newDomainRecords(scope, 1, wholeDomainWrite(d)))
 			}
 		})
-		b.Run(fmt.Sprintf("decodeRawOnly/trucks=%d", n), func(b *testing.B) {
+		b.Run(fmt.Sprintf("decode/trucks=%d", n), func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
-				var out mongoDomainDoc
-				if err := bson.Unmarshal(raw, &out); err != nil {
-					b.Fatal(err)
-				}
+				unmarshalRecords(b, raws)
 			}
 		})
 	}
+}
+
+type captureDomainStore struct {
+	DomainStore
+	before, after Domain
+}
+
+func (c *captureDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+	return c.DomainStore.Update(ctx, scope, func(d Domain) (Domain, error) {
+		next, err := fn(d)
+		c.before, c.after = d, next
+		return next, err
+	})
+}
+
+func benchWeighCommitter(domains DomainStore) *TaskCommitter {
+	configs := NewMemoryConfigStore()
+	if _, err := SeedFixtureConfigStore(configs); err != nil {
+		panic(err)
+	}
+	return &TaskCommitter{
+		Domains: domains, Configs: configs, Authorizer: AllowAllAuthorizer{}, DPPs: NewMemoryDPPStore(),
+		Now: func() time.Time { return time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC) },
+	}
+}
+
+// benchWeighRequest weighs pallet p of a lot still in progress (the last clones
+// are the in-progress trucks; their first five pallets are already weighed).
+func benchWeighRequest(d Domain, n, p int) CommitRequest {
+	suffix := fmt.Sprintf("-x%d", n-1)
+	for _, inst := range d.JobInstances {
+		if inst.JobID == "lot_processing" && strings.HasSuffix(inst.ID, suffix) {
+			return CommitRequest{
+				TaskPath: "lot_processing/weigh", JobInstanceID: inst.ID,
+				Value: weighValue(fmt.Sprintf("%s.%d", inst.ID, p), 10+float64(p)),
+			}
+		}
+	}
+	panic("no in-progress lot in the benchmark Domain")
+}
+
+var benchLogisticOp = OperatorIdentity{UserID: "u-logi", Org: "feragame", Roles: []string{"logistic"}}
+
+// weighWrite is one real weigh Commit at n trucks: the write it derives, and the
+// bytes it sends against the whole-Domain rewrite of the one-document store.
+func weighWrite(b testing.TB, n int) (write domainWrite, before Domain) {
+	b.Helper()
+	done, active, _ := benchTemplates(b)
+	before = benchDomain(n, done, active)
+	store := &captureDomainStore{DomainStore: NewMemoryDomainStore()}
+	if err := store.Put(context.Background(), FeragameScope(), before); err != nil {
+		b.Fatal(err)
+	}
+	benchCommit(b, benchWeighCommitter(store), FeragameScope(), benchLogisticOp, benchWeighRequest(before, n, 6))
+	write, err := deriveDomainWrite(store.before, store.after)
+	if err != nil {
+		b.Fatal(err)
+	}
+	return write, before
+}
+
+// weighWriteBytes counts what the Mongo store sends: inserted records plus the
+// $set of each patched entity's facts.
+func weighWriteBytes(b testing.TB, scope Scope, write domainWrite) (records, bytes int) {
+	b.Helper()
+	records, bytes = marshalRecords(b, newDomainRecords(scope, 2, write)).size()
+	for _, e := range write.Entities {
+		if e.Minted {
+			continue
+		}
+		raw, err := bson.Marshal(bson.D{{Key: "$set", Value: bson.D{{Key: "facts", Value: encodeStringKeyedMap(e.Facts)}}}})
+		if err != nil {
+			b.Fatal(err)
+		}
+		records++
+		bytes += len(raw)
+	}
+	return records, bytes
+}
+
+func BenchmarkWeighWrite(b *testing.B) {
+	const n = 100
+	write, before := weighWrite(b, n)
+	scope := FeragameScope()
+	_, wholeBytes := marshalRecords(b, newDomainRecords(scope, 1, wholeDomainWrite(before))).size()
+	b.ResetTimer()
+	b.ReportAllocs()
+	var records, bytes int
+	for i := 0; i < b.N; i++ {
+		records, bytes = weighWriteBytes(b, scope, write)
+	}
+	b.ReportMetric(float64(records), "records")
+	b.ReportMetric(float64(bytes), "writeBytes")
+	b.ReportMetric(float64(wholeBytes)/1e6, "wholeDomainMB")
+}
+
+// BenchmarkMongoDomainStore needs MONGODB_URI (a replica set): it times a cold
+// Get and one weigh write against a Domain of n trucks. The write's callback
+// applies the captured write, so Commit's gate evaluation stays out of the time.
+func BenchmarkMongoDomainStore(b *testing.B) {
+	if os.Getenv("MONGODB_URI") == "" {
+		b.Skip("MONGODB_URI not set")
+	}
+	const n = 100
+	write, before := weighWrite(b, n)
+	scope := FeragameScope()
+	store := NewMongoDomainStore(contractMongoDB(b))
+	if err := store.Put(context.Background(), scope, before); err != nil {
+		b.Fatal(err)
+	}
+	b.Run(fmt.Sprintf("get/trucks=%d", n), func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			got, err := store.Get(context.Background(), scope)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if len(got.Kind("truck")) != n {
+				b.Fatalf("got %d trucks, want %d", len(got.Kind("truck")), n)
+			}
+		}
+	})
+	b.Run(fmt.Sprintf("weighUpdate/trucks=%d", n), func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_, _, err := store.Update(context.Background(), scope, func(d Domain) (Domain, error) {
+				return write.applyTo(d), nil
+			})
+			if err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 }
 
 // Cost of one expression build, per piece: compile (what a cache would remove)

@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 	"sync"
@@ -137,6 +138,15 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	if err != nil {
 		return Domain{}, 0, err
 	}
+	// The Mongo store persists only the derived write, so every Commit test through
+	// this store also proves the derived write reproduces the callback's result.
+	write, err := deriveDomainWrite(current, next)
+	if err != nil {
+		return Domain{}, 0, err
+	}
+	if !domainsEquivalent(write.applyTo(current), next) {
+		return Domain{}, 0, fmt.Errorf("org: update result differs from the write derived from its Submissions")
+	}
 	s.byKey[key] = cloneDomain(next)
 	s.revisions[key]++
 	return next, s.revisions[key], nil
@@ -161,6 +171,7 @@ func (s *MemoryDomainStore) DeleteExceptStream(_ context.Context, org, keepStrea
 			continue
 		}
 		delete(s.byKey, key)
+		delete(s.revisions, key)
 	}
 	return nil
 }
@@ -325,6 +336,12 @@ func cloneDomain(d Domain) Domain {
 	}
 	for kind, m := range d.Entities {
 		out.Entities[kind] = cloneEntityMap(m)
+	}
+	for kind, m := range d.EntityMeta {
+		if out.EntityMeta == nil {
+			out.EntityMeta = make(map[string]map[string]EntityMeta, len(d.EntityMeta))
+		}
+		out.EntityMeta[kind] = maps.Clone(m)
 	}
 	if out.JobInstances == nil {
 		out.JobInstances = []JobInstance{}

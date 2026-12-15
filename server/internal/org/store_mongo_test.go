@@ -3,7 +3,12 @@ package org
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
+
+	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func TestEncodeDecodeMongoKey(t *testing.T) {
@@ -62,55 +67,96 @@ func TestMongoCodecAndValidationWithoutDB(t *testing.T) {
 	}
 
 	domain := domainFromKinds(map[string]EntityMap{
-		"lot":    {"a.b": {"k.v": 1}},
+		"lot":    {"a.b": {"k.v": 1.5}},
 		"kind.x": {"id.1": {"f.g": true}},
 		"nil":    nil,
 	})
-	domain.Submissions = []Submission{{
-		JobID: "intake", TaskID: "register", JobInstanceID: "a.b",
-		UserID: "ada", Facts: map[string]any{"p.q": "r"},
-		EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "a.b"}},
-	}}
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"lot": {"a.b": {CreatedAt: time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)}},
+	}
+	domain.Submissions = []Submission{
+		{
+			JobID: "intake", TaskID: "register", JobInstanceID: "a.b",
+			UserID: "ada", Facts: map[string]any{"p.q": "r"},
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "a.b"}},
+		},
+		{JobID: "intake", TaskID: "lock", JobInstanceID: "a.b", UserID: "bob", Facts: map[string]any{}},
+	}
 	domain.JobInstances = []JobInstance{{JobID: "intake", ID: "a.b", Label: "L"}}
-	doc := domainToMongoDoc(Scope{Org: "org", Stream: "main"}, domain)
-	if doc.Org != "org" || doc.Entities["lot"]["a_b"]["k_v"] != 1 {
-		t.Fatalf("encode load = %#v", doc.Entities)
+	scope := Scope{Org: "org", Stream: "main"}
+
+	recs := newDomainRecords(scope, 7, wholeDomainWrite(domain))
+	if len(recs.Submissions) != 2 || recs.Submissions[0].Rev != 7 || recs.Submissions[1].I != 1 || recs.Submissions[0].Facts["p_q"] != "r" {
+		t.Fatalf("submission records = %#v", recs.Submissions)
 	}
-	if doc.Entities["kind_x"]["id_1"]["f_g"] != true {
-		t.Fatalf("encode kind.x = %#v", doc.Entities)
-	}
-	if _, ok := doc.Entities["nil"]; !ok {
-		t.Fatal("nil kind missing")
-	}
-	if len(doc.Submissions) != 1 || doc.Submissions[0].Facts["p_q"] != "r" {
-		t.Fatalf("encode submissions = %#v", doc.Submissions)
-	}
-	got := domainFromMongoDoc(doc)
-	if got.Kind("lot")["a.b"]["k.v"] != 1 {
-		t.Fatalf("decode load = %#v", got.Kind("lot"))
-	}
-	if got.Kind("kind.x")["id.1"]["f.g"] != true {
-		t.Fatalf("decode extra = %#v", got.Entities)
-	}
-	if len(got.Submissions) != 1 || got.Submissions[0].Facts["p.q"] != "r" {
-		t.Fatalf("decode submissions = %#v", got.Submissions)
-	}
-	if len(got.Submissions[0].EntitiesTouched) != 1 || got.Submissions[0].EntitiesTouched[0] != (EntityTouch{Op: "mint", Entity: "lot", ID: "a.b"}) {
-		t.Fatalf("decode entitiesTouched = %#v", got.Submissions[0].EntitiesTouched)
+	if len(recs.JobInstances) != 1 || recs.JobInstances[0].Rev != 7 || recs.JobInstances[0].JobID != "intake" {
+		t.Fatalf("job instance records = %#v", recs.JobInstances)
 	}
 
-	emptyDoc := domainToMongoDoc(Scope{Org: "org", Stream: "main"}, Domain{})
-	empty := domainFromMongoDoc(emptyDoc)
-	if empty.Submissions == nil || empty.JobInstances == nil {
+	got := roundTripRecords(t, scope, domain)
+	if got.Kind("lot")["a.b"]["k.v"] != 1.5 || got.Kind("kind.x")["id.1"]["f.g"] != true {
+		t.Fatalf("decoded entities = %#v", got.Entities)
+	}
+	if !got.EntityMeta["lot"]["a.b"].CreatedAt.Equal(domain.EntityMeta["lot"]["a.b"].CreatedAt) {
+		t.Fatalf("decoded meta = %#v", got.EntityMeta)
+	}
+	if len(got.Submissions) != 2 || got.Submissions[0].Facts["p.q"] != "r" || got.Submissions[1].TaskID != "lock" {
+		t.Fatalf("decoded submissions = %#v", got.Submissions)
+	}
+	if len(got.Submissions[0].EntitiesTouched) != 1 || got.Submissions[0].EntitiesTouched[0] != (EntityTouch{Op: "mint", Entity: "lot", ID: "a.b"}) {
+		t.Fatalf("decoded entitiesTouched = %#v", got.Submissions[0].EntitiesTouched)
+	}
+	if len(got.JobInstances) != 1 || got.JobInstances[0] != domain.JobInstances[0] {
+		t.Fatalf("decoded job instances = %#v", got.JobInstances)
+	}
+
+	empty := roundTripRecords(t, scope, Domain{})
+	if empty.Entities == nil || empty.Submissions == nil || empty.JobInstances == nil {
 		t.Fatalf("empty decode nils: %#v", empty)
-	}
-	if encodeEntityMap(nil) == nil || decodeEntityMap(nil) == nil {
-		t.Fatal("nil entity maps")
-	}
-	if encodeSubmissions(nil) == nil || decodeSubmissions(nil) == nil {
-		t.Fatal("nil submissions")
 	}
 	if encodeStringKeyedMap(nil) == nil || decodeStringKeyedMap(nil) == nil {
 		t.Fatal("nil string-keyed maps")
+	}
+}
+
+// roundTripRecords sends d through the same BSON a store writes and reads.
+func roundTripRecords(t testing.TB, scope Scope, d Domain) Domain {
+	t.Helper()
+	recs := newDomainRecords(scope, 1, wholeDomainWrite(d))
+	asm := newDomainAssembler()
+	for _, doc := range recs.Entities {
+		asm.addEntity(bsonRoundTrip(t, doc))
+	}
+	for _, doc := range recs.Submissions {
+		asm.addSubmission(bsonRoundTrip(t, doc))
+	}
+	for _, doc := range recs.JobInstances {
+		asm.addJobInstance(bsonRoundTrip(t, doc))
+	}
+	return asm.domain
+}
+
+func bsonRoundTrip[T any](t testing.TB, doc T) T {
+	t.Helper()
+	raw, err := bson.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out T
+	if err := bson.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestDomainTxnErrorNamesReplicaSet(t *testing.T) {
+	standalone := mongo.CommandError{Code: 20, Name: "IllegalOperation", Message: "Transaction numbers are only allowed on a replica set member or mongos"}
+	err := domainTxnError("get", standalone)
+	if !strings.Contains(err.Error(), "replica set") || !errors.As(err, new(mongo.CommandError)) {
+		t.Fatalf("err = %v, want the replica-set requirement with the cause wrapped", err)
+	}
+	other := domainTxnError("get", errors.New("boom"))
+	if strings.Contains(other.Error(), "replica set") {
+		t.Fatalf("err = %v, must not blame the topology for other errors", other)
 	}
 }

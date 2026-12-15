@@ -75,6 +75,31 @@ func TestCommitTruckArrivePersistsAndLoadReflects(t *testing.T) {
 	}
 }
 
+func TestCommitStampsMintedEntitiesWithCommitTime(t *testing.T) {
+	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
+
+	result, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
+		TaskPath: "intake/truckArrive",
+		Value:    truckArriveValue(),
+		Mint:     startingNewMint(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := c.Now()
+	if got := result.Domain.EntityMeta["truck"][result.JobInstanceID].CreatedAt; !got.Equal(want) {
+		t.Fatalf("truck CreatedAt = %v, want Commit time %v", got, want)
+	}
+	stored, err := domains.Get(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stored.EntityMeta["truck"][result.JobInstanceID].CreatedAt; !got.Equal(want) {
+		t.Fatalf("stored truck CreatedAt = %v, want %v", got, want)
+	}
+}
+
 func TestCommitReportsDomainRevision(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
@@ -212,7 +237,7 @@ func TestCommitWeightCheckAfterRegister(t *testing.T) {
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	result, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value:    map[string]any{},
+		Value: map[string]any{},
 	})
 	if err != nil {
 		t.Fatal(err)

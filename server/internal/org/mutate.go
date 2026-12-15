@@ -3,6 +3,7 @@ package org
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 type EntityType string
@@ -28,12 +29,14 @@ func (MintOp) mutateOp()  {}
 func (PatchOp) mutateOp() {}
 
 type MutateRequest struct {
-	JobID            string
-	TaskID           string
-	JobInstanceID    string
-	Facts            map[string]any
-	Ops              []MutateOp
-	Timestamp        string
+	JobID         string
+	TaskID        string
+	JobInstanceID string
+	Facts         map[string]any
+	Ops           []MutateOp
+	Timestamp     string
+	// CreatedAt stamps entities this request mints; zero leaves them unstamped.
+	CreatedAt        time.Time
 	UserID           string
 	UserName         string
 	AppendSubmission *bool
@@ -65,6 +68,7 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 				return Domain{}, MutateError{Kind: "duplicate-id", Entity: o.Entity, ID: o.ID}
 			}
 			(*m)[o.ID] = cloneFacts(o.Set)
+			stampEntity(&next, string(o.Entity), o.ID, req.CreatedAt)
 			entitiesTouched = append(entitiesTouched, EntityTouch{Op: "mint", Entity: string(o.Entity), ID: o.ID})
 		case PatchOp:
 			m, err := entityMap(&next, o.Entity)
@@ -112,6 +116,19 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 	}
 
 	return next, nil
+}
+
+func stampEntity(d *Domain, kind, id string, createdAt time.Time) {
+	if createdAt.IsZero() {
+		return
+	}
+	if d.EntityMeta == nil {
+		d.EntityMeta = map[string]map[string]EntityMeta{}
+	}
+	if d.EntityMeta[kind] == nil {
+		d.EntityMeta[kind] = map[string]EntityMeta{}
+	}
+	d.EntityMeta[kind][id] = EntityMeta{CreatedAt: createdAt}
 }
 
 func entityMap(d *Domain, entity EntityType) (*EntityMap, error) {

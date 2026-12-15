@@ -199,7 +199,6 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	}
 	clock := now().UTC()
 	ts := clock.Format(time.RFC3339Nano)
-	today := clock.Format("2006-01-02")
 
 	// Gates are re-evaluated on each retry so a concurrent Commit cannot slip past readyWhen.
 	var applied appliedCommit
@@ -230,7 +229,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if userName == "" {
 			userName = strings.TrimSpace(op.UserID)
 		}
-		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, req.Value, transform, ts, today, mintKind)
+		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, req.Value, transform, clock, mintKind)
 		if err != nil {
 			return Domain{}, err
 		}
