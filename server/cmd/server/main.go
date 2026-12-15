@@ -394,6 +394,10 @@ type HomeView struct {
 	PreviewIframeSrc    string // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
 	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
 	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
+	// Org present board (Act now + History). Zero value keeps Formata / legacy admin list.
+	OrgPresentBoard bool
+	ActNow          *StreamActNowView
+	History         *StreamHistoryView // nil when Config has no stream.history
 }
 
 type LoginView struct {
@@ -5596,6 +5600,7 @@ type orgWorkflowHomeOptions struct {
 	LiveUpdates     bool
 	OrgEventsStream string
 	AllowStart      bool
+	PresentBoard    bool // /my true; admin leaves false until PR 4.2
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string) HomeView {
@@ -5608,14 +5613,11 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		LiveUpdates:     true,
 		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
 		AllowStart:      true,
+		PresentBoard:    true,
 	})
 }
 
 func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, workflowError string, opts orgWorkflowHomeOptions) HomeView {
-	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
-	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-
 	scope := opts.Scope
 	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 	if err != nil {
@@ -5634,10 +5636,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		Org:   scope.Org,
 		Roles: append([]string(nil), user.RoleSlugs...),
 	}
-	processes := orgStreamInstanceCardsWithHref(orgCfg, domain, op, opts.DetailHref)
 	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
-	filterOptions := buildHomeFilterOptions(processes)
-	activeGroup := buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)
 
 	base := s.pageBaseForUser(r, user, "home_body", workflowKey, cfg.Workflow.Name)
 	base.WorkflowPath = path
@@ -5646,10 +5645,6 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		Breadcrumbs:         opts.Breadcrumbs,
 		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
 		Error:               workflowError,
-		Sort:                sortKey,
-		StatusFilter:        statusFilter,
-		FilterOptions:       filterOptions,
-		ProcessGroups:       []ProcessStatusGroup{activeGroup},
 		ShowPreview:         true,
 		PreviewIframeSrc:    org.AppOrgPreviewPath(cfg.OrgStreamKey, scope.Org),
 		LiveUpdates:         opts.LiveUpdates,
@@ -5663,6 +5658,24 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
+
+	if opts.PresentBoard {
+		view.OrgPresentBoard = true
+		view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, org.ProjectActNow(orgCfg, domain, op))
+		if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
+			view.History = s.buildOrgHistoryView(ctx, r, orgCfg, scope, cfg.OrgStreamKey, path)
+		}
+		return view
+	}
+
+	sortKey := normalizeHomeSortKey(strings.TrimSpace(r.URL.Query().Get("sort")))
+	statusFilter := normalizeHomeStatusFilter(r.URL.Query().Get("filter"))
+	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	processes := orgStreamInstanceCardsWithHref(orgCfg, domain, op, opts.DetailHref)
+	view.Sort = sortKey
+	view.StatusFilter = statusFilter
+	view.FilterOptions = buildHomeFilterOptions(processes)
+	view.ProcessGroups = []ProcessStatusGroup{buildHomeActiveProcessGroup(path, processes, statusFilter, sortKey, page)}
 	return view
 }
 

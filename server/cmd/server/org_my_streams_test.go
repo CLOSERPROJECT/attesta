@@ -117,8 +117,9 @@ func TestOrgDiscoverySingleStreamLinksToDashboard(t *testing.T) {
 	}
 }
 
-func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
-	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
+	// Seed plant day is 2026-11-02; align server clock so default History window includes it.
+	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       NewMemoryStore(),
@@ -133,15 +134,20 @@ func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" {
-		t.Fatalf("seed stream = %#v", cfg.Stream)
+	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" || cfg.Stream.History == nil {
+		t.Fatalf("seed stream/history = %#v", cfg.Stream)
 	}
 
 	sessionID := "org-dashboard"
+	observerSession := "org-dashboard-observer"
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		sessionID: {
 			ID: primitive.NewObjectID(), Email: "admin@feragame.test", OrgSlug: "feragame",
 			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active", CreatedAt: now,
+		},
+		observerSession: {
+			ID: primitive.NewObjectID(), Email: "observer@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: nil, Status: "active", CreatedAt: now,
 		},
 	})
 
@@ -153,17 +159,30 @@ func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
+	if !strings.Contains(body, `id="stream-act-now"`) {
+		t.Fatalf("dashboard must show Act now section, got:\n%s", body)
+	}
 	if !strings.Contains(body, org.SeedTruckID) {
-		t.Fatalf("dashboard must list staged truck A %s, got:\n%s", org.SeedTruckID, body)
+		t.Fatalf("Act now must list staged truck A %s, got:\n%s", org.SeedTruckID, body)
 	}
 	if !strings.Contains(body, org.SeedTruckBID) {
-		t.Fatalf("dashboard must list staged truck B %s, got:\n%s", org.SeedTruckBID, body)
+		t.Fatalf("Act now must list staged truck B %s, got:\n%s", org.SeedTruckBID, body)
 	}
-	if !strings.Contains(body, `status-active`) {
-		t.Fatalf("dashboard must show active trucks, got:\n%s", body)
+	wantTask := org.AppOrgTaskPath("pv-recovery", org.SeedTruckBID, "intake", org.SeedTruckBID, "weightCheck")
+	if !strings.Contains(body, wantTask) {
+		t.Fatalf("Act now must deep-link weightCheck under /app, want %s, got:\n%s", wantTask, body)
 	}
-	if !strings.Contains(body, `name="filter"`) || !strings.Contains(body, `value="done"`) {
-		t.Fatalf("dashboard must expose active/done filter, got:\n%s", body)
+	if strings.Contains(body, `stream-instance-card-progress-line`) || strings.Contains(body, `role="progressbar"`) {
+		t.Fatalf("Org present board must not render progress-card markup, got:\n%s", body)
+	}
+	if strings.Contains(body, `name="filter"`) {
+		t.Fatalf("Org present board must not expose status filter rail, got:\n%s", body)
+	}
+	if !strings.Contains(body, `id="stream-history"`) {
+		t.Fatalf("dashboard must show History section when Config has history, got:\n%s", body)
+	}
+	if !strings.Contains(body, "2026-10-27") || !strings.Contains(body, "2026-11-02") {
+		t.Fatalf("default History window must be seven plant days ending today, got:\n%s", body)
 	}
 	if !strings.Contains(body, "View preview") {
 		t.Fatalf("Org dashboard must show View preview, got:\n%s", body)
@@ -189,12 +208,50 @@ func TestOrgDashboardListsInstancesWithActiveDoneFilter(t *testing.T) {
 		t.Fatalf("Org dashboard must not expose split scope/stream attrs, got:\n%s", body)
 	}
 
-	doneReq := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/?filter=done", nil)
-	doneReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	doneRec := httptest.NewRecorder()
-	server.handleMyRoutes(doneRec, doneReq)
-	if doneRec.Code != http.StatusOK {
-		t.Fatalf("done filter status = %d", doneRec.Code)
+	dayReq := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/?zoom=day&from=2026-11-02&to=2026-11-02", nil)
+	dayReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	dayRec := httptest.NewRecorder()
+	server.handleMyRoutes(dayRec, dayReq)
+	if dayRec.Code != http.StatusOK {
+		t.Fatalf("day zoom status = %d", dayRec.Code)
+	}
+	dayBody := dayRec.Body.String()
+	if !strings.Contains(dayBody, `stream-history-zoom-option is-active`) || !strings.Contains(dayBody, `zoom=day`) {
+		t.Fatalf("day zoom must mark Day option active, got:\n%s", dayBody)
+	}
+	if !strings.Contains(dayBody, "2026-11-02") {
+		t.Fatalf("day zoom must render day cards for seed plant day, got:\n%s", dayBody)
+	}
+
+	lotReq := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/?zoom=lot&from=2026-11-02&to=2026-11-02", nil)
+	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	lotRec := httptest.NewRecorder()
+	server.handleMyRoutes(lotRec, lotReq)
+	if lotRec.Code != http.StatusOK {
+		t.Fatalf("lot zoom status = %d", lotRec.Code)
+	}
+	lotBody := lotRec.Body.String()
+	if !strings.Contains(lotBody, org.SeedLoadCOID) {
+		t.Fatalf("lot zoom must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
+	}
+	wantTimeline := org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)
+	if !strings.Contains(lotBody, wantTimeline) {
+		t.Fatalf("lot card without Digital Link must fall back to truck timeline %s, got:\n%s", wantTimeline, lotBody)
+	}
+
+	obsReq := httptest.NewRequest(http.MethodGet, "/my/streams/org-pv-recovery/", nil)
+	obsReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: observerSession})
+	obsRec := httptest.NewRecorder()
+	server.handleMyRoutes(obsRec, obsReq)
+	if obsRec.Code != http.StatusOK {
+		t.Fatalf("observer status = %d", obsRec.Code)
+	}
+	obsBody := obsRec.Body.String()
+	if !strings.Contains(obsBody, org.SeedTruckBID) {
+		t.Fatalf("observer Act now must still list truck B, got:\n%s", obsBody)
+	}
+	if strings.Contains(obsBody, wantTask) {
+		t.Fatalf("observer Act now items must omit task hrefs, got:\n%s", obsBody)
 	}
 }
 

@@ -205,6 +205,83 @@ type StreamInstanceCard struct {
 	LastDigestShort    string
 }
 
+// StreamActNowView is the Org present-board Act now section on the stream home page.
+type StreamActNowView struct {
+	HeadingKey string
+	Cards      []StreamActNowCardView
+	EmptyKey   string
+}
+
+// StreamActNowCardView is one open instance card on Act now.
+type StreamActNowCardView struct {
+	InstanceID   string
+	Label        string
+	WaitSince    string
+	WaitSinceISO string
+	DetailHref   string
+	Items        []StreamActNowItemView
+}
+
+// StreamActNowItemView is one ready Task row on an Act now card.
+type StreamActNowItemView struct {
+	Title string
+	Kind  string // todo | start
+	Href  string // empty when !Actionable
+}
+
+// StreamHistoryView is the Org present-board History (Storico) section.
+type StreamHistoryView struct {
+	HeadingKey  string
+	Zoom        string
+	From        string
+	To          string
+	ZoomOptions []StreamHistoryZoomOptionView
+	Cards       []StreamHistoryCardView
+	EmptyKey    string
+	QueryBase   string // WorkflowPath for hx-get / links
+}
+
+// StreamHistoryZoomOptionView is one zoom control option.
+type StreamHistoryZoomOptionView struct {
+	Key      string
+	Label    string
+	Selected bool
+	Href     string
+}
+
+// StreamHistoryCardView is one History card at the current zoom.
+type StreamHistoryCardView struct {
+	Key      string
+	Title    string
+	Day      string
+	Measures []StreamHistoryMeasureView
+	Ratios   []StreamHistoryRatioView
+	DayBars  []StreamHistoryDayBarView
+	Href     string
+	LiveSwap bool // true → hx swap into #stream-dashboard-results (drill); false → plain outbound
+}
+
+// StreamHistoryMeasureView is a summed History measure on a card or day bar.
+type StreamHistoryMeasureView struct {
+	Label string
+	Unit  string
+	Value float64
+	By    map[string]float64
+}
+
+// StreamHistoryRatioView is Of/Over after group sums.
+type StreamHistoryRatioView struct {
+	Label string
+	Value float64
+}
+
+// StreamHistoryDayBarView is one plant-day strip under a range card.
+type StreamHistoryDayBarView struct {
+	Day      string
+	Measures []StreamHistoryMeasureView
+	Href     string
+}
+
 // SubstepRoleBadge is a role pill on a substep body (preview/result modes).
 type SubstepRoleBadge struct {
 	ID      string
