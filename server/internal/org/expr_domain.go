@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -15,6 +16,14 @@ type exprDomain struct {
 	catalogs map[string]any
 	today    string
 	bag      map[string]any
+
+	bagOnce        sync.Once
+	indexOnce      sync.Once
+	jobsByID       map[string][]JobInstance
+	subsByInst     map[jobKey]map[string]int
+	subsHas        map[jobKey]map[string]bool
+	fieldIndexOnce sync.Map
+	fieldIndex     sync.Map
 }
 
 // today is the plant day $today binds; "" leaves it unbound.
@@ -31,9 +40,7 @@ func configExprDomain(cfg OrgConfig, d Domain, now time.Time) *exprDomain {
 // bindings returns a fresh top-level map on every call: callers add $instance.label,
 // $value and aliases. The shared $domain bag below it must stay untouched.
 func (e *exprDomain) bindings(jobInstanceID string, stream *streamBinding) ExprBindings {
-	if e.bag == nil {
-		e.bag = domainBag(e.Domain)
-	}
+	e.bagOnce.Do(func() { e.bag = domainBag(e.Domain) })
 	b := ExprBindings{
 		"domain":   e.bag,
 		"catalogs": catalogsBag(e.catalogs),
@@ -46,6 +53,85 @@ func (e *exprDomain) bindings(jobInstanceID string, stream *streamBinding) ExprB
 	}
 	bindStream(b, stream)
 	return b
+}
+
+func (e *exprDomain) ensureIndexes() {
+	e.indexOnce.Do(func() {
+		e.jobsByID = make(map[string][]JobInstance)
+		e.subsByInst = make(map[jobKey]map[string]int)
+		e.subsHas = make(map[jobKey]map[string]bool)
+		for _, inst := range e.JobInstances {
+			e.jobsByID[inst.JobID] = append(e.jobsByID[inst.JobID], inst)
+		}
+		for _, s := range e.Submissions {
+			k := jobKey{s.JobID, s.JobInstanceID}
+			if e.subsByInst[k] == nil {
+				e.subsByInst[k] = map[string]int{}
+				e.subsHas[k] = map[string]bool{}
+			}
+			e.subsByInst[k][s.TaskID]++
+			e.subsHas[k][s.TaskID] = true
+		}
+	})
+}
+
+func (e *exprDomain) jobInstancesFor(jobID string) []JobInstance {
+	e.ensureIndexes()
+	return e.jobsByID[jobID]
+}
+
+func (e *exprDomain) submissionCounts(jobID, jobInstanceID string) map[string]int {
+	e.ensureIndexes()
+	src := e.subsByInst[jobKey{jobID, jobInstanceID}]
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]int, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+
+func (e *exprDomain) hasSubmission(jobID, taskID, jobInstanceID string) bool {
+	e.ensureIndexes()
+	return e.subsHas[jobKey{jobID, jobInstanceID}][taskID]
+}
+
+var whereFieldEqInstanceRE = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$instance\.id\s*$`)
+
+func (e *exprDomain) idsByEntityFieldValue(entity, field, value string) []string {
+	key := entity + "\x00" + field
+	onceVal, _ := e.fieldIndexOnce.LoadOrStore(key, &sync.Once{})
+	onceVal.(*sync.Once).Do(func() {
+		idx := map[string][]string{}
+		entities, err := listEntities(e.Domain, EntityType(entity))
+		if err == nil {
+			for id, facts := range entities {
+				v, _ := facts[field].(string)
+				if v == "" {
+					continue
+				}
+				idx[v] = append(idx[v], id)
+			}
+			for v, ids := range idx {
+				sort.Strings(ids)
+				idx[v] = ids
+			}
+		}
+		e.fieldIndex.Store(key, idx)
+	})
+	v, ok := e.fieldIndex.Load(key)
+	if !ok {
+		return nil
+	}
+	ids := v.(map[string][]string)[value]
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make([]string, len(ids))
+	copy(out, ids)
+	return out
 }
 
 // domainBag holds entity kinds only; Submissions are read by address in Go projections (ADR-0020).

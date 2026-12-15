@@ -56,6 +56,8 @@ type StreamTimelineTask struct {
 }
 
 // ListStreamInstances returns one summary per anchor Job instance.
+// From PR 4.1, ProjectActNow is the Org home page source; this list remains for
+// catalog counts, timeline label/status lookup, and pins until PR 4.3.
 func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []StreamInstanceSummary {
 	if cfg.Stream == nil {
 		return nil

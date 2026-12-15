@@ -271,6 +271,39 @@ func BenchmarkListStreamInstances(b *testing.B) {
 	}
 }
 
+func BenchmarkProjectActNow(b *testing.B) {
+	done, active, cfg := benchTemplates(b)
+	op := FixtureAllRolesOp()
+	scope := FeragameScope()
+	cases := []struct{ n, open int }{
+		{20, 20},
+		{1000, 20},
+	}
+	for _, tc := range cases {
+		full := benchDomain(tc.n, tc.open, done, active)
+		store := NewMemoryDomainStore()
+		if err := store.Put(context.Background(), scope, full); err != nil {
+			b.Fatal(err)
+		}
+		b.Run(fmt.Sprintf("trucks=%d/open=%d", tc.n, tc.open), func(b *testing.B) {
+			b.ReportAllocs()
+			var got ActNow
+			for i := 0; i < b.N; i++ {
+				d, err := store.GetOpen(context.Background(), scope)
+				if err != nil {
+					b.Fatal(err)
+				}
+				got = ProjectActNow(cfg, d, op)
+			}
+			if len(got.Cards) == 0 {
+				b.Fatal("Act now cards empty")
+			}
+			b.ReportMetric(float64(tc.n), "stored")
+			b.ReportMetric(float64(tc.open), "open")
+		})
+	}
+}
+
 // rawRecords is the BSON a whole-Domain write sends, per record type.
 type rawRecords struct{ entities, submissions, jobInstances [][]byte }
 

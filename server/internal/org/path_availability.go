@@ -32,7 +32,7 @@ func evaluateFlatPathAvailability(job Job, ev *exprDomain, ref TaskPathRef, jobI
 		return PathAvailability{}
 	}
 	many := taskSubmitMany(tc)
-	hasSubmission := hasFlatSubmissionOnInstance(ev.Submissions, ref.JobID, ref.TaskID, jobInstanceID)
+	hasSubmission := ev.hasSubmission(ref.JobID, ref.TaskID, jobInstanceID)
 	doneWhenOk := false
 	if many {
 		ok, err := evaluateDoneWhen(ev, doneWhenFromTask(taskPayload(tc)), jobInstanceID)

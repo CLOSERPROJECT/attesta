@@ -28,12 +28,23 @@ func pinDomain(t *testing.T) (OrgConfig, Domain) {
 // lock, read back by instance. One pallet per lot is enough for the pin.
 func finishedTruckDomain(t *testing.T) Domain {
 	t.Helper()
-	scope := FeragameScope()
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
 	if _, err := SeedFixtureConfigStore(configs); err != nil {
 		t.Fatal(err)
 	}
+	truck := finishFeragameTruck(t, domains, configs)
+	owned, err := domains.GetInstance(context.Background(), FeragameScope(), truck)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return owned
+}
+
+// finishFeragameTruck locks one truck end-to-end; GetOpen drops it afterward.
+func finishFeragameTruck(t *testing.T, domains *MemoryDomainStore, configs *MemoryConfigStore) string {
+	t.Helper()
+	scope := FeragameScope()
 	c := &TaskCommitter{
 		Domains: domains, Configs: configs, Authorizer: AllowAllAuthorizer{},
 		DPPs: NewMemoryDPPStore(),
@@ -86,11 +97,7 @@ func finishedTruckDomain(t *testing.T) Domain {
 		benchCommit(t, c, scope, logi, CommitRequest{TaskPath: "lot_processing/closeLot", JobInstanceID: lot, Value: map[string]any{}})
 		benchCommit(t, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{"ack": true}})
 	}
-	owned, err := domains.GetInstance(context.Background(), scope, truck)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return owned
+	return truck
 }
 
 func TestPinListStreamInstances(t *testing.T) {
