@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 // TaskFormBundle is the minimum payload to mount one Task form without
@@ -76,7 +77,8 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 
 	streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, ref.JobInstanceID, ref.StreamInstanceID)
 	stream := streamBindingFrom(cfg, streamID)
-	projected, err := projectTaskForm(domain, payload, ref.JobInstanceID, jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID), cfg.Catalogs, stream)
+	ev := configExprDomain(cfg, domain, time.Now())
+	projected, err := projectTaskForm(ev, payload, ref.JobInstanceID, jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID), stream)
 	if err != nil {
 		return nil, err
 	}
@@ -114,15 +116,15 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		projectionKey = rowsIdentity(projected.RowIDs)
 	}
 
-	initial, err := seedInitialData(domain, payload, projected, ref.JobInstanceID, cfg.Catalogs, stream)
+	initial, err := seedInitialData(ev, payload, projected, ref.JobInstanceID, stream)
 	if err != nil {
 		return nil, err
 	}
-	bindings := buildFormBindings(domain, ref, cfg.Catalogs, stream)
+	bindings := buildFormBindings(ev, ref, stream)
 	if err := evaluateDataReports(chrome, bindings); err != nil {
 		return nil, err
 	}
-	if err := evaluateDPPSnapshotChrome(cfg, payload, domain, ref, bindings); err != nil {
+	if err := evaluateDPPSnapshotChrome(cfg, payload, ev, ref, bindings); err != nil {
 		return nil, err
 	}
 
@@ -173,6 +175,9 @@ func evaluateDataReports(chrome []ChromeRule, bindings map[string]any) error {
 	}
 	if stream, ok := bindings["stream"]; ok {
 		vars["stream"] = stream
+	}
+	if today, ok := bindings["today"]; ok {
+		vars["today"] = today
 	}
 	display := map[string]any{}
 	for _, c := range reports {
@@ -247,11 +252,11 @@ func ensureDPPSnapshotChrome(
 }
 
 // evaluateDPPSnapshotChrome puts live passport.snapshot into chromeDisplay
-// via EvalDPPSnapshot — same projection Commit freezes.
+// via passportSnapshot — same projection Commit freezes.
 func evaluateDPPSnapshotChrome(
 	cfg OrgConfig,
 	payload map[string]any,
-	domain Domain,
+	ev *exprDomain,
 	ref ActionableTaskRef,
 	bindings map[string]any,
 ) error {
@@ -262,7 +267,7 @@ func evaluateDPPSnapshotChrome(
 	if strings.TrimSpace(ref.JobInstanceID) == "" {
 		return nil
 	}
-	snap, err := EvalDPPSnapshot(cfg.DPP.Snapshot.Expr, domain, ref.JobInstanceID, cfg.Catalogs, nil)
+	snap, err := ev.passportSnapshot(cfg.DPP.Snapshot.Expr, ref.JobInstanceID)
 	if err != nil {
 		return fmt.Errorf("org: passport snapshot chrome: %w", err)
 	}
@@ -288,16 +293,12 @@ func taskTitle(payload map[string]any, taskID string) string {
 	return taskID
 }
 
-func buildFormBindings(domain Domain, ref ActionableTaskRef, catalogs map[string]any, stream ...*streamBinding) map[string]any {
-	var streamRef *streamBinding
-	if len(stream) > 0 {
-		streamRef = stream[0]
-	}
+func buildFormBindings(ev *exprDomain, ref ActionableTaskRef, stream *streamBinding) map[string]any {
 	// DomainSnapshot-shaped bag (JSON field names) for Chrome / dataReport JSONata.
-	bindings := newExprDomain(domain, catalogs).bindings(ref.JobInstanceID, streamRef)
-	bindings["catalogs"] = cloneMapJSON(catalogsBag(catalogs))
+	bindings := ev.bindings(ref.JobInstanceID, stream)
+	bindings["catalogs"] = cloneMapJSON(catalogsBag(ev.catalogs))
 	if ref.JobInstanceID != "" {
-		if label := jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID); label != "" {
+		if label := jobInstanceLabel(ev.Domain, ref.JobID, ref.JobInstanceID); label != "" {
 			bindings["instance"] = map[string]any{"id": ref.JobInstanceID, "label": label}
 		}
 	}
@@ -305,7 +306,7 @@ func buildFormBindings(domain Domain, ref ActionableTaskRef, catalogs map[string
 }
 
 // Omit/blank Task initialData ⇒ schema-default path only (plus map seeding).
-func seedInitialData(domain Domain, payload map[string]any, projected projectedForm, jobInstanceID string, catalogs map[string]any, stream ...*streamBinding) (map[string]any, error) {
+func seedInitialData(ev *exprDomain, payload map[string]any, projected projectedForm, jobInstanceID string, stream *streamBinding) (map[string]any, error) {
 	out := map[string]any{}
 	primary, ok := primaryDynamicProperty(payload)
 	if ok && len(projected.RowIDs) > 0 {
@@ -313,7 +314,7 @@ func seedInitialData(domain Domain, payload map[string]any, projected projectedF
 		if additionalPropertiesIsCellMap(add) {
 			enums := schemaStringEnum(add)
 			cells := map[string]any{}
-			entities := rowEntityMap(domain, payload)
+			entities := rowEntityMap(ev.Domain, payload)
 			for _, id := range projected.RowIDs {
 				facts, hit := entities[id]
 				if !hit {
@@ -337,11 +338,7 @@ func seedInitialData(domain Domain, payload map[string]any, projected projectedF
 			}
 		}
 	}
-	var streamRef *streamBinding
-	if len(stream) > 0 {
-		streamRef = stream[0]
-	}
-	if err := mergeAuthoredInitialData(out, domain, payload, jobInstanceID, catalogs, streamRef); err != nil {
+	if err := mergeAuthoredInitialData(out, ev, payload, jobInstanceID, stream); err != nil {
 		return nil, err
 	}
 	seedFormDefaultsFromSchema(out, payload)
@@ -349,7 +346,7 @@ func seedInitialData(domain Domain, payload map[string]any, projected projectedF
 }
 
 // Result must be an object; keys overwrite prior seed.
-func mergeAuthoredInitialData(out map[string]any, domain Domain, payload map[string]any, jobInstanceID string, catalogs map[string]any, stream *streamBinding) error {
+func mergeAuthoredInitialData(out map[string]any, ev *exprDomain, payload map[string]any, jobInstanceID string, stream *streamBinding) error {
 	raw, has := payload["initialData"]
 	if !has || raw == nil {
 		return nil
@@ -361,7 +358,7 @@ func mergeAuthoredInitialData(out map[string]any, domain Domain, payload map[str
 	if strings.TrimSpace(expr) == "" {
 		return nil
 	}
-	value, err := evaluateExpr(expr, map[string]any{}, domainBindingsWith(domain, jobInstanceID, catalogs, "", stream))
+	value, err := evaluateExpr(expr, map[string]any{}, ev.bindings(jobInstanceID, stream))
 	if err != nil {
 		return fmt.Errorf("org: initialData: %w", err)
 	}

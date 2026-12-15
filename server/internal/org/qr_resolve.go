@@ -3,6 +3,7 @@ package org
 import (
 	"net/url"
 	"strings"
+	"time"
 )
 
 type QrConfig struct {
@@ -83,7 +84,7 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 		return qrErr("no-rule", "No QR rule configured")
 	}
 	entityID := DecodeScanEntityID(raw)
-	bindings := domainBindings(domain, "", cfg.Catalogs)
+	bindings := configExprDomain(cfg, domain, time.Now()).bindings("", nil)
 	bindings["scan"] = map[string]any{"entityId": entityID}
 	wl := projectWorklistUnfiltered(cfg, domain, op)
 

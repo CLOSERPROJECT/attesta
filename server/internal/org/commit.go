@@ -199,6 +199,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	}
 	clock := now().UTC()
 	ts := clock.Format(time.RFC3339Nano)
+	today := plantDay(cfg, clock)
 
 	// Gates are re-evaluated on each retry so a concurrent Commit cannot slip past readyWhen.
 	var applied appliedCommit
@@ -215,7 +216,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			RolesAllowed:  rolesAllowedForPath(cfg, ref),
 			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
 			ReadyWhenOk: readyWhenOkForCommit(
-				newExprDomain(domain, cfg.Catalogs), task, jobInstanceID,
+				newExprDomain(domain, cfg.Catalogs, today), task, jobInstanceID,
 				streamBindingFrom(cfg, streamID),
 			),
 		})
@@ -284,7 +285,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		NextTaskFormBundle: nextBundle,
 	}
 	if wantsPassport {
-		issued, err := issueDPP(ctx, c.DPPs, cfg, applied.Domain, applied.JobInstanceID, cfg.Catalogs, applied.Bindings, ts)
+		issued, err := issueDPP(ctx, c.DPPs, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, applied.Bindings, ts)
 		if err != nil {
 			return CommitResult{}, err
 		}
@@ -294,7 +295,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if effects := taskOnSubmitHTTP(task); len(effects) > 0 {
 			httpBindings := mergeBindings(applied.Bindings, c.SubmitBindings)
 			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(scope.Stream))
-			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, applied.Domain, applied.JobInstanceID, cfg.Catalogs, org)
+			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, org)
 			result.Links = append(result.Links, httpResult.Links...)
 			result.HttpErrors = httpResult.Errors
 		}

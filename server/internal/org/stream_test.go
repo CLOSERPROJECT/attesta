@@ -7,9 +7,10 @@ import (
 
 func validStreamCfg() OrgConfig {
 	return OrgConfig{
-		ID:      "stream-synth",
-		Org:     "synth",
-		Version: "v1",
+		ID:       "stream-synth",
+		Timezone: "UTC",
+		Org:      "synth",
+		Version:  "v1",
 		Domain: map[string]any{
 			"entities": map[string]any{
 				"lot": map[string]any{"fields": []any{"truckId"}},

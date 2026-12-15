@@ -257,14 +257,14 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 	putKind(&domain, "widget", EntityMap{"W-1": {"lot": "L1", "color": "blue"}})
 	var ce *CommitError
 
-	_, err := issueDPP(t.Context(), nil, cfg, domain, "W-1", nil, nil, "t")
+	_, err := issueDPP(t.Context(), nil, cfg, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("nil store = %v", err)
 	}
 
 	bad := cfg
 	bad.DPP = &DPPConfig{Subject: DPPSubjectConfig{Entity: "widget"}}
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), bad, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), bad, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("invalid block = %v", err)
 	}
@@ -274,17 +274,17 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 	noRoot.Jobs = OrderedObject{Keys: []string{"issue"}, Values: map[string]any{
 		"issue": Job{Tasks: []TaskConfig{{"id": "lock"}}},
 	}}
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), noRoot, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), noRoot, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("nil root = %v", err)
 	}
 
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), cfg, domain, "  ", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), cfg, newExprDomain(domain, nil, ""), "  ", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("empty subject = %v", err)
 	}
 
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), cfg, domain, "missing", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), cfg, newExprDomain(domain, nil, ""), "missing", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("missing subject = %v", err)
 	}
@@ -295,7 +295,7 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		Identity: DPPIdentityConfig{GTIN: `$missing`, Lot: `"L"`, Serial: `"S"`},
 		Snapshot: DPPSnapshotConfig{Expr: `{"ok":true}`},
 	}
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), badIdent, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), badIdent, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("identity eval = %v", err)
 	}
@@ -306,7 +306,7 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		Identity: DPPIdentityConfig{GTIN: `"9506000134352"`, Lot: `"L"`, Serial: `"S"`},
 		Snapshot: DPPSnapshotConfig{Expr: `"not-an-object"`},
 	}
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), badSnap, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), badSnap, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("snapshot type = %v", err)
 	}
@@ -317,16 +317,16 @@ func TestIssuePassportErrorEdges(t *testing.T) {
 		Identity: DPPIdentityConfig{GTIN: `"9506000134352"`, Lot: `"L"`, Serial: `"S"`},
 		Snapshot: DPPSnapshotConfig{Expr: `$bogus(`},
 	}
-	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), boomSnap, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), NewMemoryDPPStore(), boomSnap, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
 		t.Fatalf("snapshot expr = %v", err)
 	}
 
-	_, err = issueDPP(t.Context(), &createErrDPPStore{err: ErrDPPExists}, cfg, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), &createErrDPPStore{err: ErrDPPExists}, cfg, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if !asCommitError(err, &ce) || ce.Kind != "passport-exists" {
 		t.Fatalf("exists = %v", err)
 	}
-	_, err = issueDPP(t.Context(), &createErrDPPStore{err: errors.New("create boom")}, cfg, domain, "W-1", nil, nil, "t")
+	_, err = issueDPP(t.Context(), &createErrDPPStore{err: errors.New("create boom")}, cfg, newExprDomain(domain, nil, ""), "W-1", nil, "t")
 	if err == nil || !strings.Contains(err.Error(), "create boom") {
 		t.Fatalf("create boom = %v", err)
 	}

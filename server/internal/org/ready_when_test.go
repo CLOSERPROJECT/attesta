@@ -6,41 +6,41 @@ import (
 )
 
 func TestEvaluateReadyWhenOmitIsTrue(t *testing.T) {
-	ok, err := evaluateReadyWhen(newExprDomain(EmptyDomain(), nil), nil, "")
+	ok, err := evaluateReadyWhen(newExprDomain(EmptyDomain(), nil, ""), nil, "")
 	if err != nil || !ok {
 		t.Fatalf("omit → true, got ok=%v err=%v", ok, err)
 	}
-	ok, err = evaluateReadyWhen(newExprDomain(EmptyDomain(), nil), "", "")
+	ok, err = evaluateReadyWhen(newExprDomain(EmptyDomain(), nil, ""), "", "")
 	if err != nil || !ok {
 		t.Fatalf("blank → true, got ok=%v err=%v", ok, err)
 	}
 }
 
 func TestEvaluateReadyWhenLiteralAndDomainExpr(t *testing.T) {
-	ok, err := evaluateReadyWhen(newExprDomain(EmptyDomain(), nil), "false", "")
+	ok, err := evaluateReadyWhen(newExprDomain(EmptyDomain(), nil, ""), "false", "")
 	if err != nil || ok {
 		t.Fatalf("false → not ready, got ok=%v err=%v", ok, err)
 	}
-	ok, err = evaluateReadyWhen(newExprDomain(EmptyDomain(), nil), "true", "")
+	ok, err = evaluateReadyWhen(newExprDomain(EmptyDomain(), nil, ""), "true", "")
 	if err != nil || !ok {
 		t.Fatalf("true → ready, got ok=%v err=%v", ok, err)
 	}
 
 	empty := EmptyDomain()
-	ok, err = evaluateReadyWhen(newExprDomain(empty, nil), "$count($domain.lot.*) >= 1", "")
+	ok, err = evaluateReadyWhen(newExprDomain(empty, nil, ""), "$count($domain.lot.*) >= 1", "")
 	if err != nil || ok {
 		t.Fatalf("no loads → false, got ok=%v err=%v", ok, err)
 	}
 	withLoad := empty
 	putKind(&withLoad, "lot", EntityMap{"L1": {"client": "NO"}})
-	ok, err = evaluateReadyWhen(newExprDomain(withLoad, nil), "$count($domain.lot.*) >= 1", "")
+	ok, err = evaluateReadyWhen(newExprDomain(withLoad, nil, ""), "$count($domain.lot.*) >= 1", "")
 	if err != nil || !ok {
 		t.Fatalf("one load → true, got ok=%v err=%v", ok, err)
 	}
 }
 
 func TestEvaluateReadyWhenRejectsNonString(t *testing.T) {
-	_, err := evaluateReadyWhen(newExprDomain(EmptyDomain(), nil), 1, "")
+	_, err := evaluateReadyWhen(newExprDomain(EmptyDomain(), nil, ""), 1, "")
 	if err == nil {
 		t.Fatal("expected invalid-readyWhen")
 	}

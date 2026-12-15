@@ -6,6 +6,9 @@ import (
 
 // ValidateOrgConfig runs whole-config validators used at Config load and Commit prep.
 func ValidateOrgConfig(cfg OrgConfig) error {
+	if err := validateTimezone(cfg); err != nil {
+		return err
+	}
 	if err := ValidateStreamConfig(cfg); err != nil {
 		return err
 	}

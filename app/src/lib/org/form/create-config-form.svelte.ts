@@ -44,6 +44,8 @@ export type CreateConfigFormOptions<T extends Record<string, unknown> = Record<s
 	/** See ConfigFormOptions.getDomain — `$domain` for derived exprs. */
 	getDomain?: () => unknown;
 	getCatalogs?: () => unknown;
+	/** Plant day from the bundle; undefined falls back to the operator-local day for schema defaults. */
+	getToday?: () => string | undefined;
 	/**
 	 * First sync tick — non-dirty bag populate (schema defaults / remount).
 	 * Required so mount does not dirty via `setValue`.
@@ -82,20 +84,27 @@ export function createConfigForm<T extends Record<string, unknown>>(
 	const getSchemas = typeof schemas === 'function' ? schemas : () => schemas;
 	// Cache resolved schema by raw identity so getters stay stable across reads.
 	let cachedRaw: Schema | undefined;
+	let cachedToday: string | undefined;
 	let cachedResolved: Schema | undefined;
 	const readSchema = (): Schema => {
 		const raw = getSchemas().schema;
-		if (raw !== cachedRaw) {
+		const today = options.getToday?.();
+		if (raw !== cachedRaw || today !== cachedToday) {
 			cachedRaw = raw;
+			cachedToday = today;
 			// Resolve `$today` so sjsf re-merge/reset never injects the sentinel.
-			cachedResolved = resolveSchemaDateDefaultSentinels(raw);
+			cachedResolved = resolveSchemaDateDefaultSentinels(raw, today);
 		}
 		return cachedResolved!;
 	};
 	const readUiSchema = (): UiSchemaRoot => options.uiSchema ?? getSchemas().uiSchema;
 	// createForm skips merge when `value` is bound — seed defaults here (NIR +
 	// resolved date). Merger preserves operator / partial drafts in formData.
-	const seededValue = mergeSchemaDefaultsIntoFormData(readSchema(), getValue());
+	const seededValue = mergeSchemaDefaultsIntoFormData(
+		readSchema(),
+		getValue(),
+		options.getToday?.()
+	);
 	const locale = getLocale();
 	const translation = getSjsfTranslation(locale);
 	const extraUiOptions = fromRecord({
@@ -112,7 +121,8 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			initialValue: seededValue,
 			derived: options.derived,
 			getDomain: options.getDomain,
-			getCatalogs: options.getCatalogs
+			getCatalogs: options.getCatalogs,
+			getToday: options.getToday
 		});
 		const [, setBound] = engine.valueBinding();
 		const disposeLocalDraftSync = syncDeepLocalToDraft(

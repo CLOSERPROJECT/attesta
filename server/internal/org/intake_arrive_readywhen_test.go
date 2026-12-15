@@ -63,28 +63,28 @@ func TestIntakeReadyWhenUsesTruckEntityDomain(t *testing.T) {
 	noTruck := EmptyDomain()
 	noTruck.JobInstances = []JobInstance{{JobID: "intake", ID: "T1", Label: "T1"}}
 	putKind(&noTruck, "lot", EntityMap{"L1": {"truckId": "T1", "netWeight": 100.0}})
-	if readyWhenOkForCommit(newExprDomain(noTruck, cfg.Catalogs), taskPayload(register), "T1") {
+	if readyWhenOkForCommit(newExprDomain(noTruck, cfg.Catalogs, ""), taskPayload(register), "T1") {
 		t.Fatal("register readyWhen must fail closed without truck entity")
 	}
-	if readyWhenOkForCommit(newExprDomain(noTruck, cfg.Catalogs), taskPayload(weightCheck), "T1") {
+	if readyWhenOkForCommit(newExprDomain(noTruck, cfg.Catalogs, ""), taskPayload(weightCheck), "T1") {
 		t.Fatal("weightCheck readyWhen must fail closed without truck entity (even with lots)")
 	}
 
 	arrived := noTruck
 	putKind(&arrived, "truck", EntityMap{"T1": {"truckWeight": 1000.0, "lastScaleReading": 1000.0}})
-	if !readyWhenOkForCommit(newExprDomain(arrived, cfg.Catalogs), taskPayload(register), "T1") {
+	if !readyWhenOkForCommit(newExprDomain(arrived, cfg.Catalogs, ""), taskPayload(register), "T1") {
 		t.Fatal("register readyWhen must hold after truck mint (not fully unloaded)")
 	}
-	if !readyWhenOkForCommit(newExprDomain(arrived, cfg.Catalogs), taskPayload(weightCheck), "T1") {
+	if !readyWhenOkForCommit(newExprDomain(arrived, cfg.Catalogs, ""), taskPayload(weightCheck), "T1") {
 		t.Fatal("weightCheck readyWhen must hold after truck mint with ≥1 lot")
 	}
 
 	sealed := arrived
 	putKind(&sealed, "truck", EntityMap{"T1": {"truckWeight": 1000.0, "lastScaleReading": 700.0, "fullyUnloaded": true}})
-	if readyWhenOkForCommit(newExprDomain(sealed, cfg.Catalogs), taskPayload(register), "T1") {
+	if readyWhenOkForCommit(newExprDomain(sealed, cfg.Catalogs, ""), taskPayload(register), "T1") {
 		t.Fatal("register readyWhen must fail once truck is fully unloaded")
 	}
-	okDone, err := evaluateDoneWhen(newExprDomain(sealed, cfg.Catalogs), doneWhenFromTask(taskPayload(register)), "T1")
+	okDone, err := evaluateDoneWhen(newExprDomain(sealed, cfg.Catalogs, ""), doneWhenFromTask(taskPayload(register)), "T1")
 	if err != nil || !okDone {
 		t.Fatalf("register doneWhen after fullyUnloaded = %v, %v, want true", okDone, err)
 	}
@@ -103,7 +103,7 @@ func TestCommitRegisterDeniedByReadyWhenBeforeArrive(t *testing.T) {
 	}
 
 	register, _ := TaskByID(cfg.Jobs.Values["intake"].(Job).Tasks, "register")
-	if readyWhenOkForCommit(newExprDomain(domain, cfg.Catalogs), taskPayload(register), "T1") {
+	if readyWhenOkForCommit(newExprDomain(domain, cfg.Catalogs, ""), taskPayload(register), "T1") {
 		t.Fatal("precondition: register readyWhen must be false before truck mint")
 	}
 
@@ -154,7 +154,7 @@ func TestLotProcessingChildrenReadyWhenCoverStartLot(t *testing.T) {
 		if !strings.Contains(rw, `status = "open"`) {
 			t.Fatalf("%s readyWhen = %q, want open-lot Domain gate", id, rw)
 		}
-		if readyWhenOkForCommit(newExprDomain(domain, cfg.Catalogs), taskPayload(task), "L1") {
+		if readyWhenOkForCommit(newExprDomain(domain, cfg.Catalogs, ""), taskPayload(task), "L1") {
 			t.Fatalf("%s readyWhen must fail closed before startLot opens the lot", id)
 		}
 	}
@@ -162,7 +162,7 @@ func TestLotProcessingChildrenReadyWhenCoverStartLot(t *testing.T) {
 	open := domain
 	putKind(&open, "lot", EntityMap{"L1": {"status": "open"}})
 	weigh, _ := TaskByID(lp.Tasks, "weigh")
-	if !readyWhenOkForCommit(newExprDomain(open, cfg.Catalogs), taskPayload(weigh), "L1") {
+	if !readyWhenOkForCommit(newExprDomain(open, cfg.Catalogs, ""), taskPayload(weigh), "L1") {
 		t.Fatal("weigh readyWhen must hold once lot is open with unweighed pallets")
 	}
 }
@@ -188,17 +188,17 @@ func TestLotProcessingLockReadyWhenGatesOnFullyProcessedUnlocked(t *testing.T) {
 	eligible := EmptyDomain()
 	eligible.JobInstances = []JobInstance{{JobID: "lot_processing", ID: "L1", Label: "L1"}}
 	putKind(&eligible, "lot", EntityMap{"L1": {"status": "fullyProcessed"}})
-	if !readyWhenOkForCommit(newExprDomain(eligible, cfg.Catalogs), taskPayload(lock), "L1") {
+	if !readyWhenOkForCommit(newExprDomain(eligible, cfg.Catalogs, ""), taskPayload(lock), "L1") {
 		t.Fatal("lock readyWhen must hold on fullyProcessed unlocked lot")
 	}
 	locked := eligible
 	putKind(&locked, "lot", EntityMap{"L1": {"status": "fullyProcessed", "locked": true}})
-	if readyWhenOkForCommit(newExprDomain(locked, cfg.Catalogs), taskPayload(lock), "L1") {
+	if readyWhenOkForCommit(newExprDomain(locked, cfg.Catalogs, ""), taskPayload(lock), "L1") {
 		t.Fatal("lock readyWhen must fail when lot is locked")
 	}
 	open := eligible
 	putKind(&open, "lot", EntityMap{"L1": {"status": "open"}})
-	if readyWhenOkForCommit(newExprDomain(open, cfg.Catalogs), taskPayload(lock), "L1") {
+	if readyWhenOkForCommit(newExprDomain(open, cfg.Catalogs, ""), taskPayload(lock), "L1") {
 		t.Fatal("lock readyWhen must fail while lot is still open")
 	}
 }

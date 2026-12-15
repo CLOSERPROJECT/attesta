@@ -50,14 +50,14 @@ func TestLockLoadRecapExposesLivePassportSnapshot(t *testing.T) {
 		t.Fatalf("chromeDisplay.%s missing: %#v", DPPSnapshotChromeID, display)
 	}
 
-	want, err := EvalDPPSnapshot(cfg.DPP.Snapshot.Expr, domain, "W-7", cfg.Catalogs, nil)
+	want, err := newExprDomain(domain, cfg.Catalogs, "").passportSnapshot(cfg.DPP.Snapshot.Expr, "W-7")
 	if err != nil {
 		t.Fatal(err)
 	}
 	gotJSON, _ := json.Marshal(got)
 	wantJSON, _ := json.Marshal(want)
 	if string(gotJSON) != string(wantJSON) {
-		t.Fatalf("Load chromeDisplay != EvalDPPSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
+		t.Fatalf("Load chromeDisplay != passportSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
 	}
 	if got["color"] != "green" || got["lot"] != "LOT-7" || got["subjectId"] != "W-7" {
 		t.Fatalf("snapshot facts = %#v", got)

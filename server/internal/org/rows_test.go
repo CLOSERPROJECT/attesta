@@ -134,7 +134,7 @@ func TestRowCoercionSchemaAndHelperEdges(t *testing.T) {
 	}, "weights") != nil {
 		t.Fatal("missing prop schema")
 	}
-	ids, err := rowIDsForTask(EmptyDomain(), "intake", map[string]any{}, "", nil)
+	ids, err := rowIDsForTask(newExprDomain(EmptyDomain(), nil, ""), "intake", map[string]any{}, "", nil)
 	if err != nil || ids != nil {
 		t.Fatalf("no dynamic rows = %#v %v", ids, err)
 	}
@@ -209,7 +209,7 @@ func TestFilterFilledCellsKeepsPartialDoneAndNullClear(t *testing.T) {
 
 // Fixture where wrappers (tests only — no fixture filters in product Go).
 func palletWeightRowIDs(domain Domain, jobInstanceID string) []string {
-	ids, err := ResolveRead(domain, ReadDef{
+	ids, err := newExprDomain(domain, nil, "").resolveRead(ReadDef{
 		Entity: EntityType("pallet"),
 		Where:  "lotId = $instance.id and $not($exists(weight))",
 		Key:    "id",

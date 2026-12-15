@@ -1,6 +1,9 @@
 package org
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // TaskStatus is the one Org Task status vocabulary shared by the Worklist,
 // timeline DTO, /my and /app (ADR-0018). Projected per viewer, never persisted.
@@ -76,7 +79,7 @@ type WorklistInstance struct {
 // Not-done leaves fold readyWhen (false ⇒ upcoming, or idle for many with
 // history), else split by role eligibility into todo vs active (ADR-0018).
 func ProjectWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
-	ev := newExprDomain(domain, cfg.Catalogs)
+	ev := configExprDomain(cfg, domain, time.Now())
 	members := resolveStreamMembers(cfg, ev, streamInstanceID)
 	return projectWorklist(cfg, ev, op, members.stream, members)
 }
@@ -89,7 +92,7 @@ func ProjectWorklistAll(cfg OrgConfig, domain Domain, op OperatorIdentity) Workl
 
 func projectWorklistUnfiltered(cfg OrgConfig, domain Domain, op OperatorIdentity) Worklist {
 	// Bind $stream.key (no id) so Play / plant-wide projection can still read the stream slug.
-	return projectWorklist(cfg, newExprDomain(domain, cfg.Catalogs), op, streamBindingFrom(cfg, ""), nil)
+	return projectWorklist(cfg, configExprDomain(cfg, domain, time.Now()), op, streamBindingFrom(cfg, ""), nil)
 }
 
 // A nil members keeps every Job instance (the unfiltered board).

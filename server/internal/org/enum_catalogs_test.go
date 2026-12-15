@@ -86,7 +86,7 @@ func TestProjectTaskFormEnumCatalogsFillsEnumAndNames(t *testing.T) {
 			map[string]any{"key": "DA", "label": "DA"},
 		},
 	}
-	projected, err := projectTaskForm(EmptyDomain(), map[string]any{
+	projected, err := projectTaskForm(newExprDomain(EmptyDomain(), catalogs, ""), map[string]any{
 		"enumCatalogs": map[string]any{"client": "clients"},
 		"schema": map[string]any{
 			"type": "object",
@@ -97,7 +97,7 @@ func TestProjectTaskFormEnumCatalogsFillsEnumAndNames(t *testing.T) {
 		"uiSchema": map[string]any{
 			"client": map[string]any{"ui:options": map[string]any{}},
 		},
-	}, "", "", catalogs)
+	}, "", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestProjectTaskFormEnumCatalogsStampsDynamicMapTemplate(t *testing.T) {
 	domain := domainFromKinds(map[string]EntityMap{
 		"pallet": {"P1": {"lotId": "L1", "weight": 10.0}},
 	})
-	projected, err := projectTaskForm(domain, map[string]any{
+	projected, err := projectTaskForm(newExprDomain(domain, catalogs, ""), map[string]any{
 		"enumCatalogs": map[string]any{"progress": "progress"},
 		"dynamicProperties": map[string]any{
 			"progress": map[string]any{"read": "rows"},
@@ -149,7 +149,7 @@ func TestProjectTaskFormEnumCatalogsStampsDynamicMapTemplate(t *testing.T) {
 				},
 			},
 		},
-	}, "L1", "", catalogs)
+	}, "L1", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestProjectTaskFormEnumCatalogsAppendsFormOnlyExtras(t *testing.T) {
 			map[string]any{"key": "euro", "label": "euro (20 kg)", "weight": 20},
 		},
 	}
-	projected, err := projectTaskForm(EmptyDomain(), map[string]any{
+	projected, err := projectTaskForm(newExprDomain(EmptyDomain(), catalogs, ""), map[string]any{
 		"enumCatalogs": map[string]any{
 			"tareKind": map[string]any{
 				"from": "tareKinds",
@@ -195,7 +195,7 @@ func TestProjectTaskFormEnumCatalogsAppendsFormOnlyExtras(t *testing.T) {
 				"tareKind": map[string]any{"type": "string", "title": "Tara"},
 			},
 		},
-	}, "", "", catalogs)
+	}, "", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestProjectTaskFormEnumCatalogsOmitsEmptyEnum(t *testing.T) {
 	catalogs := map[string]any{
 		"clients": []any{},
 	}
-	projected, err := projectTaskForm(EmptyDomain(), map[string]any{
+	projected, err := projectTaskForm(newExprDomain(EmptyDomain(), catalogs, ""), map[string]any{
 		"enumCatalogs": map[string]any{"client": "clients"},
 		"schema": map[string]any{
 			"type": "object",
@@ -241,7 +241,7 @@ func TestProjectTaskFormEnumCatalogsOmitsEmptyEnum(t *testing.T) {
 		"uiSchema": map[string]any{
 			"client": map[string]any{"ui:options": map[string]any{}},
 		},
-	}, "", "", catalogs)
+	}, "", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,9 +16,11 @@ type RoleDef struct {
 
 // OrgConfig is one Config version of the org's authored operating picture.
 type OrgConfig struct {
-	ID       string         `json:"id"`
-	Org      string         `json:"org,omitempty"`
-	Version  string         `json:"version"`
+	ID      string `json:"id"`
+	Org     string `json:"org,omitempty"`
+	Version string `json:"version"`
+	// Timezone is the IANA plant zone that defines the day `$today` binds.
+	Timezone string         `json:"timezone"`
 	Domain   map[string]any `json:"domain,omitempty"`
 	Catalogs map[string]any `json:"catalogs,omitempty"`
 	QR       *QrConfig      `json:"qr,omitempty"`
@@ -38,6 +40,7 @@ func (c *OrgConfig) UnmarshalJSON(data []byte) error {
 		ID       string          `json:"id"`
 		Org      string          `json:"org,omitempty"`
 		Version  string          `json:"version"`
+		Timezone string          `json:"timezone"`
 		Domain   map[string]any  `json:"domain,omitempty"`
 		Catalogs map[string]any  `json:"catalogs,omitempty"`
 		QR       *QrConfig       `json:"qr,omitempty"`
@@ -57,6 +60,7 @@ func (c *OrgConfig) UnmarshalJSON(data []byte) error {
 	c.ID = wire.ID
 	c.Org = wire.Org
 	c.Version = wire.Version
+	c.Timezone = wire.Timezone
 	c.Domain = wire.Domain
 	c.Catalogs = wire.Catalogs
 	c.QR = wire.QR

@@ -166,20 +166,8 @@ type streamBinding struct {
 	ID  string
 }
 
-func domainBindings(domain Domain, jobInstanceID string, catalogs map[string]any) ExprBindings {
-	return domainBindingsWith(domain, jobInstanceID, catalogs, "", nil)
-}
-
-func domainBindingsWithToday(domain Domain, jobInstanceID string, catalogs map[string]any, today string) ExprBindings {
-	return domainBindingsWith(domain, jobInstanceID, catalogs, today, nil)
-}
-
 func domainBindingsWith(domain Domain, jobInstanceID string, catalogs map[string]any, today string, stream *streamBinding) ExprBindings {
-	bindings := newExprDomain(domain, catalogs).bindings(jobInstanceID, stream)
-	if today != "" {
-		bindings["today"] = today
-	}
-	return bindings
+	return newExprDomain(domain, catalogs, today).bindings(jobInstanceID, stream)
 }
 
 func bindStream(bindings ExprBindings, stream *streamBinding) {

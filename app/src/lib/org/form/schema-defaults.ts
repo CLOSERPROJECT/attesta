@@ -6,19 +6,14 @@ import { createAjvFormValidator } from './ajv-form-validator.js';
 /** Authored sentinel — not a valid calendar date until resolved at form open. */
 export const TODAY_DEFAULT_SENTINEL = '$today';
 
-/** Local calendar date as `YYYY-MM-DD` (operator-local timezone). */
+/**
+ * Local calendar date as `YYYY-MM-DD` (operator-local timezone). Fallback only when a
+ * bundle carries no plant day — the plant day comes from `bindings.today`.
+ */
 export function localCalendarDateISO(now: Date = new Date()): string {
 	const y = now.getFullYear();
 	const m = String(now.getMonth() + 1).padStart(2, '0');
 	const d = String(now.getDate()).padStart(2, '0');
-	return `${y}-${m}-${d}`;
-}
-
-/** UTC calendar date as `YYYY-MM-DD` — matches Go Commit/transform `$today`. */
-export function utcCalendarDateISO(now: Date = new Date()): string {
-	const y = now.getUTCFullYear();
-	const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-	const d = String(now.getUTCDate()).padStart(2, '0');
 	return `${y}-${m}-${d}`;
 }
 

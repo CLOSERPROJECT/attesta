@@ -80,15 +80,14 @@ func runSubmitHTTPEffects(
 	effects []SubmitHttpEffect,
 	facts map[string]any,
 	bindings ExprBindings,
-	domain Domain,
+	ev *exprDomain,
 	jobInstanceID string,
-	catalogs map[string]any,
 	org string,
 ) runSubmitHTTPResult {
 	if len(effects) == 0 {
 		return runSubmitHTTPResult{}
 	}
-	merged := mergeBindings(domainBindings(domain, jobInstanceID, catalogs), bindings)
+	merged := mergeBindings(ev.bindings(jobInstanceID, nil), bindings)
 	var errors []string
 	var links []HttpLinkItem
 

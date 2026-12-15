@@ -1,6 +1,7 @@
 # Minimal second Org stream Config for isolation tests (#303/#304/#309). Not seeded for demo.
 id: second-stream-config
 org: second-org
+timezone: Europe/Rome
 domain:
     entities:
         item:

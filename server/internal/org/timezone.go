@@ -1,0 +1,36 @@
+package org
+
+import (
+	"fmt"
+	"time"
+	_ "time/tzdata" // runtime images ship no zoneinfo
+)
+
+// validateTimezone requires an IANA zone name. "Local" is rejected because it resolves to the
+// server's zone, which would make the plant day depend on where the process runs.
+func validateTimezone(cfg OrgConfig) error {
+	if cfg.Timezone == "" {
+		return fmt.Errorf("timezone is required (IANA name, e.g. Europe/Rome)")
+	}
+	if cfg.Timezone == "Local" {
+		return fmt.Errorf("timezone %q is not an IANA zone name", cfg.Timezone)
+	}
+	if _, err := time.LoadLocation(cfg.Timezone); err != nil {
+		return fmt.Errorf("timezone %q: %w", cfg.Timezone, err)
+	}
+	return nil
+}
+
+// plantDay is the one place that turns (now, Config) into the day `$today` binds. It returns ""
+// when the zone is unusable so `$today` stays unbound; falling back to UTC would put night work
+// on the wrong day.
+func plantDay(cfg OrgConfig, t time.Time) string {
+	if validateTimezone(cfg) != nil {
+		return ""
+	}
+	loc, err := time.LoadLocation(cfg.Timezone)
+	if err != nil {
+		return ""
+	}
+	return t.In(loc).Format(time.DateOnly)
+}

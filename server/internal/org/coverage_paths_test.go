@@ -321,9 +321,9 @@ func TestInjectEnumOnSchemaPropertyBranches(t *testing.T) {
 		t.Fatalf("empty ids must omit enum, got %#v", emptyProps["palletId"])
 	}
 
-	projected, err := projectTaskForm(domainFromKinds(map[string]EntityMap{
+	projected, err := projectTaskForm(newExprDomain(domainFromKinds(map[string]EntityMap{
 		"lot": {"L1": {"client": "NO"}},
-	}), map[string]any{
+	}), nil, ""), map[string]any{
 		"enumReads": map[string]any{"sourceLotId": "lots"},
 		"reads": map[string]any{
 			"lots": map[string]any{"entity": "lot", "key": "id"},
@@ -639,14 +639,14 @@ func TestParseReadDefAndResolveReadEdges(t *testing.T) {
 	domain := domainFromKinds(map[string]EntityMap{
 		"lot": {"L1": {"client": "NO"}, "L2": {"client": "SU"}, "L3": {}},
 	})
-	ids, err := ResolveRead(domain, def, "inst", "label", nil)
+	ids, err := newExprDomain(domain, nil, "").resolveRead(def, "inst", "label", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(ids) != 1 || ids[0] != "NO" {
 		t.Fatalf("keyed ids = %#v", ids)
 	}
-	ids, err = ResolveRead(domain, ReadDef{Entity: EntityType("lot"), Key: "id"}, "", "", nil)
+	ids, err = newExprDomain(domain, nil, "").resolveRead(ReadDef{Entity: EntityType("lot"), Key: "id"}, "", "", nil)
 	if err != nil || len(ids) != 3 {
 		t.Fatalf("id key = %#v %v", ids, err)
 	}
@@ -792,7 +792,7 @@ func TestSubmitHTTPParseAndEvalErrors(t *testing.T) {
 	if len(effects) != 1 || !effects[0].HasBody {
 		t.Fatalf("effects = %#v", effects)
 	}
-	if len(runSubmitHTTPEffects(t.Context(), nil, nil, nil, nil, EmptyDomain(), "", nil, "").Errors) != 0 {
+	if len(runSubmitHTTPEffects(t.Context(), nil, nil, nil, nil, newExprDomain(EmptyDomain(), nil, ""), "", "").Errors) != 0 {
 		t.Fatal("empty effects")
 	}
 
@@ -919,47 +919,47 @@ func TestWeighFilterAndValidateEdges(t *testing.T) {
 }
 
 func TestProjectTaskFormErrorPathsAndPlaceholder(t *testing.T) {
-	_, err := projectTaskForm(EmptyDomain(), map[string]any{
+	_, err := projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "rows"}},
 	}, "", "", nil)
 	if err == nil {
 		t.Fatal("dyn without reads")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"dynamicProperties": map[string]any{"weights": map[string]any{}},
 		"reads":             map[string]any{},
 	}, "", "", nil)
 	if err == nil {
 		t.Fatal("invalid dyn def")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "missing"}},
 		"reads":             map[string]any{},
 	}, "", "", nil)
 	if err == nil {
 		t.Fatal("missing read")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"enumReads": map[string]any{"sourceLotId": "lots"},
 	}, "", "", nil)
 	if err == nil {
 		t.Fatal("enumReads without reads")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"enumReads": map[string]any{"sourceLotId": ""},
 		"reads":     map[string]any{},
 	}, "", "", nil)
 	if err == nil {
 		t.Fatal("empty enum read name")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"enumReads": map[string]any{"sourceLotId": "lots"},
 		"reads":     map[string]any{},
 	}, "", "", nil)
 	if err == nil {
 		t.Fatal("missing enum read")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"enumReads": map[string]any{"sourceLotId": "lots"},
 		"reads":     map[string]any{"lots": map[string]any{"entity": "lot", "key": "id"}},
 		"schema":    map[string]any{"type": "object", "properties": map[string]any{}},
@@ -1051,6 +1051,7 @@ func TestParseFeragameConfigFixtureErrorPaths(t *testing.T) {
 	}
 	cfg, err := ParseFeragameConfigFixture([]byte(`
 id: mini
+timezone: UTC
 org: acme
 domain:
   entities:
@@ -1082,6 +1083,7 @@ steps:
 	// SeedFixtureConfigStore with missing org
 	noOrg, err := ParseFeragameConfigFixture([]byte(`
 id: mini
+timezone: UTC
 stream:
   key: mini
   title: Mini
@@ -1557,13 +1559,13 @@ func TestCommitAuthorizerErrorAndReadyWhen(t *testing.T) {
 	if readyWhenFromTask(nil) != nil {
 		t.Fatal("nil task readyWhen")
 	}
-	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil), map[string]any{"readyWhen": 1}, "") {
+	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": 1}, "") {
 		t.Fatal("non-string readyWhen")
 	}
-	if !readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil), map[string]any{"readyWhen": "   "}, "") {
+	if !readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "   "}, "") {
 		t.Fatal("blank readyWhen")
 	}
-	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil), map[string]any{"readyWhen": "1+"}, "") {
+	if readyWhenOkForCommit(newExprDomain(EmptyDomain(), nil, ""), map[string]any{"readyWhen": "1+"}, "") {
 		t.Fatal("bad readyWhen expr")
 	}
 	noSub := false
@@ -1622,7 +1624,7 @@ func TestRowReadHelpersAndWorklistEdges(t *testing.T) {
 	if err != nil || !ok || def.Entity != EntityType("pallet") {
 		t.Fatalf("row read = %#v %v %v", def, ok, err)
 	}
-	if _, err := rowIDsForTask(EmptyDomain(), "intake", map[string]any{
+	if _, err := rowIDsForTask(newExprDomain(EmptyDomain(), nil, ""), "intake", map[string]any{
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "rows"}},
 		"reads":             map[string]any{"rows": "bad"},
 	}, "", nil); err == nil {
@@ -1711,7 +1713,7 @@ func TestCoverageBufferHelpersAndHTTP(t *testing.T) {
 	if expanded["plain"].Expr != "1" || expanded[encodeFormPath([]string{"weights", "p1", "mass"})].Expr == "" {
 		t.Fatalf("expandMapDerived = %#v", expanded)
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"schema":            map[string]any{"type": "object", "properties": "bad"},
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "rows"}},
 		"reads":             map[string]any{"rows": map[string]any{"entity": "pallet", "key": "id"}},
@@ -1719,7 +1721,7 @@ func TestCoverageBufferHelpersAndHTTP(t *testing.T) {
 	if err == nil {
 		t.Fatal("props not map")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"schema":            map[string]any{"type": "object", "properties": map[string]any{}},
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "rows"}},
 		"reads":             map[string]any{"rows": "bad"},
@@ -1727,7 +1729,7 @@ func TestCoverageBufferHelpersAndHTTP(t *testing.T) {
 	if err == nil {
 		t.Fatal("bad read def in project")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"schema":            map[string]any{"type": "object", "properties": map[string]any{}},
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "rows"}},
 		"reads":             map[string]any{"rows": map[string]any{"entity": "pallet", "key": "id"}},
@@ -1735,7 +1737,7 @@ func TestCoverageBufferHelpersAndHTTP(t *testing.T) {
 	if err == nil {
 		t.Fatal("missing property schema")
 	}
-	_, err = projectTaskForm(EmptyDomain(), map[string]any{
+	_, err = projectTaskForm(newExprDomain(EmptyDomain(), nil, ""), map[string]any{
 		"enumReads": map[string]any{"sourceLotId": "lots"},
 		"reads":     map[string]any{"lots": "bad"},
 		"schema":    map[string]any{"type": "object", "properties": map[string]any{"sourceLotId": map[string]any{"type": "string"}}},

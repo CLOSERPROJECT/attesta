@@ -29,11 +29,11 @@ func TestOrgConfigCatalogsJSONRoundTrip(t *testing.T) {
 }
 
 func TestDomainBindingsExposeCatalogs(t *testing.T) {
-	bindings := domainBindings(EmptyDomain(), "inst-1", map[string]any{
+	bindings := newExprDomain(EmptyDomain(), map[string]any{
 		"tareKinds": []any{
 			map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
 		},
-	})
+	}, "").bindings("inst-1", nil)
 	catalogs, ok := bindings["catalogs"].(map[string]any)
 	if !ok {
 		t.Fatalf("bindings.catalogs = %#v", bindings["catalogs"])
@@ -56,7 +56,7 @@ func TestDomainBindingsExposeCatalogs(t *testing.T) {
 }
 
 func TestDomainBindingsEmptyCatalogsWhenNil(t *testing.T) {
-	bindings := domainBindings(EmptyDomain(), "", nil)
+	bindings := newExprDomain(EmptyDomain(), nil, "").bindings("", nil)
 	catalogs, ok := bindings["catalogs"].(map[string]any)
 	if !ok || len(catalogs) != 0 {
 		t.Fatalf("nil catalogs → empty map, got %#v", bindings["catalogs"])
@@ -107,14 +107,14 @@ func TestRunTransformBindingsIncludeCatalogs(t *testing.T) {
 func TestBuildFormBindingsNoTareKindsInjection(t *testing.T) {
 	domain := EmptyDomain()
 	putKind(&domain, "lot", EntityMap{"L1": {"client": "NO"}})
-	bindings := buildFormBindings(domain, ActionableTaskRef{
-		JobID: "intake", TaskID: "palletWeight", JobInstanceID: "L1",
-	}, map[string]any{
+	bindings := buildFormBindings(newExprDomain(domain, map[string]any{
 		"tareKinds": []any{
 			map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
 			map[string]any{"key": "industrial", "label": "industriale (30 kg)", "weight": 30},
 		},
-	})
+	}, ""), ActionableTaskRef{
+		JobID: "intake", TaskID: "palletWeight", JobInstanceID: "L1",
+	}, nil)
 	domainBag, _ := bindings["domain"].(map[string]any)
 	if _, has := domainBag["tareKinds"]; has {
 		t.Fatal("buildFormBindings must not copy tareKinds into domain")
@@ -133,15 +133,15 @@ func TestResolveReadWhereUsesCatalogs(t *testing.T) {
 			"L2": {"client": "SU"},
 		},
 	})
-	ids, err := ResolveRead(domain, ReadDef{
-		Entity: EntityType("lot"),
-		Where:  `client = $filter($catalogs.clients, function($c){$c.key = "nord"})[0].label`,
-		Key:    "id",
-	}, "", "", map[string]any{
+	ids, err := newExprDomain(domain, map[string]any{
 		"clients": []any{
 			map[string]any{"key": "nord", "label": "NO"},
 		},
-	})
+	}, "").resolveRead(ReadDef{
+		Entity: EntityType("lot"),
+		Where:  `client = $filter($catalogs.clients, function($c){$c.key = "nord"})[0].label`,
+		Key:    "id",
+	}, "", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,11 +159,11 @@ func TestRunSubmitHTTPEffectsUsesCatalogs(t *testing.T) {
 			Label:  `"L"`,
 			Action: "link",
 		},
-	}, map[string]any{}, nil, EmptyDomain(), "", map[string]any{
+	}, map[string]any{}, nil, newExprDomain(EmptyDomain(), map[string]any{
 		"clients": []any{
 			map[string]any{"key": "nord", "label": "NO"},
 		},
-	}, "feragame")
+	}, ""), "", "feragame")
 	if len(result.Errors) != 0 {
 		t.Fatalf("errors = %#v", result.Errors)
 	}

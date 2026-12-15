@@ -149,7 +149,7 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	}
 
 	cfg := mustActiveConfig(t, c)
-	base := domainBindings(first.Domain, lotID, cfg.Catalogs)
+	base := newExprDomain(first.Domain, cfg.Catalogs, "").bindings(lotID, nil)
 	gotID, err := evaluateExpr(rule.Expr, map[string]any{}, mergeBindings(base, ExprBindings{
 		"data": map[string]any{"material": "polvereDiVetro"},
 	}))

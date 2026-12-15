@@ -95,6 +95,12 @@ export function catalogsFromBundleBindings(bindings: Record<string, unknown>): u
 	return bindings.catalogs;
 }
 
+/** Plant day (`$today`) from the server; absent when the Config's zone did not load. */
+export function todayFromBundleBindings(bindings: Record<string, unknown>): string | undefined {
+	const raw = bindings.today;
+	return typeof raw === 'string' && raw !== '' ? raw : undefined;
+}
+
 /** Server-precomputed dataReport displays (`bindings.chromeDisplay`). */
 export function chromeDisplayFromBundleBindings(
 	bindings: Record<string, unknown>

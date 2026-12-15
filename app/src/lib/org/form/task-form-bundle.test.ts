@@ -9,6 +9,7 @@ import {
 	domainFromBundleBindings,
 	findTaskFormBundle,
 	planFromTaskFormBundle,
+	todayFromBundleBindings,
 	type TaskFormBundle
 } from './task-form-bundle.js';
 
@@ -50,6 +51,13 @@ describe('task-form-bundle', () => {
 		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', 'NIR-1')?.taskId).toBe('codiceFir');
 		expect(findTaskFormBundle(bundles, 'intake', 'codiceFir', '')).toBeNull();
 		expect(findTaskFormBundle([], 'intake', 'register', '')).toBeNull();
+	});
+
+	test('todayFromBundleBindings reads the server plant day', () => {
+		expect(todayFromBundleBindings({ today: '2026-11-03' })).toBe('2026-11-03');
+		expect(todayFromBundleBindings({})).toBeUndefined();
+		expect(todayFromBundleBindings({ today: '' })).toBeUndefined();
+		expect(todayFromBundleBindings({ today: 20261103 })).toBeUndefined();
 	});
 
 	test('planFromTaskFormBundle skips authored compile; chrome strip is Go prep', () => {

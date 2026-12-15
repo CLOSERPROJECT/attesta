@@ -45,6 +45,7 @@ func ParseFeragameConfigFixture(raw []byte) (OrgConfig, error) {
 		return OrgConfig{}, err
 	}
 	org, _ := optionalString(doc, "org")
+	timezone, _ := optionalString(doc, "timezone")
 
 	stepsNode := child(doc, "steps")
 	if stepsNode == nil {
@@ -96,6 +97,7 @@ func ParseFeragameConfigFixture(raw []byte) (OrgConfig, error) {
 		ID:       id,
 		Org:      org,
 		Version:  DefaultFixtureVersion,
+		Timezone: timezone,
 		Jobs:     jobs,
 		RoleDefs: roleDefs,
 		Roles:    roleOrder,
