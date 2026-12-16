@@ -56,6 +56,8 @@
 	const showDraft = $derived.by(() => {
 		void orgSession.drafts;
 		if (!address) return false;
+		// Done Tasks never show Bozza in the trail (status gate; draft bag may linger).
+		if (status === 'done') return false;
 		const d = draftAddressForTask({
 			jobId: address.jobId,
 			taskId: address.taskId,
