@@ -5606,7 +5606,6 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	}
 	qv := r.URL.Query()
 	paths := opts.Present.Paths
-	pastActive := orgPastInstancesTabActive(paths, qv)
 	previewSrc := ""
 	if paths.PreviewHref != nil {
 		previewSrc = paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
@@ -5624,7 +5623,6 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		LiveUpdates:         opts.LiveUpdates,
 		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
 		OrgPresentBoard:     true,
-		BoardTabs:           mapOrgStreamBoardTabs(paths, pastActive),
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
@@ -5634,34 +5632,18 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	if pastActive {
-		past, err := org.PresentPastInstances(ctx, s.orgDomains, orgCfg, scope, parsePositiveInt(qv.Get("page"), 1), orgPastInstancesPageSize)
-		if err != nil {
+	panels, err := assembleOrgStreamHomePanels(ctx, s.orgDomains, s.orgDPPs, orgCfg, scope, op, now, cfg.OrgStreamKey, paths, qv)
+	if err != nil {
+		if panels.PastInstances != nil {
 			logRequestError(r, err, "failed to present Org past instances for stream %s", workflowKey)
-		}
-		view.PastInstances = mapOrgPastInstancesView(past, paths)
-		return view
-	}
-	board, boardErr := org.PresentBoard(ctx, s.orgDomains, orgCfg, scope, op, now, org.HistoryQuery{
-		Zoom: qv.Get("zoom"),
-		From: qv.Get("from"),
-		To:   qv.Get("to"),
-	})
-	if boardErr == nil {
-		enriched, enrichErr := org.EnrichHistoryDigitalLinks(ctx, board.History, s.orgDPPs, scope)
-		if enrichErr != nil {
-			boardErr = enrichErr
 		} else {
-			board.History = enriched
+			logRequestError(r, err, "failed to present Org board for stream %s", workflowKey)
 		}
 	}
-	if boardErr != nil {
-		logRequestError(r, boardErr, "failed to present Org board for stream %s", workflowKey)
-	}
-	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, paths)
-	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = mapOrgHistoryView(orgCfg, board.History, paths, qv.Get("view"))
-	}
+	view.BoardTabs = panels.BoardTabs
+	view.PastInstances = panels.PastInstances
+	view.ActNow = panels.ActNow
+	view.History = panels.History
 	return view
 }
 

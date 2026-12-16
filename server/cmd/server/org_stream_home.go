@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
@@ -315,4 +317,54 @@ func mapOrgHistoryDayBars(paths orgStreamPagePaths, drillZoom string, bars []org
 		})
 	}
 	return out
+}
+
+// orgStreamHomePanels is the mutually exclusive stream-page body: Past instances
+// or Act now + History. One HomeView still carries nils for the inactive side.
+type orgStreamHomePanels struct {
+	BoardTabs     []StreamBoardTabView
+	PastInstances *StreamPastInstancesView
+	ActNow        *StreamActNowView
+	History       *StreamHistoryView
+}
+
+// assembleOrgStreamHomePanels owns tab mutual exclusion and which presenter runs.
+// Start dialog stays with home chrome so both tabs keep it.
+func assembleOrgStreamHomePanels(
+	ctx context.Context,
+	store org.DomainStore,
+	dpps org.DPPStore,
+	orgCfg org.OrgConfig,
+	scope org.Scope,
+	op org.OperatorIdentity,
+	now time.Time,
+	streamKey string,
+	paths orgStreamPagePaths,
+	q url.Values,
+) (orgStreamHomePanels, error) {
+	pastActive := orgPastInstancesTabActive(paths, q)
+	out := orgStreamHomePanels{BoardTabs: mapOrgStreamBoardTabs(paths, pastActive)}
+	if pastActive {
+		past, err := org.PresentPastInstances(ctx, store, orgCfg, scope, parsePositiveInt(q.Get("page"), 1), orgPastInstancesPageSize)
+		out.PastInstances = mapOrgPastInstancesView(past, paths)
+		return out, err
+	}
+	board, err := org.PresentBoard(ctx, store, orgCfg, scope, op, now, org.HistoryQuery{
+		Zoom: q.Get("zoom"),
+		From: q.Get("from"),
+		To:   q.Get("to"),
+	})
+	if err == nil {
+		enriched, enrichErr := org.EnrichHistoryDigitalLinks(ctx, board.History, dpps, scope)
+		if enrichErr != nil {
+			err = enrichErr
+		} else {
+			board.History = enriched
+		}
+	}
+	out.ActNow = mapOrgActNowView(streamKey, board.ActNow, paths)
+	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
+		out.History = mapOrgHistoryView(orgCfg, board.History, paths, q.Get("view"))
+	}
+	return out, err
 }
