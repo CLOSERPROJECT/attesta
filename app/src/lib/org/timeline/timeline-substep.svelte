@@ -20,6 +20,7 @@
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
 	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
+	import { draftMarkVisible } from './timeline-draft-mark.js';
 	import { embedForcePreviewLocked, embedShowsTaskPanel } from './timeline-substep-embed.js';
 	import { timelineSubstepTrailVisible } from './timeline-substep-trail.js';
 	import type { TimelineSubstep } from './types.js';
@@ -56,15 +57,16 @@
 	const showDraft = $derived.by(() => {
 		void orgSession.drafts;
 		if (!address) return false;
-		// Done Tasks never show Bozza in the trail (status gate; draft bag may linger).
-		if (status === 'done') return false;
 		const d = draftAddressForTask({
 			jobId: address.jobId,
 			taskId: address.taskId,
 			jobInstanceId: address.jobInstanceId,
 			seed: Object.keys(seed).length > 0 ? seed : undefined
 		});
-		return orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey);
+		return draftMarkVisible({
+			status,
+			hasDirtyDraft: orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey)
+		});
 	});
 	const showTrail = $derived(
 		timelineSubstepTrailVisible({

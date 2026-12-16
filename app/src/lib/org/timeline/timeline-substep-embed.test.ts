@@ -163,12 +163,10 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).not.toContain('No data form configured for this substep');
 	});
 
-	test('showDraft gates off when status is done (Bozza-while-done)', () => {
+	test('showDraft uses draftMarkVisible (Bozza-while-done law)', () => {
 		const src = readFileSync(join(import.meta.dirname, 'timeline-substep.svelte'), 'utf8');
-		// Status gate before hasDirtyDraft: dirty draft alone must not show Bozza when done.
-		expect(src).toMatch(
-			/const showDraft = \$derived\.by\(\(\) => \{[\s\S]*if \(status === 'done'\) return false;[\s\S]*hasDirtyDraft/
-		);
+		expect(src).toContain('draftMarkVisible');
+		expect(src).toContain("from './timeline-draft-mark.js'");
 	});
 
 	test('EmbeddedTaskPanel previewLocked mounts disabled form, not once-recap-only', () => {
