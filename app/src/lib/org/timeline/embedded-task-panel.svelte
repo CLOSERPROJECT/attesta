@@ -13,14 +13,14 @@
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
+	import { stayConfirmSurface } from './commit-stay-recap.js';
 	import {
 		applyPeerSubmissionCount,
 		initialManyLandChrome,
 		planManyLandChrome,
 		reduceManyLandChrome,
-		stayConfirmSurface,
 		type ManyLandChrome
-	} from './commit-stay-recap.js';
+	} from './many-land.js';
 	import { scrollFormIntoView } from './scroll-form-into-view.js';
 
 	type Props = {
