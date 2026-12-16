@@ -146,8 +146,7 @@ qr:
                 $exists($lot) and $not($lot.status = "fullyProcessed")
               )
             )
-          # Provisional start has empty jobInstanceId — bind stream from the scanned pallet's lot.
-          stream: $lookup($domain.lot, $lookup($domain.pallet, $scan.entityId).lotId).truckId
+          # StreamInstanceID comes from Worklist provisional / instance match (no stream: hint).
           seed:
             palletId: $scan.entityId
             # seedField lotId → ProjectionSeedScopeID / provisional readyWhen $instance.id

@@ -12,12 +12,13 @@ type QrConfig struct {
 }
 
 type QrRule struct {
-	ID       string            `json:"id" yaml:"id"`
-	When     string            `json:"when,omitempty" yaml:"when,omitempty"`
-	Match    QrMatch           `json:"match" yaml:"match"`
-	Eligible string            `json:"eligible,omitempty" yaml:"eligible,omitempty"`
-	// Stream is an optional expr for StreamInstanceID when the match is a
-	// provisional start (empty jobInstanceId) — ResolveStreamInstanceID is unbound then.
+	ID       string  `json:"id" yaml:"id"`
+	When     string  `json:"when,omitempty" yaml:"when,omitempty"`
+	Match    QrMatch `json:"match" yaml:"match"`
+	Eligible string  `json:"eligible,omitempty" yaml:"eligible,omitempty"`
+	// Stream is an optional expr for StreamInstanceID when ResolveStreamInstanceID
+	// is unbound (provisional start) and the Worklist match did not already carry
+	// a stream instance — jump hint only (ADR-0011 / ADR-0014).
 	Stream   string            `json:"stream,omitempty" yaml:"stream,omitempty"`
 	Seed     map[string]string `json:"seed,omitempty" yaml:"seed,omitempty"`
 	Messages QrMessages        `json:"messages,omitempty" yaml:"messages,omitempty"`
@@ -114,10 +115,17 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 		cands := matchQrCandidates(cfg, wl, rule.Match, op, seedScope)
 		switch len(cands) {
 		case 0:
+			// Seed-bound first Task: eligible passed but Worklist omitted the
+			// provisional todo → Domain readyWhen gate (not "no destination").
+			if qrSeedBoundProvisionalGated(cfg, rule.Match, op, seedScope) {
+				return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
+			}
 			return qrErr("zero", msgOr(rule.Messages.OnZero, "No destination"))
 		case 1:
 			nav := cands[0]
-			nav.StreamInstanceID = ResolveStreamInstanceID(cfg, domain, nav.JobID, nav.JobInstanceID)
+			if nav.StreamInstanceID == "" {
+				nav.StreamInstanceID = ResolveStreamInstanceID(cfg, domain, nav.JobID, nav.JobInstanceID)
+			}
 			if nav.StreamInstanceID == "" && strings.TrimSpace(rule.Stream) != "" {
 				streamID, err := evalQrStream(rule.Stream, bindings)
 				if err != nil {
@@ -125,9 +133,9 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 				}
 				nav.StreamInstanceID = streamID
 			}
-			// Provisional start: exclusivity / Domain gates live in Task readyWhen.
-			// Bind Job.SeedField from QR seed as $instance.id (same as form projection).
-			if strings.TrimSpace(nav.JobInstanceID) == "" {
+			// Classic (non-SeedField) synth only: fold unbound readyWhen.
+			// Seed-bound provisionals already passed Worklist readyWhen.
+			if strings.TrimSpace(nav.JobInstanceID) == "" && !qrMatchHasSeedField(cfg, rule.Match.JobID) {
 				if !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
 					return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
 				}
@@ -193,12 +201,53 @@ func qrSeedScopeID(cfg OrgConfig, jobID string, seed map[string]any) string {
 	return strings.TrimSpace(v)
 }
 
+func qrMatchHasSeedField(cfg OrgConfig, jobID string) bool {
+	jobVal, ok := cfg.Jobs.Get(strings.TrimSpace(jobID))
+	if !ok {
+		return false
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return false
+	}
+	return orgJobSeedField(job) != ""
+}
+
+// qrSeedBoundProvisionalGated reports whether a zero-candidate outcome should be
+// ineligible: match is the Job's first Task, SeedField + seedScope are set, and
+// the viewer has the Task roles — Worklist omitted the provisional because
+// readyWhen failed (Domain gate), not because the viewer cannot act.
+func qrSeedBoundProvisionalGated(cfg OrgConfig, match QrMatch, op OperatorIdentity, seedScope string) bool {
+	if strings.TrimSpace(seedScope) == "" || !qrMatchHasSeedField(cfg, match.JobID) {
+		return false
+	}
+	jobID := strings.TrimSpace(match.JobID)
+	taskID := strings.TrimSpace(match.TaskID)
+	jobVal, ok := cfg.Jobs.Get(jobID)
+	if !ok {
+		return false
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return false
+	}
+	ordered := OrderedTaskIDs(job.Tasks)
+	if len(ordered) == 0 || ordered[0] != taskID {
+		return false
+	}
+	tc, ok := TaskByID(job.Tasks, taskID)
+	if !ok {
+		return false
+	}
+	roles := rolesFromTask(tc)
+	return len(roles) > 0 && rolesIntersect(op.Roles, roles)
+}
+
 // matchQrCandidates finds Worklist todos for the rule match. When seedScope is
-// set (Job.SeedField from QR seed), only that Job instance matches — other open
-// instances are not destinations for a different seed. When none exist and the
-// matched Task is the Job's first Task, offers a provisional start (empty
-// jobInstanceId) if the viewer has the first-Task roles. ResolveQR then folds
-// Task readyWhen with QR seed scope for provisional navigates.
+// set (Job.SeedField from QR seed), only that Job instance or seed-bound
+// provisional start matches. Prefers Worklist ProvisionalStarts over synthesizing
+// a first-Task candidate outside the board. Classic synth remains only for Jobs
+// without SeedField when no Worklist todo exists and the match is the first Task.
 func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIdentity, seedScope string) []QrNavigate {
 	jobID := strings.TrimSpace(match.JobID)
 	taskID := strings.TrimSpace(match.TaskID)
@@ -222,9 +271,27 @@ func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIde
 				})
 			}
 		}
+		for _, p := range job.ProvisionalStarts {
+			if p.TaskID != taskID {
+				continue
+			}
+			if seedScope != "" && !provisionalStartSeedMatches(p, seedScope) {
+				continue
+			}
+			out = append(out, QrNavigate{
+				JobID:            jobID,
+				JobInstanceID:    "",
+				TaskID:           taskID,
+				StreamInstanceID: p.StreamInstanceID,
+			})
+		}
 	}
 	if len(out) > 0 {
 		return out
+	}
+	// Shrink synth: SeedField Jobs are Worklist-only (ADR-0011).
+	if qrMatchHasSeedField(cfg, jobID) {
+		return nil
 	}
 	jobVal, ok := cfg.Jobs.Get(jobID)
 	if !ok {
@@ -251,6 +318,18 @@ func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIde
 		JobInstanceID: "",
 		TaskID:        taskID,
 	}}
+}
+
+func provisionalStartSeedMatches(p WorklistProvisionalStart, seedScope string) bool {
+	if len(p.Seed) == 0 {
+		return false
+	}
+	for _, v := range p.Seed {
+		if strings.TrimSpace(v) == seedScope {
+			return true
+		}
+	}
+	return false
 }
 
 func evalQrSeed(seed map[string]string, bindings ExprBindings) (map[string]any, error) {

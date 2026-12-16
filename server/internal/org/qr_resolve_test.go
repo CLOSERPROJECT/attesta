@@ -236,6 +236,26 @@ func TestResolveQRProvisionalStartWhenLotNotYetOpen(t *testing.T) {
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	palletID := loadID + ".1"
 
+	// Unfiltered Worklist must already expose the seed-bound provisional todo.
+	wl := ProjectWorklistAll(cfg, domain, op)
+	lp, ok := worklistJobByID(wl, "lot_processing")
+	if !ok {
+		t.Fatal("lot_processing missing from Worklist")
+	}
+	found := false
+	for _, p := range lp.ProvisionalStarts {
+		if p.TaskID == "weigh" && p.Seed["lotId"] == loadID && p.StreamInstanceID == truckID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("Worklist provisionalStarts = %#v, want weigh seed lotId=%s stream=%s", lp.ProvisionalStarts, loadID, truckID)
+	}
+	if strings.TrimSpace(cfg.QR.Rules[0].Stream) != "" {
+		t.Fatalf("Feragame QR stream hint = %q, want empty (Worklist carries stream)", cfg.QR.Rules[0].Stream)
+	}
+
 	got := ResolveQR(cfg, domain, op, palletID)
 	if got.Error != nil || got.Navigate == nil {
 		t.Fatalf("got = %#v", got)
