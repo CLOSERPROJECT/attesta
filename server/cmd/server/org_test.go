@@ -436,7 +436,10 @@ func TestLivingProductHttpPortFromEnvOrSoftFail(t *testing.T) {
 	if handler.TaskCommitter.HttpPort != stub {
 		t.Fatalf("handler HttpPort = %T, want override", handler.TaskCommitter.HttpPort)
 	}
-	if got := org.OrgAppBaseURL("pv-recovery"); got != "https://plant.example/app/pv-recovery" {
+	if handler.TaskCommitter.PublicOrigin != "https://plant.example" {
+		t.Fatalf("TaskCommitter.PublicOrigin = %q", handler.TaskCommitter.PublicOrigin)
+	}
+	if got := org.OrgAppBaseURL(handler.TaskCommitter.PublicOrigin, "pv-recovery"); got != "https://plant.example/app/pv-recovery" {
 		t.Fatalf("OrgAppBaseURL(pv-recovery) = %q", got)
 	}
 	if handler.Artifacts == nil {

@@ -98,9 +98,12 @@ type TaskCommitter struct {
 	// (no links/errors) even when the Task declares effects; product uses SidecarHttpPort or soft-fail.
 	HttpPort HttpPort
 	// SubmitBindings are ops/runtime JSONata vars merged into onSubmit.http evaluation.
-	// Stream-scoped $qrEndpoint is always merged from OrgAppBaseURL(scope.Stream) and
+	// Stream-scoped $qrEndpoint is always merged from PublicOrigin + scope.Stream and
 	// wins over any qrEndpoint planted here. Nil/empty is fine.
 	SubmitBindings ExprBindings
+	// PublicOrigin is the configured absolute origin (PUBLIC_BASE_URL). Empty omits
+	// $qrEndpoint. Wired by cmd/server; org does not getenv.
+	PublicOrigin string
 	// LinkStore persists Commit links[] after HttpPort. Nil skips persist; Put errors
 	// never fail Commit or roll back Domain (response still returns links for stay UI).
 	LinkStore LinkStore
@@ -297,7 +300,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	if c.HttpPort != nil {
 		if effects := taskOnSubmitHTTP(task); len(effects) > 0 {
 			httpBindings := mergeBindings(applied.Bindings, c.SubmitBindings)
-			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(scope.Stream))
+			httpBindings = mergeBindings(httpBindings, SubmitBindingsForStream(c.PublicOrigin, scope.Stream))
 			httpResult := runSubmitHTTPEffects(ctx, c.HttpPort, effects, applied.Facts, httpBindings, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, org)
 			result.Links = append(result.Links, httpResult.Links...)
 			result.HttpErrors = httpResult.Errors

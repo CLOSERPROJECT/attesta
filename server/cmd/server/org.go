@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -108,13 +109,14 @@ func (s *Server) orgAPI() http.Handler {
 			LinkStore: s.orgLinks,
 		},
 		TaskCommitter: &org.TaskCommitter{
-			Domains:    s.orgDomains,
-			Configs:    s.orgConfigs,
-			Authorizer: s.orgProductAuthorizer(),
-			HttpPort:   s.orgProductHttpPort(),
-			LinkStore:  s.orgLinks,
-			DPPs:       s.orgDPPs,
-			Changes:    s.orgChanges,
+			Domains:      s.orgDomains,
+			Configs:      s.orgConfigs,
+			Authorizer:   s.orgProductAuthorizer(),
+			HttpPort:     s.orgProductHttpPort(),
+			LinkStore:    s.orgLinks,
+			DPPs:         s.orgDPPs,
+			Changes:      s.orgChanges,
+			PublicOrigin: publicorigin.FromEnv(),
 		},
 		DPPs:      s.orgDPPs,
 		Gate:      s.orgVerifiedGate,
