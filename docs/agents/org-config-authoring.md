@@ -16,6 +16,41 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
 
+## Dynamic numeric bounds (A+B pattern)
+
+When a numeric input must stay above/below another Domain or draft value (not a static schema constant), author **both** layers in Config—no new platform keyword (`boundsFrom` / `validWhen` stay parked).
+
+**A — SPA Ajv `$data`.** Stamp a **hidden derived number** into the form, declare it on the schema, hide it with `ui:components` `*Field: hiddenField`, and point the bound keyword at it:
+
+```yaml
+derived:
+  priorBinWeight:
+    expr: …   # number; use 0 when there is no peer (Ajv skips $data when the peer is absent)
+schema:
+  properties:
+    priorBinWeight: {type: number}
+    weight:
+      type: number
+      exclusiveMinimum: {$data: '1/priorBinWeight'}
+uiSchema:
+  priorBinWeight:
+    ui:components:
+      numberField: hiddenField
+```
+
+**B — Commit `$error`.** Mirror the same comparison in an `onSubmit` `bind` so API clients cannot bypass Ajv. Prefer `$error("…")` with plant copy; maps to HTTP 400 `prep` ([`jsonata-org.md`](jsonata-org.md)).
+
+**Authoring rules**
+
+- **Naming:** peer key ≠ chrome id (chrome ids collide with authored properties). Prefer a `*Number` / descriptive derived name (`priorBinWeight`, `truckWeightBeforeNumber`, `resolvedTareWeight`).
+- **0 vs null:** for exclusive floors, derived `0` means “no peer / floor at zero” and keeps `$data` active; chrome that should hide when there is no prior maps `0` → `null` with `hideIfNull: true` (do not show a zero prior).
+- **One keyword value:** the same JSON Schema keyword cannot be both static and `$data` (e.g. do not pair `exclusiveMinimum: 0` with `exclusiveMinimum: {$data: …}`). Choose one; when the peer is `0`, `$data` already enforces `> 0`.
+- **Mint / patch `set`:** list only Domain facts. Do not echo hidden bound peers into entity writes.
+- **Siblings:** when several exprs need the same Domain pick, sift once into a derived id and `$lookup` from that id (or the draft `$` peer)—do not repeat `$sift` in chrome / peer / bind.
+- **Parked:** platform `boundsFrom` / declarative `validWhen` are not Config keywords today; stay on A+B until a platform ADR lands.
+
+Feragame examples: `containerReg.weight` ← `priorBinWeight`, `register.truckWeightAfter` ← `truckWeightBeforeNumber` ([`feragame-fixture-authoring.md`](feragame-fixture-authoring.md)).
+
 ## Entity numbering (`domain.entities.<kind>.number`)
 
 A kind that needs progressive ids (a truck per day, a lot per client and day, a plant-wide container) declares its numbering on the kind ([ADR-0021](../adr/0021-org-entity-numbering.md); glossary **Entity number**). Commit takes the next number in the same Domain write that mints the entity, so concurrent Commits never mint the same number and a failed or retried Commit consumes none. Do not count `$domain` in an `id` expression.
