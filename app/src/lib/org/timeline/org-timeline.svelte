@@ -155,15 +155,18 @@
 	);
 
 	const orphanFocus = $derived(model.orphanFocus);
-	const showAll = $derived(model.effectiveShowAll);
+	const showAll = $derived(model.presentation.projectAll);
 	const actionableOnlyEmpty = $derived(model.isEmpty);
 	/** Page attrs: any open body vs act-now-open fade gate. */
 	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
 	const pageChrome = $derived(pageChromeAttrs({ actNowOpen: model.actNowOpen.pageActNowOpen }));
 	const passportsAsideVisible = $derived(
-		passports.length > 0 && (model.passportsAsideAutoVisible || passportsUserRevealed)
+		passports.length > 0 &&
+			(model.presentation.passportsAsideAutoVisible || passportsUserRevealed)
 	);
-	const dppRevealButtonVisible = $derived(passports.length > 0 && model.dppRevealButtonVisible);
+	const dppRevealButtonVisible = $derived(
+		passports.length > 0 && !!model.view && model.presentation.dppRevealButtonVisible
+	);
 
 	function togglePassportsAside() {
 		if (passportsUserRevealed) {
@@ -385,7 +388,7 @@
 		void scopeKey;
 		void isBoot;
 		void presentation;
-		void model.effectiveShowAll;
+		void model.presentation.projectAll;
 		void model.view;
 		void model.selection;
 
@@ -554,7 +557,7 @@
 			<div
 				class="stream-show-all-filter flex shrink-0 items-center justify-end gap-2 max-sm:w-full max-sm:flex-1 max-sm:basis-full max-sm:justify-end"
 			>
-				{#if model.showAllFilterVisible && chrome.allowShowAllFilter}
+				{#if model.view && model.presentation.showAllFilterVisible && chrome.allowShowAllFilter}
 					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
 						<Checkbox
 							class="js-show-all-filter border-foreground/35 bg-background shadow-none"

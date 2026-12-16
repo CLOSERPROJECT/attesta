@@ -655,10 +655,10 @@ describe('done stream chrome policy', () => {
 			dppRevealButtonVisible: false,
 			archive: true
 		});
-		expect(model.effectiveShowAll).toBe(true);
-		expect(model.showAllFilterVisible).toBe(true);
-		expect(model.passportsAsideAutoVisible).toBe(true);
-		expect(model.dppRevealButtonVisible).toBe(false);
+		expect(model.presentation.projectAll).toBe(true);
+		expect(model.presentation.showAllFilterVisible).toBe(true);
+		expect(model.presentation.passportsAsideAutoVisible).toBe(true);
+		expect(model.presentation.dppRevealButtonVisible).toBe(false);
 		expect(model.isEmpty).toBe(false);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
 	});
@@ -678,7 +678,7 @@ describe('done stream chrome policy', () => {
 			instanceStatusChip: true,
 			archive: true
 		});
-		expect(model.effectiveShowAll).toBe(false);
+		expect(model.presentation.projectAll).toBe(false);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
 
 		model.setShowAll(true);
@@ -739,8 +739,8 @@ describe('done stream chrome policy', () => {
 		expect(model.presentation.nestStatusChips).toBe(true);
 		expect(model.presentation.instanceStatusChip).toBe(false);
 		expect(model.presentation.passportsAsideAutoVisible).toBe(false);
-		expect(model.dppRevealButtonVisible).toBe(true);
-		expect(model.showAllFilterVisible).toBe(true);
+		expect(model.presentation.dppRevealButtonVisible).toBe(true);
+		expect(model.presentation.showAllFilterVisible).toBe(true);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
 
 		model.setShowAll(true);

@@ -345,23 +345,6 @@ export class TimelineModel {
 		return timelinePresentation(this.view?.status, this.showAll);
 	}
 
-	/** Projection from the Show-all toggle (done streams default the toggle on). */
-	get effectiveShowAll(): boolean {
-		return this.presentation.projectAll;
-	}
-
-	get showAllFilterVisible(): boolean {
-		return !!this.view && this.presentation.showAllFilterVisible;
-	}
-
-	get passportsAsideAutoVisible(): boolean {
-		return this.presentation.passportsAsideAutoVisible;
-	}
-
-	get dppRevealButtonVisible(): boolean {
-		return !!this.view && this.presentation.dppRevealButtonVisible;
-	}
-
 	get visibleSteps(): VisibleStep[] {
 		const view = this.view;
 		if (!view) return [];
