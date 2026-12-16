@@ -180,7 +180,7 @@ func TestListStreamInstancesMembershipThroughRefs(t *testing.T) {
 		t.Fatal(err)
 	}
 	domain := feragameMembershipDomain()
-	ev := configExprDomain(cfg, domain, time.Time{})
+	ev := newExprDomain(domain, cfg.Catalogs, "")
 	got := map[string]int{}
 	for _, summary := range ListStreamInstances(cfg, domain, FixtureAllRolesOp()) {
 		members := resolveStreamMembers(cfg, ev, summary.ID)
