@@ -42,14 +42,38 @@ func TestCommitFirstWeighStaysOnWeigh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.Navigation != CommitNextStay {
-		t.Fatalf("after first weigh Navigation = %q, want stay", started.Navigation)
+	// startingNew+stay → task + same-Task minted bundle (SPA adopts without inventing navigate-from-stay).
+	if started.Navigation != CommitNextTask {
+		t.Fatalf("after first weigh Navigation = %q, want task (mint adopt)", started.Navigation)
+	}
+	if started.ContinueNavigation != "" {
+		t.Fatalf("mint-adopt Commit must omit continueNavigation, got %q", started.ContinueNavigation)
+	}
+	if started.NextTaskFormBundle == nil ||
+		started.NextTaskFormBundle.JobID != "lot_processing" ||
+		started.NextTaskFormBundle.TaskID != "weigh" ||
+		started.NextTaskFormBundle.JobInstanceID != loadID {
+		t.Fatalf("nextTaskFormBundle = %#v, want lot_processing/weigh @ %s", started.NextTaskFormBundle, loadID)
 	}
 	if started.JobInstanceID != loadID {
 		t.Fatalf("jobInstanceId = %q, want %q", started.JobInstanceID, loadID)
 	}
 	if started.Domain.Kind("lot")[loadID]["status"] != "open" {
 		t.Fatalf("lot status = %#v, want open", started.Domain.Kind("lot")[loadID])
+	}
+
+	// Later none+stay on the real instance parks (many-recap).
+	second, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
+		TaskPath:         "lot_processing/weigh",
+		JobInstanceID:    loadID,
+		Value:            weighValue(loadID+".2", 12),
+		StreamInstanceID: truckID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Navigation != CommitNextStay {
+		t.Fatalf("second weigh Navigation = %q, want stay", second.Navigation)
 	}
 }
 

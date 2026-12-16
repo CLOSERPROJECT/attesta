@@ -23,31 +23,13 @@ export type CommitFollowThroughDeps = {
  * Commit outcome + current Task address → stay | navigate (ADR-0006).
  * Destination from server navigation only; stay never inferred from links.
  * Play Commit (empty instance) navigates to the minted instance home.
- * After mint.startingNew + stay, adopt the minted Job instance (same Task) so
- * the next submit is not startingNew again.
+ * startingNew+stay is server-owned: Commit returns navigation=task + same-Task
+ * minted bundle; this adapter must not invent navigate-from-stay.
  */
 export function decideCommitFollowThrough(
 	outcome: Pick<CommitOutcome, 'navigation' | 'jobInstanceId' | 'nextTaskFormBundle'>,
-	current: Pick<TaskAddress, 'stream' | 'instance' | 'jobId' | 'jobInstanceId' | 'taskId' | 'provisionalJob'>
+	current: Pick<TaskAddress, 'stream' | 'instance' | 'jobId' | 'jobInstanceId' | 'taskId'>
 ): CommitFollowThrough {
-	if (
-		outcome.navigation === 'stay' &&
-		current.provisionalJob &&
-		outcome.jobInstanceId &&
-		current.instance
-	) {
-		return {
-			kind: 'navigate',
-			target: {
-				kind: 'task',
-				stream: current.stream,
-				instance: current.instance,
-				jobId: current.jobId,
-				jobInstanceId: outcome.jobInstanceId,
-				taskId: current.taskId
-			}
-		};
-	}
 	const instance =
 		current.instance || (outcome.navigation !== 'stay' ? outcome.jobInstanceId : current.instance);
 	const followUp = resolveCommitFollowUp(

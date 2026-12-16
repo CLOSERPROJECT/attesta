@@ -288,7 +288,7 @@ Per Task, optional `onCommit` keys control **server-side** post-Commit routing (
 | `navigation`    | `home` \| `overview` \| `advance` \| `stay` | `advance` |
 | `advanceTarget` | bool                                        | `true`    |
 
-- **`navigation`:** `advance` keeps role-eligible auto-advance on the Job instance; `home` / `overview` force that destination (`overview` maps to **home** on the wire); `stay` parks on the submitted Task (download links; many-submit loops typically stay) and Commit ships deferred **Continue**.
+- **`navigation`:** `advance` keeps role-eligible auto-advance on the Job instance; `home` / `overview` force that destination (`overview` maps to **home** on the wire); `stay` parks on the submitted Task (download links; many-submit loops typically stay) and Commit ships deferred **Continue**. When Commit is **`mint.startingNew`** with authored `stay`, the wire first returns **`task`** + same-Task minted form bundle so the client lands on the real Job instance; subsequent `none`+`stay` Commits park ([ADR-0006](../adr/0006-org-operator-worklist-home.md)).
 - **`advanceTarget: false`:** never auto-advance to the next Task after this Commit. When nothing else is authored, land on **Worklist** home.
 
-The SPA follows Commit `navigation` only—it must not infer stay from links.
+The SPA follows Commit `navigation` only—it must not infer stay from links or invent navigate-from-stay to adopt a minted instance.

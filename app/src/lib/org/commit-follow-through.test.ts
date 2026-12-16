@@ -52,24 +52,30 @@ describe('decideCommitFollowThrough', () => {
 					jobInstanceId: 'NIR-1',
 					nextTaskFormBundle: null
 				},
-				{ ...current, provisionalJob: false }
+				current
 			)
 		).toEqual({ kind: 'stay' });
 
+		// startingNew+stay: server ships navigation=task + minted same-Task bundle
+		const mintedWeigh: TaskFormBundle = {
+			...nextBundle,
+			jobId: 'lot_processing',
+			taskId: 'weigh',
+			jobInstanceId: 'L1'
+		};
 		expect(
 			decideCommitFollowThrough(
 				{
-					navigation: 'stay',
+					navigation: 'task',
 					jobInstanceId: 'L1',
-					nextTaskFormBundle: null
+					nextTaskFormBundle: mintedWeigh
 				},
 				{
 					stream,
 					instance: truck,
 					jobId: 'lot_processing',
 					jobInstanceId: '',
-					taskId: 'weigh',
-					provisionalJob: true
+					taskId: 'weigh'
 				}
 			)
 		).toEqual({
