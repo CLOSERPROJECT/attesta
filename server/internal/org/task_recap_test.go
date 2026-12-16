@@ -103,7 +103,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 		t.Fatalf("second links = %#v", table.Rows[1].Links)
 	}
 	wantCols := []TaskRecapCol{
-		{Key: "id", Title: "Id"},
+		{Key: "id", Title: "Lotto"},
 		{Key: "client", Title: "Cliente"},
 		{Key: "numeroFir", Title: "Numero FIR"},
 		{Key: "netWeight", Title: "Peso netto"},

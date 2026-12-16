@@ -235,14 +235,7 @@ func TestCommitRejectsUnsupportedPath(t *testing.T) {
 func TestCommitWeightCheckAfterRegister(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, _, _ := commitIntakeThroughLotsClosed(t, c)
-	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
-	result, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value: map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	result := plantCommitWeightCheck(t, c, truckID)
 	last := result.Domain.Submissions[len(result.Domain.Submissions)-1]
 	if last.TaskID != "weightCheck" {
 		t.Fatalf("submissions = %#v", result.Domain.Submissions)

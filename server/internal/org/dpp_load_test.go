@@ -182,8 +182,8 @@ func TestProvisionalLockOmitsPassportChromeWithoutSubject(t *testing.T) {
 		t.Fatalf("chromeDisplay must omit passportSnapshot: %#v", display)
 	}
 	props, _ := bundle.Schema["properties"].(map[string]any)
-	if props["ack"] == nil {
-		t.Fatalf("ack schema missing: %#v", bundle.Schema)
+	if props["ack"] != nil {
+		t.Fatalf("ack schema must be absent: %#v", bundle.Schema)
 	}
 	if props[DPPSnapshotChromeID] != nil {
 		t.Fatalf("passportSnapshot must not merge into provisional schema: %#v", props)

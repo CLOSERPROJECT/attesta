@@ -199,7 +199,7 @@ func matrixFinishLotWithDPP(ctx context.Context, c *TaskCommitter, scope Scope, 
 	if _, err := seedCommit(ctx, c, scope, admin, CommitRequest{
 		TaskPath:      "lot_processing/lock",
 		JobInstanceID: lotID,
-		Value:         map[string]any{"ack": true},
+		Value:         map[string]any{},
 	}); err != nil {
 		return err
 	}

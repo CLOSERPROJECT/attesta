@@ -183,13 +183,7 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		t.Fatalf("weightCheck after ≥1 lot = %q, want todo", inst.Tasks["weightCheck"])
 	}
 
-	wc, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value: map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	wc := plantCommitWeightCheck(t, c, truckID)
 	if _, has := wc.Domain.Kind("truck")[truckID]["checkedLotSum"]; has {
 		t.Fatalf("confirm-only weightCheck must not patch checkedLotSum: %#v", wc.Domain.Kind("truck")[truckID])
 	}

@@ -207,13 +207,7 @@ func TestCommitWithoutHTTPSkipsPort(t *testing.T) {
 		t.Fatalf("register should call http once — calls=%d", len(port.calls))
 	}
 
-	result, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
-		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value: map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	result := plantCommitWeightCheck(t, c, truckID)
 	if len(port.calls) != 1 {
 		t.Fatalf("weightCheck must not call http — calls=%d", len(port.calls))
 	}

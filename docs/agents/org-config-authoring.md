@@ -12,6 +12,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds the **Open Domain** only (entity kinds of open Org stream instances, plus plant-scoped records that never closed); Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
 - **Plant time zone:** `timezone` is a required top-level IANA name (`Europe/Rome`; not `Local`) — Config validation rejects a missing or unloadable zone. `$today` is the plant day in that zone in every expression (transforms, `readyWhen`, `doneWhen`, reads, labels, `each`, `initialData`, `dataReport`, DPP, QR, `onSubmit.http`, boot preview), never UTC. Commit uses its own clock; reads use the wall clock at request time. The SPA does not compute a day: it takes `$today` from the Task form bundle (`bindings.today`). Changing the zone affects later days only ([ADR-0021](../adr/0021-org-entity-numbering.md)).
 - **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`** + mandatory **`doneWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
+- **Empty once-only schema / chrome confirmation:** when a `submit: once` Task has no Submission facts (chrome / passport / transform only), prefer `schema: { type: object, properties: {} }` — authoring convention, not a validate rule. Confirm-and-Commit beats belong in chrome and Task title/copy, not schema properties. See [Empty once-only schema](#empty-once-only-schema).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
 
@@ -215,20 +216,36 @@ doneWhen:
   each: $exists(weight)
 ```
 
+### Empty once-only schema
+
+When a `submit: once` Task collects no Submission facts—operator confirm via chrome, passport issue, and/or `onSubmit` transforms only—prefer an empty object schema:
+
+```yaml
+schema:
+  type: object
+  properties: {}
+```
+
+This is an **authoring convention**, not a platform validate: Config does not require empty `properties` for once-only Tasks. Author real properties when the operator must enter facts. Feragame examples: `intake.weightCheck`, `lot_processing.closeLot`, `lot_processing.lock`.
+
+**Chrome vs schema confirmation:** a confirm-and-Commit beat that does not mint Domain facts from the form belongs in chrome and Task title/copy, not schema properties (no ack checkbox, no boolean the operator must tick). Schema stays empty; seals and passport freeze live on `onSubmit` transform / `passport`. [ADR-0007](../adr/0007-org-dpp-production.md) still requires an explicit Lock Task Commit—the chrome and title are the UX of that operator beat, not a substitute for the Lock leaf. Feragame: `lot_processing.closeLot` (chrome summary + transform seal) and `lot_processing.lock` (title/copy + transform + passport).
+
 ### `blockedReason` (Task, optional)
 
 JSONata string evaluated when `readyWhen` is false; shown next to the `upcoming` Task on the `/my` timeline. Compile-checked at Config load; evaluation happens with Worklist projection.
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind. Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
+Optional overview table over a Domain entity kind ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection). Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id` when omitted. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars.
+
+**Primary column convention:** the first column is always reserved `field: id` with a plant noun title for the entity kind (e.g. Feragame `Lotto` / `Bancale` / `Contenitore`). Do not put a scoping FK first (e.g. `lotId`, `truckId`). Never author `labelsFrom` on `id` — the platform rejects it.
 
 ```yaml
 recap:
   entity: lot
   columns:
     - field: id
-      title: Id            # optional; defaults to Id
+      title: Lotto         # plant noun; omit title → platform default Id
     - field: client
       title: Cliente
       labelsFrom: clients  # optional; catalog must be a {key,label} list

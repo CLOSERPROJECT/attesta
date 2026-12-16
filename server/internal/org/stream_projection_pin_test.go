@@ -95,7 +95,7 @@ func finishFeragameTruck(t *testing.T, domains *MemoryDomainStore, configs *Memo
 			Value: map[string]any{"material": "polvereDiVetro", "weight": 10.0},
 		})
 		benchCommit(t, c, scope, logi, CommitRequest{TaskPath: "lot_processing/closeLot", JobInstanceID: lot, Value: map[string]any{}})
-		benchCommit(t, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{"ack": true}})
+		benchCommit(t, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{}})
 	}
 	return truck
 }

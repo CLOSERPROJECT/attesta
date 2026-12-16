@@ -31,15 +31,7 @@ func TestCollectInstancePassportsScopesToStreamInstance(t *testing.T) {
 	truckB := commitTruckArrive(t, c)
 	_ = commitLotRegister(t, c, truckB, registerLotValue())
 
-	locked, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
-		TaskPath:         "lot_processing/lock",
-		JobInstanceID:    loadA,
-		Value:            map[string]any{"ack": true},
-		StreamInstanceID: truckA,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	locked := plantCommitLock(t, c, loadA)
 	if len(locked.Links) != 1 {
 		t.Fatalf("links = %#v", locked.Links)
 	}
@@ -116,14 +108,7 @@ func TestHandlePassportsScopedToStreamInstance(t *testing.T) {
 		t.Fatal("expected truckId")
 	}
 	truckB := commitTruckArrive(t, c)
-	if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
-		TaskPath:         "lot_processing/lock",
-		JobInstanceID:    loadA,
-		Value:            map[string]any{"ack": true},
-		StreamInstanceID: truckA,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	_ = plantCommitLock(t, c, loadA)
 
 	h := &API{
 		DomainLoader: loader,
@@ -393,14 +378,7 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 		if truck == "" {
 			t.Fatal("expected truckId")
 		}
-		if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
-			TaskPath:         "lot_processing/lock",
-			JobInstanceID:    loadA,
-			Value:            map[string]any{"ack": true},
-			StreamInstanceID: truck,
-		}); err != nil {
-			t.Fatal(err)
-		}
+		_ = plantCommitLock(t, c, loadA)
 		h := &API{
 			DomainLoader: loader,
 			DPPs:         getErrDPPStore{err: errors.New("dpp boom")},
