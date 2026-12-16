@@ -174,20 +174,23 @@ func TestStreamMembershipResolvesThroughRefs(t *testing.T) {
 	}
 }
 
-func TestListStreamInstancesStepProgressThroughRefs(t *testing.T) {
+func TestListStreamInstancesMembershipThroughRefs(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
 		t.Fatal(err)
 	}
+	domain := feragameMembershipDomain()
+	ev := configExprDomain(cfg, domain, time.Time{})
 	got := map[string]int{}
-	for _, summary := range ListStreamInstances(cfg, feragameMembershipDomain(), FixtureAllRolesOp()) {
-		for _, p := range summary.Steps {
-			if p.JobID == "lot_processing" {
-				got[summary.ID] = p.Total
+	for _, summary := range ListStreamInstances(cfg, domain, FixtureAllRolesOp()) {
+		members := resolveStreamMembers(cfg, ev, summary.ID)
+		for _, step := range cfg.Stream.Steps {
+			if step.Job == "lot_processing" {
+				got[summary.ID] = len(members.eachIDs(step))
 			}
 		}
 	}
 	if got["T-A"] != 2 || got["T-B"] != 1 || len(got) != 2 {
-		t.Fatalf("each totals = %v, want T-A:2 T-B:1", got)
+		t.Fatalf("each membership = %v, want T-A:2 T-B:1", got)
 	}
 }
