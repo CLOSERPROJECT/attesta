@@ -549,3 +549,37 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
+	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	sessionID := "living-task-form-numbering-mux"
+	server := &Server{
+		identity: testIdentityForSessions(now, map[string]AccountUser{
+			sessionID: {
+				IdentityUserID: "user-1",
+				Email:          "op@example.com",
+				OrgSlug:        "feragame",
+				RoleSlugs:      []string{"administration"},
+				Status:         "active",
+				EmailVerified:  true,
+			},
+		}),
+		store:         NewMemoryStore(),
+		enforceAuth:   true,
+		now:           func() time.Time { return now },
+		tmpl:          testTemplates(),
+		orgAuthorizer: org.AllowAllAuthorizer{},
+	}
+	seedOrgDemo(t, server)
+	mux := server.newMux()
+	req := httptest.NewRequest(http.MethodPost,
+		"/api/org/task-form/numbering?stream=pv-recovery&jobId=intake&taskId=register",
+		strings.NewReader(`{"draft":{"client":"CO"}}`))
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	// 400 "instance required" from org.API proves mux registration; Go default would be 404.
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "instance required") {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}

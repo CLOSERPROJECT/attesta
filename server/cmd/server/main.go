@@ -2473,6 +2473,7 @@ func (s *Server) newMux() *http.ServeMux {
 	orgHTTP := s.orgAPI()
 	mux.Handle("/api/org/domain", orgHTTP)
 	mux.Handle("/api/org/task-form", orgHTTP)
+	mux.Handle("/api/org/task-form/numbering", orgHTTP)
 	mux.Handle("/api/org/task-recap", orgHTTP)
 	mux.Handle("/api/org/commit", orgHTTP)
 	mux.Handle("/api/org/qr-resolve", orgHTTP)

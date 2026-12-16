@@ -107,7 +107,10 @@
 	let seededFromBundle = $state(false);
 	let lastSeedKey = $state.raw('');
 	let lastAppliedOpenSeed = $state.raw('');
-	/** Live `$next` peeks over the current draft; falls back to the bundle seed peek. */
+	/**
+	 * Live `$next` peeks over the current draft. Seed peek only while draft equals initialData;
+	 * dirty drafts clear to `{}` until a peek returns (failure/omit stays unbound, never seed).
+	 */
 	let liveNumbering = $state<Record<string, number> | undefined>(undefined);
 	let numberingPeekGen = 0;
 
@@ -279,6 +282,11 @@
 			return;
 		}
 
+		// Dirty draft: never paint the seed baseline while a re-peek is outstanding.
+		if (liveNumbering === undefined) {
+			liveNumbering = {};
+		}
+
 		const gen = ++numberingPeekGen;
 		const timer = setTimeout(() => {
 			void peekTaskFormNumbering(
@@ -293,10 +301,11 @@
 			)
 				.then((next) => {
 					if (gen !== numberingPeekGen) return;
-					liveNumbering = next ?? baseline;
+					liveNumbering = next ?? {};
 				})
 				.catch(() => {
 					if (gen !== numberingPeekGen) return;
+					liveNumbering = {};
 				});
 		}, 150);
 		return () => {
