@@ -442,6 +442,7 @@ func RunTransform(domain Domain, input RunTransformInput) (RunTransformResult, e
 			JobInstanceID: input.JobInstanceID,
 			Facts:         cloneFacts(input.Facts),
 			Ops:           ops,
+			Entities:      input.Entities,
 			UserID:        input.UserID,
 		},
 		Bindings: mergeBindings(domainBindingsWith(working, input.JobInstanceID, input.Catalogs, input.Today, input.Stream), aliases),

@@ -271,6 +271,9 @@ func validateStreamHistory(cfg OrgConfig) error {
 		if _, ok := kinds[kind]; !ok {
 			return fmt.Errorf("org: stream.history.related[%d] %q not in domain.entities", i, kind)
 		}
+		if len(cfg.Domain.Entities[kind].refsTo(entity)) == 0 {
+			return fmt.Errorf("org: stream.history.related[%d] %q declares no ref to %q (domain.entities.%s.refs)", i, kind, entity, kind)
+		}
 		if _, dup := seenRelated[kind]; dup {
 			return fmt.Errorf("org: stream.history.related[%d] %q is duplicated", i, kind)
 		}

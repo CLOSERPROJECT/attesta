@@ -42,7 +42,10 @@ type MutateRequest struct {
 	JobInstanceID string
 	Facts         map[string]any
 	Ops           []MutateOp
-	Timestamp     string
+	// Entities is the Config's kind declarations; a mint or patch stamps the
+	// refs they declare. Nil stamps none.
+	Entities  map[string]EntityKindSpec
+	Timestamp string
 	// CreatedAt stamps entities this request mints; zero leaves them unstamped.
 	CreatedAt        time.Time
 	UserID           string
@@ -83,7 +86,7 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 				setCounter(&next, kind, o.Number.Bucket, o.Number.N)
 			}
 			(*m)[o.ID] = cloneFacts(o.Set)
-			stampEntity(&next, string(o.Entity), o.ID, req.CreatedAt)
+			stampEntity(&next, string(o.Entity), o.ID, req.CreatedAt, req.Entities[string(o.Entity)].refValues(o.Set))
 			entitiesTouched = append(entitiesTouched, EntityTouch{Op: "mint", Entity: string(o.Entity), ID: o.ID})
 		case PatchOp:
 			m, err := entityMap(&next, o.Entity)
@@ -94,7 +97,9 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 			if !exists {
 				return Domain{}, MutateError{Kind: "missing-id", Entity: o.Entity, ID: o.ID}
 			}
-			(*m)[o.ID] = applyFactsPatch(existing, o.Set)
+			merged := applyFactsPatch(existing, o.Set)
+			(*m)[o.ID] = merged
+			setEntityRefs(&next, string(o.Entity), o.ID, req.Entities[string(o.Entity)].refValues(merged))
 			entitiesTouched = append(entitiesTouched, EntityTouch{Op: "patch", Entity: string(o.Entity), ID: o.ID})
 		default:
 			return Domain{}, fmt.Errorf("org: unknown mutate op %T", op)
@@ -133,8 +138,8 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 	return next, nil
 }
 
-func stampEntity(d *Domain, kind, id string, createdAt time.Time) {
-	setEntityMeta(d, kind, id, EntityMeta{CreatedAt: createdAt})
+func stampEntity(d *Domain, kind, id string, createdAt time.Time, refs []string) {
+	setEntityMeta(d, kind, id, EntityMeta{CreatedAt: createdAt, Refs: refs})
 }
 
 func entityMap(d *Domain, entity EntityType) (*EntityMap, error) {

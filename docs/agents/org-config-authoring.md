@@ -60,6 +60,7 @@ catalogs:
 
 - **`refs: {field: targetKind}`.** A ref field holds the id of one entity of the target kind. It is an ordinary fact: forms write it, transforms `set` it, expressions read it. A kind's facts are `fields` plus the keys of `refs`, so list a field in one place only. Config rejects an undeclared target kind, a ref field also in `fields`, a ref field that is not an identifier, and a ref field used as `number.field`. Task `recap` columns may name a ref field.
 - **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
+- **Stored refs.** Every entity write stamps a platform `refs` array on the record, one `field`+id value per ref field that holds a non-empty string, recomputed from the merged facts on each patch. It is metadata beside creation time and the closing stamp: never a fact, never patched by Config. The store indexes it, and a read of the entities referencing a set of ids is an exact lookup. A record written before its kind declared the ref has no array and is invisible to ref reads, so changing a kind's `refs` while it has entities leaves stale arrays until a patch rewrites them. Reseed the Domain with the Config.
 - **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
 - **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
 - **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
@@ -100,7 +101,7 @@ Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, 
 
 ### `stream.history` (optional)
 
-Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md)). When present: `entity`, `closedWhen`, at least one `zoom`, optional `related` / `measures` / `ratios`. Zoom **keys are Config data** (any unique string)—not plant-named platform branches. Grouping is authored per zoom:
+Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md)). When present: `entity`, `closedWhen`, at least one `zoom`, optional `related` / `measures` / `ratios`. Each `related` kind must declare at least one ref to `entity` (`domain.entities.<kind>.refs`); the read loads the related entities whose stored refs hold the focus ids, through every such ref. Zoom **keys are Config data** (any unique string)—not plant-named platform branches. Grouping is authored per zoom:
 
 | Mode | Authored fields | Card key |
 | ---- | --------------- | -------- |

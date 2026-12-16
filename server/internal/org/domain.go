@@ -20,6 +20,10 @@ type Domain struct {
 type EntityMeta struct {
 	CreatedAt time.Time
 	Closing   Closing
+	// Refs are the record's declared references (ADR-0022), one refValue per set
+	// ref field. They follow the facts on every write. Clones share the slice, so
+	// replace it, never append in place.
+	Refs []string
 }
 
 // Closing is a record's closing stamp (ADR-0020). Instance names the Org stream
@@ -37,7 +41,9 @@ func (c Closing) isZero() bool { return c.Instance == "" && c.At.IsZero() }
 
 func (c Closing) equal(o Closing) bool { return c.Instance == o.Instance && c.At.Equal(o.At) }
 
-func (m EntityMeta) isZero() bool { return m.CreatedAt.IsZero() && m.Closing.isZero() }
+func (m EntityMeta) isZero() bool {
+	return m.CreatedAt.IsZero() && m.Closing.isZero() && len(m.Refs) == 0
+}
 
 type EntityMap map[string]map[string]any
 
@@ -145,6 +151,12 @@ func setEntityMeta(d *Domain, kind, id string, meta EntityMeta) {
 func setEntityClosing(d *Domain, kind, id string, c Closing) {
 	meta := d.EntityMeta[kind][id]
 	meta.Closing = c
+	setEntityMeta(d, kind, id, meta)
+}
+
+func setEntityRefs(d *Domain, kind, id string, refs []string) {
+	meta := d.EntityMeta[kind][id]
+	meta.Refs = refs
 	setEntityMeta(d, kind, id, meta)
 }
 

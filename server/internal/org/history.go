@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -150,7 +151,7 @@ func historyZoomConfigured(cfg OrgConfig, zoom string) bool {
 }
 
 // ReadHistoryDomain loads focus entities in the plant-day window plus related
-// entities that reference those focus ids (not whole-kind streams).
+// entities whose declared refs hold those focus ids (not whole-kind streams).
 func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, from, to string) (Domain, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return EmptyDomain(), nil
@@ -172,9 +173,14 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 		focusIDs = append(focusIDs, id)
 	}
 	for _, kind := range h.Related {
-		rel, relMeta, err := store.ListEntitiesReferencing(ctx, scope, kind, focusIDs)
-		if err != nil {
-			return EmptyDomain(), err
+		rel, relMeta := EntityMap{}, map[string]EntityMeta{}
+		for _, field := range cfg.Domain.Entities[kind].refsTo(h.Entity) {
+			byField, byFieldMeta, err := store.ListEntitiesByRef(ctx, scope, kind, field, focusIDs)
+			if err != nil {
+				return EmptyDomain(), err
+			}
+			maps.Copy(rel, byField)
+			maps.Copy(relMeta, byFieldMeta)
 		}
 		out.Entities[kind] = rel
 		out.EntityMeta[kind] = relMeta

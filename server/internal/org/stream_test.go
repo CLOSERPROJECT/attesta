@@ -149,9 +149,9 @@ func TestValidateTaskConfigsAcceptsBlockedReason(t *testing.T) {
 func validHistoryCfg() OrgConfig {
 	cfg := validStreamCfg()
 	cfg.Domain.Entities = map[string]EntityKindSpec{
-		"lot":       {Fields: []string{"truckId", "locked", "netWeight"}},
-		"pallet":    {Fields: []string{"lotId"}},
-		"container": {Fields: []string{"sourceLotId", "weight", "material"}},
+		"lot":       {Refs: map[string]string{"truckId": "truck"}, Fields: []string{"locked", "netWeight"}},
+		"pallet":    {Refs: map[string]string{"lotId": "lot"}},
+		"container": {Refs: map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"}, Fields: []string{"weight", "material"}},
 		"truck":     {Fields: []string{}},
 	}
 	cfg.Stream.History = &StreamHistory{
@@ -247,6 +247,20 @@ func TestValidateStreamHistoryRejects(t *testing.T) {
 				}
 			},
 			want: "by is forbidden",
+		},
+		{
+			name: "related kind without a ref to the entity",
+			mut: func(c *OrgConfig) {
+				c.Domain.Entities["pallet"] = EntityKindSpec{Fields: []string{"lotId"}}
+			},
+			want: `related[0] "pallet" declares no ref to "lot"`,
+		},
+		{
+			name: "related kind whose ref names another kind",
+			mut: func(c *OrgConfig) {
+				c.Domain.Entities["pallet"] = EntityKindSpec{Refs: map[string]string{"lotId": "truck"}}
+			},
+			want: `related[0] "pallet" declares no ref to "lot"`,
 		},
 		{
 			name: "duplicate measure labels",

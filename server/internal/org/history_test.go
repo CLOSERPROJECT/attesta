@@ -59,7 +59,17 @@ func historyDomainLockedOpenTruck() Domain {
 		{JobID: "intake", ID: "T1", Label: "Truck 1"},
 		{JobID: "intake", ID: "T2", Label: "Truck 2"},
 	}
+	stampRefs(&d, validHistoryCfg().Domain.Entities)
 	return d
+}
+
+// stampRefs gives every entity the refs its kind declares, as a Commit would.
+func stampRefs(d *Domain, kinds map[string]EntityKindSpec) {
+	for kind, byID := range d.Entities {
+		for id, facts := range byID {
+			setEntityRefs(d, kind, id, kinds[kind].refValues(facts))
+		}
+	}
 }
 
 func mustLoc(name string) *time.Location {
@@ -345,6 +355,26 @@ func TestReadHistoryDomainWindow(t *testing.T) {
 	}
 	if len(got.Entities["container"]) != 3 || got.Entities["container"]["C4"] != nil {
 		t.Fatalf("related bound to focus = container %#v, want C1–C3 only", got.Entities["container"])
+	}
+}
+
+func TestReadHistoryDomainFollowsEveryRefToTheEntity(t *testing.T) {
+	cfg := historyInlineCfg()
+	store := NewMemoryDomainStore()
+	scope := Scope{Org: "synth", Stream: "pv-recovery"}
+	domain := historyDomainLockedOpenTruck()
+	domain.Entities["container"]["C5"] = map[string]any{"sourceLotId": "L4", "secondarySourceLotId": "L1", "weight": 2.0, "material": "alu"}
+	domain.EntityMeta["container"]["C5"] = EntityMeta{CreatedAt: domain.EntityMeta["container"]["C1"].CreatedAt}
+	stampRefs(&domain, cfg.Domain.Entities)
+	if err := store.Put(context.Background(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadHistoryDomain(context.Background(), store, cfg, scope, "2026-03-11", "2026-03-11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Entities["container"]["C5"] == nil || len(got.Entities["container"]) != 4 {
+		t.Fatalf("container reached only through secondarySourceLotId = %#v, want C1–C3 and C5", got.Entities["container"])
 	}
 }
 

@@ -76,6 +76,35 @@ func EntityKindsFromConfig(cfg OrgConfig) map[string]struct{} {
 	return out
 }
 
+// refSep joins a ref field and the id it holds in a stored ref. Ref fields are
+// identifiers, so the first separator splits them.
+const refSep = "\x1f"
+
+func refValue(field, id string) string { return field + refSep + id }
+
+// refValues is the stored refs for facts: one per ref field holding a non-empty
+// string, in field order. A non-string value references nothing.
+func (s EntityKindSpec) refValues(facts map[string]any) []string {
+	var out []string
+	for _, field := range sortedKeys(s.Refs) {
+		if id, ok := facts[field].(string); ok && id != "" {
+			out = append(out, refValue(field, id))
+		}
+	}
+	return out
+}
+
+// refsTo lists the ref fields that name target, sorted.
+func (s EntityKindSpec) refsTo(target string) []string {
+	var out []string
+	for _, field := range sortedKeys(s.Refs) {
+		if s.Refs[field] == target {
+			out = append(out, field)
+		}
+	}
+	return out
+}
+
 // factNames lists the facts a kind declares: its fields, then its ref fields sorted.
 func (s EntityKindSpec) factNames() []string {
 	names := make([]string, 0, len(s.Fields)+len(s.Refs))

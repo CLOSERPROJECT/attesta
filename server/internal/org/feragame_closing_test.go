@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 )
 
@@ -275,5 +276,39 @@ func assertTimelineTasksDone(t *testing.T, view TimelineView) {
 	}
 	if n == 0 {
 		t.Fatal("timeline has no tasks")
+	}
+}
+
+func TestFeragameCommitsStampDeclaredRefs(t *testing.T) {
+	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	c.DPPs = NewMemoryDPPStore()
+	truckID, loadID := plantIntakeOneLot(t, c)
+	plantProcessThroughCloseLot(t, c, loadID, true)
+
+	open, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// closeLot patched the lot after register minted it; the ref survives.
+	if got, want := open.EntityMeta["lot"][loadID].Refs, []string{refValue("truckId", truckID)}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("lot refs = %#v, want %#v", got, want)
+	}
+	if got, want := open.EntityMeta["pallet"][loadID+".1"].Refs, []string{refValue("lotId", loadID)}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("pallet refs = %#v, want %#v", got, want)
+	}
+	var containers int
+	for id := range open.Kind("container") {
+		containers++
+		if got, want := open.EntityMeta["container"][id].Refs, []string{refValue("sourceLotId", loadID)}; !reflect.DeepEqual(got, want) {
+			t.Fatalf("container %s refs = %#v, want %#v", id, got, want)
+		}
+	}
+	if containers == 0 {
+		t.Fatal("containerReg minted no container")
+	}
+
+	got, _, err := domains.ListEntitiesByRef(t.Context(), FeragameScope(), "pallet", "lotId", []string{loadID})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("pallets by lotId = %#v err=%v, want the two weighed pallets", got, err)
 	}
 }

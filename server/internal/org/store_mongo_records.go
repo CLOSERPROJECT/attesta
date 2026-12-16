@@ -32,6 +32,9 @@ type domainEntityDoc struct {
 	CreatedAt time.Time `bson:"createdAt,omitempty"`
 	Instance  string    `bson:"instance,omitempty"`
 	ClosedAt  time.Time `bson:"closedAt,omitempty"`
+	// Refs are the record's declared references (ADR-0022); a patch always sets
+	// them as an array, never null.
+	Refs []string `bson:"refs,omitempty"`
 }
 
 type domainSubmissionDoc struct {
@@ -82,6 +85,7 @@ func entityDoc(scope Scope, e entityWrite) domainEntityDoc {
 		CreatedAt: e.Meta.CreatedAt,
 		Instance:  e.Meta.Closing.Instance,
 		ClosedAt:  e.Meta.Closing.At,
+		Refs:      e.Meta.Refs,
 	}
 }
 
@@ -186,7 +190,15 @@ func (a *domainAssembler) addEntity(doc domainEntityDoc) {
 	setEntityMeta(&a.domain, doc.Kind, doc.ID, EntityMeta{
 		CreatedAt: doc.CreatedAt.UTC(),
 		Closing:   Closing{Instance: doc.Instance, At: doc.ClosedAt.UTC()},
+		Refs:      nilIfEmpty(doc.Refs),
 	})
+}
+
+func nilIfEmpty(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	return in
 }
 
 func (a *domainAssembler) addSubmission(doc domainSubmissionDoc) {

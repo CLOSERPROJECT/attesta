@@ -73,7 +73,8 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"list entities by created at window", contractListEntitiesByCreatedAt},
 		{"list entities by kind includes open and closed", contractListEntitiesByKind},
 		{"list entities isolate kind and scope", contractListEntitiesKindAndScope},
-		{"list entities referencing focus ids", contractListEntitiesReferencing},
+		{"list entities by declared ref", contractListEntitiesByRef},
+		{"a record without refs is invisible to ref reads", contractListEntitiesByRefIgnoresRecordsWithoutRefs},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -633,43 +634,99 @@ func contractListEntitiesKindAndScope(t *testing.T, s DomainStore, org string) {
 	}
 }
 
-func contractListEntitiesReferencing(t *testing.T, s DomainStore, org string) {
+func contractListEntitiesByRef(t *testing.T, s DomainStore, org string) {
 	scope := Scope{Org: org, Stream: "main"}
 	created := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
 	closedAt := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
-	domain := EmptyDomain()
-	putKind(&domain, "pallet", EntityMap{
-		"P-open":   {"lotId": "L1"},
-		"P-closed": {"lotId": "L1"},
-		"P-other":  {"lotId": "L2"},
-	})
-	domain.EntityMeta = map[string]map[string]EntityMeta{
-		"pallet": {
-			"P-open":   {CreatedAt: created},
-			"P-closed": {CreatedAt: created, Closing: Closing{Instance: "T1", At: closedAt}},
-			"P-other":  {CreatedAt: created},
-		},
+	entities := map[string]EntityKindSpec{
+		"container": {Refs: map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"}},
 	}
-	if err := s.Put(t.Context(), scope, domain); err != nil {
+	mint := func(id string, facts map[string]any) func(Domain) (Domain, error) {
+		return func(d Domain) (Domain, error) {
+			return Mutate(d, MutateRequest{
+				JobID: "j", TaskID: "t", UserID: "ada", CreatedAt: created, Entities: entities,
+				Ops: []MutateOp{MintOp{Entity: "container", ID: id, Set: facts}},
+			})
+		}
+	}
+	for id, facts := range map[string]map[string]any{
+		"C-open":      {"sourceLotId": "L1"},
+		"C-closed":    {"sourceLotId": "L1"},
+		"C-secondary": {"sourceLotId": "L2", "secondarySourceLotId": "L1"},
+		"C-other":     {"sourceLotId": "L2"},
+		"C-moving":    {"sourceLotId": "L3"},
+		"C-nonstring": {"sourceLotId": 7},
+	} {
+		if _, _, err := s.Update(t.Context(), scope, mint(id, facts)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		setEntityClosing(&d, "container", "C-closed", Closing{Instance: "T1", At: closedAt})
+		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "close", UserID: "ada"})
+		return d, nil
+	}); err != nil {
 		t.Fatal(err)
 	}
 
-	got, meta, err := s.ListEntitiesReferencing(t.Context(), scope, "pallet", []string{"L1"})
+	got, meta, err := s.ListEntitiesByRef(t.Context(), scope, "container", "sourceLotId", []string{"L1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got["P-open"] == nil || got["P-closed"] == nil || got["P-other"] != nil {
-		t.Fatalf("referencing L1 = %#v, want P-open and P-closed", got)
+	if len(got) != 2 || got["C-open"] == nil || got["C-closed"] == nil {
+		t.Fatalf("sourceLotId L1 = %#v, want C-open and C-closed (the secondary ref is a different field)", got)
 	}
-	if !meta["P-closed"].Closing.Closed() {
-		t.Fatalf("closed meta = %#v", meta["P-closed"])
+	if !meta["C-closed"].Closing.Closed() {
+		t.Fatalf("closed meta = %#v", meta["C-closed"])
+	}
+	if want := []string{refValue("sourceLotId", "L1")}; !reflect.DeepEqual(meta["C-open"].Refs, want) {
+		t.Fatalf("C-open refs = %#v, want %#v", meta["C-open"].Refs, want)
 	}
 
-	empty, emptyMeta, err := s.ListEntitiesReferencing(t.Context(), scope, "pallet", nil)
-	if err != nil || len(empty) != 0 || len(emptyMeta) != 0 {
-		t.Fatalf("empty refs = %#v %#v err=%v", empty, emptyMeta, err)
+	got, _, err = s.ListEntitiesByRef(t.Context(), scope, "container", "secondarySourceLotId", []string{"L1", "L9"})
+	if err != nil || len(got) != 1 || got["C-secondary"] == nil {
+		t.Fatalf("secondarySourceLotId L1 = %#v err=%v", got, err)
 	}
-	if _, _, err := s.ListEntitiesReferencing(t.Context(), Scope{Org: org, Stream: "missing"}, "pallet", []string{"L1"}); !errors.Is(err, ErrNotFound) {
+	got, _, err = s.ListEntitiesByRef(t.Context(), scope, "container", "sourceLotId", []string{"L1", "L2"})
+	if err != nil || len(got) != 4 {
+		t.Fatalf("sourceLotId L1,L2 = %#v err=%v, want 4 (not the non-string ref)", got, err)
+	}
+
+	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		return Mutate(d, MutateRequest{
+			JobID: "j", TaskID: "t", UserID: "ada", Entities: entities,
+			Ops: []MutateOp{PatchOp{Entity: "container", ID: "C-moving", Set: map[string]any{"sourceLotId": "L4"}}},
+		})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if old, _, err := s.ListEntitiesByRef(t.Context(), scope, "container", "sourceLotId", []string{"L3"}); err != nil || len(old) != 0 {
+		t.Fatalf("after the patch L3 = %#v err=%v, want none", old, err)
+	}
+	if moved, movedMeta, err := s.ListEntitiesByRef(t.Context(), scope, "container", "sourceLotId", []string{"L4"}); err != nil || len(moved) != 1 || moved["C-moving"] == nil {
+		t.Fatalf("after the patch L4 = %#v err=%v", moved, err)
+	} else if !movedMeta["C-moving"].CreatedAt.Equal(created) {
+		t.Fatalf("a patch moved CreatedAt to %v", movedMeta["C-moving"].CreatedAt)
+	}
+
+	empty, emptyMeta, err := s.ListEntitiesByRef(t.Context(), scope, "container", "sourceLotId", nil)
+	if err != nil || len(empty) != 0 || len(emptyMeta) != 0 {
+		t.Fatalf("empty ids = %#v %#v err=%v", empty, emptyMeta, err)
+	}
+	if _, _, err := s.ListEntitiesByRef(t.Context(), Scope{Org: org, Stream: "missing"}, "container", "sourceLotId", []string{"L1"}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing scope = %v, want ErrNotFound", err)
+	}
+}
+
+func contractListEntitiesByRefIgnoresRecordsWithoutRefs(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	domain := EmptyDomain()
+	putKind(&domain, "pallet", EntityMap{"P-old": {"lotId": "L1"}})
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := s.ListEntitiesByRef(t.Context(), scope, "pallet", "lotId", []string{"L1"})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("a record written without refs = %#v err=%v, want it invisible", got, err)
 	}
 }
