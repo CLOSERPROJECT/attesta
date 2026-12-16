@@ -3,7 +3,6 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
-	import { recapRowCount } from '../task-recap-port.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import TimelineManyRecap from './timeline-many-recap.svelte';
 
@@ -26,7 +25,7 @@
 
 	const rowCount = $derived.by(() => {
 		void recapCache.entries;
-		return recapRowCount(recapCache.get(taskAddressKey(address))?.table);
+		return recapCache.get(taskAddressKey(address))?.table?.total ?? 0;
 	});
 
 	const doneShell = $derived(formActive && rowCount > 0);

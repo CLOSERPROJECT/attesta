@@ -4,7 +4,6 @@
 	import ManySubmissionsTable from '../many-submissions-table.svelte';
 	import RecapPager from '../recap-pager.svelte';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
-	import { recapRowCount } from '../task-recap-port.js';
 	import { timelineJustCompleted } from './timeline-just-completed.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import { pinSubmissionIdForAddress } from './just-completed-recap-row.js';
@@ -43,7 +42,7 @@
 	const paint = $derived(
 		manyRecapPaint(
 			empty,
-			entry ? { status: entry.status, rowCount: recapRowCount(entry.table) } : null
+			entry ? { status: entry.status, rowCount: entry.table?.total ?? 0 } : null
 		)
 	);
 

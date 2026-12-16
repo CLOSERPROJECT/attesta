@@ -3,7 +3,6 @@ import type { DomainEventsPort } from '../domain-events-port.js';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import type { CommitObserver } from '../session.svelte.js';
 import { taskAddressKey, type TaskAddress } from '../task-address.js';
-import { recapRowCount } from '../task-recap-port.js';
 import type { TimelineLoadQuery, TimelinePort } from './timeline-port.js';
 import type { TimelineView } from './types.js';
 import type { DomainChange, OwnDomainChange } from './timeline-refresh-plan.js';
@@ -209,7 +208,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			if (existing?.status === 'loading') {
 				continue;
 			}
-			if (existing?.status === 'ready' && recapRowCount(existing.table) > 0) {
+			if (existing?.status === 'ready' && (existing.table?.total ?? 0) > 0) {
 				continue;
 			}
 			recapCache.invalidate(key);

@@ -45,11 +45,6 @@ export const EMPTY_TASK_RECAP_TABLE: TaskRecapTable = {
 	offset: 0
 };
 
-/** Rows in the full table, not just the page in `rows`. */
-export function recapRowCount(table: TaskRecapTable | undefined): number {
-	return table?.total ?? 0;
-}
-
 export type TaskRecapPort = {
 	fetch(req: TaskRecapRequest): Promise<TaskRecapTable>;
 };

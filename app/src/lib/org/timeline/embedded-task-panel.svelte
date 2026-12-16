@@ -9,7 +9,6 @@
 	import { orgSession } from '../org-app.svelte.js';
 	import TaskForm from '../task-form.svelte';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
-	import { recapRowCount } from '../task-recap-port.js';
 	import type { TimelineSubmission } from './types.js';
 	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
@@ -77,7 +76,8 @@
 		return recapCache.get(key);
 	});
 	const showOnceRecap = $derived(
-		Boolean(confirmRecap) || (recapEntry?.status === 'ready' && recapRowCount(recapEntry.table) > 0)
+		Boolean(confirmRecap) ||
+			(recapEntry?.status === 'ready' && (recapEntry.table?.total ?? 0) > 0)
 	);
 
 	const chrome = $derived(
