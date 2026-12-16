@@ -11,13 +11,11 @@ func TestStreamActNowCardTemplateRendersActionableLink(t *testing.T) {
 
 	var out bytes.Buffer
 	card := StreamActNowCardView{
-		InstanceID:   "261102-2",
-		Label:        "Camion",
-		MemberCount:  3,
-		MemberNoun:   "lotti",
-		WaitSince:    "2026-11-02 12:00 UTC",
-		WaitSinceISO: "2026-11-02T12:00:00Z",
-		DetailHref:   "/app/pv-recovery/i/261102-2",
+		InstanceID:  "261102-2",
+		Label:       "Camion",
+		MemberCount: 3,
+		MemberNoun:  "lotti",
+		DetailHref:  "/app/pv-recovery/i/261102-2",
 		Items: []StreamActNowItemView{
 			{Title: "Weight check", Kind: "todo", Href: "/app/pv-recovery/i/261102-2/intake/261102-2/weightCheck"},
 		},
@@ -34,11 +32,13 @@ func TestStreamActNowCardTemplateRendersActionableLink(t *testing.T) {
 		"Weight check",
 		"Camion",
 		"3 lotti",
-		`datetime="2026-11-02T12:00:00Z"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered card, got: %s", want, body)
 		}
+	}
+	if strings.Contains(body, "stream-act-now-card-wait") || strings.Contains(body, "Waiting since") {
+		t.Fatalf("WaitSince chrome must be gone, got: %s", body)
 	}
 }
 

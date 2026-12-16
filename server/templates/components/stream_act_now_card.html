@@ -19,12 +19,6 @@
       {{ if .MemberNoun }}
         <span class="stream-act-now-card-members">{{ .MemberCount }} {{ .MemberNoun }}</span>
       {{ end }}
-      {{ if .WaitSinceISO }}
-        <span class="stream-act-now-card-wait">
-          {{ t "stream_act_now_waiting_since" }}
-          {{ template "local_datetime" (dict "ISO" .WaitSinceISO "Human" .WaitSince) }}
-        </span>
-      {{ end }}
     </div>
     {{ if .Items }}
       <ul class="stream-act-now-card-items">

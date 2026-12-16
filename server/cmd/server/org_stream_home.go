@@ -3,7 +3,6 @@ package main
 import (
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
@@ -141,15 +140,6 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 			MemberNoun:  card.MemberNoun,
 			DetailHref:  cardHref,
 			Items:       make([]StreamActNowItemView, 0, len(card.Items)),
-		}
-		if ts := strings.TrimSpace(card.WaitSince); ts != "" {
-			if parsed, err := time.Parse(time.RFC3339, ts); err == nil {
-				viewCard.WaitSince = humanReadableTraceabilityTime(parsed)
-				viewCard.WaitSinceISO = rfc3339UTC(parsed)
-			} else {
-				viewCard.WaitSince = ts
-				viewCard.WaitSinceISO = ts
-			}
 		}
 		for _, item := range card.Items {
 			href := ""

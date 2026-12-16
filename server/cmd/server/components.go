@@ -214,14 +214,12 @@ type StreamActNowView struct {
 
 // StreamActNowCardView is one open instance card on Act now.
 type StreamActNowCardView struct {
-	InstanceID   string
-	Label        string
-	MemberCount  int
-	MemberNoun   string
-	WaitSince    string
-	WaitSinceISO string
-	DetailHref   string
-	Items        []StreamActNowItemView
+	InstanceID  string
+	Label       string
+	MemberCount int
+	MemberNoun  string
+	DetailHref  string
+	Items       []StreamActNowItemView
 }
 
 // StreamActNowItemView is one ready Task row on an Act now card.

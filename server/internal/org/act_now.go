@@ -11,7 +11,7 @@ type ActNow struct {
 	Cards []ActNowCard
 }
 
-// ActNowCard is one open Org stream instance with at least one Act now item.
+// ActNowCard is one open Org stream instance on Act now (Items may be empty).
 type ActNowCard struct {
 	InstanceID string
 	Label      string
@@ -19,9 +19,7 @@ type ActNowCard struct {
 	// Both stay zero/empty when the stream has no each step.
 	MemberCount int
 	MemberNoun  string
-	// WaitSince is the latest member Submission timestamp (RFC3339 / Domain string); empty if none.
-	WaitSince string
-	Items     []ActNowItem
+	Items       []ActNowItem
 }
 
 // ActNowItem is one actionable or observed ready Task on the card.
@@ -36,6 +34,8 @@ type ActNowItem struct {
 
 // ProjectActNow projects Act now over the Open Domain for one viewer.
 // op.RoleBlind → observer (read-only ready Tasks on every open instance).
+// Every open stream-anchor JobInstance gets a card (Items may be empty).
+// Order: ≥1 Actionable Item first, then oldest EntityMeta CreatedAt, then InstanceID.
 // Act now (+ History) is the Org stream page source; ListStreamInstances remains
 // for catalog counts, pins, and tests. Timeline label/status chrome uses
 // ProjectStreamInstanceSummary.
@@ -45,6 +45,7 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 	}
 	observer := op.RoleBlind
 	anchorJob := cfg.Stream.Instance.Job
+	anchorEntity := cfg.Stream.Instance.Entity
 	ev := configExprDomain(cfg, domain, time.Now())
 	ev.ensureIndexes()
 	_ = ev.bindings("", nil) // shared $domain bag before parallel workers
@@ -59,11 +60,7 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 		return ActNow{}
 	}
 
-	type slot struct {
-		card ActNowCard
-		ok   bool
-	}
-	slots := make([]slot, len(anchors))
+	cards := make([]ActNowCard, len(anchors))
 	var wg sync.WaitGroup
 	for i, inst := range anchors {
 		wg.Add(1)
@@ -76,45 +73,51 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 			} else {
 				items = actNowItemsFromWorklist(cfg, board.wl)
 			}
-			if len(items) == 0 {
-				return
-			}
 			memberCount, memberNoun := actNowMemberCount(cfg, board.members)
-			slots[i] = slot{
-				ok: true,
-				card: ActNowCard{
-					InstanceID:  inst.ID,
-					Label:       EntityNouns(cfg, cfg.Stream.Instance.Entity).One,
-					MemberCount: memberCount,
-					MemberNoun:  memberNoun,
-					WaitSince:   latestMemberSubmissionTime(domain, board.members),
-					Items:       items,
-				},
+			cards[i] = ActNowCard{
+				InstanceID:  inst.ID,
+				Label:       EntityNouns(cfg, cfg.Stream.Instance.Entity).One,
+				MemberCount: memberCount,
+				MemberNoun:  memberNoun,
+				Items:       items,
 			}
 		}(i, inst)
 	}
 	wg.Wait()
 
-	cards := make([]ActNowCard, 0, len(anchors))
-	for _, s := range slots {
-		if s.ok {
-			cards = append(cards, s.card)
-		}
-	}
 	sort.SliceStable(cards, func(i, j int) bool {
-		a, b := cards[i].WaitSince, cards[j].WaitSince
-		switch {
-		case a == "" && b == "":
-			return false
-		case a == "":
-			return false
-		case b == "":
-			return true
-		default:
-			return a < b
+		ai, aj := actNowHasActionable(cards[i]), actNowHasActionable(cards[j])
+		if ai != aj {
+			return ai
 		}
+		ti := actNowAnchorCreatedAt(domain, anchorEntity, cards[i].InstanceID)
+		tj := actNowAnchorCreatedAt(domain, anchorEntity, cards[j].InstanceID)
+		zi, zj := ti.IsZero(), tj.IsZero()
+		if zi != zj {
+			return !zi
+		}
+		if !zi && !ti.Equal(tj) {
+			return ti.Before(tj)
+		}
+		return cards[i].InstanceID < cards[j].InstanceID
 	})
 	return ActNow{Cards: cards}
+}
+
+func actNowHasActionable(card ActNowCard) bool {
+	for _, it := range card.Items {
+		if it.Actionable {
+			return true
+		}
+	}
+	return false
+}
+
+func actNowAnchorCreatedAt(domain Domain, entity, id string) time.Time {
+	if entity == "" || id == "" || domain.EntityMeta == nil {
+		return time.Time{}
+	}
+	return domain.EntityMeta[entity][id].CreatedAt
 }
 
 // actNowMemberCount uses the first stream.steps entry with Each set.
@@ -130,19 +133,6 @@ func actNowMemberCount(cfg OrgConfig, members *streamMembers) (int, string) {
 		return n, entityNounForCount(EntityNouns(cfg, step.Each.Kind), n)
 	}
 	return 0, ""
-}
-
-func latestMemberSubmissionTime(domain Domain, members *streamMembers) string {
-	latest := ""
-	for _, s := range domain.Submissions {
-		if members == nil || !members.has(s.JobID, s.JobInstanceID) {
-			continue
-		}
-		if latest == "" || s.Timestamp > latest {
-			latest = s.Timestamp
-		}
-	}
-	return latest
 }
 
 func actNowItemsFromWorklist(cfg OrgConfig, wl Worklist) []ActNowItem {
