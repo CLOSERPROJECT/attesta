@@ -7,8 +7,8 @@ import (
 
 // driveFeragameSeed binds FeragameSeedEvents then commits each via commitAt.
 // Bind and learn stay plant-local (feragame_seed_bind.go): Config numbering
-// (ADR-0021) mints ids between steps, so the plant cannot hand a fully bound
-// list to replayBoundSeedCommits up front.
+// (ADR-0021) mints ids between steps, so the plant binds and commits one event
+// at a time.
 func driveFeragameSeed(ctx context.Context, c *TaskCommitter, scope Scope, events []FeragameSeedEvent) error {
 	d := &feragameSeedDriver{
 		trucks:     map[int]string{},
