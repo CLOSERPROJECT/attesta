@@ -172,6 +172,8 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if rw, _ := weightCheck["readyWhen"].(string); strings.Contains(rw, "submissions") {
 		t.Fatalf("weightCheck.readyWhen = %#v, want truck entity Domain (no submissions)", weightCheck["readyWhen"])
 	}
+	assertEmptyOnceOnlySchema(t, weightCheck, "intake/weightCheck")
+	assertRecapPrimaryID(t, register, "intake/register", "Lotto")
 	if rw, _ := register["readyWhen"].(string); strings.Contains(rw, "submissions") || !strings.Contains(rw, "fullyUnloaded") {
 		t.Fatalf("register.readyWhen = %#v, want truck fullyUnloaded Domain gate", register["readyWhen"])
 	}
@@ -263,6 +265,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if _, has := lock["onCommit"]; has {
 		t.Fatalf("lot_processing/lock must omit onCommit (default advance), got %#v", lock["onCommit"])
 	}
+	assertEmptyOnceOnlySchema(t, lock, "lot_processing/lock")
 	weighDW, ok := TaskByID(lp.Tasks, "weigh")
 	if !ok {
 		t.Fatal("weigh missing")
@@ -323,11 +326,13 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if len(weighRoles) != 1 || weighRoles[0] != "logistic" {
 		t.Fatalf("lot_processing/weigh roles = %#v, want [logistic]", weigh["roles"])
 	}
+	assertRecapPrimaryID(t, weigh, "lot_processing/weigh", "Bancale")
 	markProgress, _ := TaskByID(lp.Tasks, "markProgress")
 	markRoles, _ := markProgress["roles"].([]any)
 	if len(markRoles) != 1 || markRoles[0] != "line" {
 		t.Fatalf("lot_processing/markProgress roles = %#v, want [line]", markProgress["roles"])
 	}
+	assertRecapPrimaryID(t, markProgress, "lot_processing/markProgress", "Bancale")
 	readyWhen, _ := markProgress["readyWhen"].(string)
 	if !strings.Contains(readyWhen, "$exists(weight)") {
 		t.Fatalf("markProgress.readyWhen must weigh-gate: %q", readyWhen)
@@ -340,6 +345,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if len(containerRoles) != 1 || containerRoles[0] != "logistic" {
 		t.Fatalf("lot_processing/containerReg roles = %#v, want [logistic]", containerReg["roles"])
 	}
+	assertRecapPrimaryID(t, containerReg, "lot_processing/containerReg", "Contenitore")
 	if reads, _ := containerReg["reads"].(map[string]any); reads != nil {
 		if _, has := reads["lots"]; has {
 			t.Fatal("containerReg.reads.lots must be removed")
@@ -391,6 +397,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if len(closeRoles) != 1 || closeRoles[0] != "logistic" {
 		t.Fatalf("lot_processing/closeLot roles = %#v, want [logistic]", closeLot["roles"])
 	}
+	assertEmptyOnceOnlySchema(t, closeLot, "lot_processing/closeLot")
 	closeRW, _ := closeLot["readyWhen"].(string)
 	if !strings.Contains(closeRW, "$exists(weight)") || !strings.Contains(closeRW, `progress = "done"`) {
 		t.Fatalf("closeLot.readyWhen = %q, want weighed+done gate", closeRW)
@@ -428,6 +435,33 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	}
 	if !strings.Contains(body, `"jobs"`) || !strings.Contains(body, `"tasks"`) {
 		t.Fatalf("serialized config missing jobs/tasks: %s", body[:min(200, len(body))])
+	}
+}
+
+// Empty once-only schema: chrome / passport / transform only — no Submission facts.
+func assertEmptyOnceOnlySchema(t *testing.T, task map[string]any, path string) {
+	t.Helper()
+	schema, _ := task["schema"].(map[string]any)
+	props, _ := schema["properties"].(map[string]any)
+	if schema == nil || schema["type"] != "object" || props == nil || len(props) != 0 {
+		t.Fatalf("%s schema = %#v, want {type: object, properties: {}}", path, schema)
+	}
+}
+
+// Entity-mode recap primary column: field id titled with the plant noun.
+func assertRecapPrimaryID(t *testing.T, task map[string]any, path, wantTitle string) {
+	t.Helper()
+	recap, _ := task["recap"].(map[string]any)
+	cols, _ := recap["columns"].([]any)
+	if len(cols) == 0 {
+		t.Fatalf("%s recap.columns empty", path)
+	}
+	col0, _ := cols[0].(map[string]any)
+	if col0["field"] != "id" || col0["title"] != wantTitle {
+		t.Fatalf("%s recap primary = %#v, want field id title %q", path, col0, wantTitle)
+	}
+	if _, has := col0["labelsFrom"]; has {
+		t.Fatalf("%s recap id column must omit labelsFrom: %#v", path, col0)
 	}
 }
 
