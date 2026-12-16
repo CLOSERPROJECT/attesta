@@ -33,6 +33,10 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 // Reserved recap column field: entity map key (TaskRecapRow.key), not a Domain field.
 const taskRecapFieldID = "id"
 
+func validRecapFormat(format string) bool {
+	return format == taskRecapFormatCheck
+}
+
 // ValidateRecapConfig walks Jobs/Tasks and checks optional Task recap blocks
 // against the kind's facts: domain.entities.<kind>.fields plus its refs (names only). Reserved field "id" is allowed.
 func ValidateRecapConfig(cfg OrgConfig) error {
@@ -99,7 +103,7 @@ func validateTaskRecap(
 		}
 		seen[col.Field] = struct{}{}
 		if col.Format != "" {
-			if col.Format != taskRecapFormatCheck {
+			if !validRecapFormat(col.Format) {
 				return fmt.Errorf("%s %q: recap.columns[%d].format %q is not supported (want %q)", prefix, id, i, col.Format, taskRecapFormatCheck)
 			}
 			if col.LabelsFrom != "" {

@@ -255,6 +255,19 @@ func TestValidateRecapConfig(t *testing.T) {
 			},
 		},
 		{
+			name: "unknown format rejected",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "format": "badge"},
+					},
+				},
+			},
+			wantErr: `format "badge" is not supported`,
+		},
+		{
 			name: "format with labelsFrom rejected",
 			task: TaskConfig{
 				"id": "arrive",

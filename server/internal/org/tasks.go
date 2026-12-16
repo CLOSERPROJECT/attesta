@@ -243,9 +243,6 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 				if !ok || format == "" {
 					return nil, fmt.Errorf("recap.columns[%d].format must be a non-empty string", i)
 				}
-				if format != taskRecapFormatCheck {
-					return nil, fmt.Errorf("recap.columns[%d].format %q is not supported (want %q)", i, format, taskRecapFormatCheck)
-				}
 				col.Format = format
 			}
 			columns = append(columns, col)
