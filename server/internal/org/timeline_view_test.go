@@ -7,6 +7,13 @@ import (
 
 func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	cfg := OrgConfig{
+		Stream: &StreamConfig{
+			Key: "pv-recovery",
+			Steps: []StreamStep{
+				{Job: "intake"},
+				{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}},
+			},
+		},
 		Jobs: OrderedObject{
 			Keys: []string{"intake", "lot_processing"},
 			Values: map[string]any{

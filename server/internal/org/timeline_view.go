@@ -252,7 +252,8 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 }
 
 func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domain Domain, hrefs TimelineHrefPolicy, viewerUserID string, viewerRoles []string) []TimelineRowDTO {
-	seedField := JobSeedField(job)
+	// Timeline index ≠ Config index (projection may skip missing jobs); resolve by JobID.
+	seedField := EachRowSeed(cfg, job, configStreamStepForJob(cfg, step.JobID))
 	rows := make([]TimelineRowDTO, 0, len(step.Rows))
 	for _, row := range step.Rows {
 		exists := orgJobInstanceExists(domain, step.JobID, row.ID)
@@ -488,9 +489,48 @@ func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) 
 	return out
 }
 
-// JobSeedField is the start-Task seed key a Job.instanceId of the form `$.field` names.
-func JobSeedField(job Job) string {
-	expr := strings.TrimSpace(job.InstanceID)
+// EachRowSeed is the provisional each-row start seed field for ?seed.<field>=.
+// The field is the Job instanceId binding / start-form field name (e.g. Feragame
+// lotId), not a declared ref on the each kind. cfg keeps Config/each locality for
+// kind presence and future soft checks; this slice does not require field ∈ refs.
+// Non-each steps return "".
+func EachRowSeed(cfg OrgConfig, job Job, step StreamStep) string {
+	_ = cfg
+	if step.Each == nil {
+		return ""
+	}
+	return instanceIDSeedField(job.InstanceID)
+}
+
+// configStreamStepForJob finds cfg.Stream.Steps by JobID, preferring Each != nil.
+func configStreamStepForJob(cfg OrgConfig, jobID string) StreamStep {
+	if cfg.Stream == nil {
+		return StreamStep{}
+	}
+	jobID = strings.TrimSpace(jobID)
+	var fallback StreamStep
+	haveFallback := false
+	for _, s := range cfg.Stream.Steps {
+		if strings.TrimSpace(s.Job) != jobID {
+			continue
+		}
+		if s.Each != nil {
+			return s
+		}
+		if !haveFallback {
+			fallback = s
+			haveFallback = true
+		}
+	}
+	if haveFallback {
+		return fallback
+	}
+	return StreamStep{}
+}
+
+// instanceIDSeedField strips a Job.instanceId of the form `$.field` to the field name.
+func instanceIDSeedField(instanceID string) string {
+	expr := strings.TrimSpace(instanceID)
 	if !strings.HasPrefix(expr, "$.") {
 		return ""
 	}
