@@ -99,6 +99,33 @@ func TestPresentPastInstancesEmptyWithoutDomain(t *testing.T) {
 	}
 	got, err = PresentPastInstances(context.Background(), nil, cfg, Scope{}, PastInstancesQuery{Page: 1})
 	if err != nil || len(got.Rows) != 0 {
-		t.Fatalf("nil store = %+v err=%v", got, err)
+		t.Fatalf("nil pager = %+v err=%v", got, err)
+	}
+}
+
+type stubJobInstancePager struct {
+	page  []JobInstance
+	total int
+}
+
+func (s stubJobInstancePager) ListJobInstances(context.Context, Scope, string, int, int) ([]JobInstance, int, error) {
+	return s.page, s.total, nil
+}
+
+func TestPresentPastInstancesProjectsLeanRowsFromPager(t *testing.T) {
+	closedAt := time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC)
+	pager := stubJobInstancePager{
+		page: []JobInstance{
+			{JobID: "intake", ID: "T9", Label: "Truck 9", Closing: Closing{Instance: "T9", At: closedAt}},
+		},
+		total: 1,
+	}
+	cfg := OrgConfig{Stream: &StreamConfig{Key: "main", Instance: StreamInstance{Job: "intake"}}}
+	got, err := PresentPastInstances(context.Background(), pager, cfg, Scope{Org: "acme", Stream: "main"}, PastInstancesQuery{Page: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Rows) != 1 || got.Rows[0].ID != "T9" || got.Rows[0].Label != "Truck 9" || !got.Rows[0].ClosedAt.Equal(closedAt) {
+		t.Fatalf("lean row = %+v", got.Rows)
 	}
 }

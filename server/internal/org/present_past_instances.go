@@ -33,16 +33,23 @@ type PastInstancesQuery struct {
 	PageSize int
 }
 
+// JobInstancePager is the store port PresentPastInstances needs: paged Job
+// instance records, open and closed. DomainStore satisfies it.
+type JobInstancePager interface {
+	ListJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
+}
+
 // PresentPastInstances lists page (1-based, clamped to the last page) of the
 // anchor Job's instances, newest first. It reads Job instance records only,
 // never the Open Domain or the Worklist, so open vs closed is the stored stamp.
-func PresentPastInstances(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q PastInstancesQuery) (PastInstances, error) {
+// Rows are projected lean here; the pager still returns storage-shaped instances.
+func PresentPastInstances(ctx context.Context, pager JobInstancePager, cfg OrgConfig, scope Scope, q PastInstancesQuery) (PastInstances, error) {
 	out := PastInstances{Page: 1, TotalPages: 1}
 	pageSize := q.PageSize
 	if pageSize <= 0 {
 		pageSize = pastInstancesPageSize
 	}
-	if store == nil || cfg.Stream == nil {
+	if pager == nil || cfg.Stream == nil {
 		return out, nil
 	}
 	anchorJob := strings.TrimSpace(cfg.Stream.Instance.Job)
@@ -50,7 +57,7 @@ func PresentPastInstances(ctx context.Context, store DomainStore, cfg OrgConfig,
 		return out, nil
 	}
 	page := max(q.Page, 1)
-	insts, total, err := store.ListJobInstances(ctx, scope, anchorJob, (page-1)*pageSize, pageSize)
+	insts, total, err := pager.ListJobInstances(ctx, scope, anchorJob, (page-1)*pageSize, pageSize)
 	if errors.Is(err, ErrNotFound) {
 		return out, nil
 	}
@@ -62,7 +69,7 @@ func PresentPastInstances(ctx context.Context, store DomainStore, cfg OrgConfig,
 	}
 	if page > out.TotalPages {
 		page = out.TotalPages
-		insts, _, err = store.ListJobInstances(ctx, scope, anchorJob, (page-1)*pageSize, pageSize)
+		insts, _, err = pager.ListJobInstances(ctx, scope, anchorJob, (page-1)*pageSize, pageSize)
 		if err != nil {
 			return out, err
 		}
