@@ -65,3 +65,8 @@ export function timelinePresentation(
 ): TimelinePresentation {
 	return { ...statusChrome(status), ...toggleEffects(showAllToggle) };
 }
+
+/** Product default for Show-all when a view first loads in a scope (model seeds once). */
+export function defaultShowAllForStatus(status: string | undefined | null): boolean {
+	return status === 'done';
+}

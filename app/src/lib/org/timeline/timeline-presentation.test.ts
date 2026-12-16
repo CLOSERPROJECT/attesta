@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+	defaultShowAllForStatus,
 	statusChrome,
 	timelinePresentation,
 	toggleEffects
@@ -36,6 +37,15 @@ describe('toggleEffects', () => {
 	test('mirrors Show-all onto projectAll and roleBadges', () => {
 		expect(toggleEffects(true)).toEqual({ projectAll: true, roleBadges: true });
 		expect(toggleEffects(false)).toEqual({ projectAll: false, roleBadges: false });
+	});
+});
+
+describe('defaultShowAllForStatus', () => {
+	test('done defaults on; active / missing stay off', () => {
+		expect(defaultShowAllForStatus('done')).toBe(true);
+		expect(defaultShowAllForStatus('active')).toBe(false);
+		expect(defaultShowAllForStatus(undefined)).toBe(false);
+		expect(defaultShowAllForStatus(null)).toBe(false);
 	});
 });
 

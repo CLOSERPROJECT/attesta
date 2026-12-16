@@ -20,7 +20,11 @@ import {
 import { TimelineJustCompleted, timelineJustCompleted } from './timeline-just-completed.svelte.js';
 import { TimelineRowAppeared } from './timeline-row-appeared.svelte.js';
 import { isActNow } from './timeline-chrome.js';
-import { timelinePresentation, type TimelinePresentation } from './timeline-presentation.js';
+import {
+	defaultShowAllForStatus,
+	timelinePresentation,
+	type TimelinePresentation
+} from './timeline-presentation.js';
 import { timelineRowIds } from './timeline-row-ids.js';
 
 /** Actionable timeline card with optional `?seed.*` from its href. */
@@ -442,8 +446,8 @@ export class TimelineModel {
 		// next successful view would false-flash every nest row).
 		if (view == null) return;
 		this.#rowAppeared.noticeIds(timelineRowIds(view));
-		// Completed streams default Show-all on once per scope (failed load / SSE keep the choice).
-		if (view.status === 'done' && !this.#doneShowAllDefaulted) {
+		// Presentation law seeds Show-all once per scope; failed load / SSE keep the choice.
+		if (!this.#doneShowAllDefaulted && defaultShowAllForStatus(view.status)) {
 			this.showAll = true;
 			this.#doneShowAllDefaulted = true;
 		}
