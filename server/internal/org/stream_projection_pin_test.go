@@ -108,9 +108,9 @@ func TestPinListStreamInstances(t *testing.T) {
 		Label  string
 		Status string
 	}{
-		{"TD1", "TD1", StreamInstanceDone},
-		{"TD2", "TD2", StreamInstanceDone},
-		{"TA", "TA", StreamInstanceActive},
+		{"TD1", "Camion", StreamInstanceDone},
+		{"TD2", "Camion", StreamInstanceDone},
+		{"TA", "Camion", StreamInstanceActive},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d summaries want %d", len(got), len(want))
@@ -168,12 +168,12 @@ func TestPinProjectStreamTimelineActiveInstance(t *testing.T) {
 		Label string
 		Tasks []task
 	}{
-		{"CO-TA", "Lotto CO-TA", []task{
+		{"CO-TA", "lotto CO-TA", []task{
 			{"startLot", TaskStatusDone, ""}, {"weigh", TaskStatusTodo, ""}, {"markProgress", TaskStatusTodo, ""},
 			{"containerReg", TaskStatusTodo, ""}, {"closeLot", TaskStatusUpcoming, ""}, {"lock", TaskStatusUpcoming, ""},
 		}},
-		{"DA-TA", "Lotto DA-TA", waiting(busy)},
-		{"DI-TA", "Lotto DI-TA", waiting(busy)},
+		{"DA-TA", "lotto DA-TA", waiting(busy)},
+		{"DI-TA", "lotto DI-TA", waiting(busy)},
 	}
 	for i, w := range wantRows {
 		r := lots.Rows[i]

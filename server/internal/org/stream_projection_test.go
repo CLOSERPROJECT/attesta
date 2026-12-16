@@ -160,7 +160,7 @@ func TestListStreamInstancesListsIdLabelCreatedStatus(t *testing.T) {
 		t.Fatalf("len = %d, want 2", len(list))
 	}
 	a := list[0]
-	if a.ID != "T1" || a.Label != "Truck T1" {
+	if a.ID != "T1" || a.Label != "truck" {
 		t.Fatalf("first = %#v", a)
 	}
 	if a.CreatedAt != "2026-11-19T10:00:00Z" {
@@ -255,7 +255,7 @@ func TestProjectStreamInstanceSummaryFoundMissingDone(t *testing.T) {
 	if !ok {
 		t.Fatal("T1: want found")
 	}
-	if got.ID != "T1" || got.Label != "Truck T1" || got.Status != StreamInstanceActive {
+	if got.ID != "T1" || got.Label != "truck" || got.Status != StreamInstanceActive {
 		t.Fatalf("T1 = %#v", got)
 	}
 	if got.CreatedAt != "2026-11-19T10:00:00Z" {
@@ -375,7 +375,7 @@ func TestProjectStreamTimelineOnceAndEachNotYetStarted(t *testing.T) {
 		if row.Finished {
 			t.Fatalf("row %s should not be finished", row.ID)
 		}
-		wantLabel := "Lotto " + row.ID
+		wantLabel := "lot " + row.ID
 		if row.Label != wantLabel {
 			t.Fatalf("label = %q, want %q", row.Label, wantLabel)
 		}
@@ -548,7 +548,7 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	if row.ID != "L1" || !row.Finished {
 		t.Fatalf("row = %#v", row)
 	}
-	if row.Label != "Lotto L1" {
+	if row.Label != "lot L1" {
 		t.Fatalf("label = %q", row.Label)
 	}
 	if row.Tasks[0].State != TaskStatusDone || row.Tasks[1].State != TaskStatusDone || row.Tasks[2].State != TaskStatusDone {
@@ -556,14 +556,11 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	}
 }
 
-func TestLabelForPendingEachRowBindsSeedFieldFromInstanceID(t *testing.T) {
-	ev := newExprDomain(EmptyDomain(), nil, "")
-	job := Job{InstanceID: "$.batchRef", Label: `"Batch " & batchRef`}
-	if got := labelForPendingEachRow(ev, job, "batch", "B7", nil); got != "Batch B7" {
-		t.Fatalf("label = %q, want seed field bound from instanceId", got)
+func TestFormatEntityInstanceLabel(t *testing.T) {
+	if got := formatEntityInstanceLabel("lotto", "L1"); got != "lotto L1" {
+		t.Fatalf("got %q", got)
 	}
-	job = Job{InstanceID: "$lookup($domain.batch, $.id)", Label: `batchRef`}
-	if got := labelForPendingEachRow(ev, job, "batch", "B7", nil); got != "B7" {
-		t.Fatalf("label = %q, want id fallback without a seed field", got)
+	if got := formatEntityInstanceLabel("", "B7"); got != "B7" {
+		t.Fatalf("empty One = %q", got)
 	}
 }

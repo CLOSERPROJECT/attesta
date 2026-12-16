@@ -1,7 +1,6 @@
 package org
 
 import (
-	"strings"
 	"time"
 )
 
@@ -89,14 +88,12 @@ func ProjectStreamInstanceSummary(cfg OrgConfig, domain Domain, _ OperatorIdenti
 }
 
 // streamInstanceSummary is the shared leaf for List (loop, one ev) and Project
-// (one ev): membership + jobInstanceFinished, Label/CreatedAt from the anchor
-// JobInstance and first submission.
+// (one ev): membership + jobInstanceFinished; Label from the anchor kind's One;
+// CreatedAt from the first submission.
 func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJob, id string) (StreamInstanceSummary, bool) {
-	var label string
 	found := false
 	for _, inst := range domain.JobInstances {
 		if inst.JobID == anchorJob && inst.ID == id {
-			label = inst.Label
 			found = true
 			break
 		}
@@ -114,7 +111,7 @@ func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJ
 	}
 	return StreamInstanceSummary{
 		ID:        id,
-		Label:     label,
+		Label:     EntityNouns(cfg, cfg.Stream.Instance.Entity).One,
 		CreatedAt: firstAnchorSubmissionTime(domain, anchorJob, id),
 		Status:    status,
 	}, true
@@ -153,7 +150,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 			Title: job.Title,
 		}
 		if step.Each != nil {
-			tlStep.Rows = projectEachRows(ev, job, step, wlJob, op, board.members)
+			tlStep.Rows = projectEachRows(cfg, ev, job, step, wlJob, op, board.members)
 		} else {
 			tlStep.Tasks = projectOnceTasks(job, wlJob, instanceID)
 		}
@@ -299,15 +296,17 @@ func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTim
 	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons)
 }
 
-func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
+func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
 	ids := members.eachIDs(step)
 	ordered := OrderedTaskIDs(job.Tasks)
+	one := EntityNouns(cfg, step.Each.Kind).One
 	rows := make([]StreamTimelineRow, 0, len(ids))
 	for _, id := range ids {
+		label := formatEntityInstanceLabel(one, id)
 		if inst, ok := worklistInstance(wlJob, id); ok {
 			rows = append(rows, StreamTimelineRow{
 				ID:       id,
-				Label:    inst.Label,
+				Label:    label,
 				Finished: inst.Finished,
 				Tasks:    timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons),
 			})
@@ -315,36 +314,12 @@ func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob
 		}
 		rows = append(rows, StreamTimelineRow{
 			ID:       id,
-			Label:    labelForPendingEachRow(ev, job, step.Each.Kind, id, members.stream),
+			Label:    label,
 			Finished: false,
 			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream),
 		})
 	}
 	return rows
-}
-
-func labelForPendingEachRow(ev *exprDomain, job Job, entity, rowID string, stream *streamBinding) string {
-	facts := map[string]any{"id": rowID}
-	if m := ev.Kind(entity); m != nil {
-		if entityFacts, ok := m[rowID]; ok {
-			for k, v := range entityFacts {
-				facts[k] = v
-			}
-		}
-	}
-	facts["id"] = rowID
-	if seed := JobSeedField(job); seed != "" {
-		facts[seed] = rowID
-	}
-	labelRaw, err := evaluateExpr(job.Label, facts, ev.bindings("", stream))
-	if err != nil || labelRaw == nil {
-		return rowID
-	}
-	s, ok := labelRaw.(string)
-	if !ok || strings.TrimSpace(s) == "" {
-		return rowID
-	}
-	return s
 }
 
 func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) []StreamTimelineTask {

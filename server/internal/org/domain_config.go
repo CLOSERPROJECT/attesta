@@ -37,6 +37,39 @@ type EntityLabel struct {
 	Other string `json:"other" yaml:"other"`
 }
 
+// EntityNouns returns the kind's singular and plural nouns from Config.
+// Missing or blank sides fall back to the trimmed kind id; never invents plurals.
+func EntityNouns(cfg OrgConfig, kind string) EntityLabel {
+	kind = strings.TrimSpace(kind)
+	one, other := kind, kind
+	if spec, ok := cfg.Domain.Entities[kind]; ok && spec.Label != nil {
+		if s := strings.TrimSpace(spec.Label.One); s != "" {
+			one = s
+		}
+		if s := strings.TrimSpace(spec.Label.Other); s != "" {
+			other = s
+		}
+	}
+	return EntityLabel{One: one, Other: other}
+}
+
+// entityNounForCount picks One when n == 1, otherwise Other (including 0).
+func entityNounForCount(l EntityLabel, n int) string {
+	if n == 1 {
+		return l.One
+	}
+	return l.Other
+}
+
+// formatEntityInstanceLabel is One + id for display rows; empty One → id alone.
+func formatEntityInstanceLabel(one, id string) string {
+	one = strings.TrimSpace(one)
+	if one == "" {
+		return id
+	}
+	return one + " " + id
+}
+
 // EntityNumbering declares how Commit numbers a kind's mints (ADR-0021).
 type EntityNumbering struct {
 	Bucket string `json:"bucket,omitempty" yaml:"bucket"`

@@ -330,6 +330,49 @@ func TestFeragameFixtureDeclaresRefsLabelsAndMaterialColors(t *testing.T) {
 	}
 }
 
+func TestEntityNouns(t *testing.T) {
+	t.Parallel()
+	cfg := OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+		"truck": {Label: &EntityLabel{One: "Camion", Other: "Camion"}},
+		"lot":   {Label: &EntityLabel{One: "lotto", Other: "lotti"}},
+		"bare":  {},
+		"oneSide": {Label: &EntityLabel{One: "  solo  ", Other: "  "}},
+	}}}
+	if got := EntityNouns(cfg, "truck"); got != (EntityLabel{One: "Camion", Other: "Camion"}) {
+		t.Fatalf("truck = %#v", got)
+	}
+	if got := EntityNouns(cfg, "lot"); got != (EntityLabel{One: "lotto", Other: "lotti"}) {
+		t.Fatalf("lot = %#v", got)
+	}
+	if got := EntityNouns(cfg, "bare"); got != (EntityLabel{One: "bare", Other: "bare"}) {
+		t.Fatalf("nil label = %#v", got)
+	}
+	if got := EntityNouns(cfg, "oneSide"); got != (EntityLabel{One: "solo", Other: "oneSide"}) {
+		t.Fatalf("one-side empty = %#v", got)
+	}
+	if got := EntityNouns(cfg, "unknown"); got != (EntityLabel{One: "unknown", Other: "unknown"}) {
+		t.Fatalf("unknown = %#v", got)
+	}
+	if got := EntityNouns(cfg, "  "); got != (EntityLabel{}) {
+		t.Fatalf("blank kind = %#v", got)
+	}
+	if got := entityNounForCount(EntityNouns(cfg, "lot"), 0); got != "lotti" {
+		t.Fatalf("count 0 = %q", got)
+	}
+	if got := entityNounForCount(EntityNouns(cfg, "lot"), 1); got != "lotto" {
+		t.Fatalf("count 1 = %q", got)
+	}
+	if got := entityNounForCount(EntityNouns(cfg, "lot"), 3); got != "lotti" {
+		t.Fatalf("count 3 = %q", got)
+	}
+	if got := formatEntityInstanceLabel("lotto", "L1"); got != "lotto L1" {
+		t.Fatalf("format = %q", got)
+	}
+	if got := formatEntityInstanceLabel("", "L1"); got != "L1" {
+		t.Fatalf("empty One = %q", got)
+	}
+}
+
 func TestDomainConfigJoinVia(t *testing.T) {
 	t.Parallel()
 	d := DomainConfig{Entities: map[string]EntityKindSpec{

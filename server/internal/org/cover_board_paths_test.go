@@ -1042,12 +1042,6 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		t.Fatal("missing job key")
 	}
 
-	if got := labelForPendingEachRow(newExprDomain(EmptyDomain(), nil, ""), Job{Label: `42`}, "lot", "R1", nil); got != "R1" {
-		t.Fatalf("non-string label = %q", got)
-	}
-	if got := labelForPendingEachRow(newExprDomain(EmptyDomain(), nil, ""), Job{Label: `""`}, "lot", "R1", nil); got != "R1" {
-		t.Fatalf("blank label = %q", got)
-	}
 	provisional := provisionalStartTasks(newExprDomain(EmptyDomain(), nil, ""), Job{Tasks: []TaskConfig{{"id": "t"}}},
 		[]string{"t"}, WorklistJob{}, adminOp(), nil)
 	if len(provisional) != 1 || provisional[0].Title != "t" {

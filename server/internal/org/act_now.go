@@ -15,6 +15,10 @@ type ActNow struct {
 type ActNowCard struct {
 	InstanceID string
 	Label      string
+	// MemberCount is len of the first each-step's members; MemberNoun is its One/Other.
+	// Both stay zero/empty when the stream has no each step.
+	MemberCount int
+	MemberNoun  string
 	// WaitSince is the latest member Submission timestamp (RFC3339 / Domain string); empty if none.
 	WaitSince string
 	Items     []ActNowItem
@@ -75,13 +79,16 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 			if len(items) == 0 {
 				return
 			}
+			memberCount, memberNoun := actNowMemberCount(cfg, board.members)
 			slots[i] = slot{
 				ok: true,
 				card: ActNowCard{
-					InstanceID: inst.ID,
-					Label:      inst.Label,
-					WaitSince:  latestMemberSubmissionTime(domain, board.members),
-					Items:      items,
+					InstanceID:  inst.ID,
+					Label:       EntityNouns(cfg, cfg.Stream.Instance.Entity).One,
+					MemberCount: memberCount,
+					MemberNoun:  memberNoun,
+					WaitSince:   latestMemberSubmissionTime(domain, board.members),
+					Items:       items,
 				},
 			}
 		}(i, inst)
@@ -108,6 +115,21 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 		}
 	})
 	return ActNow{Cards: cards}
+}
+
+// actNowMemberCount uses the first stream.steps entry with Each set.
+func actNowMemberCount(cfg OrgConfig, members *streamMembers) (int, string) {
+	if cfg.Stream == nil || members == nil {
+		return 0, ""
+	}
+	for _, step := range cfg.Stream.Steps {
+		if step.Each == nil {
+			continue
+		}
+		n := len(members.eachIDs(step))
+		return n, entityNounForCount(EntityNouns(cfg, step.Each.Kind), n)
+	}
+	return 0, ""
 }
 
 func latestMemberSubmissionTime(domain Domain, members *streamMembers) string {

@@ -135,10 +135,12 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 			cardHref = paths.DetailHref(card.InstanceID)
 		}
 		viewCard := StreamActNowCardView{
-			InstanceID: card.InstanceID,
-			Label:      card.Label,
-			DetailHref: cardHref,
-			Items:      make([]StreamActNowItemView, 0, len(card.Items)),
+			InstanceID:  card.InstanceID,
+			Label:       card.Label,
+			MemberCount: card.MemberCount,
+			MemberNoun:  card.MemberNoun,
+			DetailHref:  cardHref,
+			Items:       make([]StreamActNowItemView, 0, len(card.Items)),
 		}
 		if ts := strings.TrimSpace(card.WaitSince); ts != "" {
 			if parsed, err := time.Parse(time.RFC3339, ts); err == nil {

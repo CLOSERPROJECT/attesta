@@ -216,6 +216,8 @@ type StreamActNowView struct {
 type StreamActNowCardView struct {
 	InstanceID   string
 	Label        string
+	MemberCount  int
+	MemberNoun   string
 	WaitSince    string
 	WaitSinceISO string
 	DetailHref   string

@@ -90,8 +90,19 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 	if opsBoard.Cards[2].InstanceID != "T3" || opsBoard.Cards[2].WaitSince != "" {
 		t.Fatalf("third = %#v, want T3 empty wait", opsBoard.Cards[2])
 	}
-
+	for _, card := range opsBoard.Cards {
+		if card.Label != "truck" {
+			t.Fatalf("Label = %q, want anchor kind One fallback", card.Label)
+		}
+	}
 	t1 := opsBoard.Cards[1]
+	if t1.MemberCount != 1 || t1.MemberNoun != "lot" {
+		t.Fatalf("T1 members = %d %q, want 1 lot", t1.MemberCount, t1.MemberNoun)
+	}
+	t2 := opsBoard.Cards[0]
+	if t2.MemberCount != 0 || t2.MemberNoun != "lot" {
+		t.Fatalf("T2 members = %d %q, want 0 lot (Other)", t2.MemberCount, t2.MemberNoun)
+	}
 	if hasActNowItem(t1.Items, "intake", "arrive", "T1") {
 		t.Fatalf("arrive done must not appear: %#v", t1.Items)
 	}
@@ -227,6 +238,18 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 		UserID: "platform", Org: "feragame", RoleBlind: true,
 	})
 
+	for _, card := range admin.Cards {
+		if card.Label != "Camion" {
+			t.Fatalf("feragame Label = %q, want Camion", card.Label)
+		}
+		wantNoun := "lotti"
+		if card.MemberCount == 1 {
+			wantNoun = "lotto"
+		}
+		if card.MemberNoun != wantNoun {
+			t.Fatalf("feragame members = %d %q, want %q", card.MemberCount, card.MemberNoun, wantNoun)
+		}
+	}
 	if !actNowHas(admin, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("administration missing weightCheck@%s: %#v", SeedTruckBID, admin)
 	}

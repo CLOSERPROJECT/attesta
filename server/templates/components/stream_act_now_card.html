@@ -16,6 +16,9 @@
           <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
         </span>
       {{ end }}
+      {{ if .MemberNoun }}
+        <span class="stream-act-now-card-members">{{ .MemberCount }} {{ .MemberNoun }}</span>
+      {{ end }}
       {{ if .WaitSinceISO }}
         <span class="stream-act-now-card-wait">
           {{ t "stream_act_now_waiting_since" }}

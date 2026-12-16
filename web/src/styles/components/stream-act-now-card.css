@@ -46,6 +46,7 @@ a.stream-act-now-card-title:focus-visible {
   font-weight: var(--font-normal);
 }
 
+.stream-act-now-card-members,
 .stream-act-now-card-wait {
   font-size: var(--text-sm);
   color: var(--muted-foreground);
