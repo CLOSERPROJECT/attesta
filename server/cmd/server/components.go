@@ -235,16 +235,16 @@ type StreamHistoryView struct {
 	Zoom        string
 	From        string
 	To          string
-	ZoomOptions []StreamHistoryZoomOptionView
+	ViewOptions []StreamHistoryViewOptionView
 	Cards       []StreamHistoryCardView
 	EmptyKey    string
 	QueryBase   string // WorkflowPath for hx-get / links
 }
 
-// StreamHistoryZoomOptionView is one zoom control option.
-type StreamHistoryZoomOptionView struct {
-	Key      string
-	Label    string
+// StreamHistoryViewOptionView is one History view control (rows|totals).
+type StreamHistoryViewOptionView struct {
+	Key      string // rows | totals
+	Label    string // Config view label (verbatim; never a message key)
 	Selected bool
 	Href     string
 }

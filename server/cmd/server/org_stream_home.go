@@ -26,6 +26,25 @@ func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
 	return base + "?" + enc
 }
 
+func orgHistoryViewQueryURL(workflowPath, view, from, to string) string {
+	base := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/") + "/"
+	vals := url.Values{}
+	if view != "" {
+		vals.Set("view", view)
+	}
+	if from != "" {
+		vals.Set("from", from)
+	}
+	if to != "" {
+		vals.Set("to", to)
+	}
+	enc := vals.Encode()
+	if enc == "" {
+		return base
+	}
+	return base + "?" + enc
+}
+
 func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {
 	drill = strings.TrimSpace(drill)
 	if drill == "" {
@@ -157,7 +176,7 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths) *StreamHistoryView {
+func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths, selectedView string) *StreamHistoryView {
 	return &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
@@ -165,14 +184,54 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentB
 		From:        hist.From,
 		To:          hist.To,
 		QueryBase:   paths.HistoryBase,
-		ZoomOptions: orgHistoryZoomOptions(orgCfg, paths, hist.Zoom, hist.From, hist.To),
+		ViewOptions: orgHistoryViewOptions(orgCfg, paths, selectedView, hist.From, hist.To),
 		Cards:       mapOrgHistoryCards(hist, paths),
 	}
 }
 
-func orgHistoryZoomOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryZoomOptionView {
-	// Zoom UI retired with stream.history.zoom (ADR-0022); rows/totals replace the tree.
-	return nil
+func orgHistoryViewOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryViewOptionView {
+	h := orgCfg.Stream
+	if h == nil || h.History == nil || h.History.Views == nil {
+		return nil
+	}
+	views := h.History.Views
+	selected = resolveHistoryViewSelected(views, selected)
+	base := paths.HistoryBase
+	out := make([]StreamHistoryViewOptionView, 0, 2)
+	if views.Rows != nil {
+		out = append(out, StreamHistoryViewOptionView{
+			Key:      "rows",
+			Label:    views.Rows.Label,
+			Selected: selected == "rows",
+			Href:     orgHistoryViewQueryURL(base, "rows", from, to),
+		})
+	}
+	if views.Totals != nil {
+		out = append(out, StreamHistoryViewOptionView{
+			Key:      "totals",
+			Label:    views.Totals.Label,
+			Selected: selected == "totals",
+			Href:     orgHistoryViewQueryURL(base, "totals", from, to),
+		})
+	}
+	return out
+}
+
+func resolveHistoryViewSelected(views *org.HistoryViews, selected string) string {
+	selected = strings.TrimSpace(selected)
+	if selected == "rows" && views != nil && views.Rows != nil {
+		return "rows"
+	}
+	if selected == "totals" && views != nil && views.Totals != nil {
+		return "totals"
+	}
+	if views != nil && views.Rows != nil {
+		return "rows"
+	}
+	if views != nil && views.Totals != nil {
+		return "totals"
+	}
+	return ""
 }
 
 func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHistoryCardView {

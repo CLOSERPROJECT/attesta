@@ -115,18 +115,18 @@
           <div class="stream-status-section-head">
             <h3>{{ t .History.HeadingKey }}</h3>
           </div>
-          {{ if .History.ZoomOptions }}
-            <nav class="stream-history-zoom"
-                 aria-label="{{ t `stream_history_zoom_nav` }}">
-              {{ range .History.ZoomOptions }}
-                <a class="stream-history-zoom-option{{ if .Selected }} is-active{{ end }}"
+          {{ if .History.ViewOptions }}
+            <nav class="stream-history-views"
+                 aria-label="{{ t `stream_history_views_nav` }}">
+              {{ range .History.ViewOptions }}
+                <a class="stream-history-view-option{{ if .Selected }} is-active{{ end }}"
                    href="{{ .Href }}"
                    hx-get="{{ .Href }}"
                    hx-target="#stream-dashboard-results"
                    hx-select="#stream-dashboard-results"
                    hx-swap="outerHTML"
                    hx-push-url="true"
-                   aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">{{ t .Label }}</a>
+                   aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">{{ .Label }}</a>
               {{ end }}
             </nav>
           {{ end }}

@@ -219,9 +219,12 @@ func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
 		t.Fatalf("day zoom status = %d", dayRec.Code)
 	}
 	dayBody := dayRec.Body.String()
-	// Zoom option chrome retired with stream.history.zoom (ADR-0022); query still scopes cards.
-	if strings.Contains(dayBody, `stream-history-zoom-option`) {
-		t.Fatalf("History must not paint retired zoom options, got:\n%s", dayBody)
+	// Zoom chrome retired (ADR-0022); Config view labels paint instead. Query still scopes cards.
+	if strings.Contains(dayBody, `stream-history-zoom`) {
+		t.Fatalf("History must not paint retired zoom chrome, got:\n%s", dayBody)
+	}
+	if !strings.Contains(dayBody, `stream-history-view-option`) || !strings.Contains(dayBody, "Lotto") || !strings.Contains(dayBody, "Periodo") {
+		t.Fatalf("History must paint Config view labels Lotto/Periodo, got:\n%s", dayBody)
 	}
 	if !strings.Contains(dayBody, "2026-11-02") {
 		t.Fatalf("day zoom must render day cards for seed plant day, got:\n%s", dayBody)

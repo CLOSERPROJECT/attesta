@@ -2,7 +2,7 @@
 
 Platform authoring reference for **any** Org Config: gates, transforms, and post-Commit navigation. Not a plant fixture checklist.
 
-Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, **readyWhen**, **startsWhen**, **doneWhen**, **Commit navigation**, **submit cardinality**, **Chrome**, **Org stream**, **anchor Job**, **each**, **blockedReason**). Transform keys (`bind`, `reads`, `derived`, `dynamicProperties`) are authored here—not glossary entries. Decisions: [`docs/adr/`](../adr/) (especially 0005–0008, 0010–0014). Contract: [`done-when-spec.md`](../org/done-when-spec.md). Feragame fixture edits: [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md).
+Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, **readyWhen**, **startsWhen**, **doneWhen**, **Commit navigation**, **submit cardinality**, **Chrome**, **Org stream**, **anchor Job**, **each**, **blockedReason**). Stream **measures** are authored here ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)). Transform keys (`bind`, `reads`, `derived`, `dynamicProperties`) are authored here—not glossary entries. Decisions: [`docs/adr/`](../adr/) (especially 0005–0008, 0010–0014). Contract: [`done-when-spec.md`](../org/done-when-spec.md). Feragame fixture edits: [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md).
 
 ## Rules
 
@@ -99,18 +99,68 @@ stream:
 
 Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
 
+### `stream.measures` (optional)
+
+Named figures over entity kinds and their refs ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)). Each entry has a required `label`. The **root kind** is `history.entity`, or the each-kind of `stream.card.items.step`; a stream that declares both requires them equal. One evaluator serves Act now and History.
+
+```yaml
+stream:
+  measures:
+    netto: {label: Netto, sum: lot.netWeight, unit: kg}
+    bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
+    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+    resa: {label: Resa, ratio: recuperato / netto}
+```
+
+- **`sum: kind.field`** — sum `field` over entities of `kind` joined to the root through their ref, or the root’s own field when `kind` is the root.
+- **`count: kind`** — count those entities.
+- **`via: field`** — pick the ref when `kind` has more than one to the root.
+- **`where:`** — JSONata filter over one joined entity (`$` is that entity).
+- **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
+- **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
+- **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
+- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`. Does not combine with `by`.
+
+Plant nouns and number formatting live in Config labels and the page, never in platform i18n.
+
+### `stream.card` (optional)
+
+Act now card layout over open instances ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)).
+
+```yaml
+stream:
+  card:
+    show: [netto]
+    items:
+      step: lot_processing
+      progress: bancali / palletCount
+```
+
+- **`show: [measure keys]`** — totals over the instance’s members.
+- **`items.step`** — the `each` step whose members are listed as chips.
+- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+
 ### `stream.history` (optional)
 
-Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md)). When present: `entity`, `closedWhen`, at least one `zoom`, optional `related` / `measures` / `ratios`. Each `related` kind must declare at least one ref to `entity` (`domain.entities.<kind>.refs`); the read loads the related entities whose stored refs hold the focus ids, through every such ref. Zoom **keys are Config data** (any unique string)—not plant-named platform branches. Grouping is authored per zoom:
+Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md); [ADR-0022](../adr/0022-org-entity-refs-and-measures.md)). When present: `entity`, `closedWhen`, non-empty `show`, and `views` with at least one of `rows` / `totals` (each with a required Config `label`). There is no zoom tree, related list, History-local measures list, ratios block, or drill.
 
-| Mode | Authored fields | Card key |
-| ---- | --------------- | -------- |
-| Entity leaf | `by: entity` (or omit `by` with no `groupBy`) | entity id |
-| Plant day | `by: day` | plant day |
-| Whole window | `by: range` | `range` (day bars) |
-| Expr group | `groupBy: <expr>` (`by` forbidden) | expr result |
+```yaml
+stream:
+  history:
+    entity: lot
+    closedWhen: '$.locked = true'
+    show: [netto, recuperato, resa]
+    views:
+      rows: {label: Lotto}
+      totals: {label: Periodo}
+```
 
-`drill: <zoomKey>` is the next History zoom on card click (must name another zoom; omit on the leaf). Entity-leaf cards take `StreamInstanceID` from the drill-parent’s `groupBy` when that parent groups by expr (Passport / timeline hrefs stay in the page layer). Default query zoom prefers a `by: range` zoom, else the first authored zoom. Do not hard-code plant nouns (`truck` / `lot`) as executor law—keep them as Feragame zoom keys and wire drill/groupBy in YAML.
+- **`show: [measure keys]`** — measures on each History row / totals slice; keys must exist under `stream.measures`.
+- **`views.rows`** — one row per closed root entity with its measures (newest first). No date window of its own.
+- **`views.totals`** — measures summed over a date range; the range picker belongs here. Selecting totals in chrome still projects today’s rows board until totals evaluation ships.
+- View **labels are Config strings** painted verbatim on the present-board — never platform message keys, never `t`.
+
+Retired History keys (`related`, list-form `measures`, `ratios`, `zoom`) are rejected at Config load.
 
 **Membership is by ref only** ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)): a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is the id of an entity of that kind whose ref field (`via`, or the kind's only ref to `instance.entity`) holds S. There is no `where` to narrow it. Membership rests on one id rule that validation cannot check statically, so author it that way: the `instance.entity` kind's ids are the anchor Job instance ids (Feragame: `intake.instanceId: $truck.id`), and the row Job’s `instanceId` equals the member entity id (Feragame: `instanceId: $.lotId`).
 
