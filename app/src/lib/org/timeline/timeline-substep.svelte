@@ -50,7 +50,7 @@
 		})
 	);
 	const roleBadges = $derived(
-		timelineRoleBadgesVisible(timelineModel.presentation.roleBadges, substep.roleBadges)
+		timelineRoleBadgesVisible(timelineModel.presentation.projectAll, substep.roleBadges)
 	);
 	const submissions = $derived(substep.submissions ?? []);
 

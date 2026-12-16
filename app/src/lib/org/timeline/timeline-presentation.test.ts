@@ -34,9 +34,9 @@ describe('statusChrome', () => {
 });
 
 describe('toggleEffects', () => {
-	test('mirrors Show-all onto projectAll and roleBadges', () => {
-		expect(toggleEffects(true)).toEqual({ projectAll: true, roleBadges: true });
-		expect(toggleEffects(false)).toEqual({ projectAll: false, roleBadges: false });
+	test('mirrors Show-all onto projectAll', () => {
+		expect(toggleEffects(true)).toEqual({ projectAll: true });
+		expect(toggleEffects(false)).toEqual({ projectAll: false });
 	});
 });
 

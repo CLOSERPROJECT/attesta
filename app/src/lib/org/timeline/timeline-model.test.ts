@@ -650,7 +650,6 @@ describe('done stream chrome policy', () => {
 			projectAll: true,
 			showAllFilterVisible: true,
 			nestStatusChips: false,
-			roleBadges: true,
 			instanceStatusChip: true,
 			passportsAsideAutoVisible: true,
 			dppRevealButtonVisible: false,
@@ -676,7 +675,6 @@ describe('done stream chrome policy', () => {
 			projectAll: false,
 			showAllFilterVisible: true,
 			nestStatusChips: false,
-			roleBadges: false,
 			instanceStatusChip: true,
 			archive: true
 		});
@@ -684,7 +682,7 @@ describe('done stream chrome policy', () => {
 		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
 
 		model.setShowAll(true);
-		expect(model.presentation.roleBadges).toBe(true);
+		expect(model.presentation.projectAll).toBe(true);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
 	});
 
@@ -700,7 +698,7 @@ describe('done stream chrome policy', () => {
 		reloaded.status = 'done';
 		model.setView(reloaded);
 		expect(model.showAll).toBe(false);
-		expect(model.presentation.roleBadges).toBe(false);
+		expect(model.presentation.projectAll).toBe(false);
 	});
 
 	test('failed load then done again keeps user Show-all off', () => {
@@ -747,7 +745,6 @@ describe('done stream chrome policy', () => {
 
 		model.setShowAll(true);
 		expect(model.presentation.projectAll).toBe(true);
-		expect(model.presentation.roleBadges).toBe(true);
 		expect(model.presentation.dppRevealButtonVisible).toBe(true);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
 	});

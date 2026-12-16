@@ -3,7 +3,6 @@ export type TimelinePresentation = {
 	projectAll: boolean;
 	showAllFilterVisible: boolean;
 	nestStatusChips: boolean;
-	roleBadges: boolean;
 	instanceStatusChip: boolean;
 	/** Done/archive: show Passports aside when data exists. Active: hide until user reveals. */
 	passportsAsideAutoVisible: boolean;
@@ -24,8 +23,8 @@ export type TimelineStatusChrome = Pick<
 	| 'archive'
 >;
 
-/** Toggle-owned projection: forMyRole filter vs show-all (+ role chips). */
-export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll' | 'roleBadges'>;
+/** Toggle-owned projection: forMyRole filter vs show-all (role chips follow projectAll). */
+export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll'>;
 
 const activeChrome: TimelineStatusChrome = {
 	showAllFilterVisible: true,
@@ -50,12 +49,9 @@ export function statusChrome(status: string | undefined | null): TimelineStatusC
 	return status === 'done' ? doneChrome : activeChrome;
 }
 
-/** Projection + role-chip visibility from the Show-all toggle. */
+/** Projection from the Show-all toggle. */
 export function toggleEffects(showAllToggle: boolean): TimelineToggleEffects {
-	return {
-		projectAll: showAllToggle,
-		roleBadges: showAllToggle
-	};
+	return { projectAll: showAllToggle };
 }
 
 /** Compose status chrome with toggle effects. */

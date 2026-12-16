@@ -6,11 +6,11 @@ export function timelineRoleBadgeLabel(badge: TimelineRoleBadge): string {
 	return label || badge.id;
 }
 
-/** Role pills when chrome.roleBadges (API order preserved by caller). */
+/** Role pills when Show-all / projectAll is on (API order preserved by caller). */
 export function timelineRoleBadgesVisible(
-	roleBadges: boolean,
+	projectAll: boolean,
 	badges: TimelineRoleBadge[] | undefined
 ): TimelineRoleBadge[] {
-	if (!roleBadges || !badges?.length) return [];
+	if (!projectAll || !badges?.length) return [];
 	return badges;
 }
