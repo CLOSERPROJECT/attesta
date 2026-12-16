@@ -209,6 +209,82 @@ func TestStreamEachJSONRoundTrip(t *testing.T) {
 	}
 }
 
+func TestValidateStreamConfigRejectsEachJobDerivedInstanceIDWithoutSeedField(t *testing.T) {
+	cfg := validStreamCfg()
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.InstanceID = `$lookup($domain.pallet, $.palletId).lotId`
+	lp.SeedField = ""
+	cfg.Jobs.Values["lot_processing"] = lp
+	err := ValidateStreamConfig(cfg)
+	if err == nil || !strings.Contains(err.Error(), "seedField required") {
+		t.Fatalf("err=%v, want seedField required for derived instanceId", err)
+	}
+}
+
+func TestValidateStreamConfigAcceptsEachJobDerivedInstanceIDWithSeedField(t *testing.T) {
+	cfg := validStreamCfg()
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.InstanceID = `$lookup($domain.pallet, $.palletId).lotId`
+	lp.SeedField = "lotId"
+	cfg.Jobs.Values["lot_processing"] = lp
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamConfigAcceptsEachJobSimpleInstanceIDWithoutSeedField(t *testing.T) {
+	cfg := validStreamCfg()
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.InstanceID = "$.lotId"
+	lp.SeedField = ""
+	cfg.Jobs.Values["lot_processing"] = lp
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamConfigRejectsInvalidAuthoredSeedField(t *testing.T) {
+	cfg := validStreamCfg()
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.SeedField = "lot.nested"
+	cfg.Jobs.Values["lot_processing"] = lp
+	err := ValidateStreamConfig(cfg)
+	if err == nil || !strings.Contains(err.Error(), "simple field name") {
+		t.Fatalf("err=%v, want simple field name rejection", err)
+	}
+}
+
+func TestValidateStreamConfigAllowsNonEachDerivedInstanceIDWithoutSeedField(t *testing.T) {
+	cfg := validStreamCfg()
+	intake := cfg.Jobs.Values["intake"].(Job)
+	intake.InstanceID = "$truck.id"
+	intake.SeedField = ""
+	cfg.Jobs.Values["intake"] = intake
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateJobSeedField(t *testing.T) {
+	if err := validateJobSeedField("j", Job{InstanceID: "$.lotId"}); err != nil {
+		t.Fatalf("simple $.field: %v", err)
+	}
+	if err := validateJobSeedField("j", Job{InstanceID: `$lookup($domain.pallet, $.palletId).lotId`, SeedField: "lotId"}); err != nil {
+		t.Fatalf("authored seedField: %v", err)
+	}
+	err := validateJobSeedField("j", Job{InstanceID: `$lookup($domain.pallet, $.palletId).lotId`})
+	if err == nil || !strings.Contains(err.Error(), "seedField required") {
+		t.Fatalf("derived without seedField = %v", err)
+	}
+	err = validateJobSeedField("j", Job{SeedField: "a.b", InstanceID: "$.lotId"})
+	if err == nil || !strings.Contains(err.Error(), "simple field name") {
+		t.Fatalf("nested seedField = %v", err)
+	}
+	if err := validateJobSeedField("j", Job{}); err != nil {
+		t.Fatalf("empty job: %v", err)
+	}
+}
+
 func TestValidateTaskConfigsRejectsBadBlockedReason(t *testing.T) {
 	err := validateTaskConfigs([]TaskConfig{
 		{"id": "open", "blockedReason": "1 + ("},

@@ -533,7 +533,10 @@ func configStreamStepForJob(cfg OrgConfig, jobID string) StreamStep {
 }
 
 // OrgJobSeedField returns the ?seed.<field>= key for each-row provisional starts.
-// Prefers authored Job.SeedField; falls back to a simple $.field InstanceID.
+// Prefers authored Job.SeedField (simple field name only). When SeedField is
+// omitted, falls back only when InstanceID is literally $.field — not a derived
+// expression ($lookup, $alias.id, …). Jobs under stream each with a derived
+// InstanceID must author SeedField; Config load rejects the omission.
 func OrgJobSeedField(job Job) string {
 	if field := strings.TrimSpace(job.SeedField); field != "" {
 		if strings.ContainsAny(field, ".([") {
@@ -558,6 +561,23 @@ func instanceIDSeedField(instanceID string) string {
 }
 
 func orgJobSeedField(job Job) string { return OrgJobSeedField(job) }
+
+// validateJobSeedField fails closed when a Job under stream each cannot resolve
+// a seed key: SeedField empty and InstanceID not a simple $.field, or SeedField
+// authored but not a simple field name.
+func validateJobSeedField(jobID string, job Job) error {
+	if OrgJobSeedField(job) != "" {
+		return nil
+	}
+	if seed := strings.TrimSpace(job.SeedField); seed != "" {
+		return fmt.Errorf("org: jobs.%s: seedField %q must be a simple field name", jobID, seed)
+	}
+	expr := strings.TrimSpace(job.InstanceID)
+	if expr == "" {
+		return nil
+	}
+	return fmt.Errorf("org: jobs.%s: seedField required when instanceId is not a simple $.field expression", jobID)
+}
 
 func orgJobInstanceExists(domain Domain, jobID, instanceID string) bool {
 	jobID = strings.TrimSpace(jobID)

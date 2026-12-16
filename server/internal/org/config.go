@@ -164,8 +164,9 @@ type Job struct {
 	// SeedField names the ?seed.<field>= query key for each-row provisional starts
 	// (row entity id). That seed value binds as $instance.id for form projection
 	// (ProjectionSeedScopeID) and for provisional Worklist / timeline / QR
-	// readyWhen when Commit JobInstanceID is empty. When empty, falls back to a
-	// simple $.field InstanceID for the seed key only.
+	// readyWhen when Commit JobInstanceID is empty. When empty, OrgJobSeedField
+	// falls back only for a simple $.field InstanceID. Jobs under stream each
+	// with a derived InstanceID must set SeedField — Config load rejects the gap.
 	SeedField string `json:"seedField,omitempty"`
 	// Color is optional board chrome (CSS color) for Job card left border.
 	Color      string       `json:"color,omitempty"`
