@@ -500,6 +500,28 @@ func TestBuildOrgTimelineViewInstanceMode(t *testing.T) {
 	}
 }
 
+func TestBuildOrgTimelineViewDoneInstanceExpandsAllNests(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	cfg, domain := finishedStreamFixture()
+	view := BuildOrgTimelineView(cfg, domain, op, "pv-recovery", mustTimelineInstance(t, "T1"))
+	if view.Status != StreamInstanceDone {
+		t.Fatalf("status = %q, want done", view.Status)
+	}
+	if len(view.Steps) == 0 {
+		t.Fatal("expected steps")
+	}
+	for _, step := range view.Steps {
+		if !step.Expanded {
+			t.Fatalf("done instance must expand step nests, step %#v", step)
+		}
+		for _, row := range step.Rows {
+			if !row.Expanded {
+				t.Fatalf("done instance must expand row nests, row %#v", row)
+			}
+		}
+	}
+}
+
 func TestBuildOrgTimelineRoleBadgesFromRoleDefs(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {

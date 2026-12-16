@@ -176,13 +176,18 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 			status = summary.Status
 		}
 	}
+	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
+	// Done board: open every step/row nest so role chips and structure are visible; substep bodies stay client-collapsed.
+	if status == StreamInstanceDone {
+		steps = expandAllTimelineNests(steps)
+	}
 	return TimelineView{
 		Mode:     TimelineModeInstance,
 		Stream:   streamKey,
 		Instance: instanceID,
 		Label:    label,
 		Status:   status,
-		Steps:    BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles),
+		Steps:    steps,
 	}
 }
 
