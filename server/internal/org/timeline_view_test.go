@@ -481,6 +481,9 @@ func TestBuildOrgTimelineViewInstanceMode(t *testing.T) {
 	if view.Instance != "T1" {
 		t.Fatalf("instance = %q", view.Instance)
 	}
+	if view.Label != "Truck T1" {
+		t.Fatalf("label = %q, want Truck T1", view.Label)
+	}
 	if len(view.Steps) == 0 || len(view.Steps[0].Substeps) == 0 {
 		t.Fatalf("instance steps = %#v", view.Steps)
 	}

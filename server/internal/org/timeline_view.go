@@ -168,15 +168,12 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 	instanceID, _ := focus.InstanceID()
 	label := instanceID
 	status := StreamInstanceActive
-	for _, summary := range ListStreamInstances(cfg, domain, op) {
-		if summary.ID == instanceID {
-			if strings.TrimSpace(summary.Label) != "" {
-				label = summary.Label
-			}
-			if strings.TrimSpace(summary.Status) != "" {
-				status = summary.Status
-			}
-			break
+	if summary, ok := ProjectStreamInstanceSummary(cfg, domain, op, instanceID); ok {
+		if strings.TrimSpace(summary.Label) != "" {
+			label = summary.Label
+		}
+		if strings.TrimSpace(summary.Status) != "" {
+			status = summary.Status
 		}
 	}
 	return TimelineView{

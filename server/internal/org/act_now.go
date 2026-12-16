@@ -33,7 +33,8 @@ type ActNowItem struct {
 // ProjectActNow projects Act now over the Open Domain for one viewer.
 // op.RoleBlind → observer (read-only ready Tasks on every open instance).
 // Act now (+ History) is the Org stream page source; ListStreamInstances remains
-// for catalog counts, timeline label/status, pins, and tests.
+// for catalog counts, pins, and tests. Timeline label/status chrome uses
+// ProjectStreamInstanceSummary.
 func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) ActNow {
 	if cfg.Stream == nil {
 		return ActNow{}

@@ -52,7 +52,8 @@ type StreamTimelineTask struct {
 // ListStreamInstances returns one status summary per anchor Job instance.
 // Status is membership + jobInstanceFinished (same rule as closing / ADR-0020);
 // it does not project a Worklist. Org stream pages use ProjectActNow (+ History);
-// this list remains for catalog counts, timeline label/status lookup, pins, and tests.
+// this list remains for catalog counts, pins, and tests. Timeline label/status
+// chrome uses ProjectStreamInstanceSummary.
 // op is unused on the status path; kept for caller stability.
 func ListStreamInstances(cfg OrgConfig, domain Domain, _ OperatorIdentity) []StreamInstanceSummary {
 	if cfg.Stream == nil {
@@ -65,20 +66,58 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, _ OperatorIdentity) []Str
 		if inst.JobID != anchorJob {
 			continue
 		}
-		members := resolveStreamMembers(cfg, ev, inst.ID)
-		status := StreamInstanceActive
-		finished := func(jobID, id string) bool { return jobInstanceFinished(cfg, ev, jobID, id) }
-		if streamInstanceFinished(members, finished) {
-			status = StreamInstanceDone
+		summary, ok := streamInstanceSummary(cfg, domain, ev, anchorJob, inst.ID)
+		if !ok {
+			continue
 		}
-		out = append(out, StreamInstanceSummary{
-			ID:        inst.ID,
-			Label:     inst.Label,
-			CreatedAt: firstAnchorSubmissionTime(domain, anchorJob, inst.ID),
-			Status:    status,
-		})
+		out = append(out, summary)
 	}
 	return out
+}
+
+// ProjectStreamInstanceSummary projects one stream instance summary by anchor id.
+// Status is membership + jobInstanceFinished (same path as ListStreamInstances);
+// bool is false when id is not an anchor Job instance. op is unused on the status
+// path; kept for call-site symmetry with List.
+func ProjectStreamInstanceSummary(cfg OrgConfig, domain Domain, _ OperatorIdentity, id string) (StreamInstanceSummary, bool) {
+	if cfg.Stream == nil {
+		return StreamInstanceSummary{}, false
+	}
+	anchorJob := cfg.Stream.Instance.Job
+	ev := configExprDomain(cfg, domain, time.Now())
+	return streamInstanceSummary(cfg, domain, ev, anchorJob, id)
+}
+
+// streamInstanceSummary is the shared leaf for List (loop, one ev) and Project
+// (one ev): membership + jobInstanceFinished, Label/CreatedAt from the anchor
+// JobInstance and first submission.
+func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJob, id string) (StreamInstanceSummary, bool) {
+	var label string
+	found := false
+	for _, inst := range domain.JobInstances {
+		if inst.JobID == anchorJob && inst.ID == id {
+			label = inst.Label
+			found = true
+			break
+		}
+	}
+	if !found {
+		return StreamInstanceSummary{}, false
+	}
+	members := resolveStreamMembers(cfg, ev, id)
+	status := StreamInstanceActive
+	finished := func(jobID, jobInstanceID string) bool {
+		return jobInstanceFinished(cfg, ev, jobID, jobInstanceID)
+	}
+	if streamInstanceFinished(members, finished) {
+		status = StreamInstanceDone
+	}
+	return StreamInstanceSummary{
+		ID:        id,
+		Label:     label,
+		CreatedAt: firstAnchorSubmissionTime(domain, anchorJob, id),
+		Status:    status,
+	}, true
 }
 
 // ProjectStreamTimeline projects Config.Stream.Steps for one TimelineFocus.

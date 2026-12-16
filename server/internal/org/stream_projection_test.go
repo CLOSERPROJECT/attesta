@@ -231,6 +231,62 @@ func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 	}
 }
 
+func TestProjectStreamInstanceSummaryFoundMissingDone(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	cfg := streamProjectionCfg()
+	domain := EmptyDomain()
+	domain.Entities = map[string]EntityMap{
+		"lot": {
+			"L1": {"truckId": "T1", "status": "registered"},
+		},
+	}
+	domain.JobInstances = []JobInstance{
+		{JobID: "intake", ID: "T1", Label: "Truck T1"},
+		{JobID: "intake", ID: "T2", Label: "Truck T2"},
+	}
+	domain.Submissions = []Submission{
+		{
+			JobID: "intake", TaskID: "arrive", JobInstanceID: "T1",
+			Timestamp: "2026-11-19T10:00:00Z", UserID: "u", Facts: map[string]any{},
+		},
+	}
+
+	got, ok := ProjectStreamInstanceSummary(cfg, domain, op, "T1")
+	if !ok {
+		t.Fatal("T1: want found")
+	}
+	if got.ID != "T1" || got.Label != "Truck T1" || got.Status != StreamInstanceActive {
+		t.Fatalf("T1 = %#v", got)
+	}
+	if got.CreatedAt != "2026-11-19T10:00:00Z" {
+		t.Fatalf("CreatedAt = %q", got.CreatedAt)
+	}
+
+	if _, ok := ProjectStreamInstanceSummary(cfg, domain, op, "missing"); ok {
+		t.Fatal("missing id: want !ok")
+	}
+
+	doneCfg, doneDomain := finishedStreamFixture()
+	done, ok := ProjectStreamInstanceSummary(doneCfg, doneDomain, op, "T1")
+	if !ok {
+		t.Fatal("finished T1: want found")
+	}
+	if done.Status != StreamInstanceDone {
+		t.Fatalf("finished status = %q, want done", done.Status)
+	}
+
+	list := ListStreamInstances(cfg, domain, op)
+	for _, summary := range list {
+		projected, ok := ProjectStreamInstanceSummary(cfg, domain, op, summary.ID)
+		if !ok {
+			t.Fatalf("List id %q: Project !ok", summary.ID)
+		}
+		if projected != summary {
+			t.Fatalf("List[%s]=%#v Project=%#v", summary.ID, summary, projected)
+		}
+	}
+}
+
 func TestStreamInstanceFinishedAgreesAcrossLookups(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg, domain := finishedStreamFixture()
