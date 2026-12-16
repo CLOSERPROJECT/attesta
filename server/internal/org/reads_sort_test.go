@@ -84,17 +84,40 @@ func TestResolveReadSortNaturalVsLex(t *testing.T) {
 	}
 }
 
-func TestNaturalSuffixLess(t *testing.T) {
-	if !naturalSuffixLess("L1.2", "L1.10") {
-		t.Fatal("2 should be before 10")
+func TestResolveReadNaturalSuffixEdges(t *testing.T) {
+	domain := domainFromKinds(map[string]EntityMap{
+		"pallet": {
+			"L1.10": {"lotId": "L1"},
+			"L1.2":  {"lotId": "L1"},
+			"A.1":   {"lotId": "X"},
+			"B.1":   {"lotId": "X"},
+			"plain": {"lotId": "Y"},
+			"z.1":   {"lotId": "Y"},
+		},
+	})
+	ev := newExprDomain(domain, nil, "")
+
+	got, err := ev.resolveRead(ReadDef{Entity: "pallet", Where: `lotId = $instance.id`, Key: "id", Sort: readSortNatural}, "L1", "", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if naturalSuffixLess("L1.10", "L1.2") {
-		t.Fatal("10 should not be before 2")
+	if want := []string{"L1.2", "L1.10"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("suffix numeric = %#v, want %#v", got, want)
 	}
-	if !naturalSuffixLess("A.1", "B.1") {
-		t.Fatal("equal suffix falls back to lex")
+
+	got, err = ev.resolveRead(ReadDef{Entity: "pallet", Where: `lotId = $instance.id`, Key: "id", Sort: readSortNatural}, "X", "", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !naturalSuffixLess("plain", "z.1") {
-		t.Fatal("non-numeric vs numeric falls back to lex")
+	if want := []string{"A.1", "B.1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("equal suffix lex tie-break = %#v, want %#v", got, want)
+	}
+
+	got, err = ev.resolveRead(ReadDef{Entity: "pallet", Where: `lotId = $instance.id`, Key: "id", Sort: readSortNatural}, "Y", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"plain", "z.1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("non-numeric vs numeric lex fallback = %#v, want %#v", got, want)
 	}
 }
