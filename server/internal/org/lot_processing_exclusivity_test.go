@@ -82,8 +82,8 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 	truckID, load1, load2 := plantIntakeTwoLots(t, c)
 
 	first, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": load1},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(load1+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -91,10 +91,10 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if first.JobInstanceID != load1 {
-		t.Fatalf("startLot instance = %q, want %q", first.JobInstanceID, load1)
+		t.Fatalf("first weigh instance = %q, want %q", first.JobInstanceID, load1)
 	}
 	if first.Domain.Kind("lot")[load1]["status"] != "open" {
-		t.Fatalf("after startLot = %#v, want open", first.Domain.Kind("lot")[load1])
+		t.Fatalf("after first weigh = %#v, want open", first.Domain.Kind("lot")[load1])
 	}
 
 	lp, ok := worklistJobByID(ProjectWorklist(cfg, first.Domain, logistic, truckID), "lot_processing")
@@ -102,17 +102,16 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 		t.Fatalf("lot_processing canStart with one open lot on this truck = %#v, want false", lp)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": load2},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(load2+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
 	var ce *CommitError
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
-		t.Fatalf("second startLot while open lot must deny: %v", err)
+		t.Fatalf("second lot first weigh while open lot must deny: %v", err)
 	}
 
-	plantCommitWeigh(t, c, load1, load1+".1", 11)
 	plantCommitWeigh(t, c, load1, load1+".2", 22)
 	plantCommitMarkProgress(t, c, load1, map[string]any{
 		load1 + ".1": "done",
@@ -128,8 +127,8 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 		t.Fatalf("lot_processing canStart after closeLot = %#v, want true", ready)
 	}
 	second, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": load2},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(load2+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -137,7 +136,7 @@ func TestLotExclusivityOneOpenLot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if second.JobInstanceID != load2 || second.Domain.Kind("lot")[load2]["status"] != "open" {
-		t.Fatalf("second startLot = %#v", second.Domain.Kind("lot")[load2])
+		t.Fatalf("second lot first weigh = %#v", second.Domain.Kind("lot")[load2])
 	}
 }
 
@@ -152,17 +151,17 @@ func TestLineCannotStartLotProcessing(t *testing.T) {
 	lineOp := OperatorIdentity{UserID: "lin", Org: "feragame", Roles: []string{"line"}}
 	lp, ok := worklistJobByID(ProjectWorklist(cfg, domain, lineOp, truckID), "lot_processing")
 	if !ok || lp.CanStart {
-		t.Fatalf("line canStart lot_processing = %#v, want false (startLot is logistic)", lp)
+		t.Fatalf("line canStart lot_processing = %#v, want false (weigh is logistic)", lp)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), lineOp, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(loadID+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
 	var ce *CommitError
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
-		t.Fatalf("line startLot must deny: %v", err)
+		t.Fatalf("line first weigh must deny: %v", err)
 	}
 }
 
@@ -244,7 +243,9 @@ func plantIntakeTwoLots(t *testing.T, c *TaskCommitter) (truckID, load1, load2 s
 	return truckID, load1, load2
 }
 
-func plantCommitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitResult {
+// plantCommitFirstWeigh opens a lot via the first weigh (mint.startingNew + patch pallet/lot).
+// Weighs pallet "<lotID>.1" at 11 kg — callers that also weigh .1 must skip that pallet.
+func plantCommitFirstWeigh(t *testing.T, c *TaskCommitter, lotID string) CommitResult {
 	t.Helper()
 	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
@@ -254,9 +255,10 @@ func plantCommitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitRes
 	if truckID == "" {
 		t.Fatalf("lot %s missing truckId", lotID)
 	}
+	palletID := lotID + ".1"
 	result, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": lotID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(palletID, 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -264,7 +266,10 @@ func plantCommitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitRes
 		t.Fatal(err)
 	}
 	if result.JobInstanceID != lotID {
-		t.Fatalf("startLot instance = %q, want %q", result.JobInstanceID, lotID)
+		t.Fatalf("first weigh instance = %q, want %q", result.JobInstanceID, lotID)
+	}
+	if result.Domain.Kind("lot")[lotID]["status"] != "open" {
+		t.Fatalf("first weigh lot status = %#v, want open", result.Domain.Kind("lot")[lotID])
 	}
 	return result
 }
@@ -311,8 +316,7 @@ func plantCommitCloseLot(t *testing.T, c *TaskCommitter, lotID string) CommitRes
 func plantSeedOpenLotReadyForContainer(t *testing.T, c *TaskCommitter) (loadID string) {
 	t.Helper()
 	_, loadID = plantIntakeOneLot(t, c)
-	_ = plantCommitStartLot(t, c, loadID)
-	_ = plantCommitWeigh(t, c, loadID, loadID+".1", 11)
+	_ = plantCommitFirstWeigh(t, c, loadID) // weighs .1 and opens lot
 	_ = plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	return loadID
 }

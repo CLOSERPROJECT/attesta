@@ -78,13 +78,10 @@ func finishFeragameTruck(t *testing.T, domains *MemoryDomainStore, configs *Memo
 	}
 	benchCommit(t, c, scope, admin, CommitRequest{TaskPath: "intake/weightCheck", JobInstanceID: truck, Value: map[string]any{}})
 	for _, lot := range lots {
-		benchCommit(t, c, scope, logi, CommitRequest{
-			TaskPath: "lot_processing/startLot", Value: map[string]any{"lotId": lot},
-			Mint: startingNewMint(), StreamInstanceID: truck,
-		})
 		id := lot + ".1"
 		benchCommit(t, c, scope, logi, CommitRequest{
-			TaskPath: "lot_processing/weigh", JobInstanceID: lot, Value: weighValue(id, 11),
+			TaskPath: "lot_processing/weigh", Value: weighValue(id, 11),
+			Mint: startingNewMint(), StreamInstanceID: truck,
 		})
 		benchCommit(t, c, scope, line, CommitRequest{
 			TaskPath: "lot_processing/markProgress", JobInstanceID: lot,
@@ -159,7 +156,7 @@ func TestPinProjectStreamTimelineActiveInstance(t *testing.T) {
 	busy := "Linea occupata: lotto CO-TA (camion TA)"
 	waiting := func(blocked string) []task {
 		return []task{
-			{"startLot", TaskStatusUpcoming, blocked}, {"weigh", TaskStatusUpcoming, ""}, {"markProgress", TaskStatusUpcoming, ""},
+			{"weigh", TaskStatusUpcoming, blocked}, {"markProgress", TaskStatusUpcoming, ""},
 			{"containerReg", TaskStatusUpcoming, ""}, {"closeLot", TaskStatusUpcoming, ""}, {"lock", TaskStatusUpcoming, ""},
 		}
 	}
@@ -169,7 +166,7 @@ func TestPinProjectStreamTimelineActiveInstance(t *testing.T) {
 		Tasks []task
 	}{
 		{"CO-TA", "lotto CO-TA", []task{
-			{"startLot", TaskStatusDone, ""}, {"weigh", TaskStatusTodo, ""}, {"markProgress", TaskStatusTodo, ""},
+			{"weigh", TaskStatusTodo, ""}, {"markProgress", TaskStatusTodo, ""},
 			{"containerReg", TaskStatusTodo, ""}, {"closeLot", TaskStatusUpcoming, ""}, {"lock", TaskStatusUpcoming, ""},
 		}},
 		{"DA-TA", "lotto DA-TA", waiting(busy)},

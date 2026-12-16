@@ -26,8 +26,8 @@ _Avoid_: Subtracting the prior container's booked `weight` (wrong from the third
 
 ### Lot session and row facts
 
-**lot session status**: Lifecycle state of a lot session on a **lot**: `open` | `fullyProcessed`.\
-_Avoid_: `parked`; open/close working day or shift as Domain peers; separate boolean fullyProcessed beside open; parallel open lots plant-wide
+**lot session status**: Lifecycle state of a lot session on a **lot**: `open` | `fullyProcessed`. A lot becomes `open` on the first bancale weigh (`lot_processing/weigh`); there is no separate apri-lotto Task.\
+_Avoid_: `parked`; open/close working day or shift as Domain peers; separate boolean fullyProcessed beside open; parallel open lots on the same truck
 
 **fullyProcessed**: Terminal **lot session status**: the lot is closed for line processing. The lot’s DPP still needs the final **lot_processing** `lock` Task — see [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (Passport lock).\
 _Avoid_: boolean `processed`; container register as the writer of this status
@@ -39,7 +39,7 @@ _Avoid_: Treating incomplete as operator-timeline status or progress
 
 ### Jobs and roles
 
-**intake** (Job): Truck arrival chapter. Several trucks may be in intake at once; the line allows only one **lot** with **lot session status** `open` plant-wide (see **lot_processing** `startLot`).\
+**intake** (Job): Truck arrival chapter. Several trucks may be in intake at once; each truck allows only one **lot** with **lot session status** `open` (demo; plant-wide one-open-lot is the restore path — #365).\
 _Avoid_: Treating intake as the Passport path; serialising trucks behind another truck's weightCheck
 
 **lot_processing** (Job): Lot session chapter. Ends with once-only `lock`, which issues a Passport whose subject is that **lot** after **fullyProcessed** — see [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (Passport lock).\
@@ -51,7 +51,7 @@ _Avoid_: Treating these as platform standing (Org admin / Member)
 ## Relationships
 
 - A **lot** owns zero or more **pallets** and zero or more **containers**.
-- At most one **lot** plant-wide has **lot session status** `open` at a time (`startLot` gates; waiting-lot choice stays per truck).
+- At most one **lot** per truck has **lot session status** `open` at a time (demo drift #365; plant-wide restore path stays in the fixture comment).
 - **Passport** subject for this plant is a **lot**, not a **truck**.
 - An **incomplete** **container** may be continued by a later register on another lot.
 

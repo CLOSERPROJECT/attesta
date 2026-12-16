@@ -579,7 +579,7 @@ func TestSeedDemoStagedDomainSplitRoleWorklists(t *testing.T) {
 	if logIntake.CanStart {
 		t.Fatal("logistic canStart intake want false")
 	}
-	// Unfiltered Play: $stream.id unbound ⇒ startLot readyWhen false (no truck-scoped eligible lots).
+	// Unfiltered Play: $stream.id unbound ⇒ weigh readyWhen false (no truck-scoped eligible lots).
 	if logLot.CanStart {
 		t.Fatal("logistic canStart lot_processing want false on unfiltered Play while DA is open")
 	}
@@ -766,6 +766,7 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 		t.Fatalf("truck A Lavorazione rows = %#v, want 2 (finished + open)", tl.Steps)
 	}
 
+	// Truck B first weigh stays open while DA is open on truck A (per-truck line-busy).
 	tlBFocus, err := TimelineInstance(SeedTruckBID)
 	if err != nil {
 		t.Fatal(err)
@@ -781,18 +782,18 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 			if row.ID != SeedTruckBLotID {
 				continue
 			}
-			if len(row.Tasks) == 0 || row.Tasks[0].ID != "startLot" {
+			if len(row.Tasks) == 0 || row.Tasks[0].ID != "weigh" {
 				t.Fatalf("truck B lot timeline tasks = %#v", row.Tasks)
 			}
 			startState = row.Tasks[0].State
 			startBlocked = row.Tasks[0].BlockedReason
 		}
 	}
-	if startState != TaskStatusUpcoming {
-		t.Fatalf("truck B Apri lotto state = %q, want upcoming", startState)
+	if startState == TaskStatusUpcoming {
+		t.Fatalf("truck B weigh start state = %q, want not upcoming", startState)
 	}
-	if !strings.Contains(startBlocked, "Linea occupata") || !strings.Contains(startBlocked, SeedLoadDAID) || !strings.Contains(startBlocked, SeedTruckID) {
-		t.Fatalf("truck B Apri lotto blockedReason = %q, want Linea occupata naming %s on %s", startBlocked, SeedLoadDAID, SeedTruckID)
+	if startBlocked != "" {
+		t.Fatalf("truck B weigh start blockedReason = %q, want empty", startBlocked)
 	}
 }
 

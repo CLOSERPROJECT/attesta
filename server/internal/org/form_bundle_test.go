@@ -164,7 +164,7 @@ func addresses(bundles []*TaskFormBundle) []string {
 func TestLoadTaskBundlePalletWeightFlatForm(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	home, err := loader.Load(t.Context(), FeragameScope(), FixtureAllRolesOp())
 	if err != nil {
 		t.Fatal(err)
@@ -474,8 +474,8 @@ func TestFeragameConfigCommitsWalkAdvanceAndHandoff(t *testing.T) {
 	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), opLine, "intake", "truckArrive", ""); err == nil {
 		t.Fatal("line viewer must not mount intake provisional truckArrive")
 	}
-	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), opLine, "lot_processing", "startLot", ""); err == nil {
-		t.Fatal("line must not canStart startLot (logistic-only)")
+	if _, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), opLine, "lot_processing", "weigh", ""); err == nil {
+		t.Fatal("line must not canStart weigh (logistic-only)")
 	}
 
 	loaded, err := c.Commit(t.Context(), FeragameScope(), opLine, CommitRequest{
@@ -733,7 +733,7 @@ func TestFormBundleSourceOmitsPlantTaskIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	src := string(body)
-	for _, token := range []string{`"markProgress"`, `"feragame"`, `"startLot"`, `"weigh"`, `"containerReg"`} {
+	for _, token := range []string{`"markProgress"`, `"feragame"`, `"weigh"`, `"containerReg"`} {
 		if strings.Contains(src, token) {
 			t.Fatalf("form_bundle.go must not hard-code plant token %s", token)
 		}
@@ -1057,22 +1057,22 @@ func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 	}
 }
 
-// Provisional startLot has empty JobInstanceID, so ResolveStreamInstanceID is
+// Provisional weigh has empty JobInstanceID, so ResolveStreamInstanceID is
 // unbound; enumReads that filter on $stream.id need the HTTP stream instance.
-func TestBuildTaskFormBundleProvisionalStartLotBindsStream(t *testing.T) {
+func TestBuildTaskFormBundleProvisionalWeighBindsStream(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, domain := commitIntakeThroughLotsClosed(t, c)
 	cfg := mustActiveConfig(t, c)
+	wantPallet := loadID + ".1"
 
-	lotIdEnum := func(b *TaskFormBundle) []string {
+	palletEnum := func(b *TaskFormBundle) []string {
 		t.Helper()
 		props, _ := b.Schema["properties"].(map[string]any)
-		lotProp, _ := props["lotId"].(map[string]any)
-		if lotProp == nil {
+		prop, _ := props["palletId"].(map[string]any)
+		if prop == nil {
 			return nil
 		}
-		// enumReads injects []string; schemaStringEnum only accepts []any.
-		switch e := lotProp["enum"].(type) {
+		switch e := prop["enum"].(type) {
 		case []string:
 			return e
 		case []any:
@@ -1083,46 +1083,105 @@ func TestBuildTaskFormBundleProvisionalStartLotBindsStream(t *testing.T) {
 	}
 
 	bound, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
-		JobID: "lot_processing", TaskID: "startLot", JobInstanceID: "",
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: truckID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enums := lotIdEnum(bound); !stringInList(loadID, enums) {
-		t.Fatalf("with stream instance lotId enum = %#v, want %q", enums, loadID)
+	if enums := palletEnum(bound); !stringInList(wantPallet, enums) {
+		t.Fatalf("with stream instance palletId enum = %#v, want %q", enums, wantPallet)
 	}
 
 	unbound, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
-		JobID: "lot_processing", TaskID: "startLot", JobInstanceID: "",
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enums := lotIdEnum(unbound); len(enums) != 0 {
-		t.Fatalf("without stream instance lotId enum = %#v, want empty", enums)
+	if enums := palletEnum(unbound); len(enums) != 0 {
+		t.Fatalf("without stream instance palletId enum = %#v, want empty", enums)
 	}
 
 	wrongTruck, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
-		JobID: "lot_processing", TaskID: "startLot", JobInstanceID: "",
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: "other-truck",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enums := lotIdEnum(wrongTruck); len(enums) != 0 {
-		t.Fatalf("wrong truck lotId enum = %#v, want empty", enums)
+	if enums := palletEnum(wrongTruck); len(enums) != 0 {
+		t.Fatalf("wrong truck palletId enum = %#v, want empty", enums)
 	}
 
 	loaded, err := loader.LoadTaskBundleForStreamInstance(
 		t.Context(), FeragameScope(), FixtureAllRolesOp(),
-		"lot_processing", "startLot", "", truckID,
+		"lot_processing", "weigh", "", truckID,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enums := lotIdEnum(loaded); !stringInList(loadID, enums) {
-		t.Fatalf("LoadTaskBundleForStreamInstance lotId enum = %#v, want %q", enums, loadID)
+	if enums := palletEnum(loaded); !stringInList(wantPallet, enums) {
+		t.Fatalf("LoadTaskBundleForStreamInstance palletId enum = %#v, want %q", enums, wantPallet)
+	}
+}
+
+// seed.lotId on a provisional weigh must scope palletId enum to that lot (not all truck startables).
+func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, load1, load2 := plantIntakeTwoLots(t, c)
+	cfg := mustActiveConfig(t, c)
+	domain := mustDomain(t, c)
+
+	palletEnum := func(b *TaskFormBundle) []string {
+		t.Helper()
+		props, _ := b.Schema["properties"].(map[string]any)
+		prop, _ := props["palletId"].(map[string]any)
+		if prop == nil {
+			return nil
+		}
+		switch e := prop["enum"].(type) {
+		case []string:
+			return e
+		case []any:
+			return schemaStringList(e)
+		default:
+			return nil
+		}
+	}
+
+	seeded, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
+		StreamInstanceID: truckID,
+		Seed:             map[string]string{"lotId": load1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enums := palletEnum(seeded)
+	want1 := load1 + ".1"
+	want2 := load1 + ".2"
+	other := load2 + ".1"
+	if !stringInList(want1, enums) || !stringInList(want2, enums) {
+		t.Fatalf("seeded enum = %#v, want %s and %s", enums, want1, want2)
+	}
+	if stringInList(other, enums) {
+		t.Fatalf("seeded enum = %#v must not include other lot pallet %s", enums, other)
+	}
+	if seeded.JobInstanceID != "" {
+		t.Fatalf("wire jobInstanceId = %q, want empty provisional", seeded.JobInstanceID)
+	}
+
+	unseeded, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
+		StreamInstanceID: truckID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wide := palletEnum(unseeded)
+	if !stringInList(want1, wide) || !stringInList(other, wide) {
+		t.Fatalf("unseeded enum = %#v, want both lots' startable pallets", wide)
 	}
 }
 

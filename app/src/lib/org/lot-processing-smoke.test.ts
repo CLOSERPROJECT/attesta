@@ -18,15 +18,8 @@ function entityMap(domain: Domain, kind: string): EntityMap {
 	return value as EntityMap;
 }
 
-/** Live lot_processing Task ids — flattened peer many-submit + lot session + DPP lock. */
-const lotProcessingTaskIds = [
-	'startLot',
-	'weigh',
-	'markProgress',
-	'containerReg',
-	'closeLot',
-	'lock'
-];
+/** Live lot_processing Task ids — first weigh opens lot; peer many-submit + DPP lock. */
+const lotProcessingTaskIds = ['weigh', 'markProgress', 'containerReg', 'closeLot', 'lock'];
 
 type TaskStatus = 'todo' | 'active' | 'upcoming' | 'done';
 
@@ -51,7 +44,7 @@ function sub(
  * Fixture Worklist — mirrors Go ProjectWorklist for this smoke path.
  * Peer many-submit Tasks gate on open lot (readyWhen); markProgress also
  * requires ≥1 weighted unfinished pallet ($exists(weight)); no Task groups.
- * Job instance id = lot id (minted on startLot).
+ * Job instance id = lot id (minted on first weigh).
  */
 function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 	const lotInst = domain.jobInstances.find((i) => i.jobId === 'lot_processing');
@@ -70,7 +63,7 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 					jobId: 'lot_processing',
 					canStart: canStartLotProcessing,
 					repeatable: true,
-					startLabel: 'Apri lotto',
+					startLabel: 'Pesa bancali',
 					taskIds: lotProcessingTaskIds,
 					tasks: [],
 					instances: []
@@ -81,7 +74,6 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 	const lots = entityMap(domain, 'lot');
 	const pallets = entityMap(domain, 'pallet');
 	const tasks: Record<string, TaskStatus> = {
-		startLot: 'done',
 		weigh: 'upcoming',
 		markProgress: 'upcoming',
 		containerReg: 'upcoming',
@@ -123,7 +115,7 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 				jobId: 'lot_processing',
 				canStart: canStartLotProcessing,
 				repeatable: true,
-				startLabel: 'Apri lotto',
+				startLabel: 'Pesa bancali',
 				taskIds: lotProcessingTaskIds,
 				tasks: [],
 				instances: [
@@ -139,7 +131,7 @@ function worklistFor(domain: Domain, canStartLotProcessing: boolean): Worklist {
 }
 
 describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', () => {
-	test('intake gate then lot_processing through startLot, markProgress, containerReg', async () => {
+	test('intake gate then lot_processing through first weigh, markProgress, containerReg', async () => {
 		const loadId = 'NO-261019-1';
 		let domain: Domain = {
 			...emptyDomain(),
@@ -156,8 +148,11 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 		let worklist = worklistFor(domain, true);
 
 		const commit = vi.fn(async (req: CommitRequest): Promise<CommitResult> => {
-			if (req.taskPath === 'lot_processing/startLot') {
-				const lotId = String(req.value.lotId ?? '');
+			let jobInstanceId = req.jobInstanceId;
+			if (req.taskPath === 'lot_processing/weigh' && req.mint?.kind === 'startingNew') {
+				const palletId = String(req.value.palletId ?? '');
+				const pallets = entityMap(domain, 'pallet');
+				const lotId = String(pallets[palletId]?.lotId ?? '');
 				const lots = entityMap(domain, 'lot');
 				domain = {
 					...domain,
@@ -169,15 +164,13 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 						...domain.jobInstances,
 						{
 							jobId: 'lot_processing',
-							id: req.jobInstanceId,
-							label: `Lotto ${req.jobInstanceId}`
+							id: lotId,
+							label: `Lotto ${lotId}`
 						}
 					],
-					submissions: [
-						...domain.submissions,
-						sub('lot_processing', 'startLot', req.jobInstanceId, req.value)
-					]
+					submissions: [...domain.submissions, sub('lot_processing', 'weigh', lotId, req.value)]
 				};
+				jobInstanceId = lotId;
 			} else if (req.taskPath === 'lot_processing/markProgress') {
 				const progress = (req.value.progress ?? {}) as Record<string, string | null>;
 				const pallet: EntityMap = { ...entityMap(domain, 'pallet') };
@@ -245,7 +238,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 			}
 			return {
 				org: 'feragame',
-				jobInstanceId: req.jobInstanceId,
+				jobInstanceId,
 				worklist,
 				navigation,
 				nextTaskFormBundle
@@ -282,9 +275,9 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 			(
 				await session.commit({
 					stream: 'pv-recovery',
-					taskPath: 'lot_processing/startLot',
-					jobInstanceId: loadId,
-					value: { lotId: loadId },
+					taskPath: 'lot_processing/weigh',
+					jobInstanceId: '',
+					value: { palletId: `${loadId}.1`, weight: 400 },
 					mint: { kind: 'startingNew' }
 				})
 			)?.jobInstanceId
@@ -294,7 +287,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 		expect(entityMap(domain, 'lot')[loadId]?.status).toBe('open');
 		const afterStart = worklistJobFor(session.result!.worklist, 'lot_processing')?.instances[0]
 			?.tasks;
-		expect(afterStart?.startLot).toBe('done');
+		expect(afterStart?.weigh).toBe('todo');
 		expect(afterStart?.markProgress).toBe('todo');
 		expect(afterStart?.containerReg).toBe('todo');
 
@@ -345,7 +338,7 @@ describe('lot_processing Commit smoke (session + Worklist + leaf many-submit)', 
 			(s) => s.jobId === 'lot_processing' && s.jobInstanceId === loadId
 		);
 		expect(lotSubs.map((s) => s.taskId)).toEqual([
-			'startLot',
+			'weigh',
 			'markProgress',
 			'containerReg',
 			'containerReg'

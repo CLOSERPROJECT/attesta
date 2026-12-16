@@ -161,6 +161,10 @@ type Job struct {
 	Label      string `json:"label"`
 	Title      string `json:"title,omitempty"`
 	StartLabel string `json:"startLabel,omitempty"`
+	// SeedField names the ?seed.<field>= query key for each-row provisional starts
+	// (row entity id). Bound as $instance.id for provisional form projection.
+	// When empty, falls back to a simple $.field InstanceID.
+	SeedField string `json:"seedField,omitempty"`
 	// Color is optional board chrome (CSS color) for Job card left border.
 	Color      string       `json:"color,omitempty"`
 	StartsWhen *StartsWhen  `json:"startsWhen,omitempty"`

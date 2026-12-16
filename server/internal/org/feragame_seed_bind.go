@@ -38,15 +38,6 @@ func (d *feragameSeedDriver) bindRequest(ev FeragameSeedEvent) (CommitRequest, e
 			return CommitRequest{}, fmt.Errorf("truck ref %d unknown", b.Truck)
 		}
 		req.JobInstanceID = truckID
-	case "lot_processing/startLot":
-		if truckID == "" {
-			return CommitRequest{}, fmt.Errorf("truck ref %d unknown", b.Truck)
-		}
-		if lotID == "" {
-			return CommitRequest{}, fmt.Errorf("lot ref %d unknown", b.Lot)
-		}
-		req.StreamInstanceID = truckID
-		req.Value["lotId"] = lotID
 	case "lot_processing/weigh":
 		if lotID == "" {
 			return CommitRequest{}, fmt.Errorf("lot ref %d unknown", b.Lot)
@@ -54,8 +45,15 @@ func (d *feragameSeedDriver) bindRequest(ev FeragameSeedEvent) (CommitRequest, e
 		if b.Pallet < 1 {
 			return CommitRequest{}, fmt.Errorf("pallet position %d", b.Pallet)
 		}
-		req.JobInstanceID = lotID
 		req.Value["palletId"] = fmt.Sprintf("%s.%d", lotID, b.Pallet)
+		if req.mintKind() == MintKindStartingNew {
+			if truckID == "" {
+				return CommitRequest{}, fmt.Errorf("truck ref %d unknown", b.Truck)
+			}
+			req.StreamInstanceID = truckID
+		} else {
+			req.JobInstanceID = lotID
+		}
 	case "lot_processing/markProgress":
 		if lotID == "" {
 			return CommitRequest{}, fmt.Errorf("lot ref %d unknown", b.Lot)

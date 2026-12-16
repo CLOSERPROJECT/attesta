@@ -28,6 +28,7 @@
 	import { draftAddressForTask } from '../drafts.js';
 	import {
 		TimelineModel,
+		actionableSeededRefsFromTimeline,
 		recapAddressesFromTimeline,
 		setTimelineModel
 	} from './timeline-model.svelte.js';
@@ -399,9 +400,13 @@
 		if (model.selection) {
 			addrs.push(addressFromTimelineTask(stream, instance, model.selection));
 		}
+		const seededRefs =
+			view && !isBoot ? actionableSeededRefsFromTimeline(view) : addrs.map((a) => ({ address: a, seed: {} }));
 		// untrack: enqueue reads $state entries; without it, #setEntry re-fires this effect.
 		untrack(() => {
-			if (addrs.length > 0) {
+			if (seededRefs.length > 0) {
+				timelineFormCache.enqueueSeeded(seededRefs);
+			} else if (addrs.length > 0) {
 				timelineFormCache.enqueue(addrs);
 			}
 			// task-recap requires stream instance; boot Play has none.

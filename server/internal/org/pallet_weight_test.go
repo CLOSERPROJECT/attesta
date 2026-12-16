@@ -10,7 +10,7 @@ import (
 func TestTimelineWeighStaysTodoUntilLastUnweightedPallet(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID := plantIntakeOneLot(t, c)
-	_ = plantCommitStartLot(t, c, loadID)
+	_ = plantCommitFirstWeigh(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	focus := mustTimelineInstance(t, truckID)
@@ -32,9 +32,7 @@ func TestTimelineWeighStaysTodoUntilLastUnweightedPallet(t *testing.T) {
 		}
 	}
 
-	assertWeigh("after startLot", string(TaskStatusTodo), true)
-	_ = plantCommitWeigh(t, c, loadID, loadID+".1", 11)
-	assertWeigh("after first of two pallets", string(TaskStatusTodo), true)
+	assertWeigh("after first weigh opens lot", string(TaskStatusTodo), true)
 	_ = plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	assertWeigh("after last unweighted pallet", string(TaskStatusDone), false)
 }
@@ -61,34 +59,34 @@ func lotProcessingWeighSubstep(t *testing.T, view TimelineView, lotID string) Ti
 func TestCommitWeighPatchesOnePalletLeavesOtherUnweighted(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID) // opens + weighs .1
 
-	result := commitWeigh(t, c, loadID, loadID+".1", 11)
+	result := commitWeigh(t, c, loadID, loadID+".2", 22)
 	if result.Domain.Kind("pallet")[loadID+".1"]["weight"] != 11.0 {
 		t.Fatalf("pallet .1 = %#v", result.Domain.Kind("pallet")[loadID+".1"])
 	}
-	if _, has := result.Domain.Kind("pallet")[loadID+".2"]["weight"]; has {
-		t.Fatalf("pallet .2 must stay unweighted; got %#v", result.Domain.Kind("pallet")[loadID+".2"])
+	if result.Domain.Kind("pallet")[loadID+".2"]["weight"] != 22.0 {
+		t.Fatalf("pallet .2 = %#v", result.Domain.Kind("pallet")[loadID+".2"])
 	}
 	last := result.Domain.Submissions[len(result.Domain.Submissions)-1]
 	if last.TaskID != "weigh" {
 		t.Fatalf("weigh submission = %#v", last)
 	}
-	if last.Facts["palletId"] != loadID+".1" {
-		t.Fatalf("weigh facts = %#v, want palletId %s.1", last.Facts, loadID)
+	if last.Facts["palletId"] != loadID+".2" {
+		t.Fatalf("weigh facts = %#v, want palletId %s.2", last.Facts, loadID)
 	}
 	if _, has := last.Facts["averagePanelWeight"]; !has {
 		t.Fatal("averagePanelWeight must stay Submission fact")
 	}
 }
 
-func TestMarkProgressUpcomingUntilWeigh(t *testing.T) {
+func TestMarkProgressAfterFirstWeigh(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
 	lineOp := OperatorIdentity{UserID: "line", Org: "feragame", Roles: []string{"line"}}
 	cfg := mustActiveConfig(t, c)
 
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID) // first pesa opens lot + weighs .1
 	started := mustDomain(t, c)
 	if started.Kind("lot")[loadID]["status"] != "open" {
 		t.Fatalf("lot status = %#v", started.Kind("lot")[loadID])
@@ -96,25 +94,17 @@ func TestMarkProgressUpcomingUntilWeigh(t *testing.T) {
 	startWL := projectWorklistUnfiltered(cfg, started, lineOp)
 	startLP, _ := worklistJobByID(startWL, "lot_processing")
 	startInst, ok := worklistInstance(startLP, loadID)
-	if !ok || startInst.Tasks["markProgress"] != TaskStatusUpcoming {
-		t.Fatalf("open lot without weigh: markProgress = %#v, want upcoming", startInst)
+	if !ok || startInst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("after first pesa: markProgress = %#v, want todo", startInst)
 	}
 	if startInst.Tasks["weigh"] != TaskStatusActive {
-		t.Fatalf("weigh after startLot (line) = %#v, want active (wrong role)", startInst)
+		t.Fatalf("weigh after first pesa (line) = %#v, want active (wrong role)", startInst)
 	}
 	logWL := projectWorklistUnfiltered(cfg, started, OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}})
 	logLP, _ := worklistJobByID(logWL, "lot_processing")
 	logInst, ok := worklistInstance(logLP, loadID)
 	if !ok || logInst.Tasks["weigh"] != TaskStatusTodo {
-		t.Fatalf("weigh after startLot (logistic) = %#v, want todo", logInst)
-	}
-
-	_ = commitWeigh(t, c, loadID, loadID+".1", 11)
-	afterWeigh := projectWorklistUnfiltered(cfg, mustDomain(t, c), lineOp)
-	weighLP, _ := worklistJobByID(afterWeigh, "lot_processing")
-	weighInst, ok := worklistInstance(weighLP, loadID)
-	if !ok || weighInst.Tasks["markProgress"] != TaskStatusTodo {
-		t.Fatalf("after weigh: markProgress = %#v, want todo", weighInst)
+		t.Fatalf("weigh after first pesa (logistic) = %#v, want todo", logInst)
 	}
 }
 

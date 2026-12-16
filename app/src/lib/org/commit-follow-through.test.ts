@@ -52,9 +52,37 @@ describe('decideCommitFollowThrough', () => {
 					jobInstanceId: 'NIR-1',
 					nextTaskFormBundle: null
 				},
-				current
+				{ ...current, provisionalJob: false }
 			)
 		).toEqual({ kind: 'stay' });
+
+		expect(
+			decideCommitFollowThrough(
+				{
+					navigation: 'stay',
+					jobInstanceId: 'L1',
+					nextTaskFormBundle: null
+				},
+				{
+					stream,
+					instance: truck,
+					jobId: 'lot_processing',
+					jobInstanceId: '',
+					taskId: 'weigh',
+					provisionalJob: true
+				}
+			)
+		).toEqual({
+			kind: 'navigate',
+			target: {
+				kind: 'task',
+				stream,
+				instance: truck,
+				jobId: 'lot_processing',
+				jobInstanceId: 'L1',
+				taskId: 'weigh'
+			}
+		});
 
 		expect(
 			decideCommitFollowThrough(

@@ -101,8 +101,8 @@ func StageParallelTruckMatrix(ctx context.Context, domains DomainStore, configs 
 	}
 
 	startedDA, err := seedCommit(ctx, c, scope, logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": SeedLoadDAID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(SeedLoadDAID+".1", 90.0),
 		Mint:             startingNewMint(),
 		StreamInstanceID: SeedTruckID,
 	})
@@ -111,13 +111,6 @@ func StageParallelTruckMatrix(ctx context.Context, domains DomainStore, configs 
 	}
 	if startedDA.JobInstanceID != SeedLoadDAID {
 		return fmt.Errorf("org matrix fixture: lot_processing id %q, want %q", startedDA.JobInstanceID, SeedLoadDAID)
-	}
-	if _, err := seedCommit(ctx, c, scope, logistic, CommitRequest{
-		TaskPath:      "lot_processing/weigh",
-		JobInstanceID: SeedLoadDAID,
-		Value:         weighValue(SeedLoadDAID+".1", 90.0),
-	}); err != nil {
-		return err
 	}
 
 	arriveB, err := seedCommit(ctx, c, scope, admin, CommitRequest{
@@ -149,26 +142,24 @@ func matrixFinishLotWithDPP(ctx context.Context, c *TaskCommitter, scope Scope, 
 	id     string
 	weight float64
 }) error {
-	started, err := seedCommit(ctx, c, scope, logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": lotID},
-		Mint:             startingNewMint(),
-		StreamInstanceID: SeedTruckID,
-	})
-	if err != nil {
-		return err
-	}
-	if started.JobInstanceID != lotID {
-		return fmt.Errorf("org matrix fixture: lot_processing id %q, want %q", started.JobInstanceID, lotID)
-	}
 	progress := map[string]any{}
-	for _, row := range pallets {
-		if _, err := seedCommit(ctx, c, scope, logistic, CommitRequest{
+	for i, row := range pallets {
+		req := CommitRequest{
 			TaskPath:      "lot_processing/weigh",
 			JobInstanceID: lotID,
 			Value:         weighValue(row.id, row.weight),
-		}); err != nil {
+		}
+		if i == 0 {
+			req.JobInstanceID = ""
+			req.Mint = startingNewMint()
+			req.StreamInstanceID = SeedTruckID
+		}
+		started, err := seedCommit(ctx, c, scope, logistic, req)
+		if err != nil {
 			return err
+		}
+		if i == 0 && started.JobInstanceID != lotID {
+			return fmt.Errorf("org matrix fixture: lot_processing id %q, want %q", started.JobInstanceID, lotID)
 		}
 		progress[row.id] = "done"
 	}

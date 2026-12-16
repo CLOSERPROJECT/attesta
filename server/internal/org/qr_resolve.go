@@ -1,6 +1,7 @@
 package org
 
 import (
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -15,6 +16,9 @@ type QrRule struct {
 	When     string            `json:"when,omitempty" yaml:"when,omitempty"`
 	Match    QrMatch           `json:"match" yaml:"match"`
 	Eligible string            `json:"eligible,omitempty" yaml:"eligible,omitempty"`
+	// Stream is an optional expr for StreamInstanceID when the match is a
+	// provisional start (empty jobInstanceId) — ResolveStreamInstanceID is unbound then.
+	Stream   string            `json:"stream,omitempty" yaml:"stream,omitempty"`
 	Seed     map[string]string `json:"seed,omitempty" yaml:"seed,omitempty"`
 	Messages QrMessages        `json:"messages,omitempty" yaml:"messages,omitempty"`
 }
@@ -101,7 +105,7 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 				return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
 			}
 		}
-		cands := matchQrCandidates(wl, rule.Match)
+		cands := matchQrCandidates(cfg, wl, rule.Match, op)
 		switch len(cands) {
 		case 0:
 			return qrErr("zero", msgOr(rule.Messages.OnZero, "No destination"))
@@ -112,6 +116,13 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 			}
 			nav := cands[0]
 			nav.StreamInstanceID = ResolveStreamInstanceID(cfg, domain, nav.JobID, nav.JobInstanceID)
+			if nav.StreamInstanceID == "" && strings.TrimSpace(rule.Stream) != "" {
+				streamID, err := evalQrStream(rule.Stream, bindings)
+				if err != nil {
+					return qrErr("stream", "QR stream not evaluable")
+				}
+				nav.StreamInstanceID = streamID
+			}
 			return QrResolveResult{Navigate: &nav, Seed: seed}
 		default:
 			return qrErr("many", msgOr(rule.Messages.OnMany, "Multiple destinations"))
@@ -131,7 +142,12 @@ func msgOr(authored, fallback string) string {
 	return fallback
 }
 
-func matchQrCandidates(wl Worklist, match QrMatch) []QrNavigate {
+// matchQrCandidates finds Worklist todos for the rule match. When none exist and
+// the matched Task is the Job's first Task, offers a provisional start (empty
+// jobInstanceId) if the viewer has the first-Task roles. Unfiltered QR Worklist
+// often has canStart=false ($stream.id unbound), so provisional is synthesized
+// here; rule.eligible already gates line-busy / not-yet-open.
+func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIdentity) []QrNavigate {
 	jobID := strings.TrimSpace(match.JobID)
 	taskID := strings.TrimSpace(match.TaskID)
 	if jobID == "" || taskID == "" {
@@ -152,7 +168,34 @@ func matchQrCandidates(wl Worklist, match QrMatch) []QrNavigate {
 			}
 		}
 	}
-	return out
+	if len(out) > 0 {
+		return out
+	}
+	jobVal, ok := cfg.Jobs.Get(jobID)
+	if !ok {
+		return nil
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return nil
+	}
+	ordered := OrderedTaskIDs(job.Tasks)
+	if len(ordered) == 0 || ordered[0] != taskID {
+		return nil
+	}
+	tc, ok := TaskByID(job.Tasks, taskID)
+	if !ok {
+		return nil
+	}
+	roles := rolesFromTask(tc)
+	if len(roles) == 0 || !rolesIntersect(op.Roles, roles) {
+		return nil
+	}
+	return []QrNavigate{{
+		JobID:         jobID,
+		JobInstanceID: "",
+		TaskID:        taskID,
+	}}
 }
 
 func evalQrSeed(seed map[string]string, bindings ExprBindings) (map[string]any, error) {
@@ -168,4 +211,16 @@ func evalQrSeed(seed map[string]string, bindings ExprBindings) (map[string]any, 
 		out[key] = v
 	}
 	return out, nil
+}
+
+func evalQrStream(expr string, bindings ExprBindings) (string, error) {
+	v, err := evaluateExpr(expr, map[string]any{}, bindings)
+	if err != nil {
+		return "", err
+	}
+	s, ok := v.(string)
+	if !ok {
+		return "", fmt.Errorf("stream expr must evaluate to a string")
+	}
+	return strings.TrimSpace(s), nil
 }

@@ -28,25 +28,28 @@ func TestCommitTruckArriveAdvancesToRegister(t *testing.T) {
 	}
 }
 
-func TestCommitStartLotAdvancesToWeigh(t *testing.T) {
+func TestCommitFirstWeighStaysOnWeigh(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID := plantIntakeOneLot(t, c)
 	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line"}}
 
 	started, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue(loadID+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if started.Navigation != CommitNextTask {
-		t.Fatalf("after startLot Navigation = %q, want task", started.Navigation)
+	if started.Navigation != CommitNextStay {
+		t.Fatalf("after first weigh Navigation = %q, want stay", started.Navigation)
 	}
-	if started.NextTaskFormBundle == nil || started.NextTaskFormBundle.TaskID != "weigh" {
-		t.Fatalf("nextTaskFormBundle = %#v, want weigh", started.NextTaskFormBundle)
+	if started.JobInstanceID != loadID {
+		t.Fatalf("jobInstanceId = %q, want %q", started.JobInstanceID, loadID)
+	}
+	if started.Domain.Kind("lot")[loadID]["status"] != "open" {
+		t.Fatalf("lot status = %#v, want open", started.Domain.Kind("lot")[loadID])
 	}
 }
 

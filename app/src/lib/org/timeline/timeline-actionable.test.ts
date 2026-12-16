@@ -68,12 +68,12 @@ describe('soleActionableAddress', () => {
 	test('seeded provisional Starts stay distinct for sole counting', () => {
 		const manyLots = viewWithActionables([
 			{
-				substepId: 'lot_processing.startLot',
-				href: '/app/pv-recovery/i/261102-1/lot_processing/new/startLot?seed.lotId=L1'
+				substepId: 'lot_processing.weigh',
+				href: '/app/pv-recovery/i/261102-1/lot_processing/new/weigh?seed.lotId=L1'
 			},
 			{
-				substepId: 'lot_processing.startLot',
-				href: '/app/pv-recovery/i/261102-1/lot_processing/new/startLot?seed.lotId=L2'
+				substepId: 'lot_processing.weigh',
+				href: '/app/pv-recovery/i/261102-1/lot_processing/new/weigh?seed.lotId=L2'
 			}
 		]);
 		expect(soleActionableAddress(manyLots)).toBeNull();
@@ -83,11 +83,11 @@ describe('soleActionableAddress', () => {
 
 		const oneLot = viewWithActionables([
 			{
-				substepId: 'lot_processing.startLot',
-				href: '/app/pv-recovery/i/261102-1/lot_processing/new/startLot?seed.lotId=L9'
+				substepId: 'lot_processing.weigh',
+				href: '/app/pv-recovery/i/261102-1/lot_processing/new/weigh?seed.lotId=L9'
 			}
 		]);
-		expect(soleActionableAddress(oneLot)?.taskId).toBe('startLot');
+		expect(soleActionableAddress(oneLot)?.taskId).toBe('weigh');
 		expect(actionableSeededRefsFromTimeline(oneLot)[0]?.seed).toEqual({ lotId: 'L9' });
 	});
 

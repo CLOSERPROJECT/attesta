@@ -82,7 +82,7 @@
 	const entry = $derived.by(() => {
 		void timelineFormCache.entries;
 		if (!address) return undefined;
-		return timelineFormCache.get(taskAddressKey(address));
+		return timelineFormCache.get(embedBodyKey(address, seed));
 	});
 	const confirmRecap = $derived(address ? timeline.confirmRecapFor(address) : false);
 	const justCompleted = $derived(address ? timelineJustCompleted.has(address) : false);

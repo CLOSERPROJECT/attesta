@@ -81,7 +81,10 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, ref.JobInstanceID, ref.StreamInstanceID)
 	stream := streamBindingFrom(cfg, streamID)
 	ev := configExprDomain(cfg, domain, time.Now())
-	projected, err := projectTaskForm(ev, payload, ref.JobInstanceID, jobInstanceLabel(domain, ref.JobID, ref.JobInstanceID), stream)
+	// Provisional + seedField: bind seed value as $instance.id for reads/enum/chrome.
+	// Wire JobInstanceID stays empty (startingNew); only projection sees the row id.
+	projInstanceID := formProjectionInstanceID(job, ref)
+	projected, err := projectTaskForm(ev, payload, projInstanceID, jobInstanceLabel(domain, ref.JobID, projInstanceID), stream)
 	if err != nil {
 		return nil, err
 	}
@@ -119,11 +122,13 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		projectionKey = rowsIdentity(projected.RowIDs)
 	}
 
-	initial, err := seedInitialData(ev, payload, projected, ref.JobInstanceID, stream)
+	initial, err := seedInitialData(ev, payload, projected, projInstanceID, stream)
 	if err != nil {
 		return nil, err
 	}
-	bindings := buildFormBindings(ev, ref, stream)
+	bindRef := ref
+	bindRef.JobInstanceID = projInstanceID
+	bindings := buildFormBindings(ev, bindRef, stream)
 	if err := evaluateDataReports(chrome, bindings); err != nil {
 		return nil, err
 	}
@@ -324,12 +329,27 @@ func buildFormBindings(ev *exprDomain, ref ActionableTaskRef, stream *streamBind
 	// DomainSnapshot-shaped bag (JSON field names) for Chrome / dataReport JSONata.
 	bindings := ev.bindings(ref.JobInstanceID, stream)
 	bindings["catalogs"] = cloneMapJSON(catalogsBag(ev.catalogs))
-	if ref.JobInstanceID != "" {
-		if label := jobInstanceLabel(ev.Domain, ref.JobID, ref.JobInstanceID); label != "" {
-			bindings["instance"] = map[string]any{"id": ref.JobInstanceID, "label": label}
+	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
+		inst := map[string]any{"id": id}
+		if label := jobInstanceLabel(ev.Domain, ref.JobID, id); label != "" {
+			inst["label"] = label
 		}
+		bindings["instance"] = inst
 	}
 	return bindings
+}
+
+// formProjectionInstanceID prefers a real Job instance; for provisional opens,
+// Job.SeedField's seed value scopes reads/enum as $instance.id.
+func formProjectionInstanceID(job Job, ref ActionableTaskRef) string {
+	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
+		return id
+	}
+	field := orgJobSeedField(job)
+	if field == "" || ref.Seed == nil {
+		return ""
+	}
+	return strings.TrimSpace(ref.Seed[field])
 }
 
 // Omit/blank Task initialData ⇒ schema-default path only (plus map seeding).
