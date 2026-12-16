@@ -15,6 +15,7 @@
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import { manyChrome, stayConfirmSurface } from './commit-stay-recap.js';
+	import { resetComposerDraft } from './reset-composer-draft.js';
 	import { scrollFormIntoView } from './scroll-form-into-view.js';
 
 	type Props = {
@@ -149,8 +150,10 @@
 	});
 
 	function discardComposer() {
-		orgSession.clearDraft(draftAddr.taskPath, draftAddr.draftBagInstanceKey);
-		timelineFormCache.beginFreshDraft(address);
+		resetComposerDraft(address, seed, {
+			clearDraft: orgSession.clearDraft,
+			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr)
+		});
 	}
 
 	function onFormCommitted(outcome: CommitOutcome) {

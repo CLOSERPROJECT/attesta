@@ -112,7 +112,7 @@ describe('embedded-task-panel many chrome', () => {
 		expect(panel).toContain('provisionalJob: address.provisionalJob');
 		expect(panel).toContain('jobInstanceId: address.jobInstanceId');
 		expect(panel).toContain('draftDirty');
-		expect(panel).toContain('orgSession.clearDraft');
+		expect(panel).toContain('resetComposerDraft');
 		expect(panel).toContain('submitMany && draftDirty ? discardAction');
 		expect(panel).not.toContain('manySurface');
 		expect(panel).not.toContain('ManyLandSurface');
@@ -125,7 +125,7 @@ describe('embedded-task-panel many chrome', () => {
 		expect(panel).not.toContain('composerOpen');
 		expect(panel).not.toContain('embed-many-new-entry-title');
 		expect(panel).not.toContain('embed_many_new_entry');
-		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*clearDraft/);
+		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*resetComposerDraft/);
 		// Chrome owns provisional/id band gate and orgActionable composer gate.
 		expect(panel).not.toMatch(/doneBandVisible && !address\.provisionalJob/);
 		expect(panel).toMatch(/\{#if composerVisible\}[\s\S]*embed-composer-region/);
