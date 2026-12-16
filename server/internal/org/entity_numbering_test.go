@@ -102,14 +102,14 @@ func TestNumberingForChromePeeksNextWithoutReserving(t *testing.T) {
 	if got := numberingForChrome(cfg, domain, chrome, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"lot": 1}) {
 		t.Fatalf("draft without client = %#v, want lot→1 for a fresh bucket", got)
 	}
-	if got := numberingForChrome(cfg, domain, chrome, map[string]any{"client": "CO"}, ""); got != nil {
-		t.Fatalf("missing plant day must omit kind, got %#v", got)
+	if got := numberingForChrome(cfg, domain, chrome, map[string]any{"client": "CO"}, ""); got == nil || len(got) != 0 {
+		t.Fatalf("missing plant day with $next chrome = %#v, want empty non-nil map", got)
 	}
 	strictCfg := OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{
 		"lot": {Number: &EntityNumbering{Bucket: "client", ID: "$string($n)"}},
 	}}}
-	if got := numberingForChrome(strictCfg, domain, chrome, map[string]any{}, "2026-10-29"); got != nil {
-		t.Fatalf("bucket expr that fails must omit kind, got %#v", got)
+	if got := numberingForChrome(strictCfg, domain, chrome, map[string]any{}, "2026-10-29"); got == nil || len(got) != 0 {
+		t.Fatalf("bucket expr that fails with $next chrome = %#v, want empty non-nil map", got)
 	}
 	plantWide := []ChromeRule{{ID: "n", Kind: "readonly", Expr: "$next.container"}}
 	if got := numberingForChrome(cfg, EmptyDomain(), plantWide, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"container": 1}) {

@@ -86,8 +86,16 @@ export function createHttpTaskFormPort(options: HttpTaskFormPortOptions = {}): T
 					res.status
 				);
 			}
-			const body = (await res.json()) as { numbering?: Record<string, number> };
-			return body.numbering;
+			const body = (await res.json()) as Record<string, unknown>;
+			// Key absent ⇒ no `$next` chrome; key present ⇒ use map (possibly empty).
+			if (!Object.hasOwn(body, 'numbering')) {
+				return undefined;
+			}
+			const raw = body.numbering;
+			if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) {
+				return undefined;
+			}
+			return raw as Record<string, number>;
 		}
 	};
 }

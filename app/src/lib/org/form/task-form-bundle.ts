@@ -21,7 +21,10 @@ export type TaskFormBundle = {
 	sealFieldIds: string[];
 	projectionKey?: string;
 	bindings: Record<string, unknown>;
-	/** Kind → peeked next N for `$next.<kind>` (server PreviewEntityNumber; does not reserve). */
+	/**
+	 * Kind → peeked next N for `$next.<kind>` (server PreviewEntityNumber; does not reserve).
+	 * Key absent ⇒ Task has no `$next` chrome; key present (even `{}`) ⇒ numbering chrome.
+	 */
 	numbering?: Record<string, number>;
 };
 
@@ -103,10 +106,17 @@ export function todayFromBundleBindings(bindings: Record<string, unknown>): stri
 	return typeof raw === 'string' && raw !== '' ? raw : undefined;
 }
 
-/** Server-peeked `$next.<kind>` map; undefined when the bundle omitted numbering. */
+/**
+ * Server-peeked `$next.<kind>` map.
+ * Key absent / undefined ⇒ no numbering chrome (never invent a seed).
+ * Key present ⇒ use the map as-is (including empty `{}`).
+ */
 export function numberingFromBundle(
 	bundle: Pick<TaskFormBundle, 'numbering'>
 ): Record<string, number> | undefined {
+	if (!Object.hasOwn(bundle, 'numbering') || bundle.numbering === undefined) {
+		return undefined;
+	}
 	return bundle.numbering;
 }
 

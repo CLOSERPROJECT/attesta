@@ -27,7 +27,9 @@ export function forChrome(state: LiveNumberingState): Record<string, number> | u
 
 /**
  * Next state from bundle baseline + draft vs initial.
- * Dirty drafts go pending (never keep seed / never `?? baseline`); caller peeks when `shouldPeek`.
+ * `baseline === undefined` (key absent) ⇒ unbound, never invent a seed.
+ * Present baseline (including `{}`) seeds / peeks; dirty drafts go pending
+ * (never keep seed / never `?? baseline`); caller peeks when `shouldPeek`.
  */
 export function transitionLiveNumbering(
 	baseline: Record<string, number> | undefined,

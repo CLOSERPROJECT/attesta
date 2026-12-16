@@ -30,6 +30,17 @@ describe('transitionLiveNumbering', () => {
 		});
 	});
 
+	test('empty baseline (key present) → seed empty / peek when dirty', () => {
+		expect(transitionLiveNumbering({}, { client: 'CO' }, { client: 'CO' })).toEqual({
+			state: { kind: 'seed', map: {} },
+			shouldPeek: false
+		});
+		expect(transitionLiveNumbering({}, { client: 'XX' }, { client: 'CO' })).toEqual({
+			state: { kind: 'pending' },
+			shouldPeek: true
+		});
+	});
+
 	test('draft equals initial → seed baseline, no peek', () => {
 		const draft = { client: 'CO' };
 		expect(transitionLiveNumbering(baseline, draft, { ...draft })).toEqual({

@@ -58,6 +58,8 @@ describe('task-form-bundle', () => {
 		const numbering = { lot: 3 };
 		expect(numberingFromBundle(sampleBundle({ numbering }))).toEqual(numbering);
 		expect(numberingFromBundle(sampleBundle())).toBeUndefined();
+		// Key present empty ≠ omitted: never invent unbound from `{}`.
+		expect(numberingFromBundle(sampleBundle({ numbering: {} }))).toEqual({});
 	});
 
 	test('todayFromBundleBindings reads the server plant day', () => {

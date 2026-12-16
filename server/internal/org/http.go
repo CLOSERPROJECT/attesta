@@ -377,7 +377,8 @@ type taskFormNumberingBody struct {
 }
 
 type taskFormNumberingResponse struct {
-	Numbering map[string]int64 `json:"numbering,omitempty"`
+	// Wire: omit only when chrome has no `$next`; empty map still serializes (omitzero).
+	Numbering map[string]int64 `json:"numbering,omitzero"`
 }
 
 func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {

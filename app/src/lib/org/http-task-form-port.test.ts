@@ -229,4 +229,20 @@ describe('HttpTaskFormPort.peekNumbering', () => {
 		);
 		expect(got).toBeUndefined();
 	});
+
+	test('empty numbering map yields empty object (omit vs empty)', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(JSON.stringify({ numbering: {} }), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' }
+				})
+		);
+		const port = createHttpTaskFormPort({ fetch: fetchFn });
+		const got = await port.peekNumbering(
+			{ ...scoped, jobId: 'intake', taskId: 'register' },
+			{}
+		);
+		expect(got).toEqual({});
+	});
 });
