@@ -55,17 +55,20 @@ func parseReadDef(raw any) (ReadDef, error) {
 	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: sortMode}, nil
 }
 
-// sortReadIDs orders Domain-read result ids. natural is the named suffix-numeric
-// contract (segment after last "." as int; tie-break full-string lex); change
-// that comparator here only so call sites stay algorithm-agnostic.
+// sortReadIDs orders Domain-read result ids. Register or swap the natural
+// comparator in lessForReadSort only — call sites stay algorithm-agnostic.
 func sortReadIDs(ids []string, mode readSort) {
+	less := lessForReadSort(mode)
+	sort.SliceStable(ids, func(i, j int) bool {
+		return less(ids[i], ids[j])
+	})
+}
+
+func lessForReadSort(mode readSort) func(a, b string) bool {
 	if mode == readSortNatural {
-		sort.SliceStable(ids, func(i, j int) bool {
-			return naturalSuffixLess(ids[i], ids[j])
-		})
-		return
+		return naturalSuffixLess
 	}
-	sort.Strings(ids)
+	return func(a, b string) bool { return a < b }
 }
 
 func naturalSuffixLess(a, b string) bool {
