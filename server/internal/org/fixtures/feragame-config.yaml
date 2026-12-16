@@ -348,10 +348,11 @@ steps:
                     title: Peso camion (prima)
                     before: truckWeightAfter
                     layoutNewRow: true
+                    hideIfNull: true
                     expr: >-
                         (
-                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
-                          $type($prev) = 'number' ? $prev : null
+                          $prev := $.truckWeightBeforeNumber;
+                          $type($prev) = 'number' and $prev != 0 ? $prev : null
                         )
                 lotNetWeight:
                     kind: readonly
@@ -828,11 +829,8 @@ steps:
                     hideIfNull: true
                     expr: >-
                         (
-                          $cid := $.continuesContainerId;
-                          $type($cid) != "string" or $length($trim($cid)) = 0 ? null : (
-                            $prior := $lookup($domain.container, $cid);
-                            $type($prior.binWeight) = "number" ? $prior.binWeight : null
-                          )
+                          $w := $.priorBinWeight;
+                          $type($w) = "number" and $w != 0 ? $w : null
                         )
               onSubmit:
                 transform:

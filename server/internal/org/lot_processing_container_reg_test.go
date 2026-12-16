@@ -184,6 +184,7 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	gotWeight, err := evaluateExpr(priorChrome.Expr, map[string]any{
 		"material":             "polvereDiVetro",
 		"continuesContainerId": contID,
+		"priorBinWeight":       50.0,
 	}, base)
 	if err != nil {
 		t.Fatal(err)
@@ -370,6 +371,7 @@ func TestContainerRegChainedIncompleteKeepsCumulativeBinWeight(t *testing.T) {
 	gotChrome, err := evaluateExpr(priorChrome.Expr, map[string]any{
 		"material":             "polvereDiVetro",
 		"continuesContainerId": secondID,
+		"priorBinWeight":       250.0,
 	}, base)
 	if err != nil {
 		t.Fatal(err)
