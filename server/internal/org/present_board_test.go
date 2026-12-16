@@ -33,7 +33,7 @@ func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 
 	board, err := PresentBoard(t.Context(), store, cfg, FeragameScope(), OperatorIdentity{
 		Org: "feragame", Roles: []string{"administration"},
-	}, now, HistoryQuery{}, nil)
+	}, now, HistoryQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 
 func TestPresentBoardNilStoreEmptyBoards(t *testing.T) {
 	cfg := OrgConfig{}
-	board, err := PresentBoard(context.Background(), nil, cfg, Scope{}, OperatorIdentity{}, time.Now(), HistoryQuery{}, nil)
+	board, err := PresentBoard(context.Background(), nil, cfg, Scope{}, OperatorIdentity{}, time.Now(), HistoryQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}

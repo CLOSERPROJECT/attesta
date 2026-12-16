@@ -71,7 +71,8 @@ type historyEntity struct {
 // PresentHistory is the History present-board entry: resolve default zoom/window, load Domain, project cards.
 // Blank or unsupported Zoom and unparseable/inverted From/To are replaced (default zoom; seven inclusive plant days ending at now).
 // A nil store returns the resolved query with no cards.
-func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time, dpps DPPStore) (History, error) {
+// Passport DigitalLinks are not loaded here — callers may EnrichHistoryDigitalLinks after.
+func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time) (History, error) {
 	q = resolveHistoryQuery(cfg, q, now)
 	out := History{Zoom: q.Zoom, From: q.From, To: q.To, Drill: historyDrillForZoom(cfg, q.Zoom)}
 	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
@@ -81,37 +82,52 @@ func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope
 	if err != nil {
 		return out, err
 	}
-	links, err := loadHistoryDigitalLinks(ctx, dpps, scope, domain, cfg.Stream.History.Entity)
-	if err != nil {
-		return out, err
-	}
-	hist, err := ProjectHistory(cfg, domain, q, links)
-	if err != nil {
-		return out, err
-	}
-	return hist, nil
+	return ProjectHistory(cfg, domain, q)
 }
 
-// loadHistoryDigitalLinks prefetches DigitalLink strings for focus-entity ids (nil dpps → nil map).
-func loadHistoryDigitalLinks(ctx context.Context, dpps DPPStore, scope Scope, domain Domain, kind string) (map[string]string, error) {
-	if dpps == nil {
-		return nil, nil
+// EnrichHistoryDigitalLinks fills DigitalLink on leaf History cards from DPPStore (optional adapter post-step).
+// Nil dpps or no EntityIDs leaves hist unchanged. ErrNotFound on Get is skipped.
+func EnrichHistoryDigitalLinks(ctx context.Context, hist History, dpps DPPStore, scope Scope) (History, error) {
+	if dpps == nil || len(hist.Cards) == 0 {
+		return hist, nil
 	}
-	ents := domain.Entities[kind]
-	if len(ents) == 0 {
-		return nil, nil
+	seen := map[string]struct{}{}
+	var ids []string
+	for _, c := range hist.Cards {
+		id := strings.TrimSpace(c.EntityID)
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
 	}
-	out := make(map[string]string, len(ents))
-	for id := range ents {
+	if len(ids) == 0 {
+		return hist, nil
+	}
+	links := make(map[string]string, len(ids))
+	for _, id := range ids {
 		rec, err := dpps.Get(ctx, scope, id)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
 				continue
 			}
-			return nil, err
+			return hist, err
 		}
 		if rec.DigitalLink != "" {
-			out[id] = rec.DigitalLink
+			links[id] = rec.DigitalLink
+		}
+	}
+	if len(links) == 0 {
+		return hist, nil
+	}
+	out := hist
+	out.Cards = append([]HistoryCard(nil), hist.Cards...)
+	for i := range out.Cards {
+		if link, ok := links[out.Cards[i].EntityID]; ok {
+			out.Cards[i].DigitalLink = link
 		}
 	}
 	return out, nil
@@ -189,8 +205,8 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 }
 
 // ProjectHistory aggregates History over a Domain already loaded for the window.
-// digitalLinks maps entity id → DigitalLink (nil/missing → empty DigitalLink on leaf cards).
-func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, digitalLinks map[string]string) (History, error) {
+// Leaf cards get EntityID / StreamInstanceID; DigitalLink stays empty until EnrichHistoryDigitalLinks.
+func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery) (History, error) {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return History{}, nil
 	}
@@ -248,7 +264,7 @@ func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery, digitalLinks m
 	}
 	for _, key := range order {
 		b := buckets[key]
-		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev, digitalLinks)
+		card, err := projectHistoryCard(hist, zoomCfg, b.key, b.entities, b.days, ev)
 		if err != nil {
 			return History{}, err
 		}
@@ -275,7 +291,6 @@ func projectHistoryCard(
 	entities []historyEntity,
 	days map[string]struct{},
 	ev *exprDomain,
-	digitalLinks map[string]string,
 ) (HistoryCard, error) {
 	mode := HistoryZoomGroupMode(zoom)
 	cardDay := ""
@@ -313,16 +328,16 @@ func projectHistoryCard(
 		card.DayBars = bars
 	}
 	if mode == HistoryZoomByEntity && len(entities) == 1 {
-		if err := attachEntityLeafLinks(&card, hist, zoom, entities[0], ev, digitalLinks); err != nil {
+		if err := attachEntityLeafLinks(&card, hist, zoom, entities[0], ev); err != nil {
 			return HistoryCard{}, err
 		}
 	}
 	return card, nil
 }
 
-// attachEntityLeafLinks sets EntityID, StreamInstanceID from the drill-parent's
-// groupBy when present, and DigitalLink from a prefetched map when present.
-func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZoom, ent historyEntity, ev *exprDomain, digitalLinks map[string]string) error {
+// attachEntityLeafLinks sets EntityID and StreamInstanceID from the drill-parent's
+// groupBy when present. DigitalLink is filled later by EnrichHistoryDigitalLinks.
+func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZoom, ent historyEntity, ev *exprDomain) error {
 	card.EntityID = ent.id
 	if parent, ok := historyZoomParent(hist, zoom.Key); ok && strings.TrimSpace(parent.GroupBy) != "" {
 		b := historyBindings(ev, ent.id, ent.day)
@@ -332,7 +347,6 @@ func attachEntityLeafLinks(card *HistoryCard, hist *StreamHistory, zoom HistoryZ
 		}
 		card.StreamInstanceID = historyString(value)
 	}
-	card.DigitalLink = digitalLinks[ent.id]
 	return nil
 }
 

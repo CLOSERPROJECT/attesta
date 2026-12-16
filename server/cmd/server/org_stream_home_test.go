@@ -47,6 +47,17 @@ func TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf(t *testing.T) {
 	if len(app.Cards) != 1 || app.Cards[0].Href != org.AppOrgInstancePath("pv-recovery", "inst-1") {
 		t.Fatalf("app leaf href = %#v", app.Cards)
 	}
+	withDL := org.History{
+		Zoom: "lot", From: "2026-03-11", To: "2026-03-11",
+		Cards: []org.HistoryCard{{
+			Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1",
+			DigitalLink: "https://example.test/dl/L1",
+		}},
+	}
+	dlView := mapOrgHistoryView(cfg, withDL, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths)
+	if len(dlView.Cards) != 1 || dlView.Cards[0].Href != "https://example.test/dl/L1" {
+		t.Fatalf("DigitalLink leaf href = %#v", dlView.Cards)
+	}
 	if app.QueryBase != "/my/streams/pv-recovery" {
 		t.Fatalf("app QueryBase = %q", app.QueryBase)
 	}

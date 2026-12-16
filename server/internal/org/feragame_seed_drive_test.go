@@ -202,13 +202,13 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	fromDay, toDay := from.Format(time.DateOnly), to.Format(time.DateOnly)
 	hist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
 		Zoom: "day", From: fromDay, To: toDay,
-	}, to.Add(20*time.Hour), passports)
+	}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	lotHist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
 		Zoom: "lot", From: fromDay, To: toDay,
-	}, to.Add(20*time.Hour), passports)
+	}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

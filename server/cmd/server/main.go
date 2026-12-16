@@ -5615,7 +5615,15 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		Zoom: qv.Get("zoom"),
 		From: qv.Get("from"),
 		To:   qv.Get("to"),
-	}, s.orgDPPs)
+	})
+	if boardErr == nil {
+		enriched, enrichErr := org.EnrichHistoryDigitalLinks(ctx, board.History, s.orgDPPs, scope)
+		if enrichErr != nil {
+			boardErr = enrichErr
+		} else {
+			board.History = enriched
+		}
+	}
 	if boardErr != nil {
 		logRequestError(r, boardErr, "failed to present Org board for stream %s", workflowKey)
 	}

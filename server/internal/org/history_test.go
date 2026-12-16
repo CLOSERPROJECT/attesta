@@ -85,7 +85,7 @@ func TestProjectHistoryUnconfiguredZoom(t *testing.T) {
 	cfg.Stream.History.Zoom = []HistoryZoom{
 		{Key: "truck", GroupBy: "$.truckId", Title: "'Camion ' & $id"},
 	}
-	_, err := ProjectHistory(cfg, historyDomainLockedOpenTruck(), HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"}, nil)
+	_, err := ProjectHistory(cfg, historyDomainLockedOpenTruck(), HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"})
 	if err == nil || err.Error() != `org: history zoom "lot" is not configured` {
 		t.Fatalf("unconfigured lot zoom = %v", err)
 	}
@@ -94,7 +94,7 @@ func TestProjectHistoryUnconfiguredZoom(t *testing.T) {
 func TestProjectHistoryAbsentEmpty(t *testing.T) {
 	cfg := historyInlineCfg()
 	cfg.Stream.History = nil
-	got, err := ProjectHistory(cfg, historyDomainLockedOpenTruck(), HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"}, nil)
+	got, err := ProjectHistory(cfg, historyDomainLockedOpenTruck(), HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"})
 	if err != nil || len(got.Cards) != 0 {
 		t.Fatalf("absent history = %#v err=%v", got, err)
 	}
@@ -103,7 +103,7 @@ func TestProjectHistoryAbsentEmpty(t *testing.T) {
 func TestProjectHistoryClosedWhenFilters(t *testing.T) {
 	cfg := historyInlineCfg()
 	domain := historyDomainLockedOpenTruck()
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"}, nil)
+	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestProjectHistoryLockedWhileInstanceOpen(t *testing.T) {
 	cfg := historyInlineCfg()
 	domain := historyDomainLockedOpenTruck()
 	// T1 has no Closing.At — still in Open Domain / Act now.
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"}, nil)
+	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestProjectHistoryLockedWhileInstanceOpen(t *testing.T) {
 func TestProjectHistoryPlantDayFromCreatedAt(t *testing.T) {
 	cfg := historyInlineCfg()
 	domain := historyDomainLockedOpenTruck()
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"}, nil)
+	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-12"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 	domain := historyDomainLockedOpenTruck()
 	q := HistoryQuery{From: "2026-03-11", To: "2026-03-12"}
 
-	lot, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: q.From, To: q.To}, nil)
+	lot, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: q.From, To: q.To})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 		t.Fatalf("L1 Resa = %v", ratioValue(l1, "Resa"))
 	}
 
-	truck, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "truck", From: q.From, To: q.To}, nil)
+	truck, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "truck", From: q.From, To: q.To})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 		t.Fatalf("T1 breakdown merge = %#v", t1By)
 	}
 
-	day, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "day", From: q.From, To: q.To}, nil)
+	day, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "day", From: q.From, To: q.To})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +216,7 @@ func TestProjectHistoryZoomsAndMeasures(t *testing.T) {
 		t.Fatalf("day cards = %#v", historyCardKeys(day))
 	}
 
-	rng, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "range", From: q.From, To: q.To}, nil)
+	rng, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "range", From: q.From, To: q.To})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestProjectHistoryRatioZeroWhenOverZero(t *testing.T) {
 	domain.EntityMeta = map[string]map[string]EntityMeta{
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"}, nil)
+	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +261,7 @@ func TestProjectHistoryNonNumericMeasureIsZero(t *testing.T) {
 	domain.EntityMeta = map[string]map[string]EntityMeta{
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"}, nil)
+	got, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,34 +274,21 @@ func TestProjectHistoryLotLinks(t *testing.T) {
 	cfg := historyInlineCfg()
 	domain := historyDomainLockedOpenTruck()
 
-	noDPP, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"}, nil)
+	projected, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var l1 HistoryCard
-	for _, c := range noDPP.Cards {
+	for _, c := range projected.Cards {
 		if c.Key == "L1" {
 			l1 = c
 		}
 	}
 	if l1.EntityID != "L1" || l1.StreamInstanceID != "T1" || l1.DigitalLink != "" {
-		t.Fatalf("nil dpp lot link = %#v", l1)
+		t.Fatalf("projection lot link fields = %#v", l1)
 	}
 
-	links := map[string]string{"L1": "https://example.test/dl/L1"}
-	withDPP, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "lot", From: "2026-03-11", To: "2026-03-11"}, links)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range withDPP.Cards {
-		if c.Key != "L1" {
-			continue
-		}
-		if c.DigitalLink != "https://example.test/dl/L1" || c.StreamInstanceID != "T1" {
-			t.Fatalf("dpp lot link = %#v", c)
-		}
-	}
-	truck, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "truck", From: "2026-03-11", To: "2026-03-11"}, links)
+	truck, err := ProjectHistory(cfg, domain, HistoryQuery{Zoom: "truck", From: "2026-03-11", To: "2026-03-11"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,11 +296,17 @@ func TestProjectHistoryLotLinks(t *testing.T) {
 		t.Fatalf("truck zoom must leave lot links empty: %#v", truck.Cards[0])
 	}
 
-	scope := Scope{Org: "synth", Stream: "pv-recovery"}
-	store := NewMemoryDomainStore()
-	if err := store.Put(context.Background(), scope, domain); err != nil {
+	unchanged, err := EnrichHistoryDigitalLinks(context.Background(), projected, nil, Scope{})
+	if err != nil {
 		t.Fatal(err)
 	}
+	for _, c := range unchanged.Cards {
+		if c.Key == "L1" && c.DigitalLink != "" {
+			t.Fatalf("nil dpps Enrich must leave DigitalLink empty: %#v", c)
+		}
+	}
+
+	scope := Scope{Org: "synth", Stream: "pv-recovery"}
 	dpps := NewMemoryDPPStore()
 	if err := dpps.Create(context.Background(), DPPRecord{
 		Org: scope.Org, Stream: scope.Stream, SubjectID: "L1",
@@ -322,16 +315,24 @@ func TestProjectHistoryLotLinks(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	presented, err := PresentHistory(context.Background(), store, cfg, scope, HistoryQuery{
-		Zoom: "lot", From: "2026-03-11", To: "2026-03-11",
-	}, time.Date(2026, 3, 11, 12, 0, 0, 0, time.UTC), dpps)
+	enriched, err := EnrichHistoryDigitalLinks(context.Background(), projected, dpps, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range presented.Cards {
-		if c.Key == "L1" && c.DigitalLink != "https://example.test/dl/L1" {
-			t.Fatalf("PresentHistory prefetch link = %#v", c)
+	for _, c := range enriched.Cards {
+		if c.Key != "L1" {
+			continue
 		}
+		if c.DigitalLink != "https://example.test/dl/L1" || c.StreamInstanceID != "T1" {
+			t.Fatalf("Enrich lot link = %#v", c)
+		}
+	}
+	truckEnriched, err := EnrichHistoryDigitalLinks(context.Background(), truck, dpps, scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if truckEnriched.Cards[0].DigitalLink != "" || truckEnriched.Cards[0].EntityID != "" {
+		t.Fatalf("Enrich on non-leaf must leave links empty: %#v", truckEnriched.Cards[0])
 	}
 }
 
@@ -383,7 +384,7 @@ func TestPresentHistoryDefaultsAndLoad(t *testing.T) {
 	rome := mustLoc("Europe/Rome")
 	now := time.Date(2026, 3, 12, 15, 0, 0, 0, rome)
 
-	empty, err := PresentHistory(context.Background(), nil, cfg, Scope{}, HistoryQuery{}, now, nil)
+	empty, err := PresentHistory(context.Background(), nil, cfg, Scope{}, HistoryQuery{}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +401,7 @@ func TestPresentHistoryDefaultsAndLoad(t *testing.T) {
 		Zoom: "not-a-zoom",
 		From: "bogus",
 		To:   "also-bogus",
-	}, now, nil)
+	}, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +497,7 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hist, err := ProjectHistory(cfg, histDomain, HistoryQuery{Zoom: "lot", From: day, To: day}, nil)
+	hist, err := ProjectHistory(cfg, histDomain, HistoryQuery{Zoom: "lot", From: day, To: day})
 	if err != nil {
 		t.Fatal(err)
 	}
