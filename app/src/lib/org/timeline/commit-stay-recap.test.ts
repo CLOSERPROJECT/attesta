@@ -310,6 +310,8 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).toContain('embed-many-done-count');
 		expect(band).toContain('Collapsible.Root');
 		expect(band).toContain('expandDone');
+		// Peer expand waits for Recap rows (plain table when !formActive / rowCount 0).
+		expect(band).toMatch(/doneOpen\s*=\s*\$derived\(expandDone\s*&&\s*rowCount\s*>\s*0\)/);
 		expect(band).toContain('bind:open={doneOpen}');
 		expect(band).toContain('many-recap-done-collapse');
 		expect(band).toContain('many-recap-done-collapse-trigger');

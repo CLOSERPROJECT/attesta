@@ -34,8 +34,11 @@
 
 	const collapseDone = $derived(formActive && rowCount > 0);
 
-	/** Writable derived: follows expandDone, user toggles override until it changes. */
-	let doneOpen = $derived(expandDone);
+	/**
+	 * Writable derived: force-open only when expandDone and Recap rows exist
+	 * (peer land can set expand before recap catch-up). User toggles override until it changes.
+	 */
+	let doneOpen = $derived(expandDone && rowCount > 0);
 </script>
 
 <section
