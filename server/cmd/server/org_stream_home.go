@@ -79,12 +79,15 @@ func orgHistoryDayBarHref(paths orgPresentBoardPaths, drillZoom, day string) str
 
 // orgPresentBoardPaths is PresentBoard href policy. Nil DetailHref / TaskHref / PreviewHref omit those links
 // (no AppOrgInstancePath escape). HistoryQueryHref + HistoryBase own zoom/drill/day-bar navigation.
+// Nil PastInstancesHref omits the tab nav; BoardHref is the default (Act now + History) tab.
 type orgPresentBoardPaths struct {
-	DetailHref       func(instanceID string) string
-	TaskHref         func(streamKey, instanceID string, item org.ActNowItem) string
-	PreviewHref      func(streamKey, orgScope string) string
-	HistoryBase      string // QueryBase for History view (no trailing slash)
-	HistoryQueryHref func(zoom, from, to string) string
+	DetailHref        func(instanceID string) string
+	TaskHref          func(streamKey, instanceID string, item org.ActNowItem) string
+	PreviewHref       func(streamKey, orgScope string) string
+	HistoryBase       string // QueryBase for History view (no trailing slash)
+	HistoryQueryHref  func(zoom, from, to string) string
+	BoardHref         string
+	PastInstancesHref func(page int) string
 }
 
 // orgPresentBoardMode is one assembly site's PresentBoard policy: Act-now projection
@@ -106,11 +109,13 @@ func appOrgPresentBoardMode(streamKey, workflowPath string) orgPresentBoardMode 
 	historyBase, historyQuery := orgHistoryPaths(workflowPath)
 	return orgPresentBoardMode{
 		Paths: orgPresentBoardPaths{
-			DetailHref:       func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
-			TaskHref:         orgActNowItemHref,
-			PreviewHref:      org.AppOrgPreviewPath,
-			HistoryBase:      historyBase,
-			HistoryQueryHref: historyQuery,
+			DetailHref:        func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
+			TaskHref:          orgActNowItemHref,
+			PreviewHref:       org.AppOrgPreviewPath,
+			HistoryBase:       historyBase,
+			HistoryQueryHref:  historyQuery,
+			BoardHref:         historyBase + "/",
+			PastInstancesHref: orgPastInstancesPaths(workflowPath),
 		},
 	}
 }
@@ -122,9 +127,11 @@ func adminOrgPresentBoardMode(orgSlug, streamKey, workflowPath string) orgPresen
 	return orgPresentBoardMode{
 		Observer: true,
 		Paths: orgPresentBoardPaths{
-			DetailHref:       func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
-			HistoryBase:      historyBase,
-			HistoryQueryHref: historyQuery,
+			DetailHref:        func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+			HistoryBase:       historyBase,
+			HistoryQueryHref:  historyQuery,
+			BoardHref:         historyBase + "/",
+			PastInstancesHref: orgPastInstancesPaths(workflowPath),
 		},
 	}
 }

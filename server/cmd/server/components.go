@@ -290,6 +290,32 @@ type StreamHistoryDayBarView struct {
 	Href     string
 }
 
+// StreamBoardTabView is one tab link on the Org stream page.
+type StreamBoardTabView struct {
+	LabelKey string
+	Href     string
+	Selected bool
+}
+
+// StreamPastInstancesView is the Org stream page Past instances tab: one page
+// of the stream's instances, open and closed.
+type StreamPastInstancesView struct {
+	HeadingKey string
+	EmptyKey   string
+	Rows       []StreamPastInstanceRowView
+	TotalPages int
+	Pagination PaginationView
+}
+
+// StreamPastInstanceRowView is one Past instances row. ClosedAt is empty while open.
+type StreamPastInstanceRowView struct {
+	InstanceID  string
+	Label       string
+	DetailHref  string
+	ClosedAt    string
+	ClosedAtISO string
+}
+
 // SubstepRoleBadge is a role pill on a substep body (preview/result modes).
 type SubstepRoleBadge struct {
 	ID      string

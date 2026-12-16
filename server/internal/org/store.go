@@ -76,6 +76,10 @@ type DomainStore interface {
 	// not found. Empty ids yield empty maps. ErrNotFound when no Domain head exists
 	// for scope.
 	ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error)
+	// ListJobInstances returns up to limit of jobID's Job instances, open or
+	// closed, newest first (by the revision that created them), skipping offset;
+	// total counts them all. ErrNotFound when no Domain head exists for scope.
+	ListJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 
 // LoadReferencing returns entities of kind that reference one of ids on target.
@@ -307,6 +311,29 @@ func (s *MemoryDomainStore) ListEntitiesByRef(_ context.Context, scope Scope, ki
 	}
 	entities, meta := listDomainEntities(domain, kind, nil, nil, want)
 	return entities, meta, nil
+}
+
+func (s *MemoryDomainStore) ListJobInstances(_ context.Context, scope Scope, jobID string, offset, limit int) ([]JobInstance, int, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, 0, ErrNotFound
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	domain, ok := s.byKey[scopeKey(scope)]
+	if !ok {
+		return nil, 0, ErrNotFound
+	}
+	newestFirst := make([]JobInstance, 0)
+	for i := len(domain.JobInstances) - 1; i >= 0; i-- {
+		if inst := domain.JobInstances[i]; inst.JobID == jobID {
+			newestFirst = append(newestFirst, inst)
+		}
+	}
+	total := len(newestFirst)
+	start := min(max(offset, 0), total)
+	end := min(start+max(limit, 0), total)
+	return newestFirst[start:end], total, nil
 }
 
 // refValueSet is the stored refs a record must hold one of; blank ids match nothing.
