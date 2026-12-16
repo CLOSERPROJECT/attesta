@@ -20,7 +20,11 @@ import {
 import { TimelineJustCompleted, timelineJustCompleted } from './timeline-just-completed.svelte.js';
 import { TimelineRowAppeared } from './timeline-row-appeared.svelte.js';
 import { isActNow } from './timeline-chrome.js';
-import { timelinePresentation, type TimelinePresentation } from './timeline-presentation.js';
+import {
+	defaultShowAllForStatus,
+	timelinePresentation,
+	type TimelinePresentation
+} from './timeline-presentation.js';
 import { timelineRowIds } from './timeline-row-ids.js';
 
 /** Actionable timeline card with optional `?seed.*` from its href. */
@@ -327,6 +331,8 @@ export class TimelineModel {
 	selection = $state.raw<TimelineTaskFocus | null>(null);
 	/** Seed bag for the current selection (provisional accordion isolation). */
 	selectionSeed = $state.raw<EmbedSeed>({});
+	/** Once per scope: done views default Show-all on without overriding a later user choice. */
+	#doneShowAllDefaulted = false;
 
 	constructor(opts: TimelineModelOptions) {
 		this.#syncUrl = opts.syncUrl;
@@ -337,23 +343,6 @@ export class TimelineModel {
 
 	get presentation(): TimelinePresentation {
 		return timelinePresentation(this.view?.status, this.showAll);
-	}
-
-	/** Projection: Show-all toggle or done-stream archive. */
-	get effectiveShowAll(): boolean {
-		return this.presentation.projectAll;
-	}
-
-	get showAllFilterVisible(): boolean {
-		return !!this.view && this.presentation.showAllFilterVisible;
-	}
-
-	get passportsAsideAutoVisible(): boolean {
-		return this.presentation.passportsAsideAutoVisible;
-	}
-
-	get dppRevealButtonVisible(): boolean {
-		return !!this.view && this.presentation.dppRevealButtonVisible;
 	}
 
 	get visibleSteps(): VisibleStep[] {
@@ -440,6 +429,11 @@ export class TimelineModel {
 		// next successful view would false-flash every nest row).
 		if (view == null) return;
 		this.#rowAppeared.noticeIds(timelineRowIds(view));
+		// Presentation law seeds Show-all once per scope; failed load / SSE keep the choice.
+		if (!this.#doneShowAllDefaulted && defaultShowAllForStatus(view.status)) {
+			this.showAll = true;
+			this.#doneShowAllDefaulted = true;
+		}
 	}
 
 	setShowAll(v: boolean): void {
@@ -449,6 +443,8 @@ export class TimelineModel {
 	setScope(stream: string, instance: string): void {
 		if (this.stream !== stream || this.instance !== instance) {
 			this.#rowAppeared.reset();
+			this.showAll = false;
+			this.#doneShowAllDefaulted = false;
 		}
 		this.stream = stream;
 		this.instance = instance;
