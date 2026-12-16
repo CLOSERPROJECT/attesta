@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const pastInstancesPageSize = 10
+
 // PastInstances is one page of an Org stream's instances, open and closed, for
 // the stream page's Past instances tab.
 type PastInstances struct {
@@ -23,19 +25,31 @@ type PastInstance struct {
 	ClosedAt time.Time
 }
 
+// PastInstancesQuery selects a page of Past instances. Page is 1-based; page
+// size defaults inside PresentPastInstances so callers only pass the URL page.
+type PastInstancesQuery struct {
+	Page int
+	// PageSize overrides the default when > 0 (tests); cmd leaves it zero.
+	PageSize int
+}
+
 // PresentPastInstances lists page (1-based, clamped to the last page) of the
 // anchor Job's instances, newest first. It reads Job instance records only,
 // never the Open Domain or the Worklist, so open vs closed is the stored stamp.
-func PresentPastInstances(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, page, pageSize int) (PastInstances, error) {
+func PresentPastInstances(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q PastInstancesQuery) (PastInstances, error) {
 	out := PastInstances{Page: 1, TotalPages: 1}
-	if store == nil || cfg.Stream == nil || pageSize <= 0 {
+	pageSize := q.PageSize
+	if pageSize <= 0 {
+		pageSize = pastInstancesPageSize
+	}
+	if store == nil || cfg.Stream == nil {
 		return out, nil
 	}
 	anchorJob := strings.TrimSpace(cfg.Stream.Instance.Job)
 	if anchorJob == "" {
 		return out, nil
 	}
-	page = max(page, 1)
+	page := max(q.Page, 1)
 	insts, total, err := store.ListJobInstances(ctx, scope, anchorJob, (page-1)*pageSize, pageSize)
 	if errors.Is(err, ErrNotFound) {
 		return out, nil

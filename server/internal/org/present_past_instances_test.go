@@ -36,7 +36,7 @@ func pastInstanceIDs(p PastInstances) []string {
 func TestPresentPastInstancesPagesAnchorInstancesOpenAndClosed(t *testing.T) {
 	store, cfg, scope := pastInstancesFixture(t)
 
-	first, err := PresentPastInstances(t.Context(), store, cfg, scope, 1, 2)
+	first, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 1, PageSize: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestPresentPastInstancesPagesAnchorInstancesOpenAndClosed(t *testing.T) {
 		t.Fatalf("rows = %+v, want T3 open and T2 closed", first.Rows)
 	}
 
-	second, err := PresentPastInstances(t.Context(), store, cfg, scope, 2, 2)
+	second, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 2, PageSize: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestPresentPastInstancesPagesAnchorInstancesOpenAndClosed(t *testing.T) {
 func TestPresentPastInstancesClampsPage(t *testing.T) {
 	store, cfg, scope := pastInstancesFixture(t)
 
-	got, err := PresentPastInstances(t.Context(), store, cfg, scope, 9, 2)
+	got, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 9, PageSize: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,22 +70,34 @@ func TestPresentPastInstancesClampsPage(t *testing.T) {
 	}
 	wantList(t, "clamped page", pastInstanceIDs(got), "T1")
 
-	got, err = PresentPastInstances(t.Context(), store, cfg, scope, 0, 2)
+	got, err = PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 0, PageSize: 2})
 	if err != nil || got.Page != 1 || len(got.Rows) != 2 {
 		t.Fatalf("page 0 = %+v err=%v, want page 1", got, err)
 	}
 }
 
+func TestPresentPastInstancesDefaultsPageSize(t *testing.T) {
+	store, cfg, scope := pastInstancesFixture(t)
+
+	got, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Page != 1 || got.TotalPages != 1 || len(got.Rows) != 3 {
+		t.Fatalf("default page size = %+v, want all 3 intake rows on one page", got)
+	}
+}
+
 func TestPresentPastInstancesEmptyWithoutDomain(t *testing.T) {
 	cfg := OrgConfig{Stream: &StreamConfig{Key: "main", Instance: StreamInstance{Job: "intake"}}}
-	got, err := PresentPastInstances(context.Background(), NewMemoryDomainStore(), cfg, Scope{Org: "acme", Stream: "main"}, 1, 5)
+	got, err := PresentPastInstances(context.Background(), NewMemoryDomainStore(), cfg, Scope{Org: "acme", Stream: "main"}, PastInstancesQuery{Page: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got.Rows) != 0 || got.Page != 1 || got.TotalPages != 1 {
 		t.Fatalf("empty = %+v", got)
 	}
-	got, err = PresentPastInstances(context.Background(), nil, cfg, Scope{}, 1, 5)
+	got, err = PresentPastInstances(context.Background(), nil, cfg, Scope{}, PastInstancesQuery{Page: 1})
 	if err != nil || len(got.Rows) != 0 {
 		t.Fatalf("nil store = %+v err=%v", got, err)
 	}

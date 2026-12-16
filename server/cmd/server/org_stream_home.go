@@ -345,7 +345,9 @@ func assembleOrgStreamHomePanels(
 	pastActive := orgPastInstancesTabActive(paths, q)
 	out := orgStreamHomePanels{BoardTabs: mapOrgStreamBoardTabs(paths, pastActive)}
 	if pastActive {
-		past, err := org.PresentPastInstances(ctx, store, orgCfg, scope, parsePositiveInt(q.Get("page"), 1), orgPastInstancesPageSize)
+		past, err := org.PresentPastInstances(ctx, store, orgCfg, scope, org.PastInstancesQuery{
+			Page: parsePositiveInt(q.Get("page"), 1),
+		})
 		out.PastInstances = mapOrgPastInstancesView(past, paths)
 		return out, err
 	}
