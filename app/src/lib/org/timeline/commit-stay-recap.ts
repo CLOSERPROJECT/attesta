@@ -93,6 +93,21 @@ export function reduceManyLandChrome(
 	}
 }
 
+/**
+ * Timeline submissions.length → land. Dispatches submissionsAppeared when
+ * count > 0; otherwise chrome is unchanged (effect-as-machine stays out of the panel).
+ * Returns the same chrome reference when reduce is a no-op.
+ */
+export function applyPeerSubmissionCount(
+	chrome: ManyLandChrome,
+	submissionCount: number
+): ManyLandChrome {
+	if (submissionCount <= 0) return chrome;
+	const next = reduceManyLandChrome(chrome, { type: 'submissionsAppeared' });
+	if (next.surface === chrome.surface && next.expandDone === chrome.expandDone) return chrome;
+	return next;
+}
+
 function reduceManyLandSurface(surface: ManyLandSurface, event: ManyLandEvent): ManyLandSurface {
 	switch (event.type) {
 		case 'commitSuccess':

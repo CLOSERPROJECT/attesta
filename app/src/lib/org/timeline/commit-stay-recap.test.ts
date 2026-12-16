@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
+	applyPeerSubmissionCount,
 	initialManyLand,
 	initialManyLandChrome,
 	reduceManyLand,
@@ -173,6 +174,23 @@ describe('ManyLandChrome expandDone', () => {
 	});
 });
 
+describe('applyPeerSubmissionCount', () => {
+	test('count 0 leaves chrome unchanged (same reference)', () => {
+		const chrome: ManyLandChrome = { surface: 'empty-compose', expandDone: false };
+		expect(applyPeerSubmissionCount(chrome, 0)).toBe(chrome);
+	});
+
+	test('count > 0 dispatches submissionsAppeared', () => {
+		expect(
+			applyPeerSubmissionCount({ surface: 'empty-compose', expandDone: false }, 1)
+		).toEqual({ surface: 'composing', expandDone: true });
+		const done: ManyLandChrome = { surface: 'done-band', expandDone: false };
+		expect(applyPeerSubmissionCount(done, 2)).toBe(done);
+		const composing: ManyLandChrome = { surface: 'composing', expandDone: true };
+		expect(applyPeerSubmissionCount(composing, 3)).toBe(composing);
+	});
+});
+
 describe('stayAftermath', () => {
 	test('submitMany stay refreshes form bundles and lands on many-recap', () => {
 		expect(stayAftermath(true)).toEqual({
@@ -229,9 +247,13 @@ describe('embedded-task-panel many land surface', () => {
 			/function onFormCommitted\([\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'commitSuccess' \}\)/
 		);
 		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
-		// Peer first submission: SSE-refreshed submissions leave empty-compose (no remount).
+		// Peer first submission: thin sync via applyPeerSubmissionCount (no effect-as-machine).
+		expect(panel).toContain('applyPeerSubmissionCount');
 		expect(panel).toMatch(
-			/\$effect\(\(\) => \{[\s\S]*submitMany[\s\S]*submissions\.length[\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'submissionsAppeared' \}\)/
+			/\$effect\(\(\) => \{[\s\S]*submitMany[\s\S]*applyPeerSubmissionCount\(manyChrome, submissions\.length\)/
+		);
+		expect(panel).not.toMatch(
+			/reduceManyLandChrome\(manyChrome, \{ type: 'submissionsAppeared' \}\)/
 		);
 		// Expand lives in chrome reduce — panel must not clear expandDone manually.
 		expect(panel).not.toContain('expandDoneBand');

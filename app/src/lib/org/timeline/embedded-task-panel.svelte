@@ -14,6 +14,7 @@
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import {
+		applyPeerSubmissionCount,
 		initialManyLandChrome,
 		reduceManyLandChrome,
 		showComposer,
@@ -99,9 +100,9 @@
 
 	/** SSE refreshes submissions; empty-compose would otherwise stay latched until a local land event. */
 	$effect(() => {
-		if (!submitMany || submissions.length === 0) return;
-		const next = reduceManyLandChrome(manyChrome, { type: 'submissionsAppeared' });
-		if (next.surface === manyChrome.surface && next.expandDone === manyChrome.expandDone) return;
+		if (!submitMany) return;
+		const next = applyPeerSubmissionCount(manyChrome, submissions.length);
+		if (next === manyChrome) return;
 		manyChrome = next;
 	});
 
