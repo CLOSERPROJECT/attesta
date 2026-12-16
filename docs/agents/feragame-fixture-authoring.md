@@ -26,7 +26,7 @@ onCommit:
   navigation: stay
 ```
 
-`closeLot` is once-only (lot status → `fullyProcessed`) with `onCommit.navigation: stay` for once-recap. Omit both keys on Job-start and closing once-only Tasks such as `weightCheck` / `lot_processing/lock` (default `advance`). **Empty once-only schema:** `weightCheck`, `closeLot`, and `lock` use `properties: {}` (chrome / passport / transform only)—authoring convention in [`org-config-authoring.md`](org-config-authoring.md#empty-once-only-schema). Schema and wire semantics: [`org-config-authoring.md`](org-config-authoring.md).
+`closeLot` is once-only (lot status → `fullyProcessed`) with `onCommit.navigation: stay` for once-recap. Omit both keys on Job-start and closing once-only Tasks such as `weightCheck` / `lot_processing/lock` (default `advance`). **Empty once-only schema:** `weightCheck`, `closeLot`, and `lock` use `properties: {}` (chrome / passport / transform only)—authoring convention in [`org-config-authoring.md`](org-config-authoring.md#empty-once-only-schema); confirm beats stay in chrome and Task title/copy, not schema ack properties. Schema and wire semantics: [`org-config-authoring.md`](org-config-authoring.md).
 
 ## Done when
 
