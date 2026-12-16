@@ -12,6 +12,8 @@ export type TaskRecapRequest = StreamScope & {
 export type TaskRecapCol = {
 	key: string;
 	title: string;
+	/** Presentation hint from Config (`check` → hide false/absent mark). */
+	format?: string;
 };
 
 export type TaskRecapRow = {
@@ -31,6 +33,8 @@ export type TaskRecapRow = {
  */
 export type TaskRecapTable = {
 	mode: 'entity' | 'submission';
+	/** Entity-mode group column key; rows are already catalog-ordered. */
+	groupBy?: string;
 	columns: TaskRecapCol[];
 	rows: TaskRecapRow[];
 	total: number;

@@ -242,6 +242,91 @@ func TestValidateRecapConfig(t *testing.T) {
 			},
 			wantErr: "labelsFrom must be a non-empty catalog id",
 		},
+		{
+			name: "format check ok",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "format": "check"},
+					},
+				},
+			},
+		},
+		{
+			name: "format with labelsFrom rejected",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "format": "check", "labelsFrom": "clients"},
+					},
+				},
+			},
+			catalogs: map[string]any{
+				"clients": []any{
+					map[string]any{"key": "CO", "label": "Comieco"},
+				},
+			},
+			wantErr: "cannot combine with labelsFrom",
+		},
+		{
+			name: "format on reserved id rejected",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "id", "format": "check"},
+						map[string]any{"field": "numeroFir"},
+					},
+				},
+			},
+			wantErr: "format not allowed on reserved field \"id\"",
+		},
+		{
+			name: "unknown column key rejected",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity": "lot",
+					"columns": []any{
+						map[string]any{"field": "numeroFir", "formatt": "check"},
+					},
+				},
+			},
+			wantErr: `unknown key "formatt"`,
+		},
+		{
+			name: "groupBy in columns ok",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity":  "lot",
+					"groupBy": "numeroFir",
+					"columns": []any{
+						map[string]any{"field": "numeroFir"},
+						map[string]any{"field": "netWeight"},
+					},
+				},
+			},
+		},
+		{
+			name: "groupBy missing from columns",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity":  "lot",
+					"groupBy": "truckId",
+					"columns": []any{
+						map[string]any{"field": "numeroFir"},
+					},
+				},
+			},
+			wantErr: `groupBy "truckId" must appear in columns`,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

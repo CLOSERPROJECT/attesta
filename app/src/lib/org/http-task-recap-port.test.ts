@@ -130,6 +130,41 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.rows[1]?.links?.[0]?.url).toBe('blob:b');
 	});
 
+	test('parses format and groupBy from entity table', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						mode: 'entity',
+						groupBy: 'material',
+						columns: [
+							{ key: 'material', title: 'Materiale' },
+							{ key: 'incomplete', title: 'Incompleto', format: 'check' }
+						],
+						rows: [
+							{
+								...sampleRow,
+								key: 'c1',
+								cells: { material: 'Plastica', incomplete: true }
+							}
+						]
+					}),
+					{ status: 200 }
+				)
+		);
+		const port = createHttpTaskRecapPort({ fetch: fetchFn });
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'lot_processing',
+			taskId: 'containerReg',
+			jobInstanceId: 'L1'
+		});
+		expect(got.groupBy).toBe('material');
+		expect(got.columns[1]?.format).toBe('check');
+		expect(got.rows[0]?.cells.incomplete).toBe(true);
+	});
+
 	test('rejects body without mode/rows', async () => {
 		const fetchFn = vi.fn(
 			async () =>

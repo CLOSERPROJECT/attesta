@@ -16,6 +16,7 @@ const (
 // every row and Offset is the index of Rows[0] within it.
 type TaskRecapTable struct {
 	Mode    string         `json:"mode"` // "entity" | "submission"
+	GroupBy string         `json:"groupBy,omitempty"`
 	Columns []TaskRecapCol `json:"columns"`
 	Rows    []TaskRecapRow `json:"rows"`
 	Total   int            `json:"total"`
@@ -53,8 +54,9 @@ func (t TaskRecapTable) Paged(p TaskRecapPage) TaskRecapTable {
 
 // TaskRecapCol is one table column.
 type TaskRecapCol struct {
-	Key   string `json:"key"`
-	Title string `json:"title"`
+	Key    string `json:"key"`
+	Title  string `json:"title"`
+	Format string `json:"format,omitempty"`
 }
 
 // TaskRecapRow is one overview row (entity id or submission timestamp as Key).
@@ -109,6 +111,7 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (Tas
 func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
 	cols := make([]TaskRecapCol, 0, len(spec.Columns))
 	labelMaps := make(map[string]map[string]string)
+	var groupCatalogOrder []string
 	for _, c := range spec.Columns {
 		title := c.Title
 		if title == "" {
@@ -118,7 +121,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 				title = c.Field
 			}
 		}
-		cols = append(cols, TaskRecapCol{Key: c.Field, Title: title})
+		cols = append(cols, TaskRecapCol{Key: c.Field, Title: title, Format: c.Format})
 		if c.LabelsFrom == "" {
 			continue
 		}
@@ -132,6 +135,9 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 			m[key] = labels[i]
 		}
 		labelMaps[c.Field] = m
+		if c.Field == spec.GroupBy {
+			groupCatalogOrder = keys
+		}
 	}
 
 	type agg struct {
@@ -163,8 +169,13 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 		}
 	}
 
+	type projectedRow struct {
+		row      TaskRecapRow
+		groupRaw string
+	}
+
 	kind := domain.Kind(spec.Entity)
-	rows := make([]TaskRecapRow, 0, len(order))
+	projected := make([]projectedRow, 0, len(order))
 	for _, id := range order {
 		facts, ok := kind[id]
 		if !ok {
@@ -190,24 +201,89 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 			}
 			cells[c.Field] = v
 		}
-		rows = append(rows, TaskRecapRow{
-			Key:          id,
-			Cells:        cells,
-			SubmissionID: a.latest.Timestamp,
-			Timestamp:    a.latest.Timestamp,
-			UserID:       a.latest.UserID,
-			UserName:     submissionUserName(a.latest),
+		groupRaw := entityRecapGroupRaw(spec.GroupBy, id, facts)
+		projected = append(projected, projectedRow{
+			row: TaskRecapRow{
+				Key:          id,
+				Cells:        cells,
+				SubmissionID: a.latest.Timestamp,
+				Timestamp:    a.latest.Timestamp,
+				UserID:       a.latest.UserID,
+				UserName:     submissionUserName(a.latest),
+			},
+			groupRaw: groupRaw,
 		})
 	}
 
-	sort.SliceStable(rows, func(i, j int) bool {
-		if rows[i].Timestamp != rows[j].Timestamp {
-			return rows[i].Timestamp > rows[j].Timestamp
+	sort.SliceStable(projected, func(i, j int) bool {
+		if projected[i].row.Timestamp != projected[j].row.Timestamp {
+			return projected[i].row.Timestamp > projected[j].row.Timestamp
 		}
-		return rows[i].Key < rows[j].Key
+		return projected[i].row.Key < projected[j].row.Key
 	})
 
-	return TaskRecapTable{Mode: taskRecapModeEntity, Columns: cols, Rows: rows}
+	if spec.GroupBy != "" {
+		rank := make(map[string]int, len(groupCatalogOrder))
+		for i, key := range groupCatalogOrder {
+			rank[key] = i
+		}
+		afterCatalog := len(groupCatalogOrder)
+		sort.SliceStable(projected, func(i, j int) bool {
+			bi, ti := groupSortBucket(projected[i].groupRaw, rank, afterCatalog)
+			bj, tj := groupSortBucket(projected[j].groupRaw, rank, afterCatalog)
+			if bi != bj {
+				return bi < bj
+			}
+			if ti != tj {
+				return ti < tj
+			}
+			if projected[i].row.Timestamp != projected[j].row.Timestamp {
+				return projected[i].row.Timestamp < projected[j].row.Timestamp
+			}
+			return projected[i].row.Key < projected[j].row.Key
+		})
+	}
+
+	rows := make([]TaskRecapRow, len(projected))
+	for i, p := range projected {
+		rows[i] = p.row
+	}
+
+	return TaskRecapTable{
+		Mode:    taskRecapModeEntity,
+		GroupBy: spec.GroupBy,
+		Columns: cols,
+		Rows:    rows,
+	}
+}
+
+func entityRecapGroupRaw(groupBy, entityID string, facts map[string]any) string {
+	if groupBy == "" {
+		return ""
+	}
+	if groupBy == taskRecapFieldID {
+		return entityID
+	}
+	v, has := facts[groupBy]
+	if !has || v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprint(v)
+}
+
+// groupSortBucket returns (bucket, tie). Catalog keys use catalog index; unknown
+// non-empty keys share afterCatalog and tie lexicographically; empty trails.
+func groupSortBucket(raw string, rank map[string]int, afterCatalog int) (bucket int, tie string) {
+	if raw == "" {
+		return afterCatalog + 1, ""
+	}
+	if i, ok := rank[raw]; ok {
+		return i, ""
+	}
+	return afterCatalog, raw
 }
 
 func projectSubmissionRecap(leaf TaskConfig, matched []Submission) TaskRecapTable {

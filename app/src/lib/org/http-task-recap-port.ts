@@ -47,7 +47,9 @@ function parseColumns(raw: unknown): TaskRecapCol[] {
 		const key = typeof body.key === 'string' ? body.key : '';
 		if (!key) continue;
 		const title = typeof body.title === 'string' && body.title.trim() !== '' ? body.title : key;
-		cols.push({ key, title });
+		const format =
+			typeof body.format === 'string' && body.format.trim() !== '' ? body.format.trim() : undefined;
+		cols.push(format ? { key, title, format } : { key, title });
 	}
 	return cols;
 }
@@ -96,8 +98,13 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 		throw new TaskRecapError(m.invalid_task_recap_body(), 500);
 	}
 	const rows = rowsRaw.map(parseRow);
+	const groupBy =
+		typeof body.groupBy === 'string' && body.groupBy.trim() !== ''
+			? body.groupBy.trim()
+			: undefined;
 	return {
 		mode,
+		...(groupBy ? { groupBy } : {}),
 		columns: parseColumns(body.columns),
 		rows,
 		total: nonNegativeInt(body.total) ?? rows.length,

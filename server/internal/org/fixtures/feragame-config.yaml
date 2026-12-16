@@ -696,6 +696,7 @@ steps:
                 $lookup($domain.lot, $instance.id).status = "open"
               recap:
                   entity: container
+                  groupBy: material
                   columns:
                       - field: id
                         title: Contenitore
@@ -706,6 +707,7 @@ steps:
                         title: Peso
                       - field: incomplete
                         title: Incompleto
+                        format: check
               derived:
                 continuesContainerId:
                     expr: >-

@@ -34,6 +34,29 @@ func TestTaskRecapParseEdges(t *testing.T) {
 				map[string]any{"field": "client", "labelsFrom": nil},
 			},
 		}}, wantNil: false},
+		{name: "unknown column key", task: TaskConfig{"id": "t", "recap": map[string]any{
+			"entity": "lot",
+			"columns": []any{
+				map[string]any{"field": "client", "formatt": "check"},
+			},
+		}}, wantErr: `unknown key "formatt"`},
+		{name: "bad format enum", task: TaskConfig{"id": "t", "recap": map[string]any{
+			"entity": "lot",
+			"columns": []any{
+				map[string]any{"field": "client", "format": "badge"},
+			},
+		}}, wantErr: `format "badge" is not supported`},
+		{name: "empty groupBy", task: TaskConfig{"id": "t", "recap": map[string]any{
+			"entity": "lot", "groupBy": "  ",
+			"columns": []any{map[string]any{"field": "client"}},
+		}}, wantErr: "groupBy must be a non-empty field name"},
+		{name: "format check + groupBy", task: TaskConfig{"id": "t", "recap": map[string]any{
+			"entity": "lot", "groupBy": "client",
+			"columns": []any{
+				map[string]any{"field": "client"},
+				map[string]any{"field": "closed", "format": "check"},
+			},
+		}}, wantNil: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -54,6 +77,11 @@ func TestTaskRecapParseEdges(t *testing.T) {
 			if tc.name == "labelsFrom null" {
 				if got == nil || len(got.Columns) != 1 || got.Columns[0].LabelsFrom != "" {
 					t.Fatalf("labelsFrom null → unmapped, got %#v", got)
+				}
+			}
+			if tc.name == "format check + groupBy" {
+				if got == nil || got.GroupBy != "client" || len(got.Columns) != 2 || got.Columns[1].Format != taskRecapFormatCheck {
+					t.Fatalf("format/groupBy parse = %#v", got)
 				}
 			}
 		})

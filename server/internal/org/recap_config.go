@@ -98,6 +98,17 @@ func validateTaskRecap(
 			return fmt.Errorf("%s %q: recap.columns[%d].field %q is duplicate", prefix, id, i, col.Field)
 		}
 		seen[col.Field] = struct{}{}
+		if col.Format != "" {
+			if col.Format != taskRecapFormatCheck {
+				return fmt.Errorf("%s %q: recap.columns[%d].format %q is not supported (want %q)", prefix, id, i, col.Format, taskRecapFormatCheck)
+			}
+			if col.LabelsFrom != "" {
+				return fmt.Errorf("%s %q: recap.columns[%d].format %q cannot combine with labelsFrom", prefix, id, i, col.Format)
+			}
+			if col.Field == taskRecapFieldID {
+				return fmt.Errorf("%s %q: recap.columns[%d].format not allowed on reserved field %q", prefix, id, i, taskRecapFieldID)
+			}
+		}
 		if col.Field == taskRecapFieldID {
 			if col.LabelsFrom != "" {
 				return fmt.Errorf("%s %q: recap.columns[%d].labelsFrom not allowed on reserved field %q", prefix, id, i, taskRecapFieldID)
@@ -112,6 +123,11 @@ func validateTaskRecap(
 		}
 		if _, _, err := resolveEnumCatalog(col.LabelsFrom, catalogs); err != nil {
 			return fmt.Errorf("%s %q: recap.columns[%d].labelsFrom: %w", prefix, id, i, err)
+		}
+	}
+	if spec.GroupBy != "" {
+		if _, ok := seen[spec.GroupBy]; !ok {
+			return fmt.Errorf("%s %q: recap.groupBy %q must appear in columns", prefix, id, spec.GroupBy)
 		}
 	}
 	return nil

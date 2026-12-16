@@ -156,14 +156,23 @@ func TaskSubmitMany(t TaskConfig) bool {
 // RecapSpec is the optional Task-level recap projection over a Domain entity kind.
 type RecapSpec struct {
 	Entity  string
+	GroupBy string
 	Columns []RecapColumn
 }
 
 // RecapColumn is one recap table column; Title is optional display override.
+// Format is an optional presentation hint (v1: "check" only).
 type RecapColumn struct {
 	Field      string
 	Title      string
 	LabelsFrom string
+	Format     string
+}
+
+const taskRecapFormatCheck = "check"
+
+var taskRecapColumnKeys = map[string]struct{}{
+	"field": {}, "title": {}, "labelsFrom": {}, "format": {},
 }
 
 // taskRecap reads the optional authored recap block. Missing or empty → nil, nil.
@@ -186,6 +195,16 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 	entity, _ := m["entity"].(string)
 	entity = strings.TrimSpace(entity)
 
+	groupBy := ""
+	if rawGroup, hasGroup := m["groupBy"]; hasGroup && rawGroup != nil {
+		s, ok := rawGroup.(string)
+		s = strings.TrimSpace(s)
+		if !ok || s == "" {
+			return nil, fmt.Errorf("recap.groupBy must be a non-empty field name")
+		}
+		groupBy = s
+	}
+
 	var columns []RecapColumn
 	if colsRaw, hasCols := m["columns"]; hasCols && colsRaw != nil {
 		list, ok := colsRaw.([]any)
@@ -197,6 +216,11 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 			cm, ok := item.(map[string]any)
 			if !ok {
 				return nil, fmt.Errorf("recap.columns[%d] must be an object", i)
+			}
+			for k := range cm {
+				if _, allowed := taskRecapColumnKeys[k]; !allowed {
+					return nil, fmt.Errorf("recap.columns[%d]: unknown key %q", i, k)
+				}
 			}
 			field, _ := cm["field"].(string)
 			field = strings.TrimSpace(field)
@@ -213,11 +237,22 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 				}
 				col.LabelsFrom = labelsFrom
 			}
+			if rawFormat, hasFormat := cm["format"]; hasFormat && rawFormat != nil {
+				format, ok := rawFormat.(string)
+				format = strings.TrimSpace(format)
+				if !ok || format == "" {
+					return nil, fmt.Errorf("recap.columns[%d].format must be a non-empty string", i)
+				}
+				if format != taskRecapFormatCheck {
+					return nil, fmt.Errorf("recap.columns[%d].format %q is not supported (want %q)", i, format, taskRecapFormatCheck)
+				}
+				col.Format = format
+			}
 			columns = append(columns, col)
 		}
 	}
 
-	return &RecapSpec{Entity: entity, Columns: columns}, nil
+	return &RecapSpec{Entity: entity, GroupBy: groupBy, Columns: columns}, nil
 }
 
 func validateTaskSubmit(t TaskConfig, prefix string) error {
