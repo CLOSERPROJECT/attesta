@@ -292,14 +292,12 @@ describe('TimelineRecapCache', () => {
 		});
 		expect(cache.get(key)?.table).toBe(page1);
 		expect(cache.get(key)?.pendingOffset).toBe(10);
-		expect(cache.pagePending(key)).toBe(true);
 
 		resolveFetch({ ...recap('a', 2), total: 25, offset: 10 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(10);
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.pendingOffset).toBeNull();
-		expect(cache.pagePending(key)).toBe(false);
 		cache.dispose();
 	});
 
@@ -345,7 +343,7 @@ describe('TimelineRecapCache', () => {
 		await wave;
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.table.total).toBe(26);
-		expect(cache.pagePending(key)).toBe(false);
+		expect(cache.get(key)?.pendingOffset).toBeNull();
 		cache.dispose();
 	});
 
@@ -398,7 +396,7 @@ describe('TimelineRecapCache', () => {
 		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 0 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(0);
-		expect(cache.pagePending(key)).toBe(false);
+		expect(cache.get(key)?.pendingOffset).toBeNull();
 		cache.dispose();
 	});
 
@@ -410,7 +408,7 @@ describe('TimelineRecapCache', () => {
 		cache.putLoading(a);
 		void cache.showPage(a, 10);
 		expect(fetch).not.toHaveBeenCalled();
-		expect(cache.pagePending(taskAddressKey(a))).toBe(false);
+		expect(cache.get(taskAddressKey(a))?.pendingOffset).toBeNull();
 		cache.dispose();
 	});
 

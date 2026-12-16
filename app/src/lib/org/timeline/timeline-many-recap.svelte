@@ -53,11 +53,6 @@
 	function showPage(offset: number) {
 		void recapCache.showPage(address, offset);
 	}
-
-	/** Rows are newest-first, so the just-completed row is on the first page. */
-	function showHighlightPage() {
-		void recapCache.showFirstPage(address);
-	}
 </script>
 
 <div
@@ -81,13 +76,13 @@
 				table={entry.table}
 				{muted}
 				{highlightSubmissionId}
-				onHighlightWash={showHighlightPage}
+				onHighlightWash={() => void recapCache.showFirstPage(address)}
 			/>
 		</div>
 		<RecapPager
 			total={entry.table.total}
 			offset={entry.table.offset}
-			busy={recapCache.pagePending(key)}
+			busy={entry.pendingOffset != null}
 			{muted}
 			onPageChange={showPage}
 		/>

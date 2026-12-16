@@ -194,10 +194,6 @@ export class TimelineRecapCache {
 		return this.showPage(addr, 0);
 	}
 
-	pagePending(key: string): boolean {
-		return this.entries[key]?.pendingOffset != null;
-	}
-
 	invalidate(key: string): void {
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
