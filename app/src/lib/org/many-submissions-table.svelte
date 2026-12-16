@@ -5,12 +5,8 @@
 	import HttpLinkStrip from './form/http-link-strip.svelte';
 	import { claimJustCompletedWash } from './many-recap-just-completed-wash.js';
 	import RecapCell from './recap-cell.svelte';
-	import {
-		formatSubmissionTimestamp,
-		formatSubmissionUser,
-		recapRowMatchesSubmissionId,
-		recapTableSegments
-	} from './submission-table.js';
+	import { buildRecapViewModel } from './recap-presentation.js';
+	import { recapRowMatchesSubmissionId } from './submission-table.js';
 	import type { TaskRecapTable } from './task-recap-port.js';
 
 	type Props = {
@@ -41,9 +37,7 @@
 	/** Keep the last-row rule when a pager sits under a partial page. */
 	const keepLastBorder = $derived(table.total > table.rows.length);
 
-	const showLinksColumn = $derived(table.rows.some((row) => (row.links?.length ?? 0) > 0));
-	const colCount = $derived(table.columns.length + 2 + (showLinksColumn ? 1 : 0));
-	const segments = $derived(recapTableSegments(table));
+	const view = $derived(buildRecapViewModel(table));
 
 	/** Local bg highlight only — pin may remain for timeline `has()`. */
 	let phase: 'off' | 'on' | 'fade' = $state('off');
@@ -73,7 +67,7 @@
 <table class={['w-max min-w-full border-collapse text-sm', tone]} data-testid={resolvedTestId}>
 	<thead>
 		<tr class="border-b border-border text-left">
-			{#each table.columns as col (col.key)}
+			{#each view.columns as col (col.key)}
 				<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 					{col.title}
 				</th>
@@ -84,7 +78,7 @@
 			<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 				{m.recap_user()}
 			</th>
-			{#if showLinksColumn}
+			{#if view.showLinksColumn}
 				<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 					{m.recap_links()}
 				</th>
@@ -92,12 +86,12 @@
 		</tr>
 	</thead>
 	<tbody>
-		{#each segments as segment, i (segment.kind === 'group' ? `g:${segment.key}:${i}` : segment.row.key)}
+		{#each view.segments as segment, i (segment.kind === 'group' ? `g:${segment.key}:${i}` : segment.row.key)}
 			{#if segment.kind === 'group'}
 				<tr class="border-b border-border bg-muted/40" data-testid="many-recap-group-header">
 					<td
 						class={['px-2 py-2 font-semibold whitespace-nowrap', tone]}
-						colspan={colCount}
+						colspan={view.colCount}
 					>
 						{segment.label}
 					</td>
@@ -113,21 +107,21 @@
 						? 'many-recap-just-completed'
 						: undefined}
 				>
-					{#each table.columns as col (col.key)}
+					{#each row.cells as cell, ci (view.columns[ci]?.key ?? ci)}
 						<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-							<RecapCell value={row.cells[col.key]} format={col.format} />
+							<RecapCell {cell} />
 						</td>
 					{/each}
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						{formatSubmissionTimestamp(row.timestamp)}
+						{row.timestamp}
 					</td>
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						{formatSubmissionUser(row)}
+						{row.user}
 					</td>
-					{#if showLinksColumn}
+					{#if view.showLinksColumn}
 						<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-							{#if (row.links?.length ?? 0) > 0}
-								<HttpLinkStrip items={row.links ?? []} compact />
+							{#if row.links.length > 0}
+								<HttpLinkStrip items={row.links} compact />
 							{/if}
 						</td>
 					{/if}
@@ -138,7 +132,7 @@
 				class={['border-b border-border', !keepLastBorder && 'last:border-0']}
 				data-testid="many-recap-empty-row"
 			>
-				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]} colspan={colCount}>
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]} colspan={view.colCount}>
 					{m.no_data_yet()}
 				</td>
 			</tr>
