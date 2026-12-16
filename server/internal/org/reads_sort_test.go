@@ -24,6 +24,9 @@ func TestParseReadDefSort(t *testing.T) {
 	if _, err := parseReadDef(map[string]any{"entity": "pallet", "key": "id", "sort": "numeric"}); err == nil {
 		t.Fatal("expected invalid sort error")
 	}
+	if _, err := parseReadDef(map[string]any{"entity": "pallet", "key": "id", "sort": true}); err == nil {
+		t.Fatal("expected non-string sort error")
+	}
 }
 
 func TestResolveReadSortNaturalVsLex(t *testing.T) {

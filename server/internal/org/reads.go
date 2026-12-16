@@ -37,15 +37,22 @@ func parseReadDef(raw any) (ReadDef, error) {
 		return ReadDef{}, fmt.Errorf("read.key must be a non-empty string")
 	}
 	where, _ := m["where"].(string)
-	sortMode, _ := m["sort"].(string)
-	switch readSort(sortMode) {
-	case "", readSortLex:
-		sortMode = string(readSortLex)
-	case readSortNatural:
-	default:
-		return ReadDef{}, fmt.Errorf("read.sort must be lex or natural")
+	sortMode := readSortLex
+	if rawSort, has := m["sort"]; has {
+		s, ok := rawSort.(string)
+		if !ok {
+			return ReadDef{}, fmt.Errorf("read.sort must be a string")
+		}
+		switch readSort(s) {
+		case "", readSortLex:
+			sortMode = readSortLex
+		case readSortNatural:
+			sortMode = readSortNatural
+		default:
+			return ReadDef{}, fmt.Errorf("read.sort must be lex or natural")
+		}
 	}
-	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: readSort(sortMode)}, nil
+	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: sortMode}, nil
 }
 
 // sortReadIDs orders Domain-read result ids. natural is the named suffix-numeric
