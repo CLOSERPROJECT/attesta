@@ -12,6 +12,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds the **Open Domain** only (entity kinds of open Org stream instances, plus plant-scoped records that never closed); Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
 - **Plant time zone:** `timezone` is a required top-level IANA name (`Europe/Rome`; not `Local`) — Config validation rejects a missing or unloadable zone. `$today` is the plant day in that zone in every expression (transforms, `readyWhen`, `doneWhen`, reads, labels, `each`, `initialData`, `dataReport`, DPP, QR, `onSubmit.http`, boot preview), never UTC. Commit uses its own clock; reads use the wall clock at request time. The SPA does not compute a day: it takes `$today` from the Task form bundle (`bindings.today`). Changing the zone affects later days only ([ADR-0021](../adr/0021-org-entity-numbering.md)).
 - **Submit cardinality:** multi-pass same-form work uses leaf Tasks with `submit: many` + Domain **`readyWhen`** + mandatory **`doneWhen`**, not Task groups ([ADR-0008](../adr/0008-org-task-submit-cardinality.md)).
+- **Empty once-only schema:** when a `submit: once` Task has no Submission facts (chrome / passport / transform only), prefer `schema: { type: object, properties: {} }` — authoring convention, not a validate rule. See [Empty once-only schema](#empty-once-only-schema).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
 
@@ -214,6 +215,18 @@ doneWhen:
   where: lotId = $instance.id
   each: $exists(weight)
 ```
+
+### Empty once-only schema
+
+When a `submit: once` Task collects no Submission facts—operator confirm via chrome, passport issue, and/or `onSubmit` transforms only—prefer an empty object schema:
+
+```yaml
+schema:
+  type: object
+  properties: {}
+```
+
+This is an **authoring convention**, not a platform validate: Config does not require empty `properties` for once-only Tasks. Author real properties when the operator must enter facts. Feragame examples: `intake.weightCheck`, `lot_processing.closeLot`, `lot_processing.lock`.
 
 ### `blockedReason` (Task, optional)
 
