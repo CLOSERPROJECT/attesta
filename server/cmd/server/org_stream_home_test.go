@@ -115,7 +115,7 @@ func TestPresentBoardNilDetailHrefOmitsInstanceLinks(t *testing.T) {
 	}
 }
 
-func TestMapOrgHistoryViewZoomAndDrillSharePathBag(t *testing.T) {
+func TestMapOrgHistoryViewZoomOptionsEmpty(t *testing.T) {
 	cfg := org.OrgConfig{Stream: &org.StreamConfig{History: &org.StreamHistory{
 		Zoom: []org.HistoryZoom{
 			{Key: "range", By: org.HistoryZoomByRange, Drill: "day"},
@@ -123,17 +123,16 @@ func TestMapOrgHistoryViewZoomAndDrillSharePathBag(t *testing.T) {
 		},
 	}}}
 	hist := org.History{
-		Zoom: "range", From: "2026-03-11", To: "2026-03-12", Drill: "day",
-		Cards: []org.HistoryCard{{Key: "range", Title: "Period", Day: "2026-03-11"}},
+		From: "2026-03-11", To: "2026-03-12",
+		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
 	}
 	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
 	view := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths)
-	wantZoom := orgHistoryQueryURL(adminBase, "day", "2026-03-11", "2026-03-12")
-	if len(view.ZoomOptions) != 2 || view.ZoomOptions[1].Href != wantZoom {
-		t.Fatalf("admin zoom hrefs = %#v, want day=%q", view.ZoomOptions, wantZoom)
+	if len(view.ZoomOptions) != 0 {
+		t.Fatalf("zoom options must be empty after ADR-0022: %#v", view.ZoomOptions)
 	}
-	wantDrill := orgHistoryQueryURL(adminBase, "day", "2026-03-11", "2026-03-11")
-	if len(view.Cards) != 1 || view.Cards[0].Href != wantDrill {
-		t.Fatalf("admin drill href = %#v, want %q", view.Cards, wantDrill)
+	wantLeaf := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1")
+	if len(view.Cards) != 1 || view.Cards[0].Href != wantLeaf {
+		t.Fatalf("admin leaf href = %#v, want %q", view.Cards, wantLeaf)
 	}
 }

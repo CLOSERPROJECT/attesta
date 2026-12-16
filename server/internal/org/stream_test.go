@@ -244,30 +244,6 @@ func validHistoryCfg() OrgConfig {
 	cfg.Catalogs = map[string]any{
 		"materials": []any{map[string]any{"key": "glass", "label": "Glass"}},
 	}
-	cfg.Stream.History = &StreamHistory{
-		Entity:     "lot",
-		ClosedWhen: "$.locked = true",
-		Related:    []string{"pallet", "container"},
-		Measures: []HistoryMeasure{
-			{Label: "Netto", Expr: "$.netWeight", Unit: "kg"},
-			{Label: "Bancali", Expr: "$count($domain.pallet.*[lotId = $id])"},
-			{Label: "Recuperato", Over: "$domain.container.*[sourceLotId = $id]", Expr: "$.weight", By: "$.material", Unit: "kg"},
-		},
-		Ratios: []HistoryRatio{
-			{Label: "Resa", Of: "Recuperato", Over: "Netto"},
-		},
-		Zoom: []HistoryZoom{
-			{Key: "lot", By: HistoryZoomByEntity, Title: "'Lotto ' & $id"},
-			{Key: "truck", GroupBy: "$.truckId", Drill: "lot", Title: "'Camion ' & $id"},
-			{Key: "day", By: HistoryZoomByDay, Drill: "truck", Title: "$day"},
-			{Key: "range", By: HistoryZoomByRange, Drill: "day", Title: "'Periodo'"},
-		},
-	}
-	return cfg
-}
-
-func validNamedMeasuresCfg() OrgConfig {
-	cfg := validHistoryCfg()
 	cfg.Stream.Measures = map[string]StreamMeasure{
 		"netto":      {Label: "Netto", Sum: "lot.netWeight", Unit: "kg"},
 		"bancali":    {Label: "bancali", Count: "pallet", Where: "$exists(weight)"},
@@ -281,12 +257,20 @@ func validNamedMeasuresCfg() OrgConfig {
 			Progress: "bancali / palletCount",
 		},
 	}
-	cfg.Stream.History.Show = []string{"netto", "recuperato", "resa"}
-	cfg.Stream.History.Views = &HistoryViews{
-		Rows:   &HistoryView{Label: "Lotto"},
-		Totals: &HistoryView{Label: "Periodo"},
+	cfg.Stream.History = &StreamHistory{
+		Entity:     "lot",
+		ClosedWhen: "$.locked = true",
+		Show:       []string{"netto", "recuperato", "resa"},
+		Views: &HistoryViews{
+			Rows:   &HistoryView{Label: "Lotto"},
+			Totals: &HistoryView{Label: "Periodo"},
+		},
 	}
 	return cfg
+}
+
+func validNamedMeasuresCfg() OrgConfig {
+	return validHistoryCfg()
 }
 
 func TestValidateStreamHistoryAcceptsValid(t *testing.T) {
@@ -320,71 +304,40 @@ func TestValidateStreamHistoryRejects(t *testing.T) {
 			want: "closedWhen",
 		},
 		{
-			name: "by without over",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Measures = []HistoryMeasure{
-					{Label: "X", Expr: "$.weight", By: "$.material"},
-				}
-				c.Stream.History.Ratios = nil
-			},
-			want: "over",
+			name: "retired related",
+			mut:  func(c *OrgConfig) { c.Stream.History.Related = []string{"pallet"} },
+			want: "stream.history.related is retired",
 		},
 		{
-			name: "ratio label miss",
+			name: "retired list measures",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Ratios = []HistoryRatio{{Label: "R", Of: "Missing", Over: "Netto"}}
+				c.Stream.History.Measures = []HistoryMeasure{{Label: "X", Expr: "1"}}
 			},
-			want: "measure label",
+			want: "stream.history.measures is retired",
 		},
 		{
-			name: "bad zoom by",
+			name: "retired ratios",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{{Key: "week", By: "week"}}
+				c.Stream.History.Ratios = []HistoryRatio{{Label: "R", Of: "a", Over: "b"}}
 			},
-			want: "entity, day, or range",
+			want: "stream.history.ratios is retired",
 		},
 		{
-			name: "unknown drill",
+			name: "retired zoom",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{
-					{Key: "lot", By: HistoryZoomByEntity, Drill: "missing"},
-				}
+				c.Stream.History.Zoom = []HistoryZoom{{Key: "lot", By: HistoryZoomByEntity}}
 			},
-			want: "drill",
+			want: "stream.history.zoom is retired",
 		},
 		{
-			name: "by with groupBy",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{
-					{Key: "truck", By: HistoryZoomByEntity, GroupBy: "$.truckId"},
-				}
-			},
-			want: "by is forbidden",
+			name: "history without show",
+			mut:  func(c *OrgConfig) { c.Stream.History.Show = nil },
+			want: "stream.history.show is required",
 		},
 		{
-			name: "related kind without a ref to the entity",
-			mut: func(c *OrgConfig) {
-				c.Domain.Entities["pallet"] = EntityKindSpec{Fields: []string{"lotId"}}
-			},
-			want: `related[0] "pallet" declares no ref to "lot"`,
-		},
-		{
-			name: "related kind whose ref names another kind",
-			mut: func(c *OrgConfig) {
-				c.Domain.Entities["pallet"] = EntityKindSpec{Refs: map[string]string{"lotId": "truck"}}
-			},
-			want: `related[0] "pallet" declares no ref to "lot"`,
-		},
-		{
-			name: "duplicate measure labels",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Measures = []HistoryMeasure{
-					{Label: "Netto", Expr: "$.netWeight"},
-					{Label: "Netto", Expr: "1"},
-				}
-				c.Stream.History.Ratios = nil
-			},
-			want: "duplicated",
+			name: "history without views",
+			mut:  func(c *OrgConfig) { c.Stream.History.Views = nil },
+			want: "stream.history.views must set rows and/or totals",
 		},
 	}
 	for _, tc := range cases {
@@ -408,11 +361,15 @@ func TestFeragameStreamHistoryRoundTrip(t *testing.T) {
 		t.Fatal("feragame fixture missing stream.history")
 	}
 	h := cfg.Stream.History
-	if h.Entity != "lot" || h.ClosedWhen == "" || len(h.Zoom) != 4 {
+	if h.Entity != "lot" || h.ClosedWhen == "" {
 		t.Fatalf("history = %#v", h)
 	}
+	if len(h.Related) != 0 || len(h.Measures) != 0 || len(h.Ratios) != 0 || len(h.Zoom) != 0 {
+		t.Fatalf("retired History keys still present: related=%v measures=%v ratios=%v zoom=%v",
+			h.Related, h.Measures, h.Ratios, h.Zoom)
+	}
 	if len(cfg.Stream.Measures) != 4 || cfg.Stream.Card == nil || len(h.Show) != 3 || h.Views == nil {
-		t.Fatalf("ADR-0022 dual-path missing: measures=%d card=%v show=%v views=%v",
+		t.Fatalf("ADR-0022 History missing: measures=%d card=%v show=%v views=%v",
 			len(cfg.Stream.Measures), cfg.Stream.Card != nil, h.Show, h.Views)
 	}
 	if err := ValidateStreamConfig(cfg); err != nil {
@@ -434,12 +391,7 @@ func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
 	}{
 		{
 			name: "root kind mismatch",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Related = nil
-				c.Stream.History.Measures = nil
-				c.Stream.History.Ratios = nil
-				c.Stream.History.Entity = "truck"
-			},
+			mut:  func(c *OrgConfig) { c.Stream.History.Entity = "truck" },
 			want: "root kind mismatch",
 		},
 		{
@@ -505,15 +457,12 @@ func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
 			want: "$domain is not bound",
 		},
 		{
-			name: "zoom empty without views",
+			name: "history without show views",
 			mut: func(c *OrgConfig) {
-				c.Stream.Measures = nil
-				c.Stream.Card = nil
 				c.Stream.History.Show = nil
 				c.Stream.History.Views = nil
-				c.Stream.History.Zoom = nil
 			},
-			want: "zoom is required",
+			want: "stream.history.show is required",
 		},
 		{
 			name: "via on root kind",
@@ -544,7 +493,7 @@ func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
 			mut: func(c *OrgConfig) {
 				c.Stream.History.Show = nil
 			},
-			want: "show is required when views is set",
+			want: "stream.history.show is required",
 		},
 		{
 			name: "show without views",
@@ -566,13 +515,8 @@ func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
 	}
 }
 
-func TestValidateStreamViewsAllowEmptyZoom(t *testing.T) {
-	cfg := validNamedMeasuresCfg()
-	cfg.Stream.History.Zoom = nil
-	cfg.Stream.History.Related = nil
-	cfg.Stream.History.Measures = nil
-	cfg.Stream.History.Ratios = nil
-	if err := ValidateStreamConfig(cfg); err != nil {
+func TestValidateStreamADRHistoryAccepts(t *testing.T) {
+	if err := ValidateStreamConfig(validNamedMeasuresCfg()); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -60,11 +60,11 @@ type StreamCardItems struct {
 
 // StreamHistory is the optional stream.history block (ADR-0020 read-side filter).
 type StreamHistory struct {
-	Entity     string           `json:"entity" yaml:"entity"`
-	ClosedWhen string           `json:"closedWhen" yaml:"closedWhen"`
-	Show       []string         `json:"show,omitempty" yaml:"show,omitempty"`
-	Views      *HistoryViews    `json:"views,omitempty" yaml:"views,omitempty"`
-	// Related / Measures / Ratios / Zoom: dual-path until r3-2 rejects them.
+	Entity     string        `json:"entity" yaml:"entity"`
+	ClosedWhen string        `json:"closedWhen" yaml:"closedWhen"`
+	Show       []string      `json:"show,omitempty" yaml:"show,omitempty"`
+	Views      *HistoryViews `json:"views,omitempty" yaml:"views,omitempty"`
+	// Related / Measures / Ratios / Zoom: retired (ADR-0022); kept so authored keys unmarshal then reject.
 	Related  []string         `json:"related,omitempty" yaml:"related,omitempty"`
 	Measures []HistoryMeasure `json:"measures,omitempty" yaml:"measures,omitempty"`
 	Ratios   []HistoryRatio   `json:"ratios,omitempty" yaml:"ratios,omitempty"`
@@ -275,76 +275,12 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 	return validateStreamCard(cfg)
 }
 
-var historyMeasureVars = []string{"id", "day", "domain"}
-var historyTitleVars = []string{"id", "day", "domain"}
-
-// History zoom grouping modes (platform calendar / entity identity — not plant nouns).
+// History zoom grouping modes kept for retired Config unmarshal / server stubs.
 const (
 	HistoryZoomByEntity = "entity"
 	HistoryZoomByDay    = "day"
 	HistoryZoomByRange  = "range"
-	historyZoomByGroup  = "groupBy"
 )
-
-// HistoryZoomGroupMode returns entity, day, range, or groupBy for z.
-func HistoryZoomGroupMode(z HistoryZoom) string {
-	if strings.TrimSpace(z.GroupBy) != "" {
-		return historyZoomByGroup
-	}
-	switch strings.TrimSpace(z.By) {
-	case "", HistoryZoomByEntity:
-		return HistoryZoomByEntity
-	case HistoryZoomByDay:
-		return HistoryZoomByDay
-	case HistoryZoomByRange:
-		return HistoryZoomByRange
-	default:
-		return strings.TrimSpace(z.By)
-	}
-}
-
-// FindHistoryZoom returns the authored zoom with key, or an error if missing.
-func FindHistoryZoom(hist *StreamHistory, zoom string) (HistoryZoom, error) {
-	zoom = strings.TrimSpace(zoom)
-	if hist == nil {
-		return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not configured", zoom)
-	}
-	if zoom == "" {
-		return HistoryZoom{}, fmt.Errorf("org: history zoom is required")
-	}
-	for _, z := range hist.Zoom {
-		if strings.TrimSpace(z.Key) == zoom {
-			return z, nil
-		}
-	}
-	return HistoryZoom{}, fmt.Errorf("org: history zoom %q is not configured", zoom)
-}
-
-// DefaultHistoryZoomKey prefers a by:range zoom, else the first authored zoom key.
-func DefaultHistoryZoomKey(hist *StreamHistory) string {
-	if hist == nil || len(hist.Zoom) == 0 {
-		return ""
-	}
-	for _, z := range hist.Zoom {
-		if HistoryZoomGroupMode(z) == HistoryZoomByRange {
-			return strings.TrimSpace(z.Key)
-		}
-	}
-	return strings.TrimSpace(hist.Zoom[0].Key)
-}
-
-func historyZoomParent(hist *StreamHistory, childKey string) (HistoryZoom, bool) {
-	childKey = strings.TrimSpace(childKey)
-	if hist == nil || childKey == "" {
-		return HistoryZoom{}, false
-	}
-	for _, z := range hist.Zoom {
-		if strings.TrimSpace(z.Drill) == childKey {
-			return z, true
-		}
-	}
-	return HistoryZoom{}, false
-}
 
 func validateStreamHistory(cfg OrgConfig) error {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
@@ -369,140 +305,24 @@ func validateStreamHistory(cfg OrgConfig) error {
 	if err := validateExprVariables("stream.history.closedWhen", closedWhen, nil); err != nil {
 		return err
 	}
-
-	seenRelated := map[string]struct{}{}
-	for i, raw := range h.Related {
-		kind := strings.TrimSpace(raw)
-		if kind == "" {
-			return fmt.Errorf("org: stream.history.related[%d] is required", i)
-		}
-		if kind == entity {
-			return fmt.Errorf("org: stream.history.related[%d] %q must differ from entity", i, kind)
-		}
-		if _, ok := kinds[kind]; !ok {
-			return fmt.Errorf("org: stream.history.related[%d] %q not in domain.entities", i, kind)
-		}
-		if len(cfg.Domain.Entities[kind].refsTo(entity)) == 0 {
-			return fmt.Errorf("org: stream.history.related[%d] %q declares no ref to %q (domain.entities.%s.refs)", i, kind, entity, kind)
-		}
-		if _, dup := seenRelated[kind]; dup {
-			return fmt.Errorf("org: stream.history.related[%d] %q is duplicated", i, kind)
-		}
-		seenRelated[kind] = struct{}{}
-	}
-
-	measureLabels := map[string]struct{}{}
-	for i, m := range h.Measures {
-		path := fmt.Sprintf("stream.history.measures[%d]", i)
-		label := strings.TrimSpace(m.Label)
-		if label == "" {
-			return fmt.Errorf("org: %s.label is required", path)
-		}
-		if _, dup := measureLabels[label]; dup {
-			return fmt.Errorf("org: %s.label %q is duplicated", path, label)
-		}
-		measureLabels[label] = struct{}{}
-		if strings.TrimSpace(m.Expr) == "" {
-			return fmt.Errorf("org: %s.expr is required", path)
-		}
-		if err := validateExprVariables(path+".expr", m.Expr, historyMeasureVars); err != nil {
-			return err
-		}
-		by := strings.TrimSpace(m.By)
-		over := strings.TrimSpace(m.Over)
-		if by != "" && over == "" {
-			return fmt.Errorf("org: %s.over is required when by is set", path)
-		}
-		if over != "" {
-			if err := validateExprVariables(path+".over", m.Over, historyMeasureVars); err != nil {
-				return err
-			}
-		}
-		if by != "" {
-			if err := validateExprVariables(path+".by", m.By, historyMeasureVars); err != nil {
-				return err
-			}
-		}
-	}
-
-	for i, r := range h.Ratios {
-		path := fmt.Sprintf("stream.history.ratios[%d]", i)
-		if strings.TrimSpace(r.Label) == "" {
-			return fmt.Errorf("org: %s.label is required", path)
-		}
-		of := strings.TrimSpace(r.Of)
-		over := strings.TrimSpace(r.Over)
-		if of == "" {
-			return fmt.Errorf("org: %s.of is required", path)
-		}
-		if over == "" {
-			return fmt.Errorf("org: %s.over is required", path)
-		}
-		if _, ok := measureLabels[of]; !ok {
-			return fmt.Errorf("org: %s.of %q is not a measure label", path, of)
-		}
-		if _, ok := measureLabels[over]; !ok {
-			return fmt.Errorf("org: %s.over %q is not a measure label", path, over)
-		}
-	}
-
-	if err := validateStreamHistoryShowViews(cfg, h); err != nil {
+	if err := rejectRetiredHistoryKeys(h); err != nil {
 		return err
 	}
+	return validateStreamHistoryShowViews(cfg, h)
+}
 
-	hasViews := historyHasViews(h)
-	// Zoom required on old-only History; ADR-0022 views may stand alone (r3-2 rejects zoom).
-	if len(h.Zoom) == 0 && !hasViews {
-		return fmt.Errorf("org: stream.history.zoom is required")
+func rejectRetiredHistoryKeys(h *StreamHistory) error {
+	if len(h.Related) > 0 {
+		return fmt.Errorf("org: stream.history.related is retired (ADR-0022)")
 	}
-	if len(h.Zoom) == 0 {
-		return nil
+	if len(h.Measures) > 0 {
+		return fmt.Errorf("org: stream.history.measures is retired (ADR-0022)")
 	}
-	seenZoom := map[string]struct{}{}
-	for i, z := range h.Zoom {
-		path := fmt.Sprintf("stream.history.zoom[%d]", i)
-		key := strings.TrimSpace(z.Key)
-		if key == "" {
-			return fmt.Errorf("org: %s.key is required", path)
-		}
-		if _, dup := seenZoom[key]; dup {
-			return fmt.Errorf("org: %s.key %q is duplicated", path, key)
-		}
-		seenZoom[key] = struct{}{}
-		groupBy := strings.TrimSpace(z.GroupBy)
-		by := strings.TrimSpace(z.By)
-		if groupBy != "" {
-			if by != "" {
-				return fmt.Errorf("org: %s.by is forbidden when groupBy is set", path)
-			}
-			if err := validateExprVariables(path+".groupBy", z.GroupBy, historyMeasureVars); err != nil {
-				return err
-			}
-		} else {
-			switch by {
-			case "", HistoryZoomByEntity, HistoryZoomByDay, HistoryZoomByRange:
-			default:
-				return fmt.Errorf("org: %s.by %q must be entity, day, or range", path, by)
-			}
-		}
-		drill := strings.TrimSpace(z.Drill)
-		if drill != "" && drill == key {
-			return fmt.Errorf("org: %s.drill must not reference itself", path)
-		}
-		if strings.TrimSpace(z.Title) != "" {
-			if err := validateExprVariables(path+".title", z.Title, historyTitleVars); err != nil {
-				return err
-			}
-		}
+	if len(h.Ratios) > 0 {
+		return fmt.Errorf("org: stream.history.ratios is retired (ADR-0022)")
 	}
-	for i, z := range h.Zoom {
-		drill := strings.TrimSpace(z.Drill)
-		if drill == "" {
-			continue
-		}
-		if _, ok := seenZoom[drill]; !ok {
-			return fmt.Errorf("org: stream.history.zoom[%d].drill %q is not a zoom key", i, drill)
-		}
+	if len(h.Zoom) > 0 {
+		return fmt.Errorf("org: stream.history.zoom is retired (ADR-0022)")
 	}
 	return nil
 }
@@ -512,16 +332,11 @@ func historyHasViews(h *StreamHistory) bool {
 }
 
 func validateStreamHistoryShowViews(cfg OrgConfig, h *StreamHistory) error {
-	showUsed := len(h.Show) > 0
-	viewsSet := h.Views != nil
-	if !showUsed && !viewsSet {
-		return nil
-	}
-	if !showUsed {
-		return fmt.Errorf("org: stream.history.show is required when views is set")
+	if len(h.Show) == 0 {
+		return fmt.Errorf("org: stream.history.show is required")
 	}
 	if !historyHasViews(h) {
-		return fmt.Errorf("org: stream.history.views must set rows and/or totals when show is set")
+		return fmt.Errorf("org: stream.history.views must set rows and/or totals")
 	}
 	for i, raw := range h.Show {
 		key := strings.TrimSpace(raw)

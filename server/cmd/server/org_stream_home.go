@@ -181,23 +181,8 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentB
 }
 
 func orgHistoryZoomOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryZoomOptionView {
-	if orgCfg.Stream == nil || orgCfg.Stream.History == nil || paths.HistoryQueryHref == nil {
-		return nil
-	}
-	out := make([]StreamHistoryZoomOptionView, 0, len(orgCfg.Stream.History.Zoom))
-	for _, z := range orgCfg.Stream.History.Zoom {
-		key := strings.TrimSpace(z.Key)
-		if key == "" {
-			continue
-		}
-		out = append(out, StreamHistoryZoomOptionView{
-			Key:      key,
-			Label:    "stream_history_zoom_" + key,
-			Selected: key == selected,
-			Href:     paths.HistoryQueryHref(key, from, to),
-		})
-	}
-	return out
+	// Zoom UI retired with stream.history.zoom (ADR-0022); rows/totals replace the tree.
+	return nil
 }
 
 func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHistoryCardView {

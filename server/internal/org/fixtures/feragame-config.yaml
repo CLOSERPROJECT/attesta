@@ -51,19 +51,6 @@ stream:
         views:
             rows: {label: Lotto}
             totals: {label: Periodo}
-        # Dual-path: old list History until r3-2 rejects these keys.
-        related: [pallet, container]
-        measures:
-            - {label: Netto, expr: '$.netWeight', unit: kg}
-            - {label: Bancali, expr: '$count($domain.pallet.*[lotId = $id])'}
-            - {label: Recuperato, over: '$domain.container.*[sourceLotId = $id]', expr: '$.weight', by: '$.material', unit: kg}
-        ratios:
-            - {label: Resa, of: Recuperato, over: Netto}
-        zoom:
-            - {key: lot, by: entity, title: "'Lotto ' & $id"}
-            - {key: truck, groupBy: '$.truckId', drill: lot, title: "'Camion ' & $id"}
-            - {key: day, by: day, drill: truck, title: '$day'}
-            - {key: range, by: range, drill: day, title: "'Periodo'"}
 domain:
     entities:
         truck:

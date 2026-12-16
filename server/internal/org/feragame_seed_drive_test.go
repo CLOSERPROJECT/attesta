@@ -200,44 +200,21 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	}
 
 	fromDay, toDay := from.Format(time.DateOnly), to.Format(time.DateOnly)
-	hist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
-		Zoom: "day", From: fromDay, To: toDay,
-	}, to.Add(20*time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
 	lotHist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
-		Zoom: "lot", From: fromDay, To: toDay,
+		From: fromDay, To: toDay,
 	}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(lotHist.Cards) != locked {
-		t.Fatalf("History lot cards = %d, want %d locked lots", len(lotHist.Cards), locked)
+		t.Fatalf("History row cards = %d, want %d locked lots", len(lotHist.Cards), locked)
 	}
-	lotDays := map[string]struct{}{}
 	for _, card := range lotHist.Cards {
 		if card.Day == "" {
 			t.Fatalf("lot card missing plant day: %#v", card)
 		}
-		lotDays[card.Day] = struct{}{}
-	}
-	if len(hist.Cards) != len(lotDays) {
-		t.Fatalf("History day cards = %d, want %d distinct lot plant days", len(hist.Cards), len(lotDays))
-	}
-	dayKeys := map[string]struct{}{}
-	for _, card := range hist.Cards {
-		if card.Key == "" {
-			t.Fatalf("day card missing key: %#v", card)
-		}
 		if len(card.Measures) == 0 {
-			t.Fatalf("day card %q missing measures: %#v", card.Key, card)
-		}
-		dayKeys[card.Key] = struct{}{}
-	}
-	for day := range lotDays {
-		if _, ok := dayKeys[day]; !ok {
-			t.Fatalf("lot plant day %q missing from History day keys %#v", day, dayKeys)
+			t.Fatalf("lot card %q missing measures: %#v", card.Key, card)
 		}
 	}
 

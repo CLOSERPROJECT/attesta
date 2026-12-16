@@ -46,7 +46,7 @@ func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 	if !actNowHas(board.ActNow, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("ActNow missing weightCheck@%s: %#v", SeedTruckBID, board.ActNow)
 	}
-	if board.History.Zoom == "" || board.History.From == "" || board.History.To == "" {
+	if board.History.From == "" || board.History.To == "" {
 		t.Fatalf("History query unresolved: %#v", board.History)
 	}
 	if len(board.History.Cards) == 0 {
