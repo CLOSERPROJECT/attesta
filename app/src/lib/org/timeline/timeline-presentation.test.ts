@@ -2,9 +2,11 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	defaultShowAllForStatus,
+	nestStatusChipShown,
 	statusChrome,
 	timelinePresentation,
-	toggleEffects
+	toggleEffects,
+	visibleRoleBadges
 } from './timeline-presentation.js';
 
 describe('statusChrome', () => {
@@ -46,6 +48,20 @@ describe('defaultShowAllForStatus', () => {
 		expect(defaultShowAllForStatus('active')).toBe(false);
 		expect(defaultShowAllForStatus(undefined)).toBe(false);
 		expect(defaultShowAllForStatus(null)).toBe(false);
+	});
+});
+
+describe('trail outcomes', () => {
+	const badges = [{ id: 'a', label: 'A', palette: 'blue' }];
+
+	test('visibleRoleBadges follows projectAll', () => {
+		expect(visibleRoleBadges(timelinePresentation('done', true), badges)).toEqual(badges);
+		expect(visibleRoleBadges(timelinePresentation('done', false), badges)).toEqual([]);
+	});
+
+	test('nestStatusChipShown follows nestStatusChips', () => {
+		expect(nestStatusChipShown(timelinePresentation('active', false), 'todo')).toBe(true);
+		expect(nestStatusChipShown(timelinePresentation('done', true), 'todo')).toBe(false);
 	});
 });
 

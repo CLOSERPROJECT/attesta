@@ -1,3 +1,7 @@
+import type { TimelineRoleBadge } from './types.js';
+import { nestStatusChipVisible } from './stream-status-label.js';
+import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
+
 /** Timeline projection and presentation from stream status and the Show-all toggle. */
 export type TimelinePresentation = {
 	projectAll: boolean;
@@ -65,4 +69,20 @@ export function timelinePresentation(
 /** Product default for Show-all when a view first loads in a scope (model seeds once). */
 export function defaultShowAllForStatus(status: string | undefined | null): boolean {
 	return status === 'done';
+}
+
+/** Trail outcome: role pills for a substep under current presentation. */
+export function visibleRoleBadges(
+	presentation: TimelinePresentation,
+	badges: TimelineRoleBadge[] | undefined
+): TimelineRoleBadge[] {
+	return timelineRoleBadgesVisible(presentation.projectAll, badges);
+}
+
+/** Trail outcome: whether a nest status chip shows under current presentation. */
+export function nestStatusChipShown(
+	presentation: TimelinePresentation,
+	status: string | undefined | null
+): boolean {
+	return nestStatusChipVisible(status, { nestStatusChips: presentation.nestStatusChips });
 }
