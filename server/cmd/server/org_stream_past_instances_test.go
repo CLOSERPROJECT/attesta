@@ -28,12 +28,12 @@ func (s *countingPastInstancesStore) ListJobInstances(ctx context.Context, scope
 	return s.DomainStore.ListJobInstances(ctx, scope, jobID, offset, limit)
 }
 
-func TestOrgPresentBoardModesWirePastInstancesTab(t *testing.T) {
-	app := appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths
-	admin := adminOrgPresentBoardMode("feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery").Paths
+func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
+	app := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
+	admin := adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery").Paths
 	for _, tc := range []struct {
 		name  string
-		paths orgPresentBoardPaths
+		paths orgStreamPagePaths
 		base  string
 	}{
 		{"app", app, "/my/streams/pv-recovery/"},

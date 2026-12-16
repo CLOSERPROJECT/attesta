@@ -45,7 +45,7 @@ func orgHistoryViewQueryURL(workflowPath, view, from, to string) string {
 	return base + "?" + enc
 }
 
-func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {
+func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgStreamPagePaths) string {
 	drill = strings.TrimSpace(drill)
 	if drill == "" {
 		if link := strings.TrimSpace(card.DigitalLink); link != "" {
@@ -68,7 +68,7 @@ func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgP
 	return paths.HistoryQueryHref(drill, from, to)
 }
 
-func orgHistoryDayBarHref(paths orgPresentBoardPaths, drillZoom, day string) string {
+func orgHistoryDayBarHref(paths orgStreamPagePaths, drillZoom, day string) string {
 	day = strings.TrimSpace(day)
 	drillZoom = strings.TrimSpace(drillZoom)
 	if day == "" || drillZoom == "" || paths.HistoryQueryHref == nil {
@@ -77,10 +77,11 @@ func orgHistoryDayBarHref(paths orgPresentBoardPaths, drillZoom, day string) str
 	return paths.HistoryQueryHref(drillZoom, day, day)
 }
 
-// orgPresentBoardPaths is PresentBoard href policy. Nil DetailHref / TaskHref / PreviewHref omit those links
-// (no AppOrgInstancePath escape). HistoryQueryHref + HistoryBase own zoom/drill/day-bar navigation.
+// orgStreamPagePaths is Org stream page href policy (Present board + Past instances tabs).
+// Nil DetailHref / TaskHref / PreviewHref omit those links (no AppOrgInstancePath escape).
+// HistoryQueryHref + HistoryBase own zoom/drill/day-bar navigation.
 // Nil PastInstancesHref omits the tab nav; BoardHref is the default (Act now + History) tab.
-type orgPresentBoardPaths struct {
+type orgStreamPagePaths struct {
 	DetailHref        func(instanceID string) string
 	TaskHref          func(streamKey, instanceID string, item org.ActNowItem) string
 	PreviewHref       func(streamKey, orgScope string) string
@@ -90,11 +91,11 @@ type orgPresentBoardPaths struct {
 	PastInstancesHref func(page int) string
 }
 
-// orgPresentBoardMode is one assembly site's PresentBoard policy: Act-now projection
+// orgStreamPageMode is one assembly site's stream-page policy: Act-now projection
 // (RoleBlind observer vs role-gated) and hrefs travel together so admin/app cannot desync.
-type orgPresentBoardMode struct {
+type orgStreamPageMode struct {
 	Observer bool // maps to org.OperatorIdentity.RoleBlind
-	Paths    orgPresentBoardPaths
+	Paths    orgStreamPagePaths
 }
 
 func orgHistoryPaths(workflowPath string) (base string, query func(zoom, from, to string) string) {
@@ -104,11 +105,11 @@ func orgHistoryPaths(workflowPath string) (base string, query func(zoom, from, t
 	}
 }
 
-func appOrgPresentBoardMode(streamKey, workflowPath string) orgPresentBoardMode {
+func appOrgStreamPageMode(streamKey, workflowPath string) orgStreamPageMode {
 	streamKey = strings.TrimSpace(streamKey)
 	historyBase, historyQuery := orgHistoryPaths(workflowPath)
-	return orgPresentBoardMode{
-		Paths: orgPresentBoardPaths{
+	return orgStreamPageMode{
+		Paths: orgStreamPagePaths{
 			DetailHref:        func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
 			TaskHref:          orgActNowItemHref,
 			PreviewHref:       org.AppOrgPreviewPath,
@@ -120,13 +121,13 @@ func appOrgPresentBoardMode(streamKey, workflowPath string) orgPresentBoardMode 
 	}
 }
 
-func adminOrgPresentBoardMode(orgSlug, streamKey, workflowPath string) orgPresentBoardMode {
+func adminOrgStreamPageMode(orgSlug, streamKey, workflowPath string) orgStreamPageMode {
 	orgSlug = strings.TrimSpace(orgSlug)
 	streamKey = strings.TrimSpace(streamKey)
 	historyBase, historyQuery := orgHistoryPaths(workflowPath)
-	return orgPresentBoardMode{
+	return orgStreamPageMode{
 		Observer: true,
-		Paths: orgPresentBoardPaths{
+		Paths: orgStreamPagePaths{
 			DetailHref:        func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
 			HistoryBase:       historyBase,
 			HistoryQueryHref:  historyQuery,
@@ -148,7 +149,7 @@ func orgActNowItemHref(streamKey, instanceID string, item org.ActNowItem) string
 	return org.AppOrgTaskPath(streamKey, instanceID, item.JobID, jobInstanceID, item.TaskID)
 }
 
-func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardPaths) *StreamActNowView {
+func mapOrgActNowView(streamKey string, board org.ActNow, paths orgStreamPagePaths) *StreamActNowView {
 	out := &StreamActNowView{
 		HeadingKey: "stream_act_now_heading",
 		EmptyKey:   "stream_act_now_empty",
@@ -183,7 +184,7 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths, selectedView string) *StreamHistoryView {
+func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgStreamPagePaths, selectedView string) *StreamHistoryView {
 	return &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
@@ -196,7 +197,7 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentB
 	}
 }
 
-func orgHistoryViewOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryViewOptionView {
+func orgHistoryViewOptions(orgCfg org.OrgConfig, paths orgStreamPagePaths, selected, from, to string) []StreamHistoryViewOptionView {
 	h := orgCfg.Stream
 	if h == nil || h.History == nil || h.History.Views == nil {
 		return nil
@@ -241,7 +242,7 @@ func resolveHistoryViewSelected(views *org.HistoryViews, selected string) string
 	return ""
 }
 
-func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHistoryCardView {
+func mapOrgHistoryCards(hist org.History, paths orgStreamPagePaths) []StreamHistoryCardView {
 	drill := strings.TrimSpace(hist.Drill)
 	out := make([]StreamHistoryCardView, 0, len(hist.Cards))
 	for _, card := range hist.Cards {
@@ -301,7 +302,7 @@ func mapOrgHistoryRatios(in []org.HistoryRatioValue) []StreamHistoryRatioView {
 	return out
 }
 
-func mapOrgHistoryDayBars(paths orgPresentBoardPaths, drillZoom string, bars []org.HistoryDayBar) []StreamHistoryDayBarView {
+func mapOrgHistoryDayBars(paths orgStreamPagePaths, drillZoom string, bars []org.HistoryDayBar) []StreamHistoryDayBarView {
 	if len(bars) == 0 {
 		return nil
 	}

@@ -29,11 +29,11 @@ func orgPastInstancesPaths(workflowPath string) func(page int) string {
 	}
 }
 
-func orgPastInstancesTabActive(paths orgPresentBoardPaths, q url.Values) bool {
+func orgPastInstancesTabActive(paths orgStreamPagePaths, q url.Values) bool {
 	return paths.PastInstancesHref != nil && q.Get(orgStreamTabQueryKey) == orgStreamTabPastInstances
 }
 
-func mapOrgStreamBoardTabs(paths orgPresentBoardPaths, pastActive bool) []StreamBoardTabView {
+func mapOrgStreamBoardTabs(paths orgStreamPagePaths, pastActive bool) []StreamBoardTabView {
 	if paths.PastInstancesHref == nil {
 		return nil
 	}
@@ -43,7 +43,7 @@ func mapOrgStreamBoardTabs(paths orgPresentBoardPaths, pastActive bool) []Stream
 	}
 }
 
-func mapOrgPastInstancesView(past org.PastInstances, paths orgPresentBoardPaths) *StreamPastInstancesView {
+func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *StreamPastInstancesView {
 	out := &StreamPastInstancesView{
 		HeadingKey: "stream_past_instances_heading",
 		EmptyKey:   "stream_past_instances_empty",

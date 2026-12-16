@@ -5558,7 +5558,7 @@ func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request,
 type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
-	Present         orgPresentBoardMode
+	Present         orgStreamPageMode
 	Breadcrumbs     BreadcrumbsView
 	LiveUpdates     bool
 	OrgEventsStream string
@@ -5573,7 +5573,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		Present:         appOrgPresentBoardMode(streamKey, path),
+		Present:         appOrgStreamPageMode(streamKey, path),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
