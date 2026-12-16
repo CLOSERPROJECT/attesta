@@ -166,7 +166,8 @@ const refSep = "\x1f"
 
 func refValue(field, id string) string { return field + refSep + id }
 
-// refID is the id a ref field holds. A non-string value references nothing.
+// refID is the id a ref field holds in facts (Open Domain membership / $ reads).
+// A non-string value references nothing. Store encoding is refValue on Meta.Refs.
 func refID(facts map[string]any, field string) string {
 	id, _ := facts[field].(string)
 	return id

@@ -109,6 +109,13 @@ func (e *exprDomain) hasSubmission(jobID, taskID, jobInstanceID string) bool {
 
 var whereFieldEqInstanceRE = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$instance\.id\s*$`)
 
+// idsByEntityFieldValue is the Open Domain list of entity ids of kind where the
+// named ref field holds value (ADR-0022 "entities of kind where ref field = id").
+// It indexes live facts via refID — not Meta.Refs — so membership (eachIDs) and
+// resolveRead (`where: field = $instance.id`, key id) stay in agreement with `$`
+// fact reads. Store-side reverse lookup is LoadReferencing / ListEntitiesByRef
+// over Meta.Refs; Commit stamps Meta from facts so production writes agree, but
+// unstamped / pre-ref records still appear here and nowhere in the store index.
 func (e *exprDomain) idsByEntityFieldValue(entity, field, value string) []string {
 	key := entity + "\x00" + field
 	onceVal, _ := e.fieldIndexOnce.LoadOrStore(key, &sync.Once{})

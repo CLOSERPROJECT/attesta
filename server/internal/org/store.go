@@ -80,6 +80,9 @@ type DomainStore interface {
 
 // LoadReferencing returns entities of kind that reference one of ids on target.
 // Non-empty via selects that join field (JoinVia); empty via unions every refsTo(target) field.
+// Reads the store's Meta.Refs index (ListEntitiesByRef), not live facts. Open Domain
+// membership uses the same JoinVia field selection over facts instead — see
+// idsByEntityFieldValue / resolveStreamMembers (dual path, ADR-0022).
 func LoadReferencing(ctx context.Context, store DomainStore, domain DomainConfig, scope Scope, kind, target, via string, ids []string) (EntityMap, map[string]EntityMeta, error) {
 	kind, target, via = strings.TrimSpace(kind), strings.TrimSpace(target), strings.TrimSpace(via)
 	var fields []string

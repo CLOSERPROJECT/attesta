@@ -30,8 +30,11 @@ type streamMembers struct {
 	each      map[string]memberStep
 }
 
-// resolveStreamMembers reads facts, not stored refs, so membership agrees with the
-// expressions that read the same facts.
+// resolveStreamMembers builds Open Domain membership for one stream instance.
+// Joins go through JoinVia-selected ref fields, reading fact values
+// (idsByEntityFieldValue / refID) so membership agrees with $ / resolveRead on the
+// same Domain. It does not consult Meta.Refs or LoadReferencing — that store path
+// is for History and indexed reads across open/closed Domains (dual path, ADR-0022).
 func resolveStreamMembers(cfg OrgConfig, ev *exprDomain, streamInstanceID string) *streamMembers {
 	m := &streamMembers{ev: ev, id: streamInstanceID, stream: streamBindingFrom(cfg, streamInstanceID)}
 	if cfg.Stream != nil {
@@ -63,7 +66,8 @@ func memberSteps(cfg OrgConfig) map[string]memberStep {
 }
 
 // has: the anchor matches only its own id; an each-step Job's instance is a member
-// when its entity references this instance. The first each step for the Job decides.
+// when its entity's JoinVia ref fact equals this instance (refID on facts — point
+// check, not the inverted index, not Meta.Refs). The first each step for the Job decides.
 func (m *streamMembers) has(jobID, jobInstanceID string) bool {
 	if m.id == "" || jobID == "" || jobInstanceID == "" {
 		return false
@@ -75,8 +79,9 @@ func (m *streamMembers) has(jobID, jobInstanceID string) bool {
 	return ok && refID(m.ev.Entities[ms.kind][jobInstanceID], ms.via) == m.id
 }
 
-// eachIDs are the ids of the entities referencing this instance, sorted. A step
-// whose ref does not resolve has no members.
+// eachIDs are the ids of the entities referencing this instance, sorted. Field from
+// JoinVia; list from idsByEntityFieldValue (facts). A step whose ref does not
+// resolve has no members.
 func (m *streamMembers) eachIDs(step StreamStep) []string {
 	ms, ok := m.each[step.Job]
 	if !ok {
