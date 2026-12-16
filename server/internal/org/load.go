@@ -53,6 +53,8 @@ func (l *DomainLoader) Load(ctx context.Context, scope Scope, op OperatorIdentit
 }
 
 // LoadForStreamInstance is Load with Worklist filtered to streamInstanceID when non-empty.
+// Non-empty instance id loads Domain via ReadStreamInstanceDomain (open-or-owned,
+// same seam as timeline); home Load (empty id) keeps domainSnapshot (Open only).
 func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, op OperatorIdentity, streamInstanceID string) (LoadResult, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
@@ -71,13 +73,28 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 		return LoadResult{}, err
 	}
 
-	domain, revision, err := domainSnapshot(ctx, l.Domains, scope)
-	if err != nil {
-		return LoadResult{}, err
+	streamInstanceID = strings.TrimSpace(streamInstanceID)
+	var domain Domain
+	var revision int64
+	if streamInstanceID == "" {
+		domain, revision, err = domainSnapshot(ctx, l.Domains, scope)
+		if err != nil {
+			return LoadResult{}, err
+		}
+	} else {
+		// Revision before Domain: same lower-bound rule as domainSnapshot / timeline.
+		revision, err = l.Domains.Revision(ctx, scope)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return LoadResult{}, err
+		}
+		domain, err = ReadStreamInstanceDomain(ctx, l.Domains, cfg, scope, streamInstanceID)
+		if err != nil {
+			return LoadResult{}, err
+		}
 	}
 
 	var wl Worklist
-	if strings.TrimSpace(streamInstanceID) == "" {
+	if streamInstanceID == "" {
 		wl = projectWorklistUnfiltered(cfg, domain, op)
 	} else {
 		wl = ProjectWorklist(cfg, domain, op, streamInstanceID)

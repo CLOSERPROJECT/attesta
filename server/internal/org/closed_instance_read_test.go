@@ -79,6 +79,69 @@ func TestReadStreamInstanceDomain(t *testing.T) {
 	}
 }
 
+func TestLoadForStreamInstanceClosedUsesOwnedDomain(t *testing.T) {
+	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	truckA := commitTruckArrive(t, c)
+	truckB := commitTruckArrive(t, c)
+	op := FixtureAllRolesOp()
+	scope := FeragameScope()
+
+	openLoad, err := loader.LoadForStreamInstance(t.Context(), scope, op, truckA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(openLoad.Domain.Kind("truck")) != 2 || openLoad.Domain.Kind("truck")[truckA] == nil {
+		t.Fatalf("open Load Domain = %#v, want Open with both trucks", openLoad.Domain.Kind("truck"))
+	}
+	intake, ok := worklistJobByID(openLoad.Worklist, "intake")
+	if !ok {
+		t.Fatal("missing intake on open Load")
+	}
+	if _, ok := worklistInstance(intake, truckA); !ok {
+		t.Fatalf("open Load worklist missing truck A")
+	}
+
+	stampInstanceClosed(t, domains, cfg, truckA)
+
+	closedLoad, err := loader.LoadForStreamInstance(t.Context(), scope, op, truckA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(closedLoad.Domain.Kind("truck")) != 1 || closedLoad.Domain.Kind("truck")[truckA] == nil {
+		t.Fatalf("closed Load Domain = %#v, want owned truck A only", closedLoad.Domain.Kind("truck"))
+	}
+	if open, err := domains.GetOpen(t.Context(), scope); err != nil || open.Kind("truck")[truckA] != nil {
+		t.Fatalf("Open still has truck A = %#v err=%v", open.Kind("truck"), err)
+	}
+	intake, ok = worklistJobByID(closedLoad.Worklist, "intake")
+	if !ok {
+		t.Fatal("missing intake on closed Load")
+	}
+	inst, ok := worklistInstance(intake, truckA)
+	if !ok {
+		t.Fatal("closed Load worklist missing truck A (would be empty if Open-only)")
+	}
+	if inst.Tasks["truckArrive"] != TaskStatusDone {
+		t.Fatalf("truckArrive on closed Load = %q, want done", inst.Tasks["truckArrive"])
+	}
+
+	stillOpen, err := loader.LoadForStreamInstance(t.Context(), scope, op, truckB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stillOpen.Domain.Kind("truck")[truckB] == nil || stillOpen.Domain.Kind("truck")[truckA] != nil {
+		t.Fatalf("open truck B Load Domain = %#v, want Open without A", stillOpen.Domain.Kind("truck"))
+	}
+
+	if _, err := loader.LoadForStreamInstance(t.Context(), scope, op, "no-such"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown instance Load = %v, want ErrNotFound", err)
+	}
+}
+
 func TestHTTPReadsOfAClosedInstanceByAddress(t *testing.T) {
 	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	c.DPPs = NewMemoryDPPStore()
@@ -134,9 +197,52 @@ func TestHTTPReadsOfAClosedInstanceByAddress(t *testing.T) {
 		t.Fatalf("recap = %d %s", rec.Code, rec.Body.String())
 	}
 
+	rec = get("/api/org/domain?stream=pv-recovery&instance=" + truckA)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("closed load = %d %s", rec.Code, rec.Body.String())
+	}
+	var closedWire map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &closedWire); err != nil {
+		t.Fatal(err)
+	}
+	if rev, _ := closedWire["revision"].(float64); rev == 0 {
+		t.Fatalf("closed load revision = %#v", closedWire["revision"])
+	}
+	wl, _ := closedWire["worklist"].(map[string]any)
+	jobs, _ := wl["jobs"].([]any)
+	var foundIntake bool
+	for _, raw := range jobs {
+		job, _ := raw.(map[string]any)
+		if job["jobId"] != "intake" {
+			continue
+		}
+		foundIntake = true
+		insts, _ := job["instances"].([]any)
+		var foundA bool
+		for _, iraw := range insts {
+			inst, _ := iraw.(map[string]any)
+			if inst["id"] == truckA {
+				foundA = true
+				tasks, _ := inst["tasks"].(map[string]any)
+				if tasks["truckArrive"] != string(TaskStatusDone) {
+					t.Fatalf("closed load truckArrive = %#v, want done", tasks["truckArrive"])
+				}
+			}
+		}
+		if !foundA {
+			t.Fatal("closed HTTP load worklist missing truck A (Open-only would omit it)")
+		}
+	}
+	if !foundIntake {
+		t.Fatalf("closed HTTP load missing intake job; jobs=%#v", jobs)
+	}
+
 	// Truck B is open: its timeline reads the Open Domain, and A's recap address is not B's.
 	if rec = get("/api/org/timeline?stream=pv-recovery&instance=" + truckB); rec.Code != http.StatusOK {
 		t.Fatalf("open timeline = %d", rec.Code)
+	}
+	if rec = get("/api/org/domain?stream=pv-recovery&instance=" + truckB); rec.Code != http.StatusOK {
+		t.Fatalf("open load = %d %s", rec.Code, rec.Body.String())
 	}
 	if rec = get("/api/org/timeline?stream=pv-recovery&instance=no-such"); rec.Code != http.StatusNotFound {
 		t.Fatalf("unknown timeline = %d, want 404", rec.Code)
