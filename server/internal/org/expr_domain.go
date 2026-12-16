@@ -116,7 +116,9 @@ var whereFieldEqInstanceRE = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*
 // fact reads. Store-side reverse lookup is LoadReferencing / ListEntitiesByRef
 // over Meta.Refs; Commit stamps Meta from facts so production writes agree, but
 // unstamped / pre-ref records still appear here and nowhere in the store index.
-func (e *exprDomain) idsByEntityFieldValue(entity, field, value, sortMode string) []string {
+// Returns matching ids unsorted; callers that need Domain-read order must sort
+// via sortReadIDs — the field index is lookup only.
+func (e *exprDomain) idsByEntityFieldValue(entity, field, value string) []string {
 	key := entity + "\x00" + field
 	onceVal, _ := e.fieldIndexOnce.LoadOrStore(key, &sync.Once{})
 	onceVal.(*sync.Once).Do(func() {
@@ -143,7 +145,6 @@ func (e *exprDomain) idsByEntityFieldValue(entity, field, value, sortMode string
 	}
 	out := make([]string, len(ids))
 	copy(out, ids)
-	sortReadIDs(out, sortMode)
 	return out
 }
 

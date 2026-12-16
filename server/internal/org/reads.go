@@ -88,7 +88,9 @@ func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel s
 	// Hot path: field = $instance.id with key id — inverted index, no per-entity JSONata.
 	if read.Key == "id" && jobInstanceID != "" {
 		if m := whereFieldEqInstanceRE.FindStringSubmatch(read.Where); len(m) == 2 {
-			return e.idsByEntityFieldValue(string(read.Entity), m[1], jobInstanceID, read.Sort), nil
+			ids := e.idsByEntityFieldValue(string(read.Entity), m[1], jobInstanceID)
+			sortReadIDs(ids, read.Sort)
+			return ids, nil
 		}
 	}
 	bindings := e.bindings("", stream)
