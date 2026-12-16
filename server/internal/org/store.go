@@ -69,6 +69,11 @@ type DomainStore interface {
 	// [from, to) (half-open UTC instant range). Open and closed. ErrNotFound when
 	// no Domain head exists for scope (same empty policy as GetOpen).
 	ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error)
+	// ListEntitiesNewest returns up to limit entities of kind, open or closed,
+	// strictly after cursor in (createdAt desc, id desc) order; the zero cursor
+	// starts at the newest. The maps are unordered, so a caller restores the order
+	// from EntityMeta. ErrNotFound when no Domain head exists for scope.
+	ListEntitiesNewest(ctx context.Context, scope Scope, kind string, after EntityCursor, limit int) (EntityMap, map[string]EntityMeta, error)
 	// ListEntitiesByKind returns every entity of kind in the stream, open or closed.
 	ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error)
 	// ListEntitiesByRef returns entities of kind, open or closed, whose stored refs
@@ -108,6 +113,22 @@ func LoadReferencing(ctx context.Context, store DomainStore, domain DomainConfig
 		maps.Copy(outMeta, byFieldMeta)
 	}
 	return out, outMeta, nil
+}
+
+// EntityCursor is a position in a kind's newest-first order: the last entity a page
+// returned. The zero value is before the newest.
+type EntityCursor struct {
+	CreatedAt time.Time
+	ID        string
+}
+
+// after reports whether an entity sits strictly after the cursor, further down the
+// newest-first order.
+func (c EntityCursor) after(createdAt time.Time, id string) bool {
+	if c == (EntityCursor{}) {
+		return true
+	}
+	return createdAt.Before(c.CreatedAt) || (createdAt.Equal(c.CreatedAt) && id < c.ID)
 }
 
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
@@ -272,6 +293,38 @@ func (s *MemoryDomainStore) ListEntitiesByCreatedAt(_ context.Context, scope Sco
 		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
 	}
 	entities, meta := listDomainEntities(domain, kind, &from, &to, nil)
+	return entities, meta, nil
+}
+
+func (s *MemoryDomainStore) ListEntitiesNewest(_ context.Context, scope Scope, kind string, after EntityCursor, limit int) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	domain, ok := s.byKey[scopeKey(scope)]
+	if !ok {
+		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	}
+	var ids []string
+	for id := range domain.Entities[kind] {
+		if after.after(domain.EntityMeta[kind][id].CreatedAt, id) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := domain.EntityMeta[kind][ids[i]].CreatedAt, domain.EntityMeta[kind][ids[j]].CreatedAt
+		if !a.Equal(b) {
+			return a.After(b)
+		}
+		return ids[i] > ids[j]
+	})
+	entities, meta := EntityMap{}, map[string]EntityMeta{}
+	for _, id := range ids[:max(0, min(limit, len(ids)))] {
+		entities[id] = cloneFacts(domain.Entities[kind][id])
+		meta[id] = domain.EntityMeta[kind][id]
+	}
 	return entities, meta, nil
 }
 

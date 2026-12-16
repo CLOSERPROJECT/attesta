@@ -104,7 +104,8 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 			unique(scoped("kind", "id")),
 			plain(scoped("closedAt")),
 			byInstance,
-			plain(scoped("kind", "createdAt")),
+			// The id breaks creation-time ties, so newest-first pages walk the index.
+			plain(scoped("kind", "createdAt", "id")),
 			plain(scoped("kind", "refs")),
 		},
 		s.submissions(): {byRev, openOrdered, byInstance},
@@ -658,21 +659,29 @@ func (s *MongoDomainStore) ListEntitiesByRef(ctx context.Context, scope Scope, k
 	return s.listEntities(ctx, scope, kind, nil, nil, refs)
 }
 
-func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind string, from, to *time.Time, refs []string) (EntityMap, map[string]EntityMeta, error) {
-	scope, err := scope.Normalize()
+func (s *MongoDomainStore) ListEntitiesNewest(ctx context.Context, scope Scope, kind string, after EntityCursor, limit int) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := s.listScope(ctx, scope)
 	if err != nil {
-		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
-	}
-	if err := s.ensureIndexes(ctx); err != nil {
 		return EntityMap{}, map[string]EntityMeta{}, err
 	}
-	var head domainHeadDoc
-	err = s.heads().FindOne(ctx, bson.D{{Key: "_id", Value: scopeKey(scope)}}).Decode(&head)
-	if errors.Is(err, mongo.ErrNoDocuments) {
-		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
+	if limit <= 0 {
+		return EntityMap{}, map[string]EntityMeta{}, nil
 	}
+	filter := append(scopeFilter(scope), bson.E{Key: "kind", Value: kind})
+	if after != (EntityCursor{}) {
+		filter = append(filter, bson.E{Key: "$or", Value: bson.A{
+			bson.D{{Key: "createdAt", Value: bson.D{{Key: "$lt", Value: after.CreatedAt}}}},
+			bson.D{{Key: "createdAt", Value: after.CreatedAt}, {Key: "id", Value: bson.D{{Key: "$lt", Value: after.ID}}}},
+		}})
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}, {Key: "id", Value: -1}}).SetLimit(int64(limit))
+	return s.findEntities(ctx, filter, opts, kind)
+}
+
+func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind string, from, to *time.Time, refs []string) (EntityMap, map[string]EntityMeta, error) {
+	scope, err := s.listScope(ctx, scope)
 	if err != nil {
-		return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("org mongo domain list entities: %w", err)
+		return EntityMap{}, map[string]EntityMeta{}, err
 	}
 	if refs != nil && len(refs) == 0 {
 		return EntityMap{}, map[string]EntityMeta{}, nil
@@ -687,8 +696,33 @@ func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind s
 	if refs != nil {
 		filter = append(filter, bson.E{Key: "refs", Value: bson.D{{Key: "$in", Value: refs}}})
 	}
+	return s.findEntities(ctx, filter, nil, kind)
+}
+
+// listScope is the normalized scope of an entity read, once the store is indexed and
+// the scope has a Domain head (ErrNotFound otherwise, as GetOpen).
+func (s *MongoDomainStore) listScope(ctx context.Context, scope Scope) (Scope, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return Scope{}, ErrNotFound
+	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		return Scope{}, err
+	}
+	var head domainHeadDoc
+	err = s.heads().FindOne(ctx, bson.D{{Key: "_id", Value: scopeKey(scope)}}).Decode(&head)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return Scope{}, ErrNotFound
+	}
+	if err != nil {
+		return Scope{}, fmt.Errorf("org mongo domain list entities: %w", err)
+	}
+	return scope, nil
+}
+
+func (s *MongoDomainStore) findEntities(ctx context.Context, filter bson.D, opts *options.FindOptions, kind string) (EntityMap, map[string]EntityMeta, error) {
 	asm := newDomainAssembler()
-	if err := streamDocs(ctx, s.entities(), filter, nil, asm.addEntity); err != nil {
+	if err := streamDocs(ctx, s.entities(), filter, opts, asm.addEntity); err != nil {
 		return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("org mongo domain list entities: %w", err)
 	}
 	entities := asm.domain.Entities[kind]
