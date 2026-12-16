@@ -35,16 +35,31 @@ export function stayAftermath(submitMany: boolean): StayAftermath {
 	};
 }
 
+/** Submit-many embed layout flags (always-open composer; no "+ New" land). */
+export type ManyChrome = {
+	composerVisible: boolean;
+	doneBandVisible: boolean;
+	/** Done-band muted / collapsed while the live form is up. */
+	formActive: boolean;
+};
+
 /**
  * Submit-many embed chrome: live Commit form while orgActionable (todo);
- * Recap band when ≥1 Submission. No "+ New" gate — form stays open on Commit.
+ * Recap band when ≥1 Submission on a mounted Job. Provisional / empty
+ * jobInstanceId never shows the band. No "+ New" gate — form stays open on Commit.
  */
 export function manyChrome(input: {
 	submissionCount: number;
 	orgActionable: boolean;
-}): { composerVisible: boolean; doneBandVisible: boolean } {
+	provisionalJob: boolean;
+	jobInstanceId: string;
+}): ManyChrome {
+	const composerVisible = input.orgActionable;
+	const doneBandVisible =
+		input.submissionCount > 0 && !input.provisionalJob && Boolean(input.jobInstanceId);
 	return {
-		composerVisible: input.orgActionable,
-		doneBandVisible: input.submissionCount > 0
+		composerVisible,
+		doneBandVisible,
+		formActive: composerVisible
 	};
 }

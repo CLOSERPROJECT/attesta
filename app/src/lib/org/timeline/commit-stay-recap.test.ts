@@ -16,33 +16,59 @@ describe('stayConfirmSurface', () => {
 });
 
 describe('manyChrome (always-open submit-many)', () => {
+	const mounted = { provisionalJob: false, jobInstanceId: 'NIR-1' } as const;
+
 	test('0 submissions + actionable → form only, no band', () => {
-		expect(manyChrome({ submissionCount: 0, orgActionable: true })).toEqual({
+		expect(manyChrome({ submissionCount: 0, orgActionable: true, ...mounted })).toEqual({
 			composerVisible: true,
-			doneBandVisible: false
+			doneBandVisible: false,
+			formActive: true
 		});
 	});
 
 	test('≥1 submission + actionable → band + form (no + New gate)', () => {
-		expect(manyChrome({ submissionCount: 1, orgActionable: true })).toEqual({
+		expect(manyChrome({ submissionCount: 1, orgActionable: true, ...mounted })).toEqual({
 			composerVisible: true,
-			doneBandVisible: true
+			doneBandVisible: true,
+			formActive: true
 		});
-		expect(manyChrome({ submissionCount: 3, orgActionable: true })).toEqual({
+		expect(manyChrome({ submissionCount: 3, orgActionable: true, ...mounted })).toEqual({
 			composerVisible: true,
-			doneBandVisible: true
+			doneBandVisible: true,
+			formActive: true
 		});
 	});
 
-	test('done / non-actionable → no live form; band only when rows exist', () => {
-		expect(manyChrome({ submissionCount: 0, orgActionable: false })).toEqual({
+	test('done / non-actionable → no live form; band only when rows exist on mounted Job', () => {
+		expect(manyChrome({ submissionCount: 0, orgActionable: false, ...mounted })).toEqual({
 			composerVisible: false,
-			doneBandVisible: false
+			doneBandVisible: false,
+			formActive: false
 		});
-		expect(manyChrome({ submissionCount: 2, orgActionable: false })).toEqual({
+		expect(manyChrome({ submissionCount: 2, orgActionable: false, ...mounted })).toEqual({
 			composerVisible: false,
-			doneBandVisible: true
+			doneBandVisible: true,
+			formActive: false
 		});
+	});
+
+	test('provisional or empty jobInstanceId → never show Done band', () => {
+		expect(
+			manyChrome({
+				submissionCount: 2,
+				orgActionable: true,
+				provisionalJob: true,
+				jobInstanceId: ''
+			})
+		).toEqual({ composerVisible: true, doneBandVisible: false, formActive: true });
+		expect(
+			manyChrome({
+				submissionCount: 2,
+				orgActionable: true,
+				provisionalJob: false,
+				jobInstanceId: ''
+			})
+		).toEqual({ composerVisible: true, doneBandVisible: false, formActive: true });
 	});
 });
 
@@ -82,12 +108,14 @@ describe('embedded-task-panel many chrome', () => {
 		const panel = readFileSync(join(import.meta.dirname, 'embedded-task-panel.svelte'), 'utf8');
 		expect(panel).toContain('manyChrome');
 		expect(panel).toContain('ManyRecapDoneBand');
-		expect(panel).toContain('formActive={composerVisible}');
-		expect(panel).toContain('orgActionable');
+		expect(panel).toContain('formActive={chrome.formActive}');
+		expect(panel).toContain('provisionalJob: address.provisionalJob');
+		expect(panel).toContain('jobInstanceId: address.jobInstanceId');
 		expect(panel).toContain('draftDirty');
 		expect(panel).toContain('orgSession.clearDraft');
 		expect(panel).toContain('submitMany && draftDirty ? discardAction');
 		expect(panel).not.toContain('manySurface');
+		expect(panel).not.toContain('ManyLandSurface');
 		expect(panel).not.toContain('reduceManyLand');
 		expect(panel).not.toContain('initialManyLand');
 		expect(panel).not.toContain('openComposer');
@@ -98,8 +126,9 @@ describe('embedded-task-panel many chrome', () => {
 		expect(panel).not.toContain('embed-many-new-entry-title');
 		expect(panel).not.toContain('embed_many_new_entry');
 		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*clearDraft/);
-		// Non-actionable stay land: Done-band only (no composer region).
-		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
+		// Chrome owns provisional/id band gate and orgActionable composer gate.
+		expect(panel).not.toMatch(/doneBandVisible && !address\.provisionalJob/);
+		expect(panel).toMatch(/\{#if composerVisible\}[\s\S]*embed-composer-region/);
 	});
 });
 

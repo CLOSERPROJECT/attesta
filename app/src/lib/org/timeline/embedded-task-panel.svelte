@@ -80,7 +80,12 @@
 	);
 
 	const chrome = $derived(
-		manyChrome({ submissionCount: submissions.length, orgActionable })
+		manyChrome({
+			submissionCount: submissions.length,
+			orgActionable,
+			provisionalJob: address.provisionalJob,
+			jobInstanceId: address.jobInstanceId
+		})
 	);
 	const composerVisible = $derived(submitMany ? chrome.composerVisible : orgActionable);
 	const doneBandVisible = $derived(chrome.doneBandVisible);
@@ -237,10 +242,10 @@
 			data-preview-locked={previewLocked ? '1' : undefined}
 		>
 			{#if submitMany}
-				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
-					<ManyRecapDoneBand {address} formActive={composerVisible} />
+				{#if doneBandVisible}
+					<ManyRecapDoneBand {address} formActive={chrome.formActive} />
 				{/if}
-				{#if orgActionable}
+				{#if composerVisible}
 					<div data-testid="embed-composer-region">
 						<div
 							class="outline-none"
