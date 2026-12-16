@@ -195,15 +195,17 @@ func plantCommitRegister(t *testing.T, c *TaskCommitter, truckID string, value m
 	return result
 }
 
-func plantCommitWeightCheck(t *testing.T, c *TaskCommitter, truckID string) {
+func plantCommitWeightCheck(t *testing.T, c *TaskCommitter, truckID string) CommitResult {
 	t.Helper()
-	if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
+	result, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath:      "intake/weightCheck",
 		JobInstanceID: truckID,
 		Value:         map[string]any{},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	return result
 }
 
 func plantIntakeOneLot(t *testing.T, c *TaskCommitter) (truckID, loadID string) {

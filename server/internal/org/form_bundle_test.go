@@ -435,14 +435,7 @@ func TestCommitNextBundleNotBulk(t *testing.T) {
 		t.Fatalf("pre-commit addressed weightCheck: %v", err)
 	}
 
-	committed, err := c.Commit(t.Context(), FeragameScope(), all, CommitRequest{
-		TaskPath:      "intake/weightCheck",
-		JobInstanceID: truckID,
-		Value:         map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	committed := plantCommitWeightCheck(t, c, truckID)
 	if committed.Navigation != CommitNextHome && committed.Navigation != CommitNextTask {
 		t.Fatalf("advance Navigation = %q", committed.Navigation)
 	}

@@ -113,16 +113,9 @@ func TestCommitWeightCheckAllowedViaCerbosWhenReadyWhenTrue(t *testing.T) {
 	defer pdp.Close()
 
 	c, _ := committerWithReadyWhen(t, "weightCheck", "$count($domain.lot.*) >= 1", NewCerbosAuthorizer(pdp.URL, pdp.Client(), time.Now))
-	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	truckID, _, _ := commitIntakeThroughLotsClosed(t, c)
 
-	result, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value: map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	result := plantCommitWeightCheck(t, c, truckID)
 	last := result.Domain.Submissions[len(result.Domain.Submissions)-1]
 	if last.TaskID != "weightCheck" {
 		t.Fatalf("submissions = %#v", result.Domain.Submissions)

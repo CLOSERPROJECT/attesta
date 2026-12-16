@@ -30,6 +30,9 @@ function manualClock(): DraftPersistClock & { flush: () => void } {
 
 const hydrateScope = { stream: 'pv-recovery', instance: '261102-1' };
 
+/** Empty Submission for once-only lock (schema properties: {}). */
+const emptyLockValue = {};
+
 const sample: LoadResult = {
 	org: 'feragame',
 	activeConfigVersion: '1',
@@ -485,7 +488,7 @@ describe('OrgSession', () => {
 			instance: '261102-1',
 			taskPath: 'lot_processing/lock',
 			jobInstanceId: 'L1',
-			value: {},
+			value: emptyLockValue,
 			mint: { kind: 'none' }
 		});
 		expect(session.lastHttpLinks).toHaveLength(1);
@@ -518,7 +521,7 @@ describe('OrgSession', () => {
 			instance: '261102-1',
 			taskPath: 'lot_processing/lock',
 			jobInstanceId: 'L1',
-			value: {},
+			value: emptyLockValue,
 			mint: { kind: 'none' }
 		});
 		expect(outcome?.navigation).toBe('stay');

@@ -183,13 +183,7 @@ func TestCommitNextTaskFormBundleAdvanceHandoffFinished(t *testing.T) {
 		t.Fatalf("after lot ContinueNavigation = %q, want task (weightCheck)", lot.ContinueNavigation)
 	}
 
-	done, err := c.Commit(t.Context(), FeragameScope(), admin, CommitRequest{
-		TaskPath: "intake/weightCheck", JobInstanceID: truckID,
-		Value: map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	done := plantCommitWeightCheck(t, c, truckID)
 	if done.Navigation != CommitNextHome {
 		t.Fatalf("finished Navigation = %q, want home", done.Navigation)
 	}

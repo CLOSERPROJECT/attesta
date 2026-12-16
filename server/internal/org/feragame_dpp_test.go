@@ -149,14 +149,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 		t.Fatalf("Load chromeDisplay != passportSnapshot\ngot  %s\nwant %s", gotJSON, wantJSON)
 	}
 
-	locked, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath:      "lot_processing/lock",
-		JobInstanceID: loadID,
-		Value:         map[string]any{},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	locked := plantCommitLock(t, c, loadID)
 	facts := locked.Domain.Kind("lot")[loadID]
 	if facts["locked"] != true || facts["issued"] != true {
 		t.Fatalf("transform locked/issued missing: %#v", facts)
