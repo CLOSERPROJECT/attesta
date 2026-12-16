@@ -87,20 +87,32 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	if len(table.Rows) != 2 {
 		t.Fatalf("rows = %#v", table.Rows)
 	}
-	if table.Rows[0].Timestamp >= table.Rows[1].Timestamp {
-		t.Fatalf("want oldest first: %q then %q", table.Rows[0].Timestamp, table.Rows[1].Timestamp)
+	if table.Rows[0].Timestamp <= table.Rows[1].Timestamp {
+		t.Fatalf("want newest first: %q then %q", table.Rows[0].Timestamp, table.Rows[1].Timestamp)
 	}
-	if table.Rows[0].Cells["numeroFir"] != "FIR-1" || table.Rows[1].Cells["numeroFir"] != "FIR-2" {
+	if table.Total != 2 || table.Offset != 0 {
+		t.Fatalf("total/offset = %d/%d", table.Total, table.Offset)
+	}
+	if table.Rows[0].Cells["numeroFir"] != "FIR-2" || table.Rows[1].Cells["numeroFir"] != "FIR-1" {
 		t.Fatalf("cells order = %#v %#v", table.Rows[0].Cells, table.Rows[1].Cells)
 	}
 	if table.Rows[0].Cells["id"] != table.Rows[0].Key || table.Rows[1].Cells["id"] != table.Rows[1].Key {
 		t.Fatalf("id cells = %#v %#v", table.Rows[0].Cells["id"], table.Rows[1].Cells["id"])
 	}
-	if len(table.Rows[0].Links) != 1 || table.Rows[0].Links[0].URL != "blob:labels-1" {
+	if len(table.Rows[0].Links) != 1 || table.Rows[0].Links[0].URL != "blob:labels-2" {
 		t.Fatalf("first links = %#v", table.Rows[0].Links)
 	}
-	if len(table.Rows[1].Links) != 1 || table.Rows[1].Links[0].URL != "blob:labels-2" {
+	if len(table.Rows[1].Links) != 1 || table.Rows[1].Links[0].URL != "blob:labels-1" {
 		t.Fatalf("second links = %#v", table.Rows[1].Links)
+	}
+
+	page, err := loader.LoadTaskRecapPage(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{Limit: 1, Offset: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 || page.Offset != 1 || len(page.Rows) != 1 ||
+		page.Rows[0].Cells["numeroFir"] != "FIR-1" || len(page.Rows[0].Links) != 1 {
+		t.Fatalf("page 2 = %#v", page)
 	}
 	wantCols := []TaskRecapCol{
 		{Key: "id", Title: "Lotto"},
@@ -196,8 +208,34 @@ func TestHandleTaskRecapHTTP(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &onceWire); err != nil {
 		t.Fatal(err)
 	}
-	if onceWire.Mode != taskRecapModeSubmission || len(onceWire.Rows) != 1 {
+	if onceWire.Mode != taskRecapModeSubmission || len(onceWire.Rows) != 1 || onceWire.Total != 1 {
 		t.Fatalf("once wire = %#v", onceWire)
+	}
+
+	lot2 := registerLotValue()
+	lot2["numeroFir"] = "FIR-2"
+	_ = commitLotRegister(t, c, truckID, lot2)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-recap?stream=pv-recovery&instance="+truckID+"&jobId=intake&taskId=register&jobInstanceId="+truckID+"&limit=1&offset=1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("paged recap status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var pagedWire TaskRecapTable
+	if err := json.Unmarshal(rec.Body.Bytes(), &pagedWire); err != nil {
+		t.Fatal(err)
+	}
+	if pagedWire.Total != 2 || pagedWire.Offset != 1 || len(pagedWire.Rows) != 1 {
+		t.Fatalf("paged wire = %#v", pagedWire)
+	}
+
+	for _, bad := range []string{"&limit=0", "&limit=x", "&limit=10&offset=-1", "&limit=10&offset=y"} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+			"/api/org/task-recap?stream=pv-recovery&instance="+truckID+"&jobId=intake&taskId=register&jobInstanceId="+truckID+bad, nil))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%s = %d, want 400", bad, rec.Code)
+		}
 	}
 
 	rec = httptest.NewRecorder()

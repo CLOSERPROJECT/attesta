@@ -8,6 +8,7 @@
 	import { normalizeTaskAddress, type TaskAddress } from '../org/task-address.js';
 	import {
 		EMPTY_TASK_RECAP_TABLE,
+		RECAP_PAGE_SIZE,
 		type TaskRecapPort,
 		type TaskRecapTable
 	} from '../org/task-recap-port.js';
@@ -43,8 +44,10 @@
 				{ key: 'location', title: 'Location' },
 				{ key: 'status', title: 'Status' }
 			],
+			total: n,
+			offset: 0,
 			rows: Array.from({ length: n }, (_, i) => {
-				const ts = `2024-01-0${i + 1}T12:00:00Z`;
+				const ts = new Date(Date.UTC(2024, 0, n - i, 12)).toISOString();
 				return {
 					key: `${taskId}-${i}`,
 					cells: {
@@ -63,11 +66,26 @@
 		};
 	}
 
-	const neverFetch: TaskRecapPort = {
-		fetch: () => new Promise<TaskRecapTable>(() => {})
+	const PAGED_TOTAL = 23;
+	const pagedFull = tableWithRows('ready-paged', PAGED_TOTAL);
+
+	function pagedSlice(offset: number): TaskRecapTable {
+		return {
+			...pagedFull,
+			offset,
+			rows: pagedFull.rows.slice(offset, offset + RECAP_PAGE_SIZE)
+		};
+	}
+
+	/** Pages the ready-paged demo in memory; every other address never resolves. */
+	const labFetch: TaskRecapPort = {
+		fetch: (req) =>
+			req.taskId === 'ready-paged'
+				? Promise.resolve(pagedSlice(req.offset ?? 0))
+				: new Promise<TaskRecapTable>(() => {})
 	};
 
-	const cache = createTimelineRecapCache({ taskRecap: neverFetch });
+	const cache = createTimelineRecapCache({ taskRecap: labFetch });
 	setTimelineRecapCache(cache);
 	cache.beginScope('dev-many-recap');
 
@@ -102,6 +120,12 @@
 			label: 'ready N',
 			note: 'putReady with rows — Done side uses Done(N) shell; table stays open.',
 			address: addr('ready-n')
+		},
+		{
+			id: 'ready-paged',
+			label: 'ready paged',
+			note: `${PAGED_TOTAL} rows, ${RECAP_PAGE_SIZE} per page — pager pages through the lab port; Done(N) shows the full total.`,
+			address: addr('ready-paged')
 		}
 	];
 
@@ -110,6 +134,7 @@
 	cache.putError(addr('error'), 'Lab seeded error');
 	cache.putReady(addr('ready-0'), EMPTY_TASK_RECAP_TABLE);
 	cache.putReady(addr('ready-n'), tableWithRows('ready-n', 3));
+	cache.putReady(addr('ready-paged'), pagedSlice(0));
 </script>
 
 <div

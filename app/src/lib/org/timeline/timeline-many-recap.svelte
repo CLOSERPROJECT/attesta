@@ -2,7 +2,9 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import ManySubmissionsTable from '../many-submissions-table.svelte';
+	import RecapPager from '../recap-pager.svelte';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
+	import { recapRowCount } from '../task-recap-port.js';
 	import { timelineJustCompleted } from './timeline-just-completed.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import { pinSubmissionIdForAddress } from './just-completed-recap-row.js';
@@ -32,21 +34,31 @@
 	const showShell = $derived(shell ?? muted);
 	const recapCache = getTimelineRecapCache();
 
+	const key = $derived(taskAddressKey(address));
 	const entry = $derived.by(() => {
 		void recapCache.entries;
-		return recapCache.get(taskAddressKey(address));
+		return recapCache.get(key);
 	});
 
 	const paint = $derived(
 		manyRecapPaint(
 			empty,
-			entry ? { status: entry.status, rowCount: entry.table.rows.length } : null
+			entry ? { status: entry.status, rowCount: recapRowCount(entry.table) } : null
 		)
 	);
 
 	const highlightSubmissionId = $derived.by(() =>
 		pinSubmissionIdForAddress(timelineJustCompleted.get(), address)
 	);
+
+	function showPage(offset: number) {
+		void recapCache.showPage(address, offset);
+	}
+
+	/** Rows are newest-first, so the just-completed row is on the first page. */
+	function showHighlightPage() {
+		void recapCache.showFirstPage(address);
+	}
 </script>
 
 <div
@@ -66,7 +78,19 @@
 		<ManyRecapStatus variant="error" message={entry?.error ?? m.could_not_load_recap()} />
 	{:else if entry}
 		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
-			<ManySubmissionsTable table={entry.table} {muted} {highlightSubmissionId} />
+			<ManySubmissionsTable
+				table={entry.table}
+				{muted}
+				{highlightSubmissionId}
+				onHighlightWash={showHighlightPage}
+			/>
 		</div>
+		<RecapPager
+			total={entry.table.total}
+			offset={entry.table.offset}
+			busy={recapCache.pagePending(key)}
+			{muted}
+			onPageChange={showPage}
+		/>
 	{/if}
 </div>

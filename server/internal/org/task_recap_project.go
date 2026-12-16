@@ -12,10 +12,43 @@ const (
 )
 
 // TaskRecapTable is the server-projected overview table for one Submission address.
+// Rows are newest-first and may be one page of the full table: Total counts
+// every row and Offset is the index of Rows[0] within it.
 type TaskRecapTable struct {
 	Mode    string         `json:"mode"` // "entity" | "submission"
 	Columns []TaskRecapCol `json:"columns"`
 	Rows    []TaskRecapRow `json:"rows"`
+	Total   int            `json:"total"`
+	Offset  int            `json:"offset"`
+}
+
+// TaskRecapPage selects a window of TaskRecapTable rows. Limit 0 = every row.
+type TaskRecapPage struct {
+	Limit  int
+	Offset int
+}
+
+// Paged slices t.Rows to p and sets Total. An Offset past the end clamps to
+// the last page so a shrunk table still paints rows.
+func (t TaskRecapTable) Paged(p TaskRecapPage) TaskRecapTable {
+	total := len(t.Rows)
+	t.Total = total
+	t.Offset = 0
+	if p.Limit <= 0 {
+		return t
+	}
+	offset := max(p.Offset, 0)
+	if offset >= total && total > 0 {
+		offset = (total - 1) / p.Limit * p.Limit
+	}
+	end := min(offset+p.Limit, total)
+	if offset >= end {
+		t.Rows = []TaskRecapRow{}
+		return t
+	}
+	t.Rows = t.Rows[offset:end]
+	t.Offset = offset
+	return t
 }
 
 // TaskRecapCol is one table column.
@@ -169,7 +202,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].Timestamp != rows[j].Timestamp {
-			return rows[i].Timestamp < rows[j].Timestamp
+			return rows[i].Timestamp > rows[j].Timestamp
 		}
 		return rows[i].Key < rows[j].Key
 	})
@@ -217,7 +250,8 @@ func projectSubmissionRecap(leaf TaskConfig, matched []Submission) TaskRecapTabl
 	}
 
 	rows := make([]TaskRecapRow, 0, len(matched))
-	for _, sub := range matched {
+	for i := len(matched) - 1; i >= 0; i-- {
+		sub := matched[i]
 		rows = append(rows, TaskRecapRow{
 			Key:          sub.Timestamp,
 			Cells:        cloneFacts(sub.Facts),

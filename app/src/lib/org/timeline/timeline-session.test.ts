@@ -147,7 +147,9 @@ function emptyRecapFetch() {
 	return vi.fn(async () => ({
 		mode: 'submission' as const,
 		columns: [],
-		rows: []
+		rows: [],
+		total: 0,
+		offset: 0
 	}));
 }
 
@@ -558,10 +560,13 @@ describe('TimelineSession', () => {
 					userId: 'u1',
 					userName: 'U1'
 				}
-			]
+			],
+			total: 1,
+			offset: 0
 		};
 		const nextTable = {
 			...oldTable,
+			total: 2,
 			rows: [
 				...oldTable.rows,
 				{
@@ -623,10 +628,13 @@ describe('TimelineSession', () => {
 				timestamp: string;
 				userId: string;
 				userName: string;
-			}>
+			}>,
+			total: 0,
+			offset: 0
 		};
 		const nextTable = {
 			...emptyTable,
+			total: 1,
 			rows: [
 				{
 					key: 'register-1',
@@ -709,7 +717,9 @@ describe('TimelineSession', () => {
 					userId: 'u1',
 					userName: 'U1'
 				}
-			]
+			],
+			total: 1,
+			offset: 0
 		});
 		const recapFetch = vi.fn(async () => recapTable('register', 2));
 		const timeline = fakeTimeline(async () => instanceView());
@@ -749,7 +759,9 @@ describe('TimelineSession', () => {
 					userId: 'u1',
 					userName: 'U1'
 				}
-			]
+			],
+			total: 1,
+			offset: 0
 		});
 		const recapFetch = vi.fn(async () => recapTable('register', 2));
 		const timeline = fakeTimeline(async () => instanceView());
@@ -792,7 +804,9 @@ describe('TimelineSession', () => {
 					userId: 'u1',
 					userName: 'U1'
 				}
-			]
+			],
+			total: 1,
+			offset: 0
 		});
 		const recapFetch = vi.fn(async (req: { taskId: string }) => recapTable(req.taskId, 2));
 		const timeline = fakeTimeline(async () => instanceView());

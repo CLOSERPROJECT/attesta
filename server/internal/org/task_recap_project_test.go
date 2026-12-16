@@ -201,15 +201,15 @@ func TestProjectTaskRecapPatchesKeepLatestActorAcrossSubmissions(t *testing.T) {
 	if len(table.Rows) != 2 {
 		t.Fatalf("rows = %#v", table.Rows)
 	}
-	// Chronological by latest-touch time: P.2 @ :01, then P.1 @ :02.
-	if table.Rows[0].Key != "P.2" || table.Rows[0].UserName != "Bob" {
+	// Newest latest-touch first: P.1 @ :02, then P.2 @ :01.
+	if table.Rows[0].Key != "P.1" || table.Rows[0].UserName != "Cara" {
 		t.Fatalf("first = %#v", table.Rows[0])
 	}
-	if table.Rows[1].Key != "P.1" || table.Rows[1].UserName != "Cara" {
+	if table.Rows[1].Key != "P.2" || table.Rows[1].UserName != "Bob" {
 		t.Fatalf("second = %#v", table.Rows[1])
 	}
-	if table.Rows[1].Cells["weight"] != 99.0 {
-		t.Fatalf("current weight = %#v", table.Rows[1].Cells)
+	if table.Rows[0].Cells["weight"] != 99.0 {
+		t.Fatalf("current weight = %#v", table.Rows[0].Cells)
 	}
 }
 
@@ -357,7 +357,7 @@ func TestProjectTaskRecapLabelsFromMapsStringKeys(t *testing.T) {
 	if len(table.Rows) != 3 {
 		t.Fatalf("rows = %#v", table.Rows)
 	}
-	l1 := table.Rows[0]
+	l3, l2, l1 := table.Rows[0], table.Rows[1], table.Rows[2]
 	if l1.Cells["client"] != "Comieco" {
 		t.Fatalf("mapped label = %#v", l1.Cells["client"])
 	}
@@ -367,11 +367,9 @@ func TestProjectTaskRecapLabelsFromMapsStringKeys(t *testing.T) {
 	if l1.Cells["netWeight"] != 12.5 {
 		t.Fatalf("unmapped scalar = %#v", l1.Cells["netWeight"])
 	}
-	l2 := table.Rows[1]
 	if l2.Cells["client"] != "UNKNOWN" {
 		t.Fatalf("missing catalog key keeps raw = %#v", l2.Cells["client"])
 	}
-	l3 := table.Rows[2]
 	if _, has := l3.Cells["client"]; has {
 		t.Fatalf("omitted fact must stay absent, cells = %#v", l3.Cells)
 	}
@@ -424,10 +422,50 @@ func TestProjectTaskRecapSubmissionModeUnionKeys(t *testing.T) {
 	if table.Columns[1].Key != "a" || table.Columns[1].Title != "Alpha" || table.Columns[2].Key != "c" || table.Columns[2].Title != "c" {
 		t.Fatalf("union = %#v", table.Columns)
 	}
-	if len(table.Rows) != 2 || table.Rows[1].UserName != "Bob" {
+	if len(table.Rows) != 2 || table.Rows[0].UserName != "Bob" {
 		t.Fatalf("rows = %#v", table.Rows)
 	}
-	if table.Rows[0].Key != "t1" || table.Rows[0].Cells["b"] != 1 {
-		t.Fatalf("first = %#v", table.Rows[0])
+	if table.Rows[1].Key != "t1" || table.Rows[1].Cells["b"] != 1 {
+		t.Fatalf("oldest last = %#v", table.Rows[1])
+	}
+}
+
+func TestTaskRecapTablePaged(t *testing.T) {
+	rows := make([]TaskRecapRow, 25)
+	for i := range rows {
+		rows[i] = TaskRecapRow{Key: string(rune('a' + i))}
+	}
+	full := TaskRecapTable{Mode: taskRecapModeSubmission, Rows: rows}
+
+	all := full.Paged(TaskRecapPage{})
+	if all.Total != 25 || all.Offset != 0 || len(all.Rows) != 25 {
+		t.Fatalf("unpaged = total %d offset %d rows %d", all.Total, all.Offset, len(all.Rows))
+	}
+
+	cases := []struct {
+		name       string
+		page       TaskRecapPage
+		wantOffset int
+		wantLen    int
+		wantFirst  string
+	}{
+		{"first", TaskRecapPage{Limit: 10}, 0, 10, "a"},
+		{"middle", TaskRecapPage{Limit: 10, Offset: 10}, 10, 10, "k"},
+		{"partial last", TaskRecapPage{Limit: 10, Offset: 20}, 20, 5, "u"},
+		{"past end clamps to last page", TaskRecapPage{Limit: 10, Offset: 40}, 20, 5, "u"},
+		{"negative offset", TaskRecapPage{Limit: 10, Offset: -3}, 0, 10, "a"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := full.Paged(tc.page)
+			if got.Total != 25 || got.Offset != tc.wantOffset || len(got.Rows) != tc.wantLen || got.Rows[0].Key != tc.wantFirst {
+				t.Fatalf("got total %d offset %d rows %d first %q", got.Total, got.Offset, len(got.Rows), got.Rows[0].Key)
+			}
+		})
+	}
+
+	empty := TaskRecapTable{Rows: []TaskRecapRow{}}.Paged(TaskRecapPage{Limit: 10, Offset: 10})
+	if empty.Total != 0 || empty.Offset != 0 || empty.Rows == nil || len(empty.Rows) != 0 {
+		t.Fatalf("empty = %#v", empty)
 	}
 }

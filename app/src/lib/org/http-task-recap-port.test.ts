@@ -59,6 +59,33 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.rows[0]?.links).toBeUndefined();
 		expect(got.rows[0]?.cells.date).toBe('2026-10-19');
 		expect(got.columns[0]?.title).toBe('Date');
+		expect(got.total).toBe(1);
+		expect(got.offset).toBe(0);
+	});
+
+	test('sends limit + offset and reads total + offset for a page', async () => {
+		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+			const url = new URL(String(input), 'http://x');
+			expect(url.searchParams.get('limit')).toBe('10');
+			expect(url.searchParams.get('offset')).toBe('20');
+			return new Response(JSON.stringify({ ...sampleTable, total: 23, offset: 20 }), {
+				status: 200
+			});
+		});
+		const port = createHttpTaskRecapPort({ fetch: fetchFn });
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'intake',
+			taskId: 'register',
+			jobInstanceId: 'T1',
+			limit: 10,
+			offset: 20
+		});
+		expect(fetchFn).toHaveBeenCalledOnce();
+		expect(got.rows).toHaveLength(1);
+		expect(got.total).toBe(23);
+		expect(got.offset).toBe(20);
 	});
 
 	test('parses entity table with links', async () => {

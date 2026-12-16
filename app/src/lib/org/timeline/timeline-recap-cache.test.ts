@@ -3,8 +3,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import {
 	EMPTY_TASK_RECAP_TABLE,
+	RECAP_PAGE_SIZE,
 	TaskRecapError,
 	type TaskRecapPort,
+	type TaskRecapRequest,
 	type TaskRecapTable
 } from '../task-recap-port.js';
 import {
@@ -25,7 +27,9 @@ const recap = (taskId: string, n = 1): TaskRecapTable => ({
 			userId: 'u1',
 			userName: 'U1'
 		}
-	]
+	],
+	total: 1,
+	offset: 0
 });
 
 function addr(taskId: string) {
@@ -252,6 +256,153 @@ describe('TimelineRecapCache', () => {
 		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
 		expect(cache.get(taskAddressKey(a))?.table.rows[0]?.cells.a).toBe(2);
 		expect(fetch).toHaveBeenCalledTimes(2);
+		cache.dispose();
+	});
+
+	test('preload requests the first page', async () => {
+		const fetch = vi.fn(async (_req: TaskRecapRequest) => recap('a'));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		cache.enqueue([addr('a')]);
+		await vi.waitFor(() => expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready'));
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ limit: RECAP_PAGE_SIZE, offset: 0 });
+		cache.dispose();
+	});
+
+	test('showPage keeps the current page painted until the next page lands', async () => {
+		let resolveFetch!: (table: TaskRecapTable) => void;
+		const fetch = vi.fn(
+			(_req: TaskRecapRequest) =>
+				new Promise<TaskRecapTable>((resolve) => {
+					resolveFetch = resolve;
+				})
+		);
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		const page1 = { ...recap('a', 1), total: 25 };
+		cache.putReady(a, page1);
+
+		const landed = cache.showPage(a, 10);
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ limit: RECAP_PAGE_SIZE, offset: 10 });
+		expect(cache.get(key)?.table).toBe(page1);
+		expect(cache.pagePending(key)).toBe(true);
+
+		resolveFetch({ ...recap('a', 2), total: 25, offset: 10 });
+		await landed;
+		expect(cache.get(key)?.table.offset).toBe(10);
+		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
+		expect(cache.pagePending(key)).toBe(false);
+		cache.dispose();
+	});
+
+	test('revalidateAll refetches the page being shown', async () => {
+		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
+			...recap('a', 3),
+			total: 25,
+			offset: req.offset ?? 0
+		}));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 20 });
+
+		await cache.revalidateAll();
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ limit: RECAP_PAGE_SIZE, offset: 20 });
+		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(20);
+		cache.dispose();
+	});
+
+	test('revalidateAll during a pending showPage fetches the requested page', async () => {
+		const resolvers: Array<(table: TaskRecapTable) => void> = [];
+		const fetch = vi.fn(
+			(_req: TaskRecapRequest) =>
+				new Promise<TaskRecapTable>((resolve) => {
+					resolvers.push(resolve);
+				})
+		);
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		cache.putReady(a, { ...recap('a', 1), total: 25 });
+
+		void cache.showPage(a, 10);
+		const wave = cache.revalidateAll();
+		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ offset: 10 });
+
+		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 10 });
+		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 10 });
+		await wave;
+		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
+		expect(cache.get(key)?.table.total).toBe(26);
+		expect(cache.pagePending(key)).toBe(false);
+		cache.dispose();
+	});
+
+	test('showFirstPage is a no-op when page 0 is shown and nothing is pending', () => {
+		const fetch = vi.fn(async () => recap('a'));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		cache.putReady(a, { ...recap('a', 1), total: 25 });
+		void cache.showFirstPage(a);
+		expect(fetch).not.toHaveBeenCalled();
+		cache.dispose();
+	});
+
+	test('showFirstPage jumps from a later page even when its rows are stale', async () => {
+		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
+			...recap('a', 1),
+			total: 26,
+			offset: req.offset ?? 0
+		}));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 10 });
+		await cache.showFirstPage(a);
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ offset: 0 });
+		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(0);
+		cache.dispose();
+	});
+
+	test('showFirstPage overrides a pending later page shown over page 0', async () => {
+		const resolvers: Array<(table: TaskRecapTable) => void> = [];
+		const fetch = vi.fn(
+			(_req: TaskRecapRequest) =>
+				new Promise<TaskRecapTable>((resolve) => {
+					resolvers.push(resolve);
+				})
+		);
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		cache.putReady(a, { ...recap('a', 1), total: 25 });
+
+		void cache.showPage(a, 10);
+		const landed = cache.showFirstPage(a);
+		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ offset: 0 });
+
+		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 10 });
+		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 0 });
+		await landed;
+		expect(cache.get(key)?.table.offset).toBe(0);
+		expect(cache.pagePending(key)).toBe(false);
+		cache.dispose();
+	});
+
+	test('showPage ignores entries that are not ready', () => {
+		const fetch = vi.fn(async () => recap('a'));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		cache.putLoading(a);
+		void cache.showPage(a, 10);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(cache.pagePending(taskAddressKey(a))).toBe(false);
 		cache.dispose();
 	});
 
