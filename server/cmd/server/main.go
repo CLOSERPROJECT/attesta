@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -692,52 +693,20 @@ type SubstepOverrideEditorView struct {
 	Error          string
 }
 
-type rolePaletteStyle struct {
-	Color string
-}
-
-var rolePaletteStyles = map[string]rolePaletteStyle{
-	"red":      {Color: "var(--role-red-bg)"},
-	"orange":   {Color: "var(--role-orange-bg)"},
-	"amber":    {Color: "var(--role-amber-bg)"},
-	"yellow":   {Color: "var(--role-yellow-bg)"},
-	"lime":     {Color: "var(--role-lime-bg)"},
-	"green":    {Color: "var(--role-green-bg)"},
-	"emerald":  {Color: "var(--role-emerald-bg)"},
-	"teal":     {Color: "var(--role-teal-bg)"},
-	"cyan":     {Color: "var(--role-cyan-bg)"},
-	"sky":      {Color: "var(--role-sky-bg)"},
-	"blue":     {Color: "var(--role-blue-bg)"},
-	"indigo":   {Color: "var(--role-indigo-bg)"},
-	"violet":   {Color: "var(--role-violet-bg)"},
-	"purple":   {Color: "var(--role-purple-bg)"},
-	"fuchsia":  {Color: "var(--role-fuchsia-bg)"},
-	"pink":     {Color: "var(--role-pink-bg)"},
-	"rose":     {Color: "var(--role-rose-bg)"},
-	"fallback": {Color: "var(--muted-foreground)"},
-}
-
-// rolePaletteKeys are auto-assignable hues only. "fallback" is in rolePaletteStyles /
-// role-palette.css for unresolved roles but is not hashed into for create-role preview.
-var rolePaletteKeys = []string{
-	"red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan",
-	"sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose",
-}
-
 func defaultRolePaletteFromInput(raw string) string {
 	normalized := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(raw)), " "))
-	if normalized == "" || len(rolePaletteKeys) == 0 {
+	if normalized == "" || len(palette.Keys) == 0 {
 		return "red"
 	}
 	hasher := fnv.New32a()
 	_, _ = hasher.Write([]byte(normalized))
-	return rolePaletteKeys[int(hasher.Sum32()%uint32(len(rolePaletteKeys)))]
+	return palette.Keys[int(hasher.Sum32()%uint32(len(palette.Keys)))]
 }
 
 func rolePaletteKeyFromStyle(color, fallbackName string) string {
 	trimmedColor := strings.TrimSpace(color)
-	for key, style := range rolePaletteStyles {
-		if style.Color == trimmedColor {
+	for _, key := range palette.Keys {
+		if trimmedColor == "var(--role-"+key+"-bg)" {
 			return key
 		}
 	}
@@ -746,14 +715,14 @@ func rolePaletteKeyFromStyle(color, fallbackName string) string {
 
 func resolveRolePalette(role IdentityRole) string {
 	if key := canonifySlug(role.Palette); key != "" {
-		if _, ok := rolePaletteStyles[key]; ok {
+		if palette.Valid(key) || key == palette.Fallback {
 			return key
 		}
 	}
 	if color := strings.TrimSpace(role.Color); color != "" {
 		return rolePaletteKeyFromStyle(color, role.Name)
 	}
-	return "fallback"
+	return palette.Fallback
 }
 
 type workflowContextKey struct{}
