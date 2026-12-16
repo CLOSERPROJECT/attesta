@@ -514,3 +514,15 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 		t.Fatalf("tasks = %#v", row.Tasks)
 	}
 }
+
+func TestLabelForPendingEachRowBindsSeedFieldFromInstanceID(t *testing.T) {
+	ev := newExprDomain(EmptyDomain(), nil, "")
+	job := Job{InstanceID: "$.batchRef", Label: `"Batch " & batchRef`}
+	if got := labelForPendingEachRow(ev, job, "batch", "B7", nil); got != "Batch B7" {
+		t.Fatalf("label = %q, want seed field bound from instanceId", got)
+	}
+	job = Job{InstanceID: "$lookup($domain.batch, $.id)", Label: `batchRef`}
+	if got := labelForPendingEachRow(ev, job, "batch", "B7", nil); got != "B7" {
+		t.Fatalf("label = %q, want id fallback without a seed field", got)
+	}
+}

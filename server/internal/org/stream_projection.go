@@ -328,7 +328,7 @@ func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob
 }
 
 func labelForPendingEachRow(ev *exprDomain, job Job, entity, rowID string, stream *streamBinding) string {
-	facts := map[string]any{"id": rowID, "lotId": rowID}
+	facts := map[string]any{"id": rowID}
 	if m := ev.Kind(entity); m != nil {
 		if entityFacts, ok := m[rowID]; ok {
 			for k, v := range entityFacts {
@@ -337,7 +337,9 @@ func labelForPendingEachRow(ev *exprDomain, job Job, entity, rowID string, strea
 		}
 	}
 	facts["id"] = rowID
-	facts["lotId"] = rowID
+	if seed := JobSeedField(job); seed != "" {
+		facts[seed] = rowID
+	}
 	labelRaw, err := evaluateExpr(job.Label, facts, ev.bindings("", stream))
 	if err != nil || labelRaw == nil {
 		return rowID

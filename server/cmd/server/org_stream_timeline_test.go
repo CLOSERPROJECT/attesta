@@ -7,15 +7,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func TestOrgJobSeedFieldFromInstanceID(t *testing.T) {
-	if got := orgJobSeedField(org.Job{InstanceID: "$.lotId"}); got != "lotId" {
-		t.Fatalf("got %q", got)
-	}
-	if got := orgJobSeedField(org.Job{InstanceID: "$lookup($domain.lot, $.id)"}); got != "" {
-		t.Fatalf("complex expr must not seed, got %q", got)
-	}
-}
-
 func TestAppOrgSeededStartTaskPath(t *testing.T) {
 	got := appOrgSeededStartTaskPath("pv-recovery", "T1", "lot_processing", "startLot", "lotId", "L-wait")
 	want := "/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L-wait"

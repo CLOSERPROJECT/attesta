@@ -255,7 +255,7 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 }
 
 func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domain Domain, hrefs TimelineHrefPolicy, viewerUserID string, viewerRoles []string) []TimelineRowDTO {
-	seedField := orgJobSeedField(job)
+	seedField := JobSeedField(job)
 	rows := make([]TimelineRowDTO, 0, len(step.Rows))
 	for _, row := range step.Rows {
 		exists := orgJobInstanceExists(domain, step.JobID, row.ID)
@@ -491,7 +491,8 @@ func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) 
 	return out
 }
 
-func orgJobSeedField(job Job) string {
+// JobSeedField is the start-Task seed key a Job.instanceId of the form `$.field` names.
+func JobSeedField(job Job) string {
 	expr := strings.TrimSpace(job.InstanceID)
 	if !strings.HasPrefix(expr, "$.") {
 		return ""

@@ -69,19 +69,19 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 		t.Fatal("expected formatted time")
 	}
 
-	if got := orgJobSeedField(Job{}); got != "" {
+	if got := JobSeedField(Job{}); got != "" {
 		t.Fatalf("empty InstanceID = %q", got)
 	}
-	if got := orgJobSeedField(Job{InstanceID: "lotId"}); got != "" {
+	if got := JobSeedField(Job{InstanceID: "lotId"}); got != "" {
 		t.Fatalf("non-$ = %q", got)
 	}
-	if got := orgJobSeedField(Job{InstanceID: "$."}); got != "" {
+	if got := JobSeedField(Job{InstanceID: "$."}); got != "" {
 		t.Fatalf("empty field = %q", got)
 	}
-	if got := orgJobSeedField(Job{InstanceID: "$.lot.nested"}); got != "" {
+	if got := JobSeedField(Job{InstanceID: "$.lot.nested"}); got != "" {
 		t.Fatalf("nested = %q", got)
 	}
-	if got := orgJobSeedField(Job{InstanceID: "$.lotId"}); got != "lotId" {
+	if got := JobSeedField(Job{InstanceID: "$.lotId"}); got != "lotId" {
 		t.Fatalf("simple = %q", got)
 	}
 
