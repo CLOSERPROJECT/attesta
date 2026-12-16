@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"time"
 )
 
-// driveFeragameSeed replays planned FeragameSeedEvents through TaskCommitter with each event's
-// At as Now, resolving FeragameSeedBind planner refs from prior CommitResults.
+// driveFeragameSeed binds FeragameSeedEvents then commits each via commitAt.
+// Bind and learn stay plant-local: Config numbering (ADR-0021) mints ids between steps,
+// so the plant cannot hand a fully bound list to replayBoundSeedCommits up front.
 func driveFeragameSeed(ctx context.Context, c *TaskCommitter, scope Scope, events []FeragameSeedEvent) error {
 	d := &feragameSeedDriver{
 		trucks:     map[int]string{},
@@ -16,13 +16,11 @@ func driveFeragameSeed(ctx context.Context, c *TaskCommitter, scope Scope, event
 		containers: map[int]string{},
 	}
 	for i, ev := range events {
-		at := ev.At
-		c.Now = func() time.Time { return at }
 		req, err := d.bindRequest(ev)
 		if err != nil {
 			return fmt.Errorf("org seed drive event %d %s: %w", i, ev.Request.TaskPath, err)
 		}
-		res, err := seedCommit(ctx, c, scope, ev.Op, req)
+		res, err := commitAt(ctx, c, scope, ev.At, ev.Op, req)
 		if err != nil {
 			return fmt.Errorf("org seed drive event %d: %w", i, err)
 		}
