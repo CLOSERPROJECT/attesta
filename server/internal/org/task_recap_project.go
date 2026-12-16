@@ -103,7 +103,12 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (Tas
 		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
 	if spec != nil {
-		return projectEntityRecap(*spec, domain, matched, cfg.Catalogs), nil
+		s := *spec
+		// once: groupBy is rejected at validate; strip here so a leaked spec keeps touch-order.
+		if !taskSubmitMany(leaf) {
+			s.GroupBy = ""
+		}
+		return projectEntityRecap(s, domain, matched, cfg.Catalogs), nil
 	}
 	return projectSubmissionRecap(leaf, matched), nil
 }

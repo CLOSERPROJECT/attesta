@@ -126,6 +126,9 @@ func validateTaskRecap(
 		}
 	}
 	if spec.GroupBy != "" {
+		if !taskSubmitMany(t) {
+			return fmt.Errorf("%s %q: recap.groupBy is not allowed when submit is once", prefix, id)
+		}
 		if _, ok := seen[spec.GroupBy]; !ok {
 			return fmt.Errorf("%s %q: recap.groupBy %q must appear in columns", prefix, id, spec.GroupBy)
 		}

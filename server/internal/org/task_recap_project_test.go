@@ -483,7 +483,8 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 			Keys: []string{"j"},
 			Values: map[string]any{
 				"j": Job{Tasks: []TaskConfig{{
-					"id": "t",
+					"id":     "t",
+					"submit": "many",
 					"recap": map[string]any{
 						"entity":  "container",
 						"groupBy": "material",
@@ -569,6 +570,83 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 	}
 	if table.Rows[0].Cells["incomplete"] != false {
 		t.Fatalf("false still present for SPA = %#v", table.Rows[0].Cells["incomplete"])
+	}
+}
+
+func TestProjectTaskRecapOnceStripsGroupByTouchOrder(t *testing.T) {
+	cfg := OrgConfig{
+		Catalogs: map[string]any{
+			"materials": []any{
+				map[string]any{"key": "glass", "label": "Glass"},
+				map[string]any{"key": "plastic", "label": "Plastic"},
+				map[string]any{"key": "alu", "label": "Aluminium"},
+			},
+		},
+		Jobs: OrderedObject{
+			Keys: []string{"j"},
+			Values: map[string]any{
+				"j": Job{Tasks: []TaskConfig{{
+					"id": "t",
+					// submit defaults to once — groupBy must not catalog-reorder.
+					"recap": map[string]any{
+						"entity":  "container",
+						"groupBy": "material",
+						"columns": []any{
+							map[string]any{"field": "id", "title": "Id"},
+							map[string]any{"field": "material", "title": "Material", "labelsFrom": "materials"},
+						},
+					},
+				}}},
+			},
+		},
+	}
+	domain := domainFromKinds(map[string]EntityMap{
+		"container": {
+			"C-plastic-late":  {"material": "plastic"},
+			"C-alu":           {"material": "alu"},
+			"C-glass":         {"material": "glass"},
+			"C-plastic-early": {"material": "plastic"},
+		},
+	})
+	domain.Submissions = []Submission{
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:05Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-plastic-late"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:01Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-alu"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:02Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-glass"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:03Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-plastic-early"}},
+		},
+	}
+
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if table.GroupBy != "" {
+		t.Fatalf("once must strip groupBy, got %q", table.GroupBy)
+	}
+	// Timestamp order (not catalog material order).
+	wantKeys := []string{"C-alu", "C-glass", "C-plastic-early", "C-plastic-late"}
+	if len(table.Rows) != len(wantKeys) {
+		t.Fatalf("rows = %#v", table.Rows)
+	}
+	for i, want := range wantKeys {
+		if table.Rows[i].Key != want {
+			t.Fatalf("row[%d] = %q, want %q (full=%#v)", i, table.Rows[i].Key, want, rowKeys(table.Rows))
+		}
 	}
 }
 

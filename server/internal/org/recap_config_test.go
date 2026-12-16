@@ -302,7 +302,8 @@ func TestValidateRecapConfig(t *testing.T) {
 		{
 			name: "groupBy in columns ok",
 			task: TaskConfig{
-				"id": "arrive",
+				"id":     "arrive",
+				"submit": "many",
 				"recap": map[string]any{
 					"entity":  "lot",
 					"groupBy": "numeroFir",
@@ -314,9 +315,24 @@ func TestValidateRecapConfig(t *testing.T) {
 			},
 		},
 		{
-			name: "groupBy missing from columns",
+			name: "groupBy rejected on once",
 			task: TaskConfig{
 				"id": "arrive",
+				"recap": map[string]any{
+					"entity":  "lot",
+					"groupBy": "numeroFir",
+					"columns": []any{
+						map[string]any{"field": "numeroFir"},
+					},
+				},
+			},
+			wantErr: "recap.groupBy is not allowed when submit is once",
+		},
+		{
+			name: "groupBy missing from columns",
+			task: TaskConfig{
+				"id":     "arrive",
+				"submit": "many",
 				"recap": map[string]any{
 					"entity":  "lot",
 					"groupBy": "truckId",
