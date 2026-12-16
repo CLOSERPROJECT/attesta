@@ -1,57 +1,70 @@
 import { describe, expect, test } from 'vitest';
 
-import { timelinePresentation } from './timeline-presentation.js';
+import {
+	statusChrome,
+	timelinePresentation,
+	toggleEffects
+} from './timeline-presentation.js';
 
-describe('timelinePresentation', () => {
-	test('active + actionable-only', () => {
-		expect(timelinePresentation('active', false)).toEqual({
-			projectAll: false,
+describe('statusChrome', () => {
+	test('done archive pack', () => {
+		expect(statusChrome('done')).toEqual({
+			showAllFilterVisible: true,
+			nestStatusChips: false,
+			instanceStatusChip: true,
+			passportsAsideAutoVisible: true,
+			dppRevealButtonVisible: false,
+			archive: true
+		});
+	});
+
+	test('active / missing status pack', () => {
+		expect(statusChrome('active')).toEqual({
 			showAllFilterVisible: true,
 			nestStatusChips: true,
-			roleBadges: false,
 			instanceStatusChip: false,
 			passportsAsideAutoVisible: false,
 			dppRevealButtonVisible: true,
 			archive: false
+		});
+		expect(statusChrome(undefined).nestStatusChips).toBe(true);
+		expect(statusChrome(null).archive).toBe(false);
+	});
+});
+
+describe('toggleEffects', () => {
+	test('mirrors Show-all onto projectAll and roleBadges', () => {
+		expect(toggleEffects(true)).toEqual({ projectAll: true, roleBadges: true });
+		expect(toggleEffects(false)).toEqual({ projectAll: false, roleBadges: false });
+	});
+});
+
+describe('timelinePresentation', () => {
+	test('active + actionable-only', () => {
+		expect(timelinePresentation('active', false)).toEqual({
+			...statusChrome('active'),
+			...toggleEffects(false)
 		});
 	});
 
 	test('active + show-all toggle', () => {
 		expect(timelinePresentation('active', true)).toEqual({
-			projectAll: true,
-			showAllFilterVisible: true,
-			nestStatusChips: true,
-			roleBadges: true,
-			instanceStatusChip: false,
-			passportsAsideAutoVisible: false,
-			dppRevealButtonVisible: true,
-			archive: false
+			...statusChrome('active'),
+			...toggleEffects(true)
 		});
 	});
 
 	test('done + show-all (default)', () => {
 		expect(timelinePresentation('done', true)).toEqual({
-			projectAll: true,
-			showAllFilterVisible: true,
-			nestStatusChips: false,
-			roleBadges: true,
-			instanceStatusChip: true,
-			passportsAsideAutoVisible: true,
-			dppRevealButtonVisible: false,
-			archive: true
+			...statusChrome('done'),
+			...toggleEffects(true)
 		});
 	});
 
 	test('done + show-all off keeps archive chrome', () => {
 		expect(timelinePresentation('done', false)).toEqual({
-			projectAll: false,
-			showAllFilterVisible: true,
-			nestStatusChips: false,
-			roleBadges: false,
-			instanceStatusChip: true,
-			passportsAsideAutoVisible: true,
-			dppRevealButtonVisible: false,
-			archive: true
+			...statusChrome('done'),
+			...toggleEffects(false)
 		});
 	});
 

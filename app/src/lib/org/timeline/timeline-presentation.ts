@@ -13,55 +13,55 @@ export type TimelinePresentation = {
 	archive: boolean;
 };
 
-const activeActionable: TimelinePresentation = {
-	projectAll: false,
+/** Status-owned chrome: independent of the Show-all toggle. */
+export type TimelineStatusChrome = Pick<
+	TimelinePresentation,
+	| 'showAllFilterVisible'
+	| 'nestStatusChips'
+	| 'instanceStatusChip'
+	| 'passportsAsideAutoVisible'
+	| 'dppRevealButtonVisible'
+	| 'archive'
+>;
+
+/** Toggle-owned projection: forMyRole filter vs show-all (+ role chips). */
+export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll' | 'roleBadges'>;
+
+const activeChrome: TimelineStatusChrome = {
 	showAllFilterVisible: true,
 	nestStatusChips: true,
-	roleBadges: false,
 	instanceStatusChip: false,
 	passportsAsideAutoVisible: false,
 	dppRevealButtonVisible: true,
 	archive: false
 };
 
-const activeShowAll: TimelinePresentation = {
-	projectAll: true,
-	showAllFilterVisible: true,
-	nestStatusChips: true,
-	roleBadges: true,
-	instanceStatusChip: false,
-	passportsAsideAutoVisible: false,
-	dppRevealButtonVisible: true,
-	archive: false
-};
-
-/** Done archive chrome shared by both Show-all states. */
-const doneChrome = {
+const doneChrome: TimelineStatusChrome = {
 	showAllFilterVisible: true,
 	nestStatusChips: false,
 	instanceStatusChip: true,
 	passportsAsideAutoVisible: true,
 	dppRevealButtonVisible: false,
 	archive: true
-} as const;
-
-const doneShowAll: TimelinePresentation = {
-	...doneChrome,
-	projectAll: true,
-	roleBadges: true
 };
 
-const doneActionable: TimelinePresentation = {
-	...doneChrome,
-	projectAll: false,
-	roleBadges: false
-};
+/** Archive vs active toolbar/nest chrome from stream status. */
+export function statusChrome(status: string | undefined | null): TimelineStatusChrome {
+	return status === 'done' ? doneChrome : activeChrome;
+}
 
-/** Toggle picks forMyRole vs show-all; done keeps archive chrome and defaults Show-all on in the model. */
+/** Projection + role-chip visibility from the Show-all toggle. */
+export function toggleEffects(showAllToggle: boolean): TimelineToggleEffects {
+	return {
+		projectAll: showAllToggle,
+		roleBadges: showAllToggle
+	};
+}
+
+/** Compose status chrome with toggle effects. */
 export function timelinePresentation(
 	status: string | undefined | null,
 	showAllToggle: boolean
 ): TimelinePresentation {
-	if (status === 'done') return showAllToggle ? doneShowAll : doneActionable;
-	return showAllToggle ? activeShowAll : activeActionable;
+	return { ...statusChrome(status), ...toggleEffects(showAllToggle) };
 }
