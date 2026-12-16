@@ -1,20 +1,21 @@
 package org
 
 import (
-	"os"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 )
 
 // OrgAppBaseURL is the Living SPA stream entry: PUBLIC_BASE_URL (trim trailing /)
 // + "/app/{stream}". Empty when PUBLIC_BASE_URL or stream is unset. Bound as
 // $qrEndpoint for onSubmit.http so cold scans land in the right stream.
 func OrgAppBaseURL(stream string) string {
-	base := strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL"))
+	base := publicorigin.FromEnv()
 	stream = strings.TrimSpace(stream)
 	if base == "" || stream == "" {
 		return ""
 	}
-	return strings.TrimRight(base, "/") + "/app/" + stream
+	return base + "/app/" + stream
 }
 
 // SubmitBindingsForStream builds ops JSONata vars for onSubmit.http (e.g. $qrEndpoint).
