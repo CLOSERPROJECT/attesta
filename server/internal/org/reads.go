@@ -7,17 +7,20 @@ import (
 	"strings"
 )
 
+// readSort is the Domain-read ordering mode authored as reads.*.sort.
+type readSort string
+
 const (
-	readSortLex     = "lex"
-	readSortNatural = "natural"
+	readSortLex     readSort = "lex"
+	readSortNatural readSort = "natural"
 )
 
 type ReadDef struct {
 	Entity EntityType
 	Where  string
 	Key    string
-	// Sort is lex | natural; empty means lex (omitted Config default).
-	Sort string
+	// Sort is lex | natural; zero value means lex (omitted Config default).
+	Sort readSort
 }
 
 func parseReadDef(raw any) (ReadDef, error) {
@@ -35,20 +38,20 @@ func parseReadDef(raw any) (ReadDef, error) {
 	}
 	where, _ := m["where"].(string)
 	sortMode, _ := m["sort"].(string)
-	switch sortMode {
+	switch readSort(sortMode) {
 	case "", readSortLex:
-		sortMode = readSortLex
+		sortMode = string(readSortLex)
 	case readSortNatural:
 	default:
 		return ReadDef{}, fmt.Errorf("read.sort must be lex or natural")
 	}
-	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: sortMode}, nil
+	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: readSort(sortMode)}, nil
 }
 
 // sortReadIDs orders Domain-read result ids. natural is the named suffix-numeric
 // contract (segment after last "." as int; tie-break full-string lex); change
 // that comparator here only so call sites stay algorithm-agnostic.
-func sortReadIDs(ids []string, mode string) {
+func sortReadIDs(ids []string, mode readSort) {
 	if mode == readSortNatural {
 		sort.SliceStable(ids, func(i, j int) bool {
 			return naturalSuffixLess(ids[i], ids[j])
