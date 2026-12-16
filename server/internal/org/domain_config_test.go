@@ -373,6 +373,96 @@ func TestEntityNouns(t *testing.T) {
 	}
 }
 
+func TestCatalogBreakdown(t *testing.T) {
+	t.Parallel()
+	cfg := OrgConfig{
+		Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+			"box": {
+				Fields:   []string{"material", "grade"},
+				Catalogs: map[string]string{"material": "mats"},
+			},
+		}},
+		Catalogs: map[string]any{
+			"mats": []any{
+				map[string]any{"key": "a", "label": "Alpha", "color": "cyan"},
+				map[string]any{"key": "", "label": "skip-me", "color": "red"},
+				map[string]any{"label": "also-skip", "color": "blue"},
+				map[string]any{"key": "b", "label": "Beta"},
+				map[string]any{"key": "c", "label": "Gamma", "color": "fallback"},
+				map[string]any{"key": "d", "label": "Delta", "color": "#ff0000"},
+				map[string]any{"key": "e", "label": "Echo", "color": 1},
+				map[string]any{"key": "f", "label": "Foxtrot", "color": "cyan"},
+			},
+		},
+	}
+	got := CatalogBreakdown(cfg, "box", "material")
+	want := []CatalogBreakdownRow{
+		{Key: "a", Label: "Alpha", Palette: "cyan"},
+		{Key: "b", Label: "Beta", Palette: ""},
+		{Key: "c", Label: "Gamma", Palette: ""},
+		{Key: "d", Label: "Delta", Palette: ""},
+		{Key: "e", Label: "Echo", Palette: ""},
+		{Key: "f", Label: "Foxtrot", Palette: "cyan"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("len = %d, want %d; got %#v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("[%d] = %#v, want %#v", i, got[i], want[i])
+		}
+	}
+	if CatalogBreakdown(cfg, "box", "grade") != nil {
+		t.Fatalf("unbound field = %#v", CatalogBreakdown(cfg, "box", "grade"))
+	}
+	if CatalogBreakdown(cfg, "unknown", "material") != nil {
+		t.Fatalf("unknown kind = %#v", CatalogBreakdown(cfg, "unknown", "material"))
+	}
+	if CatalogBreakdown(cfg, "  ", "material") != nil {
+		t.Fatalf("blank kind = %#v", CatalogBreakdown(cfg, "  ", "material"))
+	}
+	if CatalogBreakdown(cfg, "box", "  ") != nil {
+		t.Fatalf("blank field = %#v", CatalogBreakdown(cfg, "box", "  "))
+	}
+	missing := OrgConfig{
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"box": {Catalogs: map[string]string{"material": "gone"}}}},
+		Catalogs: map[string]any{},
+	}
+	if CatalogBreakdown(missing, "box", "material") != nil {
+		t.Fatalf("missing catalog = %#v", CatalogBreakdown(missing, "box", "material"))
+	}
+	nonList := OrgConfig{
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"box": {Catalogs: map[string]string{"material": "mats"}}}},
+		Catalogs: map[string]any{"mats": "not-a-list"},
+	}
+	if CatalogBreakdown(nonList, "box", "material") != nil {
+		t.Fatalf("non-list catalog = %#v", CatalogBreakdown(nonList, "box", "material"))
+	}
+
+	feragame, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := CatalogBreakdown(feragame, "container", "material")
+	wantKeys := []string{
+		"polvereDiVetro", "granellaDiVetro", "granellaDiVetro2", "polvereDiSilicio", "plastica",
+		"alluminio", "sopravaglio", "polvereDiAspirazione", "vetroGrosso", "cavi",
+	}
+	wantLabels := []string{
+		"Polvere di vetro", "Granella di vetro", "Granella di vetro 2", "Polvere di silicio", "Plastica",
+		"Alluminio", "Sopravaglio", "Polvere di aspirazione", "Vetro grosso", "Cavi",
+	}
+	wantPalettes := []string{"cyan", "blue", "indigo", "purple", "orange", "teal", "green", "amber", "sky", "rose"}
+	if len(rows) != len(wantKeys) {
+		t.Fatalf("feragame materials len = %d, want %d", len(rows), len(wantKeys))
+	}
+	for i := range wantKeys {
+		if rows[i].Key != wantKeys[i] || rows[i].Label != wantLabels[i] || rows[i].Palette != wantPalettes[i] {
+			t.Fatalf("feragame materials[%d] = %#v", i, rows[i])
+		}
+	}
+}
+
 func TestDomainConfigJoinVia(t *testing.T) {
 	t.Parallel()
 	d := DomainConfig{Entities: map[string]EntityKindSpec{

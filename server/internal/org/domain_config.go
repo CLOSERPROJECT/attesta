@@ -53,6 +53,57 @@ func EntityNouns(cfg OrgConfig, kind string) EntityLabel {
 	return EntityLabel{One: one, Other: other}
 }
 
+// CatalogBreakdownRow is one catalog vocabulary entry for a bound entity field.
+type CatalogBreakdownRow struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Palette string `json:"palette"`
+}
+
+// CatalogBreakdown returns ordered catalog rows for an entity kind's field binding.
+// Unknown kind, unbound field, missing/non-list catalog, or blank kind/field → nil.
+// YAML row "color" becomes Palette when palette.Valid; otherwise Palette is empty.
+func CatalogBreakdown(cfg OrgConfig, kind, field string) []CatalogBreakdownRow {
+	kind = strings.TrimSpace(kind)
+	field = strings.TrimSpace(field)
+	if kind == "" || field == "" {
+		return nil
+	}
+	spec, ok := cfg.Domain.Entities[kind]
+	if !ok {
+		return nil
+	}
+	name := strings.TrimSpace(spec.Catalogs[field])
+	if name == "" {
+		return nil
+	}
+	rows, ok := cfg.Catalogs[name].([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]CatalogBreakdownRow, 0, len(rows))
+	for _, raw := range rows {
+		row, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		key, _ := row["key"].(string)
+		if key == "" {
+			continue
+		}
+		label, _ := row["label"].(string)
+		pal := ""
+		if color, ok := row["color"].(string); ok && palette.Valid(color) {
+			pal = color
+		}
+		out = append(out, CatalogBreakdownRow{Key: key, Label: label, Palette: pal})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // entityNounForCount picks One when n == 1, otherwise Other (including 0).
 func entityNounForCount(l EntityLabel, n int) string {
 	if n == 1 {
