@@ -416,7 +416,9 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
 		)
 		if err == nil {
-			numbering, err = PeekTaskFormNumbering(mount, req.Draft)
+			numbering, err = NumberingForTaskDraft(
+				mount.Config, mount.Domain, mount.Ref.JobID, mount.Ref.TaskID, req.Draft, mount.Day,
+			)
 		}
 	}
 	if err != nil {
