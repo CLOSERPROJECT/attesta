@@ -1013,9 +1013,10 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 			}},
 		},
 	}
-	prog := projectStepProgress(Worklist{}, resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs, ""), "T1"))
-	if len(prog) != 1 || prog[0].Total != 0 {
-		t.Fatalf("each err progress = %#v", prog)
+	members := resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs, ""), "T1")
+	always := func(string, string) bool { return true }
+	if streamInstanceFinished(members, always) {
+		t.Fatal("each err must not finish the stream instance")
 	}
 
 	rows := buildOrgTimelineRows(OrgConfig{}, Job{Title: "Lot"}, StreamTimelineStep{

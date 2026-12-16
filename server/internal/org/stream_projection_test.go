@@ -126,7 +126,7 @@ func streamProjectionCfg() OrgConfig {
 	return cfg
 }
 
-func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
+func TestListStreamInstancesListsIdLabelCreatedStatus(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg := streamProjectionCfg()
 	domain := EmptyDomain()
@@ -169,15 +169,6 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 	if a.Status != StreamInstanceActive {
 		t.Fatalf("T1 status = %q, want active (each rows unfinished)", a.Status)
 	}
-	if len(a.Steps) != 2 {
-		t.Fatalf("steps = %#v", a.Steps)
-	}
-	if a.Steps[0].JobID != "intake" || a.Steps[0].Done != 0 || a.Steps[0].Total != 1 {
-		t.Fatalf("intake progress = %#v", a.Steps[0])
-	}
-	if a.Steps[1].JobID != "lot_processing" || a.Steps[1].Done != 0 || a.Steps[1].Total != 2 {
-		t.Fatalf("lot progress = %#v, want Done=0 Total=2", a.Steps[1])
-	}
 
 	b := list[1]
 	if b.ID != "T2" || b.Status != StreamInstanceActive {
@@ -185,9 +176,6 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 	}
 	if b.CreatedAt != "2026-11-19T12:00:00Z" {
 		t.Fatalf("T2 CreatedAt = %q", b.CreatedAt)
-	}
-	if b.Steps[0].Done != 0 || b.Steps[1].Total != 0 {
-		t.Fatalf("T2 progress = %#v", b.Steps)
 	}
 }
 
@@ -240,9 +228,6 @@ func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 	}
 	if list[0].Status != StreamInstanceDone {
 		t.Fatalf("status = %q, want done", list[0].Status)
-	}
-	if list[0].Steps[1].Done != 1 || list[0].Steps[1].Total != 1 {
-		t.Fatalf("lot progress = %#v", list[0].Steps[1])
 	}
 }
 
