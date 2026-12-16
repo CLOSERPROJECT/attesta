@@ -215,7 +215,20 @@ func mapOrgHistoryMeasures(in []org.HistoryMeasureValue) []StreamHistoryMeasureV
 			Label: m.Label,
 			Unit:  m.Unit,
 			Value: m.Value,
-			By:    m.By,
+			By:    mapOrgHistoryMeasureBy(m.By),
+		})
+	}
+	return out
+}
+
+func mapOrgHistoryMeasureBy(in []org.HistoryMeasureBy) []StreamHistoryMeasureByView {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]StreamHistoryMeasureByView, 0, len(in))
+	for _, b := range in {
+		out = append(out, StreamHistoryMeasureByView{
+			Key: b.Key, Label: b.Label, Palette: b.Palette, Value: b.Value,
 		})
 	}
 	return out

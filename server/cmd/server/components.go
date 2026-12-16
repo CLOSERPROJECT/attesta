@@ -263,12 +263,20 @@ type StreamHistoryCardView struct {
 	LiveSwap bool // true → hx swap into #stream-dashboard-results (drill); false → plain outbound
 }
 
+// StreamHistoryMeasureByView is one ordered breakdown bucket on a History measure.
+type StreamHistoryMeasureByView struct {
+	Key     string
+	Label   string
+	Palette string
+	Value   float64
+}
+
 // StreamHistoryMeasureView is a summed History measure on a card or day bar.
 type StreamHistoryMeasureView struct {
 	Label string
 	Unit  string
 	Value float64
-	By    map[string]float64
+	By    []StreamHistoryMeasureByView
 }
 
 // StreamHistoryRatioView is Of/Over after group sums.

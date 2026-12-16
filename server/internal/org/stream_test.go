@@ -242,7 +242,10 @@ func validHistoryCfg() OrgConfig {
 		"truck": {Fields: []string{}},
 	}
 	cfg.Catalogs = map[string]any{
-		"materials": []any{map[string]any{"key": "glass", "label": "Glass"}},
+		"materials": []any{
+			map[string]any{"key": "glass", "label": "Glass", "color": "cyan"},
+			map[string]any{"key": "alu", "label": "Aluminium", "color": "teal"},
+		},
 	}
 	cfg.Stream.Measures = map[string]StreamMeasure{
 		"netto":      {Label: "Netto", Sum: "lot.netWeight", Unit: "kg"},

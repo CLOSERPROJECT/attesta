@@ -31,8 +31,8 @@
             <span class="stream-history-card-measure-value">{{ printf "%.2f" .Value }}{{ if .Unit }} {{ .Unit }}{{ end }}</span>
             {{ if .By }}
               <ul class="stream-history-card-measure-by">
-                {{ range $k, $v := .By }}
-                  <li>{{ $k }}: {{ printf "%.2f" $v }}</li>
+                {{ range .By }}
+                  <li{{ if .Palette }} data-role-palette="{{ .Palette }}"{{ end }}>{{ .Label }}: {{ printf "%.2f" .Value }}</li>
                 {{ end }}
               </ul>
             {{ end }}

@@ -171,8 +171,18 @@ func TestProjectHistoryEntityRowsAndMeasures(t *testing.T) {
 	if measureValue(l1, "Recuperato") != 40 {
 		t.Fatalf("L1 Recuperato = %v", measureValue(l1, "Recuperato"))
 	}
-	if measureBy(l1, "Recuperato") != nil {
-		t.Fatalf("By breakdown must be nil until r3-3: %#v", measureBy(l1, "Recuperato"))
+	by := measureBy(l1, "Recuperato")
+	wantBy := []HistoryMeasureBy{
+		{Key: "glass", Label: "Glass", Palette: "cyan", Value: 30},
+		{Key: "alu", Label: "Aluminium", Palette: "teal", Value: 10},
+	}
+	if len(by) != len(wantBy) {
+		t.Fatalf("L1 Recuperato By = %#v, want %#v", by, wantBy)
+	}
+	for i := range wantBy {
+		if by[i] != wantBy[i] {
+			t.Fatalf("L1 Recuperato By[%d] = %#v, want %#v", i, by[i], wantBy[i])
+		}
 	}
 	if measureValue(l1, "Resa") != 0.4 {
 		t.Fatalf("L1 Resa = %v", measureValue(l1, "Resa"))
@@ -399,7 +409,7 @@ func measureValue(c HistoryCard, label string) float64 {
 	return -1
 }
 
-func measureBy(c HistoryCard, label string) map[string]float64 {
+func measureBy(c HistoryCard, label string) []HistoryMeasureBy {
 	for _, m := range c.Measures {
 		if m.Label == label {
 			return m.By
