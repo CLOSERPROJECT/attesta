@@ -168,14 +168,23 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	if gotID != contID {
 		t.Fatalf("continuesContainerId by key = %#v, want %q", gotID, contID)
 	}
-	gotPriorBin, err := evaluateExpr(priorBinRule.Expr, map[string]any{}, dataBindings)
+	priorData := mergeBindings(base, ExprBindings{
+		"data": map[string]any{
+			"material":             "polvereDiVetro",
+			"continuesContainerId": contID,
+		},
+	})
+	gotPriorBin, err := evaluateExpr(priorBinRule.Expr, map[string]any{}, priorData)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if gotPriorBin != 50.0 {
 		t.Fatalf("priorBinWeight by key = %#v, want 50", gotPriorBin)
 	}
-	gotWeight, err := evaluateExpr(priorChrome.Expr, map[string]any{"material": "polvereDiVetro"}, base)
+	gotWeight, err := evaluateExpr(priorChrome.Expr, map[string]any{
+		"material":             "polvereDiVetro",
+		"continuesContainerId": contID,
+	}, base)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,10 +347,13 @@ func TestContainerRegChainedIncompleteKeepsCumulativeBinWeight(t *testing.T) {
 	}
 	cfg := mustActiveConfig(t, c)
 	base := newExprDomain(second.Domain, cfg.Catalogs, "").bindings(lotID, nil)
-	dataBindings := mergeBindings(base, ExprBindings{
-		"data": map[string]any{"material": "polvereDiVetro"},
+	priorData := mergeBindings(base, ExprBindings{
+		"data": map[string]any{
+			"material":             "polvereDiVetro",
+			"continuesContainerId": secondID,
+		},
 	})
-	gotPriorBin, err := evaluateExpr(bundle.Derived["priorBinWeight"].Expr, map[string]any{}, dataBindings)
+	gotPriorBin, err := evaluateExpr(bundle.Derived["priorBinWeight"].Expr, map[string]any{}, priorData)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +367,10 @@ func TestContainerRegChainedIncompleteKeepsCumulativeBinWeight(t *testing.T) {
 			break
 		}
 	}
-	gotChrome, err := evaluateExpr(priorChrome.Expr, map[string]any{"material": "polvereDiVetro"}, base)
+	gotChrome, err := evaluateExpr(priorChrome.Expr, map[string]any{
+		"material":             "polvereDiVetro",
+		"continuesContainerId": secondID,
+	}, base)
 	if err != nil {
 		t.Fatal(err)
 	}

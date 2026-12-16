@@ -735,14 +735,10 @@ steps:
                 priorBinWeight:
                     expr: >-
                         (
-                          $key := $data.material;
-                          $type($key) != "string" or $length($trim($key)) = 0 ? 0 : (
-                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
-                            $ids := $keys($open);
-                            $count($ids) = 0 ? 0 : (
-                              $prior := $lookup($open, $sort($ids)[0]);
-                              $type($prior.binWeight) = "number" ? $prior.binWeight : 0
-                            )
+                          $cid := $data.continuesContainerId;
+                          $type($cid) != "string" or $length($trim($cid)) = 0 ? 0 : (
+                            $prior := $lookup($domain.container, $cid);
+                            $type($prior.binWeight) = "number" ? $prior.binWeight : 0
                           )
                         )
               enumCatalogs:
@@ -791,14 +787,10 @@ steps:
                     hideIfNull: true
                     expr: >-
                         (
-                          $key := $.material;
-                          $type($key) != "string" or $length($trim($key)) = 0 ? null : (
-                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
-                            $ids := $keys($open);
-                            $count($ids) = 0 ? null : (
-                              $prior := $lookup($open, $sort($ids)[0]);
-                              $type($prior.binWeight) = "number" ? $prior.binWeight : null
-                            )
+                          $cid := $.continuesContainerId;
+                          $type($cid) != "string" or $length($trim($cid)) = 0 ? null : (
+                            $prior := $lookup($domain.container, $cid);
+                            $type($prior.binWeight) = "number" ? $prior.binWeight : null
                           )
                         )
               onSubmit:
@@ -810,13 +802,11 @@ steps:
                           $entered := $.weight;
                           $incomplete := $.incomplete = true;
                           $cid := $.continuesContainerId;
-                          $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
-                          $openIds := $keys($open);
-                          $openId := $count($openIds) = 0 ? null : $sort($openIds)[0];
                           $prior := $type($cid) = "string" and $length($trim($cid)) > 0 ? $lookup($domain.container, $cid) : null;
-                          $priorBin := $prior and $type($prior.binWeight) = "number" ? $prior.binWeight : null;
-                          $continuing := $type($cid) = "string" and $type($openId) = "string" and $cid = $openId;
-                          $incomplete and $type($openId) = "string" and $continuing != true
+                          $priorOk := $prior and $prior.incomplete = true and $prior.material = $key;
+                          $openCount := $count($domain.container.*[incomplete = true and material = $key]);
+                          $priorBin := $priorOk and $type($prior.binWeight) = "number" ? $prior.binWeight : null;
+                          $incomplete and $openCount > 0 and $priorOk != true
                             ? $error("Esiste già un contenitore incompleto per questo materiale")
                             : (
                                 $booked := $type($priorBin) = "number"
@@ -831,9 +821,9 @@ steps:
                                     "material": $key,
                                     "incomplete": $incomplete,
                                     "sourceLotId": $instance.id,
-                                    "supersede": $prior ? {$cid: true} : {}
+                                    "supersede": $priorOk ? {$cid: true} : {}
                                   },
-                                  $prior ? {"secondarySourceLotId": $prior.sourceLotId} : {}
+                                  $priorOk ? {"secondarySourceLotId": $prior.sourceLotId} : {}
                                 ])
                               )
                         )
