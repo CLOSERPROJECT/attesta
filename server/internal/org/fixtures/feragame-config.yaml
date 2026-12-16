@@ -337,6 +337,8 @@ steps:
                 truckWeightBeforeNumber:
                     ui:components:
                         numberField: hiddenField
+                    ui:options:
+                        submit: false
               chrome:
                 progressiveNumber:
                     kind: readonly
@@ -649,6 +651,8 @@ steps:
                 resolvedTareWeight:
                     ui:components:
                         numberField: hiddenField
+                    ui:options:
+                        submit: false
               onSubmit:
                 transform:
                     - op: bind
@@ -821,6 +825,8 @@ steps:
                 priorBinWeight:
                     ui:components:
                         numberField: hiddenField
+                    ui:options:
+                        submit: false
               chrome:
                 priorWeight:
                     kind: readonly

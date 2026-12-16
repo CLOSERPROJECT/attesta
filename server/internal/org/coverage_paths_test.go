@@ -1134,6 +1134,42 @@ func TestPrepStripsChromeFields(t *testing.T) {
 	}
 }
 
+func TestPrepStripsNonSubmitBoundPeers(t *testing.T) {
+	got, err := prepTaskSubmission(map[string]any{
+		"uiSchema": map[string]any{
+			"priorBinWeight": map[string]any{
+				"ui:components": map[string]any{"numberField": "hiddenField"},
+				"ui:options":    map[string]any{"submit": false},
+			},
+			"continuesContainerId": map[string]any{
+				"ui:components": map[string]any{"stringField": "hiddenField"},
+			},
+		},
+		"schema": map[string]any{"properties": map[string]any{
+			"material":             map[string]any{"type": "string"},
+			"priorBinWeight":       map[string]any{"type": "number"},
+			"continuesContainerId": map[string]any{"type": "string"},
+		}},
+	}, map[string]any{
+		"material":             "polvereDiVetro",
+		"priorBinWeight":       199.0,
+		"continuesContainerId": "C-1",
+		"weight":               200.0,
+	}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := got.Facts["priorBinWeight"]; ok {
+		t.Fatalf("non-submit peer kept: %#v", got.Facts)
+	}
+	if got.Facts["continuesContainerId"] != "C-1" {
+		t.Fatalf("continuesContainerId must remain in Facts: %#v", got.Facts)
+	}
+	if got.Facts["weight"] != 200.0 || got.Facts["material"] != "polvereDiVetro" {
+		t.Fatalf("facts = %#v", got.Facts)
+	}
+}
+
 func TestPrepRowAndLoaderEdges(t *testing.T) {
 	got, err := prepTaskSubmission(map[string]any{
 		"dynamicProperties": map[string]any{"weights": map[string]any{"read": "rows"}},
