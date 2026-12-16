@@ -1,4 +1,6 @@
 <script lang="ts">
+	import User from '@lucide/svelte/icons/user';
+
 	import { timelineRoleBadgeLabel } from './timeline-role-badge-label.js';
 	import type { TimelineRoleBadge } from './types.js';
 
@@ -14,10 +16,12 @@
 		{@const label = timelineRoleBadgeLabel(badge)}
 		<span
 			class="timeline-role-pill"
+			title={label}
 			data-role-palette={badge.palette || 'fallback'}
 			data-testid="timeline-role-badge"
 		>
-			{label}
+			<User class="timeline-role-pill__icon" aria-hidden="true" />
+			<span class="timeline-role-pill__label">{label}</span>
 		</span>
 	{/each}
 </span>

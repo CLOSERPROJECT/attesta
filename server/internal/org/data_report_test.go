@@ -3,6 +3,7 @@ package org
 import (
 	_ "embed"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -356,5 +357,98 @@ func TestWeighCommitPersistsCustomTareWeightOnPallet(t *testing.T) {
 	pallet := result.Domain.Kind("pallet")[loadID+".1"]
 	if pallet["tareKind"] != "custom" || pallet["customTareWeight"] != 15.0 {
 		t.Fatalf("pallet = %#v, want tareKind custom with customTareWeight 15", pallet)
+	}
+}
+
+func closeLotSummaryRows(t *testing.T, d Domain, lotID string) (map[string]any, [][2]any) {
+	t.Helper()
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := BuildTaskFormBundle(cfg, d, ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "closeLot", JobInstanceID: lotID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire map[string]any
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		t.Fatal(err)
+	}
+	bindings, _ := wire["bindings"].(map[string]any)
+	chromeDisplay, _ := bindings["chromeDisplay"].(map[string]any)
+	display, _ := chromeDisplay["lotSummary"].(map[string]any)
+	if display == nil {
+		t.Fatalf("bindings.chromeDisplay.lotSummary missing: %#v", bindings["chromeDisplay"])
+	}
+	if display["error"] != nil {
+		t.Fatalf("lotSummary error = %#v", display["error"])
+	}
+	rawRows, _ := display["rows"].([]any)
+	rows := make([][2]any, 0, len(rawRows))
+	for _, r := range rawRows {
+		row, _ := r.(map[string]any)
+		rows = append(rows, [2]any{row["label"], row["value"]})
+	}
+	return wire, rows
+}
+
+func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
+	d := domainFromKinds(map[string]EntityMap{
+		"truck": {"T1": {"truckWeight": 1000.0, "lastScaleReading": 200.0}},
+		"lot": {
+			"L1": {"netWeight": 200.0, "truckId": "T1", "status": "open"},
+			// Single pallet and single container exercise the JSONata singleton path.
+			"L2": {"netWeight": 0.0, "truckId": "T1", "status": "open"},
+		},
+		"pallet": {
+			"P1": {"lotId": "L1", "weight": 125.0, "progress": "done"},
+			"P2": {"lotId": "L1", "weight": 100.0, "progress": "done"},
+			"P3": {"lotId": "L2", "progress": "partial"},
+		},
+		"container": {
+			"C1": {"sourceLotId": "L1", "material": "plastica", "weight": 50.0},
+			"C2": {"sourceLotId": "L1", "material": "plastica", "weight": 20.0},
+			"C3": {"sourceLotId": "L1", "material": "alluminio", "weight": 100.0, "incomplete": true},
+			"C4": {"sourceLotId": "L2", "material": "mystery", "weight": 5.0},
+		},
+	})
+
+	wire, rows := closeLotSummaryRows(t, d, "L1")
+	schemaWire, _ := wire["schema"].(map[string]any)
+	if _, has := schemaWire["required"]; has {
+		t.Fatalf("confirm-only closeLot schema must omit required; got %#v", schemaWire["required"])
+	}
+	want := [][2]any{
+		{"Netto lotto (kg)", "200"},
+		{"Bancali pesati", "2 / 2"},
+		{"Peso bancali (kg)", "225"},
+		{"Bancali completati", "2 / 2"},
+		{"Plastica", "70"},
+		{"Alluminio (incompleto)", "100"},
+		{"Totale recuperato (kg)", "170"},
+		{"Resa", "85 %"},
+	}
+	if !reflect.DeepEqual(rows, want) {
+		t.Fatalf("L1 rows = %#v, want %#v", rows, want)
+	}
+
+	_, rows = closeLotSummaryRows(t, d, "L2")
+	want = [][2]any{
+		{"Netto lotto (kg)", "0"},
+		{"Bancali pesati", "0 / 1"},
+		{"Peso bancali (kg)", "0"},
+		{"Bancali completati", "0 / 1"},
+		{"mystery", "5"},
+		{"Totale recuperato (kg)", "5"},
+		{"Resa", nil},
+	}
+	if !reflect.DeepEqual(rows, want) {
+		t.Fatalf("L2 rows = %#v, want %#v", rows, want)
 	}
 }
