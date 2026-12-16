@@ -34,9 +34,24 @@ stream:
         - job: intake
         - job: lot_processing
           each: lot
+    measures:
+        netto: {label: Netto, sum: lot.netWeight, unit: kg}
+        bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
+        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+        resa: {label: Resa, ratio: recuperato / netto}
+    card:
+        show: [netto]
+        items:
+            step: lot_processing
+            progress: bancali / palletCount
     history:
         entity: lot
         closedWhen: '$.locked = true'
+        show: [netto, recuperato, resa]
+        views:
+            rows: {label: Lotto}
+            totals: {label: Periodo}
+        # Dual-path: old list History until r3-2 rejects these keys.
         related: [pallet, container]
         measures:
             - {label: Netto, expr: '$.netWeight', unit: kg}

@@ -229,10 +229,20 @@ func TestValidateTaskConfigsAcceptsBlockedReason(t *testing.T) {
 func validHistoryCfg() OrgConfig {
 	cfg := validStreamCfg()
 	cfg.Domain.Entities = map[string]EntityKindSpec{
-		"lot":       {Refs: map[string]string{"truckId": "truck"}, Fields: []string{"locked", "netWeight"}},
-		"pallet":    {Refs: map[string]string{"lotId": "lot"}},
-		"container": {Refs: map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"}, Fields: []string{"weight", "material"}},
-		"truck":     {Fields: []string{}},
+		"lot": {
+			Refs:   map[string]string{"truckId": "truck"},
+			Fields: []string{"locked", "netWeight", "palletCount"},
+		},
+		"pallet": {Refs: map[string]string{"lotId": "lot"}, Fields: []string{"weight"}},
+		"container": {
+			Refs:     map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"},
+			Fields:   []string{"weight", "material"},
+			Catalogs: map[string]string{"material": "materials"},
+		},
+		"truck": {Fields: []string{}},
+	}
+	cfg.Catalogs = map[string]any{
+		"materials": []any{map[string]any{"key": "glass", "label": "Glass"}},
 	}
 	cfg.Stream.History = &StreamHistory{
 		Entity:     "lot",
@@ -252,6 +262,29 @@ func validHistoryCfg() OrgConfig {
 			{Key: "day", By: HistoryZoomByDay, Drill: "truck", Title: "$day"},
 			{Key: "range", By: HistoryZoomByRange, Drill: "day", Title: "'Periodo'"},
 		},
+	}
+	return cfg
+}
+
+func validNamedMeasuresCfg() OrgConfig {
+	cfg := validHistoryCfg()
+	cfg.Stream.Measures = map[string]StreamMeasure{
+		"netto":      {Label: "Netto", Sum: "lot.netWeight", Unit: "kg"},
+		"bancali":    {Label: "bancali", Count: "pallet", Where: "$exists(weight)"},
+		"recuperato": {Label: "Recuperato", Sum: "container.weight", Via: "sourceLotId", By: "material", Unit: "kg"},
+		"resa":       {Label: "Resa", Ratio: "recuperato / netto"},
+	}
+	cfg.Stream.Card = &StreamCard{
+		Show: []string{"netto"},
+		Items: &StreamCardItems{
+			Step:     "lot_processing",
+			Progress: "bancali / palletCount",
+		},
+	}
+	cfg.Stream.History.Show = []string{"netto", "recuperato", "resa"}
+	cfg.Stream.History.Views = &HistoryViews{
+		Rows:   &HistoryView{Label: "Lotto"},
+		Totals: &HistoryView{Label: "Periodo"},
 	}
 	return cfg
 }
@@ -378,6 +411,167 @@ func TestFeragameStreamHistoryRoundTrip(t *testing.T) {
 	if h.Entity != "lot" || h.ClosedWhen == "" || len(h.Zoom) != 4 {
 		t.Fatalf("history = %#v", h)
 	}
+	if len(cfg.Stream.Measures) != 4 || cfg.Stream.Card == nil || len(h.Show) != 3 || h.Views == nil {
+		t.Fatalf("ADR-0022 dual-path missing: measures=%d card=%v show=%v views=%v",
+			len(cfg.Stream.Measures), cfg.Stream.Card != nil, h.Show, h.Views)
+	}
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamNamedMeasuresAcceptsValid(t *testing.T) {
+	if err := ValidateStreamConfig(validNamedMeasuresCfg()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
+	cases := []struct {
+		name string
+		mut  func(*OrgConfig)
+		want string
+	}{
+		{
+			name: "root kind mismatch",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Related = nil
+				c.Stream.History.Measures = nil
+				c.Stream.History.Ratios = nil
+				c.Stream.History.Entity = "truck"
+			},
+			want: "root kind mismatch",
+		},
+		{
+			name: "missing via on multi-ref",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Via = ""
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: "name one with via",
+		},
+		{
+			name: "bad JoinVia field",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Via = "weight"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `via "weight" is not a ref`,
+		},
+		{
+			name: "unbound by",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.By = "color"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: "not catalog-bound",
+		},
+		{
+			name: "bad ratio key",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["resa"]
+				m.Ratio = "recuperato / missing"
+				c.Stream.Measures["resa"] = m
+			},
+			want: "not a measure key or root fact",
+		},
+		{
+			name: "ratio to ratio",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["other"] = StreamMeasure{Label: "Other", Ratio: "netto / bancali"}
+				m := c.Stream.Measures["resa"]
+				m.Ratio = "other / netto"
+				c.Stream.Measures["resa"] = m
+			},
+			want: "must not be a ratio measure",
+		},
+		{
+			name: "dual mode",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["netto"]
+				m.Count = "lot"
+				c.Stream.Measures["netto"] = m
+			},
+			want: "exactly one of sum, count, ratio, expr",
+		},
+		{
+			name: "domain in expr",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$count($domain.pallet.*)"}
+			},
+			want: "$domain is not bound",
+		},
+		{
+			name: "zoom empty without views",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures = nil
+				c.Stream.Card = nil
+				c.Stream.History.Show = nil
+				c.Stream.History.Views = nil
+				c.Stream.History.Zoom = nil
+			},
+			want: "zoom is required",
+		},
+		{
+			name: "via on root kind",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["netto"]
+				m.Via = "truckId"
+				c.Stream.Measures["netto"] = m
+			},
+			want: "via is forbidden when measure kind is the root",
+		},
+		{
+			name: "by with expr",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$id", By: "material"}
+			},
+			want: "by is forbidden with expr",
+		},
+		{
+			name: "measures without root source",
+			mut: func(c *OrgConfig) {
+				c.Stream.History = nil
+				c.Stream.Card = &StreamCard{Show: []string{"netto"}}
+			},
+			want: "require history.entity or card.items.step",
+		},
+		{
+			name: "views without show",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Show = nil
+			},
+			want: "show is required when views is set",
+		},
+		{
+			name: "show without views",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Views = nil
+			},
+			want: "views must set rows and/or totals",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validNamedMeasuresCfg()
+			tc.mut(&cfg)
+			err := ValidateStreamConfig(cfg)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err=%v, want containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateStreamViewsAllowEmptyZoom(t *testing.T) {
+	cfg := validNamedMeasuresCfg()
+	cfg.Stream.History.Zoom = nil
+	cfg.Stream.History.Related = nil
+	cfg.Stream.History.Measures = nil
+	cfg.Stream.History.Ratios = nil
 	if err := ValidateStreamConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
