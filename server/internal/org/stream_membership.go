@@ -50,7 +50,7 @@ func memberSteps(cfg OrgConfig) map[string]memberStep {
 		if _, seen := out[step.Job]; seen || step.Each == nil {
 			continue
 		}
-		via, err := eachVia(cfg, *step.Each)
+		via, err := cfg.Domain.JoinVia(strings.TrimSpace(step.Each.Kind), cfg.Stream.Instance.Entity, step.Each.Via)
 		if err != nil {
 			continue
 		}

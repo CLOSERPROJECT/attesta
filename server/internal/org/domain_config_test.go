@@ -330,20 +330,29 @@ func TestFeragameFixtureDeclaresRefsLabelsAndMaterialColors(t *testing.T) {
 	}
 }
 
-func TestDomainConfigRefTo(t *testing.T) {
+func TestDomainConfigJoinVia(t *testing.T) {
 	t.Parallel()
 	d := DomainConfig{Entities: map[string]EntityKindSpec{
 		"none": {Fields: []string{"x"}},
 		"one":  {Refs: map[string]string{"truckId": "truck"}},
 		"two":  {Refs: map[string]string{"truckId": "truck", "backTruckId": "truck", "lotId": "lot"}},
 	}}
-	if _, err := d.refTo("none", "truck"); err == nil || !strings.Contains(err.Error(), `declares no ref to "truck"`) {
+	if _, err := d.JoinVia("none", "truck", ""); err == nil || !strings.Contains(err.Error(), `declares no ref to "truck"`) {
 		t.Fatalf("none: %v", err)
 	}
-	if got, err := d.refTo("one", "truck"); err != nil || got != "truckId" {
+	if got, err := d.JoinVia("one", "truck", ""); err != nil || got != "truckId" {
 		t.Fatalf("one: %q %v", got, err)
 	}
-	if _, err := d.refTo("two", "truck"); err == nil || !strings.Contains(err.Error(), "backTruckId, truckId") {
+	if _, err := d.JoinVia("two", "truck", ""); err == nil || !strings.Contains(err.Error(), "backTruckId, truckId") {
 		t.Fatalf("two: %v", err)
+	}
+	if got, err := d.JoinVia("two", "truck", "backTruckId"); err != nil || got != "backTruckId" {
+		t.Fatalf("via set: %q %v", got, err)
+	}
+	if _, err := d.JoinVia("two", "truck", "weight"); err == nil || !strings.Contains(err.Error(), `via "weight" is not a ref`) {
+		t.Fatalf("via not a ref: %v", err)
+	}
+	if _, err := d.JoinVia("two", "truck", "lotId"); err == nil || !strings.Contains(err.Error(), `refs "lot", not the stream instance entity "truck"`) {
+		t.Fatalf("via wrong target: %v", err)
 	}
 }

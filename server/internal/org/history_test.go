@@ -379,6 +379,33 @@ func TestReadHistoryDomainFollowsEveryRefToTheEntity(t *testing.T) {
 	}
 }
 
+func TestLoadReferencingUnionsRefsTo(t *testing.T) {
+	cfg := historyInlineCfg()
+	store := NewMemoryDomainStore()
+	scope := Scope{Org: "synth", Stream: "pv-recovery"}
+	domain := historyDomainLockedOpenTruck()
+	domain.Entities["container"]["C5"] = map[string]any{"sourceLotId": "L4", "secondarySourceLotId": "L1", "weight": 2.0, "material": "alu"}
+	domain.EntityMeta["container"]["C5"] = EntityMeta{CreatedAt: domain.EntityMeta["container"]["C1"].CreatedAt}
+	stampRefs(&domain, cfg.Domain.Entities)
+	if err := store.Put(context.Background(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := LoadReferencing(context.Background(), store, cfg.Domain, scope, "container", "lot", "", []string{"L1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["C5"] == nil || got["C1"] == nil || got["C2"] == nil || len(got) != 3 {
+		t.Fatalf("union via empty = %#v, want C1 C2 C5", got)
+	}
+	viaOnly, _, err := LoadReferencing(context.Background(), store, cfg.Domain, scope, "container", "lot", "secondarySourceLotId", []string{"L1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if viaOnly["C5"] == nil || len(viaOnly) != 1 {
+		t.Fatalf("via secondarySourceLotId = %#v, want only C5", viaOnly)
+	}
+}
+
 func TestPresentHistoryDefaultsAndLoad(t *testing.T) {
 	cfg := historyInlineCfg()
 	rome := mustLoc("Europe/Rome")

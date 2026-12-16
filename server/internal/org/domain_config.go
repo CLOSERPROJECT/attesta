@@ -111,8 +111,20 @@ func (s EntityKindSpec) refsTo(target string) []string {
 	return out
 }
 
-// refTo is kind's one ref to target. Several need `via`, so the error names them.
-func (d DomainConfig) refTo(kind, target string) (string, error) {
+// JoinVia is kind's ref field to target. Empty via requires exactly one; set via
+// must be a declared ref of kind whose target matches.
+func (d DomainConfig) JoinVia(kind, target, via string) (string, error) {
+	kind, target, via = strings.TrimSpace(kind), strings.TrimSpace(target), strings.TrimSpace(via)
+	if via != "" {
+		refTarget, ok := d.Entities[kind].Refs[via]
+		switch {
+		case !ok:
+			return "", fmt.Errorf("via %q is not a ref of %q (domain.entities.%s.refs)", via, kind, kind)
+		case refTarget != target:
+			return "", fmt.Errorf("via %q refs %q, not the stream instance entity %q", via, refTarget, target)
+		}
+		return via, nil
+	}
 	refs := d.Entities[kind].refsTo(target)
 	switch len(refs) {
 	case 0:

@@ -478,27 +478,10 @@ func validateStreamEach(cfg OrgConfig, stepIdx int, each *StreamEach) error {
 	if _, ok := cfg.Domain.Entities[kind]; !ok {
 		return fmt.Errorf("org: %s.kind %q not in domain.entities", path, kind)
 	}
-	if _, err := eachVia(cfg, *each); err != nil {
+	if _, err := cfg.Domain.JoinVia(kind, cfg.Stream.Instance.Entity, each.Via); err != nil {
 		return fmt.Errorf("org: %s: %w", path, err)
 	}
 	return nil
-}
-
-// eachVia is the ref field through which each's kind references the stream
-// instance's entity: the declared via, else the kind's only ref to it.
-func eachVia(cfg OrgConfig, each StreamEach) (string, error) {
-	kind, via, target := strings.TrimSpace(each.Kind), strings.TrimSpace(each.Via), cfg.Stream.Instance.Entity
-	if via == "" {
-		return cfg.Domain.refTo(kind, target)
-	}
-	refTarget, ok := cfg.Domain.Entities[kind].Refs[via]
-	switch {
-	case !ok:
-		return "", fmt.Errorf("via %q is not a ref of %q (domain.entities.%s.refs)", via, kind, kind)
-	case refTarget != target:
-		return "", fmt.Errorf("via %q refs %q, not the stream instance entity %q", via, refTarget, target)
-	}
-	return via, nil
 }
 
 func compileCheckExpr(path, expression string) error {

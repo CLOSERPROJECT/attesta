@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"reflect"
 	"sort"
 	"strings"
@@ -189,14 +188,9 @@ func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, sc
 		focusIDs = append(focusIDs, id)
 	}
 	for _, kind := range h.Related {
-		rel, relMeta := EntityMap{}, map[string]EntityMeta{}
-		for _, field := range cfg.Domain.Entities[kind].refsTo(h.Entity) {
-			byField, byFieldMeta, err := store.ListEntitiesByRef(ctx, scope, kind, field, focusIDs)
-			if err != nil {
-				return EmptyDomain(), err
-			}
-			maps.Copy(rel, byField)
-			maps.Copy(relMeta, byFieldMeta)
+		rel, relMeta, err := LoadReferencing(ctx, store, cfg.Domain, scope, kind, h.Entity, "", focusIDs)
+		if err != nil {
+			return EmptyDomain(), err
 		}
 		out.Entities[kind] = rel
 		out.EntityMeta[kind] = relMeta

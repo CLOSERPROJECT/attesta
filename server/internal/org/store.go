@@ -78,6 +78,35 @@ type DomainStore interface {
 	ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error)
 }
 
+// LoadReferencing returns entities of kind that reference one of ids on target.
+// Non-empty via selects that join field (JoinVia); empty via unions every refsTo(target) field.
+func LoadReferencing(ctx context.Context, store DomainStore, domain DomainConfig, scope Scope, kind, target, via string, ids []string) (EntityMap, map[string]EntityMeta, error) {
+	kind, target, via = strings.TrimSpace(kind), strings.TrimSpace(target), strings.TrimSpace(via)
+	var fields []string
+	if via != "" {
+		field, err := domain.JoinVia(kind, target, via)
+		if err != nil {
+			return EntityMap{}, map[string]EntityMeta{}, err
+		}
+		fields = []string{field}
+	} else {
+		fields = domain.Entities[kind].refsTo(target)
+		if len(fields) == 0 {
+			return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("%q declares no ref to %q (domain.entities.%s.refs)", kind, target, kind)
+		}
+	}
+	out, outMeta := EntityMap{}, map[string]EntityMeta{}
+	for _, field := range fields {
+		byField, byFieldMeta, err := store.ListEntitiesByRef(ctx, scope, kind, field, ids)
+		if err != nil {
+			return EntityMap{}, map[string]EntityMeta{}, err
+		}
+		maps.Copy(out, byField)
+		maps.Copy(outMeta, byFieldMeta)
+	}
+	return out, outMeta, nil
+}
+
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
 type ConfigStore interface {
 	Get(ctx context.Context, scope Scope, version string) (OrgConfig, error)
