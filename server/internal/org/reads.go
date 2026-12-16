@@ -3,12 +3,21 @@ package org
 import (
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
+)
+
+const (
+	readSortLex     = "lex"
+	readSortNatural = "natural"
 )
 
 type ReadDef struct {
 	Entity EntityType
 	Where  string
 	Key    string
+	// Sort is lex | natural; empty means lex (omitted Config default).
+	Sort string
 }
 
 func parseReadDef(raw any) (ReadDef, error) {
@@ -25,7 +34,49 @@ func parseReadDef(raw any) (ReadDef, error) {
 		return ReadDef{}, fmt.Errorf("read.key must be a non-empty string")
 	}
 	where, _ := m["where"].(string)
-	return ReadDef{Entity: EntityType(entity), Where: where, Key: key}, nil
+	sortMode, _ := m["sort"].(string)
+	switch sortMode {
+	case "", readSortLex:
+		sortMode = readSortLex
+	case readSortNatural:
+	default:
+		return ReadDef{}, fmt.Errorf("read.sort must be lex or natural")
+	}
+	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: sortMode}, nil
+}
+
+// sortReadIDs orders Domain-read result ids. natural is the named suffix-numeric
+// contract (segment after last "." as int; tie-break full-string lex); change
+// that comparator here only so call sites stay algorithm-agnostic.
+func sortReadIDs(ids []string, mode string) {
+	if mode == readSortNatural {
+		sort.SliceStable(ids, func(i, j int) bool {
+			return naturalSuffixLess(ids[i], ids[j])
+		})
+		return
+	}
+	sort.Strings(ids)
+}
+
+func naturalSuffixLess(a, b string) bool {
+	an, aok := suffixIntAfterLastDot(a)
+	bn, bok := suffixIntAfterLastDot(b)
+	if aok && bok && an != bn {
+		return an < bn
+	}
+	return a < b
+}
+
+func suffixIntAfterLastDot(s string) (int, bool) {
+	i := strings.LastIndexByte(s, '.')
+	if i < 0 || i+1 >= len(s) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s[i+1:])
+	if err != nil {
+		return 0, false
+	}
+	return n, true
 }
 
 // resolveRead returns entity ids matching an authored read (where + key).
@@ -37,7 +88,7 @@ func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel s
 	// Hot path: field = $instance.id with key id — inverted index, no per-entity JSONata.
 	if read.Key == "id" && jobInstanceID != "" {
 		if m := whereFieldEqInstanceRE.FindStringSubmatch(read.Where); len(m) == 2 {
-			return e.idsByEntityFieldValue(string(read.Entity), m[1], jobInstanceID), nil
+			return e.idsByEntityFieldValue(string(read.Entity), m[1], jobInstanceID, read.Sort), nil
 		}
 	}
 	bindings := e.bindings("", stream)
@@ -76,7 +127,7 @@ func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel s
 			ids = append(ids, keyed)
 		}
 	}
-	sort.Strings(ids)
+	sortReadIDs(ids, read.Sort)
 	return ids, nil
 }
 

@@ -7,7 +7,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 ## Rules
 
 - **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
-- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
+- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config; optional [`sort`](#domain-reads-readssort) orders the id list. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
 - **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds the **Open Domain** only (entity kinds of open Org stream instances, plus plant-scoped records that never closed); Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
 - **Plant time zone:** `timezone` is a required top-level IANA name (`Europe/Rome`; not `Local`) — Config validation rejects a missing or unloadable zone. `$today` is the plant day in that zone in every expression (transforms, `readyWhen`, `doneWhen`, reads, labels, `each`, `initialData`, `dataReport`, DPP, QR, `onSubmit.http`, boot preview), never UTC. Commit uses its own clock; reads use the wall clock at request time. The SPA does not compute a day: it takes `$today` from the Task form bundle (`bindings.today`). Changing the zone affects later days only ([ADR-0021](../adr/0021-org-entity-numbering.md)).
@@ -65,6 +65,27 @@ catalogs:
 - **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
 - **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
 - **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
+
+## Domain reads (`reads.*.sort`)
+
+Task `reads` project matching Domain entity ids (or keyed string facts) at form open / row projection / stream membership. Shape: `entity`, optional `where`, `key`, optional `sort`.
+
+```yaml
+reads:
+  pallets:
+    entity: pallet
+    where: lotId = $instance.id and $not($exists(weight))
+    key: id
+    sort: natural   # optional; omit or lex for lexicographic
+```
+
+| Value | Meaning |
+| ----- | ------- |
+| *(omitted)* / `lex` | Lexicographic string order (`sort.Strings`). Default — preserves historical behavior. |
+| `natural` | Named **suffix-numeric** contract (v1): compare the segment after the last `.` as an integer; when suffixes are equal or either is non-numeric, tie-break with full-string lexicographic order. Same idea as Feragame label `$sort` via `$number($split($id, ".")[-1])`. |
+
+`natural` is a **named, swappable contract**: callers go through one Go helper (`sortReadIDs`). Authors may keep `sort: natural` when the algorithm changes; do not inline a second comparator at call sites. Invalid values are rejected at parse. Task **recap** order is separate (latest / submission timestamp) and does not use `reads.*.sort`.
+
 
 ## Roles catalog (`roles`)
 

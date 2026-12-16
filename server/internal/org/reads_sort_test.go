@@ -1,0 +1,97 @@
+package org
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestParseReadDefSort(t *testing.T) {
+	def, err := parseReadDef(map[string]any{"entity": "pallet", "key": "id"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if def.Sort != readSortLex {
+		t.Fatalf("omitted sort = %q, want lex", def.Sort)
+	}
+	def, err = parseReadDef(map[string]any{"entity": "pallet", "key": "id", "sort": "lex"})
+	if err != nil || def.Sort != readSortLex {
+		t.Fatalf("lex = %#v %v", def, err)
+	}
+	def, err = parseReadDef(map[string]any{"entity": "pallet", "key": "id", "sort": "natural"})
+	if err != nil || def.Sort != readSortNatural {
+		t.Fatalf("natural = %#v %v", def, err)
+	}
+	if _, err := parseReadDef(map[string]any{"entity": "pallet", "key": "id", "sort": "numeric"}); err == nil {
+		t.Fatal("expected invalid sort error")
+	}
+}
+
+func TestResolveReadSortNaturalVsLex(t *testing.T) {
+	domain := domainFromKinds(map[string]EntityMap{
+		"pallet": {
+			"L1.1":  {"lotId": "L1"},
+			"L1.2":  {"lotId": "L1"},
+			"L1.10": {"lotId": "L1"},
+			"L1.11": {"lotId": "L1"},
+			"L1.3":  {"lotId": "L1"},
+			"L2.1":  {"lotId": "L2"},
+		},
+	})
+	ev := newExprDomain(domain, nil, "")
+	where := `lotId = $instance.id`
+
+	lex, err := ev.resolveRead(ReadDef{Entity: "pallet", Where: where, Key: "id", Sort: readSortLex}, "L1", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLex := []string{"L1.1", "L1.10", "L1.11", "L1.2", "L1.3"}
+	if !reflect.DeepEqual(lex, wantLex) {
+		t.Fatalf("lex = %#v, want %#v", lex, wantLex)
+	}
+
+	natural, err := ev.resolveRead(ReadDef{Entity: "pallet", Where: where, Key: "id", Sort: readSortNatural}, "L1", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantNatural := []string{"L1.1", "L1.2", "L1.3", "L1.10", "L1.11"}
+	if !reflect.DeepEqual(natural, wantNatural) {
+		t.Fatalf("natural = %#v, want %#v", natural, wantNatural)
+	}
+
+	// Generic path (extra where clause) must match hot-path natural order.
+	generic, err := ev.resolveRead(ReadDef{
+		Entity: "pallet",
+		Where:  `lotId = $instance.id and $exists(lotId)`,
+		Key:    "id",
+		Sort:   readSortNatural,
+	}, "L1", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(generic, wantNatural) {
+		t.Fatalf("generic natural = %#v, want %#v", generic, wantNatural)
+	}
+
+	omitted, err := ev.resolveRead(ReadDef{Entity: "pallet", Where: where, Key: "id"}, "L1", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(omitted, wantLex) {
+		t.Fatalf("omitted sort = %#v, want lex %#v", omitted, wantLex)
+	}
+}
+
+func TestNaturalSuffixLess(t *testing.T) {
+	if !naturalSuffixLess("L1.2", "L1.10") {
+		t.Fatal("2 should be before 10")
+	}
+	if naturalSuffixLess("L1.10", "L1.2") {
+		t.Fatal("10 should not be before 2")
+	}
+	if !naturalSuffixLess("A.1", "B.1") {
+		t.Fatal("equal suffix falls back to lex")
+	}
+	if !naturalSuffixLess("plain", "z.1") {
+		t.Fatal("non-numeric vs numeric falls back to lex")
+	}
+}
