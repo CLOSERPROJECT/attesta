@@ -562,6 +562,16 @@ steps:
                         - {key: custom, label: personalizzato}
                 idoneita: idoneita
               derived:
+                resolvedTareWeight:
+                    expr: |
+                        (
+                          $asNum := function($v){ $type($v) = "number" ? $v : undefined };
+                          $kind := $data.tareKind;
+                          $tare := $kind = "custom"
+                            ? $asNum($data.customTareWeight)
+                            : $asNum($filter($catalogs.tareKinds, function($t){$t.key = $kind})[0].weight);
+                          $type($tare) = "number" ? $tare : 0
+                        )
                 panelCount:
                     overridable: true
                     expr: |
@@ -591,12 +601,17 @@ steps:
                         type: string
                         title: Tara
                         default: industrial
-                    weight: {type: number, exclusiveMinimum: 0, title: Peso}
+                    # Floor is resolvedTareWeight (0 when tare unresolved). Cannot also set exclusiveMinimum: 0.
+                    weight:
+                        type: number
+                        exclusiveMinimum: {$data: '1/resolvedTareWeight'}
+                        title: Peso
                     idoneita:
                         type: string
                         title: IR / NIR
                         default: NIR
                     panelCount: {type: number, title: Pannelli}
+                    resolvedTareWeight: {type: number}
                 dependencies:
                     tareKind:
                         oneOf:
@@ -609,19 +624,45 @@ steps:
                                   customTareWeight:
                                       type: number
                                       exclusiveMinimum: 0
+                                      exclusiveMaximum: {$data: '1/weight'}
                                       title: Tara personalizzata (kg)
                               required: [customTareWeight]
               uiSchema:
                 ui:options:
                     order:
-                        [palletId, weight, averagePanelWeight, tareKind, customTareWeight, idoneita, panelCount]
+                        [
+                            palletId,
+                            weight,
+                            averagePanelWeight,
+                            tareKind,
+                            customTareWeight,
+                            idoneita,
+                            panelCount,
+                            resolvedTareWeight,
+                        ]
                     layout: cols-2
                 panelCount:
                     ui:field: derivedLeaf
                     ui:options:
                         layoutSpan: true
+                resolvedTareWeight:
+                    ui:components:
+                        numberField: hiddenField
               onSubmit:
                 transform:
+                    - op: bind
+                      expr: >-
+                        (
+                          $asNum := function($v){ $type($v) = "number" ? $v : undefined };
+                          $kind := $.tareKind;
+                          $tare := $kind = "custom"
+                            ? $asNum($.customTareWeight)
+                            : $asNum($filter($catalogs.tareKinds, function($t){$t.key = $kind})[0].weight);
+                          $w := $asNum($.weight);
+                          $type($tare) = "number" and $type($w) = "number" and $w <= $tare
+                            ? $error("Il peso deve essere maggiore della tara")
+                            : $
+                        )
                     - op: patch
                       entity: pallet
                       id: $.palletId

@@ -237,24 +237,35 @@ describe('register leaf Ajv', () => {
 describe('weigh leaf Ajv', () => {
 	const leaf = substepConfig(loadFeragameConfig(feragameConfigYaml).jobs.lot_processing, 'weigh');
 	const schema = (leaf?.schema ?? null) as Schema | null;
+	const uiSchema = (leaf?.uiSchema ?? null) as Record<string, unknown> | null;
 	const validator = createAjvFormValidator<Record<string, unknown>>();
 
 	const base = {
 		palletId: 'L1.1',
 		averagePanelWeight: 20,
 		weight: 415,
-		idoneita: 'NIR'
+		idoneita: 'NIR',
+		resolvedTareWeight: 25
 	};
 
 	test('tareKind=custom gates customTareWeight via dependencies oneOf', () => {
 		expect(schema).toBeTruthy();
 		const props = (schema as { properties?: Record<string, unknown> }).properties ?? {};
 		expect(props).toHaveProperty('tareKind');
+		expect(props).toHaveProperty('resolvedTareWeight');
 		expect(props).not.toHaveProperty('customTareWeight');
+		const weight = props.weight as { exclusiveMinimum?: unknown } | undefined;
+		expect(weight?.exclusiveMinimum).toEqual({ $data: '1/resolvedTareWeight' });
 
 		const deps = (schema as { dependencies?: Record<string, unknown> }).dependencies ?? {};
 		const tareDep = deps.tareKind as { oneOf?: unknown[] } | undefined;
 		expect(tareDep?.oneOf).toHaveLength(2);
+
+		const resolvedUi =
+			(uiSchema!.resolvedTareWeight as
+				| { 'ui:components'?: { numberField?: string } }
+				| undefined) ?? {};
+		expect(resolvedUi['ui:components']?.numberField).toBe('hiddenField');
 
 		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'industrial' })).toBe(true);
 		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'custom' })).toBe(false);
@@ -262,7 +273,65 @@ describe('weigh leaf Ajv', () => {
 			validator.isValid(schema!, schema!, {
 				...base,
 				tareKind: 'custom',
-				customTareWeight: 15
+				customTareWeight: 15,
+				resolvedTareWeight: 15
+			})
+		).toBe(true);
+	});
+
+	test('exclusiveMinimum vs resolvedTareWeight rejects ≤ tare', () => {
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'industrial',
+				weight: 25,
+				resolvedTareWeight: 25
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'industrial',
+				weight: 24,
+				resolvedTareWeight: 25
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'industrial',
+				weight: 26,
+				resolvedTareWeight: 25
+			})
+		).toBe(true);
+	});
+
+	test('customTareWeight exclusiveMaximum vs weight rejects ≥ gross', () => {
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'custom',
+				weight: 100,
+				customTareWeight: 100,
+				resolvedTareWeight: 100
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'custom',
+				weight: 100,
+				customTareWeight: 101,
+				resolvedTareWeight: 101
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				tareKind: 'custom',
+				weight: 100,
+				customTareWeight: 15,
+				resolvedTareWeight: 15
 			})
 		).toBe(true);
 	});
