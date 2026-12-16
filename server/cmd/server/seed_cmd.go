@@ -3,10 +3,14 @@ package main
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
+
+const seedDefaultDays = 30
 
 const seedUsage = `Usage: attesta seed [flags]
 
@@ -18,9 +22,9 @@ Flags:
   --feragame-config      Active Config for the fixture stream + wipe that
                          stream's Domain (+ passports) to empty.
                          No Appwrite. Skips Formata. Always runs.
-  --feragame-domain      Active Config + wipe and stage parallel-truck demo
-                         Domain on the fixture stream. No Appwrite. Skips
-                         Formata. Always runs.
+  --feragame-domain      Active Config + wipe and stage demo Domain on
+                         the fixture stream (a month, see --days). No
+                         Appwrite. Skips Formata. Always runs.
   --feragame-identity    Feragame Appwrite hard reset + Active Config + wipe
                          Domain to empty. Demo users land on /my. Skips
                          Formata / orgs 1–3. Always runs.
@@ -31,6 +35,13 @@ Flags:
                          put Active Config for the stream and leave that
                          stream's Domain (+ passports) untouched. Rejected
                          with domain/full.
+  --days N               Plant days of activity to stage (default 30), ending
+                         on --to. 0 stages the small two-truck matrix instead.
+                         Valid with --feragame-domain, --feragame-full or
+                         --replace.
+  --to YYYY-MM-DD        Last plant day (Europe/Rome) to stage (default: today).
+  --rng N                Seed of the simulated month (default fixed, so equal
+                         flags stage equal activity).
   --file PATH            Taxonomy seed file (default: config/categories.yaml).
   --help, -h             Show this help.
 
@@ -39,12 +50,19 @@ Feragame paths unless --keep-domain is set on config/identity. Every seed that
 runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
 
+A seed that stages Domain (empty-only, --replace, --feragame-domain,
+--feragame-full) stages a month of activity. --days 0 (only with
+--feragame-domain, --feragame-full or --replace) stages the two-truck matrix.
+
 Examples:
   mise run seed
   mise run seed -- --replace
   mise run seed -- --feragame-config
   mise run seed -- --feragame-config --keep-domain
   mise run seed -- --feragame-domain
+  mise run seed -- --feragame-domain --days 7
+  mise run seed -- --feragame-domain --to 2026-11-30
+  mise run seed -- --feragame-domain --days 0
   mise run seed -- --feragame-identity
   mise run seed -- --feragame-full
 `
@@ -100,6 +118,70 @@ func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
 	default:
 		return false, fmt.Errorf("seed: --keep-domain is only valid with --feragame-config or --feragame-identity")
 	}
+}
+
+// seedPlanFromArgs is the Domain plan a seed run stages: the month by default,
+// nil (two-truck matrix) for --days 0 or when nothing is staged. Prepare passes
+// nil args and gets the default.
+func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time.Time) (*org.FeragameSeedPlanParams, error) {
+	days, to, rng := seedDefaultDays, now, org.DefaultSeedRNG
+	given := false
+	var toRaw, rngRaw string
+	var hasTo, hasRNG bool
+	for i := 0; i < len(args); i++ {
+		name, value, hasValue := strings.Cut(strings.TrimSpace(args[i]), "=")
+		switch name {
+		case "--days", "--to", "--rng":
+		default:
+			continue
+		}
+		given = true
+		if !hasValue {
+			if i+1 >= len(args) {
+				return nil, fmt.Errorf("seed: %s needs a value", name)
+			}
+			i++
+			value = strings.TrimSpace(args[i])
+		}
+		switch name {
+		case "--days":
+			var err error
+			days, err = strconv.Atoi(value)
+			if err == nil && days < 0 {
+				err = fmt.Errorf("must not be negative")
+			}
+			if err != nil {
+				return nil, fmt.Errorf("seed: %s %q: %w", name, value, err)
+			}
+		case "--to":
+			toRaw, hasTo = value, true
+		case "--rng":
+			rngRaw, hasRNG = value, true
+		}
+	}
+	// --days 0 stages no month, so --to/--rng are accepted unparsed.
+	if days > 0 {
+		var err error
+		if hasTo {
+			if to, err = time.Parse(time.DateOnly, toRaw); err != nil {
+				return nil, fmt.Errorf("seed: --to %q: %w", toRaw, err)
+			}
+		}
+		if hasRNG {
+			if rng, err = strconv.ParseUint(rngRaw, 10, 64); err != nil {
+				return nil, fmt.Errorf("seed: --rng %q: %w", rngRaw, err)
+			}
+		}
+	}
+	explicit := scope == org.SeedScopeFeragameDomain || scope == org.SeedScopeFeragameFull ||
+		(scope == org.SeedScopeBoth && replace)
+	if given && !explicit {
+		return nil, fmt.Errorf("seed: --days/--to/--rng require --feragame-domain, --feragame-full or --replace")
+	}
+	if !explicit && scope != org.SeedScopeBoth {
+		return nil, nil
+	}
+	return org.FeragameSeedPlan(days, to, rng)
 }
 
 func seedOrgScopeFromArgs(args []string) (org.SeedScope, error) {

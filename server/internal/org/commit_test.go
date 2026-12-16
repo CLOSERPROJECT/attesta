@@ -448,7 +448,7 @@ func TestCommitNumbersContainersAcrossLots(t *testing.T) {
 		t.Fatalf("containers = %#v, want C-1", first.Domain.Kind("container"))
 	}
 
-	// A second truck's lot has its own open slot, but the container counter is plant-wide.
+	// AllowAll bypasses plant-wide one-open-lot; container numbering stays plant-wide.
 	truck2 := plantCommitArrive(t, c)
 	reg := plantCommitRegister(t, c, truck2, registerLotValue())
 	var lot2 string

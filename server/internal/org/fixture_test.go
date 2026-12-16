@@ -296,11 +296,14 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 		t.Fatalf("lot_processing/startLot roles = %#v, want [logistic]", startLot["roles"])
 	}
 	startRW, _ := startLot["readyWhen"].(string)
-	if !strings.Contains(startRW, `status = "open"`) || !strings.Contains(startRW, "fullyProcessed") {
-		t.Fatalf("startLot.readyWhen = %q, want one-open-lot exclusivity", startRW)
+	if !strings.Contains(startRW, `$count($domain.lot.*[status = "open"]) = 0`) || !strings.Contains(startRW, "fullyProcessed") {
+		t.Fatalf("startLot.readyWhen = %q, want plant-wide one-open-lot exclusivity", startRW)
+	}
+	if strings.Contains(startRW, `truckId = $stream.id and status = "open"`) {
+		t.Fatalf("startLot.readyWhen = %q, must not scope open-lot count to $stream.id", startRW)
 	}
 	if !strings.Contains(startRW, "truckId = $stream.id") {
-		t.Fatalf("startLot.readyWhen = %q, want truckId = $stream.id (per-truck line-busy)", startRW)
+		t.Fatalf("startLot.readyWhen = %q, want waiting-lot gate still per truck", startRW)
 	}
 	startReads, _ := startLot["reads"].(map[string]any)
 	startLots, _ := startReads["lots"].(map[string]any)
@@ -309,8 +312,11 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 		t.Fatalf("startLot.reads.lots.where = %q, want truckId = $stream.id", startWhere)
 	}
 	startBR, _ := startLot["blockedReason"].(string)
-	if !strings.Contains(startBR, "Linea occupata") {
-		t.Fatalf("startLot.blockedReason = %q, want Linea occupata", startBR)
+	if !strings.Contains(startBR, "Linea occupata") || !strings.Contains(startBR, "camion") {
+		t.Fatalf("startLot.blockedReason = %q, want Linea occupata naming truck", startBR)
+	}
+	if strings.Contains(startBR, "truckId = $stream.id") {
+		t.Fatalf("startLot.blockedReason = %q, must not sift open lots by $stream.id", startBR)
 	}
 	weigh, _ := TaskByID(lp.Tasks, "weigh")
 	weighRoles, _ := weigh["roles"].([]any)

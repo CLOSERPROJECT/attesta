@@ -69,9 +69,10 @@ domain:
         pallet:
             # Per-row tare + IR/NIR at weigh time.
             fields: [lotId, weight, tareKind, customTareWeight, idoneita, panelCount, progress]
-        # weight = booked kg for sourceLotId; incomplete freeze; secondarySourceLotId from continued prior.
+        # weight = booked kg for sourceLotId; binWeight = physical bin scale reading at booking,
+        # so a bin continued across many lots books reading minus the prior reading.
         container:
-            fields: [weight, material, incomplete, sourceLotId, secondarySourceLotId]
+            fields: [weight, binWeight, material, incomplete, sourceLotId, secondarySourceLotId]
             # One plant-wide counter.
             number:
                 id: "'C-' & $string($n)"
@@ -107,6 +108,8 @@ catalogs:
         - {key: alluminio, label: Alluminio}
         - {key: sopravaglio, label: Sopravaglio}
         - {key: polvereDiAspirazione, label: Polvere di aspirazione}
+        - {key: vetroGrosso, label: Vetro grosso}
+        - {key: cavi, label: Cavi}
     progress:
         - {key: partial, label: Parziale}
         - {key: done, label: Fatto}
@@ -452,16 +455,15 @@ steps:
             - id: startLot
               roles: [logistic]
               title: Apri lotto
-              # Demo drift (#365): one open lot per truck ($stream.id), not plant-wide.
-              # Revert: drop truckId = $stream.id filters; restore plant-wide open count.
+              # One open lot plant-wide; waiting-lot enum stays per truck.
               readyWhen: >-
                 (
-                  $count($domain.lot.*[truckId = $stream.id and status = "open"]) = 0
+                  $count($domain.lot.*[status = "open"]) = 0
                   and $count($domain.lot.*[truckId = $stream.id and $not(status = "fullyProcessed") and $not(status = "open")]) >= 1
                 )
               blockedReason: >-
                 (
-                  $openId := $keys($sift($domain.lot, function($v){$v.status = "open" and $v.truckId = $stream.id}))[0];
+                  $openId := $keys($sift($domain.lot, function($v){$v.status = "open"}))[0];
                   $exists($openId)
                     ? 'Linea occupata: lotto ' & $openId & ' (camion ' & $lookup($domain.lot, $openId).truckId & ')'
                     : ''
@@ -745,7 +747,10 @@ steps:
                           $type($key) != "string" or $length($trim($key)) = 0 ? null : (
                             $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
                             $ids := $keys($open);
-                            $count($ids) = 0 ? null : $lookup($open, $sort($ids)[0]).weight
+                            $count($ids) = 0 ? null : (
+                              $prior := $lookup($open, $sort($ids)[0]);
+                              $exists($prior.binWeight) ? $prior.binWeight : $prior.weight
+                            )
                           )
                         )
               onSubmit:
@@ -756,9 +761,11 @@ steps:
                           $key := $.material;
                           $cid := $.continuesContainerId;
                           $prior := $type($cid) = "string" and $length($trim($cid)) > 0 ? $lookup($domain.container, $cid) : null;
+                          $priorReading := $prior ? ($exists($prior.binWeight) ? $prior.binWeight : $prior.weight) : 0;
                           $merge([
                             {
-                              "weight": $prior ? $.weight - $prior.weight : $.weight,
+                              "weight": $.weight - $priorReading,
+                              "binWeight": $.weight,
                               "material": $key,
                               "incomplete": $.incomplete = true,
                               "sourceLotId": $instance.id,
@@ -771,6 +778,7 @@ steps:
                       entity: container
                       set:
                         weight: $.weight
+                        binWeight: $.binWeight
                         material: $.material
                         incomplete: $.incomplete
                         sourceLotId: $.sourceLotId

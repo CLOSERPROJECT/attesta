@@ -6,7 +6,7 @@ import (
 )
 
 // Parallel trucks on the pv-recovery stream: two intake trucks at once; line-busy
-// is per truck, so truck B can Apri lotto while truck A has an open lot.
+// is plant-wide, so truck B cannot Apri lotto while truck A has an open lot.
 func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, readyWhenGateAuthorizer{})
 	cfg := mustActiveConfig(t, c)
@@ -74,6 +74,7 @@ func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	tl := ProjectStreamTimeline(cfg, domain, logistic, tlFocus)
+	var sawStart bool
 	for _, step := range tl.Steps {
 		if step.JobID != "lot_processing" {
 			continue
@@ -85,26 +86,29 @@ func TestParallelTrucksIntakeAndLineBusyBlockedReason(t *testing.T) {
 			if len(row.Tasks) == 0 || row.Tasks[0].ID != "startLot" {
 				t.Fatalf("lot B timeline tasks = %#v", row.Tasks)
 			}
-			if row.Tasks[0].State == TaskStatusUpcoming {
-				t.Fatalf("Apri lotto state = %q, want not upcoming (per-truck line-busy)", row.Tasks[0].State)
+			sawStart = true
+			if row.Tasks[0].State != TaskStatusUpcoming {
+				t.Fatalf("Apri lotto state = %q, want upcoming (plant-wide line-busy)", row.Tasks[0].State)
 			}
-			if row.Tasks[0].BlockedReason != "" {
-				t.Fatalf("blockedReason = %q, want empty", row.Tasks[0].BlockedReason)
+			br := row.Tasks[0].BlockedReason
+			if !strings.Contains(br, "Linea occupata") || !strings.Contains(br, lotA) || !strings.Contains(br, truckA) {
+				t.Fatalf("blockedReason = %q, want Linea occupata naming lot %s and truck %s", br, lotA, truckA)
 			}
 		}
 	}
+	if !sawStart {
+		t.Fatalf("truck B timeline missing startLot for lot %s", lotB)
+	}
 
-	openedB, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
+	_, err = c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
 		TaskPath:         "lot_processing/startLot",
 		Value:            map[string]any{"lotId": lotB},
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckB.JobInstanceID,
 	})
-	if err != nil {
-		t.Fatalf("startLot for truck B while A open must allow: %v", err)
-	}
-	if openedB.Domain.Kind("lot")[lotB]["status"] != "open" {
-		t.Fatalf("lot B status = %#v, want open", openedB.Domain.Kind("lot")[lotB])
+	var ce *CommitError
+	if err == nil || !asCommitError(err, &ce) || ce.Kind != "unauthorized" {
+		t.Fatalf("startLot for truck B while A open must deny: %v", err)
 	}
 }
 
@@ -119,8 +123,14 @@ func TestFeragameStartLotScopesLotsReadAndBlockedReason(t *testing.T) {
 		t.Fatal("startLot missing")
 	}
 	rw, _ := startLot["readyWhen"].(string)
+	if !strings.Contains(rw, `$count($domain.lot.*[status = "open"]) = 0`) {
+		t.Fatalf("startLot.readyWhen = %q, want plant-wide open-lot count", rw)
+	}
+	if strings.Contains(rw, `truckId = $stream.id and status = "open"`) {
+		t.Fatalf("startLot.readyWhen = %q, must not scope open-lot count to $stream.id", rw)
+	}
 	if !strings.Contains(rw, "truckId = $stream.id") {
-		t.Fatalf("startLot.readyWhen = %q, want truckId = $stream.id", rw)
+		t.Fatalf("startLot.readyWhen = %q, want waiting-lot enum still per truck", rw)
 	}
 	reads, _ := startLot["reads"].(map[string]any)
 	lots, _ := reads["lots"].(map[string]any)
@@ -132,8 +142,8 @@ func TestFeragameStartLotScopesLotsReadAndBlockedReason(t *testing.T) {
 	if !strings.Contains(br, "Linea occupata") || !strings.Contains(br, "camion") {
 		t.Fatalf("startLot.blockedReason = %q, want Linea occupata naming lot and truck", br)
 	}
-	if !strings.Contains(br, "truckId = $stream.id") {
-		t.Fatalf("startLot.blockedReason = %q, want truckId = $stream.id sift", br)
+	if strings.Contains(br, "truckId = $stream.id") {
+		t.Fatalf("startLot.blockedReason = %q, must not sift open lots by $stream.id", br)
 	}
 	arrive, ok := TaskByID(cfg.Jobs.Values["intake"].(Job).Tasks, "truckArrive")
 	if !ok {
