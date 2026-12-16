@@ -152,7 +152,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	locked, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath:      "lot_processing/lock",
 		JobInstanceID: loadID,
-		Value:         map[string]any{"ack": true},
+		Value:         map[string]any{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
 		TaskPath:      "lot_processing/lock",
 		JobInstanceID: loadID,
-		Value:         map[string]any{"ack": true},
+		Value:         map[string]any{},
 	})
 	var ce *CommitError
 	if err == nil || !asCommitError(err, &ce) || ce.Kind != "passport-exists" {

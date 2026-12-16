@@ -681,7 +681,7 @@ func (pl *seedPlanner) closeLot(t time.Time) {
 		}
 	}
 	pl.emitLine(t, pl.logistic, CommitRequest{TaskPath: "lot_processing/closeLot", Value: map[string]any{}}, FeragameSeedBind{Lot: lot.ref})
-	pl.emit(pl.lockAt(pl.lineAt), pl.admin, CommitRequest{TaskPath: "lot_processing/lock", Value: map[string]any{"ack": true}}, FeragameSeedBind{Lot: lot.ref})
+	pl.emit(pl.lockAt(pl.lineAt), pl.admin, CommitRequest{TaskPath: "lot_processing/lock", Value: map[string]any{}}, FeragameSeedBind{Lot: lot.ref})
 	pl.open = nil
 }
 

@@ -106,7 +106,7 @@ func TestCommitNotifiesWhenLaterSideRecordFails(t *testing.T) {
 	_, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath:      "lot_processing/lock",
 		JobInstanceID: loadID,
-		Value:         map[string]any{"ack": true},
+		Value:         map[string]any{},
 	})
 	if err == nil {
 		t.Fatal("Commit succeeded, want DPP create error")

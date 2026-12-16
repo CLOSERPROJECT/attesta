@@ -485,7 +485,7 @@ describe('OrgSession', () => {
 			instance: '261102-1',
 			taskPath: 'lot_processing/lock',
 			jobInstanceId: 'L1',
-			value: { ack: true },
+			value: {},
 			mint: { kind: 'none' }
 		});
 		expect(session.lastHttpLinks).toHaveLength(1);
@@ -518,7 +518,7 @@ describe('OrgSession', () => {
 			instance: '261102-1',
 			taskPath: 'lot_processing/lock',
 			jobInstanceId: 'L1',
-			value: { ack: true },
+			value: {},
 			mint: { kind: 'none' }
 		});
 		expect(outcome?.navigation).toBe('stay');

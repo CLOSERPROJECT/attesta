@@ -34,7 +34,7 @@ func TestCollectInstancePassportsScopesToStreamInstance(t *testing.T) {
 	locked, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath:         "lot_processing/lock",
 		JobInstanceID:    loadA,
-		Value:            map[string]any{"ack": true},
+		Value:            map[string]any{},
 		StreamInstanceID: truckA,
 	})
 	if err != nil {
@@ -119,7 +119,7 @@ func TestHandlePassportsScopedToStreamInstance(t *testing.T) {
 	if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath:         "lot_processing/lock",
 		JobInstanceID:    loadA,
-		Value:            map[string]any{"ack": true},
+		Value:            map[string]any{},
 		StreamInstanceID: truckA,
 	}); err != nil {
 		t.Fatal(err)
@@ -396,7 +396,7 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 		if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 			TaskPath:         "lot_processing/lock",
 			JobInstanceID:    loadA,
-			Value:            map[string]any{"ack": true},
+			Value:            map[string]any{},
 			StreamInstanceID: truck,
 		}); err != nil {
 			t.Fatal(err)

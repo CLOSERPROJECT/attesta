@@ -523,8 +523,8 @@ steps:
               recap:
                   entity: pallet
                   columns:
-                      - field: lotId
-                        title: Lotto
+                      - field: id
+                        title: Bancale
                       - field: weight
                         title: Peso
                       - field: tareKind
@@ -877,16 +877,7 @@ steps:
                 $lookup($domain.lot, $instance.id).status = "fullyProcessed" and $not($lookup($domain.lot, $instance.id).locked = true)
               schema:
                 type: object
-                required: [ack]
-                properties:
-                    ack:
-                        type: boolean
-                        title: Confermo i dati del DPP
-                        const: true
-              uiSchema:
-                ack:
-                    ui:components:
-                        booleanField: checkboxOnlyField
+                properties: {}
               onSubmit:
                 transform:
                     - op: patch

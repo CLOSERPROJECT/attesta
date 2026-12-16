@@ -157,7 +157,7 @@ func TestHTTPReadsOfAClosedInstanceByAddress(t *testing.T) {
 	truckA, _ := stored.Kind("lot")[loadA]["truckId"].(string)
 	if _, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath: "lot_processing/lock", JobInstanceID: loadA,
-		Value: map[string]any{"ack": true}, StreamInstanceID: truckA,
+		Value: map[string]any{}, StreamInstanceID: truckA,
 	}); err != nil {
 		t.Fatal(err)
 	}

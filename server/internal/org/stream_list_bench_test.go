@@ -100,7 +100,7 @@ func benchTemplates(b testing.TB) (Domain, Domain, OrgConfig) {
 				})
 			}
 			benchCommit(b, c, scope, logi, CommitRequest{TaskPath: "lot_processing/closeLot", JobInstanceID: lot, Value: map[string]any{}})
-			benchCommit(b, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{"ack": true}})
+			benchCommit(b, c, scope, admin, CommitRequest{TaskPath: "lot_processing/lock", JobInstanceID: lot, Value: map[string]any{}})
 		}
 		if finishAll {
 			// The finishing lock closes the truck; GetOpen drops it. Clones need the

@@ -23,7 +23,7 @@ func plantProcessThroughCloseLot(t *testing.T, c *TaskCommitter, loadID string, 
 func plantCommitLock(t *testing.T, c *TaskCommitter, loadID string) CommitResult {
 	t.Helper()
 	result, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
-		TaskPath: "lot_processing/lock", JobInstanceID: loadID, Value: map[string]any{"ack": true},
+		TaskPath: "lot_processing/lock", JobInstanceID: loadID, Value: map[string]any{},
 	})
 	if err != nil {
 		t.Fatal(err)
