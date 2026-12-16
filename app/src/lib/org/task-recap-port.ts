@@ -13,7 +13,7 @@ export type TaskRecapCol = {
 	key: string;
 	title: string;
 	/** Presentation hint from Config (`check` → hide false/absent mark). */
-	format?: string;
+	format?: 'check';
 };
 
 export type TaskRecapRow = {

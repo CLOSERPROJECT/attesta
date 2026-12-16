@@ -47,8 +47,7 @@ function parseColumns(raw: unknown): TaskRecapCol[] {
 		const key = typeof body.key === 'string' ? body.key : '';
 		if (!key) continue;
 		const title = typeof body.title === 'string' && body.title.trim() !== '' ? body.title : key;
-		const format =
-			typeof body.format === 'string' && body.format.trim() !== '' ? body.format.trim() : undefined;
+		const format = body.format === 'check' ? 'check' : undefined;
 		cols.push(format ? { key, title, format } : { key, title });
 	}
 	return cols;

@@ -165,6 +165,37 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.rows[0]?.cells.incomplete).toBe(true);
 	});
 
+	test('omits unknown column format so one bad column does not blank the table', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						mode: 'entity',
+						columns: [
+							{ key: 'material', title: 'Materiale', format: 'badge' },
+							{ key: 'incomplete', title: 'Incompleto', format: 'check' },
+							{ key: 'qty', title: 'Qty', format: '' }
+						],
+						rows: [sampleRow]
+					}),
+					{ status: 200 }
+				)
+		);
+		const port = createHttpTaskRecapPort({ fetch: fetchFn });
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'lot_processing',
+			taskId: 'containerReg',
+			jobInstanceId: 'L1'
+		});
+		expect(got.columns).toEqual([
+			{ key: 'material', title: 'Materiale' },
+			{ key: 'incomplete', title: 'Incompleto', format: 'check' },
+			{ key: 'qty', title: 'Qty' }
+		]);
+	});
+
 	test('rejects body without mode/rows', async () => {
 		const fetchFn = vi.fn(
 			async () =>

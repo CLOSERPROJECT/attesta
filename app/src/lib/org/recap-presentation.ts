@@ -43,7 +43,7 @@ export type RecapViewModel = {
 };
 
 /** Present one wire cell using Config `format` (v1: `check` only). */
-export function presentRecapCell(value: unknown, format?: string): RecapCellPresentation {
+export function presentRecapCell(value: unknown, format?: 'check'): RecapCellPresentation {
 	if (format === 'check') {
 		return value === true ? { mode: 'check', show: true } : { mode: 'check', show: false };
 	}
