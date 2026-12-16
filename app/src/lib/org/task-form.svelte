@@ -22,6 +22,13 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
+	import {
+		forChrome,
+		settleLiveNumberingPeek,
+		transitionLiveNumbering,
+		unboundLiveNumbering,
+		type LiveNumberingState
+	} from './form/live-numbering.js';
 	import { peekTaskFormNumbering } from './http-task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
@@ -107,11 +114,8 @@
 	let seededFromBundle = $state(false);
 	let lastSeedKey = $state.raw('');
 	let lastAppliedOpenSeed = $state.raw('');
-	/**
-	 * Live `$next` peeks over the current draft. Seed peek only while draft equals initialData;
-	 * dirty drafts clear to `{}` until a peek returns (failure/omit stays unbound, never seed).
-	 */
-	let liveNumbering = $state<Record<string, number> | undefined>(undefined);
+	/** Live `$next` peeks — typed states; never encode unbound as `undefined`/`{}` + baseline. */
+	let liveNumbering = $state<LiveNumberingState>(unboundLiveNumbering());
 	let numberingPeekGen = 0;
 
 	function readDraft(): Record<string, unknown> {
@@ -120,7 +124,7 @@
 	}
 
 	function currentNumbering(): Record<string, number> | undefined {
-		return liveNumbering ?? numberingFromBundle(bundle);
+		return forChrome(liveNumbering);
 	}
 
 	function writeDraft(next: Record<string, unknown>) {
@@ -247,7 +251,7 @@
 			seededFromBundle = false;
 			submitError = null;
 			lastAppliedOpenSeed = '';
-			liveNumbering = undefined;
+			liveNumbering = unboundLiveNumbering();
 		}
 
 		applyOpenSeedOnce();
@@ -270,22 +274,11 @@
 		void taskId;
 		void jobInstanceId;
 
-		if (baseline === undefined) {
-			liveNumbering = undefined;
-			return;
-		}
-
 		const draft = orgSession.getDraft(path, draftInstanceKey) ?? {};
 		const initial = bundle.initialData ?? {};
-		if (JSON.stringify(draft) === JSON.stringify(initial)) {
-			liveNumbering = baseline;
-			return;
-		}
-
-		// Dirty draft: never paint the seed baseline while a re-peek is outstanding.
-		if (liveNumbering === undefined) {
-			liveNumbering = {};
-		}
+		const { state, shouldPeek } = transitionLiveNumbering(baseline, draft, initial);
+		liveNumbering = state;
+		if (!shouldPeek) return;
 
 		const gen = ++numberingPeekGen;
 		const timer = setTimeout(() => {
@@ -301,11 +294,11 @@
 			)
 				.then((next) => {
 					if (gen !== numberingPeekGen) return;
-					liveNumbering = next ?? {};
+					liveNumbering = settleLiveNumberingPeek(next);
 				})
 				.catch(() => {
 					if (gen !== numberingPeekGen) return;
-					liveNumbering = {};
+					liveNumbering = settleLiveNumberingPeek(undefined);
 				});
 		}, 150);
 		return () => {
