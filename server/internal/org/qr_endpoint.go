@@ -16,7 +16,7 @@ func OrgAppBaseURL(origin, stream string) string {
 	if base == "" || stream == "" {
 		return ""
 	}
-	return base + "/app/" + stream
+	return base + AppOrgStreamEntryPath(stream)
 }
 
 // SubmitBindingsForStream builds ops JSONata vars for onSubmit.http (e.g. $qrEndpoint).

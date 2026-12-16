@@ -557,20 +557,25 @@ func orgJobInstanceExists(domain Domain, jobID, instanceID string) bool {
 	return false
 }
 
+// AppOrgStreamEntryPath is the SPA stream cold-scan entry (/app/{stream}).
+func AppOrgStreamEntryPath(streamKey string) string {
+	return "/app/" + strings.TrimSpace(streamKey)
+}
+
 // AppOrgInstancePath is the SPA instance home (/app/{stream}/i/{instance}).
 func AppOrgInstancePath(streamKey, instanceID string) string {
-	return "/app/" + strings.TrimSpace(streamKey) + "/i/" + strings.TrimSpace(instanceID)
+	return AppOrgStreamEntryPath(streamKey) + "/i/" + strings.TrimSpace(instanceID)
 }
 
 // AppOrgPlayPath is the SPA Play board (/app/{stream}/new).
 func AppOrgPlayPath(streamKey string) string {
-	return "/app/" + strings.TrimSpace(streamKey) + "/new"
+	return AppOrgStreamEntryPath(streamKey) + "/new"
 }
 
 // AppOrgPreviewPath is the SPA locked preview board (/app/{stream}/preview).
 // Non-empty orgScope adds ?org= (PA needs it; affiliates may stamp too — gate ignores).
 func AppOrgPreviewPath(streamKey, orgScope string) string {
-	path := "/app/" + strings.TrimSpace(streamKey) + "/preview"
+	path := AppOrgStreamEntryPath(streamKey) + "/preview"
 	if org := strings.TrimSpace(orgScope); org != "" {
 		return path + "?org=" + url.QueryEscape(org)
 	}
