@@ -10,20 +10,14 @@ const (
 	StreamInstanceDone   = "done"
 )
 
-// StreamInstanceSummary is one Org stream instance for the /my dashboard.
+// StreamInstanceSummary is one Org stream instance for catalog counts and
+// timeline label/status chrome (ID / Label / CreatedAt / Status). Full Worklist
+// stays on Act now and ProjectStreamTimeline.
 type StreamInstanceSummary struct {
 	ID        string
 	Label     string
 	CreatedAt string
 	Status    string // active | done
-	Steps     []StreamStepProgress
-}
-
-// StreamStepProgress is per-step done/total counts for a dashboard row.
-type StreamStepProgress struct {
-	JobID string
-	Done  int
-	Total int
 }
 
 // StreamTimeline is the /my instance timeline projection.
@@ -55,10 +49,12 @@ type StreamTimelineTask struct {
 	BlockedReason string
 }
 
-// ListStreamInstances returns one summary per anchor Job instance.
-// Org stream pages use ProjectActNow (+ History); this list remains for catalog
-// counts, timeline label/status lookup, pins, and tests.
-func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []StreamInstanceSummary {
+// ListStreamInstances returns one status summary per anchor Job instance.
+// Status is membership + jobInstanceFinished (same rule as closing / ADR-0020);
+// it does not project a Worklist. Org stream pages use ProjectActNow (+ History);
+// this list remains for catalog counts, timeline label/status lookup, pins, and tests.
+// op is unused on the status path; kept for caller stability.
+func ListStreamInstances(cfg OrgConfig, domain Domain, _ OperatorIdentity) []StreamInstanceSummary {
 	if cfg.Stream == nil {
 		return nil
 	}
@@ -69,10 +65,10 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		if inst.JobID != anchorJob {
 			continue
 		}
-		board := projectOpenInstanceBoard(cfg, ev, op, inst.ID)
-		steps := projectStepProgress(board.wl, board.members)
+		members := resolveStreamMembers(cfg, ev, inst.ID)
 		status := StreamInstanceActive
-		if streamInstanceFinished(board.members, worklistFinished(board.wl)) {
+		finished := func(jobID, id string) bool { return jobInstanceFinished(cfg, ev, jobID, id) }
+		if streamInstanceFinished(members, finished) {
 			status = StreamInstanceDone
 		}
 		out = append(out, StreamInstanceSummary{
@@ -80,7 +76,6 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 			Label:     inst.Label,
 			CreatedAt: firstAnchorSubmissionTime(domain, anchorJob, inst.ID),
 			Status:    status,
-			Steps:     steps,
 		})
 	}
 	return out
@@ -180,33 +175,6 @@ func projectBootAnchorTasks(job Job, wlJob WorklistJob) []StreamTimelineTask {
 			task.State = TaskStatusTodo
 		}
 		out = append(out, task)
-	}
-	return out
-}
-
-func projectStepProgress(wl Worklist, members *streamMembers) []StreamStepProgress {
-	out := make([]StreamStepProgress, 0, len(members.steps))
-	for _, step := range members.steps {
-		prog := StreamStepProgress{JobID: step.Job}
-		if step.Each != nil {
-			ids := members.eachIDs(step)
-			prog.Total = len(ids)
-			wlJob, _ := worklistJobByID(wl, step.Job)
-			for _, id := range ids {
-				if inst, ok := worklistInstance(wlJob, id); ok && inst.Finished {
-					prog.Done++
-				}
-			}
-		} else {
-			prog.Total = 1
-			wlJob, ok := worklistJobByID(wl, step.Job)
-			if ok {
-				if inst, ok := worklistInstance(wlJob, members.id); ok && inst.Finished {
-					prog.Done = 1
-				}
-			}
-		}
-		out = append(out, prog)
 	}
 	return out
 }

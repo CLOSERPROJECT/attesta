@@ -1013,9 +1013,11 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 			}},
 		},
 	}
-	prog := projectStepProgress(Worklist{}, resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs, ""), "T1"))
-	if len(prog) != 1 || prog[0].Total != 0 {
-		t.Fatalf("unresolvable via progress = %#v", prog)
+	members := resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs, ""), "T1")
+	always := func(string, string) bool { return true }
+	// Unresolvable each (no via/refs) contributes no members; finished follows the anchor only.
+	if !streamInstanceFinished(members, always) {
+		t.Fatal("unresolvable each must not block finished when the anchor is done")
 	}
 
 	rows := buildOrgTimelineRows(OrgConfig{}, Job{Title: "Lot"}, StreamTimelineStep{
