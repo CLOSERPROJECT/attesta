@@ -66,6 +66,12 @@ bun -e '
   assert(standalone.services.attesta.build.context === previewDir, "Coolify Attesta build is not rooted in the repository");
   assert(standalone.services["appwrite-console"].environment.VITE_APPWRITE_ENDPOINT === "https://${SERVICE_FQDN_APPWRITE}/v1",
     "Coolify Console must override any injected APPWRITE_ENDPOINT");
+  assert(standalone.services.attesta.environment.PUBLIC_BASE_URL === "https://${SERVICE_FQDN_ATTESTA}",
+    "Coolify PUBLIC_BASE_URL must use base SERVICE_FQDN_ATTESTA (no listen port)");
+  assert(Object.prototype.hasOwnProperty.call(standalone.services.attesta.environment, "SERVICE_FQDN_ATTESTA_3000"),
+    "Coolify must still declare SERVICE_FQDN_ATTESTA_3000 for proxy routing");
+  assert(!String(standalone.services.attesta.environment.PUBLIC_BASE_URL).includes("SERVICE_FQDN_ATTESTA_3000"),
+    "Coolify PUBLIC_BASE_URL must not interpolate SERVICE_FQDN_ATTESTA_3000");
   assert(standalone.services["appwrite-api"].volumes.some(volume =>
     volume.target === "/storage/uploads" && volume.source === "appwrite-uploads"), "Appwrite lost its existing uploads volume");
   assert(standalone.services["appwrite-mariadb"].volumes.some(volume =>

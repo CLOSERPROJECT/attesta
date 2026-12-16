@@ -129,7 +129,7 @@ Set these on the `attesta` service for automatic Appwrite project + demo fixture
 | `APPWRITE_ORG_ASSETS_BUCKET` | optional | Go default `org-assets` when unset |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | required for platform-admin login | Coolify UI alone is not enough — compose must reference bare `${ADMIN_EMAIL}` / `${ADMIN_PASSWORD}` so they reach the attesta container. Prefer Preview-specific values (do not reuse Production’s). Arms env-based platform-admin login and bootstraps/mirrors that account into Appwrite |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | required | Set in Coolify (Preview + Production as appropriate) |
-| `PUBLIC_BASE_URL` | `https://${SERVICE_FQDN_ATTESTA_3000}` | Compose default; invite/reset/verify links derive from this origin + fixed paths |
+| `PUBLIC_BASE_URL` | `https://${SERVICE_FQDN_ATTESTA}` | Compose default (hostname-only FQDN; not `SERVICE_FQDN_ATTESTA_3000`, which includes the listen port). Invite/reset/verify and `$qrEndpoint` derive from this origin |
 
 Attesta service env vars that must differ per Preview use bare `${VAR}` in compose (no `:-` / `:?`). Coolify inlines self-referential `${VAR:-default}` from Production into deployable compose, so Preview UI values never win. After compose/env changes: **Reload Compose**, confirm deployable still shows `${VAR}` (not literals), then redeploy.
 

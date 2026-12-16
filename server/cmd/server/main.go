@@ -31,6 +31,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -3048,8 +3049,8 @@ func requestBaseURL(r *http.Request) string {
 }
 
 func redirectBaseURL(r *http.Request) string {
-	if base := strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")); base != "" {
-		return strings.TrimRight(base, "/")
+	if base := publicorigin.FromEnv(); base != "" {
+		return base
 	}
 	return requestBaseURL(r)
 }

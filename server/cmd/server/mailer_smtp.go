@@ -8,6 +8,8 @@ import (
 	"net/smtp"
 	"os"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 )
 
 // smtpSecureMode selects how the SMTP connection is secured.
@@ -56,7 +58,7 @@ type smtpMailer struct {
 //	SMTP_SECURE      — empty/plain for Mailpit; "true"|"starttls" for STARTTLS; "tls" for implicit TLS (465)
 //	PUBLIC_BASE_URL  — origin for AbsoluteURL (e.g. http://localhost:3000); empty → path-only links
 func newMailerFromEnv() Mailer {
-	publicBaseURL := strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL"))
+	publicBaseURL := publicorigin.FromEnv()
 	host := strings.TrimSpace(os.Getenv("SMTP_HOST"))
 	if host == "" {
 		return noopMailer{publicBaseURL: publicBaseURL}
