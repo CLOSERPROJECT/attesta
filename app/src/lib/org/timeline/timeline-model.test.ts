@@ -638,29 +638,98 @@ describe('TimelineModel just-completed pin', () => {
 });
 
 describe('done stream chrome policy', () => {
-	test('done view projects full timeline; filter and nest chips off; header chip on', () => {
+	test('done view defaults Show-all on with role chips; nest chips off; header chip on', () => {
 		const view = multiLotView();
 		view.status = 'done';
 		const model = new TimelineModel({ syncUrl: vi.fn() });
 		model.setScope(stream, instance);
 		model.setView(view);
 
-		expect(model.showAll).toBe(false);
+		expect(model.showAll).toBe(true);
 		expect(model.presentation).toMatchObject({
 			projectAll: true,
-			showAllFilterVisible: false,
+			showAllFilterVisible: true,
 			nestStatusChips: false,
-			roleBadges: false,
+			roleBadges: true,
 			instanceStatusChip: true,
 			passportsAsideAutoVisible: true,
-			dppRevealButtonVisible: false
+			dppRevealButtonVisible: false,
+			archive: true
 		});
 		expect(model.effectiveShowAll).toBe(true);
-		expect(model.showAllFilterVisible).toBe(false);
+		expect(model.showAllFilterVisible).toBe(true);
 		expect(model.passportsAsideAutoVisible).toBe(true);
 		expect(model.dppRevealButtonVisible).toBe(false);
 		expect(model.isEmpty).toBe(false);
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
+	});
+
+	test('done view Show-all off applies role filter and hides role chips', () => {
+		const view = multiLotView();
+		view.status = 'done';
+		const model = new TimelineModel({ syncUrl: vi.fn() });
+		model.setScope(stream, instance);
+		model.setView(view);
+		model.setShowAll(false);
+
+		expect(model.presentation).toMatchObject({
+			projectAll: false,
+			showAllFilterVisible: true,
+			nestStatusChips: false,
+			roleBadges: false,
+			instanceStatusChip: true,
+			archive: true
+		});
+		expect(model.effectiveShowAll).toBe(false);
+		expect(model.visibleSteps[0]!.rows).toHaveLength(1);
+
+		model.setShowAll(true);
+		expect(model.presentation.roleBadges).toBe(true);
+		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
+	});
+
+	test('SSE reload of done view keeps user Show-all off', () => {
+		const view = multiLotView();
+		view.status = 'done';
+		const model = new TimelineModel({ syncUrl: vi.fn() });
+		model.setScope(stream, instance);
+		model.setView(view);
+		model.setShowAll(false);
+
+		const reloaded = multiLotView();
+		reloaded.status = 'done';
+		model.setView(reloaded);
+		expect(model.showAll).toBe(false);
+		expect(model.presentation.roleBadges).toBe(false);
+	});
+
+	test('failed load then done again keeps user Show-all off', () => {
+		const view = multiLotView();
+		view.status = 'done';
+		const model = new TimelineModel({ syncUrl: vi.fn() });
+		model.setScope(stream, instance);
+		model.setView(view);
+		model.setShowAll(false);
+		model.setView(null);
+
+		const again = multiLotView();
+		again.status = 'done';
+		model.setView(again);
+		expect(model.showAll).toBe(false);
+	});
+
+	test('new scope after done resets Show-all for active', () => {
+		const done = multiLotView();
+		done.status = 'done';
+		const model = new TimelineModel({ syncUrl: vi.fn() });
+		model.setScope(stream, instance);
+		model.setView(done);
+		expect(model.showAll).toBe(true);
+
+		model.setScope(stream, 'other-instance');
+		model.setView(multiLotView());
+		expect(model.showAll).toBe(false);
+		expect(model.presentation.projectAll).toBe(false);
 	});
 
 	test('active view keeps role-filter until Show all toggle', () => {

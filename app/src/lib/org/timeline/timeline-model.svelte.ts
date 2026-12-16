@@ -327,6 +327,8 @@ export class TimelineModel {
 	selection = $state.raw<TimelineTaskFocus | null>(null);
 	/** Seed bag for the current selection (provisional accordion isolation). */
 	selectionSeed = $state.raw<EmbedSeed>({});
+	/** Once per scope: done views default Show-all on without overriding a later user choice. */
+	#doneShowAllDefaulted = false;
 
 	constructor(opts: TimelineModelOptions) {
 		this.#syncUrl = opts.syncUrl;
@@ -339,7 +341,7 @@ export class TimelineModel {
 		return timelinePresentation(this.view?.status, this.showAll);
 	}
 
-	/** Projection: Show-all toggle or done-stream archive. */
+	/** Projection from the Show-all toggle (done streams default the toggle on). */
 	get effectiveShowAll(): boolean {
 		return this.presentation.projectAll;
 	}
@@ -440,6 +442,11 @@ export class TimelineModel {
 		// next successful view would false-flash every nest row).
 		if (view == null) return;
 		this.#rowAppeared.noticeIds(timelineRowIds(view));
+		// Completed streams default Show-all on once per scope (failed load / SSE keep the choice).
+		if (view.status === 'done' && !this.#doneShowAllDefaulted) {
+			this.showAll = true;
+			this.#doneShowAllDefaulted = true;
+		}
 	}
 
 	setShowAll(v: boolean): void {
@@ -449,6 +456,8 @@ export class TimelineModel {
 	setScope(stream: string, instance: string): void {
 		if (this.stream !== stream || this.instance !== instance) {
 			this.#rowAppeared.reset();
+			this.showAll = false;
+			this.#doneShowAllDefaulted = false;
 		}
 		this.stream = stream;
 		this.instance = instance;

@@ -35,22 +35,33 @@ const activeShowAll: TimelinePresentation = {
 	archive: false
 };
 
-const doneArchive: TimelinePresentation = {
-	projectAll: true,
-	showAllFilterVisible: false,
+/** Done archive chrome shared by both Show-all states. */
+const doneChrome = {
+	showAllFilterVisible: true,
 	nestStatusChips: false,
-	roleBadges: false,
 	instanceStatusChip: true,
 	passportsAsideAutoVisible: true,
 	dppRevealButtonVisible: false,
 	archive: true
+} as const;
+
+const doneShowAll: TimelinePresentation = {
+	...doneChrome,
+	projectAll: true,
+	roleBadges: true
 };
 
-/** Done = archive presentation; otherwise toggle picks forMyRole filter vs show-all. */
+const doneActionable: TimelinePresentation = {
+	...doneChrome,
+	projectAll: false,
+	roleBadges: false
+};
+
+/** Toggle picks forMyRole vs show-all; done keeps archive chrome and defaults Show-all on in the model. */
 export function timelinePresentation(
 	status: string | undefined | null,
 	showAllToggle: boolean
 ): TimelinePresentation {
-	if (status === 'done') return doneArchive;
+	if (status === 'done') return showAllToggle ? doneShowAll : doneActionable;
 	return showAllToggle ? activeShowAll : activeActionable;
 }

@@ -29,19 +29,30 @@ describe('timelinePresentation', () => {
 		});
 	});
 
-	test('done archive ignores toggle', () => {
-		const expected = {
+	test('done + show-all (default)', () => {
+		expect(timelinePresentation('done', true)).toEqual({
 			projectAll: true,
-			showAllFilterVisible: false,
+			showAllFilterVisible: true,
+			nestStatusChips: false,
+			roleBadges: true,
+			instanceStatusChip: true,
+			passportsAsideAutoVisible: true,
+			dppRevealButtonVisible: false,
+			archive: true
+		});
+	});
+
+	test('done + show-all off keeps archive chrome', () => {
+		expect(timelinePresentation('done', false)).toEqual({
+			projectAll: false,
+			showAllFilterVisible: true,
 			nestStatusChips: false,
 			roleBadges: false,
 			instanceStatusChip: true,
 			passportsAsideAutoVisible: true,
 			dppRevealButtonVisible: false,
 			archive: true
-		};
-		expect(timelinePresentation('done', false)).toEqual(expected);
-		expect(timelinePresentation('done', true)).toEqual(expected);
+		});
 	});
 
 	test('missing status behaves as active', () => {
