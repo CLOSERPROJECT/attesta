@@ -53,6 +53,7 @@ stream:
 domain:
     entities:
         truck:
+            label: {one: Camion, other: Camion}
             # fullyUnloaded: sealed by intake.weightCheck only (register doneWhen).
             fields: [truckWeight, lastScaleReading, fullyUnloaded]
             # Trucks restart at 1 each plant day; the id is the Intake Job instance id.
@@ -60,19 +61,26 @@ domain:
                 bucket: $day
                 id: $yymmdd & '-' & $string($n)
         lot:
-            fields: [client, clientProgressive, numeroFir, wasteCode, palletCount, netWeight, truckId, notes, status, locked, issued]
+            label: {one: lotto, other: lotti}
+            refs: {truckId: truck}
+            fields: [client, clientProgressive, numeroFir, wasteCode, palletCount, netWeight, notes, status, locked, issued]
             # One counter per client and plant day; clientProgressive mirrors it.
             number:
                 bucket: client & '/' & $day
                 field: clientProgressive
                 id: client & '-' & $yymmdd & '-' & $string($n)
         pallet:
+            label: {one: bancale, other: bancali}
+            refs: {lotId: lot}
             # Per-row tare + IR/NIR at weigh time.
-            fields: [lotId, weight, tareKind, customTareWeight, idoneita, panelCount, progress]
+            fields: [weight, tareKind, customTareWeight, idoneita, panelCount, progress]
         # weight = booked kg for sourceLotId; binWeight = physical bin scale reading at booking,
         # so a bin continued across many lots books reading minus the prior reading.
         container:
-            fields: [weight, binWeight, material, incomplete, sourceLotId, secondarySourceLotId]
+            label: {one: contenitore, other: contenitori}
+            refs: {sourceLotId: lot, secondarySourceLotId: lot}
+            fields: [weight, binWeight, material, incomplete]
+            catalogs: {material: materials}
             # One plant-wide counter.
             number:
                 id: "'C-' & $string($n)"
@@ -100,16 +108,16 @@ catalogs:
         - {key: industrial, label: 'industriale (25 kg)', weight: 25}
         - {key: euro, label: 'euro (20 kg)', weight: 20}
     materials:
-        - {key: polvereDiVetro, label: Polvere di vetro}
-        - {key: granellaDiVetro, label: Granella di vetro}
-        - {key: granellaDiVetro2, label: Granella di vetro 2}
-        - {key: polvereDiSilicio, label: Polvere di silicio}
-        - {key: plastica, label: Plastica}
-        - {key: alluminio, label: Alluminio}
-        - {key: sopravaglio, label: Sopravaglio}
-        - {key: polvereDiAspirazione, label: Polvere di aspirazione}
-        - {key: vetroGrosso, label: Vetro grosso}
-        - {key: cavi, label: Cavi}
+        - {key: polvereDiVetro, label: Polvere di vetro, color: cyan}
+        - {key: granellaDiVetro, label: Granella di vetro, color: blue}
+        - {key: granellaDiVetro2, label: Granella di vetro 2, color: indigo}
+        - {key: polvereDiSilicio, label: Polvere di silicio, color: purple}
+        - {key: plastica, label: Plastica, color: orange}
+        - {key: alluminio, label: Alluminio, color: teal}
+        - {key: sopravaglio, label: Sopravaglio, color: green}
+        - {key: polvereDiAspirazione, label: Polvere di aspirazione, color: amber}
+        - {key: vetroGrosso, label: Vetro grosso, color: sky}
+        - {key: cavi, label: Cavi, color: rose}
     progress:
         - {key: partial, label: Parziale}
         - {key: done, label: Fatto}

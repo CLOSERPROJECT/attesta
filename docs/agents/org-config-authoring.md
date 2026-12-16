@@ -38,6 +38,32 @@ domain:
 - **Changing `number`** on a kind that already has entities can mint an id that collides with an existing one (Commit then fails with `duplicate-id`). Reseed the Domain with the Config, or keep new ids disjoint from old ones.
 - **`$next.<kind>` in readonly chrome** previews the number a mint would get from the current draft. It must name a numbered kind (validated across the whole Config). The Task form bundle ships the kind's counters (`numbering`) only for Tasks whose chrome names `$next`; the SPA evaluates `bucket` over the draft with `$day` set to the bundle's `today`. The bucket therefore reads the draft's fields of the same name (Feragame: `client`). It never reserves a number, so the Commit may get a later one. Boot preview has no counters, so `$next` paints empty there.
 
+## Entity refs, labels and catalog bindings (`domain.entities.<kind>`)
+
+A kind declares what its facts reference, what it is called, and which catalog a fact draws from ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)).
+
+```yaml
+domain:
+  entities:
+    lot:
+      label: {one: lotto, other: lotti}
+      refs: {truckId: truck}
+      fields: [client, netWeight, …]
+    container:
+      refs: {sourceLotId: lot, secondarySourceLotId: lot}
+      fields: [weight, material, …]
+      catalogs: {material: materials}
+catalogs:
+  materials:
+    - {key: plastica, label: Plastica, color: orange}
+```
+
+- **`refs: {field: targetKind}`.** A ref field holds the id of one entity of the target kind. It is an ordinary fact: forms write it, transforms `set` it, expressions read it. A kind's facts are `fields` plus the keys of `refs`, so list a field in one place only. Config rejects an undeclared target kind, a ref field also in `fields`, a ref field that is not an identifier, and a ref field used as `number.field`. Task `recap` columns may name a ref field.
+- **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
+- **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
+- **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
+- **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
+
 ## Roles catalog (`roles`)
 
 Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists and must align with this catalog when it is present. Gate slug list `OrgConfig.Roles` is derived from the authored block (order preserved) plus any task-only slugs.
@@ -144,7 +170,7 @@ JSONata string evaluated when `readyWhen` is false; shown next to the `upcoming`
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind. Field names are validated against `domain.entities.<kind>.fields` (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
+Optional overview table over a Domain entity kind. Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
 
 ```yaml
 recap:
@@ -158,7 +184,7 @@ recap:
     - field: netWeight
 ```
 
-Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields`; at least one column; each `columns[].field` must appear in that list (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
+Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields` or `refs`; at least one column; each `columns[].field` must be one of the kind's facts (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
 
 ## Commit navigation (`onCommit`)
 

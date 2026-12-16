@@ -2,6 +2,7 @@ package org
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 )
 
@@ -75,5 +76,29 @@ func TestAsJobRejectsNil(t *testing.T) {
 func TestAsJobRejectsUnorderedMap(t *testing.T) {
 	if _, ok := AsJob(map[string]any{"instanceId": "$lot.id", "tasks": map[string]any{}}); ok {
 		t.Fatal("AsJob(map) must not remarshal nested tasks")
+	}
+}
+
+func TestDomainRefsLabelsAndCatalogsSurviveJSONRoundTrip(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded OrgConfig
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	for kind, want := range cfg.Domain.Entities {
+		got := decoded.Domain.Entities[kind]
+		if !reflect.DeepEqual(got.Refs, want.Refs) || !reflect.DeepEqual(got.Label, want.Label) || !reflect.DeepEqual(got.Catalogs, want.Catalogs) {
+			t.Fatalf("%s after JSON = %#v, want %#v", kind, got, want)
+		}
+	}
+	if err := ValidateOrgConfig(decoded); err != nil {
+		t.Fatalf("ValidateOrgConfig after JSON: %v", err)
 	}
 }

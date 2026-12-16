@@ -12,6 +12,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateDomainConfig(cfg); err != nil {
 		return err
 	}
+	if err := validateCatalogColors(cfg.Catalogs); err != nil {
+		return err
+	}
 	if err := ValidateStreamConfig(cfg); err != nil {
 		return err
 	}
@@ -31,7 +34,7 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 const taskRecapFieldID = "id"
 
 // ValidateRecapConfig walks Jobs/Tasks and checks optional Task recap blocks
-// against domain.entities.<kind>.fields (names only). Reserved field "id" is allowed.
+// against the kind's facts: domain.entities.<kind>.fields plus its refs (names only). Reserved field "id" is allowed.
 func ValidateRecapConfig(cfg OrgConfig) error {
 	fieldsByKind := cfg.Domain.fieldsByKind()
 	kinds := EntityKindsFromConfig(cfg)
@@ -102,7 +105,7 @@ func validateTaskRecap(
 			continue
 		}
 		if _, ok := allowedSet[col.Field]; !ok {
-			return fmt.Errorf("%s %q: recap.columns[%d].field %q not in domain.entities.%s.fields", prefix, id, i, col.Field, spec.Entity)
+			return fmt.Errorf("%s %q: recap.columns[%d].field %q not a fact of domain.entities.%s", prefix, id, i, col.Field, spec.Entity)
 		}
 		if col.LabelsFrom == "" {
 			continue

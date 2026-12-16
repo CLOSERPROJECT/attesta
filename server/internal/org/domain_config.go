@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/blues/jsonata-go"
 )
 
@@ -16,11 +17,24 @@ type DomainConfig struct {
 
 // EntityKindSpec is one entity kind under `domain.entities`.
 type EntityKindSpec struct {
-	Fields []string         `json:"fields,omitempty" yaml:"fields"`
-	Number *EntityNumbering `json:"number,omitempty" yaml:"number"`
+	Fields []string `json:"fields,omitempty" yaml:"fields"`
+	// Refs maps a fact to the kind whose entity ids it holds (ADR-0022). A ref is an
+	// ordinary fact that is listed here instead of in Fields.
+	Refs map[string]string `json:"refs,omitempty" yaml:"refs"`
+	// Label names the kind's entities for the page, so plant nouns stay in Config.
+	Label *EntityLabel `json:"label,omitempty" yaml:"label"`
+	// Catalogs binds a field to the Org catalog its values draw from.
+	Catalogs map[string]string `json:"catalogs,omitempty" yaml:"catalogs"`
+	Number   *EntityNumbering  `json:"number,omitempty" yaml:"number"`
 	// OpenWhile keeps an entity open after the Org stream instance that minted it
 	// closes, for as long as it holds over the entity's facts (`$`; no variables).
 	OpenWhile string `json:"openWhile,omitempty" yaml:"openWhile"`
+}
+
+// EntityLabel is a kind's singular and plural noun.
+type EntityLabel struct {
+	One   string `json:"one" yaml:"one"`
+	Other string `json:"other" yaml:"other"`
 }
 
 // EntityNumbering declares how Commit numbers a kind's mints (ADR-0021).
@@ -41,6 +55,10 @@ var (
 // nextKindRE finds `$next.<kind>` in chrome expressions.
 var nextKindRE = regexp.MustCompile(`\$next\s*\.\s*([A-Za-z_]\w*)`)
 
+// refFieldRE keeps a ref field a plain identifier; stored refs split on a separator
+// that no identifier holds.
+var refFieldRE = regexp.MustCompile(`^[A-Za-z_]\w*$`)
+
 var (
 	quotedLiteralRE = regexp.MustCompile(`'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|` + "`[^`]*`")
 	variableRE      = regexp.MustCompile(`\$([A-Za-z_]\w*)(\s*\()?`)
@@ -58,18 +76,28 @@ func EntityKindsFromConfig(cfg OrgConfig) map[string]struct{} {
 	return out
 }
 
-// fieldsByKind returns each kind's declared field names. Kinds without a fields list are omitted.
+// factNames lists the facts a kind declares: its fields, then its ref fields sorted.
+func (s EntityKindSpec) factNames() []string {
+	names := make([]string, 0, len(s.Fields)+len(s.Refs))
+	for _, name := range s.Fields {
+		names = append(names, strings.TrimSpace(name))
+	}
+	refs := make([]string, 0, len(s.Refs))
+	for name := range s.Refs {
+		refs = append(refs, strings.TrimSpace(name))
+	}
+	sort.Strings(refs)
+	return append(names, refs...)
+}
+
+// fieldsByKind returns each kind's declared fact names. Kinds declaring neither fields nor refs are omitted.
 func (d DomainConfig) fieldsByKind() map[string][]string {
 	out := map[string][]string{}
 	for kind, spec := range d.Entities {
-		if spec.Fields == nil {
+		if spec.Fields == nil && len(spec.Refs) == 0 {
 			continue
 		}
-		names := make([]string, len(spec.Fields))
-		for i, name := range spec.Fields {
-			names[i] = strings.TrimSpace(name)
-		}
-		out[kind] = names
+		out[kind] = spec.factNames()
 	}
 	return out
 }
@@ -91,6 +119,15 @@ func validateDomainConfig(cfg OrgConfig) error {
 				return fmt.Errorf("org: domain.entities.%s.fields[%d] must be a non-empty string", kind, i)
 			}
 		}
+		if err := validateRefs(cfg.Domain, kind, spec); err != nil {
+			return err
+		}
+		if err := validateLabel(kind, spec); err != nil {
+			return err
+		}
+		if err := validateCatalogBindings(cfg.Catalogs, kind, spec); err != nil {
+			return err
+		}
 		if spec.Number != nil {
 			if err := validateNumbering(kind, spec); err != nil {
 				return err
@@ -106,11 +143,77 @@ func validateDomainConfig(cfg OrgConfig) error {
 	return validateNextReferences(cfg)
 }
 
+func validateRefs(d DomainConfig, kind string, spec EntityKindSpec) error {
+	for _, field := range sortedKeys(spec.Refs) {
+		path := "domain.entities." + kind + ".refs." + field
+		if !refFieldRE.MatchString(field) {
+			return fmt.Errorf("org: %s: field name must be an identifier", path)
+		}
+		if _, ok := d.Entities[spec.Refs[field]]; !ok {
+			return fmt.Errorf("org: %s: target %q not in domain.entities", path, spec.Refs[field])
+		}
+		if containsString(spec.Fields, field) {
+			return fmt.Errorf("org: %s is also in domain.entities.%s.fields; a ref is listed once", path, kind)
+		}
+	}
+	return nil
+}
+
+func validateLabel(kind string, spec EntityKindSpec) error {
+	l := spec.Label
+	if l == nil {
+		return nil
+	}
+	path := "domain.entities." + kind + ".label"
+	if strings.TrimSpace(l.One) == "" || strings.TrimSpace(l.Other) == "" {
+		return fmt.Errorf("org: %s needs a non-empty one and other", path)
+	}
+	return nil
+}
+
+func validateCatalogBindings(catalogs map[string]any, kind string, spec EntityKindSpec) error {
+	for _, field := range sortedKeys(spec.Catalogs) {
+		path := "domain.entities." + kind + ".catalogs." + field
+		if _, isRef := spec.Refs[field]; isRef {
+			return fmt.Errorf("org: %s: a ref holds an entity id, not a catalog key", path)
+		}
+		if !containsString(spec.Fields, field) {
+			return fmt.Errorf("org: %s: %q is not in domain.entities.%s.fields", path, field, kind)
+		}
+		if _, _, err := resolveEnumCatalog(spec.Catalogs[field], catalogs); err != nil {
+			return fmt.Errorf("org: %s: %w", path, err)
+		}
+	}
+	return nil
+}
+
+// validateCatalogColors checks every catalog row's optional color against the
+// platform palette; the page never receives a hex or an unknown name.
+func validateCatalogColors(catalogs map[string]any) error {
+	for _, name := range sortedKeys(catalogs) {
+		rows, _ := catalogs[name].([]any)
+		for i, raw := range rows {
+			row, _ := raw.(map[string]any)
+			color, ok := row["color"]
+			if !ok {
+				continue
+			}
+			if s, isString := color.(string); !isString || !palette.Valid(s) {
+				return fmt.Errorf("org: catalogs.%s[%d].color %v is not a palette name", name, i, color)
+			}
+		}
+	}
+	return nil
+}
+
 func validateNumbering(kind string, spec EntityKindSpec) error {
 	n := spec.Number
 	path := "domain.entities." + kind + ".number"
 	if strings.TrimSpace(n.ID) == "" {
 		return fmt.Errorf("org: %s.id is required", path)
+	}
+	if _, isRef := spec.Refs[n.Field]; isRef {
+		return fmt.Errorf("org: %s.field %q is a ref, not a field of domain.entities.%s", path, n.Field, kind)
 	}
 	if n.Field != "" && !containsString(spec.Fields, n.Field) {
 		return fmt.Errorf("org: %s.field %q is not in domain.entities.%s.fields", path, n.Field, kind)

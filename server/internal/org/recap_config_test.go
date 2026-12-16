@@ -72,6 +72,20 @@ func TestValidateRecapConfig(t *testing.T) {
 			wantErr: "not in domain.entities",
 		},
 		{
+			name: "column on a ref",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity":  "lot",
+					"columns": []any{map[string]any{"field": "truckId"}},
+				},
+			},
+			domain: &DomainConfig{Entities: map[string]EntityKindSpec{
+				"lot":   {Refs: map[string]string{"truckId": "truck"}},
+				"truck": {Fields: []string{"truckWeight"}},
+			}},
+		},
+		{
 			name: "unknown field",
 			task: TaskConfig{
 				"id": "arrive",
@@ -80,7 +94,7 @@ func TestValidateRecapConfig(t *testing.T) {
 					"columns": []any{map[string]any{"field": "missingField"}},
 				},
 			},
-			wantErr: "not in domain.entities.lot.fields",
+			wantErr: "not a fact of domain.entities.lot",
 		},
 		{
 			name: "empty columns",
