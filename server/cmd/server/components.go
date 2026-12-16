@@ -307,11 +307,13 @@ type StreamPastInstancesView struct {
 	Pagination PaginationView
 }
 
-// StreamPastInstanceRowView is one Past instances row. ClosedAt is empty while open.
+// StreamPastInstanceRowView is one Past instances row. Closed is the open/closed
+// branch; ClosedAt / ClosedAtISO are set only when Closed.
 type StreamPastInstanceRowView struct {
 	InstanceID  string
 	Label       string
 	DetailHref  string
+	Closed      bool
 	ClosedAt    string
 	ClosedAtISO string
 }

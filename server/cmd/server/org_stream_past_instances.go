@@ -57,6 +57,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 			view.DetailHref = paths.DetailHref(row.ID)
 		}
 		if !row.ClosedAt.IsZero() {
+			view.Closed = true
 			view.ClosedAt = humanReadableTraceabilityTime(row.ClosedAt)
 			view.ClosedAtISO = rfc3339UTC(row.ClosedAt)
 		}
