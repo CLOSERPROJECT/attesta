@@ -30,3 +30,12 @@ func driveFeragameSeed(ctx context.Context, c *TaskCommitter, scope Scope, event
 	}
 	return nil
 }
+
+// stageFeragamePlannedDomain is the Feragame plant seed entry: plan then drive.
+func stageFeragamePlannedDomain(ctx context.Context, c *TaskCommitter, scope Scope, plan FeragameSeedPlanParams) error {
+	events, err := planFeragame(plan)
+	if err != nil {
+		return err
+	}
+	return driveFeragameSeed(ctx, c, scope, events)
+}

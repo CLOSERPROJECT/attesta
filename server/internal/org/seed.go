@@ -48,7 +48,7 @@ type SeedOptions struct {
 	KeepDomain bool
 	// Scope selects Feragame config/domain/identity/full or both (default).
 	Scope SeedScope
-	// Plan, when non-nil, stages Domain via planFeragame + driveFeragameSeed instead of
+	// Plan, when non-nil, stages Domain via stageFeragamePlannedDomain instead of
 	// the two-truck matrix. Nil keeps SeedTruckID & co. for existing callers.
 	Plan *FeragameSeedPlanParams
 }
@@ -204,7 +204,7 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 }
 
 // seedStagedDemoDomain wipes then stages Domain. When plan is non-nil it
-// replays planFeragame through driveFeragameSeed; otherwise it Commits the parallel-
+// calls stageFeragamePlannedDomain; otherwise it Commits the parallel-
 // truck demo matrix:
 //
 //	Truck A — weightCheck done; CO finished through lot_processing/lock (DPP);
@@ -240,11 +240,7 @@ func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs Conf
 		Now:        func() time.Time { return time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC) },
 	}
 	if plan != nil {
-		events, err := planFeragame(*plan)
-		if err != nil {
-			return err
-		}
-		return driveFeragameSeed(ctx, c, scope, events)
+		return stageFeragamePlannedDomain(ctx, c, scope, *plan)
 	}
 	admin := OperatorIdentity{UserID: "seed-admin", Org: org, Roles: []string{"administration"}}
 	logistic := OperatorIdentity{UserID: "seed-logistic", Org: org, Roles: []string{"logistic"}}

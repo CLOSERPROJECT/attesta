@@ -80,10 +80,10 @@ Each material has one physical bin on the floor. A lot's output per material is 
 
 ## 4. Seams
 
-- **Planner (pure):** `planFeragame(FeragameSeedPlanParams) ([]FeragameSeedEvent, error)`. Input: range, RNG seed, calibration profile (a Go struct holding §2). Output: ordered events `{At, Op, CommitRequest}`. No stores, so the model is unit-tested fast.
-- **Driver:** replay events through `TaskCommitter` with `Now` set to each event's `At`. Ids (trucks per day, lots per client per day, containers plant-wide; ADR-0021), creation days, closing stamps and Passport times then follow the simulated clock through real Config transforms. Ids are read back from each `CommitResult`, never predicted by the planner.
-- **Selection:** `SeedOptions.Plan *FeragameSeedPlanParams`. Nil keeps today's two-truck matrix (used by ~150 test references to `SeedTruckID` & co.); the CLI sets it.
-- Feragame specifics stay in seed code and the fixture; nothing plant-named enters the executor.
+- **Feragame plant seed** (`feragame_seed_*.go`): profile, `planFeragame`, bind/learn (`FeragameSeedBind`), `driveFeragameSeed`, entry `stageFeragamePlannedDomain`.
+- **Timed Commit replay** (`seed_replay.go`): plant-agnostic `commitAt` / `replayBoundSeedCommits` for already-bound `CommitRequest`s. Feragame drive calls `commitAt` between binds (ADR-0021 ids).
+- **Selection:** `SeedOptions.Plan *FeragameSeedPlanParams` → `stageFeragamePlannedDomain`. Nil keeps the two-truck matrix (`SeedTruckID` & co.).
+- Plant law stays in the fixture + plant seed files; nothing plant-named enters the executor.
 
 ## 5. Slices
 
