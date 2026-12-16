@@ -44,11 +44,7 @@ func closeFinishedInstance(cfg OrgConfig, ev *exprDomain, next Domain, jobID, jo
 		if step.Each == nil {
 			continue
 		}
-		ids, err := members.eachIDs(step.Each)
-		if err != nil {
-			return Domain{}, &CommitError{Kind: "prep", Message: err.Error()}
-		}
-		for _, id := range ids {
+		for _, id := range members.eachIDs(step) {
 			owned[jobKey{step.Job, id}] = struct{}{}
 		}
 	}

@@ -35,7 +35,8 @@ func TestOrgConfigDomainJSONShape(t *testing.T) {
 func numberedCfg(number EntityNumbering, transform []any, chromeExpr string) OrgConfig {
 	cfg := validStreamCfg()
 	cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{
-		"lot": {Fields: []string{"truckId", "client", "seq"}, Number: &number},
+		"truck": {},
+		"lot":   {Fields: []string{"client", "seq"}, Refs: map[string]string{"truckId": "truck"}, Number: &number},
 	}}
 	task := TaskConfig{"id": "arrive"}
 	if transform != nil {
@@ -132,7 +133,10 @@ func TestValidateOrgConfigOpenWhile(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cfg := validStreamCfg()
-			cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{"lot": {OpenWhile: tc.openWhile}}}
+			cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{
+				"truck": {},
+				"lot":   {Refs: map[string]string{"truckId": "truck"}, OpenWhile: tc.openWhile},
+			}}
 			err := ValidateOrgConfig(cfg)
 			if tc.want == "" {
 				if err != nil {
@@ -323,5 +327,23 @@ func TestFeragameFixtureDeclaresRefsLabelsAndMaterialColors(t *testing.T) {
 		if _, ok := row.(map[string]any)["color"].(string); !ok {
 			t.Fatalf("materials[%d] has no color", i)
 		}
+	}
+}
+
+func TestDomainConfigRefTo(t *testing.T) {
+	t.Parallel()
+	d := DomainConfig{Entities: map[string]EntityKindSpec{
+		"none": {Fields: []string{"x"}},
+		"one":  {Refs: map[string]string{"truckId": "truck"}},
+		"two":  {Refs: map[string]string{"truckId": "truck", "backTruckId": "truck", "lotId": "lot"}},
+	}}
+	if _, err := d.refTo("none", "truck"); err == nil || !strings.Contains(err.Error(), `declares no ref to "truck"`) {
+		t.Fatalf("none: %v", err)
+	}
+	if got, err := d.refTo("one", "truck"); err != nil || got != "truckId" {
+		t.Fatalf("one: %q %v", got, err)
+	}
+	if _, err := d.refTo("two", "truck"); err == nil || !strings.Contains(err.Error(), "backTruckId, truckId") {
+		t.Fatalf("two: %v", err)
 	}
 }

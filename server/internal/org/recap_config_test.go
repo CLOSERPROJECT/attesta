@@ -8,7 +8,7 @@ import (
 func recapBaseCfg(task TaskConfig) OrgConfig {
 	cfg := validStreamCfg()
 	cfg.Domain = DomainConfig{Entities: map[string]EntityKindSpec{
-		"lot":   {Fields: []string{"numeroFir", "netWeight", "truckId"}},
+		"lot":   {Fields: []string{"numeroFir", "netWeight"}, Refs: map[string]string{"truckId": "truck"}},
 		"truck": {Fields: []string{"truckWeight"}},
 	}}
 	intake := cfg.Jobs.Values["intake"].(Job)

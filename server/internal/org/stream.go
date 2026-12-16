@@ -1,11 +1,13 @@
 package org
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
 
 	"github.com/blues/jsonata-go"
+	"gopkg.in/yaml.v3"
 )
 
 // Reserved /app path segments that must not be used as stream keys.
@@ -75,9 +77,11 @@ func streamForAnchor(key, title, job string) *StreamConfig {
 	}
 }
 
-// StreamInstance names the anchor Job whose instances are Org stream instances.
+// StreamInstance names the anchor Job whose instances are Org stream instances,
+// and the kind whose entity ids they are (ADR-0022).
 type StreamInstance struct {
-	Job string `json:"job" yaml:"job"`
+	Job    string `json:"job" yaml:"job"`
+	Entity string `json:"entity,omitempty" yaml:"entity,omitempty"`
 }
 
 // StreamStep is one timeline step: a Job, optionally repeated via each.
@@ -86,10 +90,67 @@ type StreamStep struct {
 	Each *StreamEach `json:"each,omitempty" yaml:"each,omitempty"`
 }
 
-// StreamEach selects Domain entities that become repeated step rows.
+// StreamEach selects the entities of Kind that reference the stream instance's
+// entity; Via names the ref when Kind has several to it (ADR-0022).
 type StreamEach struct {
-	Entity string `json:"entity" yaml:"entity"`
-	Where  string `json:"where" yaml:"where"`
+	Kind string `json:"kind" yaml:"kind"`
+	Via  string `json:"via,omitempty" yaml:"via,omitempty"`
+}
+
+const streamEachShape = "each is a kind or {kind, via} (ADR-0022)"
+
+func streamEachKeyError(key string) error {
+	return fmt.Errorf("each.%s is not a key: %s", key, streamEachShape)
+}
+
+// UnmarshalYAML accepts `each: lot` or `each: {kind, via}`.
+func (e *StreamEach) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		*e = StreamEach{Kind: n.Value}
+		return nil
+	case yaml.MappingNode:
+		var out StreamEach
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key, val := n.Content[i].Value, n.Content[i+1]
+			switch key {
+			case "kind":
+				out.Kind = val.Value
+			case "via":
+				out.Via = val.Value
+			default:
+				return streamEachKeyError(key)
+			}
+		}
+		*e = out
+		return nil
+	}
+	return fmt.Errorf("%s", streamEachShape)
+}
+
+// UnmarshalJSON accepts the same two forms as UnmarshalYAML.
+func (e *StreamEach) UnmarshalJSON(b []byte) error {
+	var kind string
+	if err := json.Unmarshal(b, &kind); err == nil {
+		*e = StreamEach{Kind: kind}
+		return nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return fmt.Errorf("%s", streamEachShape)
+	}
+	for key := range raw {
+		if key != "kind" && key != "via" {
+			return streamEachKeyError(key)
+		}
+	}
+	type plain StreamEach
+	var out plain
+	if err := json.Unmarshal(b, &out); err != nil {
+		return err
+	}
+	*e = StreamEach(out)
+	return nil
 }
 
 // ValidateStreamConfig checks the required stream section (§3).
@@ -118,6 +179,9 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 
 	if len(s.Steps) == 0 {
 		return fmt.Errorf("org: stream.steps is required")
+	}
+	if err := validateStreamInstanceEntity(cfg); err != nil {
+		return err
 	}
 
 	anchorInSteps := false
@@ -387,26 +451,54 @@ func validateStreamHistory(cfg OrgConfig) error {
 	return nil
 }
 
-func validateStreamEach(cfg OrgConfig, stepIdx int, each *StreamEach) error {
-	entity := strings.TrimSpace(each.Entity)
+// validateStreamInstanceEntity checks stream.instance.entity, which each steps
+// resolve membership against, so it is required once any step has one.
+func validateStreamInstanceEntity(cfg OrgConfig) error {
+	entity := cfg.Stream.Instance.Entity
 	if entity == "" {
-		return fmt.Errorf("org: stream.steps[%d].each.entity is required", stepIdx)
+		for _, step := range cfg.Stream.Steps {
+			if step.Each != nil {
+				return fmt.Errorf("org: stream.instance.entity is required when a step has each")
+			}
+		}
+		return nil
 	}
-	kinds := EntityKindsFromConfig(cfg)
-	if kinds == nil {
-		return fmt.Errorf("org: stream.steps[%d].each.entity %q not in domain.entities", stepIdx, entity)
-	}
-	if _, ok := kinds[entity]; !ok {
-		return fmt.Errorf("org: stream.steps[%d].each.entity %q not in domain.entities", stepIdx, entity)
-	}
-	where := strings.TrimSpace(each.Where)
-	if where == "" {
-		return fmt.Errorf("org: stream.steps[%d].each.where is required", stepIdx)
-	}
-	if _, err := jsonata.Compile(where); err != nil {
-		return fmt.Errorf("org: stream.steps[%d].each.where: %w", stepIdx, err)
+	if _, ok := cfg.Domain.Entities[entity]; !ok {
+		return fmt.Errorf("org: stream.instance.entity %q not in domain.entities", entity)
 	}
 	return nil
+}
+
+func validateStreamEach(cfg OrgConfig, stepIdx int, each *StreamEach) error {
+	path := fmt.Sprintf("stream.steps[%d].each", stepIdx)
+	kind := strings.TrimSpace(each.Kind)
+	if kind == "" {
+		return fmt.Errorf("org: %s.kind is required", path)
+	}
+	if _, ok := cfg.Domain.Entities[kind]; !ok {
+		return fmt.Errorf("org: %s.kind %q not in domain.entities", path, kind)
+	}
+	if _, err := eachVia(cfg, *each); err != nil {
+		return fmt.Errorf("org: %s: %w", path, err)
+	}
+	return nil
+}
+
+// eachVia is the ref field through which each's kind references the stream
+// instance's entity: the declared via, else the kind's only ref to it.
+func eachVia(cfg OrgConfig, each StreamEach) (string, error) {
+	kind, via, target := strings.TrimSpace(each.Kind), strings.TrimSpace(each.Via), cfg.Stream.Instance.Entity
+	if via == "" {
+		return cfg.Domain.refTo(kind, target)
+	}
+	refTarget, ok := cfg.Domain.Entities[kind].Refs[via]
+	switch {
+	case !ok:
+		return "", fmt.Errorf("via %q is not a ref of %q (domain.entities.%s.refs)", via, kind, kind)
+	case refTarget != target:
+		return "", fmt.Errorf("via %q refs %q, not the stream instance entity %q", via, refTarget, target)
+	}
+	return via, nil
 }
 
 func compileCheckExpr(path, expression string) error {

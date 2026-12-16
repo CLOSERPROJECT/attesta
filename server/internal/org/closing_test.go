@@ -27,15 +27,15 @@ func closingPlantConfig(ticketOpenWhile string) OrgConfig {
 			"shift":  {Fields: []string{"code", "sealed"}},
 			"ticket": ticket,
 			"bin":    {Fields: []string{"note"}},
-			"row":    {Fields: []string{"shiftId"}},
+			"row":    {Refs: map[string]string{"shiftId": "shift"}},
 		}},
 		Stream: &StreamConfig{
 			Key:      "plant",
 			Title:    "Plant",
-			Instance: StreamInstance{Job: "shift"},
+			Instance: StreamInstance{Job: "shift", Entity: "shift"},
 			Steps: []StreamStep{
 				{Job: "shift"},
-				{Job: "row", Each: &StreamEach{Entity: "row", Where: "shiftId = $stream.id"}},
+				{Job: "row", Each: &StreamEach{Kind: "row"}},
 			},
 		},
 		Jobs: OrderedObject{

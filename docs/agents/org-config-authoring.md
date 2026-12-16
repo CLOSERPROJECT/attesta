@@ -89,15 +89,15 @@ stream:
   subCategorySlug: …
   instance:
     job: intake               # anchor Job (repeatable); Play starts it
+    entity: truck             # the kind whose ids are the anchor Job instances' ids
   steps:
     - job: intake             # once per Org stream instance
     - job: lot_processing
-      each:                   # one timeline row per matching Domain entity
-        entity: lot
-        where: truckId = $stream.id
+      each: lot               # one timeline row per lot whose ref to truck holds the instance id
+      # each: {kind: lot, via: truckId}   # when lot has several refs to truck
 ```
 
-Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `each.entity` is in `domain.entities`; `each.where` compiles. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
 
 ### `stream.history` (optional)
 
@@ -112,11 +112,11 @@ Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md)). When
 
 `drill: <zoomKey>` is the next History zoom on card click (must name another zoom; omit on the leaf). Entity-leaf cards take `StreamInstanceID` from the drill-parent’s `groupBy` when that parent groups by expr (Passport / timeline hrefs stay in the page layer). Default query zoom prefers a `by: range` zoom, else the first authored zoom. Do not hard-code plant nouns (`truck` / `lot`) as executor law—keep them as Feragame zoom keys and wire drill/groupBy in YAML.
 
-**Membership caveat:** a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is one of the entity ids that `each` selects with `$stream.id = S`. That only works when the row Job’s `instanceId` equals the selected entity id (Feragame: `instanceId: $.lotId`). Validation cannot check this statically—author it that way.
+**Membership is by ref only** ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)): a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is the id of an entity of that kind whose ref field (`via`, or the kind's only ref to `instance.entity`) holds S. There is no `where` to narrow it. Membership rests on one id rule that validation cannot check statically, so author it that way: the `instance.entity` kind's ids are the anchor Job instance ids (Feragame: `intake.instanceId: $truck.id`), and the row Job’s `instanceId` equals the member entity id (Feragame: `instanceId: $.lotId`).
 
 ### Seed-bound provisional start
 
-Provisional `each` timeline rows open the Job start Task with query seed `?seed.<field>=` (Feragame: `seed.lotId` from the row entity id when `instanceId` is `$.lotId`). Fields present in that URL/QR seed for the form open are operator-locked (readonly or hidden)—not re-picked. Unseeded Worklist `startLabel` / Play start without seed keeps the Config enum or select. Plant law stays in Config; this is platform seed UX, not a plant-named executor branch. Do not narrow `each.where` to hide provisional rows: accordion select-in-row is fixed by seeding start, not by shrinking membership.
+Provisional `each` timeline rows open the Job start Task with query seed `?seed.<field>=` (Feragame: `seed.lotId` from the row entity id when `instanceId` is `$.lotId`). Fields present in that URL/QR seed for the form open are operator-locked (readonly or hidden)—not re-picked. Unseeded Worklist `startLabel` / Play start without seed keeps the Config enum or select. Plant law stays in Config; this is platform seed UX, not a plant-named executor branch. Do not shrink membership to hide provisional rows: accordion select-in-row is fixed by seeding start.
 
 **Finished rule (no new field):** a Job instance is finished when every `submit: once` Task on it is done **and** every `submit: many` Task’s **`doneWhen`** is true ([ADR-0008](../adr/0008-org-task-submit-cardinality.md); glossary **finished**). End a Job with a once-only closing Task when the chapter needs a terminal once beat; many leaves still must seal via **`doneWhen`**.
 

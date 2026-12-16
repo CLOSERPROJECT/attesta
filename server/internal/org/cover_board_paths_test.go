@@ -1009,13 +1009,13 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 			Key: "truckId",
 			Steps: []StreamStep{{
 				Job:  "lot_processing",
-				Each: &StreamEach{Entity: "lot", Where: `$bogus(`},
+				Each: &StreamEach{Kind: "lot"},
 			}},
 		},
 	}
 	prog := projectStepProgress(Worklist{}, resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs, ""), "T1"))
 	if len(prog) != 1 || prog[0].Total != 0 {
-		t.Fatalf("each err progress = %#v", prog)
+		t.Fatalf("unresolvable via progress = %#v", prog)
 	}
 
 	rows := buildOrgTimelineRows(OrgConfig{}, Job{Title: "Lot"}, StreamTimelineStep{

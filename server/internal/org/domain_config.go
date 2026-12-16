@@ -82,12 +82,18 @@ const refSep = "\x1f"
 
 func refValue(field, id string) string { return field + refSep + id }
 
+// refID is the id a ref field holds. A non-string value references nothing.
+func refID(facts map[string]any, field string) string {
+	id, _ := facts[field].(string)
+	return id
+}
+
 // refValues is the stored refs for facts: one per ref field holding a non-empty
 // string, in field order. A non-string value references nothing.
 func (s EntityKindSpec) refValues(facts map[string]any) []string {
 	var out []string
 	for _, field := range sortedKeys(s.Refs) {
-		if id, ok := facts[field].(string); ok && id != "" {
+		if id := refID(facts, field); id != "" {
 			out = append(out, refValue(field, id))
 		}
 	}
@@ -103,6 +109,18 @@ func (s EntityKindSpec) refsTo(target string) []string {
 		}
 	}
 	return out
+}
+
+// refTo is kind's one ref to target. Several need `via`, so the error names them.
+func (d DomainConfig) refTo(kind, target string) (string, error) {
+	refs := d.Entities[kind].refsTo(target)
+	switch len(refs) {
+	case 0:
+		return "", fmt.Errorf("%q declares no ref to %q (domain.entities.%s.refs)", kind, target, kind)
+	case 1:
+		return refs[0], nil
+	}
+	return "", fmt.Errorf("%q has several refs to %q (%s): name one with via", kind, target, strings.Join(refs, ", "))
 }
 
 // factNames lists the facts a kind declares: its fields, then its ref fields sorted.

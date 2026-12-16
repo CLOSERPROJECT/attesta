@@ -411,7 +411,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if cfg.Stream.CategorySlug != "recycling-and-recovery" || cfg.Stream.SubCategorySlug != "photovoltaic-panels" {
 		t.Fatalf("stream category = %#v", cfg.Stream)
 	}
-	if len(cfg.Stream.Steps) != 2 || cfg.Stream.Steps[1].Each == nil || cfg.Stream.Steps[1].Each.Entity != "lot" {
+	if len(cfg.Stream.Steps) != 2 || cfg.Stream.Steps[1].Each == nil || *cfg.Stream.Steps[1].Each != (StreamEach{Kind: "lot"}) || cfg.Stream.Instance.Entity != "truck" {
 		t.Fatalf("stream.steps = %#v", cfg.Stream.Steps)
 	}
 

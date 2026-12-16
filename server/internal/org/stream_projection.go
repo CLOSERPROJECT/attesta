@@ -189,11 +189,7 @@ func projectStepProgress(wl Worklist, members *streamMembers) []StreamStepProgre
 	for _, step := range members.steps {
 		prog := StreamStepProgress{JobID: step.Job}
 		if step.Each != nil {
-			ids, err := members.eachIDs(step.Each)
-			if err != nil {
-				out = append(out, prog)
-				continue
-			}
+			ids := members.eachIDs(step)
 			prog.Total = len(ids)
 			wlJob, _ := worklistJobByID(wl, step.Job)
 			for _, id := range ids {
@@ -226,11 +222,7 @@ func streamInstanceFinished(m *streamMembers, finished func(jobID, jobInstanceID
 		if step.Each == nil {
 			continue
 		}
-		ids, err := m.eachIDs(step.Each)
-		if err != nil {
-			return false
-		}
-		for _, id := range ids {
+		for _, id := range m.eachIDs(step) {
 			if !finished(step.Job, id) {
 				return false
 			}
@@ -301,10 +293,7 @@ func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTim
 }
 
 func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
-	ids, err := members.eachIDs(step.Each)
-	if err != nil {
-		return nil
-	}
+	ids := members.eachIDs(step)
 	ordered := OrderedTaskIDs(job.Tasks)
 	rows := make([]StreamTimelineRow, 0, len(ids))
 	for _, id := range ids {
@@ -319,7 +308,7 @@ func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob
 		}
 		rows = append(rows, StreamTimelineRow{
 			ID:       id,
-			Label:    labelForPendingEachRow(ev, job, step.Each.Entity, id, members.stream),
+			Label:    labelForPendingEachRow(ev, job, step.Each.Kind, id, members.stream),
 			Finished: false,
 			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream),
 		})

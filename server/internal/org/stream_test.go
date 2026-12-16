@@ -1,8 +1,11 @@
 package org
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func validStreamCfg() OrgConfig {
@@ -11,21 +14,22 @@ func validStreamCfg() OrgConfig {
 		Timezone: "UTC",
 		Org:      "synth",
 		Version:  "v1",
-		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"lot": {Fields: []string{"truckId"}}}},
+		Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+			"truck": {Fields: []string{"weight"}},
+			"lot":   {Refs: map[string]string{"truckId": "truck"}},
+		}},
 		Stream: &StreamConfig{
 			Key:   "pv-recovery",
 			Title: "Recupero materiali da pannelli fotovoltaici",
 			Instance: StreamInstance{
-				Job: "intake",
+				Job:    "intake",
+				Entity: "truck",
 			},
 			Steps: []StreamStep{
 				{Job: "intake"},
 				{
-					Job: "lot_processing",
-					Each: &StreamEach{
-						Entity: "lot",
-						Where:  "truckId = $stream.id",
-					},
+					Job:  "lot_processing",
+					Each: &StreamEach{Kind: "lot"},
 				},
 			},
 		},
@@ -95,7 +99,7 @@ func TestValidateStreamConfigRequiresRepeatableAnchorInSteps(t *testing.T) {
 	}
 
 	cfg = validStreamCfg()
-	cfg.Stream.Steps = []StreamStep{{Job: "lot_processing", Each: &StreamEach{Entity: "lot", Where: "true"}}}
+	cfg.Stream.Steps = []StreamStep{{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}}}
 	err = ValidateStreamConfig(cfg)
 	if err == nil || !strings.Contains(err.Error(), "steps") {
 		t.Fatalf("err=%v, want anchor listed in steps", err)
@@ -111,21 +115,97 @@ func TestValidateStreamConfigRejectsUnknownStepJob(t *testing.T) {
 	}
 }
 
-func TestValidateStreamConfigRejectsUndeclaredEachEntity(t *testing.T) {
-	cfg := validStreamCfg()
-	cfg.Stream.Steps[1].Each.Entity = "pallet"
-	err := ValidateStreamConfig(cfg)
-	if err == nil || !strings.Contains(err.Error(), "pallet") {
-		t.Fatalf("err=%v, want undeclared entity", err)
+func TestValidateStreamConfigEachRefs(t *testing.T) {
+	twoRefs := map[string]EntityKindSpec{
+		"truck":  {Fields: []string{"weight"}},
+		"vessel": {Fields: []string{"weight"}},
+		"lot":    {Refs: map[string]string{"truckId": "truck", "returnTruckId": "truck", "vesselId": "vessel"}},
+	}
+	cases := []struct {
+		name    string
+		mutate  func(cfg *OrgConfig)
+		wantErr string
+	}{
+		{"valid via passes", func(cfg *OrgConfig) {
+			cfg.Domain.Entities = twoRefs
+			cfg.Stream.Steps[1].Each.Via = "returnTruckId"
+		}, ""},
+		{"each kind undeclared", func(cfg *OrgConfig) { cfg.Stream.Steps[1].Each.Kind = "pallet" }, `"pallet" not in domain.entities`},
+		{"each kind empty", func(cfg *OrgConfig) { cfg.Stream.Steps[1].Each.Kind = "" }, "each.kind is required"},
+		{"instance entity missing", func(cfg *OrgConfig) { cfg.Stream.Instance.Entity = "" }, "stream.instance.entity is required"},
+		{"instance entity undeclared", func(cfg *OrgConfig) { cfg.Stream.Instance.Entity = "ghost" }, `"ghost" not in domain.entities`},
+		{"kind has no ref to the anchor", func(cfg *OrgConfig) {
+			cfg.Domain.Entities["lot"] = EntityKindSpec{Fields: []string{"truckId"}}
+		}, `"lot" declares no ref to "truck"`},
+		{"two refs without via name both", func(cfg *OrgConfig) {
+			cfg.Domain.Entities = twoRefs
+		}, "returnTruckId, truckId): name one with via"},
+		{"via is not a ref", func(cfg *OrgConfig) { cfg.Stream.Steps[1].Each.Via = "weight" }, `via "weight" is not a ref`},
+		{"via refs another kind", func(cfg *OrgConfig) {
+			cfg.Domain.Entities = twoRefs
+			cfg.Stream.Steps[1].Each.Via = "vesselId"
+		}, `refs "vessel", not the stream instance entity "truck"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validStreamCfg()
+			tc.mutate(&cfg)
+			err := ValidateStreamConfig(cfg)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("err=%v, want %q", err, tc.wantErr)
+			}
+		})
 	}
 }
 
-func TestValidateStreamConfigRejectsBadEachWhere(t *testing.T) {
-	cfg := validStreamCfg()
-	cfg.Stream.Steps[1].Each.Where = "(("
-	err := ValidateStreamConfig(cfg)
-	if err == nil || !strings.Contains(err.Error(), "where") {
-		t.Fatalf("err=%v, want where compile failure", err)
+func TestStreamEachDecodesKindOrObjectAndRejectsOldKeys(t *testing.T) {
+	for name, decode := range map[string]func(src string, out *StreamStep) error{
+		"yaml": func(src string, out *StreamStep) error { return yaml.Unmarshal([]byte(src), out) },
+		"json": func(src string, out *StreamStep) error { return json.Unmarshal([]byte(src), out) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			srcs := map[string][2]string{
+				"scalar": {`{job: lot_processing, each: lot}`, `{"job":"lot_processing","each":"lot"}`},
+				"object": {`{job: lot_processing, each: {kind: lot, via: truckId}}`, `{"job":"lot_processing","each":{"kind":"lot","via":"truckId"}}`},
+				"old":    {`{job: lot_processing, each: {entity: lot, where: "truckId = $stream.id"}}`, `{"job":"lot_processing","each":{"entity":"lot","where":"x"}}`},
+			}
+			pick := func(key string) string {
+				if name == "yaml" {
+					return srcs[key][0]
+				}
+				return srcs[key][1]
+			}
+			var step StreamStep
+			if err := decode(pick("scalar"), &step); err != nil || step.Each == nil || *step.Each != (StreamEach{Kind: "lot"}) {
+				t.Fatalf("scalar: %#v err=%v", step.Each, err)
+			}
+			step = StreamStep{}
+			if err := decode(pick("object"), &step); err != nil || step.Each == nil || *step.Each != (StreamEach{Kind: "lot", Via: "truckId"}) {
+				t.Fatalf("object: %#v err=%v", step.Each, err)
+			}
+			err := decode(pick("old"), &StreamStep{})
+			if err == nil || !strings.Contains(err.Error(), "is not a key: each is a kind or {kind, via} (ADR-0022)") {
+				t.Fatalf("old form err=%v, want rejection", err)
+			}
+		})
+	}
+}
+
+func TestStreamEachJSONRoundTrip(t *testing.T) {
+	in := StreamStep{Job: "lot_processing", Each: &StreamEach{Kind: "lot", Via: "truckId"}}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out StreamStep
+	if err := json.Unmarshal(raw, &out); err != nil || out.Each == nil || *out.Each != *in.Each {
+		t.Fatalf("round trip %s -> %#v err=%v", raw, out.Each, err)
 	}
 }
 

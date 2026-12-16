@@ -29,12 +29,11 @@ stream:
     subCategorySlug: photovoltaic-panels
     instance:
         job: intake
+        entity: truck
     steps:
         - job: intake
         - job: lot_processing
-          each:
-              entity: lot
-              where: truckId = $stream.id
+          each: lot
     history:
         entity: lot
         closedWhen: '$.locked = true'

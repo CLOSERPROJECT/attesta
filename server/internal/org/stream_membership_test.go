@@ -1,6 +1,7 @@
 package org
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -115,5 +116,78 @@ func TestJobInstanceBelongsToStreamEachRows(t *testing.T) {
 	}
 	if JobInstanceBelongsToStream(cfg, domain, "lot_processing", "L-B1", "T-A") {
 		t.Fatal("truck B lot must not belong to T-A")
+	}
+}
+
+// feragameMembershipDomain: two trucks, three lots, and lots whose truckId is
+// not a member ref (wrong truck, non-string, absent).
+func feragameMembershipDomain() Domain {
+	domain := EmptyDomain()
+	putKind(&domain, "lot", EntityMap{
+		"L-A1": {"truckId": "T-A"},
+		"L-A2": {"truckId": "T-A"},
+		"L-B1": {"truckId": "T-B"},
+		"L-X1": {"truckId": "T-ghost"},
+		"L-X2": {"truckId": 42},
+		"L-X3": {"status": "registered"},
+	})
+	domain.JobInstances = []JobInstance{
+		{JobID: "intake", ID: "T-A", Label: "Truck A"},
+		{JobID: "intake", ID: "T-B", Label: "Truck B"},
+		{JobID: "lot_processing", ID: "L-A1", Label: "L-A1"},
+		{JobID: "lot_processing", ID: "L-B1", Label: "L-B1"},
+		{JobID: "lot_processing", ID: "L-X1", Label: "L-X1"},
+		{JobID: "lot_processing", ID: "L-X2", Label: "L-X2"},
+		{JobID: "lot_processing", ID: "L-X3", Label: "L-X3"},
+	}
+	return domain
+}
+
+func TestStreamMembershipResolvesThroughRefs(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	domain := feragameMembershipDomain()
+	ev := newExprDomain(domain, nil, "")
+	eachStep := cfg.Stream.Steps[1]
+
+	for truck, want := range map[string][]string{"T-A": {"L-A1", "L-A2"}, "T-B": {"L-B1"}, "T-none": nil} {
+		if got := resolveStreamMembers(cfg, ev, truck).eachIDs(eachStep); !slices.Equal(got, want) {
+			t.Fatalf("eachIDs(%s) = %v, want %v", truck, got, want)
+		}
+	}
+	for lot, want := range map[string]string{"L-A1": "T-A", "L-A2": "T-A", "L-B1": "T-B", "L-X1": "", "L-X2": "", "L-X3": ""} {
+		if got := ResolveStreamInstanceID(cfg, domain, "lot_processing", lot); got != want {
+			t.Fatalf("ResolveStreamInstanceID(%s) = %q, want %q", lot, got, want)
+		}
+	}
+	// A lot with a wrong or non-string truckId is nobody's member.
+	m := resolveStreamMembers(cfg, ev, "T-A")
+	for _, lot := range []string{"L-B1", "L-X1", "L-X2", "L-X3", "L-missing"} {
+		if m.has("lot_processing", lot) {
+			t.Fatalf("has(%s) = true, want false", lot)
+		}
+	}
+	if ResolveStreamInstanceID(cfg, domain, "lot_processing", "L-A2") != "T-A" {
+		t.Fatal("a lot owns a stream before its Job instance exists")
+	}
+}
+
+func TestListStreamInstancesStepProgressThroughRefs(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, summary := range ListStreamInstances(cfg, feragameMembershipDomain(), FixtureAllRolesOp()) {
+		for _, p := range summary.Steps {
+			if p.JobID == "lot_processing" {
+				got[summary.ID] = p.Total
+			}
+		}
+	}
+	if got["T-A"] != 2 || got["T-B"] != 1 || len(got) != 2 {
+		t.Fatalf("each totals = %v, want T-A:2 T-B:1", got)
 	}
 }
