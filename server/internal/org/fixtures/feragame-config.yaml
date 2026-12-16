@@ -256,7 +256,7 @@ steps:
                   entity: lot
                   columns:
                       - field: id
-                        title: Id
+                        title: Lotto
                       - field: client
                         title: Cliente
                         labelsFrom: clients
@@ -696,7 +696,7 @@ steps:
                   entity: container
                   columns:
                       - field: id
-                        title: Id
+                        title: Contenitore
                       - field: material
                         title: Materiale
                         labelsFrom: materials

@@ -234,14 +234,16 @@ JSONata string evaluated when `readyWhen` is false; shown next to the `upcoming`
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind. Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
+Optional overview table over a Domain entity kind ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection). Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id` when omitted. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars.
+
+**Primary column convention:** the first column is always reserved `field: id` with a plant noun title for the entity kind (e.g. Feragame `Lotto` / `Bancale` / `Contenitore`). Do not put a scoping FK first (e.g. `lotId`, `truckId`). Never author `labelsFrom` on `id` — the platform rejects it.
 
 ```yaml
 recap:
   entity: lot
   columns:
     - field: id
-      title: Id            # optional; defaults to Id
+      title: Lotto         # plant noun; omit title → platform default Id
     - field: client
       title: Cliente
       labelsFrom: clients  # optional; catalog must be a {key,label} list
