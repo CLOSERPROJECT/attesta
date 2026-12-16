@@ -1053,7 +1053,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 	}
 
 	provisional := provisionalStartTasks(newExprDomain(EmptyDomain(), nil, ""), Job{Tasks: []TaskConfig{{"id": "t"}}},
-		[]string{"t"}, WorklistJob{}, adminOp(), nil)
+		[]string{"t"}, WorklistJob{}, adminOp(), nil, "")
 	if len(provisional) != 1 || provisional[0].Title != "t" {
 		t.Fatalf("provisional title = %#v", provisional)
 	}

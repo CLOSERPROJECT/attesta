@@ -88,7 +88,8 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 		return qrErr("no-rule", "No QR rule configured")
 	}
 	entityID := DecodeScanEntityID(raw)
-	bindings := configExprDomain(cfg, domain, time.Now()).bindings("", nil)
+	ev := configExprDomain(cfg, domain, time.Now())
+	bindings := ev.bindings("", nil)
 	bindings["scan"] = map[string]any{"entityId": entityID}
 	wl := projectWorklistUnfiltered(cfg, domain, op)
 
@@ -105,15 +106,16 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 				return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
 			}
 		}
-		cands := matchQrCandidates(cfg, wl, rule.Match, op)
+		seed, err := evalQrSeed(rule.Seed, bindings)
+		if err != nil {
+			return qrErr("seed", "QR seed not evaluable")
+		}
+		seedScope := qrSeedScopeID(cfg, rule.Match.JobID, seed)
+		cands := matchQrCandidates(cfg, wl, rule.Match, op, seedScope)
 		switch len(cands) {
 		case 0:
 			return qrErr("zero", msgOr(rule.Messages.OnZero, "No destination"))
 		case 1:
-			seed, err := evalQrSeed(rule.Seed, bindings)
-			if err != nil {
-				return qrErr("seed", "QR seed not evaluable")
-			}
 			nav := cands[0]
 			nav.StreamInstanceID = ResolveStreamInstanceID(cfg, domain, nav.JobID, nav.JobInstanceID)
 			if nav.StreamInstanceID == "" && strings.TrimSpace(rule.Stream) != "" {
@@ -123,12 +125,43 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 				}
 				nav.StreamInstanceID = streamID
 			}
+			// Provisional start: exclusivity / Domain gates live in Task readyWhen.
+			// Bind Job.SeedField from QR seed as $instance.id (same as form projection).
+			if strings.TrimSpace(nav.JobInstanceID) == "" {
+				if !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
+					return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
+				}
+			}
 			return QrResolveResult{Navigate: &nav, Seed: seed}
 		default:
 			return qrErr("many", msgOr(rule.Messages.OnMany, "Multiple destinations"))
 		}
 	}
 	return qrErr("no-rule", "No QR rule for this code")
+}
+
+// qrProvisionalReadyWhenOk evaluates first-Task readyWhen for a provisional QR
+// navigate. When Job.SeedField is set, seed[field] binds as $instance.id.
+func qrProvisionalReadyWhenOk(cfg OrgConfig, ev *exprDomain, nav QrNavigate, seed map[string]any, streamID string) bool {
+	jobVal, ok := cfg.Jobs.Get(nav.JobID)
+	if !ok {
+		return false
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return false
+	}
+	tc, ok := TaskByID(job.Tasks, nav.TaskID)
+	if !ok {
+		return false
+	}
+	scopeID := ""
+	if field := orgJobSeedField(job); field != "" && seed != nil {
+		if v, ok := seed[field].(string); ok {
+			scopeID = strings.TrimSpace(v)
+		}
+	}
+	return readyWhenOkForCommit(ev, taskPayload(tc), scopeID, streamBindingFrom(cfg, streamID))
 }
 
 func qrErr(code, message string) QrResolveResult {
@@ -142,12 +175,31 @@ func msgOr(authored, fallback string) string {
 	return fallback
 }
 
-// matchQrCandidates finds Worklist todos for the rule match. When none exist and
-// the matched Task is the Job's first Task, offers a provisional start (empty
-// jobInstanceId) if the viewer has the first-Task roles. Unfiltered QR Worklist
-// often has canStart=false ($stream.id unbound), so provisional is synthesized
-// here; rule.eligible already gates line-busy / not-yet-open.
-func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIdentity) []QrNavigate {
+// qrSeedScopeID returns Job.SeedField's value from QR seed when present.
+func qrSeedScopeID(cfg OrgConfig, jobID string, seed map[string]any) string {
+	jobVal, ok := cfg.Jobs.Get(strings.TrimSpace(jobID))
+	if !ok {
+		return ""
+	}
+	job, ok := AsJob(jobVal)
+	if !ok {
+		return ""
+	}
+	field := orgJobSeedField(job)
+	if field == "" || seed == nil {
+		return ""
+	}
+	v, _ := seed[field].(string)
+	return strings.TrimSpace(v)
+}
+
+// matchQrCandidates finds Worklist todos for the rule match. When seedScope is
+// set (Job.SeedField from QR seed), only that Job instance matches — other open
+// instances are not destinations for a different seed. When none exist and the
+// matched Task is the Job's first Task, offers a provisional start (empty
+// jobInstanceId) if the viewer has the first-Task roles. ResolveQR then folds
+// Task readyWhen with QR seed scope for provisional navigates.
+func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIdentity, seedScope string) []QrNavigate {
 	jobID := strings.TrimSpace(match.JobID)
 	taskID := strings.TrimSpace(match.TaskID)
 	if jobID == "" || taskID == "" {
@@ -159,6 +211,9 @@ func matchQrCandidates(cfg OrgConfig, wl Worklist, match QrMatch, op OperatorIde
 			continue
 		}
 		for _, inst := range job.Instances {
+			if seedScope != "" && inst.ID != seedScope {
+				continue
+			}
 			if inst.Tasks[taskID] == TaskStatusTodo {
 				out = append(out, QrNavigate{
 					JobID:         jobID,

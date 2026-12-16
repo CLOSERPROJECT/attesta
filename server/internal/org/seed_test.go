@@ -579,7 +579,7 @@ func TestSeedDemoStagedDomainSplitRoleWorklists(t *testing.T) {
 	if logIntake.CanStart {
 		t.Fatal("logistic canStart intake want false")
 	}
-	// Unfiltered Play: $stream.id unbound ⇒ weigh readyWhen false (no truck-scoped eligible lots).
+	// Unfiltered Play: seedField Jobs cannot bind provisional seed ⇒ canStart false.
 	if logLot.CanStart {
 		t.Fatal("logistic canStart lot_processing want false on unfiltered Play while DA is open")
 	}

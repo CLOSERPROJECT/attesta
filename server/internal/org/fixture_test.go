@@ -306,8 +306,11 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if !strings.Contains(weighRW, `status = "open"`) || !strings.Contains(weighRW, "fullyProcessed") {
 		t.Fatalf("weigh.readyWhen = %q, want open-lot / startable exclusivity", weighRW)
 	}
-	if !strings.Contains(weighRW, "truckId = $stream.id") {
-		t.Fatalf("weigh.readyWhen = %q, want truckId = $stream.id (per-truck line-busy)", weighRW)
+	if !strings.Contains(weighRW, "$instance.id") || !strings.Contains(weighRW, "truckId = $lot.truckId") {
+		t.Fatalf("weigh.readyWhen = %q, want seed-bound $instance.id + per-truck $lot.truckId", weighRW)
+	}
+	if strings.Contains(weighRW, "$exists($instance.id)") {
+		t.Fatalf("weigh.readyWhen = %q, want single-path Domain law (no dual $exists($instance.id) branch)", weighRW)
 	}
 	weighBR, _ := weigh["blockedReason"].(string)
 	if !strings.Contains(weighBR, "Linea occupata") {

@@ -134,8 +134,8 @@ qr:
           match:
             jobId: lot_processing
             taskId: weigh
-          # jsonata-go: $exists($lookup(...)) is true for missing keys; probe a field / sift instead.
-          # Allow not-yet-open lots when the truck line is free; fail when another lot is open.
+          # Scan-specific only: entity exists / unweighed / lot not closed.
+          # Line exclusivity + open/startable law lives in weigh readyWhen (seed-bound).
           eligible: |
             (
               $p := $lookup($domain.pallet, $scan.entityId);
@@ -143,18 +143,15 @@ qr:
               and $not($exists($p.weight))
               and (
                 $lot := $lookup($domain.lot, $p.lotId);
-                $exists($lot)
-                and $not($lot.status = "fullyProcessed")
-                and (
-                  $lot.status = "open"
-                  or $count($domain.lot.*[truckId = $lot.truckId and status = "open"]) = 0
-                )
+                $exists($lot) and $not($lot.status = "fullyProcessed")
               )
             )
           # Provisional start has empty jobInstanceId — bind stream from the scanned pallet's lot.
           stream: $lookup($domain.lot, $lookup($domain.pallet, $scan.entityId).lotId).truckId
           seed:
             palletId: $scan.entityId
+            # seedField lotId → ProjectionSeedScopeID / provisional readyWhen $instance.id
+            lotId: $lookup($domain.pallet, $scan.entityId).lotId
           messages:
             onZero: Nessuna pesatura disponibile per questo bancale
             onMany: "Più destinazioni possibili: scegli il lotto giusto dalla lista lavori"
@@ -486,28 +483,22 @@ steps:
               title: Pesa bancali
               onCommit:
                   navigation: stay
-              # Demo drift (#365): one open lot per truck ($stream.id), not plant-wide.
-              # Provisional ($instance unbound): line free + startable unweighed pallet.
-              # Bound instance: lot open + remaining unweighed pallets.
+              # Demo drift (#365): one open lot per truck (lot.truckId), not plant-wide.
+              # Platform binds seedField / prospective instanceId as $instance.id for
+              # provisional Worklist, timeline, QR, and startingNew Commit — one Domain law.
               readyWhen: >-
                 (
-                  $exists($instance.id)
-                    ? (
-                        $lookup($domain.lot, $instance.id).status = "open"
-                        and $count($domain.pallet.*[
-                          lotId = $instance.id
-                          and $not($exists(weight))
-                        ]) >= 1
-                      )
-                    : (
-                        $count($domain.lot.*[truckId = $stream.id and status = "open"]) = 0
-                        and $count($domain.pallet.*[
-                          $not($exists(weight))
-                          and $lookup($domain.lot, lotId).truckId = $stream.id
-                          and $not($lookup($domain.lot, lotId).status = "fullyProcessed")
-                          and $not($lookup($domain.lot, lotId).status = "open")
-                        ]) >= 1
-                      )
+                  $lot := $lookup($domain.lot, $instance.id);
+                  $exists($lot)
+                  and $not($lot.status = "fullyProcessed")
+                  and (
+                    $lot.status = "open"
+                    or $count($domain.lot.*[truckId = $lot.truckId and status = "open"]) = 0
+                  )
+                  and $count($domain.pallet.*[
+                    lotId = $instance.id
+                    and $not($exists(weight))
+                  ]) >= 1
                 )
               blockedReason: >-
                 (
@@ -534,15 +525,7 @@ steps:
               reads:
                 pallets:
                     entity: pallet
-                    where: >-
-                      $exists($instance.id)
-                        ? (lotId = $instance.id and $not($exists(weight)))
-                        : (
-                            $not($exists(weight))
-                            and $lookup($domain.lot, lotId).truckId = $stream.id
-                            and $not($lookup($domain.lot, lotId).status = "fullyProcessed")
-                            and $not($lookup($domain.lot, lotId).status = "open")
-                          )
+                    where: lotId = $instance.id and $not($exists(weight))
                     key: id
                     sort: natural
               enumReads:

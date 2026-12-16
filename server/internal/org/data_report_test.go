@@ -3,6 +3,7 @@ package org
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -478,5 +479,31 @@ func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 	}
 	if !reflect.DeepEqual(rows, want) {
 		t.Fatalf("L2 rows = %#v, want %#v", rows, want)
+	}
+}
+
+func assertCloseLotSummary(t *testing.T, rows, head, materials, tail [][2]any) {
+	t.Helper()
+	need := len(head) + len(materials) + len(tail)
+	if len(rows) != need {
+		t.Fatalf("rows = %#v, want %d entries", rows, need)
+	}
+	if !reflect.DeepEqual(rows[:len(head)], head) {
+		t.Fatalf("head = %#v, want %#v", rows[:len(head)], head)
+	}
+	gotMid := rows[len(head) : len(rows)-len(tail)]
+	if !reflect.DeepEqual(rows[len(rows)-len(tail):], tail) {
+		t.Fatalf("tail = %#v, want %#v", rows[len(rows)-len(tail):], tail)
+	}
+	wantSet := make(map[string]any, len(materials))
+	for _, m := range materials {
+		wantSet[fmt.Sprint(m[0])] = m[1]
+	}
+	gotSet := make(map[string]any, len(gotMid))
+	for _, m := range gotMid {
+		gotSet[fmt.Sprint(m[0])] = m[1]
+	}
+	if !reflect.DeepEqual(gotSet, wantSet) {
+		t.Fatalf("material rows = %#v, want set %#v", gotMid, materials)
 	}
 }

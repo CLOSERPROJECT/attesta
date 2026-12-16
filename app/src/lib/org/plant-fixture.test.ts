@@ -69,7 +69,8 @@ describe('feragame plant fixture ($org-fixtures)', () => {
 		const arrive = taskConfig(config.jobs.intake, 'truckArrive')!;
 		expect(arrive.readyWhen).toBeUndefined();
 		const weigh = taskConfig(config.jobs.lot_processing, 'weigh')!;
-		expect(String(weigh.readyWhen)).toContain('truckId = $stream.id');
+		expect(String(weigh.readyWhen)).toContain('truckId = $lot.truckId');
+		expect(String(weigh.readyWhen)).toContain('$instance.id');
 		expect(String(weigh.blockedReason)).toContain('Linea occupata');
 		expect(String(weigh.blockedReason)).toContain('truckId = $stream.id');
 		const register = taskConfig(config.jobs.intake, 'register')!;

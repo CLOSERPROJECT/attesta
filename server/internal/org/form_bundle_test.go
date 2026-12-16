@@ -1057,9 +1057,9 @@ func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 	}
 }
 
-// Provisional weigh has empty JobInstanceID, so ResolveStreamInstanceID is
-// unbound; enumReads that filter on $stream.id need the HTTP stream instance.
-func TestBuildTaskFormBundleProvisionalWeighBindsStream(t *testing.T) {
+// Provisional weigh reads are seed-scoped (lotId = $instance.id); stream alone
+// does not populate palletId enum after dual-branch Domain law was dropped.
+func TestBuildTaskFormBundleProvisionalWeighNeedsSeedScope(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, domain := commitIntakeThroughLotsClosed(t, c)
 	cfg := mustActiveConfig(t, c)
@@ -1082,15 +1082,27 @@ func TestBuildTaskFormBundleProvisionalWeighBindsStream(t *testing.T) {
 		}
 	}
 
-	bound, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+	seeded, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
+		StreamInstanceID: truckID,
+		Seed:             map[string]string{"lotId": loadID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if enums := palletEnum(seeded); !stringInList(wantPallet, enums) {
+		t.Fatalf("seeded palletId enum = %#v, want %q", enums, wantPallet)
+	}
+
+	streamOnly, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: truckID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enums := palletEnum(bound); !stringInList(wantPallet, enums) {
-		t.Fatalf("with stream instance palletId enum = %#v, want %q", enums, wantPallet)
+	if enums := palletEnum(streamOnly); len(enums) != 0 {
+		t.Fatalf("stream-only (no seed) palletId enum = %#v, want empty", enums)
 	}
 
 	unbound, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
@@ -1100,18 +1112,7 @@ func TestBuildTaskFormBundleProvisionalWeighBindsStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	if enums := palletEnum(unbound); len(enums) != 0 {
-		t.Fatalf("without stream instance palletId enum = %#v, want empty", enums)
-	}
-
-	wrongTruck, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
-		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
-		StreamInstanceID: "other-truck",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if enums := palletEnum(wrongTruck); len(enums) != 0 {
-		t.Fatalf("wrong truck palletId enum = %#v, want empty", enums)
+		t.Fatalf("unbound palletId enum = %#v, want empty", enums)
 	}
 
 	loaded, err := loader.LoadTaskBundleForStreamInstance(
@@ -1121,8 +1122,8 @@ func TestBuildTaskFormBundleProvisionalWeighBindsStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if enums := palletEnum(loaded); !stringInList(wantPallet, enums) {
-		t.Fatalf("LoadTaskBundleForStreamInstance palletId enum = %#v, want %q", enums, wantPallet)
+	if enums := palletEnum(loaded); len(enums) != 0 {
+		t.Fatalf("LoadTaskBundleForStreamInstance without seed palletId enum = %#v, want empty", enums)
 	}
 }
 
@@ -1186,9 +1187,10 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// reads are seed-scoped (lotId = $instance.id); no dual unbound truck-wide branch.
 	wide := palletEnum(unseeded)
-	if !stringInList(want1, wide) || !stringInList(other, wide) {
-		t.Fatalf("unseeded enum = %#v, want both lots' startable pallets", wide)
+	if len(wide) != 0 {
+		t.Fatalf("unseeded enum = %#v, want empty without projection seed scope", wide)
 	}
 	if unseeded.ProjectionSeedScopeID != "" {
 		t.Fatalf("unseeded projectionSeedScopeId = %q, want empty", unseeded.ProjectionSeedScopeID)

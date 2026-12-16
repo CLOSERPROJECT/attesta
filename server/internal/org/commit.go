@@ -208,6 +208,14 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	var applied appliedCommit
 	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
+		stream := streamBindingFrom(cfg, streamID)
+		ev := newExprDomain(domain, cfg.Catalogs, today)
+		// startingNew keeps wire JobInstanceID empty; bind prospective instanceId
+		// as $instance.id for readyWhen (same seed/projection scope as form opens).
+		readyScopeID := jobInstanceID
+		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
+			readyScopeID = prospectiveInstanceID(job, req.Value, ev, stream)
+		}
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
 			Org:           org,
@@ -218,10 +226,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			JobInstanceID: jobInstanceID,
 			RolesAllowed:  rolesAllowedForPath(cfg, ref),
 			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
-			ReadyWhenOk: readyWhenOkForCommit(
-				newExprDomain(domain, cfg.Catalogs, today), task, jobInstanceID,
-				streamBindingFrom(cfg, streamID),
-			),
+			ReadyWhenOk:   readyWhenOkForCommit(ev, task, readyScopeID, stream),
 		})
 		if err != nil {
 			return Domain{}, err

@@ -162,9 +162,10 @@ type Job struct {
 	Title      string `json:"title,omitempty"`
 	StartLabel string `json:"startLabel,omitempty"`
 	// SeedField names the ?seed.<field>= query key for each-row provisional starts
-	// (row entity id). That seed value is ProjectionSeedScopeID — bound as
-	// projection-only $instance.id when Commit JobInstanceID is empty.
-	// When empty, falls back to a simple $.field InstanceID.
+	// (row entity id). That seed value binds as $instance.id for form projection
+	// (ProjectionSeedScopeID) and for provisional Worklist / timeline / QR
+	// readyWhen when Commit JobInstanceID is empty. When empty, falls back to a
+	// simple $.field InstanceID for the seed key only.
 	SeedField string `json:"seedField,omitempty"`
 	// Color is optional board chrome (CSS color) for Job card left border.
 	Color      string       `json:"color,omitempty"`
