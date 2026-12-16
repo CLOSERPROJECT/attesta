@@ -66,7 +66,7 @@ function adminWorklist(): Worklist {
 describe('TaskFormMount', () => {
 	test('applyGate deny binds address, exposes redirect, and skips fetch', () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const blocked: Worklist = {
 			jobs: [{ ...adminWorklist().jobs[0]!, canStart: false }]
 		};
@@ -92,7 +92,7 @@ describe('TaskFormMount', () => {
 			});
 			return sample;
 		});
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 
 		const result = await mount.load(provisionalAddr);
 
@@ -107,7 +107,7 @@ describe('TaskFormMount', () => {
 
 	test('applyGate allow after load does not re-fetch', async () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 
 		await mount.load(provisionalAddr);
 		expect(fetch).toHaveBeenCalledOnce();
@@ -119,7 +119,7 @@ describe('TaskFormMount', () => {
 
 	test('applyGate blocked for upcoming leaf exposes reason without fetch', () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const wl: Worklist = {
 			jobs: [
 				{
@@ -172,7 +172,7 @@ describe('TaskFormMount', () => {
 				title: 'Codice FIR'
 			}));
 
-		const mount = createTaskFormMount({ taskForm: { fetch } });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } });
 
 		const first = mount.load(provisionalAddr);
 
@@ -205,7 +205,7 @@ describe('TaskFormMount', () => {
 			releaseSlow = resolve;
 		});
 		const fetch = vi.fn<TaskFormPort['fetch']>().mockImplementationOnce(() => slow);
-		const mount = createTaskFormMount({ taskForm: { fetch } });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } });
 		const blocked: Worklist = {
 			jobs: [{ ...adminWorklist().jobs[0]!, canStart: false }]
 		};
@@ -235,7 +235,7 @@ describe('TaskFormMount', () => {
 			.fn<TaskFormPort['fetch']>()
 			.mockResolvedValueOnce(actionable)
 			.mockResolvedValueOnce({ ...actionable, title: 'Codice FIR again' });
-		const mount = createTaskFormMount({ taskForm: { fetch } });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } });
 
 		await mount.load({
 			stream,

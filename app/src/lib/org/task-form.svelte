@@ -29,9 +29,11 @@
 		unboundLiveNumbering,
 		type LiveNumberingState
 	} from './form/live-numbering.js';
-	import { peekTaskFormNumbering } from './http-task-form-port.js';
+	import { createHttpTaskFormPort } from './http-task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
+
+	const taskFormPort = createHttpTaskFormPort();
 
 	type Props = {
 		stream: string;
@@ -282,7 +284,7 @@
 
 		const gen = ++numberingPeekGen;
 		const timer = setTimeout(() => {
-			void peekTaskFormNumbering(
+			void taskFormPort.peekNumbering(
 				{
 					stream,
 					instance: instance || undefined,

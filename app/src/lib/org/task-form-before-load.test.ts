@@ -79,7 +79,7 @@ function sessionStub(worklist: Worklist | null) {
 describe('runTaskFormBeforeLoad', () => {
 	test('loads mount for allowed provisional address when Worklist present', async () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const navigateRedirect = vi.fn();
 
 		await runTaskFormBeforeLoad(taskPath, {
@@ -96,7 +96,7 @@ describe('runTaskFormBeforeLoad', () => {
 
 	test('throws navigateRedirect on gate deny without fetching', async () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const deniedNav = Promise.resolve('nav');
 		const navigateRedirect = vi.fn(() => deniedNav);
 		const blocked: Worklist = {
@@ -123,7 +123,7 @@ describe('runTaskFormBeforeLoad', () => {
 			release = resolve;
 		});
 		const fetch = vi.fn(() => pendingFetch);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const navigateRedirect = vi.fn();
 
 		await runTaskFormBeforeLoad(taskPath, {
@@ -143,7 +143,7 @@ describe('runTaskFormBeforeLoad', () => {
 
 	test('applies ?seed.* into isolated draft bag, records provenance, strips URL', async () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const session = sessionStub(adminWorklist());
 		const replaceHref = vi.fn();
 		const href = `https://plant.example/app${taskPath}?seed.lotId=L-wait&keep=1`;
@@ -166,7 +166,7 @@ describe('runTaskFormBeforeLoad', () => {
 
 	test('unseeded provisional open clears prior open-seed lock pointer', async () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const session = sessionStub(adminWorklist());
 		session.rememberOpenSeed('intake/register', { lotId: 'L-wait' });
 
@@ -184,7 +184,7 @@ describe('runTaskFormBeforeLoad', () => {
 
 	test('upcoming leaf with blockedReason stays without fetching', async () => {
 		const fetch = vi.fn(async () => sample);
-		const mount = createTaskFormMount({ taskForm: { fetch } satisfies TaskFormPort });
+		const mount = createTaskFormMount({ taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort });
 		const wl: Worklist = {
 			jobs: [
 				{
