@@ -7,10 +7,10 @@ import (
 	"time"
 )
 
-// seedDrive replays planned SeedEvents through TaskCommitter with each event's
-// At as Now, resolving SeedBind planner refs from prior CommitResults.
-func seedDrive(ctx context.Context, c *TaskCommitter, scope Scope, events []SeedEvent) error {
-	d := &seedDriver{
+// driveFeragameSeed replays planned FeragameSeedEvents through TaskCommitter with each event's
+// At as Now, resolving FeragameSeedBind planner refs from prior CommitResults.
+func driveFeragameSeed(ctx context.Context, c *TaskCommitter, scope Scope, events []FeragameSeedEvent) error {
+	d := &feragameSeedDriver{
 		trucks:     map[int]string{},
 		lots:       map[int]string{},
 		containers: map[int]string{},
@@ -33,11 +33,11 @@ func seedDrive(ctx context.Context, c *TaskCommitter, scope Scope, events []Seed
 	return nil
 }
 
-type seedDriver struct {
+type feragameSeedDriver struct {
 	trucks, lots, containers map[int]string
 }
 
-func (d *seedDriver) bindRequest(ev SeedEvent) (CommitRequest, error) {
+func (d *feragameSeedDriver) bindRequest(ev FeragameSeedEvent) (CommitRequest, error) {
 	req := ev.Request
 	b := ev.Bind
 	if req.Value != nil {
@@ -114,7 +114,7 @@ func (d *seedDriver) bindRequest(ev SeedEvent) (CommitRequest, error) {
 	return req, nil
 }
 
-func (d *seedDriver) learn(ev SeedEvent, res CommitResult) error {
+func (d *feragameSeedDriver) learn(ev FeragameSeedEvent, res CommitResult) error {
 	b := ev.Bind
 	switch ev.Request.TaskPath {
 	case "intake/truckArrive":
@@ -144,7 +144,7 @@ func (d *seedDriver) learn(ev SeedEvent, res CommitResult) error {
 	return nil
 }
 
-func (d *seedDriver) newEntityID(kind EntityMap, known map[int]string) (string, error) {
+func (d *feragameSeedDriver) newEntityID(kind EntityMap, known map[int]string) (string, error) {
 	seen := map[string]struct{}{}
 	for _, id := range known {
 		seen[id] = struct{}{}

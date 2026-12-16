@@ -123,7 +123,7 @@ func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
 // seedPlanFromArgs is the Domain plan a seed run stages: the month by default,
 // nil (two-truck matrix) for --days 0 or when nothing is staged. Prepare passes
 // nil args and gets the default.
-func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time.Time) (*org.SeedPlanParams, error) {
+func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time.Time) (*org.FeragameSeedPlanParams, error) {
 	days, to, rng := seedDefaultDays, now, org.DefaultSeedRNG
 	given := false
 	var toRaw, rngRaw string

@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// SeedPlanParams selects the plant days and randomness of a planned Feragame seed.
-type SeedPlanParams struct {
+// FeragameSeedPlanParams selects the plant days and randomness of a planned Feragame seed.
+type FeragameSeedPlanParams struct {
 	// From and To are inclusive plant days; only their date in plant time counts.
 	From, To time.Time
 	// RNG seeds the simulation: equal params plan equal events.
@@ -22,7 +22,7 @@ const DefaultSeedRNG uint64 = 20261102
 
 // FeragameSeedPlan is the plan for the `days` plant days ending on the plant
 // day of `to`. days == 0 returns nil: the two-truck matrix.
-func FeragameSeedPlan(days int, to time.Time, rng uint64) (*SeedPlanParams, error) {
+func FeragameSeedPlan(days int, to time.Time, rng uint64) (*FeragameSeedPlanParams, error) {
 	if days < 0 {
 		return nil, fmt.Errorf("org seed plan: days %d is negative", days)
 	}
@@ -34,21 +34,21 @@ func FeragameSeedPlan(days int, to time.Time, rng uint64) (*SeedPlanParams, erro
 		return nil, fmt.Errorf("org seed plan: %w", err)
 	}
 	last := plantMidnight(to, loc)
-	return &SeedPlanParams{From: last.AddDate(0, 0, 1-days), To: last, RNG: rng}, nil
+	return &FeragameSeedPlanParams{From: last.AddDate(0, 0, 1-days), To: last, RNG: rng}, nil
 }
 
-// SeedEvent is one planned Task commit at plant time At.
-type SeedEvent struct {
+// FeragameSeedEvent is one planned Task commit at plant time At.
+type FeragameSeedEvent struct {
 	At      time.Time
 	Op      OperatorIdentity
 	Request CommitRequest
-	Bind    SeedBind
+	Bind    FeragameSeedBind
 }
 
-// SeedBind stands in for Domain ids with planner refs (1-based, 0 = unused).
+// FeragameSeedBind stands in for Domain ids with planner refs (1-based, 0 = unused).
 // Truck, lot, pallet and container ids come from Config numbering (ADR-0021),
 // so the driver reads them back from earlier CommitResults and fills Request.
-type SeedBind struct {
+type FeragameSeedBind struct {
 	// Truck is minted by intake/truckArrive: JobInstanceID of later intake
 	// Tasks, StreamInstanceID of startLot.
 	Truck int
@@ -65,7 +65,7 @@ type SeedBind struct {
 
 // planFeragame simulates plant days From..To (docs/plans/feragame-month-seed.md §3)
 // and returns the Task commits that stage them, ordered by At.
-func planFeragame(params SeedPlanParams) ([]SeedEvent, error) {
+func planFeragame(params FeragameSeedPlanParams) ([]FeragameSeedEvent, error) {
 	return planSeed(feragameSeedProfile, params)
 }
 
@@ -73,7 +73,7 @@ func planFeragame(params SeedPlanParams) ([]SeedEvent, error) {
 // check that a truck admitted near the end still clears within the week.
 const lookaheadDays = 21
 
-func planSeed(p seedProfile, params SeedPlanParams) ([]SeedEvent, error) {
+func planSeed(p seedProfile, params FeragameSeedPlanParams) ([]FeragameSeedEvent, error) {
 	loc, err := loadPlantLocation(p.Timezone)
 	if err != nil {
 		return nil, fmt.Errorf("org seed plan: %w", err)
@@ -199,7 +199,7 @@ type seedPlanner struct {
 	capacity float64
 
 	admin, logistic, line OperatorIdentity
-	events                []SeedEvent
+	events                []FeragameSeedEvent
 
 	trucks, lots, containers int
 	queue                    []*seedLot
@@ -494,7 +494,7 @@ func (pl *seedPlanner) arrive(at time.Time, tr seedTruck) {
 		TaskPath: "intake/truckArrive",
 		Value:    map[string]any{"truckWeight": reading},
 		Mint:     startingNewMint(),
-	}, SeedBind{Truck: truck})
+	}, FeragameSeedBind{Truck: truck})
 	for k, l := range tr.lots {
 		pl.lots++
 		l.ref, l.truck = pl.lots, truck
@@ -510,11 +510,11 @@ func (pl *seedPlanner) arrive(at time.Time, tr seedTruck) {
 				"truckWeightAfter": reading,
 				"notes":            "",
 			},
-		}, SeedBind{Truck: truck, Lot: l.ref})
+		}, FeragameSeedBind{Truck: truck, Lot: l.ref})
 	}
 	at = at.Add(5 * time.Minute)
 	pl.intakeEnd = at
-	pl.emit(at, pl.admin, CommitRequest{TaskPath: "intake/weightCheck", Value: map[string]any{}}, SeedBind{Truck: truck})
+	pl.emit(at, pl.admin, CommitRequest{TaskPath: "intake/weightCheck", Value: map[string]any{}}, FeragameSeedBind{Truck: truck})
 	for _, l := range tr.lots {
 		l.readyAt = at.Add(time.Minute)
 		pl.queue = append(pl.queue, l)
@@ -603,7 +603,7 @@ func (pl *seedPlanner) startLot(t time.Time) {
 		TaskPath: "lot_processing/startLot",
 		Value:    map[string]any{},
 		Mint:     startingNewMint(),
-	}, SeedBind{Truck: lot.truck, Lot: lot.ref})
+	}, FeragameSeedBind{Truck: lot.truck, Lot: lot.ref})
 }
 
 func (pl *seedPlanner) weigh(t time.Time, lot *seedLot, i int) {
@@ -619,7 +619,7 @@ func (pl *seedPlanner) weigh(t time.Time, lot *seedLot, i int) {
 	if p.customTare > 0 {
 		v["customTareWeight"] = p.customTare
 	}
-	pl.emitLine(t, pl.logistic, CommitRequest{TaskPath: "lot_processing/weigh", Value: v}, SeedBind{Lot: lot.ref, Pallet: i + 1})
+	pl.emitLine(t, pl.logistic, CommitRequest{TaskPath: "lot_processing/weigh", Value: v}, FeragameSeedBind{Lot: lot.ref, Pallet: i + 1})
 }
 
 func (pl *seedPlanner) markProgress(t time.Time, lot *seedLot) {
@@ -628,7 +628,7 @@ func (pl *seedPlanner) markProgress(t time.Time, lot *seedLot) {
 		progress[i+1] = v
 	}
 	lot.unmarked = map[int]string{}
-	pl.emitLine(t, pl.line, CommitRequest{TaskPath: "lot_processing/markProgress", Value: map[string]any{}}, SeedBind{Lot: lot.ref, Progress: progress})
+	pl.emitLine(t, pl.line, CommitRequest{TaskPath: "lot_processing/markProgress", Value: map[string]any{}}, FeragameSeedBind{Lot: lot.ref, Progress: progress})
 }
 
 // produce feeds a processed pallet fraction into the bins; every bin that
@@ -656,7 +656,7 @@ func (pl *seedPlanner) bookContainer(t time.Time, lot *seedLot, material string,
 	pl.emitLine(t, pl.logistic, CommitRequest{
 		TaskPath: "lot_processing/containerReg",
 		Value:    map[string]any{"material": material, "weight": reading, "incomplete": incomplete},
-	}, SeedBind{Lot: lot.ref, Container: pl.containers, Continues: bin.carried})
+	}, FeragameSeedBind{Lot: lot.ref, Container: pl.containers, Continues: bin.carried})
 	if incomplete {
 		bin.carried, bin.lastReading = pl.containers, reading
 		return
@@ -683,8 +683,8 @@ func (pl *seedPlanner) closeLot(t time.Time) {
 			pl.bookContainer(t, lot, m.Key, bin, reading, true)
 		}
 	}
-	pl.emitLine(t, pl.logistic, CommitRequest{TaskPath: "lot_processing/closeLot", Value: map[string]any{}}, SeedBind{Lot: lot.ref})
-	pl.emit(pl.lockAt(pl.lineAt), pl.admin, CommitRequest{TaskPath: "lot_processing/lock", Value: map[string]any{"ack": true}}, SeedBind{Lot: lot.ref})
+	pl.emitLine(t, pl.logistic, CommitRequest{TaskPath: "lot_processing/closeLot", Value: map[string]any{}}, FeragameSeedBind{Lot: lot.ref})
+	pl.emit(pl.lockAt(pl.lineAt), pl.admin, CommitRequest{TaskPath: "lot_processing/lock", Value: map[string]any{"ack": true}}, FeragameSeedBind{Lot: lot.ref})
 	pl.open = nil
 }
 
@@ -714,12 +714,12 @@ func (pl *seedPlanner) lockAt(closed time.Time) time.Time {
 	return t
 }
 
-func (pl *seedPlanner) emit(at time.Time, op OperatorIdentity, req CommitRequest, bind SeedBind) {
-	pl.events = append(pl.events, SeedEvent{At: at.Truncate(time.Minute), Op: op, Request: req, Bind: bind})
+func (pl *seedPlanner) emit(at time.Time, op OperatorIdentity, req CommitRequest, bind FeragameSeedBind) {
+	pl.events = append(pl.events, FeragameSeedEvent{At: at.Truncate(time.Minute), Op: op, Request: req, Bind: bind})
 }
 
 // emitLine keeps line events strictly ordered even when they share a minute.
-func (pl *seedPlanner) emitLine(at time.Time, op OperatorIdentity, req CommitRequest, bind SeedBind) {
+func (pl *seedPlanner) emitLine(at time.Time, op OperatorIdentity, req CommitRequest, bind FeragameSeedBind) {
 	at = at.Truncate(time.Minute)
 	if !at.After(pl.lineAt) {
 		at = pl.lineAt.Add(time.Minute)

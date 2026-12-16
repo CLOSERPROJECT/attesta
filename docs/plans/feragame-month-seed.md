@@ -80,9 +80,9 @@ Each material has one physical bin on the floor. A lot's output per material is 
 
 ## 4. Seams
 
-- **Planner (pure):** `planFeragame(SeedPlanParams) ([]SeedEvent, error)`. Input: range, RNG seed, calibration profile (a Go struct holding §2). Output: ordered events `{At, Op, CommitRequest}`. No stores, so the model is unit-tested fast.
+- **Planner (pure):** `planFeragame(FeragameSeedPlanParams) ([]FeragameSeedEvent, error)`. Input: range, RNG seed, calibration profile (a Go struct holding §2). Output: ordered events `{At, Op, CommitRequest}`. No stores, so the model is unit-tested fast.
 - **Driver:** replay events through `TaskCommitter` with `Now` set to each event's `At`. Ids (trucks per day, lots per client per day, containers plant-wide; ADR-0021), creation days, closing stamps and Passport times then follow the simulated clock through real Config transforms. Ids are read back from each `CommitResult`, never predicted by the planner.
-- **Selection:** `SeedOptions.Plan *SeedPlanParams`. Nil keeps today's two-truck matrix (used by ~150 test references to `SeedTruckID` & co.); the CLI sets it.
+- **Selection:** `SeedOptions.Plan *FeragameSeedPlanParams`. Nil keeps today's two-truck matrix (used by ~150 test references to `SeedTruckID` & co.); the CLI sets it.
 - Feragame specifics stay in seed code and the fixture; nothing plant-named enters the executor.
 
 ## 5. Slices

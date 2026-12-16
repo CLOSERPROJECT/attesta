@@ -180,7 +180,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 	})
 }
 
-func seedPlanSummary(plan *org.SeedPlanParams) string {
+func seedPlanSummary(plan *org.FeragameSeedPlanParams) string {
 	if plan == nil {
 		return "matrix"
 	}

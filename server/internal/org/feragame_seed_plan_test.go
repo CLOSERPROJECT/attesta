@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func planDays(t *testing.T, from, to string, rng uint64) []SeedEvent {
+func planDays(t *testing.T, from, to string, rng uint64) []FeragameSeedEvent {
 	t.Helper()
 	loc, err := time.LoadLocation("Europe/Rome")
 	if err != nil {
@@ -21,7 +21,7 @@ func planDays(t *testing.T, from, to string, rng uint64) []SeedEvent {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err := planFeragame(SeedPlanParams{From: f, To: tt, RNG: rng})
+	events, err := planFeragame(FeragameSeedPlanParams{From: f, To: tt, RNG: rng})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +62,10 @@ type planReplay struct {
 	open       int
 }
 
-func replayPlan(t *testing.T, events []SeedEvent) *planReplay {
+func replayPlan(t *testing.T, events []FeragameSeedEvent) *planReplay {
 	t.Helper()
 	r := &planReplay{trucks: map[int]*replayTruck{}, lots: map[int]*replayLot{}, containers: map[int]*replayContainer{}}
-	hasRole := func(ev SeedEvent, role string) bool {
+	hasRole := func(ev FeragameSeedEvent, role string) bool {
 		for _, have := range ev.Op.Roles {
 			if have == role {
 				return true
@@ -228,7 +228,7 @@ func assertPausedFloor(t *testing.T, r *planReplay) {
 
 const planTestRNG = 13
 
-func planMonth(t *testing.T) []SeedEvent {
+func planMonth(t *testing.T) []FeragameSeedEvent {
 	return planDays(t, "2026-11-16", "2026-12-15", planTestRNG)
 }
 
@@ -419,7 +419,7 @@ func TestPlanFeragameQueueHoldsAcrossSeedsAndEndDates(t *testing.T) {
 		for seed := uint64(1); seed <= 40; seed++ {
 			for d := range 7 {
 				to := first.AddDate(0, 0, d+7*int(seed%3))
-				events, err := planFeragame(SeedPlanParams{From: to.AddDate(0, 0, 1-span), To: to, RNG: seed})
+				events, err := planFeragame(FeragameSeedPlanParams{From: to.AddDate(0, 0, 1-span), To: to, RNG: seed})
 				if err != nil {
 					t.Fatalf("span %d seed %d to %s: %v", span, seed, to.Format(time.DateOnly), err)
 				}
@@ -434,7 +434,7 @@ func TestPlanFeragameQueueHoldsAcrossSeedsAndEndDates(t *testing.T) {
 
 func TestFeragameSeedPlanSpansDaysInPlantTime(t *testing.T) {
 	rome := mustLoc("Europe/Rome")
-	day := func(p *SeedPlanParams) (string, string) {
+	day := func(p *FeragameSeedPlanParams) (string, string) {
 		return p.From.In(rome).Format(time.DateOnly), p.To.In(rome).Format(time.DateOnly)
 	}
 

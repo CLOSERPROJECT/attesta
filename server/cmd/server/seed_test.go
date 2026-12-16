@@ -428,7 +428,7 @@ func TestSeedPlanFromArgs(t *testing.T) {
 	}
 	// 23:30 UTC on 2026-12-14 is already the 15th in Rome.
 	now := time.Date(2026, 12, 14, 23, 30, 0, 0, time.UTC)
-	span := func(p *org.SeedPlanParams) string {
+	span := func(p *org.FeragameSeedPlanParams) string {
 		return p.From.In(rome).Format(time.DateOnly) + ".." + p.To.In(rome).Format(time.DateOnly)
 	}
 

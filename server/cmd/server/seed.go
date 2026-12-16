@@ -56,7 +56,7 @@ type SeedDeps struct {
 	KeepDomain bool
 	// Plan, when set, stages simulated plant days wherever Domain is staged;
 	// nil keeps the two-truck matrix.
-	Plan *org.SeedPlanParams
+	Plan *org.FeragameSeedPlanParams
 	// Nil picks a time-based source in Seed.
 	RNG     catalogStreamRNG
 	Fixture *demoFixture

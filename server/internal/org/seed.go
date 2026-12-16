@@ -48,9 +48,9 @@ type SeedOptions struct {
 	KeepDomain bool
 	// Scope selects Feragame config/domain/identity/full or both (default).
 	Scope SeedScope
-	// Plan, when non-nil, stages Domain via planFeragame + seedDrive instead of
+	// Plan, when non-nil, stages Domain via planFeragame + driveFeragameSeed instead of
 	// the two-truck matrix. Nil keeps SeedTruckID & co. for existing callers.
-	Plan *SeedPlanParams
+	Plan *FeragameSeedPlanParams
 }
 
 // Deterministic demo Job instance ids for staged Domain (--replace rebuild).
@@ -204,7 +204,7 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 }
 
 // seedStagedDemoDomain wipes then stages Domain. When plan is non-nil it
-// replays planFeragame through seedDrive; otherwise it Commits the parallel-
+// replays planFeragame through driveFeragameSeed; otherwise it Commits the parallel-
 // truck demo matrix:
 //
 //	Truck A — weightCheck done; CO finished through lot_processing/lock (DPP);
@@ -214,7 +214,7 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 // When passports is set, org rows are deleted before Domain Put so deterministic
 // seed subject ids can Lock again after --replace / --feragame-domain / --feragame-full.
 // A nil passports store still stages Domain facts via an ephemeral DPPStore for lock.
-func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore, scope Scope, plan *SeedPlanParams) error {
+func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore, scope Scope, plan *FeragameSeedPlanParams) error {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return err
@@ -244,7 +244,7 @@ func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs Conf
 		if err != nil {
 			return err
 		}
-		return seedDrive(ctx, c, scope, events)
+		return driveFeragameSeed(ctx, c, scope, events)
 	}
 	admin := OperatorIdentity{UserID: "seed-admin", Org: org, Roles: []string{"administration"}}
 	logistic := OperatorIdentity{UserID: "seed-logistic", Org: org, Roles: []string{"logistic"}}

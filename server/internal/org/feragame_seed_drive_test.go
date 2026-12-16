@@ -17,7 +17,7 @@ func TestSeedDemoPlanStagesInsteadOfMatrix(t *testing.T) {
 	_, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
 		DPPs:       passports,
-		Plan:       &SeedPlanParams{From: from, To: to, RNG: planTestRNG},
+		Plan:       &FeragameSeedPlanParams{From: from, To: to, RNG: planTestRNG},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestSeedDriveBindsAndClocksEvents(t *testing.T) {
 
 	rome := mustLoc("Europe/Rome")
 	at := time.Date(2026, 11, 17, 10, 0, 0, 0, rome)
-	events := []SeedEvent{
+	events := []FeragameSeedEvent{
 		{
 			At: at,
 			Op: OperatorIdentity{UserID: "seed-admin", Org: scope.Org, Roles: []string{"administration"}},
@@ -76,7 +76,7 @@ func TestSeedDriveBindsAndClocksEvents(t *testing.T) {
 				Value:    map[string]any{"truckWeight": 16000.0},
 				Mint:     startingNewMint(),
 			},
-			Bind: SeedBind{Truck: 1},
+			Bind: FeragameSeedBind{Truck: 1},
 		},
 		{
 			At: at.Add(5 * time.Minute),
@@ -92,17 +92,17 @@ func TestSeedDriveBindsAndClocksEvents(t *testing.T) {
 					"notes":            "",
 				},
 			},
-			Bind: SeedBind{Truck: 1, Lot: 1},
+			Bind: FeragameSeedBind{Truck: 1, Lot: 1},
 		},
 		{
 			At: at.Add(10 * time.Minute),
 			Op: OperatorIdentity{UserID: "seed-admin", Org: scope.Org, Roles: []string{"administration"}},
 			Request: CommitRequest{TaskPath: "intake/weightCheck", Value: map[string]any{}},
-			Bind:    SeedBind{Truck: 1},
+			Bind:    FeragameSeedBind{Truck: 1},
 		},
 	}
 
-	if err := seedDrive(t.Context(), c, scope, events); err != nil {
+	if err := driveFeragameSeed(t.Context(), c, scope, events); err != nil {
 		t.Fatal(err)
 	}
 
@@ -148,7 +148,7 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
 		DPPs:       passports,
-		Plan:       &SeedPlanParams{From: from, To: to, RNG: planTestRNG},
+		Plan:       &FeragameSeedPlanParams{From: from, To: to, RNG: planTestRNG},
 	})
 	if err != nil {
 		t.Fatal(err)
