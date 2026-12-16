@@ -142,3 +142,25 @@ export function showComposer(surface: ManyLandSurface): boolean {
 export function showDoneBand(surface: ManyLandSurface): boolean {
 	return surface !== 'empty-compose';
 }
+
+/** Projected panel chrome: surface + orgActionable (actionability is not a land event). */
+export type ManyLandChromePlan = {
+	composerVisible: boolean;
+	doneBandVisible: boolean;
+	expandDone: boolean;
+	showAdd: boolean;
+};
+
+export function planManyLandChrome(input: {
+	surface: ManyLandSurface;
+	expandDone: boolean;
+	orgActionable: boolean;
+}): ManyLandChromePlan {
+	const composerOpen = showComposer(input.surface);
+	return {
+		composerVisible: input.orgActionable && composerOpen,
+		doneBandVisible: showDoneBand(input.surface),
+		expandDone: input.expandDone,
+		showAdd: input.orgActionable && !composerOpen
+	};
+}

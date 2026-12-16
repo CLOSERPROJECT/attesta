@@ -16,9 +16,8 @@
 	import {
 		applyPeerSubmissionCount,
 		initialManyLandChrome,
+		planManyLandChrome,
 		reduceManyLandChrome,
-		showComposer,
-		showDoneBand,
 		stayConfirmSurface,
 		type ManyLandChrome
 	} from './commit-stay-recap.js';
@@ -107,8 +106,15 @@
 	});
 
 	/** Land surface can say composing on a done/locked leaf; no composer without orgActionable. */
-	const composerVisible = $derived(orgActionable && showComposer(manyChrome.surface));
-	const doneBandVisible = $derived(showDoneBand(manyChrome.surface));
+	const landPlan = $derived(
+		planManyLandChrome({
+			surface: manyChrome.surface,
+			expandDone: manyChrome.expandDone,
+			orgActionable
+		})
+	);
+	const composerVisible = $derived(landPlan.composerVisible);
+	const doneBandVisible = $derived(landPlan.doneBandVisible);
 
 	/** One-shot per confirmRecap edge — parent onOpenChange identity must not re-close Add. */
 	let latchedStayConfirm = $state(false);
@@ -267,13 +273,13 @@
 					<ManyRecapDoneBand
 						{address}
 						formActive={composerVisible}
-						expandDone={manyChrome.expandDone}
+						expandDone={landPlan.expandDone}
 					/>
 
 				{/if}
 				{#if orgActionable}
 					<div data-testid="embed-composer-region">
-						{#if !composerVisible}
+						{#if landPlan.showAdd}
 							<div class="flex justify-center">
 								<Button
 									type="button"

@@ -7,6 +7,7 @@ import {
 	applyPeerSubmissionCount,
 	initialManyLand,
 	initialManyLandChrome,
+	planManyLandChrome,
 	reduceManyLand,
 	reduceManyLandChrome,
 	showComposer,
@@ -191,6 +192,49 @@ describe('applyPeerSubmissionCount', () => {
 	});
 });
 
+describe('planManyLandChrome', () => {
+	test('actionable composing: composer + done band; expand passes through', () => {
+		expect(
+			planManyLandChrome({ surface: 'composing', expandDone: true, orgActionable: true })
+		).toEqual({
+			composerVisible: true,
+			doneBandVisible: true,
+			expandDone: true,
+			showAdd: false
+		});
+	});
+
+	test('actionable done-band: Add only', () => {
+		expect(
+			planManyLandChrome({ surface: 'done-band', expandDone: false, orgActionable: true })
+		).toEqual({
+			composerVisible: false,
+			doneBandVisible: true,
+			expandDone: false,
+			showAdd: true
+		});
+	});
+
+	test('locked leaf (!orgActionable): no composer / Add; surface still drives done band', () => {
+		expect(
+			planManyLandChrome({ surface: 'composing', expandDone: true, orgActionable: false })
+		).toEqual({
+			composerVisible: false,
+			doneBandVisible: true,
+			expandDone: true,
+			showAdd: false
+		});
+		expect(
+			planManyLandChrome({ surface: 'empty-compose', expandDone: false, orgActionable: false })
+		).toEqual({
+			composerVisible: false,
+			doneBandVisible: false,
+			expandDone: false,
+			showAdd: false
+		});
+	});
+});
+
 describe('stayAftermath', () => {
 	test('submitMany stay refreshes form bundles and lands on many-recap', () => {
 		expect(stayAftermath(true)).toEqual({
@@ -228,18 +272,23 @@ describe('embedded-task-panel many land surface', () => {
 		expect(panel).toContain('manyChrome');
 		expect(panel).toContain('initialManyLandChrome');
 		expect(panel).toContain('reduceManyLandChrome');
-		expect(panel).toContain('showComposer');
-		expect(panel).toContain('showDoneBand');
+		expect(panel).toContain('planManyLandChrome');
+		expect(panel).toContain('landPlan');
 		expect(panel).toContain('ManyRecapDoneBand');
 		expect(panel).toContain('formActive={composerVisible}');
-		/* Done / non-actionable leaf: plain recap table, never the Done(N) accordion. */
-		expect(panel).toContain('orgActionable && showComposer(manyChrome.surface)');
+		expect(panel).toContain('expandDone={landPlan.expandDone}');
+		expect(panel).toContain('landPlan.showAdd');
 		expect(panel).toContain('orgActionable');
 		expect(panel).not.toContain('holdComposerClosed');
 		expect(panel).not.toContain('composerOpen');
 		expect(panel).not.toContain('embed-many-new-entry-title');
 		expect(panel).not.toContain('embed_many_new_entry');
 		expect(panel).not.toContain('expandDoneBand');
+		expect(panel).not.toMatch(/expandDone\s*=\s*false/);
+		expect(panel).toContain('applyPeerSubmissionCount');
+		expect(panel).toMatch(
+			/\$effect\(\(\) => \{[\s\S]*applyPeerSubmissionCount\(manyChrome, submissions\.length\)/
+		);
 		expect(panel).toMatch(
 			/function openComposer\(\)[\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'openComposer' \}\)/
 		);
@@ -247,18 +296,6 @@ describe('embedded-task-panel many land surface', () => {
 			/function onFormCommitted\([\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'commitSuccess' \}\)/
 		);
 		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
-		// Peer first submission: thin sync via applyPeerSubmissionCount (no effect-as-machine).
-		expect(panel).toContain('applyPeerSubmissionCount');
-		expect(panel).toMatch(
-			/\$effect\(\(\) => \{[\s\S]*submitMany[\s\S]*applyPeerSubmissionCount\(manyChrome, submissions\.length\)/
-		);
-		expect(panel).not.toMatch(
-			/reduceManyLandChrome\(manyChrome, \{ type: 'submissionsAppeared' \}\)/
-		);
-		// Expand lives in chrome reduce — panel must not clear expandDone manually.
-		expect(panel).not.toContain('expandDoneBand');
-		expect(panel).not.toMatch(/expandDone\s*=\s*false/);
-		expect(panel).toContain('expandDone={manyChrome.expandDone}');
 		// Non-actionable stay land: Done-band only (no Add / composer region).
 		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
 	});
