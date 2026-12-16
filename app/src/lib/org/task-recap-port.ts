@@ -5,9 +5,8 @@ export type TaskRecapRequest = StreamScope & {
 	jobId: string;
 	taskId: string;
 	jobInstanceId: string;
-	/** Omit for the full table. */
-	limit?: number;
-	offset?: number;
+	/** Omit for the full table (HTTP sends no limit/offset). */
+	page?: { limit: number; offset: number };
 };
 
 export type TaskRecapCol = {

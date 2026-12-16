@@ -30,8 +30,8 @@ export function clampRecapOffset(
 }
 
 /**
- * Build a paged task-recap request. Always sets `limit` to `RECAP_PAGE_SIZE`.
- * When `total` is known, clamps `offset` like Go `Paged`; otherwise sends
+ * Build a paged task-recap request. Always sets `page.limit` to `RECAP_PAGE_SIZE`.
+ * When `total` is known, clamps `page.offset` like Go `Paged`; otherwise sends
  * `max(0, offset)`.
  */
 export function recapPageRequest(
@@ -47,8 +47,7 @@ export function recapPageRequest(
 		jobId: addr.jobId,
 		taskId: addr.taskId,
 		jobInstanceId: wireJobInstanceId(addr),
-		limit: RECAP_PAGE_SIZE,
-		offset: clamped
+		page: { limit: RECAP_PAGE_SIZE, offset: clamped }
 	};
 }
 

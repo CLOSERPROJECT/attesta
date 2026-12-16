@@ -43,19 +43,16 @@ describe('recapPageRequest', () => {
 			jobId: 'j',
 			taskId: 't',
 			jobInstanceId: 'ji',
-			limit: RECAP_PAGE_SIZE,
-			offset: 20
+			page: { limit: RECAP_PAGE_SIZE, offset: 20 }
 		});
 	});
 
 	test('unknown total keeps max(0, offset)', () => {
 		expect(recapPageRequest(addr, -2)).toMatchObject({
-			limit: RECAP_PAGE_SIZE,
-			offset: 0
+			page: { limit: RECAP_PAGE_SIZE, offset: 0 }
 		});
 		expect(recapPageRequest(addr, 40)).toMatchObject({
-			limit: RECAP_PAGE_SIZE,
-			offset: 40
+			page: { limit: RECAP_PAGE_SIZE, offset: 40 }
 		});
 	});
 });

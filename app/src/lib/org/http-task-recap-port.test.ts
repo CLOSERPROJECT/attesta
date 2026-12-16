@@ -79,8 +79,7 @@ describe('HttpTaskRecapPort', () => {
 			jobId: 'intake',
 			taskId: 'register',
 			jobInstanceId: 'T1',
-			limit: 10,
-			offset: 20
+			page: { limit: 10, offset: 20 }
 		});
 		expect(fetchFn).toHaveBeenCalledOnce();
 		expect(got.rows).toHaveLength(1);

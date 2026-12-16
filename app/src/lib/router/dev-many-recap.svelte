@@ -81,7 +81,7 @@
 	const labFetch: TaskRecapPort = {
 		fetch: (req) =>
 			req.taskId === 'ready-paged'
-				? Promise.resolve(pagedSlice(req.offset ?? 0))
+				? Promise.resolve(pagedSlice(req.page?.offset ?? 0))
 				: new Promise<TaskRecapTable>(() => {})
 	};
 

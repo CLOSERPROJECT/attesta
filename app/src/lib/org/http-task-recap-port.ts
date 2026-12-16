@@ -27,9 +27,9 @@ function taskRecapUrl(base: string, req: TaskRecapRequest): string {
 		}),
 		{ stream: req.stream, instance: req.instance }
 	);
-	if (req.limit !== undefined) {
-		params.set('limit', String(req.limit));
-		params.set('offset', String(req.offset ?? 0));
+	if (req.page !== undefined) {
+		params.set('limit', String(req.page.limit));
+		params.set('offset', String(req.page.offset));
 	}
 	return `${base}/api/org/task-recap?${params}`;
 }
