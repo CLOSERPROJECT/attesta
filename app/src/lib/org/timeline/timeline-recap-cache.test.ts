@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import { RECAP_PAGE_SIZE } from '../recap-pager.js';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import {
 	EMPTY_TASK_RECAP_TABLE,
-	RECAP_PAGE_SIZE,
 	TaskRecapError,
 	type TaskRecapPort,
 	type TaskRecapRequest,

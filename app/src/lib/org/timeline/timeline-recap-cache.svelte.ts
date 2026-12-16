@@ -2,10 +2,10 @@ import { createContext } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import { createHttpTaskRecapPort } from '../http-task-recap-port.js';
-import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
+import { recapPageRequest } from '../recap-pager.js';
+import { taskAddressKey, type TaskAddress } from '../task-address.js';
 import {
 	EMPTY_TASK_RECAP_TABLE,
-	RECAP_PAGE_SIZE,
 	TaskRecapError,
 	type TaskRecapPort,
 	type TaskRecapRequest,
@@ -266,15 +266,9 @@ export class TimelineRecapCache {
 	}
 
 	#request(addr: TaskAddress, offset: number): TaskRecapRequest {
-		return {
-			stream: addr.stream,
-			instance: addr.instance || undefined,
-			jobId: addr.jobId,
-			taskId: addr.taskId,
-			jobInstanceId: wireJobInstanceId(addr),
-			limit: RECAP_PAGE_SIZE,
-			offset
-		};
+		const entry = this.entries[taskAddressKey(addr)];
+		const total = entry?.status === 'ready' ? entry.table.total : undefined;
+		return recapPageRequest(addr, offset, total);
 	}
 
 	#settlePending(key: string, offset: number): void {

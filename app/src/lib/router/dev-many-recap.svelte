@@ -6,9 +6,9 @@
 	} from '../org/timeline/timeline-recap-cache.svelte.js';
 	import ManyRecapDoneBand from '../org/timeline/many-recap-done-band.svelte';
 	import { normalizeTaskAddress, type TaskAddress } from '../org/task-address.js';
+	import { RECAP_PAGE_SIZE } from '../org/recap-pager.js';
 	import {
 		EMPTY_TASK_RECAP_TABLE,
-		RECAP_PAGE_SIZE,
 		type TaskRecapPort,
 		type TaskRecapTable
 	} from '../org/task-recap-port.js';

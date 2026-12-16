@@ -1,9 +1,6 @@
 import type { HttpLinkItem } from './commit-port.js';
 import type { StreamScope } from './stream-scope.js';
 
-/** Rows per many-recap page; the cache requests and the pager steps by this. */
-export const RECAP_PAGE_SIZE = 10;
-
 export type TaskRecapRequest = StreamScope & {
 	jobId: string;
 	taskId: string;
