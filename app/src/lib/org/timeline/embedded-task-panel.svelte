@@ -14,12 +14,12 @@
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import {
-		initialManyLand,
-		reduceManyLand,
+		initialManyLandChrome,
+		reduceManyLandChrome,
 		showComposer,
 		showDoneBand,
 		stayConfirmSurface,
-		type ManyLandSurface
+		type ManyLandChrome
 	} from './commit-stay-recap.js';
 	import { scrollFormIntoView } from './scroll-form-into-view.js';
 
@@ -85,16 +85,13 @@
 			(recapEntry?.status === 'ready' && (recapEntry.table.rows.length ?? 0) > 0)
 	);
 
-	let manySurface = $state<ManyLandSurface>('empty-compose');
-	/** Peer filled an empty embed: Done(N) opens so the new row is visible beside the composer. */
-	let expandDoneBand = $state(false);
+	let manyChrome = $state<ManyLandChrome>({ surface: 'empty-compose', expandDone: false });
 
 	/** Re-init when address key changes only — remount / draftGeneration / catch-up must not re-reduce. */
 	$effect.pre(() => {
 		if (!submitMany) return;
 		void key;
-		expandDoneBand = false;
-		manySurface = initialManyLand({
+		manyChrome = initialManyLandChrome({
 			submissionCount: untrack(() => submissions.length),
 			confirmRecap: untrack(() => confirmRecap)
 		});
@@ -103,15 +100,14 @@
 	/** SSE refreshes submissions; empty-compose would otherwise stay latched until a local land event. */
 	$effect(() => {
 		if (!submitMany || submissions.length === 0) return;
-		const next = reduceManyLand(manySurface, { type: 'submissionsAppeared' });
-		if (next === manySurface) return;
-		manySurface = next;
-		expandDoneBand = true;
+		const next = reduceManyLandChrome(manyChrome, { type: 'submissionsAppeared' });
+		if (next.surface === manyChrome.surface && next.expandDone === manyChrome.expandDone) return;
+		manyChrome = next;
 	});
 
 	/** Land surface can say composing on a done/locked leaf; no composer without orgActionable. */
-	const composerVisible = $derived(orgActionable && showComposer(manySurface));
-	const doneBandVisible = $derived(showDoneBand(manySurface));
+	const composerVisible = $derived(orgActionable && showComposer(manyChrome.surface));
+	const doneBandVisible = $derived(showDoneBand(manyChrome.surface));
 
 	/** One-shot per confirmRecap edge — parent onOpenChange identity must not re-close Add. */
 	let latchedStayConfirm = $state(false);
@@ -135,8 +131,7 @@
 	let prevOpen = $state(false);
 
 	function openComposer() {
-		manySurface = reduceManyLand(manySurface, { type: 'openComposer' });
-		expandDoneBand = false;
+		manyChrome = reduceManyLandChrome(manyChrome, { type: 'openComposer' });
 		onOpenChange?.(true);
 		onFocus?.();
 		pendingFormScroll = true;
@@ -167,19 +162,17 @@
 	});
 
 	function discardComposer() {
-		manySurface = reduceManyLand(manySurface, {
+		manyChrome = reduceManyLandChrome(manyChrome, {
 			type: 'discard',
 			submissionCount: submissions.length
 		});
-		expandDoneBand = false;
 		timelineFormCache.beginFreshDraft(address);
 	}
 
 	/** Every many Commit (incl. 2nd+) — surface owns close; confirmRecap is not a mode event. */
 	function onFormCommitted(outcome: CommitOutcome) {
 		if (submitMany) {
-			manySurface = reduceManyLand(manySurface, { type: 'commitSuccess' });
-			expandDoneBand = false;
+			manyChrome = reduceManyLandChrome(manyChrome, { type: 'commitSuccess' });
 		}
 		onCommitted?.(outcome);
 	}
@@ -238,7 +231,7 @@
 				{seed}
 				disabled={formDisabled}
 				omitSubmit={previewLocked}
-				submitStart={submitMany && manySurface === 'composing' ? discardAction : undefined}
+				submitStart={submitMany && manyChrome.surface === 'composing' ? discardAction : undefined}
 				onCommitted={onFormCommitted}
 			/>
 		{/key}
@@ -270,7 +263,12 @@
 		>
 			{#if submitMany}
 				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
-					<ManyRecapDoneBand {address} formActive={composerVisible} expandDone={expandDoneBand} />
+					<ManyRecapDoneBand
+						{address}
+						formActive={composerVisible}
+						expandDone={manyChrome.expandDone}
+					/>
+
 				{/if}
 				{#if orgActionable}
 					<div data-testid="embed-composer-region">

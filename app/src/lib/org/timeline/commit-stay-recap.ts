@@ -44,6 +44,13 @@ export function stayAftermath(submitMany: boolean): StayAftermath {
  */
 export type ManyLandSurface = 'empty-compose' | 'done-band' | 'composing';
 
+/**
+ * Land chrome: surface + sticky peer-expand flag.
+ * Expand stays true until local land / address re-init clears it; the band
+ * Collapsible bind:open still lets the user collapse.
+ */
+export type ManyLandChrome = { surface: ManyLandSurface; expandDone: boolean };
+
 export type ManyLandEvent =
 	| { type: 'commitSuccess' }
 	| { type: 'discard'; submissionCount: number }
@@ -52,16 +59,41 @@ export type ManyLandEvent =
 	| { type: 'submissionsAppeared' };
 
 /** First paint for a many embed address — not re-run on submission/recap catch-up. */
-export function initialManyLand(input: {
+export function initialManyLandChrome(input: {
 	submissionCount: number;
 	confirmRecap: boolean;
-}): ManyLandSurface {
-	if (input.confirmRecap) return 'done-band';
-	if (input.submissionCount === 0) return 'empty-compose';
-	return 'composing';
+}): ManyLandChrome {
+	let surface: ManyLandSurface;
+	if (input.confirmRecap) surface = 'done-band';
+	else if (input.submissionCount === 0) surface = 'empty-compose';
+	else surface = 'composing';
+	return { surface, expandDone: false };
 }
 
-export function reduceManyLand(surface: ManyLandSurface, event: ManyLandEvent): ManyLandSurface {
+/**
+ * Reduce land chrome. Local commit/discard/open clear expandDone.
+ * `submissionsAppeared` sets expandDone only on empty-compose → composing.
+ */
+export function reduceManyLandChrome(
+	chrome: ManyLandChrome,
+	event: ManyLandEvent
+): ManyLandChrome {
+	const prev = chrome.surface;
+	const surface = reduceManyLandSurface(prev, event);
+	switch (event.type) {
+		case 'commitSuccess':
+		case 'discard':
+		case 'openComposer':
+			return { surface, expandDone: false };
+		case 'submissionsAppeared':
+			if (prev === 'empty-compose' && surface === 'composing') {
+				return { surface, expandDone: true };
+			}
+			return { surface, expandDone: chrome.expandDone };
+	}
+}
+
+function reduceManyLandSurface(surface: ManyLandSurface, event: ManyLandEvent): ManyLandSurface {
 	switch (event.type) {
 		case 'commitSuccess':
 			return 'done-band';
@@ -72,6 +104,19 @@ export function reduceManyLand(surface: ManyLandSurface, event: ManyLandEvent): 
 		case 'submissionsAppeared':
 			return surface === 'empty-compose' ? 'composing' : surface;
 	}
+}
+
+/** Thin surface wrapper over initialManyLandChrome. */
+export function initialManyLand(input: {
+	submissionCount: number;
+	confirmRecap: boolean;
+}): ManyLandSurface {
+	return initialManyLandChrome(input).surface;
+}
+
+/** Thin surface wrapper over reduceManyLandChrome (expandDone ignored). */
+export function reduceManyLand(surface: ManyLandSurface, event: ManyLandEvent): ManyLandSurface {
+	return reduceManyLandChrome({ surface, expandDone: false }, event).surface;
 }
 
 export function showComposer(surface: ManyLandSurface): boolean {

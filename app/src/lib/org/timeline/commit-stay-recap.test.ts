@@ -5,11 +5,14 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	initialManyLand,
+	initialManyLandChrome,
 	reduceManyLand,
+	reduceManyLandChrome,
 	showComposer,
 	showDoneBand,
 	stayAftermath,
 	stayConfirmSurface,
+	type ManyLandChrome,
 	type ManyLandSurface
 } from './commit-stay-recap.js';
 
@@ -120,6 +123,56 @@ describe('ManyLandSurface (Option C)', () => {
 	});
 });
 
+describe('ManyLandChrome expandDone', () => {
+	test('initial land clears expandDone', () => {
+		expect(initialManyLandChrome({ submissionCount: 0, confirmRecap: false })).toEqual({
+			surface: 'empty-compose',
+			expandDone: false
+		});
+		expect(initialManyLandChrome({ submissionCount: 2, confirmRecap: false }).expandDone).toBe(
+			false
+		);
+		expect(initialManyLandChrome({ submissionCount: 0, confirmRecap: true }).expandDone).toBe(
+			false
+		);
+	});
+
+	test('submissionsAppeared sets expandDone only on empty-compose → composing', () => {
+		const fromEmpty = reduceManyLandChrome(
+			{ surface: 'empty-compose', expandDone: false },
+			{ type: 'submissionsAppeared' }
+		);
+		expect(fromEmpty).toEqual({ surface: 'composing', expandDone: true });
+
+		const fromComposing = reduceManyLandChrome(
+			{ surface: 'composing', expandDone: false },
+			{ type: 'submissionsAppeared' }
+		);
+		expect(fromComposing).toEqual({ surface: 'composing', expandDone: false });
+
+		const fromDone = reduceManyLandChrome(
+			{ surface: 'done-band', expandDone: false },
+			{ type: 'submissionsAppeared' }
+		);
+		expect(fromDone).toEqual({ surface: 'done-band', expandDone: false });
+	});
+
+	test('expandDone is sticky until local land clears it', () => {
+		let chrome: ManyLandChrome = { surface: 'empty-compose', expandDone: false };
+		chrome = reduceManyLandChrome(chrome, { type: 'submissionsAppeared' });
+		expect(chrome.expandDone).toBe(true);
+		// No-op peer tick keeps sticky expand.
+		chrome = reduceManyLandChrome(chrome, { type: 'submissionsAppeared' });
+		expect(chrome).toEqual({ surface: 'composing', expandDone: true });
+
+		expect(reduceManyLandChrome(chrome, { type: 'openComposer' }).expandDone).toBe(false);
+		expect(reduceManyLandChrome(chrome, { type: 'commitSuccess' }).expandDone).toBe(false);
+		expect(
+			reduceManyLandChrome(chrome, { type: 'discard', submissionCount: 1 }).expandDone
+		).toBe(false);
+	});
+});
+
 describe('stayAftermath', () => {
 	test('submitMany stay refreshes form bundles and lands on many-recap', () => {
 		expect(stayAftermath(true)).toEqual({
@@ -152,38 +205,38 @@ describe('org-timeline stay wires clearUnderFormLinks', () => {
 });
 
 describe('embedded-task-panel many land surface', () => {
-	test('dispatches reduceManyLand on Commit / Add / Discard; lands via initialManyLand', () => {
+	test('dispatches reduceManyLandChrome on Commit / Add / Discard; lands via initialManyLandChrome', () => {
 		const panel = readFileSync(join(import.meta.dirname, 'embedded-task-panel.svelte'), 'utf8');
-		expect(panel).toContain('manySurface');
-		expect(panel).toContain('initialManyLand');
-		expect(panel).toContain('reduceManyLand');
+		expect(panel).toContain('manyChrome');
+		expect(panel).toContain('initialManyLandChrome');
+		expect(panel).toContain('reduceManyLandChrome');
 		expect(panel).toContain('showComposer');
 		expect(panel).toContain('showDoneBand');
 		expect(panel).toContain('ManyRecapDoneBand');
 		expect(panel).toContain('formActive={composerVisible}');
 		/* Done / non-actionable leaf: plain recap table, never the Done(N) accordion. */
-		expect(panel).toContain('orgActionable && showComposer(manySurface)');
+		expect(panel).toContain('orgActionable && showComposer(manyChrome.surface)');
 		expect(panel).toContain('orgActionable');
 		expect(panel).not.toContain('holdComposerClosed');
 		expect(panel).not.toContain('composerOpen');
 		expect(panel).not.toContain('embed-many-new-entry-title');
 		expect(panel).not.toContain('embed_many_new_entry');
+		expect(panel).not.toContain('expandDoneBand');
 		expect(panel).toMatch(
-			/function openComposer\(\)[\s\S]*reduceManyLand\(manySurface, \{ type: 'openComposer' \}\)/
+			/function openComposer\(\)[\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'openComposer' \}\)/
 		);
 		expect(panel).toMatch(
-			/function onFormCommitted\([\s\S]*reduceManyLand\(manySurface, \{ type: 'commitSuccess' \}\)/
+			/function onFormCommitted\([\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'commitSuccess' \}\)/
 		);
 		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
 		// Peer first submission: SSE-refreshed submissions leave empty-compose (no remount).
 		expect(panel).toMatch(
-			/\$effect\(\(\) => \{[\s\S]*submitMany[\s\S]*submissions\.length[\s\S]*reduceManyLand\(manySurface, \{ type: 'submissionsAppeared' \}\)[\s\S]*next === manySurface[\s\S]*expandDoneBand = true/
+			/\$effect\(\(\) => \{[\s\S]*submitMany[\s\S]*submissions\.length[\s\S]*reduceManyLandChrome\(manyChrome, \{ type: 'submissionsAppeared' \}\)/
 		);
-		// Local land events clear the peer-expand flag so it cannot leak onto Commit/discard/open.
-		for (const fn of ['onFormCommitted', 'discardComposer', 'openComposer']) {
-			expect(panel).toMatch(new RegExp(`function ${fn}\\([\\s\\S]*?expandDoneBand = false`));
-		}
-		expect(panel).toContain('expandDone={expandDoneBand}');
+		// Expand lives in chrome reduce — panel must not clear expandDone manually.
+		expect(panel).not.toContain('expandDoneBand');
+		expect(panel).not.toMatch(/expandDone\s*=\s*false/);
+		expect(panel).toContain('expandDone={manyChrome.expandDone}');
 		// Non-actionable stay land: Done-band only (no Add / composer region).
 		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
 	});
