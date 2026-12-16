@@ -1171,6 +1171,13 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 	if seeded.JobInstanceID != "" {
 		t.Fatalf("wire jobInstanceId = %q, want empty provisional", seeded.JobInstanceID)
 	}
+	if seeded.ProjectionSeedScopeID != load1 {
+		t.Fatalf("projectionSeedScopeId = %q, want seed lot %q", seeded.ProjectionSeedScopeID, load1)
+	}
+	inst, _ := seeded.Bindings["instance"].(map[string]any)
+	if inst["id"] != load1 {
+		t.Fatalf("bindings.instance.id = %#v, want seed-scoped %q", inst["id"], load1)
+	}
 
 	unseeded, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
@@ -1182,6 +1189,9 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 	wide := palletEnum(unseeded)
 	if !stringInList(want1, wide) || !stringInList(other, wide) {
 		t.Fatalf("unseeded enum = %#v, want both lots' startable pallets", wide)
+	}
+	if unseeded.ProjectionSeedScopeID != "" {
+		t.Fatalf("unseeded projectionSeedScopeId = %q, want empty", unseeded.ProjectionSeedScopeID)
 	}
 }
 

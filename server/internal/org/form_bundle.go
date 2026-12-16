@@ -11,22 +11,27 @@ import (
 // TaskFormBundle is the minimum payload to mount one Task form without
 // client FormPlan compile from full authored Task + full Domain.
 type TaskFormBundle struct {
-	JobID          string                 `json:"jobId"`
-	TaskID         string                 `json:"taskId"`
-	JobInstanceID  string                 `json:"jobInstanceId"`
-	Title          string                 `json:"title"`
-	Surface        string                 `json:"surface"` // live
-	Schema         map[string]any         `json:"schema"`
-	UiSchema       map[string]any         `json:"uiSchema"`
-	InitialData    map[string]any         `json:"initialData"`
-	RowIDs         []string               `json:"rowIds,omitempty"`
-	Columns        *FormColumns           `json:"columns,omitempty"`
-	Chrome         []ChromeRule           `json:"chrome"`
-	Derived        map[string]DerivedRule `json:"derived,omitempty"`
-	ChromeFieldIDs []string               `json:"chromeFieldIds"`
-	SealFieldIDs   []string               `json:"sealFieldIds"`
-	ProjectionKey  string                 `json:"projectionKey,omitempty"`
-	Bindings       map[string]any         `json:"bindings"`
+	JobID         string `json:"jobId"`
+	TaskID        string `json:"taskId"`
+	JobInstanceID string `json:"jobInstanceId"`
+	// ProjectionSeedScopeID is the $instance.id used for this form's projection
+	// (reads / enumReads / chrome). Distinct from JobInstanceID: provisional
+	// opens keep JobInstanceID empty (Commit startingNew) while this field
+	// carries the seed scope when Job.SeedField was present on the open.
+	ProjectionSeedScopeID string                 `json:"projectionSeedScopeId,omitempty"`
+	Title                 string                 `json:"title"`
+	Surface               string                 `json:"surface"` // live
+	Schema                map[string]any         `json:"schema"`
+	UiSchema              map[string]any         `json:"uiSchema"`
+	InitialData           map[string]any         `json:"initialData"`
+	RowIDs                []string               `json:"rowIds,omitempty"`
+	Columns               *FormColumns           `json:"columns,omitempty"`
+	Chrome                []ChromeRule           `json:"chrome"`
+	Derived               map[string]DerivedRule `json:"derived,omitempty"`
+	ChromeFieldIDs        []string               `json:"chromeFieldIds"`
+	SealFieldIDs          []string               `json:"sealFieldIds"`
+	ProjectionKey         string                 `json:"projectionKey,omitempty"`
+	Bindings              map[string]any         `json:"bindings"`
 	// Numbering is kind → peeked next N for `$next.<kind>` over the seeded draft (ADR-0021: does not reserve).
 	// Wire: omit only when chrome has no `$next`; empty map when peeks resolve nothing (omitzero, not omitempty).
 	Numbering map[string]int64 `json:"numbering,omitzero"`
@@ -81,10 +86,10 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, ref.JobInstanceID, ref.StreamInstanceID)
 	stream := streamBindingFrom(cfg, streamID)
 	ev := configExprDomain(cfg, domain, time.Now())
-	// Provisional + seedField: bind seed value as $instance.id for reads/enum/chrome.
-	// Wire JobInstanceID stays empty (startingNew); only projection sees the row id.
-	projInstanceID := formProjectionInstanceID(job, ref)
-	projected, err := projectTaskForm(ev, payload, projInstanceID, jobInstanceLabel(domain, ref.JobID, projInstanceID), stream)
+	// Projection seed scope ≠ Commit JobInstanceID: provisional opens keep wire
+	// JobInstanceID empty (startingNew) while seed scopes $instance.id for reads.
+	projScopeID := ref.ProjectionSeedScopeID(job)
+	projected, err := projectTaskForm(ev, payload, projScopeID, jobInstanceLabel(domain, ref.JobID, projScopeID), stream)
 	if err != nil {
 		return nil, err
 	}
@@ -122,13 +127,11 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		projectionKey = rowsIdentity(projected.RowIDs)
 	}
 
-	initial, err := seedInitialData(ev, payload, projected, projInstanceID, stream)
+	initial, err := seedInitialData(ev, payload, projected, projScopeID, stream)
 	if err != nil {
 		return nil, err
 	}
-	bindRef := ref
-	bindRef.JobInstanceID = projInstanceID
-	bindings := buildFormBindings(ev, bindRef, stream)
+	bindings := buildFormBindings(ev, ref.JobID, projScopeID, stream)
 	if err := evaluateDataReports(chrome, bindings); err != nil {
 		return nil, err
 	}
@@ -138,23 +141,24 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	day, _ := bindings["today"].(string)
 
 	bundle := &TaskFormBundle{
-		JobID:          ref.JobID,
-		TaskID:         ref.TaskID,
-		JobInstanceID:  ref.JobInstanceID,
-		Title:          title,
-		Surface:        "live",
-		Schema:         schema,
-		UiSchema:       uiSchema,
-		InitialData:    initial,
-		RowIDs:         projected.RowIDs,
-		Columns:        projected.Columns,
-		Chrome:         chrome,
-		Derived:        derived,
-		ChromeFieldIDs: chromeFieldIDs,
-		SealFieldIDs:   sealFieldIDs,
-		ProjectionKey:  projectionKey,
-		Bindings:       bindings,
-		Numbering:      numberingForChrome(cfg, domain, chrome, initial, day),
+		JobID:                 ref.JobID,
+		TaskID:                ref.TaskID,
+		JobInstanceID:         ref.JobInstanceID,
+		ProjectionSeedScopeID: projScopeID,
+		Title:                 title,
+		Surface:               "live",
+		Schema:                schema,
+		UiSchema:              uiSchema,
+		InitialData:           initial,
+		RowIDs:                projected.RowIDs,
+		Columns:               projected.Columns,
+		Chrome:                chrome,
+		Derived:               derived,
+		ChromeFieldIDs:        chromeFieldIDs,
+		SealFieldIDs:          sealFieldIDs,
+		ProjectionKey:         projectionKey,
+		Bindings:              bindings,
+		Numbering:             numberingForChrome(cfg, domain, chrome, initial, day),
 	}
 	return bundle, nil
 }
@@ -325,31 +329,19 @@ func taskTitle(payload map[string]any, taskID string) string {
 	return taskID
 }
 
-func buildFormBindings(ev *exprDomain, ref ActionableTaskRef, stream *streamBinding) map[string]any {
-	// DomainSnapshot-shaped bag (JSON field names) for Chrome / dataReport JSONata.
-	bindings := ev.bindings(ref.JobInstanceID, stream)
+// buildFormBindings builds the DomainSnapshot-shaped bag for Chrome / dataReport
+// JSONata. projectionSeedScopeID is ProjectionSeedScopeID (not Commit JobInstanceID).
+func buildFormBindings(ev *exprDomain, jobID, projectionSeedScopeID string, stream *streamBinding) map[string]any {
+	bindings := ev.bindings(projectionSeedScopeID, stream)
 	bindings["catalogs"] = cloneMapJSON(catalogsBag(ev.catalogs))
-	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
+	if id := strings.TrimSpace(projectionSeedScopeID); id != "" {
 		inst := map[string]any{"id": id}
-		if label := jobInstanceLabel(ev.Domain, ref.JobID, id); label != "" {
+		if label := jobInstanceLabel(ev.Domain, jobID, id); label != "" {
 			inst["label"] = label
 		}
 		bindings["instance"] = inst
 	}
 	return bindings
-}
-
-// formProjectionInstanceID prefers a real Job instance; for provisional opens,
-// Job.SeedField's seed value scopes reads/enum as $instance.id.
-func formProjectionInstanceID(job Job, ref ActionableTaskRef) string {
-	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
-		return id
-	}
-	field := orgJobSeedField(job)
-	if field == "" || ref.Seed == nil {
-		return ""
-	}
-	return strings.TrimSpace(ref.Seed[field])
 }
 
 // Omit/blank Task initialData ⇒ schema-default path only (plus map seeding).

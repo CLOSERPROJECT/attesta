@@ -400,10 +400,26 @@ type ActionableTaskRef struct {
 	TaskID           string
 	JobInstanceID    string
 	StreamInstanceID string // HTTP/instance scope; used when ResolveStreamInstanceID is empty (provisional)
-	// Seed is ?seed.<field>= from the form open (timeline/QR). For provisional
-	// starts, Job.SeedField's value binds as $instance.id for reads/chrome only;
-	// Commit still uses empty JobInstanceID + startingNew.
+	// Seed is ?seed.<field>= from the form open (timeline/QR). Distinct from
+	// JobInstanceID: Commit uses empty JobInstanceID + startingNew for provisional
+	// starts; ProjectionSeedScopeID may still bind Job.SeedField's seed as
+	// projection-only $instance.id (reads / enumReads / chrome).
 	Seed map[string]string
+}
+
+// ProjectionSeedScopeID is the id bound as $instance.id for form projection
+// (reads / enumReads / chrome). Prefer JobInstanceID. When that is empty
+// (provisional start), Job.SeedField's seed value scopes projection only —
+// Commit still uses empty JobInstanceID. Config keeps $instance.id (no $scope binding).
+func (ref ActionableTaskRef) ProjectionSeedScopeID(job Job) string {
+	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
+		return id
+	}
+	field := orgJobSeedField(job)
+	if field == "" || ref.Seed == nil {
+		return ""
+	}
+	return strings.TrimSpace(ref.Seed[field])
 }
 
 // CollectActionableTaskRefs walks Worklist in Org Config Job order: provisional

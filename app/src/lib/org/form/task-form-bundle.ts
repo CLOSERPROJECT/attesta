@@ -8,6 +8,12 @@ export type TaskFormBundle = {
 	jobId: string;
 	taskId: string;
 	jobInstanceId: string;
+	/**
+	 * Projection-only `$instance.id` scope (reads / enumReads / chrome).
+	 * Distinct from `jobInstanceId`: provisional opens keep `jobInstanceId` empty
+	 * (Commit `startingNew`) while this carries `seed.<seedField>` when present.
+	 */
+	projectionSeedScopeId?: string;
 	title: string;
 	surface: 'live';
 	schema: Schema;
