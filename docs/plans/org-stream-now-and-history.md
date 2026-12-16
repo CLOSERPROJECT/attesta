@@ -1,6 +1,6 @@
 # Master plan: Org stream page as Act now and History, on bounded Domain storage
 
-Status: locked (2026-12-14), not started. Scope: Org-backed stream pages on `/my` and Platform Admin, the `org` package's evaluation and storage, and the Mongo deployment. Formata streams keep today's page.
+Status: shipped (2026-12-15); the next iteration (entity refs, named measures, lot cards, History views) is [ADR-0022](../adr/0022-org-entity-refs-and-measures.md). Scope: Org-backed stream pages on `/my` and Platform Admin, the `org` package's evaluation and storage, and the Mongo deployment. Formata streams keep today's page.
 
 ## 1. Why
 

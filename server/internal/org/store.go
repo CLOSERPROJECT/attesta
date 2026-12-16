@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -70,10 +71,43 @@ type DomainStore interface {
 	ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error)
 	// ListEntitiesByKind returns every entity of kind in the stream, open or closed.
 	ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error)
-	// ListEntitiesReferencing returns entities of kind (open or closed) that carry
-	// at least one top-level string fact equal to a value in refIDs. Empty refIDs
-	// yields empty maps. ErrNotFound when no Domain head exists for scope.
-	ListEntitiesReferencing(ctx context.Context, scope Scope, kind string, refIDs []string) (EntityMap, map[string]EntityMeta, error)
+	// ListEntitiesByRef returns entities of kind, open or closed, whose stored refs
+	// hold field = one of ids. A record written before its kind declared field is
+	// not found. Empty ids yield empty maps. ErrNotFound when no Domain head exists
+	// for scope.
+	ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error)
+}
+
+// LoadReferencing returns entities of kind that reference one of ids on target.
+// Non-empty via selects that join field (JoinVia); empty via unions every refsTo(target) field.
+// Reads the store's Meta.Refs index (ListEntitiesByRef), not live facts. Open Domain
+// membership uses the same JoinVia field selection over facts instead — see
+// idsByEntityFieldValue / resolveStreamMembers (dual path, ADR-0022).
+func LoadReferencing(ctx context.Context, store DomainStore, domain DomainConfig, scope Scope, kind, target, via string, ids []string) (EntityMap, map[string]EntityMeta, error) {
+	kind, target, via = strings.TrimSpace(kind), strings.TrimSpace(target), strings.TrimSpace(via)
+	var fields []string
+	if via != "" {
+		field, err := domain.JoinVia(kind, target, via)
+		if err != nil {
+			return EntityMap{}, map[string]EntityMeta{}, err
+		}
+		fields = []string{field}
+	} else {
+		fields = domain.Entities[kind].refsTo(target)
+		if len(fields) == 0 {
+			return EntityMap{}, map[string]EntityMeta{}, fmt.Errorf("%q declares no ref to %q (domain.entities.%s.refs)", kind, target, kind)
+		}
+	}
+	out, outMeta := EntityMap{}, map[string]EntityMeta{}
+	for _, field := range fields {
+		byField, byFieldMeta, err := store.ListEntitiesByRef(ctx, scope, kind, field, ids)
+		if err != nil {
+			return EntityMap{}, map[string]EntityMeta{}, err
+		}
+		maps.Copy(out, byField)
+		maps.Copy(outMeta, byFieldMeta)
+	}
+	return out, outMeta, nil
 }
 
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
@@ -256,7 +290,7 @@ func (s *MemoryDomainStore) ListEntitiesByKind(_ context.Context, scope Scope, k
 	return entities, meta, nil
 }
 
-func (s *MemoryDomainStore) ListEntitiesReferencing(_ context.Context, scope Scope, kind string, refIDs []string) (EntityMap, map[string]EntityMeta, error) {
+func (s *MemoryDomainStore) ListEntitiesByRef(_ context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
@@ -267,42 +301,27 @@ func (s *MemoryDomainStore) ListEntitiesReferencing(_ context.Context, scope Sco
 	if !ok {
 		return EntityMap{}, map[string]EntityMeta{}, ErrNotFound
 	}
-	if len(refIDs) == 0 {
+	want := refValueSet(field, ids)
+	if len(want) == 0 {
 		return EntityMap{}, map[string]EntityMeta{}, nil
 	}
-	entities, meta := listDomainEntities(domain, kind, nil, nil, refIDSet(refIDs))
+	entities, meta := listDomainEntities(domain, kind, nil, nil, want)
 	return entities, meta, nil
 }
 
-func refIDSet(refIDs []string) map[string]struct{} {
-	out := make(map[string]struct{}, len(refIDs))
-	for _, id := range refIDs {
-		if id == "" {
-			continue
+// refValueSet is the stored refs a record must hold one of; blank ids match nothing.
+func refValueSet(field string, ids []string) map[string]struct{} {
+	out := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		if id != "" {
+			out[refValue(field, id)] = struct{}{}
 		}
-		out[id] = struct{}{}
 	}
 	return out
 }
 
-func entityFactsReference(facts map[string]any, refs map[string]struct{}) bool {
-	if len(refs) == 0 {
-		return false
-	}
-	for _, v := range facts {
-		s, ok := v.(string)
-		if !ok || s == "" {
-			continue
-		}
-		if _, hit := refs[s]; hit {
-			return true
-		}
-	}
-	return false
-}
-
 // listDomainEntities clones entities of kind; when from/to are set, keeps CreatedAt in [from, to).
-// When refs is non-nil, keeps only entities with a top-level string fact in refs.
+// When refs is non-nil, keeps only entities whose stored refs hold one of its values.
 func listDomainEntities(domain Domain, kind string, from, to *time.Time, refs map[string]struct{}) (EntityMap, map[string]EntityMeta) {
 	entities := EntityMap{}
 	meta := map[string]EntityMeta{}
@@ -314,7 +333,7 @@ func listDomainEntities(domain Domain, kind string, from, to *time.Time, refs ma
 				continue
 			}
 		}
-		if refs != nil && !entityFactsReference(facts, refs) {
+		if refs != nil && !slices.ContainsFunc(em.Refs, func(r string) bool { _, hit := refs[r]; return hit }) {
 			continue
 		}
 		entities[id] = cloneFacts(facts)

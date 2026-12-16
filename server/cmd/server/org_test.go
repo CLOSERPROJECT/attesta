@@ -14,7 +14,7 @@ import (
 
 // seedOrgDemo puts Feragame Active Config for handler tests. Product boot
 // (ensureOrgStores) no longer seeds — only mise run seed / tests call SeedDemo.
-// SkipEmptyDomainStaging keeps EmptyDomain (Active Config without staged matrix).
+// SkipEmptyDomainStaging keeps EmptyDomain (Active Config without staged Domain).
 func seedOrgDemo(t *testing.T, server *Server) {
 	t.Helper()
 	server.ensureOrgStores()

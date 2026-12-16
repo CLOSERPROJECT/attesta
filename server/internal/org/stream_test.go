@@ -1,8 +1,11 @@
 package org
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func validStreamCfg() OrgConfig {
@@ -11,21 +14,22 @@ func validStreamCfg() OrgConfig {
 		Timezone: "UTC",
 		Org:      "synth",
 		Version:  "v1",
-		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"lot": {Fields: []string{"truckId"}}}},
+		Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+			"truck": {Fields: []string{"weight"}},
+			"lot":   {Refs: map[string]string{"truckId": "truck"}},
+		}},
 		Stream: &StreamConfig{
 			Key:   "pv-recovery",
 			Title: "Recupero materiali da pannelli fotovoltaici",
 			Instance: StreamInstance{
-				Job: "intake",
+				Job:    "intake",
+				Entity: "truck",
 			},
 			Steps: []StreamStep{
 				{Job: "intake"},
 				{
-					Job: "lot_processing",
-					Each: &StreamEach{
-						Entity: "lot",
-						Where:  "truckId = $stream.id",
-					},
+					Job:  "lot_processing",
+					Each: &StreamEach{Kind: "lot"},
 				},
 			},
 		},
@@ -95,7 +99,7 @@ func TestValidateStreamConfigRequiresRepeatableAnchorInSteps(t *testing.T) {
 	}
 
 	cfg = validStreamCfg()
-	cfg.Stream.Steps = []StreamStep{{Job: "lot_processing", Each: &StreamEach{Entity: "lot", Where: "true"}}}
+	cfg.Stream.Steps = []StreamStep{{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}}}
 	err = ValidateStreamConfig(cfg)
 	if err == nil || !strings.Contains(err.Error(), "steps") {
 		t.Fatalf("err=%v, want anchor listed in steps", err)
@@ -111,21 +115,97 @@ func TestValidateStreamConfigRejectsUnknownStepJob(t *testing.T) {
 	}
 }
 
-func TestValidateStreamConfigRejectsUndeclaredEachEntity(t *testing.T) {
-	cfg := validStreamCfg()
-	cfg.Stream.Steps[1].Each.Entity = "pallet"
-	err := ValidateStreamConfig(cfg)
-	if err == nil || !strings.Contains(err.Error(), "pallet") {
-		t.Fatalf("err=%v, want undeclared entity", err)
+func TestValidateStreamConfigEachRefs(t *testing.T) {
+	twoRefs := map[string]EntityKindSpec{
+		"truck":  {Fields: []string{"weight"}},
+		"vessel": {Fields: []string{"weight"}},
+		"lot":    {Refs: map[string]string{"truckId": "truck", "returnTruckId": "truck", "vesselId": "vessel"}},
+	}
+	cases := []struct {
+		name    string
+		mutate  func(cfg *OrgConfig)
+		wantErr string
+	}{
+		{"valid via passes", func(cfg *OrgConfig) {
+			cfg.Domain.Entities = twoRefs
+			cfg.Stream.Steps[1].Each.Via = "returnTruckId"
+		}, ""},
+		{"each kind undeclared", func(cfg *OrgConfig) { cfg.Stream.Steps[1].Each.Kind = "pallet" }, `"pallet" not in domain.entities`},
+		{"each kind empty", func(cfg *OrgConfig) { cfg.Stream.Steps[1].Each.Kind = "" }, "each.kind is required"},
+		{"instance entity missing", func(cfg *OrgConfig) { cfg.Stream.Instance.Entity = "" }, "stream.instance.entity is required"},
+		{"instance entity undeclared", func(cfg *OrgConfig) { cfg.Stream.Instance.Entity = "ghost" }, `"ghost" not in domain.entities`},
+		{"kind has no ref to the anchor", func(cfg *OrgConfig) {
+			cfg.Domain.Entities["lot"] = EntityKindSpec{Fields: []string{"truckId"}}
+		}, `"lot" declares no ref to "truck"`},
+		{"two refs without via name both", func(cfg *OrgConfig) {
+			cfg.Domain.Entities = twoRefs
+		}, "returnTruckId, truckId): name one with via"},
+		{"via is not a ref", func(cfg *OrgConfig) { cfg.Stream.Steps[1].Each.Via = "weight" }, `via "weight" is not a ref`},
+		{"via refs another kind", func(cfg *OrgConfig) {
+			cfg.Domain.Entities = twoRefs
+			cfg.Stream.Steps[1].Each.Via = "vesselId"
+		}, `refs "vessel", not the stream instance entity "truck"`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validStreamCfg()
+			tc.mutate(&cfg)
+			err := ValidateStreamConfig(cfg)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("err=%v, want %q", err, tc.wantErr)
+			}
+		})
 	}
 }
 
-func TestValidateStreamConfigRejectsBadEachWhere(t *testing.T) {
-	cfg := validStreamCfg()
-	cfg.Stream.Steps[1].Each.Where = "(("
-	err := ValidateStreamConfig(cfg)
-	if err == nil || !strings.Contains(err.Error(), "where") {
-		t.Fatalf("err=%v, want where compile failure", err)
+func TestStreamEachDecodesKindOrObjectAndRejectsOldKeys(t *testing.T) {
+	for name, decode := range map[string]func(src string, out *StreamStep) error{
+		"yaml": func(src string, out *StreamStep) error { return yaml.Unmarshal([]byte(src), out) },
+		"json": func(src string, out *StreamStep) error { return json.Unmarshal([]byte(src), out) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			srcs := map[string][2]string{
+				"scalar": {`{job: lot_processing, each: lot}`, `{"job":"lot_processing","each":"lot"}`},
+				"object": {`{job: lot_processing, each: {kind: lot, via: truckId}}`, `{"job":"lot_processing","each":{"kind":"lot","via":"truckId"}}`},
+				"old":    {`{job: lot_processing, each: {entity: lot, where: "truckId = $stream.id"}}`, `{"job":"lot_processing","each":{"entity":"lot","where":"x"}}`},
+			}
+			pick := func(key string) string {
+				if name == "yaml" {
+					return srcs[key][0]
+				}
+				return srcs[key][1]
+			}
+			var step StreamStep
+			if err := decode(pick("scalar"), &step); err != nil || step.Each == nil || *step.Each != (StreamEach{Kind: "lot"}) {
+				t.Fatalf("scalar: %#v err=%v", step.Each, err)
+			}
+			step = StreamStep{}
+			if err := decode(pick("object"), &step); err != nil || step.Each == nil || *step.Each != (StreamEach{Kind: "lot", Via: "truckId"}) {
+				t.Fatalf("object: %#v err=%v", step.Each, err)
+			}
+			err := decode(pick("old"), &StreamStep{})
+			if err == nil || !strings.Contains(err.Error(), "is not a key: each is a kind or {kind, via} (ADR-0022)") {
+				t.Fatalf("old form err=%v, want rejection", err)
+			}
+		})
+	}
+}
+
+func TestStreamEachJSONRoundTrip(t *testing.T) {
+	in := StreamStep{Job: "lot_processing", Each: &StreamEach{Kind: "lot", Via: "truckId"}}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out StreamStep
+	if err := json.Unmarshal(raw, &out); err != nil || out.Each == nil || *out.Each != *in.Each {
+		t.Fatalf("round trip %s -> %#v err=%v", raw, out.Each, err)
 	}
 }
 
@@ -149,31 +229,51 @@ func TestValidateTaskConfigsAcceptsBlockedReason(t *testing.T) {
 func validHistoryCfg() OrgConfig {
 	cfg := validStreamCfg()
 	cfg.Domain.Entities = map[string]EntityKindSpec{
-		"lot":       {Fields: []string{"truckId", "locked", "netWeight"}},
-		"pallet":    {Fields: []string{"lotId"}},
-		"container": {Fields: []string{"sourceLotId", "weight", "material"}},
-		"truck":     {Fields: []string{}},
+		"lot": {
+			Refs:   map[string]string{"truckId": "truck"},
+			Fields: []string{"locked", "netWeight", "palletCount"},
+		},
+		"pallet": {Refs: map[string]string{"lotId": "lot"}, Fields: []string{"weight"}},
+		"container": {
+			Refs:     map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"},
+			Fields:   []string{"weight", "material"},
+			Catalogs: map[string]string{"material": "materials"},
+		},
+		"truck": {Fields: []string{}},
+	}
+	cfg.Catalogs = map[string]any{
+		"materials": []any{
+			map[string]any{"key": "glass", "label": "Glass", "color": "cyan"},
+			map[string]any{"key": "alu", "label": "Aluminium", "color": "teal"},
+		},
+	}
+	cfg.Stream.Measures = map[string]StreamMeasure{
+		"netto":      {Label: "Netto", Sum: "lot.netWeight", Unit: "kg"},
+		"bancali":    {Label: "bancali", Count: "pallet", Where: "$exists(weight)"},
+		"recuperato": {Label: "Recuperato", Sum: "container.weight", Via: "sourceLotId", By: "material", Unit: "kg"},
+		"resa":       {Label: "Resa", Ratio: "recuperato / netto"},
+	}
+	cfg.Stream.Card = &StreamCard{
+		Show: []string{"netto"},
+		Items: &StreamCardItems{
+			Step:     "lot_processing",
+			Progress: "bancali / palletCount",
+		},
 	}
 	cfg.Stream.History = &StreamHistory{
 		Entity:     "lot",
 		ClosedWhen: "$.locked = true",
-		Related:    []string{"pallet", "container"},
-		Measures: []HistoryMeasure{
-			{Label: "Netto", Expr: "$.netWeight", Unit: "kg"},
-			{Label: "Bancali", Expr: "$count($domain.pallet.*[lotId = $id])"},
-			{Label: "Recuperato", Over: "$domain.container.*[sourceLotId = $id]", Expr: "$.weight", By: "$.material", Unit: "kg"},
-		},
-		Ratios: []HistoryRatio{
-			{Label: "Resa", Of: "Recuperato", Over: "Netto"},
-		},
-		Zoom: []HistoryZoom{
-			{Key: "lot", By: HistoryZoomByEntity, Title: "'Lotto ' & $id"},
-			{Key: "truck", GroupBy: "$.truckId", Drill: "lot", Title: "'Camion ' & $id"},
-			{Key: "day", By: HistoryZoomByDay, Drill: "truck", Title: "$day"},
-			{Key: "range", By: HistoryZoomByRange, Drill: "day", Title: "'Periodo'"},
+		Show:       []string{"netto", "recuperato", "resa"},
+		Views: &HistoryViews{
+			Rows:   &HistoryView{Label: "Lotto"},
+			Totals: &HistoryView{Label: "Periodo"},
 		},
 	}
 	return cfg
+}
+
+func validNamedMeasuresCfg() OrgConfig {
+	return validHistoryCfg()
 }
 
 func TestValidateStreamHistoryAcceptsValid(t *testing.T) {
@@ -207,57 +307,40 @@ func TestValidateStreamHistoryRejects(t *testing.T) {
 			want: "closedWhen",
 		},
 		{
-			name: "by without over",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Measures = []HistoryMeasure{
-					{Label: "X", Expr: "$.weight", By: "$.material"},
-				}
-				c.Stream.History.Ratios = nil
-			},
-			want: "over",
+			name: "retired related",
+			mut:  func(c *OrgConfig) { c.Stream.History.Related = []string{"pallet"} },
+			want: "stream.history.related is retired",
 		},
 		{
-			name: "ratio label miss",
+			name: "retired list measures",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Ratios = []HistoryRatio{{Label: "R", Of: "Missing", Over: "Netto"}}
+				c.Stream.History.Measures = []HistoryMeasure{{Label: "X", Expr: "1"}}
 			},
-			want: "measure label",
+			want: "stream.history.measures is retired",
 		},
 		{
-			name: "bad zoom by",
+			name: "retired ratios",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{{Key: "week", By: "week"}}
+				c.Stream.History.Ratios = []HistoryRatio{{Label: "R", Of: "a", Over: "b"}}
 			},
-			want: "entity, day, or range",
+			want: "stream.history.ratios is retired",
 		},
 		{
-			name: "unknown drill",
+			name: "retired zoom",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{
-					{Key: "lot", By: HistoryZoomByEntity, Drill: "missing"},
-				}
+				c.Stream.History.Zoom = []HistoryZoom{{Key: "lot", By: HistoryZoomByEntity}}
 			},
-			want: "drill",
+			want: "stream.history.zoom is retired",
 		},
 		{
-			name: "by with groupBy",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{
-					{Key: "truck", By: HistoryZoomByEntity, GroupBy: "$.truckId"},
-				}
-			},
-			want: "by is forbidden",
+			name: "history without show",
+			mut:  func(c *OrgConfig) { c.Stream.History.Show = nil },
+			want: "stream.history.show is required",
 		},
 		{
-			name: "duplicate measure labels",
-			mut: func(c *OrgConfig) {
-				c.Stream.History.Measures = []HistoryMeasure{
-					{Label: "Netto", Expr: "$.netWeight"},
-					{Label: "Netto", Expr: "1"},
-				}
-				c.Stream.History.Ratios = nil
-			},
-			want: "duplicated",
+			name: "history without views",
+			mut:  func(c *OrgConfig) { c.Stream.History.Views = nil },
+			want: "stream.history.views must set rows and/or totals",
 		},
 	}
 	for _, tc := range cases {
@@ -281,10 +364,162 @@ func TestFeragameStreamHistoryRoundTrip(t *testing.T) {
 		t.Fatal("feragame fixture missing stream.history")
 	}
 	h := cfg.Stream.History
-	if h.Entity != "lot" || h.ClosedWhen == "" || len(h.Zoom) != 4 {
+	if h.Entity != "lot" || h.ClosedWhen == "" {
 		t.Fatalf("history = %#v", h)
 	}
+	if len(h.Related) != 0 || len(h.Measures) != 0 || len(h.Ratios) != 0 || len(h.Zoom) != 0 {
+		t.Fatalf("retired History keys still present: related=%v measures=%v ratios=%v zoom=%v",
+			h.Related, h.Measures, h.Ratios, h.Zoom)
+	}
+	if len(cfg.Stream.Measures) != 4 || cfg.Stream.Card == nil || len(h.Show) != 3 || h.Views == nil {
+		t.Fatalf("ADR-0022 History missing: measures=%d card=%v show=%v views=%v",
+			len(cfg.Stream.Measures), cfg.Stream.Card != nil, h.Show, h.Views)
+	}
 	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamNamedMeasuresAcceptsValid(t *testing.T) {
+	if err := ValidateStreamConfig(validNamedMeasuresCfg()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
+	cases := []struct {
+		name string
+		mut  func(*OrgConfig)
+		want string
+	}{
+		{
+			name: "root kind mismatch",
+			mut:  func(c *OrgConfig) { c.Stream.History.Entity = "truck" },
+			want: "root kind mismatch",
+		},
+		{
+			name: "missing via on multi-ref",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Via = ""
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: "name one with via",
+		},
+		{
+			name: "bad JoinVia field",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Via = "weight"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `via "weight" is not a ref`,
+		},
+		{
+			name: "unbound by",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.By = "color"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: "not catalog-bound",
+		},
+		{
+			name: "bad ratio key",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["resa"]
+				m.Ratio = "recuperato / missing"
+				c.Stream.Measures["resa"] = m
+			},
+			want: "not a measure key or root fact",
+		},
+		{
+			name: "ratio to ratio",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["other"] = StreamMeasure{Label: "Other", Ratio: "netto / bancali"}
+				m := c.Stream.Measures["resa"]
+				m.Ratio = "other / netto"
+				c.Stream.Measures["resa"] = m
+			},
+			want: "must not be a ratio measure",
+		},
+		{
+			name: "dual mode",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["netto"]
+				m.Count = "lot"
+				c.Stream.Measures["netto"] = m
+			},
+			want: "exactly one of sum, count, ratio, expr",
+		},
+		{
+			name: "domain in expr",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$count($domain.pallet.*)"}
+			},
+			want: "$domain is not bound",
+		},
+		{
+			name: "history without show views",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Show = nil
+				c.Stream.History.Views = nil
+			},
+			want: "stream.history.show is required",
+		},
+		{
+			name: "via on root kind",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["netto"]
+				m.Via = "truckId"
+				c.Stream.Measures["netto"] = m
+			},
+			want: "via is forbidden when measure kind is the root",
+		},
+		{
+			name: "by with expr",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$id", By: "material"}
+			},
+			want: "by is forbidden with expr",
+		},
+		{
+			name: "measures without root source",
+			mut: func(c *OrgConfig) {
+				c.Stream.History = nil
+				c.Stream.Card = &StreamCard{Show: []string{"netto"}}
+			},
+			want: "require history.entity or card.items.step",
+		},
+		{
+			name: "views without show",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Show = nil
+			},
+			want: "stream.history.show is required",
+		},
+		{
+			name: "show without views",
+			mut: func(c *OrgConfig) {
+				c.Stream.History.Views = nil
+			},
+			want: "views must set rows and/or totals",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := validNamedMeasuresCfg()
+			tc.mut(&cfg)
+			err := ValidateStreamConfig(cfg)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err=%v, want containing %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateStreamADRHistoryAccepts(t *testing.T) {
+	if err := ValidateStreamConfig(validNamedMeasuresCfg()); err != nil {
 		t.Fatal(err)
 	}
 }

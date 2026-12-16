@@ -7,6 +7,13 @@ import (
 
 func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	cfg := OrgConfig{
+		Stream: &StreamConfig{
+			Key: "pv-recovery",
+			Steps: []StreamStep{
+				{Job: "intake"},
+				{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}},
+			},
+		},
 		Jobs: OrderedObject{
 			Keys: []string{"intake", "lot_processing"},
 			Values: map[string]any{
@@ -480,6 +487,9 @@ func TestBuildOrgTimelineViewInstanceMode(t *testing.T) {
 	}
 	if view.Instance != "T1" {
 		t.Fatalf("instance = %q", view.Instance)
+	}
+	if view.Label != "Camion" {
+		t.Fatalf("label = %q, want Camion", view.Label)
 	}
 	if len(view.Steps) == 0 || len(view.Steps[0].Substeps) == 0 {
 		t.Fatalf("instance steps = %#v", view.Steps)

@@ -20,6 +20,7 @@ type exprDomain struct {
 	bagOnce        sync.Once
 	indexOnce      sync.Once
 	jobsByID       map[string][]JobInstance
+	jobKeys        map[jobKey]struct{}
 	subsByInst     map[jobKey]map[string]int
 	subsHas        map[jobKey]map[string]bool
 	fieldIndexOnce sync.Map
@@ -58,10 +59,12 @@ func (e *exprDomain) bindings(jobInstanceID string, stream *streamBinding) ExprB
 func (e *exprDomain) ensureIndexes() {
 	e.indexOnce.Do(func() {
 		e.jobsByID = make(map[string][]JobInstance)
+		e.jobKeys = make(map[jobKey]struct{}, len(e.JobInstances))
 		e.subsByInst = make(map[jobKey]map[string]int)
 		e.subsHas = make(map[jobKey]map[string]bool)
 		for _, inst := range e.JobInstances {
 			e.jobsByID[inst.JobID] = append(e.jobsByID[inst.JobID], inst)
+			e.jobKeys[inst.key()] = struct{}{}
 		}
 		for _, s := range e.Submissions {
 			k := jobKey{s.JobID, s.JobInstanceID}
@@ -73,6 +76,12 @@ func (e *exprDomain) ensureIndexes() {
 			e.subsHas[k][s.TaskID] = true
 		}
 	})
+}
+
+func (e *exprDomain) hasJobInstance(jobID, id string) bool {
+	e.ensureIndexes()
+	_, ok := e.jobKeys[jobKey{jobID, id}]
+	return ok
 }
 
 func (e *exprDomain) jobInstancesFor(jobID string) []JobInstance {
@@ -100,6 +109,13 @@ func (e *exprDomain) hasSubmission(jobID, taskID, jobInstanceID string) bool {
 
 var whereFieldEqInstanceRE = regexp.MustCompile(`^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*\$instance\.id\s*$`)
 
+// idsByEntityFieldValue is the Open Domain list of entity ids of kind where the
+// named ref field holds value (ADR-0022 "entities of kind where ref field = id").
+// It indexes live facts via refID — not Meta.Refs — so membership (eachIDs) and
+// resolveRead (`where: field = $instance.id`, key id) stay in agreement with `$`
+// fact reads. Store-side reverse lookup is LoadReferencing / ListEntitiesByRef
+// over Meta.Refs; Commit stamps Meta from facts so production writes agree, but
+// unstamped / pre-ref records still appear here and nowhere in the store index.
 func (e *exprDomain) idsByEntityFieldValue(entity, field, value string) []string {
 	key := entity + "\x00" + field
 	onceVal, _ := e.fieldIndexOnce.LoadOrStore(key, &sync.Once{})
@@ -108,7 +124,7 @@ func (e *exprDomain) idsByEntityFieldValue(entity, field, value string) []string
 		entities, err := listEntities(e.Domain, EntityType(entity))
 		if err == nil {
 			for id, facts := range entities {
-				v, _ := facts[field].(string)
+				v := refID(facts, field)
 				if v == "" {
 					continue
 				}

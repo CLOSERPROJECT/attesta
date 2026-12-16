@@ -1,6 +1,7 @@
 package org
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -399,4 +400,57 @@ func TestDeriveDomainWriteRefusesRestamping(t *testing.T) {
 			t.Fatalf("err = %v, want a reorder refused", err)
 		}
 	})
+}
+
+func TestDeriveDomainWriteCarriesRefs(t *testing.T) {
+	kinds := map[string]EntityKindSpec{"pallet": {Refs: map[string]string{"lotId": "lot"}}}
+	created := time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)
+	before := writeTestBefore()
+	before = writeTestAfter(t, before, MutateRequest{
+		JobID: "lot_processing", TaskID: "weigh", UserID: "ada", CreatedAt: created, Entities: kinds,
+		Ops: []MutateOp{MintOp{Entity: "pallet", ID: "P1", Set: map[string]any{"lotId": "L1"}}},
+	})
+	after := writeTestAfter(t, before, MutateRequest{
+		JobID: "lot_processing", TaskID: "weigh", UserID: "ada", Entities: kinds,
+		Ops: []MutateOp{
+			PatchOp{Entity: "pallet", ID: "P1", Set: map[string]any{"lotId": "L2"}},
+			MintOp{Entity: "pallet", ID: "P2", Set: map[string]any{"lotId": "L1"}},
+		},
+	})
+
+	write, err := deriveDomainWrite(before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch, mint := write.Entities[0], write.Entities[1]
+	if patch.Minted || !reflect.DeepEqual(patch.Meta.Refs, []string{"lotId\x1fL2"}) {
+		t.Fatalf("patch write = %#v, want the moved ref", patch)
+	}
+	if !mint.Minted || !reflect.DeepEqual(mint.Meta.Refs, []string{"lotId\x1fL1"}) {
+		t.Fatalf("mint write = %#v", mint)
+	}
+
+	applied := write.applyTo(before)
+	if !domainsEquivalent(applied, after) {
+		t.Fatalf("applyTo(before) = %#v, want %#v", applied.EntityMeta, after.EntityMeta)
+	}
+	if got := applied.EntityMeta["pallet"]["P1"]; !got.CreatedAt.Equal(created) || !reflect.DeepEqual(got.Refs, []string{"lotId\x1fL2"}) {
+		t.Fatalf("patched meta = %#v, want CreatedAt kept and the new ref", got)
+	}
+	if got := before.EntityMeta["pallet"]["P1"].Refs; !reflect.DeepEqual(got, []string{"lotId\x1fL1"}) {
+		t.Fatalf("applyTo changed its input's refs: %#v", got)
+	}
+}
+
+func TestDomainsEquivalentSeesRefs(t *testing.T) {
+	a := domainFromKinds(map[string]EntityMap{"pallet": {"P1": {"lotId": "L1"}}})
+	b := cloneDomain(a)
+	setEntityRefs(&b, "pallet", "P1", []string{"lotId\x1fL1"})
+	if domainsEquivalent(a, b) {
+		t.Fatal("a Domain with refs must differ from one without")
+	}
+	setEntityRefs(&b, "pallet", "P1", []string{})
+	if !domainsEquivalent(a, b) {
+		t.Fatal("empty refs are the same as none")
+	}
 }

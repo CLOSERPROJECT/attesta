@@ -2,6 +2,7 @@ package org
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -227,5 +228,77 @@ func TestMutateNumberedMintSetsCounterAndRefusesATakenNumber(t *testing.T) {
 		if !errors.As(err, &me) || me.Kind != "number-taken" {
 			t.Fatalf("number %d: err = %v, want number-taken", n, err)
 		}
+	}
+}
+
+func TestMutateStampsDeclaredRefs(t *testing.T) {
+	kinds := map[string]EntityKindSpec{
+		"container": {Refs: map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"}},
+		"lot":       {},
+	}
+	created := time.Date(2026, 10, 29, 15, 0, 0, 0, time.UTC)
+	req := func(ops ...MutateOp) MutateRequest {
+		return MutateRequest{JobID: "j", TaskID: "t", UserID: "ada", CreatedAt: created, Entities: kinds, Ops: ops}
+	}
+	refsOf := func(d Domain, kind, id string) []string { return d.EntityMeta[kind][id].Refs }
+
+	minted, err := Mutate(EmptyDomain(), req(
+		MintOp{Entity: "container", ID: "C1", Set: map[string]any{"sourceLotId": "L1", "secondarySourceLotId": "L0", "weight": 5}},
+		MintOp{Entity: "container", ID: "C2", Set: map[string]any{"sourceLotId": 7, "secondarySourceLotId": ""}},
+		MintOp{Entity: "lot", ID: "L1", Set: map[string]any{"sourceLotId": "ignored"}},
+	))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := refsOf(minted, "container", "C1"), []string{"secondarySourceLotId\x1fL0", "sourceLotId\x1fL1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("C1 refs = %#v, want %#v", got, want)
+	}
+	if got := refsOf(minted, "container", "C2"); got != nil {
+		t.Fatalf("C2 refs = %#v, want none for non-string and empty values", got)
+	}
+	if got := refsOf(minted, "lot", "L1"); got != nil {
+		t.Fatalf("a kind with no refs got %#v", got)
+	}
+	if !minted.EntityMeta["container"]["C1"].CreatedAt.Equal(created) {
+		t.Fatalf("C1 meta = %#v, want the mint stamp kept beside the refs", minted.EntityMeta["container"]["C1"])
+	}
+
+	patched, err := Mutate(minted, req(PatchOp{Entity: "container", ID: "C1", Set: map[string]any{"sourceLotId": "L2"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := refsOf(patched, "container", "C1"), []string{"secondarySourceLotId\x1fL0", "sourceLotId\x1fL2"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("patched C1 refs = %#v, want %#v", got, want)
+	}
+	if got := refsOf(minted, "container", "C1"); got[1] != "sourceLotId\x1fL1" {
+		t.Fatalf("the patch changed its input's refs: %#v", got)
+	}
+	if !patched.EntityMeta["container"]["C1"].CreatedAt.Equal(created) {
+		t.Fatalf("a patch lost CreatedAt: %#v", patched.EntityMeta["container"]["C1"])
+	}
+
+	unset, err := Mutate(patched, req(PatchOp{Entity: "container", ID: "C1", Set: map[string]any{"secondarySourceLotId": nil}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := refsOf(unset, "container", "C1"), []string{"sourceLotId\x1fL2"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("after a null patch refs = %#v, want %#v", got, want)
+	}
+
+	set, err := Mutate(minted, req(PatchOp{Entity: "container", ID: "C2", Set: map[string]any{"sourceLotId": "L3"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := refsOf(set, "container", "C2"), []string{"sourceLotId\x1fL3"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("a patch that sets a ref on a record without refs = %#v, want %#v", got, want)
+	}
+
+	plain, err := Mutate(EmptyDomain(), MutateRequest{JobID: "j", TaskID: "t", UserID: "ada",
+		Ops: []MutateOp{MintOp{Entity: "container", ID: "C9", Set: map[string]any{"sourceLotId": "L1"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := refsOf(plain, "container", "C9"); got != nil {
+		t.Fatalf("a request without kind declarations stamped %#v", got)
 	}
 }

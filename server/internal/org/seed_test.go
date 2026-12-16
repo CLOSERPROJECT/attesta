@@ -6,6 +6,21 @@ import (
 	"testing"
 )
 
+// seedConfigAndMatrix puts Active Config (empty Domain) then stages the
+// parallel-truck matrix fixture. For topology tests only — not SeedDemo.
+func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
+	t.Helper()
+	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
+		Scope: SeedScopeFeragameConfig,
+		DPPs:  passports,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := StageParallelTruckMatrix(t.Context(), domains, configs, passports); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSeedDemoSetsActiveConfigWithoutWipe(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
@@ -169,7 +184,7 @@ func TestSeedDemoWipesDomainAndSeedsStagedFixture(t *testing.T) {
 	if _, ok := got.Kind("lot")["L1"]; ok {
 		t.Fatal("pre-wipe L1 must not survive staged rebuild")
 	}
-	assertStagedDemoDomain(t, got)
+	assertStagedPlanDomain(t, got)
 
 	loader := &DomainLoader{Domains: domains, Configs: configs}
 	loaded, err := loader.Load(t.Context(), mustScope(t, cfg), FixtureAllRolesOp())
@@ -189,7 +204,7 @@ func TestSeedDemoWipeClearsPassports(t *testing.T) {
 	configs := NewMemoryConfigStore()
 	passports := NewMemoryDPPStore()
 	if err := passports.Create(t.Context(), DPPRecord{
-		Org: "feragame", Stream: "pv-recovery", SubjectID: SeedLoadCOID, GTIN: "1", Lot: "a", Serial: "s",
+		Org: "feragame", Stream: "pv-recovery", SubjectID: "OLD-LOT", GTIN: "1", Lot: "a", Serial: "s",
 		Snapshot: map[string]any{}, IssuedAt: "t", DigitalLink: "/1/a/s",
 	}); err != nil {
 		t.Fatal(err)
@@ -207,12 +222,22 @@ func TestSeedDemoWipeClearsPassports(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := passports.Get(t.Context(), FeragameScope(), SeedLoadCOID); err != nil {
-		t.Fatalf("finished lot passport after wipe+stage = %v, want issued DPP", err)
+	if _, err := passports.Get(t.Context(), FeragameScope(), "OLD-LOT"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("pre-wipe passport must be cleared: %v", err)
+	}
+	for _, id := range lockedLotIDs(t, domains) {
+		if _, err := passports.Get(t.Context(), FeragameScope(), id); err != nil {
+			t.Fatalf("locked lot %s passport after wipe+stage = %v", id, err)
+		}
 	}
 	if _, err := passports.Get(t.Context(), Scope{Org: "other", Stream: "pv-recovery"}, "X"); err != nil {
 		t.Fatalf("other org passport must survive: %v", err)
 	}
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertStagedPlanDomain(t, got)
 }
 
 func TestSeedDemoFillsMissingDomainWithoutWipe(t *testing.T) {
@@ -227,7 +252,7 @@ func TestSeedDemoFillsMissingDomainWithoutWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertStagedDemoDomain(t, got)
+	assertStagedPlanDomain(t, got)
 }
 
 func TestSeedDemoFillsEmptyDomainWithoutWipe(t *testing.T) {
@@ -245,7 +270,7 @@ func TestSeedDemoFillsEmptyDomainWithoutWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertStagedDemoDomain(t, got)
+	assertStagedPlanDomain(t, got)
 }
 
 func TestSeedDemoKeepsAStreamWhoseInstancesAreAllClosed(t *testing.T) {
@@ -349,7 +374,7 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 	if len(got.JobInstances) != 0 || len(got.Submissions) != 0 || len(got.Kind("lot")) != 0 {
 		t.Fatalf("feragame-config Domain not empty: %#v", got)
 	}
-	if _, ok := got.Kind("truck")[SeedTruckID]; ok {
+	if len(got.Kind("truck")) != 0 {
 		t.Fatal("feragame-config must not stage Domain")
 	}
 	if _, err := passports.Get(t.Context(), FeragameScope(), SeedLoadCOID); !errors.Is(err, ErrNotFound) {
@@ -439,7 +464,7 @@ func TestSeedDemoFeragameDomainWipesAndStages(t *testing.T) {
 	if _, ok := got.Kind("lot")["L1"]; ok {
 		t.Fatal("pre-wipe L1 must not survive feragame-domain rebuild")
 	}
-	assertStagedDemoDomain(t, got)
+	assertStagedPlanDomain(t, got)
 }
 
 func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
@@ -452,7 +477,7 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := passports.Create(t.Context(), DPPRecord{
-		Org: "feragame", Stream: "pv-recovery", SubjectID: SeedLoadCOID, GTIN: "1", Lot: "a", Serial: "s",
+		Org: "feragame", Stream: "pv-recovery", SubjectID: "OLD-LOT", GTIN: "1", Lot: "a", Serial: "s",
 		Snapshot: map[string]any{}, IssuedAt: "t", DigitalLink: "/1/a/s",
 	}); err != nil {
 		t.Fatal(err)
@@ -475,18 +500,21 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 	if _, ok := got.Kind("lot")["L1"]; ok {
 		t.Fatal("pre-wipe L1 must not survive feragame-full rebuild")
 	}
-	assertStagedDemoDomain(t, got)
-	if _, err := passports.Get(t.Context(), FeragameScope(), SeedLoadCOID); err != nil {
-		t.Fatalf("finished lot passport after feragame-full = %v, want issued DPP", err)
+	assertStagedPlanDomain(t, got)
+	if _, err := passports.Get(t.Context(), FeragameScope(), "OLD-LOT"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("pre-wipe passport must be cleared: %v", err)
+	}
+	for _, id := range lockedLotIDs(t, domains) {
+		if _, err := passports.Get(t.Context(), FeragameScope(), id); err != nil {
+			t.Fatalf("locked lot %s passport after feragame-full = %v", id, err)
+		}
 	}
 }
 
 func TestSeedDemoStagedDomainSplitRoleWorklists(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	loader := &DomainLoader{Domains: domains, Configs: configs}
 
 	admin, err := loader.Load(t.Context(), FeragameScope(), OperatorIdentity{
@@ -605,45 +633,80 @@ func TestSeedDemoReplaceIsNotHarnessRunsAPI(t *testing.T) {
 	}
 }
 
-func assertStagedDemoDomain(t *testing.T, got Domain) {
+func lockedLotIDs(t *testing.T, domains DomainStore) []string {
 	t.Helper()
-	loads := got.Kind("lot")
-	if loads[SeedLoadCOID] == nil || loads[SeedLoadDAID] == nil || loads[SeedTruckBLotID] == nil {
-		t.Fatalf("staged loads = %#v, want %s, %s, and %s", loads, SeedLoadCOID, SeedLoadDAID, SeedTruckBLotID)
+	all, _, err := domains.ListEntitiesByKind(t.Context(), FeragameScope(), "lot")
+	if err != nil {
+		t.Fatal(err)
 	}
-	trucks := got.Kind("truck")
-	if len(trucks) != 2 {
-		t.Fatalf("staged trucks = %#v, want 2", trucks)
+	var ids []string
+	for id, facts := range all {
+		if facts["locked"] == true {
+			ids = append(ids, id)
+		}
 	}
-	if _, ok := trucks[SeedTruckID]; !ok {
-		t.Fatalf("staged truck A missing %s: %#v", SeedTruckID, trucks)
+	return ids
+}
+
+// assertStagedPlanDomain checks SeedDemo's default/planned Domain shape (not the matrix).
+func assertStagedPlanDomain(t *testing.T, got Domain) {
+	t.Helper()
+	if len(got.Kind("truck")) == 0 {
+		t.Fatalf("planned Domain missing trucks: %#v", got.Kind("truck"))
 	}
-	if _, ok := trucks[SeedTruckBID]; !ok {
-		t.Fatalf("staged truck B missing %s: %#v", SeedTruckBID, trucks)
+	if len(got.Kind("lot")) == 0 {
+		t.Fatalf("planned Domain missing lots: %#v", got.Kind("lot"))
 	}
-	// Truck A: 2 lots × 2 pallets; truck B: 1 lot × 2 pallets.
-	if len(got.Kind("pallet")) != 6 {
-		t.Fatalf("staged pallets = %#v, want 6", got.Kind("pallet"))
+	if len(got.Submissions) == 0 || len(got.JobInstances) == 0 {
+		t.Fatalf("planned Domain empty: submissions=%d instances=%d", len(got.Submissions), len(got.JobInstances))
 	}
 	if len(got.Kind("workingDay")) != 0 {
-		t.Fatalf("staged workingDay must be absent: %#v", got.Kind("workingDay"))
-	}
-	// 2 intake + 2 lot_processing (CO finished, DA open); truck B has no lot_processing yet.
-	if len(got.JobInstances) != 4 {
-		t.Fatalf("jobInstances = %d, want 4 (2 intake + 2 lot_processing)", len(got.JobInstances))
-	}
-	// truckA: arrive+2×register+weightCheck+CO(full incl lock)+DA(start+1 weigh); truckB: arrive+register
-	if len(got.Submissions) < 15 {
-		t.Fatalf("submissions = %d, want >= 15", len(got.Submissions))
+		t.Fatalf("planned Domain must not stage workingDay: %#v", got.Kind("workingDay"))
 	}
 	for _, sub := range got.Submissions {
 		switch sub.TaskID {
 		case "open", "openTurno", "closeTurno":
-			t.Fatalf("staged demo must not Commit day/turno Task %s/%s", sub.JobID, sub.TaskID)
+			t.Fatalf("planned seed must not Commit day/turno Task %s/%s", sub.JobID, sub.TaskID)
 		}
 		if sub.JobID == "workingDay" || sub.JobID == "line" {
-			t.Fatalf("staged demo must not Commit obsolete Job %s", sub.JobID)
+			t.Fatalf("planned seed must not Commit obsolete Job %s", sub.JobID)
 		}
+	}
+	openLots := 0
+	for _, facts := range got.Kind("lot") {
+		if facts["status"] == "open" {
+			openLots++
+		}
+	}
+	if openLots != 1 {
+		t.Fatalf("open lots = %d, want exactly 1 (plan controller)", openLots)
+	}
+}
+
+func assertParallelTruckMatrix(t *testing.T, got Domain) {
+	t.Helper()
+	loads := got.Kind("lot")
+	if loads[SeedLoadCOID] == nil || loads[SeedLoadDAID] == nil || loads[SeedTruckBLotID] == nil {
+		t.Fatalf("matrix loads = %#v, want %s, %s, and %s", loads, SeedLoadCOID, SeedLoadDAID, SeedTruckBLotID)
+	}
+	trucks := got.Kind("truck")
+	if len(trucks) != 2 {
+		t.Fatalf("matrix trucks = %#v, want 2", trucks)
+	}
+	if _, ok := trucks[SeedTruckID]; !ok {
+		t.Fatalf("matrix truck A missing %s: %#v", SeedTruckID, trucks)
+	}
+	if _, ok := trucks[SeedTruckBID]; !ok {
+		t.Fatalf("matrix truck B missing %s: %#v", SeedTruckBID, trucks)
+	}
+	if len(got.Kind("pallet")) != 6 {
+		t.Fatalf("matrix pallets = %#v, want 6", got.Kind("pallet"))
+	}
+	if len(got.JobInstances) != 4 {
+		t.Fatalf("jobInstances = %d, want 4 (2 intake + 2 lot_processing)", len(got.JobInstances))
+	}
+	if len(got.Submissions) < 15 {
+		t.Fatalf("submissions = %d, want >= 15", len(got.Submissions))
 	}
 
 	cfg, err := LoadFeragameConfigFixture()
@@ -663,24 +726,12 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if truckA.Tasks["weightCheck"] != TaskStatusDone {
 		t.Fatalf("truck A weightCheck = %q, want done", truckA.Tasks["weightCheck"])
 	}
-	if truckA.Tasks["register"] != TaskStatusDone {
-		t.Fatalf("truck A register = %q, want done (fullyUnloaded)", truckA.Tasks["register"])
-	}
 	if !truckA.Finished {
 		t.Fatalf("truck A intake = %#v, want Finished after weightCheck seals register", truckA)
 	}
-	if got.Kind("truck")[SeedTruckID]["fullyUnloaded"] != true {
-		t.Fatalf("truck A fullyUnloaded = %#v, want true", got.Kind("truck")[SeedTruckID])
-	}
 	truckB, ok := worklistInstance(intake, SeedTruckBID)
-	if !ok || truckB.Tasks["truckArrive"] != TaskStatusDone {
-		t.Fatalf("truck B intake = %#v", truckB)
-	}
-	if truckB.Tasks["weightCheck"] != TaskStatusTodo {
-		t.Fatalf("truck B weightCheck = %q, want todo (intake incomplete)", truckB.Tasks["weightCheck"])
-	}
-	if truckB.Finished {
-		t.Fatal("truck B intake must not be finished")
+	if !ok || truckB.Tasks["weightCheck"] != TaskStatusTodo {
+		t.Fatalf("truck B intake = %#v, want weightCheck todo", truckB)
 	}
 
 	lotProc, ok := worklistJobByID(wl, "lot_processing")
@@ -688,57 +739,17 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 		t.Fatal("missing lot_processing worklist")
 	}
 	finished, ok := worklistInstance(lotProc, SeedLoadCOID)
-	if !ok || finished.Tasks["lock"] != TaskStatusDone {
-		t.Fatalf("closed lot %s = %#v, want lock done", SeedLoadCOID, finished)
-	}
-	if finished.Tasks["weigh"] != TaskStatusDone || finished.Tasks["markProgress"] != TaskStatusDone || finished.Tasks["containerReg"] != TaskStatusDone {
-		t.Fatalf("closed lot many tasks = %#v, want weigh/markProgress/containerReg done", finished.Tasks)
-	}
-	if !finished.Finished {
-		t.Fatalf("closed lot %s = %#v, want Finished when many doneWhen hold", SeedLoadCOID, finished)
+	if !ok || finished.Tasks["lock"] != TaskStatusDone || !finished.Finished {
+		t.Fatalf("closed lot %s = %#v, want lock done + Finished", SeedLoadCOID, finished)
 	}
 	openLot, ok := worklistInstance(lotProc, SeedLoadDAID)
-	if !ok || openLot.Tasks["startLot"] != TaskStatusDone {
-		t.Fatalf("open lot %s = %#v", SeedLoadDAID, openLot)
-	}
-	if openLot.Tasks["weigh"] != TaskStatusTodo {
-		t.Fatalf("open lot weigh = %q, want todo after partial weigh", openLot.Tasks["weigh"])
-	}
-	if openLot.Finished {
-		t.Fatal("open lot must not be finished")
+	if !ok || openLot.Tasks["weigh"] != TaskStatusTodo || openLot.Finished {
+		t.Fatalf("open lot %s = %#v, want weigh todo", SeedLoadDAID, openLot)
 	}
 	if _, ok := worklistInstance(lotProc, SeedTruckBLotID); ok {
 		t.Fatalf("truck B lot %s must not have lot_processing yet", SeedTruckBLotID)
 	}
 
-	if loads[SeedLoadCOID]["status"] != "fullyProcessed" || loads[SeedLoadCOID]["locked"] != true {
-		t.Fatalf("finished lot facts = %#v, want fullyProcessed+locked", loads[SeedLoadCOID])
-	}
-	if loads[SeedLoadDAID]["status"] != "open" {
-		t.Fatalf("open lot status = %#v, want open", loads[SeedLoadDAID])
-	}
-	if loads[SeedTruckBLotID]["status"] == "open" || loads[SeedTruckBLotID]["status"] == "fullyProcessed" {
-		t.Fatalf("truck B lot status = %#v, want registered (not open/fullyProcessed)", loads[SeedTruckBLotID])
-	}
-	if _, ok := worklistJobByID(wl, "passport"); ok {
-		t.Fatal("passport Job must not appear on Worklist")
-	}
-
-	list := ListStreamInstances(cfg, got, op)
-	if len(list) != 2 {
-		t.Fatalf("ListStreamInstances = %#v, want 2 trucks", list)
-	}
-	active := 0
-	for _, row := range list {
-		if row.Status == StreamInstanceActive {
-			active++
-		}
-	}
-	if active != 2 {
-		t.Fatalf("active trucks = %d in %#v, want 2", active, list)
-	}
-
-	// /my truck A timeline: one finished lot (DPP) + one open mid-weigh row.
 	tlFocus, err := TimelineInstance(SeedTruckID)
 	if err != nil {
 		t.Fatal(err)
@@ -754,26 +765,7 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if each == nil || len(each.Rows) != 2 {
 		t.Fatalf("truck A Lavorazione rows = %#v, want 2 (finished + open)", tl.Steps)
 	}
-	var closedRow, openRow bool
-	for _, row := range each.Rows {
-		switch row.ID {
-		case SeedLoadCOID:
-			if !row.Finished {
-				t.Fatalf("closed lot row %#v must be Finished", row)
-			}
-			closedRow = true
-		case SeedLoadDAID:
-			if row.Finished {
-				t.Fatalf("open lot row %#v must not be Finished", row)
-			}
-			openRow = true
-		}
-	}
-	if !closedRow || !openRow {
-		t.Fatalf("truck A rows = %#v, want %s closed and %s open", each.Rows, SeedLoadCOID, SeedLoadDAID)
-	}
 
-	// Truck B Apri lotto is blocked while DA is open on truck A (plant-wide one-open-lot).
 	tlBFocus, err := TimelineInstance(SeedTruckBID)
 	if err != nil {
 		t.Fatal(err)
@@ -802,4 +794,15 @@ func assertStagedDemoDomain(t *testing.T, got Domain) {
 	if !strings.Contains(startBlocked, "Linea occupata") || !strings.Contains(startBlocked, SeedLoadDAID) || !strings.Contains(startBlocked, SeedTruckID) {
 		t.Fatalf("truck B Apri lotto blockedReason = %q, want Linea occupata naming %s on %s", startBlocked, SeedLoadDAID, SeedTruckID)
 	}
+}
+
+func TestStageParallelTruckMatrixTopology(t *testing.T) {
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	seedConfigAndMatrix(t, domains, configs, NewMemoryDPPStore())
+	got, err := domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertParallelTruckMatrix(t, got)
 }

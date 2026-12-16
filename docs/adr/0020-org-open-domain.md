@@ -14,7 +14,7 @@ Every Config expression binds the whole Domain, so evaluation and the Task form 
 - Records written outside every Org stream instance stay open; this ADR gives no way to close them.
 - **No reopening.** A closed instance is read-only everywhere, Platform Admin included. Corrections after closing need their own ADR.
 
-**History is a read-side filter, not closing.** History reads entities of its kind by creation-day range, open or closed, and keeps those its own `closedWhen` accepts, whether or not a Passport was issued. Closing has the instance's grain; History has the entity's. An entity can count in History while its instance is open and still reads it (a Feragame lot, whose truck's `each` row, weight check and one-open-lot rule read it until the truck ends).
+**History is a read-side filter, not closing.** History reads entities of its kind, open or closed, and keeps those its own `closedWhen` accepts, whether or not a Passport was issued. Its rows view pages them newest first by creation time, and its totals view reads a plant-day range of creation days ([ADR-0022](0022-org-entity-refs-and-measures.md)). Closing has the instance's grain; History has the entity's. An entity can count in History while its instance is open and still reads it (a Feragame lot, whose truck's `each` row, weight check and one-open-lot rule read it until the truck ends).
 
 **No Submissions in expressions.** `$domain.submissions` is removed from every binding, and [ADR-0008](0008-org-task-submit-cardinality.md)'s advice becomes law. The Task form bundle stops shipping Submissions ([ADR-0005](0005-org-worklist-server-projection.md)). Go projections (Recap, timeline, path availability, startsWhen) keep reading Submissions by address.
 
@@ -23,6 +23,8 @@ Every Config expression binds the whole Domain, so evaluation and the Task form 
 **Locked:** everything above: the Open Domain as the only binding, closing by the finishing Commit, minting ownership and `openWhile`, History's separate filter, no Submissions in expressions, creation time outside facts.
 
 **May change without a new ADR:** key names, the stamp's storage shape, indexes, how closed records are queried, and a Config guard that delays closing past finished.
+
+**Amended by** [ADR-0022](0022-org-entity-refs-and-measures.md): History's read and the Act now card. The stream page shows named measures over declared entity refs, and every open instance has a card.
 
 **Amends** [ADR-0019](0019-org-domain-record-storage.md) (reads, written records), [ADR-0008](0008-org-task-submit-cardinality.md) and [ADR-0005](0005-org-worklist-server-projection.md).
 

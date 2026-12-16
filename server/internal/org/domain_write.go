@@ -41,8 +41,9 @@ type entityWrite struct {
 	Minted   bool
 	// Facts are the after-facts, written whole: a null patch has already unset its key.
 	Facts map[string]any
-	// Meta is set for mints only; a patch never changes it, and closing a
-	// patched entity is an entityClose.
+	// Meta is the after-meta. A mint writes it whole. A patch writes only its
+	// Refs, which follow the facts; it never changes CreatedAt or Closing, and
+	// closing a patched entity is an entityClose.
 	Meta EntityMeta
 }
 
@@ -79,7 +80,10 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 			if !seen {
 				i = len(write.Entities)
 				at[key] = i
-				write.Entities = append(write.Entities, entityWrite{Kind: touch.Entity, ID: touch.ID, Facts: facts})
+				write.Entities = append(write.Entities, entityWrite{
+					Kind: touch.Entity, ID: touch.ID, Facts: facts,
+					Meta: after.EntityMeta[touch.Entity][touch.ID],
+				})
 			}
 			_, existed := before.Entities[touch.Entity][touch.ID]
 			switch touch.Op {
@@ -88,7 +92,6 @@ func deriveDomainWrite(before, after Domain) (domainWrite, error) {
 					return domainWrite{}, fmt.Errorf("org: update minted %s/%s, which already exists", touch.Entity, touch.ID)
 				}
 				write.Entities[i].Minted = true
-				write.Entities[i].Meta = after.EntityMeta[touch.Entity][touch.ID]
 				if err := checkClosingStamp(write.Entities[i].Meta.Closing); err != nil {
 					return domainWrite{}, fmt.Errorf("org: update minted %s/%s: %w", touch.Entity, touch.ID, err)
 				}
@@ -289,6 +292,8 @@ func (w domainWrite) apply(d *Domain) {
 		d.Entities[e.Kind][e.ID] = cloneFacts(e.Facts)
 		if e.Minted {
 			setEntityMeta(d, e.Kind, e.ID, e.Meta)
+		} else {
+			setEntityRefs(d, e.Kind, e.ID, e.Meta.Refs)
 		}
 	}
 	for _, c := range w.Counters {
@@ -357,7 +362,11 @@ func normalizedDomain(d Domain) Domain {
 				delete(m, id)
 				continue
 			}
-			m[id] = EntityMeta{CreatedAt: meta.CreatedAt.UTC(), Closing: Closing{Instance: meta.Closing.Instance, At: meta.Closing.At.UTC()}}
+			norm := EntityMeta{CreatedAt: meta.CreatedAt.UTC(), Closing: Closing{Instance: meta.Closing.Instance, At: meta.Closing.At.UTC()}}
+			if len(meta.Refs) > 0 {
+				norm.Refs = meta.Refs
+			}
+			m[id] = norm
 		}
 		out.EntityMeta[kind] = m
 	}

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestSeedDemoPlanStagesInsteadOfMatrix(t *testing.T) {
+func TestSeedDemoPlanStagesDomain(t *testing.T) {
 	rome := mustLoc("Europe/Rome")
 	from := time.Date(2026, 11, 16, 0, 0, 0, 0, rome)
 	to := time.Date(2026, 11, 20, 0, 0, 0, 0, rome) // Mon–Fri week
@@ -26,37 +26,26 @@ func TestSeedDemoPlanStagesInsteadOfMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := open.Kind("truck")[SeedTruckID]; ok {
-		t.Fatalf("planned seed still has matrix truck %s", SeedTruckID)
-	}
-	if _, ok := open.Kind("lot")[SeedLoadDAID]; ok {
-		t.Fatalf("planned seed still has matrix lot %s", SeedLoadDAID)
-	}
-	openLots := 0
-	for _, facts := range open.Kind("lot") {
-		if facts["status"] == "open" {
-			openLots++
-		}
-	}
-	if openLots != 1 {
-		t.Fatalf("open lots = %d, want exactly 1", openLots)
-	}
+	assertStagedPlanDomain(t, open)
 
-	// Nil Plan keeps the two-truck matrix constants used by ~150 tests.
-	matrixDomains := NewMemoryDomainStore()
-	matrixConfigs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), matrixDomains, matrixConfigs, SeedOptions{WipeDomain: true}); err != nil {
+	// Nil Plan builds the default 1-day plan — never the matrix.
+	defaultDomains := NewMemoryDomainStore()
+	defaultConfigs := NewMemoryConfigStore()
+	if _, err := SeedDemo(t.Context(), defaultDomains, defaultConfigs, SeedOptions{WipeDomain: true}); err != nil {
 		t.Fatal(err)
 	}
-	matrix, err := matrixDomains.GetOpen(t.Context(), FeragameScope())
+	def, err := defaultDomains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := matrix.Kind("truck")[SeedTruckID]; !ok {
-		t.Fatalf("nil Plan missing matrix truck %s", SeedTruckID)
-	}
-	if _, ok := matrix.Kind("truck")[SeedTruckBID]; !ok {
-		t.Fatalf("nil Plan missing matrix truck %s", SeedTruckBID)
+	assertStagedPlanDomain(t, def)
+	// Matrix topology (locked CO + open DA + registered-only B lot) is not the plan path.
+	if def.Kind("lot")[SeedLoadCOID]["locked"] == true &&
+		def.Kind("lot")[SeedLoadDAID]["status"] == "open" &&
+		def.Kind("lot")[SeedTruckBLotID] != nil &&
+		def.Kind("lot")[SeedTruckBLotID]["status"] != "open" &&
+		def.Kind("lot")[SeedTruckBLotID]["status"] != "fullyProcessed" {
+		t.Fatal("nil Plan staged the parallel-truck matrix topology")
 	}
 }
 
@@ -211,44 +200,21 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	}
 
 	fromDay, toDay := from.Format(time.DateOnly), to.Format(time.DateOnly)
-	hist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
-		Zoom: "day", From: fromDay, To: toDay,
-	}, to.Add(20*time.Hour), passports)
-	if err != nil {
-		t.Fatal(err)
-	}
 	lotHist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
-		Zoom: "lot", From: fromDay, To: toDay,
-	}, to.Add(20*time.Hour), passports)
+		From: fromDay, To: toDay,
+	}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(lotHist.Cards) != locked {
-		t.Fatalf("History lot cards = %d, want %d locked lots", len(lotHist.Cards), locked)
+		t.Fatalf("History row cards = %d, want %d locked lots", len(lotHist.Cards), locked)
 	}
-	lotDays := map[string]struct{}{}
 	for _, card := range lotHist.Cards {
 		if card.Day == "" {
 			t.Fatalf("lot card missing plant day: %#v", card)
 		}
-		lotDays[card.Day] = struct{}{}
-	}
-	if len(hist.Cards) != len(lotDays) {
-		t.Fatalf("History day cards = %d, want %d distinct lot plant days", len(hist.Cards), len(lotDays))
-	}
-	dayKeys := map[string]struct{}{}
-	for _, card := range hist.Cards {
-		if card.Key == "" {
-			t.Fatalf("day card missing key: %#v", card)
-		}
 		if len(card.Measures) == 0 {
-			t.Fatalf("day card %q missing measures: %#v", card.Key, card)
-		}
-		dayKeys[card.Key] = struct{}{}
-	}
-	for day := range lotDays {
-		if _, ok := dayKeys[day]; !ok {
-			t.Fatalf("lot plant day %q missing from History day keys %#v", day, dayKeys)
+			t.Fatalf("lot card %q missing measures: %#v", card.Key, card)
 		}
 	}
 

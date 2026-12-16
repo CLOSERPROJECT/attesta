@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"testing"
+	"time"
 )
 
 func actNowDualRoleCfg() OrgConfig {
@@ -48,7 +49,7 @@ func TestProjectActNowNoStream(t *testing.T) {
 	}
 }
 
-func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
+func TestProjectActNowOperatorRoleBoardAndForYouOldestOrder(t *testing.T) {
 	cfg := actNowDualRoleCfg()
 	ops := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	audit := OperatorIdentity{UserID: "a", Org: "synth", Roles: []string{"audit"}}
@@ -58,6 +59,13 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 	domain.Entities = map[string]EntityMap{
 		"lot": {
 			"L1": {"truckId": "T1", "status": "registered"},
+		},
+	}
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"truck": {
+			"T1": {CreatedAt: time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)},
+			"T2": {CreatedAt: time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)},
+			// T3 missing CreatedAt → after stamped peers in the same for-you bucket.
 		},
 	}
 	domain.JobInstances = []JobInstance{
@@ -74,24 +82,43 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 			JobID: "intake", TaskID: "arrive", JobInstanceID: "T2",
 			Timestamp: "2026-11-19T10:00:00Z", UserID: "u", Facts: map[string]any{},
 		},
-		// T3: no submissions → empty WaitSince sorts last when it has items.
+		// T3 ops work finished → empty Items; still emits, sorts after for-you cards.
+		{
+			JobID: "intake", TaskID: "arrive", JobInstanceID: "T3",
+			Timestamp: "2026-11-19T09:00:00Z", UserID: "u", Facts: map[string]any{},
+		},
+		{
+			JobID: "intake", TaskID: "check", JobInstanceID: "T3",
+			Timestamp: "2026-11-19T09:30:00Z", UserID: "u", Facts: map[string]any{},
+		},
 	}
 
 	opsBoard := ProjectActNow(cfg, domain, ops)
 	if len(opsBoard.Cards) != 3 {
 		t.Fatalf("ops cards = %#v, want 3", opsBoard.Cards)
 	}
-	if opsBoard.Cards[0].InstanceID != "T2" || opsBoard.Cards[0].WaitSince != "2026-11-19T10:00:00Z" {
-		t.Fatalf("first = %#v, want T2 @ 10:00", opsBoard.Cards[0])
+	if opsBoard.Cards[0].InstanceID != "T2" {
+		t.Fatalf("first = %#v, want T2 (actionable, oldest CreatedAt)", opsBoard.Cards[0])
 	}
-	if opsBoard.Cards[1].InstanceID != "T1" || opsBoard.Cards[1].WaitSince != "2026-11-19T12:00:00Z" {
-		t.Fatalf("second = %#v, want T1 @ 12:00", opsBoard.Cards[1])
+	if opsBoard.Cards[1].InstanceID != "T1" {
+		t.Fatalf("second = %#v, want T1 (actionable, newer CreatedAt)", opsBoard.Cards[1])
 	}
-	if opsBoard.Cards[2].InstanceID != "T3" || opsBoard.Cards[2].WaitSince != "" {
-		t.Fatalf("third = %#v, want T3 empty wait", opsBoard.Cards[2])
+	if opsBoard.Cards[2].InstanceID != "T3" || len(opsBoard.Cards[2].Items) != 0 {
+		t.Fatalf("third = %#v, want T3 empty Items after for-you", opsBoard.Cards[2])
 	}
-
+	for _, card := range opsBoard.Cards {
+		if card.Label != "truck" {
+			t.Fatalf("Label = %q, want anchor kind One fallback", card.Label)
+		}
+	}
 	t1 := opsBoard.Cards[1]
+	if t1.MemberCount != 1 || t1.MemberNoun != "lot" {
+		t.Fatalf("T1 members = %d %q, want 1 lot", t1.MemberCount, t1.MemberNoun)
+	}
+	t2 := opsBoard.Cards[0]
+	if t2.MemberCount != 0 || t2.MemberNoun != "lot" {
+		t.Fatalf("T2 members = %d %q, want 0 lot (Other)", t2.MemberCount, t2.MemberNoun)
+	}
 	if hasActNowItem(t1.Items, "intake", "arrive", "T1") {
 		t.Fatalf("arrive done must not appear: %#v", t1.Items)
 	}
@@ -118,7 +145,10 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 
 	auditBoard := ProjectActNow(cfg, domain, audit)
 	if len(auditBoard.Cards) != 3 {
-		t.Fatalf("audit cards = %#v, want 3 (audit leaf ready on each)", auditBoard.Cards)
+		t.Fatalf("audit cards = %#v, want 3 (always emit; audit leaf ready on each)", auditBoard.Cards)
+	}
+	if got := []string{auditBoard.Cards[0].InstanceID, auditBoard.Cards[1].InstanceID, auditBoard.Cards[2].InstanceID}; got[0] != "T2" || got[1] != "T1" || got[2] != "T3" {
+		t.Fatalf("audit order = %v, want [T2 T1 T3] by CreatedAt (all for-you)", got)
 	}
 	for _, card := range auditBoard.Cards {
 		if !hasActNowItem(card.Items, "intake", "audit", card.InstanceID) {
@@ -133,8 +163,16 @@ func TestProjectActNowOperatorRoleBoardAndWaitOrder(t *testing.T) {
 	}
 
 	otherBoard := ProjectActNow(cfg, domain, other)
-	if len(otherBoard.Cards) != 0 {
-		t.Fatalf("other-role cards = %#v, want none", otherBoard.Cards)
+	if len(otherBoard.Cards) != 3 {
+		t.Fatalf("other-role cards = %#v, want 3 (always emit, empty Items)", otherBoard.Cards)
+	}
+	if got := []string{otherBoard.Cards[0].InstanceID, otherBoard.Cards[1].InstanceID, otherBoard.Cards[2].InstanceID}; got[0] != "T2" || got[1] != "T1" || got[2] != "T3" {
+		t.Fatalf("other-role order = %v, want [T2 T1 T3] by CreatedAt", got)
+	}
+	for _, card := range otherBoard.Cards {
+		if len(card.Items) != 0 {
+			t.Fatalf("other-role Items = %#v, want empty", card.Items)
+		}
 	}
 }
 
@@ -191,18 +229,20 @@ func TestProjectActNowObserverReadOnlyReady(t *testing.T) {
 	if findActNowItem(items, "intake", "arrive", "") != nil {
 		t.Fatalf("observer must keep anchor canStart false: %#v", items)
 	}
-	// Empty Roles without RoleBlind is not observer — no platform-admin board.
-	if emptyBoard := ProjectActNow(cfg, domain, emptyRoles); len(emptyBoard.Cards) != 0 {
-		t.Fatalf("empty-roles (non-blind) cards = %#v, want none", emptyBoard.Cards)
+	// Empty Roles without RoleBlind still always-emits open anchors (empty Items).
+	emptyBoard := ProjectActNow(cfg, domain, emptyRoles)
+	if len(emptyBoard.Cards) != 1 || emptyBoard.Cards[0].InstanceID != "T1" {
+		t.Fatalf("empty-roles (non-blind) cards = %#v, want 1 for T1", emptyBoard.Cards)
+	}
+	if len(emptyBoard.Cards[0].Items) != 0 {
+		t.Fatalf("empty-roles Items = %#v, want empty", emptyBoard.Cards[0].Items)
 	}
 }
 
 func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
@@ -229,6 +269,18 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 		UserID: "platform", Org: "feragame", RoleBlind: true,
 	})
 
+	for _, card := range admin.Cards {
+		if card.Label != "Camion" {
+			t.Fatalf("feragame Label = %q, want Camion", card.Label)
+		}
+		wantNoun := "lotti"
+		if card.MemberCount == 1 {
+			wantNoun = "lotto"
+		}
+		if card.MemberNoun != wantNoun {
+			t.Fatalf("feragame members = %d %q, want %q", card.MemberCount, card.MemberNoun, wantNoun)
+		}
+	}
 	if !actNowHas(admin, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("administration missing weightCheck@%s: %#v", SeedTruckBID, admin)
 	}
@@ -268,9 +320,7 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 func TestProjectActNowOmitsClosedFromOpenDomain(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	closedTruck := finishFeragameTruck(t, domains, configs)
 
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())

@@ -124,7 +124,7 @@ Appwrite { slug, name, palette }  →  backend (orgSlug, roleSlug)  →  data-ro
 | Templates | `data-role-palette="{{ .Palette }}"` on `.role-pill` / timeline substeps |
 | `tokens.css` + `role-palette.css` | Appearance |
 
-Writes persist `palette` only; legacy `color` CSS-var strings fall back via `rolePaletteKeyFromStyle()`. `GET /api/catalog` returns `palette`. Unknown → `"fallback"`. Lookup: step `organization:` → `(stepOrg, roleSlug)`; else first org containing the slug. Keys stay in sync via `TestRolePaletteKeysMatchCSS`.
+Writes persist `palette` only; legacy `color` CSS-var strings fall back via `rolePaletteKeyFromStyle()`. `GET /api/catalog` returns `palette`. Unknown → `"fallback"`. Lookup: step `organization:` → `(stepOrg, roleSlug)`; else first org containing the slug. The keys live in `server/internal/palette` and stay in sync with the CSS via `TestKeysMatchCSS`. Org Config catalog rows may carry `color: <key>` from the same set (validated by `palette.Valid`).
 
 ```html
 {{ template "role_pill_row" (rolePillRowFromOrgAdminOptions .Roles "sm") }}
@@ -191,4 +191,4 @@ Follow `.agents/skills/attesta-ui-components` (tier → place → tracer). Then 
 ## Out of scope
 
 - Formata embed shadow-DOM styling in `web/src/main.js`
-- New palette key → `rolePaletteStyles`, `role-palette.css`, and the org-admin picker (not Go string passthrough)
+- New palette key → `server/internal/palette`, `role-palette.css`, and the org-admin picker (not Go string passthrough)

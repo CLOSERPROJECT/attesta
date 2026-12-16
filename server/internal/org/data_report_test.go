@@ -398,6 +398,36 @@ func closeLotSummaryRows(t *testing.T, d Domain, lotID string) (map[string]any, 
 	return wire, rows
 }
 
+// assertCloseLotRows checks fixed head/tail labels in order; middle material rows may shuffle.
+func assertCloseLotRows(t *testing.T, rows, want [][2]any, head, tail []string) {
+	t.Helper()
+	byLabel := map[string]any{}
+	for _, row := range rows {
+		label, _ := row[0].(string)
+		byLabel[label] = row[1]
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("rows = %#v, want %#v", rows, want)
+	}
+	for _, row := range want {
+		label, _ := row[0].(string)
+		if !reflect.DeepEqual(byLabel[label], row[1]) {
+			t.Fatalf("row %q = %#v, want %#v (rows %#v)", label, byLabel[label], row[1], rows)
+		}
+	}
+	for i, label := range head {
+		if got, _ := rows[i][0].(string); got != label {
+			t.Fatalf("head[%d] = %q, want %q", i, got, label)
+		}
+	}
+	for i, label := range tail {
+		got, _ := rows[len(rows)-len(tail)+i][0].(string)
+		if got != label {
+			t.Fatalf("tail[%d] = %q, want %q", i, got, label)
+		}
+	}
+}
+
 func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 	d := domainFromKinds(map[string]EntityMap{
 		"truck": {"T1": {"truckWeight": 1000.0, "lastScaleReading": 200.0}},
@@ -424,7 +454,8 @@ func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 	if _, has := schemaWire["required"]; has {
 		t.Fatalf("confirm-only closeLot schema must omit required; got %#v", schemaWire["required"])
 	}
-	want := [][2]any{
+	// Material rows follow $distinct over domain map iteration — assert by label, not order.
+	assertCloseLotRows(t, rows, [][2]any{
 		{"Netto lotto (kg)", "200"},
 		{"Bancali pesati", "2 / 2"},
 		{"Peso bancali (kg)", "225"},
@@ -433,13 +464,10 @@ func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 		{"Alluminio (incompleto)", "100"},
 		{"Totale recuperato (kg)", "170"},
 		{"Resa", "85 %"},
-	}
-	if !reflect.DeepEqual(rows, want) {
-		t.Fatalf("L1 rows = %#v, want %#v", rows, want)
-	}
+	}, []string{"Netto lotto (kg)", "Bancali pesati", "Peso bancali (kg)", "Bancali completati"}, []string{"Totale recuperato (kg)", "Resa"})
 
 	_, rows = closeLotSummaryRows(t, d, "L2")
-	want = [][2]any{
+	want := [][2]any{
 		{"Netto lotto (kg)", "0"},
 		{"Bancali pesati", "0 / 1"},
 		{"Peso bancali (kg)", "0"},

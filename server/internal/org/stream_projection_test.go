@@ -126,7 +126,7 @@ func streamProjectionCfg() OrgConfig {
 	return cfg
 }
 
-func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
+func TestListStreamInstancesListsIdLabelCreatedStatus(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg := streamProjectionCfg()
 	domain := EmptyDomain()
@@ -160,7 +160,7 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 		t.Fatalf("len = %d, want 2", len(list))
 	}
 	a := list[0]
-	if a.ID != "T1" || a.Label != "Truck T1" {
+	if a.ID != "T1" || a.Label != "truck" {
 		t.Fatalf("first = %#v", a)
 	}
 	if a.CreatedAt != "2026-11-19T10:00:00Z" {
@@ -169,15 +169,6 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 	if a.Status != StreamInstanceActive {
 		t.Fatalf("T1 status = %q, want active (each rows unfinished)", a.Status)
 	}
-	if len(a.Steps) != 2 {
-		t.Fatalf("steps = %#v", a.Steps)
-	}
-	if a.Steps[0].JobID != "intake" || a.Steps[0].Done != 0 || a.Steps[0].Total != 1 {
-		t.Fatalf("intake progress = %#v", a.Steps[0])
-	}
-	if a.Steps[1].JobID != "lot_processing" || a.Steps[1].Done != 0 || a.Steps[1].Total != 2 {
-		t.Fatalf("lot progress = %#v, want Done=0 Total=2", a.Steps[1])
-	}
 
 	b := list[1]
 	if b.ID != "T2" || b.Status != StreamInstanceActive {
@@ -185,9 +176,6 @@ func TestListStreamInstancesListsIdLabelCreatedStatusProgress(t *testing.T) {
 	}
 	if b.CreatedAt != "2026-11-19T12:00:00Z" {
 		t.Fatalf("T2 CreatedAt = %q", b.CreatedAt)
-	}
-	if b.Steps[0].Done != 0 || b.Steps[1].Total != 0 {
-		t.Fatalf("T2 progress = %#v", b.Steps)
 	}
 }
 
@@ -241,8 +229,61 @@ func TestListStreamInstancesDoneWhenAnchorAndEachFinished(t *testing.T) {
 	if list[0].Status != StreamInstanceDone {
 		t.Fatalf("status = %q, want done", list[0].Status)
 	}
-	if list[0].Steps[1].Done != 1 || list[0].Steps[1].Total != 1 {
-		t.Fatalf("lot progress = %#v", list[0].Steps[1])
+}
+
+func TestProjectStreamInstanceSummaryFoundMissingDone(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	cfg := streamProjectionCfg()
+	domain := EmptyDomain()
+	domain.Entities = map[string]EntityMap{
+		"lot": {
+			"L1": {"truckId": "T1", "status": "registered"},
+		},
+	}
+	domain.JobInstances = []JobInstance{
+		{JobID: "intake", ID: "T1", Label: "Truck T1"},
+		{JobID: "intake", ID: "T2", Label: "Truck T2"},
+	}
+	domain.Submissions = []Submission{
+		{
+			JobID: "intake", TaskID: "arrive", JobInstanceID: "T1",
+			Timestamp: "2026-11-19T10:00:00Z", UserID: "u", Facts: map[string]any{},
+		},
+	}
+
+	got, ok := ProjectStreamInstanceSummary(cfg, domain, op, "T1")
+	if !ok {
+		t.Fatal("T1: want found")
+	}
+	if got.ID != "T1" || got.Label != "truck" || got.Status != StreamInstanceActive {
+		t.Fatalf("T1 = %#v", got)
+	}
+	if got.CreatedAt != "2026-11-19T10:00:00Z" {
+		t.Fatalf("CreatedAt = %q", got.CreatedAt)
+	}
+
+	if _, ok := ProjectStreamInstanceSummary(cfg, domain, op, "missing"); ok {
+		t.Fatal("missing id: want !ok")
+	}
+
+	doneCfg, doneDomain := finishedStreamFixture()
+	done, ok := ProjectStreamInstanceSummary(doneCfg, doneDomain, op, "T1")
+	if !ok {
+		t.Fatal("finished T1: want found")
+	}
+	if done.Status != StreamInstanceDone {
+		t.Fatalf("finished status = %q, want done", done.Status)
+	}
+
+	list := ListStreamInstances(cfg, domain, op)
+	for _, summary := range list {
+		projected, ok := ProjectStreamInstanceSummary(cfg, domain, op, summary.ID)
+		if !ok {
+			t.Fatalf("List id %q: Project !ok", summary.ID)
+		}
+		if projected != summary {
+			t.Fatalf("List[%s]=%#v Project=%#v", summary.ID, summary, projected)
+		}
 	}
 }
 
@@ -334,7 +375,7 @@ func TestProjectStreamTimelineOnceAndEachNotYetStarted(t *testing.T) {
 		if row.Finished {
 			t.Fatalf("row %s should not be finished", row.ID)
 		}
-		wantLabel := "Lotto " + row.ID
+		wantLabel := "lot " + row.ID
 		if row.Label != wantLabel {
 			t.Fatalf("label = %q, want %q", row.Label, wantLabel)
 		}
@@ -507,10 +548,19 @@ func TestProjectStreamTimelineExistingEachRowFinished(t *testing.T) {
 	if row.ID != "L1" || !row.Finished {
 		t.Fatalf("row = %#v", row)
 	}
-	if row.Label != "Lotto L1" {
+	if row.Label != "lot L1" {
 		t.Fatalf("label = %q", row.Label)
 	}
 	if row.Tasks[0].State != TaskStatusDone || row.Tasks[1].State != TaskStatusDone || row.Tasks[2].State != TaskStatusDone {
 		t.Fatalf("tasks = %#v", row.Tasks)
+	}
+}
+
+func TestFormatEntityInstanceLabel(t *testing.T) {
+	if got := formatEntityInstanceLabel("lotto", "L1"); got != "lotto L1" {
+		t.Fatalf("got %q", got)
+	}
+	if got := formatEntityInstanceLabel("", "B7"); got != "B7" {
+		t.Fatalf("empty One = %q", got)
 	}
 }

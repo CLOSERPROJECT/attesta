@@ -129,9 +129,12 @@ func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
 	}
 	server.ensureOrgStores()
 	cfg, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		WipeDomain: true,
+		Scope: org.SeedScopeFeragameConfig,
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := org.StageParallelTruckMatrix(t.Context(), server.orgDomains, server.orgConfigs, server.orgDPPs); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" || cfg.Stream.History == nil {
@@ -216,8 +219,12 @@ func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
 		t.Fatalf("day zoom status = %d", dayRec.Code)
 	}
 	dayBody := dayRec.Body.String()
-	if !strings.Contains(dayBody, `stream-history-zoom-option is-active`) || !strings.Contains(dayBody, `zoom=day`) {
-		t.Fatalf("day zoom must mark Day option active, got:\n%s", dayBody)
+	// Zoom chrome retired (ADR-0022); Config view labels paint instead. Query still scopes cards.
+	if strings.Contains(dayBody, `stream-history-zoom`) {
+		t.Fatalf("History must not paint retired zoom chrome, got:\n%s", dayBody)
+	}
+	if !strings.Contains(dayBody, `stream-history-view-option`) || !strings.Contains(dayBody, "Lotto") || !strings.Contains(dayBody, "Periodo") {
+		t.Fatalf("History must paint Config view labels Lotto/Periodo, got:\n%s", dayBody)
 	}
 	if !strings.Contains(dayBody, "2026-11-02") {
 		t.Fatalf("day zoom must render day cards for seed plant day, got:\n%s", dayBody)
@@ -247,12 +254,15 @@ func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
 		t.Fatalf("observer status = %d", obsRec.Code)
 	}
 	obsBody := obsRec.Body.String()
-	// RoleBlind (observer) is set only by admin mode; empty roles is not observer.
-	if strings.Contains(obsBody, `class="stream-act-now-card"`) {
-		t.Fatalf("role-less viewer must get no Act now cards, got:\n%s", obsBody)
+	// Empty roles still always-emit open anchors; Items stay empty (not RoleBlind).
+	if !strings.Contains(obsBody, `class="stream-act-now-card"`) {
+		t.Fatalf("role-less viewer must still see Act now cards, got:\n%s", obsBody)
 	}
 	if strings.Contains(obsBody, wantTask) {
 		t.Fatalf("role-less viewer Act now items must omit task hrefs, got:\n%s", obsBody)
+	}
+	if strings.Contains(obsBody, "stream-act-now-card-wait") || strings.Contains(obsBody, "Waiting since") {
+		t.Fatalf("Act now must not paint WaitSince, got:\n%s", obsBody)
 	}
 }
 

@@ -70,6 +70,12 @@ func TestUpcomingOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 
 func TestProvisionalUpcomingNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 	cfg := OrgConfig{
+		Stream: &StreamConfig{
+			Key: "pv-recovery",
+			Steps: []StreamStep{
+				{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}},
+			},
+		},
 		Jobs: OrderedObject{
 			Keys: []string{"lot_processing"},
 			Values: map[string]any{

@@ -136,9 +136,6 @@ func TestValidateNoSubmissionsBinding(t *testing.T) {
 		"transform": func(r map[string]any) {
 			task(r)["onSubmit"] = map[string]any{"transform": []any{map[string]any{"set": map[string]any{"a": submissions}}}}
 		},
-		"each.where": func(r map[string]any) {
-			r["stream"] = map[string]any{"steps": []any{map[string]any{"each": map[string]any{"where": submissions}}}}
-		},
 		"dpp":     func(r map[string]any) { r["dpp"] = map[string]any{"snapshot": map[string]any{"expr": submissions}} },
 		"bracket": func(r map[string]any) { task(r)["readyWhen"] = `$count($domain["submissions"])` },
 		"spaced":  func(r map[string]any) { task(r)["readyWhen"] = `$count($domain . submissions)` },

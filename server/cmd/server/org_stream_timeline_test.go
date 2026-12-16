@@ -7,15 +7,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func TestOrgJobSeedFieldFromInstanceID(t *testing.T) {
-	if got := orgJobSeedField(org.Job{InstanceID: "$.lotId"}); got != "lotId" {
-		t.Fatalf("got %q", got)
-	}
-	if got := orgJobSeedField(org.Job{InstanceID: "$lookup($domain.lot, $.id)"}); got != "" {
-		t.Fatalf("complex expr must not seed, got %q", got)
-	}
-}
-
 func TestAppOrgSeededStartTaskPath(t *testing.T) {
 	got := appOrgSeededStartTaskPath("pv-recovery", "T1", "lot_processing", "startLot", "lotId", "L-wait")
 	want := "/app/pv-recovery/i/T1/lot_processing/new/startLot?seed.lotId=L-wait"
@@ -26,6 +17,13 @@ func TestAppOrgSeededStartTaskPath(t *testing.T) {
 
 func TestBuildOrgTimelineStepsEachGroupAndSeed(t *testing.T) {
 	cfg := org.OrgConfig{
+		Stream: &org.StreamConfig{
+			Key: "pv-recovery",
+			Steps: []org.StreamStep{
+				{Job: "intake"},
+				{Job: "lot_processing", Each: &org.StreamEach{Kind: "lot"}},
+			},
+		},
 		Jobs: org.OrderedObject{
 			Keys: []string{"intake", "lot_processing"},
 			Values: map[string]any{

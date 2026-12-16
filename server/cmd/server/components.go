@@ -214,12 +214,12 @@ type StreamActNowView struct {
 
 // StreamActNowCardView is one open instance card on Act now.
 type StreamActNowCardView struct {
-	InstanceID   string
-	Label        string
-	WaitSince    string
-	WaitSinceISO string
-	DetailHref   string
-	Items        []StreamActNowItemView
+	InstanceID  string
+	Label       string
+	MemberCount int
+	MemberNoun  string
+	DetailHref  string
+	Items       []StreamActNowItemView
 }
 
 // StreamActNowItemView is one ready Task row on an Act now card.
@@ -235,16 +235,16 @@ type StreamHistoryView struct {
 	Zoom        string
 	From        string
 	To          string
-	ZoomOptions []StreamHistoryZoomOptionView
+	ViewOptions []StreamHistoryViewOptionView
 	Cards       []StreamHistoryCardView
 	EmptyKey    string
 	QueryBase   string // WorkflowPath for hx-get / links
 }
 
-// StreamHistoryZoomOptionView is one zoom control option.
-type StreamHistoryZoomOptionView struct {
-	Key      string
-	Label    string
+// StreamHistoryViewOptionView is one History view control (rows|totals).
+type StreamHistoryViewOptionView struct {
+	Key      string // rows | totals
+	Label    string // Config view label (verbatim; never a message key)
 	Selected bool
 	Href     string
 }
@@ -261,12 +261,20 @@ type StreamHistoryCardView struct {
 	LiveSwap bool // true → hx swap into #stream-dashboard-results (drill); false → plain outbound
 }
 
+// StreamHistoryMeasureByView is one ordered breakdown bucket on a History measure.
+type StreamHistoryMeasureByView struct {
+	Key     string
+	Label   string
+	Palette string
+	Value   float64
+}
+
 // StreamHistoryMeasureView is a summed History measure on a card or day bar.
 type StreamHistoryMeasureView struct {
 	Label string
 	Unit  string
 	Value float64
-	By    map[string]float64
+	By    []StreamHistoryMeasureByView
 }
 
 // StreamHistoryRatioView is Of/Over after group sums.

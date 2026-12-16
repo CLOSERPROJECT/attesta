@@ -26,19 +26,6 @@ func appOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedF
 	return org.AppOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedField, seedValue)
 }
 
-// orgJobSeedField derives the start-Task seed query key from Job.instanceId (e.g. $.lotId → lotId).
-func orgJobSeedField(job org.Job) string {
-	expr := strings.TrimSpace(job.InstanceID)
-	if !strings.HasPrefix(expr, "$.") {
-		return ""
-	}
-	field := strings.TrimPrefix(expr, "$.")
-	if field == "" || strings.ContainsAny(field, ".([") {
-		return ""
-	}
-	return field
-}
-
 func buildOrgTimelineSteps(cfg org.OrgConfig, domain org.Domain, timeline org.StreamTimeline, streamKey, streamInstanceID string) []TimelineStep {
 	focus := org.TimelineBoot()
 	if id := strings.TrimSpace(streamInstanceID); id != "" {

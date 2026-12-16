@@ -103,25 +103,21 @@ func finishFeragameTruck(t *testing.T, domains *MemoryDomainStore, configs *Memo
 func TestPinListStreamInstances(t *testing.T) {
 	cfg, d := pinDomain(t)
 	got := ListStreamInstances(cfg, d, FixtureAllRolesOp())
-	steps := func(lotDone int) []StreamStepProgress {
-		return []StreamStepProgress{{JobID: "intake", Done: 1, Total: 1}, {JobID: "lot_processing", Done: lotDone, Total: 3}}
-	}
 	want := []struct {
 		ID     string
 		Label  string
 		Status string
-		Steps  []StreamStepProgress
 	}{
-		{"TD1", "TD1", StreamInstanceDone, steps(3)},
-		{"TD2", "TD2", StreamInstanceDone, steps(3)},
-		{"TA", "TA", StreamInstanceActive, steps(0)},
+		{"TD1", "Camion", StreamInstanceDone},
+		{"TD2", "Camion", StreamInstanceDone},
+		{"TA", "Camion", StreamInstanceActive},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %d summaries want %d", len(got), len(want))
 	}
 	for i, w := range want {
 		g := got[i]
-		if g.ID != w.ID || g.Label != w.Label || g.Status != w.Status || !reflect.DeepEqual(g.Steps, w.Steps) {
+		if g.ID != w.ID || g.Label != w.Label || g.Status != w.Status {
 			t.Errorf("summary %d = %+v want %+v", i, g, w)
 		}
 	}
@@ -172,12 +168,12 @@ func TestPinProjectStreamTimelineActiveInstance(t *testing.T) {
 		Label string
 		Tasks []task
 	}{
-		{"CO-TA", "Lotto CO-TA", []task{
+		{"CO-TA", "lotto CO-TA", []task{
 			{"startLot", TaskStatusDone, ""}, {"weigh", TaskStatusTodo, ""}, {"markProgress", TaskStatusTodo, ""},
 			{"containerReg", TaskStatusTodo, ""}, {"closeLot", TaskStatusUpcoming, ""}, {"lock", TaskStatusUpcoming, ""},
 		}},
-		{"DA-TA", "Lotto DA-TA", waiting(busy)},
-		{"DI-TA", "Lotto DI-TA", waiting(busy)},
+		{"DA-TA", "lotto DA-TA", waiting(busy)},
+		{"DI-TA", "lotto DI-TA", waiting(busy)},
 	}
 	for i, w := range wantRows {
 		r := lots.Rows[i]

@@ -182,18 +182,7 @@ func TestMongoSeedDemoWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := got.Kind("truck")[SeedTruckID]; !ok {
-		t.Fatalf("demo truck A missing after wipe+seed: %#v", got.Kind("truck"))
-	}
-	if _, ok := got.Kind("truck")[SeedTruckBID]; !ok {
-		t.Fatalf("demo truck B missing after wipe+seed: %#v", got.Kind("truck"))
-	}
-	if got.Kind("lot")[SeedLoadCOID] == nil || got.Kind("lot")[SeedLoadDAID] == nil || got.Kind("lot")[SeedTruckBLotID] == nil {
-		t.Fatalf("demo loads missing after wipe+seed: %#v", got.Kind("lot"))
-	}
-	if len(got.Submissions) < 8 {
-		t.Fatalf("demo submissions = %#v", got.Submissions)
-	}
+	assertStagedPlanDomain(t, got)
 	active, err := configs.ActiveVersion(ctx, Scope{Org: seeded.Org, Stream: seeded.Stream.Key})
 	if err != nil {
 		t.Fatal(err)

@@ -36,7 +36,7 @@ Flags:
                          stream's Domain (+ passports) untouched. Rejected
                          with domain/full.
   --days N               Plant days of activity to stage (default 30), ending
-                         on --to. 0 stages the small two-truck matrix instead.
+                         on --to. Must be at least 1.
                          Valid with --feragame-domain, --feragame-full or
                          --replace.
   --to YYYY-MM-DD        Last plant day (Europe/Rome) to stage (default: today).
@@ -51,8 +51,7 @@ runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
---feragame-full) stages a month of activity. --days 0 (only with
---feragame-domain, --feragame-full or --replace) stages the two-truck matrix.
+--feragame-full) stages planned plant days via FeragameSeedPlan (default 30).
 
 Examples:
   mise run seed
@@ -62,7 +61,6 @@ Examples:
   mise run seed -- --feragame-domain
   mise run seed -- --feragame-domain --days 7
   mise run seed -- --feragame-domain --to 2026-11-30
-  mise run seed -- --feragame-domain --days 0
   mise run seed -- --feragame-identity
   mise run seed -- --feragame-full
 `
@@ -121,8 +119,8 @@ func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
 }
 
 // seedPlanFromArgs is the Domain plan a seed run stages: the month by default,
-// nil (two-truck matrix) for --days 0 or when nothing is staged. Prepare passes
-// nil args and gets the default.
+// nil when nothing is staged (config/identity scopes). Prepare passes nil args
+// and gets the default month.
 func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time.Time) (*org.FeragameSeedPlanParams, error) {
 	days, to, rng := seedDefaultDays, now, org.DefaultSeedRNG
 	given := false
@@ -147,8 +145,8 @@ func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time
 		case "--days":
 			var err error
 			days, err = strconv.Atoi(value)
-			if err == nil && days < 0 {
-				err = fmt.Errorf("must not be negative")
+			if err == nil && days < 1 {
+				err = fmt.Errorf("must be at least 1")
 			}
 			if err != nil {
 				return nil, fmt.Errorf("seed: %s %q: %w", name, value, err)
@@ -159,18 +157,15 @@ func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time
 			rngRaw, hasRNG = value, true
 		}
 	}
-	// --days 0 stages no month, so --to/--rng are accepted unparsed.
-	if days > 0 {
-		var err error
-		if hasTo {
-			if to, err = time.Parse(time.DateOnly, toRaw); err != nil {
-				return nil, fmt.Errorf("seed: --to %q: %w", toRaw, err)
-			}
+	var err error
+	if hasTo {
+		if to, err = time.Parse(time.DateOnly, toRaw); err != nil {
+			return nil, fmt.Errorf("seed: --to %q: %w", toRaw, err)
 		}
-		if hasRNG {
-			if rng, err = strconv.ParseUint(rngRaw, 10, 64); err != nil {
-				return nil, fmt.Errorf("seed: --rng %q: %w", rngRaw, err)
-			}
+	}
+	if hasRNG {
+		if rng, err = strconv.ParseUint(rngRaw, 10, 64); err != nil {
+			return nil, fmt.Errorf("seed: --rng %q: %w", rngRaw, err)
 		}
 	}
 	explicit := scope == org.SeedScopeFeragameDomain || scope == org.SeedScopeFeragameFull ||

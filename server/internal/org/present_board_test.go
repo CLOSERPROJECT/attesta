@@ -19,9 +19,7 @@ func (s *countingOpenStore) GetOpen(ctx context.Context, scope Scope) (Domain, e
 func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +33,7 @@ func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 
 	board, err := PresentBoard(t.Context(), store, cfg, FeragameScope(), OperatorIdentity{
 		Org: "feragame", Roles: []string{"administration"},
-	}, now, HistoryQuery{}, nil)
+	}, now, HistoryQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +46,7 @@ func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 	if !actNowHas(board.ActNow, "intake", "weightCheck", SeedTruckBID) {
 		t.Fatalf("ActNow missing weightCheck@%s: %#v", SeedTruckBID, board.ActNow)
 	}
-	if board.History.Zoom == "" || board.History.From == "" || board.History.To == "" {
+	if board.History.From == "" || board.History.To == "" {
 		t.Fatalf("History query unresolved: %#v", board.History)
 	}
 	if len(board.History.Cards) == 0 {
@@ -58,7 +56,7 @@ func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 
 func TestPresentBoardNilStoreEmptyBoards(t *testing.T) {
 	cfg := OrgConfig{}
-	board, err := PresentBoard(context.Background(), nil, cfg, Scope{}, OperatorIdentity{}, time.Now(), HistoryQuery{}, nil)
+	board, err := PresentBoard(context.Background(), nil, cfg, Scope{}, OperatorIdentity{}, time.Now(), HistoryQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}

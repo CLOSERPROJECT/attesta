@@ -2,7 +2,7 @@
 
 Single-organization operating picture: one or more **Org streams**, each a versioned **Org Config** with its own accumulating **Domain**. Operators work **Org stream instances** (filtered views over Domain) in `/app`; discovery and timelines live on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md). Platform Admin reaches the same Org-backed streams under `/admin/streams/org/<org>/<stream>/…` (path-scoped; not affiliation)—see [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).
 
-**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0021). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
+**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0022). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
 
 ## Language
 
@@ -32,6 +32,12 @@ _Avoid_: Live Domain; active Domain; a Domain per instance; History's closed fil
 **Entity number**: The progressive the platform assigns at Commit to a minted entity of a numbered kind, from a per-bucket counter declared on the kind; the entity's id is built from it and it is never reused. See [ADR-0021](../adr/0021-org-entity-numbering.md).\
 _Avoid_: Count-based id expressions; auto-increment; renumbering on correction; an `id` on a numbered mint
 
+**Ref**: A field a Config declares on an entity kind (`refs: {field: targetKind}`) that holds the id of one entity of the target kind. The platform stores and indexes it, and membership and measures join through it. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: Foreign key (as a platform check: nothing verifies the target exists); relation; joining by field-name convention; any fact value that happens to equal an id
+
+**Entity label**: The singular and plural nouns a Config declares on an entity kind (`label: {one, other}`). The stream page uses them for card titles, member counts and progress text. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: Plant nouns in platform i18n or executors; titles authored per card or zoom
+
 ### Org stream
 
 **Org stream**: One Org Config file exposed as a Stream on `/my`: its own Active Config version and Domain, isolated from other streams of the same org. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
@@ -43,8 +49,8 @@ _Avoid_: Domain per instance; Formata Stream instance; whole-config execution
 **anchor Job**: The Job whose instances define Org stream instances (Play starts that Job’s start Task).\
 _Avoid_: Treating every Job as an instance boundary; Formata Step as the anchor
 
-**each**: Authored on a stream step: the step repeats once per Domain entity matching the expression, as one timeline row (or group) per match.\
-_Avoid_: submit cardinality `many`; nesting Jobs
+**each**: Authored on a stream step as a kind (`each: lot`, or `{kind, via}` when the kind has several refs to the anchor kind): the step repeats once per entity of that kind whose ref holds the instance's id, as one timeline row (or group) per match. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: submit cardinality `many`; nesting Jobs; an expression selecting members
 
 **blockedReason**: Authored expression that explains why a Task is not ready, projected onto the `/my` timeline when the Task is blocked.\
 _Avoid_: Encoding the gate itself (that stays **readyWhen** / **startsWhen**)
@@ -147,11 +153,17 @@ _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriv
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
 _Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
 
-**Act now** (it: Adesso): The present half of an Org stream page: one card per open Org stream instance with Tasks in status **todo** for the viewer, plus Jobs the viewer can start. Platform Admin sees it read-only. See [ADR-0020](../adr/0020-org-open-domain.md).\
-_Avoid_: Worklist (one instance's projection); Operator home; progress cards; inbox
+**Act now** (it: Adesso): The present half of an Org stream page: one card per open Org stream instance, whether or not the viewer has anything to do. A card carries the instance's measures, its members with a status rollup and, for a viewer with Config roles, their **todo** Task titles; Platform Admin sees it read-only. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: Worklist (one instance's projection); Operator home; inbox; listing only instances with todo work; wait time
 
-**History** (it: Storico): The past half of an Org stream page: cards over entities that Config's History filter calls closed, at Config-declared zoom levels. Its filter is read-side and separate from closing out of the Open Domain. See [ADR-0020](../adr/0020-org-open-domain.md).\
+**Measure**: A named figure Config declares under `stream.measures`, computed over one root entity and the entities that ref it (sum, count, ratio, an optional split by a catalog-bound fact). Act now cards and History views show the same measure from one evaluator, and the page formats its unit. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: Expression over `$domain` (the escape hatch `expr` never binds it); History-only metric; ratio of ratios
+
+**History** (it: Storico): The past half of an Org stream page: entities that Config's History filter calls closed, shown in History views. Its filter is read-side and separate from closing out of the Open Domain. See [ADR-0020](../adr/0020-org-open-domain.md) and [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Recap (Task Recap); Archive; done filter; treating History as the closed part of the Domain
+
+**History view**: One of two Config-labeled ways to read History: **rows** (closed entities newest first, paged, each with its measures) and **totals** (measures summed over a plant-day range chosen with the range picker). See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: Zoom; drill-down; group-by levels; day bars
 
 **Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles: which chips, badges and controls show, and how each nest is painted. Derived in the SPA, never authored in Config.\
 _Avoid_: chrome (the Task display catalog); board chrome; styling from stream status directly

@@ -3,7 +3,6 @@ package main
 import (
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
@@ -13,6 +12,25 @@ func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
 	vals := url.Values{}
 	if zoom != "" {
 		vals.Set("zoom", zoom)
+	}
+	if from != "" {
+		vals.Set("from", from)
+	}
+	if to != "" {
+		vals.Set("to", to)
+	}
+	enc := vals.Encode()
+	if enc == "" {
+		return base
+	}
+	return base + "?" + enc
+}
+
+func orgHistoryViewQueryURL(workflowPath, view, from, to string) string {
+	base := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/") + "/"
+	vals := url.Values{}
+	if view != "" {
+		vals.Set("view", view)
 	}
 	if from != "" {
 		vals.Set("from", from)
@@ -135,19 +153,12 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 			cardHref = paths.DetailHref(card.InstanceID)
 		}
 		viewCard := StreamActNowCardView{
-			InstanceID: card.InstanceID,
-			Label:      card.Label,
-			DetailHref: cardHref,
-			Items:      make([]StreamActNowItemView, 0, len(card.Items)),
-		}
-		if ts := strings.TrimSpace(card.WaitSince); ts != "" {
-			if parsed, err := time.Parse(time.RFC3339, ts); err == nil {
-				viewCard.WaitSince = humanReadableTraceabilityTime(parsed)
-				viewCard.WaitSinceISO = rfc3339UTC(parsed)
-			} else {
-				viewCard.WaitSince = ts
-				viewCard.WaitSinceISO = ts
-			}
+			InstanceID:  card.InstanceID,
+			Label:       card.Label,
+			MemberCount: card.MemberCount,
+			MemberNoun:  card.MemberNoun,
+			DetailHref:  cardHref,
+			Items:       make([]StreamActNowItemView, 0, len(card.Items)),
 		}
 		for _, item := range card.Items {
 			href := ""
@@ -165,7 +176,7 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths) *StreamHistoryView {
+func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths, selectedView string) *StreamHistoryView {
 	return &StreamHistoryView{
 		HeadingKey:  "stream_history_heading",
 		EmptyKey:    "stream_history_empty",
@@ -173,29 +184,54 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentB
 		From:        hist.From,
 		To:          hist.To,
 		QueryBase:   paths.HistoryBase,
-		ZoomOptions: orgHistoryZoomOptions(orgCfg, paths, hist.Zoom, hist.From, hist.To),
+		ViewOptions: orgHistoryViewOptions(orgCfg, paths, selectedView, hist.From, hist.To),
 		Cards:       mapOrgHistoryCards(hist, paths),
 	}
 }
 
-func orgHistoryZoomOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryZoomOptionView {
-	if orgCfg.Stream == nil || orgCfg.Stream.History == nil || paths.HistoryQueryHref == nil {
+func orgHistoryViewOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryViewOptionView {
+	h := orgCfg.Stream
+	if h == nil || h.History == nil || h.History.Views == nil {
 		return nil
 	}
-	out := make([]StreamHistoryZoomOptionView, 0, len(orgCfg.Stream.History.Zoom))
-	for _, z := range orgCfg.Stream.History.Zoom {
-		key := strings.TrimSpace(z.Key)
-		if key == "" {
-			continue
-		}
-		out = append(out, StreamHistoryZoomOptionView{
-			Key:      key,
-			Label:    "stream_history_zoom_" + key,
-			Selected: key == selected,
-			Href:     paths.HistoryQueryHref(key, from, to),
+	views := h.History.Views
+	selected = resolveHistoryViewSelected(views, selected)
+	base := paths.HistoryBase
+	out := make([]StreamHistoryViewOptionView, 0, 2)
+	if views.Rows != nil {
+		out = append(out, StreamHistoryViewOptionView{
+			Key:      "rows",
+			Label:    views.Rows.Label,
+			Selected: selected == "rows",
+			Href:     orgHistoryViewQueryURL(base, "rows", from, to),
+		})
+	}
+	if views.Totals != nil {
+		out = append(out, StreamHistoryViewOptionView{
+			Key:      "totals",
+			Label:    views.Totals.Label,
+			Selected: selected == "totals",
+			Href:     orgHistoryViewQueryURL(base, "totals", from, to),
 		})
 	}
 	return out
+}
+
+func resolveHistoryViewSelected(views *org.HistoryViews, selected string) string {
+	selected = strings.TrimSpace(selected)
+	if selected == "rows" && views != nil && views.Rows != nil {
+		return "rows"
+	}
+	if selected == "totals" && views != nil && views.Totals != nil {
+		return "totals"
+	}
+	if views != nil && views.Rows != nil {
+		return "rows"
+	}
+	if views != nil && views.Totals != nil {
+		return "totals"
+	}
+	return ""
 }
 
 func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHistoryCardView {
@@ -228,7 +264,20 @@ func mapOrgHistoryMeasures(in []org.HistoryMeasureValue) []StreamHistoryMeasureV
 			Label: m.Label,
 			Unit:  m.Unit,
 			Value: m.Value,
-			By:    m.By,
+			By:    mapOrgHistoryMeasureBy(m.By),
+		})
+	}
+	return out
+}
+
+func mapOrgHistoryMeasureBy(in []org.HistoryMeasureBy) []StreamHistoryMeasureByView {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]StreamHistoryMeasureByView, 0, len(in))
+	for _, b := range in {
+		out = append(out, StreamHistoryMeasureByView{
+			Key: b.Key, Label: b.Label, Palette: b.Palette, Value: b.Value,
 		})
 	}
 	return out

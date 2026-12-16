@@ -54,8 +54,8 @@ type SeedDeps struct {
 	OrgScope org.SeedScope
 	// KeepDomain leaves Domain untouched with Feragame config/identity scopes.
 	KeepDomain bool
-	// Plan, when set, stages simulated plant days wherever Domain is staged;
-	// nil keeps the two-truck matrix.
+	// Plan stages simulated plant days wherever Domain is staged; nil lets
+	// SeedDemo build its default short plan.
 	Plan *org.FeragameSeedPlanParams
 	// Nil picks a time-based source in Seed.
 	RNG     catalogStreamRNG

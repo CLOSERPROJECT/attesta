@@ -182,7 +182,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 
 func seedPlanSummary(plan *org.FeragameSeedPlanParams) string {
 	if plan == nil {
-		return "matrix"
+		return "no plan"
 	}
 	return fmt.Sprintf("%s..%s", plan.From.Format(time.DateOnly), plan.To.Format(time.DateOnly))
 }

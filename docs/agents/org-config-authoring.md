@@ -2,7 +2,7 @@
 
 Platform authoring reference for **any** Org Config: gates, transforms, and post-Commit navigation. Not a plant fixture checklist.
 
-Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, **readyWhen**, **startsWhen**, **doneWhen**, **Commit navigation**, **submit cardinality**, **Chrome**, **Org stream**, **anchor Job**, **each**, **blockedReason**). Transform keys (`bind`, `reads`, `derived`, `dynamicProperties`) are authored here—not glossary entries. Decisions: [`docs/adr/`](../adr/) (especially 0005–0008, 0010–0014). Contract: [`done-when-spec.md`](../org/done-when-spec.md). Feragame fixture edits: [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md).
+Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, **readyWhen**, **startsWhen**, **doneWhen**, **Commit navigation**, **submit cardinality**, **Chrome**, **Org stream**, **anchor Job**, **each**, **blockedReason**). Stream **measures** are authored here ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)). Transform keys (`bind`, `reads`, `derived`, `dynamicProperties`) are authored here—not glossary entries. Decisions: [`docs/adr/`](../adr/) (especially 0005–0008, 0010–0014). Contract: [`done-when-spec.md`](../org/done-when-spec.md). Feragame fixture edits: [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md).
 
 ## Rules
 
@@ -38,6 +38,33 @@ domain:
 - **Changing `number`** on a kind that already has entities can mint an id that collides with an existing one (Commit then fails with `duplicate-id`). Reseed the Domain with the Config, or keep new ids disjoint from old ones.
 - **`$next.<kind>` in readonly chrome** previews the number a mint would get from the current draft. It must name a numbered kind (validated across the whole Config). The Task form bundle ships the kind's counters (`numbering`) only for Tasks whose chrome names `$next`; the SPA evaluates `bucket` over the draft with `$day` set to the bundle's `today`. The bucket therefore reads the draft's fields of the same name (Feragame: `client`). It never reserves a number, so the Commit may get a later one. Boot preview has no counters, so `$next` paints empty there.
 
+## Entity refs, labels and catalog bindings (`domain.entities.<kind>`)
+
+A kind declares what its facts reference, what it is called, and which catalog a fact draws from ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)).
+
+```yaml
+domain:
+  entities:
+    lot:
+      label: {one: lotto, other: lotti}
+      refs: {truckId: truck}
+      fields: [client, netWeight, …]
+    container:
+      refs: {sourceLotId: lot, secondarySourceLotId: lot}
+      fields: [weight, material, …]
+      catalogs: {material: materials}
+catalogs:
+  materials:
+    - {key: plastica, label: Plastica, color: orange}
+```
+
+- **`refs: {field: targetKind}`.** A ref field holds the id of one entity of the target kind. It is an ordinary fact: forms write it, transforms `set` it, expressions read it. A kind's facts are `fields` plus the keys of `refs`, so list a field in one place only. Config rejects an undeclared target kind, a ref field also in `fields`, a ref field that is not an identifier, and a ref field used as `number.field`. Task `recap` columns may name a ref field.
+- **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
+- **Stored refs.** Every entity write stamps a platform `refs` array on the record, one `field`+id value per ref field that holds a non-empty string, recomputed from the merged facts on each patch. It is metadata beside creation time and the closing stamp: never a fact, never patched by Config. The store indexes it, and a read of the entities referencing a set of ids is an exact lookup. A record written before its kind declared the ref has no array and is invisible to ref reads, so changing a kind's `refs` while it has entities leaves stale arrays until a patch rewrites them. Reseed the Domain with the Config.
+- **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
+- **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
+- **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
+
 ## Roles catalog (`roles`)
 
 Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists and must align with this catalog when it is present. Gate slug list `OrgConfig.Roles` is derived from the authored block (order preserved) plus any task-only slugs.
@@ -62,34 +89,84 @@ stream:
   subCategorySlug: …
   instance:
     job: intake               # anchor Job (repeatable); Play starts it
+    entity: truck             # the kind whose ids are the anchor Job instances' ids
   steps:
     - job: intake             # once per Org stream instance
     - job: lot_processing
-      each:                   # one timeline row per matching Domain entity
-        entity: lot
-        where: truckId = $stream.id
+      each: lot               # one timeline row per lot whose ref to truck holds the instance id
+      # each: {kind: lot, via: truckId}   # when lot has several refs to truck
 ```
 
-Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `each.entity` is in `domain.entities`; `each.where` compiles. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+
+### `stream.measures` (optional)
+
+Named figures over entity kinds and their refs ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)). Each entry has a required `label`. The **root kind** is `history.entity`, or the each-kind of `stream.card.items.step`; a stream that declares both requires them equal. One evaluator serves Act now and History.
+
+```yaml
+stream:
+  measures:
+    netto: {label: Netto, sum: lot.netWeight, unit: kg}
+    bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
+    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+    resa: {label: Resa, ratio: recuperato / netto}
+```
+
+- **`sum: kind.field`** — sum `field` over entities of `kind` joined to the root through their ref, or the root’s own field when `kind` is the root.
+- **`count: kind`** — count those entities.
+- **`via: field`** — pick the ref when `kind` has more than one to the root.
+- **`where:`** — JSONata filter over one joined entity (`$` is that entity).
+- **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
+- **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
+- **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
+- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`. Does not combine with `by`.
+
+Plant nouns and number formatting live in Config labels and the page, never in platform i18n.
+
+### `stream.card` (optional)
+
+Act now card layout over open instances ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)).
+
+```yaml
+stream:
+  card:
+    show: [netto]
+    items:
+      step: lot_processing
+      progress: bancali / palletCount
+```
+
+- **`show: [measure keys]`** — totals over the instance’s members.
+- **`items.step`** — the `each` step whose members are listed as chips.
+- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
 
 ### `stream.history` (optional)
 
-Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md)). When present: `entity`, `closedWhen`, at least one `zoom`, optional `related` / `measures` / `ratios`. Zoom **keys are Config data** (any unique string)—not plant-named platform branches. Grouping is authored per zoom:
+Read-side closed-entity board ([ADR-0020](../adr/0020-org-open-domain.md); [ADR-0022](../adr/0022-org-entity-refs-and-measures.md)). When present: `entity`, `closedWhen`, non-empty `show`, and `views` with at least one of `rows` / `totals` (each with a required Config `label`). There is no zoom tree, related list, History-local measures list, ratios block, or drill.
 
-| Mode | Authored fields | Card key |
-| ---- | --------------- | -------- |
-| Entity leaf | `by: entity` (or omit `by` with no `groupBy`) | entity id |
-| Plant day | `by: day` | plant day |
-| Whole window | `by: range` | `range` (day bars) |
-| Expr group | `groupBy: <expr>` (`by` forbidden) | expr result |
+```yaml
+stream:
+  history:
+    entity: lot
+    closedWhen: '$.locked = true'
+    show: [netto, recuperato, resa]
+    views:
+      rows: {label: Lotto}
+      totals: {label: Periodo}
+```
 
-`drill: <zoomKey>` is the next History zoom on card click (must name another zoom; omit on the leaf). Entity-leaf cards take `StreamInstanceID` from the drill-parent’s `groupBy` when that parent groups by expr (Passport / timeline hrefs stay in the page layer). Default query zoom prefers a `by: range` zoom, else the first authored zoom. Do not hard-code plant nouns (`truck` / `lot`) as executor law—keep them as Feragame zoom keys and wire drill/groupBy in YAML.
+- **`show: [measure keys]`** — measures on each History row / totals slice; keys must exist under `stream.measures`.
+- **`views.rows`** — one row per closed root entity with its measures (newest first). No date window of its own.
+- **`views.totals`** — measures summed over a date range; the range picker belongs here. Selecting totals in chrome still projects today’s rows board until totals evaluation ships.
+- View **labels are Config strings** painted verbatim on the present-board — never platform message keys, never `t`.
 
-**Membership caveat:** a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is one of the entity ids that `each` selects with `$stream.id = S`. That only works when the row Job’s `instanceId` equals the selected entity id (Feragame: `instanceId: $.lotId`). Validation cannot check this statically—author it that way.
+Retired History keys (`related`, list-form `measures`, `ratios`, `zoom`) are rejected at Config load.
+
+**Membership is by ref only** ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)): a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is the id of an entity of that kind whose ref field (`via`, or the kind's only ref to `instance.entity`) holds S. There is no `where` to narrow it. Membership rests on one id rule that validation cannot check statically, so author it that way: the `instance.entity` kind's ids are the anchor Job instance ids (Feragame: `intake.instanceId: $truck.id`), and the row Job’s `instanceId` equals the member entity id (Feragame: `instanceId: $.lotId`).
 
 ### Seed-bound provisional start
 
-Provisional `each` timeline rows open the Job start Task with query seed `?seed.<field>=` (Feragame: `seed.lotId` from the row entity id when `instanceId` is `$.lotId`). Fields present in that URL/QR seed for the form open are operator-locked (readonly or hidden)—not re-picked. Unseeded Worklist `startLabel` / Play start without seed keeps the Config enum or select. Plant law stays in Config; this is platform seed UX, not a plant-named executor branch. Do not narrow `each.where` to hide provisional rows: accordion select-in-row is fixed by seeding start, not by shrinking membership.
+Provisional `each` timeline rows open the Job start Task with query seed `?seed.<field>=` (Feragame: `seed.lotId` from the row entity id when `instanceId` is `$.lotId`). Fields present in that URL/QR seed for the form open are operator-locked (readonly or hidden)—not re-picked. Unseeded Worklist `startLabel` / Play start without seed keeps the Config enum or select. Plant law stays in Config; this is platform seed UX, not a plant-named executor branch. Do not shrink membership to hide provisional rows: accordion select-in-row is fixed by seeding start.
 
 **Finished rule (no new field):** a Job instance is finished when every `submit: once` Task on it is done **and** every `submit: many` Task’s **`doneWhen`** is true ([ADR-0008](../adr/0008-org-task-submit-cardinality.md); glossary **finished**). End a Job with a once-only closing Task when the chapter needs a terminal once beat; many leaves still must seal via **`doneWhen`**.
 
@@ -144,7 +221,7 @@ JSONata string evaluated when `readyWhen` is false; shown next to the `upcoming`
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind. Field names are validated against `domain.entities.<kind>.fields` (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
+Optional overview table over a Domain entity kind. Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id`. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection).
 
 ```yaml
 recap:
@@ -158,7 +235,7 @@ recap:
     - field: netWeight
 ```
 
-Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields`; at least one column; each `columns[].field` must appear in that list (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
+Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields` or `refs`; at least one column; each `columns[].field` must be one of the kind's facts (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
 
 ## Commit navigation (`onCommit`)
 

@@ -8,37 +8,66 @@ import (
 
 // JobInstanceBelongsToStream reports whether a Job instance is in the filtered
 // view for Org stream instance S (§3 membership): the anchor instance with id S,
-// or an each-step Job whose id is selected by that step's where with $stream.id = S.
+// or an each-step Job whose id is that of an entity referencing S (ADR-0022).
 func JobInstanceBelongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstanceID, streamInstanceID string) bool {
 	return resolveStreamMembers(cfg, configExprDomain(cfg, domain, time.Now()), streamInstanceID).has(jobID, jobInstanceID)
 }
 
-// Each-step reads scan the whole Domain; resolve once per stream instance.
+// Membership rests on one id rule, authored in Config: the anchor kind's entity ids
+// are the anchor Job instance ids (`intake.instanceId: $truck.id`), and an each
+// Job's instanceId is the id of the member entity it runs on.
+
+// memberStep is an each step resolved to the ref that ties its kind to the stream
+// instance's entity.
+type memberStep struct{ job, kind, via string }
+
 type streamMembers struct {
 	ev        *exprDomain
 	steps     []StreamStep
 	anchorJob string
 	id        string
 	stream    *streamBinding
-	each      map[*StreamEach]eachResult
+	each      map[string]memberStep
 }
 
-type eachResult struct {
-	ids []string
-	err error
-}
-
+// resolveStreamMembers builds Open Domain membership for one stream instance.
+// Joins go through JoinVia-selected ref fields, reading fact values
+// (idsByEntityFieldValue / refID) so membership agrees with $ / resolveRead on the
+// same Domain. It does not consult Meta.Refs or LoadReferencing — that store path
+// is for History and indexed reads across open/closed Domains (dual path, ADR-0022).
 func resolveStreamMembers(cfg OrgConfig, ev *exprDomain, streamInstanceID string) *streamMembers {
 	m := &streamMembers{ev: ev, id: streamInstanceID, stream: streamBindingFrom(cfg, streamInstanceID)}
 	if cfg.Stream != nil {
 		m.steps = cfg.Stream.Steps
 		m.anchorJob = cfg.Stream.Instance.Job
+		m.each = memberSteps(cfg)
 	}
 	return m
 }
 
-// has: the anchor matches only its own id; the first each-step for the Job decides,
-// and a failing where means not a member.
+// memberSteps resolves each each step by Job; the first step for a Job wins, and a
+// step whose ref does not resolve has no members.
+func memberSteps(cfg OrgConfig) map[string]memberStep {
+	var out map[string]memberStep
+	for _, step := range cfg.Stream.Steps {
+		if _, seen := out[step.Job]; seen || step.Each == nil {
+			continue
+		}
+		via, err := cfg.Domain.JoinVia(strings.TrimSpace(step.Each.Kind), cfg.Stream.Instance.Entity, step.Each.Via)
+		if err != nil {
+			continue
+		}
+		if out == nil {
+			out = map[string]memberStep{}
+		}
+		out[step.Job] = memberStep{job: step.Job, kind: strings.TrimSpace(step.Each.Kind), via: via}
+	}
+	return out
+}
+
+// has: the anchor matches only its own id; an each-step Job's instance is a member
+// when its entity's JoinVia ref fact equals this instance (refID on facts — point
+// check, not the inverted index, not Meta.Refs). The first each step for the Job decides.
 func (m *streamMembers) has(jobID, jobInstanceID string) bool {
 	if m.id == "" || jobID == "" || jobInstanceID == "" {
 		return false
@@ -46,33 +75,19 @@ func (m *streamMembers) has(jobID, jobInstanceID string) bool {
 	if jobID == m.anchorJob {
 		return jobInstanceID == m.id
 	}
-	for _, step := range m.steps {
-		if step.Job != jobID || step.Each == nil {
-			continue
-		}
-		ids, err := m.eachIDs(step.Each)
-		if err != nil {
-			return false
-		}
-		return containsString(ids, jobInstanceID)
-	}
-	return false
+	ms, ok := m.each[jobID]
+	return ok && refID(m.ev.Entities[ms.kind][jobInstanceID], ms.via) == m.id
 }
 
-func (m *streamMembers) eachIDs(each *StreamEach) ([]string, error) {
-	if r, ok := m.each[each]; ok {
-		return r.ids, r.err
+// eachIDs are the ids of the entities referencing this instance, sorted. Field from
+// JoinVia; list from idsByEntityFieldValue (facts). A step whose ref does not
+// resolve has no members.
+func (m *streamMembers) eachIDs(step StreamStep) []string {
+	ms, ok := m.each[step.Job]
+	if !ok {
+		return nil
 	}
-	ids, err := m.ev.resolveRead(ReadDef{
-		Entity: EntityType(each.Entity),
-		Where:  each.Where,
-		Key:    "id",
-	}, "", "", m.stream)
-	if m.each == nil {
-		m.each = map[*StreamEach]eachResult{}
-	}
-	m.each[each] = eachResult{ids: ids, err: err}
-	return ids, err
+	return m.ev.idsByEntityFieldValue(ms.kind, ms.via, m.id)
 }
 
 func streamBindingFrom(cfg OrgConfig, streamInstanceID string) *streamBinding {
@@ -102,15 +117,15 @@ func resolveStreamInstanceIDWith(cfg OrgConfig, ev *exprDomain, jobID, jobInstan
 	if id, settled := streamInstanceWithoutDomain(cfg, jobID, jobInstanceID); settled {
 		return id
 	}
-	for _, anchor := range ev.JobInstances {
-		if anchor.JobID != cfg.Stream.Instance.Job {
-			continue
-		}
-		if resolveStreamMembers(cfg, ev, anchor.ID).has(jobID, jobInstanceID) {
-			return anchor.ID
-		}
+	ms, ok := memberSteps(cfg)[jobID]
+	if !ok {
+		return ""
 	}
-	return ""
+	owner := refID(ev.Entities[ms.kind][jobInstanceID], ms.via)
+	if owner == "" || !ev.hasJobInstance(cfg.Stream.Instance.Job, owner) {
+		return ""
+	}
+	return owner
 }
 
 // streamInstanceWithoutDomain settles the cases that need no Domain: no stream,

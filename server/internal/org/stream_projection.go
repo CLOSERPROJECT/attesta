@@ -1,7 +1,6 @@
 package org
 
 import (
-	"strings"
 	"time"
 )
 
@@ -10,20 +9,14 @@ const (
 	StreamInstanceDone   = "done"
 )
 
-// StreamInstanceSummary is one Org stream instance for the /my dashboard.
+// StreamInstanceSummary is one Org stream instance for catalog counts and
+// timeline label/status chrome (ID / Label / CreatedAt / Status). Full Worklist
+// stays on Act now and ProjectStreamTimeline.
 type StreamInstanceSummary struct {
 	ID        string
 	Label     string
 	CreatedAt string
 	Status    string // active | done
-	Steps     []StreamStepProgress
-}
-
-// StreamStepProgress is per-step done/total counts for a dashboard row.
-type StreamStepProgress struct {
-	JobID string
-	Done  int
-	Total int
 }
 
 // StreamTimeline is the /my instance timeline projection.
@@ -55,10 +48,13 @@ type StreamTimelineTask struct {
 	BlockedReason string
 }
 
-// ListStreamInstances returns one summary per anchor Job instance.
-// Org stream pages use ProjectActNow (+ History); this list remains for catalog
-// counts, timeline label/status lookup, pins, and tests.
-func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []StreamInstanceSummary {
+// ListStreamInstances returns one status summary per anchor Job instance.
+// Status is membership + jobInstanceFinished (same rule as closing / ADR-0020);
+// it does not project a Worklist. Org stream pages use ProjectActNow (+ History);
+// this list remains for catalog counts, pins, and tests. Timeline label/status
+// chrome uses ProjectStreamInstanceSummary.
+// op is unused on the status path; kept for caller stability.
+func ListStreamInstances(cfg OrgConfig, domain Domain, _ OperatorIdentity) []StreamInstanceSummary {
 	if cfg.Stream == nil {
 		return nil
 	}
@@ -69,21 +65,56 @@ func ListStreamInstances(cfg OrgConfig, domain Domain, op OperatorIdentity) []St
 		if inst.JobID != anchorJob {
 			continue
 		}
-		board := projectOpenInstanceBoard(cfg, ev, op, inst.ID)
-		steps := projectStepProgress(board.wl, board.members)
-		status := StreamInstanceActive
-		if streamInstanceFinished(board.members, worklistFinished(board.wl)) {
-			status = StreamInstanceDone
+		summary, ok := streamInstanceSummary(cfg, domain, ev, anchorJob, inst.ID)
+		if !ok {
+			continue
 		}
-		out = append(out, StreamInstanceSummary{
-			ID:        inst.ID,
-			Label:     inst.Label,
-			CreatedAt: firstAnchorSubmissionTime(domain, anchorJob, inst.ID),
-			Status:    status,
-			Steps:     steps,
-		})
+		out = append(out, summary)
 	}
 	return out
+}
+
+// ProjectStreamInstanceSummary projects one stream instance summary by anchor id.
+// Status is membership + jobInstanceFinished (same path as ListStreamInstances);
+// bool is false when id is not an anchor Job instance. op is unused on the status
+// path; kept for call-site symmetry with List.
+func ProjectStreamInstanceSummary(cfg OrgConfig, domain Domain, _ OperatorIdentity, id string) (StreamInstanceSummary, bool) {
+	if cfg.Stream == nil {
+		return StreamInstanceSummary{}, false
+	}
+	anchorJob := cfg.Stream.Instance.Job
+	ev := configExprDomain(cfg, domain, time.Now())
+	return streamInstanceSummary(cfg, domain, ev, anchorJob, id)
+}
+
+// streamInstanceSummary is the shared leaf for List (loop, one ev) and Project
+// (one ev): membership + jobInstanceFinished; Label from the anchor kind's One;
+// CreatedAt from the first submission.
+func streamInstanceSummary(cfg OrgConfig, domain Domain, ev *exprDomain, anchorJob, id string) (StreamInstanceSummary, bool) {
+	found := false
+	for _, inst := range domain.JobInstances {
+		if inst.JobID == anchorJob && inst.ID == id {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return StreamInstanceSummary{}, false
+	}
+	members := resolveStreamMembers(cfg, ev, id)
+	status := StreamInstanceActive
+	finished := func(jobID, jobInstanceID string) bool {
+		return jobInstanceFinished(cfg, ev, jobID, jobInstanceID)
+	}
+	if streamInstanceFinished(members, finished) {
+		status = StreamInstanceDone
+	}
+	return StreamInstanceSummary{
+		ID:        id,
+		Label:     EntityNouns(cfg, cfg.Stream.Instance.Entity).One,
+		CreatedAt: firstAnchorSubmissionTime(domain, anchorJob, id),
+		Status:    status,
+	}, true
 }
 
 // ProjectStreamTimeline projects Config.Stream.Steps for one TimelineFocus.
@@ -119,7 +150,7 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 			Title: job.Title,
 		}
 		if step.Each != nil {
-			tlStep.Rows = projectEachRows(ev, job, step, wlJob, op, board.members)
+			tlStep.Rows = projectEachRows(cfg, ev, job, step, wlJob, op, board.members)
 		} else {
 			tlStep.Tasks = projectOnceTasks(job, wlJob, instanceID)
 		}
@@ -184,37 +215,6 @@ func projectBootAnchorTasks(job Job, wlJob WorklistJob) []StreamTimelineTask {
 	return out
 }
 
-func projectStepProgress(wl Worklist, members *streamMembers) []StreamStepProgress {
-	out := make([]StreamStepProgress, 0, len(members.steps))
-	for _, step := range members.steps {
-		prog := StreamStepProgress{JobID: step.Job}
-		if step.Each != nil {
-			ids, err := members.eachIDs(step.Each)
-			if err != nil {
-				out = append(out, prog)
-				continue
-			}
-			prog.Total = len(ids)
-			wlJob, _ := worklistJobByID(wl, step.Job)
-			for _, id := range ids {
-				if inst, ok := worklistInstance(wlJob, id); ok && inst.Finished {
-					prog.Done++
-				}
-			}
-		} else {
-			prog.Total = 1
-			wlJob, ok := worklistJobByID(wl, step.Job)
-			if ok {
-				if inst, ok := worklistInstance(wlJob, members.id); ok && inst.Finished {
-					prog.Done = 1
-				}
-			}
-		}
-		out = append(out, prog)
-	}
-	return out
-}
-
 // streamInstanceFinished is the one rule for an Org stream instance being finished
 // (ADR-0020): its anchor Job instance and every Job instance its each steps
 // select are finished. /my and closing both ask it, so they cannot drift.
@@ -226,11 +226,7 @@ func streamInstanceFinished(m *streamMembers, finished func(jobID, jobInstanceID
 		if step.Each == nil {
 			continue
 		}
-		ids, err := m.eachIDs(step.Each)
-		if err != nil {
-			return false
-		}
-		for _, id := range ids {
+		for _, id := range m.eachIDs(step) {
 			if !finished(step.Job, id) {
 				return false
 			}
@@ -300,18 +296,17 @@ func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTim
 	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons)
 }
 
-func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
-	ids, err := members.eachIDs(step.Each)
-	if err != nil {
-		return nil
-	}
+func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
+	ids := members.eachIDs(step)
 	ordered := OrderedTaskIDs(job.Tasks)
+	one := EntityNouns(cfg, step.Each.Kind).One
 	rows := make([]StreamTimelineRow, 0, len(ids))
 	for _, id := range ids {
+		label := formatEntityInstanceLabel(one, id)
 		if inst, ok := worklistInstance(wlJob, id); ok {
 			rows = append(rows, StreamTimelineRow{
 				ID:       id,
-				Label:    inst.Label,
+				Label:    label,
 				Finished: inst.Finished,
 				Tasks:    timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons),
 			})
@@ -319,34 +314,12 @@ func projectEachRows(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob
 		}
 		rows = append(rows, StreamTimelineRow{
 			ID:       id,
-			Label:    labelForPendingEachRow(ev, job, step.Each.Entity, id, members.stream),
+			Label:    label,
 			Finished: false,
 			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream),
 		})
 	}
 	return rows
-}
-
-func labelForPendingEachRow(ev *exprDomain, job Job, entity, rowID string, stream *streamBinding) string {
-	facts := map[string]any{"id": rowID, "lotId": rowID}
-	if m := ev.Kind(entity); m != nil {
-		if entityFacts, ok := m[rowID]; ok {
-			for k, v := range entityFacts {
-				facts[k] = v
-			}
-		}
-	}
-	facts["id"] = rowID
-	facts["lotId"] = rowID
-	labelRaw, err := evaluateExpr(job.Label, facts, ev.bindings("", stream))
-	if err != nil || labelRaw == nil {
-		return rowID
-	}
-	s, ok := labelRaw.(string)
-	if !ok || strings.TrimSpace(s) == "" {
-		return rowID
-	}
-	return s
 }
 
 func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) []StreamTimelineTask {
