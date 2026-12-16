@@ -276,6 +276,13 @@ steps:
                         title: Bancali
               enumCatalogs:
                 client: clients
+              derived:
+                truckWeightBeforeNumber:
+                    expr: >-
+                        (
+                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
+                          $type($prev) = 'number' ? $prev : undefined
+                        )
               schema:
                 type: object
                 required: [client, numeroFir, palletCount, truckWeightAfter]
@@ -290,7 +297,12 @@ steps:
                         default: '160214'
                     numeroFir: {type: string, minLength: 1, title: Numero FIR}
                     palletCount: {type: integer, minimum: 1, title: Numero di bancali}
-                    truckWeightAfter: {type: number, exclusiveMinimum: 0, title: Peso camion dopo scarico}
+                    truckWeightAfter:
+                        type: number
+                        exclusiveMinimum: 0
+                        exclusiveMaximum: {$data: '1/truckWeightBeforeNumber'}
+                        title: Peso camion dopo scarico
+                    truckWeightBeforeNumber: {type: number}
                     notes: {type: string, title: Note}
               uiSchema:
                 ui:options:
@@ -305,6 +317,7 @@ steps:
                             lotNetWeight,
                             notes,
                             wasteCode,
+                            truckWeightBeforeNumber,
                         ]
                     layout: cols-3
                 numeroFir:
@@ -321,6 +334,9 @@ steps:
                     ui:options:
                         layoutSpan: true
                         placeholder: Inserisci Note…
+                truckWeightBeforeNumber:
+                    ui:components:
+                        numberField: hiddenField
               chrome:
                 progressiveNumber:
                     kind: readonly
@@ -349,6 +365,16 @@ steps:
                         )
               onSubmit:
                 transform:
+                    - op: bind
+                      expr: >-
+                        (
+                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
+                          $type($prev) = 'number' and $type($.truckWeightAfter) = 'number'
+                            ? ($.truckWeightAfter >= $prev
+                                ? $error("Il peso dopo scarico deve essere inferiore al peso precedente")
+                                : $)
+                            : $
+                        )
                     - op: mint
                       entity: lot
                       as: lot
@@ -706,6 +732,19 @@ steps:
                             $count($ids) = 0 ? undefined : $sort($ids)[0]
                           )
                         )
+                priorBinWeight:
+                    expr: >-
+                        (
+                          $key := $data.material;
+                          $type($key) != "string" or $length($trim($key)) = 0 ? 0 : (
+                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
+                            $ids := $keys($open);
+                            $count($ids) = 0 ? 0 : (
+                              $prior := $lookup($open, $sort($ids)[0]);
+                              $type($prior.binWeight) = "number" ? $prior.binWeight : 0
+                            )
+                          )
+                        )
               enumCatalogs:
                 material: materials
               schema:
@@ -717,24 +756,33 @@ steps:
                         title: Materiale
                     continuesContainerId:
                         type: string
+                    priorBinWeight:
+                        type: number
                 dependencies:
                     material:
                         required: [weight]
                         properties:
-                            weight: {type: number, exclusiveMinimum: 0, title: Peso}
+                            weight:
+                                type: number
+                                # Cannot also set exclusiveMinimum: 0: same keyword cannot be both static and $data (register pairs static min with $data max). Floor is priorBinWeight (0 when no prior).
+                                exclusiveMinimum: {$data: '1/priorBinWeight'}
+                                title: Peso
                             incomplete:
                                 type: boolean
                                 title: Incompleto
                                 default: false
               uiSchema:
                 ui:options:
-                    order: [material, weight, incomplete, continuesContainerId]
+                    order: [material, weight, incomplete, continuesContainerId, priorBinWeight]
                 material:
                     ui:components:
                         selectWidget: radioTilesWidget
                 continuesContainerId:
                     ui:components:
                         stringField: hiddenField
+                priorBinWeight:
+                    ui:components:
+                        numberField: hiddenField
               chrome:
                 priorWeight:
                     kind: readonly
@@ -749,7 +797,7 @@ steps:
                             $ids := $keys($open);
                             $count($ids) = 0 ? null : (
                               $prior := $lookup($open, $sort($ids)[0]);
-                              $exists($prior.binWeight) ? $prior.binWeight : $prior.weight
+                              $type($prior.binWeight) = "number" ? $prior.binWeight : null
                             )
                           )
                         )
@@ -759,20 +807,35 @@ steps:
                       expr: >-
                         (
                           $key := $.material;
+                          $entered := $.weight;
+                          $incomplete := $.incomplete = true;
                           $cid := $.continuesContainerId;
+                          $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
+                          $openIds := $keys($open);
+                          $openId := $count($openIds) = 0 ? null : $sort($openIds)[0];
                           $prior := $type($cid) = "string" and $length($trim($cid)) > 0 ? $lookup($domain.container, $cid) : null;
-                          $priorReading := $prior ? ($exists($prior.binWeight) ? $prior.binWeight : $prior.weight) : 0;
-                          $merge([
-                            {
-                              "weight": $.weight - $priorReading,
-                              "binWeight": $.weight,
-                              "material": $key,
-                              "incomplete": $.incomplete = true,
-                              "sourceLotId": $instance.id,
-                              "supersede": $prior ? {$cid: true} : {}
-                            },
-                            $prior ? {"secondarySourceLotId": $prior.sourceLotId} : {}
-                          ])
+                          $priorBin := $prior and $type($prior.binWeight) = "number" ? $prior.binWeight : null;
+                          $continuing := $type($cid) = "string" and $type($openId) = "string" and $cid = $openId;
+                          $incomplete and $type($openId) = "string" and $continuing != true
+                            ? $error("Esiste già un contenitore incompleto per questo materiale")
+                            : (
+                                $booked := $type($priorBin) = "number"
+                                  ? ($entered <= $priorBin
+                                      ? $error("Il peso deve essere maggiore del peso precedente")
+                                      : $entered - $priorBin)
+                                  : $entered;
+                                $merge([
+                                  {
+                                    "weight": $booked,
+                                    "binWeight": $entered,
+                                    "material": $key,
+                                    "incomplete": $incomplete,
+                                    "sourceLotId": $instance.id,
+                                    "supersede": $prior ? {$cid: true} : {}
+                                  },
+                                  $prior ? {"secondarySourceLotId": $prior.sourceLotId} : {}
+                                ])
+                              )
                         )
                     - op: mint
                       entity: container

@@ -12,5 +12,6 @@ Org Config runs chrome / transform / QR / HttpPort bodies through [`jsonata-go`]
 - **`$each` / `$sift` over maps is unordered** — jsonata-go walks Go map keys; do not rely on insertion or progressive id order. Prefer `$sort($keys(...), …)` then `$map` (see Feragame labels body). Lexical `$sort` alone puts `.10` before `.2`; use a numeric comparator on the suffix after the last `.`.
 - **`$exists` after `$lookup`** — can be true for missing keys; sift or check the field you care about.
 - **Safe sums** — null/empty arrays need an explicit `$reduce` (or equivalent) helper; do not assume `$sum` alone is enough.
+- **`$error("…")`** — jsonata-go built-in that throws; use in transform `bind` to abort Commit (maps to HTTP 400 `prep` with the message). Prefer for Config-authored cross-field / Domain guards when SPA Ajv `$data` alone is not enough.
 
 When an expr “works in a playground” but fails in Org, check this list before changing executor code.

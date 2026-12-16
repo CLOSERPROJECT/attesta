@@ -47,6 +47,10 @@ func TestContainerRegSchemaFlatMaterialWeight(t *testing.T) {
 	if cont == nil || cont["type"] != "string" {
 		t.Fatalf("continuesContainerId = %#v, want string", cont)
 	}
+	priorBin, _ := props["priorBinWeight"].(map[string]any)
+	if priorBin == nil || priorBin["type"] != "number" {
+		t.Fatalf("priorBinWeight = %#v, want number", priorBin)
+	}
 	deps, _ := schema["dependencies"].(map[string]any)
 	matDep, _ := deps["material"].(map[string]any)
 	if matDep == nil {
@@ -60,6 +64,10 @@ func TestContainerRegSchemaFlatMaterialWeight(t *testing.T) {
 	weight, _ := depProps["weight"].(map[string]any)
 	if weight == nil || weight["type"] != "number" {
 		t.Fatalf("dependencies.material.properties.weight = %#v, want number", weight)
+	}
+	exMin, ok := weight["exclusiveMinimum"].(map[string]any)
+	if !ok || exMin["$data"] != "1/priorBinWeight" {
+		t.Fatalf("weight.exclusiveMinimum = %#v, want {$data: 1/priorBinWeight}", weight["exclusiveMinimum"])
 	}
 	inc, _ := depProps["incomplete"].(map[string]any)
 	if inc == nil || inc["type"] != "boolean" {
@@ -79,6 +87,13 @@ func TestContainerRegDerivedChromeAndNoEnumReads(t *testing.T) {
 	}
 	if expr, _ := cont["expr"].(string); expr == "" {
 		t.Fatal("derived.continuesContainerId.expr empty")
+	}
+	priorBin, _ := derived["priorBinWeight"].(map[string]any)
+	if priorBin == nil {
+		t.Fatal("derived.priorBinWeight missing")
+	}
+	if expr, _ := priorBin["expr"].(string); expr == "" {
+		t.Fatal("derived.priorBinWeight.expr empty")
 	}
 	chrome, _ := reg["chrome"].(map[string]any)
 	prior, _ := chrome["priorWeight"].(map[string]any)
@@ -118,9 +133,14 @@ func TestContainerRegUiSchemaHidesContinuesContainerId(t *testing.T) {
 	if _, has := contUi["ui:widget"]; has {
 		t.Fatal("ui:widget is RJSF-only; sjsf uses ui:components stringField: hiddenField")
 	}
+	priorBinUi, _ := ui["priorBinWeight"].(map[string]any)
+	priorBinComps, _ := priorBinUi["ui:components"].(map[string]any)
+	if priorBinComps["numberField"] != "hiddenField" {
+		t.Fatalf("priorBinWeight ui:components = %#v, want numberField: hiddenField", priorBinUi)
+	}
 	opts, _ := ui["ui:options"].(map[string]any)
 	order, _ := opts["order"].([]any)
-	want := []any{"material", "weight", "incomplete", "continuesContainerId"}
+	want := []any{"material", "weight", "incomplete", "continuesContainerId", "priorBinWeight"}
 	if len(order) != len(want) {
 		t.Fatalf("order = %#v, want %#v", order, want)
 	}

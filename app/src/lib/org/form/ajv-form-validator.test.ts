@@ -78,6 +78,7 @@ describe('containerReg leaf Ajv', () => {
 		const props = (schema as { properties?: Record<string, unknown> }).properties ?? {};
 		expect(props).toHaveProperty('material');
 		expect(props).toHaveProperty('continuesContainerId');
+		expect(props).toHaveProperty('priorBinWeight');
 		expect(props).not.toHaveProperty('weight');
 		expect(props).not.toHaveProperty('incomplete');
 		expect(props).not.toHaveProperty('polvereDiVetro');
@@ -87,10 +88,15 @@ describe('containerReg leaf Ajv', () => {
 
 		const deps = (schema as { dependencies?: Record<string, unknown> }).dependencies ?? {};
 		const matDep = deps.material as
-			{ required?: string[]; properties?: Record<string, unknown> } | undefined;
+			| {
+					required?: string[];
+					properties?: Record<string, { exclusiveMinimum?: unknown }>;
+			  }
+			| undefined;
 		expect(matDep?.required).toEqual(['weight']);
 		expect(matDep?.properties).toHaveProperty('weight');
 		expect(matDep?.properties).toHaveProperty('incomplete');
+		expect(matDep?.properties?.weight?.exclusiveMinimum).toEqual({ $data: '1/priorBinWeight' });
 
 		expect(validator.isValid(schema!, schema!, {})).toBe(false);
 		expect(validator.isValid(schema!, schema!, { material: 'polvereDiVetro' })).toBe(false);
@@ -98,6 +104,7 @@ describe('containerReg leaf Ajv', () => {
 			validator.isValid(schema!, schema!, {
 				material: 'polvereDiVetro',
 				weight: 10,
+				priorBinWeight: 0,
 				incomplete: false
 			})
 		).toBe(true);
@@ -106,6 +113,50 @@ describe('containerReg leaf Ajv', () => {
 				material: 'polvereDiVetro',
 				weight: 10,
 				continuesContainerId: 'C-1',
+				priorBinWeight: 0,
+				incomplete: false
+			})
+		).toBe(true);
+	});
+
+	test('exclusiveMinimum vs priorBinWeight rejects ≤ prior and allows when no prior', () => {
+		expect(
+			validator.isValid(schema!, schema!, {
+				material: 'polvereDiVetro',
+				weight: 1,
+				priorBinWeight: 199,
+				incomplete: false
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				material: 'polvereDiVetro',
+				weight: 199,
+				priorBinWeight: 199,
+				incomplete: false
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				material: 'polvereDiVetro',
+				weight: 200,
+				priorBinWeight: 199,
+				incomplete: false
+			})
+		).toBe(true);
+		expect(
+			validator.isValid(schema!, schema!, {
+				material: 'polvereDiVetro',
+				weight: 10,
+				priorBinWeight: 0,
+				incomplete: false
+			})
+		).toBe(true);
+		// Ajv skips $data exclusiveMinimum when the referenced value is absent.
+		expect(
+			validator.isValid(schema!, schema!, {
+				material: 'polvereDiVetro',
+				weight: 10,
 				incomplete: false
 			})
 		).toBe(true);
@@ -122,8 +173,64 @@ describe('containerReg leaf Ajv', () => {
 				| undefined) ?? {};
 		expect(contUi['ui:components']?.stringField).toBe('hiddenField');
 		expect(contUi).not.toHaveProperty('ui:widget');
+		const priorBinUi =
+			(uiSchema!.priorBinWeight as
+				| { 'ui:components'?: { numberField?: string } }
+				| undefined) ?? {};
+		expect(priorBinUi['ui:components']?.numberField).toBe('hiddenField');
 		const themeSrc = readFileSync(join(import.meta.dirname, 'form-theme.ts'), 'utf8');
 		expect(themeSrc).toContain('hiddenField: HiddenField');
+	});
+});
+
+describe('register leaf Ajv', () => {
+	const leaf = substepConfig(loadFeragameConfig(feragameConfigYaml).jobs.intake, 'register');
+	const schema = (leaf?.schema ?? null) as Schema | null;
+	const uiSchema = (leaf?.uiSchema ?? null) as Record<string, unknown> | null;
+	const validator = createAjvFormValidator<Record<string, unknown>>();
+
+	const base = {
+		client: 'CO',
+		wasteCode: '160214',
+		numeroFir: 'FIR-1',
+		palletCount: 2,
+		notes: ''
+	};
+
+	test('exclusiveMaximum vs truckWeightBeforeNumber rejects ≥ prior', () => {
+		expect(schema).toBeTruthy();
+		const props = (schema as { properties?: Record<string, unknown> }).properties ?? {};
+		const after = props.truckWeightAfter as { exclusiveMaximum?: unknown } | undefined;
+		expect(after?.exclusiveMaximum).toEqual({ $data: '1/truckWeightBeforeNumber' });
+		expect(props).toHaveProperty('truckWeightBeforeNumber');
+
+		const beforeUi =
+			(uiSchema!.truckWeightBeforeNumber as
+				| { 'ui:components'?: { numberField?: string } }
+				| undefined) ?? {};
+		expect(beforeUi['ui:components']?.numberField).toBe('hiddenField');
+
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				truckWeightAfter: 1000,
+				truckWeightBeforeNumber: 1000
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				truckWeightAfter: 1001,
+				truckWeightBeforeNumber: 1000
+			})
+		).toBe(false);
+		expect(
+			validator.isValid(schema!, schema!, {
+				...base,
+				truckWeightAfter: 900,
+				truckWeightBeforeNumber: 1000
+			})
+		).toBe(true);
 	});
 });
 

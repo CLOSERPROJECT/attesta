@@ -1,6 +1,7 @@
 package org
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -119,6 +120,9 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 			if facts["material"] != "polvereDiVetro" {
 				t.Fatalf("incomplete container material = %#v, want catalog key polvereDiVetro", facts["material"])
 			}
+			if facts["binWeight"] != 50.0 || facts["weight"] != 50.0 {
+				t.Fatalf("incomplete first hop facts = %#v, want weight=binWeight=50", facts)
+			}
 			contID = id
 			break
 		}
@@ -135,6 +139,10 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 	if !ok || rule.Expr == "" {
 		t.Fatalf("derived continuesContainerId = %#v", bundle.Derived)
 	}
+	priorBinRule, ok := bundle.Derived["priorBinWeight"]
+	if !ok || priorBinRule.Expr == "" {
+		t.Fatalf("derived priorBinWeight = %#v", bundle.Derived)
+	}
 	var priorChrome ChromeRule
 	var foundPrior bool
 	for _, ch := range bundle.Chrome {
@@ -150,14 +158,22 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 
 	cfg := mustActiveConfig(t, c)
 	base := newExprDomain(first.Domain, cfg.Catalogs, "").bindings(lotID, nil)
-	gotID, err := evaluateExpr(rule.Expr, map[string]any{}, mergeBindings(base, ExprBindings{
+	dataBindings := mergeBindings(base, ExprBindings{
 		"data": map[string]any{"material": "polvereDiVetro"},
-	}))
+	})
+	gotID, err := evaluateExpr(rule.Expr, map[string]any{}, dataBindings)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if gotID != contID {
 		t.Fatalf("continuesContainerId by key = %#v, want %q", gotID, contID)
+	}
+	gotPriorBin, err := evaluateExpr(priorBinRule.Expr, map[string]any{}, dataBindings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPriorBin != 50.0 {
+		t.Fatalf("priorBinWeight by key = %#v, want 50", gotPriorBin)
 	}
 	gotWeight, err := evaluateExpr(priorChrome.Expr, map[string]any{"material": "polvereDiVetro"}, base)
 	if err != nil {
@@ -181,7 +197,7 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 		if id == contID {
 			continue
 		}
-		if facts["weight"] == 70.0 && facts["secondarySourceLotId"] == lotID {
+		if facts["weight"] == 70.0 && facts["binWeight"] == 120.0 && facts["secondarySourceLotId"] == lotID {
 			if facts["material"] != "polvereDiVetro" {
 				t.Fatalf("continuation material = %#v, want catalog key polvereDiVetro", facts["material"])
 			}
@@ -190,7 +206,194 @@ func TestContainerRegIncompleteContinuationPrefill(t *testing.T) {
 		}
 	}
 	if !foundNew {
-		t.Fatalf("expected continuation mint weight 70 with secondarySourceLotId: %#v", continued.Domain.Kind("container"))
+		t.Fatalf("expected continuation mint weight 70 binWeight 120 with secondarySourceLotId: %#v", continued.Domain.Kind("container"))
+	}
+}
+
+func commitContainerRegErr(t *testing.T, c *TaskCommitter, lotID string, value map[string]any) error {
+	t.Helper()
+	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
+	_, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
+		TaskPath:      "lot_processing/containerReg",
+		JobInstanceID: lotID,
+		Value:         value,
+	})
+	return err
+}
+
+func TestContainerRegRejectsWeightAtOrBelowPriorBinWeight(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, lotID := seedLotReadyAfterWeigh(t, c)
+	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 199.0, true))
+	var contID string
+	containersBefore := len(first.Domain.Kind("container"))
+	for id, facts := range first.Domain.Kind("container") {
+		if facts["incomplete"] == true {
+			contID = id
+			break
+		}
+	}
+	if contID == "" {
+		t.Fatal("expected incomplete container")
+	}
+
+	for _, entered := range []float64{1.0, 199.0} {
+		err := commitContainerRegErr(t, c, lotID, map[string]any{
+			"material":             "polvereDiVetro",
+			"weight":               entered,
+			"continuesContainerId": contID,
+		})
+		var ce *CommitError
+		if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+			t.Fatalf("entered %#v: err = %v, want prep CommitError", entered, err)
+		}
+		if !strings.Contains(ce.Message, "maggiore del peso precedente") {
+			t.Fatalf("entered %#v: message = %q, want prior-weight guard", entered, ce.Message)
+		}
+		domain := mustDomain(t, c)
+		if len(domain.Kind("container")) != containersBefore {
+			t.Fatalf("entered %#v: Domain containers = %d, want unchanged %d", entered, len(domain.Kind("container")), containersBefore)
+		}
+		if domain.Kind("container")[contID]["incomplete"] != true {
+			t.Fatalf("entered %#v: prior must stay incomplete: %#v", entered, domain.Kind("container")[contID])
+		}
+	}
+}
+
+func TestContainerRegAcceptsWeightAbovePriorBinWeight(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, lotID := seedLotReadyAfterWeigh(t, c)
+	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 199.0, true))
+	var contID string
+	for id, facts := range first.Domain.Kind("container") {
+		if facts["incomplete"] == true {
+			contID = id
+			break
+		}
+	}
+	continued := commitContainerReg(t, c, lotID, map[string]any{
+		"material":             "polvereDiVetro",
+		"weight":               200.0,
+		"continuesContainerId": contID,
+	})
+	if continued.Domain.Kind("container")[contID]["incomplete"] != false {
+		t.Fatalf("prior incomplete = %#v", continued.Domain.Kind("container")[contID])
+	}
+	var found bool
+	for id, facts := range continued.Domain.Kind("container") {
+		if id == contID {
+			continue
+		}
+		if facts["weight"] == 1.0 && facts["binWeight"] == 200.0 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected booked delta 1 / binWeight 200: %#v", continued.Domain.Kind("container"))
+	}
+}
+
+func TestContainerRegChainedIncompleteKeepsCumulativeBinWeight(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, lotID := seedLotReadyAfterWeigh(t, c)
+	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 199.0, true))
+	var firstID string
+	for id, facts := range first.Domain.Kind("container") {
+		if facts["incomplete"] == true {
+			firstID = id
+			break
+		}
+	}
+	second := commitContainerReg(t, c, lotID, map[string]any{
+		"material":             "polvereDiVetro",
+		"weight":               250.0,
+		"incomplete":           true,
+		"continuesContainerId": firstID,
+	})
+	var secondID string
+	for id, facts := range second.Domain.Kind("container") {
+		if id == firstID {
+			continue
+		}
+		if facts["incomplete"] == true {
+			if facts["weight"] != 51.0 || facts["binWeight"] != 250.0 {
+				t.Fatalf("second hop facts = %#v, want weight=51 binWeight=250", facts)
+			}
+			secondID = id
+			break
+		}
+	}
+	if secondID == "" {
+		t.Fatal("expected second incomplete container")
+	}
+	if second.Domain.Kind("container")[firstID]["incomplete"] != false {
+		t.Fatalf("first hop must be superseded: %#v", second.Domain.Kind("container")[firstID])
+	}
+
+	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
+	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), op, "lot_processing", "containerReg", lotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := mustActiveConfig(t, c)
+	base := newExprDomain(second.Domain, cfg.Catalogs, "").bindings(lotID, nil)
+	dataBindings := mergeBindings(base, ExprBindings{
+		"data": map[string]any{"material": "polvereDiVetro"},
+	})
+	gotPriorBin, err := evaluateExpr(bundle.Derived["priorBinWeight"].Expr, map[string]any{}, dataBindings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotPriorBin != 250.0 {
+		t.Fatalf("priorBinWeight after chain = %#v, want 250 (not delta 51)", gotPriorBin)
+	}
+	var priorChrome ChromeRule
+	for _, ch := range bundle.Chrome {
+		if ch.ID == "priorWeight" {
+			priorChrome = ch
+			break
+		}
+	}
+	gotChrome, err := evaluateExpr(priorChrome.Expr, map[string]any{"material": "polvereDiVetro"}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotChrome != 250.0 {
+		t.Fatalf("priorWeight chrome after chain = %#v, want 250", gotChrome)
+	}
+
+	err = commitContainerRegErr(t, c, lotID, map[string]any{
+		"material":             "polvereDiVetro",
+		"weight":               250.0,
+		"continuesContainerId": secondID,
+	})
+	var ce *CommitError
+	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+		t.Fatalf("equal to chained cumulative must reject: %v", err)
+	}
+}
+
+func TestContainerRegRejectsSecondIncompleteWithoutContinuing(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, lotID := seedLotReadyAfterWeigh(t, c)
+	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 50.0, true))
+	containersBefore := len(first.Domain.Kind("container"))
+	err := commitContainerRegErr(t, c, lotID, map[string]any{
+		"material":   "polvereDiVetro",
+		"weight":     80.0,
+		"incomplete": true,
+	})
+	var ce *CommitError
+	if err == nil || !asCommitError(err, &ce) || ce.Kind != "prep" {
+		t.Fatalf("err = %v, want prep CommitError", err)
+	}
+	if !strings.Contains(ce.Message, "contenitore incompleto") {
+		t.Fatalf("message = %q, want uniqueness guard", ce.Message)
+	}
+	domain := mustDomain(t, c)
+	if len(domain.Kind("container")) != containersBefore {
+		t.Fatalf("Domain containers = %d, want unchanged %d", len(domain.Kind("container")), containersBefore)
 	}
 }
 
