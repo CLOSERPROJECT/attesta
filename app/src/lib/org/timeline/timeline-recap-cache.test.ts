@@ -287,12 +287,14 @@ describe('TimelineRecapCache', () => {
 		const landed = cache.showPage(a, 10);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ limit: RECAP_PAGE_SIZE, offset: 10 });
 		expect(cache.get(key)?.table).toBe(page1);
+		expect(cache.get(key)?.pendingOffset).toBe(10);
 		expect(cache.pagePending(key)).toBe(true);
 
 		resolveFetch({ ...recap('a', 2), total: 25, offset: 10 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(10);
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
+		expect(cache.get(key)?.pendingOffset).toBeNull();
 		expect(cache.pagePending(key)).toBe(false);
 		cache.dispose();
 	});

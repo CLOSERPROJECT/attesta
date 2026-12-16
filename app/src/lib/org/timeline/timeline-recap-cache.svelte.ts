@@ -21,6 +21,8 @@ export type TimelineRecapEntry = {
 	status: TimelineRecapEntryStatus;
 	table: TaskRecapTable;
 	error: string | null;
+	/** Page asked for but not landed; a revalidate in between must fetch it, not `table.offset`. */
+	pendingOffset: number | null;
 };
 
 export type TimelineRecapCacheOptions = {
@@ -52,8 +54,6 @@ export class TimelineRecapCache {
 	/** Survives beginScope once (Play→instance soft-nav). */
 	#carryReady: TimelineRecapEntry[] = [];
 	#waiters = new FetchWaiters();
-	/** Page asked for but not landed; a revalidate in between must fetch it, not `table.offset`. */
-	#pendingOffset = new SvelteMap<string, number>();
 
 	constructor(options: TimelineRecapCacheOptions = {}) {
 		this.taskRecapPort = options.taskRecap ?? createHttpTaskRecapPort();
@@ -100,7 +100,8 @@ export class TimelineRecapCache {
 				address: addr,
 				status: 'idle',
 				table: EMPTY_TASK_RECAP_TABLE,
-				error: null
+				error: null,
+				pendingOffset: null
 			});
 		}
 		this.#pump();
@@ -115,7 +116,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'ready',
 			table,
-			error: null
+			error: null,
+			pendingOffset: null
 		};
 		this.#setEntry(entry);
 		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
@@ -132,7 +134,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: null
+			error: null,
+			pendingOffset: null
 		});
 	}
 
@@ -146,7 +149,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'error',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: message
+			error: message,
+			pendingOffset: null
 		});
 	}
 
@@ -175,7 +179,7 @@ export class TimelineRecapCache {
 		const key = taskAddressKey(addr);
 		const current = this.entries[key];
 		if (current?.status !== 'ready') return Promise.resolve();
-		this.#pendingOffset.set(key, Math.max(0, offset));
+		this.#setEntry({ ...current, pendingOffset: Math.max(0, offset) });
 		return this.#revalidateOne(current.address, key);
 	}
 
@@ -185,19 +189,18 @@ export class TimelineRecapCache {
 	 */
 	showFirstPage(addr: TaskAddress): Promise<void> {
 		const key = taskAddressKey(addr);
-		const offset = this.#pendingOffset.get(key) ?? this.entries[key]?.table.offset ?? 0;
+		const offset = this.#pageOffset(key);
 		if (offset === 0) return Promise.resolve();
 		return this.showPage(addr, 0);
 	}
 
 	pagePending(key: string): boolean {
-		return this.#pendingOffset.has(key);
+		return this.entries[key]?.pendingOffset != null;
 	}
 
 	invalidate(key: string): void {
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
-		this.#pendingOffset.delete(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
 		this.#waiters.settle(key);
@@ -220,7 +223,7 @@ export class TimelineRecapCache {
 			ac.abort();
 		}
 		this.#controllers.clear();
-		this.#pendingOffset.clear();
+		this.#clearAllPending();
 		this.#inflight = 0;
 		this.#waiters.settleAll();
 	}
@@ -228,7 +231,7 @@ export class TimelineRecapCache {
 	#dropInflight(key: string): void {
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
-		this.#pendingOffset.delete(key);
+		this.#clearPending(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
 		this.#waiters.settle(key);
@@ -236,6 +239,30 @@ export class TimelineRecapCache {
 
 	#setEntry(entry: TimelineRecapEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
+	}
+
+	#pageOffset(key: string): number {
+		const entry = this.entries[key];
+		return entry?.pendingOffset ?? entry?.table.offset ?? 0;
+	}
+
+	#clearPending(key: string): void {
+		const entry = this.entries[key];
+		if (entry?.pendingOffset != null) {
+			this.#setEntry({ ...entry, pendingOffset: null });
+		}
+	}
+
+	#clearAllPending(): void {
+		const next = { ...this.entries };
+		let changed = false;
+		for (const [k, entry] of Object.entries(next)) {
+			if (entry.pendingOffset != null) {
+				next[k] = { ...entry, pendingOffset: null };
+				changed = true;
+			}
+		}
+		if (changed) this.entries = next;
 	}
 
 	#request(addr: TaskAddress, offset: number): TaskRecapRequest {
@@ -251,7 +278,10 @@ export class TimelineRecapCache {
 	}
 
 	#settlePending(key: string, offset: number): void {
-		if (this.#pendingOffset.get(key) === offset) this.#pendingOffset.delete(key);
+		const entry = this.entries[key];
+		if (entry?.pendingOffset === offset) {
+			this.#setEntry({ ...entry, pendingOffset: null });
+		}
 	}
 
 	/**
@@ -270,7 +300,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: null
+			error: null,
+			pendingOffset: null
 		});
 		this.#queued.add(key);
 		this.#queue.push(addr);
@@ -296,7 +327,7 @@ export class TimelineRecapCache {
 		this.#controllers.get(key)?.abort();
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
-		const offset = this.#pendingOffset.get(key) ?? this.entries[key]?.table.offset ?? 0;
+		const offset = this.#pageOffset(key);
 
 		try {
 			const table = await this.taskRecapPort.fetch(this.#request(addr, offset));
@@ -331,7 +362,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: null
+			error: null,
+			pendingOffset: null
 		});
 
 		try {
@@ -342,7 +374,8 @@ export class TimelineRecapCache {
 				address: addr,
 				status: 'ready',
 				table,
-				error: null
+				error: null,
+				pendingOffset: null
 			});
 		} catch (err) {
 			if (gen !== this.#gen || ac.signal.aborted) return;
@@ -352,7 +385,8 @@ export class TimelineRecapCache {
 					address: addr,
 					status: 'ready',
 					table: EMPTY_TASK_RECAP_TABLE,
-					error: null
+					error: null,
+					pendingOffset: null
 				});
 				return;
 			}
@@ -362,7 +396,8 @@ export class TimelineRecapCache {
 				address: addr,
 				status: 'error',
 				table: EMPTY_TASK_RECAP_TABLE,
-				error: message
+				error: message,
+				pendingOffset: null
 			});
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
