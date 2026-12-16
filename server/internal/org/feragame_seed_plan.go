@@ -21,13 +21,10 @@ type FeragameSeedPlanParams struct {
 const DefaultSeedRNG uint64 = 20261102
 
 // FeragameSeedPlan is the plan for the `days` plant days ending on the plant
-// day of `to`. days == 0 returns nil: the two-truck matrix.
+// day of `to`. days < 1 is rejected (there is no matrix fallback).
 func FeragameSeedPlan(days int, to time.Time, rng uint64) (*FeragameSeedPlanParams, error) {
-	if days < 0 {
-		return nil, fmt.Errorf("org seed plan: days %d is negative", days)
-	}
-	if days == 0 {
-		return nil, nil
+	if days < 1 {
+		return nil, fmt.Errorf("org seed plan: days %d must be at least 1", days)
 	}
 	loc, err := loadPlantLocation(feragameSeedProfile.Timezone)
 	if err != nil {

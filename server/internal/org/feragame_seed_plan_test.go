@@ -467,11 +467,10 @@ func TestFeragameSeedPlanSpansDaysInPlantTime(t *testing.T) {
 	}
 }
 
-func TestFeragameSeedPlanZeroDaysIsTheMatrixAndNegativeIsRejected(t *testing.T) {
-	if p, err := FeragameSeedPlan(0, time.Now(), DefaultSeedRNG); p != nil || err != nil {
-		t.Fatalf("days 0 = %v, %v; want nil, nil", p, err)
-	}
-	if _, err := FeragameSeedPlan(-1, time.Now(), DefaultSeedRNG); err == nil {
-		t.Fatal("negative days must error")
+func TestFeragameSeedPlanDaysLessThanOneIsRejected(t *testing.T) {
+	for _, days := range []int{0, -1} {
+		if _, err := FeragameSeedPlan(days, time.Now(), DefaultSeedRNG); err == nil {
+			t.Fatalf("days %d must error", days)
+		}
 	}
 }

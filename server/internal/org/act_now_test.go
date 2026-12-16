@@ -200,9 +200,7 @@ func TestProjectActNowObserverReadOnlyReady(t *testing.T) {
 func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
@@ -268,9 +266,7 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 func TestProjectActNowOmitsClosedFromOpenDomain(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	closedTruck := finishFeragameTruck(t, domains, configs)
 
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())

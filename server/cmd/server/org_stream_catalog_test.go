@@ -12,8 +12,11 @@ func TestMergeAdminOrgCatalogStreamsUsesDomainInstanceCounts(t *testing.T) {
 	server := newStreamsAdminServer(t, store)
 	server.ensureOrgStores()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		WipeDomain: true,
+		Scope: org.SeedScopeFeragameConfig,
 	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := org.StageParallelTruckMatrix(t.Context(), server.orgDomains, server.orgConfigs, server.orgDPPs); err != nil {
 		t.Fatal(err)
 	}
 	server.identity = &fakeIdentityStore{
@@ -34,7 +37,7 @@ func TestMergeAdminOrgCatalogStreamsUsesDomainInstanceCounts(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing PA Org card %q in %#v", key, cardsByKey)
 	}
-	// SeedDemo stages two active trucks; PA counts use OperatorIdentity{Org} only.
+	// Matrix fixture stages two active trucks; PA counts use OperatorIdentity{Org} only.
 	if managed.Card.InstanceCount != 2 {
 		t.Fatalf("InstanceCount = %d, want 2 (Domain via ListStreamInstances)", managed.Card.InstanceCount)
 	}

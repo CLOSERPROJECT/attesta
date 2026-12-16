@@ -129,9 +129,12 @@ func TestOrgDashboardShowsActNowAndHistory(t *testing.T) {
 	}
 	server.ensureOrgStores()
 	cfg, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		WipeDomain: true,
+		Scope: org.SeedScopeFeragameConfig,
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := org.StageParallelTruckMatrix(t.Context(), server.orgDomains, server.orgConfigs, server.orgDPPs); err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Stream == nil || cfg.Stream.Key != "pv-recovery" || cfg.Stream.History == nil {

@@ -229,20 +229,26 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 	if _, ok := got.Kind("lot")["L1"]; ok {
 		t.Fatal("pre-replace L1 must not survive staged rebuild")
 	}
-	if _, ok := got.Kind("truck")[org.SeedTruckID]; !ok {
-		t.Fatalf("staged Domain missing truck A: %#v", got.Kind("truck"))
-	}
-	if _, ok := got.Kind("truck")[org.SeedTruckBID]; !ok {
-		t.Fatalf("staged Domain missing truck B: %#v", got.Kind("truck"))
-	}
-	if got.Kind("lot")[org.SeedLoadCOID] == nil || got.Kind("lot")[org.SeedLoadDAID] == nil || got.Kind("lot")[org.SeedTruckBLotID] == nil {
-		t.Fatalf("staged Domain missing lots: %#v", got.Kind("lot"))
+	if len(got.Kind("truck")) == 0 || len(got.Kind("lot")) == 0 {
+		t.Fatalf("staged Domain missing trucks/lots: trucks=%#v lots=%#v", got.Kind("truck"), got.Kind("lot"))
 	}
 	if len(got.Submissions) == 0 || len(got.JobInstances) == 0 {
 		t.Fatalf("staged Domain empty after replace: submissions=%d instances=%d", len(got.Submissions), len(got.JobInstances))
 	}
-	if _, err := passports.Get(t.Context(), org.FeragameScope(), org.SeedLoadCOID); err != nil {
-		t.Fatalf("finished lot passport after replace = %v, want issued DPP", err)
+	if _, err := passports.Get(t.Context(), org.FeragameScope(), org.SeedLoadCOID); !errors.Is(err, org.ErrNotFound) {
+		t.Fatalf("pre-replace passport must be cleared: %v", err)
+	}
+	locked, _, err := domains.ListEntitiesByKind(t.Context(), org.FeragameScope(), "lot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, facts := range locked {
+		if facts["locked"] != true {
+			continue
+		}
+		if _, err := passports.Get(t.Context(), org.FeragameScope(), id); err != nil {
+			t.Fatalf("locked lot %s passport after replace = %v", id, err)
+		}
 	}
 	version, err := configs.ActiveVersion(t.Context(), org.FeragameScope())
 	if err != nil {
@@ -414,10 +420,13 @@ func TestSeedKeepDomainFromArgs(t *testing.T) {
 }
 
 func TestSeedUsageDocumentsPlanFlags(t *testing.T) {
-	for _, want := range []string{"--days N", "--to YYYY-MM-DD", "--rng N", "default 30", "--days 0"} {
+	for _, want := range []string{"--days N", "--to YYYY-MM-DD", "--rng N", "default 30", "at least 1"} {
 		if !strings.Contains(seedUsage, want) {
 			t.Errorf("seedUsage missing %q", want)
 		}
+	}
+	if strings.Contains(seedUsage, "--days 0") || strings.Contains(seedUsage, "matrix") {
+		t.Fatal("seedUsage must not document --days 0 / matrix")
 	}
 }
 
@@ -473,15 +482,13 @@ func TestSeedPlanFromArgs(t *testing.T) {
 		})
 	}
 
-	t.Run("days 0 keeps the matrix", func(t *testing.T) {
+	t.Run("days 0 is rejected", func(t *testing.T) {
 		for _, args := range [][]string{
 			{"--feragame-domain", "--days", "0"},
 			{"--feragame-domain", "--days=0", "--to", "2026-11-22", "--rng", "4"},
-			{"--feragame-domain", "--days", "0", "--to", "garbage", "--rng", "x"},
 		} {
-			p, err := seedPlanFromArgs(args, org.SeedScopeFeragameDomain, false, now)
-			if p != nil || err != nil {
-				t.Fatalf("%v = %v, %v; want nil, nil", args, p, err)
+			if _, err := seedPlanFromArgs(args, org.SeedScopeFeragameDomain, false, now); err == nil {
+				t.Fatalf("%v: expected error", args)
 			}
 		}
 	})
@@ -664,15 +671,12 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 	if _, ok := got.Kind("lot")["L1"]; ok {
 		t.Fatal("pre-wipe L1 must not survive")
 	}
-	if _, ok := got.Kind("truck")[org.SeedTruckID]; !ok {
-		t.Fatalf("staged Domain missing truck A: %#v", got.Kind("truck"))
-	}
-	if _, ok := got.Kind("truck")[org.SeedTruckBID]; !ok {
-		t.Fatalf("staged Domain missing truck B: %#v", got.Kind("truck"))
+	if len(got.Kind("truck")) == 0 || len(got.Kind("lot")) == 0 {
+		t.Fatalf("staged Domain missing trucks/lots: trucks=%#v lots=%#v", got.Kind("truck"), got.Kind("lot"))
 	}
 }
 
-func TestSeedFeragameDomainStagesThePlanInsteadOfTheMatrix(t *testing.T) {
+func TestSeedFeragameDomainStagesThePlan(t *testing.T) {
 	plan, err := org.FeragameSeedPlan(7, time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), org.DefaultSeedRNG)
 	if err != nil {
 		t.Fatal(err)
@@ -691,11 +695,17 @@ func TestSeedFeragameDomainStagesThePlanInsteadOfTheMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := got.Kind("truck")[org.SeedTruckID]; ok {
-		t.Fatalf("planned Domain still has matrix truck %s", org.SeedTruckID)
+	if n := len(got.Kind("truck")); n == 0 {
+		t.Fatal("planned week staged no trucks")
 	}
-	if n := len(got.Kind("truck")); n <= 2 {
-		t.Fatalf("planned week staged %d trucks, want more than the matrix", n)
+	openLots := 0
+	for _, facts := range got.Kind("lot") {
+		if facts["status"] == "open" {
+			openLots++
+		}
+	}
+	if openLots != 1 {
+		t.Fatalf("open lots = %d, want 1", openLots)
 	}
 }
 
@@ -858,14 +868,20 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	if _, ok := got.Kind("lot")["L1"]; ok {
 		t.Fatal("pre-wipe L1 must not survive")
 	}
-	if _, ok := got.Kind("truck")[org.SeedTruckID]; !ok {
-		t.Fatalf("staged Domain missing truck A: %#v", got.Kind("truck"))
+	if len(got.Kind("truck")) == 0 || len(got.Kind("lot")) == 0 {
+		t.Fatalf("staged Domain missing trucks/lots: trucks=%#v lots=%#v", got.Kind("truck"), got.Kind("lot"))
 	}
-	if _, ok := got.Kind("truck")[org.SeedTruckBID]; !ok {
-		t.Fatalf("staged Domain missing truck B: %#v", got.Kind("truck"))
+	locked, _, err := domains.ListEntitiesByKind(t.Context(), org.FeragameScope(), "lot")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := passports.Get(t.Context(), org.FeragameScope(), org.SeedLoadCOID); err != nil {
-		t.Fatalf("finished lot passport after feragame-full = %v, want issued DPP", err)
+	for id, facts := range locked {
+		if facts["locked"] != true {
+			continue
+		}
+		if _, err := passports.Get(t.Context(), org.FeragameScope(), id); err != nil {
+			t.Fatalf("locked lot %s passport after feragame-full = %v", id, err)
+		}
 	}
 	version, err := configs.ActiveVersion(t.Context(), org.FeragameScope())
 	if err != nil {

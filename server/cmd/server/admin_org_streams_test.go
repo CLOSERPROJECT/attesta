@@ -26,11 +26,7 @@ func newAdminOrgStreamServer(t *testing.T) *Server {
 		now:         func() time.Time { return now },
 	}
 	server.ensureOrgStores()
-	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		WipeDomain: true,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	seedAdminOrgMatrix(t, server)
 	return server
 }
 
@@ -49,12 +45,22 @@ func newAdminOrgStreamServerAligned(t *testing.T) *Server {
 		now:         func() time.Time { return now },
 	}
 	server.ensureOrgStores()
+	seedAdminOrgMatrix(t, server)
+	return server
+}
+
+// seedAdminOrgMatrix puts Active Config then the parallel-truck matrix fixture
+// (fixed SeedTruckID & co. for HTML deep-link asserts). Not SeedDemo staging.
+func seedAdminOrgMatrix(t *testing.T, server *Server) {
+	t.Helper()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		WipeDomain: true,
+		Scope: org.SeedScopeFeragameConfig,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	return server
+	if err := org.StageParallelTruckMatrix(t.Context(), server.orgDomains, server.orgConfigs, server.orgDPPs); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {

@@ -19,9 +19,7 @@ func (s *countingOpenStore) GetOpen(ctx context.Context, scope Scope) (Domain, e
 func TestPresentBoardLoadsOpenOnceAndReturnsBoth(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{WipeDomain: true}); err != nil {
-		t.Fatal(err)
-	}
+	seedConfigAndMatrix(t, domains, configs, nil)
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
