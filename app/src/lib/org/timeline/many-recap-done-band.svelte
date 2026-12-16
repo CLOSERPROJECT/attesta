@@ -11,6 +11,8 @@
 		address: TaskAddress;
 		/** Composer visible — muted shell + Done(N) collapsible when rows exist. */
 		formActive?: boolean;
+		/** Open Done(N) when this turns true (peer first submission); user can still collapse. */
+		expandDone?: boolean;
 		bandTestId?: string;
 		recapTestId?: string;
 	};
@@ -18,6 +20,7 @@
 	let {
 		address,
 		formActive = false,
+		expandDone = false,
 		bandTestId = 'embed-many-recap-band',
 		recapTestId = 'embed-many-recap'
 	}: Props = $props();
@@ -30,6 +33,9 @@
 	});
 
 	const collapseDone = $derived(formActive && rowCount > 0);
+
+	/** Writable derived: follows expandDone, user toggles override until it changes. */
+	let doneOpen = $derived(expandDone);
 </script>
 
 <section
@@ -40,6 +46,7 @@
 >
 	{#if collapseDone}
 		<Collapsible.Root
+			bind:open={doneOpen}
 			class="many-recap-done-collapse many-recap-muted-shell group grid min-w-0 gap-0 overflow-hidden rounded-md border border-border bg-muted/60 p-0"
 		>
 			<Collapsible.Trigger

@@ -86,15 +86,27 @@
 	);
 
 	let manySurface = $state<ManyLandSurface>('empty-compose');
+	/** Peer filled an empty embed: Done(N) opens so the new row is visible beside the composer. */
+	let expandDoneBand = $state(false);
 
 	/** Re-init when address key changes only — remount / draftGeneration / catch-up must not re-reduce. */
 	$effect.pre(() => {
 		if (!submitMany) return;
 		void key;
+		expandDoneBand = false;
 		manySurface = initialManyLand({
 			submissionCount: untrack(() => submissions.length),
 			confirmRecap: untrack(() => confirmRecap)
 		});
+	});
+
+	/** SSE refreshes submissions; empty-compose would otherwise stay latched until a local land event. */
+	$effect(() => {
+		if (!submitMany || submissions.length === 0) return;
+		const next = reduceManyLand(manySurface, { type: 'submissionsAppeared' });
+		if (next === manySurface) return;
+		manySurface = next;
+		expandDoneBand = true;
 	});
 
 	/** Land surface can say composing on a done/locked leaf; no composer without orgActionable. */
@@ -124,6 +136,7 @@
 
 	function openComposer() {
 		manySurface = reduceManyLand(manySurface, { type: 'openComposer' });
+		expandDoneBand = false;
 		onOpenChange?.(true);
 		onFocus?.();
 		pendingFormScroll = true;
@@ -158,6 +171,7 @@
 			type: 'discard',
 			submissionCount: submissions.length
 		});
+		expandDoneBand = false;
 		timelineFormCache.beginFreshDraft(address);
 	}
 
@@ -165,6 +179,7 @@
 	function onFormCommitted(outcome: CommitOutcome) {
 		if (submitMany) {
 			manySurface = reduceManyLand(manySurface, { type: 'commitSuccess' });
+			expandDoneBand = false;
 		}
 		onCommitted?.(outcome);
 	}
@@ -255,7 +270,7 @@
 		>
 			{#if submitMany}
 				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
-					<ManyRecapDoneBand {address} formActive={composerVisible} />
+					<ManyRecapDoneBand {address} formActive={composerVisible} expandDone={expandDoneBand} />
 				{/if}
 				{#if orgActionable}
 					<div data-testid="embed-composer-region">

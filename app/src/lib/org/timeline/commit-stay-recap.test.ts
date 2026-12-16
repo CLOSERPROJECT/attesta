@@ -80,7 +80,37 @@ describe('ManyLandSurface (Option C)', () => {
 		expect(reduceManyLand('composing', { type: 'discard', submissionCount: 2 })).toBe('done-band');
 	});
 
-	test('visibility is mode-only (no submissionCount / confirmRecap race)', () => {
+	test('submissionsAppeared (peer first submit): empty-compose → composing, Done-band shows', () => {
+		const surface = reduceManyLand('empty-compose', { type: 'submissionsAppeared' });
+		expect(surface).toBe('composing');
+		expect(showComposer(surface)).toBe(true);
+		expect(showDoneBand(surface)).toBe(true);
+	});
+
+	test('submissionsAppeared is a no-op outside empty-compose', () => {
+		expect(reduceManyLand('composing', { type: 'submissionsAppeared' })).toBe('composing');
+		expect(reduceManyLand('done-band', { type: 'submissionsAppeared' })).toBe('done-band');
+	});
+
+	test('own Commit from empty-compose stays done-band even if submissionsAppeared lands after', () => {
+		let surface: ManyLandSurface = 'empty-compose';
+		surface = reduceManyLand(surface, { type: 'commitSuccess' });
+		surface = reduceManyLand(surface, { type: 'submissionsAppeared' });
+		expect(surface).toBe('done-band');
+		expect(showComposer(surface)).toBe(false);
+	});
+
+	test('peer submissionsAppeared then own Commit ends done-band with composer closed', () => {
+		let surface: ManyLandSurface = 'empty-compose';
+		surface = reduceManyLand(surface, { type: 'submissionsAppeared' });
+		expect(surface).toBe('composing');
+		surface = reduceManyLand(surface, { type: 'commitSuccess' });
+		expect(surface).toBe('done-band');
+		expect(showComposer(surface)).toBe(false);
+		expect(showDoneBand(surface)).toBe(true);
+	});
+
+	test('visibility is a pure function of mode (submissionsAppeared is the only peer empty→one exception)', () => {
 		expect(showComposer('empty-compose')).toBe(true);
 		expect(showComposer('composing')).toBe(true);
 		expect(showComposer('done-band')).toBe(false);
@@ -145,6 +175,15 @@ describe('embedded-task-panel many land surface', () => {
 			/function onFormCommitted\([\s\S]*reduceManyLand\(manySurface, \{ type: 'commitSuccess' \}\)/
 		);
 		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
+		// Peer first submission: SSE-refreshed submissions leave empty-compose (no remount).
+		expect(panel).toMatch(
+			/\$effect\(\(\) => \{[\s\S]*submitMany[\s\S]*submissions\.length[\s\S]*reduceManyLand\(manySurface, \{ type: 'submissionsAppeared' \}\)[\s\S]*next === manySurface[\s\S]*expandDoneBand = true/
+		);
+		// Local land events clear the peer-expand flag so it cannot leak onto Commit/discard/open.
+		for (const fn of ['onFormCommitted', 'discardComposer', 'openComposer']) {
+			expect(panel).toMatch(new RegExp(`function ${fn}\\([\\s\\S]*?expandDoneBand = false`));
+		}
+		expect(panel).toContain('expandDone={expandDoneBand}');
 		// Non-actionable stay land: Done-band only (no Add / composer region).
 		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
 	});
@@ -158,6 +197,8 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).toContain('embed_many_done_count');
 		expect(band).toContain('embed-many-done-count');
 		expect(band).toContain('Collapsible.Root');
+		expect(band).toContain('expandDone');
+		expect(band).toContain('bind:open={doneOpen}');
 		expect(band).toContain('many-recap-done-collapse');
 		expect(band).toContain('many-recap-done-collapse-trigger');
 		expect(band).toContain('many-recap-done-collapse-content');

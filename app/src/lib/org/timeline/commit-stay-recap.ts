@@ -38,14 +38,18 @@ export function stayAftermath(submitMany: boolean): StayAftermath {
 /**
  * Submit-many embed land surface (Option C).
  * Mode owns composer / Done-band visibility — remountForms, draftGeneration,
- * and confirmRecap catch-up must not infer open/closed.
+ * and confirmRecap catch-up must not infer open/closed. The one exception is
+ * `submissionsAppeared`: a peer's first submission (SSE refresh) may move
+ * `empty-compose` → `composing`; it never overrides own Commit/discard/open.
  */
 export type ManyLandSurface = 'empty-compose' | 'done-band' | 'composing';
 
 export type ManyLandEvent =
 	| { type: 'commitSuccess' }
 	| { type: 'discard'; submissionCount: number }
-	| { type: 'openComposer' };
+	| { type: 'openComposer' }
+	/** Peer Commit (SSE refresh) filled an empty embed; own Commit/discard surfaces win. */
+	| { type: 'submissionsAppeared' };
 
 /** First paint for a many embed address — not re-run on submission/recap catch-up. */
 export function initialManyLand(input: {
@@ -65,6 +69,8 @@ export function reduceManyLand(surface: ManyLandSurface, event: ManyLandEvent): 
 			return event.submissionCount === 0 ? 'empty-compose' : 'done-band';
 		case 'openComposer':
 			return 'composing';
+		case 'submissionsAppeared':
+			return surface === 'empty-compose' ? 'composing' : surface;
 	}
 }
 
