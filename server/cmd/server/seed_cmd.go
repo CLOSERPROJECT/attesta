@@ -12,7 +12,7 @@ import (
 
 const seedDefaultDays = 3
 
-const seedUsage = `Usage: attesta seed [flags]
+const seedUsage = `Usage: ./attesta seed [flags]
 
 Demo fixture seed (identity + taxonomy + catalog + org by default).
 
@@ -54,15 +54,15 @@ A seed that stages Domain (empty-only, --replace, --feragame-domain,
 --feragame-full) stages planned plant days via FeragameSeedPlan (default 3).
 
 Examples:
-  attesta seed
-  attesta seed --replace
-  attesta seed --feragame-config
-  attesta seed --feragame-config --keep-domain
-  attesta seed --feragame-domain
-  attesta seed --feragame-domain --days 7
-  attesta seed --feragame-domain --to 2026-11-30
-  attesta seed --feragame-identity
-  attesta seed --feragame-full
+  ./attesta seed
+  ./attesta seed --replace
+  ./attesta seed --feragame-config
+  ./attesta seed --feragame-config --keep-domain
+  ./attesta seed --feragame-domain
+  ./attesta seed --feragame-domain --days 7
+  ./attesta seed --feragame-domain --to 2026-11-30
+  ./attesta seed --feragame-identity
+  ./attesta seed --feragame-full
 
 Local checkout: mise run seed -- <flags> (same flags after --).
 `

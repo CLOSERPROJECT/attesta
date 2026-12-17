@@ -431,8 +431,11 @@ func TestSeedUsageDocumentsPlanFlags(t *testing.T) {
 }
 
 func TestSeedUsageExamplesUseAttestaBinary(t *testing.T) {
-	if !strings.Contains(seedUsage, "attesta seed --feragame-full") {
-		t.Fatal("seedUsage examples must show attesta seed (deploy binary)")
+	if !strings.Contains(seedUsage, "./attesta seed --feragame-full") {
+		t.Fatal("seedUsage examples must show ./attesta seed (not on PATH in deploy)")
+	}
+	if strings.Contains(seedUsage, "\n  attesta seed") {
+		t.Fatal("seedUsage examples must not assume attesta is on PATH")
 	}
 	if strings.Contains(seedUsage, "mise run seed -- --") {
 		t.Fatal("seedUsage examples must not use mise -- passthrough as primary form")
