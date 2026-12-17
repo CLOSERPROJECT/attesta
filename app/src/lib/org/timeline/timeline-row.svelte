@@ -56,16 +56,15 @@
 	});
 
 	let open = $state(
-		untrack(() =>
-			nestOpenOnPaint({
-				dtoExpanded: row.expanded,
-				hasProjectedChildren: projected.substeps.length > 0,
-				nestInitiallyOpen: (dto) => timeline.presentation.nestInitiallyOpen(dto)
-			})
-		)
+		nestOpenOnPaint({
+			dtoExpanded: row.expanded,
+			hasProjectedChildren: projected.substeps.length > 0,
+			nestInitiallyOpen: (dto) => timeline.presentation.nestInitiallyOpen(dto)
+		})
 	);
 
 	$effect(() => {
+		// untrack open: reading it as a dep would re-fire this effect when we assign open.
 		open = nestOpenForToggle(untrack(() => open), timelineModel.presentation);
 	});
 
