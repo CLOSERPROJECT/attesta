@@ -3,8 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	defaultShowAllForStatus,
 	statusChrome,
-	timelinePresentation,
-	toggleEffects
+	timelinePresentation
 } from './timeline-presentation.js';
 
 describe('statusChrome', () => {
@@ -33,13 +32,6 @@ describe('statusChrome', () => {
 	});
 });
 
-describe('toggleEffects', () => {
-	test('mirrors Show-all onto projectAll', () => {
-		expect(toggleEffects(true)).toEqual({ projectAll: true });
-		expect(toggleEffects(false)).toEqual({ projectAll: false });
-	});
-});
-
 describe('defaultShowAllForStatus', () => {
 	test('done defaults on; active / missing stay off', () => {
 		expect(defaultShowAllForStatus('done')).toBe(true);
@@ -53,28 +45,28 @@ describe('timelinePresentation', () => {
 	test('active + actionable-only', () => {
 		expect(timelinePresentation('active', false)).toEqual({
 			...statusChrome('active'),
-			...toggleEffects(false)
+			projectAll: false
 		});
 	});
 
 	test('active + show-all toggle', () => {
 		expect(timelinePresentation('active', true)).toEqual({
 			...statusChrome('active'),
-			...toggleEffects(true)
+			projectAll: true
 		});
 	});
 
 	test('done + show-all (default)', () => {
 		expect(timelinePresentation('done', true)).toEqual({
 			...statusChrome('done'),
-			...toggleEffects(true)
+			projectAll: true
 		});
 	});
 
 	test('done + show-all off keeps archive chrome', () => {
 		expect(timelinePresentation('done', false)).toEqual({
 			...statusChrome('done'),
-			...toggleEffects(false)
+			projectAll: false
 		});
 	});
 

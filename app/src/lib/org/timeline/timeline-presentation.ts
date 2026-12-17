@@ -23,12 +23,6 @@ export type TimelineStatusChrome = Pick<
 	| 'archive'
 >;
 
-/**
- * Toggle-owned projection: forMyRole filter vs show-all (role chips follow projectAll).
- * Nest Collapsible open under Show-all is nest-open policy (`nestOpenForShowAll`), not a bag field.
- */
-export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll'>;
-
 const activeChrome: TimelineStatusChrome = {
 	showAllFilterVisible: true,
 	nestStatusChips: true,
@@ -52,17 +46,12 @@ export function statusChrome(status: string | undefined | null): TimelineStatusC
 	return status === 'done' ? doneChrome : activeChrome;
 }
 
-/** Projection from the Show-all toggle. */
-export function toggleEffects(showAllToggle: boolean): TimelineToggleEffects {
-	return { projectAll: showAllToggle };
-}
-
-/** Compose status chrome with toggle effects. */
+/** Compose status chrome with Show-all projection (`projectAll`). Nest Collapsible open under Show-all is nest-open policy (`nestOpenForShowAll`), not a bag field. */
 export function timelinePresentation(
 	status: string | undefined | null,
 	showAllToggle: boolean
 ): TimelinePresentation {
-	return { ...statusChrome(status), ...toggleEffects(showAllToggle) };
+	return { ...statusChrome(status), projectAll: showAllToggle };
 }
 
 /** Product default for Show-all when a view first loads in a scope (model seeds once). */
