@@ -39,7 +39,7 @@ export function stayAftermath(submitMany: boolean): StayAftermath {
 export type ManyChrome = {
 	composerVisible: boolean;
 	doneBandVisible: boolean;
-	/** Done-band muted / collapsed while the live form is up. */
+	/** Done-band muted shell while the live form is up (table stays open). */
 	formActive: boolean;
 };
 
