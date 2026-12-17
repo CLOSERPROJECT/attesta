@@ -618,6 +618,30 @@ describe('TimelineModel just-completed pin', () => {
 		expect(model.visibleSteps[0]!.rows).toHaveLength(2);
 	});
 
+	test('showAll reveals logistic/line cards when forMyRole is false (admin-only viewer)', () => {
+		const view = multiLotView();
+		// Other-role lot stays forMyRole false (administration-only Gate).
+		view.steps[0]!.rows![1]!.substeps = [
+			lotSub('CO-1', { orgActionable: true, forMyRole: false, status: 'active' })
+		];
+		const model = new TimelineModel({ syncUrl: vi.fn() });
+		model.setScope(stream, instance);
+		model.setView(view);
+		expect(model.showAll).toBe(false);
+		expect(model.visibleSteps[0]!.rows?.map((r) => r.row.id)).toEqual([
+			'lot_processing.DA-1'
+		]);
+
+		model.setShowAll(true);
+		expect(model.visibleSteps[0]!.rows?.map((r) => r.row.id)).toEqual([
+			'lot_processing.DA-1',
+			'lot_processing.CO-1'
+		]);
+		expect(
+			model.visibleSteps[0]!.rows!.some((r) => r.substeps.some((s) => !s.sub.forMyRole))
+		).toBe(true);
+	});
+
 	test('two models sharing store retain pin across remount', () => {
 		const shared = new TimelineJustCompleted();
 		const first = modelWithPin(shared);

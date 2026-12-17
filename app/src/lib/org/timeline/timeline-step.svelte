@@ -6,6 +6,7 @@
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleStep } from './timeline-model.svelte.js';
 	import { displayStepTitle } from './outline-label.js';
+	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
 	import { nestStatusChipShown } from './timeline-presentation.js';
 	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
@@ -34,7 +35,20 @@
 	const visibleRows = $derived(projected.rows ?? []);
 	const visibleSubsteps = $derived(projected.substeps ?? []);
 
-	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(step.expanded))));
+	let open = $state(
+		untrack(() =>
+			nestOpenOnPaint({
+				dtoExpanded: step.expanded,
+				hasProjectedChildren:
+					(projected.rows?.length ?? 0) > 0 || (projected.substeps?.length ?? 0) > 0,
+				nestInitiallyOpen: (dto) => timeline.presentation.nestInitiallyOpen(dto)
+			})
+		)
+	);
+
+	$effect(() => {
+		open = nestOpenForShowAll(untrack(() => open), timelineModel.presentation.projectAll);
+	});
 
 	const chrome = $derived(
 		nestChromeAttrs({

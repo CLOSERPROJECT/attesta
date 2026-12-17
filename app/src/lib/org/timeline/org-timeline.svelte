@@ -561,7 +561,8 @@
 					<Label class={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}>
 						<Checkbox
 							class="js-show-all-filter border-foreground/35 bg-background shadow-none"
-							bind:checked={() => model.showAll, (v) => model.setShowAll(!!v)}
+							checked={model.showAll}
+							onCheckedChange={(v) => model.setShowAll(v === true)}
 							data-testid="show-all-filter"
 						/>
 						{m.show_all()}

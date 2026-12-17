@@ -5,6 +5,7 @@
 	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
+	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
 	import { nestStatusChipShown } from './timeline-presentation.js';
 	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
@@ -55,7 +56,19 @@
 		};
 	});
 
-	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(row.expanded))));
+	let open = $state(
+		untrack(() =>
+			nestOpenOnPaint({
+				dtoExpanded: row.expanded,
+				hasProjectedChildren: projected.substeps.length > 0,
+				nestInitiallyOpen: (dto) => timeline.presentation.nestInitiallyOpen(dto)
+			})
+		)
+	);
+
+	$effect(() => {
+		open = nestOpenForShowAll(untrack(() => open), timelineModel.presentation.projectAll);
+	});
 
 	const chrome = $derived(
 		nestChromeAttrs({
