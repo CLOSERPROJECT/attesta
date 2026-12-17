@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { createHttpTaskFormPort, peekTaskFormNumbering } from './http-task-form-port.js';
+import { createHttpTaskFormPort } from './http-task-form-port.js';
 import { TaskFormError } from './task-form-port.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 
@@ -192,7 +192,7 @@ describe('HttpTaskFormPort', () => {
 	});
 });
 
-describe('peekTaskFormNumbering', () => {
+describe('HttpTaskFormPort.peekNumbering', () => {
 	test('POST draft to /api/org/task-form/numbering', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 			expect(String(input)).toBe(
@@ -206,10 +206,10 @@ describe('peekTaskFormNumbering', () => {
 				headers: { 'Content-Type': 'application/json' }
 			});
 		});
-		const got = await peekTaskFormNumbering(
+		const port = createHttpTaskFormPort({ fetch: fetchFn });
+		const got = await port.peekNumbering(
 			{ ...scoped, jobId: 'intake', taskId: 'register' },
-			{ client: 'CO' },
-			{ fetch: fetchFn }
+			{ client: 'CO' }
 		);
 		expect(got).toEqual({ lot: 3 });
 	});
@@ -222,11 +222,27 @@ describe('peekTaskFormNumbering', () => {
 					headers: { 'Content-Type': 'application/json' }
 				})
 		);
-		const got = await peekTaskFormNumbering(
+		const port = createHttpTaskFormPort({ fetch: fetchFn });
+		const got = await port.peekNumbering(
 			{ ...play, jobId: 'intake', taskId: 'weightCheck' },
-			{},
-			{ fetch: fetchFn }
+			{}
 		);
 		expect(got).toBeUndefined();
+	});
+
+	test('empty numbering map yields empty object (omit vs empty)', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(JSON.stringify({ numbering: {} }), {
+					status: 200,
+					headers: { 'Content-Type': 'application/json' }
+				})
+		);
+		const port = createHttpTaskFormPort({ fetch: fetchFn });
+		const got = await port.peekNumbering(
+			{ ...scoped, jobId: 'intake', taskId: 'register' },
+			{}
+		);
+		expect(got).toEqual({});
 	});
 });

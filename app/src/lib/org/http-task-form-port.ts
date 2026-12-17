@@ -70,29 +70,32 @@ export function createHttpTaskFormPort(options: HttpTaskFormPortOptions = {}): T
 				);
 			}
 			return (await res.json()) as TaskFormBundle;
+		},
+		async peekNumbering(req, draft) {
+			const res = await fetchFn(taskFormNumberingUrl(base, req, options.pageSearch), {
+				method: 'POST',
+				credentials: 'include',
+				headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+				cache: 'no-store',
+				body: JSON.stringify({ draft })
+			});
+			if (!res.ok) {
+				const detail = (await res.text().catch(() => '')).trim();
+				throw new TaskFormError(
+					detail || m.org_task_form_failed({ status: res.status }),
+					res.status
+				);
+			}
+			const body = (await res.json()) as Record<string, unknown>;
+			// Key absent ⇒ no `$next` chrome; key present ⇒ use map (possibly empty).
+			if (!Object.hasOwn(body, 'numbering')) {
+				return undefined;
+			}
+			const raw = body.numbering;
+			if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) {
+				return undefined;
+			}
+			return raw as Record<string, number>;
 		}
 	};
-}
-
-/** POST draft → server-peeked `$next.<kind>` map (ADR-0021: does not reserve). */
-export async function peekTaskFormNumbering(
-	req: TaskFormRequest,
-	draft: Record<string, unknown>,
-	options: HttpTaskFormPortOptions = {}
-): Promise<Record<string, number> | undefined> {
-	const fetchFn = options.fetch ?? fetch;
-	const base = options.baseUrl ?? '';
-	const res = await fetchFn(taskFormNumberingUrl(base, req, options.pageSearch), {
-		method: 'POST',
-		credentials: 'include',
-		headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-		cache: 'no-store',
-		body: JSON.stringify({ draft })
-	});
-	if (!res.ok) {
-		const detail = (await res.text().catch(() => '')).trim();
-		throw new TaskFormError(detail || m.org_task_form_failed({ status: res.status }), res.status);
-	}
-	const body = (await res.json()) as { numbering?: Record<string, number> };
-	return body.numbering;
 }

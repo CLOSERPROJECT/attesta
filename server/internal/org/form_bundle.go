@@ -28,7 +28,8 @@ type TaskFormBundle struct {
 	ProjectionKey  string                 `json:"projectionKey,omitempty"`
 	Bindings       map[string]any         `json:"bindings"`
 	// Numbering is kind → peeked next N for `$next.<kind>` over the seeded draft (ADR-0021: does not reserve).
-	Numbering map[string]int64 `json:"numbering,omitempty"`
+	// Wire: omit only when chrome has no `$next`; empty map when peeks resolve nothing (omitzero, not omitempty).
+	Numbering map[string]int64 `json:"numbering,omitzero"`
 }
 
 // FormColumns labels for row / map-table Id header.
@@ -155,7 +156,9 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 
 // NumberingForTaskDraft peeks `$next.<kind>` for a Task's readonly chrome over
 // an arbitrary draft. Same law as BuildTaskFormBundle.Numbering; does not reserve
-// (ADR-0021). Unknown job/task returns an error; kinds that fail to resolve are omitted.
+// (ADR-0021). Unknown job/task returns an error. Nil only when the Task has no
+// `$next` chrome; otherwise a non-nil map (kinds that fail to resolve are omitted
+// from the map).
 func NumberingForTaskDraft(cfg OrgConfig, domain Domain, jobID, taskID string, draft map[string]any, day string) (map[string]int64, error) {
 	jobVal, ok := cfg.Jobs.Get(jobID)
 	if !ok {

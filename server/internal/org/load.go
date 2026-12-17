@@ -224,12 +224,6 @@ type taskFormMount struct {
 	Ref    ActionableTaskRef
 }
 
-// PeekTaskFormNumbering peeks `$next.<kind>` over draft for an already-gated mount.
-// Numbering stays NumberingForTaskDraft (ADR-0021: peek only).
-func PeekTaskFormNumbering(m taskFormMount, draft map[string]any) (map[string]int64, error) {
-	return NumberingForTaskDraft(m.Config, m.Domain, m.Ref.JobID, m.Ref.TaskID, draft, m.Day)
-}
-
 func (l *DomainLoader) loadTaskBundle(
 	ctx context.Context,
 	scope Scope,
@@ -241,22 +235,6 @@ func (l *DomainLoader) loadTaskBundle(
 		return nil, err
 	}
 	return BuildTaskFormBundle(m.Config, m.Domain, m.Ref)
-}
-
-// PeekTaskFormNumberingForStreamInstance peeks `$next.<kind>` over draft for a
-// mountable Task (same prepareTaskFormMount gate as LoadTaskBundle). ADR-0021: peek only.
-func (l *DomainLoader) PeekTaskFormNumberingForStreamInstance(
-	ctx context.Context,
-	scope Scope,
-	op OperatorIdentity,
-	jobID, taskID, jobInstanceID, streamInstanceID string,
-	draft map[string]any,
-) (map[string]int64, error) {
-	m, err := l.prepareTaskFormMount(ctx, scope, op, jobID, taskID, jobInstanceID, streamInstanceID)
-	if err != nil {
-		return nil, err
-	}
-	return PeekTaskFormNumbering(m, draft)
 }
 
 // prepareTaskFormMount loads Active Config then gates open Domain + Worklist.

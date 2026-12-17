@@ -37,7 +37,7 @@ describe('TimelineFormCache', () => {
 			return bundle(req.taskId);
 		});
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort,
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
 			concurrency: 2
 		});
 		cache.beginScope('pv-recovery|NIR-1');
@@ -66,7 +66,7 @@ describe('TimelineFormCache', () => {
 				})
 		);
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort,
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
 			concurrency: 4
 		});
 		cache.beginScope('s1');
@@ -82,7 +82,7 @@ describe('TimelineFormCache', () => {
 
 	test('invalidate drops entry', () => {
 		const cache = createTimelineFormCache({
-			taskForm: { fetch: async () => bundle('a') }
+			taskForm: { fetch: async () => bundle('a'), peekNumbering: async () => undefined }
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -94,7 +94,7 @@ describe('TimelineFormCache', () => {
 
 	test('beginFreshDraft advances draftGeneration and keeps ready bundle', () => {
 		const cache = createTimelineFormCache({
-			taskForm: { fetch: async () => bundle('a') }
+			taskForm: { fetch: async () => bundle('a'), peekNumbering: async () => undefined }
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -118,7 +118,7 @@ describe('TimelineFormCache', () => {
 
 	test('beginFreshDraft is a no-op when address has no entry', () => {
 		const cache = createTimelineFormCache({
-			taskForm: { fetch: async () => bundle('a') }
+			taskForm: { fetch: async () => bundle('a'), peekNumbering: async () => undefined }
 		});
 		cache.beginScope('s');
 		cache.beginFreshDraft(addr('missing'));
@@ -140,7 +140,7 @@ describe('TimelineFormCache', () => {
 				})
 		);
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('pv-recovery|NIR-1');
 		const a = addr('a');
@@ -167,7 +167,7 @@ describe('TimelineFormCache', () => {
 	test('refreshAllAfterDomainCommit refetches every ready entry in scope', async () => {
 		const fetch = vi.fn(async (req: { taskId: string }) => bundle(req.taskId));
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort,
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
 			concurrency: 4
 		});
 		cache.beginScope('pv-recovery|NIR-1');
@@ -204,7 +204,7 @@ describe('TimelineFormCache', () => {
 			return bundle(req.taskId);
 		});
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort,
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
 			concurrency: 2
 		});
 		cache.beginScope('pv-recovery|NIR-1');
@@ -242,7 +242,7 @@ describe('TimelineFormCache', () => {
 				})
 		);
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -270,7 +270,7 @@ describe('TimelineFormCache', () => {
 		const fetch = vi.fn(async () => fresh);
 		const onSwap = vi.fn();
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -292,7 +292,7 @@ describe('TimelineFormCache', () => {
 		const fetch = vi.fn(async () => fresh);
 		const onSwap = vi.fn();
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -322,7 +322,7 @@ describe('TimelineFormCache', () => {
 			});
 		});
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -362,7 +362,7 @@ describe('TimelineFormCache', () => {
 		);
 		let holdOpen = false;
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -390,7 +390,7 @@ describe('TimelineFormCache', () => {
 				})
 		);
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s1');
 		const a = addr('a');
@@ -410,7 +410,7 @@ describe('TimelineFormCache', () => {
 			throw new Error('first fail');
 		});
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('s');
 		const a = addr('a');
@@ -442,7 +442,7 @@ describe('TimelineFormCache', () => {
 			};
 		});
 		const cache = createTimelineFormCache({
-			taskForm: { fetch } satisfies TaskFormPort
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('pv-recovery||preview', { preview: true });
 		const leaf = normalizeTaskAddress({

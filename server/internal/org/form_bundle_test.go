@@ -1151,6 +1151,18 @@ func TestTaskFormBundleShipsPeekedNextForChrome(t *testing.T) {
 	if err != nil || strings.Contains(string(raw), `"numbering"`) {
 		t.Fatalf("bundle JSON = %s err=%v, want numbering omitted", raw, err)
 	}
+
+	// Empty peeks with $next chrome still serialize the numbering key (omit vs empty).
+	emptyNext := &TaskFormBundle{
+		JobID: "intake", TaskID: "register", Surface: "live",
+		Schema: map[string]any{}, UiSchema: map[string]any{}, InitialData: map[string]any{},
+		Chrome: []ChromeRule{}, ChromeFieldIDs: []string{}, SealFieldIDs: []string{},
+		Bindings: map[string]any{}, Numbering: map[string]int64{},
+	}
+	emptyRaw, err := json.Marshal(emptyNext)
+	if err != nil || !strings.Contains(string(emptyRaw), `"numbering":{}`) {
+		t.Fatalf("empty numbering JSON = %s err=%v, want \"numbering\":{}", emptyRaw, err)
+	}
 }
 
 func TestTaskFormBundleNumberingPeeksEmptyDomain(t *testing.T) {
@@ -1214,6 +1226,18 @@ func TestHandleTaskFormNumberingRePeeksDraft(t *testing.T) {
 	}
 	if got := post(map[string]any{"client": "DA"}); got["lot"] != 1 {
 		t.Fatalf("client DA numbering = %#v, want lot→1", got)
+	}
+
+	// weightCheck has no $next → numbering key omitted (not empty object).
+	wcURL := "/api/org/task-form/numbering?stream=pv-recovery&jobId=intake&taskId=weightCheck&instance=" + truckID
+	wcRec := httptest.NewRecorder()
+	wcReq := httptest.NewRequest(http.MethodPost, wcURL, strings.NewReader(`{"draft":{}}`))
+	h.ServeHTTP(wcRec, wcReq)
+	if wcRec.Code != http.StatusOK {
+		t.Fatalf("weightCheck numbering status = %d body=%s", wcRec.Code, wcRec.Body.String())
+	}
+	if strings.Contains(wcRec.Body.String(), `"numbering"`) {
+		t.Fatalf("weightCheck numbering JSON = %s, want numbering omitted", wcRec.Body.String())
 	}
 
 	rec := httptest.NewRecorder()

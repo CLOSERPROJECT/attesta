@@ -222,7 +222,7 @@ function harness(
 	const recapFetch: Mock<TaskRecapPort['fetch']> =
 		(extras.recapFetch as Mock<TaskRecapPort['fetch']> | undefined) ?? emptyRecapFetch();
 	const formCache = createTimelineFormCache({
-		taskForm: { fetch: formFetch }
+		taskForm: { fetch: formFetch, peekNumbering: async () => undefined }
 	});
 	const recapCache = createTimelineRecapCache({
 		taskRecap: { fetch: recapFetch }

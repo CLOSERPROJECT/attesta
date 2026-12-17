@@ -544,8 +544,60 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
-	// 422 from org.API proves mux registration; Go default would be 404.
+	// 422 from org.API proves /api/org/ prefix mount; Go default mux would be 404.
 	if rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
+	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	sessionID := "living-task-form-numbering-mux"
+	server := &Server{
+		identity: testIdentityForSessions(now, map[string]AccountUser{
+			sessionID: {
+				IdentityUserID: "user-1",
+				Email:          "op@example.com",
+				OrgSlug:        "feragame",
+				RoleSlugs:      []string{"administration"},
+				Status:         "active",
+				EmailVerified:  true,
+			},
+		}),
+		store:         NewMemoryStore(),
+		enforceAuth:   true,
+		now:           func() time.Time { return now },
+		tmpl:          testTemplates(),
+		orgAuthorizer: org.AllowAllAuthorizer{},
+	}
+	seedOrgDemo(t, server)
+	mux := server.newMux()
+	req := httptest.NewRequest(http.MethodPost,
+		"/api/org/task-form/numbering?stream=pv-recovery&jobId=intake&taskId=register",
+		strings.NewReader(`{"draft":{"client":"CO"}}`))
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	// 400 "instance required" from org.API proves /api/org/ prefix mount; Go default mux would be 404.
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "instance required") {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+// Cheap leaf under the prefix: unauthenticated must hit org.API (401), not default mux 404.
+func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
+	server := &Server{
+		identity:    testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
+		store:       NewMemoryStore(),
+		enforceAuth: true,
+		now:         time.Now,
+		tmpl:        testTemplates(),
+	}
+	mux := server.newMux()
+	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 }

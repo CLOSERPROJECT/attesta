@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, type Snippet } from 'svelte';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import type { FailureValidationResult } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
@@ -22,9 +22,18 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
-	import { peekTaskFormNumbering } from './http-task-form-port.js';
+	import {
+		forChrome,
+		settleLiveNumberingPeek,
+		transitionLiveNumbering,
+		unboundLiveNumbering,
+		type LiveNumberingState
+	} from './form/live-numbering.js';
+	import { createHttpTaskFormPort } from './http-task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
+
+	const taskFormPort = createHttpTaskFormPort();
 
 	type Props = {
 		stream: string;
@@ -107,8 +116,8 @@
 	let seededFromBundle = $state(false);
 	let lastSeedKey = $state.raw('');
 	let lastAppliedOpenSeed = $state.raw('');
-	/** Live `$next` peeks over the current draft; falls back to the bundle seed peek. */
-	let liveNumbering = $state<Record<string, number> | undefined>(undefined);
+	/** Live `$next` peeks — typed states; never encode unbound as `undefined`/`{}` + baseline. */
+	let liveNumbering = $state<LiveNumberingState>(unboundLiveNumbering());
 	let numberingPeekGen = 0;
 
 	function readDraft(): Record<string, unknown> {
@@ -117,7 +126,7 @@
 	}
 
 	function currentNumbering(): Record<string, number> | undefined {
-		return liveNumbering ?? numberingFromBundle(bundle);
+		return forChrome(liveNumbering);
 	}
 
 	function writeDraft(next: Record<string, unknown>) {
@@ -244,7 +253,7 @@
 			seededFromBundle = false;
 			submitError = null;
 			lastAppliedOpenSeed = '';
-			liveNumbering = undefined;
+			liveNumbering = unboundLiveNumbering();
 		}
 
 		applyOpenSeedOnce();
@@ -267,21 +276,22 @@
 		void taskId;
 		void jobInstanceId;
 
-		if (baseline === undefined) {
-			liveNumbering = undefined;
-			return;
-		}
-
 		const draft = orgSession.getDraft(path, draftInstanceKey) ?? {};
 		const initial = bundle.initialData ?? {};
-		if (JSON.stringify(draft) === JSON.stringify(initial)) {
-			liveNumbering = baseline;
-			return;
-		}
+		// untrack: settled peeked must not re-enter as pending and re-peek forever.
+		const previous = untrack(() => liveNumbering);
+		const { state, shouldPeek } = transitionLiveNumbering(
+			baseline,
+			draft,
+			initial,
+			previous
+		);
+		liveNumbering = state;
+		if (!shouldPeek) return;
 
 		const gen = ++numberingPeekGen;
 		const timer = setTimeout(() => {
-			void peekTaskFormNumbering(
+			void taskFormPort.peekNumbering(
 				{
 					stream,
 					instance: instance || undefined,
@@ -293,12 +303,13 @@
 			)
 				.then((next) => {
 					if (gen !== numberingPeekGen) return;
-					liveNumbering = next ?? baseline;
+					liveNumbering = settleLiveNumberingPeek(next);
 				})
 				.catch(() => {
 					if (gen !== numberingPeekGen) return;
+					liveNumbering = settleLiveNumberingPeek(undefined);
 				});
-		}, 150);
+		}, 300);
 		return () => {
 			clearTimeout(timer);
 		};

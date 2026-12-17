@@ -72,17 +72,19 @@ func assignEntityNumber(working *Domain, kind EntityType, spec EntityNumbering, 
 }
 
 // numberingForChrome peeks $next.<kind> for readonly chrome over a draft snapshot.
-// Kinds whose bucket cannot resolve (missing draft fields) are omitted. Does not
-// reserve counters (ADR-0021). BuildTaskFormBundle peeks the seeded draft; live
-// edits re-peek via NumberingForTaskDraft (POST /api/org/task-form/numbering).
+// Wire: nil only when chrome has no $next refs; otherwise a non-nil map (possibly
+// empty when every kind fails to resolve). Kinds that fail are omitted from the
+// map, not the key. Does not reserve counters (ADR-0021).
 func numberingForChrome(cfg OrgConfig, domain Domain, chrome []ChromeRule, draft map[string]any, day string) map[string]int64 {
 	var out map[string]int64
 	seen := map[string]struct{}{}
+	hasNext := false
 	for _, c := range chrome {
 		if c.Kind != "readonly" {
 			continue
 		}
 		for _, m := range nextKindRE.FindAllStringSubmatch(c.Expr, -1) {
+			hasNext = true
 			kind := m[1]
 			if _, ok := seen[kind]; ok {
 				continue
@@ -101,6 +103,9 @@ func numberingForChrome(cfg OrgConfig, domain Domain, chrome []ChromeRule, draft
 			}
 			out[kind] = preview.N
 		}
+	}
+	if hasNext && out == nil {
+		return map[string]int64{}
 	}
 	return out
 }
