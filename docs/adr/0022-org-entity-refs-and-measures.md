@@ -19,7 +19,7 @@ All of this is declared on `domain.entities.<kind>`.
 
 **`label: {one, other}`.** The kind's singular and plural nouns. Plant nouns live on entity kinds and nowhere in platform code or i18n. The card title is the anchor kind's `one` and the instance id. The member count is the number of members and the each-kind's `one` or `other`. The progress text is `a/b` and the label of the numerator measure.
 
-**`catalogs: {field: catalog}`.** Declares that a fact draws its values from a named entry of Org `catalogs`. The binding is explicit and never discovered from forms. A catalog item may carry `color: <palette name>`, a name from the platform palette that roles already use for `palette`, never a hex value. The page paints a measure broken down by such a field with the catalog's order, labels and colors.
+**`catalogs: {field: catalog}`.** Declares that a fact draws its values from a named entry of Org `catalogs`. The binding is explicit and never discovered from forms. A catalog item may carry `color: <palette name>`, a name from the platform palette that roles already use for `palette`, never a hex value. The page paints a measure broken down by such a field with the catalog's order, labels and colors. A binding may also be written `{catalog, label: {one, other}}`, the nouns of the field's values. A measure split by that field is headed with the measure's label and that noun ("Recuperato per materiale"); without a label the heading is the measure's label alone.
 
 ## Stream membership
 
@@ -53,12 +53,23 @@ The shorthand forms cover the figures plants ask for. `expr` is for the rest, an
 
 There is no zoom tree, no group-by and no drill-down. Rows and totals are the two questions plants ask of the past: what happened, and how much.
 
+## Stream page
+
+The Org stream page has two tabs, Act now and History. Each is a link that names its tab in the URL, and Act now is the default. A request computes only the tab it shows: Act now reads the Open Domain and never History's records, and History never projects Act now. Act now refreshes on every Domain revision; History does not, so a range being chosen or a page of rows being read is not replaced under the reader.
+
 ## Act now
 
-- Every open Org stream instance gets a card, including an instance with no members yet.
-- A card shows the anchor's title, the measures of `card.show` and a chip for each of its members with a status rollup: **done** when the member's Job instances are finished, **todo** when the viewer has a Task to do on it or can start one, otherwise **active** ([ADR-0018](0018-org-task-status-vocabulary.md)).
-- **For you.** A list of the Task titles the viewer can act on across the instance, deduplicated with a count when several members repeat one Task ("Pesa bancale ×3"). It is empty for Platform Admin, who has no Config roles, and Platform Admin sees the same card without it.
-- **Order.** Cards with something for the viewer first, then oldest anchor first, by the anchor entity's creation stamp.
+Act now shows the open Org stream instances that need the viewer. A substep of an instance is a Task on one of its Job instances, the anchor's or a member's, or a Task of a member whose Job has not started yet ([ADR-0018](0018-org-task-status-vocabulary.md)).
+
+- **Act now.** The instances where the viewer can act on a substep now: a Task that is **todo** for them, or a Job of the stream's steps they can start.
+- **Coming up.** The other instances where a substep the viewer's roles can do is not done and not ready yet (**upcoming** or **idle**). They will need the viewer later. An each step with no members yet counts as one member whose Job has not started, so a viewer who can do one of its Tasks sees the instance here, or above if they can start it now. Once the step has members, only they count.
+- An instance with nothing for the viewer, now or later, is not shown. An instance leaves Act now when it closes ([ADR-0020](0020-org-open-domain.md)).
+- Each group lists the oldest instance first, by the anchor entity's creation stamp. A group with no instances is not shown.
+- Platform Admin, who has no Config roles, sees every open instance in one list, oldest first, read-only.
+
+A card shows the anchor's title, the member count with the each-kind's noun, the measures of `card.show`, and a chip for each member with a status rollup: **done** when the member's Job instance is finished, **todo** when the viewer has a Task to do on it or can start it, otherwise **upcoming** while the member's Job has not started and **active** once it has. A card is shown for an instance with no members yet when it qualifies.
+
+- **For you.** In Act now, the titles of the substeps the viewer can act on. In Coming up, the title of the viewer's next substep on each Job instance or member, or on the each step that has none yet, shown as not yet actionable. Titles are deduplicated with a count ("Pesa bancale ×3"). Platform Admin's cards have none. Act now reads these statuses from the same projection as the instance timeline, so the two never disagree.
 - The whole card is one link, to the instance timeline. There are no per-Task links and no wait time on the page.
 
 ## Storage
@@ -120,7 +131,7 @@ domain:
             label: {one: contenitore, other: contenitori}
             refs: {sourceLotId: lot, secondarySourceLotId: lot}
             fields: [weight, material, incomplete]
-            catalogs: {material: materials}
+            catalogs: {material: {catalog: materials, label: {one: materiale, other: materiali}}}
             number:
                 id: "'C-' & $string($n)"
             openWhile: incomplete = true
@@ -136,21 +147,22 @@ catalogs:
         - {key: polvereDiAspirazione, label: Polvere di aspirazione, color: amber}
 ```
 
-The truck's card reads "Camion 261102-1 · 3 lotti · Netto 4.8 t". Each lot chip shows its status and, for example, "3/5 bancali", and For you lists the viewer's Task titles. Rows shows one line per closed lot with Netto, Recuperato split by material in the catalog's colors, Resa and its Digital Link. Totals sums Netto and Recuperato over the range, computes Resa from the sums, and splits Recuperato by material.
+The truck's card reads "Camion 261102-1 · 3 lotti · Netto 4.8 t". Each lot chip shows its status and, for example, "3/5 bancali", and For you lists the titles of what the viewer can do on it now, or will do next. Rows shows one line per closed lot with Netto, Recuperato split by material in the catalog's colors, Resa and its Digital Link. Totals sums Netto and Recuperato over the range, computes Resa from the sums, and splits Recuperato by material.
 
 ## Locked
 
-- Refs, the entity `label`, and catalog bindings with palette-named colors are declared on the entity kind.
+- Refs, the entity `label`, and catalog bindings (with the nouns of their values) and palette-named colors are declared on the entity kind.
 - Membership resolves through refs, never through a Config expression over `$domain`.
 - Measures are named, evaluated by one platform evaluator, and root over one entity. `expr` never binds `$domain`.
 - The unit declares the quantity and the page formats it. Plant nouns and number formatting never live in platform i18n.
 - History has two views, rows and totals, and the range picker belongs to totals.
-- Every open instance has an Act now card.
+- Act now shows the open instances the viewer can act on now, then those that will need them later, and hides the rest. Platform Admin sees every open instance.
+- The stream page computes only the tab it shows.
 - The platform stores declared refs on the record and reads by them exactly, never by matching arbitrary facts.
 
 ## May change without a new ADR
 
-Key and variable spelling, which shorthand forms exist, the exact `unit` set beyond `kg`, `t` and none, the palette's names, the status rollup's wording, the stored array's shape, its index, page sizes, the preset list, and how the page formats a quantity.
+Key and variable spelling, which shorthand forms exist, the exact `unit` set beyond `kg`, `t` and none, the palette's names, the status rollup's wording, the group headings' wording, whether Coming up names the next substep per member or every upcoming one, the stored array's shape, its index, page sizes, the preset list, and how the page formats a quantity.
 
 ## Replaces
 
