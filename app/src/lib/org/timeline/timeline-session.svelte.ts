@@ -208,7 +208,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			if (existing?.status === 'loading') {
 				continue;
 			}
-			if (existing?.status === 'ready' && existing.table.rows.length > 0) {
+			if (existing?.status === 'ready' && (existing.table?.total ?? 0) > 0) {
 				continue;
 			}
 			recapCache.invalidate(key);

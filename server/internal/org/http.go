@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -546,8 +548,13 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "jobId, jobInstanceId, and taskId required", http.StatusBadRequest)
 		return
 	}
+	page, ok := parseTaskRecapPage(q)
+	if !ok {
+		http.Error(w, "limit must be a positive integer and offset a non-negative integer", http.StatusBadRequest)
+		return
+	}
 
-	list, err := h.DomainLoader.LoadTaskRecap(r.Context(), scope, instanceID, addr)
+	list, err := h.DomainLoader.LoadTaskRecapPage(r.Context(), scope, instanceID, addr, page)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "task recap not found", http.StatusNotFound)
@@ -569,6 +576,28 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(list)
+}
+
+// parseTaskRecapPage reads optional limit/offset. No limit → every row, so
+// clients that predate paging keep the full table; offset needs limit.
+func parseTaskRecapPage(q url.Values) (TaskRecapPage, bool) {
+	rawLimit := strings.TrimSpace(q.Get("limit"))
+	if rawLimit == "" {
+		return TaskRecapPage{}, true
+	}
+	limit, err := strconv.Atoi(rawLimit)
+	if err != nil || limit <= 0 {
+		return TaskRecapPage{}, false
+	}
+	page := TaskRecapPage{Limit: limit}
+	if rawOffset := strings.TrimSpace(q.Get("offset")); rawOffset != "" {
+		offset, err := strconv.Atoi(rawOffset)
+		if err != nil || offset < 0 {
+			return TaskRecapPage{}, false
+		}
+		page.Offset = offset
+	}
+	return page, true
 }
 
 func (h *API) handleCommit(w http.ResponseWriter, r *http.Request) {

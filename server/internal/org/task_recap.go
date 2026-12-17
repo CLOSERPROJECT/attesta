@@ -18,6 +18,18 @@ func (l *DomainLoader) LoadTaskRecap(
 	streamInstanceID string,
 	addr SubmissionAddress,
 ) (TaskRecapTable, error) {
+	return l.LoadTaskRecapPage(ctx, scope, streamInstanceID, addr, TaskRecapPage{})
+}
+
+// LoadTaskRecapPage is LoadTaskRecap for one page of rows; links are fetched
+// for the page only.
+func (l *DomainLoader) LoadTaskRecapPage(
+	ctx context.Context,
+	scope Scope,
+	streamInstanceID string,
+	addr SubmissionAddress,
+	page TaskRecapPage,
+) (TaskRecapTable, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return TaskRecapTable{}, err
@@ -51,6 +63,7 @@ func (l *DomainLoader) LoadTaskRecap(
 	if err != nil {
 		return TaskRecapTable{}, err
 	}
+	table = table.Paged(page)
 
 	if l.LinkStore != nil {
 		for i := range table.Rows {

@@ -77,7 +77,7 @@
 	});
 	const showOnceRecap = $derived(
 		Boolean(confirmRecap) ||
-			(recapEntry?.status === 'ready' && (recapEntry.table.rows.length ?? 0) > 0)
+			(recapEntry?.status === 'ready' && (recapEntry.table?.total ?? 0) > 0)
 	);
 
 	const chrome = $derived(

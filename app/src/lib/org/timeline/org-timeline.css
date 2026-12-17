@@ -465,6 +465,12 @@
 			scrollbar-gutter: auto;
 		}
 
+		/* Pager under the inset scrollport; the scrollport's bottom pad is the gap. */
+		.many-recap-done-collapse-content .recap-pager {
+			margin-inline: var(--many-recap-done-pad-x);
+			padding-block: 0 calc(var(--spacing) * 3);
+		}
+
 		/* Just-completed: transparent primary bg on the row; JS clears data-just-completed to fade. */
 		tbody tr {
 			background-color: transparent;

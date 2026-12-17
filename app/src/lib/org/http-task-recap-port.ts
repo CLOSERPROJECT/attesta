@@ -27,7 +27,15 @@ function taskRecapUrl(base: string, req: TaskRecapRequest): string {
 		}),
 		{ stream: req.stream, instance: req.instance }
 	);
+	if (req.page !== undefined) {
+		params.set('limit', String(req.page.limit));
+		params.set('offset', String(req.page.offset));
+	}
 	return `${base}/api/org/task-recap?${params}`;
+}
+
+function nonNegativeInt(raw: unknown): number | null {
+	return typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : null;
 }
 
 function parseColumns(raw: unknown): TaskRecapCol[] {
@@ -87,10 +95,13 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 	if (!rowsRaw) {
 		throw new TaskRecapError(m.invalid_task_recap_body(), 500);
 	}
+	const rows = rowsRaw.map(parseRow);
 	return {
 		mode,
 		columns: parseColumns(body.columns),
-		rows: rowsRaw.map(parseRow)
+		rows,
+		total: nonNegativeInt(body.total) ?? rows.length,
+		offset: nonNegativeInt(body.offset) ?? 0
 	};
 }
 

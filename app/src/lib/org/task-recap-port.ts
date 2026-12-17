@@ -5,6 +5,8 @@ export type TaskRecapRequest = StreamScope & {
 	jobId: string;
 	taskId: string;
 	jobInstanceId: string;
+	/** Omit for the full table (HTTP sends no limit/offset). */
+	page?: { limit: number; offset: number };
 };
 
 export type TaskRecapCol = {
@@ -22,17 +24,25 @@ export type TaskRecapRow = {
 	links?: HttpLinkItem[];
 };
 
-/** Server-projected overview table for one Submission address. */
+/**
+ * Server-projected overview table for one Submission address. Rows are
+ * newest-first and may be one page: `total` counts every row, `offset` is the
+ * index of `rows[0]` in the full table.
+ */
 export type TaskRecapTable = {
 	mode: 'entity' | 'submission';
 	columns: TaskRecapCol[];
 	rows: TaskRecapRow[];
+	total: number;
+	offset: number;
 };
 
 export const EMPTY_TASK_RECAP_TABLE: TaskRecapTable = {
 	mode: 'submission',
 	columns: [],
-	rows: []
+	rows: [],
+	total: 0,
+	offset: 0
 };
 
 export type TaskRecapPort = {

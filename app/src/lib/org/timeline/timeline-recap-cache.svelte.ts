@@ -2,11 +2,13 @@ import { createContext } from 'svelte';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import { createHttpTaskRecapPort } from '../http-task-recap-port.js';
-import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
+import { recapPageRequest } from '../recap-pager.js';
+import { taskAddressKey, type TaskAddress } from '../task-address.js';
 import {
 	EMPTY_TASK_RECAP_TABLE,
 	TaskRecapError,
 	type TaskRecapPort,
+	type TaskRecapRequest,
 	type TaskRecapTable
 } from '../task-recap-port.js';
 import { FetchWaiters, joinFetches } from './fetch-waiters.js';
@@ -19,6 +21,8 @@ export type TimelineRecapEntry = {
 	status: TimelineRecapEntryStatus;
 	table: TaskRecapTable;
 	error: string | null;
+	/** Page asked for but not landed; a revalidate in between must fetch it, not `table.offset`. */
+	pendingOffset: number | null;
 };
 
 export type TimelineRecapCacheOptions = {
@@ -32,6 +36,7 @@ const DEFAULT_CONCURRENCY = 5;
 /**
  * Address-keyed task-recap cache with a bounded parallel preload queue.
  * Abort in-flight work on scope change / dispose. HTTP 404 / empty table → ready empty.
+ * Each entry holds one RECAP_PAGE_SIZE page; `table.offset` is the page shown.
  */
 export class TimelineRecapCache {
 	readonly taskRecapPort: TaskRecapPort;
@@ -95,7 +100,8 @@ export class TimelineRecapCache {
 				address: addr,
 				status: 'idle',
 				table: EMPTY_TASK_RECAP_TABLE,
-				error: null
+				error: null,
+				pendingOffset: null
 			});
 		}
 		this.#pump();
@@ -110,7 +116,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'ready',
 			table,
-			error: null
+			error: null,
+			pendingOffset: null
 		};
 		this.#setEntry(entry);
 		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
@@ -127,7 +134,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: null
+			error: null,
+			pendingOffset: null
 		});
 	}
 
@@ -141,7 +149,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'error',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: message
+			error: message,
+			pendingOffset: null
 		});
 	}
 
@@ -160,6 +169,29 @@ export class TimelineRecapCache {
 			}
 		}
 		return joinFetches(pending);
+	}
+
+	/**
+	 * Soft-fetch the page starting at `offset` for a ready entry; current rows
+	 * stay painted until it lands. Resolves when the fetch settles.
+	 */
+	showPage(addr: TaskAddress, offset: number): Promise<void> {
+		const key = taskAddressKey(addr);
+		const current = this.entries[key];
+		if (current?.status !== 'ready') return Promise.resolve();
+		this.#setEntry({ ...current, pendingOffset: Math.max(0, offset) });
+		return this.#revalidateOne(current.address, key);
+	}
+
+	/**
+	 * showPage(addr, 0) unless page 0 is already shown or pending. Decides from
+	 * offsets, not rows: the shown rows may predate the Commit being looked for.
+	 */
+	showFirstPage(addr: TaskAddress): Promise<void> {
+		const key = taskAddressKey(addr);
+		const offset = this.#pageOffset(key);
+		if (offset === 0) return Promise.resolve();
+		return this.showPage(addr, 0);
 	}
 
 	invalidate(key: string): void {
@@ -187,6 +219,7 @@ export class TimelineRecapCache {
 			ac.abort();
 		}
 		this.#controllers.clear();
+		this.#clearAllPending();
 		this.#inflight = 0;
 		this.#waiters.settleAll();
 	}
@@ -194,6 +227,7 @@ export class TimelineRecapCache {
 	#dropInflight(key: string): void {
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
+		this.#clearPending(key);
 		this.#queued.delete(key);
 		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
 		this.#waiters.settle(key);
@@ -201,6 +235,43 @@ export class TimelineRecapCache {
 
 	#setEntry(entry: TimelineRecapEntry): void {
 		this.entries = { ...this.entries, [entry.key]: entry };
+	}
+
+	#pageOffset(key: string): number {
+		const entry = this.entries[key];
+		return entry?.pendingOffset ?? entry?.table.offset ?? 0;
+	}
+
+	#clearPending(key: string): void {
+		const entry = this.entries[key];
+		if (entry?.pendingOffset != null) {
+			this.#setEntry({ ...entry, pendingOffset: null });
+		}
+	}
+
+	#clearAllPending(): void {
+		const next = { ...this.entries };
+		let changed = false;
+		for (const [k, entry] of Object.entries(next)) {
+			if (entry.pendingOffset != null) {
+				next[k] = { ...entry, pendingOffset: null };
+				changed = true;
+			}
+		}
+		if (changed) this.entries = next;
+	}
+
+	#request(addr: TaskAddress, offset: number): TaskRecapRequest {
+		const entry = this.entries[taskAddressKey(addr)];
+		const total = entry?.status === 'ready' ? entry.table.total : undefined;
+		return recapPageRequest(addr, offset, total);
+	}
+
+	#settlePending(key: string, offset: number): void {
+		const entry = this.entries[key];
+		if (entry?.pendingOffset === offset) {
+			this.#setEntry({ ...entry, pendingOffset: null });
+		}
 	}
 
 	/**
@@ -219,7 +290,8 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: null
+			error: null,
+			pendingOffset: null
 		});
 		this.#queued.add(key);
 		this.#queue.push(addr);
@@ -245,21 +317,18 @@ export class TimelineRecapCache {
 		this.#controllers.get(key)?.abort();
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
+		const offset = this.#pageOffset(key);
 
 		try {
-			const table = await this.taskRecapPort.fetch({
-				stream: addr.stream,
-				instance: addr.instance || undefined,
-				jobId: addr.jobId,
-				taskId: addr.taskId,
-				jobInstanceId: wireJobInstanceId(addr)
-			});
+			const table = await this.taskRecapPort.fetch(this.#request(addr, offset));
 			if (gen !== this.#gen || ac.signal.aborted) return;
+			this.#settlePending(key, offset);
 			const current = this.entries[key];
 			if (current?.status !== 'ready') return;
 			this.#setEntry({ ...current, table, error: null });
 		} catch (err) {
 			if (gen !== this.#gen || ac.signal.aborted) return;
+			this.#settlePending(key, offset);
 			if (err instanceof TaskRecapError && err.status === 404) {
 				const current = this.entries[key];
 				if (current?.status !== 'ready') return;
@@ -283,24 +352,20 @@ export class TimelineRecapCache {
 			address: addr,
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
-			error: null
+			error: null,
+			pendingOffset: null
 		});
 
 		try {
-			const table = await this.taskRecapPort.fetch({
-				stream: addr.stream,
-				instance: addr.instance || undefined,
-				jobId: addr.jobId,
-				taskId: addr.taskId,
-				jobInstanceId: wireJobInstanceId(addr)
-			});
+			const table = await this.taskRecapPort.fetch(this.#request(addr, 0));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			this.#setEntry({
 				key,
 				address: addr,
 				status: 'ready',
 				table,
-				error: null
+				error: null,
+				pendingOffset: null
 			});
 		} catch (err) {
 			if (gen !== this.#gen || ac.signal.aborted) return;
@@ -310,7 +375,8 @@ export class TimelineRecapCache {
 					address: addr,
 					status: 'ready',
 					table: EMPTY_TASK_RECAP_TABLE,
-					error: null
+					error: null,
+					pendingOffset: null
 				});
 				return;
 			}
@@ -320,7 +386,8 @@ export class TimelineRecapCache {
 				address: addr,
 				status: 'error',
 				table: EMPTY_TASK_RECAP_TABLE,
-				error: message
+				error: message,
+				pendingOffset: null
 			});
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
