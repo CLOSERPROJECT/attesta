@@ -6,8 +6,8 @@
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleStep } from './timeline-model.svelte.js';
 	import { displayStepTitle } from './outline-label.js';
-	import { nestOpenForToggle, nestOpenOnPaint, nestStatusChipShown } from './timeline-presentation.js';
-	import { streamStatusLabel } from './stream-status-label.js';
+	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
+	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRow from './timeline-row.svelte';
 	import TimelineSubstep from './timeline-substep.svelte';
@@ -30,7 +30,9 @@
 	const title = $derived(displayStepTitle(step.title));
 	const status = $derived(step.status);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
-	const showStatusChip = $derived(nestStatusChipShown(timelineModel.presentation, status));
+	const showStatusChip = $derived(
+		nestStatusChipVisible(status, { nestStatusChips: timelineModel.presentation.nestStatusChips })
+	);
 	const visibleRows = $derived(projected.rows ?? []);
 	const visibleSubsteps = $derived(projected.substeps ?? []);
 
@@ -45,7 +47,7 @@
 
 	$effect(() => {
 		// untrack open: reading it as a dep would re-fire this effect when we assign open.
-		open = nestOpenForToggle(untrack(() => open), timelineModel.presentation);
+		open = nestOpenForShowAll(untrack(() => open), timelineModel.presentation.projectAll);
 	});
 
 	const chrome = $derived(

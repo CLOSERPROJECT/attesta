@@ -5,8 +5,8 @@
 	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
-	import { nestOpenForToggle, nestOpenOnPaint, nestStatusChipShown } from './timeline-presentation.js';
-	import { streamStatusLabel } from './stream-status-label.js';
+	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
+	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineSubstep from './timeline-substep.svelte';
 
@@ -25,7 +25,9 @@
 	const mark = $derived(projected.mark);
 	const status = $derived(row.status);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
-	const showStatusChip = $derived(nestStatusChipShown(timelineModel.presentation, status));
+	const showStatusChip = $derived(
+		nestStatusChipVisible(status, { nestStatusChips: timelineModel.presentation.nestStatusChips })
+	);
 	const visibleSubsteps = $derived(projected.substeps);
 
 	/** Hold full ring, then CSS fade (must match --sse-appear-ring-ms for the fade leg). */
@@ -65,7 +67,7 @@
 
 	$effect(() => {
 		// untrack open: reading it as a dep would re-fire this effect when we assign open.
-		open = nestOpenForToggle(untrack(() => open), timelineModel.presentation);
+		open = nestOpenForShowAll(untrack(() => open), timelineModel.presentation.projectAll);
 	});
 
 	const chrome = $derived(

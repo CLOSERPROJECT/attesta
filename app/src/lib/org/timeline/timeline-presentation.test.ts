@@ -2,12 +2,9 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	defaultShowAllForStatus,
-	nestOpenForToggle,
-	nestStatusChipShown,
 	statusChrome,
 	timelinePresentation,
-	toggleEffects,
-	visibleRoleBadges
+	toggleEffects
 } from './timeline-presentation.js';
 
 describe('statusChrome', () => {
@@ -49,27 +46,6 @@ describe('defaultShowAllForStatus', () => {
 		expect(defaultShowAllForStatus('active')).toBe(false);
 		expect(defaultShowAllForStatus(undefined)).toBe(false);
 		expect(defaultShowAllForStatus(null)).toBe(false);
-	});
-});
-
-describe('trail outcomes', () => {
-	const badges = [{ id: 'a', label: 'A', palette: 'blue' }];
-
-	test('visibleRoleBadges follows projectAll', () => {
-		expect(visibleRoleBadges(timelinePresentation('done', true), badges)).toEqual(badges);
-		expect(visibleRoleBadges(timelinePresentation('done', false), badges)).toEqual([]);
-	});
-
-	test('nestStatusChipShown follows nestStatusChips', () => {
-		expect(nestStatusChipShown(timelinePresentation('active', false), 'todo')).toBe(true);
-		expect(nestStatusChipShown(timelinePresentation('done', true), 'todo')).toBe(false);
-	});
-
-	test('nestOpenForToggle forces open on Show-all and stays sticky off', () => {
-		expect(nestOpenForToggle(false, timelinePresentation('active', true))).toBe(true);
-		expect(nestOpenForToggle(true, timelinePresentation('active', true))).toBe(true);
-		expect(nestOpenForToggle(true, timelinePresentation('active', false))).toBe(true);
-		expect(nestOpenForToggle(false, timelinePresentation('active', false))).toBe(false);
 	});
 });
 

@@ -16,10 +16,10 @@
 	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import { taskAddressKey } from '../task-address.js';
-	import { streamStatusLabel } from './stream-status-label.js';
+	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
-	import { nestStatusChipShown, visibleRoleBadges } from './timeline-presentation.js';
+	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
 	import { embedForcePreviewLocked, embedShowsTaskPanel } from './timeline-substep-embed.js';
 	import { timelineSubstepTrailVisible } from './timeline-substep-trail.js';
 	import type { TimelineSubstep } from './types.js';
@@ -44,8 +44,12 @@
 	const status = $derived(substep.status);
 	const doneByMe = $derived(!!substep.doneByMe);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
-	const showStatusChip = $derived(nestStatusChipShown(timelineModel.presentation, status));
-	const roleBadges = $derived(visibleRoleBadges(timelineModel.presentation, substep.roleBadges));
+	const showStatusChip = $derived(
+		nestStatusChipVisible(status, { nestStatusChips: timelineModel.presentation.nestStatusChips })
+	);
+	const roleBadges = $derived(
+		timelineRoleBadgesVisible(timelineModel.presentation.projectAll, substep.roleBadges)
+	);
 	const submissions = $derived(substep.submissions ?? []);
 
 	const parsed = $derived(substep.href ? parseTaskHref(substep.href, stream, instance) : null);

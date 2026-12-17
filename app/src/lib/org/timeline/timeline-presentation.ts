@@ -1,14 +1,3 @@
-import type { TimelineRoleBadge } from './types.js';
-import { nestStatusChipVisible } from './stream-status-label.js';
-import {
-	nestOpenForShowAll,
-	nestOpenOnPaint,
-	type NestOpenPaintInput
-} from './timeline-nest-open.js';
-import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
-
-export { nestOpenOnPaint, type NestOpenPaintInput };
-
 /** Timeline projection and presentation from stream status and the Show-all toggle. */
 export type TimelinePresentation = {
 	projectAll: boolean;
@@ -36,7 +25,7 @@ export type TimelineStatusChrome = Pick<
 
 /**
  * Toggle-owned projection: forMyRole filter vs show-all (role chips follow projectAll).
- * Nest Collapsible open under Show-all is a trail outcome (`nestOpenForToggle`), not a bag field.
+ * Nest Collapsible open under Show-all is nest-open policy (`nestOpenForShowAll`), not a bag field.
  */
 export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll'>;
 
@@ -79,31 +68,4 @@ export function timelinePresentation(
 /** Product default for Show-all when a view first loads in a scope (model seeds once). */
 export function defaultShowAllForStatus(status: string | undefined | null): boolean {
 	return status === 'done';
-}
-
-/** Trail outcome: role pills for a substep under current presentation. */
-export function visibleRoleBadges(
-	presentation: TimelinePresentation,
-	badges: TimelineRoleBadge[] | undefined
-): TimelineRoleBadge[] {
-	return timelineRoleBadgesVisible(presentation.projectAll, badges);
-}
-
-/** Trail outcome: whether a nest status chip shows under current presentation. */
-export function nestStatusChipShown(
-	presentation: TimelinePresentation,
-	status: string | undefined | null
-): boolean {
-	return nestStatusChipVisible(status, { nestStatusChips: presentation.nestStatusChips });
-}
-
-/**
- * Trail outcome: nest Collapsible open under Show-all.
- * ON → force open; OFF → sticky (leave current). Policy lives in timeline-nest-open.
- */
-export function nestOpenForToggle(
-	current: boolean,
-	presentation: Pick<TimelinePresentation, 'projectAll'>
-): boolean {
-	return nestOpenForShowAll(current, presentation.projectAll);
 }
