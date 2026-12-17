@@ -5,8 +5,7 @@
 	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
-	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
-	import { nestStatusChipShown } from './timeline-presentation.js';
+	import { nestOpenForToggle, nestOpenOnPaint, nestStatusChipShown } from './timeline-presentation.js';
 	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineSubstep from './timeline-substep.svelte';
@@ -67,7 +66,7 @@
 	);
 
 	$effect(() => {
-		open = nestOpenForShowAll(untrack(() => open), timelineModel.presentation.projectAll);
+		open = nestOpenForToggle(untrack(() => open), timelineModel.presentation);
 	});
 
 	const chrome = $derived(

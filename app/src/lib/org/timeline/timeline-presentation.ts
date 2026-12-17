@@ -1,6 +1,13 @@
 import type { TimelineRoleBadge } from './types.js';
 import { nestStatusChipVisible } from './stream-status-label.js';
+import {
+	nestOpenForShowAll,
+	nestOpenOnPaint,
+	type NestOpenPaintInput
+} from './timeline-nest-open.js';
 import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
+
+export { nestOpenOnPaint, type NestOpenPaintInput };
 
 /** Timeline projection and presentation from stream status and the Show-all toggle. */
 export type TimelinePresentation = {
@@ -27,7 +34,10 @@ export type TimelineStatusChrome = Pick<
 	| 'archive'
 >;
 
-/** Toggle-owned projection: forMyRole filter vs show-all (role chips follow projectAll). */
+/**
+ * Toggle-owned projection: forMyRole filter vs show-all (role chips follow projectAll).
+ * Nest Collapsible open under Show-all is a trail outcome (`nestOpenForToggle`), not a bag field.
+ */
 export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll'>;
 
 const activeChrome: TimelineStatusChrome = {
@@ -85,4 +95,15 @@ export function nestStatusChipShown(
 	status: string | undefined | null
 ): boolean {
 	return nestStatusChipVisible(status, { nestStatusChips: presentation.nestStatusChips });
+}
+
+/**
+ * Trail outcome: nest Collapsible open under Show-all.
+ * ON → force open; OFF → sticky (leave current). Policy lives in timeline-nest-open.
+ */
+export function nestOpenForToggle(
+	current: boolean,
+	presentation: Pick<TimelinePresentation, 'projectAll'>
+): boolean {
+	return nestOpenForShowAll(current, presentation.projectAll);
 }

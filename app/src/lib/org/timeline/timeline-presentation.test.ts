@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	defaultShowAllForStatus,
+	nestOpenForToggle,
 	nestStatusChipShown,
 	statusChrome,
 	timelinePresentation,
@@ -62,6 +63,13 @@ describe('trail outcomes', () => {
 	test('nestStatusChipShown follows nestStatusChips', () => {
 		expect(nestStatusChipShown(timelinePresentation('active', false), 'todo')).toBe(true);
 		expect(nestStatusChipShown(timelinePresentation('done', true), 'todo')).toBe(false);
+	});
+
+	test('nestOpenForToggle forces open on Show-all and stays sticky off', () => {
+		expect(nestOpenForToggle(false, timelinePresentation('active', true))).toBe(true);
+		expect(nestOpenForToggle(true, timelinePresentation('active', true))).toBe(true);
+		expect(nestOpenForToggle(true, timelinePresentation('active', false))).toBe(true);
+		expect(nestOpenForToggle(false, timelinePresentation('active', false))).toBe(false);
 	});
 });
 
