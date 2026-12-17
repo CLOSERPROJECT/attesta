@@ -638,8 +638,8 @@ func TestProjectTaskRecapOnceStripsGroupByTouchOrder(t *testing.T) {
 	if table.GroupBy != "" {
 		t.Fatalf("once must strip groupBy, got %q", table.GroupBy)
 	}
-	// Timestamp order (not catalog material order).
-	wantKeys := []string{"C-alu", "C-glass", "C-plastic-early", "C-plastic-late"}
+	// Newest-first timestamp order (not catalog material order).
+	wantKeys := []string{"C-plastic-late", "C-plastic-early", "C-glass", "C-alu"}
 	if len(table.Rows) != len(wantKeys) {
 		t.Fatalf("rows = %#v", table.Rows)
 	}
