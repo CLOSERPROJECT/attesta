@@ -8,13 +8,13 @@ import {
 } from './live-numbering.js';
 
 describe('forChrome', () => {
-	test('seed and peeked bind their maps', () => {
+	test('seed, peeked, and pending bind their maps', () => {
 		expect(forChrome({ kind: 'seed', map: { lot: 3 } })).toEqual({ lot: 3 });
 		expect(forChrome({ kind: 'peeked', map: { lot: 4 } })).toEqual({ lot: 4 });
+		expect(forChrome({ kind: 'pending', map: { lot: 3 } })).toEqual({ lot: 3 });
 	});
 
-	test('pending and unbound leave $next unbound', () => {
-		expect(forChrome({ kind: 'pending' })).toBeUndefined();
+	test('unbound leaves $next unbound', () => {
 		expect(forChrome({ kind: 'unbound' })).toBeUndefined();
 		expect(forChrome(unboundLiveNumbering())).toBeUndefined();
 	});
@@ -36,7 +36,7 @@ describe('transitionLiveNumbering', () => {
 			shouldPeek: false
 		});
 		expect(transitionLiveNumbering({}, { client: 'XX' }, { client: 'CO' })).toEqual({
-			state: { kind: 'pending' },
+			state: { kind: 'pending', map: {} },
 			shouldPeek: true
 		});
 	});
@@ -49,11 +49,45 @@ describe('transitionLiveNumbering', () => {
 		});
 	});
 
-	test('dirty draft → pending and shouldPeek (never seed)', () => {
-		expect(transitionLiveNumbering(baseline, { client: 'XX' }, { client: 'CO' })).toEqual({
-			state: { kind: 'pending' },
+	test('dirty draft → pending with hold map and shouldPeek (never clear chrome mid-flight)', () => {
+		expect(
+			transitionLiveNumbering(baseline, { client: 'XX' }, { client: 'CO' }, {
+				kind: 'seed',
+				map: baseline
+			})
+		).toEqual({
+			state: { kind: 'pending', map: baseline },
 			shouldPeek: true
 		});
+		expect(
+			transitionLiveNumbering(baseline, { client: 'YY' }, { client: 'CO' }, {
+				kind: 'peeked',
+				map: { lot: 9 }
+			})
+		).toEqual({
+			state: { kind: 'pending', map: { lot: 9 } },
+			shouldPeek: true
+		});
+		expect(
+			transitionLiveNumbering(baseline, { client: 'ZZ' }, { client: 'CO' }, {
+				kind: 'pending',
+				map: { lot: 9 }
+			})
+		).toEqual({
+			state: { kind: 'pending', map: { lot: 9 } },
+			shouldPeek: true
+		});
+	});
+
+	test('dirty with no previous still holds baseline for chrome (not unbound)', () => {
+		const { state, shouldPeek } = transitionLiveNumbering(
+			baseline,
+			{ client: 'XX' },
+			{ client: 'CO' }
+		);
+		expect(shouldPeek).toBe(true);
+		expect(state).toEqual({ kind: 'pending', map: baseline });
+		expect(forChrome(state)).toEqual(baseline);
 	});
 });
 

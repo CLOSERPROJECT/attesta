@@ -4,6 +4,7 @@ import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
 
 import * as m from '#lib/paraglide/messages.js';
 
+import { forChrome, transitionLiveNumbering } from './live-numbering.js';
 import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
 import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
@@ -169,5 +170,29 @@ describe('$next.<kind> preview', () => {
 		expect(got).toEqual({ value: '3', error: null });
 		const unbound = await evaluateChromeEntry('$next.lot', {}, {}, undefined);
 		expect(unbound).toEqual({ value: null, error: m.chrome_failed() });
+	});
+
+	test('pending hold map still paints $next (no chrome-failed mid-flight)', async () => {
+		const baseline = { lot: 3 };
+		const { state } = transitionLiveNumbering(
+			baseline,
+			{ client: 'XX' },
+			{ client: 'CO' },
+			{ kind: 'seed', map: baseline }
+		);
+		expect(state.kind).toBe('pending');
+		const hold = forChrome(state);
+		expect(hold).toEqual(baseline);
+		const got = await evaluateChromeEntry(
+			'$next.lot',
+			{ client: 'XX' },
+			{},
+			undefined,
+			undefined,
+			undefined,
+			'2026-10-29',
+			hold
+		);
+		expect(got).toEqual({ value: '3', error: null });
 	});
 });

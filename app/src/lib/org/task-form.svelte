@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, type Snippet } from 'svelte';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import type { FailureValidationResult } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
@@ -278,7 +278,14 @@
 
 		const draft = orgSession.getDraft(path, draftInstanceKey) ?? {};
 		const initial = bundle.initialData ?? {};
-		const { state, shouldPeek } = transitionLiveNumbering(baseline, draft, initial);
+		// untrack: settled peeked must not re-enter as pending and re-peek forever.
+		const previous = untrack(() => liveNumbering);
+		const { state, shouldPeek } = transitionLiveNumbering(
+			baseline,
+			draft,
+			initial,
+			previous
+		);
 		liveNumbering = state;
 		if (!shouldPeek) return;
 
@@ -302,7 +309,7 @@
 					if (gen !== numberingPeekGen) return;
 					liveNumbering = settleLiveNumberingPeek(undefined);
 				});
-		}, 150);
+		}, 300);
 		return () => {
 			clearTimeout(timer);
 		};
