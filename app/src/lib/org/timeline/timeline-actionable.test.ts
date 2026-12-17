@@ -8,7 +8,7 @@ import {
 	recapAddressesFromTimeline,
 	soleActionableAddress,
 	timelineSubstepShown
-} from './timeline-actionable.js';
+} from './timeline-model.svelte.js';
 
 const base = {
 	stream: 'pv-recovery',

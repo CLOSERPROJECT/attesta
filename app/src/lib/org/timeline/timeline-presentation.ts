@@ -1,7 +1,3 @@
-import type { TimelineRoleBadge } from './types.js';
-import { nestStatusChipVisible } from './stream-status-label.js';
-import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
-
 /** Timeline projection and presentation from stream status and the Show-all toggle. */
 export type TimelinePresentation = {
 	projectAll: boolean;
@@ -27,9 +23,6 @@ export type TimelineStatusChrome = Pick<
 	| 'archive'
 >;
 
-/** Toggle-owned projection: forMyRole filter vs show-all (role chips follow projectAll). */
-export type TimelineToggleEffects = Pick<TimelinePresentation, 'projectAll'>;
-
 const activeChrome: TimelineStatusChrome = {
 	showAllFilterVisible: true,
 	nestStatusChips: true,
@@ -53,36 +46,15 @@ export function statusChrome(status: string | undefined | null): TimelineStatusC
 	return status === 'done' ? doneChrome : activeChrome;
 }
 
-/** Projection from the Show-all toggle. */
-export function toggleEffects(showAllToggle: boolean): TimelineToggleEffects {
-	return { projectAll: showAllToggle };
-}
-
-/** Compose status chrome with toggle effects. */
+/** Compose status chrome with Show-all projection (`projectAll`). Nest Collapsible open under Show-all is nest-open policy (`nestOpenForShowAll`), not a bag field. */
 export function timelinePresentation(
 	status: string | undefined | null,
 	showAllToggle: boolean
 ): TimelinePresentation {
-	return { ...statusChrome(status), ...toggleEffects(showAllToggle) };
+	return { ...statusChrome(status), projectAll: showAllToggle };
 }
 
 /** Product default for Show-all when a view first loads in a scope (model seeds once). */
 export function defaultShowAllForStatus(status: string | undefined | null): boolean {
 	return status === 'done';
-}
-
-/** Trail outcome: role pills for a substep under current presentation. */
-export function visibleRoleBadges(
-	presentation: TimelinePresentation,
-	badges: TimelineRoleBadge[] | undefined
-): TimelineRoleBadge[] {
-	return timelineRoleBadgesVisible(presentation.projectAll, badges);
-}
-
-/** Trail outcome: whether a nest status chip shows under current presentation. */
-export function nestStatusChipShown(
-	presentation: TimelinePresentation,
-	status: string | undefined | null
-): boolean {
-	return nestStatusChipVisible(status, { nestStatusChips: presentation.nestStatusChips });
 }

@@ -6,7 +6,7 @@
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleStep } from './timeline-model.svelte.js';
 	import { displayStepTitle } from './outline-label.js';
-	import { nestStatusChipShown } from './timeline-presentation.js';
+	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
 	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRow from './timeline-row.svelte';
@@ -30,11 +30,23 @@
 	const title = $derived(displayStepTitle(step.title));
 	const status = $derived(step.status);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
-	const showStatusChip = $derived(nestStatusChipShown(timelineModel.presentation, status));
+	const showStatusChip = $derived(!!timelineModel.presentation.nestStatusChips && !!status);
 	const visibleRows = $derived(projected.rows ?? []);
 	const visibleSubsteps = $derived(projected.substeps ?? []);
 
-	let open = $state(Boolean(untrack(() => timeline.presentation.nestInitiallyOpen(step.expanded))));
+	let open = $state(
+		nestOpenOnPaint({
+			dtoExpanded: step.expanded,
+			hasProjectedChildren:
+				(projected.rows?.length ?? 0) > 0 || (projected.substeps?.length ?? 0) > 0,
+			nestInitiallyOpen: (dto) => timeline.presentation.nestInitiallyOpen(dto)
+		})
+	);
+
+	$effect(() => {
+		// untrack open: reading it as a dep would re-fire this effect when we assign open.
+		open = nestOpenForShowAll(untrack(() => open), timelineModel.presentation.projectAll);
+	});
 
 	const chrome = $derived(
 		nestChromeAttrs({

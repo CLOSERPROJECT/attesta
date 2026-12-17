@@ -24,11 +24,3 @@ export function streamStatusLabel(status: string, opts?: StreamStatusLabelOpts):
 			return status;
 	}
 }
-
-/** Nest/step/row chip: timeline chrome may suppress all nest chips (done archive). */
-export function nestStatusChipVisible(
-	status: string | undefined | null,
-	opts: { nestStatusChips: boolean }
-): boolean {
-	return !!opts.nestStatusChips && !!status;
-}
