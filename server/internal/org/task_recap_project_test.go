@@ -550,11 +550,11 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 		t.Fatalf("groupBy = %q", table.GroupBy)
 	}
 	wantGroups := []TaskRecapGroup{
-		{Key: "glass", Label: "Glass"},
-		{Key: "plastic", Label: "Plastic"},
-		{Key: "alu", Label: "Aluminium"},
-		{Key: "zzUnknown", Label: "zzUnknown"},
-		{Key: "", Label: "—"},
+		{Key: "glass", Label: "Glass", Count: 1},
+		{Key: "plastic", Label: "Plastic", Count: 2},
+		{Key: "alu", Label: "Aluminium", Count: 1},
+		{Key: "zzUnknown", Label: "zzUnknown", Count: 1},
+		{Key: "", Label: "—", Count: 1},
 	}
 	if len(table.Groups) != len(wantGroups) {
 		t.Fatalf("groups = %#v", table.Groups)
@@ -602,6 +602,15 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 	}
 	if len(plasticPage.Rows) != 1 || plasticPage.Rows[0].Key != "C-plastic-late" {
 		t.Fatalf("plastic page 2 = %#v", rowKeys(plasticPage.Rows))
+	}
+	// Tab counts stay full-group size after page filter (not the current page length).
+	if len(plasticPage.Groups) != len(wantGroups) {
+		t.Fatalf("paged groups = %#v", plasticPage.Groups)
+	}
+	for i, want := range wantGroups {
+		if plasticPage.Groups[i] != want {
+			t.Fatalf("paged groups[%d] = %#v, want %#v", i, plasticPage.Groups[i], want)
+		}
 	}
 	unknown := "nope"
 	clamped := table.FilteredByGroup(&unknown)

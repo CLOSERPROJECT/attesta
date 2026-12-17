@@ -128,7 +128,8 @@ function parseGroups(raw: unknown): TaskRecapGroup[] | undefined {
 		if (typeof body.key !== 'string') continue;
 		const label =
 			typeof body.label === 'string' && body.label.trim() !== '' ? body.label : body.key || '—';
-		groups.push({ key: body.key, label });
+		const count = nonNegativeInt(body.count) ?? 0;
+		groups.push({ key: body.key, label, count });
 	}
 	return groups.length > 0 ? groups : undefined;
 }

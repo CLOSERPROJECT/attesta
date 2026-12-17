@@ -12,9 +12,11 @@ const (
 )
 
 // TaskRecapGroup is one present groupBy value for tab navigation (catalog ∪ extras).
+// Count is the full group size before page filter (same semantics as table Total).
 type TaskRecapGroup struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
+	Count int    `json:"count"`
 }
 
 // TaskRecapTable is the server-projected overview table for one Submission address.
@@ -316,21 +318,22 @@ func (t TaskRecapTable) FilteredByGroup(requested *string) TaskRecapTable {
 }
 
 func entityRecapGroups(catalogOrder []string, labels map[string]string, raws []string) []TaskRecapGroup {
-	present := make(map[string]struct{}, len(raws))
+	counts := make(map[string]int, len(raws))
 	for _, raw := range raws {
-		present[raw] = struct{}{}
+		counts[raw]++
 	}
-	out := make([]TaskRecapGroup, 0, len(present))
-	seen := make(map[string]struct{}, len(present))
+	out := make([]TaskRecapGroup, 0, len(counts))
+	seen := make(map[string]struct{}, len(counts))
 	for _, key := range catalogOrder {
-		if _, ok := present[key]; !ok {
+		n, ok := counts[key]
+		if !ok {
 			continue
 		}
-		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels)})
+		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: n})
 		seen[key] = struct{}{}
 	}
 	extras := make([]string, 0)
-	for key := range present {
+	for key := range counts {
 		if _, ok := seen[key]; ok || key == "" {
 			continue
 		}
@@ -338,10 +341,10 @@ func entityRecapGroups(catalogOrder []string, labels map[string]string, raws []s
 	}
 	sort.Strings(extras)
 	for _, key := range extras {
-		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels)})
+		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: counts[key]})
 	}
-	if _, ok := present[""]; ok {
-		out = append(out, TaskRecapGroup{Key: "", Label: entityRecapGroupLabel("", labels)})
+	if n, ok := counts[""]; ok {
+		out = append(out, TaskRecapGroup{Key: "", Label: entityRecapGroupLabel("", labels), Count: n})
 	}
 	return out
 }

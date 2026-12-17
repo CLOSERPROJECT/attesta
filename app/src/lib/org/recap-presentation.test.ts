@@ -118,7 +118,7 @@ describe('recap-presentation', () => {
 				columns: cols,
 				rows,
 				groupBy: 'material',
-				groups: [{ key: 'glass', label: 'Glass' }],
+				groups: [{ key: 'glass', label: 'Glass', count: 2 }],
 				group: 'glass'
 			},
 			'en-US'

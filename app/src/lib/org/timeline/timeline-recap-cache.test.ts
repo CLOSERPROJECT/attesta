@@ -429,8 +429,8 @@ describe('TimelineRecapCache', () => {
 			mode: 'entity',
 			groupBy: 'material',
 			groups: [
-				{ key: 'glass', label: 'Glass' },
-				{ key: 'plastic', label: 'Plastic' }
+				{ key: 'glass', label: 'Glass', count: 3 },
+				{ key: 'plastic', label: 'Plastic', count: 2 }
 			],
 			group: 'glass',
 			total: 3
@@ -466,7 +466,7 @@ describe('TimelineRecapCache', () => {
 		const a = addr('a');
 		cache.putReady(a, {
 			...recap('a', 1),
-			groups: [{ key: 'glass', label: 'Glass' }],
+			groups: [{ key: 'glass', label: 'Glass', count: 1 }],
 			group: 'glass'
 		});
 		void cache.showGroup(a, 'glass');
@@ -478,7 +478,7 @@ describe('TimelineRecapCache', () => {
 		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
 			...recap('a', 2),
 			group: req.group,
-			groups: [{ key: 'glass', label: 'Glass' }],
+			groups: [{ key: 'glass', label: 'Glass', count: 25 }],
 			total: 25,
 			offset: req.page?.offset ?? 0
 		}));
@@ -487,7 +487,7 @@ describe('TimelineRecapCache', () => {
 		const a = addr('a');
 		cache.putReady(a, {
 			...recap('a', 1),
-			groups: [{ key: 'glass', label: 'Glass' }],
+			groups: [{ key: 'glass', label: 'Glass', count: 25 }],
 			group: 'glass',
 			total: 25
 		});

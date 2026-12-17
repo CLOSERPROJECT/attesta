@@ -138,8 +138,8 @@ describe('HttpTaskRecapPort', () => {
 						mode: 'entity',
 						groupBy: 'material',
 						groups: [
-							{ key: 'plastic', label: 'Plastica' },
-							{ key: 'glass', label: 'Vetro' }
+							{ key: 'plastic', label: 'Plastica', count: 3 },
+							{ key: 'glass', label: 'Vetro', count: 1 }
 						],
 						group: 'plastic',
 						columns: [
@@ -168,8 +168,8 @@ describe('HttpTaskRecapPort', () => {
 		});
 		expect(got.groupBy).toBe('material');
 		expect(got.groups).toEqual([
-			{ key: 'plastic', label: 'Plastica' },
-			{ key: 'glass', label: 'Vetro' }
+			{ key: 'plastic', label: 'Plastica', count: 3 },
+			{ key: 'glass', label: 'Vetro', count: 1 }
 		]);
 		expect(got.group).toBe('plastic');
 		expect(got.columns[1]?.format).toBe('check');

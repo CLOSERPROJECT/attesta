@@ -14,6 +14,8 @@ export type TaskRecapRequest = StreamScope & {
 export type TaskRecapGroup = {
 	key: string;
 	label: string;
+	/** Full group size before page filter (same semantics as table `total`). */
+	count: number;
 };
 
 export type TaskRecapCol = {
