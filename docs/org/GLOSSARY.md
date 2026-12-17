@@ -165,7 +165,7 @@ _Avoid_: Recap (Task Recap); Archive; done filter; treating History as the close
 **History view**: One of two Config-labeled ways to read History: **rows** (closed entities newest first, paged, each with its measures) and **totals** (measures summed over a plant-day range chosen with the range picker). See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Zoom; drill-down; group-by levels; day bars
 
-**Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles: which chips, badges and controls show, leaf forMyRole vs Show-all projection, and nest Collapsible open (first paint + Show-all sticky). Derived in the SPA, never authored in Config; DTO `expanded` stays act-now only.\
+**Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles: which chips, badges and controls show, leaf forMyRole vs Show-all projection, and nest Collapsible open (first paint + Show-all sticky). Derived in the SPA, never authored in Config; DTO `expanded` stays act-now only. See [ADR-0023](../adr/0023-worklist-expanded-act-now.md).\
 _Avoid_: chrome (the Task display catalog); board chrome; styling from stream status directly; server-owned nest paint
 
 ## Historical / rejected
