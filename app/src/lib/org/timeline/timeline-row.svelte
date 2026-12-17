@@ -6,7 +6,7 @@
 	import { getTimelineEmbed } from './timeline-context.js';
 	import { getTimelineModel, type VisibleRow } from './timeline-model.svelte.js';
 	import { nestOpenForShowAll, nestOpenOnPaint } from './timeline-nest-open.js';
-	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
+	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineSubstep from './timeline-substep.svelte';
 
@@ -25,9 +25,7 @@
 	const mark = $derived(projected.mark);
 	const status = $derived(row.status);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status) : '');
-	const showStatusChip = $derived(
-		nestStatusChipVisible(status, { nestStatusChips: timelineModel.presentation.nestStatusChips })
-	);
+	const showStatusChip = $derived(!!timelineModel.presentation.nestStatusChips && !!status);
 	const visibleSubsteps = $derived(projected.substeps);
 
 	/** Hold full ring, then CSS fade (must match --sse-appear-ring-ms for the fade leg). */

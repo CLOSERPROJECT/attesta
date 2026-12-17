@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import * as m from '#lib/paraglide/messages.js';
 
-import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
+import { streamStatusLabel } from './stream-status-label.js';
 
 describe('streamStatusLabel', () => {
 	test('maps known statuses to plain paraglide labels', () => {
@@ -22,24 +22,5 @@ describe('streamStatusLabel', () => {
 	test('passes through unknown statuses', () => {
 		expect(streamStatusLabel('custom')).toBe('custom');
 		expect(streamStatusLabel('custom', { doneByMe: true })).toBe('custom');
-	});
-});
-
-describe('nestStatusChipVisible', () => {
-	test('suppresses all chips when nestStatusChips is off', () => {
-		for (const status of ['todo', 'upcoming', 'done'] as const) {
-			expect(nestStatusChipVisible(status, { nestStatusChips: false })).toBe(false);
-		}
-	});
-
-	test('shows every status including todo when nest chips are on', () => {
-		for (const status of ['todo', 'active', 'upcoming', 'idle', 'done'] as const) {
-			expect(nestStatusChipVisible(status, { nestStatusChips: true })).toBe(true);
-		}
-	});
-
-	test('empty status is hidden', () => {
-		expect(nestStatusChipVisible(null, { nestStatusChips: true })).toBe(false);
-		expect(nestStatusChipVisible('', { nestStatusChips: true })).toBe(false);
 	});
 });

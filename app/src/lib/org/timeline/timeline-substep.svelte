@@ -16,7 +16,7 @@
 	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import { taskAddressKey } from '../task-address.js';
-	import { nestStatusChipVisible, streamStatusLabel } from './stream-status-label.js';
+	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
 	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
@@ -44,9 +44,7 @@
 	const status = $derived(substep.status);
 	const doneByMe = $derived(!!substep.doneByMe);
 	const statusChipLabel = $derived(status ? streamStatusLabel(status, { doneByMe }) : '');
-	const showStatusChip = $derived(
-		nestStatusChipVisible(status, { nestStatusChips: timelineModel.presentation.nestStatusChips })
-	);
+	const showStatusChip = $derived(!!timelineModel.presentation.nestStatusChips && !!status);
 	const roleBadges = $derived(
 		timelineRoleBadgesVisible(timelineModel.presentation.projectAll, substep.roleBadges)
 	);
