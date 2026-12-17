@@ -177,20 +177,21 @@ export class TimelineFormCache {
 
 	/**
 	 * Stay submitMany after Domain Commit: every cached form bundle in the current
-	 * scope may hold stale bindings.domain. Drop ready/error/loading entries to
-	 * loading (skeleton, not stale paint), refetch via TaskFormPort, and advance
-	 * draftGeneration when each becomes ready so Form remounts on a cleared draft
-	 * + fresh chrome bindings. Resolves when every fetch in the wave settles
-	 * (including abort / gen-discard).
+	 * scope may hold stale bindings.domain. Ready entries keep paint while
+	 * refetching (always-open composer must not flash a skeleton), then swap the
+	 * bundle and advance draftGeneration so Form remounts on a cleared draft +
+	 * fresh chrome bindings. Error/loading entries hard-restart. Resolves when
+	 * every fetch in the wave settles (including abort / gen-discard).
 	 */
 	refreshAllAfterDomainCommit(): Promise<void> {
-		const targets = Object.values(this.entries).filter(
-			(e) => e.status === 'ready' || e.status === 'error' || e.status === 'loading'
-		);
 		const pending: Promise<void>[] = [];
-		for (const entry of targets) {
-			this.#bumpDraftOnReady.add(entry.key);
-			pending.push(this.#restartFetch(entry.address));
+		for (const entry of Object.values(this.entries)) {
+			if (entry.status === 'ready') {
+				pending.push(this.#softRemountOne(entry.address, entry.key));
+			} else if (entry.status === 'error' || entry.status === 'loading') {
+				this.#bumpDraftOnReady.add(entry.key);
+				pending.push(this.#restartFetch(entry.address));
+			}
 		}
 		return joinFetches(pending);
 	}
@@ -314,6 +315,40 @@ export class TimelineFormCache {
 			const existing = this.entries[key];
 			if (existing?.status === 'ready') continue;
 			void this.#fetchOne(addr, key);
+		}
+	}
+
+	/**
+	 * Soft remount: keep ready paint while fetching, then swap + bump
+	 * draftGeneration. Same network shape as #revalidateOne(hold:false), but
+	 * always remounts Form onto a cleared draft when the fresh bundle lands.
+	 */
+	async #softRemountOne(addr: TaskAddress, key: string): Promise<void> {
+		const gen = this.#gen;
+		this.#controllers.get(key)?.abort();
+		const ac = new AbortController();
+		this.#controllers.set(key, ac);
+
+		try {
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
+			if (gen !== this.#gen || ac.signal.aborted) return;
+			const current = this.entries[key];
+			if (current?.status !== 'ready') return;
+			const entry: TimelineFormEntry = {
+				...current,
+				bundle,
+				stale: false,
+				draftGeneration: current.draftGeneration + 1
+			};
+			this.#setEntry(entry);
+			if (this.#carryReady.some((e) => e.key === key)) {
+				this.#carryReady = this.#carryReady.map((e) => (e.key === key ? entry : e));
+			}
+		} catch {
+			if (gen !== this.#gen || ac.signal.aborted) return;
+			// Keep prior ready paint — same as soft revalidate failure.
+		} finally {
+			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
 		}
 	}
 

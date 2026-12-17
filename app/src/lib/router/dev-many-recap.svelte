@@ -100,7 +100,7 @@
 		{
 			id: 'ready-n',
 			label: 'ready N',
-			note: 'putReady with rows — Done side collapses to Done(N) accordion.',
+			note: 'putReady with rows — Done side uses Done(N) shell; table stays open.',
 			address: addr('ready-n')
 		}
 	];

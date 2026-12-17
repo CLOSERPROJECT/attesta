@@ -1,11 +1,12 @@
 <script lang="ts">
-	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import type { CommitOutcome } from '../commit-port.js';
+	import { draftAddressForTask } from '../drafts.js';
+	import { orgSession } from '../org-app.svelte.js';
 	import TaskForm from '../task-form.svelte';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
@@ -13,14 +14,8 @@
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
-	import {
-		initialManyLand,
-		reduceManyLand,
-		showComposer,
-		showDoneBand,
-		stayConfirmSurface,
-		type ManyLandSurface
-	} from './commit-stay-recap.js';
+	import { manyChrome, stayConfirmSurface } from './commit-stay-recap.js';
+	import { resetComposerDraft } from './reset-composer-draft.js';
 	import { scrollFormIntoView } from './scroll-form-into-view.js';
 
 	type Props = {
@@ -30,10 +25,10 @@
 		submissions?: TimelineSubmission[];
 		focused?: boolean;
 		disabled?: boolean;
-		/** Stay Commit: land on once-recap / close many composer (no under-form Continue). */
+		/** Stay Commit: land on once-recap / keep many body open (no under-form Continue). */
 		confirmRecap?: boolean;
 		open?: boolean;
-		/** When false, stay land shows Done-band / once-recap only (no Add / live form). */
+		/** When false, stay land shows Done-band / once-recap only (no live form). */
 		orgActionable?: boolean;
 		/**
 		 * Locked / Next preview: empty disabled TaskForm (faded) instead of
@@ -85,23 +80,31 @@
 			(recapEntry?.status === 'ready' && (recapEntry.table.rows.length ?? 0) > 0)
 	);
 
-	let manySurface = $state<ManyLandSurface>('empty-compose');
+	const chrome = $derived(
+		manyChrome({
+			submissionCount: submissions.length,
+			orgActionable,
+			provisionalJob: address.provisionalJob,
+			jobInstanceId: address.jobInstanceId
+		})
+	);
+	const composerVisible = $derived(submitMany ? chrome.composerVisible : orgActionable);
+	const doneBandVisible = $derived(chrome.doneBandVisible);
 
-	/** Re-init when address key changes only — remount / draftGeneration / catch-up must not re-reduce. */
-	$effect.pre(() => {
-		if (!submitMany) return;
-		void key;
-		manySurface = initialManyLand({
-			submissionCount: untrack(() => submissions.length),
-			confirmRecap: untrack(() => confirmRecap)
-		});
+	const draftAddr = $derived(
+		draftAddressForTask({
+			jobId: address.jobId,
+			taskId: address.taskId,
+			jobInstanceId: address.jobInstanceId,
+			seed: Object.keys(seed).length > 0 ? seed : undefined
+		})
+	);
+	const draftDirty = $derived.by(() => {
+		void orgSession.drafts;
+		return orgSession.hasDirtyDraft(draftAddr.taskPath, draftAddr.draftBagInstanceKey);
 	});
 
-	/** Land surface can say composing on a done/locked leaf; no composer without orgActionable. */
-	const composerVisible = $derived(orgActionable && showComposer(manySurface));
-	const doneBandVisible = $derived(showDoneBand(manySurface));
-
-	/** One-shot per confirmRecap edge — parent onOpenChange identity must not re-close Add. */
+	/** One-shot per confirmRecap edge — parent onOpenChange identity must not re-close body. */
 	let latchedStayConfirm = $state(false);
 	$effect(() => {
 		if (!confirmRecap) {
@@ -116,21 +119,14 @@
 
 	let formPaneEl = $state<HTMLElement | null>(null);
 	/**
-	 * One-shot scroll after: opening once, opening many empty-compose (first
-	 * submission), or Add → composing. Cleared once the pane is laid out.
+	 * One-shot scroll after: opening once, or opening many with composer visible.
+	 * Cleared once the pane is laid out.
 	 */
 	let pendingFormScroll = $state(false);
 	let prevOpen = $state(false);
 
-	function openComposer() {
-		manySurface = reduceManyLand(manySurface, { type: 'openComposer' });
-		onOpenChange?.(true);
-		onFocus?.();
-		pendingFormScroll = true;
-	}
-
 	$effect.pre(() => {
-		// Nest open edge: once form, or many with composer already visible (empty-compose).
+		// Nest open edge: once form, or many with composer already visible.
 		if (open && !prevOpen) pendingFormScroll = true;
 		prevOpen = open;
 	});
@@ -154,18 +150,13 @@
 	});
 
 	function discardComposer() {
-		manySurface = reduceManyLand(manySurface, {
-			type: 'discard',
-			submissionCount: submissions.length
+		resetComposerDraft(address, seed, {
+			clearDraft: orgSession.clearDraft,
+			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr)
 		});
-		timelineFormCache.beginFreshDraft(address);
 	}
 
-	/** Every many Commit (incl. 2nd+) — surface owns close; confirmRecap is not a mode event. */
 	function onFormCommitted(outcome: CommitOutcome) {
-		if (submitMany) {
-			manySurface = reduceManyLand(manySurface, { type: 'commitSuccess' });
-		}
 		onCommitted?.(outcome);
 	}
 </script>
@@ -223,7 +214,7 @@
 				{seed}
 				disabled={formDisabled}
 				omitSubmit={previewLocked}
-				submitStart={submitMany && manySurface === 'composing' ? discardAction : undefined}
+				submitStart={submitMany && draftDirty ? discardAction : undefined}
 				onCommitted={onFormCommitted}
 			/>
 		{/key}
@@ -254,30 +245,19 @@
 			data-preview-locked={previewLocked ? '1' : undefined}
 		>
 			{#if submitMany}
-				{#if doneBandVisible && !address.provisionalJob && address.jobInstanceId}
-					<ManyRecapDoneBand {address} formActive={composerVisible} />
+				{#if doneBandVisible}
+					<ManyRecapDoneBand {address} formActive={chrome.formActive} />
 				{/if}
-				{#if orgActionable}
+				{#if composerVisible}
 					<div data-testid="embed-composer-region">
-						{#if !composerVisible}
-							<div class="flex justify-center">
-								<Button
-									type="button"
-									variant="default"
-									size="default"
-									class="w-56 max-w-full shrink"
-									data-testid="embed-composer-open"
-									onclick={openComposer}
-								>
-									<PlusIcon data-icon="inline-start" aria-hidden="true" />
-									{m.embed_composer_add()}
-								</Button>
-							</div>
-						{:else}
-							<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
-								{@render formPane()}
-							</div>
-						{/if}
+						<div
+							class="outline-none"
+							data-testid="embed-form-pane"
+							bind:this={formPaneEl}
+							onfocusin={() => onFocus?.()}
+						>
+							{@render formPane()}
+						</div>
 					</div>
 				{:else if previewLocked}
 					<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>

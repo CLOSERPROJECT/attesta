@@ -5,8 +5,9 @@ export type StayConfirmSurface = 'once-recap' | 'many-recap';
 export type StayAftermath = {
 	confirmSurface: StayConfirmSurface;
 	/**
-	 * When true, Domain may have changed: refetch form bundles for the timeline
-	 * scope and remount Form on a cleared draft
+	 * When true, Domain may have changed: soft-refetch form bundles for the
+	 * timeline scope (keep ready paint; no skeleton flash) and remount Form on a
+	 * cleared draft when the fresh bundle lands
 	 * (TimelineSession.domainChanged: follow 'stay' with submitMany).
 	 * Pre-submit composer open/close does not run this path. Once stay does not
 	 * refresh (Form stays behind once-recap).
@@ -35,44 +36,31 @@ export function stayAftermath(submitMany: boolean): StayAftermath {
 	};
 }
 
+/** Submit-many embed layout flags (always-open composer; no "+ New" land). */
+export type ManyChrome = {
+	composerVisible: boolean;
+	doneBandVisible: boolean;
+	/** Done-band muted shell while the live form is up (table stays open). */
+	formActive: boolean;
+};
+
 /**
- * Submit-many embed land surface (Option C).
- * Mode owns composer / Done-band visibility — remountForms, draftGeneration,
- * and confirmRecap catch-up must not infer open/closed.
+ * Submit-many embed chrome: live Commit form while orgActionable (todo);
+ * Recap band when ≥1 Submission on a mounted Job. Provisional / empty
+ * jobInstanceId never shows the band. No "+ New" gate — form stays open on Commit.
  */
-export type ManyLandSurface = 'empty-compose' | 'done-band' | 'composing';
-
-export type ManyLandEvent =
-	| { type: 'commitSuccess' }
-	| { type: 'discard'; submissionCount: number }
-	| { type: 'openComposer' };
-
-/** First paint for a many embed address — not re-run on submission/recap catch-up. */
-export function initialManyLand(input: {
+export function manyChrome(input: {
 	submissionCount: number;
-	confirmRecap: boolean;
-}): ManyLandSurface {
-	if (input.confirmRecap) return 'done-band';
-	if (input.submissionCount === 0) return 'empty-compose';
-	return 'composing';
-}
-
-export function reduceManyLand(surface: ManyLandSurface, event: ManyLandEvent): ManyLandSurface {
-	switch (event.type) {
-		case 'commitSuccess':
-			return 'done-band';
-		case 'discard':
-			return event.submissionCount === 0 ? 'empty-compose' : 'done-band';
-		case 'openComposer':
-			return 'composing';
-	}
-}
-
-export function showComposer(surface: ManyLandSurface): boolean {
-	return surface !== 'done-band';
-}
-
-/** Done/recap band + Add chrome (hidden only on empty-compose auto-open). */
-export function showDoneBand(surface: ManyLandSurface): boolean {
-	return surface !== 'empty-compose';
+	orgActionable: boolean;
+	provisionalJob: boolean;
+	jobInstanceId: string;
+}): ManyChrome {
+	const composerVisible = input.orgActionable;
+	const doneBandVisible =
+		input.submissionCount > 0 && !input.provisionalJob && Boolean(input.jobInstanceId);
+	return {
+		composerVisible,
+		doneBandVisible,
+		formActive: composerVisible
+	};
 }

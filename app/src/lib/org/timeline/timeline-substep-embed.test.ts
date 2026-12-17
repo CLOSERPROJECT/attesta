@@ -163,6 +163,12 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).not.toContain('No data form configured for this substep');
 	});
 
+	test('showDraft uses draftMarkVisible (Bozza-while-done law)', () => {
+		const src = readFileSync(join(import.meta.dirname, 'timeline-substep.svelte'), 'utf8');
+		expect(src).toContain('draftMarkVisible');
+		expect(src).toContain("from './timeline-draft-mark.js'");
+	});
+
 	test('EmbeddedTaskPanel previewLocked mounts disabled form, not once-recap-only', () => {
 		const src = readFileSync(join(import.meta.dirname, './embedded-task-panel.svelte'), 'utf8');
 		expect(src).toContain('previewLocked');

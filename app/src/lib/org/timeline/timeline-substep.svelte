@@ -20,6 +20,7 @@
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
 	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
+	import { draftMarkVisible } from './timeline-draft-mark.js';
 	import { embedForcePreviewLocked, embedShowsTaskPanel } from './timeline-substep-embed.js';
 	import { timelineSubstepTrailVisible } from './timeline-substep-trail.js';
 	import type { TimelineSubstep } from './types.js';
@@ -62,7 +63,10 @@
 			jobInstanceId: address.jobInstanceId,
 			seed: Object.keys(seed).length > 0 ? seed : undefined
 		});
-		return orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey);
+		return draftMarkVisible({
+			status,
+			hasDirtyDraft: orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey)
+		});
 	});
 	const showTrail = $derived(
 		timelineSubstepTrailVisible({

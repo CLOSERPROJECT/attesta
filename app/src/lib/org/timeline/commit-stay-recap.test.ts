@@ -3,15 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import {
-	initialManyLand,
-	reduceManyLand,
-	showComposer,
-	showDoneBand,
-	stayAftermath,
-	stayConfirmSurface,
-	type ManyLandSurface
-} from './commit-stay-recap.js';
+import { manyChrome, stayAftermath, stayConfirmSurface } from './commit-stay-recap.js';
 
 describe('stayConfirmSurface', () => {
 	test('submitMany stay lands on many-recap', () => {
@@ -23,70 +15,60 @@ describe('stayConfirmSurface', () => {
 	});
 });
 
-describe('ManyLandSurface (Option C)', () => {
-	test('empty land → empty-compose: form open, Done-band hidden', () => {
-		const surface = initialManyLand({ submissionCount: 0, confirmRecap: false });
-		expect(surface).toBe('empty-compose');
-		expect(showComposer(surface)).toBe(true);
-		expect(showDoneBand(surface)).toBe(false);
+describe('manyChrome (always-open submit-many)', () => {
+	const mounted = { provisionalJob: false, jobInstanceId: 'NIR-1' } as const;
+
+	test('0 submissions + actionable → form only, no band', () => {
+		expect(manyChrome({ submissionCount: 0, orgActionable: true, ...mounted })).toEqual({
+			composerVisible: true,
+			doneBandVisible: false,
+			formActive: true
+		});
 	});
 
-	test('land with submissions (no stay) → composing: form open, Done-band visible', () => {
-		const surface = initialManyLand({ submissionCount: 1, confirmRecap: false });
-		expect(surface).toBe('composing');
-		expect(showComposer(surface)).toBe(true);
-		expect(showDoneBand(surface)).toBe(true);
+	test('≥1 submission + actionable → band + form (no + New gate)', () => {
+		expect(manyChrome({ submissionCount: 1, orgActionable: true, ...mounted })).toEqual({
+			composerVisible: true,
+			doneBandVisible: true,
+			formActive: true
+		});
+		expect(manyChrome({ submissionCount: 3, orgActionable: true, ...mounted })).toEqual({
+			composerVisible: true,
+			doneBandVisible: true,
+			formActive: true
+		});
 	});
 
-	test('stay confirmRecap land → done-band: Add only', () => {
-		expect(initialManyLand({ submissionCount: 0, confirmRecap: true })).toBe('done-band');
-		expect(initialManyLand({ submissionCount: 3, confirmRecap: true })).toBe('done-band');
-		expect(showComposer('done-band')).toBe(false);
-		expect(showDoneBand('done-band')).toBe(true);
+	test('done / non-actionable → no live form; band only when rows exist on mounted Job', () => {
+		expect(manyChrome({ submissionCount: 0, orgActionable: false, ...mounted })).toEqual({
+			composerVisible: false,
+			doneBandVisible: false,
+			formActive: false
+		});
+		expect(manyChrome({ submissionCount: 2, orgActionable: false, ...mounted })).toEqual({
+			composerVisible: false,
+			doneBandVisible: true,
+			formActive: false
+		});
 	});
 
-	test('commitSuccess closes composer before confirmRecap/submissions catch-up', () => {
-		// Register remountForms race: progressive chrome refetch must not reopen
-		// the form — mode is done-band, not inferred from manyEmpty.
-		const afterCommit = reduceManyLand('composing', { type: 'commitSuccess' });
-		expect(afterCommit).toBe('done-band');
-		expect(showComposer(afterCommit)).toBe(false);
-		expect(showDoneBand(afterCommit)).toBe(true);
-
-		const fromEmpty = reduceManyLand('empty-compose', { type: 'commitSuccess' });
-		expect(fromEmpty).toBe('done-band');
-		expect(showComposer(fromEmpty)).toBe(false);
-	});
-
-	test('openComposer → composing: form open, Done-band stays', () => {
-		const surface = reduceManyLand('done-band', { type: 'openComposer' });
-		expect(surface).toBe('composing');
-		expect(showComposer(surface)).toBe(true);
-		expect(showDoneBand(surface)).toBe(true);
-	});
-
-	test('second stay: Commit from composing → done-band (Add then Commit)', () => {
-		let surface: ManyLandSurface = 'done-band';
-		surface = reduceManyLand(surface, { type: 'openComposer' });
-		surface = reduceManyLand(surface, { type: 'commitSuccess' });
-		expect(surface).toBe('done-band');
-		expect(showComposer(surface)).toBe(false);
-	});
-
-	test('discard → empty-compose when N=0, else done-band', () => {
-		expect(reduceManyLand('composing', { type: 'discard', submissionCount: 0 })).toBe(
-			'empty-compose'
-		);
-		expect(reduceManyLand('composing', { type: 'discard', submissionCount: 2 })).toBe('done-band');
-	});
-
-	test('visibility is mode-only (no submissionCount / confirmRecap race)', () => {
-		expect(showComposer('empty-compose')).toBe(true);
-		expect(showComposer('composing')).toBe(true);
-		expect(showComposer('done-band')).toBe(false);
-		expect(showDoneBand('empty-compose')).toBe(false);
-		expect(showDoneBand('composing')).toBe(true);
-		expect(showDoneBand('done-band')).toBe(true);
+	test('provisional or empty jobInstanceId → never show Done band', () => {
+		expect(
+			manyChrome({
+				submissionCount: 2,
+				orgActionable: true,
+				provisionalJob: true,
+				jobInstanceId: ''
+			})
+		).toEqual({ composerVisible: true, doneBandVisible: false, formActive: true });
+		expect(
+			manyChrome({
+				submissionCount: 2,
+				orgActionable: true,
+				provisionalJob: false,
+				jobInstanceId: ''
+			})
+		).toEqual({ composerVisible: true, doneBandVisible: false, formActive: true });
 	});
 });
 
@@ -121,43 +103,44 @@ describe('org-timeline stay wires clearUnderFormLinks', () => {
 	});
 });
 
-describe('embedded-task-panel many land surface', () => {
-	test('dispatches reduceManyLand on Commit / Add / Discard; lands via initialManyLand', () => {
+describe('embedded-task-panel many chrome', () => {
+	test('always-open form when actionable; Discard when dirty; no + New', () => {
 		const panel = readFileSync(join(import.meta.dirname, 'embedded-task-panel.svelte'), 'utf8');
-		expect(panel).toContain('manySurface');
-		expect(panel).toContain('initialManyLand');
-		expect(panel).toContain('reduceManyLand');
-		expect(panel).toContain('showComposer');
-		expect(panel).toContain('showDoneBand');
+		expect(panel).toContain('manyChrome');
 		expect(panel).toContain('ManyRecapDoneBand');
-		expect(panel).toContain('formActive={composerVisible}');
-		/* Done / non-actionable leaf: plain recap table, never the Done(N) accordion. */
-		expect(panel).toContain('orgActionable && showComposer(manySurface)');
-		expect(panel).toContain('orgActionable');
+		expect(panel).toContain('formActive={chrome.formActive}');
+		expect(panel).toContain('provisionalJob: address.provisionalJob');
+		expect(panel).toContain('jobInstanceId: address.jobInstanceId');
+		expect(panel).toContain('draftDirty');
+		expect(panel).toContain('resetComposerDraft');
+		expect(panel).toContain('submitMany && draftDirty ? discardAction');
+		expect(panel).not.toContain('manySurface');
+		expect(panel).not.toContain('ManyLandSurface');
+		expect(panel).not.toContain('reduceManyLand');
+		expect(panel).not.toContain('initialManyLand');
+		expect(panel).not.toContain('openComposer');
+		expect(panel).not.toContain('embed-composer-open');
+		expect(panel).not.toContain('embed_composer_add');
 		expect(panel).not.toContain('holdComposerClosed');
 		expect(panel).not.toContain('composerOpen');
 		expect(panel).not.toContain('embed-many-new-entry-title');
 		expect(panel).not.toContain('embed_many_new_entry');
-		expect(panel).toMatch(
-			/function openComposer\(\)[\s\S]*reduceManyLand\(manySurface, \{ type: 'openComposer' \}\)/
-		);
-		expect(panel).toMatch(
-			/function onFormCommitted\([\s\S]*reduceManyLand\(manySurface, \{ type: 'commitSuccess' \}\)/
-		);
-		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*type: 'discard'/);
-		// Non-actionable stay land: Done-band only (no Add / composer region).
-		expect(panel).toMatch(/\{#if orgActionable\}[\s\S]*embed-composer-region/);
+		expect(panel).toMatch(/function discardComposer\(\)[\s\S]*resetComposerDraft/);
+		// Chrome owns provisional/id band gate and orgActionable composer gate.
+		expect(panel).not.toMatch(/doneBandVisible && !address\.provisionalJob/);
+		expect(panel).toMatch(/\{#if composerVisible\}[\s\S]*embed-composer-region/);
 	});
 });
 
 describe('many-recap done band form-active chrome', () => {
-	test('collapses Done(N) only while formActive with rows; muted follows formActive', () => {
+	test('Done(N) shell while formActive with rows stays open; muted follows formActive', () => {
 		const band = readFileSync(join(import.meta.dirname, 'many-recap-done-band.svelte'), 'utf8');
 		expect(band).toContain('formActive');
-		expect(band).toContain('collapseDone');
+		expect(band).toContain('doneShell');
+		expect(band).toContain('data-state="open"');
 		expect(band).toContain('embed_many_done_count');
 		expect(band).toContain('embed-many-done-count');
-		expect(band).toContain('Collapsible.Root');
+		expect(band).not.toContain('Collapsible');
 		expect(band).toContain('many-recap-done-collapse');
 		expect(band).toContain('many-recap-done-collapse-trigger');
 		expect(band).toContain('many-recap-done-collapse-content');
