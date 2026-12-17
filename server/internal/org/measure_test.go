@@ -1,0 +1,245 @@
+package org
+
+import (
+	"math"
+	"testing"
+)
+
+func measureDomain() Domain {
+	d := EmptyDomain()
+	d.Entities["lot"] = EntityMap{
+		"L1": {"truckId": "T1", "netWeight": 1000.0, "palletCount": 5.0},
+		"L2": {"truckId": "T1", "netWeight": 500.0, "palletCount": 2.0},
+		"L3": {"truckId": "T2", "netWeight": "n/a"},
+	}
+	d.Entities["pallet"] = EntityMap{
+		"P1": {"lotId": "L1", "weight": 10.0},
+		"P2": {"lotId": "L1", "weight": 12.0},
+		"P3": {"lotId": "L1"}, // not weighed yet
+		"P4": {"lotId": "L2", "weight": 9.0},
+		"P5": {"lotId": "ghost", "weight": 1.0},
+	}
+	d.Entities["container"] = EntityMap{
+		"C1": {"sourceLotId": "L1", "weight": 300.0, "material": "alu"},
+		"C2": {"sourceLotId": "L1", "weight": 100.0, "material": "glass"},
+		"C3": {"sourceLotId": "L1", "secondarySourceLotId": "L2", "weight": 50.0, "material": "mystery"},
+		"C4": {"sourceLotId": "L2", "weight": 200.0, "material": "glass"},
+		"C5": {"sourceLotId": "L3", "secondarySourceLotId": "L1", "weight": 7.0, "material": "glass"},
+	}
+	return d
+}
+
+func compiled(t *testing.T, cfg OrgConfig, keys ...string) *measureSet {
+	t.Helper()
+	ms, err := compileMeasures(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ms.need(keys...)
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+func TestCompileMeasuresSumCountRatioExpr(t *testing.T) {
+	cfg := validHistoryCfg()
+	cfg.Stream.Measures["both"] = StreamMeasure{Label: "Both", Expr: "$count($refs.pallet) + $count($refs.container) * 100 + $length($id)"}
+	ms := compiled(t, cfg, "netto", "bancali", "recuperato", "resa", "both")
+	ev := newExprDomain(measureDomain(), nil, "")
+	keys := []string{"netto", "bancali", "recuperato", "resa", "both"}
+	got := ms.values(ms.row(ev, "L1"), keys)
+	if len(got) != len(keys) {
+		t.Fatalf("values = %+v", got)
+	}
+	if !near(got[0].Value, 1000) || got[0].Unit != MeasureUnitKg || got[0].Label != "Netto" || got[0].Key != "netto" {
+		t.Fatalf("netto = %+v", got[0])
+	}
+	if !near(got[1].Value, 2) || got[1].Unit != "" {
+		t.Fatalf("bancali counts the weighed pallets only: %+v", got[1])
+	}
+	// C1, C2 and C3 name L1 as source; C5 names it second, which `via` ignores.
+	if !near(got[2].Value, 450) {
+		t.Fatalf("recuperato = %v, want 450 through sourceLotId", got[2].Value)
+	}
+	if !near(got[3].Value, 0.45) || got[3].Unit != MeasureUnitPercent || !got[3].Defined {
+		t.Fatalf("resa = %+v", got[3])
+	}
+	// L1: 3 pallets, containers C1 C2 C3 (source) and C5 (second), id length 2.
+	if !near(got[4].Value, 3+400+2) {
+		t.Fatalf("both = %v", got[4].Value)
+	}
+}
+
+func TestMeasureViaPicksTheRef(t *testing.T) {
+	cfg := validHistoryCfg()
+	cfg.Stream.Measures["second"] = StreamMeasure{Label: "Second", Sum: "container.weight", Via: "secondarySourceLotId"}
+	ms := compiled(t, cfg, "second")
+	got := ms.values(ms.row(newExprDomain(measureDomain(), nil, ""), "L1"), []string{"second"})
+	if !near(got[0].Value, 7) {
+		t.Fatalf("second = %v, want only C5", got[0].Value)
+	}
+}
+
+func TestMeasureCountOfTheRootIsOnePerRowAndHonoursWhere(t *testing.T) {
+	cfg := validHistoryCfg()
+	cfg.Stream.Measures["lots"] = StreamMeasure{Label: "lotti", Count: "lot"}
+	cfg.Stream.Measures["heavy"] = StreamMeasure{Label: "pesanti", Count: "lot", Where: "netWeight > 600"}
+	ms := compiled(t, cfg, "lots", "heavy")
+	ev := newExprDomain(measureDomain(), nil, "")
+	rows := []measureRow{ms.row(ev, "L1"), ms.row(ev, "L2"), ms.row(ev, "L3")}
+	total := ms.values(ms.sum(rows), []string{"lots", "heavy"})
+	if !near(total[0].Value, 3) || !near(total[1].Value, 1) {
+		t.Fatalf("lots = %v heavy = %v, want 3 and 1", total[0].Value, total[1].Value)
+	}
+}
+
+func TestMeasureWhereFiltersJoined(t *testing.T) {
+	ms := compiled(t, validHistoryCfg(), "bancali")
+	ev := newExprDomain(measureDomain(), nil, "")
+	if got := ms.values(ms.row(ev, "L1"), []string{"bancali"})[0].Value; !near(got, 2) {
+		t.Fatalf("L1 weighed pallets = %v, want 2 of 3", got)
+	}
+	if got := ms.values(ms.row(ev, "L2"), []string{"bancali"})[0].Value; !near(got, 1) {
+		t.Fatalf("L2 weighed pallets = %v, want 1", got)
+	}
+}
+
+func TestMeasureSlicesCatalogOrderUnknownLast(t *testing.T) {
+	ms := compiled(t, validHistoryCfg(), "recuperato")
+	got := ms.values(ms.row(newExprDomain(measureDomain(), nil, ""), "L1"), []string{"recuperato"})[0]
+	if len(got.Slices) != 3 {
+		t.Fatalf("slices = %+v", got.Slices)
+	}
+	glass, alu, mystery := got.Slices[0], got.Slices[1], got.Slices[2]
+	if glass.Key != "glass" || glass.Label != "Glass" || glass.Palette != "cyan" || !near(glass.Value, 100) || !near(glass.Share, 100.0/450) {
+		t.Fatalf("glass = %+v", glass)
+	}
+	if alu.Key != "alu" || alu.Palette != "teal" || !near(alu.Value, 300) {
+		t.Fatalf("alu = %+v", alu)
+	}
+	if mystery.Key != "mystery" || mystery.Label != "mystery" || mystery.Palette != "" || !near(mystery.Value, 50) {
+		t.Fatalf("an unknown key sorts last, labelled by its key: %+v", mystery)
+	}
+}
+
+func TestMeasureSlicesDropZeroBuckets(t *testing.T) {
+	d := measureDomain()
+	d.Entities["container"]["C1"]["weight"] = 0.0
+	ms := compiled(t, validHistoryCfg(), "recuperato")
+	got := ms.values(ms.row(newExprDomain(d, nil, ""), "L1"), []string{"recuperato"})[0]
+	for _, s := range got.Slices {
+		if s.Key == "alu" {
+			t.Fatalf("a zero bucket is not a slice: %+v", got.Slices)
+		}
+	}
+}
+
+func TestMeasureRatioIsComputedAfterSum(t *testing.T) {
+	ms := compiled(t, validHistoryCfg(), "resa", "netto", "recuperato")
+	ev := newExprDomain(measureDomain(), nil, "")
+	r1, r2 := ms.row(ev, "L1"), ms.row(ev, "L2")
+	resa1 := ms.values(r1, []string{"resa"})[0] // 450 / 1000
+	resa2 := ms.values(r2, []string{"resa"})[0] // 200 / 500
+	total := ms.values(ms.sum([]measureRow{r1, r2}), []string{"resa"})[0]
+	if !near(resa1.Value, 0.45) || !near(resa2.Value, 0.4) {
+		t.Fatalf("row ratios %+v %+v", resa1, resa2)
+	}
+	if !near(total.Value, 650.0/1500) || near(total.Value, resa1.Value+resa2.Value) || near(total.Value, (resa1.Value+resa2.Value)/2) {
+		t.Fatalf("total ratio = %v, want the ratio of the sums", total.Value)
+	}
+}
+
+func TestMeasureRatioZeroDenominatorUndefined(t *testing.T) {
+	ms := compiled(t, validHistoryCfg(), "resa")
+	ev := newExprDomain(measureDomain(), nil, "")
+	// L3's netWeight is not a number, so it counts as 0.
+	got := ms.values(ms.row(ev, "L3"), []string{"resa"})[0]
+	if got.Defined || got.Value != 0 {
+		t.Fatalf("resa over 0 netto = %+v, want undefined", got)
+	}
+}
+
+func TestMeasureNonNumericAndMissingTargetsCountZero(t *testing.T) {
+	ms := compiled(t, validHistoryCfg(), "netto", "bancali")
+	ev := newExprDomain(measureDomain(), nil, "")
+	got := ms.values(ms.row(ev, "L3"), []string{"netto", "bancali"})
+	if got[0].Value != 0 || got[1].Value != 0 {
+		t.Fatalf("L3 = %+v", got)
+	}
+	if v := ms.values(ms.row(ev, "no-such-lot"), []string{"netto"})[0]; v.Value != 0 {
+		t.Fatalf("missing root = %v", v)
+	}
+}
+
+func TestMeasureExprBindsRefsNotDomain(t *testing.T) {
+	cfg := validHistoryCfg()
+	cfg.Stream.Measures["both"] = StreamMeasure{Label: "Both", Expr: "$count($refs.pallet) + $count($refs.container) * 100 + $length($id)"}
+	cfg.Stream.Measures["bad"] = StreamMeasure{Label: "Bad", Expr: "'text'"}
+	cfg.Stream.Measures["boom"] = StreamMeasure{Label: "Boom", Expr: "$number('x')"}
+	ms := compiled(t, cfg, "both", "bad", "boom")
+	ev := newExprDomain(measureDomain(), nil, "")
+	got := ms.values(ms.row(ev, "L1"), []string{"both", "bad", "boom"})
+	if !near(got[0].Value, 3+400+2) {
+		t.Fatalf("both = %v", got[0].Value)
+	}
+	// The set re-binds per root: L2 must not see L1's refs.
+	if l2 := ms.values(ms.row(ev, "L2"), []string{"both"}); !near(l2[0].Value, 1+200+2) {
+		t.Fatalf("L2 both = %v, want 1 pallet, C3 and C4", l2[0].Value)
+	}
+	if got[1].Value != 0 || got[2].Value != 0 {
+		t.Fatalf("non-numeric and failing exprs count 0: %+v", got)
+	}
+}
+
+func TestMeasureNeedNarrowsJoins(t *testing.T) {
+	cfg := validHistoryCfg()
+	ms := compiled(t, cfg, "netto", "bancali", "recuperato")
+	if got, want := ms.joins(), []measureJoin{{"pallet", "lotId"}, {"container", "sourceLotId"}}; len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("joins = %v, want %v", got, want)
+	}
+	if got := compiled(t, cfg, "netto").joins(); len(got) != 0 {
+		t.Fatalf("an own-field measure needs no join: %v", got)
+	}
+	cfg.Stream.Measures["e"] = StreamMeasure{Label: "E", Expr: "$count($refs.container)"}
+	got := compiled(t, cfg, "e").joins()
+	if len(got) != 2 || got[0] != (measureJoin{"container", "secondarySourceLotId"}) || got[1] != (measureJoin{"container", "sourceLotId"}) {
+		t.Fatalf("an expr reads every ref of its kinds: %v", got)
+	}
+}
+
+func TestMeasureProgressPerMember(t *testing.T) {
+	ms := compiled(t, validHistoryCfg())
+	ms = ms.need(ms.progressKeys()...)
+	ev := newExprDomain(measureDomain(), nil, "")
+	p, ok := ms.progress(ms.row(ev, "L1"))
+	if !ok || !near(p.Done, 2) || !near(p.Total, 5) || p.Label != "bancali" {
+		t.Fatalf("progress = %+v ok = %v", p, ok)
+	}
+	if _, ok := ms.progress(ms.row(ev, "L3")); ok {
+		t.Fatal("a member with no total has no progress")
+	}
+}
+
+func TestMeasureSumOfNoRowsIsZero(t *testing.T) {
+	ms := compiled(t, validHistoryCfg(), "netto", "resa")
+	got := ms.values(ms.sum(nil), []string{"netto", "resa"})
+	if got[0].Value != 0 || got[1].Defined {
+		t.Fatalf("empty sum = %+v", got)
+	}
+}
+
+func TestMeasureCatalog(t *testing.T) {
+	cfg := validHistoryCfg()
+	split, ok := MeasureCatalog(cfg, "recuperato")
+	if !ok || len(split.Rows) != 2 || split.Rows[0].Key != "glass" || split.Rows[0].Palette != "cyan" || split.Noun != nil {
+		t.Fatalf("recuperato catalog = %+v ok = %v", split, ok)
+	}
+	for _, key := range []string{"netto", "resa", "ghost"} {
+		if _, ok := MeasureCatalog(cfg, key); ok {
+			t.Fatalf("%s does not split", key)
+		}
+	}
+	cfg.Stream = nil
+	if _, ok := MeasureCatalog(cfg, "recuperato"); ok {
+		t.Fatal("no stream, no catalog")
+	}
+}

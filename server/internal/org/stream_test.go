@@ -477,6 +477,34 @@ func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
 			want: "via is forbidden when measure kind is the root",
 		},
 		{
+			name: "bare refs in expr",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$count($refs)"}
+			},
+			want: "$refs must be read as $refs.<kind>",
+		},
+		{
+			name: "refs kind without a ref to the root",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$count($refs.truck)"}
+			},
+			want: `"truck" declares no ref to "lot"`,
+		},
+		{
+			name: "refs kind not in domain",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$count($refs.ghost)"}
+			},
+			want: `kind "ghost" not in domain.entities`,
+		},
+		{
+			name: "card progress operand is a ratio",
+			mut: func(c *OrgConfig) {
+				c.Stream.Card.Items.Progress = "bancali / resa"
+			},
+			want: "must not be a ratio measure",
+		},
+		{
 			name: "by with expr",
 			mut: func(c *OrgConfig) {
 				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$id", By: "material"}

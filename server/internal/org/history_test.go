@@ -172,9 +172,9 @@ func TestProjectHistoryEntityRowsAndMeasures(t *testing.T) {
 		t.Fatalf("L1 Recuperato = %v", measureValue(l1, "Recuperato"))
 	}
 	by := measureBy(l1, "Recuperato")
-	wantBy := []HistoryMeasureBy{
-		{Key: "glass", Label: "Glass", Palette: "cyan", Value: 30},
-		{Key: "alu", Label: "Aluminium", Palette: "teal", Value: 10},
+	wantBy := []MeasureSlice{
+		{Key: "glass", Label: "Glass", Palette: "cyan", Value: 30, Share: 0.75},
+		{Key: "alu", Label: "Aluminium", Palette: "teal", Value: 10, Share: 0.25},
 	}
 	if len(by) != len(wantBy) {
 		t.Fatalf("L1 Recuperato By = %#v, want %#v", by, wantBy)
@@ -200,7 +200,7 @@ func TestProjectHistoryRatioZeroWhenOverZero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Cards) != 1 || measureValue(got.Cards[0], "Resa") != 0 {
+	if len(got.Cards) != 1 || measureValue(got.Cards[0], "Resa") != 0 || got.Cards[0].Measures[2].Defined {
 		t.Fatalf("ratio over zero = %#v", got.Cards)
 	}
 }
@@ -409,10 +409,10 @@ func measureValue(c HistoryCard, label string) float64 {
 	return -1
 }
 
-func measureBy(c HistoryCard, label string) []HistoryMeasureBy {
+func measureBy(c HistoryCard, label string) []MeasureSlice {
 	for _, m := range c.Measures {
 		if m.Label == label {
-			return m.By
+			return m.Slices
 		}
 	}
 	return nil

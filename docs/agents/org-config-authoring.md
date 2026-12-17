@@ -141,7 +141,7 @@ stream:
 - **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
 - **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
 - **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
-- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`. Does not combine with `by`.
+- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`; read `$refs` only as `$refs.<kind>` for a kind that declares a ref to the root. Does not combine with `by`.
 
 Plant nouns and number formatting live in Config labels and the page, never in platform i18n.
 
@@ -160,7 +160,7 @@ stream:
 
 - **`show: [measure keys]`** — totals over the instance’s members.
 - **`items.step`** — the `each` step whose members are listed as chips.
-- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys (never a ratio) or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
 
 ### `stream.history` (optional)
 

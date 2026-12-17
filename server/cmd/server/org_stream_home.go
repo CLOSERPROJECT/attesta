@@ -254,30 +254,34 @@ func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHi
 	return out
 }
 
-func mapOrgHistoryMeasures(in []org.HistoryMeasureValue) []StreamHistoryMeasureView {
+func mapOrgHistoryMeasures(in []org.MeasureValue) []StreamHistoryMeasureView {
 	if len(in) == 0 {
 		return nil
 	}
 	out := make([]StreamHistoryMeasureView, 0, len(in))
 	for _, m := range in {
+		unit := string(m.Unit)
+		if m.Unit == org.MeasureUnitPercent {
+			unit = ""
+		}
 		out = append(out, StreamHistoryMeasureView{
 			Label: m.Label,
-			Unit:  m.Unit,
+			Unit:  unit,
 			Value: m.Value,
-			By:    mapOrgHistoryMeasureBy(m.By),
+			By:    mapOrgHistoryMeasureBy(m.Slices),
 		})
 	}
 	return out
 }
 
-func mapOrgHistoryMeasureBy(in []org.HistoryMeasureBy) []StreamHistoryMeasureByView {
+func mapOrgHistoryMeasureBy(in []org.MeasureSlice) []StreamHistoryMeasureByView {
 	if len(in) == 0 {
 		return nil
 	}
 	out := make([]StreamHistoryMeasureByView, 0, len(in))
-	for _, b := range in {
+	for _, s := range in {
 		out = append(out, StreamHistoryMeasureByView{
-			Key: b.Key, Label: b.Label, Palette: b.Palette, Value: b.Value,
+			Key: s.Key, Label: s.Label, Palette: s.Palette, Value: s.Value,
 		})
 	}
 	return out

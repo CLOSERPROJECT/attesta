@@ -358,6 +358,31 @@ func validateStreamHistoryShowViews(cfg OrgConfig, h *StreamHistory) error {
 
 var streamMeasureExprVars = []string{"id", "refs"}
 
+var (
+	refsReadRE = regexp.MustCompile(`\$refs\s*\.\s*([A-Za-z_]\w*)`)
+	refsAnyRE  = regexp.MustCompile(`\$refs\b`)
+)
+
+// validateExprRefs requires every `$refs` read to be `$refs.<kind>` for a kind that
+// references the root; a bare `$refs` would bind kinds no load covers.
+func validateExprRefs(cfg OrgConfig, path, expr, root string) error {
+	stripped := quotedLiteralRE.ReplaceAllString(expr, "''")
+	reads := refsReadRE.FindAllStringSubmatch(stripped, -1)
+	if len(refsAnyRE.FindAllString(stripped, -1)) != len(reads) {
+		return fmt.Errorf("org: %s: $refs must be read as $refs.<kind>", path)
+	}
+	for _, read := range reads {
+		kind := read[1]
+		if _, ok := cfg.Domain.Entities[kind]; !ok {
+			return fmt.Errorf("org: %s: $refs.%s: kind %q not in domain.entities", path, kind, kind)
+		}
+		if len(cfg.Domain.Entities[kind].refsTo(root)) == 0 {
+			return fmt.Errorf("org: %s: $refs.%s: %q declares no ref to %q (domain.entities.%s.refs)", path, kind, kind, root, kind)
+		}
+	}
+	return nil
+}
+
 func streamUsesNamedMeasures(cfg OrgConfig) bool {
 	s := cfg.Stream
 	if s == nil {
@@ -569,6 +594,9 @@ func validateStreamMeasures(cfg OrgConfig) error {
 				if err := validateExprVariables(path+".expr", m.Expr, streamMeasureExprVars); err != nil {
 					return err
 				}
+				if err := validateExprRefs(cfg, path+".expr", m.Expr, root); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -665,7 +693,10 @@ func validateStreamCard(cfg OrgConfig) error {
 }
 
 func validateCardProgressOperand(cfg OrgConfig, path, operand, eachKind string, modes map[string]string) error {
-	if _, ok := modes[operand]; ok {
+	if mode, ok := modes[operand]; ok {
+		if mode == "ratio" {
+			return fmt.Errorf("org: %s operand %q must not be a ratio measure", path, operand)
+		}
 		return nil
 	}
 	if kindHasFact(cfg, eachKind, operand) {
