@@ -505,9 +505,15 @@ describe('TimelineSession', () => {
 		});
 	});
 
-	test('domainChanged stay submitMany refetches ready form bundles', async () => {
-		const formFetch = vi.fn(async () =>
-			formBundle({ title: 'Register refreshed', bindings: { domain: { x: 1 } } })
+	test('domainChanged stay submitMany soft-refetches ready form bundles without skeleton', async () => {
+		const prior = formBundle();
+		const refreshed = formBundle({ title: 'Register refreshed', bindings: { domain: { x: 1 } } });
+		let resolveForm!: (b: typeof refreshed) => void;
+		const formFetch = vi.fn(
+			() =>
+				new Promise<typeof refreshed>((resolve) => {
+					resolveForm = resolve;
+				})
 		);
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, formCache } = harness(
@@ -518,19 +524,25 @@ describe('TimelineSession', () => {
 		await session.load();
 
 		const readyAddr = registerAddr();
-		formCache.putReady(readyAddr, formBundle());
+		formCache.putReady(readyAddr, prior);
 
-		await session.domainChanged({
+		const changed = session.domainChanged({
 			origin: 'own',
 			revision: 2,
 			addr: readyAddr,
 			follow: 'stay',
 			submitMany: true
 		});
+		await vi.waitFor(() => expect(formFetch).toHaveBeenCalled());
+		expect(formCache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(readyAddr))?.bundle).toBe(prior);
+		expect(formCache.get(taskAddressKey(readyAddr))?.draftGeneration).toBe(0);
+
+		resolveForm(refreshed);
+		await changed;
 		expect(formCache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
 		expect(formCache.get(taskAddressKey(readyAddr))?.bundle?.title).toBe('Register refreshed');
 		expect(formCache.get(taskAddressKey(readyAddr))?.draftGeneration).toBe(1);
-		expect(formFetch).toHaveBeenCalled();
 	});
 
 	test('domainChanged stay keeps ready many-recap rows painted until refetch lands', async () => {
@@ -1287,7 +1299,7 @@ describe('TimelineSession', () => {
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 	});
 
-	test('same-tick own stay submitMany plus foreign remounts (loading→ready, not stale)', async () => {
+	test('same-tick own stay submitMany plus foreign soft-remounts (ready paint, then draft bump)', async () => {
 		const first = instanceView('recycling', '261102-1', 1);
 		const second = { ...first, label: 'Remount batch', revision: 3 };
 		let n = 0;
@@ -1326,10 +1338,12 @@ describe('TimelineSession', () => {
 		});
 		const foreign = session.domainChanged({ origin: 'foreign', revision: 3 });
 
-		await vi.waitFor(() => {
-			expect(formCache.get(taskAddressKey(addr))?.status).toBe('loading');
-		});
+		await vi.waitFor(() => expect(formFetch).toHaveBeenCalled());
+		// Remount wins the batch but keeps ready paint (no skeleton flash).
+		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(readyBundle);
 		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(0);
 
 		resolveForm(remounted);
 		await Promise.all([own, foreign]);

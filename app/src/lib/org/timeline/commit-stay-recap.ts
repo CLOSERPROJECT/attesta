@@ -5,8 +5,9 @@ export type StayConfirmSurface = 'once-recap' | 'many-recap';
 export type StayAftermath = {
 	confirmSurface: StayConfirmSurface;
 	/**
-	 * When true, Domain may have changed: refetch form bundles for the timeline
-	 * scope and remount Form on a cleared draft
+	 * When true, Domain may have changed: soft-refetch form bundles for the
+	 * timeline scope (keep ready paint; no skeleton flash) and remount Form on a
+	 * cleared draft when the fresh bundle lands
 	 * (TimelineSession.domainChanged: follow 'stay' with submitMany).
 	 * Pre-submit composer open/close does not run this path. Once stay does not
 	 * refresh (Form stays behind once-recap).

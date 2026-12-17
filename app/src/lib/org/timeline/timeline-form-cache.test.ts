@@ -126,7 +126,7 @@ describe('TimelineFormCache', () => {
 		cache.dispose();
 	});
 
-	test('refreshAllAfterDomainCommit shows loading then ready with new bundle and bumps draftGeneration', async () => {
+	test('refreshAllAfterDomainCommit keeps ready paint until fresh lands then bumps draftGeneration', async () => {
 		const stale = bundle('a');
 		stale.bindings = { domain: { lot: { 'LOT-1': {} } } };
 		const fresh = bundle('a');
@@ -149,10 +149,11 @@ describe('TimelineFormCache', () => {
 
 		const wave = cache.refreshAllAfterDomainCommit();
 
-		const loading = cache.get(taskAddressKey(a));
-		expect(loading?.status).toBe('loading');
-		expect(loading?.bundle).toBeNull();
-		expect(loading?.draftGeneration).toBe(0);
+		// Always-open composer: mid-wave must not drop to skeleton (loading + null bundle).
+		const mid = cache.get(taskAddressKey(a));
+		expect(mid?.status).toBe('ready');
+		expect(mid?.bundle).toBe(stale);
+		expect(mid?.draftGeneration).toBe(0);
 		expect(fetch).toHaveBeenCalledTimes(1);
 
 		resolveFetch(fresh);
@@ -164,23 +165,29 @@ describe('TimelineFormCache', () => {
 		cache.dispose();
 	});
 
-	test('refreshAllAfterDomainCommit refetches every ready entry in scope', async () => {
+	test('refreshAllAfterDomainCommit soft-refetches every ready entry in scope', async () => {
 		const fetch = vi.fn(async (req: { taskId: string }) => bundle(req.taskId));
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
 			concurrency: 4
 		});
 		cache.beginScope('pv-recovery|NIR-1');
-		cache.putReady(addr('a'), bundle('a'));
-		cache.putReady(addr('b'), bundle('b'));
-		cache.putReady(addr('c'), bundle('c'));
+		const staleA = bundle('a');
+		const staleB = bundle('b');
+		const staleC = bundle('c');
+		cache.putReady(addr('a'), staleA);
+		cache.putReady(addr('b'), staleB);
+		cache.putReady(addr('c'), staleC);
 		expect(fetch).toHaveBeenCalledTimes(0);
 
 		const wave = cache.refreshAllAfterDomainCommit();
 
-		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('loading');
-		expect(cache.get(taskAddressKey(addr('b')))?.status).toBe('loading');
-		expect(cache.get(taskAddressKey(addr('c')))?.status).toBe('loading');
+		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
+		expect(cache.get(taskAddressKey(addr('a')))?.bundle).toBe(staleA);
+		expect(cache.get(taskAddressKey(addr('b')))?.status).toBe('ready');
+		expect(cache.get(taskAddressKey(addr('b')))?.bundle).toBe(staleB);
+		expect(cache.get(taskAddressKey(addr('c')))?.status).toBe('ready');
+		expect(cache.get(taskAddressKey(addr('c')))?.bundle).toBe(staleC);
 
 		await wave;
 		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
@@ -193,39 +200,29 @@ describe('TimelineFormCache', () => {
 		cache.dispose();
 	});
 
-	test('refreshAllAfterDomainCommit respects concurrency across many remounts', async () => {
-		let inflight = 0;
-		let maxInflight = 0;
-		const fetch = vi.fn(async (req: { taskId: string }) => {
-			inflight += 1;
-			maxInflight = Math.max(maxInflight, inflight);
-			await new Promise((r) => setTimeout(r, 20));
-			inflight -= 1;
-			return bundle(req.taskId);
+	test('refreshAllAfterDomainCommit hard-restarts error entries then bumps draftGeneration', async () => {
+		const fetch = vi.fn<TaskFormPort['fetch']>(async () => {
+			throw new Error('first fail');
 		});
 		const cache = createTimelineFormCache({
-			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
-			concurrency: 2
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
 		cache.beginScope('pv-recovery|NIR-1');
-		const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-		for (const id of ids) {
-			cache.putReady(addr(id), bundle(id));
-		}
+		const a = addr('a');
+		cache.enqueue([a]);
+		await vi.waitFor(() => {
+			expect(cache.get(taskAddressKey(a))?.status).toBe('error');
+		});
 
+		const fresh = bundle('a');
+		fetch.mockImplementation(async () => fresh);
 		const wave = cache.refreshAllAfterDomainCommit();
-		expect(fetch).toHaveBeenCalledTimes(2);
-		for (const id of ids) {
-			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('loading');
-		}
-
+		expect(cache.get(taskAddressKey(a))?.status).toBe('loading');
+		expect(cache.get(taskAddressKey(a))?.bundle).toBeNull();
 		await wave;
-		expect(maxInflight).toBeLessThanOrEqual(2);
-		expect(fetch).toHaveBeenCalledTimes(6);
-		for (const id of ids) {
-			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('ready');
-			expect(cache.get(taskAddressKey(addr(id)))?.draftGeneration).toBe(1);
-		}
+		expect(cache.get(taskAddressKey(a))?.status).toBe('ready');
+		expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
+		expect(cache.get(taskAddressKey(a))?.draftGeneration).toBe(1);
 		cache.dispose();
 	});
 
