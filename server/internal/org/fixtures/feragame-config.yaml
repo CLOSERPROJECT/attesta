@@ -542,6 +542,7 @@ steps:
                       lotId = $instance.id
                       and $not($exists(weight))
                     key: id
+                    sort: natural
               enumReads:
                 palletId: pallets
               enumCatalogs:
@@ -658,6 +659,7 @@ steps:
                       and $exists(weight)
                       and $not(progress = 'done')
                     key: id
+                    sort: natural
               enumCatalogs:
                 progress: progress
               schema:

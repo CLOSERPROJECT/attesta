@@ -3,12 +3,24 @@ package org
 import (
 	"fmt"
 	"sort"
+	"strconv"
+	"strings"
+)
+
+// readSort is the Domain-read ordering mode authored as reads.*.sort.
+type readSort string
+
+const (
+	readSortLex     readSort = "lex"
+	readSortNatural readSort = "natural"
 )
 
 type ReadDef struct {
 	Entity EntityType
 	Where  string
 	Key    string
+	// Sort is lex | natural; zero value means lex (omitted Config default).
+	Sort readSort
 }
 
 func parseReadDef(raw any) (ReadDef, error) {
@@ -25,7 +37,59 @@ func parseReadDef(raw any) (ReadDef, error) {
 		return ReadDef{}, fmt.Errorf("read.key must be a non-empty string")
 	}
 	where, _ := m["where"].(string)
-	return ReadDef{Entity: EntityType(entity), Where: where, Key: key}, nil
+	sortMode := readSortLex
+	if rawSort, has := m["sort"]; has {
+		s, ok := rawSort.(string)
+		if !ok {
+			return ReadDef{}, fmt.Errorf("read.sort must be a string")
+		}
+		switch readSort(s) {
+		case "", readSortLex:
+			sortMode = readSortLex
+		case readSortNatural:
+			sortMode = readSortNatural
+		default:
+			return ReadDef{}, fmt.Errorf("read.sort must be lex or natural")
+		}
+	}
+	return ReadDef{Entity: EntityType(entity), Where: where, Key: key, Sort: sortMode}, nil
+}
+
+// sortReadIDs orders Domain-read result ids. Register or swap the natural
+// comparator in lessForReadSort only — call sites stay algorithm-agnostic.
+func sortReadIDs(ids []string, mode readSort) {
+	less := lessForReadSort(mode)
+	sort.SliceStable(ids, func(i, j int) bool {
+		return less(ids[i], ids[j])
+	})
+}
+
+func lessForReadSort(mode readSort) func(a, b string) bool {
+	if mode == readSortNatural {
+		return naturalSuffixLess
+	}
+	return func(a, b string) bool { return a < b }
+}
+
+func naturalSuffixLess(a, b string) bool {
+	an, aok := suffixIntAfterLastDot(a)
+	bn, bok := suffixIntAfterLastDot(b)
+	if aok && bok && an != bn {
+		return an < bn
+	}
+	return a < b
+}
+
+func suffixIntAfterLastDot(s string) (int, bool) {
+	i := strings.LastIndexByte(s, '.')
+	if i < 0 || i+1 >= len(s) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s[i+1:])
+	if err != nil {
+		return 0, false
+	}
+	return n, true
 }
 
 // resolveRead returns entity ids matching an authored read (where + key).
@@ -37,7 +101,9 @@ func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel s
 	// Hot path: field = $instance.id with key id — inverted index, no per-entity JSONata.
 	if read.Key == "id" && jobInstanceID != "" {
 		if m := whereFieldEqInstanceRE.FindStringSubmatch(read.Where); len(m) == 2 {
-			return e.idsByEntityFieldValue(string(read.Entity), m[1], jobInstanceID), nil
+			ids := e.idsByEntityFieldValue(string(read.Entity), m[1], jobInstanceID)
+			sortReadIDs(ids, read.Sort)
+			return ids, nil
 		}
 	}
 	bindings := e.bindings("", stream)
@@ -76,7 +142,7 @@ func (e *exprDomain) resolveRead(read ReadDef, jobInstanceID, jobInstanceLabel s
 			ids = append(ids, keyed)
 		}
 	}
-	sort.Strings(ids)
+	sortReadIDs(ids, read.Sort)
 	return ids, nil
 }
 
