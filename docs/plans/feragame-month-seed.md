@@ -117,7 +117,7 @@ Replay through `TaskCommitter` on memory stores; integration test over ~7 days: 
 
 ### Slice 4 — CLI and docs
 
-- `attesta seed` flags, valid with `--feragame-domain`, `--feragame-full` and `--replace`: `--days N` (default 30, ending now in plant time), `--to YYYY-MM-DD`, `--rng N` (default fixed). `--days 0` keeps the small matrix.
+- `attesta seed` flags, valid with `--feragame-domain`, `--feragame-full` and `--replace`: `--days N` (default 3 for a fast demo; use 30 for a full month, ending now in plant time), `--to YYYY-MM-DD`, `--rng N` (default fixed). `--days 0` keeps the small matrix.
 - Prepare / `services:up` empty-only staging: use the month plan (decision in §7).
 - QUICKSTART seed bullets; `seed --help`.
 - Title: `feat(seed): stage a month of Feragame activity by default`.

@@ -10,7 +10,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-const seedDefaultDays = 30
+const seedDefaultDays = 3
 
 const seedUsage = `Usage: attesta seed [flags]
 
@@ -23,8 +23,8 @@ Flags:
                          stream's Domain (+ passports) to empty.
                          No Appwrite. Skips Formata. Always runs.
   --feragame-domain      Active Config + wipe and stage demo Domain on
-                         the fixture stream (a month, see --days). No
-                         Appwrite. Skips Formata. Always runs.
+                         the fixture stream (see --days). No Appwrite.
+                         Skips Formata. Always runs.
   --feragame-identity    Feragame Appwrite hard reset + Active Config + wipe
                          Domain to empty. Demo users land on /my. Skips
                          Formata / orgs 1–3. Always runs.
@@ -35,12 +35,12 @@ Flags:
                          put Active Config for the stream and leave that
                          stream's Domain (+ passports) untouched. Rejected
                          with domain/full.
-  --days N               Plant days of activity to stage (default 30), ending
-                         on --to. Must be at least 1.
-                         Valid with --feragame-domain, --feragame-full or
-                         --replace.
+  --days N               Plant days of activity to stage (default 3), ending
+                         on --to. Must be at least 1. Use --days 30 for a
+                         full month. Valid with --feragame-domain,
+                         --feragame-full or --replace.
   --to YYYY-MM-DD        Last plant day (Europe/Rome) to stage (default: today).
-  --rng N                Seed of the simulated month (default fixed, so equal
+  --rng N                Seed of the simulated plan (default fixed, so equal
                          flags stage equal activity).
   --file PATH            Taxonomy seed file (default: config/categories.yaml).
   --help, -h             Show this help.
@@ -51,18 +51,20 @@ runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
---feragame-full) stages planned plant days via FeragameSeedPlan (default 30).
+--feragame-full) stages planned plant days via FeragameSeedPlan (default 3).
 
 Examples:
-  mise run seed
-  mise run seed -- --replace
-  mise run seed -- --feragame-config
-  mise run seed -- --feragame-config --keep-domain
-  mise run seed -- --feragame-domain
-  mise run seed -- --feragame-domain --days 7
-  mise run seed -- --feragame-domain --to 2026-11-30
-  mise run seed -- --feragame-identity
-  mise run seed -- --feragame-full
+  attesta seed
+  attesta seed --replace
+  attesta seed --feragame-config
+  attesta seed --feragame-config --keep-domain
+  attesta seed --feragame-domain
+  attesta seed --feragame-domain --days 7
+  attesta seed --feragame-domain --to 2026-11-30
+  attesta seed --feragame-identity
+  attesta seed --feragame-full
+
+Local checkout: mise run seed -- <flags> (same flags after --).
 `
 
 func runSeedCommand(ctx context.Context, args []string) error {
@@ -118,9 +120,9 @@ func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
 	}
 }
 
-// seedPlanFromArgs is the Domain plan a seed run stages: the month by default,
-// nil when nothing is staged (config/identity scopes). Prepare passes nil args
-// and gets the default month.
+// seedPlanFromArgs is the Domain plan a seed run stages: seedDefaultDays by
+// default, nil when nothing is staged (config/identity scopes). Prepare passes
+// nil args and gets that short default window.
 func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time.Time) (*org.FeragameSeedPlanParams, error) {
 	days, to, rng := seedDefaultDays, now, org.DefaultSeedRNG
 	given := false
