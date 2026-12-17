@@ -484,3 +484,18 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 		t.Fatalf("History rows missing locked %s: %#v", SeedLoadCOID, historyCardKeys(hist))
 	}
 }
+
+func TestPresentHistoryNeverReadsOpenDomain(t *testing.T) {
+	store, cfg := feragameSpy(t)
+	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
+	got, err := PresentHistory(t.Context(), store, cfg, FeragameScope(), HistoryQuery{}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.opens != 0 || store.lists == 0 {
+		t.Fatalf("GetOpen calls = %d, entity list calls = %d, want 0 and more than 0", store.opens, store.lists)
+	}
+	if len(got.Cards) == 0 {
+		t.Fatalf("History cards empty: %#v", got)
+	}
+}

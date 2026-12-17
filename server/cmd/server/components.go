@@ -205,6 +205,13 @@ type StreamInstanceCard struct {
 	LastDigestShort    string
 }
 
+// StreamBoardTabView is one tab link on the Org stream page.
+type StreamBoardTabView struct {
+	LabelKey string
+	Href     string
+	Selected bool
+}
+
 // StreamActNowView is the Org present-board Act now section on the stream home page.
 type StreamActNowView struct {
 	HeadingKey string

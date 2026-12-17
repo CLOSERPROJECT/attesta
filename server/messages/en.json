@@ -260,6 +260,7 @@
 	"stream_status_upcoming": "Upcoming",
 	"stream_act_now_heading": "Act now",
 	"stream_act_now_empty": "Nothing needs action right now",
+	"stream_board_tabs_nav": "Stream views",
 	"stream_history_heading": "History",
 	"stream_history_empty": "No closed work in this window",
 	"stream_history_views_nav": "History views",

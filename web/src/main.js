@@ -2220,10 +2220,7 @@ const refreshStreamDashboardResults = () => {
 };
 
 const streamListRoot = document.getElementById("stream-dashboard-results");
-if (
-  streamListRoot instanceof HTMLElement &&
-  streamListRoot.dataset.streamListLive === "1"
-) {
+if (streamListRoot instanceof HTMLElement) {
   const orgEventsURL = streamListRoot.dataset.orgEventsUrl;
   const listWorkflowKey = streamListRoot.dataset.workflowKey;
   if (orgEventsURL) {
@@ -2247,10 +2244,15 @@ if (
       }
       if (revision > knownRevision) {
         knownRevision = revision;
-        refreshStreamDashboardResults();
+        // The tab can change under htmx, so read the root as it is now: History
+        // does not refresh, or a range being chosen would be replaced.
+        const liveRoot = document.getElementById("stream-dashboard-results");
+        if (liveRoot instanceof HTMLElement && liveRoot.dataset.streamListLive === "1") {
+          refreshStreamDashboardResults();
+        }
       }
     });
-  } else if (listWorkflowKey) {
+  } else if (listWorkflowKey && streamListRoot.dataset.streamListLive === "1") {
     const listPath = (
       streamListRoot.dataset.workflowPath || `/my/streams/${listWorkflowKey}`
     ).replace(/\/$/, "");

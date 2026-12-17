@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -158,5 +159,71 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 	wantLeaf := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1")
 	if len(view.Cards) != 1 || view.Cards[0].Href != wantLeaf {
 		t.Fatalf("admin leaf href = %#v, want %q", view.Cards, wantLeaf)
+	}
+}
+
+func streamCfgWithHistory(withHistory bool) org.OrgConfig {
+	cfg := org.OrgConfig{Stream: &org.StreamConfig{}}
+	if withHistory {
+		cfg.Stream.History = &org.StreamHistory{}
+	}
+	return cfg
+}
+
+func TestOrgStreamTabDefaultsToActNow(t *testing.T) {
+	cfg := streamCfgWithHistory(true)
+	for _, raw := range []string{"", "tab=", "tab=bogus", "tab=act-now", "view=totals"} {
+		qv, err := url.ParseQuery(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := orgStreamTab(cfg, qv); got != "" {
+			t.Fatalf("orgStreamTab(%q) = %q, want Act now", raw, got)
+		}
+	}
+	if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != orgStreamTabHistory {
+		t.Fatalf("tab=history = %q", got)
+	}
+}
+
+func TestOrgStreamTabHistoryRequiresConfiguredHistory(t *testing.T) {
+	for _, cfg := range []org.OrgConfig{streamCfgWithHistory(false), {}} {
+		if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != "" {
+			t.Fatalf("tab=history without stream.history = %q, want Act now", got)
+		}
+	}
+}
+
+func TestOrgStreamBoardTabsHrefsAndSelected(t *testing.T) {
+	cfg := streamCfgWithHistory(true)
+	base := "/admin/streams/org/feragame/pv-recovery"
+	act := orgStreamBoardTabs(cfg, base, "")
+	if len(act) != 2 ||
+		act[0].LabelKey != "stream_act_now_heading" || act[0].Href != base+"/" || !act[0].Selected ||
+		act[1].LabelKey != "stream_history_heading" || act[1].Href != base+"/?tab=history" || act[1].Selected {
+		t.Fatalf("Act now tabs = %#v", act)
+	}
+	hist := orgStreamBoardTabs(cfg, base+"/", orgStreamTabHistory)
+	if hist[0].Selected || !hist[1].Selected || hist[0].Href != base+"/" {
+		t.Fatalf("History tabs = %#v", hist)
+	}
+	if got := orgStreamBoardTabs(streamCfgWithHistory(false), base, ""); got != nil {
+		t.Fatalf("a stream without History has no tabs, got %#v", got)
+	}
+}
+
+func TestOrgHistoryQueryURLAlwaysCarriesTab(t *testing.T) {
+	base := "/my/streams/pv-recovery"
+	for name, got := range map[string]string{
+		"view": orgHistoryViewQueryURL(base, "totals", "2026-11-01", "2026-11-02"),
+		"zoom": orgHistoryQueryURL(base, "day", "", ""),
+		"bare": orgHistoryViewQueryURL(base, "", "", ""),
+	} {
+		if !strings.Contains(got, "tab=history") {
+			t.Fatalf("%s href %q must carry tab=history", name, got)
+		}
+	}
+	if got, want := orgHistoryViewQueryURL(base, "totals", "2026-11-01", "2026-11-02"), base+"/?from=2026-11-01&tab=history&to=2026-11-02&view=totals"; got != want {
+		t.Fatalf("view href = %q, want %q", got, want)
 	}
 }

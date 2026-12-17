@@ -1,48 +1,98 @@
 package main
 
 import (
+	"context"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
+const (
+	orgStreamTabQueryKey = "tab"
+	orgStreamTabHistory  = "history"
+)
+
+// orgStreamTab names the tab a request shows: "" is Act now, the default. History
+// is shown only when Config declares it.
+func orgStreamTab(cfg org.OrgConfig, qv url.Values) string {
+	if qv.Get(orgStreamTabQueryKey) == orgStreamTabHistory && cfg.Stream != nil && cfg.Stream.History != nil {
+		return orgStreamTabHistory
+	}
+	return ""
+}
+
+// orgStreamBoardTabs lists the tab links, or none when Act now is the only tab.
+func orgStreamBoardTabs(cfg org.OrgConfig, base, tab string) []StreamBoardTabView {
+	if cfg.Stream == nil || cfg.Stream.History == nil {
+		return nil
+	}
+	return []StreamBoardTabView{
+		{LabelKey: "stream_act_now_heading", Href: orgStreamURL(base, nil), Selected: tab == ""},
+		{LabelKey: "stream_history_heading", Href: orgStreamURL(base, historyTabValues()), Selected: tab == orgStreamTabHistory},
+	}
+}
+
+type orgStreamBoard struct {
+	Tabs        []StreamBoardTabView
+	ActNow      *StreamActNowView
+	History     *StreamHistoryView
+	LiveRefresh bool
+}
+
+// presentOrgStreamBoard computes only the tab the request shows: Act now reads the
+// Open Domain, History reads closed records, never both.
+func (s *Server) presentOrgStreamBoard(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, op org.OperatorIdentity, now time.Time, paths orgPresentBoardPaths, qv url.Values) (orgStreamBoard, error) {
+	tab := orgStreamTab(orgCfg, qv)
+	out := orgStreamBoard{
+		Tabs:        orgStreamBoardTabs(orgCfg, paths.HistoryBase, tab),
+		LiveRefresh: tab != orgStreamTabHistory,
+	}
+	if tab == orgStreamTabHistory {
+		hist, err := org.PresentHistory(ctx, s.orgDomains, orgCfg, scope, org.HistoryQuery{
+			Zoom: qv.Get("zoom"),
+			From: qv.Get("from"),
+			To:   qv.Get("to"),
+		}, now)
+		if err == nil {
+			hist, err = org.EnrichHistoryDigitalLinks(ctx, hist, s.orgDPPs, scope)
+		}
+		out.History = mapOrgHistoryView(orgCfg, hist, paths, qv.Get("view"))
+		return out, err
+	}
+	act, err := org.PresentActNow(ctx, s.orgDomains, orgCfg, scope, op)
+	out.ActNow = mapOrgActNowView(scope.Stream, act, paths)
+	return out, err
+}
+
+// orgStreamURL is the stream page at base with query vals.
+func orgStreamURL(base string, vals url.Values) string {
+	href := strings.TrimSuffix(strings.TrimSpace(base), "/") + "/"
+	if enc := vals.Encode(); enc != "" {
+		href += "?" + enc
+	}
+	return href
+}
+
+// orgHistoryQueryURL and orgHistoryViewQueryURL stay on the History tab.
 func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
-	base := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/") + "/"
-	vals := url.Values{}
-	if zoom != "" {
-		vals.Set("zoom", zoom)
-	}
-	if from != "" {
-		vals.Set("from", from)
-	}
-	if to != "" {
-		vals.Set("to", to)
-	}
-	enc := vals.Encode()
-	if enc == "" {
-		return base
-	}
-	return base + "?" + enc
+	return orgStreamURL(workflowPath, historyTabValues("zoom", zoom, "from", from, "to", to))
 }
 
 func orgHistoryViewQueryURL(workflowPath, view, from, to string) string {
-	base := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/") + "/"
-	vals := url.Values{}
-	if view != "" {
-		vals.Set("view", view)
+	return orgStreamURL(workflowPath, historyTabValues("view", view, "from", from, "to", to))
+}
+
+// historyTabValues is tab=history plus the non-empty key, value pairs.
+func historyTabValues(pairs ...string) url.Values {
+	vals := url.Values{orgStreamTabQueryKey: {orgStreamTabHistory}}
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i+1] != "" {
+			vals.Set(pairs[i], pairs[i+1])
+		}
 	}
-	if from != "" {
-		vals.Set("from", from)
-	}
-	if to != "" {
-		vals.Set("to", to)
-	}
-	enc := vals.Encode()
-	if enc == "" {
-		return base
-	}
-	return base + "?" + enc
+	return vals
 }
 
 func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {

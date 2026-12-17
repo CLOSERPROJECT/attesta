@@ -1,6 +1,8 @@
 package org
 
 import (
+	"context"
+	"errors"
 	"sort"
 	"sync"
 	"time"
@@ -30,6 +32,24 @@ type ActNowItem struct {
 	Title         string
 	Kind          string // "todo" | "start"
 	Actionable    bool   // false for no-roles / observer projection
+}
+
+// PresentActNow is the Act now tab's entry: read the Open Domain and project it for op.
+// It never reads History's records. No Domain head or a nil store is an empty Act now.
+// Path and observer policy stay with the caller (op.RoleBlind → observer).
+func PresentActNow(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, op OperatorIdentity) (ActNow, error) {
+	domain := EmptyDomain()
+	if store != nil {
+		loaded, err := store.GetOpen(ctx, scope)
+		switch {
+		case err == nil:
+			domain = loaded
+		case errors.Is(err, ErrNotFound):
+		default:
+			return ActNow{}, err
+		}
+	}
+	return ProjectActNow(cfg, domain, op), nil
 }
 
 // ProjectActNow projects Act now over the Open Domain for one viewer.

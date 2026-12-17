@@ -375,3 +375,76 @@ func actNowHas(board ActNow, jobID, taskID, jobInstanceID string) bool {
 	}
 	return false
 }
+
+// spyDomainStore counts which half of the stream page a presenter reads: the Open
+// Domain (Act now) or entity lists over closed records (History).
+type spyDomainStore struct {
+	DomainStore
+	opens, lists int
+}
+
+func (s *spyDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, error) {
+	s.opens++
+	return s.DomainStore.GetOpen(ctx, scope)
+}
+
+func (s *spyDomainStore) ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error) {
+	s.lists++
+	return s.DomainStore.ListEntitiesByCreatedAt(ctx, scope, kind, from, to)
+}
+
+func (s *spyDomainStore) ListEntitiesNewest(ctx context.Context, scope Scope, kind string, after EntityCursor, limit int) (EntityMap, map[string]EntityMeta, error) {
+	s.lists++
+	return s.DomainStore.ListEntitiesNewest(ctx, scope, kind, after, limit)
+}
+
+func (s *spyDomainStore) ListEntitiesByKind(ctx context.Context, scope Scope, kind string) (EntityMap, map[string]EntityMeta, error) {
+	s.lists++
+	return s.DomainStore.ListEntitiesByKind(ctx, scope, kind)
+}
+
+func (s *spyDomainStore) ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error) {
+	s.lists++
+	return s.DomainStore.ListEntitiesByRef(ctx, scope, kind, field, ids)
+}
+
+func feragameSpy(t *testing.T) (*spyDomainStore, OrgConfig) {
+	t.Helper()
+	domains := NewMemoryDomainStore()
+	configs := NewMemoryConfigStore()
+	seedConfigAndMatrix(t, domains, configs, nil)
+	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := configs.Get(t.Context(), FeragameScope(), version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &spyDomainStore{DomainStore: domains}, cfg
+}
+
+func TestPresentActNowReadsOnlyOpenDomain(t *testing.T) {
+	store, cfg := feragameSpy(t)
+	got, err := PresentActNow(t.Context(), store, cfg, FeragameScope(), OperatorIdentity{
+		Org: "feragame", Roles: []string{"administration"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.opens != 1 || store.lists != 0 {
+		t.Fatalf("GetOpen calls = %d, entity list calls = %d, want 1 and 0", store.opens, store.lists)
+	}
+	if !actNowHas(got, "intake", "weightCheck", SeedTruckBID) {
+		t.Fatalf("ActNow missing weightCheck@%s: %#v", SeedTruckBID, got)
+	}
+
+	empty, err := PresentActNow(t.Context(), nil, OrgConfig{}, Scope{}, OperatorIdentity{})
+	if err != nil || len(empty.Cards) != 0 {
+		t.Fatalf("nil store = %#v err=%v, want empty", empty, err)
+	}
+	unknown, err := PresentActNow(t.Context(), NewMemoryDomainStore(), cfg, Scope{Org: "nobody", Stream: "none"}, OperatorIdentity{})
+	if err != nil || len(unknown.Cards) != 0 {
+		t.Fatalf("scope without a Domain = %#v err=%v, want empty", unknown, err)
+	}
+}

@@ -32,6 +32,34 @@
   gap: var(--space-8);
 }
 
+.stream-board-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.stream-board-tab {
+  padding: var(--space-2) 0;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--font-medium);
+  text-decoration: none;
+}
+
+.stream-board-tab:hover,
+.stream-board-tab:focus-visible {
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.stream-board-tab.is-active {
+  border-bottom-color: var(--primary);
+  color: var(--foreground);
+}
+
 .stream-history-views {
   display: flex;
   flex-wrap: wrap;
