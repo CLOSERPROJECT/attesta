@@ -53,7 +53,7 @@ domain:
     container:
       refs: {sourceLotId: lot, secondarySourceLotId: lot}
       fields: [weight, material, …]
-      catalogs: {material: materials}
+      catalogs: {material: {catalog: materials, label: {one: materiale, other: materiali}}}
 catalogs:
   materials:
     - {key: plastica, label: Plastica, color: orange}
@@ -63,7 +63,7 @@ catalogs:
 - **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
 - **Stored refs.** Every entity write stamps a platform `refs` array on the record, one `field`+id value per ref field that holds a non-empty string, recomputed from the merged facts on each patch. It is metadata beside creation time and the closing stamp: never a fact, never patched by Config. The store indexes it, and a read of the entities referencing a set of ids is an exact lookup. A record written before its kind declared the ref has no array and is invisible to ref reads, so changing a kind's `refs` while it has entities leaves stale arrays until a patch rewrites them. Reseed the Domain with the Config.
 - **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
-- **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
+- **`catalogs: {field: catalog}` or `{field: {catalog, label: {one, other}}}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The optional `label` names one such value ("materiale"); a measure split by `field` is headed with the measure's label and that noun ("Recuperato per materiale"), or the measure's label alone when no label is authored. Both nouns must be non-empty. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
 - **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
 
 ## Domain reads (`reads.*.sort`)

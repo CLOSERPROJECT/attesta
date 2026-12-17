@@ -237,7 +237,7 @@ func validHistoryCfg() OrgConfig {
 		"container": {
 			Refs:     map[string]string{"sourceLotId": "lot", "secondarySourceLotId": "lot"},
 			Fields:   []string{"weight", "material"},
-			Catalogs: map[string]string{"material": "materials"},
+			Catalogs: map[string]CatalogBinding{"material": {Catalog: "materials"}},
 		},
 		"truck": {Fields: []string{}},
 	}

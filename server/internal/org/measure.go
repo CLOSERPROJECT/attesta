@@ -65,7 +65,7 @@ func MeasureCatalog(cfg OrgConfig, key string) (MeasureSplit, bool) {
 	if err != nil {
 		return MeasureSplit{}, false
 	}
-	return MeasureSplit{Rows: CatalogBreakdown(cfg, kind, by)}, true
+	return MeasureSplit{Rows: CatalogBreakdown(cfg, kind, by), Noun: CatalogNoun(cfg, kind, by)}, true
 }
 
 // measureSubject is the kind a sum or count reads and, for a sum, the field.

@@ -238,6 +238,12 @@ func TestMeasureCatalog(t *testing.T) {
 			t.Fatalf("%s does not split", key)
 		}
 	}
+	spec := cfg.Domain.Entities["container"]
+	spec.Catalogs = map[string]CatalogBinding{"material": {Catalog: "materials", Label: &EntityLabel{One: "materiale", Other: "materiali"}}}
+	cfg.Domain.Entities["container"] = spec
+	if split, _ := MeasureCatalog(cfg, "recuperato"); split.Noun == nil || split.Noun.One != "materiale" {
+		t.Fatalf("a binding label is the split's noun: %+v", split)
+	}
 	cfg.Stream = nil
 	if _, ok := MeasureCatalog(cfg, "recuperato"); ok {
 		t.Fatal("no stream, no catalog")

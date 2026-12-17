@@ -1,6 +1,7 @@
 package org
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/blues/jsonata-go"
+	"gopkg.in/yaml.v3"
 )
 
 // DomainConfig is the typed `domain` block of an Org Config.
@@ -24,8 +26,8 @@ type EntityKindSpec struct {
 	// Label names the kind's entities for the page, so plant nouns stay in Config.
 	Label *EntityLabel `json:"label,omitempty" yaml:"label"`
 	// Catalogs binds a field to the Org catalog its values draw from.
-	Catalogs map[string]string `json:"catalogs,omitempty" yaml:"catalogs"`
-	Number   *EntityNumbering  `json:"number,omitempty" yaml:"number"`
+	Catalogs map[string]CatalogBinding `json:"catalogs,omitempty" yaml:"catalogs"`
+	Number   *EntityNumbering          `json:"number,omitempty" yaml:"number"`
 	// OpenWhile keeps an entity open after the Org stream instance that minted it
 	// closes, for as long as it holds over the entity's facts (`$`; no variables).
 	OpenWhile string `json:"openWhile,omitempty" yaml:"openWhile"`
@@ -35,6 +37,72 @@ type EntityKindSpec struct {
 type EntityLabel struct {
 	One   string `json:"one" yaml:"one"`
 	Other string `json:"other" yaml:"other"`
+}
+
+// CatalogBinding names the Org catalog a field's values draw from and, optionally,
+// what one of those values is called on the page.
+type CatalogBinding struct {
+	Catalog string       `json:"catalog" yaml:"catalog"`
+	Label   *EntityLabel `json:"label,omitempty" yaml:"label,omitempty"`
+}
+
+const catalogBindingShape = "a catalog binding is a catalog name or {catalog, label}"
+
+func catalogBindingKeyError(key string) error {
+	return fmt.Errorf("catalogs.<field>.%s is not a key: %s", key, catalogBindingShape)
+}
+
+// UnmarshalYAML accepts `material: materials` or `material: {catalog, label}`.
+func (b *CatalogBinding) UnmarshalYAML(n *yaml.Node) error {
+	switch n.Kind {
+	case yaml.ScalarNode:
+		*b = CatalogBinding{Catalog: n.Value}
+		return nil
+	case yaml.MappingNode:
+		var out CatalogBinding
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			key, val := n.Content[i].Value, n.Content[i+1]
+			switch key {
+			case "catalog":
+				out.Catalog = val.Value
+			case "label":
+				out.Label = &EntityLabel{}
+				if err := val.Decode(out.Label); err != nil {
+					return err
+				}
+			default:
+				return catalogBindingKeyError(key)
+			}
+		}
+		*b = out
+		return nil
+	}
+	return fmt.Errorf("%s", catalogBindingShape)
+}
+
+// UnmarshalJSON accepts the same two forms as UnmarshalYAML.
+func (b *CatalogBinding) UnmarshalJSON(data []byte) error {
+	var name string
+	if err := json.Unmarshal(data, &name); err == nil {
+		*b = CatalogBinding{Catalog: name}
+		return nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return fmt.Errorf("%s", catalogBindingShape)
+	}
+	for key := range raw {
+		if key != "catalog" && key != "label" {
+			return catalogBindingKeyError(key)
+		}
+	}
+	type plain CatalogBinding
+	var out plain
+	if err := json.Unmarshal(data, &out); err != nil {
+		return err
+	}
+	*b = CatalogBinding(out)
+	return nil
 }
 
 // EntityNouns returns the kind's singular and plural nouns from Config.
@@ -73,7 +141,7 @@ func CatalogBreakdown(cfg OrgConfig, kind, field string) []CatalogBreakdownRow {
 	if !ok {
 		return nil
 	}
-	name := strings.TrimSpace(spec.Catalogs[field])
+	name := strings.TrimSpace(spec.Catalogs[field].Catalog)
 	if name == "" {
 		return nil
 	}
@@ -102,6 +170,16 @@ func CatalogBreakdown(cfg OrgConfig, kind, field string) []CatalogBreakdownRow {
 		return nil
 	}
 	return out
+}
+
+// CatalogNoun is what one value of kind's catalog-bound field is called, or nil when
+// the binding names none.
+func CatalogNoun(cfg OrgConfig, kind, field string) *EntityLabel {
+	l := cfg.Domain.Entities[strings.TrimSpace(kind)].Catalogs[strings.TrimSpace(field)].Label
+	if l == nil {
+		return nil
+	}
+	return &EntityLabel{One: strings.TrimSpace(l.One), Other: strings.TrimSpace(l.Other)}
 }
 
 // entityNounForCount picks One when n == 1, otherwise Other (including 0).
@@ -266,7 +344,7 @@ func validateDomainConfig(cfg OrgConfig) error {
 		if err := validateRefs(cfg.Domain, kind, spec); err != nil {
 			return err
 		}
-		if err := validateLabel(kind, spec); err != nil {
+		if err := validateEntityLabel("domain.entities."+kind+".label", spec.Label); err != nil {
 			return err
 		}
 		if err := validateCatalogBindings(cfg.Catalogs, kind, spec); err != nil {
@@ -303,12 +381,10 @@ func validateRefs(d DomainConfig, kind string, spec EntityKindSpec) error {
 	return nil
 }
 
-func validateLabel(kind string, spec EntityKindSpec) error {
-	l := spec.Label
+func validateEntityLabel(path string, l *EntityLabel) error {
 	if l == nil {
 		return nil
 	}
-	path := "domain.entities." + kind + ".label"
 	if strings.TrimSpace(l.One) == "" || strings.TrimSpace(l.Other) == "" {
 		return fmt.Errorf("org: %s needs a non-empty one and other", path)
 	}
@@ -324,8 +400,12 @@ func validateCatalogBindings(catalogs map[string]any, kind string, spec EntityKi
 		if !containsString(spec.Fields, field) {
 			return fmt.Errorf("org: %s: %q is not in domain.entities.%s.fields", path, field, kind)
 		}
-		if _, _, err := resolveEnumCatalog(spec.Catalogs[field], catalogs); err != nil {
+		binding := spec.Catalogs[field]
+		if _, _, err := resolveEnumCatalog(binding.Catalog, catalogs); err != nil {
 			return fmt.Errorf("org: %s: %w", path, err)
+		}
+		if err := validateEntityLabel(path+".label", binding.Label); err != nil {
+			return err
 		}
 	}
 	return nil
