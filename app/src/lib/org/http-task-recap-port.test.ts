@@ -66,9 +66,9 @@ describe('HttpTaskRecapPort', () => {
 	test('sends limit + offset and reads total + offset for a page', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			const url = new URL(String(input), 'http://x');
-			expect(url.searchParams.get('limit')).toBe('10');
-			expect(url.searchParams.get('offset')).toBe('20');
-			return new Response(JSON.stringify({ ...sampleTable, total: 23, offset: 20 }), {
+			expect(url.searchParams.get('limit')).toBe('7');
+			expect(url.searchParams.get('offset')).toBe('14');
+			return new Response(JSON.stringify({ ...sampleTable, total: 23, offset: 14 }), {
 				status: 200
 			});
 		});
@@ -79,12 +79,12 @@ describe('HttpTaskRecapPort', () => {
 			jobId: 'intake',
 			taskId: 'register',
 			jobInstanceId: 'T1',
-			page: { limit: 10, offset: 20 }
+			page: { limit: 7, offset: 14 }
 		});
 		expect(fetchFn).toHaveBeenCalledOnce();
 		expect(got.rows).toHaveLength(1);
 		expect(got.total).toBe(23);
-		expect(got.offset).toBe(20);
+		expect(got.offset).toBe(14);
 	});
 
 	test('parses entity table with links', async () => {

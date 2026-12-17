@@ -449,11 +449,11 @@ func TestTaskRecapTablePaged(t *testing.T) {
 		wantLen    int
 		wantFirst  string
 	}{
-		{"first", TaskRecapPage{Limit: 10}, 0, 10, "a"},
-		{"middle", TaskRecapPage{Limit: 10, Offset: 10}, 10, 10, "k"},
-		{"partial last", TaskRecapPage{Limit: 10, Offset: 20}, 20, 5, "u"},
-		{"past end clamps to last page", TaskRecapPage{Limit: 10, Offset: 40}, 20, 5, "u"},
-		{"negative offset", TaskRecapPage{Limit: 10, Offset: -3}, 0, 10, "a"},
+		{"first", TaskRecapPage{Limit: 7}, 0, 7, "a"},
+		{"middle", TaskRecapPage{Limit: 7, Offset: 7}, 7, 7, "h"},
+		{"partial last", TaskRecapPage{Limit: 7, Offset: 21}, 21, 4, "v"},
+		{"past end clamps to last page", TaskRecapPage{Limit: 7, Offset: 40}, 21, 4, "v"},
+		{"negative offset", TaskRecapPage{Limit: 7, Offset: -3}, 0, 7, "a"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -464,7 +464,7 @@ func TestTaskRecapTablePaged(t *testing.T) {
 		})
 	}
 
-	empty := TaskRecapTable{Rows: []TaskRecapRow{}}.Paged(TaskRecapPage{Limit: 10, Offset: 10})
+	empty := TaskRecapTable{Rows: []TaskRecapRow{}}.Paged(TaskRecapPage{Limit: 7, Offset: 7})
 	if empty.Total != 0 || empty.Offset != 0 || empty.Rows == nil || len(empty.Rows) != 0 {
 		t.Fatalf("empty = %#v", empty)
 	}

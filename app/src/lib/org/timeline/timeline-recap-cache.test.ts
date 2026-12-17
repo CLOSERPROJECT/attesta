@@ -286,16 +286,16 @@ describe('TimelineRecapCache', () => {
 		const page1 = { ...recap('a', 1), total: 25 };
 		cache.putReady(a, page1);
 
-		const landed = cache.showPage(a, 10);
+		const landed = cache.showPage(a, RECAP_PAGE_SIZE);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			page: { limit: RECAP_PAGE_SIZE, offset: 10 }
+			page: { limit: RECAP_PAGE_SIZE, offset: RECAP_PAGE_SIZE }
 		});
 		expect(cache.get(key)?.table).toBe(page1);
-		expect(cache.get(key)?.pendingOffset).toBe(10);
+		expect(cache.get(key)?.pendingOffset).toBe(RECAP_PAGE_SIZE);
 
-		resolveFetch({ ...recap('a', 2), total: 25, offset: 10 });
+		resolveFetch({ ...recap('a', 2), total: 25, offset: RECAP_PAGE_SIZE });
 		await landed;
-		expect(cache.get(key)?.table.offset).toBe(10);
+		expect(cache.get(key)?.table.offset).toBe(RECAP_PAGE_SIZE);
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.pendingOffset).toBeNull();
 		cache.dispose();
@@ -310,13 +310,13 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginScope('s');
 		const a = addr('a');
-		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 20 });
+		cache.putReady(a, { ...recap('a', 1), total: 25, offset: RECAP_PAGE_SIZE * 2 });
 
 		await cache.revalidateAll();
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			page: { limit: RECAP_PAGE_SIZE, offset: 20 }
+			page: { limit: RECAP_PAGE_SIZE, offset: RECAP_PAGE_SIZE * 2 }
 		});
-		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(20);
+		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(RECAP_PAGE_SIZE * 2);
 		cache.dispose();
 	});
 
@@ -334,12 +334,12 @@ describe('TimelineRecapCache', () => {
 		const key = taskAddressKey(a);
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
 
-		void cache.showPage(a, 10);
+		void cache.showPage(a, RECAP_PAGE_SIZE);
 		const wave = cache.revalidateAll();
-		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ page: { offset: 10 } });
+		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ page: { offset: RECAP_PAGE_SIZE } });
 
-		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 10 });
-		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 10 });
+		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: RECAP_PAGE_SIZE });
+		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: RECAP_PAGE_SIZE });
 		await wave;
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.table.total).toBe(26);
@@ -367,7 +367,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginScope('s');
 		const a = addr('a');
-		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 10 });
+		cache.putReady(a, { ...recap('a', 1), total: 25, offset: RECAP_PAGE_SIZE });
 		await cache.showFirstPage(a);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ page: { offset: 0 } });
 		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(0);
@@ -388,11 +388,11 @@ describe('TimelineRecapCache', () => {
 		const key = taskAddressKey(a);
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
 
-		void cache.showPage(a, 10);
+		void cache.showPage(a, RECAP_PAGE_SIZE);
 		const landed = cache.showFirstPage(a);
 		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ page: { offset: 0 } });
 
-		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 10 });
+		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: RECAP_PAGE_SIZE });
 		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 0 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(0);
@@ -406,7 +406,7 @@ describe('TimelineRecapCache', () => {
 		cache.beginScope('s');
 		const a = addr('a');
 		cache.putLoading(a);
-		void cache.showPage(a, 10);
+		void cache.showPage(a, RECAP_PAGE_SIZE);
 		expect(fetch).not.toHaveBeenCalled();
 		expect(cache.get(taskAddressKey(a))?.pendingOffset).toBeNull();
 		cache.dispose();

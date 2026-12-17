@@ -24,7 +24,7 @@
 {#if pager}
 	<nav
 		class={[
-			'recap-pager flex items-center justify-end gap-2 pt-2 text-xs',
+			'recap-pager flex items-center justify-end gap-4 pt-2 text-xs',
 			muted ? 'text-muted-foreground' : 'text-foreground'
 		]}
 		aria-label={m.recap_pagination()}
@@ -34,25 +34,27 @@
 		<span aria-live="polite" data-testid="recap-pager-status">
 			{m.recap_page_status({ page: pager.page, pageCount: pager.pageCount })}
 		</span>
-		<Button
-			variant="outline"
-			size="icon-sm"
-			aria-label={m.recap_page_prev()}
-			disabled={busy || pager.prevOffset === null}
-			onclick={() => pager.prevOffset !== null && onPageChange(pager.prevOffset)}
-			data-testid="recap-pager-prev"
-		>
-			<ChevronLeft aria-hidden="true" />
-		</Button>
-		<Button
-			variant="outline"
-			size="icon-sm"
-			aria-label={m.recap_page_next()}
-			disabled={busy || pager.nextOffset === null}
-			onclick={() => pager.nextOffset !== null && onPageChange(pager.nextOffset)}
-			data-testid="recap-pager-next"
-		>
-			<ChevronRight aria-hidden="true" />
-		</Button>
+		<div class="flex items-center gap-2">
+			<Button
+				variant="outline"
+				size="icon-sm"
+				aria-label={m.recap_page_prev()}
+				disabled={busy || pager.prevOffset === null}
+				onclick={() => pager.prevOffset !== null && onPageChange(pager.prevOffset)}
+				data-testid="recap-pager-prev"
+			>
+				<ChevronLeft aria-hidden="true" />
+			</Button>
+			<Button
+				variant="outline"
+				size="icon-sm"
+				aria-label={m.recap_page_next()}
+				disabled={busy || pager.nextOffset === null}
+				onclick={() => pager.nextOffset !== null && onPageChange(pager.nextOffset)}
+				data-testid="recap-pager-next"
+			>
+				<ChevronRight aria-hidden="true" />
+			</Button>
+		</div>
 	</nav>
 {/if}

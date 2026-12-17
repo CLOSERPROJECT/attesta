@@ -2,7 +2,7 @@ import { wireJobInstanceId, type TaskAddress } from './task-address.js';
 import type { TaskRecapRequest } from './task-recap-port.js';
 
 /** SPA default rows per many-recap page; pager steps and cache requests use this. */
-export const RECAP_PAGE_SIZE = 10;
+export const RECAP_PAGE_SIZE = 7;
 
 export type RecapPager = {
 	/** 1-based. */

@@ -133,14 +133,13 @@ describe('embedded-task-panel many chrome', () => {
 });
 
 describe('many-recap done band form-active chrome', () => {
-	test('Done(N) shell while formActive with rows stays open; muted follows formActive', () => {
+	test('collapses Done(N) only while formActive with rows; muted follows formActive', () => {
 		const band = readFileSync(join(import.meta.dirname, 'many-recap-done-band.svelte'), 'utf8');
 		expect(band).toContain('formActive');
-		expect(band).toContain('doneShell');
-		expect(band).toContain('data-state="open"');
+		expect(band).toContain('collapseDone');
 		expect(band).toContain('embed_many_done_count');
 		expect(band).toContain('embed-many-done-count');
-		expect(band).not.toContain('Collapsible');
+		expect(band).toContain('Collapsible.Root');
 		expect(band).toContain('many-recap-done-collapse');
 		expect(band).toContain('many-recap-done-collapse-trigger');
 		expect(band).toContain('many-recap-done-collapse-content');
@@ -153,6 +152,8 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).toContain('muted={true}');
 		expect(band).toContain('shell={false}');
 		expect(band).toContain('muted={formActive}');
+		/* Paged Done(N) uses table.total, not the current page's rows.length. */
+		expect(band).toContain('table?.total');
 
 		const recap = readFileSync(join(import.meta.dirname, 'timeline-many-recap.svelte'), 'utf8');
 		expect(recap).toContain('muted');

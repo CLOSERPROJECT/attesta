@@ -9,17 +9,18 @@ import {
 } from './recap-pager.js';
 
 describe('clampRecapOffset', () => {
-	// Mirrors server/internal/org TaskRecapTable.Paged cases (limit 10, total 25).
+	// Mirrors server/internal/org TaskRecapTable.Paged cases (limit 7, total 25).
 	test('Go Paged window cases', () => {
 		expect(clampRecapOffset(25, 0)).toBe(0);
-		expect(clampRecapOffset(25, 10)).toBe(10);
-		expect(clampRecapOffset(25, 20)).toBe(20);
-		expect(clampRecapOffset(25, 40)).toBe(20);
+		expect(clampRecapOffset(25, 7)).toBe(7);
+		expect(clampRecapOffset(25, 14)).toBe(14);
+		expect(clampRecapOffset(25, 21)).toBe(21);
+		expect(clampRecapOffset(25, 40)).toBe(21);
 		expect(clampRecapOffset(25, -3)).toBe(0);
 	});
 
 	test('empty total does not rewrite (Go only clamps when total > 0)', () => {
-		expect(clampRecapOffset(0, 10)).toBe(10);
+		expect(clampRecapOffset(0, 7)).toBe(7);
 	});
 
 	test('custom page size', () => {
@@ -43,7 +44,7 @@ describe('recapPageRequest', () => {
 			jobId: 'j',
 			taskId: 't',
 			jobInstanceId: 'ji',
-			page: { limit: RECAP_PAGE_SIZE, offset: 20 }
+			page: { limit: RECAP_PAGE_SIZE, offset: 21 }
 		});
 	});
 
@@ -60,17 +61,43 @@ describe('recapPageRequest', () => {
 describe('recapPager', () => {
 	test('hidden when every row fits on one page', () => {
 		expect(recapPager(0, 0)).toBeNull();
-		expect(recapPager(10, 0)).toBeNull();
+		expect(recapPager(RECAP_PAGE_SIZE, 0)).toBeNull();
 	});
 
 	test('first, middle, and last page offsets', () => {
-		expect(recapPager(25, 0)).toEqual({ page: 1, pageCount: 3, prevOffset: null, nextOffset: 10 });
-		expect(recapPager(25, 10)).toEqual({ page: 2, pageCount: 3, prevOffset: 0, nextOffset: 20 });
-		expect(recapPager(25, 20)).toEqual({ page: 3, pageCount: 3, prevOffset: 10, nextOffset: null });
+		expect(recapPager(25, 0)).toEqual({
+			page: 1,
+			pageCount: 4,
+			prevOffset: null,
+			nextOffset: 7
+		});
+		expect(recapPager(25, 7)).toEqual({
+			page: 2,
+			pageCount: 4,
+			prevOffset: 0,
+			nextOffset: 14
+		});
+		expect(recapPager(25, 14)).toEqual({
+			page: 3,
+			pageCount: 4,
+			prevOffset: 7,
+			nextOffset: 21
+		});
+		expect(recapPager(25, 21)).toEqual({
+			page: 4,
+			pageCount: 4,
+			prevOffset: 14,
+			nextOffset: null
+		});
 	});
 
 	test('offset past the end clamps to the last page', () => {
-		expect(recapPager(11, 40)).toEqual({ page: 2, pageCount: 2, prevOffset: 0, nextOffset: null });
+		expect(recapPager(11, 40)).toEqual({
+			page: 2,
+			pageCount: 2,
+			prevOffset: 0,
+			nextOffset: null
+		});
 	});
 
 	test('custom page size', () => {

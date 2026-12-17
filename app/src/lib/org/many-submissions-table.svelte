@@ -39,6 +39,8 @@
 	const resolvedTestId = $derived(testId ?? 'many-submissions-table');
 
 	const tone = $derived(muted ? 'text-muted-foreground' : 'text-foreground');
+	/** Keep the last-row rule when a pager sits under a partial page. */
+	const keepLastBorder = $derived(table.total > table.rows.length);
 
 	const showLinksColumn = $derived(table.rows.some((row) => (row.links?.length ?? 0) > 0));
 	const colCount = $derived(table.columns.length + 2 + (showLinksColumn ? 1 : 0));
@@ -94,7 +96,7 @@
 			{@const highlighted = recapRowMatchesSubmissionId(row, highlightSubmissionId)}
 			{@const emphasize = highlighted && phase === 'on'}
 			<tr
-				class="border-b border-border last:border-0"
+				class={['border-b border-border', !keepLastBorder && 'last:border-0']}
 				data-just-completed={emphasize ? '1' : undefined}
 				data-testid={emphasize || (highlighted && phase === 'fade')
 					? 'many-recap-just-completed'
@@ -129,7 +131,10 @@
 				{/if}
 			</tr>
 		{:else}
-			<tr class="border-b border-border last:border-0" data-testid="many-recap-empty-row">
+			<tr
+				class={['border-b border-border', !keepLastBorder && 'last:border-0']}
+				data-testid="many-recap-empty-row"
+			>
 				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]} colspan={colCount}>
 					{m.no_data_yet()}
 				</td>
