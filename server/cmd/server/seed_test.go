@@ -420,13 +420,25 @@ func TestSeedKeepDomainFromArgs(t *testing.T) {
 }
 
 func TestSeedUsageDocumentsPlanFlags(t *testing.T) {
-	for _, want := range []string{"--days N", "--to YYYY-MM-DD", "--rng N", "default 30", "at least 1"} {
+	for _, want := range []string{"--days N", "--to YYYY-MM-DD", "--rng N", "default 3", "at least 1"} {
 		if !strings.Contains(seedUsage, want) {
 			t.Errorf("seedUsage missing %q", want)
 		}
 	}
 	if strings.Contains(seedUsage, "--days 0") || strings.Contains(seedUsage, "matrix") {
 		t.Fatal("seedUsage must not document --days 0 / matrix")
+	}
+}
+
+func TestSeedUsageExamplesUseAttestaBinary(t *testing.T) {
+	if !strings.Contains(seedUsage, "./attesta seed --feragame-full") {
+		t.Fatal("seedUsage examples must show ./attesta seed (not on PATH in deploy)")
+	}
+	if strings.Contains(seedUsage, "\n  attesta seed") {
+		t.Fatal("seedUsage examples must not assume attesta is on PATH")
+	}
+	if strings.Contains(seedUsage, "mise run seed -- --") {
+		t.Fatal("seedUsage examples must not use mise -- passthrough as primary form")
 	}
 }
 
@@ -441,12 +453,12 @@ func TestSeedPlanFromArgs(t *testing.T) {
 		return p.From.In(rome).Format(time.DateOnly) + ".." + p.To.In(rome).Format(time.DateOnly)
 	}
 
-	t.Run("empty-only default is the month ending on the plant day of now", func(t *testing.T) {
+	t.Run("empty-only default is a short window ending on the plant day of now", func(t *testing.T) {
 		p, err := seedPlanFromArgs(nil, org.SeedScopeBoth, false, now)
 		if err != nil || p == nil {
 			t.Fatalf("plan = %v, %v", p, err)
 		}
-		if got := span(p); got != "2026-11-16..2026-12-15" {
+		if got := span(p); got != "2026-12-13..2026-12-15" {
 			t.Fatalf("span = %s", got)
 		}
 		if p.RNG != org.DefaultSeedRNG {
@@ -465,7 +477,7 @@ func TestSeedPlanFromArgs(t *testing.T) {
 		{"space form", []string{"--feragame-domain", "--days", "7", "--rng", "9", "--to", "2026-11-22"}, org.SeedScopeFeragameDomain, false, "2026-11-16..2026-11-22", 9},
 		{"equals form", []string{"--feragame-full", "--days=7", "--rng=9", "--to=2026-11-22"}, org.SeedScopeFeragameFull, false, "2026-11-16..2026-11-22", 9},
 		{"replace accepts flags", []string{"--replace", "--days", "3"}, org.SeedScopeBoth, true, "2026-12-13..2026-12-15", org.DefaultSeedRNG},
-		{"domain without flags is the month", []string{"--feragame-domain"}, org.SeedScopeFeragameDomain, false, "2026-11-16..2026-12-15", org.DefaultSeedRNG},
+		{"domain without flags is the short default", []string{"--feragame-domain"}, org.SeedScopeFeragameDomain, false, "2026-12-13..2026-12-15", org.DefaultSeedRNG},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
