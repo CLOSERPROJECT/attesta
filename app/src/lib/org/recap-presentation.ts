@@ -84,13 +84,15 @@ export function recapGroupValueKey(value: unknown): string {
 /**
  * Insert group header segments when `table.groupBy` is set and the group cell changes.
  * Server already catalog-orders rows; presentation owns breaks only.
+ * When `table.groups` is present (server-side tabs), skip in-row headers.
  */
 function recapTableSegments(
 	table: TaskRecapTable,
 	locale: string | string[]
 ): RecapTableSegment[] {
 	const groupBy = table.groupBy?.trim();
-	if (!groupBy) {
+	const tabsActive = (table.groups?.length ?? 0) > 0;
+	if (!groupBy || tabsActive) {
 		return table.rows.map((row) => ({
 			kind: 'row' as const,
 			row: presentRecapRow(table.columns, row, locale)

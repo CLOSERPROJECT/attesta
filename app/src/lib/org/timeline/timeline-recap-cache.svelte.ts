@@ -23,6 +23,8 @@ export type TimelineRecapEntry = {
 	error: string | null;
 	/** Page asked for but not landed; a revalidate in between must fetch it, not `table.offset`. */
 	pendingOffset: number | null;
+	/** Group tab asked for but not landed; null = use `table.group`. */
+	pendingGroup: string | null;
 };
 
 export type TimelineRecapCacheOptions = {
@@ -101,7 +103,8 @@ export class TimelineRecapCache {
 				status: 'idle',
 				table: EMPTY_TASK_RECAP_TABLE,
 				error: null,
-				pendingOffset: null
+				pendingOffset: null,
+				pendingGroup: null
 			});
 		}
 		this.#pump();
@@ -117,7 +120,8 @@ export class TimelineRecapCache {
 			status: 'ready',
 			table,
 			error: null,
-			pendingOffset: null
+			pendingOffset: null,
+			pendingGroup: null
 		};
 		this.#setEntry(entry);
 		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
@@ -135,7 +139,8 @@ export class TimelineRecapCache {
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
 			error: null,
-			pendingOffset: null
+			pendingOffset: null,
+			pendingGroup: null
 		});
 	}
 
@@ -150,7 +155,8 @@ export class TimelineRecapCache {
 			status: 'error',
 			table: EMPTY_TASK_RECAP_TABLE,
 			error: message,
-			pendingOffset: null
+			pendingOffset: null,
+			pendingGroup: null
 		});
 	}
 
@@ -180,6 +186,27 @@ export class TimelineRecapCache {
 		const current = this.entries[key];
 		if (current?.status !== 'ready') return Promise.resolve();
 		this.#setEntry({ ...current, pendingOffset: Math.max(0, offset) });
+		return this.#revalidateOne(current.address, key);
+	}
+
+	/**
+	 * Soft-fetch group tab (offset 0); current rows stay painted until it lands.
+	 * No-op when that group is already shown at page 0 with nothing pending.
+	 */
+	showGroup(addr: TaskAddress, group: string): Promise<void> {
+		const key = taskAddressKey(addr);
+		const current = this.entries[key];
+		if (current?.status !== 'ready') return Promise.resolve();
+		const active = current.pendingGroup ?? current.table.group;
+		if (
+			active === group &&
+			this.#pageOffset(key) === 0 &&
+			current.pendingGroup === null &&
+			current.pendingOffset === null
+		) {
+			return Promise.resolve();
+		}
+		this.#setEntry({ ...current, pendingGroup: group, pendingOffset: 0 });
 		return this.#revalidateOne(current.address, key);
 	}
 
@@ -242,10 +269,17 @@ export class TimelineRecapCache {
 		return entry?.pendingOffset ?? entry?.table.offset ?? 0;
 	}
 
+	#pageGroup(key: string): string | undefined {
+		const entry = this.entries[key];
+		if (!entry) return undefined;
+		if (entry.pendingGroup !== null) return entry.pendingGroup;
+		return entry.table.group;
+	}
+
 	#clearPending(key: string): void {
 		const entry = this.entries[key];
-		if (entry?.pendingOffset != null) {
-			this.#setEntry({ ...entry, pendingOffset: null });
+		if (entry && (entry.pendingOffset != null || entry.pendingGroup !== null)) {
+			this.#setEntry({ ...entry, pendingOffset: null, pendingGroup: null });
 		}
 	}
 
@@ -253,8 +287,8 @@ export class TimelineRecapCache {
 		const next = { ...this.entries };
 		let changed = false;
 		for (const [k, entry] of Object.entries(next)) {
-			if (entry.pendingOffset != null) {
-				next[k] = { ...entry, pendingOffset: null };
+			if (entry.pendingOffset != null || entry.pendingGroup !== null) {
+				next[k] = { ...entry, pendingOffset: null, pendingGroup: null };
 				changed = true;
 			}
 		}
@@ -262,16 +296,19 @@ export class TimelineRecapCache {
 	}
 
 	#request(addr: TaskAddress, offset: number): TaskRecapRequest {
-		const entry = this.entries[taskAddressKey(addr)];
+		const key = taskAddressKey(addr);
+		const entry = this.entries[key];
 		const total = entry?.status === 'ready' ? entry.table.total : undefined;
-		return recapPageRequest(addr, offset, total);
+		return recapPageRequest(addr, offset, total, this.#pageGroup(key));
 	}
 
-	#settlePending(key: string, offset: number): void {
+	#settlePending(key: string, offset: number, group: string | undefined): void {
 		const entry = this.entries[key];
-		if (entry?.pendingOffset === offset) {
-			this.#setEntry({ ...entry, pendingOffset: null });
-		}
+		if (!entry) return;
+		if (entry.pendingOffset === null && entry.pendingGroup === null) return;
+		if (entry.pendingOffset !== null && entry.pendingOffset !== offset) return;
+		if (entry.pendingGroup !== null && entry.pendingGroup !== group) return;
+		this.#setEntry({ ...entry, pendingOffset: null, pendingGroup: null });
 	}
 
 	/**
@@ -291,7 +328,8 @@ export class TimelineRecapCache {
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
 			error: null,
-			pendingOffset: null
+			pendingOffset: null,
+			pendingGroup: null
 		});
 		this.#queued.add(key);
 		this.#queue.push(addr);
@@ -318,17 +356,18 @@ export class TimelineRecapCache {
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		const offset = this.#pageOffset(key);
+		const group = this.#pageGroup(key);
 
 		try {
 			const table = await this.taskRecapPort.fetch(this.#request(addr, offset));
 			if (gen !== this.#gen || ac.signal.aborted) return;
-			this.#settlePending(key, offset);
+			this.#settlePending(key, offset, group);
 			const current = this.entries[key];
 			if (current?.status !== 'ready') return;
 			this.#setEntry({ ...current, table, error: null });
 		} catch (err) {
 			if (gen !== this.#gen || ac.signal.aborted) return;
-			this.#settlePending(key, offset);
+			this.#settlePending(key, offset, group);
 			if (err instanceof TaskRecapError && err.status === 404) {
 				const current = this.entries[key];
 				if (current?.status !== 'ready') return;
@@ -353,7 +392,8 @@ export class TimelineRecapCache {
 			status: 'loading',
 			table: EMPTY_TASK_RECAP_TABLE,
 			error: null,
-			pendingOffset: null
+			pendingOffset: null,
+			pendingGroup: null
 		});
 
 		try {
@@ -365,7 +405,8 @@ export class TimelineRecapCache {
 				status: 'ready',
 				table,
 				error: null,
-				pendingOffset: null
+				pendingOffset: null,
+				pendingGroup: null
 			});
 		} catch (err) {
 			if (gen !== this.#gen || ac.signal.aborted) return;
@@ -376,7 +417,8 @@ export class TimelineRecapCache {
 					status: 'ready',
 					table: EMPTY_TASK_RECAP_TABLE,
 					error: null,
-					pendingOffset: null
+					pendingOffset: null,
+					pendingGroup: null
 				});
 				return;
 			}
@@ -387,7 +429,8 @@ export class TimelineRecapCache {
 				status: 'error',
 				table: EMPTY_TASK_RECAP_TABLE,
 				error: message,
-				pendingOffset: null
+				pendingOffset: null,
+				pendingGroup: null
 			});
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);

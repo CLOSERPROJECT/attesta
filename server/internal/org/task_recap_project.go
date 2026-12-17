@@ -11,22 +11,33 @@ const (
 	taskRecapModeSubmission = "submission"
 )
 
+// TaskRecapGroup is one present groupBy value for tab navigation (catalog ∪ extras).
+type TaskRecapGroup struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
 // TaskRecapTable is the server-projected overview table for one Submission address.
 // Rows are newest-first and may be one page of the full table: Total counts
 // every row and Offset is the index of Rows[0] within it.
 type TaskRecapTable struct {
-	Mode    string         `json:"mode"` // "entity" | "submission"
-	GroupBy string         `json:"groupBy,omitempty"`
-	Columns []TaskRecapCol `json:"columns"`
-	Rows    []TaskRecapRow `json:"rows"`
-	Total   int            `json:"total"`
-	Offset  int            `json:"offset"`
+	Mode    string           `json:"mode"` // "entity" | "submission"
+	GroupBy string           `json:"groupBy,omitempty"`
+	Groups  []TaskRecapGroup `json:"groups,omitempty"`
+	// Group is the active groupBy raw key when Groups is non-empty (may be "").
+	Group   *string          `json:"group,omitempty"`
+	Columns []TaskRecapCol   `json:"columns"`
+	Rows    []TaskRecapRow   `json:"rows"`
+	Total   int              `json:"total"`
+	Offset  int              `json:"offset"`
 }
 
 // TaskRecapPage selects a window of TaskRecapTable rows. Limit 0 = every row.
+// Group is the requested groupBy raw key; nil means default to the first present group.
 type TaskRecapPage struct {
 	Limit  int
 	Offset int
+	Group  *string
 }
 
 // Paged slices t.Rows to p and sets Total. An Offset past the end clamps to
@@ -68,6 +79,8 @@ type TaskRecapRow struct {
 	UserID       string         `json:"userId"`
 	UserName     string         `json:"userName"`
 	Links        []HttpLinkItem `json:"links,omitempty"`
+	// groupRaw is the unmapped groupBy fact (package-private; filter before page).
+	groupRaw string
 }
 
 // ProjectTaskRecap builds the overview table for addr from Active Config + Domain.
@@ -251,15 +264,98 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 
 	rows := make([]TaskRecapRow, len(projected))
 	for i, p := range projected {
-		rows[i] = p.row
+		row := p.row
+		row.groupRaw = p.groupRaw
+		rows[i] = row
+	}
+
+	var groups []TaskRecapGroup
+	if spec.GroupBy != "" {
+		raws := make([]string, len(projected))
+		for i, p := range projected {
+			raws[i] = p.groupRaw
+		}
+		groups = entityRecapGroups(groupCatalogOrder, labelMaps[spec.GroupBy], raws)
 	}
 
 	return TaskRecapTable{
 		Mode:    taskRecapModeEntity,
 		GroupBy: spec.GroupBy,
+		Groups:  groups,
 		Columns: cols,
 		Rows:    rows,
 	}
+}
+
+// FilteredByGroup keeps Groups, selects the active group, and drops other rows.
+// Requested nil → first present group. Unknown keys clamp to the first present.
+// No-op when Groups is empty (no groupBy or no rows).
+func (t TaskRecapTable) FilteredByGroup(requested *string) TaskRecapTable {
+	if len(t.Groups) == 0 {
+		return t
+	}
+	active := t.Groups[0].Key
+	if requested != nil {
+		want := *requested
+		for _, g := range t.Groups {
+			if g.Key == want {
+				active = want
+				break
+			}
+		}
+	}
+	filtered := make([]TaskRecapRow, 0, len(t.Rows))
+	for _, row := range t.Rows {
+		if row.groupRaw == active {
+			filtered = append(filtered, row)
+		}
+	}
+	t.Rows = filtered
+	t.Group = &active
+	return t
+}
+
+func entityRecapGroups(catalogOrder []string, labels map[string]string, raws []string) []TaskRecapGroup {
+	present := make(map[string]struct{}, len(raws))
+	for _, raw := range raws {
+		present[raw] = struct{}{}
+	}
+	out := make([]TaskRecapGroup, 0, len(present))
+	seen := make(map[string]struct{}, len(present))
+	for _, key := range catalogOrder {
+		if _, ok := present[key]; !ok {
+			continue
+		}
+		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels)})
+		seen[key] = struct{}{}
+	}
+	extras := make([]string, 0)
+	for key := range present {
+		if _, ok := seen[key]; ok || key == "" {
+			continue
+		}
+		extras = append(extras, key)
+	}
+	sort.Strings(extras)
+	for _, key := range extras {
+		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels)})
+	}
+	if _, ok := present[""]; ok {
+		out = append(out, TaskRecapGroup{Key: "", Label: entityRecapGroupLabel("", labels)})
+	}
+	return out
+}
+
+func entityRecapGroupLabel(key string, labels map[string]string) string {
+	if key == "" {
+		return "—"
+	}
+	if labels != nil {
+		if label, ok := labels[key]; ok && label != "" {
+			return label
+		}
+	}
+	return key
 }
 
 func entityRecapGroupRaw(groupBy, entityID string, facts map[string]any) string {

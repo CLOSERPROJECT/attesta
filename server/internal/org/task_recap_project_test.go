@@ -549,6 +549,21 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 	if table.GroupBy != "material" {
 		t.Fatalf("groupBy = %q", table.GroupBy)
 	}
+	wantGroups := []TaskRecapGroup{
+		{Key: "glass", Label: "Glass"},
+		{Key: "plastic", Label: "Plastic"},
+		{Key: "alu", Label: "Aluminium"},
+		{Key: "zzUnknown", Label: "zzUnknown"},
+		{Key: "", Label: "—"},
+	}
+	if len(table.Groups) != len(wantGroups) {
+		t.Fatalf("groups = %#v", table.Groups)
+	}
+	for i, want := range wantGroups {
+		if table.Groups[i] != want {
+			t.Fatalf("groups[%d] = %#v, want %#v", i, table.Groups[i], want)
+		}
+	}
 	incompleteCol := columnByKey(table.Columns, "incomplete")
 	if incompleteCol == nil || incompleteCol.Format != taskRecapFormatCheck {
 		t.Fatalf("incomplete format = %#v", incompleteCol)
@@ -570,6 +585,28 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 	}
 	if table.Rows[0].Cells["incomplete"] != false {
 		t.Fatalf("false still present for SPA = %#v", table.Rows[0].Cells["incomplete"])
+	}
+
+	// Default active group = first present catalog key; page after filter.
+	paged := table.FilteredByGroup(nil).Paged(TaskRecapPage{Limit: 7})
+	if paged.Group == nil || *paged.Group != "glass" {
+		t.Fatalf("default group = %#v", paged.Group)
+	}
+	if paged.Total != 1 || len(paged.Rows) != 1 || paged.Rows[0].Key != "C-glass" {
+		t.Fatalf("default filter page = total=%d rows=%#v", paged.Total, rowKeys(paged.Rows))
+	}
+	plastic := "plastic"
+	plasticPage := table.FilteredByGroup(&plastic).Paged(TaskRecapPage{Limit: 1, Offset: 1})
+	if plasticPage.Group == nil || *plasticPage.Group != "plastic" || plasticPage.Total != 2 {
+		t.Fatalf("plastic filter = group=%#v total=%d", plasticPage.Group, plasticPage.Total)
+	}
+	if len(plasticPage.Rows) != 1 || plasticPage.Rows[0].Key != "C-plastic-late" {
+		t.Fatalf("plastic page 2 = %#v", rowKeys(plasticPage.Rows))
+	}
+	unknown := "nope"
+	clamped := table.FilteredByGroup(&unknown)
+	if clamped.Group == nil || *clamped.Group != "glass" {
+		t.Fatalf("unknown group clamps to first, got %#v", clamped.Group)
 	}
 }
 

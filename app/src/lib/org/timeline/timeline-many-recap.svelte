@@ -2,6 +2,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import ManySubmissionsTable from '../many-submissions-table.svelte';
+	import RecapGroupTabs from '../recap-group-tabs.svelte';
 	import RecapPager from '../recap-pager.svelte';
 	import { taskAddressKey, type TaskAddress } from '../task-address.js';
 	import { timelineJustCompleted } from './timeline-just-completed.svelte.js';
@@ -50,8 +51,18 @@
 		pinSubmissionIdForAddress(timelineJustCompleted.get(), address)
 	);
 
+	const softBusy = $derived(
+		entry?.pendingOffset != null || entry?.pendingGroup != null
+	);
+
+	const activeGroup = $derived(entry?.pendingGroup ?? entry?.table.group ?? '');
+
 	function showPage(offset: number) {
 		void recapCache.showPage(address, offset);
+	}
+
+	function showGroup(group: string) {
+		void recapCache.showGroup(address, group);
 	}
 </script>
 
@@ -71,6 +82,15 @@
 	{:else if paint === 'error'}
 		<ManyRecapStatus variant="error" message={entry?.error ?? m.could_not_load_recap()} />
 	{:else if entry}
+		{#if entry.table.groups && entry.table.groups.length > 0}
+			<RecapGroupTabs
+				groups={entry.table.groups}
+				group={activeGroup}
+				busy={softBusy}
+				{muted}
+				onGroupChange={showGroup}
+			/>
+		{/if}
 		<div class="many-recap-table-scroll min-w-0 overflow-x-auto">
 			<ManySubmissionsTable
 				table={entry.table}
@@ -82,7 +102,7 @@
 		<RecapPager
 			total={entry.table.total}
 			offset={entry.table.offset}
-			busy={entry.pendingOffset != null}
+			busy={softBusy}
 			{muted}
 			onPageChange={showPage}
 		/>

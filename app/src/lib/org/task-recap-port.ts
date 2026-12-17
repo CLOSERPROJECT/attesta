@@ -7,6 +7,13 @@ export type TaskRecapRequest = StreamScope & {
 	jobInstanceId: string;
 	/** Omit for the full table (HTTP sends no limit/offset). */
 	page?: { limit: number; offset: number };
+	/** groupBy raw key; omit for server default (first present group). */
+	group?: string;
+};
+
+export type TaskRecapGroup = {
+	key: string;
+	label: string;
 };
 
 export type TaskRecapCol = {
@@ -35,6 +42,10 @@ export type TaskRecapTable = {
 	mode: 'entity' | 'submission';
 	/** Entity-mode group column key; rows are already catalog-ordered. */
 	groupBy?: string;
+	/** Present group tabs (catalog order ∪ extras); empty when no groupBy. */
+	groups?: TaskRecapGroup[];
+	/** Active groupBy raw key when `groups` is set (may be ""). */
+	group?: string;
 	columns: TaskRecapCol[];
 	rows: TaskRecapRow[];
 	total: number;

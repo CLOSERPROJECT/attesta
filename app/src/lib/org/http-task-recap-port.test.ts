@@ -137,6 +137,11 @@ describe('HttpTaskRecapPort', () => {
 					JSON.stringify({
 						mode: 'entity',
 						groupBy: 'material',
+						groups: [
+							{ key: 'plastic', label: 'Plastica' },
+							{ key: 'glass', label: 'Vetro' }
+						],
+						group: 'plastic',
 						columns: [
 							{ key: 'material', title: 'Materiale' },
 							{ key: 'incomplete', title: 'Incompleto', format: 'check' }
@@ -158,11 +163,18 @@ describe('HttpTaskRecapPort', () => {
 			instance: '261102-1',
 			jobId: 'lot_processing',
 			taskId: 'containerReg',
-			jobInstanceId: 'L1'
+			jobInstanceId: 'L1',
+			group: 'plastic'
 		});
 		expect(got.groupBy).toBe('material');
+		expect(got.groups).toEqual([
+			{ key: 'plastic', label: 'Plastica' },
+			{ key: 'glass', label: 'Vetro' }
+		]);
+		expect(got.group).toBe('plastic');
 		expect(got.columns[1]?.format).toBe('check');
 		expect(got.rows[0]?.cells.incomplete).toBe(true);
+		expect(String(fetchFn.mock.calls[0]?.[0])).toContain('group=plastic');
 	});
 
 	test('omits unknown column format so one bad column does not blank the table', async () => {

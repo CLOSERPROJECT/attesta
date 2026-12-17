@@ -56,6 +56,12 @@ describe('recapPageRequest', () => {
 			page: { limit: RECAP_PAGE_SIZE, offset: 40 }
 		});
 	});
+
+	test('forwards group including empty string', () => {
+		expect(recapPageRequest(addr, 0, 10, 'glass')).toMatchObject({ group: 'glass' });
+		expect(recapPageRequest(addr, 0, 10, '')).toMatchObject({ group: '' });
+		expect(recapPageRequest(addr, 0, 10)).not.toHaveProperty('group');
+	});
 });
 
 describe('recapPager', () => {

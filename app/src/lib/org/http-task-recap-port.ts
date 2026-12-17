@@ -6,6 +6,7 @@ import { appendStreamScope } from './stream-scope.js';
 import {
 	TaskRecapError,
 	type TaskRecapCol,
+	type TaskRecapGroup,
 	type TaskRecapPort,
 	type TaskRecapRequest,
 	type TaskRecapRow,
@@ -30,6 +31,9 @@ function taskRecapUrl(base: string, req: TaskRecapRequest): string {
 	if (req.page !== undefined) {
 		params.set('limit', String(req.page.limit));
 		params.set('offset', String(req.page.offset));
+	}
+	if (req.group !== undefined) {
+		params.set('group', req.group);
 	}
 	return `${base}/api/org/task-recap?${params}`;
 }
@@ -101,14 +105,32 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 		typeof body.groupBy === 'string' && body.groupBy.trim() !== ''
 			? body.groupBy.trim()
 			: undefined;
+	const groups = parseGroups(body.groups);
+	const group = typeof body.group === 'string' ? body.group : undefined;
 	return {
 		mode,
 		...(groupBy ? { groupBy } : {}),
+		...(groups ? { groups } : {}),
+		...(group !== undefined ? { group } : {}),
 		columns: parseColumns(body.columns),
 		rows,
 		total: nonNegativeInt(body.total) ?? rows.length,
 		offset: nonNegativeInt(body.offset) ?? 0
 	};
+}
+
+function parseGroups(raw: unknown): TaskRecapGroup[] | undefined {
+	if (!Array.isArray(raw) || raw.length === 0) return undefined;
+	const groups: TaskRecapGroup[] = [];
+	for (const item of raw) {
+		if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+		const body = item as Record<string, unknown>;
+		if (typeof body.key !== 'string') continue;
+		const label =
+			typeof body.label === 'string' && body.label.trim() !== '' ? body.label : body.key || '—';
+		groups.push({ key: body.key, label });
+	}
+	return groups.length > 0 ? groups : undefined;
 }
 
 export function createHttpTaskRecapPort(options: HttpTaskRecapPortOptions = {}): TaskRecapPort {

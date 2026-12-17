@@ -412,6 +412,93 @@ describe('TimelineRecapCache', () => {
 		cache.dispose();
 	});
 
+	test('showGroup soft-fetches offset 0 and keeps the prior table painted', async () => {
+		let resolveFetch!: (table: TaskRecapTable) => void;
+		const fetch = vi.fn(
+			(_req: TaskRecapRequest) =>
+				new Promise<TaskRecapTable>((resolve) => {
+					resolveFetch = resolve;
+				})
+		);
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		const glass: TaskRecapTable = {
+			...recap('a', 1),
+			mode: 'entity',
+			groupBy: 'material',
+			groups: [
+				{ key: 'glass', label: 'Glass' },
+				{ key: 'plastic', label: 'Plastic' }
+			],
+			group: 'glass',
+			total: 3
+		};
+		cache.putReady(a, glass);
+
+		const landed = cache.showGroup(a, 'plastic');
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
+			group: 'plastic',
+			page: { limit: RECAP_PAGE_SIZE, offset: 0 }
+		});
+		expect(cache.get(key)?.table).toBe(glass);
+		expect(cache.get(key)?.pendingGroup).toBe('plastic');
+		expect(cache.get(key)?.pendingOffset).toBe(0);
+
+		resolveFetch({
+			...glass,
+			group: 'plastic',
+			rows: [{ ...glass.rows[0]!, key: 'plastic-1', cells: { a: 9 } }],
+			total: 2
+		});
+		await landed;
+		expect(cache.get(key)?.table.group).toBe('plastic');
+		expect(cache.get(key)?.pendingGroup).toBeNull();
+		expect(cache.get(key)?.pendingOffset).toBeNull();
+		cache.dispose();
+	});
+
+	test('showGroup is a no-op when that group is already on page 0', () => {
+		const fetch = vi.fn(async () => recap('a'));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		cache.putReady(a, {
+			...recap('a', 1),
+			groups: [{ key: 'glass', label: 'Glass' }],
+			group: 'glass'
+		});
+		void cache.showGroup(a, 'glass');
+		expect(fetch).not.toHaveBeenCalled();
+		cache.dispose();
+	});
+
+	test('showPage keeps the active group on the request', async () => {
+		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
+			...recap('a', 2),
+			group: req.group,
+			groups: [{ key: 'glass', label: 'Glass' }],
+			total: 25,
+			offset: req.page?.offset ?? 0
+		}));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		cache.putReady(a, {
+			...recap('a', 1),
+			groups: [{ key: 'glass', label: 'Glass' }],
+			group: 'glass',
+			total: 25
+		});
+		await cache.showPage(a, RECAP_PAGE_SIZE);
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
+			group: 'glass',
+			page: { offset: RECAP_PAGE_SIZE }
+		});
+		cache.dispose();
+	});
+
 	test('revalidateAll error restarts respect concurrency', async () => {
 		let n = 0;
 		let inflight = 0;

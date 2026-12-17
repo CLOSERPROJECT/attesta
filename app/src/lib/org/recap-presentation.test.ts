@@ -110,6 +110,25 @@ describe('recap-presentation', () => {
 		]);
 	});
 
+	test('buildRecapViewModel skips in-row headers when server groups (tabs) are present', () => {
+		const rows = [row('g1', 'Glass', true), row('g2', 'Glass', false)];
+		const vm = buildRecapViewModel(
+			{
+				mode: 'entity',
+				columns: cols,
+				rows,
+				groupBy: 'material',
+				groups: [{ key: 'glass', label: 'Glass' }],
+				group: 'glass'
+			},
+			'en-US'
+		);
+		expect(vm.segments.map((s) => (s.kind === 'group' ? `h:${s.label}` : `r:${s.row.key}`))).toEqual([
+			'r:g1',
+			'r:g2'
+		]);
+	});
+
 	test('buildRecapViewModel showLinksColumn and colCount', () => {
 		const withLink = {
 			...row('a', 'Glass'),
