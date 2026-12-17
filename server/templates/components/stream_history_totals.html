@@ -1,0 +1,33 @@
+{{ define "stream_history_totals" }}
+  <ul class="stream-history-totals">
+    {{ range .Totals }}
+      <li class="stream-history-total">
+        <span class="stream-history-total-label">{{ .Label }}</span>
+        <span class="stream-history-total-value">{{ .Value }}</span>
+      </li>
+    {{ end }}
+  </ul>
+  {{ range .Breakdowns }}
+    <section class="stream-history-breakdown">
+      <h4 class="stream-history-breakdown-title">
+        {{ if .Noun }}
+          {{ t "stream_history_breakdown" "measure" .Label "noun" .Noun }}
+        {{ else }}
+          {{ .Label }}
+        {{ end }}
+      </h4>
+      {{ template "stream_measure_bar" .Slices }}
+      <ul class="stream-history-breakdown-list">
+        {{ range .Slices }}
+          <li class="stream-history-breakdown-item"
+              data-role-palette="{{ .Palette }}">
+            <span class="stream-measure-swatch"></span>
+            <span class="stream-history-breakdown-label">{{ .Label }}</span>
+            <span class="stream-measure-value">{{ .Value }}</span>
+            <span class="stream-history-breakdown-share">{{ .Share }}</span>
+          </li>
+        {{ end }}
+      </ul>
+    </section>
+  {{ end }}
+{{ end }}

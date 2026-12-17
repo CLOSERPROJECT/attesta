@@ -275,13 +275,6 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 	return validateStreamCard(cfg)
 }
 
-// History zoom grouping modes kept for retired Config unmarshal / server stubs.
-const (
-	HistoryZoomByEntity = "entity"
-	HistoryZoomByDay    = "day"
-	HistoryZoomByRange  = "range"
-)
-
 func validateStreamHistory(cfg OrgConfig) error {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return nil

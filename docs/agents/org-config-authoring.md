@@ -178,8 +178,8 @@ stream:
 ```
 
 - **`show: [measure keys]`** — measures on each History row / totals slice; keys must exist under `stream.measures`.
-- **`views.rows`** — one row per closed root entity with its measures (newest first). No date window of its own.
-- **`views.totals`** — measures summed over a date range; the range picker belongs here. Selecting totals in chrome still projects today’s rows board until totals evaluation ships.
+- **`views.rows`** — one row per closed root entity, newest first (creation stamp, id as tiebreak), twenty at a time with "load more" up to 200. Columns: the entity's id (linked to its stream instance timeline), its plant day, every **split** measure (one with `by`) as a stacked bar in catalog order with a legend, then every scalar measure, both in `show` order, then the Digital Link badge when issued. No date window of its own.
+- **`views.totals`** — `show` summed over the closed roots created in a plant-day range (today, last 7 days, month or custom; default 7 days); the range picker belongs here. Totals sum each measure first and compute ratios from the sums; a split measure also gets a breakdown card with each slice's share, headed with the measure's label and the noun of the `by` field's [catalog binding](#entity-refs-labels-and-catalog-bindings-domainentitieskind) ("Recuperato per materiale").
 - View **labels are Config strings** painted verbatim on the present-board — never platform message keys, never `t`.
 
 Retired History keys (`related`, list-form `measures`, `ratios`, `zoom`) are rejected at Config load.

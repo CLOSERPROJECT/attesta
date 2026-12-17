@@ -1,0 +1,35 @@
+{{/* Pieces of a measure split by a catalog field. Dot data: a []StreamMeasureSliceView. */}}
+
+{{ define "stream_measure_bar" }}
+  <div class="stream-measure-bar" aria-hidden="true">
+    {{ range . }}
+      <span class="stream-measure-segment"
+            data-role-palette="{{ .Palette }}"
+            style="--share: {{ .Width }}%"></span>
+    {{ end }}
+  </div>
+{{ end }}
+
+{{ define "stream_measure_values" }}
+  <ul class="stream-measure-values">
+    {{ range . }}
+      <li class="stream-measure-value-item" data-role-palette="{{ .Palette }}">
+        <span class="stream-measure-swatch"></span>
+        <span class="stream-measure-sr">{{ .Label }}</span>
+        <span class="stream-measure-value">{{ .Value }}</span>
+      </li>
+    {{ end }}
+  </ul>
+{{ end }}
+
+{{ define "stream_measure_legend" }}
+  <ul class="stream-measure-legend"
+      aria-label="{{ t `stream_history_legend` }}">
+    {{ range . }}
+      <li class="stream-measure-legend-item" data-role-palette="{{ .Palette }}">
+        <span class="stream-measure-swatch"></span>
+        <span>{{ .Label }}</span>
+      </li>
+    {{ end }}
+  </ul>
+{{ end }}

@@ -236,16 +236,30 @@ type StreamActNowItemView struct {
 	Href  string // empty when !Actionable
 }
 
-// StreamHistoryView is the Org present-board History (Storico) section.
+// StreamHistoryView is the Org present-board History (Storico) section: one view at a
+// time, rows (paged) or totals (over a range).
 type StreamHistoryView struct {
 	HeadingKey  string
-	Zoom        string
-	From        string
-	To          string
-	ViewOptions []StreamHistoryViewOptionView
-	Cards       []StreamHistoryCardView
 	EmptyKey    string
 	QueryBase   string // WorkflowPath for hx-get / links
+	ViewOptions []StreamHistoryViewOptionView
+	View        string // rows | totals
+	// Rows view: the table's headers and legend, then its rows, split measures first.
+	IDHeading   string
+	SplitHeads  []string
+	ScalarHeads []string
+	Legend      []StreamMeasureSliceView
+	Rows        []StreamHistoryRowView
+	MoreHref    string // empty when no further rows remain
+	// Totals view: every shown measure as a tile, the split ones again as breakdowns.
+	Totals     []StreamMeasureView
+	Breakdowns []StreamMeasureView
+	Count      int
+	CountNoun  string
+	Range      string
+	Ranges     []StreamHistoryRangeView
+	From       string
+	To         string
 }
 
 // StreamHistoryViewOptionView is one History view control (rows|totals).
@@ -256,45 +270,42 @@ type StreamHistoryViewOptionView struct {
 	Href     string
 }
 
-// StreamHistoryCardView is one History card at the current zoom.
-type StreamHistoryCardView struct {
+// StreamHistoryRangeView is one range preset of the totals view.
+type StreamHistoryRangeView struct {
 	Key      string
-	Title    string
-	Day      string
-	Measures []StreamHistoryMeasureView
-	Ratios   []StreamHistoryRatioView
-	DayBars  []StreamHistoryDayBarView
-	Href     string
-	LiveSwap bool // true → hx swap into #stream-dashboard-results (drill); false → plain outbound
+	LabelKey string
+	Selected bool
 }
 
-// StreamHistoryMeasureByView is one ordered breakdown bucket on a History measure.
-type StreamHistoryMeasureByView struct {
-	Key     string
+// StreamHistoryRowView is one closed entity. Href is its stream instance's timeline,
+// DPPHref its Digital Link (empty until issued).
+type StreamHistoryRowView struct {
+	ID      string
+	Href    string
+	Day     string
+	DPPHref string
+	Split   []StreamMeasureView
+	Scalar  []StreamMeasureView
+}
+
+// StreamMeasureView is one measure, formatted for the viewer's locale. Slices split a
+// `by` measure; Noun names what one slice is, set on breakdown headings only.
+type StreamMeasureView struct {
+	Key    string
+	Label  string
+	Value  string
+	Noun   string
+	Slices []StreamMeasureSliceView
+}
+
+// StreamMeasureSliceView is one stacked-bar segment. Width is its percent of the bar;
+// Share is the same figure formatted for the viewer.
+type StreamMeasureSliceView struct {
 	Label   string
 	Palette string
-	Value   float64
-}
-
-// StreamHistoryMeasureView is a summed History measure on a card or day bar.
-type StreamHistoryMeasureView struct {
-	Label string
-	Unit  string
-	Value float64
-	By    []StreamHistoryMeasureByView
-}
-
-// StreamHistoryRatioView is Of/Over after group sums.
-type StreamHistoryRatioView struct {
-	Label string
-	Value float64
-}
-
-// StreamHistoryDayBarView is one plant-day strip under a range card.
-type StreamHistoryDayBarView struct {
-	Day      string
-	Measures []StreamHistoryMeasureView
-	Href     string
+	Value   string
+	Share   string
+	Width   float64
 }
 
 // SubstepRoleBadge is a role pill on a substep body (preview/result modes).

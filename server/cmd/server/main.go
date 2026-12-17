@@ -5605,7 +5605,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		now = s.now()
 	}
 	paths := opts.Present.Paths
-	board, boardErr := s.presentOrgStreamBoard(ctx, orgCfg, scope, op, now, paths, r.URL.Query())
+	board, boardErr := s.presentOrgStreamBoard(ctx, orgCfg, scope, op, now, paths, r.URL.Query(), localeFromRequest(r))
 	if boardErr != nil {
 		logRequestError(r, boardErr, "failed to present Org stream page for stream %s", workflowKey)
 	}

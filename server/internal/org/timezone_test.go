@@ -46,15 +46,6 @@ func TestPlantCalendarHelpers(t *testing.T) {
 	}
 
 	rome := OrgConfig{Timezone: "Europe/Rome"}
-	now := time.Date(2026, 3, 12, 15, 0, 0, 0, mustLoc("Europe/Rome"))
-	from, to, ok := defaultHistoryPlantDays(rome, now)
-	if !ok || from != "2026-03-06" || to != "2026-03-12" {
-		t.Fatalf("defaultHistoryPlantDays = %q %q ok=%v", from, to, ok)
-	}
-	if _, _, ok := defaultHistoryPlantDays(OrgConfig{}, now); ok {
-		t.Fatal("unbound plant day must not invent a default window")
-	}
-
 	start, end, err := plantDayTimeRange(rome, "2026-03-11", "2026-03-12")
 	if err != nil {
 		t.Fatal(err)
@@ -66,19 +57,6 @@ func TestPlantCalendarHelpers(t *testing.T) {
 	}
 	if _, _, err := plantDayTimeRange(OrgConfig{}, "2026-03-11", "2026-03-12"); err == nil {
 		t.Fatal("plantDayTimeRange without timezone must fail")
-	}
-}
-
-func TestResolveHistoryQueryNoSilentUTC(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 3, 12, 15, 0, 0, 0, time.UTC)
-	q := resolveHistoryQuery(OrgConfig{}, HistoryQuery{}, now)
-	if q.From != "" || q.To != "" {
-		t.Fatalf("unbound plant day must not invent UTC window, got from=%q to=%q", q.From, q.To)
-	}
-	q = resolveHistoryQuery(OrgConfig{}, HistoryQuery{From: "bogus", To: "also"}, now)
-	if q.From != "" || q.To != "" {
-		t.Fatalf("invalid window without plant day must clear, got from=%q to=%q", q.From, q.To)
 	}
 }
 
@@ -101,5 +79,36 @@ func TestValidateOrgConfigTimezone(t *testing.T) {
 		if (err != nil) != tc.wantErr {
 			t.Errorf("%s: ValidateOrgConfig err = %v, wantErr %v", tc.name, err, tc.wantErr)
 		}
+	}
+}
+
+func TestHistoryRangePresets(t *testing.T) {
+	t.Parallel()
+	rome := OrgConfig{Timezone: "Europe/Rome"}
+	now := time.Date(2026, 3, 12, 15, 0, 0, 0, mustLoc("Europe/Rome"))
+	cases := []struct {
+		name             string
+		preset, from, to string
+		now              time.Time
+		wantFrom, wantTo string
+	}{
+		{"7d", HistoryRange7Days, "", "", now, "2026-03-06", "2026-03-12"},
+		{"month", HistoryRangeMonth, "", "", now, "2026-03-01", "2026-03-12"},
+		{"today", HistoryRangeToday, "", "", now, "2026-03-12", "2026-03-12"},
+		// Midnight in Rome is still the previous UTC day: the plant day moves at plant midnight.
+		{"today at 00:30 Rome", HistoryRangeToday, "", "", time.Date(2026, 3, 11, 23, 30, 0, 0, time.UTC), "2026-03-12", "2026-03-12"},
+		{"custom", HistoryRangeCustom, "2026-03-01", "2026-03-04", now, "2026-03-01", "2026-03-04"},
+		{"inverted custom is 7d", HistoryRangeCustom, "2026-03-04", "2026-03-01", now, "2026-03-06", "2026-03-12"},
+		{"custom without dates is 7d", HistoryRangeCustom, "", "", now, "2026-03-06", "2026-03-12"},
+		{"unknown preset is 7d", "forever", "", "", now, "2026-03-06", "2026-03-12"},
+	}
+	for _, tc := range cases {
+		from, to, ok := historyRange(rome, tc.preset, tc.from, tc.to, tc.now)
+		if !ok || from != tc.wantFrom || to != tc.wantTo {
+			t.Fatalf("%s = %q %q ok=%v, want %q %q", tc.name, from, to, ok, tc.wantFrom, tc.wantTo)
+		}
+	}
+	if _, _, ok := historyRange(OrgConfig{}, HistoryRange7Days, "", "", now); ok {
+		t.Fatal("unbound plant day must not invent a default window")
 	}
 }

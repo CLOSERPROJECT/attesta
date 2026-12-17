@@ -83,6 +83,30 @@
   background: color-mix(in srgb, var(--primary) 12%, var(--card));
 }
 
+.stream-history-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.stream-history-range-field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.stream-history-range-field select,
+.stream-history-range-field input {
+  font-family: inherit;
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+}
+
 .stream-history-window {
   margin: 0;
   font-size: var(--text-sm);

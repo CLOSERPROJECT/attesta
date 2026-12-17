@@ -366,13 +366,13 @@ func TestEntityNouns(t *testing.T) {
 	if got := EntityNouns(cfg, "  "); got != (EntityLabel{}) {
 		t.Fatalf("blank kind = %#v", got)
 	}
-	if got := entityNounForCount(EntityNouns(cfg, "lot"), 0); got != "lotti" {
+	if got := EntityNounForCount(EntityNouns(cfg, "lot"), 0); got != "lotti" {
 		t.Fatalf("count 0 = %q", got)
 	}
-	if got := entityNounForCount(EntityNouns(cfg, "lot"), 1); got != "lotto" {
+	if got := EntityNounForCount(EntityNouns(cfg, "lot"), 1); got != "lotto" {
 		t.Fatalf("count 1 = %q", got)
 	}
-	if got := entityNounForCount(EntityNouns(cfg, "lot"), 3); got != "lotti" {
+	if got := EntityNounForCount(EntityNouns(cfg, "lot"), 3); got != "lotti" {
 		t.Fatalf("count 3 = %q", got)
 	}
 	if got := formatEntityInstanceLabel("lotto", "L1"); got != "lotto L1" {

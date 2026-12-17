@@ -152,16 +152,16 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	}
 	assertNoOrgScopeCookie(t, rec)
 
-	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history&zoom=lot&from=2026-11-02&to=2026-11-02", nil)
+	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history", nil)
 	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	lotRec := httptest.NewRecorder()
 	server.handleAdminStreamRoutes(lotRec, lotReq)
 	if lotRec.Code != http.StatusOK {
-		t.Fatalf("lot zoom status = %d", lotRec.Code)
+		t.Fatalf("History tab status = %d", lotRec.Code)
 	}
 	lotBody := lotRec.Body.String()
 	if !strings.Contains(lotBody, org.SeedLoadCOID) {
-		t.Fatalf("lot zoom must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
+		t.Fatalf("History rows must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
 	}
 	if !strings.Contains(lotBody, `id="stream-history"`) || strings.Contains(lotBody, `id="stream-act-now"`) {
 		t.Fatalf("History tab must render History only, got:\n%s", lotBody)
@@ -169,10 +169,13 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if !strings.Contains(lotBody, `href="/admin/streams/org/feragame/pv-recovery/"`) {
 		t.Fatalf("History tab must link back to the Act now tab on the admin path, got:\n%s", lotBody)
 	}
-	// The staged lot has a passport, so its card links the Digital Link; the admin
-	// instance fallback is covered by TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf.
+	// The staged lot has a passport, so its row links the Digital Link badge; the admin
+	// instance link is covered by TestMapOrgHistoryViewRowLinksFollowPaths.
 	if !strings.Contains(lotBody, "/21/"+org.SeedLoadCOID+`"`) {
-		t.Fatalf("lot card must link its Digital Link, got:\n%s", lotBody)
+		t.Fatalf("lot row must link its Digital Link, got:\n%s", lotBody)
+	}
+	if want := `href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID) + `"`; !strings.Contains(lotBody, want) {
+		t.Fatalf("admin lot row must link the admin instance page %s, got:\n%s", want, lotBody)
 	}
 	if strings.Contains(lotBody, org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)) {
 		t.Fatalf("admin History must not use AppOrgInstancePath, got:\n%s", lotBody)

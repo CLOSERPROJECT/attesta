@@ -328,7 +328,7 @@ func TestValidateStreamHistoryRejects(t *testing.T) {
 		{
 			name: "retired zoom",
 			mut: func(c *OrgConfig) {
-				c.Stream.History.Zoom = []HistoryZoom{{Key: "lot", By: HistoryZoomByEntity}}
+				c.Stream.History.Zoom = []HistoryZoom{{Key: "lot", By: "entity"}}
 			},
 			want: "stream.history.zoom is retired",
 		},

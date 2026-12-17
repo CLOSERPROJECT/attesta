@@ -247,30 +247,60 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 		!strings.Contains(body, `aria-current="page">Storico`) && !strings.Contains(body, `aria-current="page">History`) {
 		t.Fatalf("History tab must be the current page tab, got:\n%s", body)
 	}
-	if !strings.Contains(body, "2026-10-27") || !strings.Contains(body, "2026-11-02") {
-		t.Fatalf("default History window must be seven plant days ending today, got:\n%s", body)
+	// Rows view is the default: closed lots newest first, no date window of its own.
+	if !strings.Contains(body, `class="stream-history-table"`) || strings.Contains(body, `class="stream-history-range"`) {
+		t.Fatalf("History opens on the rows table without a range picker, got:\n%s", body)
+	}
+	if !strings.Contains(body, org.SeedLoadCOID) || !strings.Contains(body, `<time datetime="2026-11-02" title="2026-11-02">2 Nov</time>`) {
+		t.Fatalf("rows must list locked lot %s with its short plant day, got:\n%s", org.SeedLoadCOID, body)
+	}
+	for _, want := range []string{"Recuperato", "Netto", "Resa", `class="stream-measure-bar"`, `class="stream-measure-legend"`} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("rows must paint %q, got:\n%s", want, body)
+		}
+	}
+	// The staged lot has a passport, so its row links the Digital Link badge, and its id
+	// links the instance timeline.
+	if !strings.Contains(body, `class="stream-dpp-badge" href="/01/`) || !strings.Contains(body, "/21/"+org.SeedLoadCOID+`"`) {
+		t.Fatalf("lot row must link its Digital Link, got:\n%s", body)
+	}
+	if want := `href="` + org.AppOrgInstancePath("pv-recovery", org.SeedTruckID) + `"`; !strings.Contains(body, want) {
+		t.Fatalf("lot row id must link the truck timeline %s, got:\n%s", want, body)
+	}
+	if !strings.Contains(body, `stream-history-view-option`) || !strings.Contains(body, "Lotto") || !strings.Contains(body, "Periodo") {
+		t.Fatalf("History must paint Config view labels Lotto/Periodo, got:\n%s", body)
 	}
 
-	dayBody := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&zoom=day&from=2026-11-02&to=2026-11-02")
-	// Zoom chrome retired (ADR-0022); Config view labels paint instead. Query still scopes cards.
-	if strings.Contains(dayBody, `stream-history-zoom`) {
-		t.Fatalf("History must not paint retired zoom chrome, got:\n%s", dayBody)
+	totals := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals")
+	for _, want := range []string{
+		`class="stream-history-range"`,
+		`name="tab" value="history"`,
+		`name="view" value="totals"`,
+		"2026-10-27", "2026-11-02",
+		`class="stream-history-total-label">Netto<`,
+		"Recuperato by materiale",
+		`class="stream-history-breakdown-share"`,
+	} {
+		if !strings.Contains(totals, want) {
+			t.Fatalf("totals must paint %q (default window is seven plant days ending today), got:\n%s", want, totals)
+		}
 	}
-	if !strings.Contains(dayBody, `stream-history-view-option`) || !strings.Contains(dayBody, "Lotto") || !strings.Contains(dayBody, "Periodo") {
-		t.Fatalf("History must paint Config view labels Lotto/Periodo, got:\n%s", dayBody)
+	if !strings.Contains(totals, `<time datetime="2026-10-27">27 Oct</time>`) || !strings.Contains(totals, `<time datetime="2026-11-02">2 Nov</time>`) {
+		t.Fatalf("the window line must print short days and keep the ISO day in datetime, got:\n%s", totals)
 	}
-	if !strings.Contains(dayBody, "2026-11-02") {
-		t.Fatalf("day zoom must render day cards for seed plant day, got:\n%s", dayBody)
+	if strings.Contains(totals, "2026-10-27 →") {
+		t.Fatalf("the window line must not print ISO days, got:\n%s", totals)
 	}
-
-	lotBody := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&zoom=lot&from=2026-11-02&to=2026-11-02")
-	if !strings.Contains(lotBody, org.SeedLoadCOID) {
-		t.Fatalf("lot zoom must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
+	if strings.Contains(totals, `<input type="date"`) {
+		t.Fatalf("date inputs only appear for a custom range, got:\n%s", totals)
 	}
-	// The staged lot has a passport, so its card links the Digital Link; the timeline
-	// fallback is covered by TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf.
-	if !strings.Contains(lotBody, `class="stream-history-card-link"`) || !strings.Contains(lotBody, "/21/"+org.SeedLoadCOID+`"`) {
-		t.Fatalf("lot card must link its Digital Link, got:\n%s", lotBody)
+	custom := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals&range=custom&from=2026-11-02&to=2026-11-02")
+	if !strings.Contains(custom, `<input type="date" name="from" value="2026-11-02">`) || !strings.Contains(custom, "1 lotto") {
+		t.Fatalf("custom range must paint its dates and count the day's lot, got:\n%s", custom)
+	}
+	empty := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals&range=custom&from=2026-01-01&to=2026-01-02")
+	if !strings.Contains(empty, "No closed work in this range") || !strings.Contains(empty, `class="stream-history-range"`) {
+		t.Fatalf("an empty range keeps the picker and says so, got:\n%s", empty)
 	}
 }
 
@@ -322,6 +352,11 @@ func (s *spyOrgDomainStore) ListEntitiesByCreatedAt(ctx context.Context, scope o
 	return s.DomainStore.ListEntitiesByCreatedAt(ctx, scope, kind, from, to)
 }
 
+func (s *spyOrgDomainStore) ListEntitiesNewest(ctx context.Context, scope org.Scope, kind string, after org.EntityCursor, limit int) (org.EntityMap, map[string]org.EntityMeta, error) {
+	s.lists++
+	return s.DomainStore.ListEntitiesNewest(ctx, scope, kind, after, limit)
+}
+
 func (s *spyOrgDomainStore) ListEntitiesByKind(ctx context.Context, scope org.Scope, kind string) (org.EntityMap, map[string]org.EntityMeta, error) {
 	s.lists++
 	return s.DomainStore.ListEntitiesByKind(ctx, scope, kind)
@@ -330,11 +365,6 @@ func (s *spyOrgDomainStore) ListEntitiesByKind(ctx context.Context, scope org.Sc
 func (s *spyOrgDomainStore) ListEntitiesByRef(ctx context.Context, scope org.Scope, kind, field string, ids []string) (org.EntityMap, map[string]org.EntityMeta, error) {
 	s.lists++
 	return s.DomainStore.ListEntitiesByRef(ctx, scope, kind, field, ids)
-}
-
-func (s *spyOrgDomainStore) ListEntitiesNewest(ctx context.Context, scope org.Scope, kind string, after org.EntityCursor, limit int) (org.EntityMap, map[string]org.EntityMeta, error) {
-	s.lists++
-	return s.DomainStore.ListEntitiesNewest(ctx, scope, kind, after, limit)
 }
 
 func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {

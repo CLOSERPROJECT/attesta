@@ -542,3 +542,20 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 		})
 	}
 }
+
+func TestCatalogShortDay(t *testing.T) {
+	cats := loadTestCatalogs(t)
+	cases := []struct{ locale, in, want string }{
+		{"it", "2026-12-16", "16 dic"},
+		{"en", "2026-12-16", "16 Dec"},
+		{"it", "2026-01-05", "5 gen"},
+		{"en", "2026-03-31", "31 Mar"},
+		{"it", "not a day", "not a day"},
+		{"it", "", ""},
+	}
+	for _, tc := range cases {
+		if got := cats[tc.locale].ShortDay(tc.in); got != tc.want {
+			t.Fatalf("%s ShortDay(%q) = %q, want %q", tc.locale, tc.in, got, tc.want)
+		}
+	}
+}

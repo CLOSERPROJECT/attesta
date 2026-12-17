@@ -16,7 +16,7 @@ func TestAppOrgPresentBoardModeKeepsTaskAndPreview(t *testing.T) {
 	if m.Paths.TaskHref == nil || m.Paths.PreviewHref == nil || m.Paths.DetailHref == nil {
 		t.Fatal("app mode must expose detail, task, and preview hrefs")
 	}
-	if m.Paths.HistoryQueryHref == nil || m.Paths.HistoryBase != "/my/streams/pv-recovery" {
+	if m.Paths.HistoryBase != "/my/streams/pv-recovery" {
 		t.Fatalf("app mode must wire history query paths: %#v", m.Paths)
 	}
 }
@@ -32,88 +32,158 @@ func TestAdminOrgPresentBoardModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
 	if m.Paths.DetailHref == nil {
 		t.Fatal("admin mode still needs instance detail hrefs")
 	}
-	if m.Paths.HistoryQueryHref == nil || m.Paths.HistoryBase != "/admin/orgs/feragame/streams/pv-recovery" {
+	if m.Paths.HistoryBase != "/admin/orgs/feragame/streams/pv-recovery" {
 		t.Fatalf("admin mode must wire history query paths: %#v", m.Paths)
 	}
 }
 
-func TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf(t *testing.T) {
-	cfg := org.OrgConfig{Stream: &org.StreamConfig{History: &org.StreamHistory{
-		Views: &org.HistoryViews{
-			Rows:   &org.HistoryView{Label: "Lotto"},
-			Totals: &org.HistoryView{Label: "Periodo"},
+// historyViewCfg is a stream whose History shows a split measure, a scalar one and a
+// ratio, over lots whose containers split by material.
+func historyViewCfg(t *testing.T) org.OrgConfig {
+	t.Helper()
+	cfg, err := org.LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cfg
+}
+
+func historyViewRow(id, instance string) org.HistoryRow {
+	return org.HistoryRow{
+		EntityID: id, Day: "2026-03-11", StreamInstanceID: instance,
+		Measures: []org.MeasureValue{
+			{Key: "netto", Label: "Netto", Unit: org.MeasureUnitKg, Value: 1000, Defined: true},
+			{Key: "recuperato", Label: "Recuperato", Unit: org.MeasureUnitKg, Value: 800, Defined: true, Slices: []org.MeasureSlice{
+				{Key: "glass", Label: "Vetro", Palette: "cyan", Value: 600, Share: 0.75},
+				{Key: "alu", Label: "Alluminio", Value: 200, Share: 0.25},
+			}},
+			{Key: "resa", Label: "Resa", Unit: org.MeasureUnitPercent, Value: 0.8, Defined: true},
 		},
-	}}}
+	}
+}
+
+func TestMapOrgHistoryViewRowsSplitMeasuresFirstAndLegend(t *testing.T) {
+	cfg := historyViewCfg(t)
 	hist := org.History{
-		From: "2026-03-11", To: "2026-03-11",
-		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
+		Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20},
+		Rows:  []org.HistoryRow{historyViewRow("CO-1", "261102-1")},
 	}
-	app := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
-	if len(app.Cards) != 1 || app.Cards[0].Href != org.AppOrgInstancePath("pv-recovery", "inst-1") {
-		t.Fatalf("app leaf href = %#v", app.Cards)
+	view := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	if view.IDHeading != "lotto" {
+		t.Fatalf("id heading = %q, want the history entity's noun", view.IDHeading)
 	}
-	withDL := org.History{
-		From: "2026-03-11", To: "2026-03-11",
-		Cards: []org.HistoryCard{{
-			Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1",
-			DigitalLink: "https://example.test/dl/L1",
-		}},
+	if strings.Join(view.SplitHeads, ",") != "Recuperato" || strings.Join(view.ScalarHeads, ",") != "Netto,Resa" {
+		t.Fatalf("heads split=%v scalar=%v, want split measures first", view.SplitHeads, view.ScalarHeads)
 	}
-	dlView := mapOrgHistoryView(cfg, withDL, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
-	if len(dlView.Cards) != 1 || dlView.Cards[0].Href != "https://example.test/dl/L1" {
-		t.Fatalf("DigitalLink leaf href = %#v", dlView.Cards)
+	if len(view.Legend) == 0 || view.Legend[0].Palette == "" {
+		t.Fatalf("legend = %#v, want the material catalog with a palette each", view.Legend)
+	}
+	row := view.Rows[0]
+	if len(row.Split) != 1 || row.Split[0].Key != "recuperato" || len(row.Scalar) != 2 || row.Scalar[0].Key != "netto" || row.Scalar[1].Value != "80%" {
+		t.Fatalf("row = %#v", row)
+	}
+	if row.Href != org.AppOrgInstancePath("pv-recovery", "261102-1") {
+		t.Fatalf("row href = %q, want the instance timeline", row.Href)
+	}
+	if view.Range != "" || len(view.Ranges) != 0 {
+		t.Fatalf("the rows view has no range picker: %#v", view)
+	}
+}
+
+func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
+	cfg := historyViewCfg(t)
+	hist := org.History{
+		Query: org.HistoryQuery{View: org.HistoryViewRows},
+		Rows:  []org.HistoryRow{historyViewRow("L1", "inst-1")},
+	}
+	hist.Rows[0].DigitalLink = "https://example.test/dl/L1"
+	app := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	if app.Rows[0].DPPHref != "https://example.test/dl/L1" || app.Rows[0].Href != org.AppOrgInstancePath("pv-recovery", "inst-1") {
+		t.Fatalf("app row = %#v", app.Rows[0])
 	}
 	if app.QueryBase != "/my/streams/pv-recovery" {
 		t.Fatalf("app QueryBase = %q", app.QueryBase)
 	}
-	admin := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery").Paths, "")
-	wantAdmin := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1")
-	if len(admin.Cards) != 1 || admin.Cards[0].Href != wantAdmin {
-		t.Fatalf("admin leaf href = %#v, want %q", admin.Cards, wantAdmin)
+	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
+	admin := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths, "en")
+	if want := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1"); admin.Rows[0].Href != want {
+		t.Fatalf("admin row href = %q, want %q", admin.Rows[0].Href, want)
 	}
-	if admin.QueryBase != "/admin/orgs/feragame/streams/pv-recovery" {
+	if admin.QueryBase != adminBase {
 		t.Fatalf("admin QueryBase = %q", admin.QueryBase)
 	}
+	none := mapOrgHistoryView(cfg, hist, orgPresentBoardPaths{}, "en")
+	if none.Rows[0].Href != "" {
+		t.Fatalf("nil DetailHref must omit the row link, got %q", none.Rows[0].Href)
+	}
+	noInstance := historyViewRow("L2", "")
+	hist.Rows = []org.HistoryRow{noInstance}
+	if got := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en"); got.Rows[0].Href != "" {
+		t.Fatalf("a row with no stream instance has no link, got %q", got.Rows[0].Href)
+	}
 }
 
-func TestMapOrgHistoryViewUsesPresentedDrill(t *testing.T) {
-	cfg := org.OrgConfig{Stream: &org.StreamConfig{History: &org.StreamHistory{
-		Views: &org.HistoryViews{Rows: &org.HistoryView{Label: "Lotto"}},
-	}}}
+func TestMapOrgHistoryViewMoreHrefKeepsTabAndCaps(t *testing.T) {
+	cfg := historyViewCfg(t)
+	base := "/my/streams/pv-recovery"
+	paths := appOrgPresentBoardMode("pv-recovery", base).Paths
+	hist := org.History{Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20}, Rows: []org.HistoryRow{historyViewRow("L1", "")}, More: true}
+	got := mapOrgHistoryView(cfg, hist, paths, "en")
+	if want := base + "/?rows=40&tab=history&view=rows"; got.MoreHref != want {
+		t.Fatalf("MoreHref = %q, want %q", got.MoreHref, want)
+	}
+	hist.Query.Rows = org.HistoryRowsCap
+	if got := mapOrgHistoryView(cfg, hist, paths, "en"); got.MoreHref != "" {
+		t.Fatalf("no more link at the cap, got %q", got.MoreHref)
+	}
+	hist.Query.Rows, hist.More = 20, false
+	if got := mapOrgHistoryView(cfg, hist, paths, "en"); got.MoreHref != "" {
+		t.Fatalf("no more link when nothing remains, got %q", got.MoreHref)
+	}
+}
+
+func TestMapOrgHistoryViewTotalsTilesBreakdownsAndRange(t *testing.T) {
+	cfg := historyViewCfg(t)
+	row := historyViewRow("", "")
 	hist := org.History{
-		From: "2026-03-11", To: "2026-03-12", Drill: "day",
-		Cards: []org.HistoryCard{{
-			Key: "range", Title: "Period",
-			DayBars: []org.HistoryDayBar{{Day: "2026-03-11"}},
-		}},
+		Query:  org.HistoryQuery{View: org.HistoryViewTotals, Range: org.HistoryRange7Days, From: "2026-03-06", To: "2026-03-12"},
+		Totals: row.Measures,
+		Count:  3,
 	}
-	view := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
-	if len(view.Cards) != 1 || !view.Cards[0].LiveSwap {
-		t.Fatalf("drill card = %#v", view.Cards)
+	view := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it")
+	if len(view.Totals) != 3 || view.Totals[1].Value != "0,8 t" || len(view.Totals[1].Slices) != 0 {
+		t.Fatalf("tiles = %#v, want every measure with no slices", view.Totals)
 	}
-	wantCard := orgHistoryQueryURL("/my/streams/pv-recovery", "day", "2026-03-11", "2026-03-12")
-	if view.Cards[0].Href != wantCard {
-		t.Fatalf("range drill href = %q, want %q", view.Cards[0].Href, wantCard)
+	if len(view.Breakdowns) != 1 || view.Breakdowns[0].Noun != "materiale" || len(view.Breakdowns[0].Slices) != 2 {
+		t.Fatalf("breakdowns = %#v, want the split measure with its catalog noun", view.Breakdowns)
 	}
-	wantBar := orgHistoryQueryURL("/my/streams/pv-recovery", "day", "2026-03-11", "2026-03-11")
-	if len(view.Cards[0].DayBars) != 1 || view.Cards[0].DayBars[0].Href != wantBar {
-		t.Fatalf("day bar href = %#v", view.Cards[0].DayBars)
+	if s := view.Breakdowns[0].Slices[0]; s.Share != "75%" || s.Width != 75 || s.Palette != "cyan" {
+		t.Fatalf("slice = %#v", s)
+	}
+	if view.Breakdowns[0].Slices[1].Palette != "fallback" {
+		t.Fatalf("a slice without a catalog color falls back, got %#v", view.Breakdowns[0].Slices[1])
+	}
+	if view.CountNoun != "lotti" || view.Count != 3 || view.EmptyKey != "stream_history_empty_range" {
+		t.Fatalf("count = %d %q empty = %q", view.Count, view.CountNoun, view.EmptyKey)
+	}
+	if len(view.Ranges) != len(org.HistoryRanges) || !view.Ranges[1].Selected || view.Ranges[1].Key != "7d" || view.Ranges[0].Selected {
+		t.Fatalf("ranges = %#v", view.Ranges)
+	}
+	if len(view.Rows) != 0 || view.MoreHref != "" {
+		t.Fatalf("the totals view has no rows: %#v", view)
+	}
+	hist.Count = 1
+	if got := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it"); got.CountNoun != "lotto" {
+		t.Fatalf("count noun for one = %q", got.CountNoun)
 	}
 }
 
-func TestPresentBoardNilDetailHrefOmitsInstanceLinks(t *testing.T) {
+func TestPresentBoardNilDetailHrefOmitsActNowLinks(t *testing.T) {
 	act := mapOrgActNowView("pv-recovery", org.ActNow{
 		Cards: []org.ActNowCard{{InstanceID: "inst-1", Label: "Truck"}},
 	}, orgPresentBoardPaths{})
 	if len(act.Cards) != 1 || act.Cards[0].DetailHref != "" {
 		t.Fatalf("nil DetailHref must omit act-now href, got %#v", act.Cards)
-	}
-	hist := mapOrgHistoryView(org.OrgConfig{}, org.History{
-		From: "2026-03-11", To: "2026-03-11",
-		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
-	}, orgPresentBoardPaths{}, "")
-	if len(hist.Cards) != 1 || hist.Cards[0].Href != "" {
-		t.Fatalf("nil DetailHref must omit history leaf href, got %#v", hist.Cards)
 	}
 }
 
@@ -124,41 +194,36 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 			Totals: &org.HistoryView{Label: "Periodo"},
 		},
 	}}}
-	hist := org.History{
-		From: "2026-03-11", To: "2026-03-12",
-		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
-	}
 	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
-	view := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths, "")
+	paths := adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths
+	view := mapOrgHistoryView(cfg, org.History{Query: org.HistoryQuery{View: org.HistoryViewRows}}, paths, "en")
 	if len(view.ViewOptions) != 2 {
 		t.Fatalf("view options = %#v", view.ViewOptions)
 	}
-	if view.ViewOptions[0].Key != "rows" || view.ViewOptions[0].Label != "Lotto" || !view.ViewOptions[0].Selected {
-		t.Fatalf("default rows option = %#v", view.ViewOptions[0])
+	rows, totals := view.ViewOptions[0], view.ViewOptions[1]
+	if rows.Key != "rows" || rows.Label != "Lotto" || !rows.Selected || rows.Href != adminBase+"/?tab=history&view=rows" {
+		t.Fatalf("rows option = %#v", rows)
 	}
-	wantRows := orgHistoryViewQueryURL(adminBase, "rows", "2026-03-11", "2026-03-12")
-	if view.ViewOptions[0].Href != wantRows {
-		t.Fatalf("rows href = %q, want %q", view.ViewOptions[0].Href, wantRows)
+	if totals.Key != "totals" || totals.Label != "Periodo" || totals.Selected || totals.Href != adminBase+"/?tab=history&view=totals" {
+		t.Fatalf("totals option = %#v", totals)
 	}
-	if view.ViewOptions[1].Key != "totals" || view.ViewOptions[1].Label != "Periodo" || view.ViewOptions[1].Selected {
-		t.Fatalf("totals option = %#v", view.ViewOptions[1])
+	selected := mapOrgHistoryView(cfg, org.History{Query: org.HistoryQuery{View: org.HistoryViewTotals}}, paths, "en")
+	if !selected.ViewOptions[1].Selected || selected.ViewOptions[0].Selected {
+		t.Fatalf("selected totals = %#v", selected.ViewOptions)
 	}
-	wantTotals := orgHistoryViewQueryURL(adminBase, "totals", "2026-03-11", "2026-03-12")
-	if view.ViewOptions[1].Href != wantTotals {
-		t.Fatalf("totals href = %q, want %q", view.ViewOptions[1].Href, wantTotals)
-	}
-	if strings.Contains(view.ViewOptions[0].Href, "zoom=") || strings.Contains(view.ViewOptions[1].Href, "zoom=") {
-		t.Fatalf("view option hrefs must not emit zoom=: %#v", view.ViewOptions)
-	}
+}
 
-	totalsSelected := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths, "totals")
-	if !totalsSelected.ViewOptions[1].Selected || totalsSelected.ViewOptions[0].Selected {
-		t.Fatalf("selected totals = %#v", totalsSelected.ViewOptions)
+func TestHistoryQueryFromURL(t *testing.T) {
+	qv, err := url.ParseQuery("view=totals&range=custom&from=2026-03-01&to=2026-03-04&rows=40")
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	wantLeaf := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1")
-	if len(view.Cards) != 1 || view.Cards[0].Href != wantLeaf {
-		t.Fatalf("admin leaf href = %#v, want %q", view.Cards, wantLeaf)
+	want := org.HistoryQuery{View: "totals", Range: "custom", From: "2026-03-01", To: "2026-03-04", Rows: 40}
+	if got := historyQueryFromURL(qv); got != want {
+		t.Fatalf("historyQueryFromURL = %#v, want %#v", got, want)
+	}
+	if got := historyQueryFromURL(url.Values{"rows": {"many"}}); got.Rows != 0 {
+		t.Fatalf("a bad row count is left to org's default, got %d", got.Rows)
 	}
 }
 
@@ -214,16 +279,21 @@ func TestOrgStreamBoardTabsHrefsAndSelected(t *testing.T) {
 
 func TestOrgHistoryQueryURLAlwaysCarriesTab(t *testing.T) {
 	base := "/my/streams/pv-recovery"
-	for name, got := range map[string]string{
-		"view": orgHistoryViewQueryURL(base, "totals", "2026-11-01", "2026-11-02"),
-		"zoom": orgHistoryQueryURL(base, "day", "", ""),
-		"bare": orgHistoryViewQueryURL(base, "", "", ""),
+	for name, q := range map[string]org.HistoryQuery{
+		"bare":   {},
+		"view":   {View: org.HistoryViewTotals},
+		"custom": {View: org.HistoryViewTotals, Range: org.HistoryRangeCustom, From: "2026-11-01", To: "2026-11-02"},
+		"rows":   {View: org.HistoryViewRows, Rows: 40},
 	} {
-		if !strings.Contains(got, "tab=history") {
+		if got := orgHistoryQueryURL(base, q); !strings.Contains(got, "tab=history") {
 			t.Fatalf("%s href %q must carry tab=history", name, got)
 		}
 	}
-	if got, want := orgHistoryViewQueryURL(base, "totals", "2026-11-01", "2026-11-02"), base+"/?from=2026-11-01&tab=history&to=2026-11-02&view=totals"; got != want {
-		t.Fatalf("view href = %q, want %q", got, want)
+	custom := org.HistoryQuery{View: org.HistoryViewTotals, Range: org.HistoryRangeCustom, From: "2026-11-01", To: "2026-11-02"}
+	if got, want := orgHistoryQueryURL(base+"/", custom), base+"/?from=2026-11-01&range=custom&tab=history&to=2026-11-02&view=totals"; got != want {
+		t.Fatalf("custom href = %q, want %q", got, want)
+	}
+	if got, want := orgHistoryQueryURL(base, org.HistoryQuery{}), base+"/?tab=history"; got != want {
+		t.Fatalf("bare href = %q, want %q", got, want)
 	}
 }

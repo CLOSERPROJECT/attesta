@@ -150,7 +150,7 @@ func actNowMemberCount(cfg OrgConfig, members *streamMembers) (int, string) {
 			continue
 		}
 		n := len(members.eachIDs(step))
-		return n, entityNounForCount(EntityNouns(cfg, step.Each.Kind), n)
+		return n, EntityNounForCount(EntityNouns(cfg, step.Each.Kind), n)
 	}
 	return 0, ""
 }

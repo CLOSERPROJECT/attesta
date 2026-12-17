@@ -77,14 +77,37 @@ func shiftPlantDay(day string, deltaDays int) string {
 	return t.AddDate(0, 0, deltaDays).Format(time.DateOnly)
 }
 
-// defaultHistoryPlantDays is seven inclusive plant days ending at now's plant day.
-// ok is false when the plant day is unbound — callers must not invent a UTC window (ADR-0021).
-func defaultHistoryPlantDays(cfg OrgConfig, now time.Time) (from, to string, ok bool) {
-	to = plantDay(cfg, now)
-	if to == "" {
+// History range presets of the totals view. The plant day is the plant zone's, so "today"
+// moves at plant midnight, never at UTC's.
+const (
+	HistoryRangeToday  = "today"
+	HistoryRange7Days  = "7d"
+	HistoryRangeMonth  = "month"
+	HistoryRangeCustom = "custom"
+)
+
+// HistoryRanges lists the presets in the order the page offers them.
+var HistoryRanges = []string{HistoryRangeToday, HistoryRange7Days, HistoryRangeMonth, HistoryRangeCustom}
+
+// historyRange is the inclusive plant-day window of a preset. A custom range with an
+// unusable window, or an unknown preset, is the last seven days. ok is false when the
+// plant day is unbound: callers must not invent a UTC window (ADR-0021).
+func historyRange(cfg OrgConfig, preset, from, to string, now time.Time) (start, end string, ok bool) {
+	today := plantDay(cfg, now)
+	if today == "" {
 		return "", "", false
 	}
-	return shiftPlantDay(to, -6), to, true
+	switch preset {
+	case HistoryRangeToday:
+		return today, today, true
+	case HistoryRangeMonth:
+		return today[:len(today)-2] + "01", today, true
+	case HistoryRangeCustom:
+		if validPlantDay(from) && validPlantDay(to) && from <= to {
+			return from, to, true
+		}
+	}
+	return shiftPlantDay(today, -6), today, true
 }
 
 // plantDayTimeRange maps an inclusive plant-day window to half-open UTC [start, end).

@@ -182,8 +182,8 @@ func CatalogNoun(cfg OrgConfig, kind, field string) *EntityLabel {
 	return &EntityLabel{One: strings.TrimSpace(l.One), Other: strings.TrimSpace(l.Other)}
 }
 
-// entityNounForCount picks One when n == 1, otherwise Other (including 0).
-func entityNounForCount(l EntityLabel, n int) string {
+// EntityNounForCount picks One when n == 1, otherwise Other (including 0).
+func EntityNounForCount(l EntityLabel, n int) string {
 	if n == 1 {
 		return l.One
 	}

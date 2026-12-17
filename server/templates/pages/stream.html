@@ -143,13 +143,50 @@
               {{ end }}
             </nav>
           {{ end }}
-          <p class="stream-history-window muted">{{ t "stream_history_window" "from" .History.From "to" .History.To }}</p>
-          {{ if .History.Cards }}
-            <ul class="stream-history-card-list">
-              {{ range .History.Cards }}
-                {{ template "stream_history_card" . }}
+          {{ if eq .History.View "totals" }}
+            <form class="stream-history-range"
+                  action="{{ .History.QueryBase }}/"
+                  method="get"
+                  hx-get="{{ .History.QueryBase }}/"
+                  hx-trigger="change"
+                  hx-target="#stream-dashboard-results"
+                  hx-select="#stream-dashboard-results"
+                  hx-swap="outerHTML"
+                  hx-push-url="true">
+              <input type="hidden" name="tab" value="history">
+              <input type="hidden" name="view" value="totals">
+              <label class="stream-history-range-field">
+                <span>{{ t "stream_history_range" }}</span>
+                <select name="range">
+                  {{ range .History.Ranges }}
+                    <option value="{{ .Key }}" {{ if .Selected }}selected{{ end }}>{{ t .LabelKey }}</option>
+                  {{ end }}
+                </select>
+              </label>
+              {{ if eq .History.Range "custom" }}
+                <label class="stream-history-range-field">
+                  <span>{{ t "stream_history_from" }}</span>
+                  <input type="date" name="from" value="{{ .History.From }}">
+                </label>
+                <label class="stream-history-range-field">
+                  <span>{{ t "stream_history_to" }}</span>
+                  <input type="date" name="to" value="{{ .History.To }}">
+                </label>
               {{ end }}
-            </ul>
+            </form>
+            <p class="stream-history-window muted">
+              <time datetime="{{ .History.From }}">{{ shortDay .History.From }}</time>
+              →
+              <time datetime="{{ .History.To }}">{{ shortDay .History.To }}</time>
+              · {{ .History.Count }} {{ .History.CountNoun }}
+            </p>
+          {{ end }}
+          {{ if or .History.Rows .History.Count }}
+            {{ if eq .History.View "totals" }}
+              {{ template "stream_history_totals" .History }}
+            {{ else }}
+              {{ template "stream_history_rows" .History }}
+            {{ end }}
           {{ else }}
             <div class="empty-state">
               <p class="empty-state-title">{{ t .History.EmptyKey }}</p>

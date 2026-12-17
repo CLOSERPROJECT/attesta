@@ -2,6 +2,8 @@ package org
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -80,132 +82,160 @@ func mustLoc(name string) *time.Location {
 	return loc
 }
 
-func TestProjectHistoryAbsentEmpty(t *testing.T) {
+// historyStore puts domain into a memory store under a synthetic scope.
+func historyStore(t *testing.T, domain Domain) (DomainStore, Scope) {
+	t.Helper()
+	store := NewMemoryDomainStore()
+	scope := Scope{Org: "synth", Stream: "pv-recovery"}
+	if err := store.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	return store, scope
+}
+
+func historyRowIDs(h History) []string {
+	out := make([]string, len(h.Rows))
+	for i, r := range h.Rows {
+		out[i] = r.EntityID
+	}
+	return out
+}
+
+func historyRowMeasure(r HistoryRow, key string) MeasureValue {
+	for _, m := range r.Measures {
+		if m.Key == key {
+			return m
+		}
+	}
+	return MeasureValue{Value: -1}
+}
+
+func historyNow() time.Time { return time.Date(2026, 3, 12, 15, 0, 0, 0, mustLoc("Europe/Rome")) }
+
+func TestPresentHistoryAbsentEmpty(t *testing.T) {
 	cfg := historyInlineCfg()
 	cfg.Stream.History = nil
-	got, err := ProjectHistory(cfg, historyDomainLockedOpenTruck(), HistoryQuery{From: "2026-03-11", To: "2026-03-12"})
-	if err != nil || len(got.Cards) != 0 {
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	if err != nil || len(got.Rows) != 0 || got.Totals != nil {
 		t.Fatalf("absent history = %#v err=%v", got, err)
 	}
+	nilStore, err := PresentHistory(t.Context(), nil, historyInlineCfg(), Scope{}, HistoryQuery{}, historyNow())
+	if err != nil || len(nilStore.Rows) != 0 || nilStore.Query.Rows != HistoryRowsPageSize || nilStore.Query.View != HistoryViewRows {
+		t.Fatalf("nil store = %#v err=%v, want the resolved query and no rows", nilStore, err)
+	}
 }
 
-func TestProjectHistoryClosedWhenFilters(t *testing.T) {
+func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	cfg := historyInlineCfg()
-	domain := historyDomainLockedOpenTruck()
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-12"})
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys := historyCardKeys(got)
-	for _, k := range keys {
-		if k == "L3" {
-			t.Fatalf("unlocked L3 must be omitted, got %v", keys)
-		}
+	// L4 is a day newer; L1 and L2 tie on creation time, so the greater id comes first.
+	if ids := historyRowIDs(got); strings.Join(ids, ",") != "L4,L2,L1" || got.More {
+		t.Fatalf("rows = %v more = %v, want L4,L2,L1 and no more", ids, got.More)
 	}
-	// Newest first: L4 (12 Mar), then L1/L2 (11 Mar, id ascending).
-	if len(keys) != 3 || keys[0] != "L4" || keys[1] != "L1" || keys[2] != "L2" {
-		t.Fatalf("lot cards = %v, want locked L4 L1 L2 newest-first", keys)
-	}
-}
-
-func TestProjectHistoryLockedWhileInstanceOpen(t *testing.T) {
-	cfg := historyInlineCfg()
-	domain := historyDomainLockedOpenTruck()
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-12"})
+	first, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{Rows: 2}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	found := false
-	for _, c := range got.Cards {
-		if c.Key == "L1" {
-			found = true
-		}
+	if ids := historyRowIDs(first); strings.Join(ids, ",") != "L4,L2" || !first.More {
+		t.Fatalf("first page = %v more = %v, want L4,L2 and more", ids, first.More)
 	}
-	if !found {
-		t.Fatalf("cards = %#v, want locked L1 while truck T1 is open", got.Cards)
+	if first.Query.Rows != 2 {
+		t.Fatalf("resolved rows = %d", first.Query.Rows)
 	}
-	open := openDomain(domain)
-	if open.Entities["lot"]["L1"] == nil {
-		t.Fatal("L1 should still be open in Domain (no Closing.At)")
-	}
-}
-
-func TestProjectHistoryPlantDayFromCreatedAt(t *testing.T) {
-	cfg := historyInlineCfg()
-	domain := historyDomainLockedOpenTruck()
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-12"})
+	capped, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{Rows: 10_000}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range got.Cards {
-		if c.Key == "L1" || c.Key == "L2" {
-			if c.Day != "2026-03-11" {
-				t.Fatalf("card %s day = %q, want 2026-03-11 (Rome evening)", c.Key, c.Day)
-			}
-		}
+	if capped.Query.Rows != HistoryRowsCap {
+		t.Fatalf("rows = %d, want the cap %d", capped.Query.Rows, HistoryRowsCap)
 	}
 }
 
-func TestProjectHistoryEntityRowsAndMeasures(t *testing.T) {
+func TestPresentHistoryRowsPagePastTheStorePage(t *testing.T) {
 	cfg := historyInlineCfg()
-	domain := historyDomainLockedOpenTruck()
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-12"})
+	rome := mustLoc("Europe/Rome")
+	d := EmptyDomain()
+	lots := EntityMap{}
+	d.EntityMeta = map[string]map[string]EntityMeta{"lot": {}}
+	start := time.Date(2026, 3, 1, 8, 0, 0, 0, rome)
+	for i := range 130 {
+		id := fmt.Sprintf("L%03d", i)
+		// Every third lot is still open, so a page of the store holds fewer closed roots.
+		lots[id] = map[string]any{"locked": i%3 != 0, "truckId": "T1", "netWeight": 1.0}
+		d.EntityMeta["lot"][id] = EntityMeta{CreatedAt: start.Add(time.Duration(i) * time.Minute)}
+	}
+	putKind(&d, "lot", lots)
+	stampRefs(&d, cfg.Domain.Entities)
+	store, scope := historyStore(t, d)
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{Rows: 60}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Zoom != "" || got.Drill != "" {
-		t.Fatalf("zoom/drill = %q/%q, want empty", got.Zoom, got.Drill)
+	if len(got.Rows) != 60 || !got.More {
+		t.Fatalf("rows = %d more = %v, want 60 and more", len(got.Rows), got.More)
 	}
-	if len(got.Cards) != 3 {
-		t.Fatalf("cards = %d, want 3 (L4 L1 L2)", len(got.Cards))
-	}
-	var l1 HistoryCard
-	for _, c := range got.Cards {
-		if c.Key == "L1" {
-			l1 = c
-		}
-	}
-	if l1.Key != "L1" || measureValue(l1, "Netto") != 100 {
-		t.Fatalf("L1 measures = %#v", l1.Measures)
-	}
-	if measureValue(l1, "Recuperato") != 40 {
-		t.Fatalf("L1 Recuperato = %v", measureValue(l1, "Recuperato"))
-	}
-	by := measureBy(l1, "Recuperato")
-	wantBy := []MeasureSlice{
-		{Key: "glass", Label: "Glass", Palette: "cyan", Value: 30, Share: 0.75},
-		{Key: "alu", Label: "Aluminium", Palette: "teal", Value: 10, Share: 0.25},
-	}
-	if len(by) != len(wantBy) {
-		t.Fatalf("L1 Recuperato By = %#v, want %#v", by, wantBy)
-	}
-	for i := range wantBy {
-		if by[i] != wantBy[i] {
-			t.Fatalf("L1 Recuperato By[%d] = %#v, want %#v", i, by[i], wantBy[i])
-		}
-	}
-	if measureValue(l1, "Resa") != 0.4 {
-		t.Fatalf("L1 Resa = %v", measureValue(l1, "Resa"))
+	// Every third lot (L129, L126, ...) is open; the pages skip them.
+	if ids := historyRowIDs(got)[:3]; strings.Join(ids, ",") != "L128,L127,L125" {
+		t.Fatalf("rows start at %v, want L128,L127,L125", ids)
 	}
 }
 
-func TestProjectHistoryRatioZeroWhenOverZero(t *testing.T) {
+func TestPresentHistoryRowsSkipsOpenRoots(t *testing.T) {
+	cfg := historyInlineCfg()
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range got.Rows {
+		if row.EntityID == "L3" {
+			t.Fatalf("unlocked L3 must be omitted, got %v", historyRowIDs(got))
+		}
+	}
+	byID := map[string]HistoryRow{}
+	for _, row := range got.Rows {
+		byID[row.EntityID] = row
+	}
+	// 23:30 Rome on 11 Mar is already 12 Mar in UTC, but the plant day is the 11th.
+	if byID["L1"].Day != "2026-03-11" || byID["L4"].Day != "2026-03-12" {
+		t.Fatalf("days = %q %q, want the plant days 2026-03-11 and 2026-03-12", byID["L1"].Day, byID["L4"].Day)
+	}
+	l1 := byID["L1"]
+	if net := historyRowMeasure(l1, "netto"); net.Value != 100 || net.Label != "Netto" || net.Unit != MeasureUnitKg {
+		t.Fatalf("L1 netto = %+v", net)
+	}
+	rec := historyRowMeasure(l1, "recuperato")
+	if rec.Value != 40 || len(rec.Slices) != 2 || rec.Slices[0].Key != "glass" || rec.Slices[0].Share != 0.75 || rec.Slices[1].Palette != "teal" {
+		t.Fatalf("L1 recuperato = %+v", rec)
+	}
+	if resa := historyRowMeasure(l1, "resa"); resa.Value != 0.4 || !resa.Defined {
+		t.Fatalf("L1 resa = %+v", resa)
+	}
+}
+
+func TestPresentHistoryRowRatioOverZeroIsUndefined(t *testing.T) {
 	cfg := historyInlineCfg()
 	domain := EmptyDomain()
 	putKind(&domain, "lot", EntityMap{"L0": {"locked": true, "truckId": "T1", "netWeight": 0.0}})
 	domain.EntityMeta = map[string]map[string]EntityMeta{
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-11"})
+	store, scope := historyStore(t, domain)
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Cards) != 1 || measureValue(got.Cards[0], "Resa") != 0 || got.Cards[0].Measures[2].Defined {
-		t.Fatalf("ratio over zero = %#v", got.Cards)
+	if resa := historyRowMeasure(got.Rows[0], "resa"); resa.Defined || resa.Value != 0 {
+		t.Fatalf("ratio over zero = %+v", resa)
 	}
 }
 
-func TestProjectHistoryNonNumericMeasureIsZero(t *testing.T) {
+func TestPresentHistoryNonNumericMeasureIsZero(t *testing.T) {
 	cfg := historyInlineCfg()
 	cfg.Stream.Measures["notes"] = StreamMeasure{Label: "X", Expr: "$.notes"}
 	cfg.Stream.History.Show = []string{"notes"}
@@ -214,120 +244,238 @@ func TestProjectHistoryNonNumericMeasureIsZero(t *testing.T) {
 	domain.EntityMeta = map[string]map[string]EntityMeta{
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
-	got, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-11"})
+	store, scope := historyStore(t, domain)
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if measureValue(got.Cards[0], "X") != 0 {
-		t.Fatalf("non-numeric = %#v", got.Cards[0].Measures)
+	if m := historyRowMeasure(got.Rows[0], "notes"); m.Value != 0 || m.Label != "X" {
+		t.Fatalf("non-numeric = %+v", got.Rows[0].Measures)
 	}
 }
 
-func TestProjectHistoryLotLinks(t *testing.T) {
+func historyTotalsQuery(from, to string) HistoryQuery {
+	return HistoryQuery{View: HistoryViewTotals, Range: HistoryRangeCustom, From: from, To: to}
+}
+
+func TestPresentHistoryTotalsSumsThenRatio(t *testing.T) {
+	cfg := historyInlineCfg()
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Count != 3 || len(got.Rows) != 0 {
+		t.Fatalf("totals count = %d rows = %d, want the 3 closed lots and no rows", got.Count, len(got.Rows))
+	}
+	byKey := map[string]MeasureValue{}
+	for _, m := range got.Totals {
+		byKey[m.Key] = m
+	}
+	// Closed lots L1 L2 L4: netto 100+50+20, recuperato (30+10)+5+1.
+	if byKey["netto"].Value != 170 || byKey["recuperato"].Value != 46 {
+		t.Fatalf("totals = %+v", got.Totals)
+	}
+	if want := 46.0 / 170; byKey["resa"].Value != want {
+		t.Fatalf("resa = %v, want the ratio of the sums %v (the mean of row ratios differs)", byKey["resa"].Value, want)
+	}
+
+	one, err := PresentHistory(t.Context(), store, cfg, scope, historyTotalsQuery("2026-03-12", "2026-03-12"), historyNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if one.Count != 1 || one.Totals[0].Value != 20 {
+		t.Fatalf("12 Mar totals = %+v count %d, want only L4", one.Totals, one.Count)
+	}
+}
+
+func TestPresentHistoryTotalsSliceShares(t *testing.T) {
+	cfg := historyInlineCfg()
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rec MeasureValue
+	for _, m := range got.Totals {
+		if m.Key == "recuperato" {
+			rec = m
+		}
+	}
+	if len(rec.Slices) != 2 {
+		t.Fatalf("recuperato slices = %+v", rec.Slices)
+	}
+	glass, alu := rec.Slices[0], rec.Slices[1]
+	if glass.Key != "glass" || glass.Value != 36 || glass.Share != 36.0/46 || alu.Key != "alu" || alu.Value != 10 {
+		t.Fatalf("slices = %+v", rec.Slices)
+	}
+}
+
+// refKindSpy records which kinds a History read joined, so the test can tell a join the
+// measures need from one they do not.
+type refKindSpy struct {
+	DomainStore
+	kinds map[string]bool
+}
+
+func (s *refKindSpy) ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error) {
+	s.kinds[kind+"."+field] = true
+	return s.DomainStore.ListEntitiesByRef(ctx, scope, kind, field, ids)
+}
+
+func TestPresentHistoryLoadsOnlyMeasureJoins(t *testing.T) {
+	cfg := historyInlineCfg()
+	memory, scope := historyStore(t, historyDomainLockedOpenTruck())
+	for _, view := range []string{HistoryViewRows, HistoryViewTotals} {
+		spy := &refKindSpy{DomainStore: memory, kinds: map[string]bool{}}
+		q := historyTotalsQuery("2026-03-11", "2026-03-12")
+		q.View = view
+		if _, err := PresentHistory(t.Context(), spy, cfg, scope, q, historyNow()); err != nil {
+			t.Fatal(err)
+		}
+		if len(spy.kinds) != 1 || !spy.kinds["container.sourceLotId"] {
+			t.Fatalf("%s joins = %v, want only container.sourceLotId (no pallet)", view, spy.kinds)
+		}
+	}
+	cfg.Stream.History.Show = append(cfg.Stream.History.Show, "bancali")
+	spy := &refKindSpy{DomainStore: memory, kinds: map[string]bool{}}
+	if _, err := PresentHistory(t.Context(), spy, cfg, scope, HistoryQuery{}, historyNow()); err != nil {
+		t.Fatal(err)
+	}
+	if !spy.kinds["pallet.lotId"] || !spy.kinds["container.sourceLotId"] {
+		t.Fatalf("joins with bancali = %v", spy.kinds)
+	}
+}
+
+func TestPresentHistoryJoinsFollowMeasureVia(t *testing.T) {
 	cfg := historyInlineCfg()
 	domain := historyDomainLockedOpenTruck()
-
-	projected, err := ProjectHistory(cfg, domain, HistoryQuery{From: "2026-03-11", To: "2026-03-11"})
+	domain.Entities["container"]["C5"] = map[string]any{"sourceLotId": "L4", "secondarySourceLotId": "L1", "weight": 2.0, "material": "alu"}
+	domain.EntityMeta["container"]["C5"] = EntityMeta{CreatedAt: domain.EntityMeta["container"]["C1"].CreatedAt}
+	stampRefs(&domain, cfg.Domain.Entities)
+	store, scope := historyStore(t, domain)
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	var l1 HistoryCard
-	for _, c := range projected.Cards {
-		if c.Key == "L1" {
-			l1 = c
+	byID := map[string]HistoryRow{}
+	for _, row := range got.Rows {
+		byID[row.EntityID] = row
+	}
+	// recuperato is via sourceLotId: C5 counts for L4, not for L1 (its secondary lot).
+	if rec := historyRowMeasure(byID["L4"], "recuperato"); rec.Value != 3 {
+		t.Fatalf("L4 recuperato = %v, want C4 + C5", rec.Value)
+	}
+	if rec := historyRowMeasure(byID["L1"], "recuperato"); rec.Value != 40 {
+		t.Fatalf("L1 recuperato = %v, want 40 without C5", rec.Value)
+	}
+}
+
+func TestResolveHistoryQueryDefaultsAndPresets(t *testing.T) {
+	t.Parallel()
+	cfg := historyInlineCfg()
+	now := time.Date(2026, 3, 12, 15, 0, 0, 0, mustLoc("Europe/Rome"))
+
+	def := resolveHistoryQuery(cfg, HistoryQuery{}, now)
+	if def.View != HistoryViewRows || def.Range != HistoryRange7Days || def.From != "2026-03-06" || def.To != "2026-03-12" || def.Rows != HistoryRowsPageSize {
+		t.Fatalf("defaults = %#v", def)
+	}
+	for preset, want := range map[string][2]string{
+		HistoryRangeToday: {"2026-03-12", "2026-03-12"},
+		HistoryRangeMonth: {"2026-03-01", "2026-03-12"},
+		HistoryRange7Days: {"2026-03-06", "2026-03-12"},
+	} {
+		q := resolveHistoryQuery(cfg, HistoryQuery{View: HistoryViewTotals, Range: preset, From: "2020-01-01", To: "2020-01-02"}, now)
+		if q.View != HistoryViewTotals || q.From != want[0] || q.To != want[1] {
+			t.Fatalf("%s = %#v, want %v (From/To are ignored outside custom)", preset, q, want)
 		}
 	}
-	if l1.EntityID != "L1" || l1.StreamInstanceID != "T1" || l1.DigitalLink != "" {
-		t.Fatalf("projection lot link fields = %#v", l1)
+	custom := resolveHistoryQuery(cfg, HistoryQuery{Range: HistoryRangeCustom, From: " 2026-03-01 ", To: "2026-03-04"}, now)
+	if custom.From != "2026-03-01" || custom.To != "2026-03-04" {
+		t.Fatalf("custom = %#v", custom)
+	}
+	bad := resolveHistoryQuery(cfg, HistoryQuery{Range: HistoryRangeCustom, From: "2026-03-04", To: "2026-03-01"}, now)
+	if bad.Range != HistoryRangeCustom || bad.From != "2026-03-06" || bad.To != "2026-03-12" {
+		t.Fatalf("an inverted custom range keeps custom and prefills 7d, got %#v", bad)
+	}
+	if q := resolveHistoryQuery(cfg, HistoryQuery{Range: "forever", Rows: -3}, now); q.Range != HistoryRange7Days || q.Rows != HistoryRowsPageSize {
+		t.Fatalf("unknown range and rows = %#v", q)
+	}
+	if q := resolveHistoryQuery(cfg, HistoryQuery{Rows: 5000}, now); q.Rows != HistoryRowsCap {
+		t.Fatalf("rows = %d, want the cap", q.Rows)
 	}
 
-	unchanged, err := EnrichHistoryDigitalLinks(context.Background(), projected, nil, Scope{})
+	totalsOnly := historyInlineCfg()
+	totalsOnly.Stream.History.Views = &HistoryViews{Totals: &HistoryView{Label: "Periodo"}}
+	if q := resolveHistoryQuery(totalsOnly, HistoryQuery{View: HistoryViewRows}, now); q.View != HistoryViewTotals {
+		t.Fatalf("an unconfigured view falls to the first configured one, got %q", q.View)
+	}
+	if q := resolveHistoryQuery(OrgConfig{}, HistoryQuery{}, now); q.View != "" {
+		t.Fatalf("no history, no view: %#v", q)
+	}
+}
+
+func TestResolveHistoryQueryNoSilentUTC(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 3, 12, 15, 0, 0, 0, time.UTC)
+	for _, q := range []HistoryQuery{{}, {From: "bogus", To: "also"}, {Range: HistoryRangeCustom, From: "2026-03-01", To: "2026-03-02"}} {
+		got := resolveHistoryQuery(OrgConfig{}, q, now)
+		if got.From != "" || got.To != "" {
+			t.Fatalf("unbound plant day must not invent a window for %#v, got from=%q to=%q", q, got.From, got.To)
+		}
+	}
+}
+
+func TestPresentHistoryRowInstanceAndLinks(t *testing.T) {
+	cfg := historyInlineCfg()
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	projected, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range unchanged.Cards {
-		if c.Key == "L1" && c.DigitalLink != "" {
-			t.Fatalf("nil dpps Enrich must leave DigitalLink empty: %#v", c)
+	var l1 HistoryRow
+	for _, row := range projected.Rows {
+		if row.EntityID == "L1" {
+			l1 = row
+		}
+	}
+	if l1.StreamInstanceID != "T1" || l1.DigitalLink != "" {
+		t.Fatalf("projection row link fields = %#v", l1)
+	}
+
+	unchanged, err := EnrichHistoryDigitalLinks(t.Context(), projected, nil, Scope{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range unchanged.Rows {
+		if row.DigitalLink != "" {
+			t.Fatalf("nil dpps Enrich must leave DigitalLink empty: %#v", row)
 		}
 	}
 
-	scope := Scope{Org: "synth", Stream: "pv-recovery"}
 	dpps := NewMemoryDPPStore()
-	if err := dpps.Create(context.Background(), DPPRecord{
+	if err := dpps.Create(t.Context(), DPPRecord{
 		Org: scope.Org, Stream: scope.Stream, SubjectID: "L1",
 		GTIN: "1", Lot: "L1", Serial: "1", DigitalLink: "https://example.test/dl/L1",
 		IssuedAt: "2026-03-11T12:00:00Z", Snapshot: map[string]any{},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	enriched, err := EnrichHistoryDigitalLinks(context.Background(), projected, dpps, scope)
+	enriched, err := EnrichHistoryDigitalLinks(t.Context(), projected, dpps, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range enriched.Cards {
-		if c.Key != "L1" {
-			continue
+	for _, row := range enriched.Rows {
+		want := ""
+		if row.EntityID == "L1" {
+			want = "https://example.test/dl/L1"
 		}
-		if c.DigitalLink != "https://example.test/dl/L1" || c.StreamInstanceID != "T1" {
-			t.Fatalf("Enrich lot link = %#v", c)
+		if row.DigitalLink != want {
+			t.Fatalf("Enrich row %s link = %q, want %q", row.EntityID, row.DigitalLink, want)
 		}
 	}
-}
-
-func TestReadHistoryDomainWindow(t *testing.T) {
-	cfg := historyInlineCfg()
-	store := NewMemoryDomainStore()
-	scope := Scope{Org: "synth", Stream: "pv-recovery"}
-	domain := historyDomainLockedOpenTruck()
-	if err := store.Put(context.Background(), scope, domain); err != nil {
-		t.Fatal(err)
-	}
-	got, err := ReadHistoryDomain(context.Background(), store, cfg, scope, "2026-03-11", "2026-03-11")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got.Entities["lot"]) != 3 {
-		t.Fatalf("focus window = %#v, want L1 L2 L3", got.Entities["lot"])
-	}
-	// Show loads container via recuperato (sourceLotId); pallet is not a Show kind.
-	if got.Entities["pallet"] != nil {
-		t.Fatalf("pallet must not load from Show measures: %#v", got.Entities["pallet"])
-	}
-	if len(got.Entities["container"]) != 3 || got.Entities["container"]["C4"] != nil {
-		t.Fatalf("container bound to focus = %#v, want C1–C3 only", got.Entities["container"])
-	}
-
-	cfg.Stream.History.Show = append(cfg.Stream.History.Show, "bancali")
-	withPallet, err := ReadHistoryDomain(context.Background(), store, cfg, scope, "2026-03-11", "2026-03-11")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(withPallet.Entities["pallet"]) != 3 || withPallet.Entities["pallet"]["P4"] != nil {
-		t.Fatalf("pallet from bancali measure = %#v, want P1–P3 only", withPallet.Entities["pallet"])
-	}
-}
-
-func TestReadHistoryDomainUsesMeasureVia(t *testing.T) {
-	cfg := historyInlineCfg()
-	store := NewMemoryDomainStore()
-	scope := Scope{Org: "synth", Stream: "pv-recovery"}
-	domain := historyDomainLockedOpenTruck()
-	domain.Entities["container"]["C5"] = map[string]any{"sourceLotId": "L4", "secondarySourceLotId": "L1", "weight": 2.0, "material": "alu"}
-	domain.EntityMeta["container"]["C5"] = EntityMeta{CreatedAt: domain.EntityMeta["container"]["C1"].CreatedAt}
-	stampRefs(&domain, cfg.Domain.Entities)
-	if err := store.Put(context.Background(), scope, domain); err != nil {
-		t.Fatal(err)
-	}
-	got, err := ReadHistoryDomain(context.Background(), store, cfg, scope, "2026-03-11", "2026-03-11")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// recuperato via sourceLotId: C5 refs L1 only on secondarySourceLotId — not loaded.
-	if got.Entities["container"]["C5"] != nil {
-		t.Fatalf("via sourceLotId must not load C5: %#v", got.Entities["container"])
-	}
-	if len(got.Entities["container"]) != 3 {
-		t.Fatalf("container = %#v, want C1–C3 only", got.Entities["container"])
+	if projected.Rows[0].DigitalLink != "" {
+		t.Fatal("Enrich must not mutate the History it was given")
 	}
 }
 
@@ -356,66 +504,6 @@ func TestLoadReferencingUnionsRefsTo(t *testing.T) {
 	if viaOnly["C5"] == nil || len(viaOnly) != 1 {
 		t.Fatalf("via secondarySourceLotId = %#v, want only C5", viaOnly)
 	}
-}
-
-func TestPresentHistoryDefaultsAndLoad(t *testing.T) {
-	cfg := historyInlineCfg()
-	rome := mustLoc("Europe/Rome")
-	now := time.Date(2026, 3, 12, 15, 0, 0, 0, rome)
-
-	empty, err := PresentHistory(context.Background(), nil, cfg, Scope{}, HistoryQuery{}, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if empty.Zoom != "" || empty.Drill != "" || empty.From != "2026-03-06" || empty.To != "2026-03-12" || len(empty.Cards) != 0 {
-		t.Fatalf("nil store defaults = %#v", empty)
-	}
-
-	store := NewMemoryDomainStore()
-	scope := Scope{Org: "synth", Stream: "pv-recovery"}
-	if err := store.Put(context.Background(), scope, historyDomainLockedOpenTruck()); err != nil {
-		t.Fatal(err)
-	}
-	got, err := PresentHistory(context.Background(), store, cfg, scope, HistoryQuery{
-		Zoom: "not-a-zoom",
-		From: "bogus",
-		To:   "also-bogus",
-	}, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Zoom != "" || got.From != "2026-03-06" || got.To != "2026-03-12" {
-		t.Fatalf("resolved query = zoom %q from %q to %q", got.Zoom, got.From, got.To)
-	}
-	if len(got.Cards) == 0 {
-		t.Fatal("expected projected cards for default window covering seed plant day")
-	}
-}
-
-func historyCardKeys(h History) []string {
-	out := make([]string, len(h.Cards))
-	for i, c := range h.Cards {
-		out[i] = c.Key
-	}
-	return out
-}
-
-func measureValue(c HistoryCard, label string) float64 {
-	for _, m := range c.Measures {
-		if m.Label == label {
-			return m.Value
-		}
-	}
-	return -1
-}
-
-func measureBy(c HistoryCard, label string) []MeasureSlice {
-	for _, m := range c.Measures {
-		if m.Label == label {
-			return m.Slices
-		}
-	}
-	return nil
 }
 
 func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
@@ -463,39 +551,47 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 	}
 
 	day := "2026-11-02"
-	histDomain, err := ReadHistoryDomain(t.Context(), domains, cfg, FeragameScope(), day, day)
+	hist, err := PresentHistory(t.Context(), domains, cfg, FeragameScope(), HistoryQuery{
+		View: HistoryViewTotals, Range: HistoryRangeCustom, From: day, To: day,
+	}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
-	hist, err := ProjectHistory(cfg, histDomain, HistoryQuery{From: day, To: day})
+	if hist.Count == 0 {
+		t.Fatalf("totals must count the locked %s while truck A is open: %#v", SeedLoadCOID, hist)
+	}
+	rows, err := PresentHistory(t.Context(), domains, cfg, FeragameScope(), HistoryQuery{Rows: HistoryRowsCap}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
 	found := false
-	for _, c := range hist.Cards {
-		if c.Key == SeedLoadCOID {
+	for _, row := range rows.Rows {
+		if row.EntityID == SeedLoadCOID {
 			found = true
-			if c.StreamInstanceID != SeedTruckID {
-				t.Fatalf("lot card stream instance = %q, want %s", c.StreamInstanceID, SeedTruckID)
+			if row.StreamInstanceID != SeedTruckID {
+				t.Fatalf("lot row stream instance = %q, want %s", row.StreamInstanceID, SeedTruckID)
 			}
 		}
 	}
 	if !found {
-		t.Fatalf("History rows missing locked %s: %#v", SeedLoadCOID, historyCardKeys(hist))
+		t.Fatalf("History rows missing locked %s: %#v", SeedLoadCOID, historyRowIDs(rows))
 	}
 }
 
 func TestPresentHistoryNeverReadsOpenDomain(t *testing.T) {
 	store, cfg := feragameSpy(t)
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	got, err := PresentHistory(t.Context(), store, cfg, FeragameScope(), HistoryQuery{}, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if store.opens != 0 || store.lists == 0 {
-		t.Fatalf("GetOpen calls = %d, entity list calls = %d, want 0 and more than 0", store.opens, store.lists)
-	}
-	if len(got.Cards) == 0 {
-		t.Fatalf("History cards empty: %#v", got)
+	for _, q := range []HistoryQuery{{}, {View: HistoryViewTotals}} {
+		store.opens, store.lists = 0, 0
+		got, err := PresentHistory(t.Context(), store, cfg, FeragameScope(), q, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if store.opens != 0 || store.lists == 0 {
+			t.Fatalf("%q: GetOpen calls = %d, entity list calls = %d, want 0 and more than 0", q.View, store.opens, store.lists)
+		}
+		if q.View == HistoryViewTotals && got.Count == 0 || q.View == "" && len(got.Rows) == 0 {
+			t.Fatalf("%q: empty History: %#v", q.View, got)
+		}
 	}
 }

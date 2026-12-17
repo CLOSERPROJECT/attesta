@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
@@ -120,6 +121,17 @@ func (c Catalog) Message(m Message) string {
 		return c.T(m.Key, m.Args...)
 	}
 	return m.Text
+}
+
+// ShortDay prints a plant day as "16 Dec" / "16 dic". The year is left out: rows are
+// recent, and the caller keeps the ISO day in a title. Input that is not YYYY-MM-DD is
+// returned unchanged.
+func (c Catalog) ShortDay(day string) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return day
+	}
+	return c.T("date_day_short", "day", t.Day(), "month", c.T(fmt.Sprintf("date_month_short_%d", int(t.Month()))))
 }
 
 func (c Catalog) Has(key string) bool {
@@ -256,6 +268,7 @@ func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template
 		"streamTimelineStatus": cat.StreamTimelineStatus,
 		"streamFilterStatus":   cat.StreamFilterStatus,
 		"taskStatus":           cat.TaskStatus,
+		"shortDay":             cat.ShortDay,
 		"lang":                 func() string { return locale },
 		"locales": func() []TemplateLocale {
 			return chromeLocales(locale)

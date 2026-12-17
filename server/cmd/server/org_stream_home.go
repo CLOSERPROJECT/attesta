@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
 const (
@@ -30,7 +32,7 @@ func orgStreamBoardTabs(cfg org.OrgConfig, base, tab string) []StreamBoardTabVie
 	}
 	return []StreamBoardTabView{
 		{LabelKey: "stream_act_now_heading", Href: orgStreamURL(base, nil), Selected: tab == ""},
-		{LabelKey: "stream_history_heading", Href: orgStreamURL(base, historyTabValues()), Selected: tab == orgStreamTabHistory},
+		{LabelKey: "stream_history_heading", Href: orgHistoryQueryURL(base, org.HistoryQuery{}), Selected: tab == orgStreamTabHistory},
 	}
 }
 
@@ -43,22 +45,18 @@ type orgStreamBoard struct {
 
 // presentOrgStreamBoard computes only the tab the request shows: Act now reads the
 // Open Domain, History reads closed records, never both.
-func (s *Server) presentOrgStreamBoard(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, op org.OperatorIdentity, now time.Time, paths orgPresentBoardPaths, qv url.Values) (orgStreamBoard, error) {
+func (s *Server) presentOrgStreamBoard(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, op org.OperatorIdentity, now time.Time, paths orgPresentBoardPaths, qv url.Values, locale string) (orgStreamBoard, error) {
 	tab := orgStreamTab(orgCfg, qv)
 	out := orgStreamBoard{
 		Tabs:        orgStreamBoardTabs(orgCfg, paths.HistoryBase, tab),
 		LiveRefresh: tab != orgStreamTabHistory,
 	}
 	if tab == orgStreamTabHistory {
-		hist, err := org.PresentHistory(ctx, s.orgDomains, orgCfg, scope, org.HistoryQuery{
-			Zoom: qv.Get("zoom"),
-			From: qv.Get("from"),
-			To:   qv.Get("to"),
-		}, now)
+		hist, err := org.PresentHistory(ctx, s.orgDomains, orgCfg, scope, historyQueryFromURL(qv), now)
 		if err == nil {
 			hist, err = org.EnrichHistoryDigitalLinks(ctx, hist, s.orgDPPs, scope)
 		}
-		out.History = mapOrgHistoryView(orgCfg, hist, paths, qv.Get("view"))
+		out.History = mapOrgHistoryView(orgCfg, hist, paths, locale)
 		return out, err
 	}
 	act, err := org.PresentActNow(ctx, s.orgDomains, orgCfg, scope, op)
@@ -75,66 +73,42 @@ func orgStreamURL(base string, vals url.Values) string {
 	return href
 }
 
-// orgHistoryQueryURL and orgHistoryViewQueryURL stay on the History tab.
-func orgHistoryQueryURL(workflowPath, zoom, from, to string) string {
-	return orgStreamURL(workflowPath, historyTabValues("zoom", zoom, "from", from, "to", to))
+// historyQueryFromURL reads the History query from the page URL; org resolves defaults
+// and bad input.
+func historyQueryFromURL(qv url.Values) org.HistoryQuery {
+	rows, _ := strconv.Atoi(qv.Get("rows"))
+	return org.HistoryQuery{
+		View:  qv.Get("view"),
+		Range: qv.Get("range"),
+		From:  qv.Get("from"),
+		To:    qv.Get("to"),
+		Rows:  rows,
+	}
 }
 
-func orgHistoryViewQueryURL(workflowPath, view, from, to string) string {
-	return orgStreamURL(workflowPath, historyTabValues("view", view, "from", from, "to", to))
-}
-
-// historyTabValues is tab=history plus the non-empty key, value pairs.
-func historyTabValues(pairs ...string) url.Values {
+// orgHistoryQueryURL is the page URL for a History query. Only what the query sets is
+// written, so a link names what changes and leaves the rest to org's defaults; it
+// always stays on the History tab.
+func orgHistoryQueryURL(workflowPath string, q org.HistoryQuery) string {
 	vals := url.Values{orgStreamTabQueryKey: {orgStreamTabHistory}}
-	for i := 0; i+1 < len(pairs); i += 2 {
-		if pairs[i+1] != "" {
-			vals.Set(pairs[i], pairs[i+1])
+	for key, value := range map[string]string{"view": q.View, "range": q.Range, "from": q.From, "to": q.To} {
+		if value != "" {
+			vals.Set(key, value)
 		}
 	}
-	return vals
+	if q.Rows > 0 {
+		vals.Set("rows", strconv.Itoa(q.Rows))
+	}
+	return orgStreamURL(workflowPath, vals)
 }
 
-func orgHistoryCardHref(from, to, drill string, card org.HistoryCard, paths orgPresentBoardPaths) string {
-	drill = strings.TrimSpace(drill)
-	if drill == "" {
-		if link := strings.TrimSpace(card.DigitalLink); link != "" {
-			return link
-		}
-		id := strings.TrimSpace(card.StreamInstanceID)
-		if id == "" || paths.DetailHref == nil {
-			return ""
-		}
-		return paths.DetailHref(id)
-	}
-	if paths.HistoryQueryHref == nil {
-		return ""
-	}
-	// ProjectHistory sets Day for by:day cards; otherwise drill keeps the board window.
-	day := strings.TrimSpace(card.Day)
-	if day != "" {
-		return paths.HistoryQueryHref(drill, day, day)
-	}
-	return paths.HistoryQueryHref(drill, from, to)
-}
-
-func orgHistoryDayBarHref(paths orgPresentBoardPaths, drillZoom, day string) string {
-	day = strings.TrimSpace(day)
-	drillZoom = strings.TrimSpace(drillZoom)
-	if day == "" || drillZoom == "" || paths.HistoryQueryHref == nil {
-		return ""
-	}
-	return paths.HistoryQueryHref(drillZoom, day, day)
-}
-
-// orgPresentBoardPaths is PresentBoard href policy. Nil DetailHref / TaskHref / PreviewHref omit those links
-// (no AppOrgInstancePath escape). HistoryQueryHref + HistoryBase own zoom/drill/day-bar navigation.
+// orgPresentBoardPaths is the stream page's href policy. Nil DetailHref / TaskHref / PreviewHref omit those links
+// (no AppOrgInstancePath escape). HistoryBase is the page History links and forms target.
 type orgPresentBoardPaths struct {
-	DetailHref       func(instanceID string) string
-	TaskHref         func(streamKey, instanceID string, item org.ActNowItem) string
-	PreviewHref      func(streamKey, orgScope string) string
-	HistoryBase      string // QueryBase for History view (no trailing slash)
-	HistoryQueryHref func(zoom, from, to string) string
+	DetailHref  func(instanceID string) string
+	TaskHref    func(streamKey, instanceID string, item org.ActNowItem) string
+	PreviewHref func(streamKey, orgScope string) string
+	HistoryBase string // no trailing slash
 }
 
 // orgPresentBoardMode is one assembly site's PresentBoard policy: Act-now projection
@@ -144,23 +118,14 @@ type orgPresentBoardMode struct {
 	Paths    orgPresentBoardPaths
 }
 
-func orgHistoryPaths(workflowPath string) (base string, query func(zoom, from, to string) string) {
-	base = strings.TrimSuffix(strings.TrimSpace(workflowPath), "/")
-	return base, func(zoom, from, to string) string {
-		return orgHistoryQueryURL(base, zoom, from, to)
-	}
-}
-
 func appOrgPresentBoardMode(streamKey, workflowPath string) orgPresentBoardMode {
 	streamKey = strings.TrimSpace(streamKey)
-	historyBase, historyQuery := orgHistoryPaths(workflowPath)
 	return orgPresentBoardMode{
 		Paths: orgPresentBoardPaths{
-			DetailHref:       func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
-			TaskHref:         orgActNowItemHref,
-			PreviewHref:      org.AppOrgPreviewPath,
-			HistoryBase:      historyBase,
-			HistoryQueryHref: historyQuery,
+			DetailHref:  func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
+			TaskHref:    orgActNowItemHref,
+			PreviewHref: org.AppOrgPreviewPath,
+			HistoryBase: strings.TrimSuffix(strings.TrimSpace(workflowPath), "/"),
 		},
 	}
 }
@@ -168,13 +133,11 @@ func appOrgPresentBoardMode(streamKey, workflowPath string) orgPresentBoardMode 
 func adminOrgPresentBoardMode(orgSlug, streamKey, workflowPath string) orgPresentBoardMode {
 	orgSlug = strings.TrimSpace(orgSlug)
 	streamKey = strings.TrimSpace(streamKey)
-	historyBase, historyQuery := orgHistoryPaths(workflowPath)
 	return orgPresentBoardMode{
 		Observer: true,
 		Paths: orgPresentBoardPaths{
-			DetailHref:       func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
-			HistoryBase:      historyBase,
-			HistoryQueryHref: historyQuery,
+			DetailHref:  func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
+			HistoryBase: strings.TrimSuffix(strings.TrimSpace(workflowPath), "/"),
 		},
 	}
 }
@@ -226,139 +189,128 @@ func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardP
 	return out
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths, selectedView string) *StreamHistoryView {
-	return &StreamHistoryView{
-		HeadingKey:  "stream_history_heading",
-		EmptyKey:    "stream_history_empty",
-		Zoom:        hist.Zoom,
-		From:        hist.From,
-		To:          hist.To,
-		QueryBase:   paths.HistoryBase,
-		ViewOptions: orgHistoryViewOptions(orgCfg, paths, selectedView, hist.From, hist.To),
-		Cards:       mapOrgHistoryCards(hist, paths),
+func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths, locale string) *StreamHistoryView {
+	q := hist.Query
+	out := &StreamHistoryView{
+		HeadingKey: "stream_history_heading",
+		EmptyKey:   "stream_history_empty",
+		QueryBase:  paths.HistoryBase,
+		View:       q.View,
+		Count:      hist.Count,
+		Range:      q.Range,
+		From:       q.From,
+		To:         q.To,
 	}
-}
-
-func orgHistoryViewOptions(orgCfg org.OrgConfig, paths orgPresentBoardPaths, selected, from, to string) []StreamHistoryViewOptionView {
-	h := orgCfg.Stream
-	if h == nil || h.History == nil || h.History.Views == nil {
-		return nil
+	if orgCfg.Stream == nil || orgCfg.Stream.History == nil {
+		return out
 	}
-	views := h.History.Views
-	selected = resolveHistoryViewSelected(views, selected)
-	base := paths.HistoryBase
-	out := make([]StreamHistoryViewOptionView, 0, 2)
-	if views.Rows != nil {
-		out = append(out, StreamHistoryViewOptionView{
-			Key:      "rows",
-			Label:    views.Rows.Label,
-			Selected: selected == "rows",
-			Href:     orgHistoryViewQueryURL(base, "rows", from, to),
-		})
-	}
-	if views.Totals != nil {
-		out = append(out, StreamHistoryViewOptionView{
-			Key:      "totals",
-			Label:    views.Totals.Label,
-			Selected: selected == "totals",
-			Href:     orgHistoryViewQueryURL(base, "totals", from, to),
-		})
-	}
-	return out
-}
-
-func resolveHistoryViewSelected(views *org.HistoryViews, selected string) string {
-	selected = strings.TrimSpace(selected)
-	if selected == "rows" && views != nil && views.Rows != nil {
-		return "rows"
-	}
-	if selected == "totals" && views != nil && views.Totals != nil {
-		return "totals"
-	}
-	if views != nil && views.Rows != nil {
-		return "rows"
-	}
-	if views != nil && views.Totals != nil {
-		return "totals"
-	}
-	return ""
-}
-
-func mapOrgHistoryCards(hist org.History, paths orgPresentBoardPaths) []StreamHistoryCardView {
-	drill := strings.TrimSpace(hist.Drill)
-	out := make([]StreamHistoryCardView, 0, len(hist.Cards))
-	for _, card := range hist.Cards {
-		href := orgHistoryCardHref(hist.From, hist.To, drill, card, paths)
-		viewCard := StreamHistoryCardView{
-			Key:      card.Key,
-			Title:    card.Title,
-			Day:      card.Day,
-			Measures: mapOrgHistoryMeasures(card.Measures),
-			Ratios:   mapOrgHistoryRatios(card.Ratios),
-			DayBars:  mapOrgHistoryDayBars(paths, drill, card.DayBars),
-			Href:     href,
-			LiveSwap: href != "" && drill != "",
+	h := orgCfg.Stream.History
+	out.ViewOptions = orgHistoryViewOptions(h.Views, q.View, paths)
+	nouns := org.EntityNouns(orgCfg, h.Entity)
+	switch q.View {
+	case org.HistoryViewRows:
+		out.IDHeading = nouns.One
+		out.SplitHeads, out.ScalarHeads, out.Legend = orgHistoryRowColumns(orgCfg, h.Show)
+		out.Rows = mapOrgHistoryRows(orgCfg, hist.Rows, paths, locale)
+		if hist.More && q.Rows < org.HistoryRowsCap {
+			out.MoreHref = orgHistoryQueryURL(paths.HistoryBase, org.HistoryQuery{View: org.HistoryViewRows, Rows: min(q.Rows+org.HistoryRowsPageSize, org.HistoryRowsCap)})
 		}
-		out = append(out, viewCard)
-	}
-	return out
-}
-
-func mapOrgHistoryMeasures(in []org.MeasureValue) []StreamHistoryMeasureView {
-	if len(in) == 0 {
-		return nil
-	}
-	out := make([]StreamHistoryMeasureView, 0, len(in))
-	for _, m := range in {
-		unit := string(m.Unit)
-		if m.Unit == org.MeasureUnitPercent {
-			unit = ""
+	case org.HistoryViewTotals:
+		out.EmptyKey = "stream_history_empty_range"
+		out.CountNoun = org.EntityNounForCount(nouns, hist.Count)
+		out.Totals, out.Breakdowns = mapOrgHistoryTotals(orgCfg, hist.Totals, locale)
+		for _, key := range org.HistoryRanges {
+			out.Ranges = append(out.Ranges, StreamHistoryRangeView{Key: key, LabelKey: "stream_history_range_" + key, Selected: key == q.Range})
 		}
-		out = append(out, StreamHistoryMeasureView{
-			Label: m.Label,
-			Unit:  unit,
-			Value: m.Value,
-			By:    mapOrgHistoryMeasureBy(m.Slices),
+	}
+	return out
+}
+
+func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths orgPresentBoardPaths) []StreamHistoryViewOptionView {
+	if views == nil {
+		return nil
+	}
+	var out []StreamHistoryViewOptionView
+	for _, v := range []struct {
+		key  string
+		view *org.HistoryView
+	}{{org.HistoryViewRows, views.Rows}, {org.HistoryViewTotals, views.Totals}} {
+		if v.view == nil {
+			continue
+		}
+		out = append(out, StreamHistoryViewOptionView{
+			Key:      v.key,
+			Label:    v.view.Label,
+			Selected: v.key == selected,
+			Href:     orgHistoryQueryURL(paths.HistoryBase, org.HistoryQuery{View: v.key}),
 		})
 	}
 	return out
 }
 
-func mapOrgHistoryMeasureBy(in []org.MeasureSlice) []StreamHistoryMeasureByView {
-	if len(in) == 0 {
-		return nil
+// orgHistoryRowColumns lays out the rows table: every split measure first (its bar needs
+// the width), then the scalar ones, both in show order. The legend is the split
+// measures' catalogs, each value once.
+func orgHistoryRowColumns(cfg org.OrgConfig, show []string) (split, scalar []string, legend []StreamMeasureSliceView) {
+	seen := map[string]bool{}
+	for _, key := range show {
+		key = strings.TrimSpace(key)
+		label := cfg.Stream.Measures[key].Label
+		catalog, ok := org.MeasureCatalog(cfg, key)
+		if !ok {
+			scalar = append(scalar, label)
+			continue
+		}
+		split = append(split, label)
+		for _, row := range catalog.Rows {
+			if seen[row.Key] {
+				continue
+			}
+			seen[row.Key] = true
+			hue := row.Palette
+			if hue == "" {
+				hue = palette.Fallback
+			}
+			legend = append(legend, StreamMeasureSliceView{Label: row.Label, Palette: hue})
+		}
 	}
-	out := make([]StreamHistoryMeasureByView, 0, len(in))
-	for _, s := range in {
-		out = append(out, StreamHistoryMeasureByView{
-			Key: s.Key, Label: s.Label, Palette: s.Palette, Value: s.Value,
-		})
+	return split, scalar, legend
+}
+
+func mapOrgHistoryRows(cfg org.OrgConfig, rows []org.HistoryRow, paths orgPresentBoardPaths, locale string) []StreamHistoryRowView {
+	out := make([]StreamHistoryRowView, 0, len(rows))
+	for _, row := range rows {
+		href := ""
+		if row.StreamInstanceID != "" && paths.DetailHref != nil {
+			href = paths.DetailHref(row.StreamInstanceID)
+		}
+		view := StreamHistoryRowView{ID: row.EntityID, Href: href, Day: row.Day, DPPHref: row.DigitalLink}
+		for _, m := range mapMeasureValues(row.Measures, locale) {
+			if _, split := org.MeasureCatalog(cfg, m.Key); split {
+				view.Split = append(view.Split, m)
+			} else {
+				view.Scalar = append(view.Scalar, m)
+			}
+		}
+		out = append(out, view)
 	}
 	return out
 }
 
-func mapOrgHistoryRatios(in []org.HistoryRatioValue) []StreamHistoryRatioView {
-	if len(in) == 0 {
-		return nil
+// mapOrgHistoryTotals shows every measure as a tile and each split one again as a
+// breakdown headed with the noun of its values. A tile carries no slices: the breakdown
+// draws them.
+func mapOrgHistoryTotals(cfg org.OrgConfig, totals []org.MeasureValue, locale string) (tiles, breakdowns []StreamMeasureView) {
+	for _, m := range mapMeasureValues(totals, locale) {
+		if catalog, split := org.MeasureCatalog(cfg, m.Key); split {
+			breakdown := m
+			if catalog.Noun != nil {
+				breakdown.Noun = catalog.Noun.One
+			}
+			breakdowns = append(breakdowns, breakdown)
+			m.Slices = nil
+		}
+		tiles = append(tiles, m)
 	}
-	out := make([]StreamHistoryRatioView, 0, len(in))
-	for _, r := range in {
-		out = append(out, StreamHistoryRatioView{Label: r.Label, Value: r.Value})
-	}
-	return out
-}
-
-func mapOrgHistoryDayBars(paths orgPresentBoardPaths, drillZoom string, bars []org.HistoryDayBar) []StreamHistoryDayBarView {
-	if len(bars) == 0 {
-		return nil
-	}
-	out := make([]StreamHistoryDayBarView, 0, len(bars))
-	for _, bar := range bars {
-		out = append(out, StreamHistoryDayBarView{
-			Day:      bar.Day,
-			Measures: mapOrgHistoryMeasures(bar.Measures),
-			Href:     orgHistoryDayBarHref(paths, drillZoom, bar.Day),
-		})
-	}
-	return out
+	return tiles, breakdowns
 }
