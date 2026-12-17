@@ -1,3 +1,17 @@
+/*
+ * Stream Act now card — one open Org stream instance; the whole card is one link to
+ * its timeline (a.stream-act-now-card, div when the viewer cannot open it).
+ *
+ * ul.stream-act-now-card-list > li.stream-act-now-card-entry > a.stream-act-now-card
+ *   .stream-act-now-card-head       noun + id, member count, card totals
+ *   ul.stream-act-now-card-members  li[data-member-status=todo|upcoming|active|done]: dot, id, progress
+ *   .stream-act-now-card-foryou     the viewer's substeps, once per title
+ *     --later                       muted, dashed pills: not actionable yet
+ *
+ * Member status rides data-member-status, not data-task-status: it is a member's
+ * standing, not one Task's.
+ */
+
 .stream-act-now-card-list {
   list-style: none;
   padding: 0;
@@ -13,13 +27,20 @@
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--card);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.stream-act-now-card:hover,
+a.stream-act-now-card:focus-visible {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 6%, var(--card));
 }
 
 .stream-act-now-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
 }
 
@@ -28,51 +49,115 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
-  color: inherit;
-  text-decoration: none;
   font-weight: var(--font-semibold);
 }
 
-a.stream-act-now-card-title:hover,
-a.stream-act-now-card-title:focus-visible {
-  color: var(--primary);
-  text-decoration: underline;
-}
-
-.stream-act-now-card-id {
-  font-family: var(--font-mono);
+.stream-act-now-card-id,
+.stream-act-now-card-count {
   font-size: var(--text-sm);
   color: var(--muted-foreground);
   font-weight: var(--font-normal);
 }
 
-.stream-act-now-card-members,
-.stream-act-now-card-wait {
+.stream-act-now-card-id {
+  font-family: var(--font-mono);
+}
+
+.stream-act-now-card-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
   font-size: var(--text-sm);
+}
+
+.stream-act-now-card-total-label {
   color: var(--muted-foreground);
 }
 
-.stream-act-now-card-items {
+.stream-act-now-card-total-value {
+  font-family: var(--font-mono);
+  font-weight: var(--font-semibold);
+}
+
+.stream-act-now-card-members,
+.stream-act-now-card-foryou-list {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.stream-act-now-card-item-link,
-.stream-act-now-card-item-title {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border-radius: 4px;
+.stream-act-now-card-member {
+  --member-color: var(--stream-active);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px var(--space-3);
   border: 1px solid var(--border);
+  border-radius: 999px;
   background: color-mix(in srgb, var(--muted) 40%, var(--card));
-  color: inherit;
-  text-decoration: none;
+  font-size: var(--text-sm);
 }
 
-a.stream-act-now-card-item-link:hover,
-a.stream-act-now-card-item-link:focus-visible {
+.stream-act-now-card-member[data-member-status="todo"] {
+  --member-color: var(--stream-available);
+}
+
+.stream-act-now-card-member[data-member-status="done"] {
+  --member-color: var(--stream-done);
+}
+
+.stream-act-now-card-member[data-member-status="upcoming"] .stream-act-now-card-member-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--muted-foreground);
+}
+
+.stream-act-now-card-member-dot {
+  flex: 0 0 var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--member-color);
+}
+
+.stream-act-now-card-member-id {
+  font-family: var(--font-mono);
+}
+
+.stream-act-now-card-member-progress {
+  color: var(--muted-foreground);
+}
+
+.stream-act-now-card-foryou {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+
+.stream-act-now-card-foryou-label {
+  font-weight: var(--font-semibold);
+}
+
+.stream-act-now-card-foryou-pill {
+  padding: 2px var(--space-3);
+  border: 1px solid var(--primary);
+  border-radius: 999px;
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
-  border-color: var(--primary);
+}
+
+.stream-act-now-card-foryou--later .stream-act-now-card-foryou-pill {
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.stream-act-now-card-foryou-count {
+  font-family: var(--font-mono);
+  color: var(--muted-foreground);
 }

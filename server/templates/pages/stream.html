@@ -110,13 +110,18 @@
       {{ if .ActNow }}
         <section class="stream-status-section stream-act-now"
                  id="stream-act-now"
-                 aria-label="{{ t .ActNow.HeadingKey }}">
-          {{ if .ActNow.Cards }}
-            <ul class="stream-act-now-card-list">
-              {{ range .ActNow.Cards }}
-                {{ template "stream_act_now_card" . }}
+                 aria-label="{{ t `stream_act_now_heading` }}">
+          {{ range .ActNow.Groups }}
+            <div class="stream-act-now-group{{ if .Later }} stream-act-now-group--later{{ end }}">
+              {{ if .HeadingKey }}
+                <h3 class="stream-act-now-group-heading">{{ t .HeadingKey }}</h3>
               {{ end }}
-            </ul>
+              <ul class="stream-act-now-card-list">
+                {{ range .Cards }}
+                  {{ template "stream_act_now_card" . }}
+                {{ end }}
+              </ul>
+            </div>
           {{ else }}
             <div class="empty-state">
               <p class="empty-state-title">{{ t .ActNow.EmptyKey }}</p>

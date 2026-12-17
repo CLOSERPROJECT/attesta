@@ -1,37 +1,59 @@
 {{ define "stream_act_now_card" }}
-  <li class="stream-act-now-card">
-    <div class="stream-act-now-card-head">
-      {{ if .DetailHref }}
-        <a class="stream-act-now-card-title" href="{{ .DetailHref }}">
-          {{ if .Label }}
-            <span class="stream-act-now-card-name">{{ .Label }}</span>
-          {{ end }}
-          <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
-        </a>
-      {{ else }}
-        <span class="stream-act-now-card-title">
-          {{ if .Label }}
-            <span class="stream-act-now-card-name">{{ .Label }}</span>
-          {{ end }}
-          <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
-        </span>
+  <li class="stream-act-now-card-entry">
+    {{ if .Href }}
+      <a class="stream-act-now-card" href="{{ .Href }}">{{ template "stream_act_now_card_body" . }}</a>
+    {{ else }}
+      <div class="stream-act-now-card">{{ template "stream_act_now_card_body" . }}</div>
+    {{ end }}
+  </li>
+{{ end }}
+
+{{ define "stream_act_now_card_body" }}
+  <div class="stream-act-now-card-head">
+    <span class="stream-act-now-card-title">
+      {{ if .Noun }}
+        <span class="stream-act-now-card-name">{{ .Noun }}</span>
       {{ end }}
-      {{ if .MemberNoun }}
-        <span class="stream-act-now-card-members">{{ .MemberCount }} {{ .MemberNoun }}</span>
+      <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
+    </span>
+    {{ if .MemberNoun }}
+      <span class="stream-act-now-card-count">{{ .MemberCount }} {{ .MemberNoun }}</span>
+    {{ end }}
+    {{ range .Totals }}
+      <span class="stream-act-now-card-total">
+        <span class="stream-act-now-card-total-label">{{ .Label }}</span>
+        <span class="stream-act-now-card-total-value">{{ .Value }}</span>
+      </span>
+    {{ end }}
+  </div>
+  {{ if .Members }}
+    <ul class="stream-act-now-card-members">
+      {{ range .Members }}
+        <li class="stream-act-now-card-member" data-member-status="{{ .Status }}">
+          <span class="stream-act-now-card-member-dot"
+                role="img"
+                aria-label="{{ t (printf `stream_status_%s` .Status) }}"></span>
+          <span class="stream-act-now-card-member-id">{{ .ID }}</span>
+          {{ if .Progress }}
+            <span class="stream-act-now-card-member-progress">{{ .Progress }}</span>
+          {{ end }}
+        </li>
       {{ end }}
-    </div>
-    {{ if .Items }}
-      <ul class="stream-act-now-card-items">
-        {{ range .Items }}
-          <li class="stream-act-now-card-item stream-act-now-card-item--{{ .Kind }}">
-            {{ if .Href }}
-              <a class="stream-act-now-card-item-link" href="{{ .Href }}">{{ .Title }}</a>
-            {{ else }}
-              <span class="stream-act-now-card-item-title">{{ .Title }}</span>
+    </ul>
+  {{ end }}
+  {{ if .ForYou }}
+    <div class="stream-act-now-card-foryou{{ if .Later }} stream-act-now-card-foryou--later{{ end }}">
+      <span class="stream-act-now-card-foryou-label">{{ t "stream_act_now_for_you" }}</span>
+      <ul class="stream-act-now-card-foryou-list">
+        {{ range .ForYou }}
+          <li class="stream-act-now-card-foryou-pill">
+            {{ .Title }}
+            {{ if gt .Count 1 }}
+              <span class="stream-act-now-card-foryou-count">×{{ .Count }}</span>
             {{ end }}
           </li>
         {{ end }}
       </ul>
-    {{ end }}
-  </li>
+    </div>
+  {{ end }}
 {{ end }}

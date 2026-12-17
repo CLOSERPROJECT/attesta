@@ -6,61 +6,85 @@ import (
 	"testing"
 )
 
-func TestStreamActNowCardTemplateRendersActionableLink(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
+func renderActNowCard(t *testing.T, card StreamActNowCardView) string {
+	t.Helper()
 	var out bytes.Buffer
-	card := StreamActNowCardView{
-		InstanceID:  "261102-2",
-		Label:       "Camion",
-		MemberCount: 3,
-		MemberNoun:  "lotti",
-		DetailHref:  "/app/pv-recovery/i/261102-2",
-		Items: []StreamActNowItemView{
-			{Title: "Weight check", Kind: "todo", Href: "/app/pv-recovery/i/261102-2/intake/261102-2/weightCheck"},
-		},
-	}
-	if err := tmpl.ExecuteTemplate(&out, "stream_act_now_card", card); err != nil {
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stream_act_now_card", card); err != nil {
 		t.Fatalf("render stream_act_now_card: %v", err)
 	}
-	body := out.String()
+	return out.String()
+}
+
+func TestStreamActNowCardIsOneTimelineLink(t *testing.T) {
+	body := renderActNowCard(t, StreamActNowCardView{
+		InstanceID: "261102-2", Noun: "Camion", MemberCount: 3, MemberNoun: "lotti",
+		Href:   "/app/pv-recovery/i/261102-2",
+		Totals: []StreamMeasureView{{Label: "Netto", Value: "1.8 t"}},
+	})
 	for _, want := range []string{
-		`class="stream-act-now-card"`,
-		`href="/app/pv-recovery/i/261102-2"`,
-		`class="stream-act-now-card-item-link"`,
-		`href="/app/pv-recovery/i/261102-2/intake/261102-2/weightCheck"`,
-		"Weight check",
-		"Camion",
-		"3 lotti",
+		`<a class="stream-act-now-card" href="/app/pv-recovery/i/261102-2">`,
+		"Camion", "261102-2", "3 lotti", "Netto", "1.8 t",
 	} {
 		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in rendered card, got: %s", want, body)
+			t.Fatalf("expected %q in card, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "stream-act-now-card-wait") || strings.Contains(body, "Waiting since") {
-		t.Fatalf("WaitSince chrome must be gone, got: %s", body)
+	if strings.Count(body, "<a ") != 1 {
+		t.Fatalf("the card is the only link (no per-Task links), got: %s", body)
+	}
+	if strings.Contains(body, "Waiting since") || strings.Contains(body, "stream-act-now-card-wait") {
+		t.Fatalf("wait time is gone, got: %s", body)
+	}
+
+	noLink := renderActNowCard(t, StreamActNowCardView{InstanceID: "T1"})
+	if strings.Contains(noLink, "<a ") || !strings.Contains(noLink, `<div class="stream-act-now-card">`) {
+		t.Fatalf("a viewer who cannot open the instance gets a plain card, got: %s", noLink)
 	}
 }
 
-func TestStreamActNowCardTemplateOmitsHrefForObserver(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	card := StreamActNowCardView{
-		InstanceID: "261102-2",
-		DetailHref: "/app/pv-recovery/i/261102-2",
-		Items: []StreamActNowItemView{
-			{Title: "Weight check", Kind: "todo", Href: ""},
+func TestStreamActNowCardChipsProgressForYouCount(t *testing.T) {
+	body := renderActNowCard(t, StreamActNowCardView{
+		InstanceID: "T1",
+		Members: []StreamActNowMemberView{
+			{ID: "L1", Status: "done"},
+			{ID: "L2", Status: "todo", Progress: "3/4 bancali"},
+			{ID: "L3", Status: "active"},
+			{ID: "L4", Status: "upcoming"},
 		},
+		ForYou: []StreamActNowTaskView{{Title: "Pesa", Count: 3}, {Title: "Chiudi", Count: 1}},
+	})
+	for _, want := range []string{
+		`data-member-status="done"`, `data-member-status="todo"`, `data-member-status="active"`, `data-member-status="upcoming"`,
+		`aria-label="Done"`, `aria-label="To do"`, `aria-label="Active"`, `aria-label="Upcoming"`,
+		">3/4 bancali<",
+		"For you", "Pesa", "×3", "Chiudi",
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("expected %q in card, got: %s", want, body)
+		}
 	}
-	if err := tmpl.ExecuteTemplate(&out, "stream_act_now_card", card); err != nil {
-		t.Fatalf("render stream_act_now_card: %v", err)
+	if strings.Count(body, "stream-act-now-card-member-progress") != 1 {
+		t.Fatalf("progress shows only where a member has it, got: %s", body)
 	}
-	body := out.String()
-	if strings.Contains(body, `stream-act-now-card-item-link`) {
-		t.Fatalf("observer item must not render link class, got: %s", body)
+	if strings.Contains(body, "×1") {
+		t.Fatalf("a count of one is not printed, got: %s", body)
 	}
-	if !strings.Contains(body, `stream-act-now-card-item-title`) || !strings.Contains(body, "Weight check") {
-		t.Fatalf("observer item must render title span, got: %s", body)
+}
+
+func TestStreamActNowCardLaterForYouMuted(t *testing.T) {
+	now := renderActNowCard(t, StreamActNowCardView{InstanceID: "T1", ForYou: []StreamActNowTaskView{{Title: "Pesa", Count: 1}}})
+	later := renderActNowCard(t, StreamActNowCardView{InstanceID: "T1", Later: true, ForYou: []StreamActNowTaskView{{Title: "Pesa", Count: 1}}})
+	if strings.Contains(now, "foryou--later") || !strings.Contains(later, "stream-act-now-card-foryou--later") {
+		t.Fatalf("only a coming-up card mutes For you:\nnow: %s\nlater: %s", now, later)
+	}
+}
+
+func TestStreamActNowCardObserverNoForYou(t *testing.T) {
+	body := renderActNowCard(t, StreamActNowCardView{
+		InstanceID: "T1", Href: "/admin/streams/org/feragame/pv-recovery/i/T1",
+		Members: []StreamActNowMemberView{{ID: "L1", Status: "active"}},
+	})
+	if strings.Contains(body, "stream-act-now-card-foryou") || strings.Contains(body, "For you") {
+		t.Fatalf("an observer card has no For you, got: %s", body)
 	}
 }

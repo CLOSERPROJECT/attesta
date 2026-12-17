@@ -108,6 +108,9 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if !strings.Contains(body, wantHref) {
 		t.Fatalf("Act now card DetailHref must be admin instance path %q, got:\n%s", wantHref, body)
 	}
+	if strings.Contains(body, "stream-act-now-group-heading") || strings.Contains(body, "For you") {
+		t.Fatalf("the observer sees one open list with no For you, got:\n%s", body)
+	}
 	if strings.Contains(body, `href="/app/`) {
 		t.Fatalf("admin Act now must not deep-link Task paths under /app/, got:\n%s", body)
 	}

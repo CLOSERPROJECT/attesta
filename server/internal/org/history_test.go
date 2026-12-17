@@ -543,11 +543,14 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 		t.Fatalf("lot %s facts = %#v, want locked", SeedLoadCOID, open.Entities["lot"][SeedLoadCOID])
 	}
 
-	board := ProjectActNow(cfg, open, OperatorIdentity{
+	board, err := ProjectActNow(cfg, open, OperatorIdentity{
 		UserID: "logistic", Org: "feragame", Roles: []string{"logistic"},
 	})
-	if !actNowHas(board, "lot_processing", "weigh", SeedLoadDAID) {
-		t.Fatalf("Act now must still list open work on truck A: %#v", board)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, _, ok := actNowCard(board, SeedTruckID); !ok || kind != ActNowGroupNow {
+		t.Fatalf("Act now must still list open work on truck A, got %v in group %q: %#v", ok, kind, board)
 	}
 
 	day := "2026-11-02"

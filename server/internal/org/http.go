@@ -20,7 +20,7 @@ type OperatorIdentity struct {
 	Org         string
 	Roles       []string
 	// RoleBlind is observer Act now / role-blind Worklist canStart. Site modes
-	// (e.g. admin PresentBoard) set this; empty Roles alone does not.
+	// (e.g. the admin stream page) set this; empty Roles alone does not.
 	RoleBlind bool
 }
 

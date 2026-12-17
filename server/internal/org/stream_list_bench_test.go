@@ -298,10 +298,12 @@ func BenchmarkProjectActNow(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				got = ProjectActNow(cfg, d, op)
+				if got, err = ProjectActNow(cfg, d, op); err != nil {
+					b.Fatal(err)
+				}
 			}
-			if len(got.Cards) == 0 {
-				b.Fatal("Act now cards empty")
+			if len(got.Groups) == 0 {
+				b.Fatal("Act now groups empty")
 			}
 			b.ReportMetric(float64(tc.n), "stored")
 			b.ReportMetric(float64(tc.open), "open")

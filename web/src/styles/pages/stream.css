@@ -60,6 +60,21 @@
   color: var(--foreground);
 }
 
+.stream-act-now-group {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.stream-act-now-group-heading {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+}
+
+.stream-act-now-group--later .stream-act-now-group-heading {
+  color: var(--muted-foreground);
+}
+
 .stream-history-views {
   display: flex;
   flex-wrap: wrap;

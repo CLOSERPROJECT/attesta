@@ -161,6 +161,7 @@ stream:
 - **`show: [measure keys]`** — totals over the instance’s members.
 - **`items.step`** — the `each` step whose members are listed as chips.
 - **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys (never a ratio) or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+- Chips, progress and the viewer's For you follow [ADR-0022 Act now](../adr/0022-org-entity-refs-and-measures.md#act-now): a chip is `done` when the member's Job instance is finished, `todo` when the viewer has a todo Task on it, else `upcoming` while its Job has not started and `active` once it has; progress shows on chips that are not done; the card is one link to the instance timeline, with no per-Task links.
 
 ### `stream.history` (optional)
 

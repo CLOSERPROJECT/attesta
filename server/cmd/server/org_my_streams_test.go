@@ -191,9 +191,18 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 	if !strings.Contains(body, org.SeedTruckBID) {
 		t.Fatalf("Act now must list staged truck B %s, got:\n%s", org.SeedTruckBID, body)
 	}
-	wantTask := org.AppOrgTaskPath("pv-recovery", org.SeedTruckBID, "intake", org.SeedTruckBID, "weightCheck")
-	if !strings.Contains(body, wantTask) {
-		t.Fatalf("Act now must deep-link weightCheck under /app, want %s, got:\n%s", wantTask, body)
+	// The viewer holds every Feragame role: truck A has a Task to do now (weigh), and
+	// each card is one link to its instance timeline, never to a Task.
+	for _, id := range []string{org.SeedTruckID, org.SeedTruckBID} {
+		if want := `href="` + org.AppOrgInstancePath("pv-recovery", id) + `"`; !strings.Contains(body, want) {
+			t.Fatalf("Act now card must link the timeline of %s with %s, got:\n%s", id, want, body)
+		}
+	}
+	if !strings.Contains(body, "You can act now") || !strings.Contains(body, "For you") {
+		t.Fatalf("Act now must group the instances the viewer can act on and name the work, got:\n%s", body)
+	}
+	if strings.Contains(body, org.AppOrgTaskPath("pv-recovery", org.SeedTruckBID, "intake", org.SeedTruckBID, "weightCheck")) {
+		t.Fatalf("Act now must not deep-link Task paths, got:\n%s", body)
 	}
 	if strings.Contains(body, `stream-instance-card-progress-line`) || strings.Contains(body, `role="progressbar"`) {
 		t.Fatalf("Org present board must not render progress-card markup, got:\n%s", body)
@@ -222,14 +231,11 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 	}
 
 	obsBody := getOrgDashboard(t, server, orgDashboardObserverSession, "/my/streams/org-pv-recovery/")
-	// Empty roles still always-emit open anchors; Items stay empty (not RoleBlind).
-	if !strings.Contains(obsBody, `class="stream-act-now-card"`) {
-		t.Fatalf("role-less viewer must still see Act now cards, got:\n%s", obsBody)
+	// A viewer with no roles has no substep on any instance, so nothing is listed.
+	if strings.Contains(obsBody, `class="stream-act-now-card"`) || !strings.Contains(obsBody, "Nothing needs action right now") {
+		t.Fatalf("role-less viewer must see the empty state, got:\n%s", obsBody)
 	}
-	if strings.Contains(obsBody, wantTask) {
-		t.Fatalf("role-less viewer Act now items must omit task hrefs, got:\n%s", obsBody)
-	}
-	if strings.Contains(obsBody, "stream-act-now-card-wait") || strings.Contains(obsBody, "Waiting since") {
+	if strings.Contains(obsBody, "Waiting since") {
 		t.Fatalf("Act now must not paint WaitSince, got:\n%s", obsBody)
 	}
 }

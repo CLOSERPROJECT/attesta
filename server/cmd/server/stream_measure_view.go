@@ -60,3 +60,8 @@ func mapMeasureValues(values []org.MeasureValue, locale string) []StreamMeasureV
 	}
 	return out
 }
+
+// formatProgress prints a member's "done/total label".
+func formatProgress(p org.MeasureProgress, locale string) string {
+	return formatQuantity(p.Done, "", locale) + "/" + formatQuantity(p.Total, "", locale) + " " + p.Label
+}

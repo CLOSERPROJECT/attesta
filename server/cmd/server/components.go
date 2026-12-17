@@ -214,26 +214,44 @@ type StreamBoardTabView struct {
 
 // StreamActNowView is the Org present-board Act now section on the stream home page.
 type StreamActNowView struct {
-	HeadingKey string
-	Cards      []StreamActNowCardView
-	EmptyKey   string
+	Groups   []StreamActNowGroupView
+	EmptyKey string
 }
 
-// StreamActNowCardView is one open instance card on Act now.
+// StreamActNowGroupView is the instances that share a standing for the viewer. HeadingKey
+// is empty for the one list a viewer with no roles sees.
+type StreamActNowGroupView struct {
+	HeadingKey string
+	Later      bool
+	Cards      []StreamActNowCardView
+}
+
+// StreamActNowCardView is one open instance card on Act now; the whole card links to the
+// instance timeline when Href is set.
 type StreamActNowCardView struct {
 	InstanceID  string
-	Label       string
+	Noun        string
 	MemberCount int
 	MemberNoun  string
-	DetailHref  string
-	Items       []StreamActNowItemView
+	Totals      []StreamMeasureView
+	Members     []StreamActNowMemberView
+	ForYou      []StreamActNowTaskView
+	Later       bool
+	Href        string
 }
 
-// StreamActNowItemView is one ready Task row on an Act now card.
-type StreamActNowItemView struct {
+// StreamActNowMemberView is one chip: Status is done | todo | upcoming | active, Progress is
+// formatted for the viewer and empty when the member has none.
+type StreamActNowMemberView struct {
+	ID       string
+	Status   string
+	Progress string
+}
+
+// StreamActNowTaskView is one For you pill; Count shows only above 1.
+type StreamActNowTaskView struct {
 	Title string
-	Kind  string // todo | start
-	Href  string // empty when !Actionable
+	Count int
 }
 
 // StreamHistoryView is the Org present-board History (Storico) section: one view at a

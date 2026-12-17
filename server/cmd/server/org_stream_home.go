@@ -60,7 +60,7 @@ func (s *Server) presentOrgStreamBoard(ctx context.Context, orgCfg org.OrgConfig
 		return out, err
 	}
 	act, err := org.PresentActNow(ctx, s.orgDomains, orgCfg, scope, op)
-	out.ActNow = mapOrgActNowView(scope.Stream, act, paths)
+	out.ActNow = mapOrgActNowView(act, paths, op.RoleBlind, locale)
 	return out, err
 }
 
@@ -102,16 +102,15 @@ func orgHistoryQueryURL(workflowPath string, q org.HistoryQuery) string {
 	return orgStreamURL(workflowPath, vals)
 }
 
-// orgPresentBoardPaths is the stream page's href policy. Nil DetailHref / TaskHref / PreviewHref omit those links
+// orgPresentBoardPaths is the stream page's href policy. Nil DetailHref / PreviewHref omit those links
 // (no AppOrgInstancePath escape). HistoryBase is the page History links and forms target.
 type orgPresentBoardPaths struct {
 	DetailHref  func(instanceID string) string
-	TaskHref    func(streamKey, instanceID string, item org.ActNowItem) string
 	PreviewHref func(streamKey, orgScope string) string
 	HistoryBase string // no trailing slash
 }
 
-// orgPresentBoardMode is one assembly site's PresentBoard policy: Act-now projection
+// orgPresentBoardMode is one assembly site's stream page policy: Act-now projection
 // (RoleBlind observer vs role-gated) and hrefs travel together so admin/app cannot desync.
 type orgPresentBoardMode struct {
 	Observer bool // maps to org.OperatorIdentity.RoleBlind
@@ -123,7 +122,6 @@ func appOrgPresentBoardMode(streamKey, workflowPath string) orgPresentBoardMode 
 	return orgPresentBoardMode{
 		Paths: orgPresentBoardPaths{
 			DetailHref:  func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
-			TaskHref:    orgActNowItemHref,
 			PreviewHref: org.AppOrgPreviewPath,
 			HistoryBase: strings.TrimSuffix(strings.TrimSpace(workflowPath), "/"),
 		},
@@ -142,51 +140,50 @@ func adminOrgPresentBoardMode(orgSlug, streamKey, workflowPath string) orgPresen
 	}
 }
 
-// Provisional Act now start uses JobInstanceID "new" in the SPA Task path.
-func orgActNowItemHref(streamKey, instanceID string, item org.ActNowItem) string {
-	if !item.Actionable || strings.TrimSpace(streamKey) == "" || strings.TrimSpace(instanceID) == "" {
-		return ""
+func mapOrgActNowView(board org.ActNow, paths orgPresentBoardPaths, observer bool, locale string) *StreamActNowView {
+	out := &StreamActNowView{EmptyKey: "stream_act_now_empty"}
+	if observer {
+		out.EmptyKey = "stream_act_now_empty_observer"
 	}
-	jobInstanceID := strings.TrimSpace(item.JobInstanceID)
-	if jobInstanceID == "" {
-		jobInstanceID = "new"
-	}
-	return org.AppOrgTaskPath(streamKey, instanceID, item.JobID, jobInstanceID, item.TaskID)
-}
-
-func mapOrgActNowView(streamKey string, board org.ActNow, paths orgPresentBoardPaths) *StreamActNowView {
-	out := &StreamActNowView{
-		HeadingKey: "stream_act_now_heading",
-		EmptyKey:   "stream_act_now_empty",
-		Cards:      make([]StreamActNowCardView, 0, len(board.Cards)),
-	}
-	for _, card := range board.Cards {
-		cardHref := ""
-		if paths.DetailHref != nil {
-			cardHref = paths.DetailHref(card.InstanceID)
+	for _, group := range board.Groups {
+		view := StreamActNowGroupView{Later: group.Kind == org.ActNowGroupLater}
+		switch group.Kind {
+		case org.ActNowGroupNow:
+			view.HeadingKey = "stream_act_now_group_now"
+		case org.ActNowGroupLater:
+			view.HeadingKey = "stream_act_now_group_later"
 		}
-		viewCard := StreamActNowCardView{
-			InstanceID:  card.InstanceID,
-			Label:       card.Label,
-			MemberCount: card.MemberCount,
-			MemberNoun:  card.MemberNoun,
-			DetailHref:  cardHref,
-			Items:       make([]StreamActNowItemView, 0, len(card.Items)),
+		for _, card := range group.Cards {
+			view.Cards = append(view.Cards, mapOrgActNowCard(card, view.Later, paths, locale))
 		}
-		for _, item := range card.Items {
-			href := ""
-			if paths.TaskHref != nil {
-				href = paths.TaskHref(streamKey, card.InstanceID, item)
-			}
-			viewCard.Items = append(viewCard.Items, StreamActNowItemView{
-				Title: item.Title,
-				Kind:  item.Kind,
-				Href:  href,
-			})
-		}
-		out.Cards = append(out.Cards, viewCard)
+		out.Groups = append(out.Groups, view)
 	}
 	return out
+}
+
+func mapOrgActNowCard(card org.ActNowCard, later bool, paths orgPresentBoardPaths, locale string) StreamActNowCardView {
+	view := StreamActNowCardView{
+		InstanceID:  card.InstanceID,
+		Noun:        card.Noun,
+		MemberCount: card.MemberCount,
+		MemberNoun:  card.MemberNoun,
+		Totals:      mapMeasureValues(card.Totals, locale),
+		Later:       later,
+	}
+	if paths.DetailHref != nil {
+		view.Href = paths.DetailHref(card.InstanceID)
+	}
+	for _, m := range card.Members {
+		member := StreamActNowMemberView{ID: m.ID, Status: string(m.Status)}
+		if m.Progress != nil {
+			member.Progress = formatProgress(*m.Progress, locale)
+		}
+		view.Members = append(view.Members, member)
+	}
+	for _, task := range card.ForYou {
+		view.ForYou = append(view.ForYou, StreamActNowTaskView{Title: task.Title, Count: task.Count})
+	}
+	return view
 }
 
 func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgPresentBoardPaths, locale string) *StreamHistoryView {
