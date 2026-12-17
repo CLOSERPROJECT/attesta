@@ -297,57 +297,75 @@ func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTim
 }
 
 func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
-	ids := members.eachIDs(step)
-	ordered := OrderedTaskIDs(job.Tasks)
 	one := EntityNouns(cfg, step.Each.Kind).One
-	rows := make([]StreamTimelineRow, 0, len(ids))
-	for _, id := range ids {
-		label := formatEntityInstanceLabel(one, id)
-		if inst, ok := worklistInstance(wlJob, id); ok {
-			rows = append(rows, StreamTimelineRow{
-				ID:       id,
-				Label:    label,
-				Finished: inst.Finished,
-				Tasks:    timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons),
-			})
-			continue
-		}
+	slots := eachStepSlots(ev, job, step, wlJob, op, members)
+	rows := make([]StreamTimelineRow, 0, len(slots))
+	for _, slot := range slots {
 		rows = append(rows, StreamTimelineRow{
-			ID:       id,
-			Label:    label,
-			Finished: false,
-			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream),
+			ID:       slot.ID,
+			Label:    formatEntityInstanceLabel(one, slot.ID),
+			Finished: slot.Finished,
+			Tasks:    timelineTasksFromChrome(job, wlJob, slot.Tasks, slot.Blocked),
 		})
 	}
 	return rows
 }
 
-func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) []StreamTimelineTask {
-	out := make([]StreamTimelineTask, 0, len(ordered))
-	for i, taskID := range ordered {
-		chrome, _ := worklistTaskByID(wlJob, taskID)
-		title := chrome.Title
-		if title == "" {
-			title = taskID
+// stepSlot is one member row of an each step: its Job instance's Worklist row, or the
+// not-started statuses when its Job has not started on the member.
+type stepSlot struct {
+	ID       string
+	Started  bool
+	Finished bool
+	Tasks    map[string]TaskStatus
+	Blocked  map[string]string
+}
+
+// eachStepSlots lists the step's members in eachIDs order. The not-started statuses are
+// computed once and shared read-only across the members that have not started.
+func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []stepSlot {
+	ids := members.eachIDs(step)
+	slots := make([]stepSlot, 0, len(ids))
+	var notStarted map[string]TaskStatus
+	var notStartedBlocked map[string]string
+	for _, id := range ids {
+		if inst, ok := worklistInstance(wlJob, id); ok {
+			slots = append(slots, stepSlot{ID: id, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons})
+			continue
 		}
-		task := StreamTimelineTask{ID: taskID, Title: title, State: TaskStatusUpcoming}
-		if i == 0 {
-			tc, ok := TaskByID(job.Tasks, taskID)
-			readiness := taskReady
-			if ok {
-				readiness = foldReadyWhen(ev, taskReady, tc, "", stream)
-				if readiness == taskNotReady {
-					if reason := evaluateBlockedReason(ev, taskPayload(tc), "", stream); reason != "" {
-						task.BlockedReason = reason
-					}
-				}
-			}
-			eligible := rolesIntersect(op.Roles, chrome.Roles)
-			task.State = viewerScopedStatus(readiness, eligible, false)
+		if notStarted == nil {
+			notStarted, notStartedBlocked = notStartedTaskStatuses(ev, job, wlJob, op, members.stream)
 		}
-		out = append(out, task)
+		slots = append(slots, stepSlot{ID: id, Tasks: notStarted, Blocked: notStartedBlocked})
 	}
-	return out
+	return slots
+}
+
+// notStartedTaskStatuses is what an each-step Job that has not started on a member shows
+// the viewer: the first Task's readyWhen with no instance bound, split by role; every
+// later Task upcoming. Blocked carries the first Task's blockedReason when not ready.
+func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) (statuses map[string]TaskStatus, blocked map[string]string) {
+	ordered := OrderedTaskIDs(job.Tasks)
+	statuses = make(map[string]TaskStatus, len(ordered))
+	for _, taskID := range ordered {
+		statuses[taskID] = TaskStatusUpcoming
+	}
+	if len(ordered) == 0 {
+		return statuses, nil
+	}
+	first := ordered[0]
+	readiness := taskReady
+	if tc, ok := TaskByID(job.Tasks, first); ok {
+		readiness = foldReadyWhen(ev, taskReady, tc, "", stream)
+		if readiness == taskNotReady {
+			if reason := evaluateBlockedReason(ev, taskPayload(tc), "", stream); reason != "" {
+				blocked = map[string]string{first: reason}
+			}
+		}
+	}
+	chrome, _ := worklistTaskByID(wlJob, first)
+	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
+	return statuses, blocked
 }
 
 func timelineTasksFromChrome(job Job, wlJob WorklistJob, statuses map[string]TaskStatus, blocked map[string]string) []StreamTimelineTask {

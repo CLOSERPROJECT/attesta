@@ -1046,8 +1046,9 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		t.Fatal("missing job key")
 	}
 
-	provisional := provisionalStartTasks(newExprDomain(EmptyDomain(), nil, ""), Job{Tasks: []TaskConfig{{"id": "t"}}},
-		[]string{"t"}, WorklistJob{}, adminOp(), nil)
+	job := Job{Tasks: []TaskConfig{{"id": "t"}}}
+	statuses, blocked := notStartedTaskStatuses(newExprDomain(EmptyDomain(), nil, ""), job, WorklistJob{}, adminOp(), nil)
+	provisional := timelineTasksFromChrome(job, WorklistJob{}, statuses, blocked)
 	if len(provisional) != 1 || provisional[0].Title != "t" {
 		t.Fatalf("provisional title = %#v", provisional)
 	}

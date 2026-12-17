@@ -564,3 +564,97 @@ func TestFormatEntityInstanceLabel(t *testing.T) {
 		t.Fatalf("empty One = %q", got)
 	}
 }
+
+// slotsFixture is one truck with two lots on the lot_processing step: L-A1 has started
+// its Job instance, L-A2 has not.
+func slotsFixture(t *testing.T, op OperatorIdentity, startReady string) (OrgConfig, *exprDomain, Job, StreamStep, WorklistJob, *streamMembers) {
+	t.Helper()
+	cfg := streamProjectionCfg()
+	lp := cfg.Jobs.Values["lot_processing"].(Job)
+	lp.Tasks = []TaskConfig{
+		{"id": "start", "roles": []any{"ops"}, "title": "Apri lotto", "readyWhen": startReady, "blockedReason": `'busy on ' & $stream.id`},
+		{"id": "weigh", "roles": []any{"ops"}, "submit": "many", "title": "Pesa"},
+		{"id": "close", "roles": []any{"office"}, "title": "Chiudi"},
+	}
+	cfg.Jobs.Values["lot_processing"] = lp
+	domain := EmptyDomain()
+	domain.Entities = map[string]EntityMap{
+		"lot": {
+			"L-A1": {"truckId": "T-A", "status": "open"},
+			"L-A2": {"truckId": "T-A", "status": "registered"},
+		},
+	}
+	domain.JobInstances = []JobInstance{
+		{JobID: "intake", ID: "T-A", Label: "T-A"},
+		{JobID: "lot_processing", ID: "L-A1", Label: "Lotto L-A1"},
+	}
+	domain.Submissions = []Submission{sub("intake", "arrive", "T-A"), sub("lot_processing", "start", "L-A1")}
+
+	ev := configExprDomain(cfg, domain, time.Now())
+	board := projectOpenInstanceBoard(cfg, ev, op, "T-A")
+	var step StreamStep
+	for _, st := range cfg.Stream.Steps {
+		if st.Each != nil {
+			step = st
+		}
+	}
+	job, ok := AsJob(cfg.Jobs.Values["lot_processing"])
+	if !ok {
+		t.Fatal("lot_processing is not a Job")
+	}
+	wlJob, _ := worklistJobByID(board.wl, "lot_processing")
+	return cfg, ev, job, step, wlJob, board.members
+}
+
+func TestNotStartedTaskStatusesFirstTaskReadinessAndRoles(t *testing.T) {
+	ops := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	office := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"office"}}
+	for _, tc := range []struct {
+		name      string
+		op        OperatorIdentity
+		ready     string
+		wantStart TaskStatus
+		wantBlock string
+	}{
+		{"ready and eligible is todo", ops, "true", TaskStatusTodo, ""},
+		{"ready but not eligible is active", office, "true", TaskStatusActive, ""},
+		{"not ready is upcoming with its reason", ops, "false", TaskStatusUpcoming, "busy on T-A"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, ev, job, _, wlJob, members := slotsFixture(t, tc.op, tc.ready)
+			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, tc.op, members.stream)
+			if statuses["start"] != tc.wantStart || statuses["weigh"] != TaskStatusUpcoming || statuses["close"] != TaskStatusUpcoming {
+				t.Fatalf("statuses = %#v, want start %q and the rest upcoming", statuses, tc.wantStart)
+			}
+			if blocked["start"] != tc.wantBlock || (tc.wantBlock == "" && len(blocked) != 0) {
+				t.Fatalf("blocked = %#v, want %q", blocked, tc.wantBlock)
+			}
+		})
+	}
+	if statuses, blocked := notStartedTaskStatuses(newExprDomain(EmptyDomain(), nil, ""), Job{}, WorklistJob{}, ops, nil); len(statuses) != 0 || blocked != nil {
+		t.Fatalf("a Job with no Tasks has no statuses, got %#v %#v", statuses, blocked)
+	}
+}
+
+func TestEachStepSlotsStartedAndNotStarted(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	_, ev, job, step, wlJob, members := slotsFixture(t, op, "true")
+	slots := eachStepSlots(ev, job, step, wlJob, op, members)
+	if len(slots) != 2 {
+		t.Fatalf("slots = %#v, want one per member", slots)
+	}
+	byID := map[string]stepSlot{}
+	for _, s := range slots {
+		byID[s.ID] = s
+	}
+	started, waiting := byID["L-A1"], byID["L-A2"]
+	if !started.Started || started.Tasks["start"] != TaskStatusDone {
+		t.Fatalf("started slot = %#v, want its Worklist row", started)
+	}
+	if waiting.Started || waiting.Finished || waiting.Tasks["start"] != TaskStatusTodo || waiting.Tasks["weigh"] != TaskStatusUpcoming {
+		t.Fatalf("not-started slot = %#v, want the first Task todo and the rest upcoming", waiting)
+	}
+	if got := eachStepSlots(ev, job, step, wlJob, op, &streamMembers{ev: ev, id: "T-none", each: members.each}); len(got) != 0 {
+		t.Fatalf("a truck with no lots has no slots, got %#v", got)
+	}
+}
