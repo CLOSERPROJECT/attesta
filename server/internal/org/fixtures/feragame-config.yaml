@@ -918,7 +918,12 @@ steps:
                           $palletKg := $sum($append([], $weighed.weight));
                           $done := $pallets[progress = "done"];
                           $recovered := $sum($append([], $containers.weight[$type($) = "number"]));
-                          $materials := $append([], $distinct($containers.material));
+                          $present := $count($containers) = 0 ? [] : $append([], $distinct($containers.material));
+                          $extra := $append([], $present[$not($ in $catalogs.materials.key)]);
+                          $materials := $append(
+                            $append([], $catalogs.materials[key in $present].key),
+                            $sort($extra, function($a, $b){ $string($a) > $string($b) })
+                          );
                           $materialRows := $count($containers) = 0 ? [] : $map($materials, function($m){(
                             $rows := $append([], $containers[material = $m]);
                             $label := $filter($catalogs.materials, function($c){$c.key = $m})[0].label;
