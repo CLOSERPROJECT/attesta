@@ -43,6 +43,8 @@ func mapOrgStreamBoardTabs(paths orgStreamPagePaths, pastActive bool) []StreamBo
 	}
 }
 
+// mapOrgPastInstancesView maps closed-only Past instances; every row gets the
+// closed chip and Closing datetime (no open branch).
 func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *StreamPastInstancesView {
 	out := &StreamPastInstancesView{
 		HeadingKey: "stream_past_instances_heading",
@@ -52,14 +54,14 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 		Pagination: buildOrgPastInstancesPagination(paths.PastInstancesHref, past.Page, past.TotalPages),
 	}
 	for _, row := range past.Rows {
-		view := StreamPastInstanceRowView{InstanceID: row.ID, Label: row.Label}
+		view := StreamPastInstanceRowView{
+			InstanceID:  row.ID,
+			Label:       row.Label,
+			ClosedAt:    humanReadableTraceabilityTime(row.ClosedAt),
+			ClosedAtISO: rfc3339UTC(row.ClosedAt),
+		}
 		if paths.DetailHref != nil {
 			view.DetailHref = paths.DetailHref(row.ID)
-		}
-		if !row.ClosedAt.IsZero() {
-			view.Closed = true
-			view.ClosedAt = humanReadableTraceabilityTime(row.ClosedAt)
-			view.ClosedAtISO = rfc3339UTC(row.ClosedAt)
 		}
 		out.Rows = append(out.Rows, view)
 	}

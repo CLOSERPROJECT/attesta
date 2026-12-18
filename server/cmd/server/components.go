@@ -298,7 +298,7 @@ type StreamBoardTabView struct {
 }
 
 // StreamPastInstancesView is the Org stream page Past instances tab: one page
-// of the stream's instances, open and closed.
+// of the stream's closed anchor instances.
 type StreamPastInstancesView struct {
 	HeadingKey string
 	EmptyKey   string
@@ -307,13 +307,12 @@ type StreamPastInstancesView struct {
 	Pagination PaginationView
 }
 
-// StreamPastInstanceRowView is one Past instances row. Closed is the open/closed
-// branch; ClosedAt / ClosedAtISO are set only when Closed.
+// StreamPastInstanceRowView is one closed Past instances row. ClosedAt /
+// ClosedAtISO carry the Closing stamp (ADR-0020).
 type StreamPastInstanceRowView struct {
 	InstanceID  string
 	Label       string
 	DetailHref  string
-	Closed      bool
 	ClosedAt    string
 	ClosedAtISO string
 }

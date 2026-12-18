@@ -703,7 +703,7 @@ func (s *MongoDomainStore) listEntities(ctx context.Context, scope Scope, kind s
 	return cloneEntityMap(entities), maps.Clone(meta), nil
 }
 
-func (s *MongoDomainStore) ListJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) ([]JobInstance, int, error) {
+func (s *MongoDomainStore) ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) ([]JobInstance, int, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return nil, 0, ErrNotFound
@@ -716,12 +716,13 @@ func (s *MongoDomainStore) ListJobInstances(ctx context.Context, scope Scope, jo
 		return nil, 0, ErrNotFound
 	}
 	if err != nil {
-		return nil, 0, fmt.Errorf("org mongo domain list job instances: %w", err)
+		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
 	}
-	filter := append(scopeFilter(scope), bson.E{Key: "jobId", Value: jobID})
+	// closedAt:null is the Open Domain; this method lists closed stamps only.
+	filter := append(scopeFilter(scope), bson.E{Key: "jobId", Value: jobID}, bson.E{Key: "closedAt", Value: bson.D{{Key: "$ne", Value: nil}}})
 	total, err := s.jobInstances().CountDocuments(ctx, filter)
 	if err != nil {
-		return nil, 0, fmt.Errorf("org mongo domain list job instances: %w", err)
+		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
 	}
 	if limit <= 0 {
 		return []JobInstance{}, int(total), nil
@@ -732,7 +733,7 @@ func (s *MongoDomainStore) ListJobInstances(ctx context.Context, scope Scope, jo
 		SetLimit(int64(limit))
 	asm := newDomainAssembler()
 	if err := streamDocs(ctx, s.jobInstances(), filter, opts, asm.addJobInstance); err != nil {
-		return nil, 0, fmt.Errorf("org mongo domain list job instances: %w", err)
+		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
 	}
 	return asm.domain.JobInstances, int(total), nil
 }

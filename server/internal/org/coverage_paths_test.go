@@ -1258,7 +1258,7 @@ func (e *errDomainStore) ListEntitiesByKind(context.Context, Scope, string) (Ent
 func (e *errDomainStore) ListEntitiesByRef(context.Context, Scope, string, string, []string) (EntityMap, map[string]EntityMeta, error) {
 	return nil, nil, e.err
 }
-func (e *errDomainStore) ListJobInstances(context.Context, Scope, string, int, int) ([]JobInstance, int, error) {
+func (e *errDomainStore) ListClosedJobInstances(context.Context, Scope, string, int, int) ([]JobInstance, int, error) {
 	return nil, 0, e.err
 }
 

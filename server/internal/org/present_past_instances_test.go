@@ -13,9 +13,10 @@ func pastInstancesFixture(t *testing.T) (DomainStore, OrgConfig, Scope) {
 	domain := EmptyDomain()
 	domain.JobInstances = []JobInstance{
 		{JobID: "intake", ID: "T1", Label: "Truck 1", Closing: Closing{Instance: "T1", At: closedAt}},
-		{JobID: "lot_processing", ID: "L1", Label: "Lot 1"},
-		{JobID: "intake", ID: "T2", Label: "Truck 2", Closing: Closing{Instance: "T2", At: closedAt}},
+		{JobID: "lot_processing", ID: "L1", Label: "Lot 1", Closing: Closing{Instance: "L1", At: closedAt}},
+		{JobID: "intake", ID: "T2", Label: "Truck 2", Closing: Closing{Instance: "T2", At: closedAt.Add(time.Hour)}},
 		{JobID: "intake", ID: "T3", Label: "Truck 3"},
+		{JobID: "intake", ID: "T4", Label: "Truck 4", Closing: Closing{Instance: "T4", At: closedAt.Add(2 * time.Hour)}},
 	}
 	store := NewMemoryDomainStore()
 	if err := store.Put(t.Context(), scope, domain); err != nil {
@@ -33,19 +34,19 @@ func pastInstanceIDs(p PastInstances) []string {
 	return out
 }
 
-func TestPresentPastInstancesPagesAnchorInstancesOpenAndClosed(t *testing.T) {
+func TestPresentPastInstancesPagesClosedAnchorInstances(t *testing.T) {
 	store, cfg, scope := pastInstancesFixture(t)
 
 	first, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 1, PageSize: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantList(t, "first page", pastInstanceIDs(first), "T3", "T2")
+	wantList(t, "first page", pastInstanceIDs(first), "T4", "T2")
 	if first.Page != 1 || first.TotalPages != 2 {
 		t.Fatalf("page = %d/%d, want 1/2", first.Page, first.TotalPages)
 	}
-	if !first.Rows[0].ClosedAt.IsZero() || first.Rows[1].ClosedAt.IsZero() {
-		t.Fatalf("rows = %+v, want T3 open and T2 closed", first.Rows)
+	if first.Rows[0].ClosedAt.IsZero() || first.Rows[1].ClosedAt.IsZero() {
+		t.Fatalf("rows = %+v, want closed stamps only", first.Rows)
 	}
 
 	second, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 2, PageSize: 2})
@@ -55,6 +56,23 @@ func TestPresentPastInstancesPagesAnchorInstancesOpenAndClosed(t *testing.T) {
 	wantList(t, "second page", pastInstanceIDs(second), "T1")
 	if second.Rows[0].Label != "Truck 1" || second.Rows[0].ClosedAt.IsZero() {
 		t.Fatalf("closed row = %+v", second.Rows[0])
+	}
+}
+
+func TestPresentPastInstancesOmitsOpen(t *testing.T) {
+	store, cfg, scope := pastInstancesFixture(t)
+
+	got, err := PresentPastInstances(t.Context(), store, cfg, scope, PastInstancesQuery{Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range pastInstanceIDs(got) {
+		if id == "T3" {
+			t.Fatalf("open T3 must be omitted, got %+v", got.Rows)
+		}
+	}
+	if len(got.Rows) != 3 {
+		t.Fatalf("got %d rows, want 3 closed intake", len(got.Rows))
 	}
 }
 
@@ -84,7 +102,7 @@ func TestPresentPastInstancesDefaultsPageSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Page != 1 || got.TotalPages != 1 || len(got.Rows) != 3 {
-		t.Fatalf("default page size = %+v, want all 3 intake rows on one page", got)
+		t.Fatalf("default page size = %+v, want all 3 closed intake rows on one page", got)
 	}
 }
 
@@ -103,18 +121,18 @@ func TestPresentPastInstancesEmptyWithoutDomain(t *testing.T) {
 	}
 }
 
-type stubJobInstancePager struct {
+type stubClosedJobInstancePager struct {
 	page  []JobInstance
 	total int
 }
 
-func (s stubJobInstancePager) ListJobInstances(context.Context, Scope, string, int, int) ([]JobInstance, int, error) {
+func (s stubClosedJobInstancePager) ListClosedJobInstances(context.Context, Scope, string, int, int) ([]JobInstance, int, error) {
 	return s.page, s.total, nil
 }
 
 func TestPresentPastInstancesProjectsLeanRowsFromPager(t *testing.T) {
 	closedAt := time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC)
-	pager := stubJobInstancePager{
+	pager := stubClosedJobInstancePager{
 		page: []JobInstance{
 			{JobID: "intake", ID: "T9", Label: "Truck 9", Closing: Closing{Instance: "T9", At: closedAt}},
 		},

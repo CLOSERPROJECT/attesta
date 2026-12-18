@@ -310,14 +310,9 @@
     <span class="stream-past-instance-id">{{ .InstanceID }}</span>
   </div>
   <div class="list-row-actions">
-    {{ if .Closed }}
-      <span class="status-tag status-tag-compact"
-            data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
-      {{ template "local_datetime" (dict "ISO" .ClosedAtISO "Human" .ClosedAt) }}
-    {{ else }}
-      <span class="status-tag status-tag-compact"
-            data-stream-status="active">{{ t "stream_past_instances_open" }}</span>
-    {{ end }}
+    <span class="status-tag status-tag-compact"
+          data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+    {{ template "local_datetime" (dict "ISO" .ClosedAtISO "Human" .ClosedAt) }}
   </div>
 {{ end }}
 

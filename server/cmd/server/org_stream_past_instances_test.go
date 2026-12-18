@@ -23,9 +23,9 @@ func (s *countingPastInstancesStore) GetOpen(ctx context.Context, scope org.Scop
 	return s.DomainStore.GetOpen(ctx, scope)
 }
 
-func (s *countingPastInstancesStore) ListJobInstances(ctx context.Context, scope org.Scope, jobID string, offset, limit int) ([]org.JobInstance, int, error) {
+func (s *countingPastInstancesStore) ListClosedJobInstances(ctx context.Context, scope org.Scope, jobID string, offset, limit int) ([]org.JobInstance, int, error) {
 	s.lists++
-	return s.DomainStore.ListJobInstances(ctx, scope, jobID, offset, limit)
+	return s.DomainStore.ListClosedJobInstances(ctx, scope, jobID, offset, limit)
 }
 
 func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
@@ -93,6 +93,7 @@ func TestOrgStreamHomeDefaultTabSkipsPastInstances(t *testing.T) {
 
 func TestOrgStreamHomePastInstancesTabSkipsPresentBoard(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
+	putPastInstances(t, server, 2)
 	counted := &countingPastInstancesStore{DomainStore: server.orgDomains}
 	server.orgDomains = counted
 
@@ -112,28 +113,34 @@ func TestOrgStreamHomePastInstancesTabSkipsPresentBoard(t *testing.T) {
 	ids := map[string]bool{}
 	for _, row := range view.PastInstances.Rows {
 		ids[row.InstanceID] = true
+		if row.ClosedAtISO == "" {
+			t.Fatalf("Past instances must list closed rows with ClosedAt, got %#v", row)
+		}
 	}
-	if !ids[org.SeedTruckID] || !ids[org.SeedTruckBID] {
-		t.Fatalf("rows = %#v, want seeded trucks", view.PastInstances.Rows)
+	if !ids["T-01"] || !ids["T-02"] || ids["T-open"] {
+		t.Fatalf("rows = %#v, want closed T-01/T-02 and no open T-open", view.PastInstances.Rows)
 	}
 	if !view.BoardTabs[1].Selected || view.BoardTabs[0].Selected {
 		t.Fatalf("tabs = %#v, want past instances selected", view.BoardTabs)
 	}
 }
 
-// putPastInstances replaces the stream Domain with n anchor instances, oldest first;
-// the oldest is closed.
+// putPastInstances replaces the stream Domain with n closed anchor instances,
+// oldest first, plus one open instance that must stay off the Past instances list.
 func putPastInstances(t *testing.T, server *Server, n int) {
 	t.Helper()
 	closedAt := time.Date(2026, 11, 1, 17, 30, 0, 0, time.UTC)
 	domain := org.EmptyDomain()
 	for i := 1; i <= n; i++ {
-		inst := org.JobInstance{JobID: "intake", ID: fmt.Sprintf("T-%02d", i), Label: fmt.Sprintf("Truck %02d", i)}
-		if i == 1 {
-			inst.Closing = org.Closing{Instance: inst.ID, At: closedAt}
+		inst := org.JobInstance{
+			JobID: "intake", ID: fmt.Sprintf("T-%02d", i), Label: fmt.Sprintf("Truck %02d", i),
+			Closing: org.Closing{Instance: fmt.Sprintf("T-%02d", i), At: closedAt.Add(time.Duration(i) * time.Minute)},
 		}
 		domain.JobInstances = append(domain.JobInstances, inst)
 	}
+	domain.JobInstances = append(domain.JobInstances, org.JobInstance{
+		JobID: "intake", ID: "T-open", Label: "Truck open",
+	})
 	if err := server.orgDomains.Put(t.Context(), org.FeragameScope(), domain); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +164,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 		`href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", "T-01") + `"`,
 		"T-02",
 		`data-stream-status="done">` + testCatalogT(t, "stream_past_instances_closed"),
-		`datetime="2026-11-01T17:30:00Z"`,
+		`datetime="2026-11-01T17:31:00Z"`,
 		`hx-target="#stream-past-instances"`,
 		`hx-push-url="true"`,
 		`href="` + base + `?tab=past-instances"`,
@@ -167,8 +174,8 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 			t.Fatalf("page 2 missing %q, got:\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "T-03") {
-		t.Fatalf("page 2 must hold only the two oldest instances, got:\n%s", body)
+	if strings.Contains(body, "T-03") || strings.Contains(body, "T-open") {
+		t.Fatalf("page 2 must hold only the two oldest closed instances, got:\n%s", body)
 	}
 	if strings.Contains(body, `id="stream-act-now"`) || strings.Contains(body, `id="stream-history"`) {
 		t.Fatalf("Past instances tab must not render Act now / History, got:\n%s", body)

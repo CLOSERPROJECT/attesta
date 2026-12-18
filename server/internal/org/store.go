@@ -76,10 +76,11 @@ type DomainStore interface {
 	// not found. Empty ids yield empty maps. ErrNotFound when no Domain head exists
 	// for scope.
 	ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error)
-	// ListJobInstances returns up to limit of jobID's Job instances, open or
-	// closed, newest first (by the revision that created them), skipping offset;
-	// total counts them all. ErrNotFound when no Domain head exists for scope.
-	ListJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
+	// ListClosedJobInstances returns up to limit of jobID's closed Job instances,
+	// newest first (by the revision that created them), skipping offset; total
+	// counts closed instances only. Open instances are omitted. ErrNotFound when
+	// no Domain head exists for scope.
+	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 
 // LoadReferencing returns entities of kind that reference one of ids on target.
@@ -313,7 +314,7 @@ func (s *MemoryDomainStore) ListEntitiesByRef(_ context.Context, scope Scope, ki
 	return entities, meta, nil
 }
 
-func (s *MemoryDomainStore) ListJobInstances(_ context.Context, scope Scope, jobID string, offset, limit int) ([]JobInstance, int, error) {
+func (s *MemoryDomainStore) ListClosedJobInstances(_ context.Context, scope Scope, jobID string, offset, limit int) ([]JobInstance, int, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return nil, 0, ErrNotFound
@@ -326,7 +327,7 @@ func (s *MemoryDomainStore) ListJobInstances(_ context.Context, scope Scope, job
 	}
 	newestFirst := make([]JobInstance, 0)
 	for i := len(domain.JobInstances) - 1; i >= 0; i-- {
-		if inst := domain.JobInstances[i]; inst.JobID == jobID {
+		if inst := domain.JobInstances[i]; inst.JobID == jobID && inst.Closing.Closed() {
 			newestFirst = append(newestFirst, inst)
 		}
 	}

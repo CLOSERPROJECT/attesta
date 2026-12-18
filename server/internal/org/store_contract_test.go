@@ -75,7 +75,7 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"list entities isolate kind and scope", contractListEntitiesKindAndScope},
 		{"list entities by declared ref", contractListEntitiesByRef},
 		{"a record without refs is invisible to ref reads", contractListEntitiesByRefIgnoresRecordsWithoutRefs},
-		{"list job instances pages open and closed newest first", contractListJobInstances},
+		{"list closed job instances pages newest first", contractListClosedJobInstances},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -635,42 +635,44 @@ func contractListEntitiesKindAndScope(t *testing.T, s DomainStore, org string) {
 	}
 }
 
-func contractListJobInstances(t *testing.T, s DomainStore, org string) {
+func contractListClosedJobInstances(t *testing.T, s DomainStore, org string) {
 	scope := Scope{Org: org, Stream: "main"}
-	closedAt := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
+	closedEarly := time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)
+	closedLate := time.Date(2026, 3, 12, 9, 0, 0, 0, time.UTC)
 	domain := EmptyDomain()
 	domain.JobInstances = []JobInstance{
-		{JobID: "intake", ID: "T1", Label: "Truck 1", Closing: Closing{Instance: "T1", At: closedAt}},
-		{JobID: "lot_processing", ID: "L1", Label: "Lot 1"},
-		{JobID: "intake", ID: "T2", Label: "Truck 2"},
+		{JobID: "intake", ID: "T1", Label: "Truck 1", Closing: Closing{Instance: "T1", At: closedEarly}},
+		{JobID: "lot_processing", ID: "L1", Label: "Lot 1", Closing: Closing{Instance: "L1", At: closedEarly}},
+		{JobID: "intake", ID: "T2", Label: "Truck 2", Closing: Closing{Instance: "T2", At: closedLate}},
 		{JobID: "intake", ID: "T3", Label: "Truck 3"},
+		{JobID: "intake", ID: "T4", Label: "Truck 4", Closing: Closing{Instance: "T4", At: closedLate.Add(time.Hour)}},
 	}
 	if err := s.Put(t.Context(), scope, domain); err != nil {
 		t.Fatal(err)
 	}
 
-	first, total, err := s.ListJobInstances(t.Context(), scope, "intake", 0, 2)
+	first, total, err := s.ListClosedJobInstances(t.Context(), scope, "intake", 0, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantList(t, "first page", jobInstanceIDs(Domain{JobInstances: first}), "intake/T3", "intake/T2")
+	wantList(t, "first page", jobInstanceIDs(Domain{JobInstances: first}), "intake/T4", "intake/T2")
 	if total != 3 {
-		t.Fatalf("total = %d, want 3", total)
+		t.Fatalf("total = %d, want 3 closed intake (open T3 omitted)", total)
 	}
-	second, total, err := s.ListJobInstances(t.Context(), scope, "intake", 2, 2)
+	second, total, err := s.ListClosedJobInstances(t.Context(), scope, "intake", 2, 2)
 	if err != nil || total != 3 {
 		t.Fatalf("second page total = %d err=%v", total, err)
 	}
 	wantList(t, "second page", jobInstanceIDs(Domain{JobInstances: second}), "intake/T1")
-	if got := second[0]; got.Label != "Truck 1" || got.Closing.Instance != "T1" || !got.Closing.At.Equal(closedAt) {
+	if got := second[0]; got.Label != "Truck 1" || got.Closing.Instance != "T1" || !got.Closing.At.Equal(closedEarly) {
 		t.Fatalf("closed Job instance = %+v", got)
 	}
-	past, total, err := s.ListJobInstances(t.Context(), scope, "intake", 9, 2)
+	past, total, err := s.ListClosedJobInstances(t.Context(), scope, "intake", 9, 2)
 	if err != nil || total != 3 || len(past) != 0 {
 		t.Fatalf("offset past the end = %+v total=%d err=%v", past, total, err)
 	}
 
-	if _, _, err := s.ListJobInstances(t.Context(), Scope{Org: org, Stream: "missing"}, "intake", 0, 2); !errors.Is(err, ErrNotFound) {
+	if _, _, err := s.ListClosedJobInstances(t.Context(), Scope{Org: org, Stream: "missing"}, "intake", 0, 2); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing scope = %v, want ErrNotFound", err)
 	}
 }

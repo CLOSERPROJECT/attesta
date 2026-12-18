@@ -270,7 +270,6 @@
 	"stream_past_instances_heading": "Past instances",
 	"stream_past_instances_empty": "No instances yet",
 	"stream_past_instances_pagination": "Past instances pagination",
-	"stream_past_instances_open": "Open",
 	"stream_past_instances_closed": "Closed",
 	"stream_chrome_filter_by_status": "Filter by status",
 	"stream_chrome_sort_by": "Sort by",

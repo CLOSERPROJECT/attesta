@@ -270,7 +270,6 @@
 	"stream_past_instances_heading": "Istanze passate",
 	"stream_past_instances_empty": "Ancora nessuna istanza",
 	"stream_past_instances_pagination": "Paginazione istanze passate",
-	"stream_past_instances_open": "Aperta",
 	"stream_past_instances_closed": "Chiusa",
 	"stream_chrome_filter_by_status": "Filtra per stato",
 	"stream_chrome_sort_by": "Ordina per",
