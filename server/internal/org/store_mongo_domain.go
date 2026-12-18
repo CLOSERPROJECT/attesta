@@ -431,6 +431,9 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 	if err != nil {
 		return Domain{}, 0, err
 	}
+	if err := derivedWriteMustMatch(current, next, write); err != nil {
+		return Domain{}, 0, err
+	}
 
 	if err := s.advanceHead(sc, scope, revision, found); err != nil {
 		return Domain{}, 0, domainWriteError(err)

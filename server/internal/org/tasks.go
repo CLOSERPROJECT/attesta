@@ -211,6 +211,8 @@ type RecapColumn struct {
 
 const taskRecapFormatCheck = "check"
 
+var taskRecapKeys = map[string]struct{}{"entity": {}, "columns": {}}
+
 var taskRecapColumnKeys = map[string]struct{}{
 	"field": {}, "title": {}, "labelsFrom": {}, "format": {},
 }
@@ -231,6 +233,14 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 	}
 	if len(m) == 0 {
 		return nil, nil
+	}
+	for k := range m {
+		if _, allowed := taskRecapKeys[k]; !allowed {
+			if k == "groupBy" {
+				return nil, fmt.Errorf("recap.groupBy is rejected; author scope on the Task")
+			}
+			return nil, fmt.Errorf("recap: unknown key %q", k)
+		}
 	}
 	entity, _ := m["entity"].(string)
 	entity = strings.TrimSpace(entity)

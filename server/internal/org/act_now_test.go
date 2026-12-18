@@ -182,7 +182,7 @@ func TestProjectActNowHidesInstanceWithNothingForViewer(t *testing.T) {
 		t.Fatalf("a viewer with no Task on the stream sees nothing, got %#v", got.Groups)
 	}
 	if got := mustActNow(t, actNowDualRoleCfg(), domain, OperatorIdentity{UserID: "n", Org: "synth"}); len(got.Groups) != 0 {
-		t.Fatalf("a viewer with no roles sees nothing, got %#v", got.Groups)
+		t.Fatalf("empty roles without RoleBlind see an empty board (not open list), got %#v", got.Groups)
 	}
 }
 
