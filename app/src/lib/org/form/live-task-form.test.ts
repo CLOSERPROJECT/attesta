@@ -99,14 +99,15 @@ describe('createConfigForm reactive schema wiring', () => {
 		const { readFileSync } = await import('node:fs');
 		const { dirname, join } = await import('node:path');
 		const { fileURLToPath } = await import('node:url');
-		const src = readFileSync(
-			join(dirname(fileURLToPath(import.meta.url)), './create-config-form.svelte.ts'),
-			'utf8'
-		);
+		const dir = dirname(fileURLToPath(import.meta.url));
+		const src = readFileSync(join(dir, './create-config-form.svelte.ts'), 'utf8');
 		expect(src).toMatch(/get schema\(\)/);
 		expect(src).toMatch(/get uiSchema\(\)/);
 		expect(src).toContain('ConfigFormSchemas | (() => ConfigFormSchemas)');
 		expect(src).toContain('seedValue');
 		expect(src).toContain('seedDraft');
+		expect(src).toContain('getInstance: options.getInstance');
+		const liveSrc = readFileSync(join(dir, './live-task-form.svelte.ts'), 'utf8');
+		expect(liveSrc).toContain('getInstance: ports.getInstance');
 	});
 });
