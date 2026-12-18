@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import {
-	buildRecapOnceView,
-	buildRecapViewModel,
-	presentRecapCell,
-	recapGroupValueKey
-} from './recap-presentation.js';
+import { buildRecapOnceView, buildRecapViewModel, presentRecapCell } from './recap-presentation.js';
 import type { TaskRecapCol, TaskRecapRow } from './task-recap-port.js';
 
 function row(key: string, material?: string, incomplete?: boolean): TaskRecapRow {
@@ -44,17 +39,10 @@ describe('recap-presentation', () => {
 		expect(presentRecapCell(null)).toEqual({ mode: 'text', text: '—' });
 	});
 
-	test('recapGroupValueKey treats absent/null as empty', () => {
-		expect(recapGroupValueKey(undefined)).toBe('');
-		expect(recapGroupValueKey(null)).toBe('');
-		expect(recapGroupValueKey('Glass')).toBe('Glass');
-		expect(recapGroupValueKey(false)).toBe('false');
-	});
-
-	test('buildRecapViewModel without groupBy is rows only', () => {
+	test('buildRecapViewModel presents rows in order', () => {
 		const rows = [row('a', 'Glass', true), row('b', 'Plastic', false)];
 		const vm = buildRecapViewModel(
-			{ mode: 'entity', columns: cols, rows },
+			{ mode: 'entity', columns: cols, rows, total: rows.length, offset: 0 },
 			'en-US'
 		);
 		expect(vm.columns).toEqual([
@@ -63,69 +51,13 @@ describe('recap-presentation', () => {
 		]);
 		expect(vm.showLinksColumn).toBe(false);
 		expect(vm.colCount).toBe(4);
-		expect(vm.segments.map((s) => (s.kind === 'group' ? `h:${s.label}` : `r:${s.row.key}`))).toEqual([
-			'r:a',
-			'r:b'
-		]);
-		const first = vm.segments[0];
-		expect(first?.kind).toBe('row');
-		if (first?.kind === 'row') {
-			expect(first.row.user).toBe('Ada');
-			expect(first.row.timestamp).toMatch(/2024/);
-			expect(first.row.cells).toEqual([
-				{ mode: 'text', text: 'Glass' },
-				{ mode: 'check', show: true }
-			]);
-		}
-	});
-
-	test('buildRecapViewModel inserts headers on group value change', () => {
-		const rows = [
-			row('g1', 'Glass', true),
-			row('g2', 'Glass', false),
-			row('p1', 'Plastic', false),
-			row('empty')
-		];
-		const vm = buildRecapViewModel(
-			{ mode: 'entity', columns: cols, rows, groupBy: 'material' },
-			'en-US'
-		);
-		expect(vm.segments.map((s) => (s.kind === 'group' ? `h:${s.label}` : `r:${s.row.key}`))).toEqual([
-			'h:Glass',
-			'r:g1',
-			'r:g2',
-			'h:Plastic',
-			'r:p1',
-			'h:—',
-			'r:empty'
-		]);
-		const incompleteCells = vm.segments
-			.filter((s): s is Extract<typeof s, { kind: 'row' }> => s.kind === 'row')
-			.map((s) => s.row.cells[1]);
-		expect(incompleteCells).toEqual([
-			{ mode: 'check', show: true },
-			{ mode: 'check', show: false },
-			{ mode: 'check', show: false },
-			{ mode: 'check', show: false }
-		]);
-	});
-
-	test('buildRecapViewModel skips in-row headers when server groups (tabs) are present', () => {
-		const rows = [row('g1', 'Glass', true), row('g2', 'Glass', false)];
-		const vm = buildRecapViewModel(
-			{
-				mode: 'entity',
-				columns: cols,
-				rows,
-				groupBy: 'material',
-				groups: [{ key: 'glass', label: 'Glass', count: 2 }],
-				group: 'glass'
-			},
-			'en-US'
-		);
-		expect(vm.segments.map((s) => (s.kind === 'group' ? `h:${s.label}` : `r:${s.row.key}`))).toEqual([
-			'r:g1',
-			'r:g2'
+		expect(vm.rows.map((r) => r.key)).toEqual(['a', 'b']);
+		const first = vm.rows[0];
+		expect(first?.user).toBe('Ada');
+		expect(first?.timestamp).toMatch(/2024/);
+		expect(first?.cells).toEqual([
+			{ mode: 'text', text: 'Glass' },
+			{ mode: 'check', show: true }
 		]);
 	});
 
@@ -135,14 +67,12 @@ describe('recap-presentation', () => {
 			links: [{ label: 'Open', url: 'https://example.com', action: 'link' as const }]
 		};
 		const vm = buildRecapViewModel(
-			{ mode: 'entity', columns: cols, rows: [withLink] },
+			{ mode: 'entity', columns: cols, rows: [withLink], total: 1, offset: 0 },
 			'en-US'
 		);
 		expect(vm.showLinksColumn).toBe(true);
 		expect(vm.colCount).toBe(5);
-		const seg = vm.segments[0];
-		expect(seg?.kind).toBe('row');
-		if (seg?.kind === 'row') expect(seg.row.links).toHaveLength(1);
+		expect(vm.rows[0]?.links).toHaveLength(1);
 	});
 
 	test('buildRecapOnceView presents the same cell law', () => {

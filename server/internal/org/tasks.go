@@ -156,8 +156,48 @@ func TaskSubmitMany(t TaskConfig) bool {
 // RecapSpec is the optional Task-level recap projection over a Domain entity kind.
 type RecapSpec struct {
 	Entity  string
-	GroupBy string
 	Columns []RecapColumn
+}
+
+// ScopeSpec is the optional Task-level tab selector over a catalog: the active key
+// filters the recap and fills (and hides) the form field Field.
+type ScopeSpec struct {
+	Field string `json:"field"`
+	From  string `json:"from"`
+}
+
+var taskScopeKeys = map[string]struct{}{"field": {}, "from": {}}
+
+// taskScope reads the optional authored scope block. Missing → nil, nil.
+// Present but malformed → error (caller adds path prefix).
+func taskScope(t TaskConfig) (*ScopeSpec, error) {
+	if t == nil {
+		return nil, nil
+	}
+	raw, ok := t["scope"]
+	if !ok || raw == nil {
+		return nil, nil
+	}
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("scope must be an object")
+	}
+	for k := range m {
+		if _, allowed := taskScopeKeys[k]; !allowed {
+			return nil, fmt.Errorf("scope: unknown key %q", k)
+		}
+	}
+	field, _ := m["field"].(string)
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return nil, fmt.Errorf("scope.field is required")
+	}
+	from, _ := m["from"].(string)
+	from = strings.TrimSpace(from)
+	if from == "" {
+		return nil, fmt.Errorf("scope.from is required")
+	}
+	return &ScopeSpec{Field: field, From: from}, nil
 }
 
 // RecapColumn is one recap table column; Title is optional display override.
@@ -194,16 +234,6 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 	}
 	entity, _ := m["entity"].(string)
 	entity = strings.TrimSpace(entity)
-
-	groupBy := ""
-	if rawGroup, hasGroup := m["groupBy"]; hasGroup && rawGroup != nil {
-		s, ok := rawGroup.(string)
-		s = strings.TrimSpace(s)
-		if !ok || s == "" {
-			return nil, fmt.Errorf("recap.groupBy must be a non-empty field name")
-		}
-		groupBy = s
-	}
 
 	var columns []RecapColumn
 	if colsRaw, hasCols := m["columns"]; hasCols && colsRaw != nil {
@@ -249,7 +279,7 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 		}
 	}
 
-	return &RecapSpec{Entity: entity, GroupBy: groupBy, Columns: columns}, nil
+	return &RecapSpec{Entity: entity, Columns: columns}, nil
 }
 
 func validateTaskSubmit(t TaskConfig, prefix string) error {

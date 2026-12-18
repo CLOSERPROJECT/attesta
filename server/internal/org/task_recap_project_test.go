@@ -470,13 +470,14 @@ func TestTaskRecapTablePaged(t *testing.T) {
 	}
 }
 
-func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
+func TestProjectTaskRecapFormatAndScope(t *testing.T) {
 	cfg := OrgConfig{
 		Catalogs: map[string]any{
 			"materials": []any{
 				map[string]any{"key": "glass", "label": "Glass", "color": "cyan"},
 				map[string]any{"key": "plastic", "label": "Plastic", "color": "orange"},
 				map[string]any{"key": "alu", "label": "Aluminium", "color": "teal"},
+				map[string]any{"key": "paper", "label": "Paper"},
 			},
 		},
 		Jobs: OrderedObject{
@@ -485,12 +486,11 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 				"j": Job{Tasks: []TaskConfig{{
 					"id":     "t",
 					"submit": "many",
+					"scope":  map[string]any{"field": "material", "from": "materials"},
 					"recap": map[string]any{
-						"entity":  "container",
-						"groupBy": "material",
+						"entity": "container",
 						"columns": []any{
 							map[string]any{"field": "id", "title": "Id"},
-							map[string]any{"field": "material", "title": "Material", "labelsFrom": "materials"},
 							map[string]any{"field": "incomplete", "title": "Incomplete", "format": "check"},
 						},
 					},
@@ -546,153 +546,62 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if table.GroupBy != "material" {
-		t.Fatalf("groupBy = %q", table.GroupBy)
-	}
-	wantGroups := []TaskRecapGroup{
+	wantOptions := []TaskRecapScopeOption{
 		{Key: "glass", Label: "Glass", Count: 1, Palette: "cyan"},
 		{Key: "plastic", Label: "Plastic", Count: 2, Palette: "orange"},
 		{Key: "alu", Label: "Aluminium", Count: 1, Palette: "teal"},
-		{Key: "zzUnknown", Label: "zzUnknown", Count: 1},
-		{Key: "", Label: "—", Count: 1},
+		{Key: "paper", Label: "Paper", Count: 0},
 	}
-	if len(table.Groups) != len(wantGroups) {
-		t.Fatalf("groups = %#v", table.Groups)
+	if table.Scope == nil || table.Scope.Field != "material" || len(table.Scope.Options) != len(wantOptions) {
+		t.Fatalf("scope = %#v", table.Scope)
 	}
-	for i, want := range wantGroups {
-		if table.Groups[i] != want {
-			t.Fatalf("groups[%d] = %#v, want %#v", i, table.Groups[i], want)
+	for i, want := range wantOptions {
+		if table.Scope.Options[i] != want {
+			t.Fatalf("options[%d] = %#v, want %#v", i, table.Scope.Options[i], want)
 		}
 	}
 	incompleteCol := columnByKey(table.Columns, "incomplete")
 	if incompleteCol == nil || incompleteCol.Format != taskRecapFormatCheck {
 		t.Fatalf("incomplete format = %#v", incompleteCol)
 	}
-	wantKeys := []string{"C-glass", "C-plastic-early", "C-plastic-late", "C-alu", "C-unknown", "C-empty"}
-	if len(table.Rows) != len(wantKeys) {
-		t.Fatalf("rows = %#v", table.Rows)
-	}
-	for i, want := range wantKeys {
-		if table.Rows[i].Key != want {
-			t.Fatalf("row[%d] = %q, want %q (full=%#v)", i, table.Rows[i].Key, want, rowKeys(table.Rows))
-		}
-	}
-	if table.Rows[0].Cells["material"] != "Glass" {
-		t.Fatalf("labeled group cell = %#v", table.Rows[0].Cells["material"])
-	}
-	if table.Rows[1].Cells["incomplete"] != true {
-		t.Fatalf("bool cell kept on wire = %#v", table.Rows[1].Cells["incomplete"])
-	}
-	if table.Rows[0].Cells["incomplete"] != false {
-		t.Fatalf("false still present for SPA = %#v", table.Rows[0].Cells["incomplete"])
+	if len(table.Rows) != 6 {
+		t.Fatalf("unfiltered rows = %#v", rowKeys(table.Rows))
 	}
 
-	// Default active group = first present catalog key; page after filter.
-	paged := table.FilteredByGroup(nil).Paged(TaskRecapPage{Limit: 7})
-	if paged.Group == nil || *paged.Group != "glass" {
-		t.Fatalf("default group = %#v", paged.Group)
+	// Missing key defaults to the first catalog key; filter runs before paging.
+	paged := table.FilteredByScope(nil).Paged(TaskRecapPage{Limit: 7})
+	if paged.Scope.Active != "glass" || paged.Total != 1 || len(paged.Rows) != 1 || paged.Rows[0].Key != "C-glass" {
+		t.Fatalf("default filter = active=%q total=%d rows=%#v", paged.Scope.Active, paged.Total, rowKeys(paged.Rows))
 	}
-	if paged.Total != 1 || len(paged.Rows) != 1 || paged.Rows[0].Key != "C-glass" {
-		t.Fatalf("default filter page = total=%d rows=%#v", paged.Total, rowKeys(paged.Rows))
+	if paged.Rows[0].Cells["incomplete"] != false {
+		t.Fatalf("false still present for SPA = %#v", paged.Rows[0].Cells["incomplete"])
+	}
+	empty := ""
+	if got := table.FilteredByScope(&empty).Scope.Active; got != "glass" {
+		t.Fatalf("empty key active = %q", got)
 	}
 	plastic := "plastic"
-	plasticPage := table.FilteredByGroup(&plastic).Paged(TaskRecapPage{Limit: 1, Offset: 1})
-	if plasticPage.Group == nil || *plasticPage.Group != "plastic" || plasticPage.Total != 2 {
-		t.Fatalf("plastic filter = group=%#v total=%d", plasticPage.Group, plasticPage.Total)
+	plasticPage := table.FilteredByScope(&plastic).Paged(TaskRecapPage{Limit: 1, Offset: 1})
+	if plasticPage.Scope.Active != "plastic" || plasticPage.Total != 2 {
+		t.Fatalf("plastic filter = active=%q total=%d", plasticPage.Scope.Active, plasticPage.Total)
 	}
-	if len(plasticPage.Rows) != 1 || plasticPage.Rows[0].Key != "C-plastic-late" {
+	if len(plasticPage.Rows) != 1 || plasticPage.Rows[0].Key != "C-plastic-early" {
 		t.Fatalf("plastic page 2 = %#v", rowKeys(plasticPage.Rows))
 	}
-	// Tab counts stay full-group size after page filter (not the current page length).
-	if len(plasticPage.Groups) != len(wantGroups) {
-		t.Fatalf("paged groups = %#v", plasticPage.Groups)
-	}
-	for i, want := range wantGroups {
-		if plasticPage.Groups[i] != want {
-			t.Fatalf("paged groups[%d] = %#v, want %#v", i, plasticPage.Groups[i], want)
+	// Option counts stay whole-base-set after filter and paging.
+	for i, want := range wantOptions {
+		if plasticPage.Scope.Options[i] != want {
+			t.Fatalf("paged options[%d] = %#v, want %#v", i, plasticPage.Scope.Options[i], want)
 		}
+	}
+	// Zero-count key: empty rows, still active.
+	paper := "paper"
+	if got := table.FilteredByScope(&paper); got.Scope.Active != "paper" || len(got.Rows) != 0 {
+		t.Fatalf("paper = active=%q rows=%#v", got.Scope.Active, rowKeys(got.Rows))
 	}
 	unknown := "nope"
-	clamped := table.FilteredByGroup(&unknown)
-	if clamped.Group == nil || *clamped.Group != "glass" {
-		t.Fatalf("unknown group clamps to first, got %#v", clamped.Group)
-	}
-}
-
-func TestProjectTaskRecapOnceStripsGroupByTouchOrder(t *testing.T) {
-	cfg := OrgConfig{
-		Catalogs: map[string]any{
-			"materials": []any{
-				map[string]any{"key": "glass", "label": "Glass"},
-				map[string]any{"key": "plastic", "label": "Plastic"},
-				map[string]any{"key": "alu", "label": "Aluminium"},
-			},
-		},
-		Jobs: OrderedObject{
-			Keys: []string{"j"},
-			Values: map[string]any{
-				"j": Job{Tasks: []TaskConfig{{
-					"id": "t",
-					// submit defaults to once — groupBy must not catalog-reorder.
-					"recap": map[string]any{
-						"entity":  "container",
-						"groupBy": "material",
-						"columns": []any{
-							map[string]any{"field": "id", "title": "Id"},
-							map[string]any{"field": "material", "title": "Material", "labelsFrom": "materials"},
-						},
-					},
-				}}},
-			},
-		},
-	}
-	domain := domainFromKinds(map[string]EntityMap{
-		"container": {
-			"C-plastic-late":  {"material": "plastic"},
-			"C-alu":           {"material": "alu"},
-			"C-glass":         {"material": "glass"},
-			"C-plastic-early": {"material": "plastic"},
-		},
-	})
-	domain.Submissions = []Submission{
-		{
-			JobID: "j", TaskID: "t", JobInstanceID: "i1",
-			Timestamp: "2026-01-01T10:00:05Z", UserID: "ada",
-			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-plastic-late"}},
-		},
-		{
-			JobID: "j", TaskID: "t", JobInstanceID: "i1",
-			Timestamp: "2026-01-01T10:00:01Z", UserID: "ada",
-			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-alu"}},
-		},
-		{
-			JobID: "j", TaskID: "t", JobInstanceID: "i1",
-			Timestamp: "2026-01-01T10:00:02Z", UserID: "ada",
-			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-glass"}},
-		},
-		{
-			JobID: "j", TaskID: "t", JobInstanceID: "i1",
-			Timestamp: "2026-01-01T10:00:03Z", UserID: "ada",
-			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-plastic-early"}},
-		},
-	}
-
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if table.GroupBy != "" {
-		t.Fatalf("once must strip groupBy, got %q", table.GroupBy)
-	}
-	// Newest-first timestamp order (not catalog material order).
-	wantKeys := []string{"C-plastic-late", "C-plastic-early", "C-glass", "C-alu"}
-	if len(table.Rows) != len(wantKeys) {
-		t.Fatalf("rows = %#v", table.Rows)
-	}
-	for i, want := range wantKeys {
-		if table.Rows[i].Key != want {
-			t.Fatalf("row[%d] = %q, want %q (full=%#v)", i, table.Rows[i].Key, want, rowKeys(table.Rows))
-		}
+	if got := table.FilteredByScope(&unknown).Scope.Active; got != "glass" {
+		t.Fatalf("unknown key clamps to first, got %q", got)
 	}
 }
 

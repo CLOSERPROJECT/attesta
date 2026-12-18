@@ -26,6 +26,8 @@ export type TaskFormBundle = {
 	 * Key absent ⇒ Task has no `$next` chrome; key present (even `{}`) ⇒ numbering chrome.
 	 */
 	numbering?: Record<string, number>;
+	/** Tab selector: `field` holds the active catalog key (hidden); `from` is a `bindings.catalogs` id. */
+	scope?: { field: string; from: string };
 };
 
 export function bundleMatches(
@@ -64,15 +66,19 @@ export function planFromTaskFormBundle(
 	opts: PlanFromTaskFormBundleOpts = {}
 ): TaskFormPlan {
 	const seededFields = opts.seededFields ?? [];
-	const uiSchema =
+	const seededUiSchema =
 		seededFields.length > 0 ? lockSeededUiSchema(bundle.uiSchema, seededFields) : bundle.uiSchema;
+	const uiSchema = bundle.scope
+		? lockSeededUiSchema(seededUiSchema, [bundle.scope.field], 'hiddenField')
+		: seededUiSchema;
 	const chrome =
 		seededFields.length > 0
 			? chromeForSeededFields(seededFields, bundle.chrome ?? [])
 			: (bundle.chrome ?? []);
 	const baseKey = bundle.projectionKey ?? '';
-	const projectionKey =
+	const seedKey =
 		seededFields.length > 0 ? `${baseKey}#seed:${[...seededFields].sort().join(',')}` : baseKey;
+	const projectionKey = bundle.scope ? `${seedKey}#scope:${bundle.scope.field}` : seedKey;
 	return {
 		surface: bundle.surface,
 		schemas: {

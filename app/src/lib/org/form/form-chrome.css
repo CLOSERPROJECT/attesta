@@ -140,6 +140,11 @@
 	gap: 1rem;
 }
 
+/* Empty hiddenField wrappers must not take a gap slot (presence marks paint, so they stay). */
+.org-object-properties > *:has([data-hidden-field]) {
+	display: none;
+}
+
 .form-cols-2 {
 	--form-cols-gap: 1.5rem;
 	--form-cols-row-gap: 1.5rem;

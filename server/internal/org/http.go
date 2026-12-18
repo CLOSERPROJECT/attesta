@@ -578,14 +578,14 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 	_ = enc.Encode(list)
 }
 
-// parseTaskRecapPage reads optional limit/offset/group. No limit → every row, so
+// parseTaskRecapPage reads optional limit/offset/scope. No limit → every row, so
 // clients that predate paging keep the full table; offset needs limit.
-// group may be empty (explicit empty raw key); omitted means default first group.
+// scope is a raw catalog key; omitted or empty means the first catalog key.
 func parseTaskRecapPage(q url.Values) (TaskRecapPage, bool) {
 	page := TaskRecapPage{}
-	if q.Has("group") {
-		g := q.Get("group")
-		page.Group = &g
+	if q.Has("scope") {
+		sc := q.Get("scope")
+		page.Scope = &sc
 	}
 	rawLimit := strings.TrimSpace(q.Get("limit"))
 	if rawLimit == "" {

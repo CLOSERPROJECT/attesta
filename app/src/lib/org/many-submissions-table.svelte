@@ -86,47 +86,35 @@
 		</tr>
 	</thead>
 	<tbody>
-		{#each view.segments as segment, i (segment.kind === 'group' ? `g:${segment.key}:${i}` : segment.row.key)}
-			{#if segment.kind === 'group'}
-				<tr class="border-b border-border bg-muted/40" data-testid="many-recap-group-header">
-					<td
-						class={['px-2 py-2 font-semibold whitespace-nowrap', tone]}
-						colspan={view.colCount}
-					>
-						{segment.label}
-					</td>
-				</tr>
-			{:else}
-				{@const row = segment.row}
-				{@const highlighted = recapRowMatchesSubmissionId(row, highlightSubmissionId)}
-				{@const emphasize = highlighted && phase === 'on'}
-				<tr
-					class={['border-b border-border', !keepLastBorder && 'last:border-0']}
-					data-just-completed={emphasize ? '1' : undefined}
-					data-testid={emphasize || (highlighted && phase === 'fade')
-						? 'many-recap-just-completed'
-						: undefined}
-				>
-					{#each row.cells as cell, ci (view.columns[ci]?.key ?? ci)}
-						<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-							<RecapCell {cell} />
-						</td>
-					{/each}
+		{#each view.rows as row (row.key)}
+			{@const highlighted = recapRowMatchesSubmissionId(row, highlightSubmissionId)}
+			{@const emphasize = highlighted && phase === 'on'}
+			<tr
+				class={['border-b border-border', !keepLastBorder && 'last:border-0']}
+				data-just-completed={emphasize ? '1' : undefined}
+				data-testid={emphasize || (highlighted && phase === 'fade')
+					? 'many-recap-just-completed'
+					: undefined}
+			>
+				{#each row.cells as cell, ci (view.columns[ci]?.key ?? ci)}
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						{row.timestamp}
+						<RecapCell {cell} />
 					</td>
+				{/each}
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
+					{row.timestamp}
+				</td>
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
+					{row.user}
+				</td>
+				{#if view.showLinksColumn}
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						{row.user}
+						{#if row.links.length > 0}
+							<HttpLinkStrip items={row.links} compact />
+						{/if}
 					</td>
-					{#if view.showLinksColumn}
-						<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-							{#if row.links.length > 0}
-								<HttpLinkStrip items={row.links} compact />
-							{/if}
-						</td>
-					{/if}
-				</tr>
-			{/if}
+				{/if}
+			</tr>
 		{:else}
 			<tr
 				class={['border-b border-border', !keepLastBorder && 'last:border-0']}

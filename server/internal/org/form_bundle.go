@@ -27,6 +27,8 @@ type TaskFormBundle struct {
 	SealFieldIDs   []string               `json:"sealFieldIds"`
 	ProjectionKey  string                 `json:"projectionKey,omitempty"`
 	Bindings       map[string]any         `json:"bindings"`
+	// Scope names the form field the app fills from the active scope tab and hides; tabs come from the catalog From.
+	Scope *ScopeSpec `json:"scope,omitempty"`
 	// Numbering is kind → peeked next N for `$next.<kind>` over the seeded draft (ADR-0021: does not reserve).
 	// Wire: omit only when chrome has no `$next`; empty map when peeks resolve nothing (omitzero, not omitempty).
 	Numbering map[string]int64 `json:"numbering,omitzero"`
@@ -151,6 +153,11 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		Bindings:       bindings,
 		Numbering:      numberingForChrome(cfg, domain, chrome, initial, day),
 	}
+	scope, err := taskScope(task)
+	if err != nil {
+		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
+	}
+	bundle.Scope = scope
 	return bundle, nil
 }
 

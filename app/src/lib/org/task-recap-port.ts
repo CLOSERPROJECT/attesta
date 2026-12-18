@@ -7,17 +7,25 @@ export type TaskRecapRequest = StreamScope & {
 	jobInstanceId: string;
 	/** Omit for the full table (HTTP sends no limit/offset). */
 	page?: { limit: number; offset: number };
-	/** groupBy raw key; omit for server default (first present group). */
-	group?: string;
+	/** Scope catalog raw key; omit for server default (first catalog key). */
+	scope?: string;
 };
 
-export type TaskRecapGroup = {
+export type TaskRecapScopeOption = {
 	key: string;
 	label: string;
-	/** Full group size before page filter (same semantics as table `total`). */
+	/** Entities under this key, independent of the active tab and paging. */
 	count: number;
-	/** Role-palette name when the groupBy key is a catalog row with a valid color. */
+	/** Role-palette name when the catalog row has a valid color. */
 	palette?: string;
+};
+
+export type TaskRecapScope = {
+	/** Form field the active key fills. */
+	field: string;
+	active: string;
+	/** Whole catalog in catalog order, zero counts included. */
+	options: TaskRecapScopeOption[];
 };
 
 export type TaskRecapCol = {
@@ -44,12 +52,8 @@ export type TaskRecapRow = {
  */
 export type TaskRecapTable = {
 	mode: 'entity' | 'submission';
-	/** Entity-mode group column key; rows are already catalog-ordered. */
-	groupBy?: string;
-	/** Present group tabs (catalog order ∪ extras); empty when no groupBy. */
-	groups?: TaskRecapGroup[];
-	/** Active groupBy raw key when `groups` is set (may be ""). */
-	group?: string;
+	/** Absent when the Task has no scope. */
+	scope?: TaskRecapScope;
 	columns: TaskRecapCol[];
 	rows: TaskRecapRow[];
 	total: number;

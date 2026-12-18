@@ -412,7 +412,7 @@ describe('TimelineRecapCache', () => {
 		cache.dispose();
 	});
 
-	test('showGroup soft-fetches offset 0 and keeps the prior table painted', async () => {
+	test('showScope soft-fetches offset 0 and keeps the prior table painted', async () => {
 		let resolveFetch!: (table: TaskRecapTable) => void;
 		const fetch = vi.fn(
 			(_req: TaskRecapRequest) =>
@@ -427,58 +427,92 @@ describe('TimelineRecapCache', () => {
 		const glass: TaskRecapTable = {
 			...recap('a', 1),
 			mode: 'entity',
-			groupBy: 'material',
-			groups: [
-				{ key: 'glass', label: 'Glass', count: 3 },
-				{ key: 'plastic', label: 'Plastic', count: 2 }
-			],
-			group: 'glass',
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [
+					{ key: 'glass', label: 'Glass', count: 3 },
+					{ key: 'plastic', label: 'Plastic', count: 2 }
+				]
+			},
 			total: 3
 		};
 		cache.putReady(a, glass);
 
-		const landed = cache.showGroup(a, 'plastic');
+		const landed = cache.showScope(a, 'plastic');
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			group: 'plastic',
+			scope: 'plastic',
 			page: { limit: RECAP_PAGE_SIZE, offset: 0 }
 		});
 		expect(cache.get(key)?.table).toBe(glass);
-		expect(cache.get(key)?.pendingGroup).toBe('plastic');
+		expect(cache.get(key)?.pendingScope).toBe('plastic');
 		expect(cache.get(key)?.pendingOffset).toBe(0);
 
 		resolveFetch({
 			...glass,
-			group: 'plastic',
+			scope: { ...glass.scope!, active: 'plastic' },
 			rows: [{ ...glass.rows[0]!, key: 'plastic-1', cells: { a: 9 } }],
 			total: 2
 		});
 		await landed;
-		expect(cache.get(key)?.table.group).toBe('plastic');
-		expect(cache.get(key)?.pendingGroup).toBeNull();
+		expect(cache.get(key)?.table.scope?.active).toBe('plastic');
+		expect(cache.get(key)?.pendingScope).toBeNull();
 		expect(cache.get(key)?.pendingOffset).toBeNull();
 		cache.dispose();
 	});
 
-	test('showGroup is a no-op when that group is already on page 0', () => {
+	test('showScope is a no-op when that scope is already on page 0', () => {
 		const fetch = vi.fn(async () => recap('a'));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginScope('s');
 		const a = addr('a');
 		cache.putReady(a, {
 			...recap('a', 1),
-			groups: [{ key: 'glass', label: 'Glass', count: 1 }],
-			group: 'glass'
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [{ key: 'glass', label: 'Glass', count: 1 }]
+			}
 		});
-		void cache.showGroup(a, 'glass');
+		void cache.showScope(a, 'glass');
 		expect(fetch).not.toHaveBeenCalled();
 		cache.dispose();
 	});
 
-	test('showPage keeps the active group on the request', async () => {
+	test('showScope with the pending key neither re-sets the entry nor refetches', () => {
+		const fetch = vi.fn((_req: TaskRecapRequest) => new Promise<TaskRecapTable>(() => {}));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginScope('s');
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		cache.putReady(a, {
+			...recap('a', 1),
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [
+					{ key: 'glass', label: 'Glass', count: 1 },
+					{ key: 'plastic', label: 'Plastic', count: 1 }
+				]
+			}
+		});
+		void cache.showScope(a, 'plastic');
+		const pendingEntry = cache.get(key);
+		void cache.showScope(a, 'plastic');
+		void cache.showScope(a, 'plastic');
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(cache.get(key)).toBe(pendingEntry);
+		cache.dispose();
+	});
+
+	test('showPage keeps the active scope on the request', async () => {
 		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
 			...recap('a', 2),
-			group: req.group,
-			groups: [{ key: 'glass', label: 'Glass', count: 25 }],
+			scope: {
+				field: 'material',
+				active: req.scope ?? '',
+				options: [{ key: 'glass', label: 'Glass', count: 25 }]
+			},
 			total: 25,
 			offset: req.page?.offset ?? 0
 		}));
@@ -487,13 +521,16 @@ describe('TimelineRecapCache', () => {
 		const a = addr('a');
 		cache.putReady(a, {
 			...recap('a', 1),
-			groups: [{ key: 'glass', label: 'Glass', count: 25 }],
-			group: 'glass',
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [{ key: 'glass', label: 'Glass', count: 25 }]
+			},
 			total: 25
 		});
 		await cache.showPage(a, RECAP_PAGE_SIZE);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			group: 'glass',
+			scope: 'glass',
 			page: { offset: RECAP_PAGE_SIZE }
 		});
 		cache.dispose();

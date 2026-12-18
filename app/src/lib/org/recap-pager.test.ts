@@ -1,12 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { normalizeTaskAddress } from './task-address.js';
-import {
-	RECAP_PAGE_SIZE,
-	clampRecapOffset,
-	recapPageRequest,
-	recapPager
-} from './recap-pager.js';
+import { RECAP_PAGE_SIZE, clampRecapOffset, recapPageRequest, recapPager } from './recap-pager.js';
 
 describe('clampRecapOffset', () => {
 	// Mirrors server/internal/org TaskRecapTable.Paged cases (limit 7, total 25).
@@ -57,10 +52,9 @@ describe('recapPageRequest', () => {
 		});
 	});
 
-	test('forwards group including empty string', () => {
-		expect(recapPageRequest(addr, 0, 10, 'glass')).toMatchObject({ group: 'glass' });
-		expect(recapPageRequest(addr, 0, 10, '')).toMatchObject({ group: '' });
-		expect(recapPageRequest(addr, 0, 10)).not.toHaveProperty('group');
+	test('forwards scope only when given', () => {
+		expect(recapPageRequest(addr, 0, 10, 'glass')).toMatchObject({ scope: 'glass' });
+		expect(recapPageRequest(addr, 0, 10)).not.toHaveProperty('scope');
 	});
 });
 

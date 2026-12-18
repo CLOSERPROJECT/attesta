@@ -13,37 +13,42 @@ const (
 	taskRecapModeSubmission = "submission"
 )
 
-// TaskRecapGroup is one present groupBy value for tab navigation (catalog ∪ extras).
-// Count is the full group size before page filter (same semantics as table Total).
-// Palette is a role-palette name when the groupBy key is a catalog row with a valid color.
-type TaskRecapGroup struct {
+// TaskRecapScopeOption is one catalog entry of a Task scope. Count is the
+// number of recap entities carrying that key, before the scope filter and paging.
+// Palette is a role-palette name when the catalog row has a valid color.
+type TaskRecapScopeOption struct {
 	Key     string `json:"key"`
 	Label   string `json:"label"`
 	Count   int    `json:"count"`
 	Palette string `json:"palette,omitempty"`
 }
 
+// TaskRecapScope is the scope tab state: the whole catalog in catalog order
+// (zero counts included, so a new key can receive its first entity) and the active key.
+type TaskRecapScope struct {
+	Field   string                 `json:"field"`
+	Active  string                 `json:"active"`
+	Options []TaskRecapScopeOption `json:"options"`
+}
+
 // TaskRecapTable is the server-projected overview table for one Submission address.
 // Rows are newest-first and may be one page of the full table: Total counts
 // every row and Offset is the index of Rows[0] within it.
 type TaskRecapTable struct {
-	Mode    string           `json:"mode"` // "entity" | "submission"
-	GroupBy string           `json:"groupBy,omitempty"`
-	Groups  []TaskRecapGroup `json:"groups,omitempty"`
-	// Group is the active groupBy raw key when Groups is non-empty (may be "").
-	Group   *string          `json:"group,omitempty"`
-	Columns []TaskRecapCol   `json:"columns"`
-	Rows    []TaskRecapRow   `json:"rows"`
-	Total   int              `json:"total"`
-	Offset  int              `json:"offset"`
+	Mode    string          `json:"mode"` // "entity" | "submission"
+	Scope   *TaskRecapScope `json:"scope,omitempty"`
+	Columns []TaskRecapCol  `json:"columns"`
+	Rows    []TaskRecapRow  `json:"rows"`
+	Total   int             `json:"total"`
+	Offset  int             `json:"offset"`
 }
 
 // TaskRecapPage selects a window of TaskRecapTable rows. Limit 0 = every row.
-// Group is the requested groupBy raw key; nil means default to the first present group.
+// Scope is the requested raw catalog key; nil, empty or unknown means the first catalog key.
 type TaskRecapPage struct {
 	Limit  int
 	Offset int
-	Group  *string
+	Scope  *string
 }
 
 // Paged slices t.Rows to p and sets Total. An Offset past the end clamps to
@@ -85,8 +90,8 @@ type TaskRecapRow struct {
 	UserID       string         `json:"userId"`
 	UserName     string         `json:"userName"`
 	Links        []HttpLinkItem `json:"links,omitempty"`
-	// groupRaw is the unmapped groupBy fact (package-private; filter before page).
-	groupRaw string
+	// scopeRaw is the unmapped scope fact (package-private; filter before page).
+	scopeRaw string
 }
 
 // ProjectTaskRecap builds the overview table for addr from Active Config + Domain.
@@ -122,21 +127,18 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (Tas
 		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
 	if spec != nil {
-		s := *spec
-		// once: groupBy is rejected at validate; strip here so a leaked spec keeps touch-order.
-		if !taskSubmitMany(leaf) {
-			s.GroupBy = ""
+		scope, err := taskScope(leaf)
+		if err != nil {
+			return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 		}
-		return projectEntityRecap(s, domain, matched, cfg.Catalogs), nil
+		return projectEntityRecap(*spec, scope, domain, matched, cfg.Catalogs), nil
 	}
 	return projectSubmissionRecap(leaf, matched), nil
 }
 
-func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
+func projectEntityRecap(spec RecapSpec, scope *ScopeSpec, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
 	cols := make([]TaskRecapCol, 0, len(spec.Columns))
 	labelMaps := make(map[string]map[string]string)
-	var groupCatalogOrder []string
-	var groupPalettes map[string]string
 	for _, c := range spec.Columns {
 		title := c.Title
 		if title == "" {
@@ -160,10 +162,6 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 			m[key] = labels[i]
 		}
 		labelMaps[c.Field] = m
-		if c.Field == spec.GroupBy {
-			groupCatalogOrder = keys
-			groupPalettes = catalogRowPalettes(c.LabelsFrom, catalogs)
-		}
 	}
 
 	type agg struct {
@@ -195,13 +193,8 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 		}
 	}
 
-	type projectedRow struct {
-		row      TaskRecapRow
-		groupRaw string
-	}
-
 	kind := domain.Kind(spec.Entity)
-	projected := make([]projectedRow, 0, len(order))
+	rows := make([]TaskRecapRow, 0, len(order))
 	for _, id := range order {
 		facts, ok := kind[id]
 		if !ok {
@@ -227,143 +220,87 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 			}
 			cells[c.Field] = v
 		}
-		groupRaw := entityRecapGroupRaw(spec.GroupBy, id, facts)
-		projected = append(projected, projectedRow{
-			row: TaskRecapRow{
-				Key:          id,
-				Cells:        cells,
-				SubmissionID: a.latest.Timestamp,
-				Timestamp:    a.latest.Timestamp,
-				UserID:       a.latest.UserID,
-				UserName:     submissionUserName(a.latest),
-			},
-			groupRaw: groupRaw,
+		scopeRaw := ""
+		if scope != nil {
+			scopeRaw = entityScopeRaw(scope.Field, facts)
+		}
+		rows = append(rows, TaskRecapRow{
+			Key:          id,
+			Cells:        cells,
+			SubmissionID: a.latest.Timestamp,
+			Timestamp:    a.latest.Timestamp,
+			UserID:       a.latest.UserID,
+			UserName:     submissionUserName(a.latest),
+			scopeRaw:     scopeRaw,
 		})
 	}
 
-	sort.SliceStable(projected, func(i, j int) bool {
-		if projected[i].row.Timestamp != projected[j].row.Timestamp {
-			return projected[i].row.Timestamp > projected[j].row.Timestamp
+	sort.SliceStable(rows, func(i, j int) bool {
+		if rows[i].Timestamp != rows[j].Timestamp {
+			return rows[i].Timestamp > rows[j].Timestamp
 		}
-		return projected[i].row.Key < projected[j].row.Key
+		return rows[i].Key < rows[j].Key
 	})
-
-	if spec.GroupBy != "" {
-		rank := make(map[string]int, len(groupCatalogOrder))
-		for i, key := range groupCatalogOrder {
-			rank[key] = i
-		}
-		afterCatalog := len(groupCatalogOrder)
-		sort.SliceStable(projected, func(i, j int) bool {
-			bi, ti := groupSortBucket(projected[i].groupRaw, rank, afterCatalog)
-			bj, tj := groupSortBucket(projected[j].groupRaw, rank, afterCatalog)
-			if bi != bj {
-				return bi < bj
-			}
-			if ti != tj {
-				return ti < tj
-			}
-			if projected[i].row.Timestamp != projected[j].row.Timestamp {
-				return projected[i].row.Timestamp < projected[j].row.Timestamp
-			}
-			return projected[i].row.Key < projected[j].row.Key
-		})
-	}
-
-	rows := make([]TaskRecapRow, len(projected))
-	for i, p := range projected {
-		row := p.row
-		row.groupRaw = p.groupRaw
-		rows[i] = row
-	}
-
-	var groups []TaskRecapGroup
-	if spec.GroupBy != "" {
-		raws := make([]string, len(projected))
-		for i, p := range projected {
-			raws[i] = p.groupRaw
-		}
-		groups = entityRecapGroups(groupCatalogOrder, labelMaps[spec.GroupBy], groupPalettes, raws)
-	}
 
 	return TaskRecapTable{
 		Mode:    taskRecapModeEntity,
-		GroupBy: spec.GroupBy,
-		Groups:  groups,
+		Scope:   projectRecapScope(scope, rows, catalogs),
 		Columns: cols,
 		Rows:    rows,
 	}
 }
 
-// FilteredByGroup keeps Groups, selects the active group, and drops other rows.
-// Requested nil → first present group. Unknown keys clamp to the first present.
-// No-op when Groups is empty (no groupBy or no rows).
-func (t TaskRecapTable) FilteredByGroup(requested *string) TaskRecapTable {
-	if len(t.Groups) == 0 {
+// projectRecapScope lists the whole catalog with per-key entity counts.
+// Nil when the Task has no scope or its catalog no longer resolves (validated at load).
+func projectRecapScope(scope *ScopeSpec, rows []TaskRecapRow, catalogs map[string]any) *TaskRecapScope {
+	if scope == nil {
+		return nil
+	}
+	keys, labels, err := resolveEnumCatalog(scope.From, catalogs)
+	if err != nil {
+		return nil
+	}
+	palettes := catalogRowPalettes(scope.From, catalogs)
+	counts := make(map[string]int, len(keys))
+	for _, row := range rows {
+		counts[row.scopeRaw]++
+	}
+	options := make([]TaskRecapScopeOption, len(keys))
+	for i, key := range keys {
+		options[i] = TaskRecapScopeOption{Key: key, Label: labels[i], Count: counts[key], Palette: palettes[key]}
+	}
+	active := ""
+	if len(keys) > 0 {
+		active = keys[0]
+	}
+	return &TaskRecapScope{Field: scope.Field, Active: active, Options: options}
+}
+
+// FilteredByScope selects the active scope key and drops rows of other keys.
+// Requested nil, empty or unknown clamps to the first catalog key.
+// No-op without a scope.
+func (t TaskRecapTable) FilteredByScope(requested *string) TaskRecapTable {
+	if t.Scope == nil || len(t.Scope.Options) == 0 {
 		return t
 	}
-	active := t.Groups[0].Key
+	scope := *t.Scope
 	if requested != nil {
-		want := *requested
-		for _, g := range t.Groups {
-			if g.Key == want {
-				active = want
+		for _, o := range scope.Options {
+			if o.Key == *requested {
+				scope.Active = o.Key
 				break
 			}
 		}
 	}
 	filtered := make([]TaskRecapRow, 0, len(t.Rows))
 	for _, row := range t.Rows {
-		if row.groupRaw == active {
+		if row.scopeRaw == scope.Active {
 			filtered = append(filtered, row)
 		}
 	}
 	t.Rows = filtered
-	t.Group = &active
+	t.Scope = &scope
 	return t
-}
-
-func entityRecapGroups(catalogOrder []string, labels map[string]string, palettes map[string]string, raws []string) []TaskRecapGroup {
-	counts := make(map[string]int, len(raws))
-	for _, raw := range raws {
-		counts[raw]++
-	}
-	out := make([]TaskRecapGroup, 0, len(counts))
-	seen := make(map[string]struct{}, len(counts))
-	for _, key := range catalogOrder {
-		n, ok := counts[key]
-		if !ok {
-			continue
-		}
-		out = append(out, taskRecapGroup(key, labels, palettes, n))
-		seen[key] = struct{}{}
-	}
-	extras := make([]string, 0)
-	for key := range counts {
-		if _, ok := seen[key]; ok || key == "" {
-			continue
-		}
-		extras = append(extras, key)
-	}
-	sort.Strings(extras)
-	for _, key := range extras {
-		// Extras are not catalog keys — no palette even if a stale map entry exists.
-		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: counts[key]})
-	}
-	if n, ok := counts[""]; ok {
-		out = append(out, TaskRecapGroup{Key: "", Label: entityRecapGroupLabel("", labels), Count: n})
-	}
-	return out
-}
-
-func taskRecapGroup(key string, labels, palettes map[string]string, count int) TaskRecapGroup {
-	g := TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: count}
-	if key != "" && palettes != nil {
-		if pal := palettes[key]; pal != "" {
-			g.Palette = pal
-		}
-	}
-	return g
 }
 
 // catalogRowPalettes maps catalog keys → palette names for a labelsFrom-style spec.
@@ -410,26 +347,8 @@ func catalogRowPalettes(spec any, catalogs map[string]any) map[string]string {
 	return out
 }
 
-func entityRecapGroupLabel(key string, labels map[string]string) string {
-	if key == "" {
-		return "—"
-	}
-	if labels != nil {
-		if label, ok := labels[key]; ok && label != "" {
-			return label
-		}
-	}
-	return key
-}
-
-func entityRecapGroupRaw(groupBy, entityID string, facts map[string]any) string {
-	if groupBy == "" {
-		return ""
-	}
-	if groupBy == taskRecapFieldID {
-		return entityID
-	}
-	v, has := facts[groupBy]
+func entityScopeRaw(field string, facts map[string]any) string {
+	v, has := facts[field]
 	if !has || v == nil {
 		return ""
 	}
@@ -437,18 +356,6 @@ func entityRecapGroupRaw(groupBy, entityID string, facts map[string]any) string 
 		return s
 	}
 	return fmt.Sprint(v)
-}
-
-// groupSortBucket returns (bucket, tie). Catalog keys use catalog index; unknown
-// non-empty keys share afterCatalog and tie lexicographically; empty trails.
-func groupSortBucket(raw string, rank map[string]int, afterCatalog int) (bucket int, tie string) {
-	if raw == "" {
-		return afterCatalog + 1, ""
-	}
-	if i, ok := rank[raw]; ok {
-		return i, ""
-	}
-	return afterCatalog, raw
 }
 
 func projectSubmissionRecap(leaf TaskConfig, matched []Submission) TaskRecapTable {

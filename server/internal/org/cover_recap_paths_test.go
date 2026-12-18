@@ -2,6 +2,7 @@ package org
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -58,12 +59,8 @@ func TestTaskRecapParseEdges(t *testing.T) {
 				map[string]any{"field": "client", "format": 1},
 			},
 		}}, wantErr: "format must be a non-empty string"},
-		{name: "empty groupBy", task: TaskConfig{"id": "t", "recap": map[string]any{
-			"entity": "lot", "groupBy": "  ",
-			"columns": []any{map[string]any{"field": "client"}},
-		}}, wantErr: "groupBy must be a non-empty field name"},
-		{name: "format check + groupBy", task: TaskConfig{"id": "t", "recap": map[string]any{
-			"entity": "lot", "groupBy": "client",
+		{name: "format check", task: TaskConfig{"id": "t", "recap": map[string]any{
+			"entity": "lot",
 			"columns": []any{
 				map[string]any{"field": "client"},
 				map[string]any{"field": "closed", "format": "check"},
@@ -96,9 +93,9 @@ func TestTaskRecapParseEdges(t *testing.T) {
 					t.Fatalf("unknown format parse = %#v", got)
 				}
 			}
-			if tc.name == "format check + groupBy" {
-				if got == nil || got.GroupBy != "client" || len(got.Columns) != 2 || got.Columns[1].Format != taskRecapFormatCheck {
-					t.Fatalf("format/groupBy parse = %#v", got)
+			if tc.name == "format check" {
+				if got == nil || len(got.Columns) != 2 || got.Columns[1].Format != taskRecapFormatCheck {
+					t.Fatalf("format parse = %#v", got)
 				}
 			}
 		})
@@ -343,5 +340,17 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 		t.Context(), FeragameScope(), truckID, addr,
 	); err == nil || !strings.Contains(err.Error(), "is not a Job") {
 		t.Fatalf("ProjectTaskRecap = %v", err)
+	}
+}
+
+func TestParseTaskRecapPageScope(t *testing.T) {
+	t.Parallel()
+	page, ok := parseTaskRecapPage(url.Values{"scope": {"glass"}, "limit": {"5"}})
+	if !ok || page.Scope == nil || *page.Scope != "glass" || page.Limit != 5 {
+		t.Fatalf("page = %#v ok=%v", page, ok)
+	}
+	page, ok = parseTaskRecapPage(url.Values{})
+	if !ok || page.Scope != nil {
+		t.Fatalf("absent scope = %#v ok=%v", page, ok)
 	}
 }

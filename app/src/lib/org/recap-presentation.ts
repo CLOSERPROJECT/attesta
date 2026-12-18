@@ -1,10 +1,7 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
 
 import type { HttpLinkItem } from './commit-port.js';
-import {
-	formatSubmissionTimestamp,
-	formatSubmissionUser
-} from './submission-table.js';
+import { formatSubmissionTimestamp, formatSubmissionUser } from './submission-table.js';
 import type { TaskRecapCol, TaskRecapRow, TaskRecapTable } from './task-recap-port.js';
 import { formatFactValue } from './worklist-overview.js';
 
@@ -30,13 +27,9 @@ export type RecapPresentedRow = {
 	cells: RecapCellPresentation[];
 };
 
-export type RecapTableSegment =
-	| { kind: 'group'; key: string; label: string }
-	| { kind: 'row'; row: RecapPresentedRow };
-
 export type RecapViewModel = {
 	columns: RecapPresentedColumn[];
-	segments: RecapTableSegment[];
+	rows: RecapPresentedRow[];
 	showLinksColumn: boolean;
 	/** Body columns + timestamp + user (+ links when any row has them). */
 	colCount: number;
@@ -72,47 +65,7 @@ export function presentRecapRow(
 	};
 }
 
-/** Stable identity for group breaks (absent/null → empty string). */
-export function recapGroupValueKey(value: unknown): string {
-	if (value == null) return '';
-	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-		return String(value);
-	}
-	return JSON.stringify(value);
-}
-
-/**
- * Insert group header segments when `table.groupBy` is set and the group cell changes.
- * Server already catalog-orders rows; presentation owns breaks only.
- * When `table.groups` is present (server-side tabs), skip in-row headers.
- */
-function recapTableSegments(
-	table: TaskRecapTable,
-	locale: string | string[]
-): RecapTableSegment[] {
-	const groupBy = table.groupBy?.trim();
-	const tabsActive = (table.groups?.length ?? 0) > 0;
-	if (!groupBy || tabsActive) {
-		return table.rows.map((row) => ({
-			kind: 'row' as const,
-			row: presentRecapRow(table.columns, row, locale)
-		}));
-	}
-	const out: RecapTableSegment[] = [];
-	let lastKey: string | undefined;
-	for (const row of table.rows) {
-		const raw = row.cells[groupBy];
-		const key = recapGroupValueKey(raw);
-		if (lastKey === undefined || key !== lastKey) {
-			out.push({ kind: 'group', key, label: formatFactValue(raw) });
-			lastKey = key;
-		}
-		out.push({ kind: 'row', row: presentRecapRow(table.columns, row, locale) });
-	}
-	return out;
-}
-
-/** Many-mode view-model: segments + presented cells; wash stays in the layout adapter. */
+/** Many-mode view-model: presented rows + cells; wash stays in the layout adapter. */
 export function buildRecapViewModel(
 	table: TaskRecapTable,
 	locale: string | string[] = getLocale()
@@ -121,7 +74,7 @@ export function buildRecapViewModel(
 	const showLinksColumn = table.rows.some((row) => (row.links?.length ?? 0) > 0);
 	return {
 		columns,
-		segments: recapTableSegments(table, locale),
+		rows: table.rows.map((row) => presentRecapRow(table.columns, row, locale)),
 		showLinksColumn,
 		colCount: columns.length + 2 + (showLinksColumn ? 1 : 0)
 	};

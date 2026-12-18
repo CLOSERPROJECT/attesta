@@ -150,6 +150,9 @@ _Avoid_: Job surface; Chrome; board; Operator home (the `/my` landing); peer hom
 **Recap**: Timeline overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
 _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriving the table from Domain
 
+**Scope**: Task-level tab selector over a catalog of a many-submit Task. The active key narrows the Recap to matching entities and fills (and hides) the form field it names. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).\
+_Avoid_: Recap group; groupBy; filter (a Scope also fills the form)
+
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
 _Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
 

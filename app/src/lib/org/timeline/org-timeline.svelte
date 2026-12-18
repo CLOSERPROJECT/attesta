@@ -43,6 +43,7 @@
 		GUEST_TIMELINE_BOTTOM_SPACER
 	} from '../../preview-embed-canvas.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
+	import { SCOPE_SEARCH_KEY } from '../scope-options.js';
 	import { stayAftermath } from './commit-stay-recap.js';
 	import {
 		addressFromTimelineTask,
@@ -98,8 +99,11 @@
 		formCache: timelineFormCache,
 		recapCache: timelineRecapCache,
 		navigateToInstance: async ({ stream: s, instance: i, focus }) => {
-			const search =
-				focus != null ? { [TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam(focus) } : undefined;
+			const scopeKey = searchParams.get(SCOPE_SEARCH_KEY);
+			const search = {
+				...(focus != null ? { [TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam(focus) } : {}),
+				...(scopeKey != null ? { [SCOPE_SEARCH_KEY]: String(scopeKey) } : {})
+			};
 			await navigate('/:stream/i/:instance', {
 				params: { stream: s, instance: i },
 				search,
@@ -161,8 +165,7 @@
 	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
 	const pageChrome = $derived(pageChromeAttrs({ actNowOpen: model.actNowOpen.pageActNowOpen }));
 	const passportsAsideVisible = $derived(
-		passports.length > 0 &&
-			(model.presentation.passportsAsideAutoVisible || passportsUserRevealed)
+		passports.length > 0 && (model.presentation.passportsAsideAutoVisible || passportsUserRevealed)
 	);
 	const dppRevealButtonVisible = $derived(
 		passports.length > 0 && !!model.view && model.presentation.dppRevealButtonVisible

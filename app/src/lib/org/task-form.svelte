@@ -8,6 +8,7 @@
 	import { orgSession } from './org-app.svelte.js';
 	import { draftBagInstanceKey } from './drafts.js';
 	import { applyUrlSeed } from './seed-query.js';
+	import { withScopeKey } from './scope-options.js';
 	import { needsStartingNewMint, normalizeJobInstanceId } from './task-address.js';
 	import { taskPath } from './types.js';
 	import ConfigForm from './form/config-form.svelte';
@@ -54,6 +55,8 @@
 		 * after URL strip, session open-seed memory still applies for provisional.
 		 */
 		seed?: Record<string, string>;
+		/** Active scope tab key; written to `bundle.scope.field` in the draft (the field renders hidden). */
+		scopeKey?: string;
 		/** Optional chrome left of the sjsf submit button (same row). */
 		submitStart?: Snippet;
 		onCommitted?: (outcome: CommitOutcome) => void;
@@ -70,6 +73,7 @@
 		omitSubmit = false,
 		provisionalJob = false,
 		seed = {},
+		scopeKey = '',
 		submitStart,
 		onCommitted
 	}: Props = $props();
@@ -224,6 +228,16 @@
 		seededFromBundle = true;
 	}
 
+	// The live form snapshots the draft at mount and only writes back, so the scope
+	// key must land before ensureLive; a tab switch remounts TaskForm (parent {#key}).
+	function seedScopeKey(next: TaskFormBundle) {
+		const field = next.scope?.field;
+		if (!field) return;
+		const draft = untrack(() => orgSession.getDraft(path, draftInstanceKey));
+		const scoped = withScopeKey(draft, field, scopeKey);
+		if (scoped) orgSession.seedDraft(path, draftInstanceKey, scoped);
+	}
+
 	function applyOpenSeedOnce() {
 		const seedKey = Object.keys(openSeed)
 			.sort()
@@ -258,6 +272,7 @@
 
 		applyOpenSeedOnce();
 		seedBundleDraft(bundle);
+		seedScopeKey(bundle);
 		const compiled = planFromTaskFormBundle(bundle, { seededFields });
 		if (live === null || live.plan.projectionKey !== compiled.projectionKey) {
 			ensureLive(compiled);
@@ -280,27 +295,23 @@
 		const initial = bundle.initialData ?? {};
 		// untrack: settled peeked must not re-enter as pending and re-peek forever.
 		const previous = untrack(() => liveNumbering);
-		const { state, shouldPeek } = transitionLiveNumbering(
-			baseline,
-			draft,
-			initial,
-			previous
-		);
+		const { state, shouldPeek } = transitionLiveNumbering(baseline, draft, initial, previous);
 		liveNumbering = state;
 		if (!shouldPeek) return;
 
 		const gen = ++numberingPeekGen;
 		const timer = setTimeout(() => {
-			void taskFormPort.peekNumbering(
-				{
-					stream,
-					instance: instance || undefined,
-					jobId,
-					taskId,
-					jobInstanceId
-				},
-				draft
-			)
+			void taskFormPort
+				.peekNumbering(
+					{
+						stream,
+						instance: instance || undefined,
+						jobId,
+						taskId,
+						jobInstanceId
+					},
+					draft
+				)
 				.then((next) => {
 					if (gen !== numberingPeekGen) return;
 					liveNumbering = settleLiveNumberingPeek(next);

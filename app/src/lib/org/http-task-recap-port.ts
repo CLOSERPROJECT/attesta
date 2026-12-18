@@ -7,7 +7,8 @@ import { appendStreamScope } from './stream-scope.js';
 import {
 	TaskRecapError,
 	type TaskRecapCol,
-	type TaskRecapGroup,
+	type TaskRecapScope,
+	type TaskRecapScopeOption,
 	type TaskRecapPort,
 	type TaskRecapRequest,
 	type TaskRecapRow,
@@ -33,8 +34,8 @@ function taskRecapUrl(base: string, req: TaskRecapRequest): string {
 		params.set('limit', String(req.page.limit));
 		params.set('offset', String(req.page.offset));
 	}
-	if (req.group !== undefined) {
-		params.set('group', req.group);
+	if (req.scope !== undefined) {
+		params.set('scope', req.scope);
 	}
 	return `${base}/api/org/task-recap?${params}`;
 }
@@ -102,17 +103,10 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 		throw new TaskRecapError(m.invalid_task_recap_body(), 500);
 	}
 	const rows = rowsRaw.map(parseRow);
-	const groupBy =
-		typeof body.groupBy === 'string' && body.groupBy.trim() !== ''
-			? body.groupBy.trim()
-			: undefined;
-	const groups = parseGroups(body.groups);
-	const group = typeof body.group === 'string' ? body.group : undefined;
+	const scope = parseScope(body.scope);
 	return {
 		mode,
-		...(groupBy ? { groupBy } : {}),
-		...(groups ? { groups } : {}),
-		...(group !== undefined ? { group } : {}),
+		...(scope ? { scope } : {}),
 		columns: parseColumns(body.columns),
 		rows,
 		total: nonNegativeInt(body.total) ?? rows.length,
@@ -120,24 +114,32 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 	};
 }
 
-function parseGroups(raw: unknown): TaskRecapGroup[] | undefined {
-	if (!Array.isArray(raw) || raw.length === 0) return undefined;
-	const groups: TaskRecapGroup[] = [];
-	for (const item of raw) {
-		if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-		const body = item as Record<string, unknown>;
-		if (typeof body.key !== 'string') continue;
-		const label =
-			typeof body.label === 'string' && body.label.trim() !== '' ? body.label : body.key || '—';
-		const count = nonNegativeInt(body.count) ?? 0;
-		const rawPalette =
-			typeof body.palette === 'string' && body.palette.trim() !== ''
-				? body.palette.trim()
-				: undefined;
-		const palette = rawPalette && isRolePaletteName(rawPalette) ? rawPalette : undefined;
-		groups.push(palette ? { key: body.key, label, count, palette } : { key: body.key, label, count });
+function parseScope(raw: unknown): TaskRecapScope | undefined {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+	const body = raw as Record<string, unknown>;
+	if (typeof body.field !== 'string' || body.field === '' || !Array.isArray(body.options)) {
+		return undefined;
 	}
-	return groups.length > 0 ? groups : undefined;
+	const options: TaskRecapScopeOption[] = [];
+	for (const item of body.options) {
+		if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+		const opt = item as Record<string, unknown>;
+		if (typeof opt.key !== 'string' || opt.key === '') continue;
+		const label = typeof opt.label === 'string' && opt.label.trim() !== '' ? opt.label : opt.key;
+		const count = nonNegativeInt(opt.count) ?? 0;
+		const rawPalette = typeof opt.palette === 'string' ? opt.palette.trim() : '';
+		options.push(
+			isRolePaletteName(rawPalette)
+				? { key: opt.key, label, count, palette: rawPalette }
+				: { key: opt.key, label, count }
+		);
+	}
+	if (options.length === 0) return undefined;
+	return {
+		field: body.field,
+		active: typeof body.active === 'string' ? body.active : '',
+		options
+	};
 }
 
 export function createHttpTaskRecapPort(options: HttpTaskRecapPortOptions = {}): TaskRecapPort {
