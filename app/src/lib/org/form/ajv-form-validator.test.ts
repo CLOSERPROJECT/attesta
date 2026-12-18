@@ -174,9 +174,8 @@ describe('containerReg leaf Ajv', () => {
 		expect(contUi['ui:components']?.stringField).toBe('hiddenField');
 		expect(contUi).not.toHaveProperty('ui:widget');
 		const priorBinUi =
-			(uiSchema!.priorBinWeight as
-				| { 'ui:components'?: { numberField?: string } }
-				| undefined) ?? {};
+			(uiSchema!.priorBinWeight as { 'ui:components'?: { numberField?: string } } | undefined) ??
+			{};
 		expect(priorBinUi['ui:components']?.numberField).toBe('hiddenField');
 		const themeSrc = readFileSync(join(import.meta.dirname, 'form-theme.ts'), 'utf8');
 		expect(themeSrc).toContain('hiddenField: HiddenField');
@@ -206,8 +205,7 @@ describe('register leaf Ajv', () => {
 
 		const beforeUi =
 			(uiSchema!.truckWeightBeforeNumber as
-				| { 'ui:components'?: { numberField?: string } }
-				| undefined) ?? {};
+				{ 'ui:components'?: { numberField?: string } } | undefined) ?? {};
 		expect(beforeUi['ui:components']?.numberField).toBe('hiddenField');
 
 		expect(
@@ -263,8 +261,7 @@ describe('weigh leaf Ajv', () => {
 
 		const resolvedUi =
 			(uiSchema!.resolvedTareWeight as
-				| { 'ui:components'?: { numberField?: string } }
-				| undefined) ?? {};
+				{ 'ui:components'?: { numberField?: string } } | undefined) ?? {};
 		expect(resolvedUi['ui:components']?.numberField).toBe('hiddenField');
 
 		expect(validator.isValid(schema!, schema!, { ...base, tareKind: 'industrial' })).toBe(true);

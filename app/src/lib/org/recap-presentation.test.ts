@@ -1,0 +1,94 @@
+import { describe, expect, test } from 'vitest';
+
+import { buildRecapOnceView, buildRecapViewModel, presentRecapCell } from './recap-presentation.js';
+import type { TaskRecapCol, TaskRecapRow } from './task-recap-port.js';
+
+function row(key: string, material?: string, incomplete?: boolean): TaskRecapRow {
+	const cells: Record<string, unknown> = {};
+	if (material !== undefined) cells.material = material;
+	if (incomplete !== undefined) cells.incomplete = incomplete;
+	return {
+		key,
+		cells,
+		submissionId: key,
+		timestamp: '2024-01-15T14:30:00Z',
+		userId: 'ada',
+		userName: 'Ada'
+	};
+}
+
+const cols: TaskRecapCol[] = [
+	{ key: 'material', title: 'Material' },
+	{ key: 'incomplete', title: 'Incomplete', format: 'check' }
+];
+
+describe('recap-presentation', () => {
+	test('presentRecapCell check hides false/absent', () => {
+		expect(presentRecapCell(true, 'check')).toEqual({ mode: 'check', show: true });
+		expect(presentRecapCell(false, 'check')).toEqual({ mode: 'check', show: false });
+		expect(presentRecapCell(undefined, 'check')).toEqual({ mode: 'check', show: false });
+	});
+
+	test('presentRecapCell default boolean keeps check/X', () => {
+		expect(presentRecapCell(true)).toEqual({ mode: 'boolean', value: true });
+		expect(presentRecapCell(false)).toEqual({ mode: 'boolean', value: false });
+	});
+
+	test('presentRecapCell text uses fact formatter', () => {
+		expect(presentRecapCell('Glass')).toEqual({ mode: 'text', text: 'Glass' });
+		expect(presentRecapCell(null)).toEqual({ mode: 'text', text: '—' });
+	});
+
+	test('buildRecapViewModel presents rows in order', () => {
+		const rows = [row('a', 'Glass', true), row('b', 'Plastic', false)];
+		const vm = buildRecapViewModel(
+			{ mode: 'entity', columns: cols, rows, total: rows.length, offset: 0 },
+			'en-US'
+		);
+		expect(vm.columns).toEqual([
+			{ key: 'material', title: 'Material' },
+			{ key: 'incomplete', title: 'Incomplete' }
+		]);
+		expect(vm.showLinksColumn).toBe(false);
+		expect(vm.colCount).toBe(4);
+		expect(vm.rows.map((r) => r.key)).toEqual(['a', 'b']);
+		const first = vm.rows[0];
+		expect(first?.user).toBe('Ada');
+		expect(first?.timestamp).toMatch(/2024/);
+		expect(first?.cells).toEqual([
+			{ mode: 'text', text: 'Glass' },
+			{ mode: 'check', show: true }
+		]);
+	});
+
+	test('buildRecapViewModel showLinksColumn and colCount', () => {
+		const withLink = {
+			...row('a', 'Glass'),
+			links: [{ label: 'Open', url: 'https://example.com', action: 'link' as const }]
+		};
+		const vm = buildRecapViewModel(
+			{ mode: 'entity', columns: cols, rows: [withLink], total: 1, offset: 0 },
+			'en-US'
+		);
+		expect(vm.showLinksColumn).toBe(true);
+		expect(vm.colCount).toBe(5);
+		expect(vm.rows[0]?.links).toHaveLength(1);
+	});
+
+	test('buildRecapOnceView presents the same cell law', () => {
+		const { columns, row: presented } = buildRecapOnceView(
+			cols,
+			row('once-1', 'Glass', false),
+			'en-US'
+		);
+		expect(columns).toEqual([
+			{ key: 'material', title: 'Material' },
+			{ key: 'incomplete', title: 'Incomplete' }
+		]);
+		expect(presented.cells).toEqual([
+			{ mode: 'text', text: 'Glass' },
+			{ mode: 'check', show: false }
+		]);
+		expect(presented.user).toBe('Ada');
+	});
+});

@@ -1,18 +1,13 @@
 <script lang="ts">
-	import Check from '@lucide/svelte/icons/check';
-	import X from '@lucide/svelte/icons/x';
 	import * as m from '#lib/paraglide/messages.js';
 	import { untrack } from 'svelte';
 
 	import HttpLinkStrip from './form/http-link-strip.svelte';
 	import { claimJustCompletedWash } from './many-recap-just-completed-wash.js';
-	import {
-		formatSubmissionTimestamp,
-		formatSubmissionUser,
-		recapRowMatchesSubmissionId
-	} from './submission-table.js';
+	import RecapCell from './recap-cell.svelte';
+	import { buildRecapViewModel } from './recap-presentation.js';
+	import { recapRowMatchesSubmissionId } from './submission-table.js';
 	import type { TaskRecapTable } from './task-recap-port.js';
-	import { formatFactValue, recapBoolAriaLabel } from './worklist-overview.js';
 
 	type Props = {
 		table: TaskRecapTable;
@@ -42,8 +37,7 @@
 	/** Keep the last-row rule when a pager sits under a partial page. */
 	const keepLastBorder = $derived(table.total > table.rows.length);
 
-	const showLinksColumn = $derived(table.rows.some((row) => (row.links?.length ?? 0) > 0));
-	const colCount = $derived(table.columns.length + 2 + (showLinksColumn ? 1 : 0));
+	const view = $derived(buildRecapViewModel(table));
 
 	/** Local bg highlight only — pin may remain for timeline `has()`. */
 	let phase: 'off' | 'on' | 'fade' = $state('off');
@@ -73,7 +67,7 @@
 <table class={['w-max min-w-full border-collapse text-sm', tone]} data-testid={resolvedTestId}>
 	<thead>
 		<tr class="border-b border-border text-left">
-			{#each table.columns as col (col.key)}
+			{#each view.columns as col (col.key)}
 				<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 					{col.title}
 				</th>
@@ -84,7 +78,7 @@
 			<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 				{m.recap_user()}
 			</th>
-			{#if showLinksColumn}
+			{#if view.showLinksColumn}
 				<th class={['px-2 py-2 align-top font-semibold whitespace-nowrap', tone]}>
 					{m.recap_links()}
 				</th>
@@ -92,7 +86,7 @@
 		</tr>
 	</thead>
 	<tbody>
-		{#each table.rows as row (row.key)}
+		{#each view.rows as row (row.key)}
 			{@const highlighted = recapRowMatchesSubmissionId(row, highlightSubmissionId)}
 			{@const emphasize = highlighted && phase === 'on'}
 			<tr
@@ -102,30 +96,21 @@
 					? 'many-recap-just-completed'
 					: undefined}
 			>
-				{#each table.columns as col (col.key)}
-					{@const cell = row.cells[col.key]}
+				{#each row.cells as cell, ci (view.columns[ci]?.key ?? ci)}
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						{#if typeof cell === 'boolean'}
-							{#if cell}
-								<Check class="inline-block size-4" aria-label={recapBoolAriaLabel(true)} />
-							{:else}
-								<X class="inline-block size-4" aria-label={recapBoolAriaLabel(false)} />
-							{/if}
-						{:else}
-							{formatFactValue(cell)}
-						{/if}
+						<RecapCell {cell} />
 					</td>
 				{/each}
 				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-					{formatSubmissionTimestamp(row.timestamp)}
+					{row.timestamp}
 				</td>
 				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-					{formatSubmissionUser(row)}
+					{row.user}
 				</td>
-				{#if showLinksColumn}
+				{#if view.showLinksColumn}
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						{#if (row.links?.length ?? 0) > 0}
-							<HttpLinkStrip items={row.links ?? []} compact />
+						{#if row.links.length > 0}
+							<HttpLinkStrip items={row.links} compact />
 						{/if}
 					</td>
 				{/if}
@@ -135,7 +120,7 @@
 				class={['border-b border-border', !keepLastBorder && 'last:border-0']}
 				data-testid="many-recap-empty-row"
 			>
-				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]} colspan={colCount}>
+				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]} colspan={view.colCount}>
 					{m.no_data_yet()}
 				</td>
 			</tr>

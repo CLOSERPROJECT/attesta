@@ -755,18 +755,19 @@ steps:
                   navigation: stay
               readyWhen: >-
                 $lookup($domain.lot, $instance.id).status = "open"
+              scope:
+                  field: material
+                  from: materials
               recap:
                   entity: container
                   columns:
                       - field: id
                         title: Contenitore
-                      - field: material
-                        title: Materiale
-                        labelsFrom: materials
                       - field: weight
                         title: Peso
                       - field: incomplete
                         title: Incompleto
+                        format: check
               derived:
                 continuesContainerId:
                     expr: >-
@@ -816,9 +817,6 @@ steps:
               uiSchema:
                 ui:options:
                     order: [material, weight, incomplete, continuesContainerId, priorBinWeight]
-                material:
-                    ui:components:
-                        selectWidget: radioTilesWidget
                 continuesContainerId:
                     ui:components:
                         stringField: hiddenField

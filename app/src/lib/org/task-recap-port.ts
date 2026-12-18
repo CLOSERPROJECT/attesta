@@ -7,11 +7,32 @@ export type TaskRecapRequest = StreamScope & {
 	jobInstanceId: string;
 	/** Omit for the full table (HTTP sends no limit/offset). */
 	page?: { limit: number; offset: number };
+	/** Scope catalog raw key; omit for server default (first catalog key). */
+	scope?: string;
+};
+
+export type TaskRecapScopeOption = {
+	key: string;
+	label: string;
+	/** Entities under this key, independent of the active tab and paging. */
+	count: number;
+	/** Role-palette name when the catalog row has a valid color. */
+	palette?: string;
+};
+
+export type TaskRecapScope = {
+	/** Form field the active key fills. */
+	field: string;
+	active: string;
+	/** Whole catalog in catalog order, zero counts included. */
+	options: TaskRecapScopeOption[];
 };
 
 export type TaskRecapCol = {
 	key: string;
 	title: string;
+	/** Presentation hint from Config (`check` → hide false/absent mark). */
+	format?: 'check';
 };
 
 export type TaskRecapRow = {
@@ -31,6 +52,8 @@ export type TaskRecapRow = {
  */
 export type TaskRecapTable = {
 	mode: 'entity' | 'submission';
+	/** Absent when the Task has no scope. */
+	scope?: TaskRecapScope;
 	columns: TaskRecapCol[];
 	rows: TaskRecapRow[];
 	total: number;

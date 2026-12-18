@@ -1,12 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { normalizeTaskAddress } from './task-address.js';
-import {
-	RECAP_PAGE_SIZE,
-	clampRecapOffset,
-	recapPageRequest,
-	recapPager
-} from './recap-pager.js';
+import { RECAP_PAGE_SIZE, clampRecapOffset, recapPageRequest, recapPager } from './recap-pager.js';
 
 describe('clampRecapOffset', () => {
 	// Mirrors server/internal/org TaskRecapTable.Paged cases (limit 7, total 25).
@@ -55,6 +50,11 @@ describe('recapPageRequest', () => {
 		expect(recapPageRequest(addr, 40)).toMatchObject({
 			page: { limit: RECAP_PAGE_SIZE, offset: 40 }
 		});
+	});
+
+	test('forwards scope only when given', () => {
+		expect(recapPageRequest(addr, 0, 10, 'glass')).toMatchObject({ scope: 'glass' });
+		expect(recapPageRequest(addr, 0, 10)).not.toHaveProperty('scope');
 	});
 });
 

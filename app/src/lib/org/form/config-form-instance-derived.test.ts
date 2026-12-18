@@ -23,7 +23,7 @@ describe('ConfigForm derived $instance (register truckWeightBeforeNumber)', () =
 	});
 
 	test('without $instance peer stays empty (chrome would hideIfNull)', async () => {
-		const form = new ConfigForm({
+		const form = new ConfigForm<Record<string, unknown>>({
 			schema: {
 				type: 'object',
 				properties: { truckWeightBeforeNumber: { type: 'number' } }
@@ -37,7 +37,7 @@ describe('ConfigForm derived $instance (register truckWeightBeforeNumber)', () =
 	});
 
 	test('with $instance peer paints and chrome readonly stays visible', async () => {
-		const form = new ConfigForm({
+		const form = new ConfigForm<Record<string, unknown>>({
 			schema: {
 				type: 'object',
 				properties: { truckWeightBeforeNumber: { type: 'number' } }

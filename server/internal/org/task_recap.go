@@ -63,6 +63,7 @@ func (l *DomainLoader) LoadTaskRecapPage(
 	if err != nil {
 		return TaskRecapTable{}, err
 	}
+	table = table.FilteredByScope(page.Scope)
 	table = table.Paged(page)
 
 	if l.LinkStore != nil {

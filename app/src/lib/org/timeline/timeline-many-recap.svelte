@@ -50,6 +50,8 @@
 		pinSubmissionIdForAddress(timelineJustCompleted.get(), address)
 	);
 
+	const softBusy = $derived(entry?.pendingOffset != null || recapCache.scopeLoading(address));
+
 	function showPage(offset: number) {
 		void recapCache.showPage(address, offset);
 	}
@@ -82,7 +84,7 @@
 		<RecapPager
 			total={entry.table.total}
 			offset={entry.table.offset}
-			busy={entry.pendingOffset != null}
+			busy={softBusy}
 			{muted}
 			onPageChange={showPage}
 		/>

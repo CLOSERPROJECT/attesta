@@ -1,6 +1,6 @@
 /*
  * Org topbar role block: solid chroma with white text, same height as nav icon buttons (h-9).
- * Uses --role-chroma-bar so the fill stays saturated (and white text readable) in dark mode.
+ * Uses --chroma-bar so the fill stays saturated (and white text readable) in dark mode.
  * Class, not test id: overflow roles render in a portaled popover outside nav-roles.
  */
 
@@ -14,7 +14,7 @@
 	height: calc(var(--spacing) * 9);
 	padding-inline: calc(var(--spacing) * 2.5);
 	border-radius: var(--radius);
-	background-color: var(--role-chroma-bar, var(--muted-foreground));
+	background-color: var(--chroma-bar, var(--muted-foreground));
 	color: #fff;
 	font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
 	font-size: 0.6875rem;

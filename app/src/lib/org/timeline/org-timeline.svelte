@@ -29,7 +29,6 @@
 	import { cn } from '#lib/shadcn/utils.js';
 	import { setTimelineEmbed, type TimelineEmbedApi } from './timeline-context.js';
 	import { createTimelineSession, type TimelineScope } from './timeline-session.svelte.js';
-	import { draftAddressForTask } from '../drafts.js';
 	import {
 		TimelineModel,
 		actionableSeededRefsFromTimeline,
@@ -48,6 +47,7 @@
 		GUEST_TIMELINE_BOTTOM_SPACER
 	} from '../../preview-embed-canvas.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
+	import { SCOPE_SEARCH_KEY } from '../scope-options.js';
 	import { stayAftermath } from './commit-stay-recap.js';
 	import {
 		addressFromTimelineTask,
@@ -63,7 +63,6 @@
 	import { formatSubmissionTimestamp } from '../submission-table.js';
 
 	import './org-timeline.css';
-	import './role-palette.css';
 	import './role-pill.css';
 
 	type Props = {
@@ -103,8 +102,11 @@
 		formCache: timelineFormCache,
 		recapCache: timelineRecapCache,
 		navigateToInstance: async ({ stream: s, instance: i, focus }) => {
-			const search =
-				focus != null ? { [TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam(focus) } : undefined;
+			const scopeKey = searchParams.get(SCOPE_SEARCH_KEY);
+			const search = {
+				...(focus != null ? { [TIMELINE_TASK_SEARCH_KEY]: encodeTimelineTaskParam(focus) } : {}),
+				...(scopeKey != null ? { [SCOPE_SEARCH_KEY]: String(scopeKey) } : {})
+			};
 			await navigate('/:stream/i/:instance', {
 				params: { stream: s, instance: i },
 				search,
@@ -118,7 +120,7 @@
 			);
 		},
 		dropSeededDraft: (addr) => {
-			const d = draftAddressForTask(addr);
+			const d = orgSession.draftAddress(addr);
 			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
 		}
 	});
@@ -166,8 +168,7 @@
 	const substepBodyOpen = $derived(model.hasOpenSubstepBody);
 	const pageChrome = $derived(pageChromeAttrs({ actNowOpen: model.actNowOpen.pageActNowOpen }));
 	const passportsAsideVisible = $derived(
-		passports.length > 0 &&
-			(model.presentation.passportsAsideAutoVisible || passportsUserRevealed)
+		passports.length > 0 && (model.presentation.passportsAsideAutoVisible || passportsUserRevealed)
 	);
 	const dppRevealButtonVisible = $derived(
 		passports.length > 0 && !!model.view && model.presentation.dppRevealButtonVisible

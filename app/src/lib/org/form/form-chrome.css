@@ -140,6 +140,16 @@
 	gap: 1rem;
 }
 
+/*
+  Empty hiddenField wrappers and properties whose content rendered nothing (e.g. hideIfNull
+  chrome) must not take a gap slot (presence marks paint, so they stay).
+*/
+.org-object-properties > *:has([data-hidden-field]),
+.org-object-properties
+	> [data-layout='object-property']:has(> [data-layout='object-property-content']:empty) {
+	display: none;
+}
+
 .form-cols-2 {
 	--form-cols-gap: 1.5rem;
 	--form-cols-row-gap: 1.5rem;

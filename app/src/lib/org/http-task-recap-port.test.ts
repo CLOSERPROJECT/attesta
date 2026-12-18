@@ -130,6 +130,92 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.rows[1]?.links?.[0]?.url).toBe('blob:b');
 	});
 
+	test('parses format and scope from entity table', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						mode: 'entity',
+						scope: {
+							field: 'material',
+							active: 'plastic',
+							options: [
+								{ key: 'plastic', label: 'Plastica', count: 3, palette: 'orange' },
+								{ key: 'glass', label: 'Vetro', count: 0, palette: 'cyan' },
+								{ key: 'zz', label: 'Extra', count: 1, palette: '#ff0000' }
+							]
+						},
+						columns: [
+							{ key: 'material', title: 'Materiale' },
+							{ key: 'incomplete', title: 'Incompleto', format: 'check' }
+						],
+						rows: [
+							{
+								...sampleRow,
+								key: 'c1',
+								cells: { material: 'Plastica', incomplete: true }
+							}
+						]
+					}),
+					{ status: 200 }
+				)
+		);
+		const port = createHttpTaskRecapPort({ fetch: fetchFn });
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'lot_processing',
+			taskId: 'containerReg',
+			jobInstanceId: 'L1',
+			scope: 'plastic'
+		});
+		expect(got.scope).toEqual({
+			field: 'material',
+			active: 'plastic',
+			options: [
+				{ key: 'plastic', label: 'Plastica', count: 3, palette: 'orange' },
+				{ key: 'glass', label: 'Vetro', count: 0, palette: 'cyan' },
+				{ key: 'zz', label: 'Extra', count: 1 }
+			]
+		});
+		expect(got.columns[1]?.format).toBe('check');
+		expect(got.rows[0]?.cells.incomplete).toBe(true);
+		expect(String((fetchFn.mock.calls as unknown as [string][])[0]?.[0])).toContain(
+			'scope=plastic'
+		);
+	});
+
+	test('omits unknown column format so one bad column does not blank the table', async () => {
+		const fetchFn = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						mode: 'entity',
+						columns: [
+							{ key: 'material', title: 'Materiale', format: 'badge' },
+							{ key: 'incomplete', title: 'Incompleto', format: 'check' },
+							{ key: 'qty', title: 'Qty', format: '' }
+						],
+						rows: [sampleRow]
+					}),
+					{ status: 200 }
+				)
+		);
+		const port = createHttpTaskRecapPort({ fetch: fetchFn });
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'lot_processing',
+			taskId: 'containerReg',
+			jobInstanceId: 'L1'
+		});
+		expect(got.columns).toEqual([
+			{ key: 'material', title: 'Materiale' },
+			{ key: 'incomplete', title: 'Incompleto', format: 'check' },
+			{ key: 'qty', title: 'Qty' }
+		]);
+	});
+
 	test('rejects body without mode/rows', async () => {
 		const fetchFn = vi.fn(
 			async () =>

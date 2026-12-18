@@ -87,7 +87,7 @@
 
 	const cache = createTimelineRecapCache({ taskRecap: labFetch });
 	setTimelineRecapCache(cache);
-	cache.beginScope('dev-many-recap');
+	cache.beginStream('dev-many-recap');
 
 	const rows: LabRow[] = [
 		{

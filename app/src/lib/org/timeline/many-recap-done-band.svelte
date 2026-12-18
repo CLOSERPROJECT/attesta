@@ -29,6 +29,9 @@
 		return recapCache.get(taskAddressKey(address))?.table?.total ?? 0;
 	});
 
+	// Open by default; the band outlives Scope switches, so a user's close sticks for this panel.
+	let doneOpen = $state(true);
+
 	const collapseDone = $derived(formActive && rowCount > 0);
 </script>
 
@@ -40,6 +43,7 @@
 >
 	{#if collapseDone}
 		<Collapsible.Root
+			bind:open={doneOpen}
 			class="many-recap-done-collapse many-recap-muted-shell group grid min-w-0 gap-0 overflow-hidden rounded-md border border-border bg-muted/60 p-0"
 		>
 			<Collapsible.Trigger

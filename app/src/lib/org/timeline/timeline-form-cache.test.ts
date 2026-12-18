@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import type { TaskFormPort } from '../task-form-port.js';
-import { createTimelineFormCache } from './timeline-form-cache.svelte.js';
+import { createTimelineFormCache, formEntryKey } from './timeline-form-cache.svelte.js';
 
 const bundle = (taskId: string): TaskFormBundle => ({
 	jobId: 'intake',
@@ -31,64 +31,50 @@ function addr(taskId: string) {
 }
 
 describe('TimelineFormCache', () => {
-	test('preloads with concurrency cap and putReady skips fetch', async () => {
-		const fetch = vi.fn(async (req: { taskId: string }) => {
-			await new Promise((r) => setTimeout(r, 20));
-			return bundle(req.taskId);
-		});
+	test('putReady skips fetch', () => {
+		const fetch = vi.fn(async (req: { taskId: string }) => bundle(req.taskId));
 		const cache = createTimelineFormCache({
-			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
-			concurrency: 2
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('pv-recovery|NIR-1');
-		cache.enqueue([addr('a'), addr('b'), addr('c'), addr('d')]);
-		expect(fetch).toHaveBeenCalledTimes(2);
-
+		cache.beginStream('pv-recovery|NIR-1');
 		const readyAddr = addr('e');
 		cache.putReady(readyAddr, bundle('e'));
+		cache.enqueue([readyAddr]);
 		expect(cache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
-		expect(fetch).toHaveBeenCalledTimes(2);
-
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
-			expect(cache.get(taskAddressKey(addr('d')))?.status).toBe('ready');
-		});
-		expect(fetch).toHaveBeenCalledTimes(4);
+		expect(fetch).not.toHaveBeenCalled();
 		cache.dispose();
 	});
 
-	test('scope change aborts queue and clears entries', async () => {
-		let resolveFetch!: (b: TaskFormBundle) => void;
-		const fetch = vi.fn(
-			() =>
-				new Promise<TaskFormBundle>((resolve) => {
-					resolveFetch = resolve;
-				})
-		);
+	test('seeded provisional starts get their own entry and send the seed on fetch', async () => {
+		const fetch = vi.fn(async (req: { taskId: string }) => bundle(req.taskId));
 		const cache = createTimelineFormCache({
-			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
-			concurrency: 4
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s1');
-		cache.enqueue([addr('a')]);
-		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('loading');
-		cache.beginScope('s2');
-		expect(cache.get(taskAddressKey(addr('a')))).toBeUndefined();
-		resolveFetch(bundle('a'));
-		await Promise.resolve();
-		expect(cache.get(taskAddressKey(addr('a')))).toBeUndefined();
-		cache.dispose();
-	});
+		cache.beginStream('pv-recovery|NIR-1');
+		const start = normalizeTaskAddress({
+			stream: 'pv-recovery',
+			instance: 'NIR-1',
+			jobId: 'lot_processing',
+			jobInstanceId: '',
+			taskId: 'weigh'
+		});
+		cache.enqueueSeeded([
+			{ address: start, seed: { lotId: 'L1' } },
+			{ address: start, seed: { lotId: 'L2' } }
+		]);
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+		expect(fetch.mock.calls.map(([req]) => (req as { seed?: unknown }).seed)).toEqual([
+			{ lotId: 'L1' },
+			{ lotId: 'L2' }
+		]);
+		const l1 = formEntryKey(start, { lotId: 'L1' });
+		expect(l1).not.toBe(taskAddressKey(start));
+		await vi.waitFor(() => expect(cache.get(l1)?.status).toBe('ready'));
+		expect(cache.get(l1)?.seed).toEqual({ lotId: 'L1' });
 
-	test('invalidate drops entry', () => {
-		const cache = createTimelineFormCache({
-			taskForm: { fetch: async () => bundle('a'), peekNumbering: async () => undefined }
-		});
-		cache.beginScope('s');
-		const a = addr('a');
-		cache.putReady(a, bundle('a'));
-		cache.invalidate(taskAddressKey(a));
-		expect(cache.get(taskAddressKey(a))).toBeUndefined();
+		cache.beginFreshDraft(start, { lotId: 'L1' });
+		expect(cache.get(l1)?.draftGeneration).toBe(1);
+		expect(cache.get(formEntryKey(start, { lotId: 'L2' }))?.draftGeneration).toBe(0);
 		cache.dispose();
 	});
 
@@ -96,7 +82,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch: async () => bundle('a'), peekNumbering: async () => undefined }
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const ready = bundle('a');
 		cache.putReady(a, ready);
@@ -120,7 +106,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch: async () => bundle('a'), peekNumbering: async () => undefined }
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		cache.beginFreshDraft(addr('missing'));
 		expect(cache.get(taskAddressKey(addr('missing')))).toBeUndefined();
 		cache.dispose();
@@ -142,7 +128,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('pv-recovery|NIR-1');
+		cache.beginStream('pv-recovery|NIR-1');
 		const a = addr('a');
 		cache.putReady(a, stale);
 		expect(cache.get(taskAddressKey(a))?.draftGeneration).toBe(0);
@@ -165,13 +151,13 @@ describe('TimelineFormCache', () => {
 		cache.dispose();
 	});
 
-	test('refreshAllAfterDomainCommit soft-refetches every ready entry in scope', async () => {
+	test('refreshAllAfterDomainCommit soft-refetches every ready entry in the stream', async () => {
 		const fetch = vi.fn(async (req: { taskId: string }) => bundle(req.taskId));
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort,
 			concurrency: 4
 		});
-		cache.beginScope('pv-recovery|NIR-1');
+		cache.beginStream('pv-recovery|NIR-1');
 		const staleA = bundle('a');
 		const staleB = bundle('b');
 		const staleC = bundle('c');
@@ -207,7 +193,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('pv-recovery|NIR-1');
+		cache.beginStream('pv-recovery|NIR-1');
 		const a = addr('a');
 		cache.enqueue([a]);
 		await vi.waitFor(() => {
@@ -241,7 +227,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, stale);
 
@@ -269,7 +255,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, stale);
 
@@ -291,7 +277,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, stale);
 
@@ -321,7 +307,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const stale = bundle('a');
 		cache.putReady(a, stale);
@@ -361,7 +347,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, stale);
 
@@ -374,7 +360,7 @@ describe('TimelineFormCache', () => {
 		cache.dispose();
 	});
 
-	test('beginScope during revalidation discards the result', async () => {
+	test('beginStream during revalidation discards the result', async () => {
 		const stale = bundle('a');
 		stale.title = 'old';
 		const fresh = bundle('a');
@@ -389,15 +375,15 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s1');
+		cache.beginStream('s1');
 		const a = addr('a');
 		cache.putReady(a, stale);
 
 		const wave = cache.revalidateAll({ hold: () => false });
-		cache.beginScope('s2');
+		cache.beginStream('s2');
 		resolveFetch(fresh);
 		await wave;
-		// putReady carries across beginScope; the in-flight revalidate must not swap.
+		// putReady carries across beginStream; the in-flight revalidate must not swap.
 		expect(cache.get(taskAddressKey(a))?.bundle?.title).toBe('old');
 		cache.dispose();
 	});
@@ -409,7 +395,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.enqueue([a]);
 		await vi.waitFor(() => {
@@ -428,7 +414,7 @@ describe('TimelineFormCache', () => {
 		cache.dispose();
 	});
 
-	test('BootPreview scope stamps preview on TaskFormPort fetch', async () => {
+	test('BootPreview stream stamps preview on TaskFormPort fetch', async () => {
 		const fetch = vi.fn<TaskFormPort['fetch']>(async (req) => {
 			expect(req.preview).toBe(true);
 			expect(req.instance).toBeUndefined();
@@ -441,7 +427,7 @@ describe('TimelineFormCache', () => {
 		const cache = createTimelineFormCache({
 			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
 		});
-		cache.beginScope('pv-recovery||preview', { preview: true });
+		cache.beginStream('pv-recovery||preview', { preview: true });
 		const leaf = normalizeTaskAddress({
 			stream: 'pv-recovery',
 			instance: '',

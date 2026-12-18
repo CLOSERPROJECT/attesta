@@ -1,5 +1,5 @@
 // Package palette names the hues authored Config and Identity roles may use.
-// The names mirror web/src/styles/role-palette.css.
+// The names mirror web/src/styles/role-palette.css (server templates) and app/src/lib/org/palette/palette.css (Org SPA).
 package palette
 
 import "slices"

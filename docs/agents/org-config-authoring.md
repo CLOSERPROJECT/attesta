@@ -301,23 +301,46 @@ JSONata string evaluated when `readyWhen` is false; shown next to the `upcoming`
 
 ### `recap` (Task, optional)
 
-Optional overview table over a Domain entity kind ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection). Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id` when omitted. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars.
+Optional overview table over a Domain entity kind ([ADR-0016](../adr/0016-org-task-recap-entities.md) server projection). Field names are validated against the kind's facts: `domain.entities.<kind>.fields` plus its `refs` keys (allowlist of names only — not JSON Schema). Reserved column `field: id` is the entity map key (`TaskRecapRow.key`); title defaults to `Id` when omitted. Optional `labelsFrom: <catalogId>` (plain catalog id string — not `{from,append}`) resolves string Domain fact keys to that catalog’s `label` in entity-mode cell scalars. Optional column `format: check` (v1 only value) tells `/app` to render a check for `true` and hide the mark for `false`/absent; other boolean columns keep check/X. Submission-mode (no authored `recap`) has neither option. To split rows by a catalog key, use the Task-level [`scope`](#scope-task-optional).
 
 **Primary column convention:** the first column is always reserved `field: id` with a plant noun title for the entity kind (e.g. Feragame `Lotto` / `Bancale` / `Contenitore`). Do not put a scoping FK first (e.g. `lotId`, `truckId`). Never author `labelsFrom` on `id` — the platform rejects it.
 
 ```yaml
 recap:
-  entity: lot
+  entity: container
   columns:
     - field: id
-      title: Lotto         # plant noun; omit title → platform default Id
-    - field: client
-      title: Cliente
-      labelsFrom: clients  # optional; catalog must be a {key,label} list
-    - field: netWeight
+      title: Contenitore   # plant noun; omit title → platform default Id
+    - field: weight
+      title: Peso
+      labelsFrom: materials  # optional; catalog must be a {key,label} list
+    - field: incomplete
+      title: Incompleto
+      format: check         # optional; true → check, false/absent → empty
 ```
 
-Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields` or `refs`; at least one column; each `columns[].field` must be one of the kind's facts (or be reserved `id`); no duplicate fields; `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. Omit `labelsFrom` or set it to YAML null to leave the column unmapped; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged. Submission-mode recap (no authored `recap`) does not use `labelsFrom`. Omit `recap` (or leave it empty) when the Task has no overview table.
+Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields` or `refs`; at least one column; each `columns[].field` must be one of the kind's facts (or be reserved `id`); no duplicate fields; unknown column keys are rejected. `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. `format` accepts only `check`, cannot combine with `labelsFrom`, and is rejected on reserved `id`. Omit `labelsFrom` / `format` or set them to YAML null to leave the column unmapped / default-boolean; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged; `format` is carried on `TaskRecapCol` for the SPA. Submission-mode recap does not use `labelsFrom` or `format`. Omit `recap` (or leave it empty) when the Task has no overview table.
+
+### `scope` (Task, optional)
+
+Task-level tab selector over a catalog. Picking a tab (a) filters the Task recap to entities whose `scope.field` fact equals the key and (b) fills the form field `scope.field` with that key and hides it.
+
+```yaml
+- id: containerReg
+  submit: many
+  scope:
+    field: material      # form schema property the tab fills; also the recap entity fact it filters on
+    from: materials      # catalog id: tab order, labels, palette color
+  recap:
+    entity: container
+    columns:             # no column for scope.field — the tab already says it
+      - {field: id, title: Contenitore}
+      - {field: weight, title: Peso}
+```
+
+Rules: allowed only when `submit: many`; `field` and `from` are required non-empty strings and unknown keys are rejected; `from` must name a list-of-`{key,label}` catalog; `field` must be a top-level property of the Task `schema` and listed in schema `required`. With a `recap`, `field` must also be a fact of `recap.entity` (fields or refs) and no recap column may use it.
+
+Runtime: `/app` renders one tab per catalog row at the top of the Task (catalog order, label, catalog `color` palette), including keys with no entity yet so the first one can be registered. The recap endpoint takes `scope=<key>` (missing, empty or unknown → first catalog key) and returns `scope: {field, active, options: [{key, label, palette?, count}]}`; rows are filtered before paging and `count` is the whole-set size per key. The Task form bundle carries `scope: {field, options: [{key, label, palette?}]}` (same options as the recap, without `count`) so the form and its tabs work without a recap: `/app` takes the tabs from the bundle and overlays counts by key from the recap once it lands. The selection lives in one page-wide `?scope=` URL key: panels of Tasks sharing the catalog follow it, and a Task whose catalog lacks the key shows its first tab.
 
 ## Commit navigation (`onCommit`)
 

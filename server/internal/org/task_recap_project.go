@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
 const (
@@ -11,21 +13,48 @@ const (
 	taskRecapModeSubmission = "submission"
 )
 
+// ScopeOption is one catalog entry of a Task scope, shared by the form bundle
+// and the Recap so both render identical tabs.
+// Palette is a role-palette name when the catalog row has a valid color.
+type ScopeOption struct {
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Palette string `json:"palette,omitempty"`
+}
+
+// TaskRecapScopeOption adds Count: the number of recap entities carrying the key,
+// before the scope filter and paging.
+type TaskRecapScopeOption struct {
+	ScopeOption
+	Count int `json:"count"`
+}
+
+// TaskRecapScope is the scope tab state: the whole catalog in catalog order
+// (zero counts included, so a new key can receive its first entity) and the active key.
+type TaskRecapScope struct {
+	Field   string                 `json:"field"`
+	Active  string                 `json:"active"`
+	Options []TaskRecapScopeOption `json:"options"`
+}
+
 // TaskRecapTable is the server-projected overview table for one Submission address.
 // Rows are newest-first and may be one page of the full table: Total counts
 // every row and Offset is the index of Rows[0] within it.
 type TaskRecapTable struct {
-	Mode    string         `json:"mode"` // "entity" | "submission"
-	Columns []TaskRecapCol `json:"columns"`
-	Rows    []TaskRecapRow `json:"rows"`
-	Total   int            `json:"total"`
-	Offset  int            `json:"offset"`
+	Mode    string          `json:"mode"` // "entity" | "submission"
+	Scope   *TaskRecapScope `json:"scope,omitempty"`
+	Columns []TaskRecapCol  `json:"columns"`
+	Rows    []TaskRecapRow  `json:"rows"`
+	Total   int             `json:"total"`
+	Offset  int             `json:"offset"`
 }
 
 // TaskRecapPage selects a window of TaskRecapTable rows. Limit 0 = every row.
+// Scope is the requested raw catalog key; nil, empty or unknown means the first catalog key.
 type TaskRecapPage struct {
 	Limit  int
 	Offset int
+	Scope  *string
 }
 
 // Paged slices t.Rows to p and sets Total. An Offset past the end clamps to
@@ -53,8 +82,9 @@ func (t TaskRecapTable) Paged(p TaskRecapPage) TaskRecapTable {
 
 // TaskRecapCol is one table column.
 type TaskRecapCol struct {
-	Key   string `json:"key"`
-	Title string `json:"title"`
+	Key    string `json:"key"`
+	Title  string `json:"title"`
+	Format string `json:"format,omitempty"`
 }
 
 // TaskRecapRow is one overview row (entity id or submission timestamp as Key).
@@ -66,6 +96,8 @@ type TaskRecapRow struct {
 	UserID       string         `json:"userId"`
 	UserName     string         `json:"userName"`
 	Links        []HttpLinkItem `json:"links,omitempty"`
+	// scopeRaw is the unmapped scope fact (package-private; filter before page).
+	scopeRaw string
 }
 
 // ProjectTaskRecap builds the overview table for addr from Active Config + Domain.
@@ -101,12 +133,16 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (Tas
 		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
 	if spec != nil {
-		return projectEntityRecap(*spec, domain, matched, cfg.Catalogs), nil
+		scope, err := taskScope(leaf)
+		if err != nil {
+			return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
+		}
+		return projectEntityRecap(*spec, scope, domain, matched, cfg.Catalogs), nil
 	}
 	return projectSubmissionRecap(leaf, matched), nil
 }
 
-func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
+func projectEntityRecap(spec RecapSpec, scope *ScopeSpec, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
 	cols := make([]TaskRecapCol, 0, len(spec.Columns))
 	labelMaps := make(map[string]map[string]string)
 	for _, c := range spec.Columns {
@@ -118,7 +154,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 				title = c.Field
 			}
 		}
-		cols = append(cols, TaskRecapCol{Key: c.Field, Title: title})
+		cols = append(cols, TaskRecapCol{Key: c.Field, Title: title, Format: c.Format})
 		if c.LabelsFrom == "" {
 			continue
 		}
@@ -190,6 +226,10 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 			}
 			cells[c.Field] = v
 		}
+		scopeRaw := ""
+		if scope != nil {
+			scopeRaw = entityScopeRaw(scope.Field, facts)
+		}
 		rows = append(rows, TaskRecapRow{
 			Key:          id,
 			Cells:        cells,
@@ -197,6 +237,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 			Timestamp:    a.latest.Timestamp,
 			UserID:       a.latest.UserID,
 			UserName:     submissionUserName(a.latest),
+			scopeRaw:     scopeRaw,
 		})
 	}
 
@@ -207,7 +248,133 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 		return rows[i].Key < rows[j].Key
 	})
 
-	return TaskRecapTable{Mode: taskRecapModeEntity, Columns: cols, Rows: rows}
+	return TaskRecapTable{
+		Mode:    taskRecapModeEntity,
+		Scope:   projectRecapScope(scope, rows, catalogs),
+		Columns: cols,
+		Rows:    rows,
+	}
+}
+
+// projectRecapScope lists the whole catalog with per-key entity counts.
+// Nil when the Task has no scope or its catalog no longer resolves (validated at load).
+func projectRecapScope(scope *ScopeSpec, rows []TaskRecapRow, catalogs map[string]any) *TaskRecapScope {
+	if scope == nil {
+		return nil
+	}
+	base, err := scopeOptions(scope, catalogs)
+	if err != nil {
+		return nil
+	}
+	counts := make(map[string]int, len(base))
+	for _, row := range rows {
+		counts[row.scopeRaw]++
+	}
+	options := make([]TaskRecapScopeOption, len(base))
+	for i, o := range base {
+		options[i] = TaskRecapScopeOption{ScopeOption: o, Count: counts[o.Key]}
+	}
+	active := ""
+	if len(base) > 0 {
+		active = base[0].Key
+	}
+	return &TaskRecapScope{Field: scope.Field, Active: active, Options: options}
+}
+
+// scopeOptions lists the scope catalog in catalog order with labels and palettes.
+func scopeOptions(scope *ScopeSpec, catalogs map[string]any) ([]ScopeOption, error) {
+	keys, labels, err := resolveEnumCatalog(scope.From, catalogs)
+	if err != nil {
+		return nil, err
+	}
+	palettes := catalogRowPalettes(scope.From, catalogs)
+	options := make([]ScopeOption, len(keys))
+	for i, key := range keys {
+		options[i] = ScopeOption{Key: key, Label: labels[i], Palette: palettes[key]}
+	}
+	return options, nil
+}
+
+// FilteredByScope selects the active scope key and drops rows of other keys.
+// Requested nil, empty or unknown clamps to the first catalog key.
+// No-op without a scope.
+func (t TaskRecapTable) FilteredByScope(requested *string) TaskRecapTable {
+	if t.Scope == nil || len(t.Scope.Options) == 0 {
+		return t
+	}
+	scope := *t.Scope
+	if requested != nil {
+		for _, o := range scope.Options {
+			if o.Key == *requested {
+				scope.Active = o.Key
+				break
+			}
+		}
+	}
+	filtered := make([]TaskRecapRow, 0, len(t.Rows))
+	for _, row := range t.Rows {
+		if row.scopeRaw == scope.Active {
+			filtered = append(filtered, row)
+		}
+	}
+	t.Rows = filtered
+	t.Scope = &scope
+	return t
+}
+
+// catalogRowPalettes maps catalog keys → palette names for a labelsFrom-style spec.
+// Only base catalog rows with palette.Valid colors; append rows are ignored.
+func catalogRowPalettes(spec any, catalogs map[string]any) map[string]string {
+	catalogName := ""
+	switch v := spec.(type) {
+	case string:
+		catalogName = v
+	case map[string]any:
+		catalogName, _ = v["from"].(string)
+	default:
+		return nil
+	}
+	if catalogName == "" {
+		return nil
+	}
+	raw, ok := catalogs[catalogName]
+	if !ok {
+		return nil
+	}
+	rows, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string)
+	for _, item := range rows {
+		row, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		key, _ := row["key"].(string)
+		if key == "" {
+			continue
+		}
+		color, _ := row["color"].(string)
+		if palette.Valid(color) {
+			out[key] = color
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func entityScopeRaw(field string, facts map[string]any) string {
+	v, has := facts[field]
+	if !has || v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return fmt.Sprint(v)
 }
 
 func projectSubmissionRecap(leaf TaskConfig, matched []Submission) TaskRecapTable {

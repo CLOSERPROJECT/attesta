@@ -109,7 +109,7 @@ describe('decideCommitFollowThrough', () => {
 					jobInstanceId: 'NIR-advance',
 					nextTaskFormBundle: nextBundle
 				},
-				{ stream, instance: truck, jobId: 'intake' }
+				current
 			)
 		).toEqual({
 			kind: 'navigate',
@@ -167,7 +167,7 @@ describe('decideCommitFollowThrough', () => {
 					jobInstanceId: '261102-2',
 					nextTaskFormBundle: null
 				},
-				{ stream, instance: '', jobId: 'intake' }
+				{ ...current, instance: '', jobInstanceId: '' }
 			)
 		).toEqual({
 			kind: 'navigate',

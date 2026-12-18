@@ -111,6 +111,9 @@ export class LiveTaskForm {
 		get: (id) => this.chromeDisplay(id)
 	});
 
+	/** Bundle `bindings.catalogs` for widgets that join option keys → palette. */
+	catalogs = (): unknown => this.#ports.getCatalogs?.();
+
 	chromeDisplay = (id: string) => this.#chrome.chromeDisplay(id);
 
 	whenSettled = async (): Promise<void> => {

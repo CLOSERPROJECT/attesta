@@ -2,10 +2,13 @@ import * as m from '#lib/paraglide/messages.js';
 
 import type { HttpLinkItem } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
+import { isPaletteName } from './palette/palette-name.js';
 import { appendStreamScope } from './stream-scope.js';
 import {
 	TaskRecapError,
 	type TaskRecapCol,
+	type TaskRecapScope,
+	type TaskRecapScopeOption,
 	type TaskRecapPort,
 	type TaskRecapRequest,
 	type TaskRecapRow,
@@ -31,6 +34,9 @@ function taskRecapUrl(base: string, req: TaskRecapRequest): string {
 		params.set('limit', String(req.page.limit));
 		params.set('offset', String(req.page.offset));
 	}
+	if (req.scope !== undefined) {
+		params.set('scope', req.scope);
+	}
 	return `${base}/api/org/task-recap?${params}`;
 }
 
@@ -47,7 +53,8 @@ function parseColumns(raw: unknown): TaskRecapCol[] {
 		const key = typeof body.key === 'string' ? body.key : '';
 		if (!key) continue;
 		const title = typeof body.title === 'string' && body.title.trim() !== '' ? body.title : key;
-		cols.push({ key, title });
+		const format = body.format === 'check' ? 'check' : undefined;
+		cols.push(format ? { key, title, format } : { key, title });
 	}
 	return cols;
 }
@@ -96,12 +103,42 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 		throw new TaskRecapError(m.invalid_task_recap_body(), 500);
 	}
 	const rows = rowsRaw.map(parseRow);
+	const scope = parseScope(body.scope);
 	return {
 		mode,
+		...(scope ? { scope } : {}),
 		columns: parseColumns(body.columns),
 		rows,
 		total: nonNegativeInt(body.total) ?? rows.length,
 		offset: nonNegativeInt(body.offset) ?? 0
+	};
+}
+
+function parseScope(raw: unknown): TaskRecapScope | undefined {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+	const body = raw as Record<string, unknown>;
+	if (typeof body.field !== 'string' || body.field === '' || !Array.isArray(body.options)) {
+		return undefined;
+	}
+	const options: TaskRecapScopeOption[] = [];
+	for (const item of body.options) {
+		if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+		const opt = item as Record<string, unknown>;
+		if (typeof opt.key !== 'string' || opt.key === '') continue;
+		const label = typeof opt.label === 'string' && opt.label.trim() !== '' ? opt.label : opt.key;
+		const count = nonNegativeInt(opt.count) ?? 0;
+		const rawPalette = typeof opt.palette === 'string' ? opt.palette.trim() : '';
+		options.push(
+			isPaletteName(rawPalette)
+				? { key: opt.key, label, count, palette: rawPalette }
+				: { key: opt.key, label, count }
+		);
+	}
+	if (options.length === 0) return undefined;
+	return {
+		field: body.field,
+		active: typeof body.active === 'string' ? body.active : '',
+		options
 	};
 }
 

@@ -1,10 +1,9 @@
-import { draftBagInstanceKey } from './drafts.js';
+import { resolveDraftAddress } from './drafts.js';
 import {
 	qrResolveFailedMessage,
 	type QrNavigate,
 	type QrResolveResult
 } from './qr-resolve-port.js';
-import { taskPath } from './types.js';
 import type { PostCommitTarget } from './worklist-nav.js';
 
 export type QrApplyNavigate = {
@@ -27,24 +26,6 @@ function seedAsStrings(seed: Record<string, unknown> | undefined): Record<string
 	return out;
 }
 
-/** Draft bag coords matching TaskForm (provisional + seed → isolated key). */
-export function qrDraftCoords(
-	nav: QrNavigate,
-	seed?: Record<string, unknown>
-): {
-	taskPath: string;
-	draftInstanceKey: string;
-} {
-	const stringSeed = seedAsStrings(seed);
-	return {
-		taskPath: taskPath(nav.jobId, nav.taskId),
-		draftInstanceKey: draftBagInstanceKey({
-			jobInstanceId: nav.jobInstanceId,
-			seed: !nav.jobInstanceId && Object.keys(stringSeed).length > 0 ? stringSeed : undefined
-		})
-	};
-}
-
 export function qrNavigateTarget(nav: QrNavigate, stream: string): PostCommitTarget {
 	const instance = (nav.streamInstanceId ?? '').trim();
 	return {
@@ -65,12 +46,16 @@ export function interpretQrResolve(result: QrResolveResult, stream: string): QrA
 	if (!nav) {
 		return { kind: 'error', message: qrResolveFailedMessage() };
 	}
-	const coords = qrDraftCoords(nav, result.seed ?? undefined);
+	const draft = resolveDraftAddress({
+		task: nav,
+		hrefSeed: seedAsStrings(result.seed ?? undefined),
+		openSeed: null
+	});
 	return {
 		kind: 'navigate',
 		target: qrNavigateTarget(nav, stream),
-		taskPath: coords.taskPath,
-		draftInstanceKey: coords.draftInstanceKey,
+		taskPath: draft.taskPath,
+		draftInstanceKey: draft.draftBagInstanceKey,
 		seed: result.seed ?? {}
 	};
 }

@@ -1,13 +1,16 @@
 <script lang="ts">
 	import XIcon from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
+	import { searchParams } from 'sv-router';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	import type { CommitOutcome } from '../commit-port.js';
-	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import TaskForm from '../task-form.svelte';
+	import ScopeTabs from '../scope-tabs.svelte';
+	import { resolveActiveScope, SCOPE_SEARCH_KEY, withRecapCounts } from '../scope-options.js';
+	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
 	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
@@ -75,9 +78,28 @@
 		void recapCache.entries;
 		return recapCache.get(key);
 	});
+
+	const bundleScopeOptions = $derived(bundle?.scope?.options ?? []);
+	const scopeOptions = $derived(
+		withRecapCounts(
+			bundleScopeOptions,
+			recapEntry?.status === 'ready' ? recapEntry.table.scope?.options : undefined
+		)
+	);
+	// Keyed on bundle options only, so the Recap landing never moves the tab or remounts the form.
+	const scopeKey = $derived.by(() => {
+		const raw = searchParams.get(SCOPE_SEARCH_KEY);
+		return resolveActiveScope(bundleScopeOptions, raw == null ? null : String(raw));
+	});
+	const scopeBusy = $derived(recapCache.scopeLoading(address));
+
+	function changeScope(next: string) {
+		searchParams.set(SCOPE_SEARCH_KEY, next, { replace: true });
+		void recapCache.showActiveScope();
+	}
+
 	const showOnceRecap = $derived(
-		Boolean(confirmRecap) ||
-			(recapEntry?.status === 'ready' && (recapEntry.table?.total ?? 0) > 0)
+		Boolean(confirmRecap) || (recapEntry?.status === 'ready' && (recapEntry.table?.total ?? 0) > 0)
 	);
 
 	const chrome = $derived(
@@ -91,14 +113,7 @@
 	const composerVisible = $derived(submitMany ? chrome.composerVisible : orgActionable);
 	const doneBandVisible = $derived(chrome.doneBandVisible);
 
-	const draftAddr = $derived(
-		draftAddressForTask({
-			jobId: address.jobId,
-			taskId: address.taskId,
-			jobInstanceId: address.jobInstanceId,
-			seed: Object.keys(seed).length > 0 ? seed : undefined
-		})
-	);
+	const draftAddr = $derived(orgSession.draftAddress(address, seed));
 	const draftDirty = $derived.by(() => {
 		void orgSession.drafts;
 		return orgSession.hasDirtyDraft(draftAddr.taskPath, draftAddr.draftBagInstanceKey);
@@ -150,9 +165,9 @@
 	});
 
 	function discardComposer() {
-		resetComposerDraft(address, seed, {
+		resetComposerDraft(address, draftAddr, {
 			clearDraft: orgSession.clearDraft,
-			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr)
+			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr, seed)
 		});
 	}
 
@@ -202,21 +217,25 @@
 				</Button>
 			</div>
 		{/if}
-		<TaskForm
-			stream={address.stream}
-			instance={address.instance}
-			jobId={address.jobId}
-			taskId={address.taskId}
-			jobInstanceId={address.jobInstanceId}
-			{bundle}
-			provisionalJob={address.provisionalJob}
-			{seed}
-			draftGeneration={entry?.draftGeneration ?? 0}
-			disabled={formDisabled}
-			omitSubmit={previewLocked}
-			submitStart={submitMany && draftDirty ? discardAction : undefined}
-			onCommitted={onFormCommitted}
-		/>
+		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
+		{#key taskFormOpeningKey(draftAddr, scopeKey)}
+			<TaskForm
+				stream={address.stream}
+				instance={address.instance}
+				jobId={address.jobId}
+				taskId={address.taskId}
+				jobInstanceId={address.jobInstanceId}
+				{bundle}
+				provisionalJob={address.provisionalJob}
+				{seed}
+				{scopeKey}
+				draftGeneration={entry?.draftGeneration ?? 0}
+				disabled={formDisabled}
+				omitSubmit={previewLocked}
+				submitStart={submitMany && draftDirty ? discardAction : undefined}
+				onCommitted={onFormCommitted}
+			/>
+		{/key}
 		{#if !submitMany && showOnceRecap}
 			<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 		{/if}
@@ -243,6 +262,17 @@
 			data-testid="embed-panel-body"
 			data-preview-locked={previewLocked ? '1' : undefined}
 		>
+			{#if scopeOptions.length > 0}
+				<!-- Pull the strip toward the recap below; the body's gap-11 is for panes, not a tab strip. -->
+				<div class="-mb-8">
+					<ScopeTabs
+						options={scopeOptions}
+						active={scopeKey}
+						busy={scopeBusy}
+						onChange={changeScope}
+					/>
+				</div>
+			{/if}
 			{#if submitMany}
 				{#if doneBandVisible}
 					<ManyRecapDoneBand {address} formActive={chrome.formActive} />

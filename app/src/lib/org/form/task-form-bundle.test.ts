@@ -38,6 +38,24 @@ function sampleBundle(overrides: Partial<TaskFormBundle> = {}): TaskFormBundle {
 	};
 }
 
+describe('task-form-bundle scope', () => {
+	test('hides the scope field and keys the projection on it', () => {
+		const bundle = sampleBundle({
+			schema: {
+				type: 'object',
+				properties: { material: { type: 'string', enum: ['glass', 'paper'] } }
+			},
+			scope: { field: 'material', options: [{ key: 'glass', label: 'Glass' }] }
+		});
+		const plan = planFromTaskFormBundle(bundle);
+		expect(plan.schemas.uiSchema).toMatchObject({
+			material: { 'ui:components': { stringField: 'hiddenField', enumField: 'hiddenField' } }
+		});
+		expect(plan.projectionKey).toContain('#scope:material');
+		expect(planFromTaskFormBundle(sampleBundle()).projectionKey).not.toContain('#scope');
+	});
+});
+
 describe('task-form-bundle', () => {
 	test('bundleMatches requires job/task/instance', () => {
 		const bundle = sampleBundle();

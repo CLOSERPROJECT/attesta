@@ -159,11 +159,60 @@ type RecapSpec struct {
 	Columns []RecapColumn
 }
 
+// ScopeSpec is the optional Task-level tab selector over a catalog: the active key
+// filters the recap and fills (and hides) the form field Field.
+type ScopeSpec struct {
+	Field string `json:"field"`
+	From  string `json:"from"`
+}
+
+var taskScopeKeys = map[string]struct{}{"field": {}, "from": {}}
+
+// taskScope reads the optional authored scope block. Missing → nil, nil.
+// Present but malformed → error (caller adds path prefix).
+func taskScope(t TaskConfig) (*ScopeSpec, error) {
+	if t == nil {
+		return nil, nil
+	}
+	raw, ok := t["scope"]
+	if !ok || raw == nil {
+		return nil, nil
+	}
+	m, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("scope must be an object")
+	}
+	for k := range m {
+		if _, allowed := taskScopeKeys[k]; !allowed {
+			return nil, fmt.Errorf("scope: unknown key %q", k)
+		}
+	}
+	field, _ := m["field"].(string)
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return nil, fmt.Errorf("scope.field is required")
+	}
+	from, _ := m["from"].(string)
+	from = strings.TrimSpace(from)
+	if from == "" {
+		return nil, fmt.Errorf("scope.from is required")
+	}
+	return &ScopeSpec{Field: field, From: from}, nil
+}
+
 // RecapColumn is one recap table column; Title is optional display override.
+// Format is an optional presentation hint (v1: "check" only).
 type RecapColumn struct {
 	Field      string
 	Title      string
 	LabelsFrom string
+	Format     string
+}
+
+const taskRecapFormatCheck = "check"
+
+var taskRecapColumnKeys = map[string]struct{}{
+	"field": {}, "title": {}, "labelsFrom": {}, "format": {},
 }
 
 // taskRecap reads the optional authored recap block. Missing or empty → nil, nil.
@@ -198,6 +247,11 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 			if !ok {
 				return nil, fmt.Errorf("recap.columns[%d] must be an object", i)
 			}
+			for k := range cm {
+				if _, allowed := taskRecapColumnKeys[k]; !allowed {
+					return nil, fmt.Errorf("recap.columns[%d]: unknown key %q", i, k)
+				}
+			}
 			field, _ := cm["field"].(string)
 			field = strings.TrimSpace(field)
 			if field == "" {
@@ -212,6 +266,14 @@ func taskRecap(t TaskConfig) (*RecapSpec, error) {
 					return nil, fmt.Errorf("recap.columns[%d].labelsFrom must be a non-empty catalog id", i)
 				}
 				col.LabelsFrom = labelsFrom
+			}
+			if rawFormat, hasFormat := cm["format"]; hasFormat && rawFormat != nil {
+				format, ok := rawFormat.(string)
+				format = strings.TrimSpace(format)
+				if !ok || format == "" {
+					return nil, fmt.Errorf("recap.columns[%d].format must be a non-empty string", i)
+				}
+				col.Format = format
 			}
 			columns = append(columns, col)
 		}

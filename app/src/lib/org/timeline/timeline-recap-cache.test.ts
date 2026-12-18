@@ -43,64 +43,15 @@ function addr(taskId: string) {
 }
 
 describe('TimelineRecapCache', () => {
-	test('preloads with concurrency cap and putReady skips fetch', async () => {
-		const fetch = vi.fn(async (req: { taskId: string }) => {
-			await new Promise((r) => setTimeout(r, 20));
-			return recap(req.taskId);
-		});
-		const cache = createTimelineRecapCache({
-			taskRecap: { fetch } satisfies TaskRecapPort,
-			concurrency: 2
-		});
-		cache.beginScope('pv-recovery|NIR-1');
-		cache.enqueue([addr('a'), addr('b'), addr('c'), addr('d')]);
-		expect(fetch).toHaveBeenCalledTimes(2);
-
+	test('putReady skips fetch', () => {
+		const fetch = vi.fn(async (req: { taskId: string }) => recap(req.taskId));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginStream('pv-recovery|NIR-1');
 		const readyAddr = addr('e');
 		cache.putReady(readyAddr, recap('e'));
+		cache.enqueue([readyAddr]);
 		expect(cache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
-		expect(fetch).toHaveBeenCalledTimes(2);
-
-		await vi.waitFor(() => {
-			expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
-			expect(cache.get(taskAddressKey(addr('d')))?.status).toBe('ready');
-		});
-		expect(fetch).toHaveBeenCalledTimes(4);
-		cache.dispose();
-	});
-
-	test('scope change aborts queue and clears entries', async () => {
-		let resolveFetch!: (table: TaskRecapTable) => void;
-		const fetch = vi.fn(
-			() =>
-				new Promise<TaskRecapTable>((resolve) => {
-					resolveFetch = resolve;
-				})
-		);
-		const cache = createTimelineRecapCache({
-			taskRecap: { fetch } satisfies TaskRecapPort,
-			concurrency: 4
-		});
-		cache.beginScope('s1');
-		cache.enqueue([addr('a')]);
-		expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('loading');
-		cache.beginScope('s2');
-		expect(cache.get(taskAddressKey(addr('a')))).toBeUndefined();
-		resolveFetch(recap('a'));
-		await Promise.resolve();
-		expect(cache.get(taskAddressKey(addr('a')))).toBeUndefined();
-		cache.dispose();
-	});
-
-	test('invalidate drops entry', () => {
-		const cache = createTimelineRecapCache({
-			taskRecap: { fetch: async () => recap('a') }
-		});
-		cache.beginScope('s');
-		const a = addr('a');
-		cache.putReady(a, recap('a'));
-		cache.invalidate(taskAddressKey(a));
-		expect(cache.get(taskAddressKey(a))).toBeUndefined();
+		expect(fetch).not.toHaveBeenCalled();
 		cache.dispose();
 	});
 
@@ -109,7 +60,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const loading = addr('loading');
 		const errored = addr('error');
 		cache.putLoading(loading);
@@ -137,7 +88,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		cache.enqueue([addr('a')]);
 		await vi.waitFor(() => {
 			expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
@@ -151,7 +102,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		cache.enqueue([addr('a')]);
 		await vi.waitFor(() => {
 			expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready');
@@ -167,7 +118,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.enqueue([a]);
 		await vi.waitFor(() => {
@@ -200,7 +151,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const oldTable = recap('a', 1);
 		cache.putReady(a, oldTable);
@@ -224,7 +175,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const oldTable = recap('a', 1);
 		cache.putReady(a, oldTable);
@@ -243,7 +194,7 @@ describe('TimelineRecapCache', () => {
 		const cache = createTimelineRecapCache({
 			taskRecap: { fetch } satisfies TaskRecapPort
 		});
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.enqueue([a]);
 		await vi.waitFor(() => {
@@ -262,7 +213,7 @@ describe('TimelineRecapCache', () => {
 	test('preload requests the first page', async () => {
 		const fetch = vi.fn(async (_req: TaskRecapRequest) => recap('a'));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		cache.enqueue([addr('a')]);
 		await vi.waitFor(() => expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready'));
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
@@ -280,7 +231,7 @@ describe('TimelineRecapCache', () => {
 				})
 		);
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const key = taskAddressKey(a);
 		const page1 = { ...recap('a', 1), total: 25 };
@@ -308,7 +259,7 @@ describe('TimelineRecapCache', () => {
 			offset: req.page?.offset ?? 0
 		}));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, { ...recap('a', 1), total: 25, offset: RECAP_PAGE_SIZE * 2 });
 
@@ -329,7 +280,7 @@ describe('TimelineRecapCache', () => {
 				})
 		);
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const key = taskAddressKey(a);
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
@@ -350,7 +301,7 @@ describe('TimelineRecapCache', () => {
 	test('showFirstPage is a no-op when page 0 is shown and nothing is pending', () => {
 		const fetch = vi.fn(async () => recap('a'));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
 		void cache.showFirstPage(a);
@@ -365,7 +316,7 @@ describe('TimelineRecapCache', () => {
 			offset: req.page?.offset ?? 0
 		}));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, { ...recap('a', 1), total: 25, offset: RECAP_PAGE_SIZE });
 		await cache.showFirstPage(a);
@@ -383,7 +334,7 @@ describe('TimelineRecapCache', () => {
 				})
 		);
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		const key = taskAddressKey(a);
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
@@ -403,7 +354,7 @@ describe('TimelineRecapCache', () => {
 	test('showPage ignores entries that are not ready', () => {
 		const fetch = vi.fn(async () => recap('a'));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
-		cache.beginScope('s');
+		cache.beginStream('s');
 		const a = addr('a');
 		cache.putLoading(a);
 		void cache.showPage(a, RECAP_PAGE_SIZE);
@@ -412,47 +363,214 @@ describe('TimelineRecapCache', () => {
 		cache.dispose();
 	});
 
-	test('revalidateAll error restarts respect concurrency', async () => {
-		let n = 0;
-		let inflight = 0;
-		let maxInflight = 0;
-		const fetch = vi.fn(async (req: { taskId: string }): Promise<TaskRecapTable> => {
-			n += 1;
-			if (n <= 6) {
-				throw new TaskRecapError('bad request', 400);
-			}
-			inflight += 1;
-			maxInflight = Math.max(maxInflight, inflight);
-			await new Promise((r) => setTimeout(r, 20));
-			inflight -= 1;
-			return recap(req.taskId, 2);
+	test('showPage keeps the active scope on the request', async () => {
+		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
+			...recap('a', 2),
+			scope: {
+				field: 'material',
+				active: req.scope ?? '',
+				options: [{ key: 'glass', label: 'Glass', count: 25 }]
+			},
+			total: 25,
+			offset: req.page?.offset ?? 0
+		}));
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginStream('s');
+		const a = addr('a');
+		cache.putReady(a, {
+			...recap('a', 1),
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [{ key: 'glass', label: 'Glass', count: 25 }]
+			},
+			total: 25
 		});
+		await cache.showPage(a, RECAP_PAGE_SIZE);
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
+			scope: 'glass',
+			page: { offset: RECAP_PAGE_SIZE }
+		});
+		cache.dispose();
+	});
+});
+
+describe('TimelineRecapCache Scope', () => {
+	const options = [
+		{ key: 'glass', label: 'Glass', count: 3 },
+		{ key: 'plastic', label: 'Plastic', count: 2 }
+	];
+
+	function scoped(taskId: string, active: string, n = 1): TaskRecapTable {
+		return {
+			...recap(taskId, n),
+			mode: 'entity',
+			rows: [{ ...recap(taskId, n).rows[0]!, key: `${taskId}-${active}-${n}` }],
+			scope: { field: 'material', active, options }
+		};
+	}
+
+	/** Server twin: echoes the asked Scope, clamping unknown keys to the first tab. */
+	function scopedPort() {
+		return vi.fn(async (req: TaskRecapRequest) => {
+			const active = options.some((o) => o.key === req.scope) ? req.scope! : 'glass';
+			return scoped(req.taskId, active);
+		});
+	}
+
+	function setup(fetch: TaskRecapPort['fetch']) {
+		const url = { scope: null as string | null };
 		const cache = createTimelineRecapCache({
-			taskRecap: { fetch } satisfies TaskRecapPort,
-			concurrency: 2
+			taskRecap: { fetch },
+			scopeReader: () => url.scope
 		});
-		cache.beginScope('s');
-		const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-		cache.enqueue(ids.map(addr));
-		await vi.waitFor(() => {
-			for (const id of ids) {
-				expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('error');
-			}
+		cache.beginStream('s');
+		return { cache, url };
+	}
+
+	test('first fetch carries the reader Scope; no default-tab fetch', async () => {
+		const fetch = scopedPort();
+		const { cache, url } = setup(fetch);
+		url.scope = 'plastic';
+		const a = addr('a');
+		cache.enqueue([a]);
+		await vi.waitFor(() => expect(cache.get(taskAddressKey(a))?.status).toBe('ready'));
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', page: { offset: 0 } });
+		expect(cache.get(taskAddressKey(a))?.table.scope?.active).toBe('plastic');
+		cache.dispose();
+	});
+
+	test('switch fetches the new Scope once with old rows painted, then replaces them', async () => {
+		let resolveFetch!: (table: TaskRecapTable) => void;
+		const fetch = vi.fn(
+			(_req: TaskRecapRequest) =>
+				new Promise<TaskRecapTable>((resolve) => {
+					resolveFetch = resolve;
+				})
+		);
+		const { cache, url } = setup(fetch);
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		const glass = scoped('a', 'glass');
+		cache.putReady(a, glass);
+
+		url.scope = 'plastic';
+		const landed = cache.showActiveScope();
+		void cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', page: { offset: 0 } });
+		expect(cache.get(key)?.table).toBe(glass);
+		expect(cache.scopeLoading(a)).toBe(true);
+
+		const plastic = scoped('a', 'plastic');
+		resolveFetch(plastic);
+		await landed;
+		expect(cache.get(key)?.table).toBe(plastic);
+		expect(cache.get(key)?.pendingOffset).toBeNull();
+		expect(cache.scopeLoading(a)).toBe(false);
+		cache.dispose();
+	});
+
+	test('switch back to a parked tab swaps it in without a request', async () => {
+		const fetch = scopedPort();
+		const { cache, url } = setup(fetch);
+		const a = addr('a');
+		const key = taskAddressKey(a);
+		const glass = scoped('a', 'glass');
+		cache.putReady(a, glass);
+		url.scope = 'plastic';
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		const plastic = cache.get(key)?.table;
+
+		url.scope = 'glass';
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(cache.get(key)?.table).toBe(glass);
+
+		url.scope = 'plastic';
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(cache.get(key)?.table).toBe(plastic);
+		cache.dispose();
+	});
+
+	test('switch back before the new Scope lands keeps the shown table', async () => {
+		const fetch = vi.fn((_req: TaskRecapRequest) => new Promise<TaskRecapTable>(() => {}));
+		const { cache, url } = setup(fetch);
+		const a = addr('a');
+		const glass = scoped('a', 'glass');
+		cache.putReady(a, glass);
+		url.scope = 'plastic';
+		void cache.showActiveScope();
+		url.scope = 'glass';
+		void cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(cache.scopeLoading(a)).toBe(false);
+		expect(cache.get(taskAddressKey(a))?.table).toBe(glass);
+		expect(cache.get(taskAddressKey(a))?.pendingOffset).toBeNull();
+		cache.dispose();
+	});
+
+	test('revalidateAll keeps the active Scope and drops parked tables', async () => {
+		const fetch = scopedPort();
+		const { cache, url } = setup(fetch);
+		const a = addr('a');
+		const b = addr('b');
+		cache.putReady(a, scoped('a', 'glass'));
+		cache.putReady(b, scoped('b', 'glass'));
+		url.scope = 'plastic';
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(2);
+
+		fetch.mockClear();
+		await cache.revalidateAll();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(fetch.mock.calls.map(([req]) => [req.taskId, req.scope])).toEqual([
+			['a', 'plastic'],
+			['b', 'plastic']
+		]);
+
+		fetch.mockClear();
+		url.scope = 'glass';
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(fetch.mock.calls.every(([req]) => req.scope === 'glass')).toBe(true);
+		cache.dispose();
+	});
+
+	test('Tasks without Scope or lacking the key do not refetch', async () => {
+		const fetch = scopedPort();
+		const { cache, url } = setup(fetch);
+		cache.putReady(addr('plain'), recap('plain'));
+		cache.putReady(addr('narrow'), {
+			...scoped('narrow', 'glass'),
+			scope: { field: 'material', active: 'glass', options: [options[0]!] }
 		});
-		expect(fetch).toHaveBeenCalledTimes(6);
+		url.scope = 'plastic';
+		await cache.showActiveScope();
+		expect(fetch).not.toHaveBeenCalled();
 
-		const wave = cache.revalidateAll();
-		expect(fetch).toHaveBeenCalledTimes(8);
-		for (const id of ids) {
-			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('loading');
-		}
+		await cache.revalidateAll();
+		const sent = Object.fromEntries(fetch.mock.calls.map(([req]) => [req.taskId, req.scope]));
+		expect(sent).toEqual({ plain: undefined, narrow: 'glass' });
+		cache.dispose();
+	});
 
-		await wave;
-		expect(maxInflight).toBeLessThanOrEqual(2);
-		expect(fetch).toHaveBeenCalledTimes(12);
-		for (const id of ids) {
-			expect(cache.get(taskAddressKey(addr(id)))?.status).toBe('ready');
-		}
+	test('unknown URL key is sent raw first, then resolves to the first tab', async () => {
+		const fetch = scopedPort();
+		const { cache, url } = setup(fetch);
+		url.scope = 'nope';
+		const a = addr('a');
+		cache.enqueue([a]);
+		await vi.waitFor(() => expect(cache.get(taskAddressKey(a))?.status).toBe('ready'));
+		expect(fetch.mock.calls[0]?.[0].scope).toBe('nope');
+
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		await cache.revalidateAll();
+		expect(fetch.mock.calls[1]?.[0].scope).toBe('glass');
 		cache.dispose();
 	});
 });

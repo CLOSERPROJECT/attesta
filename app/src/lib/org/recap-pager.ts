@@ -32,22 +32,23 @@ export function clampRecapOffset(
 /**
  * Build a paged task-recap request. Always sets `page.limit` to `RECAP_PAGE_SIZE`.
  * When `total` is known, clamps `page.offset` like Go `Paged`; otherwise sends
- * `max(0, offset)`.
+ * `max(0, offset)`. Pass `scope` once the active tab is known.
  */
 export function recapPageRequest(
 	addr: TaskAddress,
 	offset: number,
-	total?: number
+	total?: number,
+	scope?: string
 ): TaskRecapRequest {
-	const clamped =
-		total === undefined ? Math.max(offset, 0) : clampRecapOffset(total, offset);
+	const clamped = total === undefined ? Math.max(offset, 0) : clampRecapOffset(total, offset);
 	return {
 		stream: addr.stream,
 		instance: addr.instance || undefined,
 		jobId: addr.jobId,
 		taskId: addr.taskId,
 		jobInstanceId: wireJobInstanceId(addr),
-		page: { limit: RECAP_PAGE_SIZE, offset: clamped }
+		page: { limit: RECAP_PAGE_SIZE, offset: clamped },
+		...(scope !== undefined ? { scope } : {})
 	};
 }
 

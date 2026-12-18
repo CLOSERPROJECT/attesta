@@ -1,6 +1,7 @@
 package org
 
 import (
+	"encoding/json"
 	"testing"
 )
 
@@ -468,4 +469,158 @@ func TestTaskRecapTablePaged(t *testing.T) {
 	if empty.Total != 0 || empty.Offset != 0 || empty.Rows == nil || len(empty.Rows) != 0 {
 		t.Fatalf("empty = %#v", empty)
 	}
+}
+
+func TestProjectTaskRecapFormatAndScope(t *testing.T) {
+	cfg := OrgConfig{
+		Catalogs: map[string]any{
+			"materials": []any{
+				map[string]any{"key": "glass", "label": "Glass", "color": "cyan"},
+				map[string]any{"key": "plastic", "label": "Plastic", "color": "orange"},
+				map[string]any{"key": "alu", "label": "Aluminium", "color": "teal"},
+				map[string]any{"key": "paper", "label": "Paper"},
+			},
+		},
+		Jobs: OrderedObject{
+			Keys: []string{"j"},
+			Values: map[string]any{
+				"j": Job{Tasks: []TaskConfig{{
+					"id":     "t",
+					"submit": "many",
+					"scope":  map[string]any{"field": "material", "from": "materials"},
+					"recap": map[string]any{
+						"entity": "container",
+						"columns": []any{
+							map[string]any{"field": "id", "title": "Id"},
+							map[string]any{"field": "incomplete", "title": "Incomplete", "format": "check"},
+						},
+					},
+				}}},
+			},
+		},
+	}
+	domain := domainFromKinds(map[string]EntityMap{
+		"container": {
+			"C-plastic-late":  {"material": "plastic", "incomplete": false},
+			"C-alu":           {"material": "alu", "incomplete": true},
+			"C-glass":         {"material": "glass", "incomplete": false},
+			"C-plastic-early": {"material": "plastic", "incomplete": true},
+			"C-unknown":       {"material": "zzUnknown", "incomplete": false},
+			"C-empty":         {"incomplete": false},
+		},
+	})
+	// Touch order deliberately interleaved so catalog reordering is visible.
+	domain.Submissions = []Submission{
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:05Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-plastic-late"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:01Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-alu"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:02Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-glass"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:03Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-plastic-early"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:04Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-unknown"}},
+		},
+		{
+			JobID: "j", TaskID: "t", JobInstanceID: "i1",
+			Timestamp: "2026-01-01T10:00:06Z", UserID: "ada",
+			EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "container", ID: "C-empty"}},
+		},
+	}
+
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantOptions := []TaskRecapScopeOption{
+		{ScopeOption{Key: "glass", Label: "Glass", Palette: "cyan"}, 1},
+		{ScopeOption{Key: "plastic", Label: "Plastic", Palette: "orange"}, 2},
+		{ScopeOption{Key: "alu", Label: "Aluminium", Palette: "teal"}, 1},
+		{ScopeOption{Key: "paper", Label: "Paper"}, 0},
+	}
+	if table.Scope == nil || table.Scope.Field != "material" || len(table.Scope.Options) != len(wantOptions) {
+		t.Fatalf("scope = %#v", table.Scope)
+	}
+	for i, want := range wantOptions {
+		if table.Scope.Options[i] != want {
+			t.Fatalf("options[%d] = %#v, want %#v", i, table.Scope.Options[i], want)
+		}
+	}
+	wire, err := json.Marshal(table.Scope.Options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWire := `[{"key":"glass","label":"Glass","palette":"cyan","count":1},` +
+		`{"key":"plastic","label":"Plastic","palette":"orange","count":2},` +
+		`{"key":"alu","label":"Aluminium","palette":"teal","count":1},` +
+		`{"key":"paper","label":"Paper","count":0}]`
+	if string(wire) != wantWire {
+		t.Fatalf("options wire = %s, want %s", wire, wantWire)
+	}
+	incompleteCol := columnByKey(table.Columns, "incomplete")
+	if incompleteCol == nil || incompleteCol.Format != taskRecapFormatCheck {
+		t.Fatalf("incomplete format = %#v", incompleteCol)
+	}
+	if len(table.Rows) != 6 {
+		t.Fatalf("unfiltered rows = %#v", rowKeys(table.Rows))
+	}
+
+	// Missing key defaults to the first catalog key; filter runs before paging.
+	paged := table.FilteredByScope(nil).Paged(TaskRecapPage{Limit: 7})
+	if paged.Scope.Active != "glass" || paged.Total != 1 || len(paged.Rows) != 1 || paged.Rows[0].Key != "C-glass" {
+		t.Fatalf("default filter = active=%q total=%d rows=%#v", paged.Scope.Active, paged.Total, rowKeys(paged.Rows))
+	}
+	if paged.Rows[0].Cells["incomplete"] != false {
+		t.Fatalf("false still present for SPA = %#v", paged.Rows[0].Cells["incomplete"])
+	}
+	empty := ""
+	if got := table.FilteredByScope(&empty).Scope.Active; got != "glass" {
+		t.Fatalf("empty key active = %q", got)
+	}
+	plastic := "plastic"
+	plasticPage := table.FilteredByScope(&plastic).Paged(TaskRecapPage{Limit: 1, Offset: 1})
+	if plasticPage.Scope.Active != "plastic" || plasticPage.Total != 2 {
+		t.Fatalf("plastic filter = active=%q total=%d", plasticPage.Scope.Active, plasticPage.Total)
+	}
+	if len(plasticPage.Rows) != 1 || plasticPage.Rows[0].Key != "C-plastic-early" {
+		t.Fatalf("plastic page 2 = %#v", rowKeys(plasticPage.Rows))
+	}
+	// Option counts stay whole-base-set after filter and paging.
+	for i, want := range wantOptions {
+		if plasticPage.Scope.Options[i] != want {
+			t.Fatalf("paged options[%d] = %#v, want %#v", i, plasticPage.Scope.Options[i], want)
+		}
+	}
+	// Zero-count key: empty rows, still active.
+	paper := "paper"
+	if got := table.FilteredByScope(&paper); got.Scope.Active != "paper" || len(got.Rows) != 0 {
+		t.Fatalf("paper = active=%q rows=%#v", got.Scope.Active, rowKeys(got.Rows))
+	}
+	unknown := "nope"
+	if got := table.FilteredByScope(&unknown).Scope.Active; got != "glass" {
+		t.Fatalf("unknown key clamps to first, got %q", got)
+	}
+}
+
+func rowKeys(rows []TaskRecapRow) []string {
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.Key
+	}
+	return out
 }

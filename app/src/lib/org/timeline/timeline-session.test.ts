@@ -1,7 +1,6 @@
 import { describe, expect, test, vi, type Mock } from 'vitest';
 
 import type { DomainEventsPort } from '../domain-events-port.js';
-import { draftAddressForTask } from '../drafts.js';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { OrgSession, type CommitObserver } from '../session.svelte.js';
 import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
@@ -357,11 +356,9 @@ describe('TimelineSession', () => {
 			expect(q).toEqual({ stream: 'pv-recovery', preview: true });
 			return view;
 		});
-		const { session, formCache } = harness(
-			{ kind: 'preview', stream: 'pv-recovery' },
-			timeline,
-			{ formFetch }
-		);
+		const { session, formCache } = harness({ kind: 'preview', stream: 'pv-recovery' }, timeline, {
+			formFetch
+		});
 
 		await session.load();
 
@@ -896,11 +893,11 @@ describe('TimelineSession', () => {
 		});
 		const addr = registerAddr();
 		const orgSession = new OrgSession({ hydrate: false, flushOnHide: false, storage: null });
-		const draft = draftAddressForTask(addr);
+		const draft = orgSession.draftAddress(addr);
 		orgSession.seedDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'seed' });
 		orgSession.setDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'dirty' });
 		const dropSeededDraft = vi.fn((a: typeof addr) => {
-			const d = draftAddressForTask(a);
+			const d = orgSession.draftAddress(a);
 			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
 		});
 		const { session, model, formCache, hydrate } = harness(

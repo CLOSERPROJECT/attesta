@@ -6,8 +6,6 @@
 
 	import type { CommitOutcome } from './commit-port.js';
 	import { orgSession } from './org-app.svelte.js';
-	import { draftBagInstanceKey } from './drafts.js';
-	import { applyUrlSeed } from './seed-query.js';
 	import { needsStartingNewMint, normalizeJobInstanceId } from './task-address.js';
 	import { taskPath } from './types.js';
 	import ConfigForm from './form/config-form.svelte';
@@ -22,6 +20,7 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
+	import { openTaskForm } from './form/task-form-opening.js';
 	import {
 		forChrome,
 		settleLiveNumberingPeek,
@@ -30,10 +29,9 @@
 		type LiveNumberingState
 	} from './form/live-numbering.js';
 	import { createHttpTaskFormPort } from './http-task-form-port.js';
+	import type { TaskFormPort } from './task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
-
-	const taskFormPort = createHttpTaskFormPort();
 
 	type Props = {
 		stream: string;
@@ -54,14 +52,18 @@
 		 * after URL strip, session open-seed memory still applies for provisional.
 		 */
 		seed?: Record<string, string>;
+		/** Active scope tab key; written to `bundle.scope.field` in the draft (the field renders hidden). */
+		scopeKey?: string;
 		/**
-		 * Advances after a stay-submit soft remount; recreates LiveTaskForm in place
+		 * Advances after a stay-submit soft remount; reopens the form in place
 		 * (no `{#key}` — avoids an empty paint).
 		 */
 		draftGeneration?: number;
 		/** Optional chrome left of the sjsf submit button (same row). */
 		submitStart?: Snippet;
 		onCommitted?: (outcome: CommitOutcome) => void;
+		/** `$next` peek port; tests inject a fake. */
+		taskFormPort?: TaskFormPort;
 	};
 
 	let {
@@ -75,9 +77,11 @@
 		omitSubmit = false,
 		provisionalJob = false,
 		seed = {},
+		scopeKey = '',
 		draftGeneration = 0,
 		submitStart,
-		onCommitted
+		onCommitted,
+		taskFormPort = createHttpTaskFormPort()
 	}: Props = $props();
 
 	setTaskFormSubmitContext({
@@ -87,43 +91,16 @@
 	});
 
 	const path = $derived(taskPath(jobId, taskId));
-	const hrefSeed = $derived.by(() => {
-		const out: Record<string, string> = {};
-		for (const [k, v] of Object.entries(seed)) {
-			if (k) out[k] = v;
-		}
-		return out;
-	});
-	const openSeed = $derived.by(() => {
-		if (Object.keys(hrefSeed).length > 0) return hrefSeed;
-		if (!provisionalJob && jobInstanceId) return {};
-		void orgSession.openSeeds;
-		return orgSession.getOpenSeed(path) ?? {};
-	});
-	const draftInstanceKey = $derived(
-		draftBagInstanceKey({
-			jobInstanceId,
-			seed: !jobInstanceId && Object.keys(openSeed).length > 0 ? openSeed : undefined
-		})
-	);
-	const seededFields = $derived.by(() => {
-		const fromOpen = Object.keys(openSeed);
-		if (fromOpen.length > 0) return fromOpen;
-		return [...(orgSession.getSeededFields(path, draftInstanceKey) ?? [])];
-	});
+	const draftAddr = $derived(orgSession.draftAddress({ jobId, taskId, jobInstanceId }, seed));
+	const draftInstanceKey = $derived(draftAddr.draftBagInstanceKey);
 	const drafts = $derived(orgSession.drafts);
-	/** Reset draft seed when task address / draft bag key / open seed changes. */
-	const draftSeedKey = $derived(
-		`${path}|${draftInstanceKey}|${seededFields.slice().sort().join(',')}`
-	);
 
 	let submitError = $state.raw<string | null>(null);
 	let live: LiveTaskForm | null = $state(null);
-	let seededFromBundle = $state(false);
-	let lastSeedKey = $state.raw('');
-	let lastAppliedOpenSeed = $state.raw('');
-	// Seeded from the initial prop so mount does not look like an advance.
-	let appliedDraftGeneration = $state.raw(untrack(() => draftGeneration));
+	/** Locks fixed at mount, matching the value the live form read then. */
+	let seededFields = $state.raw<readonly string[]>([]);
+	// Starts at the mount prop so the first run does not look like an advance.
+	let openedDraftGeneration = untrack(() => draftGeneration);
 	/** Live `$next` peeks — typed states; never encode unbound as `undefined`/`{}` + baseline. */
 	let liveNumbering = $state<LiveNumberingState>(unboundLiveNumbering());
 	let numberingPeekGen = 0;
@@ -218,68 +195,44 @@
 		live = null;
 	}
 
-	function seedBundleDraft(next: TaskFormBundle) {
-		if (seededFromBundle) return;
-		// Presence (not non-empty value) — dirty {} must not be overwritten by seed.
-		if (orgSession.getDraft(path, draftInstanceKey) != null) {
-			seededFromBundle = true;
-			return;
-		}
-		const initial = next.initialData ?? {};
-		if (Object.keys(initial).length > 0) {
-			orgSession.seedDraft(path, draftInstanceKey, { ...initial });
-		}
-		seededFromBundle = true;
-	}
-
-	function applyOpenSeedOnce() {
-		const seedKey = Object.keys(openSeed)
-			.sort()
-			.map((k) => `${k}=${openSeed[k]}`)
-			.join('&');
-		if (seedKey === lastAppliedOpenSeed) return;
-		lastAppliedOpenSeed = seedKey;
-		if (Object.keys(openSeed).length > 0) {
-			applyUrlSeed(openSeed, { jobId, taskId, jobInstanceId }, orgSession);
-			return;
-		}
-		if (provisionalJob) {
-			orgSession.clearOpenSeed(path);
-		}
-	}
-
 	$effect(() => {
-		// Do not track `drafts` here — seed/write updates the bag and would re-enter
-		// ensureLive/updatePlan forever (effect_update_depth_exceeded). Form value
-		// still tracks drafts via LiveTaskForm ports / syncDeepLocalToDraft.
-		void draftSeedKey;
-		void bundle;
-		void openSeed;
-		void draftGeneration;
-
-		if (draftGeneration !== appliedDraftGeneration) {
-			appliedDraftGeneration = draftGeneration;
-			untrack(disposeLive);
-			seededFromBundle = false;
-			submitError = null;
-			lastAppliedOpenSeed = '';
-			liveNumbering = unboundLiveNumbering();
-		}
-
-		if (draftSeedKey !== lastSeedKey) {
-			lastSeedKey = draftSeedKey;
-			seededFromBundle = false;
-			submitError = null;
-			lastAppliedOpenSeed = '';
-			liveNumbering = unboundLiveNumbering();
-		}
-
-		applyOpenSeedOnce();
-		seedBundleDraft(bundle);
-		const compiled = planFromTaskFormBundle(bundle, { seededFields });
-		if (live === null || live.plan.projectionKey !== compiled.projectionKey) {
-			ensureLive(compiled);
-		}
+		const address = draftAddr;
+		const activeScope = scopeKey;
+		const next = bundle;
+		const generation = draftGeneration;
+		// Do not track `drafts` (or `live`): the opening write and the live form's own
+		// writes would re-enter this effect (effect_update_depth_exceeded). The panel
+		// {#key} remounts TaskForm when the opening changes; a draftGeneration
+		// advance reopens it here over the cleared Draft.
+		untrack(() => {
+			if (generation !== openedDraftGeneration) {
+				openedDraftGeneration = generation;
+				disposeLive();
+				submitError = null;
+				liveNumbering = unboundLiveNumbering();
+			}
+			if (live !== null) {
+				const plan = planFromTaskFormBundle(next, { seededFields });
+				if (live.plan.projectionKey !== plan.projectionKey) ensureLive(plan);
+				return;
+			}
+			const opening = openTaskForm({
+				bundle: next,
+				address,
+				scopeKey: activeScope,
+				prior: orgSession.getDraftEntry(address.taskPath, address.draftBagInstanceKey)
+			});
+			if (opening.write) {
+				orgSession.seedDraft(
+					address.taskPath,
+					address.draftBagInstanceKey,
+					opening.write.value,
+					opening.write.seededFields
+				);
+			}
+			seededFields = opening.seededFields;
+			ensureLive(opening.plan);
+		});
 	});
 
 	// Draft-aware `$next` re-peek (ADR-0021: server peek, no reserve).
@@ -298,27 +251,23 @@
 		const initial = bundle.initialData ?? {};
 		// untrack: settled peeked must not re-enter as pending and re-peek forever.
 		const previous = untrack(() => liveNumbering);
-		const { state, shouldPeek } = transitionLiveNumbering(
-			baseline,
-			draft,
-			initial,
-			previous
-		);
+		const { state, shouldPeek } = transitionLiveNumbering(baseline, draft, initial, previous);
 		liveNumbering = state;
 		if (!shouldPeek) return;
 
 		const gen = ++numberingPeekGen;
 		const timer = setTimeout(() => {
-			void taskFormPort.peekNumbering(
-				{
-					stream,
-					instance: instance || undefined,
-					jobId,
-					taskId,
-					jobInstanceId
-				},
-				draft
-			)
+			void taskFormPort
+				.peekNumbering(
+					{
+						stream,
+						instance: instance || undefined,
+						jobId,
+						taskId,
+						jobInstanceId
+					},
+					draft
+				)
 				.then((next) => {
 					if (gen !== numberingPeekGen) return;
 					liveNumbering = settleLiveNumberingPeek(next);
@@ -347,13 +296,16 @@
 	{#if live?.form}
 		<fieldset disabled={disabled || orgSession.committing} class="space-y-3">
 			<div class={submitStart ? 'relative' : undefined}>
-				<ConfigForm
-					form={live.form}
-					class={[
-						'flex flex-col gap-3 [&_button[type=submit]]:mt-4',
-						submitStart ? '[&_button[type=submit]]:ms-auto' : '[&_button[type=submit]]:self-end'
-					]}
-				/>
+				<!-- sjsf binds its form context once at mount: a reopened live form needs a fresh ConfigForm. -->
+				{#key live}
+					<ConfigForm
+						form={live.form}
+						class={[
+							'flex flex-col gap-3 [&_button[type=submit]]:mt-4',
+							submitStart ? '[&_button[type=submit]]:ms-auto' : '[&_button[type=submit]]:self-end'
+						]}
+					/>
+				{/key}
 				{#if submitStart}
 					<div
 						class="absolute bottom-0 left-0 flex items-center"

@@ -1,5 +1,13 @@
 import { getLocale } from '#lib/paraglide/runtime.js';
 
+/** Prefer human-facing userName; fall back to userId. */
+export function formatSubmissionUser(item: { userName?: string; userId?: string }): string {
+	const name = item.userName?.trim();
+	if (name) return name;
+	const id = item.userId?.trim();
+	return id || '—';
+}
+
 export function formatSubmissionTimestamp(
 	raw: string,
 	locale: string | string[] = getLocale()
@@ -11,14 +19,6 @@ export function formatSubmissionTimestamp(
 		dateStyle: 'medium',
 		timeStyle: 'short'
 	}).format(date);
-}
-
-/** Prefer human-facing userName; fall back to userId. */
-export function formatSubmissionUser(item: { userName?: string; userId?: string }): string {
-	const name = item.userName?.trim();
-	if (name) return name;
-	const id = item.userId?.trim();
-	return id || '—';
 }
 
 /** True when this recap row is the Commit submissionId. */
