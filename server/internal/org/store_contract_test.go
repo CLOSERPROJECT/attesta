@@ -60,6 +60,7 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"revision goes up by one per write", contractRevision},
 		{"update error is returned and writes nothing", contractUpdateError},
 		{"update on a missing scope starts from an empty domain", contractUpdateMissing},
+		{"update rejects undeclared fact edits", contractUpdateRejectsUndeclaredFactEdit},
 		{"mint then patch with a null unset", contractMintThenPatch},
 		{"creation time persists and a patch keeps it", contractCreatedAt},
 		{"counters round trip through put and update", contractCounters},
@@ -260,6 +261,35 @@ func contractUpdateMissing(t *testing.T, s DomainStore, org string) {
 	stored, err := s.GetOpen(t.Context(), scope)
 	if err != nil || len(stored.Submissions) != 1 {
 		t.Fatalf("stored = %#v err=%v", stored, err)
+	}
+}
+
+// Undeclared fact edits are only caught by the applyTo/equivalence gate after
+// deriveDomainWrite; both Memory and Mongo must refuse and leave the head alone.
+func contractUpdateRejectsUndeclaredFactEdit(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	seed := EmptyDomain()
+	putKind(&seed, "lot", EntityMap{"L1": {"client": "NO"}})
+	seed.Submissions = []Submission{{JobID: "intake", TaskID: "register", UserID: "ada"}}
+	if err := s.Put(t.Context(), scope, seed); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		d.Entities["lot"]["L1"]["client"] = "SU"
+		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
+		return d, nil
+	})
+	want := "org: update result differs from the write derived from its Submissions"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
+	}
+	if revision, err := s.Revision(t.Context(), scope); err != nil || revision != 1 {
+		t.Fatalf("revision = %d err=%v, want 1", revision, err)
+	}
+	got, err := s.GetOpen(t.Context(), scope)
+	if err != nil || got.Kind("lot")["L1"]["client"] != "NO" || len(got.Submissions) != 1 {
+		t.Fatalf("stored = %#v err=%v, want original facts and submissions", got, err)
 	}
 }
 

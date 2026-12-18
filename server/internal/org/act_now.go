@@ -17,7 +17,7 @@ const (
 	ActNowGroupNow ActNowGroupKind = "now"
 	// ActNowGroupLater lists instances that will need the viewer later.
 	ActNowGroupLater ActNowGroupKind = "later"
-	// ActNowGroupOpen lists every open instance, for a viewer with no roles to filter by.
+	// ActNowGroupOpen lists every open instance for a RoleBlind viewer (Platform Admin).
 	ActNowGroupOpen ActNowGroupKind = "open"
 )
 
@@ -47,7 +47,7 @@ type ActNowCard struct {
 	Totals      []MeasureValue
 	Members     []ActNowMember
 	// ForYou is the viewer's substeps by title: what they can do now in the Now group,
-	// what comes next in the Later group. Empty for a viewer with no roles to filter by.
+	// what comes next in the Later group. Empty when RoleBlind (Platform Admin).
 	ForYou []ActNowTask
 }
 
@@ -344,8 +344,8 @@ func (p cardPlan) build(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, c op
 
 // actNowMemberStatus is where one member stands for the viewer, read from its slot:
 // done when its Job instance is finished, todo when the viewer has a todo Task on it,
-// else upcoming while its Job has not started and active once it has. A viewer with no
-// roles to filter by has no work of their own.
+// else upcoming while its Job has not started and active once it has. RoleBlind skips
+// the viewer's own todo rollup (no personal work on the chip).
 func actNowMemberStatus(slot stepSlot, roleBlind bool) TaskStatus {
 	if slot.Finished {
 		return TaskStatusDone

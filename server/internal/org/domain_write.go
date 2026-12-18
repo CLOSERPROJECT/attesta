@@ -348,6 +348,15 @@ func (w domainWrite) submissionClosings() map[jobKey]Closing {
 	return out
 }
 
+// Refuses an Update whose Domain is not reproduced by applying the derived write
+// (undeclared fact edits that deriveDomainWrite misses).
+func derivedWriteMustMatch(current, next Domain, write domainWrite) error {
+	if domainsEquivalent(write.applyTo(current), next) {
+		return nil
+	}
+	return fmt.Errorf("org: update result differs from the write derived from its Submissions")
+}
+
 // domainsEquivalent compares Domains the way a store round trip would see them:
 // nil and empty lists, kinds and metadata are the same.
 func domainsEquivalent(a, b Domain) bool {

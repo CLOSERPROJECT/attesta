@@ -176,8 +176,9 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredFactChange(t *testing.T) {
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
 		return d, nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "differs from the write derived") {
-		t.Fatalf("err = %v, want the full-check failure", err)
+	want := "org: update result differs from the write derived from its Submissions"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 	revision, err := s.Revision(t.Context(), scope)
 	if err != nil || revision != 1 {

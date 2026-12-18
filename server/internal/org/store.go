@@ -250,8 +250,8 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	if err != nil {
 		return Domain{}, 0, err
 	}
-	if !domainsEquivalent(write.applyTo(open), next) {
-		return Domain{}, 0, fmt.Errorf("org: update result differs from the write derived from its Submissions")
+	if err := derivedWriteMustMatch(open, next, write); err != nil {
+		return Domain{}, 0, err
 	}
 	if write.reusesClosedID(full) {
 		return Domain{}, 0, ErrClosedRecord

@@ -66,7 +66,7 @@ Act now shows the open Org stream instances that need the viewer. A substep of a
 - **Coming up.** The other instances where a substep the viewer's roles can do is not done and not ready yet (**upcoming** or **idle**). They will need the viewer later. An each step with no members yet counts as one member whose Job has not started, so a viewer who can do one of its Tasks sees the instance here, or above if they can start it now. Once the step has members, only they count.
 - An instance with nothing for the viewer, now or later, is not shown. An instance leaves Act now when it closes ([ADR-0020](0020-org-open-domain.md)).
 - Each group lists the oldest instance first, by the anchor entity's creation stamp. A group with no instances is not shown.
-- Platform Admin, who has no Config roles, sees every open instance in one list, oldest first, read-only.
+- RoleBlind viewers (Platform Admin) see every open instance in one list, oldest first, read-only. Empty Config roles alone do not.
 
 A card shows the anchor's title, the member count with the each-kind's noun, the measures of `card.show`, and a chip for each member with a status rollup: **done** when the member's Job instance is finished, **todo** when the viewer has a Task to do on it or can start it, otherwise **upcoming** while the member's Job has not started and **active** once it has. A card is shown for an instance with no members yet when it qualifies.
 
@@ -157,7 +157,7 @@ The truck's card reads "Camion 261102-1 · 3 lotti · Netto 4.8 t". Each lot chi
 - Measures are named, evaluated by one platform evaluator, and root over one entity. `expr` never binds `$domain`.
 - The unit declares the quantity and the page formats it. Plant nouns and number formatting never live in platform i18n.
 - History has two views, rows and totals, and the range picker belongs to totals.
-- Act now shows the open instances the viewer can act on now, then those that will need them later, and hides the rest. Platform Admin sees every open instance.
+- Act now shows the open instances the viewer can act on now, then those that will need them later, and hides the rest. RoleBlind (Platform Admin) sees every open instance.
 - The stream page computes only the tab it shows.
 - The platform stores declared refs on the record and reads by them exactly, never by matching arbitrary facts.
 

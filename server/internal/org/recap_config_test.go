@@ -312,6 +312,18 @@ func TestValidateRecapConfig(t *testing.T) {
 			},
 			wantErr: `unknown key "formatt"`,
 		},
+		{
+			name: "groupBy rejected",
+			task: TaskConfig{
+				"id": "arrive",
+				"recap": map[string]any{
+					"entity":  "lot",
+					"columns": []any{map[string]any{"field": "numeroFir"}},
+					"groupBy": "material",
+				},
+			},
+			wantErr: "groupBy is rejected; author scope",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
