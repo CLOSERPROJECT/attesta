@@ -221,7 +221,7 @@ export class TimelineFormCache {
 		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				pending.push(this.#softRemountOne(entry.address, entry.key));
+				pending.push(this.#softRemountOne(entry.address, entry.seed, entry.key));
 			} else if (entry.status === 'error' || entry.status === 'loading') {
 				this.#bumpDraftOnReady.add(entry.key);
 				pending.push(this.#restartFetch(entry.address, entry.seed));
@@ -359,14 +359,14 @@ export class TimelineFormCache {
 	 * draftGeneration. Same network shape as #revalidateOne(hold:false), but
 	 * always remounts Form onto a cleared draft when the fresh bundle lands.
 	 */
-	async #softRemountOne(addr: TaskAddress, key: string): Promise<void> {
+	async #softRemountOne(addr: TaskAddress, seed: EmbedSeed, key: string): Promise<void> {
 		const gen = this.#gen;
 		this.#controllers.get(key)?.abort();
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 
 		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr, seed));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			const current = this.entries[key];
 			if (current?.status !== 'ready') return;
