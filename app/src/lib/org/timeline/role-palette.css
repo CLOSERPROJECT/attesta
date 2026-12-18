@@ -144,5 +144,5 @@
 	height: 0.875rem;
 	border-radius: 0.25rem;
 	flex-shrink: 0;
-	background: var(--role-chroma-bar, var(--muted-foreground));
+	background: var(--role-chroma, var(--muted-foreground));
 }
