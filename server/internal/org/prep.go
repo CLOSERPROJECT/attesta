@@ -9,27 +9,61 @@ type prepResult struct {
 }
 
 // prepTaskSubmission filters dynamic-map values into transform facts.
-// Chrome field ids (display-only) are stripped here — Commit law, not SPA seal.
+// Chrome ids and ui:options.submit:false peers are stripped here — Commit law, not SPA seal.
 func prepTaskSubmission(task map[string]any, value map[string]any, rowIDs []string, catalogs map[string]any) (prepResult, error) {
-	value = stripChromeFields(task, value)
+	value = stripNonFactFields(task, value)
 	if needsRowProjection(task) {
 		return prepDynamicMapFacts(task, value, rowIDs, catalogs)
 	}
 	return prepResult{Facts: cloneFacts(value)}, nil
 }
 
-func stripChromeFields(task map[string]any, value map[string]any) map[string]any {
+func stripNonFactFields(task map[string]any, value map[string]any) map[string]any {
 	rules := readChromeRules(task)
-	if len(rules) == 0 && !taskOnSubmitDPP(task) {
+	nonSubmit := nonSubmitFieldIDs(task)
+	if len(rules) == 0 && len(nonSubmit) == 0 && !taskOnSubmitDPP(task) {
 		return value
 	}
 	out := cloneFacts(value)
 	for _, rule := range rules {
 		delete(out, rule.ID)
 	}
+	for id := range nonSubmit {
+		delete(out, id)
+	}
 	// Injected on Load when onSubmit.passport — not present in authored chrome map.
 	if taskOnSubmitDPP(task) {
 		delete(out, DPPSnapshotChromeID)
+	}
+	return out
+}
+
+// nonSubmitFieldIDs lists schema/ui property keys authored with ui:options.submit: false
+// (hidden bound peers, etc.). Continues ids and operator fields omit the flag and stay in Facts.
+func nonSubmitFieldIDs(task map[string]any) map[string]struct{} {
+	ui, _ := task["uiSchema"].(map[string]any)
+	if len(ui) == 0 {
+		return nil
+	}
+	out := map[string]struct{}{}
+	for key, raw := range ui {
+		if key == "ui:options" || key == "ui:components" || key == "ui:field" {
+			continue
+		}
+		field, _ := raw.(map[string]any)
+		if field == nil {
+			continue
+		}
+		opts, _ := field["ui:options"].(map[string]any)
+		if opts == nil {
+			continue
+		}
+		if submit, ok := opts["submit"].(bool); ok && !submit {
+			out[key] = struct{}{}
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

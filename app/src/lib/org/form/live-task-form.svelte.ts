@@ -88,6 +88,7 @@ export class LiveTaskForm {
 			...(this.#plan.derived !== undefined ? { derived: this.#plan.derived } : {}),
 			getDomain: ports.getDomain,
 			getCatalogs: ports.getCatalogs,
+			getInstance: ports.getInstance,
 			getToday: ports.getToday,
 			onSubmit: ports.onSubmit
 				? (value) => {

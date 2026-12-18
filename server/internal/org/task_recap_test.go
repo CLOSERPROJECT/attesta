@@ -74,6 +74,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	lot2 := registerLotValue()
 	lot2["client"] = "DA"
 	lot2["numeroFir"] = "FIR-2"
+	lot2["truckWeightAfter"] = 400.0
 	_ = commitLotRegister(t, c, truckID, lot2)
 
 	addr := SubmissionAddress{JobID: "intake", JobInstanceID: truckID, TaskID: "register"}
@@ -214,6 +215,7 @@ func TestHandleTaskRecapHTTP(t *testing.T) {
 
 	lot2 := registerLotValue()
 	lot2["numeroFir"] = "FIR-2"
+	lot2["truckWeightAfter"] = 400.0
 	_ = commitLotRegister(t, c, truckID, lot2)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
