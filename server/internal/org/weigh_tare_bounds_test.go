@@ -18,8 +18,8 @@ func commitWeighErr(t *testing.T, c *TaskCommitter, lotID string, value map[stri
 func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID := plantIntakeOneLot(t, c)
-	_ = plantCommitStartLot(t, c, loadID)
-	palletID := loadID + ".1"
+	_ = plantCommitFirstWeigh(t, c, loadID) // opens lot + weighs .1
+	palletID := loadID + ".2"
 	before := mustDomain(t, c).Kind("pallet")[palletID]
 
 	for _, caseVal := range []struct {
@@ -78,11 +78,26 @@ func TestWeighRejectsWeightAtOrBelowResolvedTare(t *testing.T) {
 
 func TestWeighAcceptsWeightAboveResolvedTare(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
-	_, loadID := plantIntakeOneLot(t, c)
-	_ = plantCommitStartLot(t, c, loadID)
+	truckID, loadID := plantIntakeOneLot(t, c)
 	palletID := loadID + ".1"
 
-	result := plantCommitWeigh(t, c, loadID, palletID, 26)
+	// First pesa opens the lot and must clear the industrial tare floor (25).
+	result, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
+		TaskPath: "lot_processing/weigh",
+		Value: map[string]any{
+			"palletId":           palletID,
+			"averagePanelWeight": 20.0,
+			"tareKind":           "industrial",
+			"weight":             26.0,
+			"idoneita":           "NIR",
+			"panelCount":         0.0,
+		},
+		Mint:             startingNewMint(),
+		StreamInstanceID: truckID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if result.Domain.Kind("pallet")[palletID]["weight"] != 26.0 {
 		t.Fatalf("weight = %#v, want 26", result.Domain.Kind("pallet")[palletID]["weight"])
 	}
@@ -96,8 +111,7 @@ func TestWeighAcceptsWeightAboveResolvedTare(t *testing.T) {
 		"idoneita":           "NIR",
 		"panelCount":         0.0,
 	}
-	op := adminOp()
-	accepted, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
+	accepted, err := c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath:      "lot_processing/weigh",
 		JobInstanceID: loadID,
 		Value:         custom,

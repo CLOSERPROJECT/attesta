@@ -449,7 +449,11 @@ func TestContainerRegChainBooksDeltaOfBinReading(t *testing.T) {
 
 	first := commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 50.0, true))
 	second := continueBin(first.Domain, 120.0, true)
-	shown, err := evaluateExpr(priorExpr, map[string]any{"material": "polvereDiVetro"}, newExprDomain(second.Domain, cfg.Catalogs, "").bindings(lotID, nil))
+	// Chrome reads draft $.priorBinWeight (derived peer), not a Domain sift.
+	shown, err := evaluateExpr(priorExpr, map[string]any{
+		"material":       "polvereDiVetro",
+		"priorBinWeight": 120.0,
+	}, newExprDomain(second.Domain, cfg.Catalogs, "").bindings(lotID, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +475,8 @@ func TestContainerRegChainBooksDeltaOfBinReading(t *testing.T) {
 	}
 }
 
-func TestContainerRegContinuationFallsBackToPriorWeight(t *testing.T) {
+// Without binWeight, prior chrome / exclusiveMinimum must not fall back to booked weight.
+func TestContainerRegContinuationOmitsPriorWhenBinWeightAbsent(t *testing.T) {
 	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, lotID := seedLotReadyAfterWeigh(t, c)
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
@@ -479,6 +484,10 @@ func TestContainerRegContinuationFallsBackToPriorWeight(t *testing.T) {
 	bundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), op, "lot_processing", "containerReg", lotID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	priorBinRule, ok := bundle.Derived["priorBinWeight"]
+	if !ok || priorBinRule.Expr == "" {
+		t.Fatalf("derived priorBinWeight = %#v", bundle.Derived)
 	}
 	var priorExpr string
 	for _, ch := range bundle.Chrome {
@@ -533,12 +542,31 @@ func TestContainerRegContinuationFallsBackToPriorWeight(t *testing.T) {
 	if _, has := stripped.Kind("container")[priorID]["binWeight"]; has {
 		t.Fatal("binWeight still present after strip")
 	}
-	shown, err := evaluateExpr(priorExpr, map[string]any{"material": "polvereDiVetro"}, newExprDomain(stripped, cfg.Catalogs, "").bindings(lotID, nil))
+
+	base := newExprDomain(stripped, cfg.Catalogs, "").bindings(lotID, nil)
+	priorData := mergeBindings(base, ExprBindings{
+		"data": map[string]any{
+			"material":             "polvereDiVetro",
+			"continuesContainerId": priorID,
+		},
+	})
+	gotPriorBin, err := evaluateExpr(priorBinRule.Expr, map[string]any{}, priorData)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if shown != 70.0 {
-		t.Fatalf("priorWeight = %#v, want prior.weight 70 when binWeight is absent", shown)
+	if gotPriorBin != 0.0 {
+		t.Fatalf("priorBinWeight = %#v, want 0 when binWeight absent (no booked-weight fallback)", gotPriorBin)
+	}
+	shown, err := evaluateExpr(priorExpr, map[string]any{
+		"material":             "polvereDiVetro",
+		"continuesContainerId": priorID,
+		"priorBinWeight":       0.0,
+	}, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if shown != nil {
+		t.Fatalf("priorWeight chrome = %#v, want null when priorBinWeight is 0", shown)
 	}
 
 	continued := commitContainerReg(t, c, lotID, map[string]any{
@@ -551,13 +579,14 @@ func TestContainerRegContinuationFallsBackToPriorWeight(t *testing.T) {
 		if id == priorID || id == firstID {
 			continue
 		}
-		if facts["weight"] == 130.0 {
+		// No binWeight → no delta; bind books the entered reading as weight.
+		if facts["weight"] == 200.0 {
 			found = true
 			break
 		}
 	}
 	if !found {
-		t.Fatalf("expected continuation to book 200−prior.weight=130: %#v", continued.Domain.Kind("container"))
+		t.Fatalf("expected continuation to book entered 200 without weight fallback: %#v", continued.Domain.Kind("container"))
 	}
 }
 
