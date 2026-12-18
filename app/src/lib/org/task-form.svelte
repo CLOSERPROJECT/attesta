@@ -6,7 +6,6 @@
 
 	import type { CommitOutcome } from './commit-port.js';
 	import { orgSession } from './org-app.svelte.js';
-	import { draftBagInstanceKey } from './drafts.js';
 	import { applyUrlSeed } from './seed-query.js';
 	import { withScopeKey } from './scope-options.js';
 	import { needsStartingNewMint, normalizeJobInstanceId } from './task-address.js';
@@ -85,25 +84,9 @@
 	});
 
 	const path = $derived(taskPath(jobId, taskId));
-	const hrefSeed = $derived.by(() => {
-		const out: Record<string, string> = {};
-		for (const [k, v] of Object.entries(seed)) {
-			if (k) out[k] = v;
-		}
-		return out;
-	});
-	const openSeed = $derived.by(() => {
-		if (Object.keys(hrefSeed).length > 0) return hrefSeed;
-		if (!provisionalJob && jobInstanceId) return {};
-		void orgSession.openSeeds;
-		return orgSession.getOpenSeed(path) ?? {};
-	});
-	const draftInstanceKey = $derived(
-		draftBagInstanceKey({
-			jobInstanceId,
-			seed: !jobInstanceId && Object.keys(openSeed).length > 0 ? openSeed : undefined
-		})
-	);
+	const draftAddr = $derived(orgSession.draftAddress({ jobId, taskId, jobInstanceId }, seed));
+	const openSeed = $derived(draftAddr.seed);
+	const draftInstanceKey = $derived(draftAddr.draftBagInstanceKey);
 	const seededFields = $derived.by(() => {
 		const fromOpen = Object.keys(openSeed);
 		if (fromOpen.length > 0) return fromOpen;

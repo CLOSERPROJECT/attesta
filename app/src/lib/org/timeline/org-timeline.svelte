@@ -25,7 +25,6 @@
 	import { cn } from '#lib/shadcn/utils.js';
 	import { setTimelineEmbed, type TimelineEmbedApi } from './timeline-context.js';
 	import { createTimelineSession, type TimelineScope } from './timeline-session.svelte.js';
-	import { draftAddressForTask } from '../drafts.js';
 	import {
 		TimelineModel,
 		recapAddressesFromTimeline,
@@ -117,7 +116,7 @@
 			);
 		},
 		dropSeededDraft: (addr) => {
-			const d = draftAddressForTask(addr);
+			const d = orgSession.draftAddress(addr);
 			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
 		}
 	});

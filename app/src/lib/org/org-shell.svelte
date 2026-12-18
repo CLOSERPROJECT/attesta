@@ -7,7 +7,6 @@
 	import { hrefOrgTarget } from '../router/navigate-target.js';
 	import { timelineRecapCache } from './timeline/timeline-recap-cache.svelte.js';
 	import TimelineManyRecap from './timeline/timeline-many-recap.svelte';
-	import { draftAddressForTask } from './drafts.js';
 	import { streamInstanceLabel } from './nav-place.js';
 	import { orgSession } from './org-app.svelte.js';
 	import { fetchStreamTitle } from './stream-meta.js';
@@ -77,11 +76,7 @@
 
 	function rowHasDirtyDraft(row: Extract<ActNowRow, { kind: 'task' }>): boolean {
 		void drafts;
-		const addr = draftAddressForTask({
-			jobId: row.jobId,
-			taskId: row.taskId,
-			jobInstanceId: row.jobInstanceId
-		});
+		const addr = orgSession.draftAddress(rowAddress(row));
 		return orgSession.hasDirtyDraft(addr.taskPath, addr.draftBagInstanceKey);
 	}
 </script>

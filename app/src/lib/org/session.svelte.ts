@@ -7,7 +7,12 @@ import type {
 	HttpLinkItem
 } from './commit-port.js';
 import { createHttpCommitDomainPort } from './http-commit-port.js';
-import { draftKey, type DraftEntry } from './drafts.js';
+import {
+	draftKey,
+	resolveDraftAddress,
+	type DraftEntry,
+	type ResolvedDraftAddress
+} from './drafts.js';
 import {
 	browserStorage,
 	orgDraftStorageKey,
@@ -19,7 +24,8 @@ import {
 import { createHttpLoadDomainPort } from './http-load-port.js';
 import type { LoadDomainPort } from './load-port.js';
 import { operatorFromLoad, type OperatorIdentity } from './form/operator-identity.js';
-import { orderedJobIdsFromWorklist, type LoadResult, type WorklistJob } from './types.js';
+import type { TaskAddress } from './task-address.js';
+import { orderedJobIdsFromWorklist, taskPath, type LoadResult, type WorklistJob } from './types.js';
 
 /** Debounce for dirty Draft localStorage writes. */
 export const DEFAULT_DRAFT_DEBOUNCE_MS = 300;
@@ -197,6 +203,17 @@ export class OrgSession {
 	getOpenSeed = (taskPath: string): Record<string, string> | null => {
 		const seed = this.openSeeds[taskPath];
 		return seed ? { ...seed } : null;
+	};
+
+	draftAddress = (
+		task: Pick<TaskAddress, 'jobId' | 'taskId' | 'jobInstanceId'>,
+		hrefSeed?: Record<string, string>
+	): ResolvedDraftAddress => {
+		return resolveDraftAddress({
+			task,
+			hrefSeed,
+			openSeed: this.openSeeds[taskPath(task.jobId, task.taskId)] ?? null
+		});
 	};
 
 	clearOpenSeed = (taskPath: string): void => {

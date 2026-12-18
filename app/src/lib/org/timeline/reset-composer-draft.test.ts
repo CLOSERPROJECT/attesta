@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import { resolveDraftAddress } from '../drafts.js';
 import type { TaskAddress } from '../task-address.js';
 import { resetComposerDraft } from './reset-composer-draft.js';
 
@@ -16,27 +17,14 @@ describe('resetComposerDraft', () => {
 	test('clears Draft bag then begins a fresh form draft', () => {
 		const clearDraft = vi.fn();
 		const beginFreshDraft = vi.fn();
-		resetComposerDraft(addr, {}, { clearDraft, beginFreshDraft });
+		resetComposerDraft(addr, resolveDraftAddress({ task: addr, openSeed: null }), {
+			clearDraft,
+			beginFreshDraft
+		});
 		expect(clearDraft).toHaveBeenCalledWith('intake/register', 'NIR-1');
 		expect(beginFreshDraft).toHaveBeenCalledWith(addr);
 		expect(clearDraft.mock.invocationCallOrder[0]).toBeLessThan(
 			beginFreshDraft.mock.invocationCallOrder[0]!
 		);
-	});
-
-	test('provisional + seed uses seed-derived bag key', () => {
-		const provisional: TaskAddress = {
-			...addr,
-			jobInstanceId: '',
-			provisionalJob: true
-		};
-		const clearDraft = vi.fn();
-		const beginFreshDraft = vi.fn();
-		resetComposerDraft(provisional, { client: 'ACME' }, { clearDraft, beginFreshDraft });
-		expect(clearDraft).toHaveBeenCalledWith(
-			'intake/register',
-			'seed:client=ACME'
-		);
-		expect(beginFreshDraft).toHaveBeenCalledWith(provisional);
 	});
 });

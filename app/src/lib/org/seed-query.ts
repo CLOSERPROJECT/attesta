@@ -1,5 +1,4 @@
-import { draftBagInstanceKey } from './drafts.js';
-import { taskPath } from './types.js';
+import { resolveDraftAddress } from './drafts.js';
 
 /**
  * §7 / #311: `?seed.<field>=…` on start Task (and Play) routes — capture then
@@ -57,21 +56,16 @@ export function applyUrlSeed(
 	addr: { jobId: string; taskId: string; jobInstanceId: string },
 	drafts: SeedQueryDraftBag
 ): ApplyUrlSeedResult {
-	const path = taskPath(addr.jobId, addr.taskId);
+	const { taskPath: path, draftBagInstanceKey: key } = resolveDraftAddress({
+		task: addr,
+		hrefSeed: seed,
+		openSeed: null
+	});
 	const seededFields = Object.keys(seed).filter(Boolean);
 	if (seededFields.length === 0) {
 		drafts.clearOpenSeed?.(path);
-		return {
-			draftBagInstanceKey: draftBagInstanceKey({
-				jobInstanceId: addr.jobInstanceId
-			}),
-			seededFields: []
-		};
+		return { draftBagInstanceKey: key, seededFields: [] };
 	}
-	const key = draftBagInstanceKey({
-		jobInstanceId: addr.jobInstanceId,
-		seed
-	});
 	const prior = drafts.getDraft(path, key) ?? {};
 	drafts.seedDraft(path, key, { ...prior, ...seed }, seededFields);
 	drafts.rememberOpenSeed?.(path, seed);

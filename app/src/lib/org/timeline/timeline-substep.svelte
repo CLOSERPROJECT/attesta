@@ -13,7 +13,6 @@
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
 	import { parseTaskHref } from './timeline-url.js';
 	import DraftBozzaMark from '../draft-bozza-mark.svelte';
-	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import { taskAddressKey } from '../task-address.js';
 	import { streamStatusLabel } from './stream-status-label.js';
@@ -57,12 +56,7 @@
 	const showDraft = $derived.by(() => {
 		void orgSession.drafts;
 		if (!address) return false;
-		const d = draftAddressForTask({
-			jobId: address.jobId,
-			taskId: address.taskId,
-			jobInstanceId: address.jobInstanceId,
-			seed: Object.keys(seed).length > 0 ? seed : undefined
-		});
+		const d = orgSession.draftAddress(address, seed);
 		return draftMarkVisible({
 			status,
 			hasDirtyDraft: orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey)

@@ -1,3 +1,4 @@
+import type { TaskAddress } from './task-address.js';
 import { taskPath } from './types.js';
 
 /** Client-only Draft bag — never part of Domain until Commit succeeds. */
@@ -32,33 +33,31 @@ export function provisionalSeedDraftKey(seed: Record<string, string>): string {
 	return `seed:${keys.map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(seed[k]!)}`).join('&')}`;
 }
 
-/**
- * Instance id passed to getDraft/setDraft/seedDraft/clearDraft/hasDirtyDraft.
- * Flat leaf: jobInstanceId as-is. Provisional + seed → seed-derived key; else ''.
- */
-export function draftBagInstanceKey(parts: {
-	jobInstanceId: string;
-	seed?: Record<string, string>;
-}): string {
-	if (parts.jobInstanceId) return parts.jobInstanceId;
-	if (parts.seed && Object.keys(parts.seed).length > 0) {
-		return provisionalSeedDraftKey(parts.seed);
-	}
-	return '';
-}
+export type ResolvedDraftAddress = DraftAddress & {
+	/** Effective seed TaskForm locks and applies non-dirty. */
+	seed: Record<string, string>;
+};
 
-/** Flat Task address → Draft bag coords (incl. provisional Start → ''). */
-export function draftAddressForTask(parts: {
-	jobId: string;
-	taskId: string;
-	jobInstanceId: string;
-	seed?: Record<string, string>;
-}): DraftAddress {
+/**
+ * Sole owner of the open-seed rule: href seed wins; otherwise the remembered
+ * open seed applies only to a provisional Task (`jobInstanceId === ''`), since
+ * an existing instance's bag is keyed by its id and never by seed.
+ */
+export function resolveDraftAddress(input: {
+	task: Pick<TaskAddress, 'jobId' | 'taskId' | 'jobInstanceId'>;
+	hrefSeed?: Record<string, string>;
+	openSeed: Record<string, string> | null;
+}): ResolvedDraftAddress {
+	const { jobId, taskId, jobInstanceId } = input.task;
+	const href: Record<string, string> = {};
+	for (const [k, v] of Object.entries(input.hrefSeed ?? {})) {
+		if (k) href[k] = v;
+	}
+	const seed =
+		Object.keys(href).length > 0 ? href : jobInstanceId ? {} : { ...(input.openSeed ?? {}) };
 	return {
-		taskPath: taskPath(parts.jobId, parts.taskId),
-		draftBagInstanceKey: draftBagInstanceKey({
-			jobInstanceId: parts.jobInstanceId,
-			seed: parts.seed
-		})
+		taskPath: taskPath(jobId, taskId),
+		draftBagInstanceKey: jobInstanceId || provisionalSeedDraftKey(seed),
+		seed
 	};
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { CommitDomainError } from './commit-port.js';
-import { draftAddressForTask, draftKey } from './drafts.js';
+import { draftKey } from './drafts.js';
 import { orgDraftStorageKey, memoryStorage, readStoredDraft } from './draft-storage.js';
 import type { LoadDomainPort } from './load-port.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
@@ -843,14 +843,14 @@ describe('OrgSession', () => {
 		);
 	});
 
-	test('draftAddressForTask mark binding matches hasDirtyDraft for flat and provisional Start', () => {
+	test('draftAddress mark binding matches hasDirtyDraft for flat and provisional Start', () => {
 		const session = new OrgSession({
 			load: { load: async () => sample },
 			hydrate: false,
 			storage: null,
 			flushOnHide: false
 		});
-		const flat = draftAddressForTask({
+		const flat = session.draftAddress({
 			jobId: 'intake',
 			taskId: 'register',
 			jobInstanceId: 'NIR-1'
@@ -858,7 +858,7 @@ describe('OrgSession', () => {
 		session.setDraft(flat.taskPath, flat.draftBagInstanceKey, { client: 'NO' });
 		expect(session.hasDirtyDraft(flat.taskPath, flat.draftBagInstanceKey)).toBe(true);
 
-		const provisional = draftAddressForTask({
+		const provisional = session.draftAddress({
 			jobId: 'intake',
 			taskId: 'register',
 			jobInstanceId: ''

@@ -6,7 +6,6 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import type { CommitOutcome } from '../commit-port.js';
-	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import TaskForm from '../task-form.svelte';
 	import ScopeTabs from '../scope-tabs.svelte';
@@ -119,14 +118,7 @@
 	const composerVisible = $derived(submitMany ? chrome.composerVisible : orgActionable);
 	const doneBandVisible = $derived(chrome.doneBandVisible);
 
-	const draftAddr = $derived(
-		draftAddressForTask({
-			jobId: address.jobId,
-			taskId: address.taskId,
-			jobInstanceId: address.jobInstanceId,
-			seed: Object.keys(seed).length > 0 ? seed : undefined
-		})
-	);
+	const draftAddr = $derived(orgSession.draftAddress(address, seed));
 	const draftDirty = $derived.by(() => {
 		void orgSession.drafts;
 		return orgSession.hasDirtyDraft(draftAddr.taskPath, draftAddr.draftBagInstanceKey);
@@ -178,7 +170,7 @@
 	});
 
 	function discardComposer() {
-		resetComposerDraft(address, seed, {
+		resetComposerDraft(address, draftAddr, {
 			clearDraft: orgSession.clearDraft,
 			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr)
 		});
