@@ -1,7 +1,6 @@
 .stream-page .page-header {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: var(--space-10);
-  margin-bottom: var(--space-6);
+  padding-bottom: 0;
+  margin-bottom: 0;
 }
 
 .stream-status-sections {
@@ -40,6 +39,9 @@
 }
 
 .stream-board-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2) 0;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;

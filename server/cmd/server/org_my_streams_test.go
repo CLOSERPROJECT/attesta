@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -249,8 +250,8 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 	if strings.Contains(body, `id="stream-act-now"`) || strings.Contains(body, `stream-act-now-card`) {
 		t.Fatalf("History tab must not render Act now, got:\n%s", body)
 	}
-	if !strings.Contains(body, `href="/my/streams/org-pv-recovery/"`) ||
-		!strings.Contains(body, `aria-current="page">Storico`) && !strings.Contains(body, `aria-current="page">History`) {
+	activeHistoryTab := regexp.MustCompile(`class="stream-board-tab is-active"\s+href="[^"]*\?tab=history"`)
+	if !strings.Contains(body, `href="/my/streams/org-pv-recovery/"`) || !activeHistoryTab.MatchString(body) {
 		t.Fatalf("History tab must be the current page tab, got:\n%s", body)
 	}
 	// Rows view, named explicitly: closed lots newest first, no date window of its own.

@@ -96,14 +96,21 @@
         <nav class="stream-board-tabs"
              aria-label="{{ t `stream_board_tabs_nav` }}">
           {{ range .BoardTabs }}
-            <a class="stream-board-tab{{ if .Selected }} is-active{{ end }}"
-               href="{{ .Href }}"
-               hx-get="{{ .Href }}"
-               hx-target="#stream-dashboard-results"
-               hx-select="#stream-dashboard-results"
-               hx-swap="outerHTML"
-               hx-push-url="true"
-               aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">{{ t .LabelKey }}</a>
+          <a class="stream-board-tab{{ if .Selected }} is-active{{ end }}"
+             href="{{ .Href }}"
+             hx-get="{{ .Href }}"
+             hx-target="#stream-dashboard-results"
+             hx-select="#stream-dashboard-results"
+             hx-swap="outerHTML"
+             hx-push-url="true"
+             aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">
+            {{ if eq .Key "history" }}
+              {{ template "icon-clock" . }}
+            {{ else }}
+              {{ template "icon-activity" . }}
+            {{ end }}
+            {{ t .LabelKey }}
+            </a>
           {{ end }}
         </nav>
       {{ end }}

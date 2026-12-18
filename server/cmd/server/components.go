@@ -207,6 +207,7 @@ type StreamInstanceCard struct {
 
 // StreamBoardTabView is one tab link on the Org stream page.
 type StreamBoardTabView struct {
+	Key      string
 	LabelKey string
 	Href     string
 	Selected bool

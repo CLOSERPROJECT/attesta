@@ -14,6 +14,7 @@ import (
 const (
 	orgStreamTabQueryKey = "tab"
 	orgStreamTabHistory  = "history"
+	orgStreamTabActNow   = "act-now"
 )
 
 // orgStreamTab names the tab a request shows: "" is Act now, the default. History
@@ -31,8 +32,8 @@ func orgStreamBoardTabs(cfg org.OrgConfig, base, tab string) []StreamBoardTabVie
 		return nil
 	}
 	return []StreamBoardTabView{
-		{LabelKey: "stream_act_now_heading", Href: orgStreamURL(base, nil), Selected: tab == ""},
-		{LabelKey: "stream_history_heading", Href: orgHistoryQueryURL(base, org.HistoryQuery{}), Selected: tab == orgStreamTabHistory},
+		{Key: orgStreamTabActNow, LabelKey: "stream_act_now_heading", Href: orgStreamURL(base, nil), Selected: tab == ""},
+		{Key: orgStreamTabHistory, LabelKey: "stream_history_heading", Href: orgHistoryQueryURL(base, org.HistoryQuery{}), Selected: tab == orgStreamTabHistory},
 	}
 }
 
