@@ -418,7 +418,7 @@
 /* Single-column rail (< md): filter + sort side by side. */
 @media (--md-down) {
   .stream-page.stack {
-    gap: var(--space-4);
+    gap: var(--space-6);
   }
 
   .stream-page .rail-layout {

@@ -18,7 +18,7 @@
       <span class="stream-act-now-card-id">{{ .InstanceID }}</span>
     </span>
     {{ if .MemberNoun }}
-      <span class="stream-act-now-card-count">{{ .MemberCount }} {{ .MemberNoun }}</span>
+      <span class="stream-act-now-card-total"><span class="stream-act-now-card-total-label">{{ .MemberNoun }}</span><span class="stream-act-now-card-total-value">{{ .MemberCount }}</span></span>
     {{ end }}
     {{ range .Totals }}
       <span class="stream-act-now-card-total">
@@ -48,7 +48,7 @@
       <ul class="stream-act-now-card-foryou-list">
         {{ range .ForYou }}
           <li class="stream-act-now-card-foryou-pill">
-            {{ .Title }}
+            {{- .Title }}
             {{ if gt .Count 1 }}
               <span class="stream-act-now-card-foryou-count">×{{ .Count }}</span>
             {{ end }}

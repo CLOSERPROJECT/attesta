@@ -17,13 +17,13 @@ func renderActNowCard(t *testing.T, card StreamActNowCardView) string {
 
 func TestStreamActNowCardIsOneTimelineLink(t *testing.T) {
 	body := renderActNowCard(t, StreamActNowCardView{
-		InstanceID: "261102-2", Noun: "Camion", MemberCount: 3, MemberNoun: "lotti",
+		InstanceID: "261102-2", Noun: "Camion", MemberCount: 3, MemberNoun: "Lotti",
 		Href:   "/app/pv-recovery/i/261102-2",
 		Totals: []StreamMeasureView{{Label: "Netto", Value: "1.8 t"}},
 	})
 	for _, want := range []string{
 		`<a class="stream-act-now-card"`, `href="/app/pv-recovery/i/261102-2"`,
-		"Camion", "261102-2", "3 lotti", "Netto", "1.8 t",
+		"Camion", "261102-2", `<span class="stream-act-now-card-total-label">Lotti</span><span class="stream-act-now-card-total-value">3</span>`, "Netto", "1.8 t",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in card, got: %s", want, body)

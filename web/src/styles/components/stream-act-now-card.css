@@ -5,7 +5,8 @@
  * ul.stream-act-now-card-list > li.stream-act-now-card-entry > a.stream-act-now-card
  *   --later                         coming-up card: flat, dashed, one line, no member chips (reads as secondary to what the viewer can act on now)
  *   .stream-act-now-card-head       noun + id, member count, card totals
- *   ul.stream-act-now-card-members  li[data-member-status=todo|upcoming|active|done]: dot, id, progress
+ *   ul.stream-act-now-card-members  aligned two-column grid (subgrid rows) so ids and counts line up;
+ *                                 li[data-member-status=todo|upcoming|active|done]: dot, id, progress
  *   .stream-act-now-card-foryou     the viewer's substeps, once per title
  *     --later                       dashed pills: not actionable yet
  *
@@ -24,7 +25,7 @@
 .stream-act-now-card {
   display: grid;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--card);
@@ -63,7 +64,7 @@ a.stream-act-now-card:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2);
 }
 
 .stream-act-now-card-title {
@@ -95,7 +96,6 @@ a.stream-act-now-card:focus-visible {
   font-weight: var(--font-semibold);
 }
 
-.stream-act-now-card-members,
 .stream-act-now-card-foryou-list {
   list-style: none;
   padding: 0;
@@ -105,16 +105,23 @@ a.stream-act-now-card:focus-visible {
   gap: var(--space-2);
 }
 
+.stream-act-now-card-members {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, auto max-content minmax(0, 1fr));
+  gap: calc(var(--space-1) * 1.5) var(--space-4);
+}
+
 .stream-act-now-card-member {
   --member-color: var(--stream-active);
 
-  display: inline-flex;
+  display: grid;
+  grid-column: span 3;
+  grid-template-columns: subgrid;
+  column-gap: var(--space-2);
   align-items: center;
-  gap: var(--space-2);
-  padding: 2px var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 40%, var(--card));
 }
 
 .stream-act-now-card-member[data-member-status="todo"] {
@@ -131,7 +138,7 @@ a.stream-act-now-card:focus-visible {
 }
 
 .stream-act-now-card-member-dot {
-  flex: 0 0 var(--space-2);
+  width: var(--space-2);
   height: var(--space-2);
   border-radius: 50%;
   background: var(--member-color);
@@ -154,20 +161,38 @@ a.stream-act-now-card:focus-visible {
   font-weight: var(--font-semibold);
 }
 
-.stream-act-now-card-foryou-pill {
-  padding: 2px var(--space-3);
-  border: 1px solid var(--primary);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--primary) 10%, var(--card));
-}
-
 .stream-act-now-card-foryou--later .stream-act-now-card-foryou-pill {
+  padding: 2px var(--space-3);
+  border-radius: 999px;
   border: 1px dashed var(--border);
   background: transparent;
   color: var(--secondary-foreground);
 }
 
+.stream-act-now-card-foryou:not(.stream-act-now-card-foryou--later) .stream-act-now-card-foryou-pill + .stream-act-now-card-foryou-pill::before,
+.stream-act-now-card-head > .stream-act-now-card-count::before,
+.stream-act-now-card-total-label::before {
+  content: "" / "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin-inline-end: var(--space-2);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--secondary-foreground) 55%, var(--card));
+  vertical-align: middle;
+}
+
 .stream-act-now-card-foryou-count {
   font-variant-numeric: tabular-nums;
   color: var(--secondary-foreground);
+}
+
+@media (--sm-down) {
+  .stream-act-now-card {
+    padding: var(--space-3);
+  }
+
+  .stream-act-now-card-members {
+    grid-template-columns: auto max-content minmax(0, 1fr);
+  }
 }

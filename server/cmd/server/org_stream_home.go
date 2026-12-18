@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
@@ -193,12 +195,21 @@ func mapOrgActNowView(board org.ActNow, paths orgStreamPagePaths, observer bool,
 	return out
 }
 
+// upperFirst capitalizes the head label; Org Config nouns are lowercase for mid-sentence use.
+func upperFirst(s string) string {
+	r, size := utf8.DecodeRuneInString(s)
+	if size == 0 {
+		return s
+	}
+	return string(unicode.ToUpper(r)) + s[size:]
+}
+
 func mapOrgActNowCard(card org.ActNowCard, later bool, paths orgStreamPagePaths, locale string) StreamActNowCardView {
 	view := StreamActNowCardView{
 		InstanceID:  card.InstanceID,
 		Noun:        card.Noun,
 		MemberCount: card.MemberCount,
-		MemberNoun:  card.MemberNoun,
+		MemberNoun:  upperFirst(card.MemberNoun),
 		Totals:      mapMeasureValues(card.Totals, locale),
 		Later:       later,
 	}

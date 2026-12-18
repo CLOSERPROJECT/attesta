@@ -225,7 +225,7 @@ func TestMapOrgActNowCardMeasuresChipsAndForYou(t *testing.T) {
 		},
 		ForYou: []org.ActNowTask{{Title: "Pesa", Count: 2}},
 	}, false, orgStreamPagePaths{}, "it")
-	if card.Totals[0].Value != "1,8 t" || card.Members[0].Progress != "" || card.Members[1].Progress != "3/4 bancali" || card.Members[1].Status != "todo" {
+	if card.MemberNoun != "Lotti" || card.Totals[0].Value != "1,8 t" || card.Members[0].Progress != "" || card.Members[1].Progress != "3/4 bancali" || card.Members[1].Status != "todo" {
 		t.Fatalf("card = %#v", card)
 	}
 	if len(card.ForYou) != 1 || card.ForYou[0].Count != 2 {
