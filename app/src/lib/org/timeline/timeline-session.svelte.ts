@@ -108,7 +108,7 @@ function instanceOf(scope: TimelineScope): string {
 
 /**
  * Owns scope key, timeline load/reload, Domain-change projection refresh
- * (domainChanged / ownCommitMoved), cache beginScope, and Play→instance soft-nav.
+ * (domainChanged / ownCommitMoved), cache beginStream, and Play→instance soft-nav.
  * OrgTimeline paints from session.view / model; GUI must not invent play via /streams.
  */
 export function createTimelineSession(opts: TimelineSessionOptions): TimelineSession {
@@ -144,10 +144,10 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			loading = true;
 			error = '';
 			const key = timelineScopeKey(scope);
-			formCache.beginScope(key, {
+			formCache.beginStream(key, {
 				preview: scope.kind === 'preview'
 			});
-			recapCache.beginScope(key);
+			recapCache.beginStream(key);
 		}
 		applyScopeToModel(scope);
 

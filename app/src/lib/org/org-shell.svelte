@@ -64,7 +64,7 @@
 		const s = stream;
 		const i = instance;
 		const rows = actNow;
-		timelineRecapCache.beginScope(`home|${s}|${i}`);
+		timelineRecapCache.beginStream(`home|${s}|${i}`);
 		const addrs: TaskAddress[] = [];
 		for (const row of rows) {
 			if (row.kind !== 'task') continue;

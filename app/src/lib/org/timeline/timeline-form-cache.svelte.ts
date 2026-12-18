@@ -4,7 +4,8 @@ import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { createHttpTaskFormPort } from '../http-task-form-port.js';
 import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
 import type { TaskFormPort } from '../task-form-port.js';
-import { FetchWaiters, joinFetches } from './fetch-waiters.js';
+import { joinFetches } from './fetch-waiters.js';
+import { PreloadCache } from './preload-cache.svelte.js';
 
 export type TimelineFormEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -31,7 +32,7 @@ export type TimelineFormCacheOptions = {
 	concurrency?: number;
 };
 
-export type TimelineFormScopeOptions = {
+export type TimelineFormStreamOptions = {
 	/** BootPreview schema forms (`preview=1`); ignored when address has instance. */
 	preview?: boolean;
 };
@@ -39,57 +40,86 @@ export type TimelineFormScopeOptions = {
 const DEFAULT_CONCURRENCY = 5;
 
 /**
- * Address-keyed form bundle cache with a bounded parallel preload queue.
- * Abort in-flight work on scope change / dispose. Put ready bundles from
- * Commit `nextTaskFormBundle` to avoid a double-fetch.
+ * Address-keyed form bundle cache over the shared preload queue. Put ready
+ * bundles from Commit `nextTaskFormBundle` to avoid a double-fetch.
  */
 export class TimelineFormCache {
 	readonly taskFormPort: TaskFormPort;
 	readonly concurrency: number;
 
-	/** Reactive snapshot of cache entries (reassigned, not deeply mutated). */
-	entries = $state.raw<Record<string, TimelineFormEntry>>({});
-
-	#scopeKey = '';
+	#cache: PreloadCache<TimelineFormEntry, TaskFormBundle>;
 	#preview = false;
-	#queue: TaskAddress[] = [];
-	#queued = new SvelteSet<string>();
-	#inflight = 0;
-	#gen = 0;
-	#controllers = new SvelteMap<string, AbortController>();
-	/** Survives beginScope once (Play→instance soft-nav). */
-	#carryReady: TimelineFormEntry[] = [];
 	/** Keys that should advance draftGeneration when their next fetch becomes ready. */
 	#bumpDraftOnReady = new SvelteSet<string>();
 	#pendingBundles = new SvelteMap<string, TaskFormBundle>();
-	#waiters = new FetchWaiters();
 
 	constructor(options: TimelineFormCacheOptions = {}) {
 		this.taskFormPort = options.taskForm ?? createHttpTaskFormPort();
 		this.concurrency = Math.max(1, options.concurrency ?? DEFAULT_CONCURRENCY);
+		this.#cache = new PreloadCache<TimelineFormEntry, TaskFormBundle>(
+			{
+				fetch: (addr) => this.taskFormPort.fetch(this.#taskFormRequest(addr)),
+				idle: (addr, key) => ({
+					key,
+					address: addr,
+					status: 'idle',
+					bundle: null,
+					error: null,
+					draftGeneration: 0
+				}),
+				loading: (addr, key, current) => ({
+					key,
+					address: addr,
+					status: 'loading',
+					bundle: null,
+					error: null,
+					draftGeneration: current?.draftGeneration ?? 0
+				}),
+				ready: (addr, key, bundle, current) => {
+					const bump = this.#bumpDraftOnReady.has(key);
+					if (bump) this.#bumpDraftOnReady.delete(key);
+					const entry: TimelineFormEntry = {
+						key,
+						address: addr,
+						status: 'ready',
+						bundle,
+						error: null,
+						draftGeneration: bump ? current.draftGeneration + 1 : current.draftGeneration
+					};
+					if (bump) this.#cache.carry(entry);
+					return entry;
+				},
+				failed: (addr, key, err, current) => {
+					this.#bumpDraftOnReady.delete(key);
+					return {
+						key,
+						address: addr,
+						status: 'error',
+						bundle: null,
+						error: err instanceof Error ? err.message : String(err),
+						draftGeneration: current.draftGeneration
+					};
+				}
+			},
+			this.concurrency
+		);
+	}
+
+	/** Reactive snapshot of cache entries (reassigned, not deeply mutated). */
+	get entries(): Record<string, TimelineFormEntry> {
+		return this.#cache.entries;
 	}
 
 	get(key: string): TimelineFormEntry | undefined {
-		return this.entries[key];
+		return this.#cache.get(key);
 	}
 
-	/** Abort prior scope, clear queue; re-apply staged putReady carry. */
-	beginScope(scopeKey: string, opts?: TimelineFormScopeOptions): void {
-		if (this.#scopeKey === scopeKey) return;
-		this.#abortAll();
-		this.#scopeKey = scopeKey;
+	/** Abort the prior stream, clear queue; re-apply staged putReady carry. */
+	beginStream(streamKey: string, opts?: TimelineFormStreamOptions): void {
+		if (!this.#cache.beginStream(streamKey)) return;
 		this.#preview = opts?.preview === true;
-		this.#queue = [];
-		this.#queued.clear();
 		this.#bumpDraftOnReady.clear();
 		this.#pendingBundles.clear();
-		const carried = this.#carryReady;
-		this.#carryReady = [];
-		const next: Record<string, TimelineFormEntry> = {};
-		for (const entry of carried) {
-			next[entry.key] = entry;
-		}
-		this.entries = next;
 	}
 
 	#taskFormRequest(addr: TaskAddress) {
@@ -103,55 +133,26 @@ export class TimelineFormCache {
 		};
 	}
 
-	/** Enqueue addresses not yet ready/loading; pump up to concurrency. */
 	enqueue(addrs: TaskAddress[]): void {
-		for (const addr of addrs) {
-			const key = taskAddressKey(addr);
-			const existing = this.entries[key];
-			if (
-				existing?.status === 'ready' ||
-				existing?.status === 'loading' ||
-				existing?.status === 'error'
-			) {
-				continue;
-			}
-			if (this.#queued.has(key)) continue;
-			this.#queued.add(key);
-			this.#queue.push(addr);
-			this.#setEntry({
-				key,
-				address: addr,
-				status: 'idle',
-				bundle: null,
-				error: null,
-				draftGeneration: 0
-			});
-		}
-		this.#pump();
+		this.#cache.enqueue(addrs);
 	}
 
 	/** Seed from Commit follow-through — skips network for this address. */
 	putReady(addr: TaskAddress, bundle: TaskFormBundle): void {
 		const key = taskAddressKey(addr);
-		this.#controllers.get(key)?.abort();
-		this.#controllers.delete(key);
-		this.#queued.delete(key);
+		this.#cache.drop(key);
 		this.#pendingBundles.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#waiters.settle(key);
-		const priorGen = this.entries[key]?.draftGeneration ?? 0;
 		const entry: TimelineFormEntry = {
 			key,
 			address: addr,
 			status: 'ready',
 			bundle,
 			error: null,
-			draftGeneration: priorGen
+			draftGeneration: this.#cache.get(key)?.draftGeneration ?? 0
 		};
-		this.#setEntry(entry);
-		// Carry across the next beginScope (soft-nav remount).
-		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
-		this.#carryReady.push(entry);
+		this.#cache.set(entry);
+		// Carry across the next beginStream (soft-nav remount).
+		this.#cache.carry(entry);
 	}
 
 	/**
@@ -161,23 +162,19 @@ export class TimelineFormCache {
 	 * No-op when the address is not cached (nothing to re-bind).
 	 */
 	beginFreshDraft(addr: TaskAddress): void {
-		const key = taskAddressKey(addr);
-		const existing = this.entries[key];
+		const existing = this.#cache.get(taskAddressKey(addr));
 		if (!existing) return;
 		const entry: TimelineFormEntry = {
 			...existing,
 			draftGeneration: existing.draftGeneration + 1
 		};
-		this.#setEntry(entry);
-		if (entry.status === 'ready' && entry.bundle) {
-			this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
-			this.#carryReady.push(entry);
-		}
+		this.#cache.set(entry);
+		if (entry.status === 'ready' && entry.bundle) this.#cache.carry(entry);
 	}
 
 	/**
 	 * Stay submitMany after Domain Commit: every cached form bundle in the current
-	 * scope may hold stale bindings.domain. Ready entries keep paint while
+	 * stream may hold stale bindings.domain. Ready entries keep paint while
 	 * refetching (always-open composer must not flash a skeleton), then swap the
 	 * bundle and advance draftGeneration so Form remounts on a cleared draft +
 	 * fresh chrome bindings. Error/loading entries hard-restart. Resolves when
@@ -219,7 +216,7 @@ export class TimelineFormCache {
 
 	/** Operator accepted the stale notice: swap the stashed bundle or refetch. */
 	acceptStale(key: string): void {
-		const current = this.entries[key];
+		const current = this.#cache.get(key);
 		if (!current?.stale) return;
 		const pending = this.#pendingBundles.get(key);
 		if (pending) {
@@ -230,10 +227,8 @@ export class TimelineFormCache {
 				stale: false,
 				draftGeneration: current.draftGeneration + 1
 			};
-			this.#setEntry(entry);
-			if (this.#carryReady.some((e) => e.key === key)) {
-				this.#carryReady = this.#carryReady.map((e) => (e.key === key ? entry : e));
-			}
+			this.#cache.set(entry);
+			this.#cache.recarry(entry);
 			return;
 		}
 		this.#bumpDraftOnReady.add(key);
@@ -241,118 +236,51 @@ export class TimelineFormCache {
 	}
 
 	invalidate(key: string): void {
-		this.#controllers.get(key)?.abort();
-		this.#controllers.delete(key);
-		this.#queued.delete(key);
 		this.#bumpDraftOnReady.delete(key);
 		this.#pendingBundles.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#waiters.settle(key);
-		const next = { ...this.entries };
-		delete next[key];
-		this.entries = next;
+		this.#cache.invalidate(key);
 	}
 
 	dispose(): void {
-		this.#abortAll();
-		this.#scopeKey = '';
+		this.#cache.dispose();
 		this.#preview = false;
-		this.#queue = [];
-		this.#queued.clear();
 		this.#bumpDraftOnReady.clear();
 		this.#pendingBundles.clear();
-		this.entries = {};
 	}
 
-	#abortAll(): void {
-		this.#gen += 1;
-		for (const ac of this.#controllers.values()) {
-			ac.abort();
-		}
-		this.#controllers.clear();
-		this.#inflight = 0;
-		this.#waiters.settleAll();
-	}
-
-	#setEntry(entry: TimelineFormEntry): void {
-		this.entries = { ...this.entries, [entry.key]: entry };
-	}
-
-	/**
-	 * Skeleton remount via the preload queue so Domain-change waves stay joinable
-	 * without exceeding concurrency.
-	 */
+	/** Keeps #bumpDraftOnReady: the restarted fetch is the one that should bump. */
 	#restartFetch(addr: TaskAddress): Promise<void> {
-		const key = taskAddressKey(addr);
-		this.#controllers.get(key)?.abort();
-		this.#controllers.delete(key);
-		this.#queued.delete(key);
-		this.#pendingBundles.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
-		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
-		const draftGeneration = this.entries[key]?.draftGeneration ?? 0;
-		this.#setEntry({
-			key,
-			address: addr,
-			status: 'loading',
-			bundle: null,
-			error: null,
-			draftGeneration
-		});
-		this.#queued.add(key);
-		this.#queue.push(addr);
-		const done = this.#waiters.wait(key);
-		this.#pump();
-		return done;
-	}
-
-	#pump(): void {
-		while (this.#inflight < this.concurrency && this.#queue.length > 0) {
-			const addr = this.#queue.shift();
-			if (!addr) break;
-			const key = taskAddressKey(addr);
-			this.#queued.delete(key);
-			const existing = this.entries[key];
-			if (existing?.status === 'ready') continue;
-			void this.#fetchOne(addr, key);
-		}
+		this.#pendingBundles.delete(taskAddressKey(addr));
+		return this.#cache.restart(addr);
 	}
 
 	/**
 	 * Soft remount: keep ready paint while fetching, then swap + bump
 	 * draftGeneration. Same network shape as #revalidateOne(hold:false), but
 	 * always remounts Form onto a cleared draft when the fresh bundle lands.
+	 * A failure keeps the prior ready paint, same as a soft revalidate failure.
 	 */
-	async #softRemountOne(addr: TaskAddress, key: string): Promise<void> {
-		const gen = this.#gen;
-		this.#controllers.get(key)?.abort();
-		const ac = new AbortController();
-		this.#controllers.set(key, ac);
-
-		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
-			if (gen !== this.#gen || ac.signal.aborted) return;
-			const current = this.entries[key];
-			if (current?.status !== 'ready') return;
-			const entry: TimelineFormEntry = {
-				...current,
-				bundle,
-				stale: false,
-				draftGeneration: current.draftGeneration + 1
-			};
-			this.#setEntry(entry);
-			if (this.#carryReady.some((e) => e.key === key)) {
-				this.#carryReady = this.#carryReady.map((e) => (e.key === key ? entry : e));
+	#softRemountOne(addr: TaskAddress, key: string): Promise<void> {
+		return this.#cache.refetch(
+			key,
+			() => this.taskFormPort.fetch(this.#taskFormRequest(addr)),
+			(result) => {
+				if (!result.ok) return;
+				const current = this.#cache.get(key);
+				if (current?.status !== 'ready') return;
+				const entry: TimelineFormEntry = {
+					...current,
+					bundle: result.value,
+					stale: false,
+					draftGeneration: current.draftGeneration + 1
+				};
+				this.#cache.set(entry);
+				this.#cache.recarry(entry);
 			}
-		} catch {
-			if (gen !== this.#gen || ac.signal.aborted) return;
-			// Keep prior ready paint — same as soft revalidate failure.
-		} finally {
-			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
-		}
+		);
 	}
 
-	async #revalidateOne(
+	#revalidateOne(
 		addr: TaskAddress,
 		key: string,
 		opts: {
@@ -360,93 +288,30 @@ export class TimelineFormCache {
 			onSwap?: (addr: TaskAddress) => void;
 		}
 	): Promise<void> {
-		const gen = this.#gen;
-		this.#controllers.get(key)?.abort();
-		const ac = new AbortController();
-		this.#controllers.set(key, ac);
-
-		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
-			if (gen !== this.#gen || ac.signal.aborted) return;
-			const current = this.entries[key];
-			if (current?.status !== 'ready') return;
-			if (opts.hold(current)) {
-				this.#pendingBundles.set(key, bundle);
-				this.#setEntry({ ...current, stale: true });
-			} else {
-				const entry: TimelineFormEntry = { ...current, bundle, stale: false };
-				this.#setEntry(entry);
-				if (this.#carryReady.some((e) => e.key === key)) {
-					this.#carryReady = this.#carryReady.map((e) => (e.key === key ? entry : e));
+		return this.#cache.refetch(
+			key,
+			() => this.taskFormPort.fetch(this.#taskFormRequest(addr)),
+			(result) => {
+				const current = this.#cache.get(key);
+				if (current?.status !== 'ready') return;
+				if (!result.ok) {
+					if (opts.hold(current)) {
+						this.#pendingBundles.delete(key);
+						this.#cache.set({ ...current, stale: true });
+					}
+					return;
 				}
+				if (opts.hold(current)) {
+					this.#pendingBundles.set(key, result.value);
+					this.#cache.set({ ...current, stale: true });
+					return;
+				}
+				const entry: TimelineFormEntry = { ...current, bundle: result.value, stale: false };
+				this.#cache.set(entry);
+				this.#cache.recarry(entry);
 				opts.onSwap?.(addr);
 			}
-		} catch {
-			if (gen !== this.#gen || ac.signal.aborted) return;
-			const current = this.entries[key];
-			if (current?.status !== 'ready') return;
-			if (opts.hold(current)) {
-				this.#pendingBundles.delete(key);
-				this.#setEntry({ ...current, stale: true });
-			}
-		} finally {
-			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
-		}
-	}
-
-	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
-		const gen = this.#gen;
-		const waiters = this.#waiters.take(key);
-		const ac = new AbortController();
-		this.#controllers.set(key, ac);
-		this.#inflight += 1;
-		const draftGeneration = this.entries[key]?.draftGeneration ?? 0;
-		this.#setEntry({
-			key,
-			address: addr,
-			status: 'loading',
-			bundle: null,
-			error: null,
-			draftGeneration
-		});
-
-		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
-			if (gen !== this.#gen || ac.signal.aborted) return;
-			const priorGen = this.entries[key]?.draftGeneration ?? draftGeneration;
-			const bump = this.#bumpDraftOnReady.has(key);
-			if (bump) this.#bumpDraftOnReady.delete(key);
-			const entry: TimelineFormEntry = {
-				key,
-				address: addr,
-				status: 'ready',
-				bundle,
-				error: null,
-				draftGeneration: bump ? priorGen + 1 : priorGen
-			};
-			this.#setEntry(entry);
-			if (bump) {
-				this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
-				this.#carryReady.push(entry);
-			}
-		} catch (err) {
-			if (gen !== this.#gen || ac.signal.aborted) return;
-			this.#bumpDraftOnReady.delete(key);
-			const message = err instanceof Error ? err.message : String(err);
-			this.#setEntry({
-				key,
-				address: addr,
-				status: 'error',
-				bundle: null,
-				error: message,
-				draftGeneration: this.entries[key]?.draftGeneration ?? draftGeneration
-			});
-		} finally {
-			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
-			this.#inflight = Math.max(0, this.#inflight - 1);
-			for (const resolve of waiters) resolve();
-			if (gen === this.#gen) this.#pump();
-		}
+		);
 	}
 }
 
