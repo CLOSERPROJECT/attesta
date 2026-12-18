@@ -1252,6 +1252,9 @@ func (e *errDomainStore) DeleteExceptStream(context.Context, string, string) err
 func (e *errDomainStore) ListEntitiesByCreatedAt(context.Context, Scope, string, time.Time, time.Time) (EntityMap, map[string]EntityMeta, error) {
 	return nil, nil, e.err
 }
+func (e *errDomainStore) ListEntitiesNewest(context.Context, Scope, string, EntityCursor, int) (EntityMap, map[string]EntityMeta, error) {
+	return nil, nil, e.err
+}
 func (e *errDomainStore) ListEntitiesByKind(context.Context, Scope, string) (EntityMap, map[string]EntityMeta, error) {
 	return nil, nil, e.err
 }

@@ -2,8 +2,11 @@ package org
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestOrgConfigDomainJSONShape(t *testing.T) {
@@ -212,7 +215,7 @@ func TestValidateOrgConfigRefsLabelsAndCatalogs(t *testing.T) {
 				Refs:     map[string]string{"truckId": "truck"},
 				Fields:   []string{"material", "netWeight"},
 				Number:   &EntityNumbering{Field: "netWeight", ID: "$string($n)"},
-				Catalogs: map[string]string{"material": "materials"},
+				Catalogs: map[string]CatalogBinding{"material": {Catalog: "materials"}},
 			},
 		}
 	}
@@ -242,17 +245,23 @@ func TestValidateOrgConfigRefsLabelsAndCatalogs(t *testing.T) {
 			e["truck"] = EntityKindSpec{Label: &EntityLabel{Other: "Camion"}}
 		}, nil, "domain.entities.truck.label needs a non-empty one and other"},
 		{"catalog field unknown", func(e map[string]EntityKindSpec) {
-			e["lot"] = EntityKindSpec{Fields: []string{"netWeight"}, Catalogs: map[string]string{"material": "materials"}}
+			e["lot"] = EntityKindSpec{Fields: []string{"netWeight"}, Catalogs: map[string]CatalogBinding{"material": {Catalog: "materials"}}}
 		}, nil, `catalogs.material: "material" is not in domain.entities.lot.fields`},
 		{"catalog field is a ref", func(e map[string]EntityKindSpec) {
-			e["lot"] = EntityKindSpec{Refs: map[string]string{"truckId": "truck"}, Catalogs: map[string]string{"truckId": "materials"}}
+			e["lot"] = EntityKindSpec{Refs: map[string]string{"truckId": "truck"}, Catalogs: map[string]CatalogBinding{"truckId": {Catalog: "materials"}}}
 		}, nil, "catalogs.truckId: a ref holds an entity id"},
 		{"catalog missing", func(e map[string]EntityKindSpec) {
-			e["lot"] = EntityKindSpec{Fields: []string{"material"}, Catalogs: map[string]string{"material": "nope"}}
+			e["lot"] = EntityKindSpec{Fields: []string{"material"}, Catalogs: map[string]CatalogBinding{"material": {Catalog: "nope"}}}
 		}, nil, `catalog "nope" missing`},
 		{"catalog is not key and label rows", func(e map[string]EntityKindSpec) {
-			e["lot"] = EntityKindSpec{Fields: []string{"material"}, Catalogs: map[string]string{"material": "broken"}}
+			e["lot"] = EntityKindSpec{Fields: []string{"material"}, Catalogs: map[string]CatalogBinding{"material": {Catalog: "broken"}}}
 		}, nil, `catalog "broken" must be a list of objects`},
+		{"catalog binding label without plural", func(e map[string]EntityKindSpec) {
+			e["lot"] = EntityKindSpec{Fields: []string{"material"}, Catalogs: map[string]CatalogBinding{"material": {Catalog: "materials", Label: &EntityLabel{One: "materiale"}}}}
+		}, nil, "domain.entities.lot.catalogs.material.label needs a non-empty one and other"},
+		{"catalog binding label passes", func(e map[string]EntityKindSpec) {
+			e["lot"] = EntityKindSpec{Refs: map[string]string{"truckId": "truck"}, Fields: []string{"material"}, Catalogs: map[string]CatalogBinding{"material": {Catalog: "materials", Label: &EntityLabel{One: "materiale", Other: "materiali"}}}}
+		}, nil, ""},
 		{"color not in palette", nil, map[string]any{"materials": []any{map[string]any{"key": "glass", "label": "Glass", "color": "#00ffff"}}}, "catalogs.materials[0].color #00ffff is not a palette name"},
 		{"fallback is not authorable", nil, map[string]any{"materials": []any{map[string]any{"key": "glass", "label": "Glass", "color": "fallback"}}}, "is not a palette name"},
 		{"color not a string", nil, map[string]any{"materials": []any{map[string]any{"key": "glass", "label": "Glass", "color": 7}}}, "is not a palette name"},
@@ -291,14 +300,14 @@ func TestOrgConfigRefsLabelsAndCatalogsJSONShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := cfg.Domain.Entities["container"]
-	if spec.Refs["sourceLotId"] != "lot" || spec.Label == nil || spec.Label.Other != "contenitori" || spec.Catalogs["material"] != "materials" {
+	if spec.Refs["sourceLotId"] != "lot" || spec.Label == nil || spec.Label.Other != "contenitori" || spec.Catalogs["material"].Catalog != "materials" {
 		t.Fatalf("container = %#v", spec)
 	}
 	out, err := json.Marshal(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(out), `"container":{"refs":{"sourceLotId":"lot"},"label":{"one":"contenitore","other":"contenitori"},"catalogs":{"material":"materials"}}`) {
+	if !strings.Contains(string(out), `"container":{"refs":{"sourceLotId":"lot"},"label":{"one":"contenitore","other":"contenitori"},"catalogs":{"material":{"catalog":"materials"}}}`) {
 		t.Fatalf("domain JSON = %s", out)
 	}
 }
@@ -315,7 +324,8 @@ func TestFeragameFixtureDeclaresRefsLabelsAndMaterialColors(t *testing.T) {
 	if got := cfg.Domain.Entities["lot"].Refs; got["truckId"] != "truck" || len(got) != 1 {
 		t.Fatalf("lot refs = %v", got)
 	}
-	if got := cfg.Domain.Entities["container"].Catalogs["material"]; got != "materials" {
+	got := cfg.Domain.Entities["container"].Catalogs["material"]
+	if got.Catalog != "materials" || got.Label == nil || got.Label.One != "materiale" || got.Label.Other != "materiali" {
 		t.Fatalf("container catalogs = %v", cfg.Domain.Entities["container"].Catalogs)
 	}
 	for kind, spec := range cfg.Domain.Entities {
@@ -356,13 +366,13 @@ func TestEntityNouns(t *testing.T) {
 	if got := EntityNouns(cfg, "  "); got != (EntityLabel{}) {
 		t.Fatalf("blank kind = %#v", got)
 	}
-	if got := entityNounForCount(EntityNouns(cfg, "lot"), 0); got != "lotti" {
+	if got := EntityNounForCount(EntityNouns(cfg, "lot"), 0); got != "lotti" {
 		t.Fatalf("count 0 = %q", got)
 	}
-	if got := entityNounForCount(EntityNouns(cfg, "lot"), 1); got != "lotto" {
+	if got := EntityNounForCount(EntityNouns(cfg, "lot"), 1); got != "lotto" {
 		t.Fatalf("count 1 = %q", got)
 	}
-	if got := entityNounForCount(EntityNouns(cfg, "lot"), 3); got != "lotti" {
+	if got := EntityNounForCount(EntityNouns(cfg, "lot"), 3); got != "lotti" {
 		t.Fatalf("count 3 = %q", got)
 	}
 	if got := formatEntityInstanceLabel("lotto", "L1"); got != "lotto L1" {
@@ -379,7 +389,7 @@ func TestCatalogBreakdown(t *testing.T) {
 		Domain: DomainConfig{Entities: map[string]EntityKindSpec{
 			"box": {
 				Fields:   []string{"material", "grade"},
-				Catalogs: map[string]string{"material": "mats"},
+				Catalogs: map[string]CatalogBinding{"material": {Catalog: "mats"}},
 			},
 		}},
 		Catalogs: map[string]any{
@@ -425,14 +435,14 @@ func TestCatalogBreakdown(t *testing.T) {
 		t.Fatalf("blank field = %#v", CatalogBreakdown(cfg, "box", "  "))
 	}
 	missing := OrgConfig{
-		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"box": {Catalogs: map[string]string{"material": "gone"}}}},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"box": {Catalogs: map[string]CatalogBinding{"material": {Catalog: "gone"}}}}},
 		Catalogs: map[string]any{},
 	}
 	if CatalogBreakdown(missing, "box", "material") != nil {
 		t.Fatalf("missing catalog = %#v", CatalogBreakdown(missing, "box", "material"))
 	}
 	nonList := OrgConfig{
-		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"box": {Catalogs: map[string]string{"material": "mats"}}}},
+		Domain:   DomainConfig{Entities: map[string]EntityKindSpec{"box": {Catalogs: map[string]CatalogBinding{"material": {Catalog: "mats"}}}}},
 		Catalogs: map[string]any{"mats": "not-a-list"},
 	}
 	if CatalogBreakdown(nonList, "box", "material") != nil {
@@ -487,5 +497,63 @@ func TestDomainConfigJoinVia(t *testing.T) {
 	}
 	if _, err := d.JoinVia("two", "truck", "lotId"); err == nil || !strings.Contains(err.Error(), `refs "lot", not the stream instance entity "truck"`) {
 		t.Fatalf("via wrong target: %v", err)
+	}
+}
+
+func TestCatalogBindingUnmarshalShorthandAndObject(t *testing.T) {
+	t.Parallel()
+	want := map[string]CatalogBinding{
+		"material": {Catalog: "materials", Label: &EntityLabel{One: "materiale", Other: "materiali"}},
+		"grade":    {Catalog: "grades"},
+	}
+	var fromYAML EntityKindSpec
+	yamlIn := "catalogs:\n  material: {catalog: materials, label: {one: materiale, other: materiali}}\n  grade: grades\n"
+	if err := yaml.Unmarshal([]byte(yamlIn), &fromYAML); err != nil {
+		t.Fatal(err)
+	}
+	var fromJSON EntityKindSpec
+	jsonIn := `{"catalogs":{"material":{"catalog":"materials","label":{"one":"materiale","other":"materiali"}},"grade":"grades"}}`
+	if err := json.Unmarshal([]byte(jsonIn), &fromJSON); err != nil {
+		t.Fatal(err)
+	}
+	for name, got := range map[string]EntityKindSpec{"yaml": fromYAML, "json": fromJSON} {
+		if !reflect.DeepEqual(got.Catalogs, want) {
+			t.Fatalf("%s catalogs = %#v, want %#v", name, got.Catalogs, want)
+		}
+	}
+}
+
+func TestValidateCatalogBindingRejectsUnknownKey(t *testing.T) {
+	t.Parallel()
+	var fromYAML EntityKindSpec
+	err := yaml.Unmarshal([]byte("catalogs: {material: {catalog: materials, nouns: x}}"), &fromYAML)
+	if err == nil || !strings.Contains(err.Error(), "catalogs.<field>.nouns is not a key") {
+		t.Fatalf("yaml err = %v", err)
+	}
+	var fromJSON EntityKindSpec
+	err = json.Unmarshal([]byte(`{"catalogs":{"material":{"catalog":"materials","nouns":"x"}}}`), &fromJSON)
+	if err == nil || !strings.Contains(err.Error(), "catalogs.<field>.nouns is not a key") {
+		t.Fatalf("json err = %v", err)
+	}
+	if err := json.Unmarshal([]byte(`{"catalogs":{"material":7}}`), &fromJSON); err == nil || !strings.Contains(err.Error(), "catalog binding is a catalog name") {
+		t.Fatalf("shape err = %v", err)
+	}
+}
+
+func TestCatalogNoun(t *testing.T) {
+	t.Parallel()
+	cfg := OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+		"container": {Catalogs: map[string]CatalogBinding{
+			"material": {Catalog: "materials", Label: &EntityLabel{One: " materiale ", Other: "materiali"}},
+			"grade":    {Catalog: "grades"},
+		}},
+	}}}
+	if got := CatalogNoun(cfg, "container", "material"); got == nil || got.One != "materiale" || got.Other != "materiali" {
+		t.Fatalf("CatalogNoun = %+v", got)
+	}
+	for _, c := range [][2]string{{"container", "grade"}, {"container", "ghost"}, {"ghost", "material"}} {
+		if got := CatalogNoun(cfg, c[0], c[1]); got != nil {
+			t.Fatalf("CatalogNoun(%v) = %+v, want nil", c, got)
+		}
 	}
 }

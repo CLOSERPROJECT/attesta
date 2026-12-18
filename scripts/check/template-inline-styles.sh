@@ -7,7 +7,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 templates="${root}/server/templates"
 
 # Runtime-only exceptions documented in docs/css.md (Inline style=).
-allowed_pattern='(--progress:|view-transition-name:)'
+allowed_pattern='(--progress:|--share:|view-transition-name:)'
 
 scan_styles() {
   if command -v rg >/dev/null 2>&1; then

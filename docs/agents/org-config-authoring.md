@@ -53,7 +53,7 @@ domain:
     container:
       refs: {sourceLotId: lot, secondarySourceLotId: lot}
       fields: [weight, material, …]
-      catalogs: {material: materials}
+      catalogs: {material: {catalog: materials, label: {one: materiale, other: materiali}}}
 catalogs:
   materials:
     - {key: plastica, label: Plastica, color: orange}
@@ -63,7 +63,7 @@ catalogs:
 - **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
 - **Stored refs.** Every entity write stamps a platform `refs` array on the record, one `field`+id value per ref field that holds a non-empty string, recomputed from the merged facts on each patch. It is metadata beside creation time and the closing stamp: never a fact, never patched by Config. The store indexes it, and a read of the entities referencing a set of ids is an exact lookup. A record written before its kind declared the ref has no array and is invisible to ref reads, so changing a kind's `refs` while it has entities leaves stale arrays until a patch rewrites them. Reseed the Domain with the Config.
 - **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
-- **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
+- **`catalogs: {field: catalog}` or `{field: {catalog, label: {one, other}}}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The optional `label` names one such value ("materiale"); a measure split by `field` is headed with the measure's label and that noun ("Recuperato per materiale"), or the measure's label alone when no label is authored. Both nouns must be non-empty. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
 - **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
 
 ## Domain reads (`reads.*.sort`)
@@ -130,7 +130,7 @@ stream:
   measures:
     netto: {label: Netto, sum: lot.netWeight, unit: kg}
     bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
-    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
     resa: {label: Resa, ratio: recuperato / netto}
 ```
 
@@ -139,9 +139,10 @@ stream:
 - **`via: field`** — pick the ref when `kind` has more than one to the root.
 - **`where:`** — JSONata filter over one joined entity (`$` is that entity).
 - **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
+- **`of: measure`, `rest: {label}`** — on a `by` measure, shares become fractions of another plain sum or count in the same unit (never a ratio or a split measure); with `rest`, the unsplit remainder of that measure is appended as a last neutral slice. A split larger than its base shows no remainder.
 - **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
 - **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
-- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`. Does not combine with `by`.
+- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`; read `$refs` only as `$refs.<kind>` for a kind that declares a ref to the root. Does not combine with `by`.
 
 Plant nouns and number formatting live in Config labels and the page, never in platform i18n.
 
@@ -158,9 +159,11 @@ stream:
       progress: bancali / palletCount
 ```
 
+- **Default view** — History opens on `views.totals` when configured, else `views.rows`; a link to the rows view names `view=rows`.
 - **`show: [measure keys]`** — totals over the instance’s members.
 - **`items.step`** — the `each` step whose members are listed as chips.
-- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys (never a ratio) or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+- Chips, progress and the viewer's For you follow [ADR-0022 Act now](../adr/0022-org-entity-refs-and-measures.md#act-now): a chip is `done` when the member's Job instance is finished, `todo` when the viewer has a todo Task on it, else `upcoming` while its Job has not started and `active` once it has; progress shows on chips that are not done; the card is one link to the instance timeline, with no per-Task links.
 
 ### `stream.history` (optional)
 
@@ -178,8 +181,8 @@ stream:
 ```
 
 - **`show: [measure keys]`** — measures on each History row / totals slice; keys must exist under `stream.measures`.
-- **`views.rows`** — one row per closed root entity with its measures (newest first). No date window of its own.
-- **`views.totals`** — measures summed over a date range; the range picker belongs here. Selecting totals in chrome still projects today’s rows board until totals evaluation ships.
+- **`views.rows`** — one row per closed root entity, newest first (creation stamp, id as tiebreak), twenty at a time with "load more" up to 200. Columns: the entity's id (linked to its stream instance timeline), its plant day, every **split** measure (one with `by`) as a stacked bar in catalog order with a legend, then every scalar measure, both in `show` order, then the Digital Link badge when issued. No date window of its own.
+- **`views.totals`** — `show` summed over the closed roots created in a plant-day range (today, last 7 days, month or custom; default 7 days); the range picker belongs here. Totals sum each measure first and compute ratios from the sums; a split measure also gets a breakdown card with each slice's share, headed with the measure's label and the noun of the `by` field's [catalog binding](#entity-refs-labels-and-catalog-bindings-domainentitieskind) ("Recuperato per materiale").
 - View **labels are Config strings** painted verbatim on the present-board — never platform message keys, never `t`.
 
 Retired History keys (`related`, list-form `measures`, `totals`, `zoom`) are rejected at Config load.

@@ -37,7 +37,7 @@ stream:
     measures:
         netto: {label: Netto, sum: lot.netWeight, unit: kg}
         bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
-        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
         resa: {label: Resa, ratio: recuperato / netto}
     card:
         show: [netto]
@@ -81,7 +81,7 @@ domain:
             label: {one: contenitore, other: contenitori}
             refs: {sourceLotId: lot, secondarySourceLotId: lot}
             fields: [weight, binWeight, material, incomplete]
-            catalogs: {material: materials}
+            catalogs: {material: {catalog: materials, label: {one: materiale, other: materiali}}}
             # One plant-wide counter.
             number:
                 id: "'C-' & $string($n)"

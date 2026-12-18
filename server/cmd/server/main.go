@@ -396,12 +396,13 @@ type HomeView struct {
 	PreviewIframeSrc    string // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
 	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
 	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
-	// Org present board (Act now + History). Zero value keeps Formata / legacy admin list.
+	// Org stream page (Act now and History tabs). Zero value keeps Formata / legacy admin list.
 	OrgPresentBoard bool
-	BoardTabs       []StreamBoardTabView
-	ActNow          *StreamActNowView
-	History         *StreamHistoryView       // nil when Config has no stream.history
-	PastInstances   *StreamPastInstancesView // set only on the Past instances tab; then ActNow/History are nil
+	BoardTabs       []StreamBoardTabView     // empty when only Act now is shown
+	LiveRefresh     bool                     // the shown tab refreshes on Domain revisions
+	ActNow          *StreamActNowView        // nil on the History and Past instances tabs
+	History         *StreamHistoryView       // nil unless the History tab is shown
+	PastInstances   *StreamPastInstancesView // nil unless the Past instances tab is shown
 }
 
 type LoginView struct {
@@ -5604,8 +5605,12 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	if s.now != nil {
 		now = s.now()
 	}
-	qv := r.URL.Query()
 	paths := opts.Present.Paths
+	board, boardErr := s.presentOrgStreamBoard(ctx, orgCfg, scope, op, now, paths, r.URL.Query(), localeFromRequest(r))
+	if boardErr != nil {
+		logRequestError(r, boardErr, "failed to present Org stream page for stream %s", workflowKey)
+	}
+
 	previewSrc := ""
 	if paths.PreviewHref != nil {
 		previewSrc = paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
@@ -5632,18 +5637,11 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	panels, err := assembleOrgStreamHomePanels(ctx, s.orgDomains, s.orgDPPs, orgCfg, scope, op, now, cfg.OrgStreamKey, paths, qv)
-	if err != nil {
-		if panels.PastInstances != nil {
-			logRequestError(r, err, "failed to present Org past instances for stream %s", workflowKey)
-		} else {
-			logRequestError(r, err, "failed to present Org board for stream %s", workflowKey)
-		}
-	}
-	view.BoardTabs = panels.BoardTabs
-	view.PastInstances = panels.PastInstances
-	view.ActNow = panels.ActNow
-	view.History = panels.History
+	view.BoardTabs = board.Tabs
+	view.LiveRefresh = board.LiveRefresh
+	view.ActNow = board.ActNow
+	view.History = board.History
+	view.PastInstances = board.PastInstances
 	return view
 }
 

@@ -44,6 +44,15 @@ type StreamMeasure struct {
 	Ratio string `json:"ratio,omitempty" yaml:"ratio,omitempty"`
 	Unit  string `json:"unit,omitempty" yaml:"unit,omitempty"`
 	Expr  string `json:"expr,omitempty" yaml:"expr,omitempty"`
+	// Of makes a `by` measure's shares fractions of another measure, and Rest labels
+	// the part of that measure the split leaves out.
+	Of   string             `json:"of,omitempty" yaml:"of,omitempty"`
+	Rest *StreamMeasureRest `json:"rest,omitempty" yaml:"rest,omitempty"`
+}
+
+// StreamMeasureRest names the remainder slice of a `by` measure that sets `of`.
+type StreamMeasureRest struct {
+	Label string `json:"label" yaml:"label"`
 }
 
 // StreamCard is stream.card (Act now totals + each-step items; ADR-0022).
@@ -278,13 +287,6 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 	return validateStreamCard(cfg)
 }
 
-// History zoom grouping modes kept for retired Config unmarshal / server stubs.
-const (
-	HistoryZoomByEntity = "entity"
-	HistoryZoomByDay    = "day"
-	HistoryZoomByRange  = "range"
-)
-
 func validateStreamHistory(cfg OrgConfig) error {
 	if cfg.Stream == nil || cfg.Stream.History == nil {
 		return nil
@@ -360,6 +362,31 @@ func validateStreamHistoryShowViews(cfg OrgConfig, h *StreamHistory) error {
 }
 
 var streamMeasureExprVars = []string{"id", "refs"}
+
+var (
+	refsReadRE = regexp.MustCompile(`\$refs\s*\.\s*([A-Za-z_]\w*)`)
+	refsAnyRE  = regexp.MustCompile(`\$refs\b`)
+)
+
+// validateExprRefs requires every `$refs` read to be `$refs.<kind>` for a kind that
+// references the root; a bare `$refs` would bind kinds no load covers.
+func validateExprRefs(cfg OrgConfig, path, expr, root string) error {
+	stripped := quotedLiteralRE.ReplaceAllString(expr, "''")
+	reads := refsReadRE.FindAllStringSubmatch(stripped, -1)
+	if len(refsAnyRE.FindAllString(stripped, -1)) != len(reads) {
+		return fmt.Errorf("org: %s: $refs must be read as $refs.<kind>", path)
+	}
+	for _, read := range reads {
+		kind := read[1]
+		if _, ok := cfg.Domain.Entities[kind]; !ok {
+			return fmt.Errorf("org: %s: $refs.%s: kind %q not in domain.entities", path, kind, kind)
+		}
+		if len(cfg.Domain.Entities[kind].refsTo(root)) == 0 {
+			return fmt.Errorf("org: %s: $refs.%s: %q declares no ref to %q (domain.entities.%s.refs)", path, kind, kind, root, kind)
+		}
+	}
+	return nil
+}
 
 func streamUsesNamedMeasures(cfg OrgConfig) bool {
 	s := cfg.Stream
@@ -559,6 +586,9 @@ func validateStreamMeasures(cfg OrgConfig) error {
 				}
 			}
 		case "ratio", "expr":
+			if strings.TrimSpace(m.Of) != "" || m.Rest != nil {
+				return fmt.Errorf("org: %s.of and .rest need a sum or count measure with by", path)
+			}
 			if via != "" {
 				return fmt.Errorf("org: %s.via is forbidden with %s", path, mode)
 			}
@@ -572,7 +602,15 @@ func validateStreamMeasures(cfg OrgConfig) error {
 				if err := validateExprVariables(path+".expr", m.Expr, streamMeasureExprVars); err != nil {
 					return err
 				}
+				if err := validateExprRefs(cfg, path+".expr", m.Expr, root); err != nil {
+					return err
+				}
 			}
+		}
+	}
+	for _, key := range sortedKeys(measures) {
+		if err := validateMeasureOf(measures, modes, key); err != nil {
+			return err
 		}
 	}
 	for _, key := range sortedKeys(measures) {
@@ -590,6 +628,37 @@ func validateStreamMeasures(cfg OrgConfig) error {
 		if err := validateMeasureOperand(cfg, path+".ratio", b, root, modes, false); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// validateMeasureOf vets `of` and `rest` of one measure: the base must be a plain
+// figure in the same unit, so the split's shares and remainder are comparable.
+func validateMeasureOf(measures map[string]StreamMeasure, modes map[string]string, key string) error {
+	m := measures[key]
+	of := strings.TrimSpace(m.Of)
+	path := "stream.measures." + key
+	if of == "" {
+		if m.Rest != nil {
+			return fmt.Errorf("org: %s.rest requires %s.of", path, path)
+		}
+		return nil
+	}
+	if strings.TrimSpace(m.By) == "" {
+		return fmt.Errorf("org: %s.of requires by", path)
+	}
+	base, ok := measures[of]
+	if !ok {
+		return fmt.Errorf("org: %s.of %q is not a stream.measures key", path, of)
+	}
+	if of == key || modes[of] == "ratio" || strings.TrimSpace(base.By) != "" {
+		return fmt.Errorf("org: %s.of %q must not be a ratio or split measure", path, of)
+	}
+	if strings.TrimSpace(base.Unit) != strings.TrimSpace(m.Unit) {
+		return fmt.Errorf("org: %s.of %q must have the same unit", path, of)
+	}
+	if m.Rest != nil && strings.TrimSpace(m.Rest.Label) == "" {
+		return fmt.Errorf("org: %s.rest.label is required", path)
 	}
 	return nil
 }
@@ -668,7 +737,10 @@ func validateStreamCard(cfg OrgConfig) error {
 }
 
 func validateCardProgressOperand(cfg OrgConfig, path, operand, eachKind string, modes map[string]string) error {
-	if _, ok := modes[operand]; ok {
+	if mode, ok := modes[operand]; ok {
+		if mode == "ratio" {
+			return fmt.Errorf("org: %s operand %q must not be a ratio measure", path, operand)
+		}
 		return nil
 	}
 	if kindHasFact(cfg, eachKind, operand) {

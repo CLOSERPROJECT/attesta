@@ -1,6 +1,6 @@
 # Handoff: Act now measures and History totals (after ADR-0022 Config)
 
-Status: next PR after [#442](https://github.com/forkbombEu/attesta/pull/442) (`docs/adr-0022-refs-measures`) lands. Scope: Org stream Act now card paint from `stream.card` / `stream.measures`, and History `views.totals` (Periodo) aggregation + range UX. Law: [ADR-0022](../adr/0022-org-entity-refs-and-measures.md). Prior page plan (shipped foundation): [org-stream-now-and-history.md](org-stream-now-and-history.md).
+Status: shipped (2026-12-17). The shared measures evaluator, Act now cards and History rows and totals landed together with the stream page tabs; Act now groups and the stream page tabs amend [ADR-0022](../adr/0022-org-entity-refs-and-measures.md) (see its Stream page and Act now sections). The rest of this document is kept as history of the handoff. Scope was: Org stream Act now card paint from `stream.card` / `stream.measures`, and History `views.totals` (Periodo) aggregation + range UX. Law: [ADR-0022](../adr/0022-org-entity-refs-and-measures.md). Prior page plan (shipped foundation): [org-stream-now-and-history.md](org-stream-now-and-history.md).
 
 ## 1. Goal
 

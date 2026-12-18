@@ -33,22 +33,13 @@ func orgPastInstancesTabActive(paths orgStreamPagePaths, q url.Values) bool {
 	return paths.PastInstancesHref != nil && q.Get(orgStreamTabQueryKey) == orgStreamTabPastInstances
 }
 
-func mapOrgStreamBoardTabs(paths orgStreamPagePaths, pastActive bool) []StreamBoardTabView {
-	if paths.PastInstancesHref == nil {
-		return nil
-	}
-	return []StreamBoardTabView{
-		{LabelKey: "stream_board_tab_present", Href: paths.BoardHref, Selected: !pastActive},
-		{LabelKey: "stream_board_tab_past_instances", Href: paths.PastInstancesHref(1), Selected: pastActive},
-	}
-}
-
 // mapOrgPastInstancesView maps closed-only Past instances; every row gets the
 // closed chip and Closing datetime (no open branch).
 func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *StreamPastInstancesView {
 	out := &StreamPastInstancesView{
 		HeadingKey: "stream_past_instances_heading",
 		EmptyKey:   "stream_past_instances_empty",
+		Noun:       past.Noun,
 		Rows:       make([]StreamPastInstanceRowView, 0, len(past.Rows)),
 		TotalPages: past.TotalPages,
 		Pagination: buildOrgPastInstancesPagination(paths.PastInstancesHref, past.Page, past.TotalPages),
@@ -56,7 +47,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 	for _, row := range past.Rows {
 		view := StreamPastInstanceRowView{
 			InstanceID:  row.ID,
-			Label:       row.Label,
+			Label:       pastInstanceRowLabel(row),
 			ClosedAt:    humanReadableTraceabilityTime(row.ClosedAt),
 			ClosedAtISO: rfc3339UTC(row.ClosedAt),
 		}
@@ -66,6 +57,15 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 		out.Rows = append(out.Rows, view)
 	}
 	return out
+}
+
+// pastInstanceRowLabel drops a label that only repeats the instance id.
+func pastInstanceRowLabel(row org.PastInstance) string {
+	label := strings.TrimSpace(row.Label)
+	if label == strings.TrimSpace(row.ID) {
+		return ""
+	}
+	return label
 }
 
 // buildOrgPastInstancesPagination swaps only the Past instances panel, like the

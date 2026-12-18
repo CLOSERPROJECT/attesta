@@ -41,6 +41,7 @@ Import new component/page modules from the matching barrel (`components.css` / `
 - `pages/home.css` also styles stream dashboard nav panels used by `pages/stream.html`
 - `pages/public-home.css` ↔ `pages/public_home.html` (marketing landing; uses shared app topbar + `site_footer`)
 - `components/site_footer.html` → `components/site-footer.css` (shared chrome footer on all layout pages)
+- `components/stream_history_rows.html` and `components/stream_history_totals.html` → `components/stream-history.css` (`.stream-history-*`; the view tabs and range form are page chrome in `pages/stream.css`); `components/stream_measure.html` → `components/stream-measure.css` (`.stream-measure-*`)
 - `components/role_pill_row.html` → `components/role-pill-row.css` (`.role-pill-row*`; pill primitives stay in `shared.css`)
 - `pages/org-admin-page.css` ↔ `pages/org_admin.html` (page shell); widgets/pickers stay in `components/org-admin.css`
 - `components/stream.css` is a cluster (sort toolbar, `.status-tag*` via `status_tag`) — not paired 1:1 with a `stream_*.html` component
@@ -143,6 +144,7 @@ Writes persist `palette` only; legacy `color` CSS-var strings fall back via `rol
 | `data-stream-status` | `role-palette.css` → `--stream-color` |
 | `data-category` | `category-palette.css` → `--category-color` |
 | `style="--progress: …%"` | `.stream-instance-card-progress-fill` only |
+| `style="--share: …%"` | `.stream-measure-segment` only |
 
 Page-local hooks (`data-org-admin-*`, `data-home-*`, `data-process-id`, `data-formata-*`, carousel/copy/share, …) stay next to their template / `main.js` — do not catalog them here.
 
@@ -163,6 +165,7 @@ No inline styles for static layout, spacing, or typography.
 | Pattern | Example | Consumer |
 |---------|---------|----------|
 | Progress width | `style="--progress: {{ .Percent }}%;"` | `.stream-instance-card-progress-fill` |
+| Measure slice width | `style="--share: {{ .Width }}%"` | `.stream-measure-segment` |
 | View transition name | `style="view-transition-name: taxonomy-group-{{ .Slug }}"` | Platform admin taxonomy morphs |
 
 All other dynamic theming uses `data-*`, not inline custom properties.
