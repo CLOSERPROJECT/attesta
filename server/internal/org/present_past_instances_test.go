@@ -22,7 +22,10 @@ func pastInstancesFixture(t *testing.T) (DomainStore, OrgConfig, Scope) {
 	if err := store.Put(t.Context(), scope, domain); err != nil {
 		t.Fatal(err)
 	}
-	cfg := OrgConfig{Stream: &StreamConfig{Key: "main", Instance: StreamInstance{Job: "intake"}}}
+	cfg := OrgConfig{
+		Stream: &StreamConfig{Key: "main", Instance: StreamInstance{Job: "intake", Entity: "truck"}},
+		Domain: DomainConfig{Entities: map[string]EntityKindSpec{"truck": {Label: &EntityLabel{One: "Camion", Other: "Camion"}}}},
+	}
 	return store, cfg, scope
 }
 
@@ -42,6 +45,9 @@ func TestPresentPastInstancesPagesClosedAnchorInstances(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantList(t, "first page", pastInstanceIDs(first), "T4", "T2")
+	if first.Noun != "Camion" {
+		t.Fatalf("Noun = %q, want Camion", first.Noun)
+	}
 	if first.Page != 1 || first.TotalPages != 2 {
 		t.Fatalf("page = %d/%d, want 1/2", first.Page, first.TotalPages)
 	}

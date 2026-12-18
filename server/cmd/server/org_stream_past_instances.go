@@ -39,6 +39,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 	out := &StreamPastInstancesView{
 		HeadingKey: "stream_past_instances_heading",
 		EmptyKey:   "stream_past_instances_empty",
+		Noun:       past.Noun,
 		Rows:       make([]StreamPastInstanceRowView, 0, len(past.Rows)),
 		TotalPages: past.TotalPages,
 		Pagination: buildOrgPastInstancesPagination(paths.PastInstancesHref, past.Page, past.TotalPages),
@@ -46,7 +47,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 	for _, row := range past.Rows {
 		view := StreamPastInstanceRowView{
 			InstanceID:  row.ID,
-			Label:       row.Label,
+			Label:       pastInstanceRowLabel(row),
 			ClosedAt:    humanReadableTraceabilityTime(row.ClosedAt),
 			ClosedAtISO: rfc3339UTC(row.ClosedAt),
 		}
@@ -56,6 +57,15 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 		out.Rows = append(out.Rows, view)
 	}
 	return out
+}
+
+// pastInstanceRowLabel drops a label that only repeats the instance id.
+func pastInstanceRowLabel(row org.PastInstance) string {
+	label := strings.TrimSpace(row.Label)
+	if label == strings.TrimSpace(row.ID) {
+		return ""
+	}
+	return label
 }
 
 // buildOrgPastInstancesPagination swaps only the Past instances panel, like the

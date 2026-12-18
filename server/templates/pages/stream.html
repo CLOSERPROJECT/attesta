@@ -123,13 +123,14 @@
             <h3>{{ t .PastInstances.HeadingKey }}</h3>
           </div>
           {{ if .PastInstances.Rows }}
-            <ul class="list-rows stream-past-instance-list">
+            <ul class="stream-act-now-card-list">
               {{ range .PastInstances.Rows }}
-                <li>
+                <li class="stream-act-now-card-entry">
                   {{ if .DetailHref }}
-                    <a class="list-row" href="{{ .DetailHref }}">{{ template "stream_past_instance_row" . }}</a>
+                    <a class="stream-act-now-card"
+                       href="{{ .DetailHref }}">{{ template "stream_past_instance_row" (dict "Row" . "Noun" $.PastInstances.Noun) }}</a>
                   {{ else }}
-                    <div class="list-row">{{ template "stream_past_instance_row" . }}</div>
+                    <div class="stream-act-now-card">{{ template "stream_past_instance_row" (dict "Row" . "Noun" $.PastInstances.Noun) }}</div>
                   {{ end }}
                 </li>
               {{ end }}
@@ -352,15 +353,21 @@
 {{ end }}
 
 {{ define "stream_past_instance_row" }}
-  <div class="list-row-main">
-    {{ if .Label }}
-      <span class="stream-past-instance-name">{{ .Label }}</span>
+  <div class="stream-act-now-card-head">
+    <span class="stream-act-now-card-title">
+      {{ if .Noun }}
+        <span class="stream-act-now-card-name">{{ .Noun }}</span>
+      {{ end }}
+      <span class="stream-act-now-card-id">{{ .Row.InstanceID }}</span>
+    </span>
+    {{ if .Row.Label }}
+      <span class="stream-act-now-card-count">{{ .Row.Label }}</span>
     {{ end }}
-    <span class="stream-past-instance-id">{{ .InstanceID }}</span>
-  </div>
-  <div class="list-row-actions">
-    <span class="status-tag status-tag-compact" data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
-    {{ template "local_datetime" (dict "ISO" .ClosedAtISO "Human" .ClosedAt) }}
+    <span class="stream-past-instance-meta">
+      {{ template "local_datetime" (dict "ISO" .Row.ClosedAtISO "Human" .Row.ClosedAt) }}
+      <span class="status-tag status-tag-compact"
+            data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+    </span>
   </div>
 {{ end }}
 

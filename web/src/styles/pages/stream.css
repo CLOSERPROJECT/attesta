@@ -81,18 +81,13 @@
   color: var(--secondary-foreground);
 }
 
-.stream-past-instance-list {
-  margin-top: 0;
-}
-
-.stream-past-instance-name {
-  font-weight: var(--font-medium);
-}
-
-.stream-past-instance-id {
-  font-family: var(--font-mono);
+.stream-past-instance-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-inline-start: auto;
   font-size: var(--text-sm);
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-history-views {

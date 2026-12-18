@@ -334,6 +334,7 @@ type StreamMeasureSliceView struct {
 type StreamPastInstancesView struct {
 	HeadingKey string
 	EmptyKey   string
+	Noun       string
 	Rows       []StreamPastInstanceRowView
 	TotalPages int
 	Pagination PaginationView
