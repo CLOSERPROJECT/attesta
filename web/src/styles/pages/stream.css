@@ -43,7 +43,7 @@
   padding: var(--space-2) 0;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
   font-size: var(--text-sm);
   font-weight: var(--font-medium);
   text-decoration: none;
@@ -72,7 +72,7 @@
 }
 
 .stream-act-now-group--later .stream-act-now-group-heading {
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-history-views {
@@ -236,7 +236,7 @@
   }
 
   .stream-status-filter-select::picker-icon {
-    color: var(--muted-foreground);
+    color: var(--secondary-foreground);
   }
 
   .stream-status-filter-select::picker(select) {

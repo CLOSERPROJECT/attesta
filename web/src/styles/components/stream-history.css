@@ -32,12 +32,11 @@
 .stream-history-table thead th {
   font-size: var(--text-xs);
   font-weight: var(--font-semibold);
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
   text-transform: capitalize;
 }
 
 .stream-history-cell-id {
-  font-family: var(--font-mono);
   font-weight: var(--font-semibold);
   white-space: nowrap;
 }
@@ -55,7 +54,7 @@
 
 .stream-history-cell-day {
   white-space: nowrap;
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-history-cell-split {
@@ -63,7 +62,7 @@
 }
 
 .stream-history-cell-scalar {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -92,11 +91,11 @@
 
 .stream-history-total-label {
   font-size: var(--text-sm);
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-history-total-value {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-lg);
   font-weight: var(--font-semibold);
 }
@@ -128,7 +127,7 @@
 .stream-history-breakdown-share {
   min-width: 3rem;
   text-align: right;
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 @media (--lg-down) {
@@ -170,6 +169,6 @@
     content: attr(data-label) " ";
     font-family: var(--font-sans);
     font-size: var(--text-xs);
-    color: var(--muted-foreground);
+    color: var(--secondary-foreground);
   }
 }

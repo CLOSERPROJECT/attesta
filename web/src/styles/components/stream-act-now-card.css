@@ -6,7 +6,7 @@
  *   .stream-act-now-card-head       noun + id, member count, card totals
  *   ul.stream-act-now-card-members  li[data-member-status=todo|upcoming|active|done]: dot, id, progress
  *   .stream-act-now-card-foryou     the viewer's substeps, once per title
- *     --later                       muted, dashed pills: not actionable yet
+ *     --later                       dashed pills: not actionable yet
  *
  * Member status rides data-member-status, not data-task-status: it is a member's
  * standing, not one Task's.
@@ -35,6 +35,7 @@ a.stream-act-now-card:hover,
 a.stream-act-now-card:focus-visible {
   border-color: var(--primary);
   background: color-mix(in srgb, var(--primary) 6%, var(--card));
+  text-decoration: none;
 }
 
 .stream-act-now-card-head {
@@ -55,12 +56,8 @@ a.stream-act-now-card:focus-visible {
 .stream-act-now-card-id,
 .stream-act-now-card-count {
   font-size: var(--text-sm);
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
   font-weight: var(--font-normal);
-}
-
-.stream-act-now-card-id {
-  font-family: var(--font-mono);
 }
 
 .stream-act-now-card-total {
@@ -71,11 +68,11 @@ a.stream-act-now-card:focus-visible {
 }
 
 .stream-act-now-card-total-label {
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-act-now-card-total-value {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--font-semibold);
 }
 
@@ -112,7 +109,7 @@ a.stream-act-now-card:focus-visible {
 
 .stream-act-now-card-member[data-member-status="upcoming"] .stream-act-now-card-member-dot {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--muted-foreground);
+  box-shadow: inset 0 0 0 1px var(--secondary-foreground);
 }
 
 .stream-act-now-card-member-dot {
@@ -122,12 +119,8 @@ a.stream-act-now-card:focus-visible {
   background: var(--member-color);
 }
 
-.stream-act-now-card-member-id {
-  font-family: var(--font-mono);
-}
-
 .stream-act-now-card-member-progress {
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-act-now-card-foryou {
@@ -154,10 +147,10 @@ a.stream-act-now-card:focus-visible {
 .stream-act-now-card-foryou--later .stream-act-now-card-foryou-pill {
   border: 1px dashed var(--border);
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--secondary-foreground);
 }
 
 .stream-act-now-card-foryou-count {
-  font-family: var(--font-mono);
-  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary-foreground);
 }
