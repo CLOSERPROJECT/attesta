@@ -235,7 +235,7 @@ func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
 	_ = server.buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, "", orgWorkflowHomeOptions{
 		Scope:     scope,
 		PathBase:  pathBase,
-		Present:   adminOrgPresentBoardMode(scope.Org, scope.Stream, pathBase),
+		Present:   adminOrgStreamPageMode(scope.Org, scope.Stream, pathBase),
 		OrgConfig: &orgCfg,
 	})
 	if counted.active != 0 || counted.gets != 0 {

@@ -107,6 +107,34 @@
           {{ end }}
         </nav>
       {{ end }}
+      {{ if .PastInstances }}
+        <section class="stream-status-section stream-past-instances"
+                 id="stream-past-instances">
+          <div class="stream-status-section-head">
+            <h3>{{ t .PastInstances.HeadingKey }}</h3>
+          </div>
+          {{ if .PastInstances.Rows }}
+            <ul class="list-rows stream-past-instance-list">
+              {{ range .PastInstances.Rows }}
+                <li>
+                  {{ if .DetailHref }}
+                    <a class="list-row" href="{{ .DetailHref }}">{{ template "stream_past_instance_row" . }}</a>
+                  {{ else }}
+                    <div class="list-row">{{ template "stream_past_instance_row" . }}</div>
+                  {{ end }}
+                </li>
+              {{ end }}
+            </ul>
+          {{ else }}
+            <div class="empty-state">
+              <p class="empty-state-title">{{ t .PastInstances.EmptyKey }}</p>
+            </div>
+          {{ end }}
+          {{ if gt .PastInstances.TotalPages 1 }}
+            {{ template "pagination" .PastInstances.Pagination }}
+          {{ end }}
+        </section>
+      {{ end }}
       {{ if .ActNow }}
         <section class="stream-status-section stream-act-now"
                  id="stream-act-now"
@@ -311,6 +339,19 @@
       {{ end }}
     </div>
   {{ end }}
+  </div>
+{{ end }}
+
+{{ define "stream_past_instance_row" }}
+  <div class="list-row-main">
+    {{ if .Label }}
+      <span class="stream-past-instance-name">{{ .Label }}</span>
+    {{ end }}
+    <span class="stream-past-instance-id">{{ .InstanceID }}</span>
+  </div>
+  <div class="list-row-actions">
+    <span class="status-tag status-tag-compact" data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+    {{ template "local_datetime" (dict "ISO" .ClosedAtISO "Human" .ClosedAt) }}
   </div>
 {{ end }}
 

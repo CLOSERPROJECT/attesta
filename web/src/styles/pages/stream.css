@@ -75,6 +75,20 @@
   color: var(--muted-foreground);
 }
 
+.stream-past-instance-list {
+  margin-top: 0;
+}
+
+.stream-past-instance-name {
+  font-weight: var(--font-medium);
+}
+
+.stream-past-instance-id {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--muted-foreground);
+}
+
 .stream-history-views {
   display: flex;
   flex-wrap: wrap;
