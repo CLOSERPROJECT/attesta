@@ -3,7 +3,6 @@ package org
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"testing"
 
