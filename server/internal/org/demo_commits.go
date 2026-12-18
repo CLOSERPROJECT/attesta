@@ -8,7 +8,7 @@ import (
 
 // Demo instance ids for smoke / legacy Commit helpers (not SeedDemo stage matrix).
 // Truck / lot grammars use $today from demoSeedCommitter (2026-10-19 → 261019).
-// lot_processing Job instance id = lot id (DemoLoadInstanceID after startLot).
+// lot_processing Job instance id = lot id (DemoLoadInstanceID after first weigh).
 const (
 	DemoTruckInstanceID = "261019-1"
 	DemoLoadInstanceID  = "CO-261019-1"
@@ -72,34 +72,31 @@ func commitIntakeThroughPalletWeight(ctx context.Context, c *TaskCommitter, scop
 		return Domain{}, err
 	}
 	op := OperatorIdentity{UserID: "ada", Org: scope.Org, Roles: []string{"administration", "logistic", "line"}}
-	started, err := c.Commit(ctx, scope, op, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
-		Mint:             startingNewMint(),
-		StreamInstanceID: truckID,
-	})
-	if err != nil {
-		return Domain{}, err
-	}
-	for _, row := range []struct {
+	for i, row := range []struct {
 		id     string
 		weight float64
 	}{
 		{loadID + ".1", 11},
 		{loadID + ".2", 22},
 	} {
-		if _, err := c.Commit(ctx, scope, op, CommitRequest{
+		req := CommitRequest{
 			TaskPath:      "lot_processing/weigh",
-			JobInstanceID: started.JobInstanceID,
+			JobInstanceID: loadID,
 			Value:         weighValue(row.id, row.weight),
-		}); err != nil {
+		}
+		if i == 0 {
+			req.JobInstanceID = ""
+			req.Mint = startingNewMint()
+			req.StreamInstanceID = truckID
+		}
+		if _, err := c.Commit(ctx, scope, op, req); err != nil {
 			return Domain{}, err
 		}
 	}
 	return c.Domains.GetOpen(ctx, scope)
 }
 
-// seedLotProcessingReadyDomain wipes stream Domain then Commits intake + startLot + weigh
+// seedLotProcessingReadyDomain wipes stream Domain then Commits intake + first weigh (opens lot)
 // so markProgress / containerReg see an open lot with weighed pallets.
 func seedLotProcessingReadyDomain(ctx context.Context, domains DomainStore, configs ConfigStore, scope Scope) error {
 	if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {

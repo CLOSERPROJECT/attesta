@@ -216,6 +216,9 @@ func parseJob(jobID string, node *yaml.Node) (Job, []string, error) {
 	if startLabel, ok := optionalString(m, "startLabel"); ok {
 		job.StartLabel = startLabel
 	}
+	if seedField, ok := optionalString(m, "seedField"); ok {
+		job.SeedField = seedField
+	}
 	if color, ok := optionalString(m, "color"); ok {
 		job.Color = color
 	}

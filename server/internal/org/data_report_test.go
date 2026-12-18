@@ -335,8 +335,8 @@ func TestWeighCommitPersistsCustomTareWeightOnPallet(t *testing.T) {
 	truckID, loadID := plantIntakeOneLot(t, c)
 	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic", "line"}}
 	started, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue((loadID)+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -480,3 +480,4 @@ func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 		t.Fatalf("L2 rows = %#v, want %#v", rows, want)
 	}
 }
+

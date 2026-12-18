@@ -43,10 +43,12 @@ export async function runTaskFormBeforeLoad(
 	const coords = orgRouteCoordsFromPath({ pathname });
 	const addr = normalizeTaskAddress(coords);
 
+	let openSeed: Record<string, string> = {};
 	const href = deps.href ?? (typeof window !== 'undefined' ? window.location.href : '');
 	if (href) {
 		const { seed, strippedHref } = takeSeedQueryParams(href);
 		if (Object.keys(seed).length > 0) {
+			openSeed = seed;
 			applyUrlSeed(seed, addr, deps.session);
 			const replace =
 				deps.replaceHref ??
@@ -63,6 +65,7 @@ export async function runTaskFormBeforeLoad(
 	}
 
 	const worklist = deps.session.result?.worklist;
+	const loadOpts = Object.keys(openSeed).length > 0 ? { seed: openSeed } : undefined;
 
 	if (deps.session.result) {
 		const gate = deps.mount.applyGate(worklist, addr);
@@ -72,9 +75,9 @@ export async function runTaskFormBeforeLoad(
 		if (gate.kind === 'blocked') {
 			return;
 		}
-		await deps.mount.load(addr);
+		await deps.mount.load(addr, loadOpts);
 		return;
 	}
 
-	void deps.mount.load(addr);
+	void deps.mount.load(addr, loadOpts);
 }

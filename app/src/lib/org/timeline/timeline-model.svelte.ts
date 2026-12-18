@@ -423,12 +423,12 @@ export class TimelineModel {
 		return addr;
 	}
 
-	setView(view: TimelineView | null): void {
+	setView(view: TimelineView | null, opts?: { quietAppear?: boolean }): void {
 		this.view = view;
 		// Null clears paint only — do not seed an empty seen set (failed load →
 		// next successful view would false-flash every nest row).
 		if (view == null) return;
-		this.#rowAppeared.noticeIds(timelineRowIds(view));
+		this.#rowAppeared.noticeIds(timelineRowIds(view), { quiet: opts?.quietAppear });
 		// Presentation law seeds Show-all once per scope; failed load / SSE keep the choice.
 		if (!this.#doneShowAllDefaulted && defaultShowAllForStatus(view.status)) {
 			this.showAll = true;

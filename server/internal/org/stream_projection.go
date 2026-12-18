@@ -1,6 +1,7 @@
 package org
 
 import (
+	"strings"
 	"time"
 )
 
@@ -316,13 +317,20 @@ func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wl
 			ID:       id,
 			Label:    label,
 			Finished: false,
-			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream),
+			Tasks:    provisionalStartTasks(ev, job, ordered, wlJob, op, members.stream, id),
 		})
 	}
 	return rows
 }
 
-func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) []StreamTimelineTask {
+// provisionalStartTasks projects first-Task readiness for an each-row that has
+// no Job instance yet. When Job.SeedField is set, rowID binds as $instance.id
+// for readyWhen / blockedReason (same projection seed as form opens).
+func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, rowID string) []StreamTimelineTask {
+	scopeID := ""
+	if orgJobSeedField(job) != "" {
+		scopeID = strings.TrimSpace(rowID)
+	}
 	out := make([]StreamTimelineTask, 0, len(ordered))
 	for i, taskID := range ordered {
 		chrome, _ := worklistTaskByID(wlJob, taskID)
@@ -335,9 +343,9 @@ func provisionalStartTasks(ev *exprDomain, job Job, ordered []string, wlJob Work
 			tc, ok := TaskByID(job.Tasks, taskID)
 			readiness := taskReady
 			if ok {
-				readiness = foldReadyWhen(ev, taskReady, tc, "", stream)
+				readiness = foldReadyWhen(ev, taskReady, tc, scopeID, stream)
 				if readiness == taskNotReady {
-					if reason := evaluateBlockedReason(ev, taskPayload(tc), "", stream); reason != "" {
+					if reason := evaluateBlockedReason(ev, taskPayload(tc), scopeID, stream); reason != "" {
 						task.BlockedReason = reason
 					}
 				}

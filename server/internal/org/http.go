@@ -346,6 +346,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
 		)
 		if err == nil {
+			mount.Ref.Seed = parseSeedQuery(r.URL.Query())
 			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref)
 		}
 	}
@@ -419,6 +420,7 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 			r.Context(), scope, op, cfg, jobID, taskID, jobInstanceID, instanceID,
 		)
 		if err == nil {
+			mount.Ref.Seed = parseSeedQuery(r.URL.Query())
 			numbering, err = NumberingForTaskDraft(
 				mount.Config, mount.Domain, mount.Ref.JobID, mount.Ref.TaskID, req.Draft, mount.Day,
 			)
@@ -929,4 +931,24 @@ func writeCommitError(w http.ResponseWriter, err error) {
 		return
 	}
 	http.Error(w, "failed to commit", http.StatusInternalServerError)
+}
+
+// parseSeedQuery collects ?seed.<field>= values for ProjectionSeedScopeID
+// (provisional form projection scope; distinct from Commit jobInstanceId).
+func parseSeedQuery(q url.Values) map[string]string {
+	var out map[string]string
+	for key, vals := range q {
+		if !strings.HasPrefix(key, "seed.") || len(vals) == 0 {
+			continue
+		}
+		field := strings.TrimSpace(strings.TrimPrefix(key, "seed."))
+		if field == "" || strings.ContainsAny(field, ".([") {
+			continue
+		}
+		if out == nil {
+			out = map[string]string{}
+		}
+		out[field] = vals[0]
+	}
+	return out
 }

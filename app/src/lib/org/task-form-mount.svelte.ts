@@ -110,7 +110,10 @@ export class TaskFormMount {
 	};
 
 	/** Address → TaskFormPort.fetch only. Does not gate. */
-	load = async (addr: TaskFormAddress): Promise<TaskFormLoadResult> => {
+	load = async (
+		addr: TaskFormAddress,
+		opts?: { seed?: Record<string, string> }
+	): Promise<TaskFormLoadResult> => {
 		this.#bindAddress(addr);
 
 		const gen = ++this.#gen;
@@ -124,13 +127,18 @@ export class TaskFormMount {
 		this.status = 'loading';
 		this.bundle = null;
 
+		const seed = opts?.seed;
+		const seedParams =
+			seed && Object.keys(seed).filter(Boolean).length > 0 ? seed : undefined;
+
 		try {
 			const next = await this.taskFormPort.fetch({
 				stream: addr.stream,
 				instance: addr.instance || undefined,
 				jobId: addr.jobId,
 				taskId: addr.taskId,
-				jobInstanceId: wireJobInstanceId(addr)
+				jobInstanceId: wireJobInstanceId(addr),
+				seed: seedParams
 			});
 			if (gen !== this.#gen || ac.signal.aborted) return { kind: 'aborted' };
 			this.bundle = next;

@@ -22,7 +22,7 @@ function keyMatchesAddress(key: string, base: string): boolean {
  * Address-keyed embed open state for the Org timeline.
  * Default closed on load (nests expand; substep bodies stay collapsed).
  * Only open keys are stored. setFocus / Continue / Play force-open — no effects.
- * Provisional seeded Starts (`?seed.lotId=`) use distinct keys so one Apri lotto
+ * Provisional seeded Starts (`?seed.lotId=`) use distinct keys so one first pesa
  * accordion does not open every eligible lot row.
  */
 export class TimelineEmbedOpen {

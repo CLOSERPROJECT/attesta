@@ -163,8 +163,8 @@ func TestLoadJSONWorklistLotProcessingSubmissionDone(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing lot_processing instance %s", lotID)
 	}
-	if inst.Tasks["startLot"] != TaskStatusDone {
-		t.Fatalf("startLot = %q, want done", inst.Tasks["startLot"])
+	if inst.Tasks["weigh"] != TaskStatusDone {
+		t.Fatalf("weigh after all pallets = %q, want done", inst.Tasks["weigh"])
 	}
 	if inst.Tasks["markProgress"] != TaskStatusTodo {
 		t.Fatalf("markProgress = %q, want todo (many + leftover)", inst.Tasks["markProgress"])
@@ -210,7 +210,7 @@ func TestHandleLoadJSONIncludesWorklist(t *testing.T) {
 	}
 	lp, _ := worklistJobByID(got.Worklist, "lot_processing")
 	if lp.CanStart {
-		t.Fatal("administration viewer must not canStart lot_processing (startLot is logistic-only)")
+		t.Fatal("administration viewer must not canStart lot_processing (weigh is logistic-only)")
 	}
 	if _, ok := worklistJobByID(got.Worklist, "passport"); ok {
 		t.Fatal("passport Job must not appear on Worklist")
@@ -272,7 +272,7 @@ func TestHandleCommitJSONIncludesWorklist(t *testing.T) {
 	}
 	lp, _ := worklistJobByID(got.Worklist, "lot_processing")
 	if lp.CanStart {
-		t.Fatal("administration viewer must not canStart lot_processing after truckArrive (no lots yet / startLot logistic)")
+		t.Fatal("administration viewer must not canStart lot_processing after truckArrive (no lots yet / weigh logistic)")
 	}
 }
 
@@ -389,7 +389,7 @@ func worklistTaskByIDOrFatal(t *testing.T, job WorklistJob, taskID string) Workl
 func TestProjectWorklistViewerRoleSplitTodoActive(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain, err := c.Domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
@@ -521,7 +521,7 @@ func TestProjectWorklistFlatRegisterMintsLotWithoutGroup(t *testing.T) {
 func TestProjectWorklistFlatWeighTouchesPallet(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	palletID := loadID + ".1"
 	result := commitWeigh(t, c, loadID, palletID, 400)
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic", "line", "administration"}}

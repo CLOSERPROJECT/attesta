@@ -60,8 +60,8 @@ func TestCommitStartLotLabelFromConfigExpr(t *testing.T) {
 	result, err := c.Commit(t.Context(), FeragameScope(), OperatorIdentity{
 		UserID: "ada", Org: "feragame", Roles: []string{"logistic"},
 	}, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue((loadID)+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})

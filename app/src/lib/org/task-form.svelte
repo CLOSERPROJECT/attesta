@@ -54,6 +54,11 @@
 		 * after URL strip, session open-seed memory still applies for provisional.
 		 */
 		seed?: Record<string, string>;
+		/**
+		 * Advances after a stay-submit soft remount; recreates LiveTaskForm in place
+		 * (no `{#key}` — avoids an empty paint).
+		 */
+		draftGeneration?: number;
 		/** Optional chrome left of the sjsf submit button (same row). */
 		submitStart?: Snippet;
 		onCommitted?: (outcome: CommitOutcome) => void;
@@ -70,6 +75,7 @@
 		omitSubmit = false,
 		provisionalJob = false,
 		seed = {},
+		draftGeneration = 0,
 		submitStart,
 		onCommitted
 	}: Props = $props();
@@ -116,6 +122,8 @@
 	let seededFromBundle = $state(false);
 	let lastSeedKey = $state.raw('');
 	let lastAppliedOpenSeed = $state.raw('');
+	// Seeded from the initial prop so mount does not look like an advance.
+	let appliedDraftGeneration = $state.raw(untrack(() => draftGeneration));
 	/** Live `$next` peeks — typed states; never encode unbound as `undefined`/`{}` + baseline. */
 	let liveNumbering = $state<LiveNumberingState>(unboundLiveNumbering());
 	let numberingPeekGen = 0;
@@ -247,6 +255,16 @@
 		void draftSeedKey;
 		void bundle;
 		void openSeed;
+		void draftGeneration;
+
+		if (draftGeneration !== appliedDraftGeneration) {
+			appliedDraftGeneration = draftGeneration;
+			untrack(disposeLive);
+			seededFromBundle = false;
+			submitError = null;
+			lastAppliedOpenSeed = '';
+			liveNumbering = unboundLiveNumbering();
+		}
 
 		if (draftSeedKey !== lastSeedKey) {
 			lastSeedKey = draftSeedKey;

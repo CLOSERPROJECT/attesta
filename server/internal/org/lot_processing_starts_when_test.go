@@ -13,7 +13,7 @@ func TestFixtureLotProcessingHasNoStartsWhen(t *testing.T) {
 	if !lp.Repeatable {
 		t.Fatal("lot_processing must stay repeatable")
 	}
-	want := []string{"startLot", "weigh", "markProgress", "containerReg", "closeLot", "lock"}
+	want := []string{"weigh", "markProgress", "containerReg", "closeLot", "lock"}
 	got := OrderedTaskIDs(lp.Tasks)
 	if len(got) != len(want) {
 		t.Fatalf("lot_processing tasks = %v", got)
@@ -41,8 +41,8 @@ func TestCommitStartLotViaCerbosAfterIntake(t *testing.T) {
 	truckID, loadID := plantIntakeOneLot(t, c)
 	op := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
 	result, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue((loadID)+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -70,7 +70,7 @@ func TestSequenceOkForCommitLotProcessingWithoutStartsWhen(t *testing.T) {
 		t.Fatal(err)
 	}
 	empty := EmptyDomain()
-	if !sequenceOkForCommit(cfg, empty, "lot_processing", "startLot", "") {
-		t.Fatal("sequenceOk must allow startLot without startsWhen")
+	if !sequenceOkForCommit(cfg, empty, "lot_processing", "weigh", "") {
+		t.Fatal("sequenceOk must allow weigh without startsWhen")
 	}
 }

@@ -17,7 +17,7 @@ export type StayAftermath = {
 	/**
 	 * Drop session under-form leave links. Stay confirmation owns links on the
 	 * once/many recap tables; keeping session links would bleed into any other
-	 * open TaskForm (e.g. lot_processing/startLot after intake/register).
+	 * open TaskForm (e.g. lot_processing/weigh after intake/register).
 	 */
 	clearUnderFormLinks: boolean;
 };

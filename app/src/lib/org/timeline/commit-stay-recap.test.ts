@@ -101,6 +101,23 @@ describe('org-timeline stay wires clearUnderFormLinks', () => {
 		expect(timeline).toContain('aftermath.clearUnderFormLinks');
 		expect(timeline).toContain('orgSession.clearLinksStay()');
 	});
+
+	test('onCommitted parks same-task mint adopt as stay (not advance)', () => {
+		const timeline = readFileSync(join(import.meta.dirname, 'org-timeline.svelte'), 'utf8');
+		expect(timeline).toContain('isSameTaskMintAdopt');
+		expect(timeline).toMatch(
+			/isSameTaskMintAdopt[\s\S]*notifyOwnMoved\(nextAddr, 'stay'/
+		);
+		expect(timeline).toMatch(/isSameTaskMintAdopt[\s\S]*markConfirmRecap\(nextAddr\)/);
+	});
+});
+
+describe('embedded-task-panel soft remount without key', () => {
+	test('passes draftGeneration to TaskForm; no {#key} remount', () => {
+		const panel = readFileSync(join(import.meta.dirname, 'embedded-task-panel.svelte'), 'utf8');
+		expect(panel).toContain('draftGeneration={entry?.draftGeneration ?? 0}');
+		expect(panel).not.toMatch(/\{#key[^}]*draftGeneration/);
+	});
 });
 
 describe('embedded-task-panel many chrome', () => {

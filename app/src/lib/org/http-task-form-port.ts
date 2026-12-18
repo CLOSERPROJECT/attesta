@@ -20,6 +20,12 @@ function taskFormQuery(req: TaskFormRequest, pageSearch?: string | URLSearchPara
 	if (req.jobInstanceId !== undefined) {
 		params.set('jobInstanceId', req.jobInstanceId);
 	}
+	if (req.seed) {
+		for (const [field, value] of Object.entries(req.seed)) {
+			if (!field) continue;
+			params.set(`seed.${field}`, value);
+		}
+	}
 	const org =
 		req.org?.trim() ||
 		orgFromPageSearch(

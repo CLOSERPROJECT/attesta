@@ -2,15 +2,24 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { createHttpTaskFormPort } from '../http-task-form-port.js';
-import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
+import { wireJobInstanceId, type TaskAddress } from '../task-address.js';
 import type { TaskFormPort } from '../task-form-port.js';
 import { FetchWaiters, joinFetches } from './fetch-waiters.js';
+import { embedBodyKey, type EmbedSeed } from './timeline-embed-open.svelte.js';
+
+/** Address + optional seed for provisional form projection. */
+export type FormCacheRef = {
+	address: TaskAddress;
+	seed: EmbedSeed;
+};
 
 export type TimelineFormEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export type TimelineFormEntry = {
 	key: string;
 	address: TaskAddress;
+	/** `?seed.*` → projection seed scope (empty = unseeded; ≠ Commit jobInstanceId). */
+	seed: EmbedSeed;
 	status: TimelineFormEntryStatus;
 	bundle: TaskFormBundle | null;
 	error: string | null;
@@ -38,8 +47,22 @@ export type TimelineFormScopeOptions = {
 
 const DEFAULT_CONCURRENCY = 5;
 
+function normalizeSeed(seed?: EmbedSeed): EmbedSeed {
+	if (!seed) return {};
+	const out: EmbedSeed = {};
+	for (const [k, v] of Object.entries(seed)) {
+		if (k) out[k] = v;
+	}
+	return out;
+}
+
+function formEntryKey(addr: TaskAddress, seed?: EmbedSeed): string {
+	const s = normalizeSeed(seed);
+	return Object.keys(s).length > 0 ? embedBodyKey(addr, s) : embedBodyKey(addr);
+}
+
 /**
- * Address-keyed form bundle cache with a bounded parallel preload queue.
+ * Address (+ optional seed) form bundle cache with a bounded parallel preload queue.
  * Abort in-flight work on scope change / dispose. Put ready bundles from
  * Commit `nextTaskFormBundle` to avoid a double-fetch.
  */
@@ -52,7 +75,7 @@ export class TimelineFormCache {
 
 	#scopeKey = '';
 	#preview = false;
-	#queue: TaskAddress[] = [];
+	#queue: FormCacheRef[] = [];
 	#queued = new SvelteSet<string>();
 	#inflight = 0;
 	#gen = 0;
@@ -92,21 +115,29 @@ export class TimelineFormCache {
 		this.entries = next;
 	}
 
-	#taskFormRequest(addr: TaskAddress) {
+	#taskFormRequest(addr: TaskAddress, seed: EmbedSeed) {
+		const seedParams = Object.keys(seed).length > 0 ? seed : undefined;
 		return {
 			stream: addr.stream,
 			instance: addr.instance || undefined,
 			preview: this.#preview && !addr.instance.trim() ? true : undefined,
 			jobId: addr.jobId,
 			taskId: addr.taskId,
-			jobInstanceId: wireJobInstanceId(addr)
+			jobInstanceId: wireJobInstanceId(addr),
+			seed: seedParams
 		};
 	}
 
 	/** Enqueue addresses not yet ready/loading; pump up to concurrency. */
 	enqueue(addrs: TaskAddress[]): void {
-		for (const addr of addrs) {
-			const key = taskAddressKey(addr);
+		this.enqueueSeeded(addrs.map((address) => ({ address, seed: {} })));
+	}
+
+	/** Enqueue provisional seeded starts (distinct cache + task-form seed query). */
+	enqueueSeeded(refs: readonly FormCacheRef[]): void {
+		for (const ref of refs) {
+			const seed = normalizeSeed(ref.seed);
+			const key = formEntryKey(ref.address, seed);
 			const existing = this.entries[key];
 			if (
 				existing?.status === 'ready' ||
@@ -117,10 +148,11 @@ export class TimelineFormCache {
 			}
 			if (this.#queued.has(key)) continue;
 			this.#queued.add(key);
-			this.#queue.push(addr);
+			this.#queue.push({ address: ref.address, seed });
 			this.#setEntry({
 				key,
-				address: addr,
+				address: ref.address,
+				seed,
 				status: 'idle',
 				bundle: null,
 				error: null,
@@ -131,18 +163,20 @@ export class TimelineFormCache {
 	}
 
 	/** Seed from Commit follow-through — skips network for this address. */
-	putReady(addr: TaskAddress, bundle: TaskFormBundle): void {
-		const key = taskAddressKey(addr);
+	putReady(addr: TaskAddress, bundle: TaskFormBundle, seed?: EmbedSeed): void {
+		const s = normalizeSeed(seed);
+		const key = formEntryKey(addr, s);
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
 		this.#queued.delete(key);
 		this.#pendingBundles.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#queue = this.#queue.filter((r) => formEntryKey(r.address, r.seed) !== key);
 		this.#waiters.settle(key);
 		const priorGen = this.entries[key]?.draftGeneration ?? 0;
 		const entry: TimelineFormEntry = {
 			key,
 			address: addr,
+			seed: s,
 			status: 'ready',
 			bundle,
 			error: null,
@@ -160,8 +194,8 @@ export class TimelineFormCache {
 	 * stale bindings and refetches.
 	 * No-op when the address is not cached (nothing to re-bind).
 	 */
-	beginFreshDraft(addr: TaskAddress): void {
-		const key = taskAddressKey(addr);
+	beginFreshDraft(addr: TaskAddress, seed?: EmbedSeed): void {
+		const key = formEntryKey(addr, seed);
 		const existing = this.entries[key];
 		if (!existing) return;
 		const entry: TimelineFormEntry = {
@@ -187,10 +221,10 @@ export class TimelineFormCache {
 		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				pending.push(this.#softRemountOne(entry.address, entry.key));
+				pending.push(this.#softRemountOne(entry.address, entry.seed, entry.key));
 			} else if (entry.status === 'error' || entry.status === 'loading') {
 				this.#bumpDraftOnReady.add(entry.key);
-				pending.push(this.#restartFetch(entry.address));
+				pending.push(this.#restartFetch(entry.address, entry.seed));
 			}
 		}
 		return joinFetches(pending);
@@ -209,9 +243,9 @@ export class TimelineFormCache {
 		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
 			if (entry.status === 'ready') {
-				pending.push(this.#revalidateOne(entry.address, entry.key, opts));
+				pending.push(this.#revalidateOne(entry.address, entry.seed, entry.key, opts));
 			} else if (entry.status === 'error' || entry.status === 'loading') {
-				pending.push(this.#restartFetch(entry.address));
+				pending.push(this.#restartFetch(entry.address, entry.seed));
 			}
 		}
 		return joinFetches(pending);
@@ -237,7 +271,7 @@ export class TimelineFormCache {
 			return;
 		}
 		this.#bumpDraftOnReady.add(key);
-		void this.#restartFetch(current.address);
+		void this.#restartFetch(current.address, current.seed);
 	}
 
 	invalidate(key: string): void {
@@ -246,7 +280,7 @@ export class TimelineFormCache {
 		this.#queued.delete(key);
 		this.#bumpDraftOnReady.delete(key);
 		this.#pendingBundles.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#queue = this.#queue.filter((r) => formEntryKey(r.address, r.seed) !== key);
 		this.#waiters.settle(key);
 		const next = { ...this.entries };
 		delete next[key];
@@ -282,25 +316,27 @@ export class TimelineFormCache {
 	 * Skeleton remount via the preload queue so Domain-change waves stay joinable
 	 * without exceeding concurrency.
 	 */
-	#restartFetch(addr: TaskAddress): Promise<void> {
-		const key = taskAddressKey(addr);
+	#restartFetch(addr: TaskAddress, seed: EmbedSeed): Promise<void> {
+		const s = normalizeSeed(seed);
+		const key = formEntryKey(addr, s);
 		this.#controllers.get(key)?.abort();
 		this.#controllers.delete(key);
 		this.#queued.delete(key);
 		this.#pendingBundles.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#queue = this.#queue.filter((r) => formEntryKey(r.address, r.seed) !== key);
 		this.#carryReady = this.#carryReady.filter((e) => e.key !== key);
 		const draftGeneration = this.entries[key]?.draftGeneration ?? 0;
 		this.#setEntry({
 			key,
 			address: addr,
+			seed: s,
 			status: 'loading',
 			bundle: null,
 			error: null,
 			draftGeneration
 		});
 		this.#queued.add(key);
-		this.#queue.push(addr);
+		this.#queue.push({ address: addr, seed: s });
 		const done = this.#waiters.wait(key);
 		this.#pump();
 		return done;
@@ -308,13 +344,13 @@ export class TimelineFormCache {
 
 	#pump(): void {
 		while (this.#inflight < this.concurrency && this.#queue.length > 0) {
-			const addr = this.#queue.shift();
-			if (!addr) break;
-			const key = taskAddressKey(addr);
+			const ref = this.#queue.shift();
+			if (!ref) break;
+			const key = formEntryKey(ref.address, ref.seed);
 			this.#queued.delete(key);
 			const existing = this.entries[key];
 			if (existing?.status === 'ready') continue;
-			void this.#fetchOne(addr, key);
+			void this.#fetchOne(ref.address, normalizeSeed(ref.seed), key);
 		}
 	}
 
@@ -323,14 +359,14 @@ export class TimelineFormCache {
 	 * draftGeneration. Same network shape as #revalidateOne(hold:false), but
 	 * always remounts Form onto a cleared draft when the fresh bundle lands.
 	 */
-	async #softRemountOne(addr: TaskAddress, key: string): Promise<void> {
+	async #softRemountOne(addr: TaskAddress, seed: EmbedSeed, key: string): Promise<void> {
 		const gen = this.#gen;
 		this.#controllers.get(key)?.abort();
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 
 		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr, seed));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			const current = this.entries[key];
 			if (current?.status !== 'ready') return;
@@ -354,6 +390,7 @@ export class TimelineFormCache {
 
 	async #revalidateOne(
 		addr: TaskAddress,
+		seed: EmbedSeed,
 		key: string,
 		opts: {
 			hold: (entry: TimelineFormEntry) => boolean;
@@ -366,7 +403,7 @@ export class TimelineFormCache {
 		this.#controllers.set(key, ac);
 
 		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr, seed));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			const current = this.entries[key];
 			if (current?.status !== 'ready') return;
@@ -394,7 +431,7 @@ export class TimelineFormCache {
 		}
 	}
 
-	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
+	async #fetchOne(addr: TaskAddress, seed: EmbedSeed, key: string): Promise<void> {
 		const gen = this.#gen;
 		const waiters = this.#waiters.take(key);
 		const ac = new AbortController();
@@ -404,6 +441,7 @@ export class TimelineFormCache {
 		this.#setEntry({
 			key,
 			address: addr,
+			seed,
 			status: 'loading',
 			bundle: null,
 			error: null,
@@ -411,7 +449,7 @@ export class TimelineFormCache {
 		});
 
 		try {
-			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr));
+			const bundle = await this.taskFormPort.fetch(this.#taskFormRequest(addr, seed));
 			if (gen !== this.#gen || ac.signal.aborted) return;
 			const priorGen = this.entries[key]?.draftGeneration ?? draftGeneration;
 			const bump = this.#bumpDraftOnReady.has(key);
@@ -419,6 +457,7 @@ export class TimelineFormCache {
 			const entry: TimelineFormEntry = {
 				key,
 				address: addr,
+				seed,
 				status: 'ready',
 				bundle,
 				error: null,
@@ -436,6 +475,7 @@ export class TimelineFormCache {
 			this.#setEntry({
 				key,
 				address: addr,
+				seed,
 				status: 'error',
 				bundle: null,
 				error: message,
@@ -456,3 +496,5 @@ export function createTimelineFormCache(options: TimelineFormCacheOptions = {}):
 
 /** Process-wide timeline cache so Play→instance soft-nav keeps ready bundles. */
 export const timelineFormCache = createTimelineFormCache();
+
+export { formEntryKey };

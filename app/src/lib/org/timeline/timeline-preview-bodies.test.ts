@@ -39,12 +39,12 @@ function previewView(): TimelineView {
 				expanded: false,
 				substeps: [
 					{
-						substepId: 'lot_processing.startLot',
-						title: 'Apri lotto',
+						substepId: 'lot_processing.weigh',
+						title: 'Pesa bancali',
 						status: 'upcoming',
 						orgActionable: false,
 						forMyRole: true,
-						href: `/app/${stream}/new/lot_processing/new/startLot`
+						href: `/app/${stream}/new/lot_processing/new/weigh`
 					}
 				]
 			}
@@ -63,7 +63,7 @@ describe('timeline preview body open policy', () => {
 		model.setView(previewView());
 		const addrs = leafAddressesFromVisibleSteps(model.visibleSteps);
 		expect(addrs).toHaveLength(2);
-		expect(addrs.map((a) => a.taskId).sort()).toEqual(['register', 'startLot']);
+		expect(addrs.map((a) => a.taskId).sort()).toEqual(['register', 'weigh']);
 	});
 
 	test('opening one preview leaf does not open siblings; collapseAll clears both', () => {
