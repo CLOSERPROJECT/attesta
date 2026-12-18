@@ -121,7 +121,7 @@ func TestPresentHistoryAbsentEmpty(t *testing.T) {
 		t.Fatalf("absent history = %#v err=%v", got, err)
 	}
 	nilStore, err := PresentHistory(t.Context(), nil, historyInlineCfg(), Scope{}, HistoryQuery{}, historyNow())
-	if err != nil || len(nilStore.Rows) != 0 || nilStore.Query.Rows != HistoryRowsPageSize || nilStore.Query.View != HistoryViewRows {
+	if err != nil || len(nilStore.Rows) != 0 || nilStore.Query.Rows != HistoryRowsPageSize || nilStore.Query.View != HistoryViewTotals {
 		t.Fatalf("nil store = %#v err=%v, want the resolved query and no rows", nilStore, err)
 	}
 }
@@ -137,7 +137,7 @@ func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	if ids := historyRowIDs(got); strings.Join(ids, ",") != "L4,L2,L1" || got.More {
 		t.Fatalf("rows = %v more = %v, want L4,L2,L1 and no more", ids, got.More)
 	}
-	first, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{Rows: 2}, historyNow())
+	first, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 2}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	if first.Query.Rows != 2 {
 		t.Fatalf("resolved rows = %d", first.Query.Rows)
 	}
-	capped, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{Rows: 10_000}, historyNow())
+	capped, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 10_000}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestPresentHistoryRowsPagePastTheStorePage(t *testing.T) {
 	putKind(&d, "lot", lots)
 	stampRefs(&d, cfg.Domain.Entities)
 	store, scope := historyStore(t, d)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{Rows: 60}, historyNow())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 60}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestPresentHistoryRowsPagePastTheStorePage(t *testing.T) {
 func TestPresentHistoryRowsSkipsOpenRoots(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestPresentHistoryRowRatioOverZeroIsUndefined(t *testing.T) {
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
 	store, scope := historyStore(t, domain)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestPresentHistoryNonNumericMeasureIsZero(t *testing.T) {
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
 	store, scope := historyStore(t, domain)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +354,7 @@ func TestPresentHistoryJoinsFollowMeasureVia(t *testing.T) {
 	domain.EntityMeta["container"]["C5"] = EntityMeta{CreatedAt: domain.EntityMeta["container"]["C1"].CreatedAt}
 	stampRefs(&domain, cfg.Domain.Entities)
 	store, scope := historyStore(t, domain)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestResolveHistoryQueryDefaultsAndPresets(t *testing.T) {
 	now := time.Date(2026, 3, 12, 15, 0, 0, 0, mustLoc("Europe/Rome"))
 
 	def := resolveHistoryQuery(cfg, HistoryQuery{}, now)
-	if def.View != HistoryViewRows || def.Range != HistoryRange7Days || def.From != "2026-03-06" || def.To != "2026-03-12" || def.Rows != HistoryRowsPageSize {
+	if def.View != HistoryViewTotals || def.Range != HistoryRange7Days || def.From != "2026-03-06" || def.To != "2026-03-12" || def.Rows != HistoryRowsPageSize {
 		t.Fatalf("defaults = %#v", def)
 	}
 	for preset, want := range map[string][2]string{
@@ -408,7 +408,15 @@ func TestResolveHistoryQueryDefaultsAndPresets(t *testing.T) {
 	totalsOnly := historyInlineCfg()
 	totalsOnly.Stream.History.Views = &HistoryViews{Totals: &HistoryView{Label: "Periodo"}}
 	if q := resolveHistoryQuery(totalsOnly, HistoryQuery{View: HistoryViewRows}, now); q.View != HistoryViewTotals {
-		t.Fatalf("an unconfigured view falls to the first configured one, got %q", q.View)
+		t.Fatalf("an unconfigured view falls to the configured one, got %q", q.View)
+	}
+	if q := resolveHistoryQuery(cfg, HistoryQuery{View: "bogus"}, now); q.View != HistoryViewTotals {
+		t.Fatalf("both views configured and none valid requested opens on totals, got %q", q.View)
+	}
+	rowsOnly := historyInlineCfg()
+	rowsOnly.Stream.History.Views = &HistoryViews{Rows: &HistoryView{Label: "Lotto"}}
+	if q := resolveHistoryQuery(rowsOnly, HistoryQuery{}, now); q.View != HistoryViewRows {
+		t.Fatalf("rows-only config opens on rows, got %q", q.View)
 	}
 	if q := resolveHistoryQuery(OrgConfig{}, HistoryQuery{}, now); q.View != "" {
 		t.Fatalf("no history, no view: %#v", q)
@@ -429,7 +437,7 @@ func TestResolveHistoryQueryNoSilentUTC(t *testing.T) {
 func TestPresentHistoryRowInstanceAndLinks(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	projected, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	projected, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -563,7 +571,7 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 	if hist.Count == 0 {
 		t.Fatalf("totals must count the locked %s while truck A is open: %#v", SeedLoadCOID, hist)
 	}
-	rows, err := PresentHistory(t.Context(), domains, cfg, FeragameScope(), HistoryQuery{Rows: HistoryRowsCap}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
+	rows, err := PresentHistory(t.Context(), domains, cfg, FeragameScope(), HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -584,7 +592,7 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 func TestPresentHistoryNeverReadsOpenDomain(t *testing.T) {
 	store, cfg := feragameSpy(t)
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	for _, q := range []HistoryQuery{{}, {View: HistoryViewTotals}} {
+	for _, q := range []HistoryQuery{{View: HistoryViewRows}, {View: HistoryViewTotals}} {
 		store.opens, store.lists = 0, 0
 		got, err := PresentHistory(t.Context(), store, cfg, FeragameScope(), q, now)
 		if err != nil {
@@ -593,7 +601,7 @@ func TestPresentHistoryNeverReadsOpenDomain(t *testing.T) {
 		if store.opens != 0 || store.lists == 0 {
 			t.Fatalf("%q: GetOpen calls = %d, entity list calls = %d, want 0 and more than 0", q.View, store.opens, store.lists)
 		}
-		if q.View == HistoryViewTotals && got.Count == 0 || q.View == "" && len(got.Rows) == 0 {
+		if q.View == HistoryViewTotals && got.Count == 0 || q.View == HistoryViewRows && len(got.Rows) == 0 {
 			t.Fatalf("%q: empty History: %#v", q.View, got)
 		}
 	}

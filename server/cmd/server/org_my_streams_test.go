@@ -242,7 +242,7 @@ func TestOrgDashboardDefaultsToActNowTab(t *testing.T) {
 
 func TestOrgDashboardHistoryTab(t *testing.T) {
 	server := newOrgDashboardServer(t)
-	body := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history")
+	body := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=rows")
 	if !strings.Contains(body, `id="stream-history"`) {
 		t.Fatalf("History tab must show History section, got:\n%s", body)
 	}
@@ -253,7 +253,7 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 		!strings.Contains(body, `aria-current="page">Storico`) && !strings.Contains(body, `aria-current="page">History`) {
 		t.Fatalf("History tab must be the current page tab, got:\n%s", body)
 	}
-	// Rows view is the default: closed lots newest first, no date window of its own.
+	// Rows view, named explicitly: closed lots newest first, no date window of its own.
 	if !strings.Contains(body, `class="stream-history-table"`) || strings.Contains(body, `class="stream-history-range"`) {
 		t.Fatalf("History opens on the rows table without a range picker, got:\n%s", body)
 	}
@@ -275,6 +275,10 @@ func TestOrgDashboardHistoryTab(t *testing.T) {
 	}
 	if !strings.Contains(body, `stream-history-view-option`) || !strings.Contains(body, "Lotto") || !strings.Contains(body, "Periodo") {
 		t.Fatalf("History must paint Config view labels Lotto/Periodo, got:\n%s", body)
+	}
+
+	if def := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history"); !strings.Contains(def, `class="stream-history-range"`) {
+		t.Fatalf("History opens on Periodo when the URL names no view, got:\n%s", def)
 	}
 
 	totals := getOrgDashboard(t, server, orgDashboardSession, "/my/streams/org-pv-recovery/?tab=history&view=totals")

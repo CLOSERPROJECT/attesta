@@ -159,6 +159,7 @@ stream:
       progress: bancali / palletCount
 ```
 
+- **Default view** — History opens on `views.totals` when configured, else `views.rows`; a link to the rows view names `view=rows`.
 - **`show: [measure keys]`** — totals over the instance’s members.
 - **`items.step`** — the `each` step whose members are listed as chips.
 - **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys (never a ratio) or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.

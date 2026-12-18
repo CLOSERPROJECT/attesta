@@ -209,7 +209,7 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	if totals.Count != locked {
 		t.Fatalf("History totals count = %d, want %d locked lots", totals.Count, locked)
 	}
-	rows, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{Rows: HistoryRowsCap}, to.Add(20*time.Hour))
+	rows, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}

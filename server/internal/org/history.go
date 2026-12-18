@@ -154,7 +154,7 @@ func resolveHistoryQuery(cfg OrgConfig, q HistoryQuery, now time.Time) HistoryQu
 	return out
 }
 
-// resolveHistoryView is view when configured, else the first configured view.
+// resolveHistoryView is view when configured, else totals when configured: the period summary is what History opens on.
 func resolveHistoryView(cfg OrgConfig, view string) string {
 	if cfg.Stream == nil || !historyHasViews(cfg.Stream.History) {
 		return ""
@@ -163,10 +163,10 @@ func resolveHistoryView(cfg OrgConfig, view string) string {
 	switch {
 	case view == HistoryViewRows && views.Rows != nil, view == HistoryViewTotals && views.Totals != nil:
 		return view
-	case views.Rows != nil:
-		return HistoryViewRows
+	case views.Totals != nil:
+		return HistoryViewTotals
 	}
-	return HistoryViewTotals
+	return HistoryViewRows
 }
 
 // historyShowKeys is history.show with blanks trimmed, the keys the History view reads.

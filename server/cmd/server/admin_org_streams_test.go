@@ -155,7 +155,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	}
 	assertNoOrgScopeCookie(t, rec)
 
-	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history", nil)
+	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history&view=rows", nil)
 	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	lotRec := httptest.NewRecorder()
 	server.handleAdminStreamRoutes(lotRec, lotReq)

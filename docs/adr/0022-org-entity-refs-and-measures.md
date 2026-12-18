@@ -47,7 +47,7 @@ The shorthand forms cover the figures plants ask for. `expr` is for the rest, an
 
 **`stream.card`** configures the Act now card. `show: [measure keys]` lists totals over the instance's members. `items: {step, progress}` names the each step whose members are listed, each shown as a chip with a status dot, the member's id and its progress text. `progress: a / b` is evaluated per listed member, with that member as the root. Its operands are measure keys or the member's own fields, and it renders "a/b" and the numerator measure's label next to that member's chip, not as a ratio over all members.
 
-**`stream.history`** keeps `entity` and `closedWhen` ([ADR-0020](0020-org-open-domain.md)). `show: [measure keys]` lists the measures. `views` declares at least one of two views, each with a Config `label`.
+**`stream.history`** keeps `entity` and `closedWhen` ([ADR-0020](0020-org-open-domain.md)). `show: [measure keys]` lists the measures. `views` declares at least one of two views, each with a Config `label`. History opens on totals when it is configured, else rows.
 
 - **`rows`.** One row per closed root entity with its measures, its plant day and its Digital Link. Newest first by the entity's creation stamp, paged with "load more". It has no date window.
 - **`totals`.** The measures summed over a date range, with each slice's share for measures that split with `by`. The range picker appears only here, in the plant time zone ([ADR-0021](0021-org-entity-numbering.md)), with presets today, the last 7 days, this month, and a custom range.
