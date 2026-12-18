@@ -273,10 +273,7 @@ func provisionalStartsForJob(cfg OrgConfig, ev *exprDomain, jobID string, job Jo
 		if step.Job != jobID || step.Each == nil {
 			continue
 		}
-		ids, err := members.eachIDs(step.Each)
-		if err != nil {
-			return nil
-		}
+		ids := members.eachIDs(step)
 		for _, id := range ids {
 			if hasJobInstance(ev.Domain, jobID, id) {
 				continue
@@ -338,10 +335,7 @@ func firstTaskReadyWhenAllowsStart(cfg OrgConfig, ev *exprDomain, jobID string, 
 		if step.Job != jobID || step.Each == nil {
 			continue
 		}
-		ids, err := members.eachIDs(step.Each)
-		if err != nil {
-			return false
-		}
+		ids := members.eachIDs(step)
 		for _, id := range ids {
 			if hasJobInstance(ev.Domain, jobID, id) {
 				continue

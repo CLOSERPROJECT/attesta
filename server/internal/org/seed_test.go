@@ -705,8 +705,9 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 	if len(got.JobInstances) != 4 {
 		t.Fatalf("jobInstances = %d, want 4 (2 intake + 2 lot_processing)", len(got.JobInstances))
 	}
-	if len(got.Submissions) < 15 {
-		t.Fatalf("submissions = %d, want >= 15", len(got.Submissions))
+	// Opening via first weigh (no startLot) → fewer submissions than the old Apri-lotto matrix.
+	if len(got.Submissions) < 13 {
+		t.Fatalf("submissions = %d, want >= 13", len(got.Submissions))
 	}
 
 	cfg, err := LoadFeragameConfigFixture()
