@@ -398,10 +398,11 @@ type HomeView struct {
 	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
 	// Org stream page (Act now and History tabs). Zero value keeps Formata / legacy admin list.
 	OrgPresentBoard bool
-	BoardTabs       []StreamBoardTabView // empty when Config has no stream.history
-	LiveRefresh     bool                 // the shown tab refreshes on Domain revisions
-	ActNow          *StreamActNowView    // nil on the History tab
-	History         *StreamHistoryView   // nil unless the History tab is shown
+	BoardTabs       []StreamBoardTabView     // empty when only Act now is shown
+	LiveRefresh     bool                     // the shown tab refreshes on Domain revisions
+	ActNow          *StreamActNowView        // nil on the History and Past instances tabs
+	History         *StreamHistoryView       // nil unless the History tab is shown
+	PastInstances   *StreamPastInstancesView // nil unless the Past instances tab is shown
 }
 
 type LoginView struct {
@@ -5558,7 +5559,7 @@ func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request,
 type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
-	Present         orgPresentBoardMode
+	Present         orgStreamPageMode
 	Breadcrumbs     BreadcrumbsView
 	LiveUpdates     bool
 	OrgEventsStream string
@@ -5573,7 +5574,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		Present:         appOrgPresentBoardMode(streamKey, path),
+		Present:         appOrgStreamPageMode(streamKey, path),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
@@ -5640,6 +5641,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 	view.LiveRefresh = board.LiveRefresh
 	view.ActNow = board.ActNow
 	view.History = board.History
+	view.PastInstances = board.PastInstances
 	return view
 }
 

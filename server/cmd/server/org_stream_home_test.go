@@ -8,8 +8,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func TestAppOrgPresentBoardModeKeepsDetailAndPreview(t *testing.T) {
-	m := appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery")
+func TestAppOrgStreamPageModeKeepsDetailAndPreview(t *testing.T) {
+	m := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery")
 	if m.Observer {
 		t.Fatal("app mode must not force observer projection")
 	}
@@ -21,8 +21,8 @@ func TestAppOrgPresentBoardModeKeepsDetailAndPreview(t *testing.T) {
 	}
 }
 
-func TestAdminOrgPresentBoardModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
-	m := adminOrgPresentBoardMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery")
+func TestAdminOrgStreamPageModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
+	m := adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery")
 	if !m.Observer {
 		t.Fatal("admin mode must force observer projection")
 	}
@@ -68,7 +68,7 @@ func TestMapOrgHistoryViewRowsSplitMeasuresFirstAndLegend(t *testing.T) {
 		Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20},
 		Rows:  []org.HistoryRow{historyViewRow("CO-1", "261102-1")},
 	}
-	view := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
 	if view.IDHeading != "lotto" {
 		t.Fatalf("id heading = %q, want the history entity's noun", view.IDHeading)
 	}
@@ -97,7 +97,7 @@ func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
 		Rows:  []org.HistoryRow{historyViewRow("L1", "inst-1")},
 	}
 	hist.Rows[0].DigitalLink = "https://example.test/dl/L1"
-	app := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	app := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
 	if app.Rows[0].DPPHref != "https://example.test/dl/L1" || app.Rows[0].Href != org.AppOrgInstancePath("pv-recovery", "inst-1") {
 		t.Fatalf("app row = %#v", app.Rows[0])
 	}
@@ -105,20 +105,20 @@ func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
 		t.Fatalf("app QueryBase = %q", app.QueryBase)
 	}
 	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
-	admin := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths, "en")
+	admin := mapOrgHistoryView(cfg, hist, adminOrgStreamPageMode("feragame", "pv-recovery", adminBase).Paths, "en")
 	if want := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1"); admin.Rows[0].Href != want {
 		t.Fatalf("admin row href = %q, want %q", admin.Rows[0].Href, want)
 	}
 	if admin.QueryBase != adminBase {
 		t.Fatalf("admin QueryBase = %q", admin.QueryBase)
 	}
-	none := mapOrgHistoryView(cfg, hist, orgPresentBoardPaths{}, "en")
+	none := mapOrgHistoryView(cfg, hist, orgStreamPagePaths{}, "en")
 	if none.Rows[0].Href != "" {
 		t.Fatalf("nil DetailHref must omit the row link, got %q", none.Rows[0].Href)
 	}
 	noInstance := historyViewRow("L2", "")
 	hist.Rows = []org.HistoryRow{noInstance}
-	if got := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en"); got.Rows[0].Href != "" {
+	if got := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en"); got.Rows[0].Href != "" {
 		t.Fatalf("a row with no stream instance has no link, got %q", got.Rows[0].Href)
 	}
 }
@@ -126,7 +126,7 @@ func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
 func TestMapOrgHistoryViewMoreHrefKeepsTabAndCaps(t *testing.T) {
 	cfg := historyViewCfg(t)
 	base := "/my/streams/pv-recovery"
-	paths := appOrgPresentBoardMode("pv-recovery", base).Paths
+	paths := appOrgStreamPageMode("pv-recovery", base).Paths
 	hist := org.History{Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20}, Rows: []org.HistoryRow{historyViewRow("L1", "")}, More: true}
 	got := mapOrgHistoryView(cfg, hist, paths, "en")
 	if want := base + "/?rows=40&tab=history&view=rows"; got.MoreHref != want {
@@ -150,7 +150,7 @@ func TestMapOrgHistoryViewTotalsTilesBreakdownsAndRange(t *testing.T) {
 		Totals: row.Measures,
 		Count:  3,
 	}
-	view := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it")
+	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it")
 	if len(view.Totals) != 3 || view.Totals[1].Value != "0,8 t" || len(view.Totals[1].Slices) != 0 {
 		t.Fatalf("tiles = %#v, want every measure with no slices", view.Totals)
 	}
@@ -173,13 +173,13 @@ func TestMapOrgHistoryViewTotalsTilesBreakdownsAndRange(t *testing.T) {
 		t.Fatalf("the totals view has no rows: %#v", view)
 	}
 	hist.Count = 1
-	if got := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it"); got.CountNoun != "lotto" {
+	if got := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it"); got.CountNoun != "lotto" {
 		t.Fatalf("count noun for one = %q", got.CountNoun)
 	}
 }
 
 func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
-	paths := appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths
+	paths := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
 	board := org.ActNow{Groups: []org.ActNowGroup{
 		{Kind: org.ActNowGroupNow, Cards: []org.ActNowCard{{InstanceID: "T1", Noun: "Camion"}}},
 		{Kind: org.ActNowGroupLater, Cards: []org.ActNowCard{{InstanceID: "T2"}}},
@@ -197,7 +197,7 @@ func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
 	}
 
 	open := mapOrgActNowView(org.ActNow{Groups: []org.ActNowGroup{{Kind: org.ActNowGroupOpen, Cards: []org.ActNowCard{{InstanceID: "T1"}}}}},
-		adminOrgPresentBoardMode("feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery").Paths, true, "en")
+		adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery").Paths, true, "en")
 	if open.Groups[0].HeadingKey != "" || open.Groups[0].Later || open.EmptyKey != "stream_act_now_empty_observer" {
 		t.Fatalf("observer view = %#v", open)
 	}
@@ -209,7 +209,7 @@ func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
 func TestMapOrgActNowViewNilDetailHrefOmitsLink(t *testing.T) {
 	act := mapOrgActNowView(org.ActNow{Groups: []org.ActNowGroup{
 		{Kind: org.ActNowGroupNow, Cards: []org.ActNowCard{{InstanceID: "inst-1", Noun: "Truck"}}},
-	}}, orgPresentBoardPaths{}, false, "en")
+	}}, orgStreamPagePaths{}, false, "en")
 	if got := act.Groups[0].Cards[0].Href; got != "" {
 		t.Fatalf("nil DetailHref must omit the card link, got %q", got)
 	}
@@ -224,7 +224,7 @@ func TestMapOrgActNowCardMeasuresChipsAndForYou(t *testing.T) {
 			{ID: "L2", Status: "todo", Progress: &org.MeasureProgress{Done: 3, Total: 4, Label: "bancali"}},
 		},
 		ForYou: []org.ActNowTask{{Title: "Pesa", Count: 2}},
-	}, false, orgPresentBoardPaths{}, "it")
+	}, false, orgStreamPagePaths{}, "it")
 	if card.Totals[0].Value != "1,8 t" || card.Members[0].Progress != "" || card.Members[1].Progress != "3/4 bancali" || card.Members[1].Status != "todo" {
 		t.Fatalf("card = %#v", card)
 	}
@@ -241,7 +241,7 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 		},
 	}}}
 	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
-	paths := adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths
+	paths := adminOrgStreamPageMode("feragame", "pv-recovery", adminBase).Paths
 	view := mapOrgHistoryView(cfg, org.History{Query: org.HistoryQuery{View: org.HistoryViewRows}}, paths, "en")
 	if len(view.ViewOptions) != 2 {
 		t.Fatalf("view options = %#v", view.ViewOptions)
@@ -288,59 +288,63 @@ func TestOrgStreamTabDefaultsToActNow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := orgStreamTab(cfg, qv); got != "" {
+		if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != "" {
 			t.Fatalf("orgStreamTab(%q) = %q, want Act now", raw, got)
 		}
 	}
-	if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != orgStreamTabHistory {
+	if got := orgStreamTab(cfg, orgStreamPagePaths{}, url.Values{"tab": {"history"}}); got != orgStreamTabHistory {
 		t.Fatalf("tab=history = %q", got)
 	}
 }
 
 func TestOrgStreamTabHistoryRequiresConfiguredHistory(t *testing.T) {
 	for _, cfg := range []org.OrgConfig{streamCfgWithHistory(false), {}} {
-		if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != "" {
+		if got := orgStreamTab(cfg, orgStreamPagePaths{}, url.Values{"tab": {"history"}}); got != "" {
 			t.Fatalf("tab=history without stream.history = %q, want Act now", got)
 		}
+	}
+}
+
+func TestOrgStreamTabPastInstancesRequiresHrefs(t *testing.T) {
+	cfg := streamCfgWithHistory(true)
+	qv := url.Values{"tab": {orgStreamTabPastInstances}}
+	if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != "" {
+		t.Fatalf("tab=past-instances without hrefs = %q, want Act now", got)
+	}
+	paths := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
+	if got := orgStreamTab(cfg, paths, qv); got != orgStreamTabPastInstances {
+		t.Fatalf("tab=past-instances = %q", got)
 	}
 }
 
 func TestOrgStreamBoardTabsHrefsAndSelected(t *testing.T) {
 	cfg := streamCfgWithHistory(true)
 	base := "/admin/streams/org/feragame/pv-recovery"
-	act := orgStreamBoardTabs(cfg, base, "")
-	if len(act) != 2 ||
-		act[0].LabelKey != "stream_act_now_heading" || act[0].Href != base+"/" || !act[0].Selected ||
-		act[1].LabelKey != "stream_history_heading" || act[1].Href != base+"/?tab=history" || act[1].Selected {
-		t.Fatalf("Act now tabs = %#v", act)
-	}
-	hist := orgStreamBoardTabs(cfg, base+"/", orgStreamTabHistory)
-	if hist[0].Selected || !hist[1].Selected || hist[0].Href != base+"/" {
-		t.Fatalf("History tabs = %#v", hist)
-	}
-	if got := orgStreamBoardTabs(streamCfgWithHistory(false), base, ""); got != nil {
-		t.Fatalf("a stream without History has no tabs, got %#v", got)
-	}
-}
-
-func TestOrgHistoryQueryURLAlwaysCarriesTab(t *testing.T) {
-	base := "/my/streams/pv-recovery"
-	for name, q := range map[string]org.HistoryQuery{
-		"bare":   {},
-		"view":   {View: org.HistoryViewTotals},
-		"custom": {View: org.HistoryViewTotals, Range: org.HistoryRangeCustom, From: "2026-11-01", To: "2026-11-02"},
-		"rows":   {View: org.HistoryViewRows, Rows: 40},
-	} {
-		if got := orgHistoryQueryURL(base, q); !strings.Contains(got, "tab=history") {
-			t.Fatalf("%s href %q must carry tab=history", name, got)
+	paths := adminOrgStreamPageMode("feragame", "pv-recovery", base).Paths
+	labels := []string{"stream_act_now_heading", "stream_history_heading", "stream_board_tab_past_instances"}
+	hrefs := []string{base + "/", base + "/?tab=history", base + "/?tab=past-instances"}
+	for selected, tab := range []string{"", orgStreamTabHistory, orgStreamTabPastInstances} {
+		tabs := orgStreamBoardTabs(cfg, paths, tab)
+		if len(tabs) != 3 {
+			t.Fatalf("tab %q: tabs = %#v, want three", tab, tabs)
+		}
+		for i, got := range tabs {
+			if got.LabelKey != labels[i] || got.Href != hrefs[i] || got.Selected != (i == selected) {
+				t.Fatalf("tab %q: tabs[%d] = %#v", tab, i, got)
+			}
 		}
 	}
-	custom := org.HistoryQuery{View: org.HistoryViewTotals, Range: org.HistoryRangeCustom, From: "2026-11-01", To: "2026-11-02"}
-	if got, want := orgHistoryQueryURL(base+"/", custom), base+"/?from=2026-11-01&range=custom&tab=history&to=2026-11-02&view=totals"; got != want {
-		t.Fatalf("custom href = %q, want %q", got, want)
+	noPast := paths
+	noPast.PastInstancesHref = nil
+	if got := orgStreamBoardTabs(cfg, noPast, ""); len(got) != 2 {
+		t.Fatalf("without Past instances hrefs want Act now and History, got %#v", got)
 	}
-	if got, want := orgHistoryQueryURL(base, org.HistoryQuery{}), base+"/?tab=history"; got != want {
-		t.Fatalf("bare href = %q, want %q", got, want)
+	if got := orgStreamBoardTabs(streamCfgWithHistory(false), noPast, ""); got != nil {
+		t.Fatalf("a stream with only Act now has no tabs, got %#v", got)
+	}
+	onlyPast := orgStreamBoardTabs(streamCfgWithHistory(false), paths, orgStreamTabPastInstances)
+	if len(onlyPast) != 2 || onlyPast[0].LabelKey != "stream_act_now_heading" || !onlyPast[1].Selected {
+		t.Fatalf("without History tabs are Act now and Past instances, got %#v", onlyPast)
 	}
 }
 

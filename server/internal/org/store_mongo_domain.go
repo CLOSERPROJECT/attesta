@@ -113,6 +113,7 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 		s.jobInstances(): {
 			byRev, openOrdered, byInstance,
 			unique(scoped("jobId", "id")),
+			plain(scoped("jobId", "rev", "i")),
 		},
 	} {
 		if _, err := coll.Indexes().CreateMany(ctx, models); err != nil {
@@ -734,6 +735,41 @@ func (s *MongoDomainStore) findEntities(ctx context.Context, filter bson.D, opts
 		meta = map[string]EntityMeta{}
 	}
 	return cloneEntityMap(entities), maps.Clone(meta), nil
+}
+
+func (s *MongoDomainStore) ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) ([]JobInstance, int, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, 0, ErrNotFound
+	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		return nil, 0, err
+	}
+	err = s.heads().FindOne(ctx, bson.D{{Key: "_id", Value: scopeKey(scope)}}).Err()
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, 0, ErrNotFound
+	}
+	if err != nil {
+		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
+	}
+	// closedAt:null is the Open Domain; this method lists closed stamps only.
+	filter := append(scopeFilter(scope), bson.E{Key: "jobId", Value: jobID}, bson.E{Key: "closedAt", Value: bson.D{{Key: "$ne", Value: nil}}})
+	total, err := s.jobInstances().CountDocuments(ctx, filter)
+	if err != nil {
+		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
+	}
+	if limit <= 0 {
+		return []JobInstance{}, int(total), nil
+	}
+	opts := options.Find().
+		SetSort(bson.D{{Key: "rev", Value: -1}, {Key: "i", Value: -1}}).
+		SetSkip(int64(max(offset, 0))).
+		SetLimit(int64(limit))
+	asm := newDomainAssembler()
+	if err := streamDocs(ctx, s.jobInstances(), filter, opts, asm.addJobInstance); err != nil {
+		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
+	}
+	return asm.domain.JobInstances, int(total), nil
 }
 
 func (s *MongoDomainStore) DeleteExceptStream(ctx context.Context, org, keepStream string) error {
