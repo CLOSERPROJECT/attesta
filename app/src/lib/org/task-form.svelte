@@ -296,13 +296,16 @@
 	{#if live?.form}
 		<fieldset disabled={disabled || orgSession.committing} class="space-y-3">
 			<div class={submitStart ? 'relative' : undefined}>
-				<ConfigForm
-					form={live.form}
-					class={[
-						'flex flex-col gap-3 [&_button[type=submit]]:mt-4',
-						submitStart ? '[&_button[type=submit]]:ms-auto' : '[&_button[type=submit]]:self-end'
-					]}
-				/>
+				<!-- sjsf binds its form context once at mount: a reopened live form needs a fresh ConfigForm. -->
+				{#key live}
+					<ConfigForm
+						form={live.form}
+						class={[
+							'flex flex-col gap-3 [&_button[type=submit]]:mt-4',
+							submitStart ? '[&_button[type=submit]]:ms-auto' : '[&_button[type=submit]]:self-end'
+						]}
+					/>
+				{/key}
 				{#if submitStart}
 					<div
 						class="absolute bottom-0 left-0 flex items-center"
