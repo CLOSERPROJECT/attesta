@@ -45,6 +45,24 @@ export function decideCommitFollowThrough(
 }
 
 /**
+ * startingNew+stay wire: navigation=task + same Job/Task with a minted id while
+ * the client was still provisional (empty jobInstanceId). OrgTimeline parks as
+ * stay on the minted address (soft remount) instead of advance-navigating.
+ */
+export function isSameTaskMintAdopt(
+	current: Pick<TaskAddress, 'jobId' | 'jobInstanceId' | 'taskId'>,
+	target: PostCommitTarget
+): boolean {
+	return (
+		target.kind === 'task' &&
+		target.jobId === current.jobId &&
+		target.taskId === current.taskId &&
+		Boolean(target.jobInstanceId) &&
+		!current.jobInstanceId
+	);
+}
+
+/**
  * Continue after stay + current Task address → reload | navigate.
  * Same-address Task Continue reloads the form instead of navigating.
  */

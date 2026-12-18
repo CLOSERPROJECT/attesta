@@ -850,6 +850,34 @@ describe('TimelineModel row appeared (SSE nest rows)', () => {
 		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
 		expect(model.isRowJustAppeared('lot_processing.CO-1')).toBe(false);
 	});
+
+	test('setView quietAppear absorbs new row without ring flash', () => {
+		const rowAppeared = new TimelineRowAppeared();
+		const model = new TimelineModel({ syncUrl: vi.fn(), rowAppeared });
+		model.setScope(stream, instance);
+		model.setView(multiLotView());
+		model.setView(
+			{
+				...multiLotView(),
+				steps: [
+					{
+						...multiLotView().steps[0]!,
+						rows: [
+							...(multiLotView().steps[0]!.rows ?? []),
+							{
+								id: 'lot_processing.OWN-1',
+								label: 'OWN-1',
+								expanded: true,
+								substeps: [lotSub('OWN-1', { orgActionable: true, forMyRole: true })]
+							}
+						]
+					}
+				]
+			},
+			{ quietAppear: true }
+		);
+		expect(model.isRowJustAppeared('lot_processing.OWN-1')).toBe(false);
+	});
 });
 
 describe('actNowOpenIndex', () => {

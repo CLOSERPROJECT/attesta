@@ -4,7 +4,8 @@ import {
 	applyCommitFollowThrough,
 	applyContinueFollowThrough,
 	decideCommitFollowThrough,
-	decideContinueFollowThrough
+	decideContinueFollowThrough,
+	isSameTaskMintAdopt
 } from './commit-follow-through.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 import { normalizeTaskAddress } from './task-address.js';
@@ -121,6 +122,41 @@ describe('decideCommitFollowThrough', () => {
 				taskId: 'codiceFir'
 			}
 		});
+	});
+
+	test('isSameTaskMintAdopt: provisional → minted same Task only', () => {
+		const mintedTarget = {
+			kind: 'task' as const,
+			stream,
+			instance: truck,
+			jobId: 'lot_processing',
+			jobInstanceId: 'L1',
+			taskId: 'weigh'
+		};
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: '', taskId: 'weigh' },
+				mintedTarget
+			)
+		).toBe(true);
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: 'L1', taskId: 'weigh' },
+				mintedTarget
+			)
+		).toBe(false);
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: '', taskId: 'weigh' },
+				{ ...mintedTarget, taskId: 'markProgress' }
+			)
+		).toBe(false);
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: '', taskId: 'weigh' },
+				homeTarget
+			)
+		).toBe(false);
 	});
 
 	test('Play Commit (empty instance) navigates to minted home target', () => {

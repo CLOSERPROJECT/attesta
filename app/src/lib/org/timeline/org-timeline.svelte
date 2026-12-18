@@ -5,7 +5,11 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import type { CommitOutcome } from '../commit-port.js';
-	import { applyCommitFollowThrough, decideCommitFollowThrough } from '../commit-follow-through.js';
+	import {
+		applyCommitFollowThrough,
+		decideCommitFollowThrough,
+		isSameTaskMintAdopt
+	} from '../commit-follow-through.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import { createSseDomainEventsPort } from '../sse-domain-events-port.js';
 	import { fetchStreamTitle } from '../stream-meta.js';
@@ -266,6 +270,18 @@
 					bundleAddr: nextAddr,
 					bundle: outcome.nextTaskFormBundle
 				});
+				return;
+			}
+			// startingNew+stay: adopt minted same-Task address, then park as stay
+			// (soft remount / many-recap) — do not advance-navigate or hard remount.
+			if (isSameTaskMintAdopt(addr, target)) {
+				const aftermath = stayAftermath(Boolean(opts?.submitMany));
+				if (aftermath.clearUnderFormLinks) {
+					orgSession.clearLinksStay();
+				}
+				setFocus(nextAddr);
+				notifyOwnMoved(nextAddr, 'stay', Boolean(opts?.submitMany));
+				markConfirmRecap(nextAddr);
 				return;
 			}
 			applyCommitFollowThrough(decision, {

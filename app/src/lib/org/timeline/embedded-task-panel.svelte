@@ -202,22 +202,21 @@
 				</Button>
 			</div>
 		{/if}
-		{#key `${entry?.draftGeneration ?? 0}|${Object.keys(seed).sort().join(',')}`}
-			<TaskForm
-				stream={address.stream}
-				instance={address.instance}
-				jobId={address.jobId}
-				taskId={address.taskId}
-				jobInstanceId={address.jobInstanceId}
-				{bundle}
-				provisionalJob={address.provisionalJob}
-				{seed}
-				disabled={formDisabled}
-				omitSubmit={previewLocked}
-				submitStart={submitMany && draftDirty ? discardAction : undefined}
-				onCommitted={onFormCommitted}
-			/>
-		{/key}
+		<TaskForm
+			stream={address.stream}
+			instance={address.instance}
+			jobId={address.jobId}
+			taskId={address.taskId}
+			jobInstanceId={address.jobInstanceId}
+			{bundle}
+			provisionalJob={address.provisionalJob}
+			{seed}
+			draftGeneration={entry?.draftGeneration ?? 0}
+			disabled={formDisabled}
+			omitSubmit={previewLocked}
+			submitStart={submitMany && draftDirty ? discardAction : undefined}
+			onCommitted={onFormCommitted}
+		/>
 		{#if !submitMany && showOnceRecap}
 			<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 		{/if}
