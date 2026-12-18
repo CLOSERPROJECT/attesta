@@ -1,6 +1,7 @@
 package org
 
 import (
+	"encoding/json"
 	"testing"
 )
 
@@ -547,10 +548,10 @@ func TestProjectTaskRecapFormatAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantOptions := []TaskRecapScopeOption{
-		{Key: "glass", Label: "Glass", Count: 1, Palette: "cyan"},
-		{Key: "plastic", Label: "Plastic", Count: 2, Palette: "orange"},
-		{Key: "alu", Label: "Aluminium", Count: 1, Palette: "teal"},
-		{Key: "paper", Label: "Paper", Count: 0},
+		{ScopeOption{Key: "glass", Label: "Glass", Palette: "cyan"}, 1},
+		{ScopeOption{Key: "plastic", Label: "Plastic", Palette: "orange"}, 2},
+		{ScopeOption{Key: "alu", Label: "Aluminium", Palette: "teal"}, 1},
+		{ScopeOption{Key: "paper", Label: "Paper"}, 0},
 	}
 	if table.Scope == nil || table.Scope.Field != "material" || len(table.Scope.Options) != len(wantOptions) {
 		t.Fatalf("scope = %#v", table.Scope)
@@ -559,6 +560,17 @@ func TestProjectTaskRecapFormatAndScope(t *testing.T) {
 		if table.Scope.Options[i] != want {
 			t.Fatalf("options[%d] = %#v, want %#v", i, table.Scope.Options[i], want)
 		}
+	}
+	wire, err := json.Marshal(table.Scope.Options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantWire := `[{"key":"glass","label":"Glass","palette":"cyan","count":1},` +
+		`{"key":"plastic","label":"Plastic","palette":"orange","count":2},` +
+		`{"key":"alu","label":"Aluminium","palette":"teal","count":1},` +
+		`{"key":"paper","label":"Paper","count":0}]`
+	if string(wire) != wantWire {
+		t.Fatalf("options wire = %s, want %s", wire, wantWire)
 	}
 	incompleteCol := columnByKey(table.Columns, "incomplete")
 	if incompleteCol == nil || incompleteCol.Format != taskRecapFormatCheck {

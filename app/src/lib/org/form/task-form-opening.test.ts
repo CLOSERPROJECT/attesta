@@ -31,7 +31,7 @@ function bundle(overrides: Partial<TaskFormBundle> = {}): TaskFormBundle {
 }
 
 const scoped = (o: Partial<TaskFormBundle> = {}) =>
-	bundle({ scope: { field: 'material', from: 'materials' }, ...o });
+	bundle({ scope: { field: 'material', options: [{ key: 'glass', label: 'Glass' }] }, ...o });
 
 function address(
 	seed: Record<string, string> = {},

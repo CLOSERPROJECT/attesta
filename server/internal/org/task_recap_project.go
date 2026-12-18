@@ -13,14 +13,20 @@ const (
 	taskRecapModeSubmission = "submission"
 )
 
-// TaskRecapScopeOption is one catalog entry of a Task scope. Count is the
-// number of recap entities carrying that key, before the scope filter and paging.
+// ScopeOption is one catalog entry of a Task scope, shared by the form bundle
+// and the Recap so both render identical tabs.
 // Palette is a role-palette name when the catalog row has a valid color.
-type TaskRecapScopeOption struct {
+type ScopeOption struct {
 	Key     string `json:"key"`
 	Label   string `json:"label"`
-	Count   int    `json:"count"`
 	Palette string `json:"palette,omitempty"`
+}
+
+// TaskRecapScopeOption adds Count: the number of recap entities carrying the key,
+// before the scope filter and paging.
+type TaskRecapScopeOption struct {
+	ScopeOption
+	Count int `json:"count"`
 }
 
 // TaskRecapScope is the scope tab state: the whole catalog in catalog order
@@ -256,24 +262,37 @@ func projectRecapScope(scope *ScopeSpec, rows []TaskRecapRow, catalogs map[strin
 	if scope == nil {
 		return nil
 	}
-	keys, labels, err := resolveEnumCatalog(scope.From, catalogs)
+	base, err := scopeOptions(scope, catalogs)
 	if err != nil {
 		return nil
 	}
-	palettes := catalogRowPalettes(scope.From, catalogs)
-	counts := make(map[string]int, len(keys))
+	counts := make(map[string]int, len(base))
 	for _, row := range rows {
 		counts[row.scopeRaw]++
 	}
-	options := make([]TaskRecapScopeOption, len(keys))
-	for i, key := range keys {
-		options[i] = TaskRecapScopeOption{Key: key, Label: labels[i], Count: counts[key], Palette: palettes[key]}
+	options := make([]TaskRecapScopeOption, len(base))
+	for i, o := range base {
+		options[i] = TaskRecapScopeOption{ScopeOption: o, Count: counts[o.Key]}
 	}
 	active := ""
-	if len(keys) > 0 {
-		active = keys[0]
+	if len(base) > 0 {
+		active = base[0].Key
 	}
 	return &TaskRecapScope{Field: scope.Field, Active: active, Options: options}
+}
+
+// scopeOptions lists the scope catalog in catalog order with labels and palettes.
+func scopeOptions(scope *ScopeSpec, catalogs map[string]any) ([]ScopeOption, error) {
+	keys, labels, err := resolveEnumCatalog(scope.From, catalogs)
+	if err != nil {
+		return nil, err
+	}
+	palettes := catalogRowPalettes(scope.From, catalogs)
+	options := make([]ScopeOption, len(keys))
+	for i, key := range keys {
+		options[i] = ScopeOption{Key: key, Label: labels[i], Palette: palettes[key]}
+	}
+	return options, nil
 }
 
 // FilteredByScope selects the active scope key and drops rows of other keys.

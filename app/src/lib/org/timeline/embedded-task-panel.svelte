@@ -9,8 +9,7 @@
 	import { orgSession } from '../org-app.svelte.js';
 	import TaskForm from '../task-form.svelte';
 	import ScopeTabs from '../scope-tabs.svelte';
-	import { catalogScopeOptions, resolveActiveScope } from '../scope-options.js';
-	import { catalogsFromBundleBindings } from '../form/task-form-bundle.js';
+	import { resolveActiveScope, SCOPE_SEARCH_KEY, withRecapCounts } from '../scope-options.js';
 	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
@@ -20,7 +19,6 @@
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import { manyChrome, stayConfirmSurface } from './commit-stay-recap.js';
 	import { resetComposerDraft } from './reset-composer-draft.js';
-	import { SCOPE_SEARCH_KEY } from '../scope-options.js';
 	import { scrollFormIntoView } from './scroll-form-into-view.js';
 
 	type Props = {
@@ -81,27 +79,23 @@
 		return recapCache.get(key);
 	});
 
+	const bundleScopeOptions = $derived(bundle?.scope?.options ?? []);
 	const scopeOptions = $derived(
-		recapEntry?.table.scope?.options ??
-			(bundle?.scope
-				? catalogScopeOptions(catalogsFromBundleBindings(bundle.bindings), bundle.scope.from)
-				: [])
+		withRecapCounts(
+			bundleScopeOptions,
+			recapEntry?.status === 'ready' ? recapEntry.table.scope?.options : undefined
+		)
 	);
+	// Keyed on bundle options only, so the Recap landing never moves the tab or remounts the form.
 	const scopeKey = $derived.by(() => {
 		const raw = searchParams.get(SCOPE_SEARCH_KEY);
-		return resolveActiveScope(scopeOptions, raw == null ? null : String(raw));
+		return resolveActiveScope(bundleScopeOptions, raw == null ? null : String(raw));
 	});
-	const scopeBusy = $derived(recapEntry?.pendingScope != null);
-
-	$effect(() => {
-		const table = recapEntry?.status === 'ready' ? recapEntry.table : null;
-		if (!table?.scope || scopeKey === '') return;
-		if ((recapEntry?.pendingScope ?? table.scope.active) === scopeKey) return;
-		untrack(() => void recapCache.showScope(address, scopeKey));
-	});
+	const scopeBusy = $derived(recapCache.scopeLoading(address));
 
 	function changeScope(next: string) {
 		searchParams.set(SCOPE_SEARCH_KEY, next, { replace: true });
+		void recapCache.showActiveScope();
 	}
 
 	const showOnceRecap = $derived(

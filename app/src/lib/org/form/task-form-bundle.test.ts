@@ -45,7 +45,7 @@ describe('task-form-bundle scope', () => {
 				type: 'object',
 				properties: { material: { type: 'string', enum: ['glass', 'paper'] } }
 			},
-			scope: { field: 'material', from: 'materials' }
+			scope: { field: 'material', options: [{ key: 'glass', label: 'Glass' }] }
 		});
 		const plan = planFromTaskFormBundle(bundle);
 		expect(plan.schemas.uiSchema).toMatchObject({

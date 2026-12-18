@@ -1,5 +1,3 @@
-import { isRolePaletteName } from './role-palette-name.js';
-
 /** URL search key holding the active scope catalog key. */
 export const SCOPE_SEARCH_KEY = 'scope';
 
@@ -11,25 +9,6 @@ export type ScopeTabOption = {
 	palette?: string;
 };
 
-/** Tabs from a bundle catalog (`bindings.catalogs[from]`): catalog order, no counts. */
-export function catalogScopeOptions(catalogs: unknown, from: string): ScopeTabOption[] {
-	if (catalogs == null || typeof catalogs !== 'object' || Array.isArray(catalogs)) return [];
-	const rows = (catalogs as Record<string, unknown>)[from];
-	if (!Array.isArray(rows)) return [];
-	const out: ScopeTabOption[] = [];
-	for (const item of rows) {
-		if (item == null || typeof item !== 'object' || Array.isArray(item)) continue;
-		const row = item as Record<string, unknown>;
-		if (typeof row.key !== 'string' || row.key === '') continue;
-		const label = typeof row.label === 'string' && row.label.trim() !== '' ? row.label : row.key;
-		const color = typeof row.color === 'string' ? row.color : '';
-		out.push(
-			isRolePaletteName(color) ? { key: row.key, label, palette: color } : { key: row.key, label }
-		);
-	}
-	return out;
-}
-
 /** URL key when it names an option; otherwise the first option (server default). */
 export function resolveActiveScope(
 	options: readonly ScopeTabOption[],
@@ -37,4 +16,27 @@ export function resolveActiveScope(
 ): string {
 	if (urlKey != null && options.some((o) => o.key === urlKey)) return urlKey;
 	return options[0]?.key ?? '';
+}
+
+/**
+ * Raw `?scope=` without importing sv-router, which reads `globalThis.location`
+ * at import and so cannot load in node unit tests.
+ */
+export function scopeFromLocation(): string | null {
+	const search = globalThis.location?.search;
+	if (!search) return null;
+	return new URLSearchParams(search).get(SCOPE_SEARCH_KEY);
+}
+
+/** Bundle tabs (labels, order) with Recap counts by key; no Recap → no counts. */
+export function withRecapCounts(
+	options: readonly ScopeTabOption[],
+	counted: readonly { key: string; count: number }[] | undefined
+): ScopeTabOption[] {
+	if (!counted) return [...options];
+	const counts = new Map(counted.map((o) => [o.key, o.count]));
+	return options.map((o) => {
+		const count = counts.get(o.key);
+		return count === undefined ? o : { ...o, count };
+	});
 }

@@ -26,8 +26,8 @@ export type TaskFormBundle = {
 	 * Key absent ⇒ Task has no `$next` chrome; key present (even `{}`) ⇒ numbering chrome.
 	 */
 	numbering?: Record<string, number>;
-	/** Tab selector: `field` holds the active catalog key (hidden); `from` is a `bindings.catalogs` id. */
-	scope?: { field: string; from: string };
+	/** Tab selector: `field` holds the active option key (hidden); options in catalog order. */
+	scope?: { field: string; options: { key: string; label: string; palette?: string }[] };
 };
 
 export function bundleMatches(

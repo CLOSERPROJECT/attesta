@@ -1246,3 +1246,55 @@ func TestHandleTaskFormNumberingRePeeksDraft(t *testing.T) {
 		t.Fatalf("GET numbering status = %d, want 405", rec.Code)
 	}
 }
+
+func TestBuildTaskFormBundleScopeOptions(t *testing.T) {
+	cfg := flatSchemaDefaultsProbeConfig()
+	cfg.Catalogs = map[string]any{
+		"materials": []any{
+			map[string]any{"key": "glass", "label": "Glass", "color": "cyan"},
+			map[string]any{"key": "plastic", "label": "Plastic", "color": "notAPalette"},
+			map[string]any{"key": "alu", "label": "Aluminium", "color": "teal"},
+			map[string]any{"key": "paper", "label": "Paper"},
+		},
+	}
+	ref := ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh"}
+
+	unscoped, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unscoped.Scope != nil {
+		t.Fatalf("scope without authored scope = %#v", unscoped.Scope)
+	}
+	raw, err := json.Marshal(unscoped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"scope"`) {
+		t.Fatalf("scope must be omitted from wire: %s", raw)
+	}
+
+	job, _ := AsJob(cfg.Jobs.Values["lot_processing"])
+	job.Tasks[0]["scope"] = map[string]any{"field": "tareKind", "from": "materials"}
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = json.Marshal(bundle.Scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"field":"tareKind","options":[` +
+		`{"key":"glass","label":"Glass","palette":"cyan"},` +
+		`{"key":"plastic","label":"Plastic"},` +
+		`{"key":"alu","label":"Aluminium","palette":"teal"},` +
+		`{"key":"paper","label":"Paper"}]}`
+	if string(raw) != want {
+		t.Fatalf("scope wire =\n%s\nwant\n%s", raw, want)
+	}
+
+	delete(cfg.Catalogs, "materials")
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref); err == nil || !strings.Contains(err.Error(), "scope") {
+		t.Fatalf("unresolvable scope catalog err = %v", err)
+	}
+}

@@ -50,7 +50,7 @@
 		pinSubmissionIdForAddress(timelineJustCompleted.get(), address)
 	);
 
-	const softBusy = $derived(entry?.pendingOffset != null || entry?.pendingScope != null);
+	const softBusy = $derived(entry?.pendingOffset != null || recapCache.scopeLoading(address));
 
 	function showPage(offset: number) {
 		void recapCache.showPage(address, offset);
