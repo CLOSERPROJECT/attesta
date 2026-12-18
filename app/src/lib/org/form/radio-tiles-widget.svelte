@@ -24,9 +24,8 @@
 	import { getFormContext, inputAttributes, type ComponentProps } from '@sjsf/form';
 	import { idMapper, singleOption } from '@sjsf/form/options.svelte';
 
-	import { paletteForCatalogKey } from '../role-palette-name.js';
+	import { paletteForCatalogKey } from '../palette/palette-name.js';
 	import { tryGetFormCatalogsContext } from './form-catalogs-context.js';
-	import '../timeline/role-palette.css';
 
 	let {
 		handlers,
@@ -52,7 +51,7 @@
 	const catalogs = $derived(catalogsCtx?.getCatalogs() ?? undefined);
 </script>
 
-<div class="radio-tiles role-chroma-scope" data-testid="radio-tiles" role="radiogroup">
+<div class="radio-tiles" data-testid="radio-tiles" role="radiogroup">
 	{#each options as option (option.id)}
 		{@const optionValue = option.mappedValue ?? option.id}
 		{@const selected = mapped.current === optionValue}
@@ -78,7 +77,7 @@
 				}}
 			/>
 			{#if palette}
-				<span class="role-chroma-swatch" data-role-palette={palette} aria-hidden="true"></span>
+				<span class="palette-swatch" data-palette={palette} aria-hidden="true"></span>
 			{/if}
 			<span class="radio-tiles__label">{option.label}</span>
 		</label>

@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 describe('ScopeTabs material palette chrome', () => {
-	test('renders role-chroma swatch when option palette is present', () => {
+	test('renders palette swatch when option palette is present', () => {
 		const src = readFileSync(join(import.meta.dirname, 'scope-tabs.svelte'), 'utf8');
-		expect(src).toContain('role-chroma-swatch');
-		expect(src).toContain('data-role-palette={palette}');
-		expect(src).toContain('isRolePaletteName');
+		expect(src).toContain('palette-swatch');
+		expect(src).toContain('data-palette={palette}');
+		expect(src).toContain('isPaletteName');
 		expect(src).toMatch(/class=\{\[/);
 		expect(src).not.toMatch(/class="[^"]*\{/);
 	});

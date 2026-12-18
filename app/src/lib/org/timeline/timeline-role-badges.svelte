@@ -17,7 +17,7 @@
 		<span
 			class="timeline-role-pill"
 			title={label}
-			data-role-palette={badge.palette || 'fallback'}
+			data-palette={badge.palette || 'fallback'}
 			data-testid="timeline-role-badge"
 		>
 			<User class="timeline-role-pill__icon" aria-hidden="true" />

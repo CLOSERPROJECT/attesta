@@ -1,12 +1,17 @@
 /* Role pills: match .timeline-header-trail .status geometry; soft chroma wash on page bg. */
 
-:is(.org-timeline-page, .role-chroma-scope) .timeline-role-badges {
+.org-timeline-page .timeline-role-badges {
 	display: inline-flex;
 	align-items: center;
 	gap: calc(var(--spacing) * 1);
 }
 
-:is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill {
+.org-timeline-page .timeline-role-pill:not([data-palette]) {
+	--chroma: var(--muted-foreground);
+	--chroma-bar: var(--muted-foreground);
+}
+
+.org-timeline-page .timeline-role-pill {
 	display: inline-flex;
 	align-items: center;
 	justify-content: flex-start;
@@ -18,36 +23,36 @@
 	padding: 0.2rem 0.35rem;
 	border: none;
 	border-radius: var(--radius);
-	box-shadow: inset 0 0 0 1px var(--role-chroma, var(--muted-foreground));
+	box-shadow: inset 0 0 0 1px var(--chroma, var(--muted-foreground));
 	font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
 	font-size: 0.6875rem;
 	font-weight: var(--font-weight-medium);
 	letter-spacing: 0.02em;
 	line-height: 1.25;
-	color: var(--role-chroma, var(--muted-foreground));
-	/* Wash from --role-chroma-bar so dark mode keeps a saturated tint (pastel --role-chroma vanishes on dark bg). */
+	color: var(--chroma, var(--muted-foreground));
+	/* Wash from --chroma-bar so dark mode keeps a saturated tint (pastel --chroma vanishes on dark bg). */
 	background-color: color-mix(
 		in srgb,
-		var(--role-chroma-bar, var(--role-chroma, var(--muted-foreground))) 10%,
+		var(--chroma-bar, var(--chroma, var(--muted-foreground))) 10%,
 		var(--background)
 	);
 }
 
-.dark :is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill {
+.dark .org-timeline-page .timeline-role-pill {
 	background-color: color-mix(
 		in srgb,
-		var(--role-chroma-bar, var(--role-chroma, var(--muted-foreground))) 40%,
+		var(--chroma-bar, var(--chroma, var(--muted-foreground))) 40%,
 		var(--background)
 	);
 }
 
-:is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill__icon {
+.org-timeline-page .timeline-role-pill__icon {
 	width: 0.625rem;
 	height: 0.625rem;
 	flex-shrink: 0;
 }
 
-:is(.org-timeline-page, .role-chroma-scope) .timeline-role-pill__label {
+.org-timeline-page .timeline-role-pill__label {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -55,7 +60,7 @@
 }
 
 /* Button +N uses the same padding/type as span pills — do not font:inherit (nav text-sm). */
-:is(.org-timeline-page, .role-chroma-scope) button.timeline-role-pill {
+.org-timeline-page button.timeline-role-pill {
 	appearance: none;
 	cursor: pointer;
 }

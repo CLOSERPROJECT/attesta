@@ -58,7 +58,6 @@
 	import { formatSubmissionTimestamp } from '../submission-table.js';
 
 	import './org-timeline.css';
-	import './role-palette.css';
 	import './role-pill.css';
 
 	type Props = {

@@ -1,0 +1,127 @@
+/*
+ * Shared hue palette (mirrors server/internal/palette.Keys): colours Org roles and catalog categories.
+ * Consumers set data-palette="<hue>" and read --chroma / --chroma-bar; role-pill.css and nav-roles.css style roles on top.
+ * --palette-<hue>-bar is the light-scheme (deeper) leg for solid fills (nav role block, dark-mode washes).
+ * Tokens live on :root so light-dark() follows the color-scheme set by the theme.
+ */
+
+:root {
+	--palette-red-bar: oklch(50.5% 0.213 27.518deg);
+	--palette-orange-bar: oklch(55.3% 0.195 38.402deg);
+	--palette-amber-bar: oklch(55.5% 0.163 48.998deg);
+	--palette-yellow-bar: oklch(55.4% 0.135 66.442deg);
+	--palette-lime-bar: oklch(53.2% 0.157 131.589deg);
+	--palette-green-bar: oklch(52.7% 0.154 150.069deg);
+	--palette-emerald-bar: oklch(50.8% 0.118 165.612deg);
+	--palette-teal-bar: oklch(51.1% 0.096 186.391deg);
+	--palette-cyan-bar: oklch(52% 0.105 223.128deg);
+	--palette-sky-bar: oklch(50% 0.134 242.749deg);
+	--palette-blue-bar: oklch(48.8% 0.243 264.376deg);
+	--palette-indigo-bar: oklch(45.7% 0.24 277.023deg);
+	--palette-violet-bar: oklch(49.1% 0.27 292.581deg);
+	--palette-purple-bar: oklch(49.6% 0.265 301.924deg);
+	--palette-fuchsia-bar: oklch(51.8% 0.253 323.949deg);
+	--palette-pink-bar: oklch(50.5% 0.213 350.534deg);
+	--palette-rose-bar: oklch(51.4% 0.222 16.935deg);
+
+	--palette-red: light-dark(var(--palette-red-bar), oklch(88.5% 0.062 18.334deg));
+	--palette-orange: light-dark(var(--palette-orange-bar), oklch(90.1% 0.076 70.697deg));
+	--palette-amber: light-dark(var(--palette-amber-bar), oklch(92.4% 0.12 95.746deg));
+	--palette-yellow: light-dark(var(--palette-yellow-bar), oklch(94.5% 0.129 101.54deg));
+	--palette-lime: light-dark(var(--palette-lime-bar), oklch(93.8% 0.127 124.321deg));
+	--palette-green: light-dark(var(--palette-green-bar), oklch(92.5% 0.084 155.995deg));
+	--palette-emerald: light-dark(var(--palette-emerald-bar), oklch(90.5% 0.093 164.15deg));
+	--palette-teal: light-dark(var(--palette-teal-bar), oklch(91% 0.096 180.426deg));
+	--palette-cyan: light-dark(var(--palette-cyan-bar), oklch(91.7% 0.08 205.041deg));
+	--palette-sky: light-dark(var(--palette-sky-bar), oklch(90.1% 0.058 230.902deg));
+	--palette-blue: light-dark(var(--palette-blue-bar), oklch(88.2% 0.059 254.128deg));
+	--palette-indigo: light-dark(var(--palette-indigo-bar), oklch(87% 0.065 274.039deg));
+	--palette-violet: light-dark(var(--palette-violet-bar), oklch(89.4% 0.057 293.283deg));
+	--palette-purple: light-dark(var(--palette-purple-bar), oklch(90.2% 0.063 306.703deg));
+	--palette-fuchsia: light-dark(var(--palette-fuchsia-bar), oklch(90.3% 0.076 319.62deg));
+	--palette-pink: light-dark(var(--palette-pink-bar), oklch(89.9% 0.061 343.231deg));
+	--palette-rose: light-dark(var(--palette-rose-bar), oklch(89.2% 0.058 10.001deg));
+}
+
+[data-palette='red'] {
+	--chroma: var(--palette-red);
+	--chroma-bar: var(--palette-red-bar);
+}
+[data-palette='orange'] {
+	--chroma: var(--palette-orange);
+	--chroma-bar: var(--palette-orange-bar);
+}
+[data-palette='amber'] {
+	--chroma: var(--palette-amber);
+	--chroma-bar: var(--palette-amber-bar);
+}
+[data-palette='yellow'] {
+	--chroma: var(--palette-yellow);
+	--chroma-bar: var(--palette-yellow-bar);
+}
+[data-palette='lime'] {
+	--chroma: var(--palette-lime);
+	--chroma-bar: var(--palette-lime-bar);
+}
+[data-palette='green'] {
+	--chroma: var(--palette-green);
+	--chroma-bar: var(--palette-green-bar);
+}
+[data-palette='emerald'] {
+	--chroma: var(--palette-emerald);
+	--chroma-bar: var(--palette-emerald-bar);
+}
+[data-palette='teal'] {
+	--chroma: var(--palette-teal);
+	--chroma-bar: var(--palette-teal-bar);
+}
+[data-palette='cyan'] {
+	--chroma: var(--palette-cyan);
+	--chroma-bar: var(--palette-cyan-bar);
+}
+[data-palette='sky'] {
+	--chroma: var(--palette-sky);
+	--chroma-bar: var(--palette-sky-bar);
+}
+[data-palette='blue'] {
+	--chroma: var(--palette-blue);
+	--chroma-bar: var(--palette-blue-bar);
+}
+[data-palette='indigo'] {
+	--chroma: var(--palette-indigo);
+	--chroma-bar: var(--palette-indigo-bar);
+}
+[data-palette='violet'] {
+	--chroma: var(--palette-violet);
+	--chroma-bar: var(--palette-violet-bar);
+}
+[data-palette='purple'] {
+	--chroma: var(--palette-purple);
+	--chroma-bar: var(--palette-purple-bar);
+}
+[data-palette='fuchsia'] {
+	--chroma: var(--palette-fuchsia);
+	--chroma-bar: var(--palette-fuchsia-bar);
+}
+[data-palette='pink'] {
+	--chroma: var(--palette-pink);
+	--chroma-bar: var(--palette-pink-bar);
+}
+[data-palette='rose'] {
+	--chroma: var(--palette-rose);
+	--chroma-bar: var(--palette-rose-bar);
+}
+[data-palette='fallback'] {
+	--chroma: var(--muted-foreground);
+	--chroma-bar: var(--muted-foreground);
+}
+
+/* Compact solid swatch (tabs / radio tiles); sized near org-admin role-palette-option-swatch. */
+.palette-swatch {
+	display: inline-block;
+	width: 0.875rem;
+	height: 0.875rem;
+	border-radius: 0.25rem;
+	flex-shrink: 0;
+	background: var(--chroma, var(--muted-foreground));
+}

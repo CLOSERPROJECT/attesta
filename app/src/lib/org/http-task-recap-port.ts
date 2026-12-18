@@ -2,7 +2,7 @@ import * as m from '#lib/paraglide/messages.js';
 
 import type { HttpLinkItem } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
-import { isRolePaletteName } from './role-palette-name.js';
+import { isPaletteName } from './palette/palette-name.js';
 import { appendStreamScope } from './stream-scope.js';
 import {
 	TaskRecapError,
@@ -129,7 +129,7 @@ function parseScope(raw: unknown): TaskRecapScope | undefined {
 		const count = nonNegativeInt(opt.count) ?? 0;
 		const rawPalette = typeof opt.palette === 'string' ? opt.palette.trim() : '';
 		options.push(
-			isRolePaletteName(rawPalette)
+			isPaletteName(rawPalette)
 				? { key: opt.key, label, count, palette: rawPalette }
 				: { key: opt.key, label, count }
 		);

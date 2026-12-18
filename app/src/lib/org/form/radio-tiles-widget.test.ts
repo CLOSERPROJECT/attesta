@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { paletteForCatalogKey } from '../role-palette-name.js';
+import { paletteForCatalogKey } from '../palette/palette-name.js';
 
 describe('radioTilesWidget empty selection contract', () => {
 	test('undefined value stays unselected: controlled checked, no bind:group', () => {
@@ -13,9 +13,8 @@ describe('radioTilesWidget empty selection contract', () => {
 		expect(src).toContain('role="radiogroup"');
 		expect(src).toContain("inputAttributes(ctx, config, 'radioTiles', handlers");
 		expect(src).toContain('paletteForCatalogKey');
-		expect(src).toContain('role-chroma-swatch');
-		expect(src).toContain('data-role-palette');
-		expect(src).toContain('role-chroma-scope');
+		expect(src).toContain('palette-swatch');
+		expect(src).toContain('data-palette');
 		expect(src).not.toMatch(/feragame|lotId|containerReg|Polvere/);
 	});
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 
-	import { isRolePaletteName } from './role-palette-name.js';
+	import { isPaletteName } from './palette/palette-name.js';
 	import type { ScopeTabOption } from './scope-options.js';
 
 	type Props = {
@@ -26,7 +26,7 @@
 		{#each options as opt (opt.key)}
 			{@const selected = opt.key === active}
 			{@const label = tabLabel(opt)}
-			{@const palette = opt.palette && isRolePaletteName(opt.palette) ? opt.palette : undefined}
+			{@const palette = opt.palette && isPaletteName(opt.palette) ? opt.palette : undefined}
 			<Button
 				type="button"
 				variant="outline"
@@ -48,7 +48,7 @@
 			>
 				<span class="flex w-full min-w-0 items-center gap-1.5">
 					{#if palette}
-						<span class="role-chroma-swatch" data-role-palette={palette} aria-hidden="true"></span>
+						<span class="palette-swatch" data-palette={palette} aria-hidden="true"></span>
 					{/if}
 					<span class="min-w-0 flex-1 truncate text-left">{opt.label}</span>
 					{#if opt.count !== undefined}

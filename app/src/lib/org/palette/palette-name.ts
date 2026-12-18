@@ -1,5 +1,5 @@
-/** Authorable role-palette names (mirrors server/internal/palette.Keys). */
-const ROLE_PALETTE_NAMES = new Set([
+/** Authorable palette names (mirrors server/internal/palette.Keys). */
+export const PALETTE_NAMES = new Set([
 	'red',
 	'orange',
 	'amber',
@@ -20,12 +20,12 @@ const ROLE_PALETTE_NAMES = new Set([
 ]);
 
 /** True when `name` is an authorable palette (not `fallback`, not hex). */
-export function isRolePaletteName(name: string): boolean {
-	return ROLE_PALETTE_NAMES.has(name);
+export function isPaletteName(name: string): boolean {
+	return PALETTE_NAMES.has(name);
 }
 
 /**
- * Resolve a role-palette name for an enum option key from `bindings.catalogs`.
+ * Resolve a palette name for an enum option key from `bindings.catalogs`.
  * Catalog rows author `color`; accepts `palette` if already projected.
  * First matching key across catalog lists wins; invalid/missing → undefined.
  */
@@ -45,7 +45,7 @@ export function paletteForCatalogKey(catalogs: unknown, key: string): string | u
 					: typeof row.palette === 'string'
 						? row.palette
 						: '';
-			return isRolePaletteName(raw) ? raw : undefined;
+			return isPaletteName(raw) ? raw : undefined;
 		}
 	}
 	return undefined;

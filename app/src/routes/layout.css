@@ -4,6 +4,7 @@
 @plugin '@tailwindcss/typography';
 @import '@sjsf/shadcn4-theme/styles.css';
 @source '../../node_modules/@sjsf/shadcn4-theme/dist';
+@import '../lib/org/palette/palette.css';
 @import '../lib/org/form/array-field.css';
 @import '../lib/org/form/form-chrome.css';
 @custom-variant dark (&:is(.dark *));
