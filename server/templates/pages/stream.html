@@ -92,6 +92,49 @@
 <div id="stream-dashboard-results" class="rail-layout rail-layout-ready{{ if .OrgPresentBoard }} stream-present-board{{ end }}" {{ if .LiveUpdates }}data-stream-list-live="1" {{ if .OrgEventsURL }}data-org-events-url="{{ .OrgEventsURL }}" {{ else }}data-workflow-key="{{ .WorkflowKey }}" data-workflow-path="{{ .WorkflowPath }}"{{ end }}{{ end }}>
   {{ if .OrgPresentBoard }}
     <div class="rail-layout-main home-workflow-panel-main stream-present-board-main">
+      {{ if .BoardTabs }}
+        <nav class="stream-board-tabs"
+             aria-label="{{ t `stream_board_tabs_nav` }}">
+          {{ range .BoardTabs }}
+            <a class="stream-board-tab{{ if .Selected }} is-active{{ end }}"
+               href="{{ .Href }}"
+               hx-get="{{ .Href }}"
+               hx-target="#stream-dashboard-results"
+               hx-select="#stream-dashboard-results"
+               hx-swap="outerHTML"
+               hx-push-url="true"
+               aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">{{ t .LabelKey }}</a>
+          {{ end }}
+        </nav>
+      {{ end }}
+      {{ if .PastInstances }}
+        <section class="stream-status-section stream-past-instances"
+                 id="stream-past-instances">
+          <div class="stream-status-section-head">
+            <h3>{{ t .PastInstances.HeadingKey }}</h3>
+          </div>
+          {{ if .PastInstances.Rows }}
+            <ul class="list-rows stream-past-instance-list">
+              {{ range .PastInstances.Rows }}
+                <li>
+                  {{ if .DetailHref }}
+                    <a class="list-row" href="{{ .DetailHref }}">{{ template "stream_past_instance_row" . }}</a>
+                  {{ else }}
+                    <div class="list-row">{{ template "stream_past_instance_row" . }}</div>
+                  {{ end }}
+                </li>
+              {{ end }}
+            </ul>
+          {{ else }}
+            <div class="empty-state">
+              <p class="empty-state-title">{{ t .PastInstances.EmptyKey }}</p>
+            </div>
+          {{ end }}
+          {{ if gt .PastInstances.TotalPages 1 }}
+            {{ template "pagination" .PastInstances.Pagination }}
+          {{ end }}
+        </section>
+      {{ end }}
       {{ if .ActNow }}
         <section class="stream-status-section stream-act-now" id="stream-act-now">
           <div class="stream-status-section-head">
@@ -256,6 +299,20 @@
       {{ end }}
     </div>
   {{ end }}
+  </div>
+{{ end }}
+
+{{ define "stream_past_instance_row" }}
+  <div class="list-row-main">
+    {{ if .Label }}
+      <span class="stream-past-instance-name">{{ .Label }}</span>
+    {{ end }}
+    <span class="stream-past-instance-id">{{ .InstanceID }}</span>
+  </div>
+  <div class="list-row-actions">
+    <span class="status-tag status-tag-compact"
+          data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+    {{ template "local_datetime" (dict "ISO" .ClosedAtISO "Human" .ClosedAt) }}
   </div>
 {{ end }}
 

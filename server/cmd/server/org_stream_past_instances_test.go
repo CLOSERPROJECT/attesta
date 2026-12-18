@@ -1,0 +1,195 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+)
+
+type countingPastInstancesStore struct {
+	org.DomainStore
+	opens int
+	lists int
+}
+
+func (s *countingPastInstancesStore) GetOpen(ctx context.Context, scope org.Scope) (org.Domain, error) {
+	s.opens++
+	return s.DomainStore.GetOpen(ctx, scope)
+}
+
+func (s *countingPastInstancesStore) ListClosedJobInstances(ctx context.Context, scope org.Scope, jobID string, offset, limit int) ([]org.JobInstance, int, error) {
+	s.lists++
+	return s.DomainStore.ListClosedJobInstances(ctx, scope, jobID, offset, limit)
+}
+
+func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
+	app := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
+	admin := adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery").Paths
+	for _, tc := range []struct {
+		name  string
+		paths orgStreamPagePaths
+		base  string
+	}{
+		{"app", app, "/my/streams/pv-recovery/"},
+		{"admin", admin, "/admin/streams/org/feragame/pv-recovery/"},
+	} {
+		if tc.paths.BoardHref != tc.base {
+			t.Fatalf("%s BoardHref = %q, want %q", tc.name, tc.paths.BoardHref, tc.base)
+		}
+		if tc.paths.PastInstancesHref == nil {
+			t.Fatalf("%s mode must wire PastInstancesHref", tc.name)
+		}
+		if got, want := tc.paths.PastInstancesHref(1), tc.base+"?tab=past-instances"; got != want {
+			t.Fatalf("%s page 1 = %q, want %q", tc.name, got, want)
+		}
+		if got, want := tc.paths.PastInstancesHref(3), tc.base+"?page=3&tab=past-instances"; got != want {
+			t.Fatalf("%s page 3 = %q, want %q", tc.name, got, want)
+		}
+	}
+}
+
+func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView {
+	t.Helper()
+	scope := org.FeragameScope()
+	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
+	user := &AccountUser{Email: "op@example.com", OrgSlug: scope.Org, RoleSlugs: []string{"administration"}}
+	target := streamPath(scope.Stream) + "/"
+	if rawQuery != "" {
+		target += "?" + rawQuery
+	}
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, "")
+}
+
+func TestOrgStreamHomeDefaultTabSkipsPastInstances(t *testing.T) {
+	server := newAdminOrgStreamServerAligned(t)
+	counted := &countingPastInstancesStore{DomainStore: server.orgDomains}
+	server.orgDomains = counted
+
+	view := myOrgStreamHomeView(t, server, "")
+	if counted.lists != 0 {
+		t.Fatalf("default tab listed past instances %d times, want 0", counted.lists)
+	}
+	if view.PastInstances != nil {
+		t.Fatalf("default tab PastInstances = %#v, want nil", view.PastInstances)
+	}
+	if view.ActNow == nil || len(view.ActNow.Cards) == 0 {
+		t.Fatalf("default tab must present Act now: %#v", view.ActNow)
+	}
+	if len(view.BoardTabs) != 2 || !view.BoardTabs[0].Selected || view.BoardTabs[1].Selected {
+		t.Fatalf("tabs = %#v, want present selected", view.BoardTabs)
+	}
+}
+
+func TestOrgStreamHomePastInstancesTabSkipsPresentBoard(t *testing.T) {
+	server := newAdminOrgStreamServerAligned(t)
+	putPastInstances(t, server, 2)
+	counted := &countingPastInstancesStore{DomainStore: server.orgDomains}
+	server.orgDomains = counted
+
+	view := myOrgStreamHomeView(t, server, "tab=past-instances")
+	if counted.lists == 0 {
+		t.Fatal("Past instances tab must list instances")
+	}
+	if counted.opens != 0 {
+		t.Fatalf("Past instances tab loaded the Open Domain %d times, want 0", counted.opens)
+	}
+	if view.ActNow != nil || view.History != nil {
+		t.Fatalf("Past instances tab must not present the board: act now %#v history %#v", view.ActNow, view.History)
+	}
+	if view.PastInstances == nil {
+		t.Fatal("Past instances tab must set PastInstances")
+	}
+	ids := map[string]bool{}
+	for _, row := range view.PastInstances.Rows {
+		ids[row.InstanceID] = true
+		if row.ClosedAtISO == "" {
+			t.Fatalf("Past instances must list closed rows with ClosedAt, got %#v", row)
+		}
+	}
+	if !ids["T-01"] || !ids["T-02"] || ids["T-open"] {
+		t.Fatalf("rows = %#v, want closed T-01/T-02 and no open T-open", view.PastInstances.Rows)
+	}
+	if !view.BoardTabs[1].Selected || view.BoardTabs[0].Selected {
+		t.Fatalf("tabs = %#v, want past instances selected", view.BoardTabs)
+	}
+}
+
+// putPastInstances replaces the stream Domain with n closed anchor instances,
+// oldest first, plus one open instance that must stay off the Past instances list.
+func putPastInstances(t *testing.T, server *Server, n int) {
+	t.Helper()
+	closedAt := time.Date(2026, 11, 1, 17, 30, 0, 0, time.UTC)
+	domain := org.EmptyDomain()
+	for i := 1; i <= n; i++ {
+		inst := org.JobInstance{
+			JobID: "intake", ID: fmt.Sprintf("T-%02d", i), Label: fmt.Sprintf("Truck %02d", i),
+			Closing: org.Closing{Instance: fmt.Sprintf("T-%02d", i), At: closedAt.Add(time.Duration(i) * time.Minute)},
+		}
+		domain.JobInstances = append(domain.JobInstances, inst)
+	}
+	domain.JobInstances = append(domain.JobInstances, org.JobInstance{
+		JobID: "intake", ID: "T-open", Label: "Truck open",
+	})
+	if err := server.orgDomains.Put(t.Context(), org.FeragameScope(), domain); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
+	server := newAdminOrgStreamServerAligned(t)
+	putPastInstances(t, server, orgPastInstancesPageSize+2)
+	base := "/admin/streams/org/feragame/pv-recovery/"
+
+	req := httptest.NewRequest(http.MethodGet, base+"?tab=past-instances&page=2", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.handleAdminStreamRoutes(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`id="stream-past-instances"`,
+		`href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", "T-01") + `"`,
+		"T-02",
+		`data-stream-status="done">` + testCatalogT(t, "stream_past_instances_closed"),
+		`datetime="2026-11-01T17:31:00Z"`,
+		`hx-target="#stream-past-instances"`,
+		`hx-push-url="true"`,
+		`href="` + base + `?tab=past-instances"`,
+		`aria-label="` + testCatalogT(t, "stream_past_instances_pagination") + `"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("page 2 missing %q, got:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "T-03") || strings.Contains(body, "T-open") {
+		t.Fatalf("page 2 must hold only the two oldest closed instances, got:\n%s", body)
+	}
+	if strings.Contains(body, `id="stream-act-now"`) || strings.Contains(body, `id="stream-history"`) {
+		t.Fatalf("Past instances tab must not render Act now / History, got:\n%s", body)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, base, nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec = httptest.NewRecorder()
+	server.handleAdminStreamRoutes(rec, req)
+	body = rec.Body.String()
+	if strings.Contains(body, `id="stream-past-instances"`) {
+		t.Fatalf("default tab must not render Past instances, got:\n%s", body)
+	}
+	if !strings.Contains(body, `hx-get="`+base+`?tab=past-instances"`) {
+		t.Fatalf("default tab must link the Past instances tab, got:\n%s", body)
+	}
+}
