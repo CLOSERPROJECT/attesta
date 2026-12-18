@@ -3,6 +3,7 @@
  * its timeline (a.stream-act-now-card, div when the viewer cannot open it).
  *
  * ul.stream-act-now-card-list > li.stream-act-now-card-entry > a.stream-act-now-card
+ *   --later                         coming-up card: flat, dashed, one line, no member chips (reads as secondary to what the viewer can act on now)
  *   .stream-act-now-card-head       noun + id, member count, card totals
  *   ul.stream-act-now-card-members  li[data-member-status=todo|upcoming|active|done]: dot, id, progress
  *   .stream-act-now-card-foryou     the viewer's substeps, once per title
@@ -30,6 +31,25 @@
   color: inherit;
   font-size: var(--text-sm);
   text-decoration: none;
+}
+
+.stream-act-now-card--later {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  background: transparent;
+  border-style: dashed;
+}
+
+.stream-act-now-card--later .stream-act-now-card-foryou {
+  padding-top: 0;
+  border-top: 0;
+}
+
+a.stream-act-now-card--later:hover,
+a.stream-act-now-card--later:focus-visible {
+  border-style: solid;
 }
 
 a.stream-act-now-card:hover,

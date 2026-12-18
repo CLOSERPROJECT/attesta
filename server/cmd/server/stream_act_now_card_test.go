@@ -22,7 +22,7 @@ func TestStreamActNowCardIsOneTimelineLink(t *testing.T) {
 		Totals: []StreamMeasureView{{Label: "Netto", Value: "1.8 t"}},
 	})
 	for _, want := range []string{
-		`<a class="stream-act-now-card" href="/app/pv-recovery/i/261102-2">`,
+		`<a class="stream-act-now-card"`, `href="/app/pv-recovery/i/261102-2"`,
 		"Camion", "261102-2", "3 lotti", "Netto", "1.8 t",
 	} {
 		if !strings.Contains(body, want) {
@@ -76,6 +76,18 @@ func TestStreamActNowCardLaterForYouMuted(t *testing.T) {
 	later := renderActNowCard(t, StreamActNowCardView{InstanceID: "T1", Later: true, ForYou: []StreamActNowTaskView{{Title: "Pesa", Count: 1}}})
 	if strings.Contains(now, "foryou--later") || !strings.Contains(later, "stream-act-now-card-foryou--later") {
 		t.Fatalf("only a coming-up card mutes For you:\nnow: %s\nlater: %s", now, later)
+	}
+}
+
+func TestStreamActNowCardLaterIsCompactWithoutMembers(t *testing.T) {
+	members := []StreamActNowMemberView{{ID: "L1", Status: "todo"}}
+	now := renderActNowCard(t, StreamActNowCardView{InstanceID: "T1", Members: members})
+	later := renderActNowCard(t, StreamActNowCardView{InstanceID: "T1", Later: true, Members: members})
+	if !strings.Contains(now, "stream-act-now-card-members") || strings.Contains(now, "stream-act-now-card--later") {
+		t.Fatalf("a now card renders member chips, got: %s", now)
+	}
+	if strings.Contains(later, "stream-act-now-card-members") || !strings.Contains(later, "stream-act-now-card--later") {
+		t.Fatalf("a later card is compact: no member chips, got: %s", later)
 	}
 }
 

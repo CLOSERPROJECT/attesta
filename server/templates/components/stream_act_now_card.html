@@ -1,9 +1,10 @@
 {{ define "stream_act_now_card" }}
   <li class="stream-act-now-card-entry">
     {{ if .Href }}
-      <a class="stream-act-now-card" href="{{ .Href }}">{{ template "stream_act_now_card_body" . }}</a>
+      <a class="stream-act-now-card{{ if .Later }} stream-act-now-card--later{{ end }}"
+         href="{{ .Href }}">{{ template "stream_act_now_card_body" . }}</a>
     {{ else }}
-      <div class="stream-act-now-card">{{ template "stream_act_now_card_body" . }}</div>
+      <div class="stream-act-now-card{{ if .Later }} stream-act-now-card--later{{ end }}">{{ template "stream_act_now_card_body" . }}</div>
     {{ end }}
   </li>
 {{ end }}
@@ -26,7 +27,7 @@
       </span>
     {{ end }}
   </div>
-  {{ if .Members }}
+  {{ if and .Members (not .Later) }}
     <ul class="stream-act-now-card-members">
       {{ range .Members }}
         <li class="stream-act-now-card-member" data-member-status="{{ .Status }}">
