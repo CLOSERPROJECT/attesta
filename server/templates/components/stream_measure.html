@@ -5,6 +5,7 @@
     {{ range . }}
       <span class="stream-measure-segment"
             data-role-palette="{{ .Palette }}"
+            {{ if .Rest }}data-measure-rest{{ end }}
             style="--share: {{ .Width }}%"></span>
     {{ end }}
   </div>
@@ -13,7 +14,9 @@
 {{ define "stream_measure_values" }}
   <ul class="stream-measure-values">
     {{ range . }}
-      <li class="stream-measure-value-item" data-role-palette="{{ .Palette }}">
+      <li class="stream-measure-value-item"
+          data-role-palette="{{ .Palette }}"
+          {{ if .Rest }}data-measure-rest{{ end }}>
         <span class="stream-measure-swatch"></span>
         <span class="stream-measure-sr">{{ .Label }}</span>
         <span class="stream-measure-value">{{ .Value }}</span>
@@ -26,7 +29,9 @@
   <ul class="stream-measure-legend"
       aria-label="{{ t `stream_history_legend` }}">
     {{ range . }}
-      <li class="stream-measure-legend-item" data-role-palette="{{ .Palette }}">
+      <li class="stream-measure-legend-item"
+          data-role-palette="{{ .Palette }}"
+          {{ if .Rest }}data-measure-rest{{ end }}>
         <span class="stream-measure-swatch"></span>
         <span>{{ .Label }}</span>
       </li>

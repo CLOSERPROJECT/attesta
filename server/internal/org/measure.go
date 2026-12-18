@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -36,6 +37,8 @@ type MeasureValue struct {
 type MeasureSlice struct {
 	Key, Label, Palette string
 	Value, Share        float64
+	// Rest marks the remainder of the `of` measure, which no catalog value owns.
+	Rest bool
 }
 
 // MeasureProgress is "Done/Total Label" for one member.
@@ -48,6 +51,8 @@ type MeasureProgress struct {
 type MeasureSplit struct {
 	Rows []CatalogBreakdownRow
 	Noun *EntityLabel // nil when the binding names none
+	// Rest labels the remainder entry the measure's slices end with, "" when it has none.
+	Rest string
 }
 
 // MeasureCatalog returns the catalog a `by` measure splits over; false for a measure
@@ -65,7 +70,11 @@ func MeasureCatalog(cfg OrgConfig, key string) (MeasureSplit, bool) {
 	if err != nil {
 		return MeasureSplit{}, false
 	}
-	return MeasureSplit{Rows: CatalogBreakdown(cfg, kind, by), Noun: CatalogNoun(cfg, kind, by)}, true
+	split := MeasureSplit{Rows: CatalogBreakdown(cfg, kind, by), Noun: CatalogNoun(cfg, kind, by)}
+	if strings.TrimSpace(m.Of) != "" && m.Rest != nil {
+		split.Rest = strings.TrimSpace(m.Rest.Label)
+	}
+	return split, true
 }
 
 // measureSubject is the kind a sum or count reads and, for a sum, the field.
@@ -104,6 +113,9 @@ type measureDef struct {
 	cell       int
 	// num and den are set for a ratio, and only then.
 	num, den *measureDef
+	// of and rest are set for a split measure that shares out another measure.
+	of   *measureDef
+	rest string
 }
 
 func (d *measureDef) isRatio() bool { return d.num != nil }
@@ -165,6 +177,13 @@ func compileMeasures(cfg OrgConfig) (*measureSet, error) {
 	}
 	for _, key := range keys {
 		m := cfg.Stream.Measures[key]
+		if of := strings.TrimSpace(m.Of); of != "" {
+			def := ms.defs[key]
+			def.of = ms.defs[of]
+			if m.Rest != nil {
+				def.rest = strings.TrimSpace(m.Rest.Label)
+			}
+		}
 		if strings.TrimSpace(m.Ratio) == "" {
 			continue
 		}
@@ -315,7 +334,11 @@ func (ms *measureSet) need(keys ...string) *measureSet {
 		}
 	}
 	for _, key := range keys {
-		add(ms.defs[key])
+		def := ms.defs[key]
+		add(def)
+		if def != nil {
+			add(def.of)
+		}
 	}
 	sort.Ints(out.active)
 	return &out
@@ -469,7 +492,11 @@ func (ms *measureSet) values(r measureRow, keys []string) []MeasureValue {
 		} else {
 			cell := r[def.cell]
 			mv.Value = cell.total
-			mv.Slices = ms.cells[def.cell].slices(cell)
+			den := cell.total
+			if def.of != nil {
+				den = math.Max(r[def.of.cell].total, cell.total)
+			}
+			mv.Slices = ms.cells[def.cell].slices(cell, den, def.rest)
 		}
 		out = append(out, mv)
 	}
@@ -477,16 +504,17 @@ func (ms *measureSet) values(r measureRow, keys []string) []MeasureValue {
 }
 
 // slices lists the non-zero values of a `by` field: catalog order, then keys the
-// catalog lacks alphabetically.
-func (c *measureCell) slices(v cellValue) []MeasureSlice {
+// catalog lacks alphabetically. Shares are fractions of den; a non-empty rest labels a
+// final slice for what the values leave of den.
+func (c *measureCell) slices(v cellValue, den float64, rest string) []MeasureSlice {
 	if c.by == nil || len(v.by) == 0 {
 		return nil
 	}
 	share := func(n float64) float64 {
-		if v.total == 0 {
+		if den == 0 {
 			return 0
 		}
-		return n / v.total
+		return n / den
 	}
 	var out []MeasureSlice
 	known := map[string]bool{}
@@ -505,6 +533,9 @@ func (c *measureCell) slices(v cellValue) []MeasureSlice {
 	sort.Strings(unknown)
 	for _, key := range unknown {
 		out = append(out, MeasureSlice{Key: key, Label: key, Value: v.by[key], Share: share(v.by[key])})
+	}
+	if left := den - v.total; rest != "" && left > 0 {
+		out = append(out, MeasureSlice{Label: rest, Value: left, Share: share(left), Rest: true})
 	}
 	return out
 }

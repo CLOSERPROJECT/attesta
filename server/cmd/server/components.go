@@ -324,6 +324,8 @@ type StreamMeasureSliceView struct {
 	Value   string
 	Share   string
 	Width   float64
+	// Rest is the neutral remainder slice, which has no palette.
+	Rest bool
 }
 
 // SubstepRoleBadge is a role pill on a substep body (preview/result modes).

@@ -34,6 +34,7 @@ An `each` step names a kind: `each: lot`. Members are the entities of that kind 
 - **`via: field`.** Picks the ref when `kind` has more than one to the root.
 - **`where:`.** A JSONata filter over one joined entity (`$` is that entity, no variables are bound). Entities it rejects do not contribute.
 - **`by: field`.** Splits the figure by the values of a catalog-bound field. Order, labels and colors come from the catalog, and values not in it sort last.
+- **`of: measure`, `rest: {label}`.** On a `by` measure, makes every share a fraction of another measure (a plain sum or count in the same unit, never a ratio or itself split) instead of the split's own total. With `rest`, the part of that measure the split leaves out is appended as a last, neutral slice carrying the label, so the bar and the remainder fill the whole base. A split that exceeds its base shows no remainder and takes shares of its own total.
 - **`ratio: a / b`.** Operands are measure keys or root fields. A ratio is computed after summing, so a total's ratio is never the sum of ratios. It renders as a percentage, and "—" when the denominator is 0.
 - **`unit: kg | t | none`.** Declares what the figure measures, never how it prints. The page formats it, and `kg` shows as `t` from 1,000 kg up.
 - **`expr:`.** The escape hatch: a JSONata expression over one root entity that returns a number. It binds `$id` and `$refs.<kind>`, the entities that reference the root, and never `$domain`, so it cannot reintroduce an unindexed scan. `by` does not combine with it.
@@ -93,7 +94,7 @@ stream:
     measures:
         netto:      {label: Netto, sum: lot.netWeight, unit: kg}
         bancali:    {label: bancali, count: pallet, where: '$exists(weight)'}
-        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
         resa:       {label: Resa, ratio: recuperato / netto}
     card:
         show: [netto]

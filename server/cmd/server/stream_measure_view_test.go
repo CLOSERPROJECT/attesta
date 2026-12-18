@@ -64,3 +64,13 @@ func TestMapMeasureValuesUndefinedDashAndSlices(t *testing.T) {
 		t.Fatalf("a slice without a catalog color falls back, got %#v", slices[1])
 	}
 }
+
+func TestMapMeasureValuesRestSliceKeepsNoPalette(t *testing.T) {
+	got := mapMeasureValues([]org.MeasureValue{{
+		Key: "recuperato", Unit: org.MeasureUnitKg, Value: 300, Defined: true,
+		Slices: []org.MeasureSlice{{Label: "Non recuperato", Value: 700, Share: 0.7, Rest: true}},
+	}}, "en")
+	if s := got[0].Slices[0]; !s.Rest || s.Palette != "" || s.Width != 70 {
+		t.Fatalf("rest slice = %#v", s)
+	}
+}

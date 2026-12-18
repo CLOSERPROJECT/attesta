@@ -130,7 +130,7 @@ stream:
   measures:
     netto: {label: Netto, sum: lot.netWeight, unit: kg}
     bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
-    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
     resa: {label: Resa, ratio: recuperato / netto}
 ```
 
@@ -139,6 +139,7 @@ stream:
 - **`via: field`** — pick the ref when `kind` has more than one to the root.
 - **`where:`** — JSONata filter over one joined entity (`$` is that entity).
 - **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
+- **`of: measure`, `rest: {label}`** — on a `by` measure, shares become fractions of another plain sum or count in the same unit (never a ratio or a split measure); with `rest`, the unsplit remainder of that measure is appended as a last neutral slice. A split larger than its base shows no remainder.
 - **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
 - **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
 - **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`; read `$refs` only as `$refs.<kind>` for a kind that declares a ref to the root. Does not combine with `by`.

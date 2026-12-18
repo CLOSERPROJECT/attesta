@@ -282,6 +282,16 @@ func TestValidateStreamHistoryAcceptsValid(t *testing.T) {
 	}
 }
 
+func TestValidateStreamMeasureOfRestAccepted(t *testing.T) {
+	cfg := validHistoryCfg()
+	m := cfg.Stream.Measures["recuperato"]
+	m.Of, m.Rest = "netto", &StreamMeasureRest{Label: "Non recuperato"}
+	cfg.Stream.Measures["recuperato"] = m
+	if err := ValidateStreamConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestValidateStreamHistoryAbsentOK(t *testing.T) {
 	cfg := validStreamCfg()
 	cfg.Stream.History = nil
@@ -510,6 +520,85 @@ func TestValidateStreamNamedMeasuresRejects(t *testing.T) {
 				c.Stream.Measures["custom"] = StreamMeasure{Label: "Custom", Expr: "$id", By: "material"}
 			},
 			want: "by is forbidden with expr",
+		},
+		{
+			name: "of without by",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["custom"] = StreamMeasure{Label: "C", Sum: "lot.netWeight", Unit: "kg", Of: "netto"}
+			},
+			want: `custom.of requires by`,
+		},
+		{
+			name: "of unknown key",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Of = "ghost"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `is not a stream.measures key`,
+		},
+		{
+			name: "of a ratio",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Of = "resa"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `must not be a ratio or split measure`,
+		},
+		{
+			name: "of itself",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Of = "recuperato"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `must not be a ratio or split measure`,
+		},
+		{
+			name: "of a split measure",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				c.Stream.Measures["other"] = StreamMeasure{Label: "O", Sum: "container.weight", Via: "sourceLotId", By: "material", Unit: "kg"}
+				m.Of = "other"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `must not be a ratio or split measure`,
+		},
+		{
+			name: "of unit differs",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Of = "bancali"
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `must have the same unit`,
+		},
+		{
+			name: "rest without of",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Rest = &StreamMeasureRest{Label: "Rest"}
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `rest requires`,
+		},
+		{
+			name: "rest without label",
+			mut: func(c *OrgConfig) {
+				m := c.Stream.Measures["recuperato"]
+				m.Of = "netto"
+				m.Rest = &StreamMeasureRest{}
+				c.Stream.Measures["recuperato"] = m
+			},
+			want: `rest.label is required`,
+		},
+		{
+			name: "of on a ratio",
+			mut: func(c *OrgConfig) {
+				c.Stream.Measures["resa"] = StreamMeasure{Label: "Resa", Ratio: "recuperato / netto", Of: "netto"}
+			},
+			want: `need a sum or count measure with by`,
 		},
 		{
 			name: "measures without root source",

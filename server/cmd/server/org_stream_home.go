@@ -247,9 +247,10 @@ func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths orgPr
 
 // orgHistoryRowColumns lays out the rows table: every split measure first (its bar needs
 // the width), then the scalar ones, both in show order. The legend is the split
-// measures' catalogs, each value once.
+// measures' catalogs, each value once, then each remainder label once.
 func orgHistoryRowColumns(cfg org.OrgConfig, show []string) (split, scalar []string, legend []StreamMeasureSliceView) {
 	seen := map[string]bool{}
+	var rests []StreamMeasureSliceView
 	for _, key := range show {
 		key = strings.TrimSpace(key)
 		label := cfg.Stream.Measures[key].Label
@@ -259,6 +260,10 @@ func orgHistoryRowColumns(cfg org.OrgConfig, show []string) (split, scalar []str
 			continue
 		}
 		split = append(split, label)
+		if catalog.Rest != "" && !seen["\x00"+catalog.Rest] {
+			seen["\x00"+catalog.Rest] = true
+			rests = append(rests, StreamMeasureSliceView{Label: catalog.Rest, Rest: true})
+		}
 		for _, row := range catalog.Rows {
 			if seen[row.Key] {
 				continue
@@ -271,7 +276,7 @@ func orgHistoryRowColumns(cfg org.OrgConfig, show []string) (split, scalar []str
 			legend = append(legend, StreamMeasureSliceView{Label: row.Label, Palette: hue})
 		}
 	}
-	return split, scalar, legend
+	return split, scalar, append(legend, rests...)
 }
 
 func mapOrgHistoryRows(cfg org.OrgConfig, rows []org.HistoryRow, paths orgPresentBoardPaths, locale string) []StreamHistoryRowView {

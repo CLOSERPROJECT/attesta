@@ -44,6 +44,15 @@ type StreamMeasure struct {
 	Ratio string `json:"ratio,omitempty" yaml:"ratio,omitempty"`
 	Unit  string `json:"unit,omitempty" yaml:"unit,omitempty"`
 	Expr  string `json:"expr,omitempty" yaml:"expr,omitempty"`
+	// Of makes a `by` measure's shares fractions of another measure, and Rest labels
+	// the part of that measure the split leaves out.
+	Of   string             `json:"of,omitempty" yaml:"of,omitempty"`
+	Rest *StreamMeasureRest `json:"rest,omitempty" yaml:"rest,omitempty"`
+}
+
+// StreamMeasureRest names the remainder slice of a `by` measure that sets `of`.
+type StreamMeasureRest struct {
+	Label string `json:"label" yaml:"label"`
 }
 
 // StreamCard is stream.card (Act now totals + each-step items; ADR-0022).
@@ -574,6 +583,9 @@ func validateStreamMeasures(cfg OrgConfig) error {
 				}
 			}
 		case "ratio", "expr":
+			if strings.TrimSpace(m.Of) != "" || m.Rest != nil {
+				return fmt.Errorf("org: %s.of and .rest need a sum or count measure with by", path)
+			}
 			if via != "" {
 				return fmt.Errorf("org: %s.via is forbidden with %s", path, mode)
 			}
@@ -594,6 +606,11 @@ func validateStreamMeasures(cfg OrgConfig) error {
 		}
 	}
 	for _, key := range sortedKeys(measures) {
+		if err := validateMeasureOf(measures, modes, key); err != nil {
+			return err
+		}
+	}
+	for _, key := range sortedKeys(measures) {
 		if modes[key] != "ratio" {
 			continue
 		}
@@ -608,6 +625,37 @@ func validateStreamMeasures(cfg OrgConfig) error {
 		if err := validateMeasureOperand(cfg, path+".ratio", b, root, modes, false); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// validateMeasureOf vets `of` and `rest` of one measure: the base must be a plain
+// figure in the same unit, so the split's shares and remainder are comparable.
+func validateMeasureOf(measures map[string]StreamMeasure, modes map[string]string, key string) error {
+	m := measures[key]
+	of := strings.TrimSpace(m.Of)
+	path := "stream.measures." + key
+	if of == "" {
+		if m.Rest != nil {
+			return fmt.Errorf("org: %s.rest requires %s.of", path, path)
+		}
+		return nil
+	}
+	if strings.TrimSpace(m.By) == "" {
+		return fmt.Errorf("org: %s.of requires by", path)
+	}
+	base, ok := measures[of]
+	if !ok {
+		return fmt.Errorf("org: %s.of %q is not a stream.measures key", path, of)
+	}
+	if of == key || modes[of] == "ratio" || strings.TrimSpace(base.By) != "" {
+		return fmt.Errorf("org: %s.of %q must not be a ratio or split measure", path, of)
+	}
+	if strings.TrimSpace(base.Unit) != strings.TrimSpace(m.Unit) {
+		return fmt.Errorf("org: %s.of %q must have the same unit", path, of)
+	}
+	if m.Rest != nil && strings.TrimSpace(m.Rest.Label) == "" {
+		return fmt.Errorf("org: %s.rest.label is required", path)
 	}
 	return nil
 }

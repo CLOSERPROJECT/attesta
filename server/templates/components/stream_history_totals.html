@@ -20,7 +20,8 @@
       <ul class="stream-history-breakdown-list">
         {{ range .Slices }}
           <li class="stream-history-breakdown-item"
-              data-role-palette="{{ .Palette }}">
+              data-role-palette="{{ .Palette }}"
+              {{ if .Rest }}data-measure-rest{{ end }}>
             <span class="stream-measure-swatch"></span>
             <span class="stream-history-breakdown-label">{{ .Label }}</span>
             <span class="stream-measure-value">{{ .Value }}</span>

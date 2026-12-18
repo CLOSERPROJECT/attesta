@@ -45,7 +45,7 @@ func mapMeasureValues(values []org.MeasureValue, locale string) []StreamMeasureV
 		}
 		for _, s := range m.Slices {
 			hue := s.Palette
-			if hue == "" {
+			if hue == "" && !s.Rest {
 				hue = palette.Fallback
 			}
 			view.Slices = append(view.Slices, StreamMeasureSliceView{
@@ -54,6 +54,7 @@ func mapMeasureValues(values []org.MeasureValue, locale string) []StreamMeasureV
 				Value:   formatQuantity(s.Value, m.Unit, locale),
 				Share:   formatQuantity(s.Share, org.MeasureUnitPercent, locale),
 				Width:   math.Round(s.Share*1000) / 10,
+				Rest:    s.Rest,
 			})
 		}
 		out = append(out, view)

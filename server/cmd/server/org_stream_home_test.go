@@ -343,3 +343,20 @@ func TestOrgHistoryQueryURLAlwaysCarriesTab(t *testing.T) {
 		t.Fatalf("bare href = %q, want %q", got, want)
 	}
 }
+
+func TestOrgHistoryLegendListsRestLast(t *testing.T) {
+	cfg := historyViewCfg(t)
+	_, _, legend := orgHistoryRowColumns(cfg, cfg.Stream.History.Show)
+	if len(legend) < 2 {
+		t.Fatalf("legend = %#v", legend)
+	}
+	last := legend[len(legend)-1]
+	if !last.Rest || last.Label != "Non recuperato" || last.Palette != "" {
+		t.Fatalf("last legend entry = %#v, want the neutral remainder", last)
+	}
+	for _, e := range legend[:len(legend)-1] {
+		if e.Rest {
+			t.Fatalf("only the last entry is the remainder: %#v", legend)
+		}
+	}
+}

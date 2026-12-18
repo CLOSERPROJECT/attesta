@@ -7,6 +7,8 @@
  *   swatch, hidden label (.stream-measure-sr), value
  * ul.stream-measure-legend > li[data-role-palette]
  *   swatch, label
+ *
+ * The remainder of a measure's base carries [data-measure-rest] in place of a palette.
  */
 
 .stream-measure-bar {
@@ -21,6 +23,10 @@
 .stream-measure-segment {
   flex: 0 1 var(--share);
   background: var(--role-chroma);
+}
+
+[data-measure-rest] {
+  --role-chroma: color-mix(in srgb, var(--foreground) 30%, var(--card));
 }
 
 .stream-measure-values,

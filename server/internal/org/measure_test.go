@@ -249,3 +249,82 @@ func TestMeasureCatalog(t *testing.T) {
 		t.Fatal("no stream, no catalog")
 	}
 }
+
+func ofRestCfg(rest string) OrgConfig {
+	cfg := validHistoryCfg()
+	m := cfg.Stream.Measures["recuperato"]
+	m.Of = "netto"
+	if rest != "" {
+		m.Rest = &StreamMeasureRest{Label: rest}
+	}
+	cfg.Stream.Measures["recuperato"] = m
+	return cfg
+}
+
+func TestMeasureOfSharesAgainstBaseAndRestLast(t *testing.T) {
+	// Asking only for the split must still compute netto.
+	ms := compiled(t, ofRestCfg("Non recuperato"), "recuperato")
+	got := ms.values(ms.row(newExprDomain(measureDomain(), nil, ""), "L1"), []string{"recuperato"})[0]
+	if len(got.Slices) != 4 {
+		t.Fatalf("slices = %+v", got.Slices)
+	}
+	if glass := got.Slices[0]; !near(glass.Share, 0.1) || glass.Rest {
+		t.Fatalf("glass share is of netto 1000: %+v", glass)
+	}
+	rest := got.Slices[3]
+	if !rest.Rest || rest.Label != "Non recuperato" || !near(rest.Value, 550) || !near(rest.Share, 0.55) || rest.Key != "" {
+		t.Fatalf("rest = %+v", rest)
+	}
+	if !near(got.Value, 450) {
+		t.Fatalf("the measure value stays the split total: %v", got.Value)
+	}
+}
+
+func TestMeasureOfWithoutRestAddsNoSlice(t *testing.T) {
+	ms := compiled(t, ofRestCfg(""), "recuperato")
+	got := ms.values(ms.row(newExprDomain(measureDomain(), nil, ""), "L1"), []string{"recuperato"})[0]
+	if len(got.Slices) != 3 || !near(got.Slices[1].Share, 0.3) {
+		t.Fatalf("slices = %+v", got.Slices)
+	}
+}
+
+func TestMeasureOfOverRecoveryHasNoRest(t *testing.T) {
+	d := measureDomain()
+	d.Entities["lot"]["L1"]["netWeight"] = 400.0
+	ms := compiled(t, ofRestCfg("Non recuperato"), "recuperato")
+	got := ms.values(ms.row(newExprDomain(d, nil, ""), "L1"), []string{"recuperato"})[0]
+	if len(got.Slices) != 3 {
+		t.Fatalf("no remainder past the base: %+v", got.Slices)
+	}
+	var sum float64
+	for _, s := range got.Slices {
+		sum += s.Share
+	}
+	if !near(sum, 1) {
+		t.Fatalf("shares of the split total sum to %v", sum)
+	}
+}
+
+func TestMeasureOfSummedRows(t *testing.T) {
+	ms := compiled(t, ofRestCfg("Non recuperato"), "recuperato")
+	ev := newExprDomain(measureDomain(), nil, "")
+	total := ms.sum([]measureRow{ms.row(ev, "L1"), ms.row(ev, "L2")})
+	got := ms.values(total, []string{"recuperato"})[0]
+	// netto 1500, recuperato 450 + 200.
+	rest := got.Slices[len(got.Slices)-1]
+	if !rest.Rest || !near(rest.Value, 850) || !near(rest.Share, 850.0/1500) {
+		t.Fatalf("summed rest = %+v", rest)
+	}
+}
+
+func TestMeasureOfZeroBaseHasNoShare(t *testing.T) {
+	d := measureDomain()
+	d.Entities["lot"]["L1"]["netWeight"] = 0.0
+	d.Entities["container"] = EntityMap{"C1": {"sourceLotId": "L1", "weight": 0.0, "material": "alu"}}
+	ms := compiled(t, ofRestCfg("Non recuperato"), "recuperato")
+	for _, s := range ms.values(ms.row(newExprDomain(d, nil, ""), "L1"), []string{"recuperato"})[0].Slices {
+		if s.Share != 0 {
+			t.Fatalf("share over a zero base: %+v", s)
+		}
+	}
+}
