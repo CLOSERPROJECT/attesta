@@ -7,15 +7,14 @@ import (
 func TestLotSessionStaysOpenUntilCloseLot(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID := plantIntakeOneLot(t, c)
-	_ = plantCommitStartLot(t, c, loadID)
+	_ = plantCommitFirstWeigh(t, c, loadID) // first weigh opens lot + patches .1
 	if mustDomain(t, c).Kind("lot")[loadID]["status"] != "open" {
-		t.Fatalf("after startLot = %#v", mustDomain(t, c).Kind("lot")[loadID])
+		t.Fatalf("after first weigh = %#v", mustDomain(t, c).Kind("lot")[loadID])
 	}
 	if len(mustDomain(t, c).Kind("shift")) != 0 || len(mustDomain(t, c).Kind("workingDay")) != 0 {
 		t.Fatalf("domain must omit shift/workingDay: %#v", mustDomain(t, c))
 	}
 
-	_ = plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	mid := mustDomain(t, c)
 	if mid.Kind("lot")[loadID]["status"] != "open" {
 		t.Fatalf("lot must stay open mid-session = %#v (no parked)", mid.Kind("lot")[loadID])
@@ -65,7 +64,7 @@ func TestLotSessionStaysOpenUntilCloseLot(t *testing.T) {
 func TestCloseLotDeniedUntilWeighedAndLoaded(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, readyWhenGateAuthorizer{})
 	_, loadID := plantIntakeOneLot(t, c)
-	_ = plantCommitStartLot(t, c, loadID)
+	_ = plantCommitFirstWeigh(t, c, loadID)
 
 	assertCloseLotDenied := func(when string) {
 		t.Helper()
@@ -82,9 +81,8 @@ func TestCloseLotDeniedUntilWeighedAndLoaded(t *testing.T) {
 		}
 	}
 
-	assertCloseLotDenied("before weigh+progress")
+	assertCloseLotDenied("before remaining weigh+progress")
 
-	_ = plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	_ = plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	assertCloseLotDenied("after weigh only")
 

@@ -71,10 +71,6 @@ func benchTemplates(b testing.TB) (Domain, Domain, OrgConfig) {
 			if !finishAll && li == 1 {
 				break
 			}
-			benchCommit(b, c, scope, logi, CommitRequest{
-				TaskPath: "lot_processing/startLot", Value: map[string]any{"lotId": lot},
-				Mint: startingNewMint(), StreamInstanceID: truck,
-			})
 			nPal := benchPalletsPerLot
 			if !finishAll {
 				nPal = 5 // in progress: lot 0 partially weighed
@@ -82,9 +78,15 @@ func benchTemplates(b testing.TB) (Domain, Domain, OrgConfig) {
 			progress := map[string]any{}
 			for p := 1; p <= nPal; p++ {
 				id := fmt.Sprintf("%s.%d", lot, p)
-				benchCommit(b, c, scope, logi, CommitRequest{
+				req := CommitRequest{
 					TaskPath: "lot_processing/weigh", JobInstanceID: lot, Value: weighValue(id, 10+float64(p)),
-				})
+				}
+				if p == 1 {
+					req.JobInstanceID = ""
+					req.Mint = startingNewMint()
+					req.StreamInstanceID = truck
+				}
+				benchCommit(b, c, scope, logi, req)
 				progress[id] = "done"
 			}
 			if !finishAll {

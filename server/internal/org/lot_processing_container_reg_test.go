@@ -403,9 +403,9 @@ func TestSecondLotRequiresCloseThenStart(t *testing.T) {
 	_ = commitContainerReg(t, c, lotID, containerRegValue("polvereDiVetro", 10.0))
 	_ = commitCloseLot(t, c, lotID)
 
-	started := commitStartLot(t, c, loadB)
+	started := commitFirstWeigh(t, c, loadB)
 	if started.Domain.Kind("lot")[loadB]["status"] != "open" {
-		t.Fatalf("second startLot = %#v", started.Domain.Kind("lot")[loadB])
+		t.Fatalf("second first weigh = %#v", started.Domain.Kind("lot")[loadB])
 	}
 	if started.Domain.Kind("lot")[loadA]["status"] != "fullyProcessed" {
 		t.Fatalf("first lot = %#v", started.Domain.Kind("lot")[loadA])

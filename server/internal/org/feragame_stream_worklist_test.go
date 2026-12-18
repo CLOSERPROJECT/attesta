@@ -82,6 +82,9 @@ func TestFeragameProjectWorklistSuppressesAnchorCanStartOnInstance(t *testing.T)
 		"lot": {
 			"L-A1": {"truckId": "T-A", "status": "registered", "client": "A"},
 		},
+		"pallet": {
+			"L-A1.1": {"lotId": "L-A1"},
+		},
 	}
 	domain.JobInstances = []JobInstance{
 		{JobID: "intake", ID: "T-A", Label: "T-A"},

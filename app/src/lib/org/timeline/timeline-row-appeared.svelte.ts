@@ -10,10 +10,14 @@ export class TimelineRowAppeared {
 	#seen: Set<string> | null = null;
 	#active = $state.raw<ReadonlySet<string>>(new SvelteSet());
 
-	noticeIds(ids: Iterable<string>): void {
+	/**
+	 * Absorb nest-row ids. When `quiet`, merge into seen without activating the
+	 * appear ring — own Commit reloads must not flash rows the operator just minted.
+	 */
+	noticeIds(ids: Iterable<string>, opts?: { quiet?: boolean }): void {
 		const { seen, appeared } = absorbAppearedKeys(this.#seen, ids);
 		this.#seen = seen;
-		if (appeared.length === 0) return;
+		if (opts?.quiet || appeared.length === 0) return;
 		const next = new SvelteSet(this.#active);
 		for (const id of appeared) next.add(id);
 		this.#active = next;

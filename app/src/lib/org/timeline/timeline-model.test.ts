@@ -450,7 +450,7 @@ describe('TimelineModel visibility', () => {
 			instance,
 			jobId: 'lot_processing',
 			jobInstanceId: '',
-			taskId: 'startLot',
+			taskId: 'weigh',
 			provisionalJob: true
 		});
 		model.setView({
@@ -468,12 +468,12 @@ describe('TimelineModel visibility', () => {
 							expanded: true,
 							substeps: [
 								{
-									substepId: 'lot_processing.startLot',
-									title: 'Apri lotto',
+									substepId: 'lot_processing.weigh',
+									title: 'Pesa bancali',
 									status: 'todo',
 									orgActionable: true,
 									forMyRole: true,
-									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L1`
+									href: `/app/${stream}/i/${instance}/lot_processing/new/weigh?seed.lotId=L1`
 								}
 							]
 						},
@@ -483,12 +483,12 @@ describe('TimelineModel visibility', () => {
 							expanded: true,
 							substeps: [
 								{
-									substepId: 'lot_processing.startLot',
-									title: 'Apri lotto',
+									substepId: 'lot_processing.weigh',
+									title: 'Pesa bancali',
 									status: 'todo',
 									orgActionable: true,
 									forMyRole: true,
-									href: `/app/${stream}/i/${instance}/lot_processing/new/startLot?seed.lotId=L2`
+									href: `/app/${stream}/i/${instance}/lot_processing/new/weigh?seed.lotId=L2`
 								}
 							]
 						}
@@ -504,7 +504,7 @@ describe('TimelineModel visibility', () => {
 		expect(model.isSelected(startAddr(), { lotId: 'L2' })).toBe(false);
 		expect(model.soleActionable).toBeNull();
 		model.applyLoadPolicy();
-		expect(model.selection?.taskId).toBe('startLot');
+		expect(model.selection?.taskId).toBe('weigh');
 		expect(model.selectionSeed).toEqual({ lotId: 'L1' });
 	});
 });
@@ -849,6 +849,34 @@ describe('TimelineModel row appeared (SSE nest rows)', () => {
 		model.setView(multiLotView());
 		expect(model.isRowJustAppeared('lot_processing.DA-1')).toBe(false);
 		expect(model.isRowJustAppeared('lot_processing.CO-1')).toBe(false);
+	});
+
+	test('setView quietAppear absorbs new row without ring flash', () => {
+		const rowAppeared = new TimelineRowAppeared();
+		const model = new TimelineModel({ syncUrl: vi.fn(), rowAppeared });
+		model.setScope(stream, instance);
+		model.setView(multiLotView());
+		model.setView(
+			{
+				...multiLotView(),
+				steps: [
+					{
+						...multiLotView().steps[0]!,
+						rows: [
+							...(multiLotView().steps[0]!.rows ?? []),
+							{
+								id: 'lot_processing.OWN-1',
+								label: 'OWN-1',
+								expanded: true,
+								substeps: [lotSub('OWN-1', { orgActionable: true, forMyRole: true })]
+							}
+						]
+					}
+				]
+			},
+			{ quietAppear: true }
+		);
+		expect(model.isRowJustAppeared('lot_processing.OWN-1')).toBe(false);
 	});
 });
 

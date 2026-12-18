@@ -5,7 +5,11 @@
 	import * as m from '#lib/paraglide/messages.js';
 
 	import type { CommitOutcome } from '../commit-port.js';
-	import { applyCommitFollowThrough, decideCommitFollowThrough } from '../commit-follow-through.js';
+	import {
+		applyCommitFollowThrough,
+		decideCommitFollowThrough,
+		isSameTaskMintAdopt
+	} from '../commit-follow-through.js';
 	import { orgSession } from '../org-app.svelte.js';
 	import { createSseDomainEventsPort } from '../sse-domain-events-port.js';
 	import { fetchStreamTitle } from '../stream-meta.js';
@@ -27,6 +31,7 @@
 	import { createTimelineSession, type TimelineScope } from './timeline-session.svelte.js';
 	import {
 		TimelineModel,
+		actionableSeededRefsFromTimeline,
 		recapAddressesFromTimeline,
 		setTimelineModel
 	} from './timeline-model.svelte.js';
@@ -268,6 +273,18 @@
 				});
 				return;
 			}
+			// startingNew+stay: adopt minted same-Task address, then park as stay
+			// (soft remount / many-recap) — do not advance-navigate or hard remount.
+			if (isSameTaskMintAdopt(addr, target)) {
+				const aftermath = stayAftermath(Boolean(opts?.submitMany));
+				if (aftermath.clearUnderFormLinks) {
+					orgSession.clearLinksStay();
+				}
+				setFocus(nextAddr);
+				notifyOwnMoved(nextAddr, 'stay', Boolean(opts?.submitMany));
+				markConfirmRecap(nextAddr);
+				return;
+			}
 			applyCommitFollowThrough(decision, {
 				clearLinksStay: () => orgSession.clearLinksStay(),
 				navigate: (t) => {
@@ -400,9 +417,13 @@
 		if (model.selection) {
 			addrs.push(addressFromTimelineTask(stream, instance, model.selection));
 		}
+		const seededRefs =
+			view && !isBoot ? actionableSeededRefsFromTimeline(view) : addrs.map((a) => ({ address: a, seed: {} }));
 		// untrack: enqueue reads $state entries; without it, #setEntry re-fires this effect.
 		untrack(() => {
-			if (addrs.length > 0) {
+			if (seededRefs.length > 0) {
+				timelineFormCache.enqueueSeeded(seededRefs);
+			} else if (addrs.length > 0) {
 				timelineFormCache.enqueue(addrs);
 			}
 			// task-recap requires stream instance; boot Play has none.

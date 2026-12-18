@@ -38,12 +38,12 @@ function previewView(): TimelineView {
 				expanded: false,
 				substeps: [
 					{
-						substepId: 'lot_processing.startLot',
-						title: 'Apri lotto',
+						substepId: 'lot_processing.weigh',
+						title: 'Pesa bancali',
 						status: 'upcoming',
 						orgActionable: false,
 						forMyRole: true,
-						href: `/app/${stream}/new/lot_processing/new/startLot`
+						href: `/app/${stream}/new/lot_processing/new/weigh`
 					}
 				]
 			}
@@ -110,7 +110,7 @@ describe('bootPreviewPresentation', () => {
 			visibleSteps: model.visibleSteps,
 			actionableAddresses: actionable
 		});
-		expect(previewAddrs.map((a) => a.taskId).sort()).toEqual(['register', 'startLot']);
+		expect(previewAddrs.map((a) => a.taskId).sort()).toEqual(['register', 'weigh']);
 
 		const bootAddrs = bootPreviewPresentation('boot').formPreloadAddresses({
 			visibleSteps: model.visibleSteps,

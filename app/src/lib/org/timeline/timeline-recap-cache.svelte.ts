@@ -71,6 +71,7 @@ export class TimelineRecapCache {
 		this.#scopeReader = options.scopeReader ?? (() => scopeFromLocation());
 		this.#cache = new PreloadCache<TimelineRecapEntry, TaskRecapTable>(
 			{
+				key: taskAddressKey,
 				fetch: (addr) => this.taskRecapPort.fetch(this.#request(addr, 0)),
 				idle: (addr, key) => recapEntry(addr, key, 'idle'),
 				loading: (addr, key) => recapEntry(addr, key, 'loading'),

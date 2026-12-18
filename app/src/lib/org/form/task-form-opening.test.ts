@@ -123,6 +123,17 @@ describe('openTaskForm', () => {
 		expect(uiComponent(opening.plan, 'material')).toBe('hiddenField');
 	});
 
+	test('projection seed scope stays server-side: only the address seed reaches the value', () => {
+		const opening = openTaskForm({
+			bundle: scoped({ projectionSeedScopeId: 'L9' }),
+			address: address(),
+			scopeKey: 'glass',
+			prior: null
+		});
+		expect(opening.write).toEqual({ value: { weight: 0, notes: 'n/a', material: 'glass' } });
+		expect(opening.seededFields).toEqual([]);
+	});
+
 	test('cleared Draft after Commit re-seeds from initialData and Scope', () => {
 		const opening = openTaskForm({
 			bundle: scoped(),

@@ -208,6 +208,14 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	var applied appliedCommit
 	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
+		stream := streamBindingFrom(cfg, streamID)
+		ev := newExprDomain(domain, cfg.Catalogs, today)
+		// startingNew keeps wire JobInstanceID empty; bind prospective instanceId
+		// as $instance.id for readyWhen (same seed/projection scope as form opens).
+		readyScopeID := jobInstanceID
+		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
+			readyScopeID = prospectiveInstanceID(job, req.Value, ev, stream)
+		}
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
 			Org:           org,
@@ -218,10 +226,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			JobInstanceID: jobInstanceID,
 			RolesAllowed:  rolesAllowedForPath(cfg, ref),
 			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
-			ReadyWhenOk: readyWhenOkForCommit(
-				newExprDomain(domain, cfg.Catalogs, today), task, jobInstanceID,
-				streamBindingFrom(cfg, streamID),
-			),
+			ReadyWhenOk:   readyWhenOkForCommit(ev, task, readyScopeID, stream),
 		})
 		if err != nil {
 			return Domain{}, err
@@ -275,7 +280,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	} else {
 		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(cfg, applied.Domain, wl, ref, applied.JobInstanceID)
+	nav, continueNav, nextBundle, err := resolveCommitDestination(cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind)
 	if err != nil {
 		return CommitResult{}, err
 	}
@@ -316,12 +321,17 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 // resolveCommitDestination evaluates authored onCommit.navigation first, then
 // the default nested/advance/home law (ADR-0006 + advanceTarget). Authored
 // overview maps to home on the wire (route kept, unlinked).
+//
+// startingNew + stay lands on the minted same-Task address (navigation=task +
+// bundle) so the SPA follows Commit navigation only; stay parks form UX once
+// the client holds the real Job instance id (later none+stay Commits).
 func resolveCommitDestination(
 	cfg OrgConfig,
 	domain Domain,
 	wl Worklist,
 	ref TaskPathRef,
 	jobInstanceID string,
+	mintKind MintKind,
 ) (nav CommitNext, continueNav CommitNext, bundle *TaskFormBundle, err error) {
 	authored := commitNavAdvance
 	if jobVal, ok := cfg.Jobs.Get(ref.JobID); ok {
@@ -339,6 +349,18 @@ func resolveCommitDestination(
 	case commitNavHome, commitNavOverview:
 		return CommitNextHome, "", nil, nil
 	case commitNavStay:
+		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) != "" {
+			same := ActionableTaskRef{
+				JobID:         ref.JobID,
+				TaskID:        ref.TaskID,
+				JobInstanceID: jobInstanceID,
+			}
+			b, err := BuildTaskFormBundle(cfg, domain, same)
+			if err != nil {
+				return "", "", nil, err
+			}
+			return CommitNextTask, "", b, nil
+		}
 		return CommitNextStay, defaultNav, defaultBundle, nil
 	default:
 		return defaultNav, "", defaultBundle, nil

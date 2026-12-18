@@ -47,10 +47,10 @@ type FeragameSeedEvent struct {
 // so the driver reads them back from earlier CommitResults and fills Request.
 type FeragameSeedBind struct {
 	// Truck is minted by intake/truckArrive: JobInstanceID of later intake
-	// Tasks, StreamInstanceID of startLot.
+	// Tasks, StreamInstanceID of the opening first weigh.
 	Truck int
-	// Lot is minted by intake/register: lotId of startLot, JobInstanceID of
-	// later lot_processing Tasks.
+	// Lot is minted by intake/register: JobInstanceID of later lot_processing
+	// Tasks (after the opening first weigh).
 	Lot int
 	// Pallet is weigh's palletId, as a position among the lot's pallets.
 	Pallet int
@@ -546,7 +546,7 @@ func (pl *seedPlanner) runShift(start, end time.Time, budget float64, last bool)
 			if t.Before(pl.queue[0].readyAt) {
 				t = pl.queue[0].readyAt
 			}
-			pl.startLot(t)
+			pl.takeNextLot()
 		}
 		lot := pl.open
 		p := &lot.pallets[lot.next]
@@ -592,18 +592,21 @@ func (pl *seedPlanner) cutLine(t time.Time) {
 	pl.cut = true
 }
 
-func (pl *seedPlanner) startLot(t time.Time) {
+// takeNextLot dequeues onto the planner line. Domain open happens on the first weigh.
+func (pl *seedPlanner) takeNextLot() {
 	lot := pl.queue[0]
 	pl.queue = pl.queue[1:]
 	pl.open = lot
-	pl.emitLine(t, pl.logistic, CommitRequest{
-		TaskPath: "lot_processing/startLot",
-		Value:    map[string]any{},
-		Mint:     startingNewMint(),
-	}, FeragameSeedBind{Truck: lot.truck, Lot: lot.ref})
 }
 
 func (pl *seedPlanner) weigh(t time.Time, lot *seedLot, i int) {
+	opening := true
+	for _, pp := range lot.pallets {
+		if pp.weighed {
+			opening = false
+			break
+		}
+	}
 	p := &lot.pallets[i]
 	p.weighed = true
 	v := map[string]any{
@@ -616,7 +619,13 @@ func (pl *seedPlanner) weigh(t time.Time, lot *seedLot, i int) {
 	if p.customTare > 0 {
 		v["customTareWeight"] = p.customTare
 	}
-	pl.emitLine(t, pl.logistic, CommitRequest{TaskPath: "lot_processing/weigh", Value: v}, FeragameSeedBind{Lot: lot.ref, Pallet: i + 1})
+	req := CommitRequest{TaskPath: "lot_processing/weigh", Value: v}
+	bind := FeragameSeedBind{Lot: lot.ref, Pallet: i + 1}
+	if opening {
+		req.Mint = startingNewMint()
+		bind.Truck = lot.truck
+	}
+	pl.emitLine(t, pl.logistic, req, bind)
 }
 
 func (pl *seedPlanner) markProgress(t time.Time, lot *seedLot) {

@@ -45,6 +45,7 @@ function setup(concurrency = 2) {
 	): FakeEntry => ({ key: k, address: a, status, value, error });
 	const cache = new PreloadCache<FakeEntry, string>(
 		{
+			key: taskAddressKey,
 			fetch,
 			idle: (a, k) => entry(a, k, 'idle'),
 			loading: (a, k) => entry(a, k, 'loading'),

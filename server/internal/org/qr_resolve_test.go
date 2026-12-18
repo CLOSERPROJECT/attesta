@@ -34,11 +34,11 @@ func TestFixtureIncludesLockedQrRules(t *testing.T) {
 func TestResolveQROneCandidateSeedsPalletID(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID) // weighs .1; scan remaining unweighed .2
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
-	palletID := loadID + ".1"
+	palletID := loadID + ".2"
 
 	got := ResolveQR(cfg, domain, op, "https://plant.example/app?entityId="+palletID)
 	if got.Error != nil {
@@ -62,11 +62,11 @@ func TestResolveQROneCandidateSeedsPalletID(t *testing.T) {
 func TestResolveQRReturnsStreamInstanceWithinStreamAndColdScan(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID) // weighs .1; scan remaining unweighed .2
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
-	palletID := loadID + ".1"
+	palletID := loadID + ".2"
 
 	t.Run("within_stream_bare_id", func(t *testing.T) {
 		got := ResolveQR(cfg, domain, op, palletID)
@@ -117,7 +117,7 @@ func TestResolveQRCrossTruckReturnsOtherStreamInstance(t *testing.T) {
 		{JobID: "lot_processing", ID: "L-B1", Label: "Lotto L-B1"},
 	}
 	domain.Submissions = []Submission{
-		sub("lot_processing", "startLot", "L-B1"),
+		sub("lot_processing", "weigh", "L-B1"),
 	}
 
 	// Filtered to T-A must not surface truck B's weigh; unfiltered resolve still finds it.
@@ -149,8 +149,7 @@ func TestResolveQRCrossTruckReturnsOtherStreamInstance(t *testing.T) {
 func TestResolveQRIneligibleWhenPalletMissingOrWeighed(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
-	_ = commitWeigh(t, c, loadID, loadID+".1", 11)
+	_ = commitFirstWeigh(t, c, loadID) // weighs .1
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
@@ -172,13 +171,13 @@ func TestResolveQRIneligibleWhenPalletMissingOrWeighed(t *testing.T) {
 func TestResolveQRZeroWhenViewerCannotActOnWeigh(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
 	// administration is eligible on Domain but cannot Commit weigh (logistic role).
 	op := OperatorIdentity{UserID: "admin", Org: "feragame", Roles: []string{"administration"}}
 
-	got := ResolveQR(cfg, domain, op, loadID+".1")
+	got := ResolveQR(cfg, domain, op, loadID+".2")
 	if got.Error == nil || got.Error.Code != "zero" {
 		t.Fatalf("got = %#v", got)
 	}
@@ -190,12 +189,12 @@ func TestResolveQRZeroWhenViewerCannotActOnWeigh(t *testing.T) {
 func TestResolveQROpenLotIsSoleCandidate(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, load1, load2 := plantIntakeTwoLots(t, c)
-	_ = commitStartLot(t, c, load1)
+	_ = commitFirstWeigh(t, c, load1)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 
-	got := ResolveQR(cfg, domain, op, load1+".1")
+	got := ResolveQR(cfg, domain, op, load1+".2")
 	if got.Error != nil || got.Navigate == nil {
 		t.Fatalf("got = %#v", got)
 	}
@@ -208,10 +207,77 @@ func TestResolveQROpenLotIsSoleCandidate(t *testing.T) {
 	}
 }
 
+func TestResolveQRIneligibleWhenLineBusy(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	_, load1, load2 := plantIntakeTwoLots(t, c)
+	_ = commitFirstWeigh(t, c, load1) // opens load1 → line busy for load2
+	cfg := mustActiveConfig(t, c)
+	domain := mustDomain(t, c)
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
+
+	got := ResolveQR(cfg, domain, op, load2+".1")
+	if got.Error == nil || got.Error.Code != "ineligible" {
+		t.Fatalf("not-yet-open lot while line busy: %#v", got)
+	}
+	msg := got.Error.Message
+	if msg != cfg.QR.Rules[0].Messages.OnIneligible {
+		t.Fatalf("message = %q, want authored onIneligible", msg)
+	}
+	if !strings.Contains(strings.ToLower(msg), "linea occupata") {
+		t.Fatalf("message = %q, want line-busy wording", msg)
+	}
+}
+
+func TestResolveQRProvisionalStartWhenLotNotYetOpen(t *testing.T) {
+	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
+	cfg := mustActiveConfig(t, c)
+	domain := mustDomain(t, c)
+	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
+	palletID := loadID + ".1"
+
+	// Unfiltered Worklist must already expose the seed-bound provisional todo.
+	wl := ProjectWorklistAll(cfg, domain, op)
+	lp, ok := worklistJobByID(wl, "lot_processing")
+	if !ok {
+		t.Fatal("lot_processing missing from Worklist")
+	}
+	found := false
+	for _, p := range lp.ProvisionalStarts {
+		if p.TaskID == "weigh" && p.Seed["lotId"] == loadID && p.StreamInstanceID == truckID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("Worklist provisionalStarts = %#v, want weigh seed lotId=%s stream=%s", lp.ProvisionalStarts, loadID, truckID)
+	}
+	if strings.TrimSpace(cfg.QR.Rules[0].Stream) != "" {
+		t.Fatalf("Feragame QR stream hint = %q, want empty (Worklist carries stream)", cfg.QR.Rules[0].Stream)
+	}
+
+	got := ResolveQR(cfg, domain, op, palletID)
+	if got.Error != nil || got.Navigate == nil {
+		t.Fatalf("got = %#v", got)
+	}
+	if got.Navigate.JobInstanceID != "" {
+		t.Fatalf("want provisional start, got %#v", got.Navigate)
+	}
+	if got.Navigate.JobID != "lot_processing" || got.Navigate.TaskID != "weigh" {
+		t.Fatalf("navigate = %#v", got.Navigate)
+	}
+	if got.Navigate.StreamInstanceID != truckID {
+		t.Fatalf("streamInstanceId = %q, want %q", got.Navigate.StreamInstanceID, truckID)
+	}
+	if got.Seed["palletId"] != palletID {
+		t.Fatalf("seed = %#v", got.Seed)
+	}
+}
+
 func TestResolveQRWhenSkipsEmptyEntityID(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	cfg := mustActiveConfig(t, c)
 	domain := mustDomain(t, c)
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
@@ -225,7 +291,7 @@ func TestResolveQRWhenSkipsEmptyEntityID(t *testing.T) {
 func TestHandleQrResolveHTTPOneAndErrors(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	h := &API{
 		DomainLoader:  loader,
 		TaskCommitter: c,
@@ -233,7 +299,7 @@ func TestHandleQrResolveHTTPOneAndErrors(t *testing.T) {
 			return OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}, true
 		},
 	}
-	palletID := loadID + ".1"
+	palletID := loadID + ".2"
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",

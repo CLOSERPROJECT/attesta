@@ -249,6 +249,9 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 			if err := validateStreamEach(cfg, i, step.Each); err != nil {
 				return err
 			}
+			if err := validateJobSeedField(jobID, job); err != nil {
+				return err
+			}
 		}
 	}
 	if !anchorInSteps {

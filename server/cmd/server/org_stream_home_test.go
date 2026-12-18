@@ -7,8 +7,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func TestAppOrgPresentBoardModeKeepsTaskAndPreview(t *testing.T) {
-	m := appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery")
+func TestAppOrgStreamPageModeKeepsTaskAndPreview(t *testing.T) {
+	m := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery")
 	if m.Observer {
 		t.Fatal("app mode must not force observer projection")
 	}
@@ -20,8 +20,8 @@ func TestAppOrgPresentBoardModeKeepsTaskAndPreview(t *testing.T) {
 	}
 }
 
-func TestAdminOrgPresentBoardModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
-	m := adminOrgPresentBoardMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery")
+func TestAdminOrgStreamPageModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
+	m := adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery")
 	if !m.Observer {
 		t.Fatal("admin mode must force observer projection")
 	}
@@ -36,7 +36,7 @@ func TestAdminOrgPresentBoardModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
 	}
 }
 
-func TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf(t *testing.T) {
+func TestMapOrgHistoryViewUsesStreamPagePathsForLeaf(t *testing.T) {
 	cfg := org.OrgConfig{Stream: &org.StreamConfig{History: &org.StreamHistory{
 		Views: &org.HistoryViews{
 			Rows:   &org.HistoryView{Label: "Lotto"},
@@ -47,7 +47,7 @@ func TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf(t *testing.T) {
 		From: "2026-03-11", To: "2026-03-11",
 		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
 	}
-	app := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
+	app := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
 	if len(app.Cards) != 1 || app.Cards[0].Href != org.AppOrgInstancePath("pv-recovery", "inst-1") {
 		t.Fatalf("app leaf href = %#v", app.Cards)
 	}
@@ -58,14 +58,14 @@ func TestMapOrgHistoryViewUsesPresentBoardPathsForLeaf(t *testing.T) {
 			DigitalLink: "https://example.test/dl/L1",
 		}},
 	}
-	dlView := mapOrgHistoryView(cfg, withDL, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
+	dlView := mapOrgHistoryView(cfg, withDL, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
 	if len(dlView.Cards) != 1 || dlView.Cards[0].Href != "https://example.test/dl/L1" {
 		t.Fatalf("DigitalLink leaf href = %#v", dlView.Cards)
 	}
 	if app.QueryBase != "/my/streams/pv-recovery" {
 		t.Fatalf("app QueryBase = %q", app.QueryBase)
 	}
-	admin := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery").Paths, "")
+	admin := mapOrgHistoryView(cfg, hist, adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery").Paths, "")
 	wantAdmin := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1")
 	if len(admin.Cards) != 1 || admin.Cards[0].Href != wantAdmin {
 		t.Fatalf("admin leaf href = %#v, want %q", admin.Cards, wantAdmin)
@@ -86,7 +86,7 @@ func TestMapOrgHistoryViewUsesPresentedDrill(t *testing.T) {
 			DayBars: []org.HistoryDayBar{{Day: "2026-03-11"}},
 		}},
 	}
-	view := mapOrgHistoryView(cfg, hist, appOrgPresentBoardMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
+	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "")
 	if len(view.Cards) != 1 || !view.Cards[0].LiveSwap {
 		t.Fatalf("drill card = %#v", view.Cards)
 	}
@@ -100,17 +100,17 @@ func TestMapOrgHistoryViewUsesPresentedDrill(t *testing.T) {
 	}
 }
 
-func TestPresentBoardNilDetailHrefOmitsInstanceLinks(t *testing.T) {
+func TestStreamPageNilDetailHrefOmitsInstanceLinks(t *testing.T) {
 	act := mapOrgActNowView("pv-recovery", org.ActNow{
 		Cards: []org.ActNowCard{{InstanceID: "inst-1", Label: "Truck"}},
-	}, orgPresentBoardPaths{})
+	}, orgStreamPagePaths{})
 	if len(act.Cards) != 1 || act.Cards[0].DetailHref != "" {
 		t.Fatalf("nil DetailHref must omit act-now href, got %#v", act.Cards)
 	}
 	hist := mapOrgHistoryView(org.OrgConfig{}, org.History{
 		From: "2026-03-11", To: "2026-03-11",
 		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
-	}, orgPresentBoardPaths{}, "")
+	}, orgStreamPagePaths{}, "")
 	if len(hist.Cards) != 1 || hist.Cards[0].Href != "" {
 		t.Fatalf("nil DetailHref must omit history leaf href, got %#v", hist.Cards)
 	}
@@ -128,7 +128,7 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 		Cards: []org.HistoryCard{{Key: "L1", Title: "Lot 1", StreamInstanceID: "inst-1"}},
 	}
 	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
-	view := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths, "")
+	view := mapOrgHistoryView(cfg, hist, adminOrgStreamPageMode("feragame", "pv-recovery", adminBase).Paths, "")
 	if len(view.ViewOptions) != 2 {
 		t.Fatalf("view options = %#v", view.ViewOptions)
 	}
@@ -150,7 +150,7 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 		t.Fatalf("view option hrefs must not emit zoom=: %#v", view.ViewOptions)
 	}
 
-	totalsSelected := mapOrgHistoryView(cfg, hist, adminOrgPresentBoardMode("feragame", "pv-recovery", adminBase).Paths, "totals")
+	totalsSelected := mapOrgHistoryView(cfg, hist, adminOrgStreamPageMode("feragame", "pv-recovery", adminBase).Paths, "totals")
 	if !totalsSelected.ViewOptions[1].Selected || totalsSelected.ViewOptions[0].Selected {
 		t.Fatalf("selected totals = %#v", totalsSelected.ViewOptions)
 	}

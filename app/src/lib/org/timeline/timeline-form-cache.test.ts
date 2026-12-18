@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import type { TaskFormPort } from '../task-form-port.js';
-import { createTimelineFormCache } from './timeline-form-cache.svelte.js';
+import { createTimelineFormCache, formEntryKey } from './timeline-form-cache.svelte.js';
 
 const bundle = (taskId: string): TaskFormBundle => ({
 	jobId: 'intake',
@@ -42,6 +42,39 @@ describe('TimelineFormCache', () => {
 		cache.enqueue([readyAddr]);
 		expect(cache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
 		expect(fetch).not.toHaveBeenCalled();
+		cache.dispose();
+	});
+
+	test('seeded provisional starts get their own entry and send the seed on fetch', async () => {
+		const fetch = vi.fn(async (req: { taskId: string }) => bundle(req.taskId));
+		const cache = createTimelineFormCache({
+			taskForm: { fetch, peekNumbering: async () => undefined } satisfies TaskFormPort
+		});
+		cache.beginStream('pv-recovery|NIR-1');
+		const start = normalizeTaskAddress({
+			stream: 'pv-recovery',
+			instance: 'NIR-1',
+			jobId: 'lot_processing',
+			jobInstanceId: '',
+			taskId: 'weigh'
+		});
+		cache.enqueueSeeded([
+			{ address: start, seed: { lotId: 'L1' } },
+			{ address: start, seed: { lotId: 'L2' } }
+		]);
+		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+		expect(fetch.mock.calls.map(([req]) => (req as { seed?: unknown }).seed)).toEqual([
+			{ lotId: 'L1' },
+			{ lotId: 'L2' }
+		]);
+		const l1 = formEntryKey(start, { lotId: 'L1' });
+		expect(l1).not.toBe(taskAddressKey(start));
+		await vi.waitFor(() => expect(cache.get(l1)?.status).toBe('ready'));
+		expect(cache.get(l1)?.seed).toEqual({ lotId: 'L1' });
+
+		cache.beginFreshDraft(start, { lotId: 'L1' });
+		expect(cache.get(l1)?.draftGeneration).toBe(1);
+		expect(cache.get(formEntryKey(start, { lotId: 'L2' }))?.draftGeneration).toBe(0);
 		cache.dispose();
 	});
 

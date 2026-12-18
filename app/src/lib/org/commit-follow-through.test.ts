@@ -4,7 +4,8 @@ import {
 	applyCommitFollowThrough,
 	applyContinueFollowThrough,
 	decideCommitFollowThrough,
-	decideContinueFollowThrough
+	decideContinueFollowThrough,
+	isSameTaskMintAdopt
 } from './commit-follow-through.js';
 import type { TaskFormBundle } from './form/task-form-bundle.js';
 import { normalizeTaskAddress } from './task-address.js';
@@ -56,6 +57,40 @@ describe('decideCommitFollowThrough', () => {
 			)
 		).toEqual({ kind: 'stay' });
 
+		// startingNew+stay: server ships navigation=task + minted same-Task bundle
+		const mintedWeigh: TaskFormBundle = {
+			...nextBundle,
+			jobId: 'lot_processing',
+			taskId: 'weigh',
+			jobInstanceId: 'L1'
+		};
+		expect(
+			decideCommitFollowThrough(
+				{
+					navigation: 'task',
+					jobInstanceId: 'L1',
+					nextTaskFormBundle: mintedWeigh
+				},
+				{
+					stream,
+					instance: truck,
+					jobId: 'lot_processing',
+					jobInstanceId: '',
+					taskId: 'weigh'
+				}
+			)
+		).toEqual({
+			kind: 'navigate',
+			target: {
+				kind: 'task',
+				stream,
+				instance: truck,
+				jobId: 'lot_processing',
+				jobInstanceId: 'L1',
+				taskId: 'weigh'
+			}
+		});
+
 		expect(
 			decideCommitFollowThrough(
 				{
@@ -74,7 +109,7 @@ describe('decideCommitFollowThrough', () => {
 					jobInstanceId: 'NIR-advance',
 					nextTaskFormBundle: nextBundle
 				},
-				{ stream, instance: truck, jobId: 'intake' }
+				current
 			)
 		).toEqual({
 			kind: 'navigate',
@@ -89,6 +124,41 @@ describe('decideCommitFollowThrough', () => {
 		});
 	});
 
+	test('isSameTaskMintAdopt: provisional → minted same Task only', () => {
+		const mintedTarget = {
+			kind: 'task' as const,
+			stream,
+			instance: truck,
+			jobId: 'lot_processing',
+			jobInstanceId: 'L1',
+			taskId: 'weigh'
+		};
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: '', taskId: 'weigh' },
+				mintedTarget
+			)
+		).toBe(true);
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: 'L1', taskId: 'weigh' },
+				mintedTarget
+			)
+		).toBe(false);
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: '', taskId: 'weigh' },
+				{ ...mintedTarget, taskId: 'markProgress' }
+			)
+		).toBe(false);
+		expect(
+			isSameTaskMintAdopt(
+				{ jobId: 'lot_processing', jobInstanceId: '', taskId: 'weigh' },
+				homeTarget
+			)
+		).toBe(false);
+	});
+
 	test('Play Commit (empty instance) navigates to minted home target', () => {
 		expect(
 			decideCommitFollowThrough(
@@ -97,7 +167,7 @@ describe('decideCommitFollowThrough', () => {
 					jobInstanceId: '261102-2',
 					nextTaskFormBundle: null
 				},
-				{ stream, instance: '', jobId: 'intake' }
+				{ ...current, instance: '', jobInstanceId: '' }
 			)
 		).toEqual({
 			kind: 'navigate',

@@ -12,8 +12,8 @@ func TestCommitStartLotStartingNewTwiceDeniesDuplicate(t *testing.T) {
 
 	op := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	first, err := c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue((loadID)+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -25,8 +25,8 @@ func TestCommitStartLotStartingNewTwiceDeniesDuplicate(t *testing.T) {
 	}
 
 	_, err = c.Commit(t.Context(), FeragameScope(), op, CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
+		TaskPath:         "lot_processing/weigh",
+		Value:            weighValue((loadID)+".1", 11),
 		Mint:             startingNewMint(),
 		StreamInstanceID: truckID,
 	})
@@ -56,7 +56,7 @@ func TestMutateRejectsDuplicateJobInstance(t *testing.T) {
 	_, err := Mutate(domain, MutateRequest{
 		UserID:         "ada",
 		JobID:          "lot_processing",
-		TaskID:         "startLot",
+		TaskID:         "weigh",
 		JobInstanceID:  "CO-261029-1",
 		Timestamp:      "2026-10-30T12:00:00Z",
 		Facts:          map[string]any{"lotId": "CO-261029-1"},

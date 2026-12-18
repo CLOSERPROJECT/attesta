@@ -398,8 +398,10 @@ type HomeView struct {
 	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
 	// Org present board (Act now + History). Zero value keeps Formata / legacy admin list.
 	OrgPresentBoard bool
+	BoardTabs       []StreamBoardTabView
 	ActNow          *StreamActNowView
-	History         *StreamHistoryView // nil when Config has no stream.history
+	History         *StreamHistoryView       // nil when Config has no stream.history
+	PastInstances   *StreamPastInstancesView // set only on the Past instances tab; then ActNow/History are nil
 }
 
 type LoginView struct {
@@ -5556,7 +5558,7 @@ func (s *Server) buildWorkflowHomeViewWith(ctx context.Context, r *http.Request,
 type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // WorkflowPath / filter hx-get base (no trailing slash)
-	Present         orgPresentBoardMode
+	Present         orgStreamPageMode
 	Breadcrumbs     BreadcrumbsView
 	LiveUpdates     bool
 	OrgEventsStream string
@@ -5571,7 +5573,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, workflowError, orgWorkflowHomeOptions{
 		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
 		PathBase:        path,
-		Present:         appOrgPresentBoardMode(streamKey, path),
+		Present:         appOrgStreamPageMode(streamKey, path),
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		LiveUpdates:     true,
 		OrgEventsStream: streamKey,
@@ -5603,23 +5605,6 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		now = s.now()
 	}
 	qv := r.URL.Query()
-	board, boardErr := org.PresentBoard(ctx, s.orgDomains, orgCfg, scope, op, now, org.HistoryQuery{
-		Zoom: qv.Get("zoom"),
-		From: qv.Get("from"),
-		To:   qv.Get("to"),
-	})
-	if boardErr == nil {
-		enriched, enrichErr := org.EnrichHistoryDigitalLinks(ctx, board.History, s.orgDPPs, scope)
-		if enrichErr != nil {
-			boardErr = enrichErr
-		} else {
-			board.History = enriched
-		}
-	}
-	if boardErr != nil {
-		logRequestError(r, boardErr, "failed to present Org board for stream %s", workflowKey)
-	}
-
 	paths := opts.Present.Paths
 	previewSrc := ""
 	if paths.PreviewHref != nil {
@@ -5647,10 +5632,18 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	view.ActNow = mapOrgActNowView(cfg.OrgStreamKey, board.ActNow, paths)
-	if orgCfg.Stream != nil && orgCfg.Stream.History != nil {
-		view.History = mapOrgHistoryView(orgCfg, board.History, paths, qv.Get("view"))
+	panels, err := assembleOrgStreamHomePanels(ctx, s.orgDomains, s.orgDPPs, orgCfg, scope, op, now, cfg.OrgStreamKey, paths, qv)
+	if err != nil {
+		if panels.PastInstances != nil {
+			logRequestError(r, err, "failed to present Org past instances for stream %s", workflowKey)
+		} else {
+			logRequestError(r, err, "failed to present Org board for stream %s", workflowKey)
+		}
 	}
+	view.BoardTabs = panels.BoardTabs
+	view.PastInstances = panels.PastInstances
+	view.ActNow = panels.ActNow
+	view.History = panels.History
 	return view
 }
 

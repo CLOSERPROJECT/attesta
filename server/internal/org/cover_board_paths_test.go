@@ -88,6 +88,12 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 	if got := EachRowSeed(OrgConfig{}, Job{InstanceID: "$.lotId"}, eachLot); got != "lotId" {
 		t.Fatalf("simple each = %q", got)
 	}
+	if got := orgJobSeedField(Job{InstanceID: `$lookup($domain.pallet, $.palletId).lotId`, SeedField: "lotId"}); got != "lotId" {
+		t.Fatalf("authored SeedField = %q", got)
+	}
+	if got := orgJobSeedField(Job{SeedField: "lot.nested"}); got != "" {
+		t.Fatalf("nested SeedField = %q", got)
+	}
 
 	if got := AppOrgSeededStartTaskPath("pv-recovery", "T1", "lot_processing", "startLot", "", "L1"); got != "/app/pv-recovery/i/T1/lot_processing/new/startLot" {
 		t.Fatalf("empty seed field = %q", got)
@@ -1047,7 +1053,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 	}
 
 	provisional := provisionalStartTasks(newExprDomain(EmptyDomain(), nil, ""), Job{Tasks: []TaskConfig{{"id": "t"}}},
-		[]string{"t"}, WorklistJob{}, adminOp(), nil)
+		[]string{"t"}, WorklistJob{}, adminOp(), nil, "")
 	if len(provisional) != 1 || provisional[0].Title != "t" {
 		t.Fatalf("provisional title = %#v", provisional)
 	}

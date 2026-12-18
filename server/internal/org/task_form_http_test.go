@@ -68,7 +68,7 @@ func TestLoadTaskBundleIndependentOfHomeBulk(t *testing.T) {
 func TestLoadTaskBundleMountsActiveRegardlessOfRole(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 
 	admin := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"administration"}}
 	adminBundle, err := loader.LoadTaskBundle(t.Context(), FeragameScope(), admin, "lot_processing", "weigh", loadID)
@@ -119,7 +119,7 @@ func TestHandleTaskFormHTTP(t *testing.T) {
 	}
 
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
@@ -188,7 +188,7 @@ func TestCommitNextTaskFormBundleAdvanceHandoffFinished(t *testing.T) {
 		t.Fatalf("finished Navigation = %q, want home", done.Navigation)
 	}
 
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 	logistic := OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}
 	pw, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
 		TaskPath:      "lot_processing/weigh",

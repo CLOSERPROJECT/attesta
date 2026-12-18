@@ -54,6 +54,11 @@
 		seed?: Record<string, string>;
 		/** Active scope tab key; written to `bundle.scope.field` in the draft (the field renders hidden). */
 		scopeKey?: string;
+		/**
+		 * Advances after a stay-submit soft remount; reopens the form in place
+		 * (no `{#key}` — avoids an empty paint).
+		 */
+		draftGeneration?: number;
 		/** Optional chrome left of the sjsf submit button (same row). */
 		submitStart?: Snippet;
 		onCommitted?: (outcome: CommitOutcome) => void;
@@ -73,6 +78,7 @@
 		provisionalJob = false,
 		seed = {},
 		scopeKey = '',
+		draftGeneration = 0,
 		submitStart,
 		onCommitted,
 		taskFormPort = createHttpTaskFormPort()
@@ -93,6 +99,8 @@
 	let live: LiveTaskForm | null = $state(null);
 	/** Locks fixed at mount, matching the value the live form read then. */
 	let seededFields = $state.raw<readonly string[]>([]);
+	// Starts at the mount prop so the first run does not look like an advance.
+	let openedDraftGeneration = untrack(() => draftGeneration);
 	/** Live `$next` peeks — typed states; never encode unbound as `undefined`/`{}` + baseline. */
 	let liveNumbering = $state<LiveNumberingState>(unboundLiveNumbering());
 	let numberingPeekGen = 0;
@@ -191,10 +199,18 @@
 		const address = draftAddr;
 		const activeScope = scopeKey;
 		const next = bundle;
+		const generation = draftGeneration;
 		// Do not track `drafts` (or `live`): the opening write and the live form's own
 		// writes would re-enter this effect (effect_update_depth_exceeded). The panel
-		// {#key} remounts TaskForm when the opening changes.
+		// {#key} remounts TaskForm when the opening changes; a draftGeneration
+		// advance reopens it here over the cleared Draft.
 		untrack(() => {
+			if (generation !== openedDraftGeneration) {
+				openedDraftGeneration = generation;
+				disposeLive();
+				submitError = null;
+				liveNumbering = unboundLiveNumbering();
+			}
 			if (live !== null) {
 				const plan = planFromTaskFormBundle(next, { seededFields });
 				if (live.plan.projectionKey !== plan.projectionKey) ensureLive(plan);

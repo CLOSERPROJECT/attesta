@@ -167,7 +167,7 @@
 	function discardComposer() {
 		resetComposerDraft(address, draftAddr, {
 			clearDraft: orgSession.clearDraft,
-			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr)
+			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr, seed)
 		});
 	}
 
@@ -218,7 +218,7 @@
 			</div>
 		{/if}
 		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
-		{#key `${entry?.draftGeneration ?? 0}|${taskFormOpeningKey(draftAddr, scopeKey)}`}
+		{#key taskFormOpeningKey(draftAddr, scopeKey)}
 			<TaskForm
 				stream={address.stream}
 				instance={address.instance}
@@ -229,6 +229,7 @@
 				provisionalJob={address.provisionalJob}
 				{seed}
 				{scopeKey}
+				draftGeneration={entry?.draftGeneration ?? 0}
 				disabled={formDisabled}
 				omitSubmit={previewLocked}
 				submitStart={submitMany && draftDirty ? discardAction : undefined}

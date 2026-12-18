@@ -67,20 +67,14 @@ func main() {
 		must(fmt.Errorf("expected minted lot"))
 	}
 
-	commit(c, logOp, org.CommitRequest{
-		TaskPath:         "lot_processing/startLot",
-		Value:            map[string]any{"lotId": loadID},
-		Mint:             mintNew(),
-		StreamInstanceID: truckID,
-	})
-	for _, row := range []struct {
+	for i, row := range []struct {
 		id     string
 		weight float64
 	}{
 		{loadID + ".1", 11},
 		{loadID + ".2", 22},
 	} {
-		commit(c, lineOp, org.CommitRequest{
+		req := org.CommitRequest{
 			TaskPath:      "lot_processing/weigh",
 			JobInstanceID: loadID,
 			Value: map[string]any{
@@ -91,7 +85,13 @@ func main() {
 				"idoneita":           "NIR",
 				"panelCount":         1.0,
 			},
-		})
+		}
+		if i == 0 {
+			req.JobInstanceID = ""
+			req.Mint = mintNew()
+			req.StreamInstanceID = truckID
+		}
+		commit(c, logOp, req)
 	}
 	commit(c, lineOp, org.CommitRequest{
 		TaskPath:      "lot_processing/markProgress",

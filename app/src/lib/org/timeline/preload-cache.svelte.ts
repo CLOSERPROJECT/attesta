@@ -1,37 +1,39 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
-import { taskAddressKey, type TaskAddress } from '../task-address.js';
+import type { TaskAddress } from '../task-address.js';
 import { FetchWaiters } from './fetch-waiters.js';
 
 /**
- * Address-keyed preload machinery shared by the timeline form and Recap caches.
+ * Keyed preload machinery shared by the timeline form and Recap caches.
  * Hides the bounded fetch queue, the stream generation and per-key aborts that
  * keep a late response out of a newer stream or over a newer request, the waiters
  * that let a refresh wave join queued fetches, and the carry list that survives
- * exactly one stream change (Play→instance soft-nav). What an entry holds and
- * what a response means stay with the policy that owns the cache.
+ * exactly one stream change (Play→instance soft-nav). What a request carries
+ * beyond its address, how it keys, what an entry holds and what a response means
+ * stay with the policy that owns the cache.
  */
 
 export type PreloadStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-export type PreloadPolicy<E, V> = {
-	fetch(addr: TaskAddress): Promise<V>;
-	idle(addr: TaskAddress, key: string): E;
-	loading(addr: TaskAddress, key: string, current: E | undefined): E;
+export type PreloadPolicy<E, V, R> = {
+	key(ref: R): string;
+	fetch(ref: R): Promise<V>;
+	idle(ref: R, key: string): E;
+	loading(ref: R, key: string, current: E | undefined): E;
 	/** `current` falls back to the loading entry if the key was removed mid-flight. */
-	ready(addr: TaskAddress, key: string, value: V, current: E): E;
-	failed(addr: TaskAddress, key: string, error: unknown, current: E): E;
+	ready(ref: R, key: string, value: V, current: E): E;
+	failed(ref: R, key: string, error: unknown, current: E): E;
 };
 
 export type Refetched<R> = { ok: true; value: R } | { ok: false; error: unknown };
 
-export class PreloadCache<E extends { key: string; status: PreloadStatus }, V> {
-	readonly #policy: PreloadPolicy<E, V>;
+export class PreloadCache<E extends { key: string; status: PreloadStatus }, V, R = TaskAddress> {
+	readonly #policy: PreloadPolicy<E, V, R>;
 	readonly #concurrency: number;
 
 	#entries = $state.raw<Record<string, E>>({});
 	#streamKey = '';
-	#queue: TaskAddress[] = [];
+	#queue: R[] = [];
 	#queued = new SvelteSet<string>();
 	#inflight = 0;
 	#gen = 0;
@@ -39,7 +41,7 @@ export class PreloadCache<E extends { key: string; status: PreloadStatus }, V> {
 	#carried: E[] = [];
 	#waiters = new FetchWaiters();
 
-	constructor(policy: PreloadPolicy<E, V>, concurrency: number) {
+	constructor(policy: PreloadPolicy<E, V, R>, concurrency: number) {
 		this.#policy = policy;
 		this.#concurrency = concurrency;
 	}
@@ -75,9 +77,9 @@ export class PreloadCache<E extends { key: string; status: PreloadStatus }, V> {
 	}
 
 	/** Skips keys already queued or holding a ready/loading/error entry; errors retry only after invalidate. */
-	enqueue(addrs: TaskAddress[]): void {
-		for (const addr of addrs) {
-			const key = taskAddressKey(addr);
+	enqueue(refs: readonly R[]): void {
+		for (const ref of refs) {
+			const key = this.#policy.key(ref);
 			const existing = this.#entries[key];
 			if (
 				existing?.status === 'ready' ||
@@ -88,8 +90,8 @@ export class PreloadCache<E extends { key: string; status: PreloadStatus }, V> {
 			}
 			if (this.#queued.has(key)) continue;
 			this.#queued.add(key);
-			this.#queue.push(addr);
-			this.set(this.#policy.idle(addr, key));
+			this.#queue.push(ref);
+			this.set(this.#policy.idle(ref, key));
 		}
 		this.#pump();
 	}
@@ -98,14 +100,14 @@ export class PreloadCache<E extends { key: string; status: PreloadStatus }, V> {
 	 * Skeleton refetch through the queue so refresh waves stay within concurrency.
 	 * Callers already waiting on this key join the new fetch.
 	 */
-	restart(addr: TaskAddress): Promise<void> {
-		const key = taskAddressKey(addr);
+	restart(ref: R): Promise<void> {
+		const key = this.#policy.key(ref);
 		this.abort(key);
 		this.#dequeue(key);
 		this.uncarry(key);
-		this.set(this.#policy.loading(addr, key, this.#entries[key]));
+		this.set(this.#policy.loading(ref, key, this.#entries[key]));
 		this.#queued.add(key);
-		this.#queue.push(addr);
+		this.#queue.push(ref);
 		const done = this.#waiters.wait(key);
 		this.#pump();
 		return done;
@@ -193,36 +195,36 @@ export class PreloadCache<E extends { key: string; status: PreloadStatus }, V> {
 
 	#dequeue(key: string): void {
 		this.#queued.delete(key);
-		this.#queue = this.#queue.filter((a) => taskAddressKey(a) !== key);
+		this.#queue = this.#queue.filter((r) => this.#policy.key(r) !== key);
 	}
 
 	#pump(): void {
 		while (this.#inflight < this.#concurrency && this.#queue.length > 0) {
-			const addr = this.#queue.shift();
-			if (!addr) break;
-			const key = taskAddressKey(addr);
+			const ref = this.#queue.shift();
+			if (!ref) break;
+			const key = this.#policy.key(ref);
 			this.#queued.delete(key);
 			if (this.#entries[key]?.status === 'ready') continue;
-			void this.#fetchOne(addr, key);
+			void this.#fetchOne(ref, key);
 		}
 	}
 
-	async #fetchOne(addr: TaskAddress, key: string): Promise<void> {
+	async #fetchOne(ref: R, key: string): Promise<void> {
 		const gen = this.#gen;
 		const waiters = this.#waiters.take(key);
 		const ac = new AbortController();
 		this.#controllers.set(key, ac);
 		this.#inflight += 1;
-		const loading = this.#policy.loading(addr, key, this.#entries[key]);
+		const loading = this.#policy.loading(ref, key, this.#entries[key]);
 		this.set(loading);
 
 		try {
-			const value = await this.#policy.fetch(addr);
+			const value = await this.#policy.fetch(ref);
 			if (gen !== this.#gen || ac.signal.aborted) return;
-			this.set(this.#policy.ready(addr, key, value, this.#entries[key] ?? loading));
+			this.set(this.#policy.ready(ref, key, value, this.#entries[key] ?? loading));
 		} catch (err) {
 			if (gen !== this.#gen || ac.signal.aborted) return;
-			this.set(this.#policy.failed(addr, key, err, this.#entries[key] ?? loading));
+			this.set(this.#policy.failed(ref, key, err, this.#entries[key] ?? loading));
 		} finally {
 			if (this.#controllers.get(key) === ac) this.#controllers.delete(key);
 			this.#inflight = Math.max(0, this.#inflight - 1);

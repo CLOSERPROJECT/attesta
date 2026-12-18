@@ -25,9 +25,9 @@ describe('timeline-url ?task= sync', () => {
 			encodeTimelineTaskParam({
 				jobId: 'lot_processing',
 				jobInstanceId: '',
-				taskId: 'startLot'
+				taskId: 'weigh'
 			})
-		).toBe('lot_processing/new/startLot');
+		).toBe('lot_processing/new/weigh');
 		expect(parseTimelineTaskParam('intake/NIR-1/register')).toEqual({
 			jobId: 'intake',
 			jobInstanceId: 'NIR-1',
@@ -85,7 +85,7 @@ describe('timeline-url ?task= sync', () => {
 
 	test('parseTaskHref strips /app and seed.*', () => {
 		const parsed = parseTaskHref(
-			'/app/pv-recovery/i/NIR-1/lot_processing/new/startLot?seed.lotId=L1',
+			'/app/pv-recovery/i/NIR-1/lot_processing/new/weigh?seed.lotId=L1',
 			'pv-recovery',
 			'NIR-1'
 		);
@@ -95,7 +95,7 @@ describe('timeline-url ?task= sync', () => {
 				instance: 'NIR-1',
 				jobId: 'lot_processing',
 				jobInstanceId: 'new',
-				taskId: 'startLot'
+				taskId: 'weigh'
 			})
 		);
 		expect(parsed?.seed).toEqual({ lotId: 'L1' });
@@ -117,7 +117,7 @@ describe('timeline-url ?task= sync', () => {
 
 	test('parseTaskHref Play shape strips seed.*', () => {
 		const parsed = parseTaskHref(
-			'/app/pv-recovery/new/lot_processing/new/startLot?seed.lotId=L1',
+			'/app/pv-recovery/new/lot_processing/new/weigh?seed.lotId=L1',
 			'pv-recovery'
 		);
 		expect(parsed?.address).toEqual(
@@ -126,7 +126,7 @@ describe('timeline-url ?task= sync', () => {
 				instance: '',
 				jobId: 'lot_processing',
 				jobInstanceId: 'new',
-				taskId: 'startLot'
+				taskId: 'weigh'
 			})
 		);
 		expect(parsed?.seed).toEqual({ lotId: 'L1' });

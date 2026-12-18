@@ -26,6 +26,17 @@ describe('TimelineRowAppeared', () => {
 		expect(store.has('c')).toBe(true);
 	});
 
+	test('quiet notice absorbs new ids without activating the appear ring', () => {
+		const store = new TimelineRowAppeared();
+		store.noticeIds(['a']);
+		store.noticeIds(['a', 'b'], { quiet: true });
+		expect(store.has('b')).toBe(false);
+
+		store.noticeIds(['a', 'b', 'c']);
+		expect(store.has('b')).toBe(false);
+		expect(store.has('c')).toBe(true);
+	});
+
 	test('reset re-seeds without flash', () => {
 		const store = new TimelineRowAppeared();
 		store.noticeIds(['a']);

@@ -290,6 +290,33 @@ type StreamHistoryDayBarView struct {
 	Href     string
 }
 
+// StreamBoardTabView is one tab link on the Org stream page.
+type StreamBoardTabView struct {
+	LabelKey string
+	Href     string
+	Selected bool
+}
+
+// StreamPastInstancesView is the Org stream page Past instances tab: one page
+// of the stream's closed anchor instances.
+type StreamPastInstancesView struct {
+	HeadingKey string
+	EmptyKey   string
+	Rows       []StreamPastInstanceRowView
+	TotalPages int
+	Pagination PaginationView
+}
+
+// StreamPastInstanceRowView is one closed Past instances row. ClosedAt /
+// ClosedAtISO carry the Closing stamp (ADR-0020).
+type StreamPastInstanceRowView struct {
+	InstanceID  string
+	Label       string
+	DetailHref  string
+	ClosedAt    string
+	ClosedAtISO string
+}
+
 // SubstepRoleBadge is a role pill on a substep body (preview/result modes).
 type SubstepRoleBadge struct {
 	ID      string
