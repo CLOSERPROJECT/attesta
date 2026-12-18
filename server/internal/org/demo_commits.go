@@ -15,10 +15,12 @@ const (
 )
 
 func weighValue(palletID string, weight float64) map[string]any {
+	// custom tare 1 keeps historic test/seed gross weights above resolved tare (euro=20).
 	return map[string]any{
 		"palletId":           palletID,
 		"averagePanelWeight": 10.0,
-		"tareKind":           "euro",
+		"tareKind":           "custom",
+		"customTareWeight":   1.0,
 		"weight":             weight,
 		"idoneita":           "NIR",
 		"panelCount":         1.0,

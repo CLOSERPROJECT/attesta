@@ -7,7 +7,7 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 ## Rules
 
 - **Dumb executor:** plant business rules live in Config (`domain.entities`, transforms, `readyWhen`, `doneWhen`, `onCommit`). Go and `/app` only evaluate—no plant-named branches in executors. Only config-declared transforms write Domain entities.
-- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config; optional [`sort`](#domain-reads-readssort) orders the id list. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
+- **Transforms:** a `mint` / `mintMany` needs an `id` expression unless its kind declares [`number`](#entity-numbering-domainentitieskindnumber). `bind` rebinds `$` for later ops in that list (no Domain mutate by itself). `reads` (Domain reads) project Domain at open time—never bake instance ids into Config; optional [`sort`](#domain-reads-readssort) orders the id list. `derived` may persist on successful submit when configured. Chrome is display-only and stripped before Submission facts. Schema fields with `ui:options.submit: false` (hidden bound peers for Ajv `$data`) are stripped the same way—do not mark continuation ids or other transform inputs. Chrome entries may set `hideIfNull: true` (default false); compile stamps `ui:options.hideIfNull` so the SPA readonly chrome field omits itself when the live display value is null. `dynamicProperties` keys come from Domain reads. `enumReads` injects Domain read ids into schema `enum`. `enumCatalogs` maps a property to an Org catalog list (`{key,label}` rows, or `{from, append}` for form-only extras) and stamps schema `enum` + uiSchema `enumNames` at form project / prep — prefer this over mirrored authored enums when a catalog covers the field.
 - **Form columns:** author `ui:options.layout: cols-2` or `cols-3` on an object uiSchema; on a property, `layoutSpan: true` (full-bleed) or `layoutNewRow: true` (start a new grid row so the previous row can stay short). Same shortcuts are accepted on chrome entries (`placeholder`, `layoutNewRow`) and stamped onto the chrome field uiSchema. Task form compile expands these into `layouts` + `form-cols-*` classes and strips the shortcuts so they never collide with sjsf’s attribute `layout` object. Do not put Tailwind classes in YAML `layouts` (not `@source`d).
 - **Domain gates:** plant **`readyWhen`** and **`doneWhen`** key off **entity Domain** (and catalogs / `$instance` / `$stream`). Encode exclusivity and open/close in **`readyWhen`**, not in **`startsWhen`**. Do not author **`unlockFrom`** (Config rejects it; sibling/Domain gates belong in **`readyWhen`**). `$domain` binds the **Open Domain** only (entity kinds of open Org stream instances, plus plant-scoped records that never closed); Config validation rejects any expression that reads `$domain.submissions` ([ADR-0020](../adr/0020-org-open-domain.md)).
 - **Plant time zone:** `timezone` is a required top-level IANA name (`Europe/Rome`; not `Local`) — Config validation rejects a missing or unloadable zone. `$today` is the plant day in that zone in every expression (transforms, `readyWhen`, `doneWhen`, reads, labels, `each`, `initialData`, `dataReport`, DPP, QR, `onSubmit.http`, boot preview), never UTC. Commit uses its own clock; reads use the wall clock at request time. The SPA does not compute a day: it takes `$today` from the Task form bundle (`bindings.today`). Changing the zone affects later days only ([ADR-0021](../adr/0021-org-entity-numbering.md)).
@@ -15,6 +15,43 @@ Product nouns: [`docs/org/GLOSSARY.md`](../org/GLOSSARY.md) (**Dumb executor**, 
 - **Empty once-only schema / chrome confirmation:** when a `submit: once` Task has no Submission facts (chrome / passport / transform only), prefer `schema: { type: object, properties: {} }` — authoring convention, not a validate rule. Confirm-and-Commit beats belong in chrome and Task title/copy, not schema properties. See [Empty once-only schema](#empty-once-only-schema).
 - **JSONata:** chrome / transform / QR / HttpPort bodies use jsonata-go — see [`jsonata-org.md`](jsonata-org.md) before blaming the executor.
 - **Copy tracks:** SPA chrome vs Config product copy vs English engine errors — [ADR-0013](../adr/0013-org-app-locale-tracks.md) and [`app-i18n.md`](app-i18n.md). Plant Italian labels stay in YAML.
+
+## Dynamic numeric bounds (A+B pattern)
+
+When a numeric input must stay above/below another Domain or draft value (not a static schema constant), author **both** layers in Config—no new platform keyword (`boundsFrom` / `validWhen` stay parked).
+
+**A — SPA Ajv `$data`.** Stamp a **hidden derived number** into the form, declare it on the schema, hide it with `ui:components` `*Field: hiddenField`, mark `ui:options.submit: false` so prep strips it from Facts (like chrome), and point the bound keyword at it:
+
+```yaml
+derived:
+  priorBinWeight:
+    expr: …   # number; use 0 when there is no peer (Ajv skips $data when the peer is absent)
+schema:
+  properties:
+    priorBinWeight: {type: number}
+    weight:
+      type: number
+      exclusiveMinimum: {$data: '1/priorBinWeight'}
+uiSchema:
+  priorBinWeight:
+    ui:components:
+      numberField: hiddenField
+    ui:options:
+      submit: false
+```
+
+**B — Commit `$error`.** Mirror the same comparison in an `onSubmit` `bind` so API clients cannot bypass Ajv. Prefer `$error("…")` with plant copy; maps to HTTP 400 `prep` ([`jsonata-org.md`](jsonata-org.md)).
+
+**Authoring rules**
+
+- **Naming:** peer key ≠ chrome id (chrome ids collide with authored properties). Prefer a `*Number` / descriptive derived name (`priorBinWeight`, `truckWeightBeforeNumber`, `resolvedTareWeight`).
+- **0 vs null:** for exclusive floors, derived `0` means “no peer / floor at zero” and keeps `$data` active; chrome that should hide when there is no prior maps `0` → `null` with `hideIfNull: true` (do not show a zero prior).
+- **One keyword value:** the same JSON Schema keyword cannot be both static and `$data` (e.g. do not pair `exclusiveMinimum: 0` with `exclusiveMinimum: {$data: …}`). Choose one; when the peer is `0`, `$data` already enforces `> 0`.
+- **Mint / patch `set`:** list only Domain facts. Do not echo hidden bound peers into entity writes.
+- **Siblings:** when several exprs need the same Domain pick, sift once into a derived id and `$lookup` from that id (or the draft `$` peer)—do not repeat `$sift` in chrome / peer / bind.
+- **Parked:** platform `boundsFrom` / declarative `validWhen` are not Config keywords today; stay on A+B until a platform ADR lands.
+
+Feragame examples: `containerReg.weight` ← `priorBinWeight`, `register.truckWeightAfter` ← `truckWeightBeforeNumber` ([`feragame-fixture-authoring.md`](feragame-fixture-authoring.md)).
 
 ## Entity numbering (`domain.entities.<kind>.number`)
 
@@ -53,7 +90,7 @@ domain:
     container:
       refs: {sourceLotId: lot, secondarySourceLotId: lot}
       fields: [weight, material, …]
-      catalogs: {material: materials}
+      catalogs: {material: {catalog: materials, label: {one: materiale, other: materiali}}}
 catalogs:
   materials:
     - {key: plastica, label: Plastica, color: orange}
@@ -63,7 +100,7 @@ catalogs:
 - **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
 - **Stored refs.** Every entity write stamps a platform `refs` array on the record, one `field`+id value per ref field that holds a non-empty string, recomputed from the merged facts on each patch. It is metadata beside creation time and the closing stamp: never a fact, never patched by Config. The store indexes it, and a read of the entities referencing a set of ids is an exact lookup. A record written before its kind declared the ref has no array and is invisible to ref reads, so changing a kind's `refs` while it has entities leaves stale arrays until a patch rewrites them. Reseed the Domain with the Config.
 - **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
-- **`catalogs: {field: catalog}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
+- **`catalogs: {field: catalog}` or `{field: {catalog, label: {one, other}}}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The optional `label` names one such value ("materiale"); a measure split by `field` is headed with the measure's label and that noun ("Recuperato per materiale"), or the measure's label alone when no label is authored. Both nouns must be non-empty. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
 - **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
 
 ## Domain reads (`reads.*.sort`)
@@ -130,7 +167,7 @@ stream:
   measures:
     netto: {label: Netto, sum: lot.netWeight, unit: kg}
     bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
-    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+    recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
     resa: {label: Resa, ratio: recuperato / netto}
 ```
 
@@ -139,9 +176,10 @@ stream:
 - **`via: field`** — pick the ref when `kind` has more than one to the root.
 - **`where:`** — JSONata filter over one joined entity (`$` is that entity).
 - **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
+- **`of: measure`, `rest: {label}`** — on a `by` measure, shares become fractions of another plain sum or count in the same unit (never a ratio or a split measure); with `rest`, the unsplit remainder of that measure is appended as a last neutral slice. A split larger than its base shows no remainder.
 - **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
 - **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
-- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`. Does not combine with `by`.
+- **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`; read `$refs` only as `$refs.<kind>` for a kind that declares a ref to the root. Does not combine with `by`.
 
 Plant nouns and number formatting live in Config labels and the page, never in platform i18n.
 
@@ -158,9 +196,11 @@ stream:
       progress: bancali / palletCount
 ```
 
+- **Default view** — History opens on `views.totals` when configured, else `views.rows`; a link to the rows view names `view=rows`.
 - **`show: [measure keys]`** — totals over the instance’s members.
 - **`items.step`** — the `each` step whose members are listed as chips.
-- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+- **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys (never a ratio) or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
+- Chips, progress and the viewer's For you follow [ADR-0022 Act now](../adr/0022-org-entity-refs-and-measures.md#act-now): a chip is `done` when the member's Job instance is finished, `todo` when the viewer has a todo Task on it, else `upcoming` while its Job has not started and `active` once it has; progress shows on chips that are not done; the card is one link to the instance timeline, with no per-Task links.
 
 ### `stream.history` (optional)
 
@@ -178,8 +218,8 @@ stream:
 ```
 
 - **`show: [measure keys]`** — measures on each History row / totals slice; keys must exist under `stream.measures`.
-- **`views.rows`** — one row per closed root entity with its measures (newest first). No date window of its own.
-- **`views.totals`** — measures summed over a date range; the range picker belongs here. Selecting totals in chrome still projects today’s rows board until totals evaluation ships.
+- **`views.rows`** — one row per closed root entity, newest first (creation stamp, id as tiebreak), twenty at a time with "load more" up to 200. Columns: the entity's id (linked to its stream instance timeline), its plant day, every **split** measure (one with `by`) as a stacked bar in catalog order with a legend, then every scalar measure, both in `show` order, then the Digital Link badge when issued. No date window of its own.
+- **`views.totals`** — `show` summed over the closed roots created in a plant-day range (today, last 7 days, month or custom; default 7 days); the range picker belongs here. Totals sum each measure first and compute ratios from the sums; a split measure also gets a breakdown card with each slice's share, headed with the measure's label and the noun of the `by` field's [catalog binding](#entity-refs-labels-and-catalog-bindings-domainentitieskind) ("Recuperato per materiale").
 - View **labels are Config strings** painted verbatim on the present-board — never platform message keys, never `t`.
 
 Retired History keys (`related`, list-form `measures`, `totals`, `zoom`) are rejected at Config load.

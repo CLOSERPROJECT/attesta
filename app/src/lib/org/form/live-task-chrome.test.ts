@@ -90,14 +90,25 @@ describe('feragame intake.register truckWeightBefore chrome', () => {
 		expect(got.value).toBeNull();
 	});
 
-	test('live truck lastScaleReading still paints', async () => {
+	test('live truckWeightBeforeNumber peer still paints', async () => {
+		// Chrome reads the derived draft peer (not Domain lastScaleReading directly).
+		const got = await evaluateChromeEntry(
+			expr,
+			{ truckWeightBeforeNumber: 1200 },
+			{ truck: { T1: { lastScaleReading: 1200 } } },
+			{ id: 'T1' }
+		);
+		expect(got).toEqual({ value: '1200', error: null });
+	});
+
+	test('empty peer paints null (hideIfNull omits readonly chrome)', async () => {
 		const got = await evaluateChromeEntry(
 			expr,
 			{},
 			{ truck: { T1: { lastScaleReading: 1200 } } },
 			{ id: 'T1' }
 		);
-		expect(got).toEqual({ value: '1200', error: null });
+		expect(got).toEqual({ value: null, error: null });
 	});
 });
 

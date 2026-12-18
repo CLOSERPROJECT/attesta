@@ -25,6 +25,41 @@ type exprDomain struct {
 	subsHas        map[jobKey]map[string]bool
 	fieldIndexOnce sync.Map
 	fieldIndex     sync.Map
+
+	// memo is nil unless a read-only projection calls memoize. Commit paths evaluate
+	// readyWhen, apply a write, then evaluate again, so the default must stay uncached.
+	memo *sync.Map
+}
+
+type exprMemoKey struct {
+	kind, expr, instanceID, streamKey, streamID string
+}
+
+type exprMemoValue struct {
+	value any
+	err   error
+}
+
+// memoize caches readyWhen and blockedReason results for this exprDomain's lifetime.
+// Only call it when Domain is never changed afterwards: one ProjectActNow evaluates the
+// same expression for the same instance id and stream many times across slots and trucks.
+func (e *exprDomain) memoize() { e.memo = &sync.Map{} }
+
+func (e *exprDomain) memoized(kind, expr, jobInstanceID string, stream *streamBinding, eval func() (any, error)) (any, error) {
+	if e.memo == nil {
+		return eval()
+	}
+	k := exprMemoKey{kind: kind, expr: expr, instanceID: jobInstanceID}
+	if stream != nil {
+		k.streamKey, k.streamID = stream.Key, stream.ID
+	}
+	if v, ok := e.memo.Load(k); ok {
+		r := v.(exprMemoValue)
+		return r.value, r.err
+	}
+	value, err := eval()
+	e.memo.Store(k, exprMemoValue{value, err})
+	return value, err
 }
 
 // today is the plant day $today binds; "" leaves it unbound.

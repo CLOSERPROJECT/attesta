@@ -125,6 +125,7 @@ func TestCommitManySubmitPreservesLinksPerTimestamp(t *testing.T) {
 	lot2 := registerLotValue()
 	lot2["client"] = "DA"
 	lot2["numeroFir"] = "FIR-2"
+	lot2["truckWeightAfter"] = 400.0
 	second := commitLotRegister(t, c, truckID, lot2)
 
 	addr := SubmissionAddress{JobID: "intake", JobInstanceID: truckID, TaskID: "register"}

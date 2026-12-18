@@ -108,6 +108,9 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if !strings.Contains(body, wantHref) {
 		t.Fatalf("Act now card DetailHref must be admin instance path %q, got:\n%s", wantHref, body)
 	}
+	if strings.Contains(body, "stream-act-now-group-heading") || strings.Contains(body, "For you") {
+		t.Fatalf("the observer sees one open list with no For you, got:\n%s", body)
+	}
 	if strings.Contains(body, `href="/app/`) {
 		t.Fatalf("admin Act now must not deep-link Task paths under /app/, got:\n%s", body)
 	}
@@ -127,11 +130,12 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if strings.Contains(body, `name="filter"`) || strings.Contains(body, `stream-status-filter`) {
 		t.Fatalf("admin present board must not expose status filter rail, got:\n%s", body)
 	}
-	if !strings.Contains(body, `id="stream-history"`) {
-		t.Fatalf("admin list must show History when fixture has stream.history, got:\n%s", body)
+	if strings.Contains(body, `id="stream-history"`) {
+		t.Fatalf("admin list must open on Act now, not History, got:\n%s", body)
 	}
-	if !strings.Contains(body, "2026-10-27") || !strings.Contains(body, "2026-11-02") {
-		t.Fatalf("default History window must be seven plant days ending today, got:\n%s", body)
+	wantHistoryTab := `href="/admin/streams/org/feragame/pv-recovery/?tab=history"`
+	if !strings.Contains(body, `class="stream-board-tab is-active"`) || !strings.Contains(body, wantHistoryTab) {
+		t.Fatalf("admin list must paint Act now and History tabs on the admin path, want %s, got:\n%s", wantHistoryTab, body)
 	}
 	if !strings.Contains(body, `data-stream-list-live="1"`) {
 		t.Fatalf("admin list must enable LiveUpdates, got:\n%s", body)
@@ -151,23 +155,33 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	}
 	assertNoOrgScopeCookie(t, rec)
 
-	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?zoom=lot&from=2026-11-02&to=2026-11-02", nil)
+	lotReq := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/?tab=history&view=rows", nil)
 	lotReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	lotRec := httptest.NewRecorder()
 	server.handleAdminStreamRoutes(lotRec, lotReq)
 	if lotRec.Code != http.StatusOK {
-		t.Fatalf("lot zoom status = %d", lotRec.Code)
+		t.Fatalf("History tab status = %d", lotRec.Code)
 	}
 	lotBody := lotRec.Body.String()
 	if !strings.Contains(lotBody, org.SeedLoadCOID) {
-		t.Fatalf("lot zoom must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
+		t.Fatalf("History rows must list locked lot %s, got:\n%s", org.SeedLoadCOID, lotBody)
 	}
-	wantAdminTimeline := adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID)
-	if !strings.Contains(lotBody, wantAdminTimeline) {
-		t.Fatalf("lot card without Digital Link must fall back to admin instance path %s, got:\n%s", wantAdminTimeline, lotBody)
+	if !strings.Contains(lotBody, `id="stream-history"`) || strings.Contains(lotBody, `id="stream-act-now"`) {
+		t.Fatalf("History tab must render History only, got:\n%s", lotBody)
+	}
+	if !strings.Contains(lotBody, `href="/admin/streams/org/feragame/pv-recovery/"`) {
+		t.Fatalf("History tab must link back to the Act now tab on the admin path, got:\n%s", lotBody)
+	}
+	// The staged lot has a passport, so its row links the Digital Link badge; the admin
+	// instance link is covered by TestMapOrgHistoryViewRowLinksFollowPaths.
+	if !strings.Contains(lotBody, "/21/"+org.SeedLoadCOID+`"`) {
+		t.Fatalf("lot row must link its Digital Link, got:\n%s", lotBody)
+	}
+	if want := `href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID) + `"`; !strings.Contains(lotBody, want) {
+		t.Fatalf("admin lot row must link the admin instance page %s, got:\n%s", want, lotBody)
 	}
 	if strings.Contains(lotBody, org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)) {
-		t.Fatalf("lot fallback must not use AppOrgInstancePath, got:\n%s", lotBody)
+		t.Fatalf("admin History must not use AppOrgInstancePath, got:\n%s", lotBody)
 	}
 }
 

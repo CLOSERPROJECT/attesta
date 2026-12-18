@@ -24,7 +24,7 @@ Every Config expression binds the whole Domain, so evaluation and the Task form 
 
 **May change without a new ADR:** key names, the stamp's storage shape, indexes, how closed records are queried, and a Config guard that delays closing past finished.
 
-**Amended by** [ADR-0022](0022-org-entity-refs-and-measures.md): History's read and the Act now card. The stream page shows named measures over declared entity refs, and every open instance has a card.
+**Amended by** [ADR-0022](0022-org-entity-refs-and-measures.md): History's read and the Act now card. The stream page shows named measures over declared entity refs, and Act now shows the open instances that need the viewer now or later.
 
 **Amends** [ADR-0019](0019-org-domain-record-storage.md) (reads, written records), [ADR-0008](0008-org-task-submit-cardinality.md) and [ADR-0005](0005-org-worklist-server-projection.md).
 

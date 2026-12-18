@@ -189,9 +189,14 @@ func appendClone(dst *Domain, src Domain, from, to string, tsOffset int) {
 	}
 	for kind, m := range src.EntityMeta {
 		for id, meta := range m {
+			refs := make([]string, len(meta.Refs))
+			for i, r := range meta.Refs {
+				refs[i] = strings.ReplaceAll(r, from, to)
+			}
 			setEntityMeta(dst, kind, cloneRecordID(id, from, to), EntityMeta{
 				CreatedAt: meta.CreatedAt,
 				Closing:   cloneClosing(meta.Closing, from, to),
+				Refs:      refs,
 			})
 		}
 	}
@@ -295,14 +300,50 @@ func BenchmarkProjectActNow(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				got = ProjectActNow(cfg, d, op)
+				if got, err = ProjectActNow(cfg, d, op); err != nil {
+					b.Fatal(err)
+				}
 			}
-			if len(got.Cards) == 0 {
-				b.Fatal("Act now cards empty")
+			if len(got.Groups) == 0 {
+				b.Fatal("Act now groups empty")
 			}
 			b.ReportMetric(float64(tc.n), "stored")
 			b.ReportMetric(float64(tc.open), "open")
 		})
+	}
+}
+
+func BenchmarkPresentHistory(b *testing.B) {
+	done, active, cfg := benchTemplates(b)
+	scope := FeragameScope()
+	now := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
+	views := []struct {
+		name  string
+		query HistoryQuery
+	}{
+		{"rows", HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsPageSize}},
+		{"totals", HistoryQuery{View: HistoryViewTotals, Range: HistoryRange7Days}},
+	}
+	for _, tc := range []struct{ n, open int }{{100, 20}, {1000, 20}} {
+		store := NewMemoryDomainStore()
+		if err := store.Put(context.Background(), scope, benchDomain(tc.n, tc.open, done, active)); err != nil {
+			b.Fatal(err)
+		}
+		for _, v := range views {
+			b.Run(fmt.Sprintf("%s/trucks=%d/open=%d", v.name, tc.n, tc.open), func(b *testing.B) {
+				b.ReportAllocs()
+				var got History
+				for i := 0; i < b.N; i++ {
+					var err error
+					if got, err = PresentHistory(context.Background(), store, cfg, scope, v.query, now); err != nil {
+						b.Fatal(err)
+					}
+				}
+				if len(got.Rows) == 0 && got.Count == 0 {
+					b.Fatal("empty history")
+				}
+			})
+		}
 	}
 }
 

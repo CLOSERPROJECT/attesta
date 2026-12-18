@@ -12,6 +12,8 @@ const pastInstancesPageSize = 10
 // PastInstances is one page of an Org stream's closed anchor instances for the
 // stream page's Past instances tab.
 type PastInstances struct {
+	// Noun is the anchor instance entity's singular label (e.g. Camion), one per page.
+	Noun       string
 	Rows       []PastInstance
 	Page       int
 	TotalPages int
@@ -52,6 +54,7 @@ func PresentPastInstances(ctx context.Context, pager ClosedJobInstancePager, cfg
 	if pager == nil || cfg.Stream == nil {
 		return out, nil
 	}
+	out.Noun = EntityNouns(cfg, cfg.Stream.Instance.Entity).One
 	anchorJob := strings.TrimSpace(cfg.Stream.Instance.Job)
 	if anchorJob == "" {
 		return out, nil

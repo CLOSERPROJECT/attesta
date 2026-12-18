@@ -4,625 +4,338 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"sort"
 	"strings"
 	"time"
 )
 
-// History is the closed-entity board for one plant-day window (ADR-0022 rows).
-type History struct {
-	Zoom string
-	From string
-	To   string
-	// Drill is unused after ADR-0022 (no zoom tree); kept for present-board views.
-	Drill string
-	Cards []HistoryCard
+// History views and paging (ADR-0022).
+const (
+	HistoryViewRows   = "rows"
+	HistoryViewTotals = "totals"
+
+	// HistoryRowsPageSize is how many rows one "load more" adds; HistoryRowsCap bounds
+	// what a URL can ask for.
+	HistoryRowsPageSize = 20
+	HistoryRowsCap      = 200
+)
+
+// HistoryQuery selects a view. Range, From and To only matter to totals; Rows is how
+// many rows the rows view shows.
+type HistoryQuery struct {
+	View  string
+	Range string
+	From  string
+	To    string
+	Rows  int
 }
 
-// HistoryCard is one closed root entity row.
-type HistoryCard struct {
-	Key      string
-	Title    string
-	Day      string
-	Measures []HistoryMeasureValue
-	Ratios   []HistoryRatioValue
-	DayBars  []HistoryDayBar
-	// Entity-leaf link data. Page builds hrefs.
+// History is the closed-entity board: the rows view (newest first) or the totals view.
+type History struct {
+	// Query is the query as resolved: defaults filled, bad input replaced.
+	Query HistoryQuery
+	Rows  []HistoryRow
+	// More is true when closed roots remain after Rows.
+	More   bool
+	Totals []MeasureValue
+	// Count is the closed roots the totals sum.
+	Count int
+}
+
+// HistoryRow is one closed root entity with its measures. DigitalLink stays empty until
+// EnrichHistoryDigitalLinks; StreamInstanceID names the Org stream instance that owns
+// the root, empty when the kind cannot tell.
+type HistoryRow struct {
 	EntityID         string
+	Day              string
 	DigitalLink      string
 	StreamInstanceID string
+	Measures         []MeasureValue
 }
 
-// HistoryMeasureBy is one catalog-ordered (or unknown trailing) bucket of a Show measure.
-type HistoryMeasureBy struct {
-	Key     string  `json:"key"`
-	Label   string  `json:"label"`
-	Palette string  `json:"palette"`
-	Value   float64 `json:"value"`
-}
-
-// HistoryMeasureValue is a Show measure for one card (optional By breakdown).
-type HistoryMeasureValue struct {
-	Label string
-	Unit  string
-	Value float64
-	By    []HistoryMeasureBy
-}
-
-// HistoryRatioValue is retained for present-board mapping; thin rows put ratios in Measures.
-type HistoryRatioValue struct {
-	Label string
-	Value float64
-}
-
-// HistoryDayBar is retained for present-board mapping; unused without zoom.
-type HistoryDayBar struct {
-	Day      string
-	Measures []HistoryMeasureValue
-}
-
-// HistoryQuery selects an inclusive plant-day window (Zoom ignored).
-type HistoryQuery struct {
-	Zoom string
-	From string
-	To   string
-}
-
-type historyEntity struct {
-	id    string
-	facts map[string]any
-	day   string
-	at    time.Time
-}
-
-type historyLoadSpec struct {
-	kind string
-	via  string
-}
-
-// PresentHistory is the History present-board entry: resolve window, load Domain, project rows.
-// Blank or unparseable/inverted From/To are replaced (seven inclusive plant days ending at now).
-// A nil store returns the resolved query with no cards.
+// PresentHistory is the History tab's entry: resolve the query, read the closed roots
+// of the view and only the records its measures join to, and project. It never reads
+// the Open Domain. A nil store returns the resolved query with no rows.
 // Passport DigitalLinks are not loaded here — callers may EnrichHistoryDigitalLinks after.
 func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time) (History, error) {
 	q = resolveHistoryQuery(cfg, q, now)
-	out := History{From: q.From, To: q.To}
+	out := History{Query: q}
 	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
 		return out, nil
 	}
-	domain, err := ReadHistoryDomain(ctx, store, cfg, scope, q.From, q.To)
+	h := cfg.Stream.History
+	ms, err := compileMeasures(cfg)
 	if err != nil {
 		return out, err
 	}
-	return ProjectHistory(cfg, domain, q)
+	closedWhen, err := compileExpr(h.ClosedWhen, nil)
+	if err != nil {
+		return out, fmt.Errorf("org: stream.history.closedWhen: %w", err)
+	}
+	show := historyShowKeys(h)
+	plan := ms.need(show...)
+
+	var ids []string
+	var domain Domain
+	switch q.View {
+	case HistoryViewRows:
+		domain, ids, out.More, err = readHistoryRoots(ctx, store, scope, h.Entity, closedWhen, q.Rows)
+	case HistoryViewTotals:
+		domain, ids, err = readHistoryWindow(ctx, store, cfg, scope, h.Entity, closedWhen, q.From, q.To)
+	default:
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	if err := readMeasureJoins(ctx, store, cfg, scope, plan, ids, &domain); err != nil {
+		return out, err
+	}
+	ev := newExprDomain(domain, cfg.Catalogs, "")
+	if q.View == HistoryViewTotals {
+		out.Totals, out.Count = projectHistoryTotals(plan, ev, ids, show)
+		return out, nil
+	}
+	out.Rows = projectHistoryRows(cfg, plan, ev, ids, show)
+	return out, nil
 }
 
-// EnrichHistoryDigitalLinks fills DigitalLink on leaf History cards from DPPStore (optional adapter post-step).
-// Nil dpps or no EntityIDs leaves hist unchanged. ErrNotFound on Get is skipped.
+// EnrichHistoryDigitalLinks fills DigitalLink on History rows from DPPStore (optional adapter post-step).
+// Nil dpps or no rows leaves hist unchanged. ErrNotFound on Get is skipped.
 func EnrichHistoryDigitalLinks(ctx context.Context, hist History, dpps DPPStore, scope Scope) (History, error) {
-	if dpps == nil || len(hist.Cards) == 0 {
+	if dpps == nil || len(hist.Rows) == 0 {
 		return hist, nil
 	}
-	seen := map[string]struct{}{}
-	var ids []string
-	for _, c := range hist.Cards {
-		id := strings.TrimSpace(c.EntityID)
-		if id == "" {
+	links := make(map[string]string, len(hist.Rows))
+	for _, row := range hist.Rows {
+		rec, err := dpps.Get(ctx, scope, row.EntityID)
+		if errors.Is(err, ErrNotFound) {
 			continue
 		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
-	}
-	if len(ids) == 0 {
-		return hist, nil
-	}
-	links := make(map[string]string, len(ids))
-	for _, id := range ids {
-		rec, err := dpps.Get(ctx, scope, id)
 		if err != nil {
-			if errors.Is(err, ErrNotFound) {
-				continue
-			}
 			return hist, err
 		}
 		if rec.DigitalLink != "" {
-			links[id] = rec.DigitalLink
+			links[row.EntityID] = rec.DigitalLink
 		}
 	}
 	if len(links) == 0 {
 		return hist, nil
 	}
 	out := hist
-	out.Cards = append([]HistoryCard(nil), hist.Cards...)
-	for i := range out.Cards {
-		if link, ok := links[out.Cards[i].EntityID]; ok {
-			out.Cards[i].DigitalLink = link
-		}
+	out.Rows = append([]HistoryRow(nil), hist.Rows...)
+	for i := range out.Rows {
+		out.Rows[i].DigitalLink = links[out.Rows[i].EntityID]
 	}
 	return out, nil
 }
 
-// resolveHistoryQuery fills From/To when blank or not a valid inclusive plant-day window.
-// When the plant day is unbound, blank/invalid From/To stay empty — no silent UTC window (ADR-0021).
-// Zoom is ignored (no zoom tree).
+// resolveHistoryQuery fills the view, range and row count when blank, unconfigured or
+// out of bounds. A custom range with unusable dates keeps its range, prefilled with the
+// last seven days, so the picker can reach custom before the dates are typed. When the
+// plant day is unbound the range stays empty (ADR-0021).
 func resolveHistoryQuery(cfg OrgConfig, q HistoryQuery, now time.Time) HistoryQuery {
-	from := strings.TrimSpace(q.From)
-	to := strings.TrimSpace(q.To)
-	if !validPlantDay(from) || !validPlantDay(to) || from > to {
-		if defFrom, defTo, ok := defaultHistoryPlantDays(cfg, now); ok {
-			from, to = defFrom, defTo
-		} else {
-			from, to = "", ""
-		}
+	out := HistoryQuery{
+		View: resolveHistoryView(cfg, q.View), Range: q.Range,
+		From: strings.TrimSpace(q.From), To: strings.TrimSpace(q.To), Rows: q.Rows,
 	}
-	return HistoryQuery{From: from, To: to}
-}
-
-// ReadHistoryDomain loads focus entities in the plant-day window plus kinds needed
-// for history.Show measures (sum/count kinds ≠ root, ratio operands expanded).
-func ReadHistoryDomain(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, from, to string) (Domain, error) {
-	if cfg.Stream == nil || cfg.Stream.History == nil {
-		return EmptyDomain(), nil
+	if out.Rows <= 0 {
+		out.Rows = HistoryRowsPageSize
 	}
-	start, end, err := plantDayTimeRange(cfg, from, to)
-	if err != nil {
-		return EmptyDomain(), err
+	out.Rows = min(out.Rows, HistoryRowsCap)
+	if !containsString(HistoryRanges, out.Range) {
+		out.Range = HistoryRange7Days
 	}
-	h := cfg.Stream.History
-	entities, meta, err := store.ListEntitiesByCreatedAt(ctx, scope, h.Entity, start, end)
-	if err != nil {
-		return EmptyDomain(), err
-	}
-	out := EmptyDomain()
-	out.Entities[h.Entity] = entities
-	out.EntityMeta = map[string]map[string]EntityMeta{h.Entity: meta}
-	focusIDs := make([]string, 0, len(entities))
-	for id := range entities {
-		focusIDs = append(focusIDs, id)
-	}
-	for _, spec := range historyShowLoadSpecs(cfg) {
-		rel, relMeta, err := LoadReferencing(ctx, store, cfg.Domain, scope, spec.kind, h.Entity, spec.via, focusIDs)
-		if err != nil {
-			return EmptyDomain(), err
-		}
-		if out.Entities[spec.kind] == nil {
-			out.Entities[spec.kind] = EntityMap{}
-			out.EntityMeta[spec.kind] = map[string]EntityMeta{}
-		}
-		for id, facts := range rel {
-			out.Entities[spec.kind][id] = facts
-			out.EntityMeta[spec.kind][id] = relMeta[id]
-		}
-	}
-	return out, nil
-}
-
-// historyShowLoadSpecs lists (kind, via) pairs to LoadReferencing for Show measures.
-func historyShowLoadSpecs(cfg OrgConfig) []historyLoadSpec {
-	if cfg.Stream == nil || cfg.Stream.History == nil || len(cfg.Stream.Measures) == 0 {
-		return nil
-	}
-	root := strings.TrimSpace(cfg.Stream.History.Entity)
-	seen := map[string]struct{}{}
-	var out []historyLoadSpec
-	add := func(kind, via string) {
-		kind, via = strings.TrimSpace(kind), strings.TrimSpace(via)
-		if kind == "" || kind == root {
-			return
-		}
-		key := kind + "\x00" + via
-		if _, ok := seen[key]; ok {
-			return
-		}
-		seen[key] = struct{}{}
-		out = append(out, historyLoadSpec{kind: kind, via: via})
-	}
-	var visit func(key string)
-	visit = func(key string) {
-		key = strings.TrimSpace(key)
-		m, ok := cfg.Stream.Measures[key]
-		if !ok {
-			return
-		}
-		mode, err := streamMeasureMode(m)
-		if err != nil {
-			return
-		}
-		switch mode {
-		case "sum":
-			kind, _, err := parseMeasureSum(m.Sum)
-			if err == nil {
-				add(kind, m.Via)
-			}
-		case "count":
-			kind, err := parseMeasureCount(m.Count)
-			if err == nil {
-				add(kind, m.Via)
-			}
-		case "ratio":
-			a, b, err := splitSlashOperands(m.Ratio)
-			if err != nil {
-				return
-			}
-			if _, ok := cfg.Stream.Measures[a]; ok {
-				visit(a)
-			}
-			if _, ok := cfg.Stream.Measures[b]; ok {
-				visit(b)
-			}
-		}
-	}
-	for _, key := range cfg.Stream.History.Show {
-		visit(key)
+	start, end, ok := historyRange(cfg, out.Range, out.From, out.To, now)
+	out.From, out.To = start, end
+	if !ok {
+		out.From, out.To = "", ""
 	}
 	return out
 }
 
-// ProjectHistory builds one row card per closed root over a Domain already loaded for the window.
-// Leaf cards get EntityID / StreamInstanceID; DigitalLink stays empty until EnrichHistoryDigitalLinks.
-// Zoom/query Zoom are ignored.
-func ProjectHistory(cfg OrgConfig, domain Domain, q HistoryQuery) (History, error) {
-	if cfg.Stream == nil || cfg.Stream.History == nil {
-		return History{}, nil
+// resolveHistoryView is view when configured, else totals when configured: the period summary is what History opens on.
+func resolveHistoryView(cfg OrgConfig, view string) string {
+	if cfg.Stream == nil || !historyHasViews(cfg.Stream.History) {
+		return ""
 	}
-	from := strings.TrimSpace(q.From)
-	to := strings.TrimSpace(q.To)
+	views := cfg.Stream.History.Views
+	switch {
+	case view == HistoryViewRows && views.Rows != nil, view == HistoryViewTotals && views.Totals != nil:
+		return view
+	case views.Totals != nil:
+		return HistoryViewTotals
+	}
+	return HistoryViewRows
+}
+
+// historyShowKeys is history.show with blanks trimmed, the keys the History view reads.
+func historyShowKeys(h *StreamHistory) []string {
+	keys := make([]string, 0, len(h.Show))
+	for _, raw := range h.Show {
+		keys = append(keys, strings.TrimSpace(raw))
+	}
+	return keys
+}
+
+// readHistoryRoots pages the kind newest first, keeping the roots closedWhen accepts,
+// until it holds limit+1 of them or the kind runs out. The extra root only says that
+// more remain: ids and the Domain hold the first limit. A store with no Domain yet
+// has no history.
+func readHistoryRoots(ctx context.Context, store DomainStore, scope Scope, kind string, closedWhen *compiledExpr, limit int) (domain Domain, ids []string, more bool, err error) {
+	domain = EmptyDomain()
+	entities, meta := EntityMap{}, map[string]EntityMeta{}
+	pageSize := max(limit+1, 50)
+	cursor := EntityCursor{}
+	for len(ids) <= limit {
+		page, pageMeta, err := store.ListEntitiesNewest(ctx, scope, kind, cursor, pageSize)
+		if errors.Is(err, ErrNotFound) {
+			break
+		}
+		if err != nil {
+			return EmptyDomain(), nil, false, err
+		}
+		order := newestFirst(page, pageMeta)
+		for _, id := range order {
+			if len(ids) > limit {
+				break
+			}
+			if historyClosed(closedWhen, page[id]) {
+				ids = append(ids, id)
+				entities[id], meta[id] = page[id], pageMeta[id]
+			}
+		}
+		if len(order) < pageSize {
+			break
+		}
+		last := order[len(order)-1]
+		cursor = EntityCursor{CreatedAt: pageMeta[last].CreatedAt, ID: last}
+	}
+	if more = len(ids) > limit; more {
+		delete(entities, ids[limit])
+		delete(meta, ids[limit])
+		ids = ids[:limit]
+	}
+	domain.Entities[kind] = entities
+	domain.EntityMeta = map[string]map[string]EntityMeta{kind: meta}
+	return domain, ids, more, nil
+}
+
+// readHistoryWindow reads the closed roots created inside the plant-day window, newest
+// first. An unbound plant day has no window and no history.
+func readHistoryWindow(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, kind string, closedWhen *compiledExpr, from, to string) (Domain, []string, error) {
+	domain := EmptyDomain()
 	if from == "" || to == "" {
-		return History{}, fmt.Errorf("org: history from and to plant days are required")
+		return domain, nil, nil
 	}
-	if _, _, err := plantDayTimeRange(cfg, from, to); err != nil {
-		return History{}, err
-	}
-	closed, err := historyClosedEntities(cfg, domain)
+	start, end, err := plantDayTimeRange(cfg, from, to)
 	if err != nil {
-		return History{}, err
+		return EmptyDomain(), nil, err
 	}
-	// Newest first by CreatedAt; id ascending for equal stamps.
-	sort.SliceStable(closed, func(i, j int) bool {
-		if !closed[i].at.Equal(closed[j].at) {
-			return closed[i].at.After(closed[j].at)
+	page, pageMeta, err := store.ListEntitiesByCreatedAt(ctx, scope, kind, start, end)
+	if errors.Is(err, ErrNotFound) {
+		return domain, nil, nil
+	}
+	if err != nil {
+		return EmptyDomain(), nil, err
+	}
+	entities, meta := EntityMap{}, map[string]EntityMeta{}
+	var ids []string
+	for _, id := range newestFirst(page, pageMeta) {
+		if historyClosed(closedWhen, page[id]) {
+			ids = append(ids, id)
+			entities[id], meta[id] = page[id], pageMeta[id]
 		}
-		return closed[i].id < closed[j].id
+	}
+	domain.Entities[kind] = entities
+	domain.EntityMeta = map[string]map[string]EntityMeta{kind: meta}
+	return domain, ids, nil
+}
+
+// historyClosed is closedWhen over one root's facts; a failing expression is not closed.
+func historyClosed(closedWhen *compiledExpr, facts map[string]any) bool {
+	value, err := closedWhen.eval(facts)
+	return err == nil && truthy(value)
+}
+
+// newestFirst orders ids by creation stamp, then id, both descending: the order the
+// store pages in.
+func newestFirst(entities EntityMap, meta map[string]EntityMeta) []string {
+	ids := make([]string, 0, len(entities))
+	for id := range entities {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := meta[ids[i]].CreatedAt, meta[ids[j]].CreatedAt
+		if !a.Equal(b) {
+			return a.After(b)
+		}
+		return ids[i] > ids[j]
 	})
-
-	out := History{
-		From:  from,
-		To:    to,
-		Cards: make([]HistoryCard, 0, len(closed)),
-	}
-	for _, ent := range closed {
-		card, err := projectHistoryRow(cfg, domain, ent)
-		if err != nil {
-			return History{}, err
-		}
-		out.Cards = append(out.Cards, card)
-	}
-	return out, nil
+	return ids
 }
 
-func projectHistoryRow(cfg OrgConfig, domain Domain, ent historyEntity) (HistoryCard, error) {
-	hist := cfg.Stream.History
-	measures := make([]HistoryMeasureValue, 0, len(hist.Show))
-	for _, raw := range hist.Show {
-		key := strings.TrimSpace(raw)
-		mv, err := evalStreamShowMeasure(cfg, domain, ent, key)
+// readMeasureJoins adds to domain the entities the plan joins to the roots: one exact
+// ref read per join, so a page loads what its measures read and nothing else.
+func readMeasureJoins(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, plan *measureSet, ids []string, domain *Domain) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	root := cfg.Stream.History.Entity
+	for _, j := range plan.joins() {
+		entities, meta, err := LoadReferencing(ctx, store, cfg.Domain, scope, j.kind, root, j.via, ids)
 		if err != nil {
-			return HistoryCard{}, err
+			return err
 		}
-		measures = append(measures, mv)
+		if domain.Entities[j.kind] == nil {
+			domain.Entities[j.kind] = EntityMap{}
+		}
+		if domain.EntityMeta[j.kind] == nil {
+			domain.EntityMeta[j.kind] = map[string]EntityMeta{}
+		}
+		for id, facts := range entities {
+			domain.Entities[j.kind][id] = facts
+			domain.EntityMeta[j.kind][id] = meta[id]
+		}
 	}
-	card := HistoryCard{
-		Key:      ent.id,
-		Title:    ent.id,
-		Day:      ent.day,
-		Measures: measures,
-		EntityID: ent.id,
-	}
-	card.StreamInstanceID = historyStreamInstanceID(cfg, ent)
-	return card, nil
+	return nil
 }
 
-func historyStreamInstanceID(cfg OrgConfig, ent historyEntity) string {
+func projectHistoryRows(cfg OrgConfig, plan *measureSet, ev *exprDomain, ids, show []string) []HistoryRow {
+	kind := cfg.Stream.History.Entity
+	rows := make([]HistoryRow, 0, len(ids))
+	for _, id := range ids {
+		rows = append(rows, HistoryRow{
+			EntityID:         id,
+			Day:              plantDay(cfg, ev.EntityMeta[kind][id].CreatedAt),
+			StreamInstanceID: historyStreamInstanceID(cfg, id, ev.Entities[kind][id]),
+			Measures:         plan.values(plan.row(ev, id), show),
+		})
+	}
+	return rows
+}
+
+// projectHistoryTotals sums the roots' rows, so a ratio is computed over the sums.
+func projectHistoryTotals(plan *measureSet, ev *exprDomain, ids, show []string) ([]MeasureValue, int) {
+	rows := make([]measureRow, 0, len(ids))
+	for _, id := range ids {
+		rows = append(rows, plan.row(ev, id))
+	}
+	return plan.values(plan.sum(rows), show), len(ids)
+}
+
+func historyStreamInstanceID(cfg OrgConfig, id string, facts map[string]any) string {
 	anchor := strings.TrimSpace(cfg.Stream.Instance.Entity)
 	root := strings.TrimSpace(cfg.Stream.History.Entity)
 	if anchor == "" {
 		return ""
 	}
 	if root == anchor {
-		return ent.id
+		return id
 	}
 	field, err := cfg.Domain.JoinVia(root, anchor, "")
 	if err != nil {
 		return ""
 	}
-	return refID(ent.facts, field)
-}
-
-func evalStreamShowMeasure(cfg OrgConfig, domain Domain, ent historyEntity, key string) (HistoryMeasureValue, error) {
-	m, ok := cfg.Stream.Measures[key]
-	if !ok {
-		return HistoryMeasureValue{}, fmt.Errorf("org: history show measure %q is not a stream.measures key", key)
-	}
-	mode, err := streamMeasureMode(m)
-	if err != nil {
-		return HistoryMeasureValue{}, fmt.Errorf("org: stream.measures.%s: %w", key, err)
-	}
-	out := HistoryMeasureValue{Label: m.Label, Unit: m.Unit}
-	root := strings.TrimSpace(cfg.Stream.History.Entity)
-	byField := strings.TrimSpace(m.By)
-	switch mode {
-	case "sum":
-		kind, field, err := parseMeasureSum(m.Sum)
-		if err != nil {
-			return HistoryMeasureValue{}, fmt.Errorf("org: stream.measures.%s.sum: %w", key, err)
-		}
-		if kind == root {
-			out.Value = historyFloat(ent.facts[field])
-			if byField != "" {
-				out.By = historyMeasureBreakdown(cfg, kind, byField, historyAccumulateBy(
-					[]map[string]any{ent.facts}, byField, func(facts map[string]any) float64 {
-						return historyFloat(facts[field])
-					},
-				))
-			}
-			return out, nil
-		}
-		joined, err := historyJoinedFacts(cfg, domain, kind, root, ent.id, m.Via, m.Where)
-		if err != nil {
-			return HistoryMeasureValue{}, err
-		}
-		for _, facts := range joined {
-			out.Value += historyFloat(facts[field])
-		}
-		if byField != "" {
-			out.By = historyMeasureBreakdown(cfg, kind, byField, historyAccumulateBy(
-				joined, byField, func(facts map[string]any) float64 {
-					return historyFloat(facts[field])
-				},
-			))
-		}
-	case "count":
-		kind, err := parseMeasureCount(m.Count)
-		if err != nil {
-			return HistoryMeasureValue{}, fmt.Errorf("org: stream.measures.%s.count: %w", key, err)
-		}
-		if kind == root {
-			out.Value = 1
-			if byField != "" {
-				out.By = historyMeasureBreakdown(cfg, kind, byField, historyAccumulateBy(
-					[]map[string]any{ent.facts}, byField, func(facts map[string]any) float64 { return 1 },
-				))
-			}
-			return out, nil
-		}
-		joined, err := historyJoinedFacts(cfg, domain, kind, root, ent.id, m.Via, m.Where)
-		if err != nil {
-			return HistoryMeasureValue{}, err
-		}
-		out.Value = float64(len(joined))
-		if byField != "" {
-			out.By = historyMeasureBreakdown(cfg, kind, byField, historyAccumulateBy(
-				joined, byField, func(facts map[string]any) float64 { return 1 },
-			))
-		}
-	case "ratio":
-		a, b, err := splitSlashOperands(m.Ratio)
-		if err != nil {
-			return HistoryMeasureValue{}, fmt.Errorf("org: stream.measures.%s.ratio: %w", key, err)
-		}
-		av, err := historyMeasureOperand(cfg, domain, ent, a)
-		if err != nil {
-			return HistoryMeasureValue{}, err
-		}
-		bv, err := historyMeasureOperand(cfg, domain, ent, b)
-		if err != nil {
-			return HistoryMeasureValue{}, err
-		}
-		if bv != 0 {
-			out.Value = av / bv
-		}
-	case "expr":
-		refs := historyRefsBinding(cfg, domain, ent.id)
-		val, err := evaluateExpr(m.Expr, ent.facts, ExprBindings{"id": ent.id, "refs": refs})
-		if err != nil {
-			return HistoryMeasureValue{}, fmt.Errorf("org: history measure %q of %s: %w", key, ent.id, err)
-		}
-		out.Value = historyFloatSum(val)
-	}
-	return out, nil
-}
-
-func historyMeasureOperand(cfg OrgConfig, domain Domain, ent historyEntity, operand string) (float64, error) {
-	operand = strings.TrimSpace(operand)
-	if _, ok := cfg.Stream.Measures[operand]; ok {
-		mv, err := evalStreamShowMeasure(cfg, domain, ent, operand)
-		if err != nil {
-			return 0, err
-		}
-		return mv.Value, nil
-	}
-	return historyFloat(ent.facts[operand]), nil
-}
-
-func historyJoinedFacts(cfg OrgConfig, domain Domain, kind, root, rootID, via, where string) ([]map[string]any, error) {
-	field, err := cfg.Domain.JoinVia(kind, root, via)
-	if err != nil {
-		return nil, fmt.Errorf("org: history join %s→%s: %w", kind, root, err)
-	}
-	var out []map[string]any
-	for _, id := range sortedKeys(domain.Entities[kind]) {
-		facts := domain.Entities[kind][id]
-		if refID(facts, field) != rootID {
-			continue
-		}
-		if strings.TrimSpace(where) != "" {
-			ok, err := evaluateExpr(where, facts, nil)
-			if err != nil {
-				return nil, fmt.Errorf("org: history measure where of %s/%s: %w", kind, id, err)
-			}
-			if !truthy(ok) {
-				continue
-			}
-		}
-		out = append(out, facts)
-	}
-	return out, nil
-}
-
-// historyRefsBinding builds $refs.<kind> as arrays of fact maps that reference rootID.
-func historyRefsBinding(cfg OrgConfig, domain Domain, rootID string) map[string]any {
-	root := strings.TrimSpace(cfg.Stream.History.Entity)
-	out := map[string]any{}
-	for kind, spec := range cfg.Domain.Entities {
-		fields := spec.refsTo(root)
-		if len(fields) == 0 {
-			continue
-		}
-		var items []any
-		for _, id := range sortedKeys(domain.Entities[kind]) {
-			facts := domain.Entities[kind][id]
-			for _, field := range fields {
-				if refID(facts, field) == rootID {
-					items = append(items, facts)
-					break
-				}
-			}
-		}
-		out[kind] = items
-	}
-	return out
-}
-
-func historyClosedEntities(cfg OrgConfig, domain Domain) ([]historyEntity, error) {
-	hist := cfg.Stream.History
-	kind := hist.Entity
-	expr := hist.ClosedWhen
-	var out []historyEntity
-	for id, facts := range domain.Entities[kind] {
-		value, err := evaluateExpr(expr, facts, nil)
-		if err != nil {
-			return nil, fmt.Errorf("org: history closedWhen of %s/%s: %w", kind, id, err)
-		}
-		if !truthy(value) {
-			continue
-		}
-		meta := domain.EntityMeta[kind][id]
-		out = append(out, historyEntity{
-			id:    id,
-			facts: facts,
-			day:   plantDay(cfg, meta.CreatedAt),
-			at:    meta.CreatedAt,
-		})
-	}
-	return out, nil
-}
-
-func historyFactKey(v any) string {
-	s, ok := v.(string)
-	if !ok {
-		if v == nil {
-			return ""
-		}
-		s = fmt.Sprint(v)
-	}
-	return strings.TrimSpace(s)
-}
-
-func historyAccumulateBy(factsList []map[string]any, byField string, contrib func(map[string]any) float64) map[string]float64 {
-	buckets := map[string]float64{}
-	for _, facts := range factsList {
-		k := historyFactKey(facts[byField])
-		if k == "" {
-			continue
-		}
-		buckets[k] += contrib(facts)
-	}
-	return buckets
-}
-
-// historyMeasureBreakdown orders non-zero buckets by CatalogBreakdown, then unknown keys alpha-sorted.
-func historyMeasureBreakdown(cfg OrgConfig, measureKind, byField string, buckets map[string]float64) []HistoryMeasureBy {
-	if len(buckets) == 0 {
-		return nil
-	}
-	catalog := CatalogBreakdown(cfg, measureKind, byField)
-	inCatalog := make(map[string]struct{}, len(catalog))
-	var out []HistoryMeasureBy
-	for _, row := range catalog {
-		inCatalog[row.Key] = struct{}{}
-		v := buckets[row.Key]
-		if v == 0 {
-			continue
-		}
-		out = append(out, HistoryMeasureBy{
-			Key: row.Key, Label: row.Label, Palette: row.Palette, Value: v,
-		})
-	}
-	var unknown []string
-	for k, v := range buckets {
-		if v == 0 {
-			continue
-		}
-		if _, ok := inCatalog[k]; ok {
-			continue
-		}
-		unknown = append(unknown, k)
-	}
-	sort.Strings(unknown)
-	for _, k := range unknown {
-		out = append(out, HistoryMeasureBy{Key: k, Label: k, Value: buckets[k]})
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-func historyFloat(v any) float64 {
-	if f, ok := floatFromAny(v); ok {
-		return f
-	}
-	return 0
-}
-
-func historyFloatSum(v any) float64 {
-	if v == nil {
-		return 0
-	}
-	if f, ok := floatFromAny(v); ok {
-		return f
-	}
-	arr := historyArray(v)
-	if len(arr) == 0 {
-		return 0
-	}
-	var sum float64
-	for _, item := range arr {
-		sum += historyFloat(item)
-	}
-	return sum
-}
-
-func historyArray(v any) []any {
-	if v == nil {
-		return nil
-	}
-	switch t := v.(type) {
-	case []any:
-		return t
-	}
-	rv := reflect.ValueOf(v)
-	if rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
-		out := make([]any, rv.Len())
-		for i := 0; i < rv.Len(); i++ {
-			out[i] = rv.Index(i).Interface()
-		}
-		return out
-	}
-	// JSONata returns a bare object when a filter matches exactly one item.
-	return []any{v}
+	return refID(facts, field)
 }

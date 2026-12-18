@@ -1,0 +1,65 @@
+{{ define "stream_history_rows" }}
+  {{ if .Legend }}
+    {{ template "stream_measure_legend" .Legend }}
+  {{ end }}
+  <div class="stream-history-table-wrap">
+    <table class="stream-history-table">
+      <thead>
+        <tr>
+          <th scope="col">{{ .IDHeading }}</th>
+          <th scope="col">{{ t "stream_history_col_day" }}</th>
+          {{ range .SplitHeads }}
+            <th scope="col">{{ . }}</th>
+          {{ end }}
+          {{ range .ScalarHeads }}
+            <th scope="col">{{ . }}</th>
+          {{ end }}
+          <th scope="col">{{ t "stream_history_col_dpp" }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ range .Rows }}
+          <tr>
+            <th scope="row" class="stream-history-cell-id">
+              {{ if .Href }}
+                <a href="{{ .Href }}">{{ .ID }}</a>
+              {{ else }}
+                {{ .ID }}
+              {{ end }}
+            </th>
+            <td class="stream-history-cell-day">
+              {{ if .Day }}
+                <time datetime="{{ .Day }}" title="{{ .Day }}">{{ shortDay .Day }}</time>
+              {{ end }}
+            </td>
+            {{ range .Split }}
+              <td class="stream-history-cell-split">
+                {{ template "stream_measure_bar" .Slices }}
+                {{ template "stream_measure_values" .Slices }}
+              </td>
+            {{ end }}
+            {{ range .Scalar }}
+              <td class="stream-history-cell-scalar" data-label="{{ .Label }}">{{ .Value }}</td>
+            {{ end }}
+            <td class="stream-history-cell-dpp">
+              {{ if .DPPHref }}
+                <a class="stream-dpp-badge" href="{{ .DPPHref }}">DPP</a>
+              {{ else }}
+                <span class="muted">—</span>
+              {{ end }}
+            </td>
+          </tr>
+        {{ end }}
+      </tbody>
+    </table>
+  </div>
+  {{ if .MoreHref }}
+    <a class="btn btn-secondary stream-history-more"
+       href="{{ .MoreHref }}"
+       hx-get="{{ .MoreHref }}"
+       hx-target="#stream-dashboard-results"
+       hx-select="#stream-dashboard-results"
+       hx-swap="outerHTML"
+       hx-push-url="true">{{ t "stream_history_load_more" }}</a>
+  {{ end }}
+{{ end }}

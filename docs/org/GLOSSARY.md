@@ -156,8 +156,8 @@ _Avoid_: Recap group; groupBy; filter (a Scope also fills the form)
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
 _Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
 
-**Act now** (it: Adesso): The present half of an Org stream page: one card per open Org stream instance, whether or not the viewer has anything to do. A card carries the instance's measures, its members with a status rollup and, for a viewer with Config roles, their **todo** Task titles; Platform Admin sees it read-only. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
-_Avoid_: Worklist (one instance's projection); Operator home; inbox; listing only instances with todo work; wait time
+**Act now** (it: Adesso): The present tab of an Org stream page: the open Org stream instances where the viewer can act on a substep now, then those where a substep of theirs is not ready yet; others are hidden. A card carries the instance's measures, its members with a status rollup and, for a viewer with Config roles, the titles of those substeps (For you); Platform Admin sees every open instance read-only. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+_Avoid_: Worklist (one instance's projection); Operator home; inbox; wait time
 
 **Measure**: A named figure Config declares under `stream.measures`, computed over one root entity and the entities that ref it (sum, count, ratio, an optional split by a catalog-bound fact). Act now cards and History views show the same measure from one evaluator, and the page formats its unit. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Expression over `$domain` (the escape hatch `expr` never binds it); History-only metric; ratio of ratios

@@ -63,9 +63,38 @@ func TestWeighSchemaCustomTareUnderDependencies(t *testing.T) {
 	if customProp == nil || customProp["type"] != "number" {
 		t.Fatalf("customTareWeight = %#v, want number", customProp)
 	}
+	exMax, ok := customProp["exclusiveMaximum"].(map[string]any)
+	if !ok || exMax["$data"] != "1/weight" {
+		t.Fatalf("customTareWeight.exclusiveMaximum = %#v, want {$data: 1/weight}", customProp["exclusiveMaximum"])
+	}
 	tareEnum, _ := customBranch["properties"].(map[string]any)["tareKind"].(map[string]any)["enum"].([]any)
 	if len(tareEnum) != 1 || tareEnum[0] != "custom" {
 		t.Fatalf("custom branch tareKind.enum = %#v, want [custom]", tareEnum)
+	}
+}
+
+func TestWeighSchemaWeightExclusiveMinimumFromResolvedTare(t *testing.T) {
+	schema := weighSchema(t)
+	props, _ := schema["properties"].(map[string]any)
+	weight, _ := props["weight"].(map[string]any)
+	exMin, ok := weight["exclusiveMinimum"].(map[string]any)
+	if !ok || exMin["$data"] != "1/resolvedTareWeight" {
+		t.Fatalf("weight.exclusiveMinimum = %#v, want {$data: 1/resolvedTareWeight}", weight["exclusiveMinimum"])
+	}
+	resolved, _ := props["resolvedTareWeight"].(map[string]any)
+	if resolved == nil || resolved["type"] != "number" {
+		t.Fatalf("resolvedTareWeight = %#v, want number", resolved)
+	}
+	task := weighLeafTask(t)
+	derived, _ := task["derived"].(map[string]any)
+	if _, ok := derived["resolvedTareWeight"].(map[string]any); !ok {
+		t.Fatal("derived.resolvedTareWeight missing")
+	}
+	ui, _ := task["uiSchema"].(map[string]any)
+	hidden, _ := ui["resolvedTareWeight"].(map[string]any)
+	comps, _ := hidden["ui:components"].(map[string]any)
+	if comps["numberField"] != "hiddenField" {
+		t.Fatalf("resolvedTareWeight ui:components = %#v", hidden)
 	}
 }
 
@@ -130,7 +159,7 @@ func TestWeighUiSchemaKeepsCustomTareInOrder(t *testing.T) {
 	ui, _ := task["uiSchema"].(map[string]any)
 	opts, _ := ui["ui:options"].(map[string]any)
 	order, _ := opts["order"].([]any)
-	want := []any{"palletId", "weight", "averagePanelWeight", "tareKind", "customTareWeight", "idoneita", "panelCount"}
+	want := []any{"palletId", "weight", "averagePanelWeight", "tareKind", "customTareWeight", "idoneita", "panelCount", "resolvedTareWeight"}
 	if len(order) != len(want) {
 		t.Fatalf("order = %#v, want %#v", order, want)
 	}

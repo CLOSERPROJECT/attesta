@@ -22,6 +22,8 @@ export type ConfigFormOptions<T extends Record<string, unknown> = Record<string,
 	 */
 	getDomain?: () => unknown;
 	getCatalogs?: () => unknown;
+	/** Job/Task instance scope — bound as `$instance` (same as chrome / reads). */
+	getInstance?: () => unknown;
 	/** Plant day bound as `$today` when defined. */
 	getToday?: () => string | undefined;
 };
@@ -42,6 +44,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 	#derived: Record<string, NormalizedDerived>;
 	#getDomain: () => unknown;
 	#getCatalogs: () => unknown;
+	#getInstance: () => unknown;
 	#getToday: () => string | undefined;
 	#overrides = new SvelteSet<string>();
 	#overrideEpoch = $state(0);
@@ -58,6 +61,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 		this.#derived = normalizeDerived(options.derived);
 		this.#getDomain = options.getDomain ?? (() => undefined);
 		this.#getCatalogs = options.getCatalogs ?? (() => undefined);
+		this.#getInstance = options.getInstance ?? (() => undefined);
 		this.#getToday = options.getToday ?? (() => undefined);
 		this.value = $state.snapshot(options.initialValue) as T;
 
@@ -194,6 +198,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 		const data = untrack(() => $state.snapshot(this.value));
 		const domain = untrack(() => this.#getDomain());
 		const catalogs = untrack(() => this.#getCatalogs());
+		const instance = untrack(() => this.#getInstance());
 		const today = untrack(() => this.#getToday());
 		const overrides = untrack(() => new SvelteSet(this.#overrides));
 		const computed = new SvelteMap<string, unknown>();
@@ -207,6 +212,7 @@ export class ConfigForm<T extends Record<string, unknown> = Record<string, unkno
 					data,
 					domain,
 					catalogs,
+					...(instance !== undefined ? { instance } : {}),
 					...(today !== undefined ? { today } : {})
 				}
 			);

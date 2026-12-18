@@ -83,15 +83,15 @@ func TestOrgStreamHomeDefaultTabSkipsPastInstances(t *testing.T) {
 	if view.PastInstances != nil {
 		t.Fatalf("default tab PastInstances = %#v, want nil", view.PastInstances)
 	}
-	if view.ActNow == nil || len(view.ActNow.Cards) == 0 {
+	if view.ActNow == nil || len(view.ActNow.Groups) == 0 {
 		t.Fatalf("default tab must present Act now: %#v", view.ActNow)
 	}
-	if len(view.BoardTabs) != 2 || !view.BoardTabs[0].Selected || view.BoardTabs[1].Selected {
-		t.Fatalf("tabs = %#v, want present selected", view.BoardTabs)
+	if len(view.BoardTabs) != 3 || !view.BoardTabs[0].Selected || view.BoardTabs[1].Selected || view.BoardTabs[2].Selected {
+		t.Fatalf("tabs = %#v, want Act now selected", view.BoardTabs)
 	}
 }
 
-func TestOrgStreamHomePastInstancesTabSkipsPresentBoard(t *testing.T) {
+func TestOrgStreamHomePastInstancesTabSkipsActNowAndHistory(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
 	putPastInstances(t, server, 2)
 	counted := &countingPastInstancesStore{DomainStore: server.orgDomains}
@@ -105,7 +105,7 @@ func TestOrgStreamHomePastInstancesTabSkipsPresentBoard(t *testing.T) {
 		t.Fatalf("Past instances tab loaded the Open Domain %d times, want 0", counted.opens)
 	}
 	if view.ActNow != nil || view.History != nil {
-		t.Fatalf("Past instances tab must not present the board: act now %#v history %#v", view.ActNow, view.History)
+		t.Fatalf("Past instances tab must not present Act now or History: act now %#v history %#v", view.ActNow, view.History)
 	}
 	if view.PastInstances == nil {
 		t.Fatal("Past instances tab must set PastInstances")
@@ -120,7 +120,7 @@ func TestOrgStreamHomePastInstancesTabSkipsPresentBoard(t *testing.T) {
 	if !ids["T-01"] || !ids["T-02"] || ids["T-open"] {
 		t.Fatalf("rows = %#v, want closed T-01/T-02 and no open T-open", view.PastInstances.Rows)
 	}
-	if !view.BoardTabs[1].Selected || view.BoardTabs[0].Selected {
+	if len(view.BoardTabs) != 3 || !view.BoardTabs[2].Selected || view.BoardTabs[0].Selected || view.BoardTabs[1].Selected {
 		t.Fatalf("tabs = %#v, want past instances selected", view.BoardTabs)
 	}
 }
@@ -163,6 +163,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 		`id="stream-past-instances"`,
 		`href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", "T-01") + `"`,
 		"T-02",
+		`class="stream-act-now-card-name">`,
 		`data-stream-status="done">` + testCatalogT(t, "stream_past_instances_closed"),
 		`datetime="2026-11-01T17:31:00Z"`,
 		`hx-target="#stream-past-instances"`,
@@ -176,6 +177,15 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	}
 	if strings.Contains(body, "T-03") || strings.Contains(body, "T-open") {
 		t.Fatalf("page 2 must hold only the two oldest closed instances, got:\n%s", body)
+	}
+	if strings.Contains(body, "list-row") {
+		t.Fatalf("Past instances rows must use Act now card markup, got:\n%s", body)
+	}
+	if !strings.Contains(body, ">Truck 01<") {
+		t.Fatalf("a label that differs from the id must show, got:\n%s", body)
+	}
+	if date, chip := strings.Index(body, `datetime="2026-11-01T17:32:00Z"`), strings.Index(body, `data-stream-status="done">`+testCatalogT(t, "stream_past_instances_closed")); date < 0 || chip < date {
+		t.Fatalf("date must come before the status chip (date %d, chip %d)", date, chip)
 	}
 	if strings.Contains(body, `id="stream-act-now"`) || strings.Contains(body, `id="stream-history"`) {
 		t.Fatalf("Past instances tab must not render Act now / History, got:\n%s", body)
@@ -191,5 +201,21 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	}
 	if !strings.Contains(body, `hx-get="`+base+`?tab=past-instances"`) {
 		t.Fatalf("default tab must link the Past instances tab, got:\n%s", body)
+	}
+}
+
+func TestMapOrgPastInstancesViewHidesLabelThatRepeatsID(t *testing.T) {
+	past := org.PastInstances{Noun: "Camion", Page: 1, TotalPages: 1, Rows: []org.PastInstance{
+		{ID: "T-01", Label: " T-01 "},
+		{ID: "T-02", Label: "Truck 02"},
+		{ID: "T-03"},
+	}}
+	view := mapOrgPastInstancesView(past, orgStreamPagePaths{PastInstancesHref: func(int) string { return "/" }})
+	if view.Noun != "Camion" {
+		t.Fatalf("Noun = %q", view.Noun)
+	}
+	got := []string{view.Rows[0].Label, view.Rows[1].Label, view.Rows[2].Label}
+	if got[0] != "" || got[1] != "Truck 02" || got[2] != "" {
+		t.Fatalf("labels = %q", got)
 	}
 }

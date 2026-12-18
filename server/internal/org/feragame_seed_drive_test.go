@@ -200,21 +200,28 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	}
 
 	fromDay, toDay := from.Format(time.DateOnly), to.Format(time.DateOnly)
-	lotHist, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
-		From: fromDay, To: toDay,
+	totals, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
+		View: HistoryViewTotals, Range: HistoryRangeCustom, From: fromDay, To: toDay,
 	}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(lotHist.Cards) != locked {
-		t.Fatalf("History row cards = %d, want %d locked lots", len(lotHist.Cards), locked)
+	if totals.Count != locked {
+		t.Fatalf("History totals count = %d, want %d locked lots", totals.Count, locked)
 	}
-	for _, card := range lotHist.Cards {
-		if card.Day == "" {
-			t.Fatalf("lot card missing plant day: %#v", card)
+	rows, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, to.Add(20*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows.Rows) != locked {
+		t.Fatalf("History rows = %d, want %d locked lots", len(rows.Rows), locked)
+	}
+	for _, row := range rows.Rows {
+		if row.Day == "" {
+			t.Fatalf("lot row missing plant day: %#v", row)
 		}
-		if len(card.Measures) == 0 {
-			t.Fatalf("lot card %q missing measures: %#v", card.Key, card)
+		if len(row.Measures) == 0 {
+			t.Fatalf("lot row %q missing measures: %#v", row.EntityID, row)
 		}
 	}
 

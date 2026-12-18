@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +75,9 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"list entities by created at window", contractListEntitiesByCreatedAt},
 		{"list entities by kind includes open and closed", contractListEntitiesByKind},
 		{"list entities isolate kind and scope", contractListEntitiesKindAndScope},
+		{"list entities newest first with id ties", contractListEntitiesNewestOrder},
+		{"list entities newest pages by cursor", contractListEntitiesNewestPages},
+		{"list entities newest isolates kind and scope", contractListEntitiesNewestIsolation},
 		{"list entities by declared ref", contractListEntitiesByRef},
 		{"a record without refs is invisible to ref reads", contractListEntitiesByRefIgnoresRecordsWithoutRefs},
 		{"list closed job instances pages newest first", contractListClosedJobInstances},
@@ -632,6 +637,121 @@ func contractListEntitiesKindAndScope(t *testing.T, s DomainStore, org string) {
 	blots, _, err := s.ListEntitiesByCreatedAt(t.Context(), b, "lot", from, to)
 	if err != nil || len(blots) != 1 || blots["L-b"] == nil {
 		t.Fatalf("scope b window = %#v err=%v", blots, err)
+	}
+}
+
+// newestPage reads one page and returns its ids in the order the caller restores.
+func newestPage(t *testing.T, s DomainStore, scope Scope, kind string, after EntityCursor, limit int) ([]string, map[string]EntityMeta) {
+	t.Helper()
+	got, meta, err := s.ListEntitiesNewest(t.Context(), scope, kind, after, limit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]string, 0, len(got))
+	for id := range got {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		a, b := meta[ids[i]].CreatedAt, meta[ids[j]].CreatedAt
+		if !a.Equal(b) {
+			return a.After(b)
+		}
+		return ids[i] > ids[j]
+	})
+	return ids, meta
+}
+
+func putNewestFixture(t *testing.T, s DomainStore, scope Scope) {
+	t.Helper()
+	day := func(d int) time.Time { return time.Date(2026, 3, d, 10, 0, 0, 0, time.UTC) }
+	domain := EmptyDomain()
+	putKind(&domain, "lot", EntityMap{"a": {"n": 1}, "b": {"n": 2}, "c": {"n": 3}, "d": {"n": 4}, "e": {"n": 5}})
+	domain.EntityMeta = map[string]map[string]EntityMeta{
+		"lot": {
+			"a": {CreatedAt: day(10)},
+			"b": {CreatedAt: day(12)},
+			"c": {CreatedAt: day(12)},
+			"d": {CreatedAt: day(11), Closing: Closing{Instance: "T1", At: day(13)}},
+			"e": {CreatedAt: day(12)},
+		},
+	}
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func contractListEntitiesNewestOrder(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	putNewestFixture(t, s, scope)
+	// Newest first; the three entities created together fall back to id, descending.
+	ids, meta := newestPage(t, s, scope, "lot", EntityCursor{}, 10)
+	if got := strings.Join(ids, ","); got != "e,c,b,d,a" {
+		t.Fatalf("order=%s, want e,c,b,d,a (closed d included)", got)
+	}
+	if !meta["d"].Closing.Closed() {
+		t.Fatalf("meta=%#v", meta["d"])
+	}
+	if ids, _ := newestPage(t, s, scope, "lot", EntityCursor{}, 0); len(ids) != 0 {
+		t.Fatalf("limit 0 returned %v", ids)
+	}
+	if ids, _ := newestPage(t, s, scope, "lot", EntityCursor{}, 2); strings.Join(ids, ",") != "e,c" {
+		t.Fatalf("limit 2 returned %v", ids)
+	}
+	if _, _, err := s.ListEntitiesNewest(t.Context(), Scope{Org: org, Stream: "missing"}, "lot", EntityCursor{}, 5); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing scope = %v, want ErrNotFound", err)
+	}
+}
+
+func contractListEntitiesNewestPages(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	putNewestFixture(t, s, scope)
+	var walked []string
+	cursor := EntityCursor{}
+	for pages := 0; pages < 10; pages++ {
+		ids, meta := newestPage(t, s, scope, "lot", cursor, 2)
+		if len(ids) == 0 {
+			break
+		}
+		walked = append(walked, ids...)
+		last := ids[len(ids)-1]
+		cursor = EntityCursor{CreatedAt: meta[last].CreatedAt, ID: last}
+	}
+	if got := strings.Join(walked, ","); got != "e,c,b,d,a" {
+		t.Fatalf("paged walk=%s, want every entity once in order", got)
+	}
+	// The cursor is exclusive, and a tie on creation time resumes by id.
+	day12 := time.Date(2026, 3, 12, 10, 0, 0, 0, time.UTC)
+	if ids, _ := newestPage(t, s, scope, "lot", EntityCursor{CreatedAt: day12, ID: "c"}, 10); strings.Join(ids, ",") != "b,d,a" {
+		t.Fatalf("after c: %v, want b,d,a", ids)
+	}
+	if ids, _ := newestPage(t, s, scope, "lot", EntityCursor{CreatedAt: day12, ID: "a"}, 10); strings.Join(ids, ",") != "d,a" {
+		t.Fatalf("a cursor id below the tie keeps only older entities: %v", ids)
+	}
+}
+
+func contractListEntitiesNewestIsolation(t *testing.T, s DomainStore, org string) {
+	a, b := Scope{Org: org, Stream: "a"}, Scope{Org: org, Stream: "b"}
+	created := time.Date(2026, 3, 11, 10, 0, 0, 0, time.UTC)
+	da, db := EmptyDomain(), EmptyDomain()
+	putKind(&da, "lot", EntityMap{"L-a": {"x": 1}})
+	putKind(&da, "pallet", EntityMap{"P-a": {"x": 1}})
+	putKind(&db, "lot", EntityMap{"L-b": {"x": 2}})
+	da.EntityMeta = map[string]map[string]EntityMeta{"lot": {"L-a": {CreatedAt: created}}, "pallet": {"P-a": {CreatedAt: created}}}
+	db.EntityMeta = map[string]map[string]EntityMeta{"lot": {"L-b": {CreatedAt: created}}}
+	if err := s.Put(t.Context(), a, da); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Put(t.Context(), b, db); err != nil {
+		t.Fatal(err)
+	}
+	if ids, _ := newestPage(t, s, a, "lot", EntityCursor{}, 10); strings.Join(ids, ",") != "L-a" {
+		t.Fatalf("scope a lots=%v", ids)
+	}
+	if ids, _ := newestPage(t, s, a, "pallet", EntityCursor{}, 10); strings.Join(ids, ",") != "P-a" {
+		t.Fatalf("scope a pallets=%v", ids)
+	}
+	if ids, _ := newestPage(t, s, b, "pallet", EntityCursor{}, 10); len(ids) != 0 {
+		t.Fatalf("scope b has no pallets: %v", ids)
 	}
 }
 

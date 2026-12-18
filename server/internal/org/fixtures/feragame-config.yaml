@@ -37,7 +37,7 @@ stream:
     measures:
         netto: {label: Netto, sum: lot.netWeight, unit: kg}
         bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
-        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg}
+        recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
         resa: {label: Resa, ratio: recuperato / netto}
     card:
         show: [netto]
@@ -81,7 +81,7 @@ domain:
             label: {one: contenitore, other: contenitori}
             refs: {sourceLotId: lot, secondarySourceLotId: lot}
             fields: [weight, binWeight, material, incomplete]
-            catalogs: {material: materials}
+            catalogs: {material: {catalog: materials, label: {one: materiale, other: materiali}}}
             # One plant-wide counter.
             number:
                 id: "'C-' & $string($n)"
@@ -276,6 +276,13 @@ steps:
                         title: Bancali
               enumCatalogs:
                 client: clients
+              derived:
+                truckWeightBeforeNumber:
+                    expr: >-
+                        (
+                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
+                          $type($prev) = 'number' ? $prev : undefined
+                        )
               schema:
                 type: object
                 required: [client, numeroFir, palletCount, truckWeightAfter]
@@ -290,7 +297,12 @@ steps:
                         default: '160214'
                     numeroFir: {type: string, minLength: 1, title: Numero FIR}
                     palletCount: {type: integer, minimum: 1, title: Numero di bancali}
-                    truckWeightAfter: {type: number, exclusiveMinimum: 0, title: Peso camion dopo scarico}
+                    truckWeightAfter:
+                        type: number
+                        exclusiveMinimum: 0
+                        exclusiveMaximum: {$data: '1/truckWeightBeforeNumber'}
+                        title: Peso camion dopo scarico
+                    truckWeightBeforeNumber: {type: number}
                     notes: {type: string, title: Note}
               uiSchema:
                 ui:options:
@@ -305,6 +317,7 @@ steps:
                             lotNetWeight,
                             notes,
                             wasteCode,
+                            truckWeightBeforeNumber,
                         ]
                     layout: cols-3
                 numeroFir:
@@ -321,6 +334,11 @@ steps:
                     ui:options:
                         layoutSpan: true
                         placeholder: Inserisci Note…
+                truckWeightBeforeNumber:
+                    ui:components:
+                        numberField: hiddenField
+                    ui:options:
+                        submit: false
               chrome:
                 progressiveNumber:
                     kind: readonly
@@ -332,10 +350,11 @@ steps:
                     title: Peso camion (prima)
                     before: truckWeightAfter
                     layoutNewRow: true
+                    hideIfNull: true
                     expr: >-
                         (
-                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
-                          $type($prev) = 'number' ? $prev : null
+                          $prev := $.truckWeightBeforeNumber;
+                          $type($prev) = 'number' and $prev != 0 ? $prev : null
                         )
                 lotNetWeight:
                     kind: readonly
@@ -349,6 +368,16 @@ steps:
                         )
               onSubmit:
                 transform:
+                    - op: bind
+                      expr: >-
+                        (
+                          $prev := $lookup($domain.truck, $instance.id).lastScaleReading;
+                          $type($prev) = 'number' and $type($.truckWeightAfter) = 'number'
+                            ? ($.truckWeightAfter >= $prev
+                                ? $error("Il peso dopo scarico deve essere inferiore al peso precedente")
+                                : $)
+                            : $
+                        )
                     - op: mint
                       entity: lot
                       as: lot
@@ -536,6 +565,16 @@ steps:
                         - {key: custom, label: personalizzato}
                 idoneita: idoneita
               derived:
+                resolvedTareWeight:
+                    expr: |
+                        (
+                          $asNum := function($v){ $type($v) = "number" ? $v : undefined };
+                          $kind := $data.tareKind;
+                          $tare := $kind = "custom"
+                            ? $asNum($data.customTareWeight)
+                            : $asNum($filter($catalogs.tareKinds, function($t){$t.key = $kind})[0].weight);
+                          $type($tare) = "number" ? $tare : 0
+                        )
                 panelCount:
                     overridable: true
                     expr: |
@@ -565,12 +604,17 @@ steps:
                         type: string
                         title: Tara
                         default: industrial
-                    weight: {type: number, exclusiveMinimum: 0, title: Peso}
+                    # Floor is resolvedTareWeight (0 when tare unresolved). Cannot also set exclusiveMinimum: 0.
+                    weight:
+                        type: number
+                        exclusiveMinimum: {$data: '1/resolvedTareWeight'}
+                        title: Peso
                     idoneita:
                         type: string
                         title: IR / NIR
                         default: NIR
                     panelCount: {type: number, title: Pannelli}
+                    resolvedTareWeight: {type: number}
                 dependencies:
                     tareKind:
                         oneOf:
@@ -583,19 +627,47 @@ steps:
                                   customTareWeight:
                                       type: number
                                       exclusiveMinimum: 0
+                                      exclusiveMaximum: {$data: '1/weight'}
                                       title: Tara personalizzata (kg)
                               required: [customTareWeight]
               uiSchema:
                 ui:options:
                     order:
-                        [palletId, weight, averagePanelWeight, tareKind, customTareWeight, idoneita, panelCount]
+                        [
+                            palletId,
+                            weight,
+                            averagePanelWeight,
+                            tareKind,
+                            customTareWeight,
+                            idoneita,
+                            panelCount,
+                            resolvedTareWeight,
+                        ]
                     layout: cols-2
                 panelCount:
                     ui:field: derivedLeaf
                     ui:options:
                         layoutSpan: true
+                resolvedTareWeight:
+                    ui:components:
+                        numberField: hiddenField
+                    ui:options:
+                        submit: false
               onSubmit:
                 transform:
+                    - op: bind
+                      expr: >-
+                        (
+                          $asNum := function($v){ $type($v) = "number" ? $v : undefined };
+                          $kind := $.tareKind;
+                          $tare := $kind = "custom"
+                            ? $asNum($.customTareWeight)
+                            : $asNum($filter($catalogs.tareKinds, function($t){$t.key = $kind})[0].weight);
+                          $w := $asNum($.weight);
+                          $type($tare) = "number" and $type($w) = "number" and $w <= $tare
+                            ? $error("Il peso deve essere maggiore della tara")
+                            : $
+                        )
                     - op: patch
                       entity: pallet
                       id: $.palletId
@@ -707,6 +779,15 @@ steps:
                             $count($ids) = 0 ? undefined : $sort($ids)[0]
                           )
                         )
+                priorBinWeight:
+                    expr: >-
+                        (
+                          $cid := $data.continuesContainerId;
+                          $type($cid) != "string" or $length($trim($cid)) = 0 ? 0 : (
+                            $prior := $lookup($domain.container, $cid);
+                            $type($prior.binWeight) = "number" ? $prior.binWeight : 0
+                          )
+                        )
               enumCatalogs:
                 material: materials
               schema:
@@ -718,21 +799,32 @@ steps:
                         title: Materiale
                     continuesContainerId:
                         type: string
+                    priorBinWeight:
+                        type: number
                 dependencies:
                     material:
                         required: [weight]
                         properties:
-                            weight: {type: number, exclusiveMinimum: 0, title: Peso}
+                            weight:
+                                type: number
+                                # Cannot also set exclusiveMinimum: 0: same keyword cannot be both static and $data (register pairs static min with $data max). Floor is priorBinWeight (0 when no prior).
+                                exclusiveMinimum: {$data: '1/priorBinWeight'}
+                                title: Peso
                             incomplete:
                                 type: boolean
                                 title: Incompleto
                                 default: false
               uiSchema:
                 ui:options:
-                    order: [material, weight, incomplete, continuesContainerId]
+                    order: [material, weight, incomplete, continuesContainerId, priorBinWeight]
                 continuesContainerId:
                     ui:components:
                         stringField: hiddenField
+                priorBinWeight:
+                    ui:components:
+                        numberField: hiddenField
+                    ui:options:
+                        submit: false
               chrome:
                 priorWeight:
                     kind: readonly
@@ -741,15 +833,8 @@ steps:
                     hideIfNull: true
                     expr: >-
                         (
-                          $key := $.material;
-                          $type($key) != "string" or $length($trim($key)) = 0 ? null : (
-                            $open := $sift($domain.container, function($v){$v.incomplete = true and $v.material = $key});
-                            $ids := $keys($open);
-                            $count($ids) = 0 ? null : (
-                              $prior := $lookup($open, $sort($ids)[0]);
-                              $exists($prior.binWeight) ? $prior.binWeight : $prior.weight
-                            )
-                          )
+                          $w := $.priorBinWeight;
+                          $type($w) = "number" and $w != 0 ? $w : null
                         )
               onSubmit:
                 transform:
@@ -757,20 +842,33 @@ steps:
                       expr: >-
                         (
                           $key := $.material;
+                          $entered := $.weight;
+                          $incomplete := $.incomplete = true;
                           $cid := $.continuesContainerId;
                           $prior := $type($cid) = "string" and $length($trim($cid)) > 0 ? $lookup($domain.container, $cid) : null;
-                          $priorReading := $prior ? ($exists($prior.binWeight) ? $prior.binWeight : $prior.weight) : 0;
-                          $merge([
-                            {
-                              "weight": $.weight - $priorReading,
-                              "binWeight": $.weight,
-                              "material": $key,
-                              "incomplete": $.incomplete = true,
-                              "sourceLotId": $instance.id,
-                              "supersede": $prior ? {$cid: true} : {}
-                            },
-                            $prior ? {"secondarySourceLotId": $prior.sourceLotId} : {}
-                          ])
+                          $priorOk := $prior and $prior.incomplete = true and $prior.material = $key;
+                          $openCount := $count($domain.container.*[incomplete = true and material = $key]);
+                          $priorBin := $priorOk and $type($prior.binWeight) = "number" ? $prior.binWeight : null;
+                          $incomplete and $openCount > 0 and $priorOk != true
+                            ? $error("Esiste già un contenitore incompleto per questo materiale")
+                            : (
+                                $booked := $type($priorBin) = "number"
+                                  ? ($entered <= $priorBin
+                                      ? $error("Il peso deve essere maggiore del peso precedente")
+                                      : $entered - $priorBin)
+                                  : $entered;
+                                $merge([
+                                  {
+                                    "weight": $booked,
+                                    "binWeight": $entered,
+                                    "material": $key,
+                                    "incomplete": $incomplete,
+                                    "sourceLotId": $instance.id,
+                                    "supersede": $priorOk ? {$cid: true} : {}
+                                  },
+                                  $priorOk ? {"secondarySourceLotId": $prior.sourceLotId} : {}
+                                ])
+                              )
                         )
                     - op: mint
                       entity: container

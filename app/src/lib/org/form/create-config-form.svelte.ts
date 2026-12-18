@@ -44,6 +44,8 @@ export type CreateConfigFormOptions<T extends Record<string, unknown> = Record<s
 	/** See ConfigFormOptions.getDomain — `$domain` for derived exprs. */
 	getDomain?: () => unknown;
 	getCatalogs?: () => unknown;
+	/** See ConfigFormOptions.getInstance — `$instance` for derived exprs. */
+	getInstance?: () => unknown;
 	/** Plant day from the bundle; undefined falls back to the operator-local day for schema defaults. */
 	getToday?: () => string | undefined;
 	/**
@@ -122,6 +124,7 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			derived: options.derived,
 			getDomain: options.getDomain,
 			getCatalogs: options.getCatalogs,
+			getInstance: options.getInstance,
 			getToday: options.getToday
 		});
 		const [, setBound] = engine.valueBinding();
