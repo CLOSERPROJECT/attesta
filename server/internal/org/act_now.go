@@ -109,6 +109,7 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) (ActNow, e
 	}
 	anchorJob := cfg.Stream.Instance.Job
 	ev := configExprDomain(cfg, domain, time.Now())
+	ev.memoize()
 	ev.ensureIndexes()
 	_ = ev.bindings("", nil) // shared $domain bag before parallel workers
 

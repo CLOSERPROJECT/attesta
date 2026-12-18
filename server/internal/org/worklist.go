@@ -405,7 +405,9 @@ func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID st
 	if !ok || strings.TrimSpace(expr) == "" {
 		return ""
 	}
-	value, err := evaluateExpr(expr, nil, ev.bindings(jobInstanceID, stream))
+	value, err := ev.memoized("blockedReason", expr, jobInstanceID, stream, func() (any, error) {
+		return evaluateExpr(expr, nil, ev.bindings(jobInstanceID, stream))
+	})
 	if err != nil || value == nil {
 		return ""
 	}

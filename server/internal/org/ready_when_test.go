@@ -121,3 +121,67 @@ func TestCommitWeightCheckAllowedViaCerbosWhenReadyWhenTrue(t *testing.T) {
 		t.Fatalf("submissions = %#v", result.Domain.Submissions)
 	}
 }
+
+func memoLen(ev *exprDomain) int {
+	n := 0
+	ev.memo.Range(func(_, _ any) bool { n++; return true })
+	return n
+}
+
+func TestEvaluateReadyWhenMemoEvaluatesOncePerInstanceAndStream(t *testing.T) {
+	const expr = `$count($domain.lot.*) >= 1 and $instance.id = "A" and $stream.id = "S1"`
+	ev := newExprDomain(EmptyDomain(), nil, "")
+	ev.memoize()
+	s1, s2 := &streamBinding{Key: "truck", ID: "S1"}, &streamBinding{Key: "truck", ID: "S2"}
+
+	ok, err := evaluateReadyWhen(ev, expr, "A", s1)
+	if err != nil || ok {
+		t.Fatalf("empty domain: want not ready, got ok=%v err=%v", ok, err)
+	}
+	// A changed Domain stays invisible to a memoized ev: the second call must hit the cache.
+	putKind(&ev.Domain, "lot", EntityMap{"L1": {"x": 1}})
+	ok, _ = evaluateReadyWhen(ev, expr, "A", s1)
+	if ok || memoLen(ev) != 1 {
+		t.Fatalf("same instance and stream must reuse the result, ok=%v entries=%d", ok, memoLen(ev))
+	}
+
+	if ok, _ = evaluateReadyWhen(ev, expr, "A", s1); ok {
+		t.Fatal("cached result must not change")
+	}
+	if ok, _ = evaluateReadyWhen(ev, expr, "A", s2); ok || memoLen(ev) != 2 {
+		t.Fatalf("a different stream must evaluate on its own, ok=%v entries=%d", ok, memoLen(ev))
+	}
+	if ok, _ = evaluateReadyWhen(ev, expr, "B", s1); ok || memoLen(ev) != 3 {
+		t.Fatalf("a different instance must evaluate on its own, ok=%v entries=%d", ok, memoLen(ev))
+	}
+}
+
+func TestEvaluateReadyWhenMemoKeepsDistinctResultsPerInstance(t *testing.T) {
+	ev := newExprDomain(EmptyDomain(), nil, "")
+	ev.memoize()
+	for i := 0; i < 2; i++ {
+		if ok, _ := evaluateReadyWhen(ev, `$instance.id = "A"`, "A"); !ok {
+			t.Fatal("A must be ready")
+		}
+		if ok, _ := evaluateReadyWhen(ev, `$instance.id = "A"`, "B"); ok {
+			t.Fatal("B must not inherit A's result")
+		}
+	}
+}
+
+func TestEvaluateReadyWhenWithoutMemoSeesDomainChanges(t *testing.T) {
+	ev := newExprDomain(EmptyDomain(), nil, "")
+	const expr = `$count($domain.lot.*) >= 1`
+	if ok, _ := evaluateReadyWhen(ev, expr, ""); ok {
+		t.Fatal("empty domain: want not ready")
+	}
+	putKind(&ev.Domain, "lot", EntityMap{"L1": {"x": 1}})
+	// bag is a snapshot, so rebuild it the way a fresh projection would.
+	fresh := newExprDomain(ev.Domain, nil, "")
+	if ok, _ := evaluateReadyWhen(fresh, expr, ""); !ok {
+		t.Fatal("unmemoized ev must evaluate against the current Domain")
+	}
+	if fresh.memo != nil {
+		t.Fatal("memo must be opt-in")
+	}
+}
