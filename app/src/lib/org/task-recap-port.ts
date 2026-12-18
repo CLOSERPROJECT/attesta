@@ -16,6 +16,8 @@ export type TaskRecapGroup = {
 	label: string;
 	/** Full group size before page filter (same semantics as table `total`). */
 	count: number;
+	/** Role-palette name when the groupBy key is a catalog row with a valid color. */
+	palette?: string;
 };
 
 export type TaskRecapCol = {

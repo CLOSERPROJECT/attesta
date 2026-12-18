@@ -24,6 +24,10 @@
 	import { getFormContext, inputAttributes, type ComponentProps } from '@sjsf/form';
 	import { idMapper, singleOption } from '@sjsf/form/options.svelte';
 
+	import { paletteForCatalogKey } from '../role-palette-name.js';
+	import { tryGetFormCatalogsContext } from './form-catalogs-context.js';
+	import '../timeline/role-palette.css';
+
 	let {
 		handlers,
 		config,
@@ -37,18 +41,23 @@
 	}: ComponentProps['radioTilesWidget'] = $props();
 
 	const ctx = getFormContext();
+	const catalogsCtx = tryGetFormCatalogsContext();
 
 	const attributes = $derived(
 		inputAttributes(ctx, config, 'radioTiles', handlers, {
 			type: 'radio'
 		})
 	);
+
+	const catalogs = $derived(catalogsCtx?.getCatalogs() ?? undefined);
 </script>
 
-<div class="radio-tiles" data-testid="radio-tiles" role="radiogroup">
+<div class="radio-tiles role-chroma-scope" data-testid="radio-tiles" role="radiogroup">
 	{#each options as option (option.id)}
 		{@const optionValue = option.mappedValue ?? option.id}
 		{@const selected = mapped.current === optionValue}
+		{@const palette =
+			typeof optionValue === 'string' ? paletteForCatalogKey(catalogs, optionValue) : undefined}
 		<label
 			class={[
 				'radio-tiles__tile',
@@ -68,6 +77,9 @@
 					mapped.current = optionValue;
 				}}
 			/>
+			{#if palette}
+				<span class="role-chroma-swatch" data-role-palette={palette} aria-hidden="true"></span>
+			{/if}
 			<span class="radio-tiles__label">{option.label}</span>
 		</label>
 	{/each}

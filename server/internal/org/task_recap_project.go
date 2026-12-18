@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
 const (
@@ -13,10 +15,12 @@ const (
 
 // TaskRecapGroup is one present groupBy value for tab navigation (catalog ∪ extras).
 // Count is the full group size before page filter (same semantics as table Total).
+// Palette is a role-palette name when the groupBy key is a catalog row with a valid color.
 type TaskRecapGroup struct {
-	Key   string `json:"key"`
-	Label string `json:"label"`
-	Count int    `json:"count"`
+	Key     string `json:"key"`
+	Label   string `json:"label"`
+	Count   int    `json:"count"`
+	Palette string `json:"palette,omitempty"`
 }
 
 // TaskRecapTable is the server-projected overview table for one Submission address.
@@ -132,6 +136,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 	cols := make([]TaskRecapCol, 0, len(spec.Columns))
 	labelMaps := make(map[string]map[string]string)
 	var groupCatalogOrder []string
+	var groupPalettes map[string]string
 	for _, c := range spec.Columns {
 		title := c.Title
 		if title == "" {
@@ -157,6 +162,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 		labelMaps[c.Field] = m
 		if c.Field == spec.GroupBy {
 			groupCatalogOrder = keys
+			groupPalettes = catalogRowPalettes(c.LabelsFrom, catalogs)
 		}
 	}
 
@@ -277,7 +283,7 @@ func projectEntityRecap(spec RecapSpec, domain Domain, matched []Submission, cat
 		for i, p := range projected {
 			raws[i] = p.groupRaw
 		}
-		groups = entityRecapGroups(groupCatalogOrder, labelMaps[spec.GroupBy], raws)
+		groups = entityRecapGroups(groupCatalogOrder, labelMaps[spec.GroupBy], groupPalettes, raws)
 	}
 
 	return TaskRecapTable{
@@ -317,7 +323,7 @@ func (t TaskRecapTable) FilteredByGroup(requested *string) TaskRecapTable {
 	return t
 }
 
-func entityRecapGroups(catalogOrder []string, labels map[string]string, raws []string) []TaskRecapGroup {
+func entityRecapGroups(catalogOrder []string, labels map[string]string, palettes map[string]string, raws []string) []TaskRecapGroup {
 	counts := make(map[string]int, len(raws))
 	for _, raw := range raws {
 		counts[raw]++
@@ -329,7 +335,7 @@ func entityRecapGroups(catalogOrder []string, labels map[string]string, raws []s
 		if !ok {
 			continue
 		}
-		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: n})
+		out = append(out, taskRecapGroup(key, labels, palettes, n))
 		seen[key] = struct{}{}
 	}
 	extras := make([]string, 0)
@@ -341,10 +347,65 @@ func entityRecapGroups(catalogOrder []string, labels map[string]string, raws []s
 	}
 	sort.Strings(extras)
 	for _, key := range extras {
+		// Extras are not catalog keys — no palette even if a stale map entry exists.
 		out = append(out, TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: counts[key]})
 	}
 	if n, ok := counts[""]; ok {
 		out = append(out, TaskRecapGroup{Key: "", Label: entityRecapGroupLabel("", labels), Count: n})
+	}
+	return out
+}
+
+func taskRecapGroup(key string, labels, palettes map[string]string, count int) TaskRecapGroup {
+	g := TaskRecapGroup{Key: key, Label: entityRecapGroupLabel(key, labels), Count: count}
+	if key != "" && palettes != nil {
+		if pal := palettes[key]; pal != "" {
+			g.Palette = pal
+		}
+	}
+	return g
+}
+
+// catalogRowPalettes maps catalog keys → palette names for a labelsFrom-style spec.
+// Only base catalog rows with palette.Valid colors; append rows are ignored.
+func catalogRowPalettes(spec any, catalogs map[string]any) map[string]string {
+	catalogName := ""
+	switch v := spec.(type) {
+	case string:
+		catalogName = v
+	case map[string]any:
+		catalogName, _ = v["from"].(string)
+	default:
+		return nil
+	}
+	if catalogName == "" {
+		return nil
+	}
+	raw, ok := catalogs[catalogName]
+	if !ok {
+		return nil
+	}
+	rows, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	out := make(map[string]string)
+	for _, item := range rows {
+		row, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		key, _ := row["key"].(string)
+		if key == "" {
+			continue
+		}
+		color, _ := row["color"].(string)
+		if palette.Valid(color) {
+			out[key] = color
+		}
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

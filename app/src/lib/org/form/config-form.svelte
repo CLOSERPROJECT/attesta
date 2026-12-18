@@ -6,6 +6,7 @@
 	import { setChromeContext } from './chrome-context.js';
 	import { setConfigFormContext, type ConfigFormDerivedContext } from './config-form-context.js';
 	import type { CreateConfigFormResult } from './create-config-form.svelte.js';
+	import { setFormCatalogsContext } from './form-catalogs-context.js';
 
 	type Props = {
 		form: FormState<Record<string, unknown>>;
@@ -22,6 +23,7 @@
 	const liveTaskForm = mounted.liveTaskForm;
 	if (liveTaskForm) {
 		setChromeContext(liveTaskForm.chromeContext());
+		setFormCatalogsContext({ getCatalogs: () => liveTaskForm.catalogs() });
 	}
 
 	function activeConfigForm() {

@@ -2,6 +2,7 @@
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 
 	import type { TaskRecapGroup } from './task-recap-port.js';
+	import { isRolePaletteName } from './role-palette-name.js';
 
 	type Props = {
 		groups: TaskRecapGroup[];
@@ -26,6 +27,7 @@
 	>
 		{#each groups as g (g.key)}
 			{@const selected = g.key === group}
+			{@const palette = g.palette && isRolePaletteName(g.palette) ? g.palette : undefined}
 			<Button
 				type="button"
 				variant={selected ? 'default' : 'outline'}
@@ -39,7 +41,12 @@
 					onGroupChange(g.key);
 				}}
 			>
-				{g.label} ({g.count})
+				<span class="inline-flex items-center gap-1.5">
+					{#if palette}
+						<span class="role-chroma-swatch" data-role-palette={palette} aria-hidden="true"></span>
+					{/if}
+					<span>{g.label} ({g.count})</span>
+				</span>
 			</Button>
 		{/each}
 	</nav>

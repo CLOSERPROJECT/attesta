@@ -2,6 +2,7 @@ import * as m from '#lib/paraglide/messages.js';
 
 import type { HttpLinkItem } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
+import { isRolePaletteName } from './role-palette-name.js';
 import { appendStreamScope } from './stream-scope.js';
 import {
 	TaskRecapError,
@@ -129,7 +130,12 @@ function parseGroups(raw: unknown): TaskRecapGroup[] | undefined {
 		const label =
 			typeof body.label === 'string' && body.label.trim() !== '' ? body.label : body.key || '—';
 		const count = nonNegativeInt(body.count) ?? 0;
-		groups.push({ key: body.key, label, count });
+		const rawPalette =
+			typeof body.palette === 'string' && body.palette.trim() !== ''
+				? body.palette.trim()
+				: undefined;
+		const palette = rawPalette && isRolePaletteName(rawPalette) ? rawPalette : undefined;
+		groups.push(palette ? { key: body.key, label, count, palette } : { key: body.key, label, count });
 	}
 	return groups.length > 0 ? groups : undefined;
 }

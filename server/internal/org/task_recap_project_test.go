@@ -474,9 +474,9 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 	cfg := OrgConfig{
 		Catalogs: map[string]any{
 			"materials": []any{
-				map[string]any{"key": "glass", "label": "Glass"},
-				map[string]any{"key": "plastic", "label": "Plastic"},
-				map[string]any{"key": "alu", "label": "Aluminium"},
+				map[string]any{"key": "glass", "label": "Glass", "color": "cyan"},
+				map[string]any{"key": "plastic", "label": "Plastic", "color": "orange"},
+				map[string]any{"key": "alu", "label": "Aluminium", "color": "teal"},
 			},
 		},
 		Jobs: OrderedObject{
@@ -550,9 +550,9 @@ func TestProjectTaskRecapFormatAndGroupByCatalogOrder(t *testing.T) {
 		t.Fatalf("groupBy = %q", table.GroupBy)
 	}
 	wantGroups := []TaskRecapGroup{
-		{Key: "glass", Label: "Glass", Count: 1},
-		{Key: "plastic", Label: "Plastic", Count: 2},
-		{Key: "alu", Label: "Aluminium", Count: 1},
+		{Key: "glass", Label: "Glass", Count: 1, Palette: "cyan"},
+		{Key: "plastic", Label: "Plastic", Count: 2, Palette: "orange"},
+		{Key: "alu", Label: "Aluminium", Count: 1, Palette: "teal"},
 		{Key: "zzUnknown", Label: "zzUnknown", Count: 1},
 		{Key: "", Label: "—", Count: 1},
 	}
