@@ -7,8 +7,8 @@ import (
 )
 
 // Deterministic Job instance ids for the parallel-truck matrix fixture
-// (StageParallelTruckMatrix). SeedDemo no longer stages these; tests that need
-// fixed topology (role worklists, Linea occupata, history zoom) call the fixture.
+// (StageParallelTruckMatrix / SeedOptions.Matrix / CLI --days 0). Tests that need
+// fixed topology without SeedDemo Matrix also call the fixture directly.
 //
 //	Truck A (SeedTruckID): intake finished (fullyUnloaded); SeedLoadCOID finished+DPP; SeedLoadDAID open with some pallets weighed.
 //	Truck B (SeedTruckBID): intake with SeedTruckBLotID registered, weightCheck still open.
@@ -21,7 +21,7 @@ const (
 )
 
 // StageParallelTruckMatrix wipes then Commits the two-truck demo matrix.
-// Test-only topology — not the product SeedDemo / plan-driver path.
+// Used by SeedDemo when Matrix is set (CLI --days 0) and by topology tests.
 func StageParallelTruckMatrix(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore) error {
 	scope, err := FeragameScope().Normalize()
 	if err != nil {

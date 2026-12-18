@@ -6,17 +6,15 @@ import (
 	"testing"
 )
 
-// seedConfigAndMatrix puts Active Config (empty Domain) then stages the
-// parallel-truck matrix fixture. For topology tests only — not SeedDemo.
+// seedConfigAndMatrix puts Active Config then stages the parallel-truck matrix
+// (same path as SeedDemo Matrix / CLI --days 0).
 func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
 	t.Helper()
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameConfig,
-		DPPs:  passports,
+		Scope:  SeedScopeFeragameDomain,
+		Matrix: true,
+		DPPs:   passports,
 	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := StageParallelTruckMatrix(t.Context(), domains, configs, passports); err != nil {
 		t.Fatal(err)
 	}
 }
