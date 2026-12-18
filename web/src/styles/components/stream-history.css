@@ -23,10 +23,14 @@
 
 .stream-history-table th,
 .stream-history-table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-4) var(--space-3);
   text-align: left;
   vertical-align: top;
+}
+
+.stream-history-table tbody th,
+.stream-history-table tbody td {
+  border-top: 1px solid var(--border);
 }
 
 .stream-history-table thead th {
@@ -144,14 +148,14 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-1) var(--space-4);
-    padding: var(--space-2) var(--space-3);
-    border-bottom: 1px solid var(--border);
+    padding: var(--space-4) var(--space-3);
+    border-top: 1px solid var(--border);
   }
 
   .stream-history-table tbody th,
   .stream-history-table tbody td {
     padding: 0;
-    border-bottom: 0;
+    border: 0;
   }
 
   .stream-history-cell-split {

@@ -14,11 +14,12 @@
   height: var(--space-2);
   border-radius: 4px;
   overflow: hidden;
-  background: var(--muted);
+  gap: 2px;
+  background: var(--card);
 }
 
 .stream-measure-segment {
-  flex: 0 0 var(--share);
+  flex: 0 1 var(--share);
   background: var(--role-chroma);
 }
 
