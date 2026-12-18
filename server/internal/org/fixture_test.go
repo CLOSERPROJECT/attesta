@@ -211,19 +211,22 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if lp.Title != "Lavorazione lotto" {
 		t.Fatalf("lot_processing.Title = %q, want Lavorazione lotto", lp.Title)
 	}
-	if lp.StartLabel != "Apri lotto" {
-		t.Fatalf("lot_processing.StartLabel = %q, want Apri lotto", lp.StartLabel)
+	if lp.StartLabel != "Pesa bancali" {
+		t.Fatalf("lot_processing.StartLabel = %q, want Pesa bancali", lp.StartLabel)
 	}
 	if lp.Color != "#0284c7" {
 		t.Fatalf("lot_processing.Color = %q, want #0284c7", lp.Color)
 	}
-	if lp.InstanceID != "$.lotId" {
-		t.Fatalf("lot_processing.InstanceID = %q, want $.lotId", lp.InstanceID)
+	if lp.SeedField != "lotId" {
+		t.Fatalf("lot_processing.SeedField = %q, want lotId", lp.SeedField)
+	}
+	if !strings.Contains(lp.InstanceID, "pallet") || !strings.Contains(lp.InstanceID, "lotId") {
+		t.Fatalf("lot_processing.InstanceID = %q, want pallet→lot lookup", lp.InstanceID)
 	}
 	if lp.StartsWhen != nil {
 		t.Fatalf("lot_processing must not have startsWhen, got %#v", lp.StartsWhen)
 	}
-	wantLPTasks := []string{"startLot", "weigh", "markProgress", "containerReg", "closeLot", "lock"}
+	wantLPTasks := []string{"weigh", "markProgress", "containerReg", "closeLot", "lock"}
 	if got := OrderedTaskIDs(lp.Tasks); strings.Join(got, ",") != strings.Join(wantLPTasks, ",") {
 		t.Fatalf("lot_processing tasks = %v", got)
 	}
@@ -293,40 +296,38 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if taskSubmitMany(closeLotTask) {
 		t.Fatalf("closeLot submit = %#v, want once (lot closes once)", closeLotTask["submit"])
 	}
-	startLot, _ := TaskByID(lp.Tasks, "startLot")
-	startLotRoles, _ := startLot["roles"].([]any)
-	if len(startLotRoles) != 1 || startLotRoles[0] != "logistic" {
-		t.Fatalf("lot_processing/startLot roles = %#v, want [logistic]", startLot["roles"])
-	}
-	startRW, _ := startLot["readyWhen"].(string)
-	if !strings.Contains(startRW, `$count($domain.lot.*[status = "open"]) = 0`) || !strings.Contains(startRW, "fullyProcessed") {
-		t.Fatalf("startLot.readyWhen = %q, want plant-wide one-open-lot exclusivity", startRW)
-	}
-	if strings.Contains(startRW, `truckId = $stream.id and status = "open"`) {
-		t.Fatalf("startLot.readyWhen = %q, must not scope open-lot count to $stream.id", startRW)
-	}
-	if !strings.Contains(startRW, "truckId = $stream.id") {
-		t.Fatalf("startLot.readyWhen = %q, want waiting-lot gate still per truck", startRW)
-	}
-	startReads, _ := startLot["reads"].(map[string]any)
-	startLots, _ := startReads["lots"].(map[string]any)
-	startWhere, _ := startLots["where"].(string)
-	if !strings.Contains(startWhere, "truckId = $stream.id") {
-		t.Fatalf("startLot.reads.lots.where = %q, want truckId = $stream.id", startWhere)
-	}
-	startBR, _ := startLot["blockedReason"].(string)
-	if !strings.Contains(startBR, "Linea occupata") || !strings.Contains(startBR, "camion") {
-		t.Fatalf("startLot.blockedReason = %q, want Linea occupata naming truck", startBR)
-	}
-	if strings.Contains(startBR, "truckId = $stream.id") {
-		t.Fatalf("startLot.blockedReason = %q, must not sift open lots by $stream.id", startBR)
-	}
 	weigh, _ := TaskByID(lp.Tasks, "weigh")
 	weighRoles, _ := weigh["roles"].([]any)
 	if len(weighRoles) != 1 || weighRoles[0] != "logistic" {
 		t.Fatalf("lot_processing/weigh roles = %#v, want [logistic]", weigh["roles"])
 	}
 	assertRecapPrimaryID(t, weigh, "lot_processing/weigh", "Bancale")
+	weighRW, _ := weigh["readyWhen"].(string)
+	if !strings.Contains(weighRW, `status = "open"`) || !strings.Contains(weighRW, "fullyProcessed") {
+		t.Fatalf("weigh.readyWhen = %q, want open-lot / startable exclusivity", weighRW)
+	}
+	if !strings.Contains(weighRW, "$instance.id") || !strings.Contains(weighRW, "truckId = $lot.truckId") {
+		t.Fatalf("weigh.readyWhen = %q, want seed-bound $instance.id + per-truck $lot.truckId", weighRW)
+	}
+	if strings.Contains(weighRW, "$exists($instance.id)") {
+		t.Fatalf("weigh.readyWhen = %q, want single-path Domain law (no dual $exists($instance.id) branch)", weighRW)
+	}
+	weighBR, _ := weigh["blockedReason"].(string)
+	if !strings.Contains(weighBR, "Linea occupata") {
+		t.Fatalf("weigh.blockedReason = %q, want Linea occupata", weighBR)
+	}
+	weighXF, _ := weigh["onSubmit"].(map[string]any)
+	weighXFList, _ := weighXF["transform"].([]any)
+	openedLot := false
+	for _, op := range weighXFList {
+		m, _ := op.(map[string]any)
+		if m["op"] == "patch" && m["entity"] == "lot" {
+			openedLot = true
+		}
+	}
+	if !openedLot {
+		t.Fatalf("weigh transform must patch lot status open, got %#v", weighXFList)
+	}
 	markProgress, _ := TaskByID(lp.Tasks, "markProgress")
 	markRoles, _ := markProgress["roles"].([]any)
 	if len(markRoles) != 1 || markRoles[0] != "line" {

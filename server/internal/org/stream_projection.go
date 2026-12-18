@@ -1,6 +1,7 @@
 package org
 
 import (
+	"strings"
 	"time"
 )
 
@@ -321,11 +322,13 @@ type stepSlot struct {
 	Blocked  map[string]string
 }
 
-// eachStepSlots lists the step's members in eachIDs order. The not-started statuses are
-// computed once and shared read-only across the members that have not started.
+// eachStepSlots lists the step's members in eachIDs order. A seed-bound Job reads its
+// first Task's readyWhen with the member bound as $instance.id, so each not-started member
+// gets its own statuses; otherwise they are computed once and shared read-only.
 func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []stepSlot {
 	ids := members.eachIDs(step)
 	slots := make([]stepSlot, 0, len(ids))
+	seedBound := orgJobSeedField(job) != ""
 	var notStarted map[string]TaskStatus
 	var notStartedBlocked map[string]string
 	for _, id := range ids {
@@ -333,8 +336,13 @@ func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, 
 			slots = append(slots, stepSlot{ID: id, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons})
 			continue
 		}
+		if seedBound {
+			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, strings.TrimSpace(id))
+			slots = append(slots, stepSlot{ID: id, Tasks: statuses, Blocked: blocked})
+			continue
+		}
 		if notStarted == nil {
-			notStarted, notStartedBlocked = notStartedTaskStatuses(ev, job, wlJob, op, members.stream)
+			notStarted, notStartedBlocked = notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "")
 		}
 		slots = append(slots, stepSlot{ID: id, Tasks: notStarted, Blocked: notStartedBlocked})
 	}
@@ -342,9 +350,10 @@ func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, 
 }
 
 // notStartedTaskStatuses is what an each-step Job that has not started on a member shows
-// the viewer: the first Task's readyWhen with no instance bound, split by role; every
+// the viewer: the first Task's readyWhen with scopeID bound as $instance.id when the Job is
+// seed-bound (no instance otherwise), split by role; every
 // later Task upcoming. Blocked carries the first Task's blockedReason when not ready.
-func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding) (statuses map[string]TaskStatus, blocked map[string]string) {
+func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, scopeID string) (statuses map[string]TaskStatus, blocked map[string]string) {
 	ordered := OrderedTaskIDs(job.Tasks)
 	statuses = make(map[string]TaskStatus, len(ordered))
 	for _, taskID := range ordered {
@@ -356,9 +365,9 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 	first := ordered[0]
 	readiness := taskReady
 	if tc, ok := TaskByID(job.Tasks, first); ok {
-		readiness = foldReadyWhen(ev, taskReady, tc, "", stream)
+		readiness = foldReadyWhen(ev, taskReady, tc, scopeID, stream)
 		if readiness == taskNotReady {
-			if reason := evaluateBlockedReason(ev, taskPayload(tc), "", stream); reason != "" {
+			if reason := evaluateBlockedReason(ev, taskPayload(tc), scopeID, stream); reason != "" {
 				blocked = map[string]string{first: reason}
 			}
 		}

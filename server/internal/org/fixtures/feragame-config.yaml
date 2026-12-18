@@ -1,7 +1,7 @@
 # Attesta Feragame demo fixture (steps / substeps).
 # Single source of truth: embedded by Go (LoadFeragameConfigFixture) and imported by SPA tests.
 # Plant tree: intake truckArrive → register (many) → weightCheck;
-# lot_processing startLot → weigh / markProgress / containerReg → closeLot → lock (DPP).
+# lot_processing weigh (first pesa opens lot) → markProgress / containerReg → closeLot → lock (DPP).
 #
 # Authored tasks are ordered lists with required unique id (not maps).
 # Lot session status is open|fullyProcessed only (no parked / turn bookends).
@@ -134,19 +134,27 @@ qr:
           match:
             jobId: lot_processing
             taskId: weigh
-          # jsonata-go: $exists($lookup(...)) is true for missing keys; probe a field / sift instead.
+          # Scan-specific only: entity exists / unweighed / lot not closed.
+          # Line exclusivity + open/startable law lives in weigh readyWhen (seed-bound).
           eligible: |
             (
+              $p := $lookup($domain.pallet, $scan.entityId);
               $count($sift($domain.pallet, function($v, $k){$k = $scan.entityId})) = 1
-              and $not($exists($lookup($domain.pallet, $scan.entityId).weight))
-              and $lookup($domain.lot, $lookup($domain.pallet, $scan.entityId).lotId).status = "open"
+              and $not($exists($p.weight))
+              and (
+                $lot := $lookup($domain.lot, $p.lotId);
+                $exists($lot) and $not($lot.status = "fullyProcessed")
+              )
             )
+          # StreamInstanceID comes from Worklist provisional / instance match (no stream: hint).
           seed:
             palletId: $scan.entityId
+            # seedField lotId → ProjectionSeedScopeID / provisional readyWhen $instance.id
+            lotId: $lookup($domain.pallet, $scan.entityId).lotId
           messages:
             onZero: Nessuna pesatura disponibile per questo bancale
             onMany: "Più destinazioni possibili: scegli il lotto giusto dalla lista lavori"
-            onIneligible: Bancale non pesabile (assente, già pesato, o lotto non aperto)
+            onIneligible: Linea occupata, oppure bancale assente/già pesato/lotto chiuso
 # Org DPP scheme (one shape per Config version). Lock leaf opts in via onSubmit.passport.
 # After YAML shape changes: mise run seed -- --feragame-config (empty Domain). Soft Config refresh: --feragame-config --keep-domain. Staged Domain: --feragame-domain. With Appwrite: --feragame-identity / --feragame-full. Full-stack: mise run seed -- --replace.
 dpp:
@@ -456,52 +464,14 @@ steps:
     lot_processing:
         repeatable: true
         title: Lavorazione lotto
-        startLabel: Apri lotto
+        startLabel: Pesa bancali
         color: '#0284c7'
-        instanceId: $.lotId
-        label: "'Lotto ' & $.lotId"
+        # instanceId from pallet→lot; seedField scopes each-row provisional form reads.
+        seedField: lotId
+        instanceId: $lookup($domain.pallet, $.palletId).lotId
+        label: >-
+          'Lotto ' & ($.lotId ? $.lotId : $lookup($domain.pallet, $.palletId).lotId)
         substeps:
-            - id: startLot
-              roles: [logistic]
-              title: Apri lotto
-              # One open lot plant-wide; waiting-lot enum stays per truck.
-              readyWhen: >-
-                (
-                  $count($domain.lot.*[status = "open"]) = 0
-                  and $count($domain.lot.*[truckId = $stream.id and $not(status = "fullyProcessed") and $not(status = "open")]) >= 1
-                )
-              blockedReason: >-
-                (
-                  $openId := $keys($sift($domain.lot, function($v){$v.status = "open"}))[0];
-                  $exists($openId)
-                    ? 'Linea occupata: lotto ' & $openId & ' (camion ' & $lookup($domain.lot, $openId).truckId & ')'
-                    : ''
-                )
-              enumReads:
-                lotId: lots
-              reads:
-                lots:
-                    entity: lot
-                    where: $not(status = "fullyProcessed") and $not(status = "open") and truckId = $stream.id
-                    key: id
-              schema:
-                type: object
-                required: [lotId]
-                properties:
-                    lotId:
-                        type: string
-                        title: Lotto
-              uiSchema:
-                lotId:
-                    ui:components:
-                        stringField: enumField
-              onSubmit:
-                transform:
-                    - op: patch
-                      entity: lot
-                      id: $.lotId
-                      set:
-                        status: '"open"'
             - id: weigh
               roles: [logistic]
               submit: many
@@ -512,13 +482,29 @@ steps:
               title: Pesa bancali
               onCommit:
                   navigation: stay
+              # Demo drift (#365): one open lot per truck (lot.truckId), not plant-wide.
+              # Platform binds seedField / prospective instanceId as $instance.id for
+              # provisional Worklist, timeline, QR, and startingNew Commit — one Domain law.
               readyWhen: >-
                 (
-                  $lookup($domain.lot, $instance.id).status = "open"
+                  $lot := $lookup($domain.lot, $instance.id);
+                  $exists($lot)
+                  and $not($lot.status = "fullyProcessed")
+                  and (
+                    $lot.status = "open"
+                    or $count($domain.lot.*[truckId = $lot.truckId and status = "open"]) = 0
+                  )
                   and $count($domain.pallet.*[
                     lotId = $instance.id
                     and $not($exists(weight))
                   ]) >= 1
+                )
+              blockedReason: >-
+                (
+                  $openId := $keys($sift($domain.lot, function($v){$v.status = "open" and $v.truckId = $stream.id}))[0];
+                  $exists($openId)
+                    ? 'Linea occupata: lotto ' & $openId & ' (camion ' & $lookup($domain.lot, $openId).truckId & ')'
+                    : ''
                 )
               recap:
                   entity: pallet
@@ -538,9 +524,7 @@ steps:
               reads:
                 pallets:
                     entity: pallet
-                    where: >-
-                      lotId = $instance.id
-                      and $not($exists(weight))
+                    where: lotId = $instance.id and $not($exists(weight))
                     key: id
                     sort: natural
               enumReads:
@@ -621,6 +605,11 @@ steps:
                         customTareWeight: $.customTareWeight
                         idoneita: $.idoneita
                         panelCount: $.panelCount
+                    - op: patch
+                      entity: lot
+                      id: $lookup($domain.pallet, $.palletId).lotId
+                      set:
+                        status: '"open"'
             - id: markProgress
               roles: [line]
               submit: many

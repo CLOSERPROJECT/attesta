@@ -9,7 +9,7 @@ import (
 func TestUpcomingOnStartedLotHasHrefAndMayHydrate(t *testing.T) {
 	c, domains, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID)
 
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {

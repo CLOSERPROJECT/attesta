@@ -516,20 +516,14 @@ func TestProjectActNowFeragameRoleBoards(t *testing.T) {
 	if kind, card, ok := actNowCard(logistic, SeedTruckID); !ok || kind != ActNowGroupNow {
 		t.Fatalf("logistic must act now on truck A (weigh), got %v %q %v", ok, kind, forYouTitles(card))
 	}
-	// Truck B's lot cannot open yet (another lot is on the line), so for logistic the
-	// start is coming up; line has Tasks further on in the same Job.
-	for _, role := range []struct {
-		name  string
-		board ActNow
-		want  string
-	}{{"logistic", logistic, "Apri lotto"}, {"line", line, ""}} {
-		kind, card, ok := actNowCard(role.board, SeedTruckBID)
-		if !ok || kind != ActNowGroupLater || len(card.ForYou) == 0 {
-			t.Fatalf("%s must see truck B coming up with a next substep, got %v %q %#v", role.name, ok, kind, card)
-		}
-		if role.want != "" && !slices.Contains(forYouTitles(card), role.want) {
-			t.Fatalf("%s for you = %v, want %q", role.name, forYouTitles(card), role.want)
-		}
+	// Lots open per truck on their first weigh, so truck B's lot is weighable for
+	// logistic while truck A's is on the line.
+	if kind, card, ok := actNowCard(logistic, SeedTruckBID); !ok || kind != ActNowGroupNow || !slices.Contains(forYouTitles(card), "Pesa bancali") {
+		t.Fatalf("logistic must act now on truck B (Pesa bancali), got %v %q %v", ok, kind, forYouTitles(card))
+	}
+	// Line's Tasks come further on in the same Job.
+	if kind, card, ok := actNowCard(line, SeedTruckBID); !ok || kind != ActNowGroupLater || len(card.ForYou) == 0 {
+		t.Fatalf("line must see truck B coming up with a next substep, got %v %q %#v", ok, kind, card)
 	}
 	if len(observer.Groups) != 1 || observer.Groups[0].Kind != ActNowGroupOpen || len(observer.Groups[0].Cards) < 2 {
 		t.Fatalf("observer = %#v, want one open group with every truck", observer.Groups)

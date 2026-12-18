@@ -6,7 +6,7 @@ const homePath = `/app/${stream}/i/${instance}`;
 const playPath = `/app/${stream}/new`;
 const previewPath = `/app/${stream}/preview`;
 const playStartHref = `${playPath}/intake/new/register`;
-const playLotStartHref = `${playPath}/lot_processing/new/startLot`;
+const playLotStartHref = `${playPath}/lot_processing/new/weigh`;
 
 const bootTimelineStub = {
 	stream,
@@ -71,8 +71,8 @@ const previewTimelineStub = {
 			statusLabel: 'locked',
 			substeps: [
 				{
-					substepId: 'lot_processing.startLot',
-					title: 'Apri lotto',
+					substepId: 'lot_processing.weigh',
+					title: 'Pesa bancali',
 					status: 'locked',
 					statusLabel: 'locked',
 					orgActionable: false,
@@ -155,9 +155,9 @@ const homeLoad = {
 				canStart: true,
 				repeatable: true,
 				title: 'Lavorazione',
-				startLabel: 'Apri lotto',
-				taskIds: ['startLot'],
-				tasks: [{ id: 'startLot', title: 'Apri lotto', roles: ['logistic'] }],
+				startLabel: 'Pesa bancali',
+				taskIds: ['weigh'],
+				tasks: [{ id: 'weigh', title: 'Pesa bancali', roles: ['logistic'] }],
 				instances: []
 			}
 		]
@@ -229,14 +229,14 @@ async function stubOrgApis(page: Page) {
 		const provisional = jobInstanceId === '' || jobInstanceId === 'new';
 		const rolesOk =
 			taskId === 'register' ||
-			taskId === 'startLot' ||
+			taskId === 'weigh' ||
 			(taskId === 'palletWeight' && homeLoad.roles.includes('logistic'));
 		if (!provisional && !rolesOk && taskId === 'palletWeight') {
 			await route.fulfill({ status: 403, body: 'forbidden' });
 			return;
 		}
 		const title =
-			taskId === 'register' ? 'Registrazione' : taskId === 'startLot' ? 'Apri lotto' : taskId;
+			taskId === 'register' ? 'Registrazione' : taskId === 'weigh' ? 'Pesa bancali' : taskId;
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
@@ -265,10 +265,10 @@ test('instance route auto-opens sole actionable and soft-focuses URL', async ({ 
 
 test('Can start deep link soft-lands on timeline with focus', async ({ page }) => {
 	await stubOrgApis(page);
-	await page.goto(`${homePath}/lot_processing/new/startLot`);
+	await page.goto(`${homePath}/lot_processing/new/weigh`);
 	await expect(page).toHaveURL(new RegExp(`${homePath}\\?task=`));
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
-	await expect(page.getByTestId('task-startLot')).toBeVisible();
+	await expect(page.getByTestId('task-weigh')).toBeVisible();
 });
 
 test('act-now deep link soft-lands on timeline embed', async ({ page }) => {
@@ -446,10 +446,10 @@ test('Play Commit soft-navs to instance timeline without task route', async ({ p
 test('start Task seed.* is stripped from the URL', async ({ page }) => {
 	await stubOrgApis(page);
 	// Provisional start needs Worklist canStart (intake is suppressed on instance scope).
-	await page.goto(`${homePath}/lot_processing/new/startLot?seed.lotId=L-wait&keep=1`);
+	await page.goto(`${homePath}/lot_processing/new/weigh?seed.lotId=L-wait&keep=1`);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page).toHaveURL(
-		new RegExp(`/app/${stream}/i/${instance}\\?.*task=lot_processing%2Fnew%2FstartLot`)
+		new RegExp(`/app/${stream}/i/${instance}\\?.*task=lot_processing%2Fnew%2Fweigh`)
 	);
 	expect(page.url()).not.toContain('seed.lotId');
 	expect(page.url()).toContain('keep=1');

@@ -112,9 +112,7 @@ func TestBuildFormBindingsNoTareKindsInjection(t *testing.T) {
 			map[string]any{"key": "euro", "label": "euro (25 kg)", "weight": 25},
 			map[string]any{"key": "industrial", "label": "industriale (30 kg)", "weight": 30},
 		},
-	}, ""), ActionableTaskRef{
-		JobID: "intake", TaskID: "palletWeight", JobInstanceID: "L1",
-	}, nil)
+	}, ""), "intake", "L1", nil)
 	domainBag, _ := bindings["domain"].(map[string]any)
 	if _, has := domainBag["tareKinds"]; has {
 		t.Fatal("buildFormBindings must not copy tareKinds into domain")

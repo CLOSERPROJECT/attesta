@@ -1348,17 +1348,17 @@ func TestCommitErrorWrappingViaApply(t *testing.T) {
 	truckID, loadID := plantIntakeOneLot(t, c)
 	logistic := OperatorIdentity{UserID: "ada", Org: "feragame", Roles: []string{"logistic"}}
 	if _, err := c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath: "lot_processing/startLot", Value: map[string]any{"lotId": loadID}, Mint: startingNewMint(),
+		TaskPath: "lot_processing/weigh", Value: weighValue(loadID+".1", 11), Mint: startingNewMint(),
 		StreamInstanceID: truckID,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), logistic, CommitRequest{
-		TaskPath: "lot_processing/startLot", Value: map[string]any{"lotId": loadID}, Mint: startingNewMint(),
+		TaskPath: "lot_processing/weigh", Value: weighValue(loadID+".1", 11), Mint: startingNewMint(),
 		StreamInstanceID: truckID,
 	})
 	if !asCommitError(err, &ce) || ce.Kind != "prep" {
-		t.Fatalf("duplicate startLot instance = %v", err)
+		t.Fatalf("duplicate weigh mint instance = %v", err)
 	}
 }
 

@@ -210,7 +210,7 @@ func actNowSteps(cfg OrgConfig, ev *exprDomain, wl Worklist, members *streamMemb
 		default:
 			st.slots = eachStepSlots(ev, job, step, wlJob, op, members)
 			if len(st.slots) == 0 {
-				statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream)
+				statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "")
 				st.slots, st.virtual = []stepSlot{{Tasks: statuses, Blocked: blocked}}, true
 			}
 		}

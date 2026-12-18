@@ -6,6 +6,7 @@
 
 	import { nestChromeAttrs } from './timeline-chrome.js';
 	import { getTimelineEmbed } from './timeline-context.js';
+	import { embedBodyKey } from './timeline-embed-open.svelte.js';
 	import { getTimelineModel } from './timeline-model.svelte.js';
 	import { timelineFormCache } from './timeline-form-cache.svelte.js';
 	import { timelineJustCompleted } from './timeline-just-completed.svelte.js';
@@ -15,7 +16,6 @@
 	import DraftBozzaMark from '../draft-bozza-mark.svelte';
 	import { draftAddressForTask } from '../drafts.js';
 	import { orgSession } from '../org-app.svelte.js';
-	import { taskAddressKey } from '../task-address.js';
 	import { streamStatusLabel } from './stream-status-label.js';
 	import TimelineHeaderLine from './timeline-header-line.svelte';
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
@@ -82,7 +82,7 @@
 	const entry = $derived.by(() => {
 		void timelineFormCache.entries;
 		if (!address) return undefined;
-		return timelineFormCache.get(taskAddressKey(address));
+		return timelineFormCache.get(embedBodyKey(address, seed));
 	});
 	const confirmRecap = $derived(address ? timeline.confirmRecapFor(address) : false);
 	const justCompleted = $derived(address ? timelineJustCompleted.has(address) : false);

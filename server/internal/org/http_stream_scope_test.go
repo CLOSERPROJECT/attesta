@@ -279,7 +279,7 @@ func TestHandleCommitPlayWithoutInstance(t *testing.T) {
 func TestHandleQrResolveColdScanRequiresStreamOnly(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID) // weighs .1
 	h := &API{
 		DomainLoader:  loader,
 		TaskCommitter: c,
@@ -287,7 +287,7 @@ func TestHandleQrResolveColdScanRequiresStreamOnly(t *testing.T) {
 			return OperatorIdentity{UserID: "log", Org: "feragame", Roles: []string{"logistic"}}, true
 		},
 	}
-	palletID := loadID + ".1"
+	palletID := loadID + ".2"
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",
 		strings.NewReader(`{"raw":"https://plant.example/app?entityId=`+palletID+`"}`)))

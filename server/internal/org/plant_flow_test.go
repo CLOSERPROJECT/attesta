@@ -58,9 +58,9 @@ func commitIntakeThroughLotsClosed(t *testing.T, c *TaskCommitter) (truckID, loa
 	return truckID, loadID, stored
 }
 
-func commitStartLot(t *testing.T, c *TaskCommitter, lotID string) CommitResult {
+func commitFirstWeigh(t *testing.T, c *TaskCommitter, lotID string) CommitResult {
 	t.Helper()
-	return plantCommitStartLot(t, c, lotID)
+	return plantCommitFirstWeigh(t, c, lotID)
 }
 
 func commitWeigh(t *testing.T, c *TaskCommitter, lotID, palletID string, weight float64) CommitResult {
@@ -119,8 +119,8 @@ func lotProcessingJob(t *testing.T) Job {
 }
 
 // TestPlantPathLotsAndLotProcessingWeigh locks the feragame plant fixture: many-submit
-// register (FakeHttp labels) → weightCheck once, then lot_processing startLot →
-// peer weigh/markProgress (Domain weigh-before-progress gate) → closeLot terminal status.
+// register (FakeHttp labels) → weightCheck once, then lot_processing first weigh
+// (opens lot) → peer weigh/markProgress → closeLot terminal status.
 func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	c.HttpPort = NewFakeHttpPort()
@@ -215,7 +215,7 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		t.Fatalf("lot_processing canStart after intake = %#v", lp)
 	}
 
-	_ = commitStartLot(t, c, load1)
+	_ = commitFirstWeigh(t, c, load1)
 	afterStart, err := loader.Load(t.Context(), FeragameScope(), op)
 	if err != nil {
 		t.Fatal(err)
@@ -225,17 +225,14 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 	if !ok {
 		t.Fatal("missing lot_processing instance")
 	}
-	if lotInst.Tasks["startLot"] != TaskStatusDone {
-		t.Fatalf("startLot after Commit = %q, want done", lotInst.Tasks["startLot"])
-	}
 	if lotInst.Tasks["weigh"] != TaskStatusTodo {
-		t.Fatalf("weigh after startLot = %q, want todo", lotInst.Tasks["weigh"])
+		t.Fatalf("weigh after first pesa = %q, want todo (second pallet)", lotInst.Tasks["weigh"])
 	}
-	if lotInst.Tasks["markProgress"] != TaskStatusUpcoming {
-		t.Fatalf("markProgress after startLot (before weigh) = %q, want upcoming", lotInst.Tasks["markProgress"])
+	if lotInst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress after first pesa = %q, want todo", lotInst.Tasks["markProgress"])
 	}
 	if lotInst.Tasks["containerReg"] != TaskStatusTodo {
-		t.Fatalf("containerReg after startLot = %q, want todo", lotInst.Tasks["containerReg"])
+		t.Fatalf("containerReg after first pesa = %q, want todo", lotInst.Tasks["containerReg"])
 	}
 	if lotInst.Tasks["closeLot"] != TaskStatusUpcoming {
 		t.Fatalf("closeLot before weigh+progress = %q, want upcoming", lotInst.Tasks["closeLot"])
@@ -247,7 +244,6 @@ func TestPlantPathLotsAndLotProcessingWeigh(t *testing.T) {
 		t.Fatalf("closeTurno must not project: %#v", lotInst.Tasks)
 	}
 
-	_ = commitWeigh(t, c, load1, load1+".1", 11)
 	weighed := commitWeigh(t, c, load1, load1+".2", 22)
 	afterWeigh, err := loader.Load(t.Context(), FeragameScope(), op)
 	if err != nil {

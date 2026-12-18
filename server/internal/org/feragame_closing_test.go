@@ -12,7 +12,7 @@ import (
 // incomplete mints a container whose openWhile can outlive the truck.
 func plantProcessThroughCloseLot(t *testing.T, c *TaskCommitter, loadID string, incomplete bool) {
 	t.Helper()
-	plantCommitStartLot(t, c, loadID)
+	plantCommitFirstWeigh(t, c, loadID)
 	plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	commitMarkProgressAllDone(t, c, loadID, loadID)
@@ -158,7 +158,7 @@ func TestFeragameCarriedContainerAndClosedTruckReads(t *testing.T) {
 		t.Fatalf("$count($domain.lot.*) = %d ok=%v lots=%v, want only %s", n, ok, open.Kind("lot"), loadB)
 	}
 
-	plantCommitStartLot(t, c, loadB)
+	plantCommitFirstWeigh(t, c, loadB)
 	continued := commitContainerReg(t, c, loadB, map[string]any{
 		"material":             "polvereDiVetro",
 		"weight":               120.0,
@@ -230,7 +230,7 @@ func TestFeragameCarriedContainerAndClosedTruckReads(t *testing.T) {
 // incomplete container and closes the lot. The container is the carried one.
 func commitContainerRegAfterClosePath(t *testing.T, c *TaskCommitter, loadID string) CommitResult {
 	t.Helper()
-	plantCommitStartLot(t, c, loadID)
+	plantCommitFirstWeigh(t, c, loadID)
 	plantCommitWeigh(t, c, loadID, loadID+".1", 11)
 	plantCommitWeigh(t, c, loadID, loadID+".2", 22)
 	commitMarkProgressAllDone(t, c, loadID, loadID)

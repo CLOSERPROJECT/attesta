@@ -622,7 +622,7 @@ func TestNotStartedTaskStatusesFirstTaskReadinessAndRoles(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, ev, job, _, wlJob, members := slotsFixture(t, tc.op, tc.ready)
-			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, tc.op, members.stream)
+			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, tc.op, members.stream, "")
 			if statuses["start"] != tc.wantStart || statuses["weigh"] != TaskStatusUpcoming || statuses["close"] != TaskStatusUpcoming {
 				t.Fatalf("statuses = %#v, want start %q and the rest upcoming", statuses, tc.wantStart)
 			}
@@ -631,7 +631,7 @@ func TestNotStartedTaskStatusesFirstTaskReadinessAndRoles(t *testing.T) {
 			}
 		})
 	}
-	if statuses, blocked := notStartedTaskStatuses(newExprDomain(EmptyDomain(), nil, ""), Job{}, WorklistJob{}, ops, nil); len(statuses) != 0 || blocked != nil {
+	if statuses, blocked := notStartedTaskStatuses(newExprDomain(EmptyDomain(), nil, ""), Job{}, WorklistJob{}, ops, nil, ""); len(statuses) != 0 || blocked != nil {
 		t.Fatalf("a Job with no Tasks has no statuses, got %#v %#v", statuses, blocked)
 	}
 }
@@ -656,5 +656,19 @@ func TestEachStepSlotsStartedAndNotStarted(t *testing.T) {
 	}
 	if got := eachStepSlots(ev, job, step, wlJob, op, &streamMembers{ev: ev, id: "T-none", each: members.each}); len(got) != 0 {
 		t.Fatalf("a truck with no lots has no slots, got %#v", got)
+	}
+}
+
+func TestEachStepSlotsSeedBoundBindsMemberAsInstance(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	_, ev, job, step, wlJob, members := slotsFixture(t, op, `$instance.id = "L-A2"`)
+	job.SeedField = "lotId"
+	for _, slot := range eachStepSlots(ev, job, step, wlJob, op, members) {
+		if slot.ID == "L-A2" && slot.Tasks["start"] != TaskStatusTodo {
+			t.Fatalf("seed-bound member L-A2 = %#v, want todo", slot)
+		}
+	}
+	if statuses, _ := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "L-A3"); statuses["start"] != TaskStatusUpcoming {
+		t.Fatalf("another member = %#v, want upcoming", statuses)
 	}
 }

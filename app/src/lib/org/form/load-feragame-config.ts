@@ -9,6 +9,7 @@ export type JobTemplate = {
 	label: string;
 	title?: string;
 	startLabel?: string;
+	seedField?: string;
 	startsWhen?: unknown;
 	tasks: TaskConfig[];
 };
@@ -68,6 +69,9 @@ export function loadFeragameConfig(yamlText: string): FeragameConfig {
 		}
 		if (typeof raw.startLabel === 'string' && raw.startLabel.length > 0) {
 			job.startLabel = raw.startLabel;
+		}
+		if (typeof raw.seedField === 'string' && raw.seedField.length > 0) {
+			job.seedField = raw.seedField;
 		}
 		if (raw.startsWhen !== undefined) job.startsWhen = raw.startsWhen;
 		jobs[jobId] = job;

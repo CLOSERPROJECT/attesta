@@ -6,17 +6,15 @@ import (
 	"testing"
 )
 
-// seedConfigAndMatrix puts Active Config (empty Domain) then stages the
-// parallel-truck matrix fixture. For topology tests only — not SeedDemo.
+// seedConfigAndMatrix puts Active Config then stages the parallel-truck matrix
+// (same path as SeedDemo Matrix / CLI --days 0).
 func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
 	t.Helper()
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameConfig,
-		DPPs:  passports,
+		Scope:  SeedScopeFeragameDomain,
+		Matrix: true,
+		DPPs:   passports,
 	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := StageParallelTruckMatrix(t.Context(), domains, configs, passports); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -579,7 +577,7 @@ func TestSeedDemoStagedDomainSplitRoleWorklists(t *testing.T) {
 	if logIntake.CanStart {
 		t.Fatal("logistic canStart intake want false")
 	}
-	// Unfiltered Play: $stream.id unbound ⇒ startLot readyWhen false (no truck-scoped eligible lots).
+	// Unfiltered Play: seedField Jobs cannot bind provisional seed ⇒ canStart false.
 	if logLot.CanStart {
 		t.Fatal("logistic canStart lot_processing want false on unfiltered Play while DA is open")
 	}
@@ -705,8 +703,9 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 	if len(got.JobInstances) != 4 {
 		t.Fatalf("jobInstances = %d, want 4 (2 intake + 2 lot_processing)", len(got.JobInstances))
 	}
-	if len(got.Submissions) < 15 {
-		t.Fatalf("submissions = %d, want >= 15", len(got.Submissions))
+	// Opening via first weigh (no startLot) → fewer submissions than the old Apri-lotto matrix.
+	if len(got.Submissions) < 13 {
+		t.Fatalf("submissions = %d, want >= 13", len(got.Submissions))
 	}
 
 	cfg, err := LoadFeragameConfigFixture()
@@ -766,6 +765,7 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 		t.Fatalf("truck A Lavorazione rows = %#v, want 2 (finished + open)", tl.Steps)
 	}
 
+	// Truck B first weigh stays open while DA is open on truck A (per-truck line-busy).
 	tlBFocus, err := TimelineInstance(SeedTruckBID)
 	if err != nil {
 		t.Fatal(err)
@@ -781,18 +781,18 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 			if row.ID != SeedTruckBLotID {
 				continue
 			}
-			if len(row.Tasks) == 0 || row.Tasks[0].ID != "startLot" {
+			if len(row.Tasks) == 0 || row.Tasks[0].ID != "weigh" {
 				t.Fatalf("truck B lot timeline tasks = %#v", row.Tasks)
 			}
 			startState = row.Tasks[0].State
 			startBlocked = row.Tasks[0].BlockedReason
 		}
 	}
-	if startState != TaskStatusUpcoming {
-		t.Fatalf("truck B Apri lotto state = %q, want upcoming", startState)
+	if startState == TaskStatusUpcoming {
+		t.Fatalf("truck B weigh start state = %q, want not upcoming", startState)
 	}
-	if !strings.Contains(startBlocked, "Linea occupata") || !strings.Contains(startBlocked, SeedLoadDAID) || !strings.Contains(startBlocked, SeedTruckID) {
-		t.Fatalf("truck B Apri lotto blockedReason = %q, want Linea occupata naming %s on %s", startBlocked, SeedLoadDAID, SeedTruckID)
+	if startBlocked != "" {
+		t.Fatalf("truck B weigh start blockedReason = %q, want empty", startBlocked)
 	}
 }
 

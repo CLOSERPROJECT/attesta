@@ -50,22 +50,23 @@ func TestCommitMarkProgressPatchesPallets(t *testing.T) {
 func TestCommitMarkProgressDeniesUnweighedPallets(t *testing.T) {
 	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	_, loadID, _ := commitIntakeThroughLotsClosed(t, c)
-	_ = commitStartLot(t, c, loadID)
+	_ = commitFirstWeigh(t, c, loadID) // weighs .1 only; .2 still unweighed
 
 	cfg := mustActiveConfig(t, c)
 	wl := projectWorklistUnfiltered(cfg, mustDomain(t, c), adminOp())
 	inst, _ := worklistInstance(worklistMustJob(t, wl, "lot_processing"), loadID)
-	if inst.Tasks["markProgress"] != TaskStatusUpcoming {
-		t.Fatalf("markProgress before weigh = %q, want upcoming", inst.Tasks["markProgress"])
+	if inst.Tasks["markProgress"] != TaskStatusTodo {
+		t.Fatalf("markProgress after first pesa = %q, want todo", inst.Tasks["markProgress"])
 	}
-	if rows := markProgressRowIDs(mustDomain(t, c), loadID); len(rows) != 0 {
-		t.Fatalf("unweighed rows = %#v, want none", rows)
+	if rows := markProgressRowIDs(mustDomain(t, c), loadID); len(rows) != 1 || rows[0] != loadID+".1" {
+		t.Fatalf("weighed rows = %#v, want only .1", rows)
 	}
 
 	before, err := domains.GetOpen(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Client must not progress an unweighed pallet (.2).
 	_, err = c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{
 		TaskPath:      "lot_processing/markProgress",
 		JobInstanceID: loadID,

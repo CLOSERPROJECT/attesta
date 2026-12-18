@@ -103,14 +103,17 @@ func replayPlan(t *testing.T, events []FeragameSeedEvent) *planReplay {
 				fail("bad weightCheck")
 			}
 			tr.checked = true
-		case "lot_processing/startLot":
-			if !hasRole(ev, "logistic") || r.open != 0 || lot == nil || lot.status != "" || lot.truck != b.Truck {
-				fail("line busy (open %d) or lot %d not waiting on truck %d", r.open, b.Lot, b.Truck)
-			}
-			lot.status, lot.start, r.open = "open", ev.At, b.Lot
 		case "lot_processing/weigh":
-			if !hasRole(ev, "logistic") || lot == nil || lot.status != "open" || b.Pallet < 1 || b.Pallet > lot.pallets || lot.weighed[b.Pallet] {
+			if !hasRole(ev, "logistic") || lot == nil || b.Pallet < 1 || b.Pallet > lot.pallets || lot.weighed[b.Pallet] {
 				fail("bad weigh of pallet %d", b.Pallet)
+			}
+			if lot.status == "" {
+				if r.open != 0 || lot.truck != b.Truck || ev.Request.mintKind() != MintKindStartingNew {
+					fail("opening weigh: line busy (open %d) or lot %d not waiting on truck %d", r.open, b.Lot, b.Truck)
+				}
+				lot.status, lot.start, r.open = "open", ev.At, b.Lot
+			} else if lot.status != "open" {
+				fail("bad weigh of pallet %d on lot status %q", b.Pallet, lot.status)
 			}
 			if w := v["weight"].(float64); w < 460 || w > 860 {
 				fail("pallet weight %v", w)

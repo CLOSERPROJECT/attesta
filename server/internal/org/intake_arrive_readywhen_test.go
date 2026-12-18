@@ -136,7 +136,7 @@ func TestLotProcessingChildrenReadyWhenCoverStartLot(t *testing.T) {
 
 	domain := EmptyDomain()
 	domain.JobInstances = []JobInstance{{JobID: "lot_processing", ID: "L1", Label: "L1"}}
-	putKind(&domain, "lot", EntityMap{"L1": map[string]any{}})
+	putKind(&domain, "lot", EntityMap{"L1": map[string]any{"truckId": "T1", "status": "registered"}})
 	putKind(&domain, "pallet", EntityMap{
 		"L1.1": {"lotId": "L1"},
 		"L1.2": {"lotId": "L1"},
@@ -154,14 +154,21 @@ func TestLotProcessingChildrenReadyWhenCoverStartLot(t *testing.T) {
 		if !strings.Contains(rw, `status = "open"`) {
 			t.Fatalf("%s readyWhen = %q, want open-lot Domain gate", id, rw)
 		}
+	}
+	// weigh: seed-bound first pesa may open the lot when the truck line is free.
+	weigh, _ := TaskByID(lp.Tasks, "weigh")
+	if !readyWhenOkForCommit(newExprDomain(domain, cfg.Catalogs, ""), taskPayload(weigh), "L1") {
+		t.Fatal("weigh readyWhen must hold for not-yet-open lot when line free (first pesa)")
+	}
+	for _, id := range []string{"markProgress", "containerReg", "closeLot"} {
+		task, _ := TaskByID(lp.Tasks, id)
 		if readyWhenOkForCommit(newExprDomain(domain, cfg.Catalogs, ""), taskPayload(task), "L1") {
-			t.Fatalf("%s readyWhen must fail closed before startLot opens the lot", id)
+			t.Fatalf("%s readyWhen must fail closed before the lot is open", id)
 		}
 	}
 
 	open := domain
-	putKind(&open, "lot", EntityMap{"L1": {"status": "open"}})
-	weigh, _ := TaskByID(lp.Tasks, "weigh")
+	putKind(&open, "lot", EntityMap{"L1": {"truckId": "T1", "status": "open"}})
 	if !readyWhenOkForCommit(newExprDomain(open, cfg.Catalogs, ""), taskPayload(weigh), "L1") {
 		t.Fatal("weigh readyWhen must hold once lot is open with unweighed pallets")
 	}

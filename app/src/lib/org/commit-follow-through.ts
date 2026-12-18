@@ -23,10 +23,12 @@ export type CommitFollowThroughDeps = {
  * Commit outcome + current Task address → stay | navigate (ADR-0006).
  * Destination from server navigation only; stay never inferred from links.
  * Play Commit (empty instance) navigates to the minted instance home.
+ * startingNew+stay is server-owned: Commit returns navigation=task + same-Task
+ * minted bundle; this adapter must not invent navigate-from-stay.
  */
 export function decideCommitFollowThrough(
 	outcome: Pick<CommitOutcome, 'navigation' | 'jobInstanceId' | 'nextTaskFormBundle'>,
-	current: Pick<TaskAddress, 'stream' | 'instance' | 'jobId'>
+	current: Pick<TaskAddress, 'stream' | 'instance' | 'jobId' | 'jobInstanceId' | 'taskId'>
 ): CommitFollowThrough {
 	const instance =
 		current.instance || (outcome.navigation !== 'stay' ? outcome.jobInstanceId : current.instance);
@@ -40,6 +42,24 @@ export function decideCommitFollowThrough(
 	);
 	if (followUp.kind === 'stay') return { kind: 'stay' };
 	return { kind: 'navigate', target: followUp };
+}
+
+/**
+ * startingNew+stay wire: navigation=task + same Job/Task with a minted id while
+ * the client was still provisional (empty jobInstanceId). OrgTimeline parks as
+ * stay on the minted address (soft remount) instead of advance-navigating.
+ */
+export function isSameTaskMintAdopt(
+	current: Pick<TaskAddress, 'jobId' | 'jobInstanceId' | 'taskId'>,
+	target: PostCommitTarget
+): boolean {
+	return (
+		target.kind === 'task' &&
+		target.jobId === current.jobId &&
+		target.taskId === current.taskId &&
+		Boolean(target.jobInstanceId) &&
+		!current.jobInstanceId
+	);
 }
 
 /**

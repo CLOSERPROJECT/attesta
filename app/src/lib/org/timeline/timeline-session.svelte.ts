@@ -137,7 +137,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 	async function fetchView(
 		query: TimelineLoadQuery,
 		mode: 'load' | 'reload',
-		fetchOpts?: { background?: boolean }
+		fetchOpts?: { background?: boolean; quietAppear?: boolean }
 	): Promise<void> {
 		const myGen = ++gen;
 		if (mode === 'load') {
@@ -155,7 +155,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			const next = await timeline.load(query);
 			if (myGen !== gen) return;
 			view = next;
-			model.setView(next);
+			model.setView(next, { quietAppear: fetchOpts?.quietAppear });
 			error = '';
 			if (mode === 'load') {
 				tracker.reset(next.revision ?? 0);
@@ -220,7 +220,10 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		if (plan.timeline) {
 			waves.push(
 				fetchView(timelineQueryForScope(scope), 'reload', {
-					background: plan.background
+					background: plan.background,
+					// Own stay/advance reloads (background=false) must not ring-flash
+					// nest rows the operator just minted; foreign tips still flash.
+					quietAppear: !plan.background
 				})
 			);
 		} else if (plan.worklistOnly && scope.kind === 'instance') {
