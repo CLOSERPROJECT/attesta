@@ -6,8 +6,6 @@
 
 	import type { CommitOutcome } from './commit-port.js';
 	import { orgSession } from './org-app.svelte.js';
-	import { applyUrlSeed } from './seed-query.js';
-	import { withScopeKey } from './scope-options.js';
 	import { needsStartingNewMint, normalizeJobInstanceId } from './task-address.js';
 	import { taskPath } from './types.js';
 	import ConfigForm from './form/config-form.svelte';
@@ -22,6 +20,7 @@
 		type TaskFormBundle
 	} from './form/task-form-bundle.js';
 	import { LiveTaskForm } from './form/live-task-form.svelte.js';
+	import { openTaskForm } from './form/task-form-opening.js';
 	import {
 		forChrome,
 		settleLiveNumberingPeek,
@@ -30,10 +29,9 @@
 		type LiveNumberingState
 	} from './form/live-numbering.js';
 	import { createHttpTaskFormPort } from './http-task-form-port.js';
+	import type { TaskFormPort } from './task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
-
-	const taskFormPort = createHttpTaskFormPort();
 
 	type Props = {
 		stream: string;
@@ -59,6 +57,8 @@
 		/** Optional chrome left of the sjsf submit button (same row). */
 		submitStart?: Snippet;
 		onCommitted?: (outcome: CommitOutcome) => void;
+		/** `$next` peek port; tests inject a fake. */
+		taskFormPort?: TaskFormPort;
 	};
 
 	let {
@@ -74,7 +74,8 @@
 		seed = {},
 		scopeKey = '',
 		submitStart,
-		onCommitted
+		onCommitted,
+		taskFormPort = createHttpTaskFormPort()
 	}: Props = $props();
 
 	setTaskFormSubmitContext({
@@ -85,24 +86,13 @@
 
 	const path = $derived(taskPath(jobId, taskId));
 	const draftAddr = $derived(orgSession.draftAddress({ jobId, taskId, jobInstanceId }, seed));
-	const openSeed = $derived(draftAddr.seed);
 	const draftInstanceKey = $derived(draftAddr.draftBagInstanceKey);
-	const seededFields = $derived.by(() => {
-		const fromOpen = Object.keys(openSeed);
-		if (fromOpen.length > 0) return fromOpen;
-		return [...(orgSession.getSeededFields(path, draftInstanceKey) ?? [])];
-	});
 	const drafts = $derived(orgSession.drafts);
-	/** Reset draft seed when task address / draft bag key / open seed changes. */
-	const draftSeedKey = $derived(
-		`${path}|${draftInstanceKey}|${seededFields.slice().sort().join(',')}`
-	);
 
 	let submitError = $state.raw<string | null>(null);
 	let live: LiveTaskForm | null = $state(null);
-	let seededFromBundle = $state(false);
-	let lastSeedKey = $state.raw('');
-	let lastAppliedOpenSeed = $state.raw('');
+	/** Locks fixed at mount, matching the value the live form read then. */
+	let seededFields = $state.raw<readonly string[]>([]);
 	/** Live `$next` peeks — typed states; never encode unbound as `undefined`/`{}` + baseline. */
 	let liveNumbering = $state<LiveNumberingState>(unboundLiveNumbering());
 	let numberingPeekGen = 0;
@@ -197,69 +187,36 @@
 		live = null;
 	}
 
-	function seedBundleDraft(next: TaskFormBundle) {
-		if (seededFromBundle) return;
-		// Presence (not non-empty value) — dirty {} must not be overwritten by seed.
-		if (orgSession.getDraft(path, draftInstanceKey) != null) {
-			seededFromBundle = true;
-			return;
-		}
-		const initial = next.initialData ?? {};
-		if (Object.keys(initial).length > 0) {
-			orgSession.seedDraft(path, draftInstanceKey, { ...initial });
-		}
-		seededFromBundle = true;
-	}
-
-	// The live form snapshots the draft at mount and only writes back, so the scope
-	// key must land before ensureLive; a tab switch remounts TaskForm (parent {#key}).
-	function seedScopeKey(next: TaskFormBundle) {
-		const field = next.scope?.field;
-		if (!field) return;
-		const draft = untrack(() => orgSession.getDraft(path, draftInstanceKey));
-		const scoped = withScopeKey(draft, field, scopeKey);
-		if (scoped) orgSession.seedDraft(path, draftInstanceKey, scoped);
-	}
-
-	function applyOpenSeedOnce() {
-		const seedKey = Object.keys(openSeed)
-			.sort()
-			.map((k) => `${k}=${openSeed[k]}`)
-			.join('&');
-		if (seedKey === lastAppliedOpenSeed) return;
-		lastAppliedOpenSeed = seedKey;
-		if (Object.keys(openSeed).length > 0) {
-			applyUrlSeed(openSeed, { jobId, taskId, jobInstanceId }, orgSession);
-			return;
-		}
-		if (provisionalJob) {
-			orgSession.clearOpenSeed(path);
-		}
-	}
-
 	$effect(() => {
-		// Do not track `drafts` here — seed/write updates the bag and would re-enter
-		// ensureLive/updatePlan forever (effect_update_depth_exceeded). Form value
-		// still tracks drafts via LiveTaskForm ports / syncDeepLocalToDraft.
-		void draftSeedKey;
-		void bundle;
-		void openSeed;
-
-		if (draftSeedKey !== lastSeedKey) {
-			lastSeedKey = draftSeedKey;
-			seededFromBundle = false;
-			submitError = null;
-			lastAppliedOpenSeed = '';
-			liveNumbering = unboundLiveNumbering();
-		}
-
-		applyOpenSeedOnce();
-		seedBundleDraft(bundle);
-		seedScopeKey(bundle);
-		const compiled = planFromTaskFormBundle(bundle, { seededFields });
-		if (live === null || live.plan.projectionKey !== compiled.projectionKey) {
-			ensureLive(compiled);
-		}
+		const address = draftAddr;
+		const activeScope = scopeKey;
+		const next = bundle;
+		// Do not track `drafts` (or `live`): the opening write and the live form's own
+		// writes would re-enter this effect (effect_update_depth_exceeded). The panel
+		// {#key} remounts TaskForm when the opening changes.
+		untrack(() => {
+			if (live !== null) {
+				const plan = planFromTaskFormBundle(next, { seededFields });
+				if (live.plan.projectionKey !== plan.projectionKey) ensureLive(plan);
+				return;
+			}
+			const opening = openTaskForm({
+				bundle: next,
+				address,
+				scopeKey: activeScope,
+				prior: orgSession.getDraftEntry(address.taskPath, address.draftBagInstanceKey)
+			});
+			if (opening.write) {
+				orgSession.seedDraft(
+					address.taskPath,
+					address.draftBagInstanceKey,
+					opening.write.value,
+					opening.write.seededFields
+				);
+			}
+			seededFields = opening.seededFields;
+			ensureLive(opening.plan);
+		});
 	});
 
 	// Draft-aware `$next` re-peek (ADR-0021: server peek, no reserve).

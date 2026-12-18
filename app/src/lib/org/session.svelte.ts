@@ -185,8 +185,8 @@ export class OrgSession {
 		};
 	};
 
-	getSeededFields = (taskPath: string, draftBagInstanceKey: string): readonly string[] | null => {
-		return this.drafts[draftKey(taskPath, draftBagInstanceKey)]?.seededFields ?? null;
+	getDraftEntry = (taskPath: string, draftBagInstanceKey: string): DraftEntry | null => {
+		return this.drafts[draftKey(taskPath, draftBagInstanceKey)] ?? null;
 	};
 
 	rememberOpenSeed = (taskPath: string, seed: Record<string, string>): void => {

@@ -11,6 +11,7 @@
 	import ScopeTabs from '../scope-tabs.svelte';
 	import { catalogScopeOptions, resolveActiveScope } from '../scope-options.js';
 	import { catalogsFromBundleBindings } from '../form/task-form-bundle.js';
+	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
 	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
@@ -222,8 +223,8 @@
 				</Button>
 			</div>
 		{/if}
-		<!-- scopeKey: the live form reads the draft only at mount, so a tab switch remounts. -->
-		{#key `${entry?.draftGeneration ?? 0}|${Object.keys(seed).sort().join(',')}|${scopeKey}`}
+		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
+		{#key `${entry?.draftGeneration ?? 0}|${taskFormOpeningKey(draftAddr, scopeKey)}`}
 			<TaskForm
 				stream={address.stream}
 				instance={address.instance}

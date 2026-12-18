@@ -38,13 +38,3 @@ export function resolveActiveScope(
 	if (urlKey != null && options.some((o) => o.key === urlKey)) return urlKey;
 	return options[0]?.key ?? '';
 }
-
-/** Draft with `field` set to the active scope key; null when already set (no write needed). */
-export function withScopeKey(
-	draft: Record<string, unknown> | null | undefined,
-	field: string,
-	key: string
-): Record<string, unknown> | null {
-	if (key === '' || draft?.[field] === key) return null;
-	return { ...draft, [field]: key };
-}

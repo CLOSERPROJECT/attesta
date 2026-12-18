@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { catalogScopeOptions, resolveActiveScope, withScopeKey } from './scope-options.js';
+import { catalogScopeOptions, resolveActiveScope } from './scope-options.js';
 
 describe('catalogScopeOptions', () => {
 	test('keeps catalog order, labels and valid palettes; no counts', () => {
@@ -36,19 +36,5 @@ describe('resolveActiveScope', () => {
 		expect(resolveActiveScope(options, null)).toBe('glass');
 		expect(resolveActiveScope(options, 'nope')).toBe('glass');
 		expect(resolveActiveScope([], 'x')).toBe('');
-	});
-});
-
-describe('withScopeKey', () => {
-	test('refills a cleared or missing draft, keeps other fields', () => {
-		expect(withScopeKey(null, 'material', 'glass')).toEqual({ material: 'glass' });
-		expect(withScopeKey({ weight: 3, material: 'paper' }, 'material', 'glass')).toEqual({
-			weight: 3,
-			material: 'glass'
-		});
-	});
-	test('no write when already set or key empty', () => {
-		expect(withScopeKey({ material: 'glass' }, 'material', 'glass')).toBeNull();
-		expect(withScopeKey(null, 'material', '')).toBeNull();
 	});
 });
