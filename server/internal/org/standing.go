@@ -1,0 +1,120 @@
+package org
+
+// instanceStanding is the Worklist standing of one open stream instance for one viewer:
+// every stream step's slots, read once. Act now and the instance timeline both stand
+// on it, so a chip cannot disagree with the row it summarizes. It never carries open
+// state.
+type instanceStanding struct {
+	members *streamMembers
+	wl      Worklist
+	steps   []stepStanding
+}
+
+// stepStanding is one cfg.Stream.Steps entry whose Job exists, in stream order.
+type stepStanding struct {
+	step  StreamStep
+	job   Job
+	wlJob WorklistJob
+	slots []stepSlot
+	// virtual marks the one not-started slot of an each step with no members yet: Act now
+	// counts the work before the first row exists, the timeline paints no row for it.
+	virtual bool
+	// repeat marks a Job that already stood at an earlier step: the timeline repeats it,
+	// Act now counts its members once.
+	repeat bool
+}
+
+// standInstance walks the stream's steps once over the instance board: a once step has
+// a slot when its Job instance exists, an each step has one per member.
+func standInstance(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, instanceID string) instanceStanding {
+	board := projectOpenInstanceBoard(cfg, ev, op, instanceID)
+	st := instanceStanding{members: board.members, wl: board.wl}
+	seen := map[string]bool{}
+	for _, step := range cfg.Stream.Steps {
+		jobVal, ok := cfg.Jobs.Get(step.Job)
+		if !ok {
+			continue
+		}
+		job, ok := AsJob(jobVal)
+		if !ok {
+			continue
+		}
+		wlJob, _ := worklistJobByID(board.wl, step.Job)
+		s := stepStanding{step: step, job: job, wlJob: wlJob, repeat: seen[step.Job]}
+		seen[step.Job] = true
+		switch {
+		case step.Each == nil:
+			if inst, ok := worklistInstance(wlJob, instanceID); ok {
+				s.slots = []stepSlot{{ID: instanceID, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons}}
+			}
+		default:
+			s.slots = eachStepSlots(ev, job, step, wlJob, op, board.members)
+			if len(s.slots) == 0 {
+				statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, board.members.stream, "")
+				s.slots, s.virtual = []stepSlot{{Tasks: statuses, Blocked: blocked}}, true
+			}
+		}
+		st.steps = append(st.steps, s)
+	}
+	return st
+}
+
+// stepSlot is one member row of an each step: its Job instance's Worklist row, or the
+// not-started statuses when its Job has not started on the member.
+type stepSlot struct {
+	ID       string
+	Started  bool
+	Finished bool
+	Tasks    map[string]TaskStatus
+	Blocked  map[string]string
+}
+
+// eachStepSlots lists the step's members in eachIDs order. A seed-bound Job reads its
+// first Task's readyWhen with the member bound as $instance.id, so each not-started member
+// gets its own statuses; otherwise they are computed once and shared read-only.
+func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []stepSlot {
+	ids := members.eachIDs(step)
+	slots := make([]stepSlot, 0, len(ids))
+	binding := seedBindingOf(job)
+	var notStarted map[string]TaskStatus
+	var notStartedBlocked map[string]string
+	for _, id := range ids {
+		if inst, ok := worklistInstance(wlJob, id); ok {
+			slots = append(slots, stepSlot{ID: id, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons})
+			continue
+		}
+		if binding.bound() {
+			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, binding.rowSeed(id))
+			slots = append(slots, stepSlot{ID: id, Tasks: statuses, Blocked: blocked})
+			continue
+		}
+		if notStarted == nil {
+			notStarted, notStartedBlocked = notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "")
+		}
+		slots = append(slots, stepSlot{ID: id, Tasks: notStarted, Blocked: notStartedBlocked})
+	}
+	return slots
+}
+
+// notStartedTaskStatuses is what an each-step Job that has not started on a member shows
+// the viewer: the first Task's readyWhen with projectionSeed bound as $instance.id when the Job is
+// seed-bound (no instance otherwise), split by role; every
+// later Task upcoming. Blocked carries the first Task's blockedReason when not ready.
+func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, projectionSeed string) (statuses map[string]TaskStatus, blocked map[string]string) {
+	ordered := OrderedTaskIDs(job.Tasks)
+	statuses = make(map[string]TaskStatus, len(ordered))
+	for _, taskID := range ordered {
+		statuses[taskID] = TaskStatusUpcoming
+	}
+	if len(ordered) == 0 {
+		return statuses, nil
+	}
+	first := ordered[0]
+	readiness, reason := seedBindingOf(job).firstTaskOnRow(ev, projectionSeed, stream)
+	if reason != "" {
+		blocked = map[string]string{first: reason}
+	}
+	chrome, _ := worklistTaskByID(wlJob, first)
+	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
+	return statuses, blocked
+}

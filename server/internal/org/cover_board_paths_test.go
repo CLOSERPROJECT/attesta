@@ -475,15 +475,6 @@ func TestWriteCommitErrorKinds(t *testing.T) {
 	}
 }
 
-func TestProjectOnceTasksMissingInstance(t *testing.T) {
-	job := Job{Title: "Intake", Tasks: []TaskConfig{{"id": "arrive", "title": "Arrive"}}}
-	wlJob := WorklistJob{JobID: "intake", Title: "Intake", TaskIDs: []string{"arrive"}}
-	tasks := projectOnceTasks(job, wlJob, "missing")
-	if len(tasks) == 0 {
-		t.Fatal("expected chrome tasks for missing instance")
-	}
-}
-
 type nthActiveVersionStore struct {
 	ConfigStore
 	n, failAt int

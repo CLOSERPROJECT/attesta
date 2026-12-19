@@ -88,8 +88,7 @@ type openCard struct {
 	instanceID string
 	kind       ActNowGroupKind
 	forYou     []ActNowTask
-	steps      []actNowStep
-	members    *streamMembers
+	standing   instanceStanding
 }
 
 // ProjectActNow projects Act now over the Open Domain for one viewer.
@@ -129,10 +128,9 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) (ActNow, e
 		wg.Add(1)
 		go func(i int, inst JobInstance) {
 			defer wg.Done()
-			board := projectOpenInstanceBoard(cfg, ev, op, inst.ID)
-			open[i] = openCard{instanceID: inst.ID, members: board.members}
-			open[i].steps = actNowSteps(cfg, ev, board.wl, board.members, op, inst.ID)
-			open[i].kind, open[i].forYou = actNowStanding(board.wl, open[i].steps, op)
+			st := standInstance(cfg, ev, op, inst.ID)
+			open[i] = openCard{instanceID: inst.ID, standing: st}
+			open[i].kind, open[i].forYou = actNowStanding(st, op)
 		}(i, inst)
 	}
 	wg.Wait()
@@ -173,73 +171,29 @@ func actNowOlderFirst(a, b time.Time, idA, idB string) bool {
 	return idA < idB
 }
 
-// actNowStep is one stream step's slots on one open instance: the anchor's or a once
-// step's own Job instance, the members of an each step, or, for an each step with no
-// members yet, one virtual slot of a Job that has not started.
-type actNowStep struct {
-	jobID   string
-	wlJob   WorklistJob
-	slots   []stepSlot
-	virtual bool
-}
-
-// actNowSteps reads the slots of the stream's steps, the first occurrence of each Job,
-// through the helpers the instance timeline uses.
-func actNowSteps(cfg OrgConfig, ev *exprDomain, wl Worklist, members *streamMembers, op OperatorIdentity, instanceID string) []actNowStep {
-	var out []actNowStep
-	seen := map[string]bool{}
-	for _, step := range cfg.Stream.Steps {
-		if seen[step.Job] {
-			continue
-		}
-		seen[step.Job] = true
-		jobVal, ok := cfg.Jobs.Get(step.Job)
-		if !ok {
-			continue
-		}
-		job, ok := AsJob(jobVal)
-		if !ok {
-			continue
-		}
-		wlJob, _ := worklistJobByID(wl, step.Job)
-		st := actNowStep{jobID: step.Job, wlJob: wlJob}
-		switch {
-		case step.Each == nil:
-			if inst, ok := worklistInstance(wlJob, instanceID); ok {
-				st.slots = []stepSlot{{ID: instanceID, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons}}
-			}
-		default:
-			st.slots = eachStepSlots(ev, job, step, wlJob, op, members)
-			if len(st.slots) == 0 {
-				statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "")
-				st.slots, st.virtual = []stepSlot{{Tasks: statuses, Blocked: blocked}}, true
-			}
-		}
-		out = append(out, st)
-	}
-	return out
-}
-
 // actNowStanding is the group an instance belongs to for the viewer and the For you
 // titles that put it there. An empty kind hides the instance.
 //
 // Now pills are every todo substep. Later pills are, per slot, the first substep the
 // viewer's roles can do that is not done, when it is upcoming or idle: what they will
 // be asked to do next there.
-func actNowStanding(wl Worklist, steps []actNowStep, op OperatorIdentity) (ActNowGroupKind, []ActNowTask) {
+func actNowStanding(st instanceStanding, op OperatorIdentity) (ActNowGroupKind, []ActNowTask) {
 	if op.RoleBlind {
 		return ActNowGroupOpen, nil
 	}
 	var now, later actNowTally
-	for _, st := range steps {
-		for _, slot := range st.slots {
-			for _, taskID := range st.wlJob.TaskIDs {
+	for _, step := range st.steps {
+		if step.repeat {
+			continue
+		}
+		for _, slot := range step.slots {
+			for _, taskID := range step.wlJob.TaskIDs {
 				if slot.Tasks[taskID] == TaskStatusTodo {
-					now.add(actNowTaskTitle(wl, st.jobID, taskID))
+					now.add(actNowTaskTitle(st.wl, step.step.Job, taskID))
 				}
 			}
-			for _, taskID := range st.wlJob.TaskIDs {
-				chrome, _ := worklistTaskByID(st.wlJob, taskID)
+			for _, taskID := range step.wlJob.TaskIDs {
+				chrome, _ := worklistTaskByID(step.wlJob, taskID)
 				status, ok := slot.Tasks[taskID]
 				if !ok {
 					status = TaskStatusUpcoming
@@ -248,7 +202,7 @@ func actNowStanding(wl Worklist, steps []actNowStep, op OperatorIdentity) (ActNo
 					continue
 				}
 				if status == TaskStatusUpcoming || status == TaskStatusIdle {
-					later.add(actNowTaskTitle(wl, st.jobID, taskID))
+					later.add(actNowTaskTitle(st.wl, step.step.Job, taskID))
 				}
 				break
 			}
@@ -312,7 +266,7 @@ func newCardPlan(cfg OrgConfig) (cardPlan, error) {
 }
 
 func (p cardPlan) build(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, c openCard) ActNowCard {
-	memberCount, memberNoun := actNowMemberCount(cfg, c.members)
+	memberCount, memberNoun := actNowMemberCount(cfg, c.standing.members)
 	card := ActNowCard{
 		InstanceID: c.instanceID, Noun: p.instanceNoun,
 		MemberCount: memberCount, MemberNoun: memberNoun,
@@ -322,8 +276,8 @@ func (p cardPlan) build(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, c op
 		return card
 	}
 	var rows []measureRow
-	for _, st := range c.steps {
-		if st.jobID != p.step.Job || st.virtual {
+	for _, st := range c.standing.steps {
+		if st.step.Job != p.step.Job || st.repeat || st.virtual {
 			continue
 		}
 		for _, slot := range st.slots {
