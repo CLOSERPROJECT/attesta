@@ -178,7 +178,7 @@ stream:
 - **`by: field`** — split by a catalog-bound field; order, labels and colors come from the catalog.
 - **`of: measure`, `rest: {label}`** — on a `by` measure, shares become fractions of another plain sum or count in the same unit (never a ratio or a split measure); with `rest`, the unsplit remainder of that measure is appended as a last neutral slice. A split larger than its base shows no remainder.
 - **`ratio: a / b`** — operands are measure keys or root fields; computed after summing; renders as a percentage (`—` when denominator is 0).
-- **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 1,000 kg up).
+- **`unit: kg | t | none`** — what the figure measures; the page formats it (`kg` shows as `t` from 100 kg up).
 - **`expr:`** — JSONata over one root entity returning a number; binds `$id` and `$refs.<kind>`, never `$domain`; read `$refs` only as `$refs.<kind>` for a kind that declares a ref to the root. Does not combine with `by`.
 
 Plant nouns and number formatting live in Config labels and the page, never in platform i18n.
@@ -200,7 +200,7 @@ stream:
 - **`show: [measure keys]`** — totals over the instance’s members.
 - **`items.step`** — the `each` step whose members are listed as chips.
 - **`items.progress: a / b`** — per listed member (that member is the root); operands are measure keys (never a ratio) or the member’s fields; paints `a/b` and the numerator measure’s label next to the chip.
-- Chips, progress and the viewer's For you follow [ADR-0022 Act now](../adr/0022-org-entity-refs-and-measures.md#act-now): a chip is `done` when the member's Job instance is finished, `todo` when the viewer has a todo Task on it, else `upcoming` while its Job has not started and `active` once it has; progress shows on chips that are not done; the card is one link to the instance timeline, with no per-Task links.
+- Chips, progress and the viewer's For you follow [ADR-0022 Act now](../adr/0022-org-entity-refs-and-measures.md#act-now): a chip is `done` when the member's Job instance is finished, `todo` when the viewer has a todo Task on it, else `upcoming` while its Job has not started and `active` once it has; chips show on Act now and Platform Admin cards, not in Coming up, and progress shows on chips that are not done; the card is one link to the instance timeline, with no per-Task links.
 
 ### `stream.history` (optional)
 
@@ -222,7 +222,7 @@ stream:
 - **`views.totals`** — `show` summed over the closed roots created in a plant-day range (today, last 7 days, month or custom; default 7 days); the range picker belongs here. Totals sum each measure first and compute ratios from the sums; a split measure also gets a breakdown card with each slice's share, headed with the measure's label and the noun of the `by` field's [catalog binding](#entity-refs-labels-and-catalog-bindings-domainentitieskind) ("Recuperato per materiale").
 - View **labels are Config strings** painted verbatim on the present-board — never platform message keys, never `t`.
 
-Retired History keys (`related`, list-form `measures`, `totals`, `zoom`) are rejected at Config load.
+Retired History keys (`related`, list-form `measures`, `ratios`, `zoom`) are rejected at Config load.
 
 **Membership is by ref only** ([ADR-0022](../adr/0022-org-entity-refs-and-measures.md)): a Job instance belongs to Org stream instance S when it is the anchor instance with id S, or when its Job step has `each` and its id is the id of an entity of that kind whose ref field (`via`, or the kind's only ref to `instance.entity`) holds S. There is no `where` to narrow it. Membership rests on one id rule that validation cannot check statically, so author it that way: the `instance.entity` kind's ids are the anchor Job instance ids (Feragame: `intake.instanceId: $truck.id`), and the row Job’s `instanceId` equals the member entity id after Commit (Feragame: derived pallet→lot lookup still yields the lot id). Authors often use a simple `instanceId: $.field`; derived ids still work when Commit facts yield the same entity id.
 

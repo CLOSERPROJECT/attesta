@@ -1,6 +1,6 @@
 # Org entities declare refs, nouns and catalog bindings; the stream page computes named measures over them
 
-**Status:** proposed
+**Status:** accepted
 
 The Org stream page ([ADR-0020](0020-org-open-domain.md)) shows Act now cards and History. Both need numbers about an entity and the entities that belong to it: a lot's net weight, its pallets, the material recovered from it, a truck's lots. Today Config states those joins as JSONata over the whole `$domain` (`$count($domain.pallet.*[lotId = $id])`), and the platform guesses the rest.
 
@@ -36,27 +36,27 @@ An `each` step names a kind: `each: lot`. Members are the entities of that kind 
 - **`by: field`.** Splits the figure by the values of a catalog-bound field. Order, labels and colors come from the catalog, and values not in it sort last.
 - **`of: measure`, `rest: {label}`.** On a `by` measure, makes every share a fraction of another measure (a plain sum or count in the same unit, never a ratio or itself split) instead of the split's own total. With `rest`, the part of that measure the split leaves out is appended as a last, neutral slice carrying the label, so the bar and the remainder fill the whole base. A split that exceeds its base shows no remainder and takes shares of its own total.
 - **`ratio: a / b`.** Operands are measure keys or root fields. A ratio is computed after summing, so a total's ratio is never the sum of ratios. It renders as a percentage, and "—" when the denominator is 0.
-- **`unit: kg | t | none`.** Declares what the figure measures, never how it prints. The page formats it, and `kg` shows as `t` from 1,000 kg up.
+- **`unit: kg | t | none`.** Declares what the figure measures, never how it prints. The page formats it, and `kg` shows as `t` from 100 kg up.
 - **`expr:`.** The escape hatch: a JSONata expression over one root entity that returns a number. It binds `$id` and `$refs.<kind>`, the entities that reference the root, and never `$domain`, so it cannot reintroduce an unindexed scan. `by` does not combine with it.
 
 The shorthand forms cover the figures plants ask for. `expr` is for the rest, and a measure that needs `expr` is a signal to ask whether the shorthand should grow, not a place for joins.
 
-**One evaluator.** A measure is the same figure wherever it is shown. Act now and History compile the measures once per projection, build a reference index over the loaded records in one pass, and evaluate every root against it. A page over n roots costs O(n).
+**One evaluator for the stream page's figures.** A measure is the same figure wherever the stream page shows it. Act now and History compile the measures once per projection, build an in-memory reference index over the loaded records' ref facts in one pass, and evaluate every root against it; the shell only formats and lays out. A page over n roots costs O(n). Store reads use the stored refs (see Storage).
 
 ## Card and History
 
 **`stream.card`** configures the Act now card. `show: [measure keys]` lists totals over the instance's members. `items: {step, progress}` names the each step whose members are listed, each shown as a chip with a status dot, the member's id and its progress text. `progress: a / b` is evaluated per listed member, with that member as the root. Its operands are measure keys or the member's own fields, and it renders "a/b" and the numerator measure's label next to that member's chip, not as a ratio over all members.
 
-**`stream.history`** keeps `entity` and `closedWhen` ([ADR-0020](0020-org-open-domain.md)). `show: [measure keys]` lists the measures. `views` declares at least one of two views, each with a Config `label`. History opens on totals when it is configured, else rows.
+**`stream.history`** keeps `entity` and `closedWhen` ([ADR-0020](0020-org-open-domain.md)). `show: [measure keys]` lists the measures. `views` declares at least one of two views, each with a Config `label`. History opens on totals when it is configured, else rows, and its sub-views list totals first.
 
-- **`rows`.** One row per closed root entity with its measures, its plant day and its Digital Link. Newest first by the entity's creation stamp, paged with "load more". It has no date window.
-- **`totals`.** The measures summed over a date range, with each slice's share for measures that split with `by`. The range picker appears only here, in the plant time zone ([ADR-0021](0021-org-entity-numbering.md)), with presets today, the last 7 days, this month, and a custom range.
+- **`rows`.** One row per closed root entity with its measures, its plant day and its Digital Link. The row's id links to the owning instance's timeline. Newest first by the entity's creation stamp, paged with "load more". It has no date window.
+- **`totals`.** The measures summed over the closed roots created in a plant-day range, with each slice's share for measures that split with `by`. The range picker appears only here, in the plant time zone ([ADR-0021](0021-org-entity-numbering.md)), with presets today, the last 7 days, this month, and a custom range.
 
 There is no zoom tree, no group-by and no drill-down. Rows and totals are the two questions plants ask of the past: what happened, and how much.
 
 ## Stream page
 
-The Org stream page has two tabs, Act now and History. Each is a link that names its tab in the URL, and Act now is the default. A request computes only the tab it shows: Act now reads the Open Domain and never History's records, and History never projects Act now. Act now refreshes on every Domain revision; History does not, so a range being chosen or a page of rows being read is not replaced under the reader.
+The Org stream page has three tabs, in the order Act now, History and Past instances (the closed anchor instances). Each is a link that names its tab in the URL, and Act now is the default. History shows only when Config declares it. A request computes only the tab it shows: Act now reads the Open Domain and never History's records, and History never projects Act now. Act now and Past instances refresh on every Domain revision; History does not, so a range being chosen or a page of rows being read is not replaced under the reader. Placement: [ADR-0024](0024-org-stream-page-assembly-in-cmd.md).
 
 ## Act now
 
@@ -68,7 +68,7 @@ Act now shows the open Org stream instances that need the viewer. A substep of a
 - Each group lists the oldest instance first, by the anchor entity's creation stamp. A group with no instances is not shown.
 - RoleBlind viewers (Platform Admin) see every open instance in one list, oldest first, read-only. Empty Config roles alone do not.
 
-A card shows the anchor's title, the member count with the each-kind's noun, the measures of `card.show`, and a chip for each member with a status rollup: **done** when the member's Job instance is finished, **todo** when the viewer has a Task to do on it or can start it, otherwise **upcoming** while the member's Job has not started and **active** once it has. A card is shown for an instance with no members yet when it qualifies.
+A card shows the anchor's title, the member count with the each-kind's noun, the measures of `card.show`, and a chip for each member with a status rollup: **done** when the member's Job instance is finished, **todo** when the viewer has a todo Task on it, otherwise **upcoming** while the member's Job has not started and **active** once it has. Chips show on cards in the Act now group and in a Platform Admin's single list, never in Coming up, and a done chip carries no progress text. A card is shown for an instance with no members yet when it qualifies.
 
 - **For you.** In Act now, the titles of the substeps the viewer can act on. In Coming up, the title of the viewer's next substep on each Job instance or member, or on the each step that has none yet, shown as not yet actionable. Titles are deduplicated with a count ("Pesa bancale ×3"). Platform Admin's cards have none. Act now reads these statuses from the same projection as the instance timeline, so the two never disagree.
 - The whole card is one link, to the instance timeline. There are no per-Task links and no wait time on the page.
@@ -157,8 +157,10 @@ The truck's card reads "Camion 261102-1 · 3 lotti · Netto 4.8 t". Each lot chi
 - Measures are named, evaluated by one platform evaluator, and root over one entity. `expr` never binds `$domain`.
 - The unit declares the quantity and the page formats it. Plant nouns and number formatting never live in platform i18n.
 - History has two views, rows and totals, and the range picker belongs to totals.
+- The stream page has three tabs: Act now, History, Past instances. Act now and Past instances live-refresh on Domain revisions; History does not.
 - Act now shows the open instances the viewer can act on now, then those that will need them later, and hides the rest. RoleBlind (Platform Admin) sees every open instance.
 - The stream page computes only the tab it shows.
+- One evaluator computes the stream page's measure figures.
 - The platform stores declared refs on the record and reads by them exactly, never by matching arbitrary facts.
 
 ## May change without a new ADR
