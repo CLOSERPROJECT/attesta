@@ -17,7 +17,6 @@ import type { Schema } from '@sjsf/form';
 import { createFormMerger } from '@sjsf/form/mergers/modern';
 import { createAjvFormValidator } from './ajv-form-validator.js';
 import {
-	localCalendarDateISO,
 	mergeSchemaDefaultsIntoFormData,
 	resolveSchemaDateDefaultSentinels,
 	TODAY_DEFAULT_SENTINEL
@@ -81,10 +80,19 @@ describe('cascade #8 schema defaults on authored date $today', () => {
 		expect(remerged.date).not.toBe(TODAY_DEFAULT_SENTINEL);
 	});
 
-	test('without a bundle day, falls back to the operator-local date', () => {
-		const resolved = resolveSchemaDateDefaultSentinels(schema);
-		const dateDefault = (resolved.properties as Record<string, Schema> | undefined)?.date?.default;
-		expect(dateDefault).toBe(localCalendarDateISO());
+	test('without a bundle day, the $today default is dropped, never guessed', () => {
+		const resolved = resolveSchemaDateDefaultSentinels(schema, undefined);
+		const dateSchema = (resolved.properties as Record<string, Schema> | undefined)?.date;
+		expect(dateSchema).toBeDefined();
+		expect(dateSchema).not.toHaveProperty('default');
+
+		const merged = mergeSchemaDefaultsIntoFormData(
+			schema,
+			{ date: TODAY_DEFAULT_SENTINEL, mode: 'multi' },
+			undefined
+		);
+		expect(merged).not.toHaveProperty('date');
+		expect(merged).toMatchObject({ mode: 'multi' });
 	});
 
 	test('partial draft date is not clobbered by schema defaults', () => {
