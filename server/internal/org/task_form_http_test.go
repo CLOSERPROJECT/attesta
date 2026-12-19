@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -214,4 +215,59 @@ func mustCommitWire(t *testing.T, result CommitResult) map[string]any {
 		t.Fatal(err)
 	}
 	return wire
+}
+
+func TestTaskFormHandlerAsksLocale(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	var asked int
+	h := &API{
+		DomainLoader:  loader,
+		TaskCommitter: c,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+		Locale: func(*http.Request) string {
+			asked++
+			return "it"
+		},
+	}
+	truck := commitTruckArrive(t, c)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-form?stream=pv-recovery&jobId=intake&taskId=register&jobInstanceId="+truck+"&instance="+truck, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("task-form = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if asked == 0 {
+		t.Fatal("GET task-form did not ask for the locale")
+	}
+
+	before := asked
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/org/commit?stream=pv-recovery",
+		strings.NewReader(`{"taskPath":"intake/truckArrive","jobInstanceId":"","mint":{"kind":"startingNew"},"value":{"truckWeight":1000}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("commit = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if asked == before {
+		t.Fatal("POST commit did not ask for the locale")
+	}
+}
+
+func TestTaskFormHandlerNilLocale(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	h := &API{
+		DomainLoader: loader,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+	}
+	truck := commitTruckArrive(t, c)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-form?stream=pv-recovery&jobId=intake&taskId=register&jobInstanceId="+truck+"&instance="+truck, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("task-form = %d body=%s", rec.Code, rec.Body.String())
+	}
 }

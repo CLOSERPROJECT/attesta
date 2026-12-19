@@ -10,7 +10,7 @@ func TestTaskChromePaintNilWithoutServerRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register"})
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestNumberingForTaskDraftMatchesBundle(t *testing.T) {
 	}
 	domain := EmptyDomain()
 	setCounter(&domain, "lot", "CO/2026-10-29", 2)
-	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{JobID: "intake", TaskID: "register"})
+	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{JobID: "intake", TaskID: "register"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -16,7 +16,7 @@ func TestLockLoadRecapExposesLivePassportSnapshot(t *testing.T) {
 
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "issue", TaskID: "lock", JobInstanceID: "W-7",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestLockLoadRecapMatchesCommitFreeze(t *testing.T) {
 
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "issue", TaskID: "lock", JobInstanceID: "W-3",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestLockLoadSkipsPassportChromeWithoutOptIn(t *testing.T) {
 	putKind(&domain, "widget", EntityMap{"W-1": {"lot": "L"}})
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "issue", TaskID: "lock", JobInstanceID: "W-1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestProvisionalLockOmitsPassportChromeWithoutSubject(t *testing.T) {
 	}
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "lock", JobInstanceID: "",
-	})
+	}, "")
 	if err != nil {
 		t.Fatalf("provisional lock hydrate: %v", err)
 	}

@@ -60,7 +60,7 @@ type DerivedRule struct {
 
 // BuildTaskFormBundle projects schema/ui + chrome/derived rules for one Task.
 // Living code stays generic (no fixture Task id branches).
-func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*TaskFormBundle, error) {
+func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string) (*TaskFormBundle, error) {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
 	if !ok {
 		return nil, fmt.Errorf("org: unknown job %q", ref.JobID)
@@ -126,7 +126,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		return nil, err
 	}
 	bindings := buildFormBindings(ev, ref.JobID, projScopeID, stream)
-	display, err := tc.paint(chromeSubject{ev: ev, jobInstanceID: ref.JobInstanceID, bindings: bindings})
+	display, err := tc.paint(chromeSubject{ev: ev, jobInstanceID: ref.JobInstanceID, bindings: bindings, locale: locale})
 	if err != nil {
 		return nil, err
 	}
