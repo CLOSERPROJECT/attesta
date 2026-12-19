@@ -25,9 +25,9 @@ function change(
 	return { origin: 'own', revision: 7, addr, follow, submitMany };
 }
 
-const viewable: TimelineRefreshFacts = { scopeKind: 'instance', hasView: true };
-const noViewInstance: TimelineRefreshFacts = { scopeKind: 'instance', hasView: false };
-const noViewBoot: TimelineRefreshFacts = { scopeKind: 'boot', hasView: false };
+const viewable: TimelineRefreshFacts = { routeKind: 'instance', hasView: true };
+const noViewInstance: TimelineRefreshFacts = { routeKind: 'instance', hasView: false };
+const noViewBoot: TimelineRefreshFacts = { routeKind: 'boot', hasView: false };
 
 describe('planTimelineRefresh', () => {
 	test('stay submitMany schedules timeline and recap refresh', () => {
@@ -52,7 +52,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('advance with a view reloads the timeline on instance scope', () => {
+	test('advance with a view reloads the timeline on instance route', () => {
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('advance', addr)], viewable);
 		expect(plan.timeline).toBe(true);
@@ -63,10 +63,10 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('advance with a view reloads the timeline on boot scope', () => {
+	test('advance with a view reloads the timeline on boot route', () => {
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('advance', addr)], {
-			scopeKind: 'boot',
+			routeKind: 'boot',
 			hasView: true
 		});
 		expect(plan.timeline).toBe(true);
@@ -77,7 +77,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('advance without a view hydrates the Worklist on instance scope', () => {
+	test('advance without a view hydrates the Worklist on instance route', () => {
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('advance', addr)], noViewInstance);
 		expect(plan.timeline).toBe(false);
@@ -87,7 +87,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('advance without a view does nothing extra on boot scope', () => {
+	test('advance without a view does nothing extra on boot route', () => {
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('advance', addr)], noViewBoot);
 		expect(plan.timeline).toBe(false);
@@ -97,7 +97,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('leaving only refreshes the recap on instance scope', () => {
+	test('leaving only refreshes the recap on instance route', () => {
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('leaving', addr)], viewable);
 		expect(plan.timeline).toBe(false);
@@ -107,7 +107,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(false);
 	});
 
-	test('leaving only refreshes the recap on boot scope without a view', () => {
+	test('leaving only refreshes the recap on boot route without a view', () => {
 		const addr = taskAddr();
 		const plan = planTimelineRefresh([change('leaving', addr)], noViewBoot);
 		expect(plan.timeline).toBe(false);
@@ -136,7 +136,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.recapRefresh).toHaveLength(2);
 	});
 
-	test('foreign on instance scope schedules timeline and background recap refresh', () => {
+	test('foreign on instance route schedules timeline and background recap refresh', () => {
 		// Soft-revalidate outcomes are owned by TimelineSession tests.
 		const plan = planTimelineRefresh([{ origin: 'foreign', revision: 2 }], viewable);
 		expect(plan.timeline).toBe(true);
@@ -146,7 +146,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.background).toBe(true);
 	});
 
-	test('foreign on boot scope only reloads the timeline', () => {
+	test('foreign on boot route only reloads the timeline', () => {
 		const plan = planTimelineRefresh([{ origin: 'foreign', revision: 2 }], noViewBoot);
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
