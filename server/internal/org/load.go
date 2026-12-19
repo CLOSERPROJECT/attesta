@@ -123,7 +123,7 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 // domainSnapshot reads the revision before the Domain, so the reported revision
 // is never newer than the data returned. A stale report costs the client one extra
 // refresh; the opposite order could hide a write.
-func domainSnapshot(ctx context.Context, domains DomainStore, scope Scope) (Domain, int64, error) {
+func domainSnapshot(ctx context.Context, domains OpenDomainStore, scope Scope) (Domain, int64, error) {
 	revision, err := domains.Revision(ctx, scope)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return Domain{}, 0, err

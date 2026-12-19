@@ -57,7 +57,7 @@ type HistoryRow struct {
 // of the view and only the records its measures join to, and project. It never reads
 // the Open Domain. A nil store returns the resolved query with no rows.
 // Passport DigitalLinks are not loaded here — callers may EnrichHistoryDigitalLinks after.
-func PresentHistory(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time) (History, error) {
+func PresentHistory(ctx context.Context, store DomainEntityReader, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time) (History, error) {
 	q = resolveHistoryQuery(cfg, q, now)
 	out := History{Query: q}
 	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
@@ -182,7 +182,7 @@ func historyShowKeys(h *StreamHistory) []string {
 // until it holds limit+1 of them or the kind runs out. The extra root only says that
 // more remain: ids and the Domain hold the first limit. A store with no Domain yet
 // has no history.
-func readHistoryRoots(ctx context.Context, store DomainStore, scope Scope, kind string, closedWhen *compiledExpr, limit int) (domain Domain, ids []string, more bool, err error) {
+func readHistoryRoots(ctx context.Context, store DomainEntityReader, scope Scope, kind string, closedWhen *compiledExpr, limit int) (domain Domain, ids []string, more bool, err error) {
 	domain = EmptyDomain()
 	entities, meta := EntityMap{}, map[string]EntityMeta{}
 	pageSize := max(limit+1, 50)
@@ -223,7 +223,7 @@ func readHistoryRoots(ctx context.Context, store DomainStore, scope Scope, kind 
 
 // readHistoryWindow reads the closed roots created inside the plant-day window, newest
 // first. An unbound plant day has no window and no history.
-func readHistoryWindow(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, kind string, closedWhen *compiledExpr, from, to string) (Domain, []string, error) {
+func readHistoryWindow(ctx context.Context, store DomainEntityReader, cfg OrgConfig, scope Scope, kind string, closedWhen *compiledExpr, from, to string) (Domain, []string, error) {
 	domain := EmptyDomain()
 	if from == "" || to == "" {
 		return domain, nil, nil
@@ -277,7 +277,7 @@ func newestFirst(entities EntityMap, meta map[string]EntityMeta) []string {
 
 // readMeasureJoins adds to domain the entities the plan joins to the roots: one exact
 // ref read per join, so a page loads what its measures read and nothing else.
-func readMeasureJoins(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, plan *measureSet, ids []string, domain *Domain) error {
+func readMeasureJoins(ctx context.Context, store DomainEntityReader, cfg OrgConfig, scope Scope, plan *measureSet, ids []string, domain *Domain) error {
 	if len(ids) == 0 {
 		return nil
 	}

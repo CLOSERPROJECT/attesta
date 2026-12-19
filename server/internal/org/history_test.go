@@ -126,6 +126,17 @@ func TestPresentHistoryAbsentEmpty(t *testing.T) {
 	}
 }
 
+// historyReaderOnly fails to compile if PresentHistory asks for more than entity reads.
+type historyReaderOnly struct{ DomainEntityReader }
+
+func TestPresentHistoryNeedsOnlyEntityReader(t *testing.T) {
+	store, scope := historyStore(t, historyDomainLockedOpenTruck())
+	got, err := PresentHistory(t.Context(), historyReaderOnly{store}, historyInlineCfg(), scope, HistoryQuery{}, historyNow())
+	if err != nil || got.Totals == nil {
+		t.Fatalf("reader-only History = %#v err=%v, want totals", got, err)
+	}
+}
+
 func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
