@@ -29,7 +29,7 @@ func StageParallelTruckMatrix(ctx context.Context, domains DomainStore, configs 
 	}
 	orgID := scope.Org
 	if passports != nil {
-		if err := passports.DeleteByOrg(ctx, orgID); err != nil {
+		if err := passports.DeleteByScope(ctx, scope); err != nil {
 			return err
 		}
 	}

@@ -248,8 +248,17 @@ func (s *createErrDPPStore) Get(context.Context, Scope, string) (DPPRecord, erro
 func (s *createErrDPPStore) GetByIdentity(context.Context, string, string, string) (DPPRecord, error) {
 	return DPPRecord{}, ErrNotFound
 }
-func (s *createErrDPPStore) Create(context.Context, DPPRecord) error   { return s.err }
-func (s *createErrDPPStore) DeleteByOrg(context.Context, string) error { return nil }
+func (s *createErrDPPStore) Create(context.Context, DPPRecord) error { return s.err }
+func (s *createErrDPPStore) List(context.Context, PassportQuery) (PassportPage, error) {
+	return PassportPage{}, nil
+}
+func (s *createErrDPPStore) ListConsumers(context.Context, PassportKey) ([]DPPRecord, error) {
+	return nil, nil
+}
+func (s *createErrDPPStore) CountConsumers(context.Context, PassportKey) (int, error) {
+	return 0, nil
+}
+func (s *createErrDPPStore) DeleteByScope(context.Context, Scope) error { return nil }
 
 func TestIssuePassportErrorEdges(t *testing.T) {
 	cfg := syntheticDPPConfig()
