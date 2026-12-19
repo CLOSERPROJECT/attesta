@@ -205,8 +205,8 @@ type StreamInstanceCard struct {
 	LastDigestShort    string
 }
 
-// StreamBoardTabView is one tab link on the Org stream page.
-type StreamBoardTabView struct {
+// StreamPageTabView is one tab link on the Org stream page.
+type StreamPageTabView struct {
 	Key      string
 	LabelKey string
 	Href     string

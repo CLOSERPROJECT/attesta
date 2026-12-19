@@ -41,10 +41,11 @@ Import new component/page modules from the matching barrel (`components.css` / `
 - `pages/home.css` also styles stream dashboard nav panels used by `pages/stream.html`
 - `pages/public-home.css` ↔ `pages/public_home.html` (marketing landing; uses shared app topbar + `site_footer`)
 - `components/site_footer.html` → `components/site-footer.css` (shared chrome footer on all layout pages)
-- `components/stream_history_rows.html` and `components/stream_history_totals.html` → `components/stream-history.css` (`.stream-history-*`; the view tabs and range form are page chrome in `pages/stream.css`); `components/stream_measure.html` → `components/stream-measure.css` (`.stream-measure-*`)
+- `components/stream_history_rows.html` and `components/stream_history_totals.html` → `components/stream-history.css` (`.stream-history-*`); `components/stream_measure.html` → `components/stream-measure.css` (`.stream-measure-*`)
 - `components/role_pill_row.html` → `components/role-pill-row.css` (`.role-pill-row*`; pill primitives stay in `shared.css`)
 - `pages/org-admin-page.css` ↔ `pages/org_admin.html` (page shell); widgets/pickers stay in `components/org-admin.css`
 - `components/stream.css` is a cluster (sort toolbar, `.status-tag*` via `status_tag`) — not paired 1:1 with a `stream_*.html` component
+- `components/org_stream_page.html` (view tabs and History range form) has no same-named CSS file; its classes live in `pages/stream.css`
 - `components/dpp_history_step.html` styles live under `pages/dpp.css` (`.dpp-history-*`)
 - `attachment_carousel.html` (templates root) → `components/substep-body.css`
 - `substep_override_editor.html` (templates root) → `components/substep-override.css`

@@ -40,8 +40,8 @@ func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
 		{"app", app, "/my/streams/pv-recovery/"},
 		{"admin", admin, "/admin/streams/org/feragame/pv-recovery/"},
 	} {
-		if tc.paths.BoardHref != tc.base {
-			t.Fatalf("%s BoardHref = %q, want %q", tc.name, tc.paths.BoardHref, tc.base)
+		if tc.paths.ActNowHref != tc.base {
+			t.Fatalf("%s ActNowHref = %q, want %q", tc.name, tc.paths.ActNowHref, tc.base)
 		}
 		if tc.paths.PastInstancesHref == nil {
 			t.Fatalf("%s mode must wire PastInstancesHref", tc.name)
@@ -72,7 +72,7 @@ func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView
 	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, "")
 }
 
-func TestOrgStreamHomeDefaultTabSkipsPastInstances(t *testing.T) {
+func TestOrgStreamPageDefaultTabSkipsPastInstances(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
 	counted := &countingPastInstancesStore{DomainStore: server.orgDomains}
 	server.orgDomains = counted
@@ -81,18 +81,18 @@ func TestOrgStreamHomeDefaultTabSkipsPastInstances(t *testing.T) {
 	if counted.lists != 0 {
 		t.Fatalf("default tab listed past instances %d times, want 0", counted.lists)
 	}
-	if view.PastInstances != nil {
-		t.Fatalf("default tab PastInstances = %#v, want nil", view.PastInstances)
+	if view.Org.PastInstances != nil {
+		t.Fatalf("default tab PastInstances = %#v, want nil", view.Org.PastInstances)
 	}
-	if view.ActNow == nil || len(view.ActNow.Groups) == 0 {
-		t.Fatalf("default tab must present Act now: %#v", view.ActNow)
+	if view.Org.ActNow == nil || len(view.Org.ActNow.Groups) == 0 {
+		t.Fatalf("default tab must present Act now: %#v", view.Org.ActNow)
 	}
-	if len(view.BoardTabs) != 3 || !view.BoardTabs[0].Selected || view.BoardTabs[1].Selected || view.BoardTabs[2].Selected {
-		t.Fatalf("tabs = %#v, want Act now selected", view.BoardTabs)
+	if len(view.Org.Tabs) != 3 || !view.Org.Tabs[0].Selected || view.Org.Tabs[1].Selected || view.Org.Tabs[2].Selected {
+		t.Fatalf("tabs = %#v, want Act now selected", view.Org.Tabs)
 	}
 }
 
-func TestOrgStreamHomePastInstancesTabSkipsActNowAndHistory(t *testing.T) {
+func TestOrgStreamPagePastInstancesTabSkipsActNowAndHistory(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
 	putPastInstances(t, server, 2)
 	counted := &countingPastInstancesStore{DomainStore: server.orgDomains}
@@ -105,24 +105,24 @@ func TestOrgStreamHomePastInstancesTabSkipsActNowAndHistory(t *testing.T) {
 	if counted.opens != 0 {
 		t.Fatalf("Past instances tab loaded the Open Domain %d times, want 0", counted.opens)
 	}
-	if view.ActNow != nil || view.History != nil {
-		t.Fatalf("Past instances tab must not present Act now or History: act now %#v history %#v", view.ActNow, view.History)
+	if view.Org.ActNow != nil || view.Org.History != nil {
+		t.Fatalf("Past instances tab must not present Act now or History: act now %#v history %#v", view.Org.ActNow, view.Org.History)
 	}
-	if view.PastInstances == nil {
+	if view.Org.PastInstances == nil {
 		t.Fatal("Past instances tab must set PastInstances")
 	}
 	ids := map[string]bool{}
-	for _, row := range view.PastInstances.Rows {
+	for _, row := range view.Org.PastInstances.Rows {
 		ids[row.InstanceID] = true
 		if row.ClosedAtISO == "" {
 			t.Fatalf("Past instances must list closed rows with ClosedAt, got %#v", row)
 		}
 	}
 	if !ids["T-01"] || !ids["T-02"] || ids["T-open"] {
-		t.Fatalf("rows = %#v, want closed T-01/T-02 and no open T-open", view.PastInstances.Rows)
+		t.Fatalf("rows = %#v, want closed T-01/T-02 and no open T-open", view.Org.PastInstances.Rows)
 	}
-	if len(view.BoardTabs) != 3 || !view.BoardTabs[2].Selected || view.BoardTabs[0].Selected || view.BoardTabs[1].Selected {
-		t.Fatalf("tabs = %#v, want past instances selected", view.BoardTabs)
+	if len(view.Org.Tabs) != 3 || !view.Org.Tabs[2].Selected || view.Org.Tabs[0].Selected || view.Org.Tabs[1].Selected {
+		t.Fatalf("tabs = %#v, want past instances selected", view.Org.Tabs)
 	}
 }
 
@@ -265,7 +265,7 @@ func TestOrgStreamTabDefaultsToActNow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != "" {
+		if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != orgStreamTabActNow {
 			t.Fatalf("orgStreamTab(%q) = %q, want Act now", raw, got)
 		}
 	}
@@ -276,7 +276,7 @@ func TestOrgStreamTabDefaultsToActNow(t *testing.T) {
 
 func TestOrgStreamTabHistoryRequiresConfiguredHistory(t *testing.T) {
 	for _, cfg := range []org.OrgConfig{streamCfgWithHistory(false), {}} {
-		if got := orgStreamTab(cfg, orgStreamPagePaths{}, url.Values{"tab": {"history"}}); got != "" {
+		if got := orgStreamTab(cfg, orgStreamPagePaths{}, url.Values{"tab": {"history"}}); got != orgStreamTabActNow {
 			t.Fatalf("tab=history without stream.history = %q, want Act now", got)
 		}
 	}
@@ -285,7 +285,7 @@ func TestOrgStreamTabHistoryRequiresConfiguredHistory(t *testing.T) {
 func TestOrgStreamTabPastInstancesRequiresHrefs(t *testing.T) {
 	cfg := streamCfgWithHistory(true)
 	qv := url.Values{"tab": {orgStreamTabPastInstances}}
-	if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != "" {
+	if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != orgStreamTabActNow {
 		t.Fatalf("tab=past-instances without hrefs = %q, want Act now", got)
 	}
 	paths := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
@@ -300,7 +300,7 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 	paths := adminOrgStreamPageMode("feragame", "pv-recovery", base).Paths
 	labels := []string{"stream_act_now_heading", "stream_history_heading", "stream_board_tab_past_instances"}
 	hrefs := []string{base + "/", base + "/?tab=history", base + "/?tab=past-instances"}
-	for selected, tab := range []string{"", orgStreamTabHistory, orgStreamTabPastInstances} {
+	for selected, tab := range []string{orgStreamTabActNow, orgStreamTabHistory, orgStreamTabPastInstances} {
 		tabs := orgStreamPageTabs(cfg, paths, tab)
 		if len(tabs) != 3 {
 			t.Fatalf("tab %q: tabs = %#v, want three", tab, tabs)
@@ -313,14 +313,82 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 	}
 	noPast := paths
 	noPast.PastInstancesHref = nil
-	if got := orgStreamPageTabs(cfg, noPast, ""); len(got) != 2 {
+	if got := orgStreamPageTabs(cfg, noPast, orgStreamTabActNow); len(got) != 2 {
 		t.Fatalf("without Past instances hrefs want Act now and History, got %#v", got)
 	}
-	if got := orgStreamPageTabs(streamCfgWithHistory(false), noPast, ""); got != nil {
+	if got := orgStreamPageTabs(streamCfgWithHistory(false), noPast, orgStreamTabActNow); got != nil {
 		t.Fatalf("a stream with only Act now has no tabs, got %#v", got)
 	}
 	onlyPast := orgStreamPageTabs(streamCfgWithHistory(false), paths, orgStreamTabPastInstances)
 	if len(onlyPast) != 2 || onlyPast[0].LabelKey != "stream_act_now_heading" || !onlyPast[1].Selected {
 		t.Fatalf("without History tabs are Act now and Past instances, got %#v", onlyPast)
+	}
+}
+
+func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
+	server := newAdminOrgStreamServerAligned(t)
+	scope := org.FeragameScope()
+	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mode := appOrgStreamPageMode(scope.Stream, streamPath(scope.Stream))
+	for _, tc := range []struct {
+		raw  string
+		tab  string
+		live bool
+	}{
+		{"", orgStreamTabActNow, true},
+		{"tab=history", orgStreamTabHistory, false},
+		{"tab=past-instances", orgStreamTabPastInstances, true},
+		{"tab=bogus", orgStreamTabActNow, true},
+	} {
+		qv, err := url.ParseQuery(tc.raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err := server.presentOrgStreamPage(t.Context(), orgCfg, scope, []string{"administration"}, mode, qv, "en")
+		if err != nil {
+			t.Fatalf("%q: %v", tc.raw, err)
+		}
+		if page.Tab != tc.tab || page.LiveRefresh != tc.live {
+			t.Fatalf("%q: Tab %q LiveRefresh %v, want %q %v", tc.raw, page.Tab, page.LiveRefresh, tc.tab, tc.live)
+		}
+		set := map[string]bool{
+			orgStreamTabActNow:        page.ActNow != nil,
+			orgStreamTabHistory:       page.History != nil,
+			orgStreamTabPastInstances: page.PastInstances != nil,
+		}
+		for tab, isSet := range set {
+			if isSet != (tab == tc.tab) {
+				t.Fatalf("%q: body %q set = %v, want only %q", tc.raw, tab, isSet, tc.tab)
+			}
+		}
+	}
+}
+
+func TestOrgStreamPageTemplateDispatchesOnTab(t *testing.T) {
+	tmpl := parseTestTemplates(t)
+	render := func(view HomeView) string {
+		t.Helper()
+		var out strings.Builder
+		if err := tmpl.ExecuteTemplate(&out, "stream_dashboard_results", view); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	stray := render(HomeView{Org: &OrgStreamPageView{
+		Tab:     orgStreamTabHistory,
+		History: &StreamHistoryView{HeadingKey: "stream_history_heading", EmptyKey: "stream_history_empty"},
+		ActNow:  &StreamActNowView{EmptyKey: "stream_act_now_empty"},
+	}})
+	if !strings.Contains(stray, `id="stream-history"`) || strings.Contains(stray, `id="stream-act-now"`) || strings.Contains(stray, `id="stream-past-instances"`) {
+		t.Fatalf("history tab must render only the history panel:\n%s", stray)
+	}
+	if !strings.Contains(stray, "stream-present-board") {
+		t.Fatal("Org page must carry stream-present-board")
+	}
+	if strings.Contains(render(HomeView{}), "stream-present-board") {
+		t.Fatal("Formata list must not carry stream-present-board")
 	}
 }

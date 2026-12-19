@@ -8,11 +8,11 @@ import (
 
 func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
 	paths := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
-	board := org.ActNow{Groups: []org.ActNowGroup{
+	actNow := org.ActNow{Groups: []org.ActNowGroup{
 		{Kind: org.ActNowGroupNow, Cards: []org.ActNowCard{{InstanceID: "T1", Noun: "Camion"}}},
 		{Kind: org.ActNowGroupLater, Cards: []org.ActNowCard{{InstanceID: "T2"}}},
 	}}
-	view := mapOrgActNowView(board, paths, false, "en")
+	view := mapOrgActNowView(actNow, paths, false, "en")
 	if len(view.Groups) != 2 || view.Groups[0].HeadingKey != "stream_act_now_group_now" || view.Groups[0].Later ||
 		view.Groups[1].HeadingKey != "stream_act_now_group_later" || !view.Groups[1].Later || !view.Groups[1].Cards[0].Later {
 		t.Fatalf("groups = %#v", view.Groups)
