@@ -75,10 +75,7 @@ func (s *Server) presentOrgStreamBoard(ctx context.Context, orgCfg org.OrgConfig
 		out.PastInstances = mapOrgPastInstancesView(past, paths)
 		return out, err
 	case orgStreamTabHistory:
-		hist, err := org.PresentHistory(ctx, s.orgDomains, orgCfg, scope, historyQueryFromURL(qv), now)
-		if err == nil {
-			hist, err = org.EnrichHistoryDigitalLinks(ctx, hist, s.orgDPPs, scope)
-		}
+		hist, err := org.PresentHistory(ctx, s.orgDomains, s.orgDPPs, orgCfg, scope, historyQueryFromURL(qv), now)
 		out.History = mapOrgHistoryView(orgCfg, hist, paths, locale)
 		return out, err
 	}

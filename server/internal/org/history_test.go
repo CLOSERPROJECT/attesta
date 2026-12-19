@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -116,11 +117,11 @@ func TestPresentHistoryAbsentEmpty(t *testing.T) {
 	cfg := historyInlineCfg()
 	cfg.Stream.History = nil
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{}, historyNow())
 	if err != nil || len(got.Rows) != 0 || got.Totals != nil {
 		t.Fatalf("absent history = %#v err=%v", got, err)
 	}
-	nilStore, err := PresentHistory(t.Context(), nil, historyInlineCfg(), Scope{}, HistoryQuery{}, historyNow())
+	nilStore, err := PresentHistory(t.Context(), nil, nil, historyInlineCfg(), Scope{}, HistoryQuery{}, historyNow())
 	if err != nil || len(nilStore.Rows) != 0 || nilStore.Query.Rows != HistoryRowsPageSize || nilStore.Query.View != HistoryViewTotals {
 		t.Fatalf("nil store = %#v err=%v, want the resolved query and no rows", nilStore, err)
 	}
@@ -131,7 +132,7 @@ type historyReaderOnly struct{ DomainEntityReader }
 
 func TestPresentHistoryNeedsOnlyEntityReader(t *testing.T) {
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), historyReaderOnly{store}, historyInlineCfg(), scope, HistoryQuery{}, historyNow())
+	got, err := PresentHistory(t.Context(), historyReaderOnly{store}, nil, historyInlineCfg(), scope, HistoryQuery{}, historyNow())
 	if err != nil || got.Totals == nil {
 		t.Fatalf("reader-only History = %#v err=%v, want totals", got, err)
 	}
@@ -140,7 +141,7 @@ func TestPresentHistoryNeedsOnlyEntityReader(t *testing.T) {
 func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +149,7 @@ func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	if ids := historyRowIDs(got); strings.Join(ids, ",") != "L4,L2,L1" || got.More {
 		t.Fatalf("rows = %v more = %v, want L4,L2,L1 and no more", ids, got.More)
 	}
-	first, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 2}, historyNow())
+	first, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 2}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +159,7 @@ func TestPresentHistoryRowsNewestFirstPaged(t *testing.T) {
 	if first.Query.Rows != 2 {
 		t.Fatalf("resolved rows = %d", first.Query.Rows)
 	}
-	capped, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 10_000}, historyNow())
+	capped, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 10_000}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestPresentHistoryRowsPagePastTheStorePage(t *testing.T) {
 	putKind(&d, "lot", lots)
 	stampRefs(&d, cfg.Domain.Entities)
 	store, scope := historyStore(t, d)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 60}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: 60}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +200,7 @@ func TestPresentHistoryRowsPagePastTheStorePage(t *testing.T) {
 func TestPresentHistoryRowsSkipsOpenRoots(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +238,7 @@ func TestPresentHistoryRowRatioOverZeroIsUndefined(t *testing.T) {
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
 	store, scope := historyStore(t, domain)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +257,7 @@ func TestPresentHistoryNonNumericMeasureIsZero(t *testing.T) {
 		"lot": {"L0": {CreatedAt: time.Date(2026, 3, 11, 12, 0, 0, 0, mustLoc("Europe/Rome"))}},
 	}
 	store, scope := historyStore(t, domain)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +273,7 @@ func historyTotalsQuery(from, to string) HistoryQuery {
 func TestPresentHistoryTotalsSumsThenRatio(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), store, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +292,7 @@ func TestPresentHistoryTotalsSumsThenRatio(t *testing.T) {
 		t.Fatalf("resa = %v, want the ratio of the sums %v (the mean of row ratios differs)", byKey["resa"].Value, want)
 	}
 
-	one, err := PresentHistory(t.Context(), store, cfg, scope, historyTotalsQuery("2026-03-12", "2026-03-12"), historyNow())
+	one, err := PresentHistory(t.Context(), store, nil, cfg, scope, historyTotalsQuery("2026-03-12", "2026-03-12"), historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +304,7 @@ func TestPresentHistoryTotalsSumsThenRatio(t *testing.T) {
 func TestPresentHistoryTotalsSliceShares(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	got, err := PresentHistory(t.Context(), store, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +342,7 @@ func TestPresentHistoryLoadsOnlyMeasureJoins(t *testing.T) {
 		spy := &refKindSpy{DomainStore: memory, kinds: map[string]bool{}}
 		q := historyTotalsQuery("2026-03-11", "2026-03-12")
 		q.View = view
-		if _, err := PresentHistory(t.Context(), spy, cfg, scope, q, historyNow()); err != nil {
+		if _, err := PresentHistory(t.Context(), spy, nil, cfg, scope, q, historyNow()); err != nil {
 			t.Fatal(err)
 		}
 		if len(spy.kinds) != 1 || !spy.kinds["container.sourceLotId"] {
@@ -350,7 +351,7 @@ func TestPresentHistoryLoadsOnlyMeasureJoins(t *testing.T) {
 	}
 	cfg.Stream.History.Show = append(cfg.Stream.History.Show, "bancali")
 	spy := &refKindSpy{DomainStore: memory, kinds: map[string]bool{}}
-	if _, err := PresentHistory(t.Context(), spy, cfg, scope, HistoryQuery{}, historyNow()); err != nil {
+	if _, err := PresentHistory(t.Context(), spy, nil, cfg, scope, HistoryQuery{}, historyNow()); err != nil {
 		t.Fatal(err)
 	}
 	if !spy.kinds["pallet.lotId"] || !spy.kinds["container.sourceLotId"] {
@@ -365,7 +366,7 @@ func TestPresentHistoryJoinsFollowMeasureVia(t *testing.T) {
 	domain.EntityMeta["container"]["C5"] = EntityMeta{CreatedAt: domain.EntityMeta["container"]["C1"].CreatedAt}
 	stampRefs(&domain, cfg.Domain.Entities)
 	store, scope := historyStore(t, domain)
-	got, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
+	got, err := PresentHistory(t.Context(), store, nil, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,31 +446,41 @@ func TestResolveHistoryQueryNoSilentUTC(t *testing.T) {
 	}
 }
 
-func TestPresentHistoryRowInstanceAndLinks(t *testing.T) {
+type historyPassportSpy struct {
+	PassportReader
+	calls int
+	err   error
+}
+
+func (s *historyPassportSpy) Get(ctx context.Context, scope Scope, subjectID string) (DPPRecord, error) {
+	s.calls++
+	if s.err != nil {
+		return DPPRecord{}, s.err
+	}
+	return s.PassportReader.Get(ctx, scope, subjectID)
+}
+
+func TestPresentHistoryReadsPassportLinks(t *testing.T) {
 	cfg := historyInlineCfg()
 	store, scope := historyStore(t, historyDomainLockedOpenTruck())
-	projected, err := PresentHistory(t.Context(), store, cfg, scope, HistoryQuery{View: HistoryViewRows}, historyNow())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var l1 HistoryRow
-	for _, row := range projected.Rows {
-		if row.EntityID == "L1" {
-			l1 = row
+	rowsQuery := HistoryQuery{View: HistoryViewRows}
+
+	linkOf := func(h History, id string) HistoryRow {
+		for _, row := range h.Rows {
+			if row.EntityID == id {
+				return row
+			}
 		}
-	}
-	if l1.StreamInstanceID != "T1" || l1.DigitalLink != "" {
-		t.Fatalf("projection row link fields = %#v", l1)
+		t.Fatalf("no row %s in %#v", id, h.Rows)
+		return HistoryRow{}
 	}
 
-	unchanged, err := EnrichHistoryDigitalLinks(t.Context(), projected, nil, Scope{})
+	noLinks, err := PresentHistory(t.Context(), store, nil, cfg, scope, rowsQuery, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range unchanged.Rows {
-		if row.DigitalLink != "" {
-			t.Fatalf("nil dpps Enrich must leave DigitalLink empty: %#v", row)
-		}
+	if l1 := linkOf(noLinks, "L1"); l1.StreamInstanceID != "T1" || l1.DigitalLink != "" {
+		t.Fatalf("nil reader row = %#v", l1)
 	}
 
 	dpps := NewMemoryDPPStore()
@@ -480,21 +491,40 @@ func TestPresentHistoryRowInstanceAndLinks(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	enriched, err := EnrichHistoryDigitalLinks(t.Context(), projected, dpps, scope)
+	linked, err := PresentHistory(t.Context(), store, dpps, cfg, scope, rowsQuery, historyNow())
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, row := range enriched.Rows {
+	for _, row := range linked.Rows {
 		want := ""
 		if row.EntityID == "L1" {
 			want = "https://example.test/dl/L1"
 		}
 		if row.DigitalLink != want {
-			t.Fatalf("Enrich row %s link = %q, want %q", row.EntityID, row.DigitalLink, want)
+			t.Fatalf("row %s link = %q, want %q", row.EntityID, row.DigitalLink, want)
 		}
 	}
-	if projected.Rows[0].DigitalLink != "" {
-		t.Fatal("Enrich must not mutate the History it was given")
+
+	boom := errors.New("passport store down")
+	failed, err := PresentHistory(t.Context(), store, &historyPassportSpy{PassportReader: dpps, err: boom}, cfg, scope, rowsQuery, historyNow())
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want %v", err, boom)
+	}
+	if len(failed.Rows) != len(noLinks.Rows) {
+		t.Fatalf("failed read must still return rows: %#v", failed.Rows)
+	}
+	for _, row := range failed.Rows {
+		if row.DigitalLink != "" {
+			t.Fatalf("failed read must return no links: %#v", row)
+		}
+	}
+
+	spy := &historyPassportSpy{PassportReader: dpps}
+	if _, err := PresentHistory(t.Context(), store, spy, cfg, scope, historyTotalsQuery("2026-03-11", "2026-03-12"), historyNow()); err != nil {
+		t.Fatal(err)
+	}
+	if spy.calls != 0 {
+		t.Fatalf("totals view read %d passports", spy.calls)
 	}
 }
 
@@ -573,7 +603,7 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 	}
 
 	day := "2026-11-02"
-	hist, err := PresentHistory(t.Context(), domains, cfg, FeragameScope(), HistoryQuery{
+	hist, err := PresentHistory(t.Context(), domains, nil, cfg, FeragameScope(), HistoryQuery{
 		View: HistoryViewTotals, Range: HistoryRangeCustom, From: day, To: day,
 	}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
@@ -582,7 +612,7 @@ func TestHistoryClosedWhenWhileInstanceOpenFeragame(t *testing.T) {
 	if hist.Count == 0 {
 		t.Fatalf("totals must count the locked %s while truck A is open: %#v", SeedLoadCOID, hist)
 	}
-	rows, err := PresentHistory(t.Context(), domains, cfg, FeragameScope(), HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
+	rows, err := PresentHistory(t.Context(), domains, nil, cfg, FeragameScope(), HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -605,7 +635,7 @@ func TestPresentHistoryNeverReadsOpenDomain(t *testing.T) {
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	for _, q := range []HistoryQuery{{View: HistoryViewRows}, {View: HistoryViewTotals}} {
 		store.opens, store.lists = 0, 0
-		got, err := PresentHistory(t.Context(), store, cfg, FeragameScope(), q, now)
+		got, err := PresentHistory(t.Context(), store, nil, cfg, FeragameScope(), q, now)
 		if err != nil {
 			t.Fatal(err)
 		}

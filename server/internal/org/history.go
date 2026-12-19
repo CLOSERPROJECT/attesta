@@ -42,9 +42,9 @@ type History struct {
 	Count int
 }
 
-// HistoryRow is one closed root entity with its measures. DigitalLink stays empty until
-// EnrichHistoryDigitalLinks; StreamInstanceID names the Org stream instance that owns
-// the root, empty when the kind cannot tell.
+// HistoryRow is one closed root entity with its measures. DigitalLink is the root's
+// Passport link, empty when it has none; StreamInstanceID names the Org stream instance
+// that owns the root, empty when the kind cannot tell.
 type HistoryRow struct {
 	EntityID         string
 	Day              string
@@ -55,12 +55,15 @@ type HistoryRow struct {
 
 // PresentHistory is the History tab's entry: resolve the query, read the closed roots
 // of the view and only the records its measures join to, and project. It never reads
-// the Open Domain. A nil store returns the resolved query with no rows.
-// Passport DigitalLinks are not loaded here — callers may EnrichHistoryDigitalLinks after.
-func PresentHistory(ctx context.Context, store DomainEntityReader, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time) (History, error) {
+// the Open Domain. A nil entity reader returns the resolved query with no rows.
+//
+// Only the rows view reads Passports, for DigitalLink; a nil passports reader or a
+// root without a Passport leaves it empty. When a Passport read fails, the error is
+// returned together with the rows projected without links.
+func PresentHistory(ctx context.Context, entities DomainEntityReader, passports PassportReader, cfg OrgConfig, scope Scope, q HistoryQuery, now time.Time) (History, error) {
 	q = resolveHistoryQuery(cfg, q, now)
 	out := History{Query: q}
-	if cfg.Stream == nil || cfg.Stream.History == nil || store == nil {
+	if cfg.Stream == nil || cfg.Stream.History == nil || entities == nil {
 		return out, nil
 	}
 	h := cfg.Stream.History
@@ -79,16 +82,16 @@ func PresentHistory(ctx context.Context, store DomainEntityReader, cfg OrgConfig
 	var domain Domain
 	switch q.View {
 	case HistoryViewRows:
-		domain, ids, out.More, err = readHistoryRoots(ctx, store, scope, h.Entity, closedWhen, q.Rows)
+		domain, ids, out.More, err = readHistoryRoots(ctx, entities, scope, h.Entity, closedWhen, q.Rows)
 	case HistoryViewTotals:
-		domain, ids, err = readHistoryWindow(ctx, store, cfg, scope, h.Entity, closedWhen, q.From, q.To)
+		domain, ids, err = readHistoryWindow(ctx, entities, cfg, scope, h.Entity, closedWhen, q.From, q.To)
 	default:
 		return out, nil
 	}
 	if err != nil {
 		return out, err
 	}
-	if err := readMeasureJoins(ctx, store, cfg, scope, plan, ids, &domain); err != nil {
+	if err := readMeasureJoins(ctx, entities, cfg, scope, plan, ids, &domain); err != nil {
 		return out, err
 	}
 	ev := newExprDomain(domain, cfg.Catalogs, "")
@@ -97,37 +100,34 @@ func PresentHistory(ctx context.Context, store DomainEntityReader, cfg OrgConfig
 		return out, nil
 	}
 	out.Rows = projectHistoryRows(cfg, plan, ev, ids, show)
+	links, err := readHistoryDigitalLinks(ctx, passports, scope, out.Rows)
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Rows {
+		out.Rows[i].DigitalLink = links[out.Rows[i].EntityID]
+	}
 	return out, nil
 }
 
-// EnrichHistoryDigitalLinks fills DigitalLink on History rows from DPPStore (optional adapter post-step).
-// Nil dpps or no rows leaves hist unchanged. ErrNotFound on Get is skipped.
-func EnrichHistoryDigitalLinks(ctx context.Context, hist History, dpps DPPStore, scope Scope) (History, error) {
-	if dpps == nil || len(hist.Rows) == 0 {
-		return hist, nil
+func readHistoryDigitalLinks(ctx context.Context, passports PassportReader, scope Scope, rows []HistoryRow) (map[string]string, error) {
+	if passports == nil {
+		return nil, nil
 	}
-	links := make(map[string]string, len(hist.Rows))
-	for _, row := range hist.Rows {
-		rec, err := dpps.Get(ctx, scope, row.EntityID)
+	links := make(map[string]string, len(rows))
+	for _, row := range rows {
+		rec, err := passports.Get(ctx, scope, row.EntityID)
 		if errors.Is(err, ErrNotFound) {
 			continue
 		}
 		if err != nil {
-			return hist, err
+			return nil, err
 		}
 		if rec.DigitalLink != "" {
 			links[row.EntityID] = rec.DigitalLink
 		}
 	}
-	if len(links) == 0 {
-		return hist, nil
-	}
-	out := hist
-	out.Rows = append([]HistoryRow(nil), hist.Rows...)
-	for i := range out.Rows {
-		out.Rows[i].DigitalLink = links[out.Rows[i].EntityID]
-	}
-	return out, nil
+	return links, nil
 }
 
 // resolveHistoryQuery fills the view, range and row count when blank, unconfigured or

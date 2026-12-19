@@ -335,7 +335,7 @@ func BenchmarkPresentHistory(b *testing.B) {
 				var got History
 				for i := 0; i < b.N; i++ {
 					var err error
-					if got, err = PresentHistory(context.Background(), store, cfg, scope, v.query, now); err != nil {
+					if got, err = PresentHistory(context.Background(), store, nil, cfg, scope, v.query, now); err != nil {
 						b.Fatal(err)
 					}
 				}
