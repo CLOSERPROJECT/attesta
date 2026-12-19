@@ -10,12 +10,18 @@ import (
 var (
 	measuresReadRE = regexp.MustCompile(`\$measures\s*\.\s*([A-Za-z_]\w*)`)
 	measuresVarRE  = regexp.MustCompile(`\$measures\b`)
+	// A comment is stripped first so an apostrophe in it cannot open a literal that hides a read.
+	exprCommentRE = regexp.MustCompile(`(?s)/\*.*?\*/`)
 )
+
+func stripExprLiterals(expr string) string {
+	return quotedLiteralRE.ReplaceAllString(exprCommentRE.ReplaceAllString(expr, " "), "''")
+}
 
 // chromeMeasureReads lists the distinct `$measures.<key>` an expression reads; a bare
 // `$measures` is not a read.
 func chromeMeasureReads(expr string) []string {
-	stripped := quotedLiteralRE.ReplaceAllString(expr, "''")
+	stripped := stripExprLiterals(expr)
 	seen := map[string]bool{}
 	var keys []string
 	for _, m := range measuresReadRE.FindAllStringSubmatch(stripped, -1) {
@@ -213,7 +219,7 @@ func validateTaskChrome(cfg OrgConfig) error {
 		}
 	}
 	return walkConfigStrings(cfg, func(path, s string) error {
-		if !strings.Contains(path, ".chrome.") && measuresVarRE.MatchString(quotedLiteralRE.ReplaceAllString(s, "''")) {
+		if !strings.Contains(path, ".chrome.") && measuresVarRE.MatchString(stripExprLiterals(s)) {
 			return fmt.Errorf("org: %s: $measures is bound only in dataReport chrome exprs", path)
 		}
 		return nil
@@ -228,7 +234,7 @@ func validateMeasuresReads(cfg OrgConfig, path, jobID, kind string, entry map[st
 	collect = func(v any) {
 		switch x := v.(type) {
 		case string:
-			stripped := quotedLiteralRE.ReplaceAllString(x, "''")
+			stripped := stripExprLiterals(x)
 			uses = append(uses, measuresVarRE.FindAllString(stripped, -1)...)
 			reads = append(reads, chromeMeasureReads(x)...)
 		case []any:
