@@ -11,3 +11,4 @@ orgs:
   - {slug: dockweiler, name: "Dockweiler"}
   - {slug: ifw, name: "IFW"}
   - {slug: atlant-3d, name: "Atlant-3D"}
+  - {slug: out-of-use, name: "Out of Use"}
