@@ -5,22 +5,23 @@ import (
 	"strings"
 )
 
+// LinksetOptions selects the relations a digital link's linkset advertises.
+// DTE is opt-in because only issuers that serve an events endpoint may offer it.
+type LinksetOptions struct {
+	DTE bool
+}
+
 // BuildLinkset returns the identity resolver linkset for a digital link:
-// DPP credential (JSON), DTE events credential, and the HTML product page.
-func BuildLinkset(baseURL, link string) Linkset {
+// DPP credential (JSON), optionally the DTE events credential, and the HTML
+// product page.
+func BuildLinkset(baseURL, link string, opts LinksetOptions) Linkset {
 	anchor := AbsoluteURL(baseURL, link)
-	return Linkset{Linkset: []LinksetContext{{
+	context := LinksetContext{
 		Anchor: anchor,
 		DPP: []LinksetTarget{{
 			Href:     anchor + "?format=json",
 			Type:     "application/json",
 			Title:    "Digital Product Passport",
-			Hreflang: []string{"en"},
-		}},
-		DTE: []LinksetTarget{{
-			Href:     anchor + "/events",
-			Type:     "application/json",
-			Title:    "Digital Traceability Events",
 			Hreflang: []string{"en"},
 		}},
 		PIP: []LinksetTarget{{
@@ -29,7 +30,16 @@ func BuildLinkset(baseURL, link string) Linkset {
 			Title:    "Product information page",
 			Hreflang: []string{"en"},
 		}},
-	}}}
+	}
+	if opts.DTE {
+		context.DTE = []LinksetTarget{{
+			Href:     anchor + "/events",
+			Type:     "application/json",
+			Title:    "Digital Traceability Events",
+			Hreflang: []string{"en"},
+		}}
+	}
+	return Linkset{Linkset: []LinksetContext{context}}
 }
 
 // LinksetScope maps a linkType query parameter (GS1 resolver / UNTP IDR-07)

@@ -48,11 +48,11 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 			http.NotFound(w, r)
 			return
 		}
-		s.serveUNTPLinkset(w, r, link, scope)
+		s.serveUNTPLinkset(w, r, link, scope, untp.LinksetOptions{})
 		return
 	}
 	if prefersLinksetResponse(r) {
-		s.serveUNTPLinkset(w, r, link, "all")
+		s.serveUNTPLinkset(w, r, link, "all", untp.LinksetOptions{})
 		return
 	}
 	if prefersJSONResponse(r) {

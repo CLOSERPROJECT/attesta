@@ -45,9 +45,32 @@ func BuildDPPCredential(baseURL string, rec DPPRecord) untp.Credential {
 		characteristics["configVersion"] = v
 	}
 	return untp.BuildDPPCredential(untp.DPPInput{
-		BaseURL:         baseURL,
-		Link:            link,
-		Product:         DPPProductIdentity(rec),
-		Characteristics: characteristics,
+		BaseURL:          baseURL,
+		Link:             link,
+		Product:          DPPProductIdentity(rec),
+		Characteristics:  characteristics,
+		RelatedDocuments: dppInputRelatedDocuments(baseURL, rec.Inputs),
 	})
+}
+
+// dppInputRelatedDocuments links each upstream Passport. Org Passports have no
+// events endpoint, so no DTE link is emitted.
+func dppInputRelatedDocuments(baseURL string, inputs []PassportInput) []untp.Link {
+	if len(inputs) == 0 {
+		return nil
+	}
+	links := make([]untp.Link, 0, len(inputs))
+	for _, in := range inputs {
+		name := strings.TrimSpace(in.ProductName)
+		if name == "" {
+			name = "Input passport " + strings.TrimSpace(in.Lot)
+		}
+		links = append(links, untp.Link{
+			LinkURL:   untp.AbsoluteURL(baseURL, strings.TrimSpace(in.DigitalLink)),
+			LinkName:  name,
+			MediaType: "application/json",
+			LinkType:  untp.LinkTypeDPP,
+		})
+	}
+	return links
 }

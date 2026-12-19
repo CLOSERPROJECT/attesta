@@ -6145,11 +6145,11 @@ func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		s.serveUNTPLinkset(w, r, link, scope)
+		s.serveUNTPLinkset(w, r, link, scope, streamUNTPLinksetOptions)
 		return
 	}
 	if prefersLinksetResponse(r) {
-		s.serveUNTPLinkset(w, r, link, "all")
+		s.serveUNTPLinkset(w, r, link, "all", streamUNTPLinksetOptions)
 		return
 	}
 	export := buildNotarizedExport(cfg.Workflow, process)

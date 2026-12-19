@@ -192,7 +192,7 @@ func TestBuildUNTPTraceabilityEventsRoleFallback(t *testing.T) {
 
 func TestBuildUNTPLinksetAndFilter(t *testing.T) {
 	link := untpTestLink()
-	linkset := buildUNTPLinkset("https://dl.example.com", link)
+	linkset := buildUNTPLinkset("https://dl.example.com", link, streamUNTPLinksetOptions)
 
 	if len(linkset.Linkset) != 1 {
 		t.Fatalf("linkset contexts = %d, want 1", len(linkset.Linkset))
@@ -426,5 +426,78 @@ func TestParseDigitalLinkEventsPath(t *testing.T) {
 	}
 	if _, _, _, ok, err := parseDigitalLinkEventsPath("/01/bad/10/LOT-1/21/SER-1/events"); !ok || err == nil {
 		t.Fatalf("expected ok=true with error for invalid parts, got ok=%v err=%v", ok, err)
+	}
+}
+
+// Formata credential bytes are a public contract: Stream passports must not change
+// when the untp builder stops hard-coding its events link.
+func TestBuildUNTPDPPCredentialGoldenBytes(t *testing.T) {
+	cfg := testRuntimeConfig()
+	cfg.DPP = DPPConfig{
+		ProductName:        "Recycled Gallium Batch",
+		ProductDescription: "Gallium intake and refinement",
+		OwnerName:          "Attesta Demo Operator",
+	}
+	process := untpTestProcess()
+	process.ID, _ = primitive.ObjectIDFromHex("6b25f4041a41bff39da163ef")
+
+	got, err := json.MarshalIndent(buildUNTPDPPCredential("https://dl.example.com", cfg, "workflow", process, untpTestLink()), "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{
+  "type": [
+    "DigitalProductPassport",
+    "VerifiableCredential"
+  ],
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://vocabulary.uncefact.org/untp/"
+  ],
+  "id": "https://dl.example.com/01/09506000134352/10/LOT-001/21/SERIAL-001",
+  "issuer": {
+    "type": [
+      "CredentialIssuer"
+    ],
+    "id": "https://dl.example.com",
+    "name": "Attesta Demo Operator"
+  },
+  "name": "Digital Product Passport — Recycled Gallium Batch",
+  "validFrom": "2026-03-06T08:00:00Z",
+  "credentialSubject": {
+    "type": [
+      "Product"
+    ],
+    "id": "https://dl.example.com/01/09506000134352/10/LOT-001/21/SERIAL-001",
+    "name": "Recycled Gallium Batch",
+    "description": "Gallium intake and refinement",
+    "idScheme": {
+      "type": [
+        "IdentifierScheme"
+      ],
+      "id": "https://id.gs1.org",
+      "name": "GS1 Digital Link"
+    },
+    "batchNumber": "LOT-001",
+    "itemNumber": "SERIAL-001",
+    "idGranularity": "item",
+    "relatedDocument": [
+      {
+        "linkURL": "https://dl.example.com/01/09506000134352/10/LOT-001/21/SERIAL-001/events",
+        "linkName": "Digital Traceability Events",
+        "mediaType": "application/json",
+        "linkType": "https://test.uncefact.org/vocabulary/linkTypes/dte"
+      }
+    ],
+    "characteristics": {
+      "gs1Element": "(01)09506000134352(10)LOT-001(21)SERIAL-001",
+      "processId": "6b25f4041a41bff39da163ef",
+      "workflow": "workflow",
+      "workflowName": "Demo workflow"
+    }
+  }
+}`
+	if string(got) != want {
+		t.Fatalf("formata credential changed:\n%s", got)
 	}
 }
