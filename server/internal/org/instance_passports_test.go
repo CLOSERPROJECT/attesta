@@ -432,4 +432,15 @@ func (getErrDPPStore) GetByIdentity(context.Context, string, string, string) (DP
 
 func (getErrDPPStore) Create(context.Context, DPPRecord) error { return nil }
 
-func (getErrDPPStore) DeleteByOrg(context.Context, string) error { return nil }
+func (getErrDPPStore) List(context.Context, PassportQuery) (PassportPage, error) {
+	return PassportPage{}, nil
+}
+
+func (getErrDPPStore) ListConsumers(context.Context, PassportKey) ([]DPPRecord, error) {
+	return nil, nil
+}
+
+func (getErrDPPStore) CountConsumers(context.Context, PassportKey) (int, error) {
+	return 0, nil
+}
+func (getErrDPPStore) DeleteByScope(context.Context, Scope) error { return nil }

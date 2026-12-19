@@ -148,7 +148,11 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 		if ms, ok := sess.Store.(*MongoStore); ok && ms != nil && ms.db != nil {
 			deps.OrgDomains = org.NewMongoDomainStore(ms.db)
 			deps.OrgConfigs = org.NewMongoConfigStore(ms.db)
-			deps.OrgDPPs = org.NewMongoDPPStore(ms.db)
+			dpps := org.NewMongoDPPStore(ms.db)
+			if err := dpps.EnsureIndexes(ctx); err != nil {
+				return err
+			}
+			deps.OrgDPPs = dpps
 		}
 		if err := Seed(ctx, deps); err != nil {
 			return err

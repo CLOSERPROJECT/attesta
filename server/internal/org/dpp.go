@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
@@ -48,6 +49,26 @@ type DPPRecord struct {
 	ConfigVersion string         `json:"configVersion,omitempty"`
 	IssuedAt      string         `json:"issuedAt"`
 	DigitalLink   string         `json:"digitalLink"`
+	// Kind is the subject entity kind, so a stream's Passports can be listed per kind.
+	Kind   string          `json:"kind,omitempty"`
+	Inputs []PassportInput `json:"inputs,omitempty"`
+}
+
+// PassportInput is a frozen edge to an upstream Passport, copied at issue so the
+// chain survives later changes to the upstream Config or Domain.
+type PassportInput struct {
+	Field       string `json:"field,omitempty" bson:"field,omitempty"`
+	Org         string `json:"org" bson:"org"`
+	Stream      string `json:"stream" bson:"stream"`
+	Kind        string `json:"kind" bson:"kind"`
+	SubjectID   string `json:"subjectId" bson:"subjectId"`
+	DigitalLink string `json:"digitalLink" bson:"digitalLink"`
+	GTIN        string `json:"gtin" bson:"gtin"`
+	Lot         string `json:"lot" bson:"lot"`
+	Serial      string `json:"serial" bson:"serial"`
+	ProductName string `json:"productName,omitempty" bson:"productName,omitempty"`
+	IssuedAt    string `json:"issuedAt" bson:"issuedAt"`
+	Digest      string `json:"digest" bson:"digest"`
 }
 
 // ErrDPPExists is returned when create-once rejects a second lock for the same subject.
@@ -204,6 +225,7 @@ func issueDPP(
 		ConfigVersion: strings.TrimSpace(cfg.Version),
 		IssuedAt:      issuedAt,
 		DigitalLink:   link,
+		Kind:          entity,
 	}
 	if err := store.Create(ctx, record); err != nil {
 		if err == ErrDPPExists {
@@ -315,5 +337,6 @@ func cloneAnyMap(in map[string]any) map[string]any {
 func clonePassportRecord(in DPPRecord) DPPRecord {
 	out := in
 	out.Snapshot = cloneAnyMap(in.Snapshot)
+	out.Inputs = slices.Clone(in.Inputs)
 	return out
 }
