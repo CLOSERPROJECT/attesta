@@ -197,7 +197,7 @@ chrome:
 ```
 
 - **`show`** is required. Each item is a `stream.measures` key or `a / b` (operands are measure keys or root fields, painted as `done/total` under the numerator's label). A measure with `by` paints its total first, then one row per slice. Rows carry the measure labels; there is no per-item label override.
-- **Root:** the Task's `$instance.id`. On a step's `each` Job the instance is the root entity; on the anchor Job the figure sums the anchor instance's members as the Act now card does. A Job with no path to the root fails Config load. Resolution reads `stream.instance` and `stream.steps` only.
+- **Root:** the Task's `$instance.id`. On a step's `each` Job the instance is the root entity; on the anchor Job the figure sums the anchor instance's members over `stream.card.items.step`, as the Act now card does (with no card step, the one each step of the root kind; a second fails Config load). A Job with no path to the root fails Config load. Resolution reads `stream.instance` and `stream.steps` only.
 - **Formatting:** the same `org.FormatQuantity` as the stream page, but kilograms print exact (“4,850 kg” in English, never tonnes), in the request locale. An undefined figure or an instance not yet known prints `—`.
 - **`$measures.<key>`** is bound only in `dataReport` exprs (not in `readonly`, `measures`, or anywhere else) and reads the measure's value for the same root, for example `$lotSum := $measures.netto`. It must be read as `$measures.<key>` for a key under `stream.measures`; both are validated at Config load.
 

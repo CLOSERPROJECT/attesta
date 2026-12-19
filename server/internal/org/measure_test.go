@@ -398,6 +398,35 @@ func TestMeasureRootPathRejectsJobOffStream(t *testing.T) {
 	}
 }
 
+func TestMeasureRootPathPrefersCardStep(t *testing.T) {
+	cfg := validHistoryCfg()
+	cfg.Stream.Steps = []StreamStep{
+		{Job: "intake"},
+		{Job: "early_lots", Each: &StreamEach{Kind: "lot"}},
+		{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}},
+	}
+	got, err := measureRootPath(cfg, "lot", "intake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.step.Job != "lot_processing" {
+		t.Fatalf("step = %q, want the card's lot_processing", got.step.Job)
+	}
+}
+
+func TestMeasureRootPathRejectsAmbiguousEachSteps(t *testing.T) {
+	cfg := validHistoryCfg()
+	cfg.Stream.Card = nil
+	cfg.Stream.Steps = []StreamStep{
+		{Job: "intake"},
+		{Job: "early_lots", Each: &StreamEach{Kind: "lot"}},
+		{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}},
+	}
+	if _, err := measureRootPath(cfg, "lot", "intake"); err == nil {
+		t.Fatal("two each steps of the root kind and no card step are ambiguous")
+	}
+}
+
 func TestAddFractionFactOperand(t *testing.T) {
 	cfg := validHistoryCfg()
 	d := measureDomain()

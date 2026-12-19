@@ -587,12 +587,23 @@ func measureRootPath(cfg OrgConfig, root, jobID string) (measureRoots, error) {
 	if strings.TrimSpace(cfg.Stream.Instance.Entity) == root {
 		return measureRoots{self: true}, nil
 	}
+	var found []StreamStep
 	for _, step := range cfg.Stream.Steps {
-		if eachRoot(step) {
+		if !eachRoot(step) {
+			continue
+		}
+		if cfg.Stream.Card != nil && cfg.Stream.Card.Items != nil && step.Job == strings.TrimSpace(cfg.Stream.Card.Items.Step) {
 			return measureRoots{step: step}, nil
 		}
+		found = append(found, step)
 	}
-	return measureRoots{}, fail
+	switch len(found) {
+	case 0:
+		return measureRoots{}, fail
+	case 1:
+		return measureRoots{step: found[0]}, nil
+	}
+	return measureRoots{}, fmt.Errorf("org: job %q reaches measure root %q through several each steps; name one in stream.card.items.step", jobID, root)
 }
 
 // jobInstanceRow is the Task's instance as measure input; false when it has no
