@@ -16,8 +16,7 @@ type FeragameSeedPlanParams struct {
 	RNG uint64
 }
 
-// DefaultSeedRNG is the fixed seed the CLI and prepare use, so a default seed
-// stages the same month every run.
+// DefaultSeedRNG is fixed so equal flags stage equal activity across runs.
 const DefaultSeedRNG uint64 = 20261102
 
 // FeragameSeedPlan is the plan for the `days` plant days ending on the plant

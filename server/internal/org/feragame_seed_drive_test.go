@@ -28,7 +28,7 @@ func TestSeedDemoPlanStagesDomain(t *testing.T) {
 	}
 	assertStagedPlanDomain(t, open)
 
-	// Nil Plan builds the default 1-day plan — never the matrix.
+	// Nil Plan builds the default plan — never the matrix.
 	defaultDomains := NewMemoryDomainStore()
 	defaultConfigs := NewMemoryConfigStore()
 	if _, err := SeedDemo(t.Context(), defaultDomains, defaultConfigs, SeedOptions{WipeDomain: true}); err != nil {

@@ -122,7 +122,7 @@ Replay through `TaskCommitter` on memory stores; integration test over ~7 days: 
 - `attesta seed` flags, valid with `--feragame-domain`, `--feragame-full` and `--replace`: `--days N` (default 3 for a fast demo; use 30 for a full month, ending now in plant time), `--to YYYY-MM-DD`, `--rng N` (default fixed). `--days 0` keeps the small matrix.
 - Prepare / `services:up` empty-only staging: same 3-day default as `seed` (decision in §7).
 - QUICKSTART seed bullets; `seed --help`.
-- Title: `feat(seed): stage Feragame activity from the planned seed`. The shipped default is 3 plant days (`seedDefaultDays`); a month is opt-in.
+- Title: `feat(seed): stage Feragame activity from the planned seed`. The shipped default is 3 plant days (`DefaultSeedDays`); a month is opt-in.
 
 ### Slice 5 — Run and UAT
 
@@ -136,7 +136,7 @@ Replay through `TaskCommitter` on memory stores; integration test over ~7 days: 
 
 ## 7. Open decisions
 
-- ~~Should prepare / `services:up` stage the month plan on an empty Domain (slower first boot), or only explicit `seed` flags?~~ ~~Locked 2026-12-15: month plan by default on empty Domain / prepare / `services:up`.~~ **Superseded:** the default is 3 plant days (`seedDefaultDays` in `server/cmd/server/seed_cmd.go`) for `seed`, prepare and `services:up`, a fast first boot. A month is opt-in with `--days 30`; `--days 0` keeps the small two-truck matrix.
+- ~~Should prepare / `services:up` stage the month plan on an empty Domain (slower first boot), or only explicit `seed` flags?~~ ~~Locked 2026-12-15: month plan by default on empty Domain / prepare / `services:up`.~~ **Superseded:** the default is 3 plant days (`DefaultSeedDays` in `server/internal/org/seed_staging.go`) for `seed`, prepare and `services:up`, a fast first boot. A month is opt-in with `--days 30`; `--days 0` keeps the small two-truck matrix.
 
 ## 8. Out of scope
 

@@ -48,9 +48,8 @@ type SeedOptions struct {
 	KeepDomain bool
 	// Target selects Feragame config/domain/identity/full or both (default).
 	Target SeedTarget
-	// Plan stages Domain via stageFeragamePlannedDomain. Nil constructs a
-	// default short plan (1 plant weekday ending 2026-11-02, DefaultSeedRNG)
-	// unless Matrix is set.
+	// Plan stages Domain via stageFeragamePlannedDomain. Nil stages the default
+	// plan (DefaultSeedDays ending seedDemoClockDay) unless Matrix is set.
 	Plan *FeragameSeedPlanParams
 	// Matrix stages the parallel-truck fixture (CLI --days 0) instead of a plan.
 	Matrix bool
@@ -191,12 +190,8 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 	return len(open.JobInstances) == 0 && len(open.Submissions) == 0, nil
 }
 
-// seedDemoClockDay is the plant day the default (nil Plan) short seed ends on.
-var seedDemoClockDay = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-
-// seedStagedDemoDomain wipes then stages Domain. Matrix uses the parallel-truck
-// fixture; otherwise stageFeragamePlannedDomain. A nil plan (and Matrix false)
-// becomes one plant weekday ending seedDemoClockDay with DefaultSeedRNG.
+// seedStagedDemoDomain wipes then stages Domain. A nil plan (and Matrix false)
+// becomes defaultSeedPlan(seedDemoClockDay).
 //
 // When passports is set, org rows are deleted before Domain Put so deterministic
 // seed subject ids can Lock again after --replace / --feragame-domain / --feragame-full.
@@ -222,7 +217,7 @@ func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs Conf
 		dppStore = NewMemoryDPPStore()
 	}
 	if plan == nil {
-		plan, err = FeragameSeedPlan(1, seedDemoClockDay, DefaultSeedRNG)
+		plan, err = defaultSeedPlan(seedDemoClockDay)
 		if err != nil {
 			return err
 		}

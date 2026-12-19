@@ -10,9 +10,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-const seedDefaultDays = 3
-
-const seedUsage = `Usage: ./attesta seed [flags]
+var seedUsage = fmt.Sprintf(`Usage: ./attesta seed [flags]
 
 Demo fixture seed (identity + taxonomy + catalog + org by default).
 
@@ -35,7 +33,7 @@ Flags:
                          put Active Config for the stream and leave that
                          stream's Domain (+ passports) untouched. Rejected
                          with domain/full.
-  --days N               Plant days of activity to stage (default 3), ending
+  --days N               Plant days of activity to stage (default %d), ending
                          on --to. 0 stages the small two-truck matrix instead
                          (--to/--rng ignored). Use --days 30 for a full month.
                          Valid with --feragame-domain, --feragame-full or
@@ -52,7 +50,7 @@ runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
---feragame-full) stages planned plant days via FeragameSeedPlan (default 3).
+--feragame-full) stages planned plant days via FeragameSeedPlan (default %d).
 --days 0 (only with --feragame-domain, --feragame-full or --replace) stages
 the two-truck matrix.
 
@@ -69,7 +67,7 @@ Examples:
   ./attesta seed --feragame-full
 
 Local checkout: mise run seed -- <flags> (same flags after --).
-`
+`, org.DefaultSeedDays, org.DefaultSeedDays)
 
 func runSeedCommand(ctx context.Context, args []string) error {
 	if seedHelpFromArgs(args) {
@@ -124,11 +122,10 @@ func seedKeepDomainFromArgs(args []string, target org.SeedTarget) (bool, error) 
 	}
 }
 
-// seedPlanFromArgs is the Domain plan a seed run stages: seedDefaultDays by
-// default, matrix=true for --days 0, and nil/false when nothing is staged
-// (config/identity targets). Prepare passes nil args and gets the short default.
+// seedPlanFromArgs keeps "--days 0 means the matrix" here: it is CLI flag law,
+// not staging law. Prepare passes nil args and gets the default window.
 func seedPlanFromArgs(args []string, target org.SeedTarget, replace bool, now time.Time) (*org.FeragameSeedPlanParams, bool, error) {
-	days, to, rng := seedDefaultDays, now, org.DefaultSeedRNG
+	days, to, rng := org.DefaultSeedDays, now, org.DefaultSeedRNG
 	given := false
 	var toRaw, rngRaw string
 	var hasTo, hasRNG bool
