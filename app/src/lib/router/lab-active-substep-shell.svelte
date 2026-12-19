@@ -9,7 +9,7 @@
 		/** Fake nest mark, e.g. 1.1 */
 		mark?: string;
 		title?: string;
-		/** Composer open on the embed (matches Done-band formActive chrome). */
+		/** Composer open on the embed (matches Done-band composerVisible chrome). */
 		composerOpen?: boolean;
 		children: Snippet;
 	};

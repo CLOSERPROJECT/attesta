@@ -146,7 +146,7 @@
 	<header class="grid gap-1">
 		<h1 class="text-lg font-semibold text-foreground">Many-recap lab</h1>
 		<p class="text-sm text-muted-foreground">
-			Left: plain TimelineManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive.
+			Left: plain TimelineManyRecap (substep, no form). Right: ManyRecapDoneBand with composerVisible.
 			Each demo sits in open todo-substep chrome.
 		</p>
 	</header>
@@ -167,7 +167,7 @@
 						'order-3 md:order-2'
 					]}
 				>
-					Done band (formActive)
+					Done band (composerVisible)
 				</p>
 				<div class={['min-w-0', 'order-2 md:order-3']}>
 					<LabActiveSubstepShell mark="1.1" title={`Plain · ${row.label}`}>
@@ -183,7 +183,7 @@
 					<LabActiveSubstepShell mark="1.2" title={`Done band · ${row.label}`} composerOpen={true}>
 						<ManyRecapDoneBand
 							address={row.address}
-							formActive={true}
+							composerVisible={true}
 							bandTestId={`lab-done-band-${row.id}`}
 							recapTestId={`lab-done-recap-${row.id}`}
 						/>
