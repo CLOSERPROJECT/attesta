@@ -71,6 +71,14 @@ export const EMPTY_TASK_RECAP_TABLE: TaskRecapTable = {
 	limit: 0
 };
 
+/**
+ * A Scoped table only lands from a Recap with Submissions (a 404 lands as
+ * `EMPTY_TASK_RECAP_TABLE`, no scope), so an empty active tab still counts.
+ */
+export function recapHasSubmissions(table: TaskRecapTable): boolean {
+	return table.total > 0 || table.scope !== undefined;
+}
+
 export type TaskRecapPort = {
 	fetch(req: TaskRecapRequest): Promise<TaskRecapTable>;
 };
