@@ -36,14 +36,17 @@ func buildOrgTimelineSteps(cfg org.OrgConfig, domain org.Domain, timeline org.St
 		}
 	}
 	hrefs := org.TimelineHrefPolicyFromFocus(streamKey, focus)
-	return timelineStepsFromDTO(org.BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil))
+	return timelineStepsFromDTO(org.BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, "", nil), false)
 }
 
 func orgTimelineSubmissions(domain org.Domain, jobID, jobInstanceID, taskID string) []TimelineSubmissionView {
 	return timelineSubmissionsFromDTO(org.OrgTimelineSubmissions(domain, jobID, jobInstanceID, taskID))
 }
 
-func timelineStepsFromDTO(steps []org.TimelineStepDTO) []TimelineStep {
+// timelineStepsFromDTO adapts the DTO to the server-rendered admin timeline.
+// openAll is that page's own open-state policy (done boards show every nest);
+// the DTO's Expanded only carries the act-now hint.
+func timelineStepsFromDTO(steps []org.TimelineStepDTO, openAll bool) []TimelineStep {
 	out := make([]TimelineStep, 0, len(steps))
 	for _, step := range steps {
 		tl := TimelineStep{
@@ -53,16 +56,16 @@ func timelineStepsFromDTO(steps []org.TimelineStepDTO) []TimelineStep {
 				HideOrgMark:  true,
 				SubstepCount: step.SubstepCount,
 			},
-			Expanded: step.Expanded,
+			Expanded: openAll || step.Expanded,
 			Substeps: timelineSubstepsFromDTO(step.Substeps),
-			Rows:     timelineRowsFromDTO(step.Rows),
+			Rows:     timelineRowsFromDTO(step.Rows, openAll),
 		}
 		out = append(out, tl)
 	}
 	return out
 }
 
-func timelineRowsFromDTO(rows []org.TimelineRowDTO) []TimelineRowGroup {
+func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll bool) []TimelineRowGroup {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -71,7 +74,7 @@ func timelineRowsFromDTO(rows []org.TimelineRowDTO) []TimelineRowGroup {
 		out = append(out, TimelineRowGroup{
 			ID:       row.ID,
 			Label:    row.Label,
-			Expanded: row.Expanded,
+			Expanded: openAll || row.Expanded,
 			Substeps: timelineSubstepsFromDTO(row.Substeps),
 		})
 	}

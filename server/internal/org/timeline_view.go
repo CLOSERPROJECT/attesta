@@ -152,8 +152,7 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 		steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
 		if focus.IsBootPreview() {
-			// Locked rollups would otherwise stay collapsed (act-now expand only).
-			steps = expandAllTimelineNests(forceTimelineStepsNonActionable(steps))
+			steps = forceTimelineStepsNonActionable(steps)
 		}
 		return TimelineView{
 			Mode:     TimelineModeBoot,
@@ -177,10 +176,6 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 	}
 	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
-	// Done board: open every step/row nest so role chips and structure are visible; substep bodies stay client-collapsed.
-	if status == StreamInstanceDone {
-		steps = expandAllTimelineNests(steps)
-	}
 	return TimelineView{
 		Mode:     TimelineModeInstance,
 		Stream:   streamKey,
@@ -200,17 +195,6 @@ func forceTimelineStepsNonActionable(steps []TimelineStepDTO) []TimelineStepDTO 
 			for j := range steps[i].Rows[r].Substeps {
 				steps[i].Rows[r].Substeps[j].OrgActionable = false
 			}
-		}
-	}
-	return steps
-}
-
-// expandAllTimelineNests opens every step/row (browse blueprint; Formata public preview parity).
-func expandAllTimelineNests(steps []TimelineStepDTO) []TimelineStepDTO {
-	for i := range steps {
-		steps[i].Expanded = true
-		for r := range steps[i].Rows {
-			steps[i].Rows[r].Expanded = true
 		}
 	}
 	return steps
