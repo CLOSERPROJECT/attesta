@@ -613,6 +613,22 @@ func feragameSpy(t *testing.T) (*spyDomainStore, OrgConfig) {
 	return &spyDomainStore{DomainStore: domains}, cfg
 }
 
+// openOnly fails to compile if PresentActNow asks for more than the Open Domain port.
+type openOnly struct{ OpenDomainStore }
+
+func TestPresentActNowNeedsOnlyOpenDomainStore(t *testing.T) {
+	store, cfg := feragameSpy(t)
+	got, err := PresentActNow(t.Context(), openOnly{store}, cfg, FeragameScope(), OperatorIdentity{
+		Org: "feragame", Roles: []string{"administration"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := actNowCard(got, SeedTruckBID); !ok {
+		t.Fatalf("ActNow missing truck %s: %#v", SeedTruckBID, got)
+	}
+}
+
 func TestPresentActNowReadsOnlyOpenDomain(t *testing.T) {
 	store, cfg := feragameSpy(t)
 	got, err := PresentActNow(t.Context(), store, cfg, FeragameScope(), OperatorIdentity{

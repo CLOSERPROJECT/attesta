@@ -242,7 +242,7 @@ func TestHandleEventsStreamingUnsupported(t *testing.T) {
 	}
 }
 
-type notFoundRevisionStore struct{ DomainStore }
+type notFoundRevisionStore struct{ OpenDomainStore }
 
 func (notFoundRevisionStore) Revision(context.Context, Scope) (int64, error) {
 	return 0, ErrNotFound
@@ -328,7 +328,7 @@ func TestHandleEventsRequiresOrgStreamAndKnownStream(t *testing.T) {
 	}
 }
 
-type revisionErrDomainStore struct{ DomainStore }
+type revisionErrDomainStore struct{ OpenDomainStore }
 
 func (revisionErrDomainStore) Revision(context.Context, Scope) (int64, error) {
 	return 0, errors.New("boom")

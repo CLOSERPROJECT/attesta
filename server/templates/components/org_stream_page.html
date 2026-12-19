@@ -1,0 +1,178 @@
+{{ define "org_stream_page" }}
+  <div class="rail-layout-main home-workflow-panel-main stream-present-board-main">
+    {{ if .Tabs }}
+      <nav class="stream-board-tabs"
+           aria-label="{{ t `stream_board_tabs_nav` }}">
+        {{ range .Tabs }}
+        <a class="stream-board-tab{{ if .Selected }} is-active{{ end }}"
+           href="{{ .Href }}"
+           hx-get="{{ .Href }}"
+           hx-target="#stream-dashboard-results"
+           hx-select="#stream-dashboard-results"
+           hx-swap="outerHTML"
+           hx-push-url="true"
+           aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">
+          {{ if eq .Key "history" }}
+            {{ template "icon-clock" . }}
+          {{ else if eq .Key "past-instances" }}
+            {{ template "icon-check-circle" . }}
+          {{ else }}
+            {{ template "icon-activity" . }}
+          {{ end }}
+          {{ t .LabelKey }}
+          </a>
+        {{ end }}
+      </nav>
+    {{ end }}
+    {{ if eq .Tab "past-instances" }}
+      {{ with .PastInstances }}{{ template "stream_past_instances_panel" . }}{{ end }}
+    {{ else if eq .Tab "history" }}
+      {{ with .History }}{{ template "stream_history_panel" . }}{{ end }}
+    {{ else }}
+      {{ with .ActNow }}{{ template "stream_act_now_panel" . }}{{ end }}
+    {{ end }}
+  </div>
+{{ end }}
+
+{{ define "stream_past_instances_panel" }}
+  <section class="stream-status-section stream-past-instances"
+           id="stream-past-instances">
+    <div class="stream-status-section-head">
+      <h3>{{ t .HeadingKey }}</h3>
+    </div>
+    {{ if .Rows }}
+      <ul class="stream-act-now-card-list">
+        {{ range .Rows }}
+          <li class="stream-act-now-card-entry">
+            {{ if .DetailHref }}
+              <a class="stream-act-now-card"
+                 href="{{ .DetailHref }}">{{ template "stream_past_instance_row" (dict "Row" . "Noun" $.Noun) }}</a>
+            {{ else }}
+              <div class="stream-act-now-card">{{ template "stream_past_instance_row" (dict "Row" . "Noun" $.Noun) }}</div>
+            {{ end }}
+          </li>
+        {{ end }}
+      </ul>
+    {{ else }}
+      <div class="empty-state">
+        <p class="empty-state-title">{{ t .EmptyKey }}</p>
+      </div>
+    {{ end }}
+    {{ if gt .TotalPages 1 }}
+      {{ template "pagination" .Pagination }}
+    {{ end }}
+  </section>
+{{ end }}
+
+{{ define "stream_act_now_panel" }}
+  <section class="stream-status-section stream-act-now"
+           id="stream-act-now"
+           aria-label="{{ t `stream_act_now_heading` }}">
+    {{ range .Groups }}
+      <div class="stream-act-now-group{{ if .Later }} stream-act-now-group--later{{ end }}">
+        {{ if .HeadingKey }}
+          <h3 class="stream-act-now-group-heading">{{ t .HeadingKey }}</h3>
+        {{ end }}
+        <ul class="stream-act-now-card-list">
+          {{ range .Cards }}
+            {{ template "stream_act_now_card" . }}
+          {{ end }}
+        </ul>
+      </div>
+    {{ else }}
+      <div class="empty-state">
+        <p class="empty-state-title">{{ t .EmptyKey }}</p>
+      </div>
+    {{ end }}
+  </section>
+{{ end }}
+
+{{ define "stream_history_panel" }}
+  <section class="stream-status-section stream-history"
+           id="stream-history"
+           aria-label="{{ t .HeadingKey }}">
+    {{ if .ViewOptions }}
+      <nav class="stream-history-views"
+           aria-label="{{ t `stream_history_views_nav` }}">
+        {{ range .ViewOptions }}
+          <a class="stream-history-view-option{{ if .Selected }} is-active{{ end }}"
+             href="{{ .Href }}"
+             hx-get="{{ .Href }}"
+             hx-target="#stream-dashboard-results"
+             hx-select="#stream-dashboard-results"
+             hx-swap="outerHTML"
+             hx-push-url="true"
+             aria-current="{{ if .Selected }}page{{ else }}false{{ end }}">{{ .Label }}</a>
+        {{ end }}
+      </nav>
+    {{ end }}
+    {{ if eq .View "totals" }}
+      <form class="stream-history-range"
+            action="{{ .QueryBase }}/"
+            method="get"
+            hx-get="{{ .QueryBase }}/"
+            hx-trigger="change"
+            hx-target="#stream-dashboard-results"
+            hx-select="#stream-dashboard-results"
+            hx-swap="outerHTML"
+            hx-push-url="true">
+        <input type="hidden" name="tab" value="history">
+        <input type="hidden" name="view" value="totals">
+        <label class="stream-history-range-field">
+          <span>{{ t "stream_history_range" }}</span>
+          <select name="range">
+            {{ range .Ranges }}
+              <option value="{{ .Key }}" {{ if .Selected }}selected{{ end }}>{{ t .LabelKey }}</option>
+            {{ end }}
+          </select>
+        </label>
+        {{ if eq .Range "custom" }}
+          <label class="stream-history-range-field">
+            <span>{{ t "stream_history_from" }}</span>
+            <input type="date" name="from" value="{{ .From }}">
+          </label>
+          <label class="stream-history-range-field">
+            <span>{{ t "stream_history_to" }}</span>
+            <input type="date" name="to" value="{{ .To }}">
+          </label>
+        {{ end }}
+      </form>
+      <p class="stream-history-window muted">
+        <time datetime="{{ .From }}">{{ shortDay .From }}</time>
+        →
+        <time datetime="{{ .To }}">{{ shortDay .To }}</time>
+        · {{ .Count }} {{ .CountNoun }}
+      </p>
+    {{ end }}
+    {{ if or .Rows .Count }}
+      {{ if eq .View "totals" }}
+        {{ template "stream_history_totals" . }}
+      {{ else }}
+        {{ template "stream_history_rows" . }}
+      {{ end }}
+    {{ else }}
+      <div class="empty-state">
+        <p class="empty-state-title">{{ t .EmptyKey }}</p>
+      </div>
+    {{ end }}
+  </section>
+{{ end }}
+
+{{ define "stream_past_instance_row" }}
+  <div class="stream-act-now-card-head">
+    <span class="stream-act-now-card-title">
+      {{ if .Noun }}
+        <span class="stream-act-now-card-name">{{ .Noun }}</span>
+      {{ end }}
+      <span class="stream-act-now-card-id">{{ .Row.InstanceID }}</span>
+    </span>
+    {{ if .Row.Label }}
+      <span class="stream-act-now-card-count">{{ .Row.Label }}</span>
+    {{ end }}
+    <span class="stream-past-instance-meta">
+      {{ template "local_datetime" (dict "ISO" .Row.ClosedAtISO "Human" .Row.ClosedAt) }}
+      <span class="status-tag status-tag-compact"
+            data-stream-status="done">{{ t "stream_past_instances_closed" }}</span>
+    </span>
+  </div>
+{{ end }}

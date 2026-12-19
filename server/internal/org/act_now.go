@@ -68,7 +68,7 @@ type ActNowTask struct {
 // PresentActNow is the Act now tab's entry: read the Open Domain and project it for op.
 // It never reads History's records. No Domain head or a nil store is an empty Act now.
 // Path and observer policy stay with the caller (op.RoleBlind → observer).
-func PresentActNow(ctx context.Context, store DomainStore, cfg OrgConfig, scope Scope, op OperatorIdentity) (ActNow, error) {
+func PresentActNow(ctx context.Context, store OpenDomainStore, cfg OrgConfig, scope Scope, op OperatorIdentity) (ActNow, error) {
 	domain := EmptyDomain()
 	if store != nil {
 		loaded, err := store.GetOpen(ctx, scope)

@@ -169,7 +169,7 @@ func StreamInstanceExists(cfg OrgConfig, domain Domain, instanceID string) bool 
 // ReadStreamInstanceDomain returns the Domain a projection of one Org stream
 // instance reads: the Open Domain while the instance is open, else the records it
 // closed with (ADR-0020). ErrNotFound when no such instance exists.
-func ReadStreamInstanceDomain(ctx context.Context, domains DomainStore, cfg OrgConfig, scope Scope, instanceID string) (Domain, error) {
+func ReadStreamInstanceDomain(ctx context.Context, domains OpenDomainStore, cfg OrgConfig, scope Scope, instanceID string) (Domain, error) {
 	open, err := domains.GetOpen(ctx, scope)
 	if err != nil {
 		return EmptyDomain(), err

@@ -44,7 +44,7 @@ type SeedDeps struct {
 	// Replace wipes Domain (+ DPPs when OrgDPPs is set). Only the
 	// seed command / mise run seed wires these — product boot (ensureOrgStores)
 	// must not call SeedDemo.
-	OrgDomains org.DomainStore
+	OrgDomains org.OpenDomainStore
 	OrgConfigs org.ConfigStore
 	OrgDPPs    org.DPPStore
 	// Feragame targets skip Formata and bypass the empty-only marker; Domain wipe

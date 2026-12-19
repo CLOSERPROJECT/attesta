@@ -7,9 +7,13 @@ import (
 	"sync"
 )
 
+type PassportReader interface {
+	Get(ctx context.Context, scope Scope, subjectID string) (DPPRecord, error)
+}
+
 // DPPStore persists issued DPPs keyed by (org, stream, subject).
 type DPPStore interface {
-	Get(ctx context.Context, scope Scope, subjectID string) (DPPRecord, error)
+	PassportReader
 	// GetByIdentity resolves a public Digital Link (gtin/lot/serial) to a locked Passport.
 	// Identity lookup is global across streams so the shared Digital Link stays public.
 	GetByIdentity(ctx context.Context, gtin, lot, serial string) (DPPRecord, error)

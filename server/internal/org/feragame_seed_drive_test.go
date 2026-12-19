@@ -207,7 +207,7 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	}
 
 	fromDay, toDay := from.Format(time.DateOnly), to.Format(time.DateOnly)
-	totals, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{
+	totals, err := PresentHistory(t.Context(), domains, nil, cfg, scope, HistoryQuery{
 		View: HistoryViewTotals, Range: HistoryRangeCustom, From: fromDay, To: toDay,
 	}, to.Add(20*time.Hour))
 	if err != nil {
@@ -216,7 +216,7 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	if totals.Count != locked {
 		t.Fatalf("History totals count = %d, want %d locked lots", totals.Count, locked)
 	}
-	rows, err := PresentHistory(t.Context(), domains, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, to.Add(20*time.Hour))
+	rows, err := PresentHistory(t.Context(), domains, nil, cfg, scope, HistoryQuery{View: HistoryViewRows, Rows: HistoryRowsCap}, to.Add(20*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
