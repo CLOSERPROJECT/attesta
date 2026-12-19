@@ -7,23 +7,9 @@ import (
 	"strings"
 )
 
-// LoadTaskRecap projects the overview table for addr (entity or submission mode)
-// and attaches LinkStore links keyed by each row's SubmissionID. The Domain is
-// the one of Org stream instance streamInstanceID, open or closed. Auth is
-// Caller's concern (Load-level Gate + org); this method does not Cerbos-authorize.
-// Unknown address or no matching Submissions → ErrNotFound.
+// Links attach to the page's rows only. Unknown address or no matching
+// Submissions → ErrNotFound.
 func (l *DomainLoader) LoadTaskRecap(
-	ctx context.Context,
-	scope Scope,
-	streamInstanceID string,
-	addr SubmissionAddress,
-) (TaskRecapTable, error) {
-	return l.LoadTaskRecapPage(ctx, scope, streamInstanceID, addr, TaskRecapPage{})
-}
-
-// LoadTaskRecapPage is LoadTaskRecap for one page of rows; links are fetched
-// for the page only.
-func (l *DomainLoader) LoadTaskRecapPage(
 	ctx context.Context,
 	scope Scope,
 	streamInstanceID string,
@@ -59,12 +45,10 @@ func (l *DomainLoader) LoadTaskRecapPage(
 		return TaskRecapTable{}, ErrNotFound
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, addr)
+	table, err := ProjectTaskRecap(cfg, domain, addr, page)
 	if err != nil {
 		return TaskRecapTable{}, err
 	}
-	table = table.FilteredByScope(page.Scope)
-	table = table.Paged(page)
 
 	if l.LinkStore != nil {
 		for i := range table.Rows {

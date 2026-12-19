@@ -150,10 +150,10 @@ _Avoid_: Job surface; Chrome; board; Operator home (the `/my` landing); peer hom
 **Provisional start**: The Worklist's offer to start a Job's first Task before its Job instance exists. For a Job with `seedField` it is bound to one `each` row, and that row's id, the **projection seed**, binds as `$instance.id` for form projection and provisional `readyWhen`, while Commit still opens a new Job instance. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md#seed-bound-provisional-start).\
 _Avoid_: Provisional Start Scope; seed scope; scope id
 
-**Recap**: Timeline overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
+**Recap**: Timeline overview table for one Task at a Submission address, narrowed by the active Scope. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
 _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriving the table from Domain
 
-**Scope**: Task-level tab selector over a catalog of a many-submit Task. The active key narrows the Recap to matching entities and fills (and hides) the form field it names. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).\
+**Scope**: Task-level tab selector over a catalog of a many-submit Task. The active key narrows the Recap to matching rows and fills (and hides) the form field it names. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).\
 _Avoid_: Recap group; groupBy; filter (a Scope also fills the form); provisional start scope; seed scope (that is the projection seed of a **Provisional start**); the Go `org.Scope` (the (org, stream) persistence key, not this noun)
 
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\

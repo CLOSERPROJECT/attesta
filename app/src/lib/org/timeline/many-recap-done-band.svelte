@@ -9,15 +9,15 @@
 
 	type Props = {
 		address: TaskAddress;
-		/** Composer visible — muted shell + Done(N) collapsible when rows exist. */
-		formActive?: boolean;
+		/** Muted shell + Done(N) collapsible while the live form is up and rows exist. */
+		composerVisible?: boolean;
 		bandTestId?: string;
 		recapTestId?: string;
 	};
 
 	let {
 		address,
-		formActive = false,
+		composerVisible = false,
 		bandTestId = 'embed-many-recap-band',
 		recapTestId = 'embed-many-recap'
 	}: Props = $props();
@@ -26,19 +26,19 @@
 
 	const rowCount = $derived.by(() => {
 		void recapCache.entries;
-		return recapCache.get(taskAddressKey(address))?.table?.total ?? 0;
+		return recapCache.get(taskAddressKey(address))?.table.total ?? 0;
 	});
 
 	// Open by default; the band outlives Scope switches, so a user's close sticks for this panel.
 	let doneOpen = $state(true);
 
-	const collapseDone = $derived(formActive && rowCount > 0);
+	const collapseDone = $derived(composerVisible && rowCount > 0);
 </script>
 
 <section
 	class="embed-many-recap-band grid min-w-0 gap-2 bg-transparent"
 	data-testid={bandTestId}
-	data-form-active={formActive ? '1' : '0'}
+	data-composer-visible={composerVisible ? '1' : '0'}
 	aria-label={m.embed_many_already_registered()}
 >
 	{#if collapseDone}
@@ -66,6 +66,6 @@
 			</Collapsible.Content>
 		</Collapsible.Root>
 	{:else}
-		<TimelineManyRecap {address} empty={false} muted={formActive} data-testid={recapTestId} />
+		<TimelineManyRecap {address} empty={false} muted={composerVisible} data-testid={recapTestId} />
 	{/if}
 </section>

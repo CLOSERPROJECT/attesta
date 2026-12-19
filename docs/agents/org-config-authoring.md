@@ -329,9 +329,11 @@ recap:
   columns:
     - field: id
       title: Contenitore   # plant noun; omit title → platform default Id
+    - field: material
+      title: Materiale
+      labelsFrom: materials  # optional; string column, catalog must be a {key,label} list
     - field: weight
       title: Peso
-      labelsFrom: materials  # optional; catalog must be a {key,label} list
     - field: incomplete
       title: Incompleto
       format: check         # optional; true → check, false/absent → empty
@@ -341,13 +343,13 @@ Rules when authored: `entity` must be a declared `domain.entities` kind that dec
 
 ### `scope` (Task, optional)
 
-Task-level tab selector over a catalog. Picking a tab (a) filters the Task recap to entities whose `scope.field` fact equals the key and (b) fills the form field `scope.field` with that key and hides it.
+Task-level tab selector over a catalog. Picking a tab (a) filters the Task recap rows (entities, or Submissions without `recap`) whose `scope.field` fact equals the key and (b) fills the form field `scope.field` with that key and hides it.
 
 ```yaml
 - id: containerReg
   submit: many
   scope:
-    field: material      # form schema property the tab fills; also the recap entity fact it filters on
+    field: material      # form schema property the tab fills; also the entity (or Submission) fact it filters on
     from: materials      # catalog id: tab order, labels, palette color
   recap:
     entity: container
@@ -358,7 +360,7 @@ Task-level tab selector over a catalog. Picking a tab (a) filters the Task recap
 
 Rules: allowed only when `submit: many`; `field` and `from` are required non-empty strings and unknown keys are rejected; `from` must name a list-of-`{key,label}` catalog; `field` must be a top-level property of the Task `schema` and listed in schema `required`. With a `recap`, `field` must also be a fact of `recap.entity` (fields or refs) and no recap column may use it.
 
-Runtime: `/app` renders one tab per catalog row at the top of the Task (catalog order, label, catalog `color` palette), including keys with no entity yet so the first one can be registered. The recap endpoint takes `scope=<key>` (missing, empty or unknown → first catalog key) and returns `scope: {field, active, options: [{key, label, palette?, count}]}`; rows are filtered before paging and `count` is the whole-set size per key. The Task form bundle carries `scope: {field, options: [{key, label, palette?}]}` (same options as the recap, without `count`) so the form and its tabs work without a recap: `/app` takes the tabs from the bundle and overlays counts by key from the recap once it lands. The selection lives in one page-wide `?scope=` URL key: panels of Tasks sharing the catalog follow it, and a Task whose catalog lacks the key shows its first tab.
+Runtime: `/app` renders one tab per catalog row at the top of the Task (catalog order, label, catalog `color` palette), including keys with no entity yet so the first one can be registered. The recap endpoint takes `scope=<key>` (missing, empty or unknown → first catalog key) and returns `scope: {field, active, options: [{key, label, palette?, count}]}`; rows are narrowed by the active key inside the server projection, before paging, and `count` is the whole-set size per key. The same narrowing applies to a submission-mode Task (a `scope` but no `recap`): Submission rows are matched on `facts[scope.field]` and carry per-tab counts. The endpoint always pages at a server-owned size (`org.TaskRecapPageSize`), newest first: an optional `offset` (clamped past the end) selects the page, `limit` is ignored, and the response carries `total` (rows in the active tab), `offset` and `limit`. `/app` paints the page it receives and reads the size from the response; it never re-pages or filters. The Task form bundle carries `scope: {field, options: [{key, label, palette?}]}` (same options as the recap, without `count`) so the form and its tabs work without a recap: `/app` takes the tabs from the bundle and overlays counts by key from the recap once it lands. The selection lives in one page-wide `?scope=` URL key: panels of Tasks sharing the catalog follow it, and a Task whose catalog lacks the key shows its first tab.
 
 ## Commit navigation (`onCommit`)
 

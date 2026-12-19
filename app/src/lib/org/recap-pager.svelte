@@ -9,6 +9,7 @@
 	type Props = {
 		total: number;
 		offset: number;
+		limit: number;
 		/** A page fetch is in flight; step buttons wait for it. */
 		busy?: boolean;
 		/** Same tone as the ManySubmissionsTable above it. */
@@ -16,9 +17,9 @@
 		onPageChange: (offset: number) => void;
 	};
 
-	let { total, offset, busy = false, muted = false, onPageChange }: Props = $props();
+	let { total, offset, limit, busy = false, muted = false, onPageChange }: Props = $props();
 
-	const pager = $derived(recapPager(total, offset));
+	const pager = $derived(recapPager({ total, offset, limit }));
 </script>
 
 {#if pager}

@@ -2,6 +2,7 @@ package org
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 )
 
@@ -34,7 +35,7 @@ func TestProjectTaskRecapReservedIDColumn(t *testing.T) {
 		EntitiesTouched: []EntityTouch{{Op: "mint", Entity: "lot", ID: "L1"}},
 	}}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +89,7 @@ func TestProjectTaskRecapMintAndPatchSameEntityKeepsMinted(t *testing.T) {
 		},
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +142,7 @@ func TestProjectTaskRecapMintManyTwoEntities(t *testing.T) {
 		},
 	}}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "L1"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "L1"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +196,7 @@ func TestProjectTaskRecapPatchesKeepLatestActorAcrossSubmissions(t *testing.T) {
 		},
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "weigh", JobInstanceID: "L1"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "weigh", JobInstanceID: "L1"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +249,7 @@ func TestProjectTaskRecapJobInstanceScoping(t *testing.T) {
 		},
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "truck-a"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "truck-a"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +285,7 @@ func TestProjectTaskRecapSkipsMissingDomainEntity(t *testing.T) {
 		},
 	}}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +352,7 @@ func TestProjectTaskRecapLabelsFromMapsStringKeys(t *testing.T) {
 		},
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +411,7 @@ func TestProjectTaskRecapSubmissionModeUnionKeys(t *testing.T) {
 		},
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,43 +432,36 @@ func TestProjectTaskRecapSubmissionModeUnionKeys(t *testing.T) {
 	}
 }
 
-func TestTaskRecapTablePaged(t *testing.T) {
+func TestPageRows(t *testing.T) {
 	rows := make([]TaskRecapRow, 25)
 	for i := range rows {
 		rows[i] = TaskRecapRow{Key: string(rune('a' + i))}
 	}
-	full := TaskRecapTable{Mode: taskRecapModeSubmission, Rows: rows}
-
-	all := full.Paged(TaskRecapPage{})
-	if all.Total != 25 || all.Offset != 0 || len(all.Rows) != 25 {
-		t.Fatalf("unpaged = total %d offset %d rows %d", all.Total, all.Offset, len(all.Rows))
-	}
-
 	cases := []struct {
 		name       string
-		page       TaskRecapPage
+		offset     int
 		wantOffset int
 		wantLen    int
 		wantFirst  string
 	}{
-		{"first", TaskRecapPage{Limit: 7}, 0, 7, "a"},
-		{"middle", TaskRecapPage{Limit: 7, Offset: 7}, 7, 7, "h"},
-		{"partial last", TaskRecapPage{Limit: 7, Offset: 21}, 21, 4, "v"},
-		{"past end clamps to last page", TaskRecapPage{Limit: 7, Offset: 40}, 21, 4, "v"},
-		{"negative offset", TaskRecapPage{Limit: 7, Offset: -3}, 0, 7, "a"},
+		{"first", 0, 0, 7, "a"},
+		{"middle", 7, 7, 7, "h"},
+		{"partial last", 21, 21, 4, "v"},
+		{"past end clamps to last page", 40, 21, 4, "v"},
+		{"negative offset", -3, 0, 7, "a"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := full.Paged(tc.page)
-			if got.Total != 25 || got.Offset != tc.wantOffset || len(got.Rows) != tc.wantLen || got.Rows[0].Key != tc.wantFirst {
-				t.Fatalf("got total %d offset %d rows %d first %q", got.Total, got.Offset, len(got.Rows), got.Rows[0].Key)
+			got, offset := pageRows(rows, tc.offset, 7)
+			if offset != tc.wantOffset || len(got) != tc.wantLen || got[0].Key != tc.wantFirst {
+				t.Fatalf("got offset %d rows %d first %q", offset, len(got), got[0].Key)
 			}
 		})
 	}
 
-	empty := TaskRecapTable{Rows: []TaskRecapRow{}}.Paged(TaskRecapPage{Limit: 7, Offset: 7})
-	if empty.Total != 0 || empty.Offset != 0 || empty.Rows == nil || len(empty.Rows) != 0 {
-		t.Fatalf("empty = %#v", empty)
+	empty, offset := pageRows([]TaskRecapRow{}, 7, 7)
+	if offset != 0 || empty == nil || len(empty) != 0 {
+		t.Fatalf("empty = %#v offset %d", empty, offset)
 	}
 }
 
@@ -543,7 +537,7 @@ func TestProjectTaskRecapFormatAndScope(t *testing.T) {
 		},
 	}
 
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -576,44 +570,106 @@ func TestProjectTaskRecapFormatAndScope(t *testing.T) {
 	if incompleteCol == nil || incompleteCol.Format != taskRecapFormatCheck {
 		t.Fatalf("incomplete format = %#v", incompleteCol)
 	}
-	if len(table.Rows) != 6 {
-		t.Fatalf("unfiltered rows = %#v", rowKeys(table.Rows))
+
+	addr := SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i1"}
+	project := func(page TaskRecapPage) TaskRecapTable {
+		t.Helper()
+		got, err := ProjectTaskRecap(cfg, domain, addr, page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
 	}
 
-	// Missing key defaults to the first catalog key; filter runs before paging.
-	paged := table.FilteredByScope(nil).Paged(TaskRecapPage{Limit: 7})
-	if paged.Scope.Active != "glass" || paged.Total != 1 || len(paged.Rows) != 1 || paged.Rows[0].Key != "C-glass" {
-		t.Fatalf("default filter = active=%q total=%d rows=%#v", paged.Scope.Active, paged.Total, rowKeys(paged.Rows))
+	// Filter runs before paging; counts stay whole-set.
+	def := project(TaskRecapPage{})
+	if def.Limit != TaskRecapPageSize || def.Scope.Active != "glass" || def.Total != 1 || len(def.Rows) != 1 || def.Rows[0].Key != "C-glass" {
+		t.Fatalf("default filter = limit=%d active=%q total=%d rows=%#v", def.Limit, def.Scope.Active, def.Total, rowKeys(def.Rows))
 	}
-	if paged.Rows[0].Cells["incomplete"] != false {
-		t.Fatalf("false still present for SPA = %#v", paged.Rows[0].Cells["incomplete"])
+	if def.Rows[0].Cells["incomplete"] != false {
+		t.Fatalf("false still present for SPA = %#v", def.Rows[0].Cells["incomplete"])
 	}
-	empty := ""
-	if got := table.FilteredByScope(&empty).Scope.Active; got != "glass" {
-		t.Fatalf("empty key active = %q", got)
+	if got := project(TaskRecapPage{Scope: "nope"}).Scope.Active; got != "glass" {
+		t.Fatalf("unknown key clamps to first, got %q", got)
 	}
-	plastic := "plastic"
-	plasticPage := table.FilteredByScope(&plastic).Paged(TaskRecapPage{Limit: 1, Offset: 1})
-	if plasticPage.Scope.Active != "plastic" || plasticPage.Total != 2 {
-		t.Fatalf("plastic filter = active=%q total=%d", plasticPage.Scope.Active, plasticPage.Total)
+	plastic := project(TaskRecapPage{Scope: "plastic"})
+	if plastic.Scope.Active != "plastic" || plastic.Total != 2 || len(plastic.Rows) != 2 {
+		t.Fatalf("plastic = active=%q total=%d rows=%#v", plastic.Scope.Active, plastic.Total, rowKeys(plastic.Rows))
 	}
-	if len(plasticPage.Rows) != 1 || plasticPage.Rows[0].Key != "C-plastic-early" {
-		t.Fatalf("plastic page 2 = %#v", rowKeys(plasticPage.Rows))
+	if plastic.Rows[0].Key != "C-plastic-late" || plastic.Rows[1].Key != "C-plastic-early" {
+		t.Fatalf("plastic newest first = %#v", rowKeys(plastic.Rows))
 	}
-	// Option counts stay whole-base-set after filter and paging.
 	for i, want := range wantOptions {
-		if plasticPage.Scope.Options[i] != want {
-			t.Fatalf("paged options[%d] = %#v, want %#v", i, plasticPage.Scope.Options[i], want)
+		if plastic.Scope.Options[i] != want {
+			t.Fatalf("plastic options[%d] = %#v, want %#v", i, plastic.Scope.Options[i], want)
 		}
 	}
-	// Zero-count key: empty rows, still active.
-	paper := "paper"
-	if got := table.FilteredByScope(&paper); got.Scope.Active != "paper" || len(got.Rows) != 0 {
-		t.Fatalf("paper = active=%q rows=%#v", got.Scope.Active, rowKeys(got.Rows))
+	if paper := project(TaskRecapPage{Scope: "paper"}); paper.Scope.Active != "paper" || paper.Total != 0 || len(paper.Rows) != 0 {
+		t.Fatalf("paper = active=%q total=%d rows=%#v", paper.Scope.Active, paper.Total, rowKeys(paper.Rows))
 	}
-	unknown := "nope"
-	if got := table.FilteredByScope(&unknown).Scope.Active; got != "glass" {
-		t.Fatalf("unknown key clamps to first, got %q", got)
+	if far := project(TaskRecapPage{Scope: "plastic", Offset: 99}); far.Offset != 0 || far.Total != 2 || len(far.Rows) != 2 {
+		t.Fatalf("offset past end = offset=%d rows=%#v", far.Offset, rowKeys(far.Rows))
+	}
+}
+
+func TestProjectTaskRecapPagesAtServerSize(t *testing.T) {
+	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"j"}, Values: map[string]any{
+		"j": Job{Tasks: []TaskConfig{{"id": "t", "submit": "many"}}},
+	}}}
+	var domain Domain
+	for i := range 10 {
+		domain.Submissions = append(domain.Submissions, Submission{
+			JobID: "j", TaskID: "t", JobInstanceID: "i",
+			Timestamp: fmt.Sprintf("2026-01-01T10:00:%02dZ", i), Facts: map[string]any{"n": i},
+		})
+	}
+	addr := SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"}
+	first, err := ProjectTaskRecap(cfg, domain, addr, TaskRecapPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Limit != TaskRecapPageSize || first.Total != 10 || first.Offset != 0 || len(first.Rows) != TaskRecapPageSize {
+		t.Fatalf("first = limit=%d total=%d offset=%d rows=%d", first.Limit, first.Total, first.Offset, len(first.Rows))
+	}
+	last, err := ProjectTaskRecap(cfg, domain, addr, TaskRecapPage{Offset: 999})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last.Offset != TaskRecapPageSize || len(last.Rows) != 3 {
+		t.Fatalf("last = offset=%d rows=%d", last.Offset, len(last.Rows))
+	}
+}
+
+func TestProjectTaskRecapSubmissionModeNarrowsByScope(t *testing.T) {
+	cfg := OrgConfig{
+		Catalogs: map[string]any{"materials": []any{
+			map[string]any{"key": "glass", "label": "Glass"},
+			map[string]any{"key": "paper", "label": "Paper"},
+		}},
+		Jobs: OrderedObject{Keys: []string{"j"}, Values: map[string]any{
+			"j": Job{Tasks: []TaskConfig{{
+				"id": "t", "submit": "many",
+				"scope": map[string]any{"field": "material", "from": "materials"},
+			}}},
+		}},
+	}
+	domain := Domain{Submissions: []Submission{
+		{JobID: "j", TaskID: "t", JobInstanceID: "i", Timestamp: "2026-01-01T10:00:01Z", Facts: map[string]any{"material": "glass"}},
+		{JobID: "j", TaskID: "t", JobInstanceID: "i", Timestamp: "2026-01-01T10:00:02Z", Facts: map[string]any{"material": "paper"}},
+		{JobID: "j", TaskID: "t", JobInstanceID: "i", Timestamp: "2026-01-01T10:00:03Z", Facts: map[string]any{"material": "paper"}},
+	}}
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"}, TaskRecapPage{Scope: "paper"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if table.Mode != taskRecapModeSubmission || table.Scope.Active != "paper" || table.Total != 2 {
+		t.Fatalf("table = mode=%q active=%q total=%d", table.Mode, table.Scope.Active, table.Total)
+	}
+	if table.Scope.Options[0].Count != 1 || table.Scope.Options[1].Count != 2 {
+		t.Fatalf("counts = %#v", table.Scope.Options)
+	}
+	if got := rowKeys(table.Rows); got[0] != "2026-01-01T10:00:03Z" || got[1] != "2026-01-01T10:00:02Z" {
+		t.Fatalf("rows = %#v", got)
 	}
 }
 

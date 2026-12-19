@@ -91,15 +91,20 @@
 		const raw = searchParams.get(SCOPE_SEARCH_KEY);
 		return resolveActiveScope(bundleScopeOptions, raw == null ? null : String(raw));
 	});
-	const scopeBusy = $derived(recapCache.scopeLoading(address));
+	const scopeBusy = $derived(recapCache.busy(address));
 
 	function changeScope(next: string) {
 		searchParams.set(SCOPE_SEARCH_KEY, next, { replace: true });
-		void recapCache.showActiveScope();
 	}
 
+	// Re-syncs the Recap when ?scope= changes without a tab click (history entries pushed by other navigations, links).
+	$effect(() => {
+		void scopeKey;
+		untrack(() => void recapCache.showActiveScope());
+	});
+
 	const showOnceRecap = $derived(
-		Boolean(confirmRecap) || (recapEntry?.status === 'ready' && (recapEntry.table?.total ?? 0) > 0)
+		Boolean(confirmRecap) || (recapEntry?.status === 'ready' && recapEntry.table.total > 0)
 	);
 
 	const chrome = $derived(
@@ -141,7 +146,6 @@
 	let prevOpen = $state(false);
 
 	$effect.pre(() => {
-		// Nest open edge: once form, or many with composer already visible.
 		if (open && !prevOpen) pendingFormScroll = true;
 		prevOpen = open;
 	});
@@ -151,14 +155,14 @@
 		if (submitMany && !composerVisible) return;
 		const el = formPaneEl;
 		if (!el) return;
-		// Wait for form height (skeleton → ready) before measuring.
+		// Measure after the form leaves its skeleton, else the height is wrong.
 		if (status === 'idle' || status === 'loading') return;
 		pendingFormScroll = false;
-		// Double rAF: first paint, then post-layout (widgets/fonts) before measure.
+		// Double rAF: widgets and fonts settle after first paint.
 		requestAnimationFrame(() => {
 			requestAnimationFrame(() => {
 				scrollFormIntoView(el);
-				// Second pass if the pane grew after the first scroll.
+				// Again in case the pane grew after the first scroll.
 				requestAnimationFrame(() => scrollFormIntoView(el));
 			});
 		});
@@ -263,7 +267,7 @@
 			data-preview-locked={previewLocked ? '1' : undefined}
 		>
 			{#if scopeOptions.length > 0}
-				<!-- Pull the strip toward the recap below; the body's gap-11 is for panes, not a tab strip. -->
+				<!-- Negative margin: the body's gap-11 is for panes, not a tab strip. -->
 				<div class="-mb-8">
 					<ScopeTabs
 						options={scopeOptions}
@@ -275,7 +279,7 @@
 			{/if}
 			{#if submitMany}
 				{#if doneBandVisible}
-					<ManyRecapDoneBand {address} formActive={chrome.formActive} />
+					<ManyRecapDoneBand {address} composerVisible={chrome.composerVisible} />
 				{/if}
 				{#if composerVisible}
 					<div data-testid="embed-composer-region">
