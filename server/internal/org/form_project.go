@@ -3,6 +3,7 @@ package org
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 type projectedForm struct {
@@ -143,6 +144,85 @@ func projectTaskForm(ev *exprDomain, task map[string]any, jobInstanceID, jobInst
 		RowIDs:   rowIDs,
 		Columns:  columns,
 	}, nil
+}
+
+// injectPassportPickers marks the properties a Task's `inputFields` name so the
+// SPA renders the Passport picker there. The declarations come from the Config's
+// entity kinds, not from the projection's Domain.
+func injectPassportPickers(entities map[string]EntityKindSpec, task map[string]any, uiSchema map[string]any) error {
+	fields, _ := task["inputFields"].(map[string]any)
+	for _, path := range sortedStringKeys(fields) {
+		target, _ := fields[path].(string)
+		if err := injectPassportPicker(entities, uiSchema, path, target); err != nil {
+			return fmt.Errorf("inputFields.%s: %w", path, err)
+		}
+	}
+	return nil
+}
+
+// injectPassportPicker puts the picker on one property. No enum is injected: the
+// candidate list is open-ended and Commit enforces validity.
+func injectPassportPicker(entities map[string]EntityKindSpec, uiSchema map[string]any, path, target string) error {
+	kind, field, _ := strings.Cut(target, ".")
+	in, ok := entities[kind].Inputs[field]
+	if !ok {
+		return fmt.Errorf("%q is not a declared Passport input", target)
+	}
+	m := inputFieldPathRE.FindStringSubmatch(path)
+	if m == nil {
+		return fmt.Errorf("path must be <property> or <arrayProperty>[].<property>")
+	}
+	node := uiSchema
+	if m[2] != "" {
+		node = childUiNode(node, m[1])
+		node = childUiNode(node, "items")
+		node = childUiNode(node, m[2])
+	} else {
+		node = childUiNode(node, m[1])
+	}
+
+	slot := "stringField"
+	if in.Many {
+		slot = "arrayField"
+	}
+	components, _ := node["ui:components"].(map[string]any)
+	if components == nil {
+		components = map[string]any{}
+	}
+	components[slot] = "passportInputField"
+	node["ui:components"] = components
+
+	sources := make([]any, len(in.From))
+	for i, src := range in.From {
+		sources[i] = src.String()
+	}
+	picker := map[string]any{
+		"kind": kind, "field": field, "many": in.Many, "sources": sources,
+	}
+	if in.Max > 0 {
+		picker["max"] = in.Max
+	}
+	if in.Label != nil {
+		picker["label"] = map[string]any{"one": in.Label.One, "other": in.Label.Other}
+	}
+	opts, _ := node["ui:options"].(map[string]any)
+	if opts == nil {
+		opts = map[string]any{}
+	}
+	opts["passportInput"] = picker
+	node["ui:options"] = opts
+	return nil
+}
+
+// childUiNode returns parent[key] as a map, creating it when absent. The parent
+// is already a clone, so writes do not reach the Config.
+func childUiNode(parent map[string]any, key string) map[string]any {
+	child, _ := parent[key].(map[string]any)
+	if child == nil {
+		child = map[string]any{}
+		parent[key] = child
+	}
+	return child
 }
 
 // Authored additionalProperties is the per-id template; projection turns read

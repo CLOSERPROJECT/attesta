@@ -116,6 +116,9 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	if err != nil {
 		return nil, err
 	}
+	if err := injectPassportPickers(cfg.Domain.Entities, payload, projected.UiSchema); err != nil {
+		return nil, err
+	}
 
 	chrome := readChromeRules(payload)
 	chromeRaw, _ := payload["chrome"].(map[string]any)

@@ -70,6 +70,10 @@ func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleCommit(w, r)
 	case path == "/api/org/qr-resolve":
 		h.handleQrResolve(w, r)
+	case path == "/api/org/input-candidates":
+		h.handleInputCandidates(w, r)
+	case path == "/api/org/input-resolve":
+		h.handleInputResolve(w, r)
 	case path == "/api/org/streams":
 		h.handleStreams(w, r)
 	case path == "/api/org/timeline":
