@@ -152,7 +152,7 @@ qr:
           # StreamInstanceID comes from Worklist provisional / instance match (no stream: hint).
           seed:
             palletId: $scan.entityId
-            # seedField lotId → ProjectionSeedScopeID / provisional readyWhen $instance.id
+            # seedField lotId → ProjectionSeedID / provisional readyWhen $instance.id
             lotId: $lookup($domain.pallet, $scan.entityId).lotId
           messages:
             onZero: Nessuna pesatura disponibile per questo bancale

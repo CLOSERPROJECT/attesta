@@ -935,7 +935,7 @@ func writeCommitError(w http.ResponseWriter, err error) {
 	http.Error(w, "failed to commit", http.StatusInternalServerError)
 }
 
-// parseSeedQuery collects ?seed.<field>= values for ProjectionSeedScopeID
+// parseSeedQuery collects ?seed.<field>= values for ProjectionSeedID
 // (provisional form projection scope; distinct from Commit jobInstanceId).
 func parseSeedQuery(q url.Values) map[string]string {
 	var out map[string]string

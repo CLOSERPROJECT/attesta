@@ -19,7 +19,7 @@ export type TimelineFormEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type TimelineFormEntry = {
 	key: string;
 	address: TaskAddress;
-	/** `?seed.*` → projection seed scope (empty = unseeded; ≠ Commit jobInstanceId). */
+	/** `?seed.*` → projection seed (empty = unseeded; ≠ Commit jobInstanceId). */
 	seed: EmbedSeed;
 	status: TimelineFormEntryStatus;
 	bundle: TaskFormBundle | null;

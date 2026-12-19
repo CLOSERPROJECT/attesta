@@ -112,7 +112,7 @@ func TestResolveQRNoRulesAndRoleMissSkipsClassicSynth(t *testing.T) {
 }
 
 func TestResolveQRSeedBoundGatedAndProvisionalSeedMatch(t *testing.T) {
-	// SeedField Jobs never classic-synth: zero Worklist todos + seed scope +
+	// SeedField Jobs never classic-synth: zero Worklist todos + projection seed +
 	// matching first-Task roles → ineligible (Domain readyWhen gate), not zero.
 	cfg := OrgConfig{
 		ID:       "probe",
@@ -160,10 +160,10 @@ func TestResolveQRSeedBoundGatedAndProvisionalSeedMatch(t *testing.T) {
 
 func TestQRHelperMissPathsAndEvalQrStream(t *testing.T) {
 	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"bad"}, Values: map[string]any{"bad": "nope"}}}
-	if qrSeedScopeID(cfg, "missing", map[string]any{"x": "y"}) != "" {
+	if qrProjectionSeedID(cfg, "missing", map[string]any{"x": "y"}) != "" {
 		t.Fatal("missing job scope")
 	}
-	if qrSeedScopeID(cfg, "bad", map[string]any{"x": "y"}) != "" {
+	if qrProjectionSeedID(cfg, "bad", map[string]any{"x": "y"}) != "" {
 		t.Fatal("non-job scope")
 	}
 	if qrMatchHasSeedField(cfg, "missing") || qrMatchHasSeedField(cfg, "bad") {
@@ -176,7 +176,7 @@ func TestQRHelperMissPathsAndEvalQrStream(t *testing.T) {
 		t.Fatal("gated non-job")
 	}
 	if qrSeedBoundProvisionalGated(cfg, QrMatch{JobID: "probe", TaskID: "start"}, OperatorIdentity{Roles: []string{"logistic"}}, "") {
-		t.Fatal("empty seed scope")
+		t.Fatal("empty projection seed")
 	}
 	seedJob := OrgConfig{Jobs: OrderedObject{
 		Keys: []string{"probe"},
@@ -218,11 +218,11 @@ func TestQRHelperMissPathsAndEvalQrStream(t *testing.T) {
 	if qrProvisionalReadyWhenOk(seeded, ev, QrNavigate{JobID: "probe", TaskID: "missing"}, nil, "") {
 		t.Fatal("readyWhen missing task")
 	}
-	if qrSeedScopeID(seeded, "probe", nil) != "" || qrSeedScopeID(seeded, "probe", map[string]any{"lotId": 1}) != "" {
-		t.Fatal("seed scope empty/non-string")
+	if qrProjectionSeedID(seeded, "probe", nil) != "" || qrProjectionSeedID(seeded, "probe", map[string]any{"lotId": 1}) != "" {
+		t.Fatal("projection seed empty/non-string")
 	}
-	if qrSeedScopeID(seeded, "probe", map[string]any{"lotId": " L1 "}) != "L1" {
-		t.Fatal("seed scope trim")
+	if qrProjectionSeedID(seeded, "probe", map[string]any{"lotId": " L1 "}) != "L1" {
+		t.Fatal("projection seed trim")
 	}
 	if msgOr("", "fallback") != "fallback" || msgOr("  ", "fallback") != "fallback" {
 		t.Fatal("msgOr fallback")

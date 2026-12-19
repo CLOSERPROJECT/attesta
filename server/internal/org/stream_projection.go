@@ -350,10 +350,10 @@ func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, 
 }
 
 // notStartedTaskStatuses is what an each-step Job that has not started on a member shows
-// the viewer: the first Task's readyWhen with scopeID bound as $instance.id when the Job is
+// the viewer: the first Task's readyWhen with projectionSeed bound as $instance.id when the Job is
 // seed-bound (no instance otherwise), split by role; every
 // later Task upcoming. Blocked carries the first Task's blockedReason when not ready.
-func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, scopeID string) (statuses map[string]TaskStatus, blocked map[string]string) {
+func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, projectionSeed string) (statuses map[string]TaskStatus, blocked map[string]string) {
 	ordered := OrderedTaskIDs(job.Tasks)
 	statuses = make(map[string]TaskStatus, len(ordered))
 	for _, taskID := range ordered {
@@ -365,9 +365,9 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 	first := ordered[0]
 	readiness := taskReady
 	if tc, ok := TaskByID(job.Tasks, first); ok {
-		readiness = foldReadyWhen(ev, taskReady, tc, scopeID, stream)
+		readiness = foldReadyWhen(ev, taskReady, tc, projectionSeed, stream)
 		if readiness == taskNotReady {
-			if reason := evaluateBlockedReason(ev, taskPayload(tc), scopeID, stream); reason != "" {
+			if reason := evaluateBlockedReason(ev, taskPayload(tc), projectionSeed, stream); reason != "" {
 				blocked = map[string]string{first: reason}
 			}
 		}
