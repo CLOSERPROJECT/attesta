@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -432,6 +433,39 @@ func TestProjectActNowCardTotalsChipsProgress(t *testing.T) {
 	_, obsCard, _ := actNowCard(mustActNow(t, cfg, domain, actViewer), "T1")
 	if len(obsCard.Totals) != 1 {
 		t.Fatalf("observer still sees the card totals: %#v", obsCard.Totals)
+	}
+}
+
+func TestProjectActNowCardCountsARepeatedJobsMembersAndTotalsOnce(t *testing.T) {
+	domain := actNowDomain("T1")
+	addSubs(&domain, "intake", "T1", "arrive", "check")
+	addLots(&domain, "T1", map[string]map[string]any{
+		"L1": {"netWeight": 1000.0, "palletCount": 2.0},
+		"L2": {"netWeight": 500.0, "palletCount": 4.0},
+	})
+	addLotJobs(&domain, "L1")
+	addSubs(&domain, "lot_processing", "L1", "start")
+	cardOf := func(cfg OrgConfig) ActNowCard {
+		_, card, ok := actNowCard(mustActNow(t, cfg, domain, actOps), "T1")
+		if !ok {
+			t.Fatal("missing T1")
+		}
+		return card
+	}
+
+	once := actNowCardCfg()
+	repeated := actNowCardCfg()
+	for _, step := range append([]StreamStep(nil), repeated.Stream.Steps...) {
+		if step.Each != nil {
+			repeated.Stream.Steps = append(repeated.Stream.Steps, step)
+		}
+	}
+	want, got := cardOf(once), cardOf(repeated)
+	if len(want.Members) != 2 {
+		t.Fatalf("baseline members = %#v, want both lots", want.Members)
+	}
+	if !reflect.DeepEqual(got.Members, want.Members) || !reflect.DeepEqual(got.Totals, want.Totals) {
+		t.Fatalf("repeated card = %#v %#v, want the single-step card %#v %#v", got.Members, got.Totals, want.Members, want.Totals)
 	}
 }
 
