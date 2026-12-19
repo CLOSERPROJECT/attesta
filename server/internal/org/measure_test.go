@@ -328,3 +328,91 @@ func TestMeasureOfZeroBaseHasNoShare(t *testing.T) {
 		}
 	}
 }
+
+func feragameMeasureRow(t *testing.T, jobID, instanceID string, d Domain, keys ...string) (measureRow, *measureSet, bool) {
+	t.Helper()
+	cfg := configWithParkedLoadedExtracted(t)
+	ms := compiled(t, cfg, keys...)
+	ev := newExprDomain(d, nil, "")
+	row, ok := ms.jobInstanceRow(cfg, ev, jobID, instanceID)
+	return row, ms, ok
+}
+
+func TestJobInstanceRowAnchorSumsMembersLikeActNow(t *testing.T) {
+	d := dataReportProbeDomain()
+	d.JobInstances = append(d.JobInstances,
+		JobInstance{JobID: "intake", ID: "T1", Label: "T1"},
+		JobInstance{JobID: "lot_processing", ID: "L1", Label: "L1"},
+		JobInstance{JobID: "lot_processing", ID: "L2", Label: "L2"},
+	)
+	row, ms, ok := feragameMeasureRow(t, "intake", "T1", d, "netto")
+	if !ok {
+		t.Fatal("intake/T1 has a path to the lot root")
+	}
+	if got := ms.values(row, []string{"netto"})[0].Value; !near(got, 800) {
+		t.Fatalf("netto = %v, want 800", got)
+	}
+
+	domains := NewMemoryDomainStore()
+	if err := domains.Put(t.Context(), FeragameScope(), d); err != nil {
+		t.Fatal(err)
+	}
+	board, err := PresentActNow(t.Context(), domains, configWithParkedLoadedExtracted(t), FeragameScope(), actViewer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, card, found := actNowCard(board, "T1")
+	if !found {
+		t.Fatal("Act now has no card for T1")
+	}
+	var cardNetto float64
+	for _, v := range card.Totals {
+		if v.Key == "netto" {
+			cardNetto = v.Value
+		}
+	}
+	if !near(cardNetto, 800) {
+		t.Fatalf("Act now netto = %v, want the same 800", cardNetto)
+	}
+}
+
+func TestJobInstanceRowEachInstanceIsItsRoot(t *testing.T) {
+	row, ms, ok := feragameMeasureRow(t, "lot_processing", "L1", dataReportProbeDomain(), "netto")
+	if !ok {
+		t.Fatal("lot_processing/L1 is a lot")
+	}
+	if got := ms.values(row, []string{"netto"})[0].Value; !near(got, 500) {
+		t.Fatalf("netto = %v, want L1 netWeight 500", got)
+	}
+}
+
+func TestJobInstanceRowNoInstance(t *testing.T) {
+	if _, _, ok := feragameMeasureRow(t, "intake", "", dataReportProbeDomain(), "netto"); ok {
+		t.Fatal("an empty instance has no row")
+	}
+}
+
+func TestMeasureRootPathRejectsJobOffStream(t *testing.T) {
+	if _, err := measureRootPath(validHistoryCfg(), "lot", "ghost"); err == nil {
+		t.Fatal("a Job outside stream.steps has no path to the root")
+	}
+}
+
+func TestAddFractionFactOperand(t *testing.T) {
+	cfg := validHistoryCfg()
+	d := measureDomain()
+	d.Entities["lot"]["L1"]["palletCount"] = 2.0
+	ms, err := compileMeasures(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	num, den, err := ms.addFraction(cfg, "test", "bancali / palletCount")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms = ms.need(num.key, den.key)
+	got := ms.fraction(ms.row(newExprDomain(d, nil, ""), "L1"), num, den)
+	if got.Done != 2 || got.Total != 2 || got.Label != "bancali" {
+		t.Fatalf("fraction = %+v, want 2/2 bancali", got)
+	}
+}
