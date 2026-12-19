@@ -457,7 +457,7 @@ func TestFeragameStreamHistoryRoundTrip(t *testing.T) {
 		t.Fatalf("retired History keys still present: related=%v measures=%v ratios=%v zoom=%v",
 			h.Related, h.Measures, h.Ratios, h.Zoom)
 	}
-	if len(cfg.Stream.Measures) != 4 || cfg.Stream.Card == nil || len(h.Show) != 3 || h.Views == nil {
+	if len(cfg.Stream.Measures) != 7 || cfg.Stream.Card == nil || len(h.Show) != 3 || h.Views == nil {
 		t.Fatalf("ADR-0022 History missing: measures=%d card=%v show=%v views=%v",
 			len(cfg.Stream.Measures), cfg.Stream.Card != nil, h.Show, h.Views)
 	}
