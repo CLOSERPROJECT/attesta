@@ -195,6 +195,21 @@ func (s *MongoConfigStore) ListStreams(ctx context.Context, org string) ([]strin
 	return out, nil
 }
 
+func (s *MongoConfigStore) DeleteStream(ctx context.Context, scope Scope) error {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return err
+	}
+	filter := bson.M{"org": scope.Org, "stream": scope.Stream}
+	if _, err := s.active().DeleteMany(ctx, filter); err != nil {
+		return fmt.Errorf("org mongo active delete stream: %w", err)
+	}
+	if _, err := s.configs().DeleteMany(ctx, filter); err != nil {
+		return fmt.Errorf("org mongo config delete stream: %w", err)
+	}
+	return nil
+}
+
 func (s *MongoConfigStore) DeleteExceptStream(ctx context.Context, org, keepStream string) error {
 	org = strings.TrimSpace(org)
 	keepStream = strings.TrimSpace(keepStream)

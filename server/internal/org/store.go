@@ -65,6 +65,8 @@ type DomainStore interface {
 	// DeleteExceptStream removes every Domain for org whose stream key is not keepStream.
 	// Seed uses this to drop retired fixture stream keys while keeping keepStream.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
+	// DeleteStream removes the Domain of one stream. Seed prunes streams that left a Config set.
+	DeleteStream(ctx context.Context, scope Scope) error
 	// ListEntitiesByCreatedAt returns every entity of kind whose CreatedAt is in
 	// [from, to) (half-open UTC instant range). Open and closed. ErrNotFound when
 	// no Domain head exists for scope (same empty policy as GetOpen).
@@ -147,6 +149,8 @@ type ConfigStore interface {
 	// DeleteExceptStream removes Active Config pointers and versioned configs for
 	// org whose stream key is not keepStream. Seed uses this to drop retired keys.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
+	// DeleteStream removes the Active Config pointer and every version of one stream.
+	DeleteStream(ctx context.Context, scope Scope) error
 }
 
 // ErrNotFound is returned when a Domain or Org Config document is missing.
@@ -260,6 +264,19 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	s.byKey[key] = full
 	s.revisions[key]++
 	return next, s.revisions[key], nil
+}
+
+func (s *MemoryDomainStore) DeleteStream(_ context.Context, scope Scope) error {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return err
+	}
+	key := scopeKey(scope)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.byKey, key)
+	delete(s.revisions, key)
+	return nil
 }
 
 func (s *MemoryDomainStore) DeleteExceptStream(_ context.Context, org, keepStream string) error {
@@ -538,6 +555,23 @@ func (s *MemoryConfigStore) ListStreams(_ context.Context, org string) ([]string
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+func (s *MemoryConfigStore) DeleteStream(_ context.Context, scope Scope) error {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return err
+	}
+	key := scopeKey(scope)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.active, key)
+	for k := range s.byOrgVer {
+		if strings.HasPrefix(k, key+"\x00") {
+			delete(s.byOrgVer, k)
+		}
+	}
+	return nil
 }
 
 func (s *MemoryConfigStore) DeleteExceptStream(_ context.Context, org, keepStream string) error {
