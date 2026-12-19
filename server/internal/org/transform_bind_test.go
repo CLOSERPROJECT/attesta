@@ -262,3 +262,20 @@ func TestNumberedMintErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestNumberedMintDayFreeKindNeedsNoPlantDay(t *testing.T) {
+	got, err := RunTransform(EmptyDomain(), RunTransformInput{
+		Facts:    map[string]any{},
+		Today:    "",
+		Entities: map[string]EntityKindSpec{"container": {Number: &EntityNumbering{ID: "'C-' & $string($n)"}}},
+		Transform: []any{
+			map[string]any{"op": "mint", "entity": "container", "set": map[string]any{}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mint := got.Request.Ops[0].(MintOp); mint.ID != "C-1" {
+		t.Fatalf("mint = %#v, want C-1", mint)
+	}
+}

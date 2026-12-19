@@ -122,7 +122,7 @@ func TestPreviewEntityNumberErrors(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "number bucket must evaluate to a non-empty string") {
 		t.Fatalf("err = %v", err)
 	}
-	_, err = PreviewEntityNumber(nil, "lot", EntityNumbering{ID: "$string($n)"}, map[string]any{}, "")
+	_, err = PreviewEntityNumber(nil, "lot", EntityNumbering{ID: "$yymmdd & $string($n)"}, map[string]any{}, "")
 	if err == nil || !strings.Contains(err.Error(), "needs a plant day") {
 		t.Fatalf("err = %v", err)
 	}
@@ -155,5 +155,24 @@ func TestNumberingForTaskDraftRePeeksBucket(t *testing.T) {
 	none, err := NumberingForTaskDraft(cfg, domain, "intake", "weightCheck", map[string]any{"client": "CO"}, day)
 	if err != nil || none != nil {
 		t.Fatalf("task without $next = %#v err=%v, want nil", none, err)
+	}
+}
+
+func TestPreviewEntityNumberDayFreeKindNeedsNoDay(t *testing.T) {
+	counters := map[string]map[string]int64{"container": {"": 4}}
+	got, err := PreviewEntityNumber(counters, "container", EntityNumbering{ID: "'C-' & $string($n)"}, map[string]any{}, "")
+	if err != nil || got != (EntityNumber{Bucket: "", N: 5}) {
+		t.Fatalf("day-free preview = %#v err=%v, want n=5", got, err)
+	}
+}
+
+func TestAssignEntityNumberDayFreeKindNeedsNoDay(t *testing.T) {
+	working := EmptyDomain()
+	id, number, err := assignEntityNumber(&working, "container", EntityNumbering{ID: "'C-' & $string($n)"}, map[string]any{}, "")
+	if err != nil || id != "C-1" || number == nil || number.N != 1 {
+		t.Fatalf("id = %q number = %#v err = %v, want C-1", id, number, err)
+	}
+	if working.Counters["container"][""] != 1 {
+		t.Fatalf("counters = %#v, want container[\"\"] = 1", working.Counters)
 	}
 }

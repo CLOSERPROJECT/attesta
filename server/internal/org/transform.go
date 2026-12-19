@@ -292,7 +292,7 @@ func mintEntity(working *Domain, input RunTransformInput, entity EntityType, idE
 		if err != nil {
 			return "", nil, nil, err
 		}
-		id, number, err := numberEntity(working, entity, *numbering, set, input.Today)
+		id, number, err := assignEntityNumber(working, entity, *numbering, set, input.Today)
 		if err != nil {
 			return "", nil, nil, err
 		}
@@ -311,11 +311,6 @@ func mintEntity(working *Domain, input RunTransformInput, entity EntityType, idE
 		return "", nil, nil, err
 	}
 	return id, set, nil, nil
-}
-
-// numberEntity assigns the kind's next Entity number at Commit (ADR-0021).
-func numberEntity(working *Domain, kind EntityType, spec EntityNumbering, facts map[string]any, day string) (string, *EntityNumber, error) {
-	return assignEntityNumber(working, kind, spec, facts, day)
 }
 
 func applyMintLocally(working *Domain, entity EntityType, id string, set map[string]any) {
