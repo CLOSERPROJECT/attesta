@@ -682,6 +682,68 @@ describe('TimelineSession', () => {
 		expect(recapCache.get(taskAddressKey(addr))?.table.rows).toHaveLength(1);
 	});
 
+	test('domainChanged stay soft-refreshes a ready Recap whose Scope tab is empty', async () => {
+		const scoped = {
+			mode: 'entity' as const,
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [
+					{ key: 'glass', label: 'Glass', count: 0 },
+					{ key: 'paper', label: 'Paper', count: 2 }
+				]
+			},
+			columns: [{ key: 'n', title: 'N' }],
+			rows: [],
+			total: 0,
+			offset: 0,
+			limit: 7
+		};
+		const refreshed = {
+			...scoped,
+			scope: {
+				...scoped.scope,
+				options: [
+					{ key: 'glass', label: 'Glass', count: 0 },
+					{ key: 'paper', label: 'Paper', count: 3 }
+				]
+			}
+		};
+		let resolveRecap!: (table: typeof refreshed) => void;
+		const recapFetch = vi.fn(
+			() =>
+				new Promise<typeof refreshed>((resolve) => {
+					resolveRecap = resolve;
+				})
+		);
+		const timeline = fakeTimeline(async () => instanceView());
+		const { session, recapCache } = harness(
+			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+			timeline,
+			{ formFetch: vi.fn(async () => formBundle()), recapFetch }
+		);
+		await session.load();
+
+		const addr = registerAddr();
+		recapCache.putReady(addr, scoped);
+		const invalidate = vi.spyOn(recapCache, 'invalidate');
+
+		const changed = session.domainChanged({
+			origin: 'own',
+			revision: 2,
+			addr,
+			follow: 'stay',
+			submitMany: true
+		});
+		await vi.waitFor(() => expect(recapFetch).toHaveBeenCalled());
+		expect(invalidate).not.toHaveBeenCalled();
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
+
+		resolveRecap(refreshed);
+		await changed;
+		expect(recapCache.get(taskAddressKey(addr))?.table.scope?.options[1].count).toBe(3);
+	});
+
 	test('domainChanged stay without submitMany leaves form bundles ready', async () => {
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, formCache } = harness(
