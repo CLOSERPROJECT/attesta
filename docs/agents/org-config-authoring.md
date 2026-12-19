@@ -137,6 +137,66 @@ steps:
 - **Commit.** Every input value a Commit changes must be one canonical path (or a list without duplicates, up to `max`) of an issued Passport from a declared source; otherwise the Commit fails with an `input` error and writes nothing. `min` waits for issue because a field is usually filled over several Tasks; mirror it in the lock's `readyWhen` so the button disables instead of erroring.
 - **`inputFields`.** Maps a schema property (`prop`, or `arrayProp[].prop` for a row field) to `<kind>.<field>`. The property must be `type: string` for a single input and an array of strings for `many`. Quote an `arrayProp[].prop` key in a flow mapping (`{"rows[].lot": row.lot}`); `[` ends a flow key otherwise.
 
+### At issue: what freezes, and `$inputs`
+
+When the Lock issues the Passport, the platform gathers its inputs, checks `min`, and freezes one edge per upstream Passport on the record: link, identity, kind, the downstream field that held it, and a digest of the upstream record. It never copies the upstream snapshot; read what you need from it in the snapshot expression instead.
+
+- **Which inputs.** By default, the subject entity's own input fields, in field order. Set `dpp.inputs` when they sit elsewhere (Example D).
+- **`$inputs`.** An array of the gathered upstream records, each with `field`, `digitalLink`, `org`, `stream`, `kind`, `subjectId`, `gtin`, `lot`, `serial`, `productName`, `description`, `issuedAt`, `configVersion`, `digest` and its frozen `snapshot`. It is bound in `dpp.identity` and `dpp.snapshot.expr` only, at issue and in the Lock preview, so the preview shows what freezes. Transforms, `readyWhen`, `derived` and other chrome never see it. An input that no longer resolves shows as the preview's error and blocks the Lock.
+- **`min`.** Checked on every entity whose inputs feed the Passport: the subject, and with `dpp.inputs` also each entity one declared ref away from it (rows that ref the subject, and an entity the subject refs). Each such entity must hold `min` Passports in the field, so an allocation row without its lot blocks the Lock. How many rows a Passport needs is not an input rule: state it with `minItems` and the lock's `readyWhen`.
+
+**Example B: many of one kind, with per-input quantities.** A campaign takes several batch Passports and says how many kg it draws from each on allocation rows. The quantities are ordinary facts: the platform reserves nothing, and one batch may feed any number of campaigns.
+
+```yaml
+domain:
+  entities:
+    campaign:
+      fields: [line, locked]
+      inputs:
+        lots: {from: lab-a/chain-collect/batch, many: true, min: 1}
+    allocation:
+      refs: {campaignId: campaign}
+      fields: [netKg]
+      inputs:
+        lot: {from: lab-a/chain-collect/batch, min: 1}
+dpp:
+  subject: {entity: campaign}
+  identity:
+    description: '"Blend of " & $join($inputs.lot, ", ")'
+  snapshot:
+    expr: |-
+      ( $allocs := $domain.allocation.*[campaignId = $subjectId];
+        {"lots": $inputs.lot, "sourceKg": $sum($inputs.snapshot.weightKg), "allocatedKg": $sum($allocs.netKg)} )
+steps:
+  campaign:
+    substeps:
+      - id: open
+        inputFields:
+          lots: campaign.lots
+          allocations[].lot: allocation.lot
+        # schema: lots (array of strings), allocations (array of {lot: string, netKg: number})
+        onSubmit:
+          transform:
+            - {op: mint, entity: campaign, as: campaign, id: $.campaignId, set: {lots: $.lots}}
+            - op: mintMany
+              entity: allocation
+              count: $count($.allocations)
+              id: "$campaign.id & '-A' & $string($index + 1)"
+              set: {campaignId: $campaign.id, lot: '$.allocations[$index].lot', netKg: '$.allocations[$index].netKg'}
+```
+
+The campaign Passport freezes `campaign.lots` (the default). The full Config is `server/internal/org/testdata/chains/lab-b--chain-blend.yaml`.
+
+**Example D: inputs bound on another entity than the subject.** When the operator picks each upstream Passport once, on a row, `dpp.inputs` gathers them for the parent's Passport. It is a JSONata expression over the same bindings as the snapshot (without `$inputs`) that returns Digital Link paths; empty values are skipped and repeats are frozen once.
+
+```yaml
+dpp:
+  subject: {entity: campaign}
+  inputs: '$domain.allocation.*[campaignId = $subjectId].lot'
+```
+
+A gathered path is tagged with the input field that holds it on the subject or a linked entity (`lot` here). A path that no such field holds is frozen with an empty `field`, and must still come from a source declared somewhere in this Config.
+
 ## Domain reads (`reads.*.sort`)
 
 Task `reads` project matching Domain entity ids (or keyed string facts) at form open / row projection / stream membership. Shape: `entity`, optional `where`, `key`, optional `sort`.
