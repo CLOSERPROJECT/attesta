@@ -1,0 +1,245 @@
+# Converted from legacy Stream 6a422714887c4ed15fd6f630 ("PV stream (Out Of Use) v4", out-of-use; identical copy 6a6cbba63c9e9e30c4bcc190 ignored). See CONVERSION.md.
+id: out-of-use--pv-out-of-use
+org: out-of-use
+timezone: Europe/Rome
+roles:
+    - {slug: operator, name: Operator, palette: amber}
+    - {slug: processengineer, name: Process engineer, palette: indigo}
+    - {slug: mechanic, name: mechanic, palette: blue}
+stream:
+    key: pv-out-of-use
+    title: PV stream (Out Of Use)
+    description: Registration, re-use and safety testing, and optional mechanical dismantling of a batch of end-of-life PV modules
+    categorySlug: recycling-and-recovery
+    subCategorySlug: photovoltaic-panels
+    instance: {job: batch, entity: batch}
+    steps:
+        - job: batch
+    measures:
+        modules: {label: Modules, sum: batch.moduleCount}
+        intakeKg: {label: Intake weight, sum: batch.totalWeightKg, unit: kg}
+        fractionsKg: {label: Recovered fractions, sum: batch.fractionsKg, unit: kg}
+        panelsTested: {label: Panels tested, count: panel}
+        panelsReusable: {label: Re-usable panels, count: panel, where: 'classification = "reuse"'}
+        fractionsShare: {label: Fractions share of intake, ratio: fractionsKg / intakeKg}
+    card:
+        show: [modules, intakeKg]
+    history:
+        entity: batch
+        closedWhen: '$.locked = true'
+        show: [modules, intakeKg, fractionsKg, panelsTested, panelsReusable, fractionsShare]
+        views:
+            rows: {label: PV batch}
+            totals: {label: Period}
+domain:
+    entities:
+        batch:
+            label: {one: PV batch, other: PV batches}
+            fields: [intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls, testDate, testDescription, dismantlingNeeded, observations, glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, fractionsKg, dismantlingPhotoUrls, locked]
+        panel:
+            label: {one: PV panel, other: PV panels}
+            refs: {batchId: batch}
+            fields: [panelId, classification, measuredWp, degradationPct, safetyResult, testReportUrls, thermographyUrl]
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000013015"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"PV module batch"'
+        description: >-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              $string($b.moduleCount) & " modules, " & $string($b.totalWeightKg) & " kg, " & $b.brandModel
+            )
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              $panelMap := $sift($domain.panel, function($v){$v.batchId = $subjectId});
+              $ids := $sort($keys($panelMap));
+              $panels := $count($ids) = 0 ? [] : $append([], $map($ids, function($id){$lookup($panelMap, $id)}));
+              {"batch": $subjectId, "intakeDate": $b.intakeDate, "moduleCount": $b.moduleCount,
+               "totalWeightKg": $b.totalWeightKg, "brandModel": $b.brandModel,
+               "testedPanels": $count($panels),
+               "classification": {"reuse": $count($panels[classification = "reuse"]),
+                 "repair": $count($panels[classification = "repair"]),
+                 "recycle": $count($panels[classification = "recycle"])},
+               "safetyFailures": $count($panels[safetyResult = "FAIL"]),
+               "meanDegradationPct": $count($panels) = 0 ? null : $round($average($panels.degradationPct), 1),
+               "dismantled": $b.dismantlingNeeded,
+               "fractionsKg": $b.dismantlingNeeded ? {"glass": $b.glassKg, "aluminiumFrame": $b.aluminiumFrameKg,
+                 "junctionBox": $b.junctionBoxKg, "backsheet": $b.backsheetKg,
+                 "cellLaminate": $b.cellLaminateKg, "total": $b.fractionsKg} : null}
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Collection of PV modules
+        startLabel: Register PV batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [operator]
+              title: Registration of PV modules
+              schema:
+                  type: object
+                  required: [batchId, intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+                      intakeDate: {type: string, format: date, default: $today, title: Date of intake}
+                      moduleCount: {type: integer, minimum: 1, title: Number of modules in batch}
+                      operatorName: {type: string, minLength: 1, title: Operator identification}
+                      brandModel: {type: string, minLength: 1, title: PV module brand & model (if readable)}
+                      serialNumbers: {type: string, title: Serial numbers (only if present and legible), description: One per line}
+                      totalWeightKg: {type: number, exclusiveMinimum: 0, title: Total batch weight in kg}
+                      transportDocUrl: {type: string, format: uri, title: Transport documentation / waste documentation (link)}
+                      conditionPhotoUrls:
+                          type: array
+                          items: {title: 'Visual condition, photos of damage, breakage, delamination (links)', type: string, format: uri}
+                          title: Visual condition, photos of damage, breakage, delamination (links)
+              uiSchema:
+                  ui:options:
+                      order: [batchId, intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls]
+                  serialNumbers: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set:
+                            intakeDate: $.intakeDate
+                            moduleCount: $.moduleCount
+                            operatorName: $.operatorName
+                            brandModel: $.brandModel
+                            serialNumbers: $.serialNumbers
+                            totalWeightKg: $.totalWeightKg
+                            transportDocUrl: $.transportDocUrl
+                            conditionPhotoUrls: $.conditionPhotoUrls
+            - id: test
+              roles: [processengineer]
+              title: Assessment of PV module function
+              readyWhen: '$type($lookup($domain.batch, $instance.id).intakeDate) = "string"'
+              schema:
+                  type: object
+                  required: [testDate, testDescription, panels]
+                  properties:
+                      testDate: {type: string, format: date, default: $today, title: Date}
+                      testDescription: {type: string, minLength: 1, title: Description of tests}
+                      panels:
+                          type: array
+                          minItems: 1
+                          title: List of PVs
+                          description: PVs to be recycled in this batch
+                          items:
+                              type: object
+                              title: Individual panel data
+                              description: Write here all the data related to a single panel
+                              required: [panelId, classification, measuredWp, degradationPct, safetyResult]
+                              properties:
+                                  panelId: {type: string, minLength: 1, title: Panel ID, description: Unique ID of a specific PV}
+                                  classification: {type: string, enum: [reuse, repair, recycle], title: Final classification of PV module}
+                                  measuredWp: {type: number, minimum: 0, title: Measured Wp (flash test results)}
+                                  degradationPct: {type: number, minimum: 0, maximum: 100, title: Degradation (%) compared to nameplate}
+                                  safetyResult: {type: string, enum: [PASS, FAIL], title: Safety test result}
+                                  testReportUrls:
+                                      type: array
+                                      items: {title: Test report (links), type: string, format: uri}
+                                      title: Test report (links)
+                                  thermographyUrl: {type: string, format: uri, title: Thermography images / photos (link)}
+              uiSchema:
+                  ui:options:
+                      order: [testDate, testDescription, panels]
+                  testDescription: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            testDate: $.testDate
+                            testDescription: $.testDescription
+                      - op: mintMany
+                        entity: panel
+                        count: $count($.panels)
+                        id: $instance.id & '.' & $.panels[$index].panelId
+                        set:
+                            batchId: $instance.id
+                            panelId: $.panels[$index].panelId
+                            classification: $.panels[$index].classification
+                            measuredWp: $.panels[$index].measuredWp
+                            degradationPct: $.panels[$index].degradationPct
+                            safetyResult: $.panels[$index].safetyResult
+                            testReportUrls: $.panels[$index].testReportUrls
+                            thermographyUrl: $.panels[$index].thermographyUrl
+            - id: decide
+              roles: [mechanic]
+              title: Mechanical dismantling needed?
+              readyWhen: '$type($lookup($domain.batch, $instance.id).testDate) = "string"'
+              schema:
+                  type: object
+                  required: [dismantlingNeeded]
+                  properties:
+                      dismantlingNeeded: {type: boolean, title: Mechanical dismantling needed}
+                      observations: {type: string, title: 'Observations (e.g., severe breakage, contamination)'}
+              uiSchema:
+                  observations: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            dismantlingNeeded: $.dismantlingNeeded
+                            observations: $.observations
+            - id: fractions
+              roles: [mechanic]
+              title: Mechanical dismantling
+              readyWhen: '$lookup($domain.batch, $instance.id).dismantlingNeeded = true'
+              blockedReason: '"Dismantling was not requested for this batch"'
+              schema:
+                  type: object
+                  properties:
+                      glassKg: {type: number, minimum: 0, title: Weight of glass fraction (kg)}
+                      aluminiumFrameKg: {type: number, minimum: 0, title: Weight of aluminium frame (kg)}
+                      junctionBoxKg: {type: number, minimum: 0, title: Weight of junction box & cables (kg)}
+                      backsheetKg: {type: number, minimum: 0, title: Weight of backsheet (kg)}
+                      cellLaminateKg: {type: number, minimum: 0, title: Weight of cell laminate (kg)}
+                      dismantlingPhotoUrls:
+                          type: array
+                          items: {title: Photos before/after dismantling (links), type: string, format: uri}
+                          title: Photos before/after dismantling (links)
+              uiSchema:
+                  ui:options:
+                      order: [glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotoUrls]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            glassKg: $.glassKg
+                            aluminiumFrameKg: $.aluminiumFrameKg
+                            junctionBoxKg: $.junctionBoxKg
+                            backsheetKg: $.backsheetKg
+                            cellLaminateKg: $.cellLaminateKg
+                            dismantlingPhotoUrls: $.dismantlingPhotoUrls
+                            fractionsKg: $sum([$.glassKg, $.aluminiumFrameKg, $.junctionBoxKg, $.backsheetKg, $.cellLaminateKg])
+            - id: lock
+              roles: [operator]
+              title: Issue PV batch passport
+              readyWhen: >-
+                (
+                  $b := $lookup($domain.batch, $instance.id);
+                  $b.dismantlingNeeded = false or $type($b.fractionsKg) = "number"
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

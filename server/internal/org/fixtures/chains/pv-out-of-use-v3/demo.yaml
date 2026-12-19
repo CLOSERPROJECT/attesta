@@ -1,0 +1,27 @@
+# One PV batch with two assessed panels, dismantled, then its Passport.
+steps:
+    - id: p1
+      org: out-of-use
+      stream: pv-out-of-use-v3
+      task: batch/register
+      role: operator
+      start: true
+      values: {batchId: OOU-V3-001, intakeDate: "2026-02-03", moduleCount: 12, operatorName: Paolo Neri, brandModel: "Trina TSM-250PA05", serialNumbers: "TR2201\nTR2202", totalWeightKg: 216, transportDocUrl: "https://example.org/docs/oou-v3-001-transport.pdf"}
+    - org: out-of-use
+      stream: pv-out-of-use-v3
+      task: batch/test
+      role: processengineer
+      of: p1
+      values:
+          testDate: "2026-02-05"
+          testDescription: Flash test and safety check on two modules.
+          panels:
+              - {panelId: TR2201, classification: reuse, measuredWp: 241.2, degradationPct: 3.5, safetyResult: PASS, testReportUrls: ["https://example.org/reports/tr2201.pdf"]}
+              - {panelId: TR2202, classification: recycle, measuredWp: 188.7, degradationPct: 24.5, safetyResult: FAIL}
+    - org: out-of-use
+      stream: pv-out-of-use-v3
+      task: batch/dismantle
+      role: mechanic
+      of: p1
+      values: {glassKg: 150, aluminiumFrameKg: 36, junctionBoxKg: 5, backsheetKg: 11, cellLaminateKg: 12, observations: No contamination.}
+    - {org: out-of-use, stream: pv-out-of-use-v3, task: batch/lock, role: operator, of: p1}
