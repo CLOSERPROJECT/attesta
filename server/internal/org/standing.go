@@ -98,8 +98,8 @@ func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, 
 
 // notStartedTaskStatuses is what an each-step Job that has not started on a member shows
 // the viewer: the first Task's readyWhen with projectionSeed bound as $instance.id when the Job is
-// seed-bound (no instance otherwise), split by role; every
-// later Task upcoming. Blocked carries the first Task's blockedReason when not ready.
+// seed-bound (no instance otherwise) and its start gate, split by role; every
+// later Task upcoming. Blocked carries the first Task's blockedReason when readyWhen fails.
 func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, projectionSeed string) (statuses map[string]TaskStatus, blocked map[string]string) {
 	ordered := OrderedTaskIDs(job.Tasks)
 	statuses = make(map[string]TaskStatus, len(ordered))
@@ -113,6 +113,10 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 	readiness, reason := seedBindingOf(job).firstTaskOnRow(ev, projectionSeed, stream)
 	if reason != "" {
 		blocked = map[string]string{first: reason}
+	}
+	// Offers sit behind jobStartGate, so a todo without it is a start the Worklist refuses.
+	if readiness == taskReady && !wlJob.startGate {
+		readiness = taskNotReady
 	}
 	chrome, _ := worklistTaskByID(wlJob, first)
 	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
