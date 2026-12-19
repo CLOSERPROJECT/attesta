@@ -242,13 +242,13 @@ describe('TimelineRecapCache', () => {
 			offset: 7
 		});
 		expect(cache.get(key)?.table).toBe(page1);
-		expect(cache.get(key)?.pendingOffset).toBe(7);
+		expect(cache.get(key)?.pending).toEqual({ offset: 7, scope: undefined });
 
 		resolveFetch({ ...recap('a', 2), total: 25, offset: 7 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(7);
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
-		expect(cache.get(key)?.pendingOffset).toBeNull();
+		expect(cache.get(key)?.pending).toBeNull();
 		cache.dispose();
 	});
 
@@ -294,22 +294,22 @@ describe('TimelineRecapCache', () => {
 		await wave;
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.table.total).toBe(26);
-		expect(cache.get(key)?.pendingOffset).toBeNull();
+		expect(cache.get(key)?.pending).toBeNull();
 		cache.dispose();
 	});
 
-	test('showFirstPage is a no-op when page 0 is shown and nothing is pending', () => {
+	test('showPage is a no-op when the offset is landed', () => {
 		const fetch = vi.fn(async () => recap('a'));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
-		void cache.showFirstPage(a);
+		void cache.showPage(a, 0);
 		expect(fetch).not.toHaveBeenCalled();
 		cache.dispose();
 	});
 
-	test('showFirstPage jumps from a later page even when its rows are stale', async () => {
+	test('showPage(0) jumps from a later page even when its rows are stale', async () => {
 		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
 			...recap('a', 1),
 			total: 26,
@@ -319,13 +319,13 @@ describe('TimelineRecapCache', () => {
 		cache.beginStream('s');
 		const a = addr('a');
 		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 7 });
-		await cache.showFirstPage(a);
+		await cache.showPage(a, 0);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ offset: 0 });
 		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(0);
 		cache.dispose();
 	});
 
-	test('showFirstPage overrides a pending later page shown over page 0', async () => {
+	test('showPage(0) overrides a pending later page shown over page 0', async () => {
 		const resolvers: Array<(table: TaskRecapTable) => void> = [];
 		const fetch = vi.fn(
 			(_req: TaskRecapRequest) =>
@@ -340,14 +340,39 @@ describe('TimelineRecapCache', () => {
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
 
 		void cache.showPage(a, 7);
-		const landed = cache.showFirstPage(a);
+		const landed = cache.showPage(a, 0);
 		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ offset: 0 });
 
 		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 7 });
 		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 0 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(0);
-		expect(cache.get(key)?.pendingOffset).toBeNull();
+		expect(cache.get(key)?.pending).toBeNull();
+		cache.dispose();
+	});
+
+	test('busy covers a page fetch; showPage to the pending offset makes no request', async () => {
+		let resolveFetch!: (table: TaskRecapTable) => void;
+		const fetch = vi.fn(
+			(_req: TaskRecapRequest) =>
+				new Promise<TaskRecapTable>((resolve) => {
+					resolveFetch = resolve;
+				})
+		);
+		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
+		cache.beginStream('s');
+		const a = addr('a');
+		cache.putReady(a, { ...recap('a', 1), total: 25 });
+		expect(cache.busy(a)).toBe(false);
+
+		const landed = cache.showPage(a, 7);
+		void cache.showPage(a, 7);
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(cache.busy(a)).toBe(true);
+
+		resolveFetch({ ...recap('a', 2), total: 25, offset: 7 });
+		await landed;
+		expect(cache.busy(a)).toBe(false);
 		cache.dispose();
 	});
 
@@ -359,7 +384,7 @@ describe('TimelineRecapCache', () => {
 		cache.putLoading(a);
 		void cache.showPage(a, 7);
 		expect(fetch).not.toHaveBeenCalled();
-		expect(cache.get(taskAddressKey(a))?.pendingOffset).toBeNull();
+		expect(cache.get(taskAddressKey(a))?.pending).toBeNull();
 		cache.dispose();
 	});
 
@@ -461,14 +486,26 @@ describe('TimelineRecapCache Scope', () => {
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', offset: 0 });
 		expect(cache.get(key)?.table).toBe(glass);
-		expect(cache.scopeLoading(a)).toBe(true);
+		expect(cache.busy(a)).toBe(true);
 
 		const plastic = scoped('a', 'plastic');
 		resolveFetch(plastic);
 		await landed;
 		expect(cache.get(key)?.table).toBe(plastic);
-		expect(cache.get(key)?.pendingOffset).toBeNull();
-		expect(cache.scopeLoading(a)).toBe(false);
+		expect(cache.get(key)?.pending).toBeNull();
+		expect(cache.busy(a)).toBe(false);
+		cache.dispose();
+	});
+
+	test('a URL scope change costs exactly one request; re-syncing an unchanged URL costs none', async () => {
+		const fetch = scopedPort();
+		const { cache, url } = setup(fetch);
+		cache.putReady(addr('a'), scoped('a', 'glass'));
+		url.scope = 'plastic';
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		await cache.showActiveScope();
+		expect(fetch).toHaveBeenCalledTimes(1);
 		cache.dispose();
 	});
 
@@ -507,9 +544,9 @@ describe('TimelineRecapCache Scope', () => {
 		url.scope = 'glass';
 		void cache.showActiveScope();
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(cache.scopeLoading(a)).toBe(false);
+		expect(cache.busy(a)).toBe(false);
 		expect(cache.get(taskAddressKey(a))?.table).toBe(glass);
-		expect(cache.get(taskAddressKey(a))?.pendingOffset).toBeNull();
+		expect(cache.get(taskAddressKey(a))?.pending).toBeNull();
 		cache.dispose();
 	});
 

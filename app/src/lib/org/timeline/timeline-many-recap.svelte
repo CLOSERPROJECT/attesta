@@ -50,7 +50,7 @@
 		pinSubmissionIdForAddress(timelineJustCompleted.get(), address)
 	);
 
-	const softBusy = $derived(entry?.pendingOffset != null || recapCache.scopeLoading(address));
+	const softBusy = $derived(recapCache.busy(address));
 
 	function showPage(offset: number) {
 		void recapCache.showPage(address, offset);
@@ -78,7 +78,7 @@
 				table={entry.table}
 				{muted}
 				{highlightSubmissionId}
-				onHighlightWash={() => void recapCache.showFirstPage(address)}
+				onHighlightWash={() => void recapCache.showPage(address, 0)}
 			/>
 		</div>
 		<RecapPager

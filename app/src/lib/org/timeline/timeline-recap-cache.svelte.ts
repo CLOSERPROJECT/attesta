@@ -1,5 +1,4 @@
 import { createContext } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
 
 import { createHttpTaskRecapPort } from '../http-task-recap-port.js';
 import { resolveActiveScope, scopeFromLocation } from '../scope-options.js';
@@ -16,14 +15,16 @@ import { PreloadCache } from './preload-cache.svelte.js';
 
 export type TimelineRecapEntryStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+export type RecapView = { offset: number; scope?: string };
+
 export type TimelineRecapEntry = {
 	key: string;
 	address: TaskAddress;
 	status: TimelineRecapEntryStatus;
 	table: TaskRecapTable;
 	error: string | null;
-	/** Page asked for but not landed; a revalidate in between must fetch it, not `table.offset`. */
-	pendingOffset: number | null;
+	/** View asked for but not landed; a revalidate in between must fetch it, not the landed one. */
+	pending: RecapView | null;
 };
 
 export type TimelineRecapCacheOptions = {
@@ -43,7 +44,7 @@ function recapEntry(
 	table: TaskRecapTable = EMPTY_TASK_RECAP_TABLE,
 	error: string | null = null
 ): TimelineRecapEntry {
-	return { key, address: addr, status, table, error, pendingOffset: null };
+	return { key, address: addr, status, table, error, pending: null };
 }
 
 /**
@@ -61,8 +62,6 @@ export class TimelineRecapCache {
 	#scopeReader: (addr: TaskAddress) => string | null;
 	/** Address key → Scope tab → last table shown there; stale after any Domain change. */
 	#parked = new Map<string, Map<string, TaskRecapTable>>();
-	/** Address key → Scope tab being fetched by showActiveScope. */
-	#scopeFetches = new SvelteMap<string, string>();
 
 	constructor(options: TimelineRecapCacheOptions = {}) {
 		this.taskRecapPort = options.taskRecap ?? createHttpTaskRecapPort();
@@ -71,7 +70,7 @@ export class TimelineRecapCache {
 		this.#cache = new PreloadCache<TimelineRecapEntry, TaskRecapTable>(
 			{
 				key: taskAddressKey,
-				fetch: (addr) => this.taskRecapPort.fetch(this.#request(addr, 0)),
+				fetch: (addr) => this.taskRecapPort.fetch(this.#request(addr, { offset: 0 })),
 				idle: (addr, key) => recapEntry(addr, key, 'idle'),
 				loading: (addr, key) => recapEntry(addr, key, 'loading'),
 				ready: (addr, key, table) => recapEntry(addr, key, 'ready', table),
@@ -102,7 +101,7 @@ export class TimelineRecapCache {
 	/** Abort the prior stream, clear queue; re-apply staged putReady carry. */
 	beginStream(streamKey: string): void {
 		if (!this.#cache.beginStream(streamKey)) return;
-		this.#forgetScopes();
+		this.#forgetParked();
 	}
 
 	enqueue(addrs: TaskAddress[]): void {
@@ -113,7 +112,7 @@ export class TimelineRecapCache {
 	putReady(addr: TaskAddress, table: TaskRecapTable): void {
 		const key = taskAddressKey(addr);
 		this.#cache.drop(key);
-		this.#forgetScopes(key);
+		this.#forgetParked(key);
 		const entry = recapEntry(addr, key, 'ready', table);
 		this.#cache.set(entry);
 		this.#cache.carry(entry);
@@ -123,7 +122,7 @@ export class TimelineRecapCache {
 	putLoading(addr: TaskAddress): void {
 		const key = taskAddressKey(addr);
 		this.#cache.drop(key);
-		this.#forgetScopes(key);
+		this.#forgetParked(key);
 		this.#cache.uncarry(key);
 		this.#cache.set(recapEntry(addr, key, 'loading'));
 	}
@@ -132,7 +131,7 @@ export class TimelineRecapCache {
 	putError(addr: TaskAddress, message: string): void {
 		const key = taskAddressKey(addr);
 		this.#cache.drop(key);
-		this.#forgetScopes(key);
+		this.#forgetParked(key);
 		this.#cache.uncarry(key);
 		this.#cache.set(recapEntry(addr, key, 'error', EMPTY_TASK_RECAP_TABLE, message));
 	}
@@ -163,7 +162,8 @@ export class TimelineRecapCache {
 		const key = taskAddressKey(addr);
 		const current = this.#cache.get(key);
 		if (current?.status !== 'ready') return Promise.resolve();
-		this.#cache.set({ ...current, pendingOffset: Math.max(0, offset) });
+		if ((current.pending?.offset ?? current.table.offset) === offset) return Promise.resolve();
+		this.#cache.set({ ...current, pending: { offset, scope: current.pending?.scope } });
 		return this.#revalidateOne(current.address, key);
 	}
 
@@ -179,12 +179,12 @@ export class TimelineRecapCache {
 			const { key, address } = entry;
 			const shown = entry.table.scope.active;
 			const target = resolveActiveScope(entry.table.scope.options, this.#scopeReader(address));
-			const fetching = this.#scopeFetches.get(key);
+			const fetching = entry.pending?.scope;
 			if (fetching === target || (fetching === undefined && shown === target)) continue;
 			if (shown === target) {
-				this.#cancelScopeFetch(key);
+				this.#abortPending(key);
 				this.#parked.get(key)?.delete(target);
-				this.#cache.set({ ...entry, pendingOffset: null });
+				this.#cache.set({ ...entry, pending: null });
 				continue;
 			}
 			const parked = this.#parked.get(key) ?? new Map<string, TaskRecapTable>();
@@ -192,47 +192,30 @@ export class TimelineRecapCache {
 			parked.set(shown, entry.table);
 			const table = parked.get(target);
 			if (table) {
-				this.#cancelScopeFetch(key);
+				this.#abortPending(key);
 				parked.delete(target);
-				this.#cache.set({ ...entry, table, pendingOffset: null });
+				this.#cache.set({ ...entry, table, pending: null });
 				continue;
 			}
-			this.#scopeFetches.set(key, target);
-			this.#cache.set({ ...entry, pendingOffset: 0 });
+			this.#cache.set({ ...entry, pending: { offset: 0, scope: target } });
 			pending.push(this.#revalidateOne(address, key));
 		}
 		return joinFetches(pending);
 	}
 
-	/** True while showActiveScope's fetch for this address has not landed. */
-	scopeLoading(addr: TaskAddress): boolean {
-		return this.#scopeFetches.has(taskAddressKey(addr));
-	}
-
-	/**
-	 * showPage(addr, 0) unless page 0 is already shown or pending. Decides from
-	 * offsets, not rows: the shown rows may predate the Commit being looked for.
-	 */
-	showFirstPage(addr: TaskAddress): Promise<void> {
-		const key = taskAddressKey(addr);
-		const offset = this.#pageOffset(key);
-		if (offset === 0) return Promise.resolve();
-		return this.showPage(addr, 0);
+	/** True from asking for a page or Scope tab until it lands. */
+	busy(addr: TaskAddress): boolean {
+		return this.#cache.get(taskAddressKey(addr))?.pending != null;
 	}
 
 	invalidate(key: string): void {
-		this.#forgetScopes(key);
+		this.#forgetParked(key);
 		this.#cache.invalidate(key);
 	}
 
 	dispose(): void {
 		this.#cache.dispose();
-		this.#forgetScopes();
-	}
-
-	#pageOffset(key: string): number {
-		const entry = this.#cache.get(key);
-		return entry?.pendingOffset ?? entry?.table.offset ?? 0;
+		this.#forgetParked();
 	}
 
 	/**
@@ -248,50 +231,47 @@ export class TimelineRecapCache {
 		return scope ? resolveActiveScope(scope.options, raw) : undefined;
 	}
 
-	#cancelScopeFetch(key: string): void {
-		this.#scopeFetches.delete(key);
+	#abortPending(key: string): void {
 		this.#cache.abort(key);
 	}
 
-	#forgetScopes(key?: string): void {
+	#forgetParked(key?: string): void {
 		if (key === undefined) {
 			this.#parked.clear();
-			this.#scopeFetches.clear();
 			return;
 		}
 		this.#parked.delete(key);
-		this.#scopeFetches.delete(key);
 	}
 
-	#request(addr: TaskAddress, offset: number): TaskRecapRequest {
-		const scope = this.#requestScope(taskAddressKey(addr), addr);
+	#request(addr: TaskAddress, view: RecapView): TaskRecapRequest {
+		const scope = view.scope ?? this.#requestScope(taskAddressKey(addr), addr);
 		return {
 			stream: addr.stream,
 			instance: addr.instance || undefined,
 			jobId: addr.jobId,
 			taskId: addr.taskId,
 			jobInstanceId: wireJobInstanceId(addr),
-			offset,
+			offset: view.offset,
 			...(scope !== undefined ? { scope } : {})
 		};
 	}
 
-	#settlePending(key: string, offset: number): void {
+	#settlePending(key: string, view: RecapView): void {
 		const entry = this.#cache.get(key);
-		if (entry?.pendingOffset == null || entry.pendingOffset !== offset) return;
-		this.#cache.set({ ...entry, pendingOffset: null });
+		const pending = entry?.pending;
+		if (!pending || pending.offset !== view.offset || pending.scope !== view.scope) return;
+		this.#cache.set({ ...entry, pending: null });
 	}
 
 	/** A 404 empties the table; any other failure keeps the old one. */
 	#revalidateOne(addr: TaskAddress, key: string): Promise<void> {
-		const offset = this.#pageOffset(key);
+		const entry = this.#cache.get(key);
+		const view: RecapView = entry?.pending ?? { offset: entry?.table.offset ?? 0 };
 		return this.#cache.refetch(
 			key,
-			() => this.taskRecapPort.fetch(this.#request(addr, offset)),
+			() => this.taskRecapPort.fetch(this.#request(addr, view)),
 			(result) => {
-				// Landed means this fetch still owned the key, so its Scope switch is over.
-				this.#scopeFetches.delete(key);
-				this.#settlePending(key, offset);
+				this.#settlePending(key, view);
 				const current = this.#cache.get(key);
 				if (current?.status !== 'ready') return;
 				if (result.ok) {
