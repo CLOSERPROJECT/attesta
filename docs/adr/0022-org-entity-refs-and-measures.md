@@ -41,7 +41,7 @@ An `each` step names a kind: `each: lot`. Members are the entities of that kind 
 
 The shorthand forms cover the figures plants ask for. `expr` is for the rest, and a measure that needs `expr` is a signal to ask whether the shorthand should grow, not a place for joins.
 
-**One evaluator for the stream page's figures.** A measure is the same figure wherever the stream page shows it. Act now and History compile the measures once per projection, build an in-memory reference index over the loaded records' ref facts in one pass, and evaluate every root against it; the shell only formats and lays out. A page over n roots costs O(n). Store reads use the stored refs (see Storage).
+**One evaluator for the stream page and Task-form Chrome.** A measure is the same figure wherever the stream page or a Task form shows it. Act now and History compile the measures once per projection, build an in-memory reference index over the loaded records' ref facts in one pass, and evaluate every root against it; the shell only formats and lays out. A page over n roots costs O(n). Store reads use the stored refs (see Storage). Task-form Chrome shows measures through `kind: measures` (`show` items are measure keys or `a / b`), and a `dataReport` reads them as `$measures.<key>`; the server evaluates them with the same measure set and prints them with the same formatter, in exact kilograms where the stream page compacts to tonnes.
 
 ## Card and History
 
@@ -53,6 +53,17 @@ The shorthand forms cover the figures plants ask for. `expr` is for the rest, an
 - **`totals`.** The measures summed over the closed roots created in a plant-day range, with each slice's share for measures that split with `by`. The range picker appears only here, in the plant time zone ([ADR-0021](0021-org-entity-numbering.md)), with presets today, the last 7 days, this month, and a custom range.
 
 There is no zoom tree, no group-by and no drill-down. Rows and totals are the two questions plants ask of the past: what happened, and how much.
+
+## Task-form Chrome
+
+A Task's Chrome measures are computed for one Job instance, the Task's `$instance.id`. The root kind is the stream's measure root, and the server resolves which entities stand for it from `stream.instance` and `stream.steps` alone:
+
+1. A Job that is a step's `each` Job: the instance is one root entity, and the figure is that entity's.
+2. The anchor Job when `stream.instance.entity` is the root kind: the instance is the root entity.
+3. The anchor Job otherwise: the members of the anchor instance, summed as the Act now card sums them.
+4. Any other Job has no path to the root, and Config load rejects a measures rule or a `$measures` read on its Tasks.
+
+A Task whose instance is not yet known paints "—" and binds no `$measures`, so an expression sees it absent, never zero.
 
 ## Stream page
 
@@ -160,12 +171,12 @@ The truck's card reads "Camion 261102-1 · 3 lotti · Netto 4.8 t". Each lot chi
 - The stream page has three tabs: Act now, History, Past instances. Act now and Past instances live-refresh on Domain revisions; History does not.
 - Act now shows the open instances the viewer can act on now, then those that will need them later, and hides the rest. RoleBlind (Platform Admin) sees every open instance.
 - The stream page computes only the tab it shows.
-- One evaluator computes the stream page's measure figures.
+- One evaluator computes the measure figures of the stream page and of Task-form Chrome.
 - The platform stores declared refs on the record and reads by them exactly, never by matching arbitrary facts.
 
 ## May change without a new ADR
 
-Key and variable spelling, which shorthand forms exist, the exact `unit` set beyond `kg`, `t` and none, the palette's names, the status rollup's wording, the group headings' wording, whether Coming up names the next substep per member or every upcoming one, the stored array's shape, its index, page sizes, the preset list, and how the page formats a quantity.
+Key and variable spelling, which shorthand forms exist, the exact `unit` set beyond `kg`, `t` and none, the palette's names, the status rollup's wording, the group headings' wording, whether Coming up names the next substep per member or every upcoming one, the stored array's shape, its index, page sizes, the preset list, how the page formats a quantity, and the Chrome row layout.
 
 ## Replaces
 
