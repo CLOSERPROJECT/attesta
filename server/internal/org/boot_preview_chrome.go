@@ -36,7 +36,7 @@ func ChromeForBootPreview(chrome []ChromeRule, domain Domain, op OperatorIdentit
 		}
 	}
 	for i := range out {
-		if out[i].Kind != "readonly" {
+		if out[i].Kind != chromeKindReadonly {
 			continue
 		}
 		expr := strings.TrimSpace(out[i].Expr)
