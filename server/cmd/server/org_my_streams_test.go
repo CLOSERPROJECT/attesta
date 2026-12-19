@@ -84,7 +84,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	}
 }
 
-func TestOrgDiscoverySingleStreamLinksToDashboard(t *testing.T) {
+func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
@@ -108,14 +108,17 @@ func TestOrgDiscoverySingleStreamLinksToDashboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 {
-		t.Fatalf("discovery len = %d, want 1 Org stream shortcut, got %#v", len(items), items)
+	var recovery *StreamDiscoveryItem
+	for i := range items {
+		if items[i].WorkflowKey == "org-pv-recovery" {
+			recovery = &items[i]
+		}
 	}
-	if items[0].Href != "/my/streams/org-pv-recovery/" {
-		t.Fatalf("single-stream shortcut Href = %q", items[0].Href)
+	if recovery == nil {
+		t.Fatalf("org-pv-recovery missing from discovery: %#v", items)
 	}
-	if items[0].WorkflowKey != "org-pv-recovery" {
-		t.Fatalf("WorkflowKey = %q", items[0].WorkflowKey)
+	if recovery.Href != "/my/streams/org-pv-recovery/" {
+		t.Fatalf("Org stream shortcut Href = %q", recovery.Href)
 	}
 }
 

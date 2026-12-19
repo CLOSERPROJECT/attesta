@@ -1,0 +1,880 @@
+# Converted from legacy Formata Stream 6acd01f61102c6b04c6d018a (Feragame PVP v0.2), steps 3, 4, 7 and 8.2.
+# One treatment campaign consumes many closed pv-recovery lots; see CONVERSION.md for the split and hard calls.
+id: feragame--pv-campaign
+org: feragame
+timezone: Europe/Rome
+roles:
+    - {slug: responsabileproduzione, name: Responsabile produzione, palette: teal}
+    - {slug: operatorealimentazione, name: Operatore alimentazione, palette: pink}
+    - {slug: operatorelogistico, name: Operatore logistico, palette: rose}
+    - {slug: operatorecontrollolinea, name: Operatore controllo linea, palette: emerald}
+    - {slug: responsabilequalitaeconformita, name: Responsabile qualita e conformita, palette: lime}
+stream:
+    key: pv-campaign
+    title: Campagna di trattamento pannelli fotovoltaici
+    description: Apertura della campagna sui lotti in ingresso, registro operativo della linea, bilancio di massa e resa, chiusura della campagna
+    categorySlug: recycling-and-recovery
+    subCategorySlug: photovoltaic-panels
+    instance:
+        job: campaign
+        entity: campaign
+    steps:
+        - job: campaign
+    measures:
+        assegnato: {label: Assegnato, sum: campaign.totalInputKg, unit: kg}
+        alimentato: {label: Alimentato, sum: feedingEvent.fedKg, unit: kg}
+        prodotto: {label: Prodotto, sum: campaign.productKg, unit: kg}
+        rifiuto: {label: Rifiuto, sum: campaign.wasteKg, unit: kg}
+        resa: {label: Resa prodotto, ratio: prodotto / alimentato}
+    history:
+        entity: campaign
+        closedWhen: '$.locked = true'
+        show: [assegnato, alimentato, prodotto, rifiuto, resa]
+        views:
+            rows: {label: Campagna}
+            totals: {label: Periodo}
+domain:
+    entities:
+        campaign:
+            label: {one: campagna, other: campagne}
+            fields:
+                - treatmentLine
+                - productionShift
+                - startedAt
+                - authorizationReference
+                - authorizedOperationCode
+                - feedingOperator
+                - logisticsOperator
+                - lineControlOperator
+                - notes
+                - totalInputKg
+                - status
+                - inputKg
+                - productKg
+                - wasteKg
+                - processLossKg
+                - aspirationDustProductKg
+                - aspirationDustWasteKg
+                - accountedKg
+                - varianceKg
+                - variancePct
+                - tolerancePct
+                - productYieldPct
+                - expectedYieldPct
+                - yieldTargetMet
+                - balanceResult
+                - calculationNotes
+                - massBalanceApproved
+                - productYieldApproved
+                - correctiveActions
+                - reviewer
+                - reviewDate
+                - endedAt
+                - allInputsAccountedFor
+                - allUdcContributionsAccountedFor
+                - machineFilesAttached
+                - responsiblePerson
+                - unresolvedDeviations
+                - closureNotes
+                - locked
+            catalogs: {balanceResult: balanceResults}
+            # Filled by `open` from the allocation rows, so the Passport's default inputs are every allocated lot.
+            inputs:
+                lots:
+                    from: feragame/pv-recovery/lot
+                    many: true
+                    min: 1
+                    label: {one: lotto, other: lotti}
+            number:
+                bucket: $day
+                id: "'CT-' & $yymmdd & '-' & $string($n)"
+        allocation:
+            label: {one: allocazione, other: allocazioni}
+            refs: {campaignId: campaign}
+            fields: [palletIds, netKg, notes]
+            inputs:
+                lot:
+                    from: feragame/pv-recovery/lot
+                    min: 1
+                    label: {one: lotto, other: lotti}
+            number:
+                bucket: campaignId
+                id: "campaignId & '.A' & $string($n)"
+        dataSource:
+            label: {one: sorgente dati, other: sorgenti dati}
+            refs: {campaignId: campaign}
+            fields: [sourceSystem, machine, acquisitionMode, intervalStart, intervalEnd, exportedAt, sourceRecordReference, ftpRemotePath, csvFileUrls, notes]
+            catalogs: {sourceSystem: sourceSystems, machine: machines, acquisitionMode: acquisitionModes}
+            number:
+                bucket: campaignId
+                id: "campaignId & '.S' & $string($n)"
+        feedingEvent:
+            label: {one: alimentazione, other: alimentazioni}
+            refs: {campaignId: campaign}
+            fields: [eventAt, palletIds, fedKg, machine, notes]
+            catalogs: {machine: feedMachines}
+            number:
+                bucket: campaignId
+                id: "campaignId & '.F' & $string($n)"
+        logisticsEvent:
+            label: {one: evento logistico, other: eventi logistici}
+            refs: {campaignId: campaign}
+            fields: [eventAt, eventType, unitId, station, scaleId, grossKg, tareKg, netKg, storageLocation, notes]
+            catalogs: {eventType: logisticsEventTypes, station: stations}
+            number:
+                bucket: campaignId
+                id: "campaignId & '.L' & $string($n)"
+        lineEvent:
+            label: {one: evento di linea, other: eventi di linea}
+            refs: {campaignId: campaign}
+            fields: [eventAt, eventType, machine, durationMinutes, correctiveAction, recoveredKg, unrecoveredLossKg, evidenceUrls, notes]
+            catalogs: {eventType: lineEventTypes, machine: machines}
+            number:
+                bucket: campaignId
+                id: "campaignId & '.C' & $string($n)"
+catalogs:
+    machines:
+        - {key: pcm, label: PCM}
+        - {key: binderEcotec, label: Binder Ecotec}
+        - {key: ecs, label: ECS}
+        - {key: dustCollector, label: Aspiratore polveri}
+        - {key: other, label: Altro}
+    feedMachines:
+        - {key: pcmTwinShaftShredder, label: PCM trituratore bialbero}
+        - {key: other, label: Altro}
+    stations:
+        - {key: pcmPrimaryScreen, label: PCM vaglio primario}
+        - {key: pcmHammerMill, label: PCM mulino a martelli}
+        - {key: binderFlipFlopScreen, label: Binder vaglio flip-flop}
+        - {key: ecsSeparator, label: Separatore ECS}
+        - {key: dustCollection, label: Aspirazione polveri}
+        - {key: storage, label: Stoccaggio}
+        - {key: other, label: Altro}
+    sourceSystems:
+        - {key: ubiquity, label: Ubiquity}
+        - {key: cmtViewer, label: CMT Viewer}
+        - {key: plcHmi, label: PLC / HMI}
+        - {key: manual, label: Manuale}
+        - {key: other, label: Altro}
+    acquisitionModes:
+        - {key: manualEntry, label: Inserimento manuale}
+        - {key: manualCsvUpload, label: Caricamento CSV manuale}
+        - {key: ftpCsvImport, label: Importazione CSV da FTP}
+    logisticsEventTypes:
+        - {key: palletToFeeding, label: Bancale all'alimentazione}
+        - {key: udcPositioned, label: UDC posizionata}
+        - {key: udcWeighed, label: UDC pesata}
+        - {key: udcReplaced, label: UDC sostituita}
+        - {key: udcMovedToStorage, label: UDC a magazzino}
+        - {key: other, label: Altro}
+    lineEventTypes:
+        - {key: routineCheck, label: Controllo di routine}
+        - {key: lineStoppage, label: Arresto linea}
+        - {key: blockage, label: Intasamento}
+        - {key: udcFullAlert, label: Allarme UDC piena}
+        - {key: spill, label: Sversamento}
+        - {key: cleaning, label: Pulizia}
+        - {key: maintenanceRequest, label: Richiesta di manutenzione}
+        - {key: other, label: Altro}
+    balanceResults:
+        - {key: pass, label: Conforme, color: green}
+        - {key: reviewRequired, label: Da verificare, color: amber}
+        - {key: fail, label: Non conforme, color: red}
+dpp:
+    subject:
+        entity: campaign
+    identity:
+        gtin: '"09506000020013"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Campagna di trattamento pannelli fotovoltaici"'
+        description: >-
+            (
+              $c := $lookup($domain.campaign, $subjectId);
+              $c.treatmentLine & " — " & $string($count($append([], $c.lots))) & " lotti in ingresso"
+            )
+    snapshot:
+        expr: |-
+            (
+              $c := $lookup($domain.campaign, $subjectId);
+              $allocIds := $sort($keys($sift($domain.allocation, function($v){$v.campaignId = $subjectId})));
+              $allocs := $count($allocIds) = 0 ? [] : $append([], $map($allocIds, function($id){$merge([$lookup($domain.allocation, $id), {"id": $id}])}));
+              $fed := $sum($append([], $domain.feedingEvent.*[campaignId = $subjectId].fedKg[$type($) = "number"]));
+              $lotInputs := $append([], $inputs[field = "lots"]);
+              $serial := function($dl){ $type($dl) = "string" ? $split($dl, "/")[6] : null };
+              $allocKg := function($dl){ $sum($append([], $allocs[lot = $dl].netKg[$type($) = "number"])) };
+              $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+              $pct := function($v){ $type($v) = "number" ? $string($v) & " %" : null };
+              $str := function($v){ $type($v) = "string" and $length($trim($v)) > 0 ? $trim($v) : null };
+              $yes := function($v){ $v = true ? "sì" : ($v = false ? "no" : null) };
+              $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $lots := $count($lotInputs) = 0 ? [] : $append([], $map($lotInputs, function($i){ {
+                "lot": $i.lot,
+                "subjectId": $i.subjectId,
+                "digitalLink": $i.digitalLink,
+                "client": $i.snapshot.lot.client,
+                "lotNetKg": $i.snapshot.lot.netWeight,
+                "allocatedKg": $allocKg($i.digitalLink)
+              } }));
+              $allocRows := $count($allocs) = 0 ? [] : $map($allocs, function($a){
+                $row("Lotto " & $serial($a.lot), $kg($a.netKg))
+              });
+              $balance := $filter($catalogs.balanceResults, function($b){$b.key = $c.balanceResult})[0].label;
+              {
+                "title": "DPP campagna di trattamento",
+                "subjectId": $subjectId,
+                "campaign": $c,
+                "fedKg": $fed,
+                "lots": $lots,
+                "allocations": $allocs,
+                "rows": $append(
+                  [
+                    $row("Campagna", $subjectId),
+                    $row("Linea", $str($c.treatmentLine)),
+                    $row("Turno", $str($c.productionShift)),
+                    $row("Operazione R/D", $str($c.authorizedOperationCode)),
+                    $row("Inizio", $str($c.startedAt)),
+                    $row("Fine", $str($c.endedAt)),
+                    $row("Input assegnato (kg)", $kg($c.totalInputKg)),
+                    $row("Alimentato (kg)", $kg($fed))
+                  ],
+                  $append(
+                    $allocRows,
+                    [
+                      $row("Prodotto (kg)", $kg($c.productKg)),
+                      $row("Rifiuto (kg)", $kg($c.wasteKg)),
+                      $row("Perdite documentate (kg)", $kg($c.processLossKg)),
+                      $row("Scostamento (kg)", $kg($c.varianceKg)),
+                      $row("Resa prodotto", $pct($c.productYieldPct)),
+                      $row("Esito bilancio", $balance),
+                      $row("Bilancio approvato", $yes($c.massBalanceApproved)),
+                      $row("Resa approvata", $yes($c.productYieldApproved))
+                    ]
+                  )
+                )
+              }
+            )
+steps:
+    campaign:
+        repeatable: true
+        title: Campagna di trattamento
+        startLabel: Nuova campagna
+        instanceId: $campaign.id
+        label: "'Campagna ' & $campaign.id"
+        substeps:
+            # Legacy 3.1. The lots field is not on the form: the transform collects it from the allocation rows.
+            - id: open
+              roles: [responsabileproduzione]
+              title: Aprire la campagna e assegnare i lotti
+              inputFields:
+                  allocations[].lot: allocation.lot
+              schema:
+                  type: object
+                  required: [treatmentLine, productionShift, startedAt, allocations]
+                  properties:
+                      treatmentLine: {type: string, minLength: 1, title: Linea di trattamento}
+                      productionShift: {type: string, minLength: 1, title: Turno di produzione}
+                      startedAt:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora di inizio (AAAA-MM-GG hh:mm)
+                      authorizationReference: {type: string, title: Riferimento autorizzazione impianto}
+                      authorizedOperationCode:
+                          type: string
+                          title: Operazione R/D autorizzata
+                          description: Copiare il codice esatto dall'autorizzazione dell'impianto.
+                      feedingOperator: {type: string, title: Operatore alimentazione}
+                      logisticsOperator: {type: string, title: Operatore logistico}
+                      lineControlOperator: {type: string, title: Operatore controllo linea}
+                      allocations:
+                          type: array
+                          minItems: 1
+                          title: Lotti assegnati alla campagna
+                          items:
+                              type: object
+                              required: [lot, palletIds, netKg]
+                              properties:
+                                  lot: {type: string, title: Lotto in ingresso}
+                                  palletIds:
+                                      type: array
+                                      minItems: 1
+                                      title: Bancali utilizzati
+                                      items: {type: string, minLength: 1, title: Bancale}
+                                  netKg: {type: number, exclusiveMinimum: 0, title: Peso netto assegnato (kg)}
+                                  notes: {type: string, title: Note sull'allocazione}
+                      notes: {type: string, title: Note della campagna}
+              uiSchema:
+                  ui:options:
+                      order: [treatmentLine, productionShift, startedAt, authorizationReference, authorizedOperationCode, feedingOperator, logisticsOperator, lineControlOperator, allocations, notes]
+                      layout: cols-2
+                  allocations:
+                      ui:options:
+                          layoutSpan: true
+                      items:
+                          notes:
+                              ui:components:
+                                  textWidget: textareaWidget
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: campaign
+                        as: campaign
+                        set:
+                            treatmentLine: $.treatmentLine
+                            productionShift: $.productionShift
+                            startedAt: $.startedAt
+                            authorizationReference: $.authorizationReference
+                            authorizedOperationCode: $.authorizedOperationCode
+                            feedingOperator: $.feedingOperator
+                            logisticsOperator: $.logisticsOperator
+                            lineControlOperator: $.lineControlOperator
+                            notes: $.notes
+                            lots: $append([], $distinct($append([], $.allocations.lot)))
+                            totalInputKg: $sum($append([], $.allocations.netKg[$type($) = "number"]))
+                            status: '"open"'
+                      - op: mintMany
+                        entity: allocation
+                        count: $count($.allocations)
+                        set:
+                            campaignId: $campaign.id
+                            lot: $.allocations[$index].lot
+                            palletIds: $append([], $.allocations[$index].palletIds)
+                            netKg: $.allocations[$index].netKg
+                            notes: $.allocations[$index].notes
+            # Legacy 3.2: one row per machine data export, logged while the campaign runs.
+            - id: dataSources
+              roles: [responsabileproduzione]
+              title: Registrare le sorgenti dati della linea
+              submit: many
+              doneWhen: $type($lookup($domain.campaign, $instance.id).balanceResult) = "string"
+              onCommit:
+                  navigation: stay
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "open" and $not($type($c.balanceResult) = "string")
+                  )
+              recap:
+                  entity: dataSource
+                  columns:
+                      - {field: id, title: Sorgente}
+                      - {field: sourceSystem, title: Sistema, labelsFrom: sourceSystems}
+                      - {field: machine, title: Macchina, labelsFrom: machines}
+                      - {field: intervalStart, title: Da}
+                      - {field: intervalEnd, title: A}
+              enumCatalogs:
+                  sourceSystem: sourceSystems
+                  machine: machines
+                  acquisitionMode: acquisitionModes
+              schema:
+                  type: object
+                  required: [sourceSystem, machine, acquisitionMode, intervalStart, intervalEnd]
+                  properties:
+                      sourceSystem: {type: string, title: Sistema sorgente}
+                      machine: {type: string, title: Macchina o linea}
+                      acquisitionMode: {type: string, title: Modalita di acquisizione}
+                      intervalStart:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Inizio intervallo dati (AAAA-MM-GG hh:mm)
+                      intervalEnd:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Fine intervallo dati (AAAA-MM-GG hh:mm)
+                      exportedAt:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora di esportazione (AAAA-MM-GG hh:mm)
+                      sourceRecordReference: {type: string, title: Riferimento record o export sorgente}
+                      ftpRemotePath:
+                          type: string
+                          title: Percorso remoto sul server FTP
+                          description: Registrato per consentire la futura ingestione automatica.
+                      csvFileUrls:
+                          type: array
+                          title: File CSV caricati (link)
+                          items: {type: string, format: uri, title: Link al file CSV}
+                      notes: {type: string, title: Note sulla sorgente}
+              uiSchema:
+                  ui:options:
+                      order: [sourceSystem, machine, acquisitionMode, intervalStart, intervalEnd, exportedAt, sourceRecordReference, ftpRemotePath, csvFileUrls, notes]
+                      layout: cols-2
+                  csvFileUrls:
+                      ui:options:
+                          layoutSpan: true
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            $.intervalEnd < $.intervalStart ? $error("La fine dell'intervallo deve seguire l'inizio") : $
+                      - op: mint
+                        entity: dataSource
+                        set:
+                            campaignId: $instance.id
+                            sourceSystem: $.sourceSystem
+                            machine: $.machine
+                            acquisitionMode: $.acquisitionMode
+                            intervalStart: $.intervalStart
+                            intervalEnd: $.intervalEnd
+                            exportedAt: $.exportedAt
+                            sourceRecordReference: $.sourceRecordReference
+                            ftpRemotePath: $.ftpRemotePath
+                            csvFileUrls: $.csvFileUrls
+                            notes: $.notes
+            # Legacy 4.1: one Submission per feeding of one or more pallets.
+            - id: feeding
+              roles: [operatorealimentazione]
+              title: Registrare un'alimentazione della linea
+              submit: many
+              doneWhen: $type($lookup($domain.campaign, $instance.id).balanceResult) = "string"
+              onCommit:
+                  navigation: stay
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "open" and $not($type($c.balanceResult) = "string")
+                  )
+              recap:
+                  entity: feedingEvent
+                  columns:
+                      - {field: id, title: Alimentazione}
+                      - {field: eventAt, title: Data e ora}
+                      - {field: fedKg, title: Peso netto}
+                      - {field: machine, title: Macchina, labelsFrom: feedMachines}
+              enumCatalogs:
+                  machine: feedMachines
+              schema:
+                  type: object
+                  required: [eventAt, palletIds, fedKg, machine]
+                  properties:
+                      eventAt:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora (AAAA-MM-GG hh:mm)
+                      machine: {type: string, title: Macchina alimentata, default: pcmTwinShaftShredder}
+                      fedKg: {type: number, exclusiveMinimum: 0, title: Peso netto alimentato (kg)}
+                      palletIds:
+                          type: array
+                          minItems: 1
+                          title: Bancali alimentati
+                          items: {type: string, minLength: 1, title: Bancale}
+                      notes: {type: string, title: Note}
+              uiSchema:
+                  ui:options:
+                      order: [eventAt, machine, fedKg, palletIds, notes]
+                      layout: cols-3
+                  palletIds:
+                      ui:options:
+                          layoutSpan: true
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: feedingEvent
+                        set:
+                            campaignId: $instance.id
+                            eventAt: $.eventAt
+                            machine: $.machine
+                            fedKg: $.fedKg
+                            palletIds: $append([], $.palletIds)
+                            notes: $.notes
+            # Legacy 4.2: pallet and UDC movements, UDC weighings and container changes.
+            - id: logistics
+              roles: [operatorelogistico]
+              title: Registrare una movimentazione o pesata UDC
+              submit: many
+              doneWhen: $type($lookup($domain.campaign, $instance.id).balanceResult) = "string"
+              onCommit:
+                  navigation: stay
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "open" and $not($type($c.balanceResult) = "string")
+                  )
+              recap:
+                  entity: logisticsEvent
+                  columns:
+                      - {field: id, title: Evento}
+                      - {field: eventAt, title: Data e ora}
+                      - {field: eventType, title: Tipo, labelsFrom: logisticsEventTypes}
+                      - {field: unitId, title: Bancale o UDC}
+                      - {field: netKg, title: Netto}
+              enumCatalogs:
+                  eventType: logisticsEventTypes
+                  station: stations
+              schema:
+                  type: object
+                  required: [eventAt, eventType, unitId]
+                  properties:
+                      eventAt:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora (AAAA-MM-GG hh:mm)
+                      eventType: {type: string, title: Tipo di evento}
+                      unitId: {type: string, minLength: 1, title: ID bancale o UDC}
+                      station: {type: string, title: Stazione}
+                      scaleId: {type: string, title: Identificativo bilancia}
+                      grossKg: {type: number, minimum: 0, title: Peso lordo misurato (kg)}
+                      tareKg: {type: number, minimum: 0, title: Tara contenitore (kg)}
+                      netKg: {type: number, minimum: 0, title: Peso netto misurato (kg)}
+                      storageLocation: {type: string, title: Posizione di destinazione}
+                      notes: {type: string, title: Note}
+              uiSchema:
+                  ui:options:
+                      order: [eventAt, eventType, unitId, station, scaleId, grossKg, tareKg, netKg, storageLocation, notes]
+                      layout: cols-3
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: logisticsEvent
+                        set:
+                            campaignId: $instance.id
+                            eventAt: $.eventAt
+                            eventType: $.eventType
+                            unitId: $.unitId
+                            station: $.station
+                            scaleId: $.scaleId
+                            grossKg: $.grossKg
+                            tareKg: $.tareKg
+                            netKg: $.netKg
+                            storageLocation: $.storageLocation
+                            notes: $.notes
+            # Legacy 4.3: checks, stoppages, cleaning and spills.
+            - id: lineControl
+              roles: [operatorecontrollolinea]
+              title: Registrare un evento di controllo linea
+              submit: many
+              doneWhen: $type($lookup($domain.campaign, $instance.id).balanceResult) = "string"
+              onCommit:
+                  navigation: stay
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "open" and $not($type($c.balanceResult) = "string")
+                  )
+              recap:
+                  entity: lineEvent
+                  columns:
+                      - {field: id, title: Evento}
+                      - {field: eventAt, title: Data e ora}
+                      - {field: eventType, title: Tipo, labelsFrom: lineEventTypes}
+                      - {field: machine, title: Macchina, labelsFrom: machines}
+                      - {field: durationMinutes, title: Minuti}
+              enumCatalogs:
+                  eventType: lineEventTypes
+                  machine: machines
+              schema:
+                  type: object
+                  required: [eventAt, eventType]
+                  properties:
+                      eventAt:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora (AAAA-MM-GG hh:mm)
+                      eventType: {type: string, title: Tipo di evento}
+                      machine: {type: string, title: Macchina interessata}
+                      durationMinutes: {type: number, minimum: 0, title: Durata (minuti)}
+                      recoveredKg: {type: number, minimum: 0, title: Materiale recuperato dopo pulizia o sversamento (kg)}
+                      unrecoveredLossKg: {type: number, minimum: 0, title: Perdita non recuperata documentata (kg)}
+                      correctiveAction: {type: string, title: Azione eseguita}
+                      evidenceUrls:
+                          type: array
+                          title: Foto e rapporti dell'evento (link)
+                          items: {type: string, format: uri, title: Link al documento}
+                      notes: {type: string, title: Note}
+              uiSchema:
+                  ui:options:
+                      order: [eventAt, eventType, machine, durationMinutes, recoveredKg, unrecoveredLossKg, correctiveAction, evidenceUrls, notes]
+                      layout: cols-3
+                  correctiveAction:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+                  evidenceUrls:
+                      ui:options:
+                          layoutSpan: true
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: lineEvent
+                        set:
+                            campaignId: $instance.id
+                            eventAt: $.eventAt
+                            eventType: $.eventType
+                            machine: $.machine
+                            durationMinutes: $.durationMinutes
+                            recoveredKg: $.recoveredKg
+                            unrecoveredLossKg: $.unrecoveredLossKg
+                            correctiveAction: $.correctiveAction
+                            evidenceUrls: $.evidenceUrls
+                            notes: $.notes
+            # Legacy 7.1. Totals, variance and yield are computed on Commit instead of typed; recording it closes the log Tasks.
+            - id: massBalance
+              roles: [responsabileproduzione, responsabilequalitaeconformita]
+              title: Calcolare il bilancio di massa della campagna
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "open" and $not($type($c.balanceResult) = "string")
+                  )
+              initialData: |-
+                  (
+                    $fed := $sum($append([], $domain.feedingEvent.*[campaignId = $instance.id].fedKg[$type($) = "number"]));
+                    {"inputKg": $fed > 0 ? $fed : $lookup($domain.campaign, $instance.id).totalInputKg}
+                  )
+              enumCatalogs:
+                  balanceResult: balanceResults
+              schema:
+                  type: object
+                  required: [inputKg, productKg, wasteKg, processLossKg, tolerancePct, balanceResult]
+                  properties:
+                      inputKg:
+                          type: number
+                          exclusiveMinimum: 0
+                          title: Peso netto pannelli alimentati (kg)
+                          description: Proposto dalla somma delle alimentazioni registrate.
+                      productKg:
+                          type: number
+                          minimum: 0
+                          title: Somma contributi UDC qualificati come prodotto (kg)
+                          description: Sommare i delta della campagna, non il peso totale delle UDC che contengono materiale preesistente.
+                      wasteKg: {type: number, minimum: 0, title: Somma contributi UDC qualificati come rifiuto (kg)}
+                      processLossKg: {type: number, minimum: 0, title: Perdite di processo documentate (kg)}
+                      aspirationDustProductKg:
+                          type: number
+                          minimum: 0
+                          maximum: {$data: '1/productKg'}
+                          title: Polvere di aspirazione qualificata come prodotto (kg)
+                          description: Sottoinsieme del totale prodotto.
+                      aspirationDustWasteKg:
+                          type: number
+                          minimum: 0
+                          maximum: {$data: '1/wasteKg'}
+                          title: Polvere di aspirazione qualificata come rifiuto (kg)
+                          description: Sottoinsieme del totale rifiuto.
+                      tolerancePct: {type: number, minimum: 0, title: Tolleranza bilancio di massa (%)}
+                      expectedYieldPct: {type: number, minimum: 0, maximum: 100, title: Resa prodotto attesa (%)}
+                      balanceResult: {type: string, title: Esito bilancio di massa}
+                      calculationNotes: {type: string, title: Formule, rettifiche e note}
+              uiSchema:
+                  ui:options:
+                      order: [inputKg, productKg, wasteKg, processLossKg, aspirationDustProductKg, aspirationDustWasteKg, tolerancePct, expectedYieldPct, balanceResult, calculationNotes]
+                      layout: cols-2
+                  balanceResult:
+                      ui:components:
+                          selectWidget: radioWidget
+                  calculationNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              chrome:
+                  balancePreview:
+                      kind: dataReport
+                      title: Bilancio calcolato
+                      after: expectedYieldPct
+                      expr: |-
+                          (
+                            $num := function($v){ $type($v) = "number" ? $v : 0 };
+                            $in := $num($.inputKg);
+                            $accounted := $num($.productKg) + $num($.wasteKg) + $num($.processLossKg);
+                            $variance := $in - $accounted;
+                            $variancePct := $in > 0 ? $round(100 * $variance / $in, 2) : null;
+                            $yield := $in > 0 ? $round(100 * $num($.productKg) / $in, 2) : null;
+                            $tol := $.tolerancePct;
+                            $tone := $type($variancePct) = "number" and $type($tol) = "number"
+                              ? ($abs($variancePct) <= $tol ? "green" : "danger")
+                              : null;
+                            $row := function($label, $value, $tone){ {"label": $label, "value": $value, "error": null, "tone": $tone} };
+                            {
+                              "value": null,
+                              "error": null,
+                              "rows": [
+                                $row("Input assegnato (kg)", $string($num($lookup($domain.campaign, $instance.id).totalInputKg)), null),
+                                $row("Totale contabilizzato (kg)", $string($accounted), null),
+                                $row("Scostamento (kg)", $string($variance), $tone),
+                                $row("Scostamento (%)", $type($variancePct) = "number" ? $string($variancePct) & " %" : null, $tone),
+                                $row("Resa prodotto (%)", $type($yield) = "number" ? $string($yield) & " %" : null, null)
+                              ]
+                            }
+                          )
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: |-
+                            (
+                              $num := function($v){ $type($v) = "number" ? $v : 0 };
+                              $num($.aspirationDustProductKg) > $num($.productKg)
+                                ? $error("La polvere di aspirazione prodotto supera il totale prodotto")
+                                : $num($.aspirationDustWasteKg) > $num($.wasteKg)
+                                  ? $error("La polvere di aspirazione rifiuto supera il totale rifiuto")
+                                  : (
+                                      $accounted := $num($.productKg) + $num($.wasteKg) + $num($.processLossKg);
+                                      $variance := $.inputKg - $accounted;
+                                      $yield := $round(100 * $num($.productKg) / $.inputKg, 2);
+                                      $merge([$, {
+                                        "accountedKg": $accounted,
+                                        "varianceKg": $variance,
+                                        "variancePct": $round(100 * $variance / $.inputKg, 2),
+                                        "productYieldPct": $yield,
+                                        "yieldTargetMet": $type($.expectedYieldPct) = "number" ? $yield >= $.expectedYieldPct : undefined
+                                      }])
+                                    )
+                            )
+                      - op: patch
+                        entity: campaign
+                        id: $instance.id
+                        set:
+                            inputKg: $.inputKg
+                            productKg: $.productKg
+                            wasteKg: $.wasteKg
+                            processLossKg: $.processLossKg
+                            aspirationDustProductKg: $.aspirationDustProductKg
+                            aspirationDustWasteKg: $.aspirationDustWasteKg
+                            accountedKg: $.accountedKg
+                            varianceKg: $.varianceKg
+                            variancePct: $.variancePct
+                            tolerancePct: $.tolerancePct
+                            productYieldPct: $.productYieldPct
+                            expectedYieldPct: $.expectedYieldPct
+                            yieldTargetMet: $.yieldTargetMet
+                            balanceResult: $.balanceResult
+                            calculationNotes: $.calculationNotes
+            # Legacy 7.2. A "no" is a recorded outcome on the Passport, not a blocker.
+            - id: approveBalance
+              roles: [responsabilequalitaeconformita]
+              title: Approvare il bilancio di massa e la resa prodotto
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $type($c.balanceResult) = "string" and $not($type($c.reviewDate) = "string")
+                  )
+              schema:
+                  type: object
+                  required: [massBalanceApproved, productYieldApproved, reviewer, reviewDate]
+                  properties:
+                      massBalanceApproved: {type: boolean, default: false, title: Bilancio di massa approvato}
+                      productYieldApproved: {type: boolean, default: false, title: Resa prodotto approvata}
+                      reviewer: {type: string, minLength: 1, title: Responsabile della revisione}
+                      reviewDate: {type: string, format: date, default: $today, title: Data della revisione}
+                      correctiveActions: {type: string, title: Azioni correttive o verifiche richieste}
+              uiSchema:
+                  ui:options:
+                      order: [massBalanceApproved, productYieldApproved, reviewer, reviewDate, correctiveActions]
+                      layout: cols-2
+                  correctiveActions:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: campaign
+                        id: $instance.id
+                        set:
+                            massBalanceApproved: $.massBalanceApproved
+                            productYieldApproved: $.productYieldApproved
+                            reviewer: $.reviewer
+                            reviewDate: $.reviewDate
+                            correctiveActions: $.correctiveActions
+            # Legacy 8.2. The Commit is the closure approval; the checklist answers are recorded as given.
+            - id: close
+              roles: [responsabileproduzione, responsabilequalitaeconformita]
+              title: Chiudere la campagna di lavorazione
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "open" and $type($c.reviewDate) = "string"
+                  )
+              schema:
+                  type: object
+                  required: [endedAt, allInputsAccountedFor, allUdcContributionsAccountedFor, machineFilesAttached, responsiblePerson]
+                  properties:
+                      endedAt:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora di fine campagna (AAAA-MM-GG hh:mm)
+                      responsiblePerson: {type: string, minLength: 1, title: Responsabile della chiusura}
+                      allInputsAccountedFor: {type: boolean, default: false, title: Tutti gli input sono contabilizzati}
+                      allUdcContributionsAccountedFor: {type: boolean, default: false, title: Tutti i contributi UDC sono contabilizzati}
+                      machineFilesAttached: {type: boolean, default: false, title: CSV e log macchina sono allegati}
+                      unresolvedDeviations: {type: string, title: Difformita ancora aperte}
+                      closureNotes: {type: string, title: Note finali}
+              uiSchema:
+                  ui:options:
+                      order: [endedAt, responsiblePerson, allInputsAccountedFor, allUdcContributionsAccountedFor, machineFilesAttached, unresolvedDeviations, closureNotes]
+                      layout: cols-2
+                  unresolvedDeviations:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+                  closureNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            $.endedAt < $lookup($domain.campaign, $instance.id).startedAt
+                              ? $error("La fine campagna deve seguire l'inizio")
+                              : $
+                      - op: patch
+                        entity: campaign
+                        id: $instance.id
+                        set:
+                            endedAt: $.endedAt
+                            responsiblePerson: $.responsiblePerson
+                            allInputsAccountedFor: $.allInputsAccountedFor
+                            allUdcContributionsAccountedFor: $.allUdcContributionsAccountedFor
+                            machineFilesAttached: $.machineFilesAttached
+                            unresolvedDeviations: $.unresolvedDeviations
+                            closureNotes: $.closureNotes
+                            status: '"closed"'
+            - id: lock
+              roles: [responsabileproduzione]
+              title: Verifica dati ed emetti DPP campagna
+              readyWhen: >-
+                  (
+                    $c := $lookup($domain.campaign, $instance.id);
+                    $c.status = "closed" and $not($c.locked = true)
+                  )
+              schema:
+                  type: object
+                  properties: {}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: campaign
+                        id: $instance.id
+                        set:
+                            locked: true
+                  passport: {}

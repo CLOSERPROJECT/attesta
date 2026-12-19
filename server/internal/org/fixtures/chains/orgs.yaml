@@ -18,3 +18,4 @@ orgs:
   - {slug: provider-registration-certificates, name: "Provider Registration Certificates"}
   - {slug: trusted-list-provider, name: "Trusted List Provider"}
   - {slug: ecosistem, name: "Ecosistem"}
+  - {slug: feragame, name: "Feragame"}
