@@ -8,7 +8,7 @@ export type ChromeRecapRowDisplay = {
 	tone: ChromeTone | null;
 };
 
-/** One section for `kind: dataReport` (server chromeDisplay fills). */
+/** One section for server-painted chrome (`kind: dataReport`; server chromeDisplay fills). */
 export type ChromeDataReportSectionDisplay = {
 	id: string;
 	/** Secondary ids — muted chrome text only, never their own section. */
@@ -19,10 +19,10 @@ export type ChromeDataReportSectionDisplay = {
 export type ChromeDisplay = {
 	value: string | null;
 	error: string | null;
-	/** Present for `kind: dataReport` chrome. */
+	/** Present for server-painted chrome (`dataReport`, `measures`). */
 	title?: string | null;
 	/**
-	 * Flat row list for flat `kind: dataReport` (e.g. weightCheck).
+	 * Flat row list for flat `kind: dataReport` / `measures`.
 	 * When non-empty and `sections` empty/absent, dataReportField paints title+rows.
 	 */
 	rows?: readonly ChromeRecapRowDisplay[];

@@ -11,7 +11,7 @@ import type {
 import { isChromeTone } from './chrome-tone.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
-import type { ChromeDataReport, TaskFormPlan } from './task-form-plan.js';
+import type { ChromeServerDisplay, TaskFormPlan } from './task-form-plan.js';
 
 export type LiveTaskFormPorts = {
 	getValue: () => Record<string, unknown>;
@@ -21,7 +21,7 @@ export type LiveTaskFormPorts = {
 	/** JSONata `$domain` binding (readonly / derived) — may be a thin projection. */
 	getDomain: () => unknown;
 	getCatalogs?: () => unknown;
-	/** Server `bindings.chromeDisplay` bag for `kind: dataReport` (Load/Commit only). */
+	/** Server `bindings.chromeDisplay` bag for server-painted kinds (`dataReport`, `measures`; Load/Commit only). */
 	getChromeDisplayBag?: () => Record<string, unknown> | undefined;
 	getInstance?: () => unknown;
 	/** Plant day (`$today`) from the bundle bindings; undefined leaves it unbound. */
@@ -125,7 +125,7 @@ function normalizeSection(raw: unknown): ChromeDataReportSectionDisplay | null {
 /** Paint-only: map server `chromeDisplay[fieldId]` DTO → ChromeDisplay. */
 export function displayFromChromeDisplayBag(
 	bag: Record<string, unknown> | undefined,
-	entry: ChromeDataReport
+	entry: ChromeServerDisplay
 ): ChromeDisplay {
 	const fallbackTitle = entry.title ?? null;
 	const raw = bag?.[entry.id];
@@ -236,9 +236,7 @@ async function applyChrome(
 	const next: Record<string, ChromeDisplay> = {};
 	for (const entry of plan.chrome) {
 		if (!isCurrent()) return;
-		if (entry.kind === 'dataReport') {
-			next[entry.id] = displayFromChromeDisplayBag(chromeDisplayBag, entry);
-		} else if (entry.kind === 'readonly') {
+		if (entry.kind === 'readonly') {
 			next[entry.id] = await evaluateChromeEntry(
 				entry.expr,
 				sealableDraft,
@@ -249,6 +247,8 @@ async function applyChrome(
 				today,
 				nextNumbers
 			);
+		} else {
+			next[entry.id] = displayFromChromeDisplayBag(chromeDisplayBag, entry);
 		}
 	}
 	if (!isCurrent()) return;

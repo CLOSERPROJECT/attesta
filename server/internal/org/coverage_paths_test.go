@@ -1468,14 +1468,14 @@ func TestBuildTaskFormBundleErrorsAndFakeHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "missing", TaskID: "x"}); err == nil {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "missing", TaskID: "x"}, ""); err == nil {
 		t.Fatal("unknown job")
 	}
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "missing"}); err == nil {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "missing"}, ""); err == nil {
 		t.Fatal("unknown task")
 	}
 	cfg.Jobs.Values["intake"] = "nope"
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}); err == nil {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}, ""); err == nil {
 		t.Fatal("invalid job")
 	}
 	cfg, _ = LoadFeragameConfigFixture()
@@ -1492,7 +1492,7 @@ func TestBuildTaskFormBundleErrorsAndFakeHTTP(t *testing.T) {
 		}
 	}
 	cfg.Jobs.Values["intake"] = intake
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register", JobInstanceID: ""}); err == nil {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register", JobInstanceID: ""}, ""); err == nil {
 		t.Fatal("chrome collision")
 	}
 
@@ -1510,7 +1510,7 @@ func TestBuildTaskFormBundleErrorsAndFakeHTTP(t *testing.T) {
 		}
 	}
 	cfg.Jobs.Values["intake"] = intake
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}); err == nil {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}, ""); err == nil {
 		t.Fatal("bad dataReport dto")
 	}
 	task["chrome"] = map[string]any{
@@ -1523,7 +1523,7 @@ func TestBuildTaskFormBundleErrorsAndFakeHTTP(t *testing.T) {
 		}
 	}
 	cfg.Jobs.Values["intake"] = intake
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}); err == nil {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}, ""); err == nil {
 		t.Fatal("bad dataReport expr")
 	}
 	task["chrome"] = map[string]any{
@@ -1531,7 +1531,7 @@ func TestBuildTaskFormBundleErrorsAndFakeHTTP(t *testing.T) {
 	}
 	intake.Tasks[0] = TaskConfig(task)
 	cfg.Jobs.Values["intake"] = intake
-	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"})
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "truckArrive"}, "")
 	if err != nil || bundle == nil {
 		t.Fatalf("good dataReport = %v %#v", err, bundle)
 	}

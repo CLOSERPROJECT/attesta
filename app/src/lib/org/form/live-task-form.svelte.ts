@@ -16,7 +16,7 @@ export type LiveTaskFormOptions = {
 };
 
 /**
- * Live substep apply: ConfigForm when derived present + chrome (readonly / dataReport) settlement.
+ * Live substep apply: ConfigForm when derived present + chrome (readonly / dataReport / measures) settlement.
  * Override policy stays on ConfigForm — not reimplemented here.
  * Plan/schema swaps use reactive getters (sjsf); prefer updatePlan over dispose+recreate.
  */

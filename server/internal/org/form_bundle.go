@@ -52,29 +52,13 @@ type FormColumns struct {
 	Value string `json:"value"`
 }
 
-// ChromeRule is a display chrome entry. dataReport is evaluated server-side into
-// bindings.chromeDisplay; readonly stays client-eval for now.
-type ChromeRule struct {
-	ID           string `json:"id"`
-	Kind         string `json:"kind"`
-	Expr         string `json:"expr,omitempty"`
-	Title        string `json:"title,omitempty"`
-	Before       string `json:"before,omitempty"`
-	After        string `json:"after,omitempty"`
-	HideIfNull   bool   `json:"hideIfNull,omitempty"`
-	Placeholder  string `json:"placeholder,omitempty"`
-	LayoutNewRow bool   `json:"layoutNewRow,omitempty"`
-}
-
 // DerivedRule is a Derived key expr (concrete or expanded from map-star).
 type DerivedRule struct {
 	Expr        string `json:"expr"`
 	Overridable *bool  `json:"overridable,omitempty"`
 }
 
-// BuildTaskFormBundle projects schema/ui + chrome/derived rules for one Task.
-// Living code stays generic (no fixture Task id branches).
-func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*TaskFormBundle, error) {
+func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string) (*TaskFormBundle, error) {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
 	if !ok {
 		return nil, fmt.Errorf("org: unknown job %q", ref.JobID)
@@ -103,9 +87,8 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		return nil, err
 	}
 
-	chrome := readChromeRules(payload)
-	chromeRaw, _ := payload["chrome"].(map[string]any)
-	chrome, chromeRaw = ensureDPPSnapshotChrome(cfg, payload, chrome, chromeRaw, ref.JobInstanceID)
+	tc := compileTaskChrome(cfg, payload, ref.JobInstanceID)
+	chrome := tc.rules
 	sealIDs := authoredPropertyKeys(projected.Schema)
 
 	for _, c := range chrome {
@@ -117,7 +100,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	schema := projected.Schema
 	uiSchema := projected.UiSchema
 	if len(chrome) > 0 {
-		schema, uiSchema = mergeChromeIntoSchemas(schema, uiSchema, chrome, chromeRaw)
+		schema, uiSchema = mergeChromeIntoSchemas(schema, uiSchema, chrome, tc.raw)
 	}
 	chromeFieldIDs := make([]string, len(chrome))
 	for i, c := range chrome {
@@ -141,11 +124,15 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		return nil, err
 	}
 	bindings := buildFormBindings(ev, ref.JobID, projScopeID, stream)
-	if err := evaluateDataReports(chrome, bindings); err != nil {
+	display, err := tc.paint(chromeSubject{
+		ev: ev, jobID: ref.JobID, seedID: projScopeID, jobInstanceID: ref.JobInstanceID,
+		bindings: bindings, locale: locale,
+	})
+	if err != nil {
 		return nil, err
 	}
-	if err := evaluateDPPSnapshotChrome(cfg, payload, ev, ref, bindings); err != nil {
-		return nil, err
+	if display != nil {
+		bindings["chromeDisplay"] = display
 	}
 	day, _ := bindings["today"].(string)
 
@@ -167,7 +154,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		SealFieldIDs:          sealFieldIDs,
 		ProjectionKey:         projectionKey,
 		Bindings:              bindings,
-		Numbering:             numberingForChrome(cfg, domain, chrome, initial, day),
+		Numbering:             tc.peekNumbering(domain, initial, day),
 	}
 	scope, err := taskScope(task)
 	if err != nil {
@@ -181,165 +168,6 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 		bundle.Scope = &TaskFormScope{Field: scope.Field, Options: options}
 	}
 	return bundle, nil
-}
-
-// NumberingForTaskDraft peeks `$next.<kind>` for a Task's readonly chrome over
-// an arbitrary draft. Same law as BuildTaskFormBundle.Numbering; does not reserve
-// (ADR-0021). Unknown job/task returns an error. Nil only when the Task has no
-// `$next` chrome; otherwise a non-nil map (kinds that fail to resolve are omitted
-// from the map).
-func NumberingForTaskDraft(cfg OrgConfig, domain Domain, jobID, taskID string, draft map[string]any, day string) (map[string]int64, error) {
-	jobVal, ok := cfg.Jobs.Get(jobID)
-	if !ok {
-		return nil, fmt.Errorf("org: unknown job %q", jobID)
-	}
-	job, ok := AsJob(jobVal)
-	if !ok {
-		return nil, fmt.Errorf("org: invalid job %q", jobID)
-	}
-	task, ok := TaskByID(job.Tasks, taskID)
-	if !ok {
-		return nil, fmt.Errorf("org: unknown task %s/%s", jobID, taskID)
-	}
-	payload := taskPayload(task)
-	if payload == nil {
-		return nil, fmt.Errorf("org: empty task payload %s/%s", jobID, taskID)
-	}
-	if draft == nil {
-		draft = map[string]any{}
-	}
-	return numberingForChrome(cfg, domain, readChromeRules(payload), draft, day), nil
-}
-
-// evaluateDataReports runs each dataReport chrome expr into bindings.chromeDisplay[id].
-// Input `$` is unused ({}); `$domain` / `$catalogs` (and `$instance` when present) come from bindings.
-// DPPSnapshotChromeID is skipped — filled by evaluateDPPSnapshotChrome (freeze parity).
-func evaluateDataReports(chrome []ChromeRule, bindings map[string]any) error {
-	var reports []ChromeRule
-	for _, c := range chrome {
-		if c.Kind == "dataReport" && c.ID != DPPSnapshotChromeID {
-			reports = append(reports, c)
-		}
-	}
-	if len(reports) == 0 {
-		return nil
-	}
-	domainBag, _ := bindings["domain"].(map[string]any)
-	vars := ExprBindings{
-		"domain":   domainBag,
-		"catalogs": catalogsBag(nil),
-	}
-	if c, ok := bindings["catalogs"].(map[string]any); ok {
-		vars["catalogs"] = c
-	}
-	if inst, ok := bindings["instance"]; ok {
-		vars["instance"] = inst
-	}
-	if stream, ok := bindings["stream"]; ok {
-		vars["stream"] = stream
-	}
-	if today, ok := bindings["today"]; ok {
-		vars["today"] = today
-	}
-	display := map[string]any{}
-	for _, c := range reports {
-		raw, err := evaluateExpr(c.Expr, map[string]any{}, vars)
-		if err != nil {
-			return fmt.Errorf("org: dataReport %q: %w", c.ID, err)
-		}
-		dto, ok := raw.(map[string]any)
-		if !ok || dto == nil {
-			return fmt.Errorf("org: dataReport %q: expected object display DTO", c.ID)
-		}
-		if _, has := dto["title"]; !has && c.Title != "" {
-			dto["title"] = c.Title
-		}
-		display[c.ID] = dto
-	}
-	bindings["chromeDisplay"] = display
-	return nil
-}
-
-// ensureDPPSnapshotChrome injects dataReport chrome whose expr is root
-// passport.snapshot — one authored projection, no Lock-only recap expr.
-// Empty jobInstanceID skips inject (provisional schema preview has no subject;
-// evaluateDPPSnapshotChrome uses the same gate so chromeDisplay stays in lockstep).
-func ensureDPPSnapshotChrome(
-	cfg OrgConfig,
-	payload map[string]any,
-	chrome []ChromeRule,
-	chromeRaw map[string]any,
-	jobInstanceID string,
-) ([]ChromeRule, map[string]any) {
-	if strings.TrimSpace(jobInstanceID) == "" {
-		return chrome, chromeRaw
-	}
-	if !taskOnSubmitDPP(payload) || cfg.DPP == nil {
-		return chrome, chromeRaw
-	}
-	expr := strings.TrimSpace(cfg.DPP.Snapshot.Expr)
-	if expr == "" {
-		return chrome, chromeRaw
-	}
-	if chromeRaw == nil {
-		chromeRaw = map[string]any{}
-	}
-	for i, c := range chrome {
-		if c.ID != DPPSnapshotChromeID {
-			continue
-		}
-		chrome[i].Kind = "dataReport"
-		chrome[i].Expr = expr
-		entry, _ := chromeRaw[DPPSnapshotChromeID].(map[string]any)
-		if entry == nil {
-			entry = map[string]any{}
-		} else {
-			entry = cloneMapJSON(entry)
-		}
-		entry["kind"] = "dataReport"
-		entry["expr"] = expr
-		chromeRaw[DPPSnapshotChromeID] = entry
-		return chrome, chromeRaw
-	}
-	chrome = append(chrome, ChromeRule{
-		ID:   DPPSnapshotChromeID,
-		Kind: "dataReport",
-		Expr: expr,
-	})
-	chromeRaw[DPPSnapshotChromeID] = map[string]any{
-		"kind": "dataReport",
-		"expr": expr,
-	}
-	return chrome, chromeRaw
-}
-
-// evaluateDPPSnapshotChrome puts live passport.snapshot into chromeDisplay
-// via passportSnapshot — same projection Commit freezes.
-func evaluateDPPSnapshotChrome(
-	cfg OrgConfig,
-	payload map[string]any,
-	ev *exprDomain,
-	ref ActionableTaskRef,
-	bindings map[string]any,
-) error {
-	if !taskOnSubmitDPP(payload) || cfg.DPP == nil {
-		return nil
-	}
-	// Provisional schema preview (jobInstance=new): no subject instance to snapshot.
-	if strings.TrimSpace(ref.JobInstanceID) == "" {
-		return nil
-	}
-	snap, err := ev.passportSnapshot(cfg.DPP.Snapshot.Expr, ref.JobInstanceID)
-	if err != nil {
-		return fmt.Errorf("org: passport snapshot chrome: %w", err)
-	}
-	display, _ := bindings["chromeDisplay"].(map[string]any)
-	if display == nil {
-		display = map[string]any{}
-		bindings["chromeDisplay"] = display
-	}
-	display[DPPSnapshotChromeID] = snap
-	return nil
 }
 
 func taskTitle(payload map[string]any, taskID string) string {

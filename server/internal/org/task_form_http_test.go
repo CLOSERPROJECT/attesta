@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -214,4 +215,106 @@ func mustCommitWire(t *testing.T, result CommitResult) map[string]any {
 		t.Fatal(err)
 	}
 	return wire
+}
+
+func TestTaskFormHandlerAsksLocale(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	var asked int
+	h := &API{
+		DomainLoader:  loader,
+		TaskCommitter: c,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+		Locale: func(*http.Request) string {
+			asked++
+			return "it"
+		},
+	}
+	truck := commitTruckArrive(t, c)
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-form?stream=pv-recovery&jobId=intake&taskId=register&jobInstanceId="+truck+"&instance="+truck, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("task-form = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if asked == 0 {
+		t.Fatal("GET task-form did not ask for the locale")
+	}
+
+	before := asked
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/org/commit?stream=pv-recovery",
+		strings.NewReader(`{"taskPath":"intake/truckArrive","jobInstanceId":"","mint":{"kind":"startingNew"},"value":{"truckWeight":1000}}`)))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("commit = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if asked == before {
+		t.Fatal("POST commit did not ask for the locale")
+	}
+}
+
+func TestTaskFormHandlerNilLocale(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	h := &API{
+		DomainLoader: loader,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+	}
+	truck := commitTruckArrive(t, c)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-form?stream=pv-recovery&jobId=intake&taskId=register&jobInstanceId="+truck+"&instance="+truck, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("task-form = %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTaskFormHandlerPaintsMeasuresInViewerLocale(t *testing.T) {
+	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
+	truckID, lotID, _ := commitIntakeThroughLotsClosed(t, c)
+	_ = commitFirstWeigh(t, c, lotID)
+	open, err := c.Domains.GetOpen(t.Context(), FeragameScope())
+	if err != nil {
+		t.Fatal(err)
+	}
+	open.Kind("lot")[lotID]["netWeight"] = 4850.5
+	if err := c.Domains.Put(t.Context(), FeragameScope(), open); err != nil {
+		t.Fatal(err)
+	}
+	h := &API{
+		DomainLoader:  loader,
+		TaskCommitter: c,
+		Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
+			return adminOp(), true
+		},
+		Locale: func(*http.Request) string { return "it" },
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-form?stream=pv-recovery&jobId=lot_processing&taskId=closeLot&jobInstanceId="+lotID+"&instance="+truckID, nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("task-form = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var wire struct {
+		Bindings struct {
+			ChromeDisplay map[string]struct {
+				Rows []struct{ Label, Value string }
+			}
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range wire.Bindings.ChromeDisplay["lotSummary"].Rows {
+		if row.Label == "Netto" {
+			if row.Value != "4.850,5 kg" {
+				t.Fatalf("Netto = %q, want the it-formatted 4.850,5 kg", row.Value)
+			}
+			return
+		}
+	}
+	t.Fatal("lotSummary has no Netto row")
 }

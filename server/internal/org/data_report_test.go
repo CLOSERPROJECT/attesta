@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -62,7 +63,7 @@ func TestBuildTaskFormBundleDataReportChromeDisplay(t *testing.T) {
 	cfg := configWithParkedLoadedExtracted(t)
 	bundle, err := BuildTaskFormBundle(cfg, dataReportProbeDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "loadedExtracted", JobInstanceID: "1st",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ func TestBuildTaskFormBundleDataReportEmptySections(t *testing.T) {
 	cfg := configWithParkedLoadedExtracted(t)
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "loadedExtracted", JobInstanceID: "1st",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +194,7 @@ func TestBuildTaskFormBundleWeightCheckRegisteredData(t *testing.T) {
 	// Probe: truck T1 gross 1000, tare 200 → expected net 800; lots L1+L2 = 800 → Δ 0.
 	bundle, err := BuildTaskFormBundle(cfg, dataReportProbeDomain(), ActionableTaskRef{
 		JobID: "intake", TaskID: "weightCheck", JobInstanceID: "T1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +325,7 @@ func TestBuildTaskFormBundleDataReportBadExpr(t *testing.T) {
 
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "loadedExtracted", JobInstanceID: "1st",
-	})
+	}, "")
 	if err == nil {
 		t.Fatalf("expected error, got bundle chromeDisplay=%#v", bundle.Bindings["chromeDisplay"])
 	}
@@ -368,7 +369,7 @@ func closeLotSummaryRows(t *testing.T, d Domain, lotID string) (map[string]any, 
 	}
 	bundle, err := BuildTaskFormBundle(cfg, d, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "closeLot", JobInstanceID: lotID,
-	})
+	}, "it")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,43 +399,12 @@ func closeLotSummaryRows(t *testing.T, d Domain, lotID string) (map[string]any, 
 	return wire, rows
 }
 
-// assertCloseLotRows checks fixed head/tail labels in order; middle material rows may shuffle.
-func assertCloseLotRows(t *testing.T, rows, want [][2]any, head, tail []string) {
-	t.Helper()
-	byLabel := map[string]any{}
-	for _, row := range rows {
-		label, _ := row[0].(string)
-		byLabel[label] = row[1]
-	}
-	if len(rows) != len(want) {
-		t.Fatalf("rows = %#v, want %#v", rows, want)
-	}
-	for _, row := range want {
-		label, _ := row[0].(string)
-		if !reflect.DeepEqual(byLabel[label], row[1]) {
-			t.Fatalf("row %q = %#v, want %#v (rows %#v)", label, byLabel[label], row[1], rows)
-		}
-	}
-	for i, label := range head {
-		if got, _ := rows[i][0].(string); got != label {
-			t.Fatalf("head[%d] = %q, want %q", i, got, label)
-		}
-	}
-	for i, label := range tail {
-		got, _ := rows[len(rows)-len(tail)+i][0].(string)
-		if got != label {
-			t.Fatalf("tail[%d] = %q, want %q", i, got, label)
-		}
-	}
-}
-
 func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 	d := domainFromKinds(map[string]EntityMap{
 		"truck": {"T1": {"truckWeight": 1000.0, "lastScaleReading": 200.0}},
 		"lot": {
-			"L1": {"netWeight": 200.0, "truckId": "T1", "status": "open"},
-			// Single pallet and single container exercise the JSONata singleton path.
-			"L2": {"netWeight": 0.0, "truckId": "T1", "status": "open"},
+			"L1": {"netWeight": 200.0, "palletCount": 2.0, "truckId": "T1", "status": "open"},
+			"L2": {"netWeight": 0.0, "palletCount": 1.0, "truckId": "T1", "status": "open"},
 		},
 		"pallet": {
 			"P1": {"lotId": "L1", "weight": 125.0, "progress": "done"},
@@ -454,30 +424,127 @@ func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 	if _, has := schemaWire["required"]; has {
 		t.Fatalf("confirm-only closeLot schema must omit required; got %#v", schemaWire["required"])
 	}
-	// Material rows follow $distinct over domain map iteration — assert by label, not order.
-	assertCloseLotRows(t, rows, [][2]any{
-		{"Netto lotto (kg)", "200"},
-		{"Bancali pesati", "2 / 2"},
-		{"Peso bancali (kg)", "225"},
-		{"Bancali completati", "2 / 2"},
-		{"Plastica", "70"},
-		{"Alluminio (incompleto)", "100"},
-		{"Totale recuperato (kg)", "170"},
-		{"Resa", "85 %"},
-	}, []string{"Netto lotto (kg)", "Bancali pesati", "Peso bancali (kg)", "Bancali completati"}, []string{"Totale recuperato (kg)", "Resa"})
+	want := [][2]any{
+		{"Netto", "200 kg"},
+		{"bancali", "2/2"},
+		{"Peso bancali", "225 kg"},
+		{"Bancali completati", "2/2"},
+		{"Recuperato", "170 kg"},
+		{"Plastica", "70 kg"},
+		{"Alluminio", "100 kg"},
+		{"Non recuperato", "30 kg"},
+		{"Contenitori incompleti", "1"},
+		{"Resa", "85%"},
+	}
+	if !reflect.DeepEqual(rows, want) {
+		t.Fatalf("L1 rows = %#v, want %#v", rows, want)
+	}
 
 	_, rows = closeLotSummaryRows(t, d, "L2")
-	want := [][2]any{
-		{"Netto lotto (kg)", "0"},
-		{"Bancali pesati", "0 / 1"},
-		{"Peso bancali (kg)", "0"},
-		{"Bancali completati", "0 / 1"},
-		{"mystery", "5"},
-		{"Totale recuperato (kg)", "5"},
-		{"Resa", nil},
+	want = [][2]any{
+		{"Netto", "0 kg"},
+		{"bancali", "0/1"},
+		{"Peso bancali", "0 kg"},
+		{"Bancali completati", "0/1"},
+		{"Recuperato", "5 kg"},
+		{"mystery", "5 kg"},
+		{"Contenitori incompleti", "0"},
+		{"Resa", "—"},
 	}
 	if !reflect.DeepEqual(rows, want) {
 		t.Fatalf("L2 rows = %#v, want %#v", rows, want)
 	}
 }
 
+
+func TestDataReportReadsMeasures(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg = withTaskChrome(t, cfg, "intake", "weightCheck", "registeredData", map[string]any{
+		"kind": "dataReport",
+		"expr": `{"value": $string($measures.netto), "error": null}`,
+	})
+	if err := ValidateOrgConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	value := func(domain Domain, instance string) any {
+		bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+			JobID: "intake", TaskID: "weightCheck", JobInstanceID: instance,
+		}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(bundle.Bindings)
+		var bindings map[string]any
+		if err := json.Unmarshal(raw, &bindings); err != nil {
+			t.Fatal(err)
+		}
+		display, _ := bindings["chromeDisplay"].(map[string]any)["registeredData"].(map[string]any)
+		return display["value"]
+	}
+	if got := value(dataReportProbeDomain(), "T1"); got != "800" {
+		t.Fatalf("value = %#v, want \"800\"", got)
+	}
+	if got := value(EmptyDomain(), ""); got != nil {
+		t.Fatalf("no instance: value = %#v, want absent $measures", got)
+	}
+}
+
+func TestValidateTaskChromeMeasuresBinding(t *testing.T) {
+	cases := []struct {
+		name    string
+		mutate  func(t *testing.T, cfg OrgConfig) OrgConfig
+		wantErr string
+	}{
+		{"unknown key", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			return withTaskChrome(t, cfg, "intake", "weightCheck", "extra", map[string]any{
+				"kind": "dataReport", "expr": `{"value": $measures.nope}`,
+			})
+		}, "$measures.nope is not a stream.measures key"},
+		{"readonly", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			return withTaskChrome(t, cfg, "intake", "weightCheck", "extra", map[string]any{
+				"kind": "readonly", "expr": `$measures.netto`,
+			})
+		}, "not readonly"},
+		{"transform", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			jobVal, _ := cfg.Jobs.Get("intake")
+			job, _ := AsJob(jobVal)
+			tasks := append([]TaskConfig{}, job.Tasks...)
+			for i, task := range tasks {
+				if task["id"] != "weightCheck" {
+					continue
+				}
+				next := TaskConfig(cloneMapJSON(task))
+				onSubmit, _ := next["onSubmit"].(map[string]any)
+				ops, _ := onSubmit["transform"].([]any)
+				op, _ := ops[0].(map[string]any)
+				set, _ := op["set"].(map[string]any)
+				set["fullyUnloaded"] = `$measures.netto > 0`
+				tasks[i] = next
+			}
+			job.Tasks = tasks
+			cfg.Jobs.Set("intake", job)
+			return cfg
+		}, "bound only in dataReport chrome"},
+		{"job without a path to the root", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			cfg.Jobs.Set("offRoot", Job{Tasks: []TaskConfig{{"id": "t"}}})
+			return withTaskChrome(t, cfg, "offRoot", "t", "extra", map[string]any{
+				"kind": "dataReport", "expr": `{"value": $measures.netto}`,
+			})
+		}, "has no path to measure root"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := LoadFeragameConfigFixture()
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = ValidateOrgConfig(tc.mutate(t, cfg))
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("ValidateOrgConfig = %v, want error containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
