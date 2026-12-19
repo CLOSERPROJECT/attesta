@@ -50,7 +50,7 @@ runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
---feragame-full) stages planned plant days via FeragameSeedPlan (default %d).
+--feragame-full) stages planned plant days (default %d).
 --days 0 (only with --feragame-domain, --feragame-full or --replace) stages
 the two-truck matrix.
 

@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// FeragameSeedPlanParams selects the plant days and randomness of a planned Feragame seed.
-type FeragameSeedPlanParams struct {
+// feragameSeedPlanParams selects the plant days and randomness of a planned Feragame seed.
+type feragameSeedPlanParams struct {
 	// From and To are inclusive plant days; only their date in plant time counts.
 	From, To time.Time
 	// RNG seeds the simulation: equal params plan equal events.
@@ -19,9 +19,9 @@ type FeragameSeedPlanParams struct {
 // DefaultSeedRNG is fixed so equal flags stage equal activity across runs.
 const DefaultSeedRNG uint64 = 20261102
 
-// FeragameSeedPlan is the plan for the `days` plant days ending on the plant
+// feragameSeedPlan is the plan for the `days` plant days ending on the plant
 // day of `to`. days < 1 is rejected (there is no matrix fallback).
-func FeragameSeedPlan(days int, to time.Time, rng uint64) (*FeragameSeedPlanParams, error) {
+func feragameSeedPlan(days int, to time.Time, rng uint64) (*feragameSeedPlanParams, error) {
 	if days < 1 {
 		return nil, fmt.Errorf("org seed plan: days %d must be at least 1", days)
 	}
@@ -30,7 +30,7 @@ func FeragameSeedPlan(days int, to time.Time, rng uint64) (*FeragameSeedPlanPara
 		return nil, fmt.Errorf("org seed plan: %w", err)
 	}
 	last := plantMidnight(to, loc)
-	return &FeragameSeedPlanParams{From: last.AddDate(0, 0, 1-days), To: last, RNG: rng}, nil
+	return &feragameSeedPlanParams{From: last.AddDate(0, 0, 1-days), To: last, RNG: rng}, nil
 }
 
 // FeragameSeedEvent is one planned Task commit at plant time At.
@@ -61,7 +61,7 @@ type FeragameSeedBind struct {
 
 // planFeragame simulates plant days From..To (docs/plans/feragame-month-seed.md §3)
 // and returns the Task commits that stage them, ordered by At.
-func planFeragame(params FeragameSeedPlanParams) ([]FeragameSeedEvent, error) {
+func planFeragame(params feragameSeedPlanParams) ([]FeragameSeedEvent, error) {
 	return planSeed(feragameSeedProfile, params)
 }
 
@@ -69,7 +69,7 @@ func planFeragame(params FeragameSeedPlanParams) ([]FeragameSeedEvent, error) {
 // check that a truck admitted near the end still clears within the week.
 const lookaheadDays = 21
 
-func planSeed(p seedProfile, params FeragameSeedPlanParams) ([]FeragameSeedEvent, error) {
+func planSeed(p seedProfile, params feragameSeedPlanParams) ([]FeragameSeedEvent, error) {
 	loc, err := loadPlantLocation(p.Timezone)
 	if err != nil {
 		return nil, fmt.Errorf("org seed plan: %w", err)

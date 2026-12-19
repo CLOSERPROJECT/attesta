@@ -82,7 +82,7 @@ Each material has one physical bin on the floor. A lot's output per material is 
 
 - **Feragame plant seed** (`feragame_seed_*.go`): profile, `planFeragame`, bind/learn (`FeragameSeedBind`), `driveFeragameSeed`, entry `stageFeragamePlannedDomain`.
 - **Timed Commit replay** (`seed_replay.go`): plant-agnostic `commitAt` for already-bound `CommitRequest`s. Feragame drive calls `commitAt` between binds (ADR-0021 ids).
-- **Selection:** `SeedOptions.Plan *FeragameSeedPlanParams` → `stageFeragamePlannedDomain`. Nil keeps the two-truck matrix (`SeedTruckID` & co.).
+- **Selection:** `SeedOptions.Staging` (`SeedStaging`, `org/seed_staging.go`) chooses the default window, a planned window or the two-truck matrix (`SeedTruckID` & co.); the zero value is the 3-day default.
 - Plant law stays in the fixture + plant seed files; nothing plant-named enters the executor.
 
 ## 5. Slices
