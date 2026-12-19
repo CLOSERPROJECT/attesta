@@ -76,7 +76,7 @@ Optional follow-up if seed evidence is thin: `test(org): enrich seed for Periodo
 | Evaluator | `server/internal/org/measure.go` (new or lifted), `history.go` (stop duplicating eval), `act_now.go` |
 | Config (read-only unless gaps) | `server/internal/org/stream.go` (`StreamMeasure`, `StreamCard`, `HistoryViews`) — already validated on `#442` |
 | Joins / nouns / catalog | reuse `JoinVia`, `LoadReferencing`, `EntityNouns`, `CatalogBreakdown` |
-| Present board | `server/cmd/server/org_stream_home.go`, `components.go`, measure view helpers |
+| Present board | `server/cmd/server/org_stream_page.go`, `org_stream_act_now_view.go`, `org_stream_history_view.go`, `components.go`, measure view helpers |
 | Templates / CSS | `stream_act_now_card.html`, History rows/totals (or replace card), `stream.html`, `web/src/styles/components/stream-*.css` |
 | Fixture / authoring | `feragame-config.yaml` only if keys missing; authoring already documents deferred totals — flip the “still rows” note when Periodo ships |
 | Reference (do not merge blind) | local `feat/org-stream-measures` commits `6c715ebc`, `cad865c6`, `547bc093` |
