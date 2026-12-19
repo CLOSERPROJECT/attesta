@@ -1,3 +1,7 @@
 # Every org that owns a Config under chains/, with the display name the demo
 # identity seed creates it under (canonifySlug(name) must equal slug).
-orgs: []
+orgs:
+  - {slug: organization-1, name: "Organization 1"}
+  - {slug: organization-2, name: "Organization 2"}
+  - {slug: organization-3, name: "Organization 3"}
+  - {slug: org1, name: "Org1"}

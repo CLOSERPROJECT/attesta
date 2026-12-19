@@ -1,0 +1,181 @@
+# Converted from legacy Stream 69b299c8077d885f85644b57 (Gallium recycling notarization), step 1. See CONVERSION.md.
+id: organization-1--gallium-notarization-intake
+org: organization-1
+timezone: Europe/Rome
+roles:
+    - {slug: chemist, name: chemist, palette: blue}
+    - {slug: mechanic, name: mechanic, palette: blue}
+    - {slug: supervisor, name: supervisor, palette: cyan}
+stream:
+    key: gallium-notarization-intake
+    title: Gallium notarization - incoming intake
+    description: Intake and QA of incoming recycled gallium batches, ending in a batch Passport for refinement.
+    categorySlug: recycling-and-recovery
+    instance: {job: intake, entity: batch}
+    steps:
+        - job: intake
+    measures:
+        incomingKg: {label: Incoming gallium, sum: batch.incomingKg, unit: kg}
+    history:
+        entity: batch
+        closedWhen: '$.locked = true'
+        show: [incomingKg]
+        views:
+            rows: {label: Batch}
+domain:
+    entities:
+        batch:
+            label: {one: Batch, other: Batches}
+            fields: [batchId, incomingKg, qaInspector, qaMethod, qaResult, qaRiskBand, qaPurityScore, qaConfidence, qaNotes, qaEvidenceUrl, certificationUrl, locked]
+            catalogs: {qaMethod: testMethods, qaResult: qaResults, qaRiskBand: riskBands}
+catalogs:
+    qaResults:
+        - {key: pass, label: Pass, color: green}
+        - {key: conditionalPass, label: Conditional pass, color: amber}
+        - {key: rework, label: Rework, color: orange}
+        - {key: reject, label: Reject, color: red}
+    riskBands:
+        - {key: low, label: Low, color: green}
+        - {key: medium, label: Medium, color: amber}
+        - {key: high, label: High, color: orange}
+        - {key: critical, label: Critical, color: red}
+    testMethods:
+        - {key: xrf, label: XRF}
+        - {key: icpMs, label: ICP-MS}
+        - {key: wetChemistry, label: Wet chemistry}
+        - {key: visualOnly, label: Visual only}
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000005010"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Incoming gallium batch"'
+        description: '"Incoming recycled gallium batch with QA record and certification."'
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              {
+                "batchId": $subjectId,
+                "incomingKg": $b.incomingKg,
+                "qa": {
+                  "inspector": $b.qaInspector,
+                  "method": $b.qaMethod,
+                  "result": $b.qaResult,
+                  "riskBand": $b.qaRiskBand,
+                  "purityScore": $b.qaPurityScore,
+                  "confidence": $b.qaConfidence,
+                  "notes": $b.qaNotes,
+                  "evidence": $b.qaEvidenceUrl
+                },
+                "certification": $b.certificationUrl
+              }
+            )
+steps:
+    intake:
+        repeatable: true
+        title: Incoming intake
+        startLabel: New batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [supervisor]
+              title: Attach batch ID
+              schema:
+                  type: object
+                  required: [batchId]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set: {batchId: $.batchId}
+            - id: weigh
+              roles: [mechanic]
+              title: Record incoming gallium (kg)
+              readyWhen: '$exists($lookup($domain.batch, $instance.id))'
+              schema:
+                  type: object
+                  required: [incomingKg]
+                  properties:
+                      incomingKg: {type: number, exclusiveMinimum: 0, title: Incoming gallium (kg)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {incomingKg: $.incomingKg}
+            - id: qa
+              roles: [chemist]
+              title: Incoming QA record
+              readyWhen: '$type($lookup($domain.batch, $instance.id).incomingKg) = "number"'
+              enumCatalogs:
+                  testMethod: testMethods
+                  result: qaResults
+                  riskBand: riskBands
+              schema:
+                  type: object
+                  required: [inspectorName, result, purityScore, riskBand]
+                  properties:
+                      inspectorName: {type: string, minLength: 1, title: Inspector name}
+                      testMethod: {type: string, title: Test method}
+                      result: {type: string, title: QA result}
+                      riskBand: {type: string, title: Risk band}
+                      purityScore: {type: number, minimum: 0, maximum: 100, title: Purity score (0-100)}
+                      confidenceLevel: {type: integer, minimum: 1, maximum: 5, title: Confidence level (1-5)}
+                      notes: {type: string, title: QA notes}
+                      evidenceUrl: {type: string, format: uri, title: Evidence file (link)}
+              uiSchema:
+                  ui:options:
+                      order: [inspectorName, testMethod, result, riskBand, purityScore, confidenceLevel, notes, evidenceUrl]
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            qaInspector: $.inspectorName
+                            qaMethod: $.testMethod
+                            qaResult: $.result
+                            qaRiskBand: $.riskBand
+                            qaPurityScore: $.purityScore
+                            qaConfidence: $.confidenceLevel
+                            qaNotes: $.notes
+                            qaEvidenceUrl: $.evidenceUrl
+            - id: certification
+              roles: [supervisor]
+              title: Upload gallium certification
+              readyWhen: '$type($lookup($domain.batch, $instance.id).qaResult) = "string"'
+              schema:
+                  type: object
+                  required: [certificationUrl]
+                  properties:
+                      certificationUrl: {type: string, format: uri, title: Gallium certification (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {certificationUrl: $.certificationUrl}
+            - id: lock
+              roles: [supervisor]
+              title: Issue batch passport
+              readyWhen: >-
+                $type($lookup($domain.batch, $instance.id).certificationUrl) = "string"
+                and $not($lookup($domain.batch, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
