@@ -39,7 +39,7 @@ var ErrTaskBundleForbidden = errors.New("org: task form bundle forbidden")
 
 // DomainLoader hydrates Domain + Active Org Config for an org.
 type DomainLoader struct {
-	Domains DomainStore
+	Domains OpenDomainStore
 	Configs ConfigStore
 	// LinkStore supplies post-Commit links for TaskRecapTable rows. Nil → cells only.
 	LinkStore LinkStore

@@ -51,7 +51,7 @@ type SeedOptions struct {
 //
 // Demo/fixture only — product hosts must not require this demo seed path.
 // There is no harness /api/runs snapshot PUT — reset is this re-seed path.
-func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opts SeedOptions) (OrgConfig, error) {
+func SeedDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, opts SeedOptions) (OrgConfig, error) {
 	if configs == nil {
 		return OrgConfig{}, fmt.Errorf("org: config store required")
 	}
@@ -83,7 +83,7 @@ func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opt
 
 // pruneRetiredFixtureStreams removes Active Config, configs, and Domain for every
 // stream under the Feragame fixture org except the fixture stream key.
-func pruneRetiredFixtureStreams(ctx context.Context, domains DomainStore, configs ConfigStore) error {
+func pruneRetiredFixtureStreams(ctx context.Context, domains OpenDomainStore, configs ConfigStore) error {
 	scope := FeragameScope()
 	if err := configs.DeleteExceptStream(ctx, scope.Org, scope.Stream); err != nil {
 		return fmt.Errorf("org seed: prune retired configs: %w", err)
@@ -97,7 +97,7 @@ func pruneRetiredFixtureStreams(ctx context.Context, domains DomainStore, config
 	return nil
 }
 
-func seedDemoBoth(ctx context.Context, domains DomainStore, configs ConfigStore, opts SeedOptions) (OrgConfig, error) {
+func seedDemoBoth(ctx context.Context, domains OpenDomainStore, configs ConfigStore, opts SeedOptions) (OrgConfig, error) {
 	cfg, err := SeedFixtureConfigStore(configs)
 	if err != nil {
 		return OrgConfig{}, err
@@ -127,7 +127,7 @@ func seedDemoBoth(ctx context.Context, domains DomainStore, configs ConfigStore,
 	return cfg, nil
 }
 
-func seedDemoFeragameEmptyDomain(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore) (OrgConfig, error) {
+func seedDemoFeragameEmptyDomain(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore) (OrgConfig, error) {
 	cfg, err := SeedFixtureConfigStore(configs)
 	if err != nil {
 		return OrgConfig{}, err
@@ -155,7 +155,7 @@ func seedDemoFeragameEmptyDomain(ctx context.Context, domains DomainStore, confi
 // demo data). The Open Domain cannot decide this: a stream whose instances are
 // all closed reads as empty, and seeding it would overwrite them. A stream with
 // closed instances has been Committed to, so its revision is past the Put's.
-func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (bool, error) {
+func domainSeedEmpty(ctx context.Context, domains OpenDomainStore, scope Scope) (bool, error) {
 	revision, err := domains.Revision(ctx, scope)
 	if err != nil || revision == 0 {
 		return err == nil, err
