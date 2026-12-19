@@ -62,7 +62,7 @@ func TestBuildTaskFormBundleDataReportChromeDisplay(t *testing.T) {
 	cfg := configWithParkedLoadedExtracted(t)
 	bundle, err := BuildTaskFormBundle(cfg, dataReportProbeDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "loadedExtracted", JobInstanceID: "1st",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestBuildTaskFormBundleDataReportEmptySections(t *testing.T) {
 	cfg := configWithParkedLoadedExtracted(t)
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "loadedExtracted", JobInstanceID: "1st",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestBuildTaskFormBundleWeightCheckRegisteredData(t *testing.T) {
 	// Probe: truck T1 gross 1000, tare 200 → expected net 800; lots L1+L2 = 800 → Δ 0.
 	bundle, err := BuildTaskFormBundle(cfg, dataReportProbeDomain(), ActionableTaskRef{
 		JobID: "intake", TaskID: "weightCheck", JobInstanceID: "T1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestBuildTaskFormBundleDataReportBadExpr(t *testing.T) {
 
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "loadedExtracted", JobInstanceID: "1st",
-	})
+	}, "")
 	if err == nil {
 		t.Fatalf("expected error, got bundle chromeDisplay=%#v", bundle.Bindings["chromeDisplay"])
 	}
@@ -368,7 +368,7 @@ func closeLotSummaryRows(t *testing.T, d Domain, lotID string) (map[string]any, 
 	}
 	bundle, err := BuildTaskFormBundle(cfg, d, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "closeLot", JobInstanceID: lotID,
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -59,7 +59,7 @@ func TestChromeForBootPreviewOperatorAbsent(t *testing.T) {
 func TestLoadTaskBundleForBootPreviewSoftensRegisterTruckWeightBefore(t *testing.T) {
 	_, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	bundle, err := loader.LoadTaskBundleForBootPreview(
-		t.Context(), FeragameScope(), adminOp(), "intake", "register", "new",
+		t.Context(), FeragameScope(), adminOp(), "intake", "register", "new", "",
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +87,7 @@ func TestLoadTaskBundleForBootPreviewMaterializesCurrentOperator(t *testing.T) {
 	_, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	op := adminOp()
 	bundle, err := loader.LoadTaskBundleForBootPreview(
-		t.Context(), FeragameScope(), op, "intake", "weightCheck", "new",
+		t.Context(), FeragameScope(), op, "intake", "weightCheck", "new", "",
 	)
 	if err != nil {
 		t.Fatal(err)

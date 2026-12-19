@@ -107,7 +107,7 @@ func TestBootPreviewBindsPlantDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	loader := &DomainLoader{Domains: domains, Configs: configs}
-	bundle, err := loader.LoadTaskBundleForBootPreview(t.Context(), scope, OperatorIdentity{}, "session", "start", "new")
+	bundle, err := loader.LoadTaskBundleForBootPreview(t.Context(), scope, OperatorIdentity{}, "session", "start", "new", "")
 	if err != nil {
 		t.Fatal(err)
 	}

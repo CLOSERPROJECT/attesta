@@ -88,6 +88,7 @@ type chromeSubject struct {
 	ev            *exprDomain
 	jobInstanceID string
 	bindings      map[string]any
+	locale        string
 }
 
 // paint returns nil when the Task has no server-painted rule, so the wire omits chromeDisplay.

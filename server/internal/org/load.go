@@ -167,9 +167,9 @@ func (l *DomainLoader) LoadTaskBundleForBootPreview(
 	ctx context.Context,
 	scope Scope,
 	op OperatorIdentity,
-	jobID, taskID, jobInstanceID string,
+	jobID, taskID, jobInstanceID, locale string,
 ) (*TaskFormBundle, error) {
-	bundle, cfg, err := l.loadBootPreviewTaskBundle(ctx, scope, jobID, taskID)
+	bundle, cfg, err := l.loadBootPreviewTaskBundle(ctx, scope, jobID, taskID, locale)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (l *DomainLoader) LoadTaskBundleForBootPreview(
 func (l *DomainLoader) loadBootPreviewTaskBundle(
 	ctx context.Context,
 	scope Scope,
-	jobID, taskID string,
+	jobID, taskID, locale string,
 ) (*TaskFormBundle, OrgConfig, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
@@ -211,7 +211,7 @@ func (l *DomainLoader) loadBootPreviewTaskBundle(
 
 	// Blueprint schema: empty subject, no stream membership / act-now gate.
 	ref := ActionableTaskRef{JobID: jobID, TaskID: taskID}
-	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref, locale)
 	return bundle, cfg, err
 }
 
@@ -234,7 +234,7 @@ func (l *DomainLoader) loadTaskBundle(
 	if err != nil {
 		return nil, err
 	}
-	return BuildTaskFormBundle(m.Config, m.Domain, m.Ref)
+	return BuildTaskFormBundle(m.Config, m.Domain, m.Ref, "")
 }
 
 // prepareTaskFormMount loads Active Config then gates open Domain + Worklist.
