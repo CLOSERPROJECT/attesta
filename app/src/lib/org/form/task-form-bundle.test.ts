@@ -217,6 +217,37 @@ describe('task-form-bundle', () => {
 		]);
 	});
 
+	test('measures chrome maps into the plan unchanged and paints from the bag', () => {
+		const bundle = sampleBundle({
+			jobId: 'lot_processing',
+			taskId: 'closeLot',
+			jobInstanceId: 'L1',
+			chrome: [{ id: 'lotSummary', kind: 'measures', title: 'Riepilogo lotto' }],
+			chromeFieldIds: ['lotSummary'],
+			bindings: {
+				domain: {},
+				chromeDisplay: {
+					lotSummary: {
+						value: null,
+						error: null,
+						title: 'Riepilogo lotto',
+						rows: [{ label: 'Netto', value: '200 kg', error: null, tone: null }]
+					}
+				},
+				instance: { id: 'L1' }
+			}
+		});
+		const plan = planFromTaskFormBundle(bundle);
+		expect(plan.chrome).toEqual([{ id: 'lotSummary', kind: 'measures', title: 'Riepilogo lotto' }]);
+		const entry = plan.chrome[0];
+		if (entry.kind === 'readonly') throw new Error('expected a server display entry');
+		const display = displayFromChromeDisplayBag(
+			chromeDisplayFromBundleBindings(bundle.bindings),
+			entry
+		);
+		expect(display.rows).toEqual([{ label: 'Netto', value: '200 kg', error: null, tone: null }]);
+	});
+
 	test('missing chromeDisplay entry yields chrome-display-missing', () => {
 		const display = displayFromChromeDisplayBag(undefined, {
 			id: 'resultsReport',
