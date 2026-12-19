@@ -115,5 +115,19 @@
 	"form_validation_timeout": "Validazione terminata per timeout",
 	"form_validation_error": "Errore durante la validazione",
 	"form_combobox_empty": "Nessun risultato",
-	"form_date_range_placeholder": "Seleziona un intervallo di date"
+	"form_date_range_placeholder": "Seleziona un intervallo di date",
+	"org_input_candidates_failed": "input-candidates org non riuscito ({status})",
+	"org_input_resolve_failed": "input-resolve org non riuscito ({status})",
+	"passport_input_search": "Cerca per lotto o seriale",
+	"passport_input_scan": "Scansiona o incolla",
+	"passport_input_empty": "Nessun Passaporto emesso",
+	"passport_input_used_in": "Usato in {count}",
+	"passport_input_remove": "Rimuovi",
+	"passport_input_more": "Carica altri",
+	"passport_input_max": "Al massimo {max} Passaporti",
+	"passport_input_open": "Apri Passaporto",
+	"passport_input_not_a_passport": "Questo non è un Digital Link di Passaporto",
+	"passport_input_not_found": "Nessun Passaporto emesso a questo Digital Link",
+	"passport_input_wrong_source": "Non proviene da una fonte accettata. Fonti accettate: {sources}",
+	"passport_input_loading": "Caricamento…"
 }

@@ -12,6 +12,7 @@ import FormThemeButton from './form-theme-button.svelte';
 import FormThemeSubmitButton from './form-theme-submit-button.svelte';
 import MapTableField from './map-table-field.svelte';
 import DataReportField from './data-report-field.svelte';
+import PassportInputField from './passport-input-field.svelte';
 import ReadonlyField from './readonly-field.svelte';
 import HiddenField from './hidden-field.svelte';
 import RadioTilesWidget from './radio-tiles-widget.svelte';
@@ -30,6 +31,7 @@ const withAuthored = overrideByRecord(shadcnTheme, {
 	}),
 	dataReportField: DataReportField,
 	readonlyField: ReadonlyField,
+	passportInputField: PassportInputField,
 	hiddenField: HiddenField,
 	compactArrayItemField: CompactArrayItemField,
 	radioTilesWidget: RadioTilesWidget,
