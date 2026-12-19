@@ -998,56 +998,56 @@ func TestProjectTaskFormErrorPathsAndPlaceholder(t *testing.T) {
 	}
 }
 
-func TestParseFeragameConfigFixtureErrorPaths(t *testing.T) {
-	if _, err := ParseFeragameConfigFixture([]byte(`:`)); err == nil {
+func TestParseOrgConfigYAMLErrorPaths(t *testing.T) {
+	if _, err := ParseOrgConfigYAML([]byte(`:`)); err == nil {
 		t.Fatal("bad yaml")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte(`[]`)); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte(`[]`)); err == nil {
 		t.Fatal("root not mapping")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte(`org: x`)); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte(`org: x`)); err == nil {
 		t.Fatal("missing id")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\n")); err == nil {
 		t.Fatal("missing steps")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps: []\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps: []\n")); err == nil {
 		t.Fatal("steps not mapping")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j: []\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j: []\n")); err == nil {
 		t.Fatal("job not mapping")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: maybe\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: maybe\n")); err == nil {
 		t.Fatal("bad repeatable")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n")); err == nil {
 		t.Fatal("missing instanceId")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n")); err == nil {
 		t.Fatal("missing label")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps: {}\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps: {}\n")); err == nil {
 		t.Fatal("empty tasks")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps:\n      - {}\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps:\n      - {}\n")); err == nil {
 		t.Fatal("task missing id")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen: []\n    substeps:\n      - id: t1\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen: []\n    substeps:\n      - id: t1\n")); err == nil {
 		t.Fatal("bad startsWhen")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen:\n      quantifier: some\n    substeps:\n      - id: t1\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen:\n      quantifier: some\n    substeps:\n      - id: t1\n")); err == nil {
 		t.Fatal("startsWhen missing substep")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen:\n      substep: bad\n    substeps:\n      - id: t1\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen:\n      substep: bad\n    substeps:\n      - id: t1\n")); err == nil {
 		t.Fatal("startsWhen bad path")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen:\n      substep: a/b\n      quantifier: maybe\n    substeps:\n      - id: t1\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: false\n    instanceId: $.id\n    label: $.id\n    startsWhen:\n      substep: a/b\n      quantifier: maybe\n    substeps:\n      - id: t1\n")); err == nil {
 		t.Fatal("startsWhen bad quantifier")
 	}
-	if _, err := ParseFeragameConfigFixture([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps:\n      - id: t1\n      - id: t1\n")); err == nil {
+	if _, err := ParseOrgConfigYAML([]byte("id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps:\n      - id: t1\n      - id: t1\n")); err == nil {
 		t.Fatal("duplicate task id")
 	}
-	cfg, err := ParseFeragameConfigFixture([]byte(`
+	cfg, err := ParseOrgConfigYAML([]byte(`
 id: mini
 timezone: UTC
 org: acme
@@ -1079,7 +1079,7 @@ steps:
 	}
 
 	// SeedFixtureConfigStore with missing org
-	noOrg, err := ParseFeragameConfigFixture([]byte(`
+	noOrg, err := ParseOrgConfigYAML([]byte(`
 id: mini
 timezone: UTC
 stream:

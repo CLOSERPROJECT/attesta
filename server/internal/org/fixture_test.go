@@ -527,3 +527,59 @@ func TestSeedFixtureConfigStoreSetsActiveVersion(t *testing.T) {
 		t.Fatalf("got id = %q", got.ID)
 	}
 }
+
+func TestParseOrgConfigYAMLRejectsUnknownKeys(t *testing.T) {
+	const job = "steps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    substeps:\n      - id: t1\n"
+	cases := map[string]struct{ yaml, want string }{
+		"root": {"id: x\nbogus: 1\n" + job, `unknown key "bogus" at config root (line 2)`},
+		"job":  {"id: x\nsteps:\n  j:\n    repeatable: true\n    instanceId: $.id\n    label: $.id\n    colour: red\n    substeps:\n      - id: t1\n", `unknown key "colour" at jobs.j (line 7)`},
+	}
+	for name, tc := range cases {
+		_, err := ParseOrgConfigYAML([]byte(tc.yaml))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("%s: err = %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
+func TestDPPIdentityYAMLKeysParse(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := cfg.DPP.Identity
+	if id.ProductName != `"Carico Feragame"` {
+		t.Fatalf("productName = %#v", id.ProductName)
+	}
+	if id.GTIN == nil || id.Lot == nil || id.Serial == nil {
+		t.Fatalf("identity = %#v", id)
+	}
+}
+
+func TestLintTaskKeys(t *testing.T) {
+	for name, cfg := range map[string]func() (OrgConfig, error){
+		"feragame":      LoadFeragameConfigFixture,
+		"second-stream": LoadSecondStreamConfigFixture,
+		"parked":        func() (OrgConfig, error) { return configWithParkedLoadedExtracted(t), nil },
+	} {
+		c, err := cfg()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := LintTaskKeys(c); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+
+	bad, err := LoadSecondStreamConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobVal, _ := bad.Jobs.Get(bad.Jobs.Keys[0])
+	job, _ := AsJob(jobVal)
+	job.Tasks[0]["onSubmitt"] = map[string]any{}
+	bad.Jobs.Set(bad.Jobs.Keys[0], job)
+	if err := LintTaskKeys(bad); err == nil || !strings.Contains(err.Error(), `unknown key "onSubmitt"`) {
+		t.Fatalf("err = %v", err)
+	}
+}
