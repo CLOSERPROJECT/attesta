@@ -29,7 +29,7 @@ type taskChrome struct {
 	cfg     OrgConfig
 	payload map[string]any
 	rules   []ChromeRule
-	// plan is nil when no rule has kind measures.
+	// plan is nil when no rule has kind measures and no dataReport reads $measures.
 	plan *chromeMeasurePlan
 	// raw is the authored chrome map, kept for mergeChromeIntoSchemas.
 	raw map[string]any
@@ -135,7 +135,7 @@ type chromeSubject struct {
 
 // paint returns nil when the Task has no server-painted rule, so the wire omits chromeDisplay.
 func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
-	display, err := c.paintDataReports(s.bindings)
+	display, err := c.paintDataReports(s)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +162,7 @@ func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
 
 // DPPSnapshotChromeID is skipped: paintDPPSnapshot fills it so display matches what Commit freezes.
 // Input `$` is unused; `$domain` / `$catalogs` (and `$instance` when present) come from bindings.
-func (c taskChrome) paintDataReports(bindings map[string]any) (map[string]any, error) {
+func (c taskChrome) paintDataReports(s chromeSubject) (map[string]any, error) {
 	var reports []ChromeRule
 	for _, r := range c.rules {
 		if r.Kind == chromeKindDataReport && r.ID != DPPSnapshotChromeID {
@@ -172,6 +172,7 @@ func (c taskChrome) paintDataReports(bindings map[string]any) (map[string]any, e
 	if len(reports) == 0 {
 		return nil, nil
 	}
+	bindings := s.bindings
 	domainBag, _ := bindings["domain"].(map[string]any)
 	vars := ExprBindings{
 		"domain":   domainBag,
@@ -184,6 +185,9 @@ func (c taskChrome) paintDataReports(bindings map[string]any) (map[string]any, e
 		if v, ok := bindings[key]; ok {
 			vars[key] = v
 		}
+	}
+	if bound := c.measuresBinding(s); bound != nil {
+		vars["measures"] = bound
 	}
 	display := map[string]any{}
 	for _, r := range reports {
