@@ -1,0 +1,541 @@
+# Ecosistem RAEE chain, segment 1 of 3 (legacy 6ab12febae92a46e52014216, steps 1-2).
+# Unit: one inbound load from a municipal collection centre. Accepted incoming batches and
+# the sorted batches cut from them are child entities; the load Passport is what treatment binds.
+id: ecosistem--ecosistem-raee-intake
+org: ecosistem
+timezone: Europe/Rome
+roles:
+    - slug: operatorepesaeingresso
+      name: Operatore pesa e ingresso
+      palette: fuchsia
+    - slug: responsabileaccettazione
+      name: Responsabile accettazione e classificazione
+      palette: red
+    - slug: responsabileambientale
+      name: Responsabile ambientale e conformità
+      palette: pink
+stream:
+    key: ecosistem-raee-intake
+    title: Ingresso e classificazione RAEE
+    description: Gate-in, pesata e accettazione dei carichi RAEE dai centri comunali di raccolta, con smistamento e classificazione dei lotti.
+    categorySlug: recycling-and-recovery
+    subCategorySlug: power-electronics
+    instance:
+        job: load
+        entity: inboundLoad
+    steps:
+        - job: load
+    measures:
+        dichiarato: {label: Dichiarato, sum: inboundLoad.totalDeclaredWeightKg, unit: kg}
+        accettato: {label: Accettato, sum: incomingBatch.acceptedWeightKg, by: raeeGroup, unit: kg}
+        smistato: {label: Smistato, sum: sortedBatch.weightKg, unit: kg}
+    history:
+        entity: inboundLoad
+        closedWhen: '$.locked = true'
+        show: [dichiarato, accettato, smistato]
+        views:
+            rows: {label: Carico}
+            totals: {label: Periodo}
+domain:
+    entities:
+        inboundLoad:
+            label: {one: Carico in ingresso, other: Carichi in ingresso}
+            fields:
+                - arrivalDate
+                - arrivalTime
+                - collectionCentreName
+                - collectionCentreMunicipality
+                - carrierName
+                - vehicleReference
+                - weighingTicketReference
+                - totalDeclaredWeightKg
+                - transportDocumentReferences
+                - notes
+                - acceptanceOutcome
+                - rejectedWeightKg
+                - acceptanceNotes
+                - weighingTicketUrls
+                - transportDocumentUrls
+                - intakePhotoUrls
+                - evidenceNotes
+                - sortingDate
+                - sortingNotes
+                - reviewDate
+                - classificationApproved
+                - reviewer
+                - authorizationReference
+                - correctiveActions
+                - locked
+        incomingBatch:
+            label: {one: Lotto in ingresso, other: Lotti in ingresso}
+            refs: {loadId: inboundLoad}
+            fields:
+                - physicalUnitId
+                - raeeGroup
+                - declaredEerCode
+                - otherDeclaredEerCode
+                - hazardous
+                - acceptedWeightKg
+                - transportDocumentReference
+                - visibleContents
+                - discrepancyNotes
+            catalogs: {raeeGroup: {catalog: raeeGroups, label: {one: raggruppamento, other: raggruppamenti}}}
+        sortedBatch:
+            label: {one: Lotto smistato, other: Lotti smistati}
+            refs: {loadId: inboundLoad}
+            fields:
+                - parentIncomingBatchIds
+                - raeeGroup
+                - confirmedEerCode
+                - otherConfirmedEerCode
+                - hazardous
+                - hpCodes
+                - weightKg
+                - storageUnitId
+                - storageArea
+                - classificationBasis
+                - notes
+            catalogs: {raeeGroup: {catalog: raeeGroups, label: {one: raggruppamento, other: raggruppamenti}}}
+catalogs:
+    # Italian RAEE groupings (DM 185/2007).
+    raeeGroups:
+        - {key: R1, label: R1 Freddo e clima, color: sky}
+        - {key: R2, label: R2 Grandi bianchi, color: blue}
+        - {key: R3, label: R3 TV e monitor, color: violet}
+        - {key: R4, label: R4 Piccoli elettrodomestici e IT, color: amber}
+        - {key: R5, label: R5 Sorgenti luminose, color: lime}
+dpp:
+    subject:
+        entity: inboundLoad
+    identity:
+        gtin: '"09506000019017"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Carico RAEE accettato"'
+        description: >-
+            (
+              $l := $lookup($domain.inboundLoad, $subjectId);
+              "Carico RAEE da " & $l.collectionCentreName & " (" & $l.arrivalDate & ")"
+            )
+    # Vehicle reference, carrier and reviewer stay off the Passport: the legacy form warns
+    # against personal data in the public view.
+    snapshot:
+        expr: |-
+            (
+              $l := $lookup($domain.inboundLoad, $subjectId);
+              $withId := function($m){ $sort($append([], $each($m, function($v, $k){ $merge([$v, {"id": $k}]) })), function($a, $b){ $a.id > $b.id }) };
+              $incoming := $withId($sift($domain.incomingBatch, function($v){ $v.loadId = $subjectId }));
+              $sorted := $withId($sift($domain.sortedBatch, function($v){ $v.loadId = $subjectId }));
+              $eer := function($code, $other){ $code = "OTHER" ? $other : $code };
+              $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+              $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $accepted := $sum($append([], $incoming.acceptedWeightKg));
+              {
+                "title": "Passaporto carico RAEE",
+                "load": $subjectId,
+                "arrivalDate": $l.arrivalDate,
+                "collectionCentre": $l.collectionCentreName,
+                "municipality": $l.collectionCentreMunicipality,
+                "declaredWeightKg": $l.totalDeclaredWeightKg,
+                "acceptanceOutcome": $l.acceptanceOutcome,
+                "acceptedWeightKg": $accepted,
+                "rejectedWeightKg": $l.rejectedWeightKg,
+                "incomingBatches": $map($incoming, function($b){ {
+                  "id": $b.id, "raeeGroup": $b.raeeGroup, "eerCode": $eer($b.declaredEerCode, $b.otherDeclaredEerCode),
+                  "hazardous": $b.hazardous, "acceptedWeightKg": $b.acceptedWeightKg
+                } }),
+                "sortedBatches": $map($sorted, function($b){ {
+                  "id": $b.id, "parentIncomingBatchIds": $b.parentIncomingBatchIds, "raeeGroup": $b.raeeGroup,
+                  "eerCode": $eer($b.confirmedEerCode, $b.otherConfirmedEerCode), "hazardous": $b.hazardous,
+                  "hpCodes": $b.hpCodes, "weightKg": $b.weightKg, "storageUnitId": $b.storageUnitId
+                } }),
+                "classificationApproved": $l.classificationApproved,
+                "reviewDate": $l.reviewDate,
+                "rows": $append(
+                  [
+                    $row("Carico", $subjectId),
+                    $row("Data di ingresso", $l.arrivalDate),
+                    $row("Centro di raccolta", $l.collectionCentreName),
+                    $row("Peso dichiarato (kg)", $kg($l.totalDeclaredWeightKg)),
+                    $row("Esito accettazione", $l.acceptanceOutcome),
+                    $row("Peso accettato (kg)", $kg($accepted))
+                  ],
+                  $map($sorted, function($b){ $row(
+                    "Lotto smistato " & $b.id,
+                    $b.raeeGroup & " · EER " & $eer($b.confirmedEerCode, $b.otherConfirmedEerCode) & " · " & $kg($b.weightKg) & " kg"
+                  ) })
+                )
+              }
+            )
+steps:
+    load:
+        repeatable: true
+        title: Ingresso, accettazione e classificazione
+        startLabel: Nuovo carico
+        instanceId: $load.id
+        label: $load.id
+        substeps:
+            - id: arrival
+              roles: [operatorepesaeingresso]
+              title: Registrare arrivo e pesata
+              schema:
+                  type: object
+                  required: [inboundLoadId, arrivalDate, collectionCentreName, totalDeclaredWeightKg, weighingTicketReference]
+                  properties:
+                      inboundLoadId:
+                          type: string
+                          minLength: 1
+                          title: ID carico in ingresso
+                          description: Identificatore interno univoco del mezzo/accesso, non del lotto rifiuto.
+                      arrivalDate: {type: string, format: date, default: $today, title: Data di ingresso}
+                      arrivalTime:
+                          type: string
+                          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Ora di ingresso (hh:mm)
+                      collectionCentreName: {type: string, minLength: 1, title: Centro comunale di raccolta di provenienza}
+                      collectionCentreMunicipality: {type: string, title: Comune del centro di raccolta}
+                      carrierName: {type: string, title: Trasportatore}
+                      vehicleReference:
+                          type: string
+                          title: Riferimento interno del mezzo
+                          description: Evitare dati personali nella futura vista pubblica.
+                      weighingTicketReference: {type: string, minLength: 1, title: Riferimento ticket di pesata}
+                      totalDeclaredWeightKg: {type: number, minimum: 0, title: Peso totale dichiarato (kg)}
+                      transportDocumentReferences:
+                          type: array
+                          title: Riferimenti documenti di trasporto
+                          items: {title: Riferimenti documenti di trasporto, type: string}
+                      notes: {type: string, title: Note di ingresso}
+              uiSchema:
+                  ui:options:
+                      order: [inboundLoadId, arrivalDate, arrivalTime, collectionCentreName, collectionCentreMunicipality, carrierName, vehicleReference, weighingTicketReference, totalDeclaredWeightKg, transportDocumentReferences, notes]
+                      layout: cols-2
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+                  transportDocumentReferences:
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: inboundLoad
+                        as: load
+                        id: $.inboundLoadId
+                        set:
+                            arrivalDate: $.arrivalDate
+                            arrivalTime: $.arrivalTime
+                            collectionCentreName: $.collectionCentreName
+                            collectionCentreMunicipality: $.collectionCentreMunicipality
+                            carrierName: $.carrierName
+                            vehicleReference: $.vehicleReference
+                            weighingTicketReference: $.weighingTicketReference
+                            totalDeclaredWeightKg: $.totalDeclaredWeightKg
+                            transportDocumentReferences: $.transportDocumentReferences
+                            notes: $.notes
+            - id: accept
+              roles: [responsabileaccettazione]
+              title: Accettare e creare i lotti in ingresso
+              recap:
+                  entity: incomingBatch
+                  columns:
+                      - {field: id, title: Lotto in ingresso}
+                      - {field: raeeGroup, title: Raggruppamento, labelsFrom: raeeGroups}
+                      - {field: declaredEerCode, title: EER}
+                      - {field: acceptedWeightKg, title: Peso accettato (kg)}
+                      - {field: hazardous, title: Pericoloso}
+              schema:
+                  type: object
+                  required: [acceptanceOutcome, incomingBatches]
+                  properties:
+                      acceptanceOutcome:
+                          type: string
+                          title: Esito complessivo dell'accettazione
+                          enum: [ACCEPTED, PARTIALLY_ACCEPTED, REJECTED]
+                      incomingBatches:
+                          type: array
+                          title: Lotti rifiuto accettati
+                          items:
+                              type: object
+                              title: Lotto rifiuto in ingresso
+                              required: [incomingBatchId, physicalUnitId, raeeGroup, declaredEerCode, hazardous, acceptedWeightKg]
+                              properties:
+                                  incomingBatchId: {type: string, minLength: 1, title: ID lotto in ingresso}
+                                  physicalUnitId: {type: string, minLength: 1, title: ID contenitore, scarrabile, cesta o pallet}
+                                  raeeGroup:
+                                      type: string
+                                      title: Raggruppamento RAEE
+                                      enum: [R1, R2, R3, R4, R5]
+                                  declaredEerCode:
+                                      type: string
+                                      title: Codice EER dichiarato
+                                      enum: ['20 01 21*', '20 01 23*', '20 01 35*', '20 01 36', OTHER]
+                                  otherDeclaredEerCode:
+                                      type: string
+                                      pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$'
+                                      title: Altro codice EER dichiarato (es. 16 02 14)
+                                  hazardous: {type: boolean, default: false, title: Rifiuto pericoloso}
+                                  acceptedWeightKg: {type: number, minimum: 0, title: Peso accettato (kg)}
+                                  transportDocumentReference: {type: string, title: Riferimento FIR/xFIR o altro documento}
+                                  visibleContents: {type: string, title: Contenuto visibile}
+                                  discrepancyNotes: {type: string, title: Difformità e note}
+                      rejectedWeightKg: {type: number, minimum: 0, title: Peso respinto (kg)}
+                      acceptanceNotes: {type: string, title: Note di accettazione}
+              uiSchema:
+                  ui:options:
+                      order: [acceptanceOutcome, incomingBatches, rejectedWeightKg, acceptanceNotes]
+                  acceptanceOutcome:
+                      ui:components:
+                          selectWidget: radioWidget
+                      ui:options:
+                          enumNames: [Accettato, Parzialmente accettato, Respinto]
+                  incomingBatches:
+                      items:
+                          raeeGroup:
+                              ui:options:
+                                  enumNames: [R1 Freddo e clima, R2 Grandi bianchi, R3 TV e monitor, R4 Piccoli elettrodomestici e IT, R5 Sorgenti luminose]
+                          declaredEerCode:
+                              ui:options:
+                                  enumNames:
+                                      - 20 01 21* tubi fluorescenti e altri rifiuti contenenti mercurio
+                                      - 20 01 23* apparecchiature fuori uso contenenti CFC
+                                      - 20 01 35* apparecchiature fuori uso con componenti pericolosi
+                                      - 20 01 36 apparecchiature fuori uso non pericolose
+                                      - Altro codice
+                          discrepancyNotes:
+                              ui:components:
+                                  textWidget: textareaWidget
+                  acceptanceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: inboundLoad
+                        id: $instance.id
+                        set:
+                            acceptanceOutcome: $.acceptanceOutcome
+                            rejectedWeightKg: $.rejectedWeightKg
+                            acceptanceNotes: $.acceptanceNotes
+                      - op: mintMany
+                        entity: incomingBatch
+                        count: $count($.incomingBatches)
+                        id: $.incomingBatches[$index].incomingBatchId
+                        set:
+                            loadId: $instance.id
+                            physicalUnitId: $.incomingBatches[$index].physicalUnitId
+                            raeeGroup: $.incomingBatches[$index].raeeGroup
+                            declaredEerCode: $.incomingBatches[$index].declaredEerCode
+                            otherDeclaredEerCode: $.incomingBatches[$index].otherDeclaredEerCode
+                            hazardous: $.incomingBatches[$index].hazardous
+                            acceptedWeightKg: $.incomingBatches[$index].acceptedWeightKg
+                            transportDocumentReference: $.incomingBatches[$index].transportDocumentReference
+                            visibleContents: $.incomingBatches[$index].visibleContents
+                            discrepancyNotes: $.incomingBatches[$index].discrepancyNotes
+            - id: evidence
+              roles: [operatorepesaeingresso, responsabileaccettazione]
+              title: Caricare documenti e fotografie di ingresso
+              schema:
+                  type: object
+                  properties:
+                      weighingTicketUrls:
+                          type: array
+                          title: Ticket di pesata (link)
+                          items: {title: Ticket di pesata (link), type: string, format: uri}
+                      transportDocumentUrls:
+                          type: array
+                          title: Documenti di trasporto e FIR/xFIR (link)
+                          items: {title: Documenti di trasporto e FIR/xFIR (link), type: string, format: uri}
+                      intakePhotoUrls:
+                          type: array
+                          title: Fotografie del carico e dei contenitori (link)
+                          items: {title: Fotografie del carico e dei contenitori (link), type: string, format: uri}
+                      evidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  ui:options:
+                      order: [weighingTicketUrls, transportDocumentUrls, intakePhotoUrls, evidenceNotes]
+                  evidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: inboundLoad
+                        id: $instance.id
+                        set:
+                            weighingTicketUrls: $.weighingTicketUrls
+                            transportDocumentUrls: $.transportDocumentUrls
+                            intakePhotoUrls: $.intakePhotoUrls
+                            evidenceNotes: $.evidenceNotes
+            - id: sorting
+              roles: [responsabileaccettazione]
+              title: Registrare split, merge e classificazione dei lotti
+              readyWhen: >-
+                (
+                  $l := $lookup($domain.inboundLoad, $instance.id);
+                  $l.acceptanceOutcome != "REJECTED"
+                  and $count($domain.incomingBatch.*[loadId = $instance.id]) >= 1
+                )
+              blockedReason: >-
+                $lookup($domain.inboundLoad, $instance.id).acceptanceOutcome = "REJECTED"
+                  ? 'Carico respinto: nessun lotto da smistare'
+                  : ''
+              recap:
+                  entity: sortedBatch
+                  columns:
+                      - {field: id, title: Lotto smistato}
+                      - {field: raeeGroup, title: Raggruppamento, labelsFrom: raeeGroups}
+                      - {field: confirmedEerCode, title: EER}
+                      - {field: weightKg, title: Peso (kg)}
+                      - {field: storageUnitId, title: Unità di stoccaggio}
+              schema:
+                  type: object
+                  required: [sortedBatches]
+                  properties:
+                      sortingDate: {type: string, format: date, default: $today, title: Data di smistamento}
+                      sortedBatches:
+                          type: array
+                          minItems: 1
+                          title: Lotti risultanti dallo smistamento
+                          items:
+                              type: object
+                              title: Lotto RAEE smistato
+                              required: [sortedBatchId, parentIncomingBatchIds, raeeGroup, confirmedEerCode, hazardous, weightKg, storageUnitId]
+                              properties:
+                                  sortedBatchId: {type: string, minLength: 1, title: ID lotto smistato}
+                                  parentIncomingBatchIds:
+                                      type: array
+                                      minItems: 1
+                                      title: ID lotti in ingresso di origine
+                                      items: {title: ID lotti in ingresso di origine, type: string, minLength: 1}
+                                  raeeGroup:
+                                      type: string
+                                      title: Raggruppamento RAEE confermato
+                                      enum: [R1, R2, R3, R4, R5]
+                                  confirmedEerCode:
+                                      type: string
+                                      title: Codice EER confermato
+                                      enum: ['20 01 21*', '20 01 23*', '20 01 35*', '20 01 36', OTHER]
+                                  otherConfirmedEerCode:
+                                      type: string
+                                      pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$'
+                                      title: Altro codice EER confermato (es. 16 02 14)
+                                  hazardous: {type: boolean, default: false, title: Rifiuto pericoloso}
+                                  hpCodes:
+                                      type: array
+                                      uniqueItems: true
+                                      title: Caratteristiche di pericolo HP
+                                      items:
+                                          title: Caratteristiche di pericolo HP
+                                          type: string
+                                          enum: [HP1, HP2, HP3, HP4, HP5, HP6, HP7, HP8, HP9, HP10, HP11, HP12, HP13, HP14, HP15]
+                                  weightKg: {type: number, minimum: 0, title: Peso del lotto (kg)}
+                                  storageUnitId: {type: string, minLength: 1, title: ID unità di stoccaggio}
+                                  storageArea: {type: string, title: Area di stoccaggio}
+                                  classificationBasis: {type: string, title: Base della classificazione}
+                                  notes: {type: string, title: Note}
+                      sortingNotes: {type: string, title: Note generali}
+              uiSchema:
+                  ui:options:
+                      order: [sortingDate, sortedBatches, sortingNotes]
+                  sortedBatches:
+                      items:
+                          raeeGroup:
+                              ui:options:
+                                  enumNames: [R1 Freddo e clima, R2 Grandi bianchi, R3 TV e monitor, R4 Piccoli elettrodomestici e IT, R5 Sorgenti luminose]
+                          confirmedEerCode:
+                              ui:options:
+                                  enumNames:
+                                      - 20 01 21* tubi fluorescenti e altri rifiuti contenenti mercurio
+                                      - 20 01 23* apparecchiature fuori uso contenenti CFC
+                                      - 20 01 35* apparecchiature fuori uso con componenti pericolosi
+                                      - 20 01 36 apparecchiature fuori uso non pericolose
+                                      - Altro codice
+                          hpCodes:
+                              ui:components:
+                                  arrayField: multiEnumField
+                                  checkboxesWidget: multiSelectWidget
+                          notes:
+                              ui:components:
+                                  textWidget: textareaWidget
+                  sortingNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: inboundLoad
+                        id: $instance.id
+                        set:
+                            sortingDate: $.sortingDate
+                            sortingNotes: $.sortingNotes
+                      - op: mintMany
+                        entity: sortedBatch
+                        count: $count($.sortedBatches)
+                        id: $.sortedBatches[$index].sortedBatchId
+                        set:
+                            loadId: $instance.id
+                            parentIncomingBatchIds: $.sortedBatches[$index].parentIncomingBatchIds
+                            raeeGroup: $.sortedBatches[$index].raeeGroup
+                            confirmedEerCode: $.sortedBatches[$index].confirmedEerCode
+                            otherConfirmedEerCode: $.sortedBatches[$index].otherConfirmedEerCode
+                            hazardous: $.sortedBatches[$index].hazardous
+                            hpCodes: $.sortedBatches[$index].hpCodes
+                            weightKg: $.sortedBatches[$index].weightKg
+                            storageUnitId: $.sortedBatches[$index].storageUnitId
+                            storageArea: $.sortedBatches[$index].storageArea
+                            classificationBasis: $.sortedBatches[$index].classificationBasis
+                            notes: $.sortedBatches[$index].notes
+            # submit: many so a rejected classification can be reviewed again after corrective action.
+            - id: review
+              roles: [responsabileambientale]
+              title: Approvare la classificazione in ingresso
+              submit: many
+              doneWhen: $lookup($domain.inboundLoad, $instance.id).classificationApproved = true
+              readyWhen: $count($domain.sortedBatch.*[loadId = $instance.id]) >= 1
+              schema:
+                  type: object
+                  required: [reviewDate, classificationApproved, reviewer]
+                  properties:
+                      reviewDate: {type: string, format: date, default: $today, title: Data della revisione}
+                      classificationApproved: {type: boolean, default: false, title: Classificazione approvata}
+                      reviewer: {type: string, minLength: 1, title: Responsabile della revisione}
+                      authorizationReference: {type: string, title: Riferimento autorizzativo applicabile}
+                      correctiveActions: {type: string, title: Azioni correttive o difformità}
+              uiSchema:
+                  ui:options:
+                      order: [reviewDate, classificationApproved, reviewer, authorizationReference, correctiveActions]
+                  correctiveActions:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: inboundLoad
+                        id: $instance.id
+                        set:
+                            reviewDate: $.reviewDate
+                            classificationApproved: $.classificationApproved
+                            reviewer: $.reviewer
+                            authorizationReference: $.authorizationReference
+                            correctiveActions: $.correctiveActions
+            - id: lock
+              roles: [responsabileambientale]
+              title: Emettere il passaporto del carico
+              readyWhen: >-
+                (
+                  $l := $lookup($domain.inboundLoad, $instance.id);
+                  $l.classificationApproved = true
+                  and $not($l.locked = true)
+                  and $count($domain.sortedBatch.*[loadId = $instance.id]) >= 1
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: inboundLoad
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

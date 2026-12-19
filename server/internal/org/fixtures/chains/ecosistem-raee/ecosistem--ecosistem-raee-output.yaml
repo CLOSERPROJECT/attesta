@@ -1,0 +1,457 @@
+# Ecosistem RAEE chain, segment 3 of 3 (legacy 6ab12febae92a46e52014216, steps 5-6 and the
+# shipment half of 6.3). Unit: one output batch of a treatment campaign. It takes the issued
+# campaign Passport from ecosistem-raee-treatment; its own Passport is what leaves the gate.
+id: ecosistem--ecosistem-raee-output
+org: ecosistem
+timezone: Europe/Rome
+roles:
+    - slug: responsabileaccettazione
+      name: Responsabile accettazione e classificazione
+      palette: red
+    - slug: operatoretrattamento
+      name: Operatore trattamento
+      palette: sky
+    - slug: responsabileambientale
+      name: Responsabile ambientale e conformità
+      palette: pink
+    - slug: operatorelogistica
+      name: Operatore logistica
+      palette: green
+stream:
+    key: ecosistem-raee-output
+    title: Rilascio e gate-out degli output RAEE
+    description: Rilascio ambientale, conformità e spedizione dei lotti di output delle campagne di trattamento RAEE.
+    categorySlug: recycling-and-recovery
+    subCategorySlug: power-electronics
+    instance:
+        job: batch
+        entity: outputBatch
+    steps:
+        - job: batch
+    measures:
+        netto: {label: Peso lotto, sum: outputBatch.weightKg, by: confirmedLegalStatus, unit: kg}
+        spedito: {label: Spedito, sum: shipment.dispatchedWeightKg, unit: kg}
+    history:
+        entity: outputBatch
+        closedWhen: '$.locked = true'
+        show: [netto, spedito]
+        views:
+            rows: {label: Lotto di output}
+            totals: {label: Periodo}
+domain:
+    entities:
+        outputBatch:
+            label: {one: Lotto di output, other: Lotti di output}
+            fields:
+                - materialOrFraction
+                - weightKg
+                - storageUnitId
+                - releaseDate
+                - confirmedLegalStatus
+                - productQualificationBasis
+                - classificationApproved
+                - analysisReferences
+                - endOfWasteDeclarationReference
+                - releaseDecision
+                - publicPassportRequired
+                - reviewer
+                - releaseNotes
+                - laboratoryReportUrls
+                - classificationDocumentUrls
+                - endOfWasteDeclarationUrls
+                - authorizationExtractUrls
+                - complianceEvidenceNotes
+                - firDocumentUrls
+                - deliveryNoteUrls
+                - outboundWeighingTicketUrls
+                - otherDocumentUrls
+                - shipmentsDocumented
+                - locked
+            catalogs: {confirmedLegalStatus: {catalog: legalStatuses, label: {one: stato giuridico, other: stati giuridici}}}
+            inputs:
+                campaign:
+                    from: ecosistem/ecosistem-raee-treatment/treatmentCampaign
+                    min: 1
+                    label: {one: Campagna di trattamento, other: Campagne di trattamento}
+        shipment:
+            label: {one: Spedizione, other: Spedizioni}
+            refs: {batchId: outputBatch}
+            fields:
+                - shipmentReference
+                - dispatchDate
+                - dispatchedWeightKg
+                - documentType
+                - documentReference
+                - destinationName
+                - destinationType
+                - destinationPermitReference
+                - destinationOperationCode
+                - carrierName
+                - crossBorderShipment
+                - notes
+            # One shipment may carry several batches, so ids are per batch, not the shipment reference.
+            number:
+                bucket: batchId
+                id: "batchId & '-S' & $string($n)"
+catalogs:
+    legalStatuses:
+        - {key: WASTE, label: Rifiuto, color: amber}
+        - {key: PRODUCT, label: Prodotto/EoW, color: emerald}
+dpp:
+    subject:
+        entity: outputBatch
+    identity:
+        gtin: '"09506000019031"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Ecosistem RAEE treatment output"'
+        description: >-
+            (
+              $b := $lookup($domain.outputBatch, $subjectId);
+              $b.materialOrFraction & " — " & ($b.confirmedLegalStatus = "PRODUCT" ? "prodotto/EoW" : "rifiuto")
+            )
+    # Classification (EER, HP, EoW basis) is read from the frozen campaign Passport, not re-keyed.
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.outputBatch, $subjectId);
+              $camp := $inputs[field = "campaign"][0];
+              $proposed := $camp.snapshot.outputs[id = $subjectId][0];
+              $ships := $sort($append([], $each($sift($domain.shipment, function($v){ $v.batchId = $subjectId }), function($v, $k){ $merge([$v, {"id": $k}]) })), function($x, $y){ $x.id > $y.id });
+              $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+              $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              {
+                "title": "Passaporto lotto di output RAEE",
+                "outputBatch": $subjectId,
+                "material": $b.materialOrFraction,
+                "weightKg": $b.weightKg,
+                "legalStatus": $b.confirmedLegalStatus,
+                "productQualificationBasis": $b.productQualificationBasis,
+                "endOfWasteDeclarationReference": $b.endOfWasteDeclarationReference,
+                "eerCode": $proposed.eerCode,
+                "hazardous": $proposed.hazardous,
+                "hpCodes": $proposed.hpCodes,
+                "endOfWasteBasis": $proposed.endOfWasteBasis,
+                "intendedUse": $proposed.intendedUse,
+                "campaign": $camp.lot,
+                "campaignOperationCode": $camp.snapshot.authorizedOperationCode,
+                "sourceLoads": $append([], $camp.snapshot.inputs.load),
+                "releaseDecision": $b.releaseDecision,
+                "releaseDate": $b.releaseDate,
+                "analysisReferences": $b.analysisReferences,
+                "shipments": $map($ships, function($s){ {
+                  "reference": $s.shipmentReference, "dispatchDate": $s.dispatchDate, "weightKg": $s.dispatchedWeightKg,
+                  "documentType": $s.documentType, "destinationName": $s.destinationName, "destinationType": $s.destinationType,
+                  "destinationOperationCode": $s.destinationOperationCode, "crossBorder": $s.crossBorderShipment
+                } }),
+                "rows": $append(
+                  [
+                    $row("Lotto di output", $subjectId),
+                    $row("Materiale", $b.materialOrFraction),
+                    $row("Peso (kg)", $kg($b.weightKg)),
+                    $row("Stato giuridico", $b.confirmedLegalStatus),
+                    $row("Codice EER", $proposed.eerCode),
+                    $row("Campagna", $camp.lot)
+                  ],
+                  $map($ships, function($s){ $row(
+                    "Spedizione " & $s.shipmentReference,
+                    $s.dispatchDate & " · " & $kg($s.dispatchedWeightKg) & " kg · " & $s.destinationName
+                  ) })
+                )
+              }
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Rilascio e gate-out del lotto
+        startLabel: Nuovo lotto di output
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [responsabileaccettazione, operatoretrattamento]
+              title: Registrare il lotto di output della campagna
+              inputFields:
+                  campaign: outputBatch.campaign
+              schema:
+                  type: object
+                  required: [campaign, outputBatchId, materialOrFraction, weightKg]
+                  properties:
+                      campaign: {type: string, title: Campagna di trattamento (passaporto)}
+                      outputBatchId:
+                          type: string
+                          minLength: 1
+                          title: ID lotto di output
+                          description: Lo stesso ID registrato nella campagna di trattamento.
+                      materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
+                      weightKg: {type: number, exclusiveMinimum: 0, title: Peso del lotto (kg)}
+                      storageUnitId: {type: string, title: ID unità di stoccaggio}
+              uiSchema:
+                  ui:options:
+                      order: [campaign, outputBatchId, materialOrFraction, weightKg, storageUnitId]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: outputBatch
+                        as: batch
+                        id: $.outputBatchId
+                        set:
+                            campaign: $.campaign
+                            materialOrFraction: $.materialOrFraction
+                            weightKg: $.weightKg
+                            storageUnitId: $.storageUnitId
+            # submit: many so an ON_HOLD decision can be taken again; RELEASED or REJECTED seals it.
+            - id: release
+              roles: [responsabileambientale]
+              title: Confermare lo stato giuridico e rilasciare il lotto
+              submit: many
+              doneWhen: $lookup($domain.outputBatch, $instance.id).releaseDecision in ["RELEASED", "REJECTED"]
+              schema:
+                  type: object
+                  required: [releaseDate, confirmedLegalStatus, classificationApproved, releaseDecision, publicPassportRequired]
+                  properties:
+                      releaseDate: {type: string, format: date, default: $today, title: Data della decisione}
+                      confirmedLegalStatus:
+                          type: string
+                          title: Stato giuridico confermato
+                          enum: [WASTE, PRODUCT]
+                      productQualificationBasis:
+                          type: string
+                          title: Base confermata della qualifica come prodotto
+                          enum: [END_OF_WASTE, PREPARATION_FOR_REUSE, OTHER]
+                      classificationApproved: {type: boolean, default: false, title: Classificazione approvata}
+                      analysisReferences:
+                          type: array
+                          title: Riferimenti ad analisi e prove
+                          items: {title: Riferimenti ad analisi e prove, type: string}
+                      endOfWasteDeclarationReference: {type: string, title: Riferimento dichiarazione End of Waste}
+                      releaseDecision:
+                          type: string
+                          title: Decisione di rilascio
+                          enum: [RELEASED, ON_HOLD, REJECTED]
+                      publicPassportRequired: {type: boolean, default: true, title: Passaporto pubblico richiesto}
+                      reviewer: {type: string, title: Responsabile della decisione}
+                      releaseNotes: {type: string, title: Note}
+              uiSchema:
+                  ui:options:
+                      order: [releaseDate, confirmedLegalStatus, productQualificationBasis, classificationApproved, analysisReferences, endOfWasteDeclarationReference, releaseDecision, publicPassportRequired, reviewer, releaseNotes]
+                  confirmedLegalStatus:
+                      ui:components:
+                          selectWidget: radioWidget
+                      ui:options:
+                          enumNames: [Rifiuto, Prodotto/EoW]
+                  productQualificationBasis:
+                      ui:options:
+                          enumNames: [End of Waste, Preparazione per il riutilizzo, Altro]
+                  releaseDecision:
+                      ui:components:
+                          selectWidget: radioWidget
+                      ui:options:
+                          enumNames: [Rilasciato, In attesa, Respinto]
+                  releaseNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                          $.confirmedLegalStatus = "PRODUCT" and $not($exists($.productQualificationBasis))
+                            ? $error("Un lotto qualificato come prodotto richiede la base della qualifica")
+                            : $.releaseDecision = "RELEASED" and $not($.classificationApproved = true)
+                              ? $error("Non si può rilasciare un lotto con classificazione non approvata")
+                              : $
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            releaseDate: $.releaseDate
+                            confirmedLegalStatus: $.confirmedLegalStatus
+                            productQualificationBasis: $.productQualificationBasis
+                            classificationApproved: $.classificationApproved
+                            analysisReferences: $.analysisReferences
+                            endOfWasteDeclarationReference: $.endOfWasteDeclarationReference
+                            releaseDecision: $.releaseDecision
+                            publicPassportRequired: $.publicPassportRequired
+                            reviewer: $.reviewer
+                            releaseNotes: $.releaseNotes
+            - id: compliance
+              roles: [responsabileambientale]
+              title: Caricare analisi e documenti di conformità
+              schema:
+                  type: object
+                  properties:
+                      laboratoryReportUrls:
+                          type: array
+                          title: Rapporti di laboratorio (link)
+                          items: {title: Rapporti di laboratorio (link), type: string, format: uri}
+                      classificationDocumentUrls:
+                          type: array
+                          title: Documenti di classificazione dei rifiuti (link)
+                          items: {title: Documenti di classificazione dei rifiuti (link), type: string, format: uri}
+                      endOfWasteDeclarationUrls:
+                          type: array
+                          title: Dichiarazioni End of Waste o conformità prodotto (link)
+                          items: {title: Dichiarazioni End of Waste o conformità prodotto (link), type: string, format: uri}
+                      authorizationExtractUrls:
+                          type: array
+                          title: Estratti autorizzativi applicabili (link)
+                          items: {title: Estratti autorizzativi applicabili (link), type: string, format: uri}
+                      complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  ui:options:
+                      order: [laboratoryReportUrls, classificationDocumentUrls, endOfWasteDeclarationUrls, authorizationExtractUrls, complianceEvidenceNotes]
+                  complianceEvidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            laboratoryReportUrls: $.laboratoryReportUrls
+                            classificationDocumentUrls: $.classificationDocumentUrls
+                            endOfWasteDeclarationUrls: $.endOfWasteDeclarationUrls
+                            authorizationExtractUrls: $.authorizationExtractUrls
+                            complianceEvidenceNotes: $.complianceEvidenceNotes
+            - id: shipments
+              roles: [operatorelogistica]
+              title: Registrare le spedizioni in uscita
+              readyWhen: $lookup($domain.outputBatch, $instance.id).releaseDecision = "RELEASED"
+              blockedReason: >-
+                $lookup($domain.outputBatch, $instance.id).releaseDecision = "REJECTED"
+                  ? 'Lotto respinto: non può uscire come output rilasciato'
+                  : ''
+              recap:
+                  entity: shipment
+                  columns:
+                      - {field: id, title: Spedizione}
+                      - {field: shipmentReference, title: Riferimento}
+                      - {field: dispatchDate, title: Data di uscita}
+                      - {field: dispatchedWeightKg, title: Peso (kg)}
+                      - {field: destinationName, title: Destinatario}
+              schema:
+                  type: object
+                  required: [shipments]
+                  properties:
+                      shipments:
+                          type: array
+                          minItems: 1
+                          title: Spedizioni
+                          items:
+                              type: object
+                              title: Spedizione in uscita
+                              required: [shipmentReference, dispatchDate, dispatchedWeightKg, documentType, documentReference, destinationName]
+                              properties:
+                                  shipmentReference: {type: string, minLength: 1, title: ID spedizione}
+                                  dispatchDate: {type: string, format: date, default: $today, title: Data di uscita}
+                                  dispatchedWeightKg: {type: number, exclusiveMinimum: 0, title: Peso spedito (kg)}
+                                  documentType:
+                                      type: string
+                                      title: Tipo di documento di accompagnamento
+                                      enum: [FIR, XFIR, DDT, OTHER]
+                                  documentReference: {type: string, minLength: 1, title: Numero o riferimento del documento}
+                                  destinationName: {type: string, minLength: 1, title: Destinatario}
+                                  destinationType:
+                                      type: string
+                                      title: Tipo di destinazione
+                                      enum: [AUTHORIZED_EXTERNAL_PLANT, CUSTOMER, OTHER]
+                                  destinationPermitReference: {type: string, title: Riferimento autorizzazione del destinatario}
+                                  destinationOperationCode:
+                                      type: string
+                                      title: Operazione R/D prevista a destino
+                                      enum: [R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13, D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15]
+                                  carrierName: {type: string, title: Trasportatore}
+                                  crossBorderShipment: {type: boolean, default: false, title: Spedizione transfrontaliera}
+                                  notes: {type: string, title: Note}
+              uiSchema:
+                  shipments:
+                      items:
+                          documentType:
+                              ui:options:
+                                  enumNames: [FIR, xFIR, DDT, Altro]
+                          destinationType:
+                              ui:options:
+                                  enumNames: [Impianto esterno autorizzato, Cliente, Altro]
+                          notes:
+                              ui:components:
+                                  textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                          $sum($.shipments.dispatchedWeightKg) > $lookup($domain.outputBatch, $instance.id).weightKg
+                            ? $error("Il peso spedito supera il peso del lotto")
+                            : $
+                      - op: mintMany
+                        entity: shipment
+                        count: $count($.shipments)
+                        set:
+                            batchId: $instance.id
+                            shipmentReference: $.shipments[$index].shipmentReference
+                            dispatchDate: $.shipments[$index].dispatchDate
+                            dispatchedWeightKg: $.shipments[$index].dispatchedWeightKg
+                            documentType: $.shipments[$index].documentType
+                            documentReference: $.shipments[$index].documentReference
+                            destinationName: $.shipments[$index].destinationName
+                            destinationType: $.shipments[$index].destinationType
+                            destinationPermitReference: $.shipments[$index].destinationPermitReference
+                            destinationOperationCode: $.shipments[$index].destinationOperationCode
+                            carrierName: $.shipments[$index].carrierName
+                            crossBorderShipment: $.shipments[$index].crossBorderShipment
+                            notes: $.shipments[$index].notes
+            - id: gateOutDocs
+              roles: [operatorelogistica]
+              title: Caricare i documenti di uscita
+              schema:
+                  type: object
+                  properties:
+                      firDocumentUrls:
+                          type: array
+                          title: FIR/xFIR (link)
+                          items: {title: FIR/xFIR (link), type: string, format: uri}
+                      deliveryNoteUrls:
+                          type: array
+                          title: DDT e documenti commerciali (link)
+                          items: {title: DDT e documenti commerciali (link), type: string, format: uri}
+                      outboundWeighingTicketUrls:
+                          type: array
+                          title: Ticket di pesata in uscita (link)
+                          items: {title: Ticket di pesata in uscita (link), type: string, format: uri}
+                      otherDocumentUrls:
+                          type: array
+                          title: Altri documenti (link)
+                          items: {title: Altri documenti (link), type: string, format: uri}
+              uiSchema:
+                  ui:options:
+                      order: [firDocumentUrls, deliveryNoteUrls, outboundWeighingTicketUrls, otherDocumentUrls]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            firDocumentUrls: $.firDocumentUrls
+                            deliveryNoteUrls: $.deliveryNoteUrls
+                            outboundWeighingTicketUrls: $.outboundWeighingTicketUrls
+                            otherDocumentUrls: $.otherDocumentUrls
+                            shipmentsDocumented: true
+            - id: lock
+              roles: [responsabileambientale]
+              title: Verificare che tutte le uscite siano documentate ed emettere il passaporto
+              readyWhen: >-
+                (
+                  $b := $lookup($domain.outputBatch, $instance.id);
+                  $b.releaseDecision = "RELEASED"
+                  and $b.shipmentsDocumented = true
+                  and $not($b.locked = true)
+                  and $count($domain.shipment.*[batchId = $instance.id]) >= 1
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
