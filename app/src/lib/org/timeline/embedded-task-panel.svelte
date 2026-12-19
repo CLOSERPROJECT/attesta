@@ -91,7 +91,7 @@
 		const raw = searchParams.get(SCOPE_SEARCH_KEY);
 		return resolveActiveScope(bundleScopeOptions, raw == null ? null : String(raw));
 	});
-	const scopeBusy = $derived(recapCache.scopeLoading(address));
+	const scopeBusy = $derived(recapCache.busy(address));
 
 	function changeScope(next: string) {
 		searchParams.set(SCOPE_SEARCH_KEY, next, { replace: true });
