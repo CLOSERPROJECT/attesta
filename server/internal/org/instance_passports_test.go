@@ -336,7 +336,7 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 	t.Run("domain read fails", func(t *testing.T) {
 		h := &API{
 			DomainLoader: &DomainLoader{
-				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 1, err: errors.New("boom")},
+				Domains: &nthGetDomainStore{OpenDomainStore: c.Domains, failAt: 1, err: errors.New("boom")},
 				Configs: loader.Configs,
 			},
 			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
@@ -353,7 +353,7 @@ func TestHandlePassportsValidationAndErrors(t *testing.T) {
 	t.Run("domain missing", func(t *testing.T) {
 		h := &API{
 			DomainLoader: &DomainLoader{
-				Domains: &nthGetDomainStore{DomainStore: c.Domains, failAt: 1, err: ErrNotFound},
+				Domains: &nthGetDomainStore{OpenDomainStore: c.Domains, failAt: 1, err: ErrNotFound},
 				Configs: loader.Configs,
 			},
 			Gate: func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) {
@@ -404,7 +404,7 @@ func (s getErrDomainStore) GetOpen(context.Context, Scope) (Domain, error) {
 }
 
 type nthGetDomainStore struct {
-	DomainStore
+	OpenDomainStore
 	n      int
 	failAt int
 	err    error
@@ -415,7 +415,7 @@ func (s *nthGetDomainStore) GetOpen(ctx context.Context, scope Scope) (Domain, e
 	if s.n == s.failAt {
 		return EmptyDomain(), s.err
 	}
-	return s.DomainStore.GetOpen(ctx, scope)
+	return s.OpenDomainStore.GetOpen(ctx, scope)
 }
 
 type getErrDPPStore struct {

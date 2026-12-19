@@ -525,7 +525,7 @@ func (s *nthActiveVersionStore) ActiveVersion(ctx context.Context, scope Scope) 
 }
 
 type nthDomainGetStore struct {
-	DomainStore
+	OpenDomainStore
 	n, failAt int
 	err       error
 }
@@ -535,7 +535,7 @@ func (s *nthDomainGetStore) GetOpen(ctx context.Context, scope Scope) (Domain, e
 	if s.failAt > 0 && s.n == s.failAt {
 		return Domain{}, s.err
 	}
-	return s.DomainStore.GetOpen(ctx, scope)
+	return s.OpenDomainStore.GetOpen(ctx, scope)
 }
 
 func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
@@ -577,7 +577,7 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 		rec := httptest.NewRecorder()
 		(&API{
 			DomainLoader: &DomainLoader{
-				Domains: &nthDomainGetStore{DomainStore: loader.Domains, failAt: 1, err: tc.err},
+				Domains: &nthDomainGetStore{OpenDomainStore: loader.Domains, failAt: 1, err: tc.err},
 				Configs: loader.Configs,
 			},
 			Gate: gateOK,
@@ -616,7 +616,7 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 	rec = httptest.NewRecorder()
 	(&API{
 		DomainLoader: &DomainLoader{
-			Domains: &nthDomainGetStore{DomainStore: loader.Domains, failAt: 2, err: errors.New("mount get boom")},
+			Domains: &nthDomainGetStore{OpenDomainStore: loader.Domains, failAt: 2, err: errors.New("mount get boom")},
 			Configs: loader.Configs,
 		},
 		Gate: gateOK,
@@ -968,7 +968,7 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 	rec := httptest.NewRecorder()
 	(&API{
 		DomainLoader: &DomainLoader{
-			Domains: &nthDomainGetStore{DomainStore: loader.Domains, failAt: 2, err: errors.New("recap get boom")},
+			Domains: &nthDomainGetStore{OpenDomainStore: loader.Domains, failAt: 2, err: errors.New("recap get boom")},
 			Configs: loader.Configs,
 		},
 		Gate: gateOK,

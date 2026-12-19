@@ -27,7 +27,7 @@ func weighValue(palletID string, weight float64) map[string]any {
 	}
 }
 
-func demoSeedCommitter(domains DomainStore, configs ConfigStore) *TaskCommitter {
+func demoSeedCommitter(domains OpenDomainStore, configs ConfigStore) *TaskCommitter {
 	return &TaskCommitter{
 		Domains:    domains,
 		Configs:    configs,
@@ -100,7 +100,7 @@ func commitIntakeThroughPalletWeight(ctx context.Context, c *TaskCommitter, scop
 
 // seedLotProcessingReadyDomain wipes stream Domain then Commits intake + first weigh (opens lot)
 // so markProgress / containerReg see an open lot with weighed pallets.
-func seedLotProcessingReadyDomain(ctx context.Context, domains DomainStore, configs ConfigStore, scope Scope) error {
+func seedLotProcessingReadyDomain(ctx context.Context, domains OpenDomainStore, configs ConfigStore, scope Scope) error {
 	if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {
 		return err
 	}

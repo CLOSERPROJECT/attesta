@@ -92,7 +92,7 @@ func (e *CommitError) Error() string {
 }
 
 type TaskCommitter struct {
-	Domains    DomainStore
+	Domains    OpenDomainStore
 	Configs    ConfigStore
 	Authorizer Authorizer
 	// HttpPort runs onSubmit.http after the Domain write. Nil is always a no-op
