@@ -320,7 +320,7 @@ func jobCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, firstTask
 
 // firstTaskReadyWhenAllowsStart folds first-Task readyWhen into board canStart.
 // Jobs without SeedField keep the unbound (empty $instance.id) eval. With
-// SeedField, readyWhen is seed-scoped: canStart when any provisional each-row
+// SeedField, readyWhen is seed-bound: canStart when any provisional each-row
 // (no Job instance yet) passes readyWhen with that row id as $instance.id.
 // Unfiltered boards (nil members) cannot bind a seed → readyWhen fails closed.
 func firstTaskReadyWhenAllowsStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, tc TaskConfig, stream *streamBinding, members *streamMembers) bool {
@@ -542,17 +542,17 @@ type ActionableTaskRef struct {
 	StreamInstanceID string // HTTP/instance scope; used when ResolveStreamInstanceID is empty (provisional)
 	// Seed is ?seed.<field>= from the form open (timeline/QR). Distinct from
 	// JobInstanceID: Commit uses empty JobInstanceID + startingNew for provisional
-	// starts; ProjectionSeedScopeID may still bind Job.SeedField's seed as
+	// starts; ProjectionSeedID may still bind Job.SeedField's seed as
 	// projection-only $instance.id (reads / enumReads / chrome).
 	Seed map[string]string
 }
 
-// ProjectionSeedScopeID is the id bound as $instance.id for form projection
+// ProjectionSeedID is the id bound as $instance.id for form projection
 // (reads / enumReads / chrome) and, via the same seed, provisional readyWhen.
 // Prefer JobInstanceID. When that is empty (provisional start), Job.SeedField's
 // seed value scopes projection — Commit still uses empty JobInstanceID.
 // Config keeps $instance.id (no $row / $seed / $scope binding).
-func (ref ActionableTaskRef) ProjectionSeedScopeID(job Job) string {
+func (ref ActionableTaskRef) ProjectionSeedID(job Job) string {
 	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
 		return id
 	}
