@@ -5,7 +5,12 @@ import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
 import * as m from '#lib/paraglide/messages.js';
 
 import { forChrome, transitionLiveNumbering } from './live-numbering.js';
-import { evaluateChromeEntry, formatChromeEvalValue } from './live-task-chrome.svelte.js';
+import {
+	evaluateChromeEntry,
+	formatChromeEvalValue,
+	startLiveTaskChrome
+} from './live-task-chrome.svelte.js';
+import type { TaskFormPlan } from './task-form-plan.js';
 import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
 
@@ -205,5 +210,29 @@ describe('$next.<kind> preview', () => {
 			hold
 		);
 		expect(got).toEqual({ value: '3', error: null });
+	});
+});
+
+describe('startLiveTaskChrome measures', () => {
+	test('a measures entry paints from the server bag, not from an expression', async () => {
+		const plan = {
+			surface: 'live',
+			schemas: { schema: { type: 'object', properties: {} }, uiSchema: {} },
+			chrome: [{ id: 'lotSummary', kind: 'measures', title: 'Riepilogo lotto' }],
+			chromeFieldIds: ['lotSummary'],
+			projectionKey: 'k',
+			sealSubmission: (value: Record<string, unknown>) => value
+		} as unknown as TaskFormPlan;
+		const row = { label: 'Netto', value: '4.850,5 kg', error: null, tone: null };
+		const handle = startLiveTaskChrome(() => plan, {
+			getValue: () => ({}),
+			setValue: () => {},
+			seedValue: () => {},
+			getDomain: () => ({}),
+			getChromeDisplayBag: () => ({ lotSummary: { title: 'Riepilogo lotto', rows: [row] } })
+		});
+		await handle.whenSettled();
+		expect(handle.chromeDisplay('lotSummary').rows).toEqual([row]);
+		handle.dispose();
 	});
 });
