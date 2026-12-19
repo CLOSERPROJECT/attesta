@@ -1,0 +1,319 @@
+# Gallium circularity chain (006), link 5 of 6. Legacy step 5.
+# The crystal growth batch id is the instance; the released wafer lot id becomes the passport lot.
+id: ifw--gallium-circularity-wafers
+org: ifw
+timezone: Europe/Brussels
+roles:
+    - {slug: analyticalchemist, name: Analytical chemist, palette: teal}
+    - {slug: chemicalprocesstechnologist, name: Chemical process technologist, palette: green}
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: gallium-circularity-wafers
+    title: Production of GaAs secondary wafers
+    description: GaAs crystal growth from secondary gallium, wafer metrology and release of the qualifying wafer lot for deposition.
+    categorySlug: recycling-and-recovery
+    instance: {job: growthBatch, entity: growthBatch}
+    steps:
+        - job: growthBatch
+    measures:
+        wafers: {label: Wafers produced, sum: growthBatch.waferCount, unit: none}
+        releasedWafers: {label: Wafers released, sum: growthBatch.releasedWaferCount, unit: none}
+        releaseShare: {label: Released share, ratio: releasedWafers / wafers}
+    history:
+        entity: growthBatch
+        closedWhen: '$.locked = true'
+        show: [wafers, releasedWafers, releaseShare]
+        views:
+            rows: {label: Growth batch}
+            totals: {label: Period}
+domain:
+    entities:
+        growthBatch:
+            label: {one: Growth batch, other: Growth batches}
+            fields:
+                - crystalGrowthMethod
+                - waferGradeTarget
+                - batchNotes
+                - waferCount
+                - averageThicknessUm
+                - averageTtvUm
+                - dislocationDensityCm2
+                - acceptDisposition
+                - metrologyReportUrl
+                - waferLotId
+                - releasedWaferCount
+                - destinationOrg
+                - releasePackageUrl
+                - locked
+            catalogs:
+                crystalGrowthMethod: crystalGrowthMethods
+                waferGradeTarget: waferGrades
+                acceptDisposition: dispositions
+                destinationOrg: recipients
+            inputs:
+                secondaryGaLot:
+                    from: dockweiler/gallium-circularity-refining/purificationBatch
+                    min: 1
+                    label: {one: Secondary gallium lot, other: Secondary gallium lots}
+catalogs:
+    crystalGrowthMethods:
+        - {key: lec, label: LEC (liquid-encapsulated Czochralski)}
+        - {key: vb, label: VB (vertical Bridgman)}
+        - {key: vgf, label: VGF (vertical gradient freeze)}
+    waferGrades:
+        - {key: epi-ready, label: Epi-ready}
+        - {key: prime, label: Prime}
+        - {key: test-grade, label: Test grade}
+    # releasable: the dispositions that let the wafer lot be released for deposition.
+    dispositions:
+        - {key: released, label: Released, color: green, releasable: true}
+        - {key: conditional-release, label: Conditional release, color: amber, releasable: true}
+        - {key: rework, label: Rework, color: orange, releasable: false}
+        - {key: reject, label: Reject, color: red, releasable: false}
+    # Legacy destinationOrg enum value `atlant3d` maps to the org `atlant-3d`; step 6 of the same
+    # legacy flow is run by closing-the-loop on an ATLANT 3D platform, so it is the default.
+    recipients:
+        - {key: closing-the-loop, label: Closing the loop}
+        - {key: atlant-3d, label: Atlant-3D}
+        - {key: other, label: Other recipient}
+dpp:
+    subject: {entity: growthBatch}
+    identity:
+        gtin: '"09506000006055"'
+        lot: '$lookup($domain.growthBatch, $subjectId).waferLotId'
+        serial: '$subjectId'
+        productName: '"Secondary GaAs wafer lot"'
+        description: >-
+            (
+              $g := $lookup($domain.growthBatch, $subjectId);
+              $grade := $g.waferGradeTarget;
+              $string($g.releasedWaferCount) & " " & $filter($catalogs.waferGrades, function($c){$c.key = $grade})[0].label & " wafers"
+            )
+    snapshot:
+        expr: |-
+            (
+              $g := $lookup($domain.growthBatch, $subjectId);
+              $ga := $inputs[field = "secondaryGaLot"][0];
+              $label := function($list, $key){ ( $hit := $filter($list, function($c){$c.key = $key})[0]; $exists($hit) ? $hit.label : $key ) };
+              $str := function($v){ $exists($v) and $type($v) != "null" ? $string($v) : null };
+              $row := function($l, $v){ {"label": $l, "value": $v, "error": null, "tone": null} };
+              {
+                "title": "Wafer lot " & $g.waferLotId,
+                "growthBatch": $subjectId,
+                "waferLotId": $g.waferLotId,
+                "crystalGrowthMethod": $g.crystalGrowthMethod,
+                "waferGradeTarget": $g.waferGradeTarget,
+                "waferCount": $g.waferCount,
+                "releasedWaferCount": $g.releasedWaferCount,
+                "averageThicknessUm": $g.averageThicknessUm,
+                "averageTtvUm": $g.averageTtvUm,
+                "dislocationDensityCm2": $g.dislocationDensityCm2,
+                "acceptDisposition": $g.acceptDisposition,
+                "metrologyReportUrl": $g.metrologyReportUrl,
+                "destinationOrg": $g.destinationOrg,
+                "releasePackageUrl": $g.releasePackageUrl,
+                "secondaryGaLot": $ga.lot,
+                "secondaryGaPurityGrade": $ga.snapshot.purityGrade,
+                "rows": [
+                  $row("Growth batch", $subjectId),
+                  $row("Wafer lot", $g.waferLotId),
+                  $row("Secondary gallium lot", $ga.lot & ($exists($ga.snapshot.purityGrade) ? " (" & $uppercase($ga.snapshot.purityGrade) & ")" : "")),
+                  $row("Growth method", $label($catalogs.crystalGrowthMethods, $g.crystalGrowthMethod)),
+                  $row("Grade target", $label($catalogs.waferGrades, $g.waferGradeTarget)),
+                  $row("Wafers produced", $str($g.waferCount)),
+                  $row("Wafers released", $str($g.releasedWaferCount)),
+                  $row("Average thickness (um)", $str($g.averageThicknessUm)),
+                  $row("Average TTV (um)", $str($g.averageTtvUm)),
+                  $row("Dislocation density (cm^-2)", $str($g.dislocationDensityCm2)),
+                  $row("Disposition", $label($catalogs.dispositions, $g.acceptDisposition)),
+                  $row("Destination", $label($catalogs.recipients, $g.destinationOrg))
+                ]
+              }
+            )
+steps:
+    growthBatch:
+        repeatable: true
+        title: Growth batch
+        startLabel: Declare growth batch
+        instanceId: $growthBatch.id
+        label: $growthBatch.id
+        substeps:
+            - id: growth
+              roles: [analyticalchemist]
+              title: Crystal growth batch declaration
+              inputFields:
+                  secondaryGaLot: growthBatch.secondaryGaLot
+              enumCatalogs:
+                  crystalGrowthMethod: crystalGrowthMethods
+                  waferGradeTarget: waferGrades
+              schema:
+                  type: object
+                  required: [growthBatchId, secondaryGaLot, waferGradeTarget, crystalGrowthMethod]
+                  properties:
+                      growthBatchId: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$', title: Growth batch ID}
+                      secondaryGaLot: {type: string, title: Secondary gallium lot}
+                      crystalGrowthMethod: {type: string, title: Crystal growth method}
+                      waferGradeTarget: {type: string, title: Wafer grade target}
+                      batchNotes: {type: string, title: Batch notes}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [growthBatchId, secondaryGaLot, crystalGrowthMethod, waferGradeTarget, batchNotes]
+                  growthBatchId:
+                      ui:options:
+                          shadcn4Text: {class: org-text-uppercase}
+                  crystalGrowthMethod:
+                      ui:components: {selectWidget: radioWidget}
+                  waferGradeTarget:
+                      ui:components: {selectWidget: radioWidget}
+                  batchNotes:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      # The batch id is the passport serial: a slash or space would corrupt the passport path.
+                      - op: bind
+                        expr: >-
+                            $contains($trim($.growthBatchId), /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/)
+                              ? $
+                              : $error("Growth batch ID: up to 20 letters, digits, dots or dashes")
+                      - op: mint
+                        entity: growthBatch
+                        as: growthBatch
+                        id: $uppercase($trim($.growthBatchId))
+                        set:
+                            secondaryGaLot: $.secondaryGaLot
+                            crystalGrowthMethod: $.crystalGrowthMethod
+                            waferGradeTarget: $.waferGradeTarget
+                            batchNotes: $.batchNotes
+            - id: metrology
+              roles: [chemicalprocesstechnologist]
+              title: Wafer metrology and defect summary
+              enumCatalogs:
+                  acceptDisposition: dispositions
+              schema:
+                  type: object
+                  required: [waferCount, acceptDisposition, metrologyReportUrl]
+                  properties:
+                      waferCount: {type: integer, minimum: 1, title: Wafer count}
+                      averageThicknessUm: {type: number, minimum: 0, title: Average thickness (um)}
+                      averageTtvUm: {type: number, minimum: 0, title: Average TTV (um)}
+                      dislocationDensityCm2: {type: number, minimum: 0, title: Dislocation density (cm^-2)}
+                      acceptDisposition: {type: string, title: Disposition}
+                      metrologyReportUrl: {type: string, format: uri, title: Metrology report (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [waferCount, averageThicknessUm, averageTtvUm, dislocationDensityCm2, acceptDisposition, metrologyReportUrl]
+                  acceptDisposition:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  metrologyReportUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: growthBatch
+                        id: $instance.id
+                        set:
+                            waferCount: $.waferCount
+                            averageThicknessUm: $.averageThicknessUm
+                            averageTtvUm: $.averageTtvUm
+                            dislocationDensityCm2: $.dislocationDensityCm2
+                            acceptDisposition: $.acceptDisposition
+                            metrologyReportUrl: $.metrologyReportUrl
+            - id: release
+              roles: [projectmanager, chemicalprocesstechnologist, analyticalchemist]
+              title: Wafer lot release for deposition
+              readyWhen: >-
+                (
+                  $d := $lookup($domain.growthBatch, $instance.id).acceptDisposition;
+                  $filter($catalogs.dispositions, function($c){$c.key = $d})[0].releasable = true
+                )
+              blockedReason: >-
+                (
+                  $d := $lookup($domain.growthBatch, $instance.id).acceptDisposition;
+                  $exists($d) ? 'Disposition ' & $filter($catalogs.dispositions, function($c){$c.key = $d})[0].label & ' does not allow release' : ''
+                )
+              enumCatalogs:
+                  destinationOrg: recipients
+              derived:
+                  producedWaferCount:
+                      expr: >-
+                          (
+                            $n := $lookup($domain.growthBatch, $instance.id).waferCount;
+                            $type($n) = "number" ? $n : 0
+                          )
+              chrome:
+                  producedWafers:
+                      kind: readonly
+                      title: Wafers produced
+                      before: releasedWaferCount
+                      expr: $string($lookup($domain.growthBatch, $instance.id).waferCount)
+              schema:
+                  type: object
+                  required: [waferLotId, releasedWaferCount, destinationOrg, releasePackageUrl]
+                  properties:
+                      waferLotId:
+                          type: string
+                          pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$'
+                          title: Wafer lot ID
+                          description: Becomes the lot of the wafer lot passport.
+                      releasedWaferCount:
+                          type: integer
+                          minimum: 1
+                          maximum: {$data: '1/producedWaferCount'}
+                          title: Released wafer count
+                      producedWaferCount: {type: number}
+                      destinationOrg: {type: string, default: closing-the-loop, title: Destination organization}
+                      releasePackageUrl: {type: string, format: uri, title: Release package (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [waferLotId, destinationOrg, producedWafers, releasedWaferCount, releasePackageUrl, producedWaferCount]
+                  waferLotId:
+                      ui:options:
+                          shadcn4Text: {class: org-text-uppercase}
+                  destinationOrg:
+                      ui:components: {selectWidget: radioWidget}
+                  releasePackageUrl:
+                      ui:options: {layoutSpan: true}
+                  producedWaferCount:
+                      ui:components: {numberField: hiddenField}
+                      ui:options: {submit: false}
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            (
+                              $produced := $lookup($domain.growthBatch, $instance.id).waferCount;
+                              $not($contains($trim($.waferLotId), /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/))
+                                ? $error("Wafer lot ID: up to 20 letters, digits, dots or dashes")
+                                : $type($produced) = "number" and $.releasedWaferCount > $produced
+                                  ? $error("Released wafer count (" & $string($.releasedWaferCount) & ") exceeds the wafers produced (" & $string($produced) & ")")
+                                  : $
+                            )
+                      - op: patch
+                        entity: growthBatch
+                        id: $instance.id
+                        set:
+                            waferLotId: $uppercase($trim($.waferLotId))
+                            releasedWaferCount: $.releasedWaferCount
+                            destinationOrg: $.destinationOrg
+                            releasePackageUrl: $.releasePackageUrl
+            - id: lock
+              roles: [projectmanager]
+              title: Issue wafer lot passport
+              readyWhen: >-
+                (
+                  $g := $lookup($domain.growthBatch, $instance.id);
+                  $type($g.waferLotId) = "string" and $not($g.locked = true)
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: growthBatch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

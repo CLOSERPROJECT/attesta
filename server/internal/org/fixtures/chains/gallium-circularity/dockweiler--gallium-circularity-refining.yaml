@@ -1,0 +1,298 @@
+# Gallium circularity chain (006), link 4 of 6. Legacy step 4.
+# The purification batch id is the instance; the released lot number becomes the passport lot.
+id: dockweiler--gallium-circularity-refining
+org: dockweiler
+timezone: Europe/Brussels
+roles:
+    - {slug: headofrd, name: Head of R&D, palette: emerald}
+    - {slug: headofshipping, name: Head of shipping, palette: blue}
+    - {slug: tbsoperator, name: T&BS operator, palette: lime}
+stream:
+    key: gallium-circularity-refining
+    title: Refinement and chemical processing
+    description: Purification of the recovered gallium intermediate into electronic-grade gallium, certificate of analysis and lot transfer to wafer production.
+    categorySlug: recycling-and-recovery
+    instance: {job: purificationBatch, entity: purificationBatch}
+    steps:
+        - job: purificationBatch
+    measures:
+        transferredKg: {label: Transferred, sum: purificationBatch.netMassKg, unit: kg}
+    history:
+        entity: purificationBatch
+        closedWhen: '$.locked = true'
+        show: [transferredKg]
+        views:
+            rows: {label: Purification batch}
+            totals: {label: Period}
+domain:
+    entities:
+        purificationBatch:
+            label: {one: Purification batch, other: Purification batches}
+            fields:
+                - feedMaterialType
+                - purificationMethod
+                - operatorComments
+                - purityGrade
+                - gaPurityPct
+                - metallicImpuritiesSummary
+                - certificateOfAnalysisUrl
+                - lotNumber
+                - netMassKg
+                - packageType
+                - destinationOrg
+                - transferSpecSheetUrl
+                - locked
+            catalogs:
+                feedMaterialType: intermediateForms
+                purificationMethod: purificationMethods
+                purityGrade: purityGrades
+                packageType: packageTypes
+                destinationOrg: recipients
+            inputs:
+                feedIntermediate:
+                    from: critical/gallium-circularity-recovery/recoveryBatch
+                    min: 1
+                    label: {one: Gallium intermediate, other: Gallium intermediates}
+catalogs:
+    intermediateForms:
+        - {key: gallium-bearing-solution, label: Gallium-bearing solution}
+        - {key: gallium-oxide, label: Gallium oxide}
+        - {key: metallic-gallium, label: Metallic gallium}
+    purificationMethods:
+        - {key: vacuum-distillation, label: Vacuum distillation}
+        - {key: zone-refining, label: Zone refining}
+        - {key: solvent-extraction-polish, label: Solvent-extraction polish}
+        - {key: precipitation-redissolution, label: Precipitation and redissolution}
+        - {key: combined-route, label: Combined route}
+    # minPct: the purity a grade promises; the certificate Task rejects a lower measured purity.
+    purityGrades:
+        - {key: 4n, label: 4N (99.99 %), minPct: 99.99}
+        - {key: 5n, label: 5N (99.999 %), minPct: 99.999}
+        - {key: 6n, label: 6N (99.9999 %), minPct: 99.9999}
+        - {key: 7n, label: 7N (99.99999 %), minPct: 99.99999}
+    packageTypes:
+        - {key: sealed-ampoule, label: Sealed ampoule}
+        - {key: inert-gas-bottle, label: Inert-gas bottle}
+        - {key: lined-canister, label: Lined canister}
+    # Legacy destinationOrg enum value `freiberger` named the wafer producer: ifw runs step 5.
+    recipients:
+        - {key: ifw, label: IFW}
+        - {key: other, label: Other recipient}
+dpp:
+    subject: {entity: purificationBatch}
+    identity:
+        gtin: '"09506000006048"'
+        lot: '$lookup($domain.purificationBatch, $subjectId).lotNumber'
+        serial: '$subjectId'
+        productName: '"Refined secondary gallium"'
+        description: >-
+            (
+              $grade := $lookup($domain.purificationBatch, $subjectId).purityGrade;
+              "Purity " & $filter($catalogs.purityGrades, function($c){$c.key = $grade})[0].label
+            )
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.purificationBatch, $subjectId);
+              $feed := $inputs[field = "feedIntermediate"][0];
+              $label := function($list, $key){ ( $hit := $filter($list, function($c){$c.key = $key})[0]; $exists($hit) ? $hit.label : $key ) };
+              $str := function($v){ $exists($v) and $type($v) != "null" ? $string($v) : null };
+              $row := function($l, $v){ {"label": $l, "value": $v, "error": null, "tone": null} };
+              $formMatches := $not($exists($feed)) or $feed.snapshot.intermediateForm = $b.feedMaterialType;
+              {
+                "title": "Refined gallium lot " & $b.lotNumber,
+                "purificationBatch": $subjectId,
+                "lotNumber": $b.lotNumber,
+                "feedMaterialType": $b.feedMaterialType,
+                "purificationMethod": $b.purificationMethod,
+                "purityGrade": $b.purityGrade,
+                "gaPurityPct": $b.gaPurityPct,
+                "metallicImpuritiesSummary": $b.metallicImpuritiesSummary,
+                "certificateOfAnalysisUrl": $b.certificateOfAnalysisUrl,
+                "netMassKg": $b.netMassKg,
+                "packageType": $b.packageType,
+                "destinationOrg": $b.destinationOrg,
+                "transferSpecSheetUrl": $b.transferSpecSheetUrl,
+                "feedIntermediate": $feed.lot,
+                "feedIntermediateNetMassKg": $feed.snapshot.netMassKg,
+                "rows": [
+                  $row("Purification batch", $subjectId),
+                  $row("Lot number", $b.lotNumber),
+                  {
+                    "label": "Feed intermediate",
+                    "value": $feed.lot & " (" & $label($catalogs.intermediateForms, $feed.snapshot.intermediateForm) & ")",
+                    "error": $formMatches ? null : "Declared feed type " & $label($catalogs.intermediateForms, $b.feedMaterialType) & " differs from the released intermediate",
+                    "tone": $formMatches ? null : "warning"
+                  },
+                  $row("Purification method", $label($catalogs.purificationMethods, $b.purificationMethod)),
+                  $row("Purity grade", $label($catalogs.purityGrades, $b.purityGrade)),
+                  $row("Ga purity (%)", $str($b.gaPurityPct)),
+                  $row("Net mass (kg)", $str($b.netMassKg)),
+                  $row("Package", $label($catalogs.packageTypes, $b.packageType)),
+                  $row("Destination", $label($catalogs.recipients, $b.destinationOrg))
+                ]
+              }
+            )
+steps:
+    purificationBatch:
+        repeatable: true
+        title: Purification batch
+        startLabel: Start purification batch
+        instanceId: $purificationBatch.id
+        label: $purificationBatch.id
+        substeps:
+            - id: purification
+              roles: [headofrd]
+              title: Purification batch record
+              inputFields:
+                  feedIntermediate: purificationBatch.feedIntermediate
+              enumCatalogs:
+                  feedMaterialType: intermediateForms
+                  purificationMethod: purificationMethods
+              schema:
+                  type: object
+                  required: [batchIdentifier, feedIntermediate, feedMaterialType, purificationMethod]
+                  properties:
+                      batchIdentifier: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$', title: Batch identifier}
+                      feedIntermediate: {type: string, title: Gallium intermediate}
+                      feedMaterialType: {type: string, title: Feed material type}
+                      purificationMethod: {type: string, title: Purification method}
+                      operatorComments: {type: string, title: Operator comments}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [batchIdentifier, feedIntermediate, feedMaterialType, purificationMethod, operatorComments]
+                  batchIdentifier:
+                      ui:options:
+                          shadcn4Text: {class: org-text-uppercase}
+                  feedMaterialType:
+                      ui:components: {selectWidget: radioWidget}
+                  purificationMethod:
+                      ui:components: {selectWidget: radioWidget}
+                  operatorComments:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      # The batch id is the passport serial: a slash or space would corrupt the passport path.
+                      - op: bind
+                        expr: >-
+                            $contains($trim($.batchIdentifier), /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/)
+                              ? $
+                              : $error("Batch identifier: up to 20 letters, digits, dots or dashes")
+                      - op: mint
+                        entity: purificationBatch
+                        as: purificationBatch
+                        id: $uppercase($trim($.batchIdentifier))
+                        set:
+                            feedIntermediate: $.feedIntermediate
+                            feedMaterialType: $.feedMaterialType
+                            purificationMethod: $.purificationMethod
+                            operatorComments: $.operatorComments
+            - id: certificate
+              roles: [headofshipping]
+              title: Refined gallium certificate of analysis
+              enumCatalogs:
+                  purityGrade: purityGrades
+              schema:
+                  type: object
+                  required: [purityGrade, gaPurityPct, certificateOfAnalysisUrl]
+                  properties:
+                      purityGrade: {type: string, title: Purity grade}
+                      gaPurityPct: {type: number, minimum: 0, maximum: 100, title: Gallium purity (%)}
+                      metallicImpuritiesSummary: {type: string, title: Metallic impurities summary}
+                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [purityGrade, gaPurityPct, metallicImpuritiesSummary, certificateOfAnalysisUrl]
+                  purityGrade:
+                      ui:components: {selectWidget: radioWidget}
+                  metallicImpuritiesSummary:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+                  certificateOfAnalysisUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            (
+                              $grade := $.purityGrade;
+                              $min := $filter($catalogs.purityGrades, function($c){$c.key = $grade})[0].minPct;
+                              $type($min) = "number" and $.gaPurityPct < $min
+                                ? $error("Measured purity " & $string($.gaPurityPct) & " % is below the " & $uppercase($grade) & " minimum of " & $string($min) & " %")
+                                : $
+                            )
+                      - op: patch
+                        entity: purificationBatch
+                        id: $instance.id
+                        set:
+                            purityGrade: $.purityGrade
+                            gaPurityPct: $.gaPurityPct
+                            metallicImpuritiesSummary: $.metallicImpuritiesSummary
+                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+            - id: transfer
+              roles: [tbsoperator]
+              title: Transfer to wafer production
+              enumCatalogs:
+                  packageType: packageTypes
+                  destinationOrg: recipients
+              schema:
+                  type: object
+                  required: [lotNumber, netMassKg, packageType, destinationOrg, transferSpecSheetUrl]
+                  properties:
+                      lotNumber:
+                          type: string
+                          pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$'
+                          title: Lot number
+                          description: Printed on the package; becomes the lot of the refined gallium passport.
+                      netMassKg: {type: number, exclusiveMinimum: 0, title: Net mass (kg)}
+                      packageType: {type: string, title: Package type}
+                      destinationOrg: {type: string, default: ifw, title: Destination organization}
+                      transferSpecSheetUrl: {type: string, format: uri, title: Transfer specification sheet (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [lotNumber, netMassKg, packageType, destinationOrg, transferSpecSheetUrl]
+                  lotNumber:
+                      ui:options:
+                          shadcn4Text: {class: org-text-uppercase}
+                  packageType:
+                      ui:components: {selectWidget: radioWidget}
+                  destinationOrg:
+                      ui:components: {selectWidget: radioWidget}
+                  transferSpecSheetUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            $contains($trim($.lotNumber), /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/)
+                              ? $
+                              : $error("Lot number: up to 20 letters, digits, dots or dashes")
+                      - op: patch
+                        entity: purificationBatch
+                        id: $instance.id
+                        set:
+                            lotNumber: $uppercase($trim($.lotNumber))
+                            netMassKg: $.netMassKg
+                            packageType: $.packageType
+                            destinationOrg: $.destinationOrg
+                            transferSpecSheetUrl: $.transferSpecSheetUrl
+            - id: lock
+              roles: [tbsoperator]
+              title: Issue refined gallium passport
+              readyWhen: >-
+                (
+                  $b := $lookup($domain.purificationBatch, $instance.id);
+                  $type($b.lotNumber) = "string" and $type($b.gaPurityPct) = "number" and $not($b.locked = true)
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: purificationBatch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

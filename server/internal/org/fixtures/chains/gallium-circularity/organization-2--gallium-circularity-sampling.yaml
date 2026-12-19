@@ -1,0 +1,317 @@
+# Gallium circularity chain (006), link 2 of 6. Legacy step 2.
+# One sampling run per received scrap shipment splits into samples; each sample gets its own
+# passport so the recovery partner can pick exactly the samples it fed (legacy feedSampleIds).
+id: organization-2--gallium-circularity-sampling
+org: organization-2
+timezone: Europe/Brussels
+roles:
+    - {slug: analyst, name: Analyst, palette: emerald}
+stream:
+    key: gallium-circularity-sampling
+    title: E-waste sample provision
+    description: Representative gallium-bearing test samples prepared from a received scrap shipment, characterized and dispatched to the recovery partner.
+    categorySlug: recycling-and-recovery
+    instance: {job: samplingRun, entity: samplingRun}
+    steps:
+        - job: samplingRun
+        - job: sample
+          each: sample
+    measures:
+        sampleMass: {label: Sample mass (g), sum: sample.massG, unit: none}
+    history:
+        entity: sample
+        closedWhen: '$.locked = true'
+        show: [sampleMass]
+        views:
+            rows: {label: Sample}
+domain:
+    entities:
+        samplingRun:
+            label: {one: Sampling run, other: Sampling runs}
+            fields:
+                - samplePreparationDate
+                - samplingMethod
+                - sampleCount
+                - nominalSampleMassG
+                - remarks
+                - matrixType
+                - estimatedGaContentPct
+                - majorCoElements
+                - analysisReport
+                - samplePhotoUrls
+            catalogs:
+                samplingMethod: samplingMethods
+                matrixType: matrixTypes
+            inputs:
+                receivedShipment:
+                    from: organization-1/gallium-circularity-scrap-sorting/scrapBatch
+                    min: 1
+                    label: {one: Received shipment, other: Received shipments}
+            number:
+                bucket: $day
+                id: "'SR-' & $yymmdd & '-' & $string($n)"
+        sample:
+            label: {one: Sample, other: Samples}
+            refs: {samplingRunId: samplingRun}
+            fields: [massG, recipientOrg, custodySealId, dispatchDate, dispatchNote, locked]
+            catalogs:
+                recipientOrg: recipients
+catalogs:
+    samplingMethods:
+        - {key: quartering, label: Quartering}
+        - {key: riffle-splitter, label: Riffle splitter}
+        - {key: stratified-manual, label: Stratified manual}
+        - {key: process-derived-composite, label: Process-derived composite}
+    matrixTypes:
+        - {key: semiconductor-fragments, label: Semiconductor fragments}
+        - {key: metallization-residue, label: Metallization residue}
+        - {key: glass-ceramic-mix, label: Glass-ceramic mix}
+        - {key: fine-powder, label: Fine powder}
+        - {key: mixed-ewaste, label: Mixed e-waste}
+    # Legacy recipientOrg enum (critical, other) plus `retained`: every prepared sample needs a
+    # dispatch record to finish its Job, including the ones the lab keeps.
+    recipients:
+        - {key: critical, label: CRITICAL}
+        - {key: retained, label: Retained by the lab}
+        - {key: other, label: Other recipient}
+dpp:
+    subject: {entity: sample}
+    identity:
+        gtin: '"09506000006024"'
+        lot: '$lookup($domain.sample, $subjectId).samplingRunId'
+        serial: '$subjectId'
+        productName: '"Gallium-bearing e-waste test sample"'
+        description: >-
+            (
+              $run := $lookup($domain.samplingRun, $lookup($domain.sample, $subjectId).samplingRunId);
+              "Sampling run " & $lookup($domain.sample, $subjectId).samplingRunId & ", est. " & $string($run.estimatedGaContentPct) & " % Ga"
+            )
+    # The shipment is bound on the run, the passport is per sample (Example D).
+    inputs: '[$lookup($domain.samplingRun, $lookup($domain.sample, $subjectId).samplingRunId).receivedShipment]'
+    snapshot:
+        expr: |-
+            (
+              $s := $lookup($domain.sample, $subjectId);
+              $run := $lookup($domain.samplingRun, $s.samplingRunId);
+              $shipment := $inputs[0];
+              $label := function($list, $key){ ( $hit := $filter($list, function($c){$c.key = $key})[0]; $exists($hit) ? $hit.label : $key ) };
+              $str := function($v){ $exists($v) and $type($v) != "null" ? $string($v) : null };
+              $row := function($l, $v){ {"label": $l, "value": $v, "error": null, "tone": null} };
+              $gaG := $type($s.massG) = "number" and $type($run.estimatedGaContentPct) = "number" ? $round($s.massG * $run.estimatedGaContentPct / 100, 3) : null;
+              {
+                "title": "Sample " & $subjectId,
+                "sample": $subjectId,
+                "samplingRun": $s.samplingRunId,
+                "massG": $s.massG,
+                "estimatedGaContentPct": $run.estimatedGaContentPct,
+                "estimatedGaG": $gaG,
+                "samplingMethod": $run.samplingMethod,
+                "samplePreparationDate": $run.samplePreparationDate,
+                "matrixType": $run.matrixType,
+                "majorCoElements": $run.majorCoElements,
+                "analysisReport": $run.analysisReport,
+                "samplePhotoUrls": $run.samplePhotoUrls,
+                "recipientOrg": $s.recipientOrg,
+                "custodySealId": $s.custodySealId,
+                "dispatchDate": $s.dispatchDate,
+                "sourceShipment": $shipment.lot,
+                "sourceScrapClass": $shipment.snapshot.scrapClass,
+                "rows": [
+                  $row("Sample", $subjectId),
+                  $row("Sampling run", $s.samplingRunId),
+                  $row("Source shipment", $shipment.lot),
+                  $row("Sample mass (g)", $str($s.massG)),
+                  $row("Estimated Ga content (%)", $str($run.estimatedGaContentPct)),
+                  $row("Estimated Ga (g)", $str($gaG)),
+                  $row("Matrix", $label($catalogs.matrixTypes, $run.matrixType)),
+                  $row("Sampling method", $label($catalogs.samplingMethods, $run.samplingMethod)),
+                  $row("Recipient", $label($catalogs.recipients, $s.recipientOrg)),
+                  $row("Custody seal", $s.custodySealId),
+                  $row("Dispatch date", $s.dispatchDate)
+                ]
+              }
+            )
+steps:
+    samplingRun:
+        repeatable: true
+        title: Sampling run
+        startLabel: Receive shipment
+        instanceId: $samplingRun.id
+        label: $samplingRun.id
+        substeps:
+            - id: plan
+              roles: [analyst]
+              title: Sampling plan and composite selection
+              inputFields:
+                  receivedShipment: samplingRun.receivedShipment
+              enumCatalogs:
+                  samplingMethod: samplingMethods
+              schema:
+                  type: object
+                  required: [receivedShipment, samplePreparationDate, samplingMethod, sampleCount, nominalSampleMassG]
+                  properties:
+                      receivedShipment: {type: string, title: Received shipment}
+                      samplePreparationDate: {type: string, format: date, default: $today, title: Sample preparation date}
+                      samplingMethod: {type: string, title: Sampling method}
+                      sampleCount: {type: integer, minimum: 1, maximum: 50, title: Number of samples}
+                      nominalSampleMassG: {type: number, exclusiveMinimum: 0, title: Nominal sample mass (g)}
+                      remarks: {type: string, title: Sampling remarks}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [receivedShipment, samplePreparationDate, samplingMethod, sampleCount, nominalSampleMassG, remarks]
+                  receivedShipment:
+                      ui:options: {layoutSpan: true}
+                  samplingMethod:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  remarks:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: samplingRun
+                        as: samplingRun
+                        set:
+                            receivedShipment: $.receivedShipment
+                            samplePreparationDate: $.samplePreparationDate
+                            samplingMethod: $.samplingMethod
+                            sampleCount: $.sampleCount
+                            nominalSampleMassG: $.nominalSampleMassG
+                            remarks: $.remarks
+                      - op: mintMany
+                        entity: sample
+                        count: $.sampleCount
+                        id: "$samplingRun.id & '-S' & $string($index + 1)"
+                        set:
+                            samplingRunId: $samplingRun.id
+                            massG: $.nominalSampleMassG
+            - id: characterize
+              roles: [analyst]
+              title: Sample characterization summary
+              enumCatalogs:
+                  matrixType: matrixTypes
+              schema:
+                  type: object
+                  required: [matrixType, estimatedGaContentPct, analysisReport, samplePhotoUrls]
+                  properties:
+                      matrixType: {type: string, title: Matrix type}
+                      estimatedGaContentPct: {type: number, minimum: 0, maximum: 100, title: Estimated Ga content (%)}
+                      majorCoElements:
+                          type: array
+                          uniqueItems: true
+                          title: Major co-elements
+                          items:
+                              title: Major co-elements
+                              type: string
+                              enum: [arsenic, indium, germanium, copper, silver, aluminium, silicon, iron]
+                      analysisReport: {type: string, minLength: 1, title: Analysis report}
+                      samplePhotoUrls:
+                          type: array
+                          minItems: 1
+                          title: Sample photo set (links)
+                          items: {title: Sample photo set (links), type: string, format: uri}
+              uiSchema:
+                  ui:options:
+                      order: [matrixType, estimatedGaContentPct, majorCoElements, analysisReport, samplePhotoUrls]
+                  matrixType:
+                      ui:components: {selectWidget: radioWidget}
+                  analysisReport:
+                      ui:components: {textWidget: textareaWidget}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: samplingRun
+                        id: $instance.id
+                        set:
+                            matrixType: $.matrixType
+                            estimatedGaContentPct: $.estimatedGaContentPct
+                            majorCoElements: $.majorCoElements
+                            analysisReport: $.analysisReport
+                            samplePhotoUrls: $.samplePhotoUrls
+    sample:
+        repeatable: true
+        title: Sample dispatch
+        startLabel: Dispatch sample
+        instanceId: $.sampleId
+        label: "'Sample ' & $.sampleId"
+        substeps:
+            - id: dispatch
+              roles: [analyst]
+              title: Recovery sample dispatch
+              readyWhen: >-
+                (
+                  $s := $lookup($domain.sample, $instance.id);
+                  $exists($s)
+                  and $not($exists($s.dispatchDate))
+                  and $type($lookup($domain.samplingRun, $s.samplingRunId).estimatedGaContentPct) = "number"
+                )
+              blockedReason: >-
+                (
+                  $s := $lookup($domain.sample, $instance.id);
+                  $exists($s) and $not($exists($lookup($domain.samplingRun, $s.samplingRunId).estimatedGaContentPct))
+                    ? 'Characterize sampling run ' & $s.samplingRunId & ' first'
+                    : ''
+                )
+              reads:
+                  samples:
+                      entity: sample
+                      where: $not($exists(dispatchDate))
+                      key: id
+                      sort: natural
+              enumReads:
+                  sampleId: samples
+              enumCatalogs:
+                  recipientOrg: recipients
+              schema:
+                  type: object
+                  required: [sampleId, recipientOrg, dispatchDate, dispatchNote]
+                  properties:
+                      sampleId: {type: string, title: Sample}
+                      massG:
+                          type: number
+                          exclusiveMinimum: 0
+                          title: Measured sample mass (g)
+                          description: Leave empty to keep the nominal mass from the sampling plan.
+                      recipientOrg: {type: string, default: critical, title: Recipient}
+                      custodySealId: {type: string, title: Custody seal ID}
+                      dispatchDate: {type: string, format: date, default: $today, title: Dispatch date}
+                      dispatchNote: {type: string, minLength: 1, title: Dispatch note}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [sampleId, massG, recipientOrg, custodySealId, dispatchDate, dispatchNote]
+                  recipientOrg:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  dispatchNote:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $.sampleId
+                        set:
+                            massG: $.massG
+                            recipientOrg: $.recipientOrg
+                            custodySealId: $.custodySealId
+                            dispatchDate: $.dispatchDate
+                            dispatchNote: $.dispatchNote
+            - id: lock
+              roles: [analyst]
+              title: Issue sample passport
+              readyWhen: >-
+                (
+                  $s := $lookup($domain.sample, $instance.id);
+                  $type($s.dispatchDate) = "string" and $not($s.locked = true)
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
