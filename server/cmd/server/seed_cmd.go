@@ -122,9 +122,10 @@ func seedKeepDomainFromArgs(args []string, target org.SeedTarget) (bool, error) 
 	}
 }
 
-// seedPlanFromArgs keeps "--days 0 means the matrix" here: it is CLI flag law,
+// seedStagingFromArgs keeps "--days 0 means the matrix" here: it is CLI flag law,
 // not staging law. Prepare passes nil args and gets the default window.
-func seedPlanFromArgs(args []string, target org.SeedTarget, replace bool, now time.Time) (*org.FeragameSeedPlanParams, bool, error) {
+// Targets that never stage get the zero value, which SeedDemo ignores for them.
+func seedStagingFromArgs(args []string, target org.SeedTarget, replace bool, now time.Time) (org.SeedStaging, error) {
 	days, to, rng := org.DefaultSeedDays, now, org.DefaultSeedRNG
 	given := false
 	var toRaw, rngRaw string
@@ -139,7 +140,7 @@ func seedPlanFromArgs(args []string, target org.SeedTarget, replace bool, now ti
 		given = true
 		if !hasValue {
 			if i+1 >= len(args) {
-				return nil, false, fmt.Errorf("seed: %s needs a value", name)
+				return org.SeedStaging{}, fmt.Errorf("seed: %s needs a value", name)
 			}
 			i++
 			value = strings.TrimSpace(args[i])
@@ -152,7 +153,7 @@ func seedPlanFromArgs(args []string, target org.SeedTarget, replace bool, now ti
 				err = fmt.Errorf("must not be negative")
 			}
 			if err != nil {
-				return nil, false, fmt.Errorf("seed: %s %q: %w", name, value, err)
+				return org.SeedStaging{}, fmt.Errorf("seed: %s %q: %w", name, value, err)
 			}
 		case "--to":
 			toRaw, hasTo = value, true
@@ -165,28 +166,27 @@ func seedPlanFromArgs(args []string, target org.SeedTarget, replace bool, now ti
 		var err error
 		if hasTo {
 			if to, err = time.Parse(time.DateOnly, toRaw); err != nil {
-				return nil, false, fmt.Errorf("seed: --to %q: %w", toRaw, err)
+				return org.SeedStaging{}, fmt.Errorf("seed: --to %q: %w", toRaw, err)
 			}
 		}
 		if hasRNG {
 			if rng, err = strconv.ParseUint(rngRaw, 10, 64); err != nil {
-				return nil, false, fmt.Errorf("seed: --rng %q: %w", rngRaw, err)
+				return org.SeedStaging{}, fmt.Errorf("seed: --rng %q: %w", rngRaw, err)
 			}
 		}
 	}
 	explicit := target == org.SeedTargetFeragameDomain || target == org.SeedTargetFeragameFull ||
 		(target == org.SeedTargetBoth && replace)
 	if given && !explicit {
-		return nil, false, fmt.Errorf("seed: --days/--to/--rng require --feragame-domain, --feragame-full or --replace")
+		return org.SeedStaging{}, fmt.Errorf("seed: --days/--to/--rng require --feragame-domain, --feragame-full or --replace")
 	}
 	if !explicit && target != org.SeedTargetBoth {
-		return nil, false, nil
+		return org.SeedStaging{}, nil
 	}
 	if days == 0 {
-		return nil, true, nil
+		return org.MatrixSeedStaging(), nil
 	}
-	plan, err := org.FeragameSeedPlan(days, to, rng)
-	return plan, false, err
+	return org.PlannedSeedStaging(days, to, rng)
 }
 
 func seedTargetFromArgs(args []string) (org.SeedTarget, error) {

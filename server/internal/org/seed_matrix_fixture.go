@@ -3,12 +3,10 @@ package org
 import (
 	"context"
 	"fmt"
-	"time"
 )
 
 // Deterministic Job instance ids for the parallel-truck matrix fixture
-// (StageParallelTruckMatrix / SeedOptions.Matrix / CLI --days 0). Tests that need
-// fixed topology without SeedDemo Matrix also call the fixture directly.
+// (MatrixSeedStaging, CLI --days 0).
 //
 //	Truck A (SeedTruckID): intake finished (fullyUnloaded); SeedLoadCOID finished+DPP; SeedLoadDAID open with some pallets weighed.
 //	Truck B (SeedTruckBID): intake with SeedTruckBLotID registered, weightCheck still open.
@@ -20,33 +18,13 @@ const (
 	SeedTruckBLotID = "DI-261102-1"
 )
 
-// StageParallelTruckMatrix wipes then Commits the two-truck demo matrix.
-// Used by SeedDemo when Matrix is set (CLI --days 0) and by topology tests.
+// StageParallelTruckMatrix stays exported until tests stage through SeedDemo.
 func StageParallelTruckMatrix(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore) error {
-	scope, err := FeragameScope().Normalize()
-	if err != nil {
-		return err
-	}
+	return MatrixSeedStaging().stage(ctx, domains, configs, passports, FeragameScope())
+}
+
+func stageParallelTruckMatrix(ctx context.Context, c *TaskCommitter, scope Scope) error {
 	orgID := scope.Org
-	if passports != nil {
-		if err := passports.DeleteByOrg(ctx, orgID); err != nil {
-			return err
-		}
-	}
-	if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {
-		return err
-	}
-	dppStore := passports
-	if dppStore == nil {
-		dppStore = NewMemoryDPPStore()
-	}
-	c := &TaskCommitter{
-		Domains:    domains,
-		Configs:    configs,
-		Authorizer: AllowAllAuthorizer{},
-		DPPs:       dppStore,
-		Now:        func() time.Time { return time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC) },
-	}
 	admin := OperatorIdentity{UserID: "seed-admin", Org: orgID, Roles: []string{"administration"}}
 	logistic := OperatorIdentity{UserID: "seed-logistic", Org: orgID, Roles: []string{"logistic"}}
 	lineOp := OperatorIdentity{UserID: "seed-line", Org: orgID, Roles: []string{"line"}}
