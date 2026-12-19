@@ -61,6 +61,20 @@ func TestMapOrgHistoryViewRowsSplitMeasuresFirstAndLegend(t *testing.T) {
 	}
 }
 
+func TestMapOrgHistoryViewSplitMeasureWithNoSlicesStaysInSplitColumn(t *testing.T) {
+	cfg := historyViewCfg(t)
+	row := historyViewRow("CO-1", "261102-1")
+	for i := range row.Measures {
+		row.Measures[i].Slices = nil
+	}
+	hist := org.History{Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20}, Rows: []org.HistoryRow{row}}
+	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	got := view.Rows[0]
+	if len(got.Split) != 1 || got.Split[0].Key != "recuperato" || len(got.Scalar) != 2 {
+		t.Fatalf("a split measure over an empty window keeps its column: %#v", got)
+	}
+}
+
 func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
 	cfg := historyViewCfg(t)
 	hist := org.History{
@@ -191,7 +205,7 @@ func TestHistoryQueryFromURL(t *testing.T) {
 
 func TestOrgHistoryLegendListsRestLast(t *testing.T) {
 	cfg := historyViewCfg(t)
-	_, _, legend := orgHistoryRowColumns(cfg, cfg.Stream.History.Show)
+	_, _, legend := orgHistoryRowColumns(org.MeasurePlan(cfg, cfg.Stream.History.Show))
 	if len(legend) < 2 {
 		t.Fatalf("legend = %#v", legend)
 	}

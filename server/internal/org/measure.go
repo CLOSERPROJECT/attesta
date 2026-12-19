@@ -55,9 +55,35 @@ type MeasureSplit struct {
 	Rest string
 }
 
-// MeasureCatalog returns the catalog a `by` measure splits over; false for a measure
-// that does not split.
-func MeasureCatalog(cfg OrgConfig, key string) (MeasureSplit, bool) {
+type MeasureLayout struct {
+	Key, Label string
+	Split      *MeasureSplit // nil for a measure that does not split
+}
+
+// MeasurePlan lays out the shown measures in show order. A blank or undeclared key is
+// skipped, as measureSet.values skips it, so columns stay aligned with the values. The
+// split flag lives here because a split measure over an empty window has no slices.
+func MeasurePlan(cfg OrgConfig, show []string) []MeasureLayout {
+	if cfg.Stream == nil {
+		return nil
+	}
+	var plan []MeasureLayout
+	for _, key := range show {
+		key = strings.TrimSpace(key)
+		m, ok := cfg.Stream.Measures[key]
+		if key == "" || !ok {
+			continue
+		}
+		layout := MeasureLayout{Key: key, Label: strings.TrimSpace(m.Label)}
+		if split, ok := measureCatalog(cfg, key); ok {
+			layout.Split = &split
+		}
+		plan = append(plan, layout)
+	}
+	return plan
+}
+
+func measureCatalog(cfg OrgConfig, key string) (MeasureSplit, bool) {
 	if cfg.Stream == nil {
 		return MeasureSplit{}, false
 	}
@@ -263,7 +289,7 @@ func (c *measureCompiler) joinedCell(path, key string, m StreamMeasure, cell *me
 		}
 		cell.where = where
 	}
-	if split, ok := MeasureCatalog(c.cfg, key); ok {
+	if split, ok := measureCatalog(c.cfg, key); ok {
 		cell.by = &measureSplitCell{field: strings.TrimSpace(m.By), rows: split.Rows}
 	}
 	return nil

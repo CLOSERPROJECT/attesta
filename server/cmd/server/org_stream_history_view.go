@@ -3,7 +3,6 @@ package main
 import (
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
@@ -56,18 +55,20 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgStreamPa
 	h := orgCfg.Stream.History
 	out.ViewOptions = orgHistoryViewOptions(h.Views, q.View, paths)
 	nouns := org.EntityNouns(orgCfg, h.Entity)
+	plan := org.MeasurePlan(orgCfg, h.Show)
+	splits := historyMeasureSplits(plan)
 	switch q.View {
 	case org.HistoryViewRows:
 		out.IDHeading = nouns.One
-		out.SplitHeads, out.ScalarHeads, out.Legend = orgHistoryRowColumns(orgCfg, h.Show)
-		out.Rows = mapOrgHistoryRows(orgCfg, hist.Rows, paths, locale)
+		out.SplitHeads, out.ScalarHeads, out.Legend = orgHistoryRowColumns(plan)
+		out.Rows = mapOrgHistoryRows(hist.Rows, splits, paths, locale)
 		if hist.More && q.Rows < org.HistoryRowsCap {
 			out.MoreHref = orgHistoryQueryURL(paths.HistoryBase, org.HistoryQuery{View: org.HistoryViewRows, Rows: min(q.Rows+org.HistoryRowsPageSize, org.HistoryRowsCap)})
 		}
 	case org.HistoryViewTotals:
 		out.EmptyKey = "stream_history_empty_range"
 		out.CountNoun = org.EntityNounForCount(nouns, hist.Count)
-		out.Totals, out.Breakdowns = mapOrgHistoryTotals(orgCfg, hist.Totals, locale)
+		out.Totals, out.Breakdowns = mapOrgHistoryTotals(hist.Totals, splits, locale)
 		for _, key := range org.HistoryRanges {
 			out.Ranges = append(out.Ranges, StreamHistoryRangeView{Key: key, LabelKey: "stream_history_range_" + key, Selected: key == q.Range})
 		}
@@ -100,18 +101,16 @@ func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths orgSt
 // orgHistoryRowColumns lays out the rows table: every split measure first (its bar needs
 // the width), then the scalar ones, both in show order. The legend is the split
 // measures' catalogs, each value once, then each remainder label once.
-func orgHistoryRowColumns(cfg org.OrgConfig, show []string) (split, scalar []string, legend []StreamMeasureSliceView) {
+func orgHistoryRowColumns(plan []org.MeasureLayout) (split, scalar []string, legend []StreamMeasureSliceView) {
 	seen := map[string]bool{}
 	var rests []StreamMeasureSliceView
-	for _, key := range show {
-		key = strings.TrimSpace(key)
-		label := cfg.Stream.Measures[key].Label
-		catalog, ok := org.MeasureCatalog(cfg, key)
-		if !ok {
-			scalar = append(scalar, label)
+	for _, m := range plan {
+		catalog := m.Split
+		if catalog == nil {
+			scalar = append(scalar, m.Label)
 			continue
 		}
-		split = append(split, label)
+		split = append(split, m.Label)
 		if catalog.Rest != "" && !seen["\x00"+catalog.Rest] {
 			seen["\x00"+catalog.Rest] = true
 			rests = append(rests, StreamMeasureSliceView{Label: catalog.Rest, Rest: true})
@@ -131,7 +130,17 @@ func orgHistoryRowColumns(cfg org.OrgConfig, show []string) (split, scalar []str
 	return split, scalar, append(legend, rests...)
 }
 
-func mapOrgHistoryRows(cfg org.OrgConfig, rows []org.HistoryRow, paths orgStreamPagePaths, locale string) []StreamHistoryRowView {
+func historyMeasureSplits(plan []org.MeasureLayout) map[string]*org.MeasureSplit {
+	splits := map[string]*org.MeasureSplit{}
+	for _, m := range plan {
+		if m.Split != nil {
+			splits[m.Key] = m.Split
+		}
+	}
+	return splits
+}
+
+func mapOrgHistoryRows(rows []org.HistoryRow, splits map[string]*org.MeasureSplit, paths orgStreamPagePaths, locale string) []StreamHistoryRowView {
 	out := make([]StreamHistoryRowView, 0, len(rows))
 	for _, row := range rows {
 		href := ""
@@ -140,7 +149,7 @@ func mapOrgHistoryRows(cfg org.OrgConfig, rows []org.HistoryRow, paths orgStream
 		}
 		view := StreamHistoryRowView{ID: row.EntityID, Href: href, Day: row.Day, DPPHref: row.DigitalLink}
 		for _, m := range mapMeasureValues(row.Measures, locale) {
-			if _, split := org.MeasureCatalog(cfg, m.Key); split {
+			if splits[m.Key] != nil {
 				view.Split = append(view.Split, m)
 			} else {
 				view.Scalar = append(view.Scalar, m)
@@ -154,9 +163,9 @@ func mapOrgHistoryRows(cfg org.OrgConfig, rows []org.HistoryRow, paths orgStream
 // mapOrgHistoryTotals shows every measure as a tile and each split one again as a
 // breakdown headed with the noun of its values. A tile carries no slices: the breakdown
 // draws them.
-func mapOrgHistoryTotals(cfg org.OrgConfig, totals []org.MeasureValue, locale string) (tiles, breakdowns []StreamMeasureView) {
+func mapOrgHistoryTotals(totals []org.MeasureValue, splits map[string]*org.MeasureSplit, locale string) (tiles, breakdowns []StreamMeasureView) {
 	for _, m := range mapMeasureValues(totals, locale) {
-		if catalog, split := org.MeasureCatalog(cfg, m.Key); split {
+		if catalog := splits[m.Key]; catalog != nil {
 			breakdown := m
 			if catalog.Noun != nil {
 				breakdown.Noun = catalog.Noun.One

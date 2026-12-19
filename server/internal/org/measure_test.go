@@ -227,26 +227,34 @@ func TestMeasureSumOfNoRowsIsZero(t *testing.T) {
 	}
 }
 
-func TestMeasureCatalog(t *testing.T) {
+func TestMeasurePlan(t *testing.T) {
 	cfg := validHistoryCfg()
-	split, ok := MeasureCatalog(cfg, "recuperato")
-	if !ok || len(split.Rows) != 2 || split.Rows[0].Key != "glass" || split.Rows[0].Palette != "cyan" || split.Noun != nil {
-		t.Fatalf("recuperato catalog = %+v ok = %v", split, ok)
+	m := cfg.Stream.Measures["netto"]
+	m.Label = "  Netto  "
+	cfg.Stream.Measures["netto"] = m
+	plan := MeasurePlan(cfg, []string{"recuperato", " netto ", "ghost", "", "resa"})
+	if len(plan) != 3 || plan[0].Key != "recuperato" || plan[1].Key != "netto" || plan[2].Key != "resa" {
+		t.Fatalf("plan keeps show order and skips blank and undeclared keys: %+v", plan)
 	}
-	for _, key := range []string{"netto", "resa", "ghost"} {
-		if _, ok := MeasureCatalog(cfg, key); ok {
-			t.Fatalf("%s does not split", key)
-		}
+	if plan[1].Label != "Netto" {
+		t.Fatalf("label is trimmed: %q", plan[1].Label)
+	}
+	split := plan[0].Split
+	if split == nil || len(split.Rows) != 2 || split.Rows[0].Key != "glass" || split.Rows[0].Palette != "cyan" || split.Noun != nil {
+		t.Fatalf("recuperato split = %+v", split)
+	}
+	if plan[1].Split != nil || plan[2].Split != nil {
+		t.Fatalf("scalar and ratio do not split: %+v", plan)
 	}
 	spec := cfg.Domain.Entities["container"]
 	spec.Catalogs = map[string]CatalogBinding{"material": {Catalog: "materials", Label: &EntityLabel{One: "materiale", Other: "materiali"}}}
 	cfg.Domain.Entities["container"] = spec
-	if split, _ := MeasureCatalog(cfg, "recuperato"); split.Noun == nil || split.Noun.One != "materiale" {
-		t.Fatalf("a binding label is the split's noun: %+v", split)
+	if got := MeasurePlan(cfg, []string{"recuperato"}); got[0].Split == nil || got[0].Split.Noun == nil || got[0].Split.Noun.One != "materiale" {
+		t.Fatalf("a binding label is the split's noun: %+v", got)
 	}
 	cfg.Stream = nil
-	if _, ok := MeasureCatalog(cfg, "recuperato"); ok {
-		t.Fatal("no stream, no catalog")
+	if got := MeasurePlan(cfg, []string{"recuperato"}); got != nil {
+		t.Fatalf("no stream, no plan: %+v", got)
 	}
 }
 
