@@ -147,35 +147,21 @@ func TestResolveQRSeedBoundGatedAndProvisionalSeedMatch(t *testing.T) {
 		t.Fatalf("seed-bound gated = %#v", got)
 	}
 
-	if provisionalStartSeedMatches(WorklistProvisionalStart{}, "L1") {
-		t.Fatal("empty seed must not match")
-	}
-	if provisionalStartSeedMatches(WorklistProvisionalStart{Seed: map[string]string{"lotId": "L2"}}, "L1") {
-		t.Fatal("mismatched seed must not match")
-	}
-	if !provisionalStartSeedMatches(WorklistProvisionalStart{Seed: map[string]string{"lotId": "L1"}}, "L1") {
-		t.Fatal("matching seed")
-	}
 }
 
 func TestQRHelperMissPathsAndEvalQrStream(t *testing.T) {
 	cfg := OrgConfig{Jobs: OrderedObject{Keys: []string{"bad"}, Values: map[string]any{"bad": "nope"}}}
-	if qrProjectionSeedID(cfg, "missing", map[string]any{"x": "y"}) != "" {
-		t.Fatal("missing job scope")
+	gated := func(cfg OrgConfig, match QrMatch, op OperatorIdentity, seed string) bool {
+		binding, _ := seedBindingFor(cfg, match.JobID)
+		return qrSeedBoundProvisionalGated(binding, match, op, seed)
 	}
-	if qrProjectionSeedID(cfg, "bad", map[string]any{"x": "y"}) != "" {
-		t.Fatal("non-job scope")
-	}
-	if qrMatchHasSeedField(cfg, "missing") || qrMatchHasSeedField(cfg, "bad") {
-		t.Fatal("seed field helpers")
-	}
-	if qrSeedBoundProvisionalGated(cfg, QrMatch{JobID: "missing", TaskID: "t"}, OperatorIdentity{Roles: []string{"logistic"}}, "S") {
+	if gated(cfg, QrMatch{JobID: "missing", TaskID: "t"}, OperatorIdentity{Roles: []string{"logistic"}}, "S") {
 		t.Fatal("gated missing job")
 	}
-	if qrSeedBoundProvisionalGated(cfg, QrMatch{JobID: "bad", TaskID: "t"}, OperatorIdentity{Roles: []string{"logistic"}}, "S") {
+	if gated(cfg, QrMatch{JobID: "bad", TaskID: "t"}, OperatorIdentity{Roles: []string{"logistic"}}, "S") {
 		t.Fatal("gated non-job")
 	}
-	if qrSeedBoundProvisionalGated(cfg, QrMatch{JobID: "probe", TaskID: "start"}, OperatorIdentity{Roles: []string{"logistic"}}, "") {
+	if gated(cfg, QrMatch{JobID: "probe", TaskID: "start"}, OperatorIdentity{Roles: []string{"logistic"}}, "") {
 		t.Fatal("empty projection seed")
 	}
 	seedJob := OrgConfig{Jobs: OrderedObject{
@@ -188,14 +174,14 @@ func TestQRHelperMissPathsAndEvalQrStream(t *testing.T) {
 			},
 		}},
 	}}
-	if qrSeedBoundProvisionalGated(seedJob, QrMatch{JobID: "probe", TaskID: "next"}, OperatorIdentity{Roles: []string{"logistic"}}, "L1") {
+	if gated(seedJob, QrMatch{JobID: "probe", TaskID: "next"}, OperatorIdentity{Roles: []string{"logistic"}}, "L1") {
 		t.Fatal("non-first task must not gate")
 	}
 	noRoles := OrgConfig{Jobs: OrderedObject{
 		Keys:   []string{"probe"},
 		Values: map[string]any{"probe": Job{SeedField: "lotId", Tasks: []TaskConfig{{"id": "start"}}}},
 	}}
-	if qrSeedBoundProvisionalGated(noRoles, QrMatch{JobID: "probe", TaskID: "start"}, OperatorIdentity{Roles: []string{"logistic"}}, "L1") {
+	if gated(noRoles, QrMatch{JobID: "probe", TaskID: "start"}, OperatorIdentity{Roles: []string{"logistic"}}, "L1") {
 		t.Fatal("no task roles")
 	}
 	ev := configExprDomain(OrgConfig{}, EmptyDomain(), time.Now())
@@ -217,12 +203,6 @@ func TestQRHelperMissPathsAndEvalQrStream(t *testing.T) {
 	}
 	if qrProvisionalReadyWhenOk(seeded, ev, QrNavigate{JobID: "probe", TaskID: "missing"}, nil, "") {
 		t.Fatal("readyWhen missing task")
-	}
-	if qrProjectionSeedID(seeded, "probe", nil) != "" || qrProjectionSeedID(seeded, "probe", map[string]any{"lotId": 1}) != "" {
-		t.Fatal("projection seed empty/non-string")
-	}
-	if qrProjectionSeedID(seeded, "probe", map[string]any{"lotId": " L1 "}) != "L1" {
-		t.Fatal("projection seed trim")
 	}
 	if msgOr("", "fallback") != "fallback" || msgOr("  ", "fallback") != "fallback" {
 		t.Fatal("msgOr fallback")
@@ -302,24 +282,7 @@ func TestNumberingForTaskDraftUnknownPaths(t *testing.T) {
 	}
 }
 
-func TestProspectiveInstanceIDAndFlatLeafCounts(t *testing.T) {
-	ev := configExprDomain(OrgConfig{}, EmptyDomain(), time.Now())
-	if prospectiveInstanceID(Job{}, map[string]any{}, ev, nil) != "" {
-		t.Fatal("empty instanceId")
-	}
-	if prospectiveInstanceID(Job{InstanceID: `"X"`}, map[string]any{}, nil, nil) != "" {
-		t.Fatal("nil ev")
-	}
-	if prospectiveInstanceID(Job{InstanceID: "1+"}, map[string]any{}, ev, nil) != "" {
-		t.Fatal("bad expr")
-	}
-	if prospectiveInstanceID(Job{InstanceID: "1"}, map[string]any{}, ev, nil) != "" {
-		t.Fatal("non-string")
-	}
-	if got := prospectiveInstanceID(Job{InstanceID: `"P1"`}, map[string]any{}, ev, nil); got != "P1" {
-		t.Fatalf("got %q", got)
-	}
-
+func TestFlatLeafCounts(t *testing.T) {
 	counts := countFlatLeafSubmissions([]Submission{
 		{JobID: "a", JobInstanceID: "1", TaskID: "t1"},
 		{JobID: "a", JobInstanceID: "2", TaskID: "t1"},

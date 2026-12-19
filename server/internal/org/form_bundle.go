@@ -118,7 +118,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 	}
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
 	display, err := tc.paint(chromeSubject{
-		ev: ev, jobID: ref.JobID, seedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,
+		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,
 		bindings: bindings, locale: locale,
 	})
 	if err != nil {
