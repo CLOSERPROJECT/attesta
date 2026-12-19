@@ -671,13 +671,25 @@ func assertStagedPlanDomain(t *testing.T, got Domain) {
 		}
 	}
 	openLots := 0
-	for _, facts := range got.Kind("lot") {
-		if facts["status"] == "open" {
-			openLots++
+	openPerTruck := map[string]int{}
+	for id, facts := range got.Kind("lot") {
+		if facts["status"] != "open" {
+			continue
 		}
+		openLots++
+		truck, _ := facts["truckId"].(string)
+		if truck == "" {
+			t.Fatalf("open lot %s has no truckId", id)
+		}
+		openPerTruck[truck]++
 	}
 	if openLots != 1 {
 		t.Fatalf("open lots = %d, want exactly 1 (plan controller)", openLots)
+	}
+	for truck, n := range openPerTruck {
+		if n > 1 {
+			t.Fatalf("truck %s holds %d open lots, want at most 1", truck, n)
+		}
 	}
 }
 

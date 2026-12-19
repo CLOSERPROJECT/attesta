@@ -73,35 +73,3 @@ func TestDefaultSeedStagingZeroToIsTheDemoClockDay(t *testing.T) {
 		t.Fatalf("zero to = %v, want %v", got, want)
 	}
 }
-
-func TestSeedDemoZeroStagingLeavesOneOpenLotPerTruck(t *testing.T) {
-	domains := NewMemoryDomainStore()
-	if _, err := SeedDemo(t.Context(), domains, NewMemoryConfigStore(), SeedOptions{
-		Target: SeedTargetFeragameDomain,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	open, err := domains.GetOpen(t.Context(), FeragameScope())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(open.Kind("truck")) == 0 || len(open.Kind("lot")) == 0 {
-		t.Fatalf("zero staging left no trucks/lots: trucks=%d lots=%d", len(open.Kind("truck")), len(open.Kind("lot")))
-	}
-	openPerTruck := map[string]int{}
-	for id, facts := range open.Kind("lot") {
-		if facts["status"] != "open" {
-			continue
-		}
-		truck, _ := facts["truckId"].(string)
-		if truck == "" {
-			t.Fatalf("open lot %s has no truckId", id)
-		}
-		openPerTruck[truck]++
-	}
-	for truck, n := range openPerTruck {
-		if n > 1 {
-			t.Fatalf("truck %s holds %d open lots, want at most 1", truck, n)
-		}
-	}
-}
