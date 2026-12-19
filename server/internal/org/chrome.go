@@ -160,7 +160,6 @@ func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
 }
 
 // DPPSnapshotChromeID is skipped: paintDPPSnapshot fills it so display matches what Commit freezes.
-// Input `$` is unused; `$domain` / `$catalogs` (and `$instance` when present) come from bindings.
 func (c taskChrome) paintDataReports(s chromeSubject, in measureInput) (map[string]any, error) {
 	var reports []ChromeRule
 	for _, r := range c.rules {

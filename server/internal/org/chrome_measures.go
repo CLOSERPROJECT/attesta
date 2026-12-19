@@ -18,8 +18,7 @@ func stripExprLiterals(expr string) string {
 	return quotedLiteralRE.ReplaceAllString(exprCommentRE.ReplaceAllString(expr, " "), "''")
 }
 
-// chromeMeasureReads lists the distinct `$measures.<key>` an expression reads; a bare
-// `$measures` is not a read.
+// A bare `$measures` is not a read.
 func chromeMeasureReads(expr string) []string {
 	stripped := stripExprLiterals(expr)
 	seen := map[string]bool{}
@@ -39,11 +38,10 @@ func chromeMeasureReads(expr string) []string {
 type chromeMeasurePlan struct {
 	ms    *measureSet
 	items map[string][]chromeMeasureItem
-	// reads are the measure keys dataReport exprs bind as $measures.
 	reads []string
 }
 
-// chromeMeasureItem is a measure key, or a fraction when num is set.
+// num set means a fraction; key is unused then.
 type chromeMeasureItem struct {
 	key      string
 	num, den *measureDef

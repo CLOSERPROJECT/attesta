@@ -58,8 +58,6 @@ type DerivedRule struct {
 	Overridable *bool  `json:"overridable,omitempty"`
 }
 
-// BuildTaskFormBundle projects schema/ui + chrome/derived rules for one Task.
-// Living code stays generic (no fixture Task id branches).
 func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string) (*TaskFormBundle, error) {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
 	if !ok {
