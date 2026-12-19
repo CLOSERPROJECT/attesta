@@ -35,12 +35,6 @@ type PastInstancesQuery struct {
 	PageSize int
 }
 
-// ClosedJobInstancePager is the store port PresentPastInstances needs: paged
-// closed Job instance records. DomainStore satisfies it.
-type ClosedJobInstancePager interface {
-	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
-}
-
 // PresentPastInstances lists page (1-based, clamped to the last page) of the
 // anchor Job's closed instances, newest first. It reads closed Job instance
 // records only, never the Open Domain or the Worklist. Rows are projected lean
