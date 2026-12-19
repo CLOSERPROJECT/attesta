@@ -39,13 +39,6 @@ type TaskFormBundle struct {
 	Numbering map[string]int64 `json:"numbering,omitzero"`
 }
 
-// TaskFormScope carries the scope tabs so /app paints them before the Recap lands;
-// the Recap overlays counts by key.
-type TaskFormScope struct {
-	Field   string        `json:"field"`
-	Options []ScopeOption `json:"options"`
-}
-
 // FormColumns labels for row / map-table Id header.
 type FormColumns struct {
 	ID    string `json:"id"`
@@ -156,16 +149,15 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 		Bindings:              bindings,
 		Numbering:             tc.peekNumbering(domain, initial, day),
 	}
-	scope, err := taskScope(task)
+	scope, err := parseTaskScope(task)
 	if err != nil {
 		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
 	}
 	if scope != nil {
-		options, err := scopeOptions(scope, ev.catalogs)
+		bundle.Scope, err = scope.formScope(ev.catalogs)
 		if err != nil {
 			return nil, fmt.Errorf("org: task %s/%s: scope: %w", ref.JobID, ref.TaskID, err)
 		}
-		bundle.Scope = &TaskFormScope{Field: scope.Field, Options: options}
 	}
 	return bundle, nil
 }
