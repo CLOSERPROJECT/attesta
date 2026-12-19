@@ -11,7 +11,7 @@ import (
 func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
 	t.Helper()
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:  SeedScopeFeragameDomain,
+		Target: SeedTargetFeragameDomain,
 		Matrix: true,
 		DPPs:   passports,
 	}); err != nil {
@@ -136,7 +136,7 @@ func TestSeedDemoKeepDomainPrunesRetiredStreams(t *testing.T) {
 	}
 
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:      SeedScopeFeragameConfig,
+		Target:     SeedTargetFeragameConfig,
 		KeepDomain: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -349,8 +349,8 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 	}
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameConfig,
-		DPPs:  passports,
+		Target: SeedTargetFeragameConfig,
+		DPPs:   passports,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -381,7 +381,7 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 }
 
 func TestSeedDemoFeragameConfigRequiresDomainStore(t *testing.T) {
-	_, err := SeedDemo(t.Context(), nil, NewMemoryConfigStore(), SeedOptions{Scope: SeedScopeFeragameConfig})
+	_, err := SeedDemo(t.Context(), nil, NewMemoryConfigStore(), SeedOptions{Target: SeedTargetFeragameConfig})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -407,7 +407,7 @@ func TestSeedDemoFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:      SeedScopeFeragameConfig,
+		Target:     SeedTargetFeragameConfig,
 		DPPs:       passports,
 		KeepDomain: true,
 	}); err != nil {
@@ -425,9 +425,9 @@ func TestSeedDemoFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 }
 
-func TestSeedDemoKeepDomainRejectedForDomainScope(t *testing.T) {
+func TestSeedDemoKeepDomainRejectedForDomainTarget(t *testing.T) {
 	_, err := SeedDemo(t.Context(), NewMemoryDomainStore(), NewMemoryConfigStore(), SeedOptions{
-		Scope:      SeedScopeFeragameDomain,
+		Target:     SeedTargetFeragameDomain,
 		KeepDomain: true,
 	})
 	if err == nil || !strings.Contains(err.Error(), "KeepDomain") {
@@ -446,8 +446,8 @@ func TestSeedDemoFeragameDomainWipesAndStages(t *testing.T) {
 	}
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameDomain,
-		DPPs:  passports,
+		Target: SeedTargetFeragameDomain,
+		DPPs:   passports,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -482,8 +482,8 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 	}
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameFull,
-		DPPs:  passports,
+		Target: SeedTargetFeragameFull,
+		DPPs:   passports,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -54,7 +54,7 @@ func newAdminOrgStreamServerAligned(t *testing.T) *Server {
 func seedAdminOrgMatrix(t *testing.T, server *Server) {
 	t.Helper()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		Scope: org.SeedScopeFeragameConfig,
+		Target: org.SeedTargetFeragameConfig,
 	}); err != nil {
 		t.Fatal(err)
 	}

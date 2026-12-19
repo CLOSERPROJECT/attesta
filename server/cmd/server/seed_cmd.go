@@ -46,7 +46,7 @@ Flags:
   --file PATH            Taxonomy seed file (default: config/categories.yaml).
   --help, -h             Show this help.
 
-Feragame scope flags are mutually exclusive. Domain wipe is the default for
+Feragame target flags are mutually exclusive. Domain wipe is the default for
 Feragame paths unless --keep-domain is set on config/identity. Every seed that
 runs SeedDemo also drops retired stream keys under the Feragame fixture org
 (Active Config, configs, Domain) so renamed-fixture orphans do not linger.
@@ -76,15 +76,15 @@ func runSeedCommand(ctx context.Context, args []string) error {
 		fmt.Print(seedUsage)
 		return nil
 	}
-	scope, err := seedOrgScopeFromArgs(args)
+	target, err := seedTargetFromArgs(args)
 	if err != nil {
 		return err
 	}
-	keepDomain, err := seedKeepDomainFromArgs(args, scope)
+	keepDomain, err := seedKeepDomainFromArgs(args, target)
 	if err != nil {
 		return err
 	}
-	return runSeedSession(ctx, args, seedReplaceFromArgs(args), scope, keepDomain, nil)
+	return runSeedSession(ctx, args, seedReplaceFromArgs(args), target, keepDomain, nil)
 }
 
 func seedReplaceFromArgs(args []string) bool {
@@ -105,7 +105,7 @@ func seedHelpFromArgs(args []string) bool {
 	return false
 }
 
-func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
+func seedKeepDomainFromArgs(args []string, target org.SeedTarget) (bool, error) {
 	keep := false
 	for _, arg := range args {
 		if strings.TrimSpace(arg) == "--keep-domain" {
@@ -116,8 +116,8 @@ func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
 	if !keep {
 		return false, nil
 	}
-	switch scope {
-	case org.SeedScopeFeragameConfig, org.SeedScopeFeragameIdentity:
+	switch target {
+	case org.SeedTargetFeragameConfig, org.SeedTargetFeragameIdentity:
 		return true, nil
 	default:
 		return false, fmt.Errorf("seed: --keep-domain is only valid with --feragame-config or --feragame-identity")
@@ -126,8 +126,8 @@ func seedKeepDomainFromArgs(args []string, scope org.SeedScope) (bool, error) {
 
 // seedPlanFromArgs is the Domain plan a seed run stages: seedDefaultDays by
 // default, matrix=true for --days 0, and nil/false when nothing is staged
-// (config/identity scopes). Prepare passes nil args and gets the short default.
-func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time.Time) (*org.FeragameSeedPlanParams, bool, error) {
+// (config/identity targets). Prepare passes nil args and gets the short default.
+func seedPlanFromArgs(args []string, target org.SeedTarget, replace bool, now time.Time) (*org.FeragameSeedPlanParams, bool, error) {
 	days, to, rng := seedDefaultDays, now, org.DefaultSeedRNG
 	given := false
 	var toRaw, rngRaw string
@@ -177,12 +177,12 @@ func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time
 			}
 		}
 	}
-	explicit := scope == org.SeedScopeFeragameDomain || scope == org.SeedScopeFeragameFull ||
-		(scope == org.SeedScopeBoth && replace)
+	explicit := target == org.SeedTargetFeragameDomain || target == org.SeedTargetFeragameFull ||
+		(target == org.SeedTargetBoth && replace)
 	if given && !explicit {
 		return nil, false, fmt.Errorf("seed: --days/--to/--rng require --feragame-domain, --feragame-full or --replace")
 	}
-	if !explicit && scope != org.SeedScopeBoth {
+	if !explicit && target != org.SeedTargetBoth {
 		return nil, false, nil
 	}
 	if days == 0 {
@@ -192,25 +192,25 @@ func seedPlanFromArgs(args []string, scope org.SeedScope, replace bool, now time
 	return plan, false, err
 }
 
-func seedOrgScopeFromArgs(args []string) (org.SeedScope, error) {
-	var found []org.SeedScope
+func seedTargetFromArgs(args []string) (org.SeedTarget, error) {
+	var found []org.SeedTarget
 	for _, arg := range args {
 		switch strings.TrimSpace(arg) {
 		case "--feragame-config":
-			found = append(found, org.SeedScopeFeragameConfig)
+			found = append(found, org.SeedTargetFeragameConfig)
 		case "--feragame-domain":
-			found = append(found, org.SeedScopeFeragameDomain)
+			found = append(found, org.SeedTargetFeragameDomain)
 		case "--feragame-identity":
-			found = append(found, org.SeedScopeFeragameIdentity)
+			found = append(found, org.SeedTargetFeragameIdentity)
 		case "--feragame-full":
-			found = append(found, org.SeedScopeFeragameFull)
+			found = append(found, org.SeedTargetFeragameFull)
 		}
 	}
 	if len(found) > 1 {
-		return org.SeedScopeBoth, fmt.Errorf("seed: Feragame scope flags are mutually exclusive")
+		return org.SeedTargetBoth, fmt.Errorf("seed: Feragame target flags are mutually exclusive")
 	}
 	if len(found) == 1 {
 		return found[0], nil
 	}
-	return org.SeedScopeBoth, nil
+	return org.SeedTargetBoth, nil
 }

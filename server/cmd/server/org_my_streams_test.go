@@ -137,7 +137,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	}
 	server.ensureOrgStores()
 	cfg, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		Scope: org.SeedScopeFeragameConfig,
+		Target: org.SeedTargetFeragameConfig,
 	})
 	if err != nil {
 		t.Fatal(err)
