@@ -31,6 +31,9 @@ type EntityKindSpec struct {
 	// OpenWhile keeps an entity open after the Org stream instance that minted it
 	// closes, for as long as it holds over the entity's facts (`$`; no variables).
 	OpenWhile string `json:"openWhile,omitempty" yaml:"openWhile"`
+	// Inputs are facts that hold issued upstream Passports by Digital Link path
+	// (ADR-0025). Like refs, an input is listed here instead of in Fields.
+	Inputs map[string]PassportInputSpec `json:"inputs,omitempty" yaml:"inputs"`
 }
 
 // EntityLabel is a kind's singular and plural noun.
@@ -298,25 +301,27 @@ func (d DomainConfig) JoinVia(kind, target, via string) (string, error) {
 	return "", fmt.Errorf("%q has several refs to %q (%s): name one with via", kind, target, strings.Join(refs, ", "))
 }
 
-// factNames lists the facts a kind declares: its fields, then its ref fields sorted.
+// factNames lists the facts a kind declares: its fields, then its ref fields
+// sorted, then its input fields sorted.
 func (s EntityKindSpec) factNames() []string {
-	names := make([]string, 0, len(s.Fields)+len(s.Refs))
+	names := make([]string, 0, len(s.Fields)+len(s.Refs)+len(s.Inputs))
 	for _, name := range s.Fields {
 		names = append(names, strings.TrimSpace(name))
 	}
-	refs := make([]string, 0, len(s.Refs))
-	for name := range s.Refs {
-		refs = append(refs, strings.TrimSpace(name))
+	for _, name := range sortedKeys(s.Refs) {
+		names = append(names, strings.TrimSpace(name))
 	}
-	sort.Strings(refs)
-	return append(names, refs...)
+	for _, name := range sortedKeys(s.Inputs) {
+		names = append(names, strings.TrimSpace(name))
+	}
+	return names
 }
 
-// fieldsByKind returns each kind's declared fact names. Kinds declaring neither fields nor refs are omitted.
+// fieldsByKind returns each kind's declared fact names. Kinds declaring no facts are omitted.
 func (d DomainConfig) fieldsByKind() map[string][]string {
 	out := map[string][]string{}
 	for kind, spec := range d.Entities {
-		if spec.Fields == nil && len(spec.Refs) == 0 {
+		if spec.Fields == nil && len(spec.Refs) == 0 && len(spec.Inputs) == 0 {
 			continue
 		}
 		out[kind] = spec.factNames()
@@ -342,6 +347,9 @@ func validateDomainConfig(cfg OrgConfig) error {
 			}
 		}
 		if err := validateRefs(cfg.Domain, kind, spec); err != nil {
+			return err
+		}
+		if err := validateInputs(kind, spec); err != nil {
 			return err
 		}
 		if err := validateEntityLabel("domain.entities."+kind+".label", spec.Label); err != nil {
@@ -379,6 +387,188 @@ func validateRefs(d DomainConfig, kind string, spec EntityKindSpec) error {
 		}
 	}
 	return nil
+}
+
+// PassportInputSpec declares one input fact of a kind (ADR-0025). Min is enforced
+// when the Passport is issued, because a field is usually filled over several
+// Tasks; Max on every write.
+type PassportInputSpec struct {
+	From PassportSources `json:"from" yaml:"from"`
+	Many bool            `json:"many,omitempty" yaml:"many"`
+	Min  int             `json:"min,omitempty" yaml:"min"`
+	// Max bounds a many input; 0 is unbounded.
+	Max   int          `json:"max,omitempty" yaml:"max"`
+	Label *EntityLabel `json:"label,omitempty" yaml:"label"`
+}
+
+var passportInputKeys = []string{"from", "many", "min", "max", "label"}
+
+// UnmarshalYAML rejects unknown keys: the domain block decodes leniently, and a
+// misspelt `many` would otherwise turn a list input into a single one.
+func (p *PassportInputSpec) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: a Passport input is a mapping {from, many, min, max, label}", n.Line)
+	}
+	if err := rejectUnknownKeys(n, passportInputKeys, "Passport input"); err != nil {
+		return err
+	}
+	type plain PassportInputSpec
+	var out plain
+	if err := n.Decode(&out); err != nil {
+		return err
+	}
+	*p = PassportInputSpec(out)
+	return nil
+}
+
+// PassportSources is `from`: one source path or a list of them.
+type PassportSources []PassportSource
+
+func (s *PassportSources) UnmarshalYAML(n *yaml.Node) error {
+	var raw []string
+	switch n.Kind {
+	case yaml.ScalarNode:
+		raw = []string{n.Value}
+	case yaml.SequenceNode:
+		if err := n.Decode(&raw); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("line %d: from is a source path or a list of them", n.Line)
+	}
+	out, err := parsePassportSources(raw)
+	if err != nil {
+		return fmt.Errorf("line %d: %w", n.Line, err)
+	}
+	*s = out
+	return nil
+}
+
+func (s *PassportSources) UnmarshalJSON(data []byte) error {
+	var raw []string
+	if err := json.Unmarshal(data, &raw); err != nil {
+		var one string
+		if json.Unmarshal(data, &one) != nil {
+			return fmt.Errorf("from is a source path or a list of them")
+		}
+		raw = []string{one}
+	}
+	out, err := parsePassportSources(raw)
+	if err != nil {
+		return err
+	}
+	*s = out
+	return nil
+}
+
+func parsePassportSources(raw []string) (PassportSources, error) {
+	out := make(PassportSources, 0, len(raw))
+	for _, r := range raw {
+		src, err := ParsePassportSource(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, src)
+	}
+	return out, nil
+}
+
+var (
+	passportSourceOrgRE  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	passportInputFieldRE = regexp.MustCompile(`^[a-z][A-Za-z0-9]*$`)
+)
+
+// ParsePassportSource parses a source path `org/stream[/kind]`.
+func ParsePassportSource(raw string) (PassportSource, error) {
+	parts := strings.Split(strings.TrimSpace(raw), "/")
+	if len(parts) < 2 || len(parts) > 3 {
+		return PassportSource{}, fmt.Errorf("source %q is not org/stream[/kind]", raw)
+	}
+	src := PassportSource{Org: parts[0], Stream: parts[1]}
+	if len(parts) == 3 {
+		src.Kind = parts[2]
+	}
+	return src, src.validate()
+}
+
+func (s PassportSource) validate() error {
+	switch {
+	case !passportSourceOrgRE.MatchString(s.Org):
+		return fmt.Errorf("source %q: org must be a slug", s.String())
+	case !streamKeySlug.MatchString(s.Stream):
+		return fmt.Errorf("source %q: stream must be a stream key", s.String())
+	case s.Kind != "" && !refFieldRE.MatchString(s.Kind):
+		return fmt.Errorf("source %q: kind must be an identifier", s.String())
+	}
+	return nil
+}
+
+func (s PassportSource) String() string {
+	if s.Kind == "" {
+		return s.Org + "/" + s.Stream
+	}
+	return s.Org + "/" + s.Stream + "/" + s.Kind
+}
+
+// MarshalText writes the source path, so stored Configs read like authored ones.
+func (s PassportSource) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
+
+func (s *PassportSource) UnmarshalText(text []byte) error {
+	src, err := ParsePassportSource(string(text))
+	if err != nil {
+		return err
+	}
+	*s = src
+	return nil
+}
+
+// validateInputs checks input declarations on their own. It never looks at the
+// named streams: Configs load in any order, so a missing upstream is caught by
+// the set lint and by Commit, not here (ADR-0025).
+func validateInputs(kind string, spec EntityKindSpec) error {
+	for _, field := range sortedKeys(spec.Inputs) {
+		path := "domain.entities." + kind + ".inputs." + field
+		in := spec.Inputs[field]
+		switch {
+		// Mongo encodes `.` in fact keys; a plain camelCase name keeps the stored
+		// key equal to the authored one.
+		case !passportInputFieldRE.MatchString(field):
+			return fmt.Errorf("org: %s: field name must be camelCase letters and digits", path)
+		case containsString(spec.Fields, field):
+			return fmt.Errorf("org: %s is also in domain.entities.%s.fields; an input is listed once", path, kind)
+		case hasKey(spec.Refs, field):
+			return fmt.Errorf("org: %s is also a ref of %s; an input is listed once", path, kind)
+		case len(in.From) == 0:
+			return fmt.Errorf("org: %s.from needs at least one source", path)
+		case in.Min < 0 || in.Max < 0:
+			return fmt.Errorf("org: %s: min and max must not be negative", path)
+		case !in.Many && in.Min > 1:
+			return fmt.Errorf("org: %s: min %d needs many: true", path, in.Min)
+		case !in.Many && in.Max != 0:
+			return fmt.Errorf("org: %s: max needs many: true", path)
+		case in.Max > 0 && in.Min > in.Max:
+			return fmt.Errorf("org: %s: min %d is above max %d", path, in.Min, in.Max)
+		}
+		seen := map[PassportSource]struct{}{}
+		for _, src := range in.From {
+			if err := src.validate(); err != nil {
+				return fmt.Errorf("org: %s.from: %w", path, err)
+			}
+			if _, dup := seen[src]; dup {
+				return fmt.Errorf("org: %s.from: %s is listed twice", path, src)
+			}
+			seen[src] = struct{}{}
+		}
+		if err := validateEntityLabel(path+".label", in.Label); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func hasKey[V any](m map[string]V, key string) bool {
+	_, ok := m[key]
+	return ok
 }
 
 func validateEntityLabel(path string, l *EntityLabel) error {

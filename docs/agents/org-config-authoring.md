@@ -96,12 +96,46 @@ catalogs:
     - {key: plastica, label: Plastica, color: orange}
 ```
 
-- **`refs: {field: targetKind}`.** A ref field holds the id of one entity of the target kind. It is an ordinary fact: forms write it, transforms `set` it, expressions read it. A kind's facts are `fields` plus the keys of `refs`, so list a field in one place only. Config rejects an undeclared target kind, a ref field also in `fields`, a ref field that is not an identifier, and a ref field used as `number.field`. Task `recap` columns may name a ref field.
+- **`refs: {field: targetKind}`.** A ref field holds the id of one entity of the target kind. It is an ordinary fact: forms write it, transforms `set` it, expressions read it. A kind's facts are `fields` plus the keys of `refs` and of [`inputs`](#passport-inputs-domainentitieskindinputs), so list a field in one place only. Config rejects an undeclared target kind, a ref field also in `fields`, a ref field that is not an identifier, and a ref field used as `number.field`. Task `recap` columns may name a ref field.
 - **No write-time check.** Nothing verifies that the target exists, and a ref may name a closed record (a pallet outlives its lot's time in the Open Domain). Config that needs a stricter rule states it in `readyWhen`.
 - **Stored refs.** Every entity write stamps a platform `refs` array on the record, one `field`+id value per ref field that holds a non-empty string, recomputed from the merged facts on each patch. It is metadata beside creation time and the closing stamp: never a fact, never patched by Config. The store indexes it, and a read of the entities referencing a set of ids is an exact lookup. A record written before its kind declared the ref has no array and is invisible to ref reads, so changing a kind's `refs` while it has entities leaves stale arrays until a patch rewrites them. Reseed the Domain with the Config.
 - **`label: {one, other}`.** The kind's singular and plural nouns. Both must be non-empty when `label` is present. Plant nouns live here and nowhere in platform code or i18n.
 - **`catalogs: {field: catalog}` or `{field: {catalog, label: {one, other}}}`.** Declares that `field` draws its values from Org `catalogs.<catalog>`. The optional `label` names one such value ("materiale"); a measure split by `field` is headed with the measure's label and that noun ("Recuperato per materiale"), or the measure's label alone when no label is authored. Both nouns must be non-empty. The field must be in `fields` (a ref holds an entity id, not a catalog key), and the catalog must be a list of `{key, label}` rows. The binding is explicit and never inferred from forms.
 - **`color` on a catalog row.** Optional, and a palette name (`red`, `cyan`, …; the keys in `server/internal/palette`, the same ones roles use for `palette`), never a hex value. `fallback` is not authorable.
+
+## Passport inputs (`domain.entities.<kind>.inputs`)
+
+A stream chains to another when its unit is made from the other's **issued** Passports ([ADR-0025](../adr/0025-org-passport-chains.md)). The input is an entity fact, declared beside `refs`, because the Passport snapshot, `readyWhen` and the Commit check all read entity facts. Example: due2lab's sample takes a closing-the-loop waste batch Passport.
+
+```yaml
+domain:
+  entities:
+    sample:
+      fields: [analysisSummary, locked]
+      inputs:
+        sourceBatch:
+          from: closing-the-loop/indium-v2-collection/batch   # or a list of org/stream[/kind]
+          min: 1                  # checked when this sample's Passport is issued
+          label: {one: Waste batch, other: Waste batches}
+steps:
+  sample:
+    substeps:
+      - id: receive
+        inputFields: {sourceBatch: sample.sourceBatch}   # picker on this schema property
+        schema:
+          type: object
+          properties:
+            sourceBatch: {type: string, title: Source waste batch}
+        onSubmit:
+          transform:
+            - {op: mint, entity: sample, as: sample, id: $.sampleId, set: {sourceBatch: $.sourceBatch}}
+```
+
+- **Value.** The host-free Digital Link path of an issued Passport (`/01/{gtin14}/10/{lot}/21/{serial}`), exactly as issue writes it. `many: true` stores a list of paths; `max` (many only, 0 = unbounded) caps it.
+- **Source path.** `org/stream` admits every Passport that stream issues; `/kind` narrows to the upstream `dpp.subject.entity`. A named stream need not be loaded when this Config is: Configs load in any order, and Commit checks what was actually picked.
+- **Field name.** camelCase letters and digits, and in one place only: not also in `fields` or `refs`. The transform alias `inputs` is reserved for the `$inputs` binding of Passport expressions.
+- **Commit.** Every input value a Commit changes must be one canonical path (or a list without duplicates, up to `max`) of an issued Passport from a declared source; otherwise the Commit fails with an `input` error and writes nothing. `min` waits for issue because a field is usually filled over several Tasks; mirror it in the lock's `readyWhen` so the button disables instead of erroring.
+- **`inputFields`.** Maps a schema property (`prop`, or `arrayProp[].prop` for a row field) to `<kind>.<field>`. The property must be `type: string` for a single input and an array of strings for `many`. Quote an `arrayProp[].prop` key in a flow mapping (`{"rows[].lot": row.lot}`); `[` ends a flow key otherwise.
 
 ## Domain reads (`reads.*.sort`)
 
