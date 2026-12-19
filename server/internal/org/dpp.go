@@ -10,28 +10,28 @@ import (
 
 // DPPConfig is the root Org Config passport scheme (one shape per version).
 type DPPConfig struct {
-	Subject  DPPSubjectConfig  `json:"subject"`
-	Identity DPPIdentityConfig `json:"identity"`
-	Snapshot DPPSnapshotConfig `json:"snapshot"`
+	Subject  DPPSubjectConfig  `json:"subject" yaml:"subject"`
+	Identity DPPIdentityConfig `json:"identity" yaml:"identity"`
+	Snapshot DPPSnapshotConfig `json:"snapshot" yaml:"snapshot"`
 }
 
 // DPPSubjectConfig binds the Lock Job instance id to a Domain entity kind.
 type DPPSubjectConfig struct {
-	Entity string `json:"entity"`
+	Entity string `json:"entity" yaml:"entity"`
 }
 
 // DPPIdentityConfig maps Digital Link / product copy from Domain via exprs or literals.
 type DPPIdentityConfig struct {
-	GTIN        any `json:"gtin"`
-	Lot         any `json:"lot"`
-	Serial      any `json:"serial"`
-	ProductName any `json:"productName,omitempty"`
-	Description any `json:"description,omitempty"`
+	GTIN        any `json:"gtin" yaml:"gtin"`
+	Lot         any `json:"lot" yaml:"lot"`
+	Serial      any `json:"serial" yaml:"serial"`
+	ProductName any `json:"productName,omitempty" yaml:"productName,omitempty"`
+	Description any `json:"description,omitempty" yaml:"description,omitempty"`
 }
 
 // DPPSnapshotConfig is the authored projection frozen on lock.
 type DPPSnapshotConfig struct {
-	Expr string `json:"expr"`
+	Expr string `json:"expr" yaml:"expr"`
 }
 
 // DPPRecord is one issued Passport (org + stream + subject), with frozen snapshot.
