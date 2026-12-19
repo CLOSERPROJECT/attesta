@@ -85,6 +85,8 @@
 	"org_passports_load_failed": "org passports load failed ({status})",
 	"org_board_passports_heading": "Digital Product Passports",
 	"org_board_passport_open": "Open DPP",
+	"org_board_passport_inputs": "Inputs",
+	"org_board_passport_used_in": "Used in",
 	"org_board_dpp_button": "DPP ({count})",
 
 	"org_commit_failed": "org commit failed ({status})",

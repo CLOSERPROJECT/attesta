@@ -14,6 +14,23 @@ type InstancePassportDTO struct {
 	Label       string `json:"label"`
 	IssuedAt    string `json:"issuedAt,omitempty"`
 	DigitalLink string `json:"digitalLink"`
+	// Inputs are the frozen upstream Passports (public). UsedIn lists the direct
+	// consumers; this endpoint is scoped to the caller's own Org, which is exactly
+	// who may see them (ADR-0025).
+	Inputs []LinkedPassportDTO `json:"inputs"`
+	UsedIn []LinkedPassportDTO `json:"usedIn"`
+}
+
+// LinkedPassportDTO is one neighbour of a Passport in the chain.
+type LinkedPassportDTO struct {
+	Field       string `json:"field,omitempty"`
+	Org         string `json:"org"`
+	Stream      string `json:"stream"`
+	Kind        string `json:"kind,omitempty"`
+	SubjectID   string `json:"subjectId"`
+	Label       string `json:"label"`
+	IssuedAt    string `json:"issuedAt,omitempty"`
+	DigitalLink string `json:"digitalLink"`
 }
 
 // InstancePassportsView is GET /api/org/passports for one stream instance.
@@ -72,8 +89,12 @@ func CollectInstancePassports(
 			if getErr != nil {
 				return nil, getErr
 			}
+			consumers, consumersErr := store.ListConsumers(ctx, PassportKey{Org: rec.Org, Stream: rec.Stream, SubjectID: rec.SubjectID})
+			if consumersErr != nil {
+				return nil, consumersErr
+			}
 			seen[subjectID] = struct{}{}
-			out = append(out, instancePassportDTO(rec))
+			out = append(out, instancePassportDTO(rec, consumers))
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -107,15 +128,36 @@ func passportOptInTaskRefs(cfg OrgConfig) []TaskPathRef {
 	return out
 }
 
-func instancePassportDTO(rec DPPRecord) InstancePassportDTO {
-	label := strings.TrimSpace(rec.ProductName)
-	if label == "" {
-		label = strings.TrimSpace(rec.SubjectID)
+func instancePassportDTO(rec DPPRecord, consumers []DPPRecord) InstancePassportDTO {
+	key := PassportKey{Org: rec.Org, Stream: rec.Stream, SubjectID: rec.SubjectID}
+	inputs := make([]LinkedPassportDTO, 0, len(rec.Inputs))
+	for _, in := range rec.Inputs {
+		inputs = append(inputs, linkedPassportDTO(in.Field, summarizeInput(in)))
+	}
+	usedIn := make([]LinkedPassportDTO, 0, len(consumers))
+	for _, c := range consumers {
+		field := ""
+		for _, in := range c.Inputs {
+			if in.names(key) {
+				field = in.Field
+				break
+			}
+		}
+		usedIn = append(usedIn, linkedPassportDTO(field, summarizePassport(c, "")))
 	}
 	return InstancePassportDTO{
 		SubjectID:   strings.TrimSpace(rec.SubjectID),
-		Label:       label,
+		Label:       summarizePassport(rec, "").Label(),
 		IssuedAt:    strings.TrimSpace(rec.IssuedAt),
 		DigitalLink: strings.TrimSpace(rec.DigitalLink),
+		Inputs:      inputs,
+		UsedIn:      usedIn,
+	}
+}
+
+func linkedPassportDTO(field string, s PassportSummary) LinkedPassportDTO {
+	return LinkedPassportDTO{
+		Field: field, Org: s.Org, Stream: s.Stream, Kind: s.Kind, SubjectID: s.SubjectID,
+		Label: s.Label(), IssuedAt: s.IssuedAt, DigitalLink: s.DigitalLink,
 	}
 }
