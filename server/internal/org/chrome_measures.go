@@ -2,14 +2,39 @@ package org
 
 import (
 	"fmt"
+	"regexp"
+	"sort"
 	"strings"
 )
 
-// chromeMeasurePlan is compiled once per Task open: every measures rule on the Task
-// shares one measureSet narrowed to the cells its items read.
+var (
+	measuresReadRE = regexp.MustCompile(`\$measures\s*\.\s*([A-Za-z_]\w*)`)
+	measuresVarRE  = regexp.MustCompile(`\$measures\b`)
+)
+
+// chromeMeasureReads lists the distinct `$measures.<key>` an expression reads; a bare
+// `$measures` is not a read.
+func chromeMeasureReads(expr string) []string {
+	stripped := quotedLiteralRE.ReplaceAllString(expr, "''")
+	seen := map[string]bool{}
+	var keys []string
+	for _, m := range measuresReadRE.FindAllStringSubmatch(stripped, -1) {
+		if !seen[m[1]] {
+			seen[m[1]] = true
+			keys = append(keys, m[1])
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// chromeMeasurePlan is compiled once per Task open: every measures rule and every
+// `$measures` read on the Task shares one measureSet narrowed to the cells they use.
 type chromeMeasurePlan struct {
 	ms    *measureSet
 	items map[string][]chromeMeasureItem
+	// reads are the measure keys dataReport exprs bind as $measures.
+	reads []string
 }
 
 // chromeMeasureItem is a measure key, or a fraction when num is set.
@@ -20,12 +45,18 @@ type chromeMeasureItem struct {
 
 func compileChromeMeasurePlan(cfg OrgConfig, rules []ChromeRule) (*chromeMeasurePlan, error) {
 	var measured []ChromeRule
+	readSet := map[string]bool{}
 	for _, r := range rules {
-		if r.Kind == chromeKindMeasures {
+		switch r.Kind {
+		case chromeKindMeasures:
 			measured = append(measured, r)
+		case chromeKindDataReport:
+			for _, key := range chromeMeasureReads(r.Expr) {
+				readSet[key] = true
+			}
 		}
 	}
-	if len(measured) == 0 {
+	if len(measured) == 0 && len(readSet) == 0 {
 		return nil, nil
 	}
 	ms, err := compileMeasures(cfg)
@@ -34,6 +65,14 @@ func compileChromeMeasurePlan(cfg OrgConfig, rules []ChromeRule) (*chromeMeasure
 	}
 	plan := &chromeMeasurePlan{items: map[string][]chromeMeasureItem{}}
 	var keys []string
+	for key := range readSet {
+		if ms.defs[key] == nil {
+			return nil, fmt.Errorf("org: $measures.%s is not a stream.measures key", key)
+		}
+		plan.reads = append(plan.reads, key)
+		keys = append(keys, key)
+	}
+	sort.Strings(plan.reads)
 	for _, r := range measured {
 		for _, spec := range r.Show {
 			if strings.Contains(spec, "/") {
@@ -54,6 +93,25 @@ func compileChromeMeasurePlan(cfg OrgConfig, rules []ChromeRule) (*chromeMeasure
 	}
 	plan.ms = ms.need(keys...)
 	return plan, nil
+}
+
+// measuresBinding is nil when the Task's instance is not yet known, so an expr reading
+// $measures sees it absent rather than zero.
+func (c taskChrome) measuresBinding(s chromeSubject) map[string]any {
+	if c.plan == nil || len(c.plan.reads) == 0 {
+		return nil
+	}
+	row, ok := c.plan.ms.jobInstanceRow(c.cfg, s.ev, s.jobID, s.seedID)
+	if !ok {
+		return nil
+	}
+	bound := map[string]any{}
+	for _, mv := range c.plan.ms.values(row, c.plan.reads) {
+		if mv.Defined {
+			bound[mv.Key] = mv.Value
+		}
+	}
+	return bound
 }
 
 // paintMeasures returns nil when the Task has no measures rule.
@@ -96,6 +154,9 @@ func (c taskChrome) paintMeasures(s chromeSubject) map[string]any {
 		}
 		display[r.ID] = map[string]any{"title": r.Title, "value": nil, "error": nil, "rows": rows}
 	}
+	if len(display) == 0 {
+		return nil
+	}
 	return display
 }
 
@@ -121,8 +182,14 @@ func validateTaskChrome(cfg OrgConfig) error {
 				kind, _ := entry["kind"].(string)
 				switch kind {
 				case chromeKindReadonly, chromeKindDataReport:
+					if err := validateMeasuresReads(cfg, path, jobID, kind, entry); err != nil {
+						return err
+					}
 				case chromeKindMeasures:
 					if err := validateMeasuresChrome(cfg, path, jobID, entry); err != nil {
+						return err
+					}
+					if err := validateMeasuresReads(cfg, path, jobID, kind, entry); err != nil {
 						return err
 					}
 				default:
@@ -131,6 +198,60 @@ func validateTaskChrome(cfg OrgConfig) error {
 				}
 			}
 		}
+	}
+	return walkConfigStrings(cfg, func(path, s string) error {
+		if !strings.Contains(path, ".chrome.") && measuresVarRE.MatchString(quotedLiteralRE.ReplaceAllString(s, "''")) {
+			return fmt.Errorf("org: %s: $measures is bound only in dataReport chrome exprs", path)
+		}
+		return nil
+	})
+}
+
+// validateMeasuresReads keeps `$measures` to dataReport exprs of Tasks whose Job reaches
+// the measure root, and to keys that are measures.
+func validateMeasuresReads(cfg OrgConfig, path, jobID, kind string, entry map[string]any) error {
+	var uses, reads []string
+	var collect func(v any)
+	collect = func(v any) {
+		switch x := v.(type) {
+		case string:
+			stripped := quotedLiteralRE.ReplaceAllString(x, "''")
+			uses = append(uses, measuresVarRE.FindAllString(stripped, -1)...)
+			reads = append(reads, chromeMeasureReads(x)...)
+		case []any:
+			for _, item := range x {
+				collect(item)
+			}
+		case map[string]any:
+			for _, item := range x {
+				collect(item)
+			}
+		}
+	}
+	collect(entry)
+	if len(uses) == 0 {
+		return nil
+	}
+	if kind != chromeKindDataReport {
+		return fmt.Errorf("org: %s: $measures is bound only in dataReport chrome exprs, not %s", path, kind)
+	}
+	if len(uses) != len(reads) {
+		return fmt.Errorf("org: %s: $measures must be read as $measures.<key>", path)
+	}
+	for _, key := range reads {
+		if cfg.Stream == nil {
+			return fmt.Errorf("org: %s: $measures.%s needs stream.measures", path, key)
+		}
+		if _, ok := cfg.Stream.Measures[key]; !ok {
+			return fmt.Errorf("org: %s: $measures.%s is not a stream.measures key", path, key)
+		}
+	}
+	root, err := resolveStreamMeasureRoot(cfg)
+	if err != nil {
+		return fmt.Errorf("org: %s: %w", path, err)
+	}
+	if _, err := measureRootPath(cfg, root, jobID); err != nil {
+		return fmt.Errorf("%w (%s)", err, path)
 	}
 	return nil
 }

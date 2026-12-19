@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -481,3 +482,95 @@ func TestBuildTaskFormBundleCloseLotSummary(t *testing.T) {
 	}
 }
 
+
+func TestDataReportReadsMeasures(t *testing.T) {
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg = withTaskChrome(t, cfg, "intake", "weightCheck", "registeredData", map[string]any{
+		"kind": "dataReport",
+		"expr": `{"value": $string($measures.netto), "error": null}`,
+	})
+	if err := ValidateOrgConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	value := func(domain Domain, instance string) any {
+		bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
+			JobID: "intake", TaskID: "weightCheck", JobInstanceID: instance,
+		}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(bundle.Bindings)
+		var bindings map[string]any
+		if err := json.Unmarshal(raw, &bindings); err != nil {
+			t.Fatal(err)
+		}
+		display, _ := bindings["chromeDisplay"].(map[string]any)["registeredData"].(map[string]any)
+		return display["value"]
+	}
+	if got := value(dataReportProbeDomain(), "T1"); got != "800" {
+		t.Fatalf("value = %#v, want \"800\"", got)
+	}
+	if got := value(EmptyDomain(), ""); got != nil {
+		t.Fatalf("no instance: value = %#v, want absent $measures", got)
+	}
+}
+
+func TestValidateTaskChromeMeasuresBinding(t *testing.T) {
+	cases := []struct {
+		name    string
+		mutate  func(t *testing.T, cfg OrgConfig) OrgConfig
+		wantErr string
+	}{
+		{"unknown key", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			return withTaskChrome(t, cfg, "intake", "weightCheck", "extra", map[string]any{
+				"kind": "dataReport", "expr": `{"value": $measures.nope}`,
+			})
+		}, "$measures.nope is not a stream.measures key"},
+		{"readonly", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			return withTaskChrome(t, cfg, "intake", "weightCheck", "extra", map[string]any{
+				"kind": "readonly", "expr": `$measures.netto`,
+			})
+		}, "not readonly"},
+		{"transform", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			jobVal, _ := cfg.Jobs.Get("intake")
+			job, _ := AsJob(jobVal)
+			tasks := append([]TaskConfig{}, job.Tasks...)
+			for i, task := range tasks {
+				if task["id"] != "weightCheck" {
+					continue
+				}
+				next := TaskConfig(cloneMapJSON(task))
+				onSubmit, _ := next["onSubmit"].(map[string]any)
+				ops, _ := onSubmit["transform"].([]any)
+				op, _ := ops[0].(map[string]any)
+				set, _ := op["set"].(map[string]any)
+				set["fullyUnloaded"] = `$measures.netto > 0`
+				tasks[i] = next
+			}
+			job.Tasks = tasks
+			cfg.Jobs.Set("intake", job)
+			return cfg
+		}, "bound only in dataReport chrome"},
+		{"job without a path to the root", func(t *testing.T, cfg OrgConfig) OrgConfig {
+			cfg.Jobs.Set("offRoot", Job{Tasks: []TaskConfig{{"id": "t"}}})
+			return withTaskChrome(t, cfg, "offRoot", "t", "extra", map[string]any{
+				"kind": "dataReport", "expr": `{"value": $measures.netto}`,
+			})
+		}, "has no path to measure root"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := LoadFeragameConfigFixture()
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = ValidateOrgConfig(tc.mutate(t, cfg))
+			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("ValidateOrgConfig = %v, want error containing %q", err, tc.wantErr)
+			}
+		})
+	}
+}
