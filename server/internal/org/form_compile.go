@@ -18,7 +18,7 @@ func authoredPropertyKeys(schema map[string]any) map[string]struct{} {
 }
 
 func chromeTitle(entry map[string]any, id string, rule ChromeRule) string {
-	if rule.Kind == chromeKindDataReport && rule.Title != "" {
+	if (rule.Kind == chromeKindDataReport || rule.Kind == chromeKindMeasures) && rule.Title != "" {
 		return rule.Title
 	}
 	if title, ok := entry["title"].(string); ok && title != "" {
@@ -33,7 +33,7 @@ func stringFieldForChrome(kind string) (string, bool) {
 	switch kind {
 	case chromeKindReadonly:
 		return "readonlyField", true
-	case chromeKindDataReport:
+	case chromeKindDataReport, chromeKindMeasures:
 		return "dataReportField", true
 	default:
 		return "", false

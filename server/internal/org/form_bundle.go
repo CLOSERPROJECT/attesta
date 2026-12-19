@@ -89,7 +89,10 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 		return nil, err
 	}
 
-	tc := compileTaskChrome(cfg, payload, ref.JobInstanceID)
+	tc, err := compileTaskChrome(cfg, payload, ref.JobInstanceID)
+	if err != nil {
+		return nil, err
+	}
 	chrome := tc.rules
 	sealIDs := authoredPropertyKeys(projected.Schema)
 
@@ -126,7 +129,10 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 		return nil, err
 	}
 	bindings := buildFormBindings(ev, ref.JobID, projScopeID, stream)
-	display, err := tc.paint(chromeSubject{ev: ev, jobInstanceID: ref.JobInstanceID, bindings: bindings, locale: locale})
+	display, err := tc.paint(chromeSubject{
+		ev: ev, jobID: ref.JobID, seedID: projScopeID, jobInstanceID: ref.JobInstanceID,
+		bindings: bindings, locale: locale,
+	})
 	if err != nil {
 		return nil, err
 	}

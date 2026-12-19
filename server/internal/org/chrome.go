@@ -8,6 +8,7 @@ import (
 const (
 	chromeKindReadonly   = "readonly"
 	chromeKindDataReport = "dataReport"
+	chromeKindMeasures   = "measures"
 )
 
 type ChromeRule struct {
@@ -20,12 +21,16 @@ type ChromeRule struct {
 	HideIfNull   bool   `json:"hideIfNull,omitempty"`
 	Placeholder  string `json:"placeholder,omitempty"`
 	LayoutNewRow bool   `json:"layoutNewRow,omitempty"`
+	// Show stays off the wire: the server paints a measures rule, so the SPA never reads its items.
+	Show []string `json:"-"`
 }
 
 type taskChrome struct {
 	cfg     OrgConfig
 	payload map[string]any
 	rules   []ChromeRule
+	// plan is nil when no rule has kind measures.
+	plan *chromeMeasurePlan
 	// raw is the authored chrome map, kept for mergeChromeIntoSchemas.
 	raw map[string]any
 }
@@ -60,6 +65,17 @@ func readChromeRules(payload map[string]any) []ChromeRule {
 				HideIfNull: hideIfNull, Placeholder: placeholder,
 				LayoutNewRow: layoutNewRow,
 			})
+		case chromeKindMeasures:
+			show := chromeShowItems(entry["show"])
+			if len(show) == 0 {
+				continue
+			}
+			out = append(out, ChromeRule{
+				ID: id, Kind: kind, Show: show,
+				Title: title, Before: before, After: after,
+				HideIfNull: hideIfNull, Placeholder: placeholder,
+				LayoutNewRow: layoutNewRow,
+			})
 		case chromeKindDataReport:
 			expr, _ := entry["expr"].(string)
 			if strings.TrimSpace(expr) == "" {
@@ -76,16 +92,42 @@ func readChromeRules(payload map[string]any) []ChromeRule {
 	return out
 }
 
+func chromeShowItems(v any) []string {
+	var out []string
+	switch list := v.(type) {
+	case []string:
+		for _, item := range list {
+			if item = strings.TrimSpace(item); item != "" {
+				out = append(out, item)
+			}
+		}
+	case []any:
+		for _, raw := range list {
+			if item, _ := raw.(string); strings.TrimSpace(item) != "" {
+				out = append(out, strings.TrimSpace(item))
+			}
+		}
+	}
+	return out
+}
+
 // jobInstanceID is "" on provisional opens, which have no DPP snapshot subject.
-func compileTaskChrome(cfg OrgConfig, payload map[string]any, jobInstanceID string) taskChrome {
+func compileTaskChrome(cfg OrgConfig, payload map[string]any, jobInstanceID string) (taskChrome, error) {
 	rules := readChromeRules(payload)
 	raw, _ := payload["chrome"].(map[string]any)
 	rules, raw = ensureDPPSnapshotChrome(cfg, payload, rules, raw, jobInstanceID)
-	return taskChrome{cfg: cfg, payload: payload, rules: rules, raw: raw}
+	plan, err := compileChromeMeasurePlan(cfg, rules)
+	if err != nil {
+		return taskChrome{}, err
+	}
+	return taskChrome{cfg: cfg, payload: payload, rules: rules, plan: plan, raw: raw}, nil
 }
 
 type chromeSubject struct {
-	ev            *exprDomain
+	ev    *exprDomain
+	jobID string
+	// seedID is the projection seed bound as $instance.id; it differs from jobInstanceID on provisional opens.
+	seedID        string
 	jobInstanceID string
 	bindings      map[string]any
 	locale        string
@@ -96,6 +138,14 @@ func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
 	display, err := c.paintDataReports(s.bindings)
 	if err != nil {
 		return nil, err
+	}
+	if measured := c.paintMeasures(s); measured != nil {
+		if display == nil {
+			display = map[string]any{}
+		}
+		for id, dto := range measured {
+			display[id] = dto
+		}
 	}
 	snap, ok, err := c.paintDPPSnapshot(s.ev, s.jobInstanceID)
 	if err != nil {
@@ -275,5 +325,9 @@ func NumberingForTaskDraft(cfg OrgConfig, domain Domain, jobID, taskID string, d
 	if draft == nil {
 		draft = map[string]any{}
 	}
-	return compileTaskChrome(cfg, payload, "").peekNumbering(domain, draft, day), nil
+	tc, err := compileTaskChrome(cfg, payload, "")
+	if err != nil {
+		return nil, err
+	}
+	return tc.peekNumbering(domain, draft, day), nil
 }
