@@ -5,24 +5,24 @@ import (
 	"time"
 )
 
-// DefaultSeedDays is the one default window for the seed CLI, prepare and
-// SeedDemo without a choice, so a first boot stages the same activity everywhere.
+// One window for the seed CLI, prepare and SeedDemo's zero value, so every
+// first boot stages the same activity.
 const DefaultSeedDays = 3
 
 // seedDemoClockDay anchors the zero SeedStaging and the committer clock, so
 // SeedDemo without a choice is deterministic (ids derive from the seed clock).
 var seedDemoClockDay = time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 
-// SeedStaging chooses how SeedDemo stages Domain when its SeedTarget stages it.
-// Matrix and plan are exclusive by construction; the zero value is
-// DefaultSeedStaging(seedDemoClockDay). Targets that never stage ignore it.
-// Equal values stage equal plans: the window is stored resolved to plant days.
+// Matrix and plan are exclusive by construction; the zero value is the default
+// window ending 2026-11-02, fixed so SeedDemo without a choice stays
+// deterministic. Targets that never stage ignore it. Equal values stage equal
+// plans: the window is stored resolved to plant days.
 type SeedStaging struct {
 	matrix bool
 	plan   feragameSeedPlanParams
 }
 
-// DefaultSeedStaging stages DefaultSeedDays plant days ending on the plant day of to.
+// Only the plant-time date of to counts; the RNG is DefaultSeedRNG.
 func DefaultSeedStaging(to time.Time) SeedStaging {
 	plan, err := feragameSeedPlan(DefaultSeedDays, seedStagingTo(to), DefaultSeedRNG)
 	if err != nil {

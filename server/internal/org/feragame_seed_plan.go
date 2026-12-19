@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// feragameSeedPlanParams selects the plant days and randomness of a planned Feragame seed.
 type feragameSeedPlanParams struct {
 	// From and To are inclusive plant days; only their date in plant time counts.
 	From, To time.Time
@@ -19,8 +18,7 @@ type feragameSeedPlanParams struct {
 // DefaultSeedRNG is fixed so equal flags stage equal activity across runs.
 const DefaultSeedRNG uint64 = 20261102
 
-// feragameSeedPlan is the plan for the `days` plant days ending on the plant
-// day of `to`. days < 1 is rejected (there is no matrix fallback).
+// Only the plant-time date of to counts; days < 1 is rejected (no matrix fallback).
 func feragameSeedPlan(days int, to time.Time, rng uint64) (*feragameSeedPlanParams, error) {
 	if days < 1 {
 		return nil, fmt.Errorf("org seed plan: days %d must be at least 1", days)
