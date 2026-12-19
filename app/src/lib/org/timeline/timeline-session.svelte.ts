@@ -13,8 +13,8 @@ import type { TimelineModel } from './timeline-model.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
 import { createDomainChangeTracker } from './domain-change-tracker.js';
 
-/** Route-edge scope: Play boot, locked /preview blueprint, or minted stream instance. */
-export type TimelineScope =
+/** Timeline route: Play boot, locked /preview blueprint, or minted stream instance. */
+export type TimelineRoute =
 	| { kind: 'boot'; stream: string }
 	| { kind: 'preview'; stream: string }
 	| { kind: 'instance'; stream: string; instance: string };
@@ -32,7 +32,7 @@ export type NavigateToInstance = (args: {
 }) => Promise<void>;
 
 export type TimelineSessionOptions = {
-	scope: TimelineScope;
+	route: TimelineRoute;
 	timeline: TimelinePort;
 	model: TimelineModel;
 	formCache: TimelineFormCache;
@@ -52,8 +52,8 @@ export type OwnCommitMoved = {
 };
 
 export type TimelineSession = {
-	readonly scope: TimelineScope;
-	readonly scopeKey: string;
+	readonly route: TimelineRoute;
+	readonly routeKey: string;
 	view: TimelineView | null;
 	loading: boolean;
 	error: string;
@@ -75,44 +75,44 @@ export type TimelineSession = {
 	acceptStale(addr: TaskAddress): void;
 	adoptInstance(instance: string, opts?: AdoptInstanceOptions): Promise<void>;
 	/** Sync session when route props change (without soft-nav). */
-	setScope(scope: TimelineScope): void;
+	setRoute(route: TimelineRoute): void;
 };
 
-export function timelineScopeKey(scope: TimelineScope): string {
-	if (scope.kind === 'preview') {
-		return `${scope.stream}||preview`;
+export function timelineRouteKey(route: TimelineRoute): string {
+	if (route.kind === 'preview') {
+		return `${route.stream}||preview`;
 	}
-	if (scope.kind === 'boot') {
-		return `${scope.stream}||boot`;
+	if (route.kind === 'boot') {
+		return `${route.stream}||boot`;
 	}
-	return `${scope.stream}|${scope.instance}|instance`;
+	return `${route.stream}|${route.instance}|instance`;
 }
 
-export function timelineQueryForScope(scope: TimelineScope): TimelineLoadQuery {
-	if (scope.kind === 'preview') {
-		return { stream: scope.stream, preview: true };
+export function timelineQueryForRoute(route: TimelineRoute): TimelineLoadQuery {
+	if (route.kind === 'preview') {
+		return { stream: route.stream, preview: true };
 	}
-	if (scope.kind === 'boot') {
-		return { stream: scope.stream };
+	if (route.kind === 'boot') {
+		return { stream: route.stream };
 	}
-	return { stream: scope.stream, instance: scope.instance };
+	return { stream: route.stream, instance: route.instance };
 }
 
-function streamOf(scope: TimelineScope): string {
-	return scope.stream;
+function streamOf(route: TimelineRoute): string {
+	return route.stream;
 }
 
-function instanceOf(scope: TimelineScope): string {
-	return scope.kind === 'instance' ? scope.instance : '';
+function instanceOf(route: TimelineRoute): string {
+	return route.kind === 'instance' ? route.instance : '';
 }
 
 /**
- * Owns scope key, timeline load/reload, Domain-change projection refresh
+ * Owns route key, timeline load/reload, Domain-change projection refresh
  * (domainChanged / ownCommitMoved), cache beginStream, and Play→instance soft-nav.
  * OrgTimeline paints from session.view / model; GUI must not invent play via /streams.
  */
 export function createTimelineSession(opts: TimelineSessionOptions): TimelineSession {
-	let scope = $state.raw(opts.scope);
+	let route = $state.raw(opts.route);
 	let view = $state.raw<TimelineView | null>(null);
 	let loading = $state(false);
 	let error = $state('');
@@ -128,11 +128,11 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		void domainChanged({ origin: 'foreign', revision });
 	});
 
-	function applyScopeToModel(next: TimelineScope) {
+	function applyRouteToModel(next: TimelineRoute) {
 		model.setScope(streamOf(next), instanceOf(next));
 	}
 
-	applyScopeToModel(opts.scope);
+	applyRouteToModel(opts.route);
 
 	async function fetchView(
 		query: TimelineLoadQuery,
@@ -143,13 +143,13 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		if (mode === 'load') {
 			loading = true;
 			error = '';
-			const key = timelineScopeKey(scope);
+			const key = timelineRouteKey(route);
 			formCache.beginStream(key, {
-				preview: scope.kind === 'preview'
+				preview: route.kind === 'preview'
 			});
 			recapCache.beginStream(key);
 		}
-		applyScopeToModel(scope);
+		applyRouteToModel(route);
 
 		try {
 			const next = await timeline.load(query);
@@ -162,10 +162,10 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			} else {
 				tracker.advance(next.revision ?? 0);
 			}
-			if (scope.kind === 'instance') {
+			if (route.kind === 'instance') {
 				hydrate?.({
-					stream: scope.stream,
-					instance: scope.instance,
+					stream: route.stream,
+					instance: route.instance,
 					...(fetchOpts?.background ? { background: true } : {})
 				});
 			}
@@ -219,17 +219,17 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		}
 		if (plan.timeline) {
 			waves.push(
-				fetchView(timelineQueryForScope(scope), 'reload', {
+				fetchView(timelineQueryForRoute(route), 'reload', {
 					background: plan.background,
 					// Own stay/advance reloads (background=false) must not ring-flash
 					// nest rows the operator just minted; foreign tips still flash.
 					quietAppear: !plan.background
 				})
 			);
-		} else if (plan.worklistOnly && scope.kind === 'instance') {
+		} else if (plan.worklistOnly && route.kind === 'instance') {
 			hydrate?.({
-				stream: scope.stream,
-				instance: scope.instance,
+				stream: route.stream,
+				instance: route.instance,
 				...(plan.background ? { background: true } : {})
 			});
 		}
@@ -270,7 +270,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 						planTimelineRefresh(
 							batch.map((b) => b.change),
 							{
-								scopeKind: scope.kind,
+								routeKind: route.kind,
 								hasView: view !== null
 							}
 						)
@@ -285,11 +285,11 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 	}
 
 	return {
-		get scope() {
-			return scope;
+		get route() {
+			return route;
 		},
-		get scopeKey() {
-			return timelineScopeKey(scope);
+		get routeKey() {
+			return timelineRouteKey(route);
 		},
 		get view() {
 			return view;
@@ -300,21 +300,21 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		get error() {
 			return error;
 		},
-		setScope(next: TimelineScope) {
-			scope = next;
-			applyScopeToModel(next);
+		setRoute(next: TimelineRoute) {
+			route = next;
+			applyRouteToModel(next);
 		},
 		async load() {
-			await fetchView(timelineQueryForScope(scope), 'load');
+			await fetchView(timelineQueryForRoute(route), 'load');
 		},
 		async reload() {
-			await fetchView(timelineQueryForScope(scope), 'reload');
+			await fetchView(timelineQueryForRoute(route), 'reload');
 		},
 		domainChanged,
 		ownCommitMoved,
 		connect() {
 			if (!opts.events) return () => {};
-			const unsubEvents = opts.events.subscribe(scope.stream, (r) => tracker.remote(r));
+			const unsubEvents = opts.events.subscribe(route.stream, (r) => tracker.remote(r));
 			const unsubCommits =
 				opts.commits?.observeCommits({
 					started: () => tracker.commitStarted(),
@@ -333,9 +333,9 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			if (adoptOpts.bundle && adoptOpts.bundleAddr) {
 				formCache.putReady(adoptOpts.bundleAddr, adoptOpts.bundle);
 			}
-			const stream = streamOf(scope);
-			scope = { kind: 'instance', stream, instance };
-			applyScopeToModel(scope);
+			const stream = streamOf(route);
+			route = { kind: 'instance', stream, instance };
+			applyRouteToModel(route);
 			await navigateToInstance({
 				stream,
 				instance,

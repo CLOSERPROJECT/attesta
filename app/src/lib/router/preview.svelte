@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import OrgTimeline from '../org/timeline/org-timeline.svelte';
-	import type { TimelineScope } from '../org/timeline/timeline-session.svelte.js';
+	import type { TimelineRoute } from '../org/timeline/timeline-session.svelte.js';
 	import { orgRouteCoordsFromPath } from '../org/nav-place.js';
 	import { notifyPaintReady } from '../preview-handshake.js';
 	import { route } from './index.js';
 
 	const coords = $derived(orgRouteCoordsFromPath({ pathname: route.pathname }));
 	const stream = $derived(coords.stream);
-	const scope = $derived.by((): TimelineScope | null =>
+	const timelineRoute = $derived.by((): TimelineRoute | null =>
 		stream ? { kind: 'preview', stream } : null
 	);
 
@@ -22,13 +22,13 @@
 	}
 
 	$effect(() => {
-		if (scope) return;
+		if (timelineRoute) return;
 		void onPaintReady();
 	});
 </script>
 
-{#if scope}
-	<OrgTimeline {scope} onPaintReady={onPaintReady} />
+{#if timelineRoute}
+	<OrgTimeline route={timelineRoute} {onPaintReady} />
 {:else}
 	<p class="text-sm text-muted-foreground" data-testid="preview-missing">Missing stream.</p>
 {/if}

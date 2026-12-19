@@ -11,7 +11,7 @@ export type OwnDomainChange = {
 	revision: number | null;
 	/** Committed Task. */
 	addr: TaskAddress;
-	/** stay: parks on the form; advance: timeline keeps its scope; leaving: scope changes or off-timeline. */
+	/** stay: parks on the form; advance: timeline keeps its route; leaving: route changes or off-timeline. */
 	follow: 'stay' | 'advance' | 'leaving';
 	submitMany: boolean;
 };
@@ -21,7 +21,7 @@ export type DomainChange = OwnDomainChange | { origin: 'foreign'; revision: numb
 
 /** Timeline facts the policy needs. */
 export type TimelineRefreshFacts = {
-	scopeKind: 'boot' | 'preview' | 'instance';
+	routeKind: 'boot' | 'preview' | 'instance';
 	hasView: boolean;
 };
 
@@ -29,7 +29,7 @@ export type TimelineRefreshFacts = {
 export type FormRefreshMode = 'none' | 'remount' | 'revalidate';
 
 export type TimelineRefreshPlan = {
-	/** Reload the timeline (also hydrates the Worklist on instance scope). */
+	/** Reload the timeline (also hydrates the Worklist on instance route). */
 	timeline: boolean;
 	/** Hydrate the Worklist without a timeline reload. */
 	worklistOnly: boolean;
@@ -61,7 +61,7 @@ export function planTimelineRefresh(
 	for (const change of changes) {
 		if (change.origin === 'foreign') {
 			timeline = true;
-			if (facts.scopeKind === 'instance') {
+			if (facts.routeKind === 'instance') {
 				revalidateForms = true;
 				revalidateRecaps = true;
 				background = true;
@@ -79,7 +79,7 @@ export function planTimelineRefresh(
 			// Soft-swap ready forms so server chromeDisplay (e.g. weightCheck dataReport)
 			// picks up Domain writes from this Commit — same as foreign tips.
 			revalidateForms = true;
-		} else if (change.follow === 'advance' && facts.scopeKind === 'instance') {
+		} else if (change.follow === 'advance' && facts.routeKind === 'instance') {
 			worklistOnly = true;
 		}
 		recaps.set(taskAddressKey(change.addr), change.addr);
