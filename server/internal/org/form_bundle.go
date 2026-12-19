@@ -89,10 +89,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 		return nil, err
 	}
 
-	tc, err := compileTaskChrome(cfg, payload, ref.JobInstanceID)
-	if err != nil {
-		return nil, err
-	}
+	tc := compileTaskChrome(cfg, payload, ref.JobInstanceID)
 	chrome := tc.rules
 	sealIDs := authoredPropertyKeys(projected.Schema)
 

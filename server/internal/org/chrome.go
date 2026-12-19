@@ -29,8 +29,6 @@ type taskChrome struct {
 	cfg     OrgConfig
 	payload map[string]any
 	rules   []ChromeRule
-	// plan is nil when no rule has kind measures and no dataReport reads $measures.
-	plan *chromeMeasurePlan
 	// raw is the authored chrome map, kept for mergeChromeIntoSchemas.
 	raw map[string]any
 }
@@ -112,15 +110,11 @@ func chromeShowItems(v any) []string {
 }
 
 // jobInstanceID is "" on provisional opens, which have no DPP snapshot subject.
-func compileTaskChrome(cfg OrgConfig, payload map[string]any, jobInstanceID string) (taskChrome, error) {
+func compileTaskChrome(cfg OrgConfig, payload map[string]any, jobInstanceID string) taskChrome {
 	rules := readChromeRules(payload)
 	raw, _ := payload["chrome"].(map[string]any)
 	rules, raw = ensureDPPSnapshotChrome(cfg, payload, rules, raw, jobInstanceID)
-	plan, err := compileChromeMeasurePlan(cfg, rules)
-	if err != nil {
-		return taskChrome{}, err
-	}
-	return taskChrome{cfg: cfg, payload: payload, rules: rules, plan: plan, raw: raw}, nil
+	return taskChrome{cfg: cfg, payload: payload, rules: rules, raw: raw}
 }
 
 type chromeSubject struct {
@@ -135,11 +129,16 @@ type chromeSubject struct {
 
 // paint returns nil when the Task has no server-painted rule, so the wire omits chromeDisplay.
 func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
-	display, err := c.paintDataReports(s)
+	plan, err := compileChromeMeasurePlan(c.cfg, c.rules)
 	if err != nil {
 		return nil, err
 	}
-	if measured := c.paintMeasures(s); measured != nil {
+	in := plan.input(c.cfg, s)
+	display, err := c.paintDataReports(s, in)
+	if err != nil {
+		return nil, err
+	}
+	if measured := c.paintMeasures(s, in); measured != nil {
 		if display == nil {
 			display = map[string]any{}
 		}
@@ -162,7 +161,7 @@ func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
 
 // DPPSnapshotChromeID is skipped: paintDPPSnapshot fills it so display matches what Commit freezes.
 // Input `$` is unused; `$domain` / `$catalogs` (and `$instance` when present) come from bindings.
-func (c taskChrome) paintDataReports(s chromeSubject) (map[string]any, error) {
+func (c taskChrome) paintDataReports(s chromeSubject, in measureInput) (map[string]any, error) {
 	var reports []ChromeRule
 	for _, r := range c.rules {
 		if r.Kind == chromeKindDataReport && r.ID != DPPSnapshotChromeID {
@@ -186,7 +185,7 @@ func (c taskChrome) paintDataReports(s chromeSubject) (map[string]any, error) {
 			vars[key] = v
 		}
 	}
-	if bound := c.measuresBinding(s); bound != nil {
+	if bound := in.binding(); bound != nil {
 		vars["measures"] = bound
 	}
 	display := map[string]any{}
@@ -329,9 +328,6 @@ func NumberingForTaskDraft(cfg OrgConfig, domain Domain, jobID, taskID string, d
 	if draft == nil {
 		draft = map[string]any{}
 	}
-	tc, err := compileTaskChrome(cfg, payload, "")
-	if err != nil {
-		return nil, err
-	}
+	tc := compileTaskChrome(cfg, payload, "")
 	return tc.peekNumbering(domain, draft, day), nil
 }

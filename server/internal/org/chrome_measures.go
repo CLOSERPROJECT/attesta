@@ -95,18 +95,31 @@ func compileChromeMeasurePlan(cfg OrgConfig, rules []ChromeRule) (*chromeMeasure
 	return plan, nil
 }
 
-// measuresBinding is nil when the Task's instance is not yet known, so an expr reading
-// $measures sees it absent rather than zero.
-func (c taskChrome) measuresBinding(s chromeSubject) map[string]any {
-	if c.plan == nil || len(c.plan.reads) == 0 {
-		return nil
+// measureInput is the Task's instance row, evaluated once per paint for both the
+// measures rules and the $measures binding.
+type measureInput struct {
+	plan *chromeMeasurePlan
+	row  measureRow
+	ok   bool
+}
+
+// input is the zero value when the plan is nil or nothing in it needs the row.
+func (p *chromeMeasurePlan) input(cfg OrgConfig, s chromeSubject) measureInput {
+	if p == nil || (len(p.items) == 0 && len(p.reads) == 0) {
+		return measureInput{}
 	}
-	row, ok := c.plan.ms.jobInstanceRow(c.cfg, s.ev, s.jobID, s.seedID)
-	if !ok {
+	row, ok := p.ms.jobInstanceRow(cfg, s.ev, s.jobID, s.seedID)
+	return measureInput{plan: p, row: row, ok: ok}
+}
+
+// binding is nil when the Task's instance is not yet known, so an expr reading
+// $measures sees it absent rather than zero.
+func (in measureInput) binding() map[string]any {
+	if in.plan == nil || len(in.plan.reads) == 0 || !in.ok {
 		return nil
 	}
 	bound := map[string]any{}
-	for _, mv := range c.plan.ms.values(row, c.plan.reads) {
+	for _, mv := range in.plan.ms.values(in.row, in.plan.reads) {
 		if mv.Defined {
 			bound[mv.Key] = mv.Value
 		}
@@ -115,11 +128,11 @@ func (c taskChrome) measuresBinding(s chromeSubject) map[string]any {
 }
 
 // paintMeasures returns nil when the Task has no measures rule.
-func (c taskChrome) paintMeasures(s chromeSubject) map[string]any {
-	if c.plan == nil {
+func (c taskChrome) paintMeasures(s chromeSubject, in measureInput) map[string]any {
+	plan, row, ok := in.plan, in.row, in.ok
+	if plan == nil || len(plan.items) == 0 {
 		return nil
 	}
-	row, ok := c.plan.ms.jobInstanceRow(c.cfg, s.ev, s.jobID, s.seedID)
 	display := map[string]any{}
 	for _, r := range c.rules {
 		if r.Kind != chromeKindMeasures {
@@ -129,19 +142,19 @@ func (c taskChrome) paintMeasures(s chromeSubject) map[string]any {
 		add := func(label, value string) {
 			rows = append(rows, map[string]any{"label": label, "value": value, "error": nil, "tone": nil})
 		}
-		for _, item := range c.plan.items[r.ID] {
+		for _, item := range plan.items[r.ID] {
 			switch {
 			case item.num != nil:
 				value := UndefinedMeasure
 				if ok {
-					f := c.plan.ms.fraction(row, item.num, item.den)
+					f := plan.ms.fraction(row, item.num, item.den)
 					value = FormatQuantity(f.Done, "", s.locale, QuantityExact) + "/" + FormatQuantity(f.Total, "", s.locale, QuantityExact)
 				}
 				add(item.num.label, value)
 			case !ok:
-				add(c.plan.ms.defs[item.key].label, UndefinedMeasure)
+				add(plan.ms.defs[item.key].label, UndefinedMeasure)
 			default:
-				mv := c.plan.ms.values(row, []string{item.key})[0]
+				mv := plan.ms.values(row, []string{item.key})[0]
 				if !mv.Defined {
 					add(mv.Label, UndefinedMeasure)
 					continue
