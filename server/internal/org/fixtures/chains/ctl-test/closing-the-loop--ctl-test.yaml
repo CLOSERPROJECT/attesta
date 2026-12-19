@@ -1,0 +1,122 @@
+id: closing-the-loop--ctl-test
+org: closing-the-loop
+timezone: Europe/Rome
+roles:
+    - {slug: ctloperations, name: CTL Operations, palette: fuchsia}
+    - {slug: operator, name: Operator, palette: amber}
+stream:
+    key: ctl-test
+    title: TEST CTL
+    description: Test stream for the closing-the-loop collection, dismantling, shipment and recycling flow
+    instance:
+        job: batch
+        entity: batch
+    steps:
+        - job: batch
+domain:
+    entities:
+        batch:
+            label: {one: Lotto, other: Lotti}
+            fields: [collectedOn, collectedKg, dismantledKg, shipmentRef, shippedOn, recycledKg, locked]
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000011011"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Closing the loop test batch"'
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              {"batch": $subjectId, "collectedOn": $b.collectedOn, "collectedKg": $b.collectedKg,
+               "dismantledKg": $b.dismantledKg, "shipmentRef": $b.shipmentRef,
+               "shippedOn": $b.shippedOn, "recycledKg": $b.recycledKg}
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Collection to recycling
+        startLabel: Log collection
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: collect
+              roles: [ctloperations]
+              title: logging collections
+              schema:
+                  type: object
+                  required: [batchId, collectedOn, collectedKg]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+                      collectedOn: {type: string, format: date, title: Collection date}
+                      collectedKg: {type: number, minimum: 0, title: Collected weight (kg)}
+              uiSchema:
+                  ui:options:
+                      order: [batchId, collectedOn, collectedKg]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set:
+                            collectedOn: $.collectedOn
+                            collectedKg: $.collectedKg
+            - id: dismantle
+              roles: [operator]
+              title: enter different fractions
+              schema:
+                  type: object
+                  required: [dismantledKg]
+                  properties:
+                      dismantledKg: {type: number, minimum: 0, title: Dismantled fractions weight (kg)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {dismantledKg: $.dismantledKg}
+            - id: ship
+              roles: [operator]
+              title: which fractions have been shipped
+              schema:
+                  type: object
+                  required: [shipmentRef, shippedOn]
+                  properties:
+                      shipmentRef: {type: string, minLength: 1, title: Shipment reference}
+                      shippedOn: {type: string, format: date, title: Shipment date}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            shipmentRef: $.shipmentRef
+                            shippedOn: $.shippedOn
+            - id: recycle
+              roles: [operator, ctloperations]
+              title: recycling output
+              schema:
+                  type: object
+                  required: [recycledKg]
+                  properties:
+                      recycledKg: {type: number, minimum: 0, title: Recycled output (kg)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {recycledKg: $.recycledKg}
+            - id: lock
+              roles: [ctloperations]
+              title: Issue batch passport
+              readyWhen: '$type($lookup($domain.batch, $instance.id).recycledKg) = "number"'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

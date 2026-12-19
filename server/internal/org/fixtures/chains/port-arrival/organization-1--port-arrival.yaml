@@ -1,0 +1,88 @@
+id: organization-1--port-arrival
+org: organization-1
+timezone: Europe/Rome
+roles:
+    - {slug: supervisor, name: supervisor, palette: cyan}
+stream:
+    key: port-arrival
+    title: Terminalista Arrivo da Nave
+    description: Procedura di controllo arrivi da mare
+    categorySlug: compliance-and-quality
+    subCategorySlug: inspection
+    instance:
+        job: arrival
+        entity: arrival
+    steps:
+        - job: arrival
+domain:
+    entities:
+        arrival:
+            label: {one: Arrivo, other: Arrivi}
+            fields: [checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bollaUrl, locked]
+dpp:
+    subject: {entity: arrival}
+    identity:
+        gtin: '"09506000009018"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Controllo arrivo da nave"'
+    snapshot:
+        expr: |-
+            (
+              $a := $lookup($domain.arrival, $subjectId);
+              {"arrival": $subjectId, "checks": $a.checks,
+               "window": {"start": $a.arrivalWindowStart, "end": $a.arrivalWindowEnd},
+               "qrCode": $a.qrCode, "bolla": $a.bollaUrl}
+            )
+steps:
+    arrival:
+        repeatable: true
+        title: Bolla di arrivo
+        startLabel: Registra arrivo
+        instanceId: $arrival.id
+        label: $arrival.id
+        substeps:
+            - id: verify
+              roles: [supervisor]
+              title: Verifica ordine
+              schema:
+                  type: object
+                  required: [arrivalId, checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bollaUrl]
+                  properties:
+                      arrivalId: {type: string, minLength: 1, title: Numero di arrivo}
+                      checks:
+                          type: array
+                          uniqueItems: true
+                          title: Controlli bolla
+                          items: {title: Controlli bolla, type: string, enum: [Trovato, Firmato, Intatto]}
+                      arrivalWindowStart: {type: string, format: date, title: Arrivo dal}
+                      arrivalWindowEnd: {type: string, format: date, title: Arrivo al}
+                      qrCode: {type: string, title: Codice QR}
+                      bollaUrl: {type: string, format: uri, title: Bolla (link)}
+              uiSchema:
+                  ui:options:
+                      order: [arrivalId, checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bollaUrl]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: arrival
+                        as: arrival
+                        id: $.arrivalId
+                        set:
+                            checks: $.checks
+                            arrivalWindowStart: $.arrivalWindowStart
+                            arrivalWindowEnd: $.arrivalWindowEnd
+                            qrCode: $.qrCode
+                            bollaUrl: $.bollaUrl
+            - id: lock
+              roles: [supervisor]
+              title: Emetti passaporto arrivo
+              readyWhen: '$type($lookup($domain.arrival, $instance.id).qrCode) = "string"'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: arrival
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

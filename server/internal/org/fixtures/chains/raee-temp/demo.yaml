@@ -1,0 +1,16 @@
+# One RAEE batch collected, tested and dismantled, then its Passport.
+steps:
+    - {id: r1, org: organization-1, stream: raee-temp, task: batch/collect, role: supervisor, start: true, values: {batchId: RAEE-2026-003, raeeComments: Lotto da isola ecologica comunale., eerGroup: "20.01.35* (R3 Monitor)"}}
+    - org: organization-1
+      stream: raee-temp
+      task: batch/test
+      role: mechanic
+      of: r1
+      values: {testDate: "2026-07-01", degradationPct: 12.4, testDescription: Prova flash e controllo isolamento., finalClassification: Riciclo, measuredWp: 231.5, safetyResult: PASS, testReportUrl: "https://example.org/reports/raee-2026-003.pdf", thermographyUrls: ["https://example.org/thermo/raee-2026-003-a.png"]}
+    - org: organization-1
+      stream: raee-temp
+      task: batch/dismantle
+      role: mechanic
+      of: r1
+      values: {weightGlassKg: 140, weightAluminiumFrameKg: 31, weightBacksheetKg: 9, weightCellLaminateKg: 17, weightJunctionBoxCablesKg: 4.5, dismantlingPhotoUrls: ["https://example.org/photos/raee-2026-003-dismantling.jpg"], observations: Nessuna contaminazione rilevata.}
+    - {org: organization-1, stream: raee-temp, task: batch/lock, role: supervisor, of: r1}
