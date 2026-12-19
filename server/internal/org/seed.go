@@ -24,8 +24,7 @@ const (
 	SeedTargetFeragameFull
 )
 
-// SeedOptions controls Domain wipe and staging during SeedDemo. WipeDomain
-// follows Seed Replace, so never ungated in prod.
+// WipeDomain follows Seed Replace, so never ungated in prod.
 //
 // Staging runs when WipeDomain is set, or when Domain is missing or empty
 // (no JobInstances and no Submissions).
@@ -46,8 +45,6 @@ type SeedOptions struct {
 	Staging SeedStaging
 }
 
-// SeedDemo applies the demo Feragame fixture per opts.Target.
-//
 // Every path first drops retired stream keys under the fixture org (Active
 // Config, versioned configs, Domain) so renamed-fixture orphans do not survive
 // a normal seed; KeepDomain still leaves the fixture stream's Domain untouched.

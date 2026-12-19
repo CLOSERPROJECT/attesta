@@ -47,7 +47,6 @@ type SeedDeps struct {
 	OrgDomains org.DomainStore
 	OrgConfigs org.ConfigStore
 	OrgDPPs    org.DPPStore
-	// OrgTarget selects Feragame config/domain/identity/full or both (default).
 	// Feragame targets skip Formata and bypass the empty-only marker; Domain wipe
 	// is default unless KeepDomain (config/identity only). Identity/full also
 	// hard-reset Feragame Appwrite (not orgs 1–3).
