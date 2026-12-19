@@ -7,12 +7,12 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func mapOrgActNowView(board org.ActNow, paths orgStreamPagePaths, observer bool, locale string) *StreamActNowView {
+func mapOrgActNowView(actNow org.ActNow, paths orgStreamPagePaths, observer bool, locale string) *StreamActNowView {
 	out := &StreamActNowView{EmptyKey: "stream_act_now_empty"}
 	if observer {
 		out.EmptyKey = "stream_act_now_empty_observer"
 	}
-	for _, group := range board.Groups {
+	for _, group := range actNow.Groups {
 		view := StreamActNowGroupView{Later: group.Kind == org.ActNowGroupLater}
 		switch group.Kind {
 		case org.ActNowGroupNow:
