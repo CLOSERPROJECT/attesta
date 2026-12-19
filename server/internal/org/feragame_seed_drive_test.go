@@ -48,7 +48,7 @@ func TestSeedDemoPlanStagesDomain(t *testing.T) {
 		def.Kind("lot")[SeedTruckBLotID] != nil &&
 		def.Kind("lot")[SeedTruckBLotID]["status"] != "open" &&
 		def.Kind("lot")[SeedTruckBLotID]["status"] != "fullyProcessed" {
-		t.Fatal("nil Plan staged the parallel-truck matrix topology")
+		t.Fatal("zero SeedStaging staged the matrix topology")
 	}
 }
 
