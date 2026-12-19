@@ -258,7 +258,10 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 
 func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domain Domain, hrefs TimelineHrefPolicy, viewerUserID string, viewerRoles []string) []TimelineRowDTO {
 	// Timeline index ≠ Config index (projection may skip missing jobs); resolve by JobID.
-	seedField := EachRowSeed(cfg, job, configStreamStepForJob(cfg, step.JobID))
+	seedField := ""
+	if configStreamStepForJob(cfg, step.JobID).Each != nil {
+		seedField = seedBindingOf(job).field
+	}
 	rows := make([]TimelineRowDTO, 0, len(step.Rows))
 	for _, row := range step.Rows {
 		exists := orgJobInstanceExists(domain, step.JobID, row.ID)
@@ -494,18 +497,6 @@ func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) 
 	return out
 }
 
-// EachRowSeed is the provisional each-row start seed field for ?seed.<field>=.
-// Prefers authored Job.SeedField; falls back to a simple $.field InstanceID.
-// cfg keeps Config/each locality for kind presence and future soft checks; this
-// slice does not require field ∈ refs. Non-each steps return "".
-func EachRowSeed(cfg OrgConfig, job Job, step StreamStep) string {
-	_ = cfg
-	if step.Each == nil {
-		return ""
-	}
-	return OrgJobSeedField(job)
-}
-
 // configStreamStepForJob finds cfg.Stream.Steps by JobID, preferring Each != nil.
 func configStreamStepForJob(cfg OrgConfig, jobID string) StreamStep {
 	if cfg.Stream == nil {
@@ -530,53 +521,6 @@ func configStreamStepForJob(cfg OrgConfig, jobID string) StreamStep {
 		return fallback
 	}
 	return StreamStep{}
-}
-
-// OrgJobSeedField returns the ?seed.<field>= key for each-row provisional starts.
-// Prefers authored Job.SeedField (simple field name only). When SeedField is
-// omitted, falls back only when InstanceID is literally $.field — not a derived
-// expression ($lookup, $alias.id, …). Jobs under stream each with a derived
-// InstanceID must author SeedField; Config load rejects the omission.
-func OrgJobSeedField(job Job) string {
-	if field := strings.TrimSpace(job.SeedField); field != "" {
-		if strings.ContainsAny(field, ".([") {
-			return ""
-		}
-		return field
-	}
-	return instanceIDSeedField(job.InstanceID)
-}
-
-// instanceIDSeedField strips a Job.instanceId of the form `$.field` to the field name.
-func instanceIDSeedField(instanceID string) string {
-	expr := strings.TrimSpace(instanceID)
-	if !strings.HasPrefix(expr, "$.") {
-		return ""
-	}
-	field := strings.TrimPrefix(expr, "$.")
-	if field == "" || strings.ContainsAny(field, ".([") {
-		return ""
-	}
-	return field
-}
-
-func orgJobSeedField(job Job) string { return OrgJobSeedField(job) }
-
-// validateJobSeedField fails closed when a Job under stream each cannot resolve
-// a seed key: SeedField empty and InstanceID not a simple $.field, or SeedField
-// authored but not a simple field name.
-func validateJobSeedField(jobID string, job Job) error {
-	if OrgJobSeedField(job) != "" {
-		return nil
-	}
-	if seed := strings.TrimSpace(job.SeedField); seed != "" {
-		return fmt.Errorf("org: jobs.%s: seedField %q must be a simple field name", jobID, seed)
-	}
-	expr := strings.TrimSpace(job.InstanceID)
-	if expr == "" {
-		return nil
-	}
-	return fmt.Errorf("org: jobs.%s: seedField required when instanceId is not a simple $.field expression", jobID)
 }
 
 func orgJobInstanceExists(domain Domain, jobID, instanceID string) bool {

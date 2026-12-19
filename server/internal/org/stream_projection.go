@@ -1,7 +1,6 @@
 package org
 
 import (
-	"strings"
 	"time"
 )
 
@@ -328,7 +327,7 @@ type stepSlot struct {
 func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []stepSlot {
 	ids := members.eachIDs(step)
 	slots := make([]stepSlot, 0, len(ids))
-	seedBound := orgJobSeedField(job) != ""
+	binding := seedBindingOf(job)
 	var notStarted map[string]TaskStatus
 	var notStartedBlocked map[string]string
 	for _, id := range ids {
@@ -336,8 +335,8 @@ func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, 
 			slots = append(slots, stepSlot{ID: id, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons})
 			continue
 		}
-		if seedBound {
-			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, strings.TrimSpace(id))
+		if binding.bound() {
+			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, binding.rowSeed(id))
 			slots = append(slots, stepSlot{ID: id, Tasks: statuses, Blocked: blocked})
 			continue
 		}

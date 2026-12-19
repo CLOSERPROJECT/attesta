@@ -26,10 +26,6 @@ func appOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedF
 	return org.AppOrgSeededStartTaskPath(streamKey, streamInstanceID, jobID, taskID, seedField, seedValue)
 }
 
-func orgJobSeedField(job org.Job) string {
-	return org.OrgJobSeedField(job)
-}
-
 func buildOrgTimelineSteps(cfg org.OrgConfig, domain org.Domain, timeline org.StreamTimeline, streamKey, streamInstanceID string) []TimelineStep {
 	focus := org.TimelineBoot()
 	if id := strings.TrimSpace(streamInstanceID); id != "" {

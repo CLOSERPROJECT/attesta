@@ -69,32 +69,6 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 		t.Fatal("expected formatted time")
 	}
 
-	eachLot := StreamStep{Job: "lot_processing", Each: &StreamEach{Kind: "lot"}}
-	if got := EachRowSeed(OrgConfig{}, Job{InstanceID: "$.lotId"}, StreamStep{Job: "once"}); got != "" {
-		t.Fatalf("Each==nil = %q", got)
-	}
-	if got := EachRowSeed(OrgConfig{}, Job{}, eachLot); got != "" {
-		t.Fatalf("empty InstanceID = %q", got)
-	}
-	if got := EachRowSeed(OrgConfig{}, Job{InstanceID: "lotId"}, eachLot); got != "" {
-		t.Fatalf("non-$ = %q", got)
-	}
-	if got := EachRowSeed(OrgConfig{}, Job{InstanceID: "$."}, eachLot); got != "" {
-		t.Fatalf("empty field = %q", got)
-	}
-	if got := EachRowSeed(OrgConfig{}, Job{InstanceID: "$.lot.nested"}, eachLot); got != "" {
-		t.Fatalf("nested = %q", got)
-	}
-	if got := EachRowSeed(OrgConfig{}, Job{InstanceID: "$.lotId"}, eachLot); got != "lotId" {
-		t.Fatalf("simple each = %q", got)
-	}
-	if got := orgJobSeedField(Job{InstanceID: `$lookup($domain.pallet, $.palletId).lotId`, SeedField: "lotId"}); got != "lotId" {
-		t.Fatalf("authored SeedField = %q", got)
-	}
-	if got := orgJobSeedField(Job{SeedField: "lot.nested"}); got != "" {
-		t.Fatalf("nested SeedField = %q", got)
-	}
-
 	if got := AppOrgSeededStartTaskPath("pv-recovery", "T1", "lot_processing", "startLot", "", "L1"); got != "/app/pv-recovery/i/T1/lot_processing/new/startLot" {
 		t.Fatalf("empty seed field = %q", got)
 	}

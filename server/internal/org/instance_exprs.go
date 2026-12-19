@@ -2,7 +2,6 @@ package org
 
 import (
 	"fmt"
-	"strings"
 )
 
 type InstanceExprError struct {
@@ -12,24 +11,6 @@ type InstanceExprError struct {
 
 func (e InstanceExprError) Error() string {
 	return fmt.Sprintf("org: instance %s: %s", e.Kind, e.Message)
-}
-
-// prospectiveInstanceID evaluates Job.InstanceID against Commit value + Domain
-// bindings for startingNew readyWhen (wire JobInstanceID still empty). Failures
-// yield "" so readyWhen fails closed.
-func prospectiveInstanceID(job Job, value map[string]any, ev *exprDomain, stream *streamBinding) string {
-	if strings.TrimSpace(job.InstanceID) == "" || ev == nil {
-		return ""
-	}
-	idRaw, err := evaluateExpr(job.InstanceID, value, ev.bindings("", stream))
-	if err != nil {
-		return ""
-	}
-	s, ok := idRaw.(string)
-	if !ok {
-		return ""
-	}
-	return strings.TrimSpace(s)
 }
 
 // EvaluateJobInstanceExprs evaluates Job instanceId / label against facts + transform bindings.

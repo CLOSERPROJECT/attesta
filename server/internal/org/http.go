@@ -944,7 +944,7 @@ func parseSeedQuery(q url.Values) map[string]string {
 			continue
 		}
 		field := strings.TrimSpace(strings.TrimPrefix(key, "seed."))
-		if field == "" || strings.ContainsAny(field, ".([") {
+		if !simpleSeedField(field) {
 			continue
 		}
 		if out == nil {

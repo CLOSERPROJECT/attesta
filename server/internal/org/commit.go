@@ -29,7 +29,7 @@ type CommitRequest struct {
 	Mint          *CommitMint    `json:"mint,omitempty"`
 	// StreamInstanceID is the Org stream instance scope from the HTTP API (not JSON).
 	StreamInstanceID string `json:"-"`
-	Locale string `json:"-"`
+	Locale           string `json:"-"`
 }
 
 func (req CommitRequest) mintKind() MintKind {
@@ -211,11 +211,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
 		stream := streamBindingFrom(cfg, streamID)
 		ev := newExprDomain(domain, cfg.Catalogs, today)
-		// startingNew keeps wire JobInstanceID empty; bind prospective instanceId
-		// as $instance.id for readyWhen (same seed/projection scope as form opens).
-		readyScopeID := jobInstanceID
+		// startingNew keeps wire JobInstanceID empty; bind the prospective instanceId
+		// as $instance.id for readyWhen.
+		readyInstanceID := jobInstanceID
 		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
-			readyScopeID = prospectiveInstanceID(job, req.Value, ev, stream)
+			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, req.Value, stream)
 		}
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
@@ -227,7 +227,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			JobInstanceID: jobInstanceID,
 			RolesAllowed:  rolesAllowedForPath(cfg, ref),
 			SequenceOk:    sequenceOkForPath(cfg, domain, ref, jobInstanceID),
-			ReadyWhenOk:   readyWhenOkForCommit(ev, task, readyScopeID, stream),
+			ReadyWhenOk:   readyWhenOkForCommit(ev, task, readyInstanceID, stream),
 		})
 		if err != nil {
 			return Domain{}, err
