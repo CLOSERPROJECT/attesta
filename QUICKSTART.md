@@ -42,7 +42,7 @@ Linked Cursor/git worktrees run the same init via `.cursor/worktrees.json`. `ser
 | `mise run dev` | Host hot reload (runs `services:up` first) |
 | `mise run docker` | Attesta itself in Docker too (no host hot reload) |
 | `mise run check` | Script tests, web lint, `/app` unit tests, Go tests |
-| `mise run seed` | Demo fixture seed |
+| `mise run seed` | Demo fixture seed: Feragame plus every Org Config under `server/internal/org/fixtures/chains/` (one demo admin `<org>@demo.attesta.test` per org) |
 
 Task names are `<noun>:<verb>`. `mise tasks ls` shows the daily set; `mise tasks ls --hidden` adds the pieces: `services:wipe`, `services:rebuild`, `services:prune`, and per-surface `server:*`, `web:*`, `app:*`, `templates:*`, `scripts:test`.
 
@@ -115,7 +115,7 @@ After login, the stream picker is `/my`. Stream routes live under `/my/streams/{
 
 Demo data comes only from the Go seed (`attesta seed` / `ATTESTA_SEED`). Product boot does not auto-load Feragame or wipe Domain.
 
-- Empty-only (default): `mise run seed` / prepare seed skips identity/taxonomy/catalog rewrite while the marker org exists, but still applies org SeedDemo (prunes retired Feragame stream keys; refreshes Active Config; stages a short Feragame plan (3 plant days ending today, Europe/Rome) only when Domain is missing/empty; a populated Domain stays untouched).
+- Empty-only (default): `mise run seed` / prepare seed skips identity/taxonomy/catalog rewrite while the marker org exists, but still applies org SeedDemo (prunes retired stream keys of the seeded orgs; refreshes every Org Config set Active Config; stages a short Feragame plan (3 plant days ending today, Europe/Rome) only when Domain is missing/empty; a populated Domain stays untouched).
 - Rewrite: `mise run seed -- --replace` (wipes and rebuilds org Domain + passports). After Org Config-as-Stream, re-seed — there is no migration of old `org_*` rows.
 - Domain storage: the Domain lives in `org_domain_*` record collections (ADR-0019) and needs the replica-set Mongo. Stacks seeded before that change hold their Domain in `org_domains`, which is no longer read and can be dropped: re-seed with `mise run seed -- --replace` (or `mise run services:wipe`).
 - Entity numbering (ADR-0021): numbered kinds keep their counters beside the Domain in `org_domain_counters`. A Domain staged before numbering has numbered entities but no counters, so new mints would restart at 1 and can collide with old ids. Reseed the Config and the Domain together (`mise run seed -- --feragame-domain`, or `--replace`).

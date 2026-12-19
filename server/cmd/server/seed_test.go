@@ -15,23 +15,9 @@ import (
 
 func TestSeedEmptyOnlyNoopsWhenMarkerOrgExists(t *testing.T) {
 	store := NewMemoryStore()
-	identityCalls := 0
-	identity := &fakeIdentityStore{
-		getOrganizationBySlugFunc: func(_ context.Context, slug string) (*IdentityOrg, error) {
-			identityCalls++
-			if slug != demoFixtureMarkerOrgSlug {
-				t.Fatalf("marker lookup slug = %q, want %q", slug, demoFixtureMarkerOrgSlug)
-			}
-			return &IdentityOrg{ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1"}, nil
-		},
-		ensurePlatformAdminAccountFunc: func(context.Context, string, string) error {
-			t.Fatal("empty-only must not touch identity writes")
-			return nil
-		},
-		createOrganizationAsAdminFunc: func(context.Context, string) (IdentityOrg, error) {
-			t.Fatal("empty-only must not create organizations")
-			return IdentityOrg{}, nil
-		},
+	identity := newSeedFakeIdentity()
+	identity.orgs[demoFixtureMarkerOrgSlug] = IdentityOrg{
+		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
 	}
 
 	err := Seed(t.Context(), SeedDeps{
@@ -40,9 +26,6 @@ func TestSeedEmptyOnlyNoopsWhenMarkerOrgExists(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Seed: %v", err)
-	}
-	if identityCalls != 1 {
-		t.Fatalf("marker lookups = %d, want 1", identityCalls)
 	}
 	cats, err := store.ListCategories(t.Context())
 	if err != nil {

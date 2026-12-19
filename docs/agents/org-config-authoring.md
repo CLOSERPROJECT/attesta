@@ -197,6 +197,15 @@ dpp:
 
 A gathered path is tagged with the input field that holds it on the subject or a linked entity (`lot` here). A path that no such field holds is frozen with an empty `field`, and must still come from a source declared somewhere in this Config.
 
+### Chain fixture set (`server/internal/org/fixtures/chains/`)
+
+`mise run seed` puts every Config of the embedded set (the Feragame fixture plus `chains/**`) as its stream's Active Config. `TestEmbeddedConfigSet` parses, lints (`ValidateChainSet`, `LintTaskKeys`) and chain-checks the whole set.
+
+- **Layout.** `chains/<chain>/<org>--<stream.key>.yaml`, one Org stream per file; the file stem equals the YAML `id`. `chains/orgs.yaml` is `orgs: [{slug, name}]` for every org that owns a file; `canonifySlug(name)` must equal `slug`. `demo.yaml` beside a chain's files is not a Config.
+- **Set lint.** Every `inputs.from` names an Org stream in the set that has a `dpp` block, and a given `kind` equals that stream's `dpp.subject.entity`. A literal `dpp.identity.gtin` has a valid GS1 check digit (the error names the right one) and is unique across the set. A role slug has one name and palette per org.
+- **GTIN blocks.** `09506000` + chain number (3 digits) + stream index in the chain (2 digits, from 01) + check digit.
+- **Seed.** A stream that leaves the set is pruned (Config, Domain, Passports) only in orgs the set contains. `--replace` empties each stream's Domain and Passports per scope. The default seed creates each listed org with a demo org admin `<slug>@demo.attesta.test` (password = email) holding every role its Configs name.
+
 ## Domain reads (`reads.*.sort`)
 
 Task `reads` project matching Domain entity ids (or keyed string facts) at form open / row projection / stream membership. Shape: `entity`, optional `where`, `key`, optional `sort`.

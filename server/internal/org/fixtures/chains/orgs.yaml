@@ -1,0 +1,3 @@
+# Every org that owns a Config under chains/, with the display name the demo
+# identity seed creates it under (canonifySlug(name) must equal slug).
+orgs: []
