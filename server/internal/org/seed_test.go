@@ -11,8 +11,8 @@ import (
 func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
 	t.Helper()
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:  SeedScopeFeragameDomain,
 		Matrix: true,
+		Scope:  SeedScopeFeragameDomain,
 		DPPs:   passports,
 	}); err != nil {
 		t.Fatal(err)

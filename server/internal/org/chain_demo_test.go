@@ -1,0 +1,356 @@
+package org
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func replayTestSet(t *testing.T, mutate func(files map[string]string)) ConfigSet {
+	t.Helper()
+	set, err := chainTestSet(t, func(files map[string]string) {
+		files["c/demo.yaml"] = readTestFile(t, "testdata/chains/demo.yaml")
+		if mutate != nil {
+			mutate(files)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
+}
+
+func TestReplayChainDemosIssuesAndLinksPassports(t *testing.T) {
+	ctx := context.Background()
+	set := replayTestSet(t, nil)
+	if len(set.Demos) != 1 {
+		t.Fatalf("demo.yaml must load as a script, not a Config: %d demos", len(set.Demos))
+	}
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		t.Fatal(err)
+	}
+	up, err := dpps.Get(ctx, Scope{Org: "lab-a", Stream: "chain-collect"}, "B-1")
+	if err != nil {
+		t.Fatalf("upstream Passport: %v", err)
+	}
+	down, err := dpps.Get(ctx, Scope{Org: "lab-b", Stream: "chain-analyse"}, "S-1")
+	if err != nil {
+		t.Fatalf("downstream Passport: %v", err)
+	}
+	if !issuedAfter(t, down.IssuedAt, up.IssuedAt) {
+		t.Fatalf("consumer issuedAt %s is not after its input's %s", down.IssuedAt, up.IssuedAt)
+	}
+	if len(down.Inputs) != 1 || down.Inputs[0].DigitalLink != up.DigitalLink || down.Inputs[0].Field != "sourceBatch" {
+		t.Fatalf("downstream frozen Inputs = %+v, want the upstream link %s", down.Inputs, up.DigitalLink)
+	}
+	consumers, err := dpps.ListConsumers(ctx, PassportKey{Org: "lab-a", Stream: "chain-collect", SubjectID: "B-1"})
+	if err != nil || len(consumers) != 1 || consumers[0].SubjectID != "S-1" {
+		t.Fatalf("consumers of upstream = %+v, %v", consumers, err)
+	}
+
+	// A re-seed that keeps Domain must not replay (the Passports would clash).
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		t.Fatalf("re-seed replayed: %v", err)
+	}
+	// Replace wipes and replays.
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{Replace: true}); err != nil {
+		t.Fatal(err)
+	}
+	if n := passportCount(t, dpps, Scope{Org: "lab-a", Stream: "chain-collect"}); n != 0 {
+		t.Fatalf("replace left %d Passports", n)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		t.Fatal(err)
+	}
+	if n := passportCount(t, dpps, Scope{Org: "lab-b", Stream: "chain-analyse"}); n != 1 {
+		t.Fatalf("replace then replay left %d downstream Passports", n)
+	}
+}
+
+func TestReplayChainDemosNamesTheFailingStep(t *testing.T) {
+	ctx := context.Background()
+	set := replayTestSet(t, func(files map[string]string) {
+		files["c/demo.yaml"] = strings.Replace(files["c/demo.yaml"], "{passportOf: b1}, result", "{passportOf: nope}, result", 1)
+	})
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	err := ReplayChainDemos(ctx, domains, configs, dpps, set)
+	if err == nil || !strings.Contains(err.Error(), "step 4") || !strings.Contains(err.Error(), "nope") {
+		t.Fatalf("want an error naming step 4 and the bad reference, got %v", err)
+	}
+}
+
+const twoBatchDemo = `steps:
+  - {id: b1, org: lab-a, stream: chain-collect, task: batch/register, role: operator, start: true, values: {batchId: B-1, weightKg: 1}}
+  - {org: lab-a, stream: chain-collect, task: batch/lock, role: operator, of: b1}
+  - {id: b2, org: lab-a, stream: chain-collect, task: batch/register, role: operator, start: true, values: {batchId: B-2, weightKg: 2}}
+  - {org: lab-a, stream: chain-collect, task: batch/lock, role: operator, of: b2}
+`
+
+func downstreamDemo(source string) string {
+	return `steps:
+  - {id: s1, org: lab-b, stream: chain-analyse, task: sample/receive, role: analyst, start: true, values: {sampleId: S-1, sourceBatch: ` + source + `}}
+  - {org: lab-b, stream: chain-analyse, task: sample/lock, role: analyst, of: s1}
+`
+}
+
+func TestReplayPassportFromResolvesNewestAndNth(t *testing.T) {
+	for _, tc := range []struct{ ref, wantSubject string }{
+		{`{passportFrom: "lab-a/chain-collect"}`, "B-2"},
+		{`{passportFrom: "lab-a/chain-collect/batch", nth: 1}`, "B-1"},
+	} {
+		ctx := context.Background()
+		set := replayTestSet(t, func(files map[string]string) {
+			delete(files, "c/demo.yaml")
+			files["a/demo.yaml"] = twoBatchDemo
+			files["b/demo.yaml"] = downstreamDemo(tc.ref)
+		})
+		configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+		if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+			t.Fatalf("%s: %v", tc.ref, err)
+		}
+		want, err := dpps.Get(ctx, Scope{Org: "lab-a", Stream: "chain-collect"}, tc.wantSubject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := dpps.Get(ctx, Scope{Org: "lab-b", Stream: "chain-analyse"}, "S-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Inputs) != 1 || got.Inputs[0].DigitalLink != want.DigitalLink {
+			t.Fatalf("%s: inputs %+v, want %s", tc.ref, got.Inputs, want.DigitalLink)
+		}
+	}
+}
+
+func TestReplayPassportFromErrorsNameTheStep(t *testing.T) {
+	for _, ref := range []string{
+		`{passportFrom: "lab-a/chain-collect", nth: 9}`,
+		`{passportFrom: "lab-a"}`,
+	} {
+		ctx := context.Background()
+		set := replayTestSet(t, func(files map[string]string) {
+			files["c/demo.yaml"] = downstreamDemo(ref)
+		})
+		configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+		if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		err := ReplayChainDemos(ctx, domains, configs, dpps, set)
+		if err == nil || !strings.Contains(err.Error(), "step 1") || !strings.Contains(err.Error(), "passportFrom") {
+			t.Fatalf("%s: want an error naming step 1 and passportFrom, got %v", ref, err)
+		}
+	}
+}
+
+func TestReplaySkipMissingUpstreamSkipsOnlyThatDemo(t *testing.T) {
+	ctx := context.Background()
+	set := replayTestSet(t, func(files map[string]string) {
+		files["c/demo.yaml"] = downstreamDemo(`{passportFrom: "lab-a/chain-collect"}`)
+	})
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplayChainDemosWith(ctx, domains, configs, dpps, set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
+		t.Fatalf("skip option must not fail: %v", err)
+	}
+	page, err := dpps.List(ctx, PassportQuery{Sources: []PassportSource{{Org: "lab-b", Stream: "chain-analyse"}}, Limit: 1})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("skipped demo issued Passports: %+v, %v", page.Items, err)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err == nil || !strings.Contains(err.Error(), "passportFrom") {
+		t.Fatalf("default replay must still fail on the missing upstream, got %v", err)
+	}
+}
+
+func TestReplayWaitsForUpstreamDemoAndIgnoresReferencedStreams(t *testing.T) {
+	ctx := context.Background()
+	// "a/" sorts before "b/" but consumes b's streams, so b must replay first.
+	set := replayTestSet(t, func(files map[string]string) {
+		delete(files, "c/demo.yaml")
+		files["a/demo.yaml"] = downstreamDemo(`{passportFrom: "lab-a/chain-collect"}`)
+		files["b/demo.yaml"] = twoBatchDemo
+	})
+	ordered, err := orderChainDemos(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, d := range ordered {
+		files = append(files, d.File)
+	}
+	if !slices.Equal(files, []string{"b/demo.yaml", "a/demo.yaml"}) {
+		t.Fatalf("order = %v", files)
+	}
+
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		t.Fatal(err)
+	}
+	// Wipe only the downstream stream: its demo replays although the upstream
+	// stream it references is still full.
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	down := Scope{Org: "lab-b", Stream: "chain-analyse"}
+	if err := dpps.DeleteByScope(ctx, down); err != nil {
+		t.Fatal(err)
+	}
+	if err := domains.Put(ctx, down, EmptyDomain()); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		t.Fatalf("downstream demo skipped or failed: %v", err)
+	}
+	if n := passportCount(t, dpps, down); n != 1 {
+		t.Fatalf("downstream Passports = %d, want 1", n)
+	}
+}
+
+func TestOrderChainDemosRejectsCycle(t *testing.T) {
+	cfg := func(org, from string) OrgConfig {
+		return OrgConfig{Org: org, Stream: &StreamConfig{Key: "s"}, Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+			"e": {Inputs: map[string]PassportInputSpec{"in": {From: PassportSources{{Org: from, Stream: "s"}}}}},
+		}}}
+	}
+	step := func(org string) []DemoStep { return []DemoStep{{Org: org, Stream: "s", Task: "j/t", Start: true}} }
+	set := ConfigSet{
+		Configs: []OrgConfig{cfg("a", "b"), cfg("b", "a")},
+		Demos:   []ChainDemo{{File: "x/demo.yaml", Steps: step("a")}, {File: "y/demo.yaml", Steps: step("b")}},
+	}
+	if _, err := orderChainDemos(set); err == nil || !strings.Contains(err.Error(), "cycle") || !strings.Contains(err.Error(), "x/demo.yaml") {
+		t.Fatalf("want a cycle error naming the demos, got %v", err)
+	}
+}
+
+// TestEmbeddedChainDemos is the gate a converted chain's demo.yaml must pass:
+// the whole shipped set seeds into memory, every demo replays, and each chain
+// ends on an issued Passport.
+func TestEmbeddedChainDemos(t *testing.T) {
+	ctx := context.Background()
+	set, err := EmbeddedConfigSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	// The default one-day plan locks no lot; a few days issue the pv-recovery
+	// lot Passports that demos reference with passportFrom.
+	plan, err := FeragameSeedPlan(5, seedDemoClockDay, DefaultSeedRNG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SeedDemo(ctx, domains, configs, SeedOptions{DPPs: dpps, ConfigSet: &set, Plan: plan}); err != nil {
+		t.Fatalf("seed and replay: %v", err)
+	}
+	for _, demo := range set.Demos {
+		if len(demo.Steps) == 0 {
+			t.Errorf("%s: no steps", demo.File)
+			continue
+		}
+		last := demo.Steps[len(demo.Steps)-1]
+		page, err := dpps.List(ctx, PassportQuery{Sources: []PassportSource{{Org: last.Org, Stream: last.Stream}}, Limit: 1})
+		if err != nil || len(page.Items) == 0 {
+			t.Errorf("%s: last step's stream %s/%s issued no Passport (%v)", demo.File, last.Org, last.Stream, err)
+		}
+	}
+}
+
+func issuedAfter(t *testing.T, later, earlier string) bool {
+	t.Helper()
+	a, err := time.Parse(time.RFC3339, later)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := time.Parse(time.RFC3339, earlier)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a.After(b)
+}
+
+func TestReplayClockStartsAfterExistingPassports(t *testing.T) {
+	ctx := context.Background()
+	set := replayTestSet(t, nil)
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	late := replayClockBase.AddDate(0, 10, 0).Format(time.RFC3339)
+	if err := dpps.Create(ctx, DPPRecord{Org: "lab-a", Stream: "chain-collect", SubjectID: "OLD", GTIN: "1", Lot: "o", Serial: "o", IssuedAt: late, Kind: "batch"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := domains.Put(ctx, Scope{Org: "lab-a", Stream: "chain-collect"}, EmptyDomain()); err != nil {
+		t.Fatal(err)
+	}
+	start, err := replayClockStart(ctx, dpps, set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := start.Format(time.RFC3339); got != late {
+		t.Fatalf("clock start = %s, want %s", got, late)
+	}
+}
+
+func TestReplayEntityOfResolvesMintedIds(t *testing.T) {
+	ctx := context.Background()
+	set := replayTestSet(t, func(files map[string]string) {
+		files["c/demo.yaml"] = readTestFile(t, "testdata/chains/demo.yaml")
+	})
+	// B-1 is the batch step's own entity; the ref must yield the same id as the form value.
+	set.Demos[0].Steps[2].Values["sampleId"] = map[string]any{"entityOf": "b1", "kind": "batch"}
+	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dpps.Get(ctx, Scope{Org: "lab-b", Stream: "chain-analyse"}, "B-1"); err != nil {
+		t.Fatalf("sample keyed by the minted batch id: %v", err)
+	}
+}
+
+func TestEntityRefErrorsNameTheStep(t *testing.T) {
+	done := map[string]replayedStep{"b1": {minted: []EntityTouch{{Op: "mint", Entity: "batch", ID: "B-1"}, {Op: "mint", Entity: "batch", ID: "B-2"}}}}
+	if id, err := (entityRef{Step: "b1", Kind: "batch", Nth: 1}).resolve(done); err != nil || id != "B-2" {
+		t.Fatalf("nth 1 = %q, %v", id, err)
+	}
+	for _, ref := range []entityRef{{Step: "zz", Kind: "batch"}, {Step: "b1", Kind: "sample"}, {Step: "b1", Kind: "batch", Nth: 2}} {
+		if _, err := ref.resolve(done); err == nil || !strings.Contains(err.Error(), `"`+ref.Step+`"`) {
+			t.Fatalf("%+v: want an error naming the step, got %v", ref, err)
+		}
+	}
+	if _, err := parseChainDemo("d.yaml", []byte("steps:\n  - {org: o, stream: s, task: j/t, instance: {entityOf: a, kind: k, nth: 1}}\n")); err != nil {
+		t.Fatalf("instance ref: %v", err)
+	}
+	if _, err := parseChainDemo("d.yaml", []byte("steps:\n  - {org: o, stream: s, task: j/t, instance: {kind: k}}\n")); err == nil {
+		t.Fatal("instance map without entityOf must fail")
+	}
+}
+
+// The replay clock starts after the newest Passport, so ids that embed the plant
+// day move with it; a demo that spelled them literally broke on a real seed.
+func TestEmbeddedChainDemosSurviveAnotherReplayDay(t *testing.T) {
+	old := replayClockBase
+	replayClockBase = old.AddDate(0, 0, 300)
+	t.Cleanup(func() { replayClockBase = old })
+	TestEmbeddedChainDemos(t)
+}

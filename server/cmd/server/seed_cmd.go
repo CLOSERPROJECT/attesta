@@ -55,7 +55,10 @@ Passports). Orgs outside the set are never touched. The Feragame scope flags
 leave the other streams' Domains alone; --replace rewrites every stream's
 Domain (+ Passports) to empty. The default seed also creates each fixtures/chains
 org in Appwrite with a demo org admin <slug>@demo.attesta.test (password = email)
-holding every role the org's Configs name.
+holding every role the org's Configs name. A chain's demo.yaml (a Commit script) is
+then replayed through the normal Commit path when every stream it touches has no
+Domain records or Passports; --replace or a new stack replays, a plain re-seed
+that keeps Domain does not.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
 --feragame-full) stages planned plant days via FeragameSeedPlan (default 3).

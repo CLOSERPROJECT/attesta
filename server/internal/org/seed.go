@@ -91,6 +91,18 @@ func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opt
 	if err := SeedConfigSet(ctx, domains, configs, opts.DPPs, *set, ConfigSetSeedOptions{Replace: replace}); err != nil {
 		return OrgConfig{}, err
 	}
+	cfg, err := seedFeragameScope(ctx, domains, configs, opts)
+	if err != nil {
+		return OrgConfig{}, err
+	}
+	// After the Feragame stage: a demo may take inputs from the Passports staging issues.
+	if err := ReplayChainDemosWith(ctx, domains, configs, opts.DPPs, *set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
+		return OrgConfig{}, err
+	}
+	return cfg, nil
+}
+
+func seedFeragameScope(ctx context.Context, domains DomainStore, configs ConfigStore, opts SeedOptions) (OrgConfig, error) {
 	switch opts.Scope {
 	case SeedScopeFeragameConfig, SeedScopeFeragameIdentity:
 		if opts.KeepDomain {
