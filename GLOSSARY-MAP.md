@@ -20,6 +20,7 @@ Every vocabulary file is named `GLOSSARY.md`. This map is `GLOSSARY-MAP.md`. How
 ## Relationships
 
 - **`/my` hosts both:** Formata Streams and Org-backed streams (Org Config + Domain via the `org` package). `/app` is the instance-scoped Org operator surface, not a separate runtime from those Org streams.
+- **Org stream → Passport chain:** Org streams link into a **Passport chain** when one stream's Config takes another stream's issued Passports as inputs. Legacy Formata Streams convert into Passport chains of Org streams.
 - **Feragame → Org:** Feragame is one Organization’s Config + Domain shape evaluated by the dumb executor. Plant entity names and open/close laws belong in the Feragame glossary / fixture, not in Attesta ADRs.
 - **Shared → both surfaces:** Organization / Affiliation / Organization roles gate who may act; **Config role** slugs (Org) should align with **Organization role** slugs where Cerbos checks membership.
 - **Role catalog vs Role catalog:** Organization Role catalog lives in root [`GLOSSARY.md`](GLOSSARY.md); Config Role catalog lives in [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)—do not conflate.

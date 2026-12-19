@@ -171,6 +171,8 @@ Shipped Config keys: `stream.history.related`, `stream.history.measures` (the li
 
 **Amends** [ADR-0020](0020-org-open-domain.md): History's read, now the rows and totals views over measures, and the Act now card.
 
+**Amended by [ADR-0025](0025-org-passport-chains.md):** a kind may also declare Passport inputs, and its facts are then `fields`, the keys of `refs` and the keys of `inputs`. An input is not a ref: it names an issued Passport of another stream, so it has no same-stream membership and no measure join.
+
 ## Considered options
 
 1. **Keep JSONata over `$domain`, with unit keys.** The smaller alternative: keep the expressions, and add `$byLot`-style keyed lookups so each per-lot figure is a lookup, not a scan. Rejected. It keeps every join as plant-authored code, so each plant re-derives the same index in expressions, and the platform still cannot tell which fact is the reference. The store read stays a match on any fact value. A declared ref gives the index, the validation (a measure over an unrelated kind fails at Config save), and the join in one place.
