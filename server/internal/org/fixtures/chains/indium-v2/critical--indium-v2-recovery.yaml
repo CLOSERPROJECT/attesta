@@ -1,0 +1,130 @@
+# Chain 003 indium-v2, stream 03: CRITICAL recovers and refines indium from an analysed sample.
+id: critical--indium-v2-recovery
+org: critical
+timezone: Europe/Rome
+roles:
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: indium-v2-recovery
+    title: Indium recovery and refinement
+    description: Recover and refine indium from an analysed waste sample and report the outcome and process.
+    categorySlug: recycling-and-recovery
+    instance: {job: recovery, entity: recovery}
+    steps:
+        - job: recovery
+    measures:
+        recoveredIndium: {label: Recovered indium, sum: recovery.recoveredIndiumKg, unit: kg}
+    history:
+        entity: recovery
+        closedWhen: '$.locked = true'
+        show: [recoveredIndium]
+        views:
+            rows: {label: Recovery run}
+domain:
+    entities:
+        recovery:
+            label: {one: Recovery run, other: Recovery runs}
+            fields: [recoveryInfo, recoveredIndiumKg, recoveryReportUrl, processSteps, supplementaryFileUrls, locked]
+            number:
+                id: "'REC-' & $yymmdd & '-' & $string($n)"
+            inputs:
+                sourceAnalysis:
+                    from: due2lab/indium-v2-analysis/sample
+                    min: 1
+                    label: {one: Analysed sample, other: Analysed samples}
+dpp:
+    subject: {entity: recovery}
+    identity:
+        gtin: '"09506000003030"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Recovered indium"'
+        description: '"Indium recovered and refined from analysed waste"'
+    snapshot:
+        expr: |-
+            (
+              $r := $lookup($domain.recovery, $subjectId);
+              $in := $inputs[field = "sourceAnalysis"][0];
+              {
+                "recovery": $subjectId,
+                "recoveredIndiumKg": $r.recoveredIndiumKg,
+                "recoveryReport": $r.recoveryReportUrl,
+                "processSteps": $r.processSteps,
+                "sourceSample": $in.lot,
+                "sourceIndiumContentMgKg": $in.snapshot.indiumContentMgKg,
+                "sourceBatch": $in.snapshot.sourceBatch
+              }
+            )
+steps:
+    recovery:
+        repeatable: true
+        title: Indium recovery
+        startLabel: Start recovery run
+        instanceId: $recovery.id
+        label: $recovery.id
+        substeps:
+            - id: report
+              roles: [projectmanager]
+              title: Indium recovery results report
+              inputFields: {sourceAnalysis: recovery.sourceAnalysis}
+              schema:
+                  type: object
+                  required: [sourceAnalysis, recoveryReportUrl, recoveryInfo]
+                  properties:
+                      sourceAnalysis: {type: string, title: Analysed sample}
+                      recoveredIndiumKg: {type: number, minimum: 0, title: Recovered indium (kg)}
+                      recoveryReportUrl: {type: string, format: uri, title: Recovery report (link)}
+                      recoveryInfo: {type: string, minLength: 1, title: Recovery information}
+              uiSchema:
+                  ui:options:
+                      order: [sourceAnalysis, recoveredIndiumKg, recoveryReportUrl, recoveryInfo]
+                  recoveryInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: recovery
+                        as: recovery
+                        set:
+                            sourceAnalysis: $.sourceAnalysis
+                            recoveredIndiumKg: $.recoveredIndiumKg
+                            recoveryReportUrl: $.recoveryReportUrl
+                            recoveryInfo: $.recoveryInfo
+            - id: process
+              roles: [projectmanager]
+              title: Process information and images
+              readyWhen: '$type($lookup($domain.recovery, $instance.id).recoveryReportUrl) = "string"'
+              schema:
+                  type: object
+                  required: [supplementaryFileUrls]
+                  properties:
+                      processSteps:
+                          type: array
+                          title: Process steps followed
+                          items: {type: string, minLength: 1, title: Step}
+                      supplementaryFileUrls:
+                          type: array
+                          minItems: 1
+                          title: Process supplementary files (links)
+                          items: {type: string, format: uri, title: File link}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recovery
+                        id: $instance.id
+                        set:
+                            processSteps: $.processSteps
+                            supplementaryFileUrls: $.supplementaryFileUrls
+            - id: lock
+              roles: [projectmanager]
+              title: Issue recovery passport
+              readyWhen: >-
+                $exists($lookup($domain.recovery, $instance.id).supplementaryFileUrls)
+                and $not($lookup($domain.recovery, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recovery
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

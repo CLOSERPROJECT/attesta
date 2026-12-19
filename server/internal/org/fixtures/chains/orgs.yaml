@@ -5,3 +5,9 @@ orgs:
   - {slug: organization-2, name: "Organization 2"}
   - {slug: organization-3, name: "Organization 3"}
   - {slug: org1, name: "Org1"}
+  - {slug: critical, name: "CRITICAL"}
+  - {slug: closing-the-loop, name: "Closing the loop"}
+  - {slug: due2lab, name: "Due2Lab"}
+  - {slug: dockweiler, name: "Dockweiler"}
+  - {slug: ifw, name: "IFW"}
+  - {slug: atlant-3d, name: "Atlant-3D"}
