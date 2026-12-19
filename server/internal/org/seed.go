@@ -6,24 +6,24 @@ import (
 	"time"
 )
 
-// SeedScope selects what SeedDemo writes. Zero value is SeedScopeBoth.
-type SeedScope int
+// SeedTarget selects what SeedDemo writes. Zero value is SeedTargetBoth.
+type SeedTarget int
 
 const (
-	// SeedScopeBoth puts Active Config then stages Domain per WipeDomain /
+	// SeedTargetBoth puts Active Config then stages Domain per WipeDomain /
 	// empty-Domain rules (prior SeedDemo behavior).
-	SeedScopeBoth SeedScope = iota
-	// SeedScopeFeragameConfig puts Active Config and (unless KeepDomain) wipes
+	SeedTargetBoth SeedTarget = iota
+	// SeedTargetFeragameConfig puts Active Config and (unless KeepDomain) wipes
 	// Domain (+ passports) to empty; never stages.
-	SeedScopeFeragameConfig
-	// SeedScopeFeragameDomain puts Active Config and always wipes+stages Domain.
-	SeedScopeFeragameDomain
-	// SeedScopeFeragameIdentity is identical to Config;
+	SeedTargetFeragameConfig
+	// SeedTargetFeragameDomain puts Active Config and always wipes+stages Domain.
+	SeedTargetFeragameDomain
+	// SeedTargetFeragameIdentity is identical to Config;
 	// cmd/server pairs it with Feragame Appwrite hard reset.
-	SeedScopeFeragameIdentity
-	// SeedScopeFeragameFull is identical to Domain (wipe+stage);
+	SeedTargetFeragameIdentity
+	// SeedTargetFeragameFull is identical to Domain (wipe+stage);
 	// cmd/server pairs it with Feragame Appwrite hard reset.
-	SeedScopeFeragameFull
+	SeedTargetFeragameFull
 )
 
 // SeedOptions controls Domain wipe and empty-Domain staging during SeedDemo.
@@ -33,7 +33,7 @@ const (
 // Staging runs when WipeDomain is set, or when Domain is missing or empty
 // (no JobInstances and no Submissions). SkipEmptyDomainStaging opts out of that
 // missing/empty path so callers can keep Active Config without staged data.
-// Scope narrows the write surface; see SeedScope.
+// Target narrows the write surface; see SeedTarget.
 type SeedOptions struct {
 	WipeDomain bool
 	// SkipEmptyDomainStaging keeps a missing or empty Domain untouched when
@@ -41,13 +41,13 @@ type SeedOptions struct {
 	// set this — without it, EmptyDomain() would pick up the focused fixture.
 	SkipEmptyDomainStaging bool
 	// DPPs is wiped for the org when Domain is rebuilt (seed --replace /
-	// Feragame scopes). Optional in tests that never lock; mise run seed must wire it.
+	// Feragame targets). Optional in tests that never lock; mise run seed must wire it.
 	DPPs DPPStore
 	// KeepDomain is valid only with Feragame Config/Identity: put Active Config
 	// and leave Domain (+ passports) untouched. Rejected for Domain/Full.
 	KeepDomain bool
-	// Scope selects Feragame config/domain/identity/full or both (default).
-	Scope SeedScope
+	// Target selects Feragame config/domain/identity/full or both (default).
+	Target SeedTarget
 	// Plan stages Domain via stageFeragamePlannedDomain. Nil constructs a
 	// default short plan (1 plant weekday ending 2026-11-02, DefaultSeedRNG)
 	// unless Matrix is set.
@@ -56,12 +56,12 @@ type SeedOptions struct {
 	Matrix bool
 }
 
-// SeedDemo applies the demo Feragame fixture per opts.Scope:
-//   - SeedScopeBoth (default): Active Config, then Domain when WipeDomain is set
+// SeedDemo applies the demo Feragame fixture per opts.Target:
+//   - SeedTargetBoth (default): Active Config, then Domain when WipeDomain is set
 //     or Domain is missing/empty (unless SkipEmptyDomainStaging).
-//   - SeedScopeFeragameConfig / Identity: Active Config; wipe Domain to empty
+//   - SeedTargetFeragameConfig / Identity: Active Config; wipe Domain to empty
 //     unless KeepDomain; never stages.
-//   - SeedScopeFeragameDomain / Full: Active Config + always wipe + stage
+//   - SeedTargetFeragameDomain / Full: Active Config + always wipe + stage
 //     (KeepDomain is invalid).
 //
 // Every SeedDemo path first drops retired stream keys under the fixture org
@@ -78,15 +78,15 @@ func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opt
 	if err := pruneRetiredFixtureStreams(ctx, domains, configs); err != nil {
 		return OrgConfig{}, err
 	}
-	switch opts.Scope {
-	case SeedScopeFeragameConfig, SeedScopeFeragameIdentity:
+	switch opts.Target {
+	case SeedTargetFeragameConfig, SeedTargetFeragameIdentity:
 		if opts.KeepDomain {
 			return SeedFixtureConfigStore(configs)
 		}
 		return seedDemoFeragameEmptyDomain(ctx, domains, configs, opts.DPPs)
-	case SeedScopeFeragameDomain, SeedScopeFeragameFull:
+	case SeedTargetFeragameDomain, SeedTargetFeragameFull:
 		if opts.KeepDomain {
-			return OrgConfig{}, fmt.Errorf("org: KeepDomain is only valid with Feragame config/identity scopes")
+			return OrgConfig{}, fmt.Errorf("org: KeepDomain is only valid with Feragame config/identity targets")
 		}
 		return seedDemoBoth(ctx, domains, configs, SeedOptions{
 			WipeDomain: true,
@@ -96,7 +96,7 @@ func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opt
 		})
 	default:
 		if opts.KeepDomain {
-			return OrgConfig{}, fmt.Errorf("org: KeepDomain is only valid with Feragame config/identity scopes")
+			return OrgConfig{}, fmt.Errorf("org: KeepDomain is only valid with Feragame config/identity targets")
 		}
 		return seedDemoBoth(ctx, domains, configs, opts)
 	}

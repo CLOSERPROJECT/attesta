@@ -111,12 +111,12 @@ func withSeedSession(
 // non-nil → prepare→seed by value (skip file apply; main is the Server restart adapter).
 // Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
 // still opens for org stores; Formata writes are skipped inside Seed.
-func runSeedSession(ctx context.Context, args []string, replace bool, orgScope org.SeedScope, keepDomain bool, creds *appwriteRuntimeCredentials) error {
-	plan, matrix, err := seedPlanFromArgs(args, orgScope, replace, time.Now())
+func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *appwriteRuntimeCredentials) error {
+	plan, matrix, err := seedPlanFromArgs(args, target, replace, time.Now())
 	if err != nil {
 		return err
 	}
-	needIdentity := !seedScopeFeragame(orgScope) || seedScopeFeragameNeedsIdentity(orgScope)
+	needIdentity := !seedTargetFeragame(target) || seedTargetFeragameNeedsIdentity(target)
 	if needIdentity && creds == nil {
 		if err := applyAppwriteRuntimeEnvFile(resolveAppwriteRuntimeEnvFile()); err != nil {
 			return err
@@ -139,7 +139,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 			ConfigDir:      sess.ConfigDir,
 			CategoriesPath: sess.CategoriesPath,
 			Replace:        replace,
-			OrgScope:       orgScope,
+			OrgTarget:      target,
 			KeepDomain:     keepDomain,
 			Plan:           plan,
 			Matrix:         matrix,
@@ -154,22 +154,22 @@ func runSeedSession(ctx context.Context, args []string, replace bool, orgScope o
 			return err
 		}
 		summary := seedPlanSummary(plan, matrix)
-		switch orgScope {
-		case org.SeedScopeFeragameConfig:
+		switch target {
+		case org.SeedTargetFeragameConfig:
 			if keepDomain {
 				log.Printf("seed: Feragame config ready (Active Config; Domain kept)")
 			} else {
 				log.Printf("seed: Feragame config ready (Active Config + empty Domain)")
 			}
-		case org.SeedScopeFeragameDomain:
+		case org.SeedTargetFeragameDomain:
 			log.Printf("seed: Feragame domain ready (Active Config + staged Domain, %s)", summary)
-		case org.SeedScopeFeragameIdentity:
+		case org.SeedTargetFeragameIdentity:
 			if keepDomain {
 				log.Printf("seed: Feragame identity ready (Appwrite + Active Config; Domain kept)")
 			} else {
 				log.Printf("seed: Feragame identity ready (Appwrite + Active Config + empty Domain)")
 			}
-		case org.SeedScopeFeragameFull:
+		case org.SeedTargetFeragameFull:
 			log.Printf("seed: Feragame full ready (Appwrite + Active Config + staged Domain, %s)", summary)
 		default:
 			if replace {

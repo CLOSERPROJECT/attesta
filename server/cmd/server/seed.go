@@ -47,12 +47,12 @@ type SeedDeps struct {
 	OrgDomains org.DomainStore
 	OrgConfigs org.ConfigStore
 	OrgDPPs    org.DPPStore
-	// OrgScope selects Feragame config/domain/identity/full or both (default).
-	// Feragame scopes skip Formata and bypass the empty-only marker; Domain wipe
+	// OrgTarget selects Feragame config/domain/identity/full or both (default).
+	// Feragame targets skip Formata and bypass the empty-only marker; Domain wipe
 	// is default unless KeepDomain (config/identity only). Identity/full also
 	// hard-reset Feragame Appwrite (not orgs 1–3).
-	OrgScope org.SeedScope
-	// KeepDomain leaves Domain untouched with Feragame config/identity scopes.
+	OrgTarget org.SeedTarget
+	// KeepDomain leaves Domain untouched with Feragame config/identity targets.
 	KeepDomain bool
 	// Plan stages simulated plant days wherever Domain is staged; nil lets
 	// SeedDemo build its default short plan unless Matrix is set.
@@ -65,18 +65,18 @@ type SeedDeps struct {
 	Now     func() time.Time
 }
 
-func seedScopeFeragame(scope org.SeedScope) bool {
-	switch scope {
-	case org.SeedScopeFeragameConfig, org.SeedScopeFeragameDomain,
-		org.SeedScopeFeragameIdentity, org.SeedScopeFeragameFull:
+func seedTargetFeragame(target org.SeedTarget) bool {
+	switch target {
+	case org.SeedTargetFeragameConfig, org.SeedTargetFeragameDomain,
+		org.SeedTargetFeragameIdentity, org.SeedTargetFeragameFull:
 		return true
 	default:
 		return false
 	}
 }
 
-func seedScopeFeragameNeedsIdentity(scope org.SeedScope) bool {
-	return scope == org.SeedScopeFeragameIdentity || scope == org.SeedScopeFeragameFull
+func seedTargetFeragameNeedsIdentity(target org.SeedTarget) bool {
+	return target == org.SeedTargetFeragameIdentity || target == org.SeedTargetFeragameFull
 }
 
 // Empty-only (default): if the marker org already exists, skip identity/taxonomy/catalog
@@ -84,7 +84,7 @@ func seedScopeFeragameNeedsIdentity(scope org.SeedScope) bool {
 // Pass Replace to rewrite identity/taxonomy/catalog and wipe Domain.
 //
 // Apply order is intentional: identity → taxonomy → catalog streams → instances → org.
-// Feragame scopes skip Formata; identity/full hard-reset Feragame Appwrite only.
+// Feragame targets skip Formata; identity/full hard-reset Feragame Appwrite only.
 //
 // Seed does not create the Appwrite project or API key (use prepare for that) and
 // does not read ATTESTA_SEED (hosts gate via PrepareDemoStack / ADR-0004).
@@ -92,7 +92,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if seedScopeFeragame(deps.OrgScope) {
+	if seedTargetFeragame(deps.OrgTarget) {
 		return seedFeragame(ctx, deps)
 	}
 
@@ -157,12 +157,12 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 
 func seedFeragame(ctx context.Context, deps SeedDeps) error {
 	if deps.OrgConfigs == nil {
-		return fmt.Errorf("seed: org config store required for Feragame scopes")
+		return fmt.Errorf("seed: org config store required for Feragame targets")
 	}
 	if !deps.KeepDomain && deps.OrgDomains == nil {
-		return fmt.Errorf("seed: org domain store required for Feragame scopes")
+		return fmt.Errorf("seed: org domain store required for Feragame targets")
 	}
-	if seedScopeFeragameNeedsIdentity(deps.OrgScope) {
+	if seedTargetFeragameNeedsIdentity(deps.OrgTarget) {
 		if deps.Identity == nil {
 			return fmt.Errorf("seed: identity is required for --feragame-identity/--feragame-full")
 		}
@@ -185,7 +185,7 @@ func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
 	opts := org.SeedOptions{
 		WipeDomain: deps.Replace,
 		DPPs:       deps.OrgDPPs,
-		Scope:      deps.OrgScope,
+		Target:     deps.OrgTarget,
 		KeepDomain: deps.KeepDomain,
 		Plan:       deps.Plan,
 		Matrix:     deps.Matrix,

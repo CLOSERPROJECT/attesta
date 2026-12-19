@@ -59,7 +59,7 @@ run = [
 ]
 
 [tasks."seed"]
-description = "Demo fixture seed. Empty-only by default; --replace rewrites. Feragame scopes via --feragame-*. See mise run seed -- --help."
+description = "Demo fixture seed. Empty-only by default; --replace rewrites. Feragame targets via --feragame-*. See mise run seed -- --help."
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
