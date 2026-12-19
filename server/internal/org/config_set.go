@@ -44,6 +44,8 @@ type ConfigSet struct {
 	// Builtin marks Configs whose org the demo fixture already provides
 	// (Feragame), so orgs.yaml need not list them.
 	Builtin map[Scope]bool
+	// Demos are the chains' demo.yaml scripts, in file order.
+	Demos []ChainDemo
 }
 
 // EmbeddedConfigSet is the Feragame fixture plus fixtures/chains/**.
@@ -77,8 +79,8 @@ func EmbeddedConfigSet() (ConfigSet, error) {
 	return set, nil
 }
 
-// LoadOrgConfigSet parses every Config file under fsys (orgs.yaml and demo.yaml
-// excluded). Each file is one Org stream whose stem is <org>--<stream.key> and
+// LoadOrgConfigSet parses every Config file under fsys (orgs.yaml and the
+// demo.yaml scripts are not Configs). Each file is one Org stream whose stem is <org>--<stream.key> and
 // equals its `id`; a duplicate (org, stream) names both files.
 func LoadOrgConfigSet(fsys fs.FS) (ConfigSet, error) {
 	set := ConfigSet{Files: map[Scope]string{}}
@@ -88,12 +90,21 @@ func LoadOrgConfigSet(fsys fs.FS) (ConfigSet, error) {
 			return err
 		}
 		base := path.Base(p)
-		if path.Ext(base) != ".yaml" || base == chainsDemoFile {
+		if path.Ext(base) != ".yaml" {
 			return nil
 		}
 		raw, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return err
+		}
+		if base == chainsDemoFile {
+			demo, err := parseChainDemo(p, raw)
+			if err != nil {
+				problems = append(problems, err.Error())
+				return nil
+			}
+			set.Demos = append(set.Demos, demo)
+			return nil
 		}
 		if p == chainsOrgsFile {
 			set.Orgs, err = parseSeedOrgs(raw)

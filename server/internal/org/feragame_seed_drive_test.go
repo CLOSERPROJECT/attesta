@@ -84,8 +84,8 @@ func TestSeedDriveBindsAndClocksEvents(t *testing.T) {
 			Bind: FeragameSeedBind{Truck: 1, Lot: 1},
 		},
 		{
-			At: at.Add(10 * time.Minute),
-			Op: OperatorIdentity{UserID: "seed-admin", Org: scope.Org, Roles: []string{"administration"}},
+			At:      at.Add(10 * time.Minute),
+			Op:      OperatorIdentity{UserID: "seed-admin", Org: scope.Org, Roles: []string{"administration"}},
 			Request: CommitRequest{TaskPath: "intake/weightCheck", Value: map[string]any{}},
 			Bind:    FeragameSeedBind{Truck: 1},
 		},
@@ -190,7 +190,12 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 		}
 	}
 	passports.mu.RLock()
-	passportCount := len(passports.byKey)
+	passportCount := 0
+	for _, rec := range passports.byKey {
+		if rec.Org == scope.Org && rec.Stream == scope.Stream {
+			passportCount++
+		}
+	}
 	passports.mu.RUnlock()
 	if passportCount != locked {
 		t.Fatalf("passports = %d, locked lots = %d", passportCount, locked)
