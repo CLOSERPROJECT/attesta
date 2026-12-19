@@ -104,7 +104,7 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 
 `demo.yaml` replays one happy-path onboarding of "Aurora Identity Services B.V." (English), approving outcomes throughout, because a Passport is only issued on a positive outcome (HC2). Seven Passports are issued, one per stream, each through its `lock` Task: application, register entry, access certificate request, access certificate, registration certificate request (binds the register entry and the access certificate, two kinds), registration certificate and Trusted List entry. URL stub fields use `https://example.org/...` links.
 
-Expected upstream trace from the Trusted List entry (depth 6, DAG: the register entry is reached by two paths):
+Expected upstream trace from the Trusted List entry (depth 6, DAG: the register entry is reached by two paths and expanded once, at its shallowest occurrence; the second occurrence is a `Seen` node):
 
 ```
 trustedListEntry
@@ -114,6 +114,5 @@ trustedListEntry
         │   └── application
         └── accessCertificate
             └── accessCertificateRequest
-                └── registration
-                    └── application
+                └── registration (seen)
 ```
