@@ -42,7 +42,7 @@ describe('recap-presentation', () => {
 	test('buildRecapViewModel presents rows in order', () => {
 		const rows = [row('a', 'Glass', true), row('b', 'Plastic', false)];
 		const vm = buildRecapViewModel(
-			{ mode: 'entity', columns: cols, rows, total: rows.length, offset: 0 },
+			{ mode: 'entity', columns: cols, rows, total: rows.length, offset: 0, limit: 7 },
 			'en-US'
 		);
 		expect(vm.columns).toEqual([
@@ -67,7 +67,7 @@ describe('recap-presentation', () => {
 			links: [{ label: 'Open', url: 'https://example.com', action: 'link' as const }]
 		};
 		const vm = buildRecapViewModel(
-			{ mode: 'entity', columns: cols, rows: [withLink], total: 1, offset: 0 },
+			{ mode: 'entity', columns: cols, rows: [withLink], total: 1, offset: 0, limit: 7 },
 			'en-US'
 		);
 		expect(vm.showLinksColumn).toBe(true);

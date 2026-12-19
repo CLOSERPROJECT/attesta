@@ -61,14 +61,15 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.columns[0]?.title).toBe('Date');
 		expect(got.total).toBe(1);
 		expect(got.offset).toBe(0);
+		expect(got.limit).toBe(1);
 	});
 
-	test('sends limit + offset and reads total + offset for a page', async () => {
+	test('sends offset but never limit, and reads total + offset + limit for a page', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			const url = new URL(String(input), 'http://x');
-			expect(url.searchParams.get('limit')).toBe('7');
+			expect(url.searchParams.has('limit')).toBe(false);
 			expect(url.searchParams.get('offset')).toBe('14');
-			return new Response(JSON.stringify({ ...sampleTable, total: 23, offset: 14 }), {
+			return new Response(JSON.stringify({ ...sampleTable, total: 23, offset: 14, limit: 7 }), {
 				status: 200
 			});
 		});
@@ -79,12 +80,13 @@ describe('HttpTaskRecapPort', () => {
 			jobId: 'intake',
 			taskId: 'register',
 			jobInstanceId: 'T1',
-			page: { limit: 7, offset: 14 }
+			offset: 14
 		});
 		expect(fetchFn).toHaveBeenCalledOnce();
 		expect(got.rows).toHaveLength(1);
 		expect(got.total).toBe(23);
 		expect(got.offset).toBe(14);
+		expect(got.limit).toBe(7);
 	});
 
 	test('parses entity table with links', async () => {

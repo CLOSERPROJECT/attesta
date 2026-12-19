@@ -84,6 +84,7 @@
 		<RecapPager
 			total={entry.table.total}
 			offset={entry.table.offset}
+			limit={entry.table.limit}
 			busy={softBusy}
 			{muted}
 			onPageChange={showPage}

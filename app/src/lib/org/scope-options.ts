@@ -9,7 +9,7 @@ export type ScopeTabOption = {
 	palette?: string;
 };
 
-/** URL key when it names an option; otherwise the first option (server default). */
+// Deliberate twin of the server resolve (empty or unknown → first key): the form bundle paints tabs and fills the hidden field before any Recap lands.
 export function resolveActiveScope(
 	options: readonly ScopeTabOption[],
 	urlKey: string | null

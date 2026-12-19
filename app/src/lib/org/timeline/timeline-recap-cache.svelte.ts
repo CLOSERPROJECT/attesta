@@ -2,9 +2,8 @@ import { createContext } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
 import { createHttpTaskRecapPort } from '../http-task-recap-port.js';
-import { recapPageRequest } from '../recap-pager.js';
 import { resolveActiveScope, scopeFromLocation } from '../scope-options.js';
-import { taskAddressKey, type TaskAddress } from '../task-address.js';
+import { taskAddressKey, wireJobInstanceId, type TaskAddress } from '../task-address.js';
 import {
 	EMPTY_TASK_RECAP_TABLE,
 	TaskRecapError,
@@ -50,7 +49,7 @@ function recapEntry(
 /**
  * Address-keyed task-recap cache over the shared preload queue.
  * HTTP 404 / empty table → ready empty.
- * Each entry holds one RECAP_PAGE_SIZE page; `table.offset` is the page shown.
+ * Each entry holds one server-sized page; `table.offset` is the page shown.
  * Every request carries the Scope tab the reader asks for, so a first paint never
  * fetches the default tab; tables of other tabs are parked for instant switch-back.
  */
@@ -265,10 +264,16 @@ export class TimelineRecapCache {
 	}
 
 	#request(addr: TaskAddress, offset: number): TaskRecapRequest {
-		const key = taskAddressKey(addr);
-		const entry = this.#cache.get(key);
-		const total = entry?.status === 'ready' ? entry.table.total : undefined;
-		return recapPageRequest(addr, offset, total, this.#requestScope(key, addr));
+		const scope = this.#requestScope(taskAddressKey(addr), addr);
+		return {
+			stream: addr.stream,
+			instance: addr.instance || undefined,
+			jobId: addr.jobId,
+			taskId: addr.taskId,
+			jobInstanceId: wireJobInstanceId(addr),
+			offset,
+			...(scope !== undefined ? { scope } : {})
+		};
 	}
 
 	#settlePending(key: string, offset: number): void {
