@@ -921,7 +921,7 @@ func writeCommitError(w http.ResponseWriter, err error) {
 		switch ce.Kind {
 		case "unauthorized":
 			http.Error(w, "forbidden", http.StatusForbidden)
-		case "unknown-target", "prep":
+		case "unknown-target", "prep", "input":
 			http.Error(w, ce.Message, http.StatusBadRequest)
 		case "forbidden":
 			http.Error(w, ce.Message, http.StatusForbidden)

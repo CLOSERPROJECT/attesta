@@ -206,6 +206,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 
 	// Gates are re-evaluated on each retry so a concurrent Commit cannot slip past readyWhen.
 	var applied appliedCommit
+	inputs := newInputResolver(c.DPPs)
 	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
 		stream := streamBindingFrom(cfg, streamID)
@@ -240,6 +241,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		}
 		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, req.Value, transform, clock, mintKind)
 		if err != nil {
+			return Domain{}, err
+		}
+		if err := checkInputWrites(ctx, cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
 			return Domain{}, err
 		}
 		if wantsPassport {

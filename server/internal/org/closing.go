@@ -9,16 +9,21 @@ import (
 // entities it patched whose openWhile ended, then the Org stream instance it
 // finished. before is the Domain the Commit started from.
 func closeAfterCommit(cfg OrgConfig, next, before Domain, jobID, jobInstanceID string, now time.Time) (Domain, error) {
-	var touched []EntityTouch
-	for _, sub := range next.Submissions[len(before.Submissions):] {
-		touched = append(touched, sub.EntitiesTouched...)
-	}
-	next, err := closeCarriedEntities(cfg, next, touched, now)
+	next, err := closeCarriedEntities(cfg, next, touchedSince(next, before), now)
 	if err != nil {
 		return Domain{}, err
 	}
 	ev := newExprDomain(next, cfg.Catalogs, plantDay(cfg, now))
 	return closeFinishedInstance(cfg, ev, next, jobID, jobInstanceID, now)
+}
+
+// touchedSince lists the entities the Submissions next appended to before touched.
+func touchedSince(next, before Domain) []EntityTouch {
+	var touched []EntityTouch
+	for _, sub := range next.Submissions[len(before.Submissions):] {
+		touched = append(touched, sub.EntitiesTouched...)
+	}
+	return touched
 }
 
 // closeFinishedInstance closes the Org stream instance that owns the Commit's

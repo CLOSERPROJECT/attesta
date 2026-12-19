@@ -104,6 +104,9 @@ func parseTransformOps(transform any, entities map[string]EntityKindSpec) ([]tra
 				return nil, err
 			}
 			as, _ := m["as"].(string)
+			if as == inputsBinding {
+				return nil, TransformError{Kind: "invalid-transform", Message: fmt.Sprintf("mint as %q is reserved for Passport inputs", as)}
+			}
 			ops = append(ops, transformMintOp{Entity: entity, As: as, ID: m["id"], Set: set})
 		case "mintMany":
 			entity, set, err := requireEntitySet(m, entities, "mintMany")
