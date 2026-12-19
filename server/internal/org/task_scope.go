@@ -150,7 +150,10 @@ func (s TaskScope) formScope(catalogs map[string]any) (*TaskFormScope, error) {
 	return &TaskFormScope{Field: s.Field, Options: options}, nil
 }
 
-func (s TaskScope) keyOf(facts map[string]any) string {
+func (s *TaskScope) keyOf(facts map[string]any) string {
+	if s == nil {
+		return ""
+	}
 	v, has := facts[s.Field]
 	if !has || v == nil {
 		return ""
@@ -178,18 +181,12 @@ func (s TaskScope) narrow(rows []TaskRecapRow, catalogs map[string]any, requeste
 	for i, o := range base {
 		options[i] = TaskRecapScopeOption{ScopeOption: o, Count: counts[o.Key]}
 	}
-	return (&TaskRecapScope{Field: s.Field, Options: options}).activate(rows, requested)
-}
-
-// activate resolves the active key and drops other keys' rows; a scope
-// without options leaves rows untouched.
-func (s *TaskRecapScope) activate(rows []TaskRecapRow, requested string) (*TaskRecapScope, []TaskRecapRow) {
-	scope := *s
-	if len(scope.Options) == 0 {
-		return &scope, rows
+	scope := &TaskRecapScope{Field: s.Field, Options: options}
+	if len(options) == 0 {
+		return scope, rows
 	}
-	scope.Active = scope.Options[0].Key
-	for _, o := range scope.Options {
+	scope.Active = options[0].Key
+	for _, o := range options {
 		if o.Key == requested {
 			scope.Active = o.Key
 			break
@@ -201,7 +198,7 @@ func (s *TaskRecapScope) activate(rows []TaskRecapRow, requested string) (*TaskR
 			kept = append(kept, row)
 		}
 	}
-	return &scope, kept
+	return scope, kept
 }
 
 // Append rows are ignored.

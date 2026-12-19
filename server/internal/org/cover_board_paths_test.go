@@ -981,25 +981,25 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 
 	// LoadTaskRecap direct edges (HTTP cannot reach "submission address required")
 	l := &DomainLoader{Domains: loader.Domains, Configs: loader.Configs}
-	if _, err := l.LoadTaskRecap(t.Context(), Scope{}, "T", SubmissionAddress{}); err == nil {
+	if _, err := l.LoadTaskRecap(t.Context(), Scope{}, "T", SubmissionAddress{}, TaskRecapPage{}); err == nil {
 		t.Fatal("empty scope")
 	}
-	if _, err := l.LoadTaskRecap(t.Context(), FeragameScope(), "T", SubmissionAddress{}); err == nil ||
+	if _, err := l.LoadTaskRecap(t.Context(), FeragameScope(), "T", SubmissionAddress{}, TaskRecapPage{}); err == nil ||
 		!strings.Contains(err.Error(), "submission address required") {
 		t.Fatalf("addr required = %v", err)
 	}
 	if _, err := (&DomainLoader{}).LoadTaskRecap(t.Context(), FeragameScope(), "T", SubmissionAddress{
 		JobID: "j", JobInstanceID: "i", TaskID: "t",
-	}); err == nil || !strings.Contains(err.Error(), "stores required") {
+	}, TaskRecapPage{}); err == nil || !strings.Contains(err.Error(), "stores required") {
 		t.Fatalf("stores = %v", err)
 	}
 	if _, err := (&DomainLoader{Domains: &errDomainStore{err: ErrNotFound}, Configs: loader.Configs}).LoadTaskRecap(
-		t.Context(), FeragameScope(), "T", SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"},
+		t.Context(), FeragameScope(), "T", SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"}, TaskRecapPage{},
 	); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("domain not found = %v", err)
 	}
 	if _, err := (&DomainLoader{Domains: &errDomainStore{err: errors.New("get boom")}, Configs: loader.Configs}).LoadTaskRecap(
-		t.Context(), FeragameScope(), "T", SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"},
+		t.Context(), FeragameScope(), "T", SubmissionAddress{JobID: "j", JobInstanceID: "i", TaskID: "t"}, TaskRecapPage{},
 	); err == nil || !strings.Contains(err.Error(), "get boom") {
 		t.Fatalf("domain boom = %v", err)
 	}

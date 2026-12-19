@@ -172,6 +172,13 @@ func TestTaskScopeOptionsFormScopeAndKeyOf(t *testing.T) {
 	}
 }
 
+func TestKeyOfNilScope(t *testing.T) {
+	var scope *TaskScope
+	if got := scope.keyOf(map[string]any{"material": "glass"}); got != "" {
+		t.Fatalf("nil scope keyOf = %q", got)
+	}
+}
+
 func TestCatalogRowPalettes(t *testing.T) {
 	catalogs := map[string]any{
 		"mats": []any{
