@@ -1,0 +1,132 @@
+id: atlant-3d--gallium-v2-device
+org: atlant-3d
+timezone: Europe/Rome
+roles:
+    - {slug: chipdesigner, name: Chip designer, palette: rose}
+    - {slug: materialscientist, name: Material scientist, palette: yellow}
+    - {slug: qamanager, name: Q&A manager, palette: pink}
+stream:
+    key: gallium-v2-device
+    title: Electronic device created using DALP
+    description: Design, deposition process and characterization of an electronic device made with a gallium precursor
+    categorySlug: recycling-and-recovery
+    instance: {job: device, entity: device}
+    steps:
+        - job: device
+    measures:
+        devices: {label: Devices, count: device}
+    history:
+        entity: device
+        closedWhen: '$.locked = true'
+        show: [devices]
+        views:
+            rows: {label: Device}
+domain:
+    entities:
+        device:
+            label: {one: Device, other: Devices}
+            fields: [designFiles, designInformation, processInformation, characterizationReportUrl, finalProductInformation, locked]
+            inputs:
+                precursor:
+                    from: ifw/gallium-v2-precursor/precursor
+                    min: 1
+                    label: {one: Gallium precursor, other: Gallium precursors}
+dpp:
+    subject: {entity: device}
+    identity:
+        gtin: '"09506000015064"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"DALP gallium device"'
+        description: '"Electronic device made with recovered gallium via DALP"'
+    snapshot:
+        expr: |-
+            (
+              $d := $lookup($domain.device, $subjectId);
+              {"device": $subjectId, "designFiles": $d.designFiles, "designInformation": $d.designInformation,
+               "processInformation": $d.processInformation,
+               "characterizationReport": $d.characterizationReportUrl,
+               "finalProductInformation": $d.finalProductInformation,
+               "sourcePrecursor": $inputs[field = "precursor"][0].lot}
+            )
+steps:
+    device:
+        repeatable: true
+        title: Device
+        startLabel: Start device
+        instanceId: $device.id
+        label: $device.id
+        substeps:
+            - id: design
+              roles: [chipdesigner]
+              title: Device design
+              inputFields: {precursor: device.precursor}
+              schema:
+                  type: object
+                  required: [deviceId, precursor]
+                  properties:
+                      deviceId: {type: string, minLength: 1, title: Device ID}
+                      precursor: {type: string, title: Gallium precursor used}
+                      designFiles: {type: string, title: Device design files}
+                      designInformation: {type: string, title: Device design information}
+              uiSchema:
+                  ui:options:
+                      order: [deviceId, precursor, designFiles, designInformation]
+                  designInformation: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: device
+                        as: device
+                        id: $.deviceId
+                        set:
+                            precursor: $.precursor
+                            designFiles: $.designFiles
+                            designInformation: $.designInformation
+            - id: process
+              roles: [materialscientist]
+              title: Process information
+              schema:
+                  type: object
+                  properties:
+                      processInformation: {type: string, title: Process information}
+              uiSchema:
+                  processInformation: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: device
+                        id: $instance.id
+                        set:
+                            processInformation: $.processInformation
+            - id: characterization
+              roles: [qamanager]
+              title: Quality and characterization report
+              schema:
+                  type: object
+                  required: [characterizationReportUrl, finalProductInformation]
+                  properties:
+                      characterizationReportUrl: {type: string, format: uri, title: Final product characterization report (link)}
+                      finalProductInformation: {type: string, title: Final product information}
+              uiSchema:
+                  finalProductInformation: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: device
+                        id: $instance.id
+                        set:
+                            characterizationReportUrl: $.characterizationReportUrl
+                            finalProductInformation: $.finalProductInformation
+            - id: lock
+              roles: [qamanager]
+              title: Issue device passport
+              readyWhen: '$type($lookup($domain.device, $instance.id).characterizationReportUrl) = "string" and $not($lookup($domain.device, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: device
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

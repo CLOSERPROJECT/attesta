@@ -1,0 +1,93 @@
+id: organization-1--gallium-ewaste-collection
+org: organization-1
+timezone: Europe/Rome
+roles:
+    - {slug: chemicalanalyst, name: Chemical analyst, palette: violet}
+    - {slug: machineoperator, name: Machine operator, palette: yellow}
+stream:
+    key: gallium-ewaste-collection
+    title: Collection and dismantling of gallium waste
+    description: Registration of a gallium-bearing e-waste batch and its waste information record
+    categorySlug: recycling-and-recovery
+    instance: {job: batch, entity: batch}
+    steps:
+        - job: batch
+    measures:
+        weight: {label: Weight, sum: batch.weightTons, unit: t}
+    history:
+        entity: batch
+        closedWhen: '$.locked = true'
+        show: [weight]
+        views:
+            rows: {label: Waste batch}
+domain:
+    entities:
+        batch:
+            label: {one: Waste batch, other: Waste batches}
+            fields: [deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl, locked]
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000017013"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Gallium-bearing e-waste batch"'
+        description: '"Collected and dismantled gallium e-waste, shipped to analysis"'
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              {"batch": $subjectId, "deviceModel": $b.deviceModel, "quantities": $b.quantities,
+               "collectedOn": $b.collectedOn, "wasteCode": $b.wasteCode, "weightTons": $b.weightTons,
+               "wasteInformationRecord": $b.wasteInformationRecordUrl}
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Waste batch
+        startLabel: Register waste batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [chemicalanalyst, machineoperator]
+              title: Waste information record
+              schema:
+                  type: object
+                  required: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+                      deviceModel: {type: string, minLength: 1, title: Device model/type}
+                      quantities: {type: string, minLength: 1, title: Quantities}
+                      collectedOn: {type: string, format: date, title: Date of collection}
+                      wasteCode: {type: string, minLength: 1, title: Waste code}
+                      weightTons: {type: number, exclusiveMinimum: 0, title: Weight (tons)}
+                      wasteInformationRecordUrl: {type: string, format: uri, title: Waste information record (link)}
+              uiSchema:
+                  ui:options:
+                      order: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set:
+                            deviceModel: $.deviceModel
+                            quantities: $.quantities
+                            collectedOn: $.collectedOn
+                            wasteCode: $.wasteCode
+                            weightTons: $.weightTons
+                            wasteInformationRecordUrl: $.wasteInformationRecordUrl
+            - id: lock
+              roles: [chemicalanalyst, machineoperator]
+              title: Issue waste batch passport
+              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteInformationRecordUrl) = "string" and $not($lookup($domain.batch, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
