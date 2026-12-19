@@ -21,34 +21,29 @@ describe('manyChrome (always-open submit-many)', () => {
 	test('0 submissions + actionable → form only, no band', () => {
 		expect(manyChrome({ submissionCount: 0, orgActionable: true, ...mounted })).toEqual({
 			composerVisible: true,
-			doneBandVisible: false,
-			formActive: true
+			doneBandVisible: false
 		});
 	});
 
 	test('≥1 submission + actionable → band + form (no + New gate)', () => {
 		expect(manyChrome({ submissionCount: 1, orgActionable: true, ...mounted })).toEqual({
 			composerVisible: true,
-			doneBandVisible: true,
-			formActive: true
+			doneBandVisible: true
 		});
 		expect(manyChrome({ submissionCount: 3, orgActionable: true, ...mounted })).toEqual({
 			composerVisible: true,
-			doneBandVisible: true,
-			formActive: true
+			doneBandVisible: true
 		});
 	});
 
 	test('done / non-actionable → no live form; band only when rows exist on mounted Job', () => {
 		expect(manyChrome({ submissionCount: 0, orgActionable: false, ...mounted })).toEqual({
 			composerVisible: false,
-			doneBandVisible: false,
-			formActive: false
+			doneBandVisible: false
 		});
 		expect(manyChrome({ submissionCount: 2, orgActionable: false, ...mounted })).toEqual({
 			composerVisible: false,
-			doneBandVisible: true,
-			formActive: false
+			doneBandVisible: true
 		});
 	});
 
@@ -60,7 +55,7 @@ describe('manyChrome (always-open submit-many)', () => {
 				provisionalJob: true,
 				jobInstanceId: ''
 			})
-		).toEqual({ composerVisible: true, doneBandVisible: false, formActive: true });
+		).toEqual({ composerVisible: true, doneBandVisible: false });
 		expect(
 			manyChrome({
 				submissionCount: 2,
@@ -68,7 +63,7 @@ describe('manyChrome (always-open submit-many)', () => {
 				provisionalJob: false,
 				jobInstanceId: ''
 			})
-		).toEqual({ composerVisible: true, doneBandVisible: false, formActive: true });
+		).toEqual({ composerVisible: true, doneBandVisible: false });
 	});
 });
 
@@ -105,9 +100,7 @@ describe('org-timeline stay wires clearUnderFormLinks', () => {
 	test('onCommitted parks same-task mint adopt as stay (not advance)', () => {
 		const timeline = readFileSync(join(import.meta.dirname, 'org-timeline.svelte'), 'utf8');
 		expect(timeline).toContain('isSameTaskMintAdopt');
-		expect(timeline).toMatch(
-			/isSameTaskMintAdopt[\s\S]*notifyOwnMoved\(nextAddr, 'stay'/
-		);
+		expect(timeline).toMatch(/isSameTaskMintAdopt[\s\S]*notifyOwnMoved\(nextAddr, 'stay'/);
 		expect(timeline).toMatch(/isSameTaskMintAdopt[\s\S]*markConfirmRecap\(nextAddr\)/);
 	});
 });
@@ -125,7 +118,7 @@ describe('embedded-task-panel many chrome', () => {
 		const panel = readFileSync(join(import.meta.dirname, 'embedded-task-panel.svelte'), 'utf8');
 		expect(panel).toContain('manyChrome');
 		expect(panel).toContain('ManyRecapDoneBand');
-		expect(panel).toContain('formActive={chrome.formActive}');
+		expect(panel).toContain('composerVisible={chrome.composerVisible}');
 		expect(panel).toContain('provisionalJob: address.provisionalJob');
 		expect(panel).toContain('jobInstanceId: address.jobInstanceId');
 		expect(panel).toContain('draftDirty');
@@ -150,9 +143,9 @@ describe('embedded-task-panel many chrome', () => {
 });
 
 describe('many-recap done band form-active chrome', () => {
-	test('collapses Done(N) only while formActive with rows; muted follows formActive', () => {
+	test('collapses Done(N) only while composerVisible with rows; muted follows composerVisible', () => {
 		const band = readFileSync(join(import.meta.dirname, 'many-recap-done-band.svelte'), 'utf8');
-		expect(band).toContain('formActive');
+		expect(band).toContain('composerVisible');
 		expect(band).toContain('collapseDone');
 		expect(band).toContain('embed_many_done_count');
 		expect(band).toContain('embed-many-done-count');
@@ -168,9 +161,9 @@ describe('many-recap done band form-active chrome', () => {
 		expect(band).not.toContain('border-0 border-b');
 		expect(band).toContain('muted={true}');
 		expect(band).toContain('shell={false}');
-		expect(band).toContain('muted={formActive}');
+		expect(band).toContain('muted={composerVisible}');
 		/* Paged Done(N) uses table.total, not the current page's rows.length. */
-		expect(band).toContain('table?.total');
+		expect(band).toContain('table.total');
 
 		const recap = readFileSync(join(import.meta.dirname, 'timeline-many-recap.svelte'), 'utf8');
 		expect(recap).toContain('muted');

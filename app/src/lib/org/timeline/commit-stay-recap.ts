@@ -40,8 +40,6 @@ export function stayAftermath(submitMany: boolean): StayAftermath {
 export type ManyChrome = {
 	composerVisible: boolean;
 	doneBandVisible: boolean;
-	/** Done-band muted shell while the live form is up (table stays open). */
-	formActive: boolean;
 };
 
 /**
@@ -55,12 +53,9 @@ export function manyChrome(input: {
 	provisionalJob: boolean;
 	jobInstanceId: string;
 }): ManyChrome {
-	const composerVisible = input.orgActionable;
-	const doneBandVisible =
-		input.submissionCount > 0 && !input.provisionalJob && Boolean(input.jobInstanceId);
 	return {
-		composerVisible,
-		doneBandVisible,
-		formActive: composerVisible
+		composerVisible: input.orgActionable,
+		doneBandVisible:
+			input.submissionCount > 0 && !input.provisionalJob && Boolean(input.jobInstanceId)
 	};
 }

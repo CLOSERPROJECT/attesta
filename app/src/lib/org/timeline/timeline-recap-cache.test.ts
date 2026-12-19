@@ -497,6 +497,16 @@ describe('TimelineRecapCache Scope', () => {
 		cache.dispose();
 	});
 
+	test('showActiveScope when the URL tab is already shown makes no request', async () => {
+		const fetch = scopedPort();
+		const { cache } = setup(fetch);
+		cache.putReady(addr('a'), scoped('a', 'glass'));
+		await cache.showActiveScope();
+		expect(fetch).not.toHaveBeenCalled();
+		expect(cache.busy(addr('a'))).toBe(false);
+		cache.dispose();
+	});
+
 	test('a URL scope change costs exactly one request; re-syncing an unchanged URL costs none', async () => {
 		const fetch = scopedPort();
 		const { cache, url } = setup(fetch);
