@@ -195,3 +195,82 @@ func TestProjectStreamTimelineOnceStepWithoutItsJobInstanceKeepsItsTaskChrome(t 
 		}
 	}
 }
+
+func TestMemberChip(t *testing.T) {
+	todo := stepSlot{Started: true, Tasks: map[string]TaskStatus{"a": TaskStatusDone, "b": TaskStatusTodo}}
+	cases := []struct {
+		name      string
+		slot      stepSlot
+		roleBlind bool
+		want      TaskStatus
+	}{
+		{"finished is done", stepSlot{Started: true, Finished: true, Tasks: todo.Tasks}, false, TaskStatusDone},
+		{"a todo Task is todo", todo, false, TaskStatusTodo},
+		{"RoleBlind skips todo", todo, true, TaskStatusActive},
+		{"not started is upcoming", stepSlot{Tasks: map[string]TaskStatus{"a": TaskStatusUpcoming}}, false, TaskStatusUpcoming},
+		{"started without todo is active", stepSlot{Started: true, Tasks: map[string]TaskStatus{"a": TaskStatusIdle}}, false, TaskStatusActive},
+	}
+	for _, c := range cases {
+		if got := memberChip(c.slot, c.roleBlind); got != c.want {
+			t.Errorf("%s: memberChip = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestStandingActNowRoleLessViewerHidden(t *testing.T) {
+	st := instanceStanding{steps: []stepStanding{{
+		step:  StreamStep{Job: "j"},
+		wlJob: WorklistJob{TaskIDs: []string{"a"}, Tasks: []WorklistTask{{ID: "a", Roles: []string{"ops"}}}},
+		slots: []stepSlot{{Started: true, Tasks: map[string]TaskStatus{"a": TaskStatusUpcoming}}},
+	}}}
+	if kind, tasks := st.actNow(OperatorIdentity{}); kind != "" || tasks != nil {
+		t.Fatalf("role-less viewer = %q %#v, want hidden", kind, tasks)
+	}
+	if kind, _ := st.actNow(OperatorIdentity{Roles: []string{"ops"}}); kind != ActNowGroupLater {
+		t.Fatalf("ops viewer = %q, want later", kind)
+	}
+	if kind, tasks := st.actNow(OperatorIdentity{RoleBlind: true}); kind != ActNowGroupOpen || tasks != nil {
+		t.Fatalf("RoleBlind = %q %#v, want open without For you", kind, tasks)
+	}
+}
+
+func TestActNowHint(t *testing.T) {
+	if !actNowHint(TaskStatusTodo) || !actNowHint(TaskStatusActive) {
+		t.Fatal("todo/active should expand")
+	}
+	for _, s := range []TaskStatus{"", TaskStatusUpcoming, TaskStatusIdle, TaskStatusDone} {
+		if actNowHint(s) {
+			t.Fatalf("%q should not expand", s)
+		}
+	}
+}
+
+func TestRollupStatus(t *testing.T) {
+	if _, ok := rollupStatus(nil); ok {
+		t.Fatal("empty must omit")
+	}
+	got, ok := rollupStatus([]TaskStatus{TaskStatusDone, TaskStatusTodo, TaskStatusUpcoming})
+	if !ok || got != TaskStatusTodo {
+		t.Fatalf("attention-first todo = %q ok=%v", got, ok)
+	}
+	got, ok = rollupStatus([]TaskStatus{TaskStatusUpcoming, TaskStatusActive})
+	if !ok || got != TaskStatusActive {
+		t.Fatalf("active over upcoming = %q ok=%v", got, ok)
+	}
+	got, ok = rollupStatus([]TaskStatus{TaskStatusDone, TaskStatusUpcoming})
+	if !ok || got != TaskStatusUpcoming {
+		t.Fatalf("upcoming over done = %q ok=%v", got, ok)
+	}
+	got, ok = rollupStatus([]TaskStatus{TaskStatusDone, TaskStatusIdle})
+	if !ok || got != TaskStatusIdle {
+		t.Fatalf("idle over done = %q ok=%v", got, ok)
+	}
+	got, ok = rollupStatus([]TaskStatus{TaskStatusUpcoming, TaskStatusIdle})
+	if !ok || got != TaskStatusUpcoming {
+		t.Fatalf("upcoming over idle = %q ok=%v", got, ok)
+	}
+	got, ok = rollupStatus([]TaskStatus{TaskStatusDone, TaskStatusDone})
+	if !ok || got != TaskStatusDone {
+		t.Fatalf("all done = %q ok=%v", got, ok)
+	}
+}

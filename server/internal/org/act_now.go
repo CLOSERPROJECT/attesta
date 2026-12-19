@@ -130,7 +130,7 @@ func ProjectActNow(cfg OrgConfig, domain Domain, op OperatorIdentity) (ActNow, e
 			defer wg.Done()
 			st := standInstance(cfg, ev, op, inst.ID)
 			open[i] = openCard{instanceID: inst.ID, standing: st}
-			open[i].kind, open[i].forYou = actNowStanding(st, op)
+			open[i].kind, open[i].forYou = st.actNow(op)
 		}(i, inst)
 	}
 	wg.Wait()
@@ -169,52 +169,6 @@ func actNowOlderFirst(a, b time.Time, idA, idB string) bool {
 		return a.Before(b)
 	}
 	return idA < idB
-}
-
-// actNowStanding is the group an instance belongs to for the viewer and the For you
-// titles that put it there. An empty kind hides the instance.
-//
-// Now pills are every todo substep. Later pills are, per slot, the first substep the
-// viewer's roles can do that is not done, when it is upcoming or idle: what they will
-// be asked to do next there.
-func actNowStanding(st instanceStanding, op OperatorIdentity) (ActNowGroupKind, []ActNowTask) {
-	if op.RoleBlind {
-		return ActNowGroupOpen, nil
-	}
-	var now, later actNowTally
-	for _, step := range st.steps {
-		if step.repeat {
-			continue
-		}
-		for _, slot := range step.slots {
-			for _, taskID := range step.wlJob.TaskIDs {
-				if slot.Tasks[taskID] == TaskStatusTodo {
-					now.add(actNowTaskTitle(st.wl, step.step.Job, taskID))
-				}
-			}
-			for _, taskID := range step.wlJob.TaskIDs {
-				chrome, _ := worklistTaskByID(step.wlJob, taskID)
-				status, ok := slot.Tasks[taskID]
-				if !ok {
-					status = TaskStatusUpcoming
-				}
-				if status == TaskStatusDone || !rolesIntersect(op.Roles, chrome.Roles) {
-					continue
-				}
-				if status == TaskStatusUpcoming || status == TaskStatusIdle {
-					later.add(actNowTaskTitle(st.wl, step.step.Job, taskID))
-				}
-				break
-			}
-		}
-	}
-	switch {
-	case len(now.tasks) > 0:
-		return ActNowGroupNow, now.tasks
-	case len(later.tasks) > 0:
-		return ActNowGroupLater, later.tasks
-	}
-	return "", nil
 }
 
 // actNowTally counts titles once each, in the order first seen.
@@ -283,7 +237,7 @@ func (p cardPlan) build(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, c op
 		for _, slot := range st.slots {
 			row := p.plan.row(ev, slot.ID)
 			rows = append(rows, row)
-			member := ActNowMember{ID: slot.ID, Status: actNowMemberStatus(slot, op.RoleBlind)}
+			member := ActNowMember{ID: slot.ID, Status: memberChip(slot, op.RoleBlind)}
 			if member.Status != TaskStatusDone {
 				if progress, ok := p.plan.progress(row); ok {
 					member.Progress = &progress
@@ -294,27 +248,6 @@ func (p cardPlan) build(cfg OrgConfig, ev *exprDomain, op OperatorIdentity, c op
 	}
 	card.Totals = p.plan.values(p.plan.sum(rows), p.show)
 	return card
-}
-
-// actNowMemberStatus is where one member stands for the viewer, read from its slot:
-// done when its Job instance is finished, todo when the viewer has a todo Task on it,
-// else upcoming while its Job has not started and active once it has. RoleBlind skips
-// the viewer's own todo rollup (no personal work on the chip).
-func actNowMemberStatus(slot stepSlot, roleBlind bool) TaskStatus {
-	if slot.Finished {
-		return TaskStatusDone
-	}
-	if !roleBlind {
-		for _, status := range slot.Tasks {
-			if status == TaskStatusTodo {
-				return TaskStatusTodo
-			}
-		}
-	}
-	if !slot.Started {
-		return TaskStatusUpcoming
-	}
-	return TaskStatusActive
 }
 
 // actNowMemberCount uses the first stream.steps entry with Each set.

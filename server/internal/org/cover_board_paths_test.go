@@ -73,7 +73,7 @@ func TestTimelineHelpersEdgeCoverage(t *testing.T) {
 		t.Fatalf("empty seed field = %q", got)
 	}
 
-	got, ok := aggregateTaskStatuses([]TaskStatus{TaskStatus("weird")})
+	got, ok := rollupStatus([]TaskStatus{TaskStatus("weird")})
 	if ok || got != "" {
 		t.Fatalf("unknown states = %q ok=%v", got, ok)
 	}

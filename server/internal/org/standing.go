@@ -118,3 +118,132 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
 	return statuses, blocked
 }
+
+// actNow is the group an instance belongs to for the viewer and the For you titles that
+// put it there. An empty kind hides the instance: a role-less viewer who is not RoleBlind
+// has nothing to do or wait for.
+//
+// Now pills are every todo substep. Later pills are, per slot, the first substep the
+// viewer's roles can do that is not done, when it is upcoming or idle: what they will
+// be asked to do next there.
+func (st instanceStanding) actNow(op OperatorIdentity) (ActNowGroupKind, []ActNowTask) {
+	if op.RoleBlind {
+		return ActNowGroupOpen, nil
+	}
+	var now, later actNowTally
+	for _, step := range st.steps {
+		if step.repeat {
+			continue
+		}
+		for _, slot := range step.slots {
+			for _, taskID := range step.wlJob.TaskIDs {
+				if slot.Tasks[taskID] == TaskStatusTodo {
+					now.add(actNowTaskTitle(st.wl, step.step.Job, taskID))
+				}
+			}
+			for _, taskID := range step.wlJob.TaskIDs {
+				chrome, _ := worklistTaskByID(step.wlJob, taskID)
+				status, ok := slot.Tasks[taskID]
+				if !ok {
+					status = TaskStatusUpcoming
+				}
+				if status == TaskStatusDone || !rolesIntersect(op.Roles, chrome.Roles) {
+					continue
+				}
+				if status == TaskStatusUpcoming || status == TaskStatusIdle {
+					later.add(actNowTaskTitle(st.wl, step.step.Job, taskID))
+				}
+				break
+			}
+		}
+	}
+	switch {
+	case len(now.tasks) > 0:
+		return ActNowGroupNow, now.tasks
+	case len(later.tasks) > 0:
+		return ActNowGroupLater, later.tasks
+	}
+	return "", nil
+}
+
+// memberChip is where one member stands for the viewer, read from its slot:
+// done when its Job instance is finished, todo when the viewer has a todo Task on it,
+// else upcoming while its Job has not started and active once it has. RoleBlind skips
+// the viewer's own todo rollup (no personal work on the chip).
+// This is not rollupStatus: a chip is the viewer's standing on a member, a rollup is the
+// attention order over a nest's children.
+func memberChip(slot stepSlot, roleBlind bool) TaskStatus {
+	if slot.Finished {
+		return TaskStatusDone
+	}
+	if !roleBlind {
+		for _, status := range slot.Tasks {
+			if status == TaskStatusTodo {
+				return TaskStatusTodo
+			}
+		}
+	}
+	if !slot.Started {
+		return TaskStatusUpcoming
+	}
+	return TaskStatusActive
+}
+
+// actNowHint is whether a nest rolled up to this status needs attention on board load.
+func actNowHint(status TaskStatus) bool {
+	switch status {
+	case TaskStatusTodo, TaskStatusActive:
+		return true
+	default:
+		return false
+	}
+}
+
+// rollupStatus rolls up child statuses attention-first:
+// todo → active → upcoming → idle → done.
+// ok is false when statuses is empty (no status / omit chip).
+func rollupStatus(statuses []TaskStatus) (TaskStatus, bool) {
+	if len(statuses) == 0 {
+		return "", false
+	}
+	hasActive := false
+	hasUpcoming := false
+	hasIdle := false
+	allDone := true
+	for _, s := range statuses {
+		switch s {
+		case TaskStatusTodo:
+			return TaskStatusTodo, true
+		case TaskStatusActive:
+			hasActive = true
+			allDone = false
+		case TaskStatusUpcoming:
+			hasUpcoming = true
+			allDone = false
+		case TaskStatusIdle:
+			hasIdle = true
+			allDone = false
+		case TaskStatusDone:
+		default:
+			allDone = false
+		}
+	}
+	switch {
+	case hasActive:
+		return TaskStatusActive, true
+	case hasUpcoming:
+		return TaskStatusUpcoming, true
+	case hasIdle:
+		return TaskStatusIdle, true
+	case allDone:
+		return TaskStatusDone, true
+	default:
+		return "", false
+	}
+}
+
+// substepActionable is whether a substep is offered as work: only a todo one on a board
+// that is not read-only.
+func substepActionable(status TaskStatus, readOnly bool) bool {
+	return !readOnly && status == TaskStatusTodo
+}

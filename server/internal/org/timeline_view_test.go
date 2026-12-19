@@ -304,47 +304,6 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 	}
 }
 
-func TestTimelineNestExpanded(t *testing.T) {
-	if !timelineNestExpanded(string(TaskStatusTodo)) || !timelineNestExpanded(string(TaskStatusActive)) {
-		t.Fatal("todo/active should expand")
-	}
-	for _, s := range []string{"", string(TaskStatusUpcoming), string(TaskStatusIdle), string(TaskStatusDone)} {
-		if timelineNestExpanded(s) {
-			t.Fatalf("%q should not expand", s)
-		}
-	}
-}
-
-func TestTimelineAggregateTaskStatuses(t *testing.T) {
-	if _, ok := aggregateTaskStatuses(nil); ok {
-		t.Fatal("empty must omit")
-	}
-	got, ok := aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusTodo, TaskStatusUpcoming})
-	if !ok || got != TaskStatusTodo {
-		t.Fatalf("attention-first todo = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusUpcoming, TaskStatusActive})
-	if !ok || got != TaskStatusActive {
-		t.Fatalf("active over upcoming = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusUpcoming})
-	if !ok || got != TaskStatusUpcoming {
-		t.Fatalf("upcoming over done = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusIdle})
-	if !ok || got != TaskStatusIdle {
-		t.Fatalf("idle over done = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusUpcoming, TaskStatusIdle})
-	if !ok || got != TaskStatusUpcoming {
-		t.Fatalf("upcoming over idle = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusDone})
-	if !ok || got != TaskStatusDone {
-		t.Fatalf("all done = %q ok=%v", got, ok)
-	}
-}
-
 func TestOrgTimelineSubmissionsSkipsEmpty(t *testing.T) {
 	if got := OrgTimelineSubmissions(EmptyDomain(), "intake", "T1", "arrive"); got != nil {
 		t.Fatalf("empty = %#v", got)
