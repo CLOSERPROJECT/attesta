@@ -33,6 +33,35 @@
       </div>
     </section>
     <hr class="u-divider-10" />
+    {{ if .Inputs }}
+      <section class="panel dpp-chain" id="dpp-inputs">
+        <div class="panel-heading">
+          <h2>{{ t "dpp_chrome_inputs_heading" }}</h2>
+        </div>
+        <p class="dpp-chain-lead">{{ t "dpp_chrome_inputs_lead" }}</p>
+        <ul class="dpp-chain-list">
+          {{ range .Inputs }}
+            {{ template "org_dpp_chain_node" . }}
+          {{ end }}
+        </ul>
+      </section>
+    {{ end }}
+    {{ if .ShowUsedIn }}
+      <section class="panel dpp-chain" id="dpp-used-in">
+        <div class="panel-heading">
+          <h2>{{ t "dpp_chrome_used_in_heading" }}</h2>
+        </div>
+        {{ if .UsedIn }}
+          <ul class="dpp-chain-list">
+            {{ range .UsedIn }}
+              {{ template "org_dpp_chain_node" . }}
+            {{ end }}
+          </ul>
+        {{ else }}
+          <p class="dpp-chain-lead">{{ t "dpp_chrome_used_in_empty" }}</p>
+        {{ end }}
+      </section>
+    {{ end }}
     <section class="panel">
       <div class="panel-heading">
         <h2>{{ t "dpp_chrome_snapshot_heading" }}</h2>
@@ -56,6 +85,32 @@
       </div>
     </section>
   </div>
+{{ end }}
+{{ define "org_dpp_chain_node" }}
+  <li class="dpp-chain-item">
+    {{ if .Missing }}
+      <span class="dpp-chain-name">{{ .Passport.Label }}</span>
+    {{ else }}
+      <a class="dpp-chain-name" href="{{ .Passport.DigitalLink }}">{{ .Passport.Label }}</a>
+    {{ end }}
+    <span class="dpp-chain-meta">
+      {{ if .Passport.Kind }}{{ .Passport.Kind }} ·{{ end }}
+      {{ .Passport.Org }}/{{ .Passport.Stream }}
+      {{ if .Passport.Lot }}· {{ .Passport.Lot }}{{ end }}
+      {{ if .Passport.IssuedAt }}· {{ .Passport.IssuedAt }}{{ end }}
+      {{ if .Field }}· {{ .Field }}{{ end }}
+    </span>
+    {{ if .Missing }}<span class="dpp-chain-note">{{ t "dpp_chrome_chain_missing" }}</span>{{ end }}
+    {{ if .Seen }}<span class="dpp-chain-note">{{ t "dpp_chrome_chain_seen" }}</span>{{ end }}
+    {{ if .Truncated }}<span class="dpp-chain-note">{{ t "dpp_chrome_chain_truncated" }}</span>{{ end }}
+    {{ if .Children }}
+      <ul class="dpp-chain-list">
+        {{ range .Children }}
+          {{ template "org_dpp_chain_node" . }}
+        {{ end }}
+      </ul>
+    {{ end }}
+  </li>
 {{ end }}
 {{ define "org_dpp.html" }}
   {{ template "layout.html" . }}

@@ -6099,6 +6099,19 @@ func (s *Server) handleDigitalLinkDPP(w http.ResponseWriter, r *http.Request) {
 		s.handleDigitalLinkDPPAttachment(w, r, gtin, lot, serial, attachmentID)
 		return
 	}
+	if gtin, lot, serial, ok, err := untp.ParseChainPath(r.URL.Path); ok {
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		rec, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial)
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		s.serveOrgDPPChain(w, r, rec)
+		return
+	}
 	if gtin, lot, serial, ok, err := parseDigitalLinkEventsPath(r.URL.Path); ok {
 		if err != nil {
 			http.NotFound(w, r)

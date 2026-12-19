@@ -84,6 +84,16 @@ Process done (Stream dpp.*)    → process   ─┼─► GET /01/{gtin}/10/{lot
 
 Org hit: Org HTML/credential/linkset; Stream-only extras (`/events`, process attachments) are not served on that branch. Detail: [`untp.md`](untp.md), ADR-0007.
 
+### Passport chain trace
+
+An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
+
+- Public Org Passport page: an **Inputs** section (the upstream DAG, public) and a **Used in** section (direct consumers, shown only to signed-in members of the Passport's Org and to Platform Admin; the check lives in `cmd/server/org_dpp.go`, not in the trace).
+- `GET /01/{gtin}/10/{lot}/21/{serial}/chain?direction=up|down&depth=n`: the same trace as JSON on the Org branch of the Digital Link dispatch. `up` is public; `down` is `403` for everyone else.
+- `/api/org/passports` items carry `inputs` and `usedIn` for the `/app` Passports aside; that route is scoped to the caller's own Org.
+
+Indexes in `org_dpps`: unique partial `(gtin, lot, serial)` for the Digital Link, and `(inputs.org, inputs.stream, inputs.subjectId)` for the downstream direction (`DPPStore.ListConsumers`, capped at 200). Upstream steps are `Get` by `(org, stream, subjectId)`.
+
 ## Public origin vs request origin
 
 Absolute URLs the platform *emits* (invite/reset/verify, mail AbsoluteURL, Org `$qrEndpoint` for printed QR) use the configured **public origin** (`PUBLIC_BASE_URL`, hostname-only HTTPS in Coolify). Coolify’s port-suffixed `SERVICE_FQDN_ATTESTA_3000` is only for proxy routing to container `:3000` — its value may include `:3000` and must not be the public origin ([DOCKER.md](../DOCKER.md)).

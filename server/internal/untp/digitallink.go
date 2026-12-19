@@ -65,9 +65,18 @@ func ParseAttachmentPath(path string) (gtin, lot, serial, attachmentID string, o
 // ParseEventsPath matches /01/{gtin}/10/{lot}/21/{serial}/events.
 // ok is true when the path carries the /events suffix.
 func ParseEventsPath(path string) (gtin, lot, serial string, ok bool, err error) {
+	return parseSuffixPath(path, "events")
+}
+
+// ParseChainPath matches /01/{gtin}/10/{lot}/21/{serial}/chain.
+func ParseChainPath(path string) (gtin, lot, serial string, ok bool, err error) {
+	return parseSuffixPath(path, "chain")
+}
+
+func parseSuffixPath(path, suffix string) (gtin, lot, serial string, ok bool, err error) {
 	trimmed := strings.Trim(strings.TrimSpace(path), "/")
 	parts := strings.Split(trimmed, "/")
-	if len(parts) != 7 || parts[6] != "events" {
+	if len(parts) != 7 || parts[6] != suffix {
 		return "", "", "", false, nil
 	}
 	gtin, lot, serial, err = parseParts(parts[:6])
