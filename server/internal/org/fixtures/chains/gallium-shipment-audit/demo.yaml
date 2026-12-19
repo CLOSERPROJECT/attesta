@@ -1,0 +1,7 @@
+# One shipment taken through intake, inspection and approval, then its Passport issued.
+steps:
+    - {id: s1, org: org1, stream: gallium-shipment-audit, task: shipment/register, role: dep1, start: true, values: {shipmentRef: SHIP-2026-001, shipmentKg: 420.5}}
+    - {org: org1, stream: gallium-shipment-audit, task: shipment/report, role: dep2, of: s1, values: {inspectionReportUrl: "https://example.org/reports/ship-2026-001.pdf"}}
+    - {org: org1, stream: gallium-shipment-audit, task: shipment/outcome, role: dep2, of: s1, values: {inspector: Marta Bianchi, outcome: accepted, comments: Seals intact, weight matches the manifest.}}
+    - {org: org1, stream: gallium-shipment-audit, task: shipment/approve, role: dep3, of: s1, values: {approval: approved}}
+    - {org: org1, stream: gallium-shipment-audit, task: shipment/lock, role: dep3, of: s1}

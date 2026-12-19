@@ -1,0 +1,158 @@
+# Converted from legacy Stream 69b299c8077d885f85644b55 (Gallium shipment audit). See CONVERSION.md.
+id: org1--gallium-shipment-audit
+org: org1
+timezone: Europe/Rome
+roles:
+    - {slug: dep1, name: dep1, palette: emerald}
+    - {slug: dep2, name: dep2, palette: orange}
+    - {slug: dep3, name: dep3, palette: fuchsia}
+stream:
+    key: gallium-shipment-audit
+    title: Gallium shipment audit
+    description: Shipment intake, inspection, and approval with traceable checkpoints.
+    categorySlug: recycling-and-recovery
+    instance: {job: shipment, entity: shipment}
+    steps:
+        - job: shipment
+    measures:
+        shipmentKg: {label: Shipment weight, sum: shipment.shipmentKg, unit: kg}
+    history:
+        entity: shipment
+        closedWhen: '$.locked = true'
+        show: [shipmentKg]
+        views:
+            rows: {label: Shipment}
+domain:
+    entities:
+        shipment:
+            label: {one: Shipment, other: Shipments}
+            fields: [shipmentKg, inspectionReportUrl, inspector, outcome, comments, approval, locked]
+            catalogs: {outcome: outcomes, approval: approvals}
+catalogs:
+    outcomes:
+        - {key: accepted, label: Accepted, color: green}
+        - {key: needsReview, label: Needs review, color: amber}
+        - {key: rejected, label: Rejected, color: red}
+    approvals:
+        - {key: approved, label: Approved, color: green}
+        - {key: rejected, label: Rejected, color: red}
+dpp:
+    subject: {entity: shipment}
+    identity:
+        gtin: '"09506000001012"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Gallium shipment audit"'
+        description: '"Shipment intake, inspection, and approval with traceable checkpoints."'
+    snapshot:
+        expr: |-
+            (
+              $s := $lookup($domain.shipment, $subjectId);
+              {
+                "shipment": $subjectId,
+                "shipmentKg": $s.shipmentKg,
+                "inspectionReport": $s.inspectionReportUrl,
+                "inspector": $s.inspector,
+                "outcome": $s.outcome,
+                "comments": $s.comments,
+                "approval": $s.approval
+              }
+            )
+steps:
+    shipment:
+        repeatable: true
+        title: Shipment audit
+        startLabel: New shipment
+        instanceId: $shipment.id
+        label: $shipment.id
+        substeps:
+            - id: register
+              roles: [dep1]
+              title: Intake - register shipment
+              schema:
+                  type: object
+                  required: [shipmentRef, shipmentKg]
+                  properties:
+                      shipmentRef: {type: string, minLength: 1, title: Shipment reference}
+                      shipmentKg: {type: number, exclusiveMinimum: 0, title: Shipment weight (kg)}
+              uiSchema:
+                  ui:options:
+                      order: [shipmentRef, shipmentKg]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: shipment
+                        as: shipment
+                        id: $.shipmentRef
+                        set: {shipmentKg: $.shipmentKg}
+            - id: report
+              roles: [dep2]
+              title: Inspection - upload report
+              readyWhen: '$type($lookup($domain.shipment, $instance.id).shipmentKg) = "number"'
+              schema:
+                  type: object
+                  required: [inspectionReportUrl]
+                  properties:
+                      inspectionReportUrl: {type: string, format: uri, title: Inspection report (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: shipment
+                        id: $instance.id
+                        set: {inspectionReportUrl: $.inspectionReportUrl}
+            - id: outcome
+              roles: [dep2]
+              title: Inspection - record outcome
+              readyWhen: '$type($lookup($domain.shipment, $instance.id).inspectionReportUrl) = "string"'
+              enumCatalogs:
+                  outcome: outcomes
+              schema:
+                  type: object
+                  required: [outcome, inspector]
+                  properties:
+                      inspector: {type: string, minLength: 1, title: Inspector}
+                      outcome: {type: string, title: Outcome}
+                      comments: {type: string, title: Comments}
+              uiSchema:
+                  ui:options:
+                      order: [inspector, outcome, comments]
+                  comments:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: shipment
+                        id: $instance.id
+                        set: {inspector: $.inspector, outcome: $.outcome, comments: $.comments}
+            - id: approve
+              roles: [dep3]
+              title: Approval - approve shipment
+              readyWhen: '$type($lookup($domain.shipment, $instance.id).outcome) = "string"'
+              enumCatalogs:
+                  approval: approvals
+              schema:
+                  type: object
+                  required: [approval]
+                  properties:
+                      approval: {type: string, title: Approval}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: shipment
+                        id: $instance.id
+                        set: {approval: $.approval}
+            - id: lock
+              roles: [dep3]
+              title: Issue shipment passport
+              readyWhen: >-
+                $type($lookup($domain.shipment, $instance.id).approval) = "string"
+                and $not($lookup($domain.shipment, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: shipment
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

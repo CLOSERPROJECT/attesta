@@ -1,0 +1,123 @@
+# Converted from legacy Stream 69b299c8077d885f85644b57 (Gallium recycling notarization), step 2. See CONVERSION.md.
+id: organization-2--gallium-notarization-refinement
+org: organization-2
+timezone: Europe/Rome
+roles:
+    - {slug: analyst, name: analyst, palette: emerald}
+stream:
+    key: gallium-notarization-refinement
+    title: Gallium notarization - refinement
+    description: Refinement of an incoming gallium batch, recording refined output and purity.
+    categorySlug: recycling-and-recovery
+    instance: {job: refinement, entity: refinement}
+    steps:
+        - job: refinement
+    measures:
+        refinedKg: {label: Refined gallium, sum: refinement.refinedKg, unit: kg}
+    history:
+        entity: refinement
+        closedWhen: '$.locked = true'
+        show: [refinedKg]
+        views:
+            rows: {label: Refinement}
+domain:
+    entities:
+        refinement:
+            label: {one: Refinement, other: Refinements}
+            fields: [refinedKg, purityPct, locked]
+            number:
+                bucket: $day
+                id: "'RF-' & $yymmdd & '-' & $string($n)"
+            inputs:
+                sourceBatch:
+                    from: organization-1/gallium-notarization-intake/batch
+                    min: 1
+                    label: {one: Incoming batch, other: Incoming batches}
+dpp:
+    subject: {entity: refinement}
+    identity:
+        gtin: '"09506000005027"'
+        lot: '$inputs[field = "sourceBatch"][0].lot'
+        serial: '$subjectId'
+        productName: '"Refined gallium"'
+        description: '"Refined gallium output with recorded purity, derived from an incoming batch Passport."'
+    snapshot:
+        expr: |-
+            (
+              $r := $lookup($domain.refinement, $subjectId);
+              $in := $inputs[field = "sourceBatch"][0];
+              {
+                "refinement": $subjectId,
+                "sourceBatch": $in.lot,
+                "sourceBatchKg": $in.snapshot.incomingKg,
+                "refinedKg": $r.refinedKg,
+                "purityPct": $r.purityPct
+              }
+            )
+steps:
+    refinement:
+        repeatable: true
+        title: Refinement
+        startLabel: Receive batch
+        instanceId: $refinement.id
+        label: $refinement.id
+        substeps:
+            - id: receive
+              roles: [analyst]
+              title: Receive incoming batch
+              inputFields: {sourceBatch: refinement.sourceBatch}
+              schema:
+                  type: object
+                  required: [sourceBatch]
+                  properties:
+                      sourceBatch: {type: string, title: Incoming batch}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: refinement
+                        as: refinement
+                        set: {sourceBatch: $.sourceBatch}
+            - id: output
+              roles: [analyst]
+              title: Record refined gallium output (kg)
+              readyWhen: '$exists($lookup($domain.refinement, $instance.id))'
+              schema:
+                  type: object
+                  required: [refinedKg]
+                  properties:
+                      refinedKg: {type: number, exclusiveMinimum: 0, title: Refined gallium output (kg)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: refinement
+                        id: $instance.id
+                        set: {refinedKg: $.refinedKg}
+            - id: purity
+              roles: [analyst]
+              title: Record purity (%)
+              readyWhen: '$type($lookup($domain.refinement, $instance.id).refinedKg) = "number"'
+              schema:
+                  type: object
+                  required: [purityPct]
+                  properties:
+                      purityPct: {type: number, minimum: 0, maximum: 100, title: Purity (%)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: refinement
+                        id: $instance.id
+                        set: {purityPct: $.purityPct}
+            - id: lock
+              roles: [analyst]
+              title: Issue refinement passport
+              readyWhen: >-
+                $type($lookup($domain.refinement, $instance.id).purityPct) = "number"
+                and $not($lookup($domain.refinement, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: refinement
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
