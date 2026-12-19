@@ -1,6 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { RECAP_PAGE_SIZE } from '../recap-pager.js';
 import { normalizeTaskAddress, taskAddressKey } from '../task-address.js';
 import {
 	EMPTY_TASK_RECAP_TABLE,
@@ -29,7 +28,8 @@ const recap = (taskId: string, n = 1): TaskRecapTable => ({
 		}
 	],
 	total: 1,
-	offset: 0
+	offset: 0,
+	limit: 7
 });
 
 function addr(taskId: string) {
@@ -216,9 +216,9 @@ describe('TimelineRecapCache', () => {
 		cache.beginStream('s');
 		cache.enqueue([addr('a')]);
 		await vi.waitFor(() => expect(cache.get(taskAddressKey(addr('a')))?.status).toBe('ready'));
-		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			page: { limit: RECAP_PAGE_SIZE, offset: 0 }
-		});
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ offset: 0 });
+		expect(fetch.mock.calls[0]?.[0]).not.toHaveProperty('limit');
+		expect(fetch.mock.calls[0]?.[0]).not.toHaveProperty('page');
 		cache.dispose();
 	});
 
@@ -237,16 +237,16 @@ describe('TimelineRecapCache', () => {
 		const page1 = { ...recap('a', 1), total: 25 };
 		cache.putReady(a, page1);
 
-		const landed = cache.showPage(a, RECAP_PAGE_SIZE);
+		const landed = cache.showPage(a, 7);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			page: { limit: RECAP_PAGE_SIZE, offset: RECAP_PAGE_SIZE }
+			offset: 7
 		});
 		expect(cache.get(key)?.table).toBe(page1);
-		expect(cache.get(key)?.pendingOffset).toBe(RECAP_PAGE_SIZE);
+		expect(cache.get(key)?.pendingOffset).toBe(7);
 
-		resolveFetch({ ...recap('a', 2), total: 25, offset: RECAP_PAGE_SIZE });
+		resolveFetch({ ...recap('a', 2), total: 25, offset: 7 });
 		await landed;
-		expect(cache.get(key)?.table.offset).toBe(RECAP_PAGE_SIZE);
+		expect(cache.get(key)?.table.offset).toBe(7);
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.pendingOffset).toBeNull();
 		cache.dispose();
@@ -256,18 +256,18 @@ describe('TimelineRecapCache', () => {
 		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
 			...recap('a', 3),
 			total: 25,
-			offset: req.page?.offset ?? 0
+			offset: req.offset ?? 0
 		}));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginStream('s');
 		const a = addr('a');
-		cache.putReady(a, { ...recap('a', 1), total: 25, offset: RECAP_PAGE_SIZE * 2 });
+		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 14 });
 
 		await cache.revalidateAll();
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
-			page: { limit: RECAP_PAGE_SIZE, offset: RECAP_PAGE_SIZE * 2 }
+			offset: 14
 		});
-		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(RECAP_PAGE_SIZE * 2);
+		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(14);
 		cache.dispose();
 	});
 
@@ -285,12 +285,12 @@ describe('TimelineRecapCache', () => {
 		const key = taskAddressKey(a);
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
 
-		void cache.showPage(a, RECAP_PAGE_SIZE);
+		void cache.showPage(a, 7);
 		const wave = cache.revalidateAll();
-		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ page: { offset: RECAP_PAGE_SIZE } });
+		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ offset: 7 });
 
-		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: RECAP_PAGE_SIZE });
-		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: RECAP_PAGE_SIZE });
+		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 7 });
+		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 7 });
 		await wave;
 		expect(cache.get(key)?.table.rows[0]?.cells.a).toBe(2);
 		expect(cache.get(key)?.table.total).toBe(26);
@@ -313,14 +313,14 @@ describe('TimelineRecapCache', () => {
 		const fetch = vi.fn(async (req: TaskRecapRequest) => ({
 			...recap('a', 1),
 			total: 26,
-			offset: req.page?.offset ?? 0
+			offset: req.offset ?? 0
 		}));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginStream('s');
 		const a = addr('a');
-		cache.putReady(a, { ...recap('a', 1), total: 25, offset: RECAP_PAGE_SIZE });
+		cache.putReady(a, { ...recap('a', 1), total: 25, offset: 7 });
 		await cache.showFirstPage(a);
-		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ page: { offset: 0 } });
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ offset: 0 });
 		expect(cache.get(taskAddressKey(a))?.table.offset).toBe(0);
 		cache.dispose();
 	});
@@ -339,11 +339,11 @@ describe('TimelineRecapCache', () => {
 		const key = taskAddressKey(a);
 		cache.putReady(a, { ...recap('a', 1), total: 25 });
 
-		void cache.showPage(a, RECAP_PAGE_SIZE);
+		void cache.showPage(a, 7);
 		const landed = cache.showFirstPage(a);
-		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ page: { offset: 0 } });
+		expect(fetch.mock.calls[1]?.[0]).toMatchObject({ offset: 0 });
 
-		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: RECAP_PAGE_SIZE });
+		resolvers[0]?.({ ...recap('a', 9), total: 25, offset: 7 });
 		resolvers[1]?.({ ...recap('a', 2), total: 26, offset: 0 });
 		await landed;
 		expect(cache.get(key)?.table.offset).toBe(0);
@@ -357,7 +357,7 @@ describe('TimelineRecapCache', () => {
 		cache.beginStream('s');
 		const a = addr('a');
 		cache.putLoading(a);
-		void cache.showPage(a, RECAP_PAGE_SIZE);
+		void cache.showPage(a, 7);
 		expect(fetch).not.toHaveBeenCalled();
 		expect(cache.get(taskAddressKey(a))?.pendingOffset).toBeNull();
 		cache.dispose();
@@ -372,7 +372,7 @@ describe('TimelineRecapCache', () => {
 				options: [{ key: 'glass', label: 'Glass', count: 25 }]
 			},
 			total: 25,
-			offset: req.page?.offset ?? 0
+			offset: req.offset ?? 0
 		}));
 		const cache = createTimelineRecapCache({ taskRecap: { fetch } satisfies TaskRecapPort });
 		cache.beginStream('s');
@@ -386,10 +386,10 @@ describe('TimelineRecapCache', () => {
 			},
 			total: 25
 		});
-		await cache.showPage(a, RECAP_PAGE_SIZE);
+		await cache.showPage(a, 7);
 		expect(fetch.mock.calls[0]?.[0]).toMatchObject({
 			scope: 'glass',
-			page: { offset: RECAP_PAGE_SIZE }
+			offset: 7
 		});
 		cache.dispose();
 	});
@@ -436,7 +436,7 @@ describe('TimelineRecapCache Scope', () => {
 		cache.enqueue([a]);
 		await vi.waitFor(() => expect(cache.get(taskAddressKey(a))?.status).toBe('ready'));
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', page: { offset: 0 } });
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', offset: 0 });
 		expect(cache.get(taskAddressKey(a))?.table.scope?.active).toBe('plastic');
 		cache.dispose();
 	});
@@ -459,7 +459,7 @@ describe('TimelineRecapCache Scope', () => {
 		const landed = cache.showActiveScope();
 		void cache.showActiveScope();
 		expect(fetch).toHaveBeenCalledTimes(1);
-		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', page: { offset: 0 } });
+		expect(fetch.mock.calls[0]?.[0]).toMatchObject({ scope: 'plastic', offset: 0 });
 		expect(cache.get(key)?.table).toBe(glass);
 		expect(cache.scopeLoading(a)).toBe(true);
 

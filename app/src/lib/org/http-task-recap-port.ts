@@ -30,9 +30,8 @@ function taskRecapUrl(base: string, req: TaskRecapRequest): string {
 		}),
 		{ stream: req.stream, instance: req.instance }
 	);
-	if (req.page !== undefined) {
-		params.set('limit', String(req.page.limit));
-		params.set('offset', String(req.page.offset));
+	if (req.offset !== undefined) {
+		params.set('offset', String(req.offset));
 	}
 	if (req.scope !== undefined) {
 		params.set('scope', req.scope);
@@ -110,7 +109,8 @@ function parseTaskRecapTable(raw: unknown): TaskRecapTable {
 		columns: parseColumns(body.columns),
 		rows,
 		total: nonNegativeInt(body.total) ?? rows.length,
-		offset: nonNegativeInt(body.offset) ?? 0
+		offset: nonNegativeInt(body.offset) ?? 0,
+		limit: nonNegativeInt(body.limit) ?? rows.length
 	};
 }
 

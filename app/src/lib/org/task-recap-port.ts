@@ -5,8 +5,8 @@ export type TaskRecapRequest = StreamScope & {
 	jobId: string;
 	taskId: string;
 	jobInstanceId: string;
-	/** Omit for the full table (HTTP sends no limit/offset). */
-	page?: { limit: number; offset: number };
+	/** Row index the page starts at; the server clamps it and owns the page size. */
+	offset?: number;
 	/** Scope catalog raw key; omit for server default (first catalog key). */
 	scope?: string;
 };
@@ -58,6 +58,8 @@ export type TaskRecapTable = {
 	rows: TaskRecapRow[];
 	total: number;
 	offset: number;
+	/** Server-owned page size; 0 when no table has landed. */
+	limit: number;
 };
 
 export const EMPTY_TASK_RECAP_TABLE: TaskRecapTable = {
@@ -65,7 +67,8 @@ export const EMPTY_TASK_RECAP_TABLE: TaskRecapTable = {
 	columns: [],
 	rows: [],
 	total: 0,
-	offset: 0
+	offset: 0,
+	limit: 0
 };
 
 export type TaskRecapPort = {
