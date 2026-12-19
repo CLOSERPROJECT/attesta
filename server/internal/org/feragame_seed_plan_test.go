@@ -21,7 +21,7 @@ func planDays(t *testing.T, from, to string, rng uint64) []FeragameSeedEvent {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err := planFeragame(FeragameSeedPlanParams{From: f, To: tt, RNG: rng})
+	events, err := planFeragame(feragameSeedPlanParams{From: f, To: tt, RNG: rng})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +422,7 @@ func TestPlanFeragameQueueHoldsAcrossSeedsAndEndDates(t *testing.T) {
 		for seed := uint64(1); seed <= 40; seed++ {
 			for d := range 7 {
 				to := first.AddDate(0, 0, d+7*int(seed%3))
-				events, err := planFeragame(FeragameSeedPlanParams{From: to.AddDate(0, 0, 1-span), To: to, RNG: seed})
+				events, err := planFeragame(feragameSeedPlanParams{From: to.AddDate(0, 0, 1-span), To: to, RNG: seed})
 				if err != nil {
 					t.Fatalf("span %d seed %d to %s: %v", span, seed, to.Format(time.DateOnly), err)
 				}
@@ -437,7 +437,7 @@ func TestPlanFeragameQueueHoldsAcrossSeedsAndEndDates(t *testing.T) {
 
 func TestFeragameSeedPlanSpansDaysInPlantTime(t *testing.T) {
 	rome := mustLoc("Europe/Rome")
-	day := func(p *FeragameSeedPlanParams) (string, string) {
+	day := func(p *feragameSeedPlanParams) (string, string) {
 		return p.From.In(rome).Format(time.DateOnly), p.To.In(rome).Format(time.DateOnly)
 	}
 
@@ -455,7 +455,7 @@ func TestFeragameSeedPlanSpansDaysInPlantTime(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p, err := FeragameSeedPlan(tc.days, tc.to, 9)
+			p, err := feragameSeedPlan(tc.days, tc.to, 9)
 			if err != nil || p == nil {
 				t.Fatalf("plan = %v, %v", p, err)
 			}
@@ -472,7 +472,7 @@ func TestFeragameSeedPlanSpansDaysInPlantTime(t *testing.T) {
 
 func TestFeragameSeedPlanDaysLessThanOneIsRejected(t *testing.T) {
 	for _, days := range []int{0, -1} {
-		if _, err := FeragameSeedPlan(days, time.Now(), DefaultSeedRNG); err == nil {
+		if _, err := feragameSeedPlan(days, time.Now(), DefaultSeedRNG); err == nil {
 			t.Fatalf("days %d must error", days)
 		}
 	}

@@ -98,7 +98,7 @@ mise run dev
 
 `dev` starts the services first (`mise run services:up`). With `ATTESTA_SEED=true`
 (checkout default), `services:up` runs prepare so Appwrite can bootstrap and the
-demo seed can apply when credentials exist. Full prepare, seed, and Feragame scope
+demo seed can apply when credentials exist. Full prepare, seed, and Feragame target
 details live in [QUICKSTART.md](QUICKSTART.md).
 
 To run Attesta itself in Docker too, use `mise run docker` (see

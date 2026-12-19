@@ -49,16 +49,15 @@ func newAdminOrgStreamServerAligned(t *testing.T) *Server {
 	return server
 }
 
-// seedAdminOrgMatrix puts Active Config then the parallel-truck matrix fixture
-// (fixed SeedTruckID & co. for HTML deep-link asserts). Not SeedDemo staging.
+// seedAdminOrgMatrix stages the parallel-truck matrix through SeedDemo; the
+// fixed SeedTruckID & co. are what the HTML deep-link asserts rely on.
 func seedAdminOrgMatrix(t *testing.T, server *Server) {
 	t.Helper()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		Scope: org.SeedScopeFeragameConfig,
+		Target:  org.SeedTargetFeragameDomain,
+		Staging: org.MatrixSeedStaging(),
+		DPPs:    server.orgDPPs,
 	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := org.StageParallelTruckMatrix(t.Context(), server.orgDomains, server.orgConfigs, server.orgDPPs); err != nil {
 		t.Fatal(err)
 	}
 }

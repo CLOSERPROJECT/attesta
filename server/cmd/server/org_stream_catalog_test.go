@@ -12,11 +12,10 @@ func TestMergeAdminOrgCatalogStreamsUsesDomainInstanceCounts(t *testing.T) {
 	server := newStreamsAdminServer(t, store)
 	server.ensureOrgStores()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
-		Scope: org.SeedScopeFeragameConfig,
+		Target:  org.SeedTargetFeragameDomain,
+		Staging: org.MatrixSeedStaging(),
+		DPPs:    server.orgDPPs,
 	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := org.StageParallelTruckMatrix(t.Context(), server.orgDomains, server.orgConfigs, server.orgDPPs); err != nil {
 		t.Fatal(err)
 	}
 	server.identity = &fakeIdentityStore{

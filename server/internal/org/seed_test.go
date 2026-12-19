@@ -7,13 +7,13 @@ import (
 )
 
 // seedConfigAndMatrix puts Active Config then stages the parallel-truck matrix
-// (same path as SeedDemo Matrix / CLI --days 0).
+// (same path as the CLI --days 0).
 func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
 	t.Helper()
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:  SeedScopeFeragameDomain,
-		Matrix: true,
-		DPPs:   passports,
+		Target:  SeedTargetFeragameDomain,
+		Staging: MatrixSeedStaging(),
+		DPPs:    passports,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestSeedDemoKeepDomainPrunesRetiredStreams(t *testing.T) {
 	}
 
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:      SeedScopeFeragameConfig,
+		Target:     SeedTargetFeragameConfig,
 		KeepDomain: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -349,8 +349,8 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 	}
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameConfig,
-		DPPs:  passports,
+		Target: SeedTargetFeragameConfig,
+		DPPs:   passports,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -381,7 +381,7 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 }
 
 func TestSeedDemoFeragameConfigRequiresDomainStore(t *testing.T) {
-	_, err := SeedDemo(t.Context(), nil, NewMemoryConfigStore(), SeedOptions{Scope: SeedScopeFeragameConfig})
+	_, err := SeedDemo(t.Context(), nil, NewMemoryConfigStore(), SeedOptions{Target: SeedTargetFeragameConfig})
 	if err == nil {
 		t.Fatal("expected error")
 	}
@@ -407,7 +407,7 @@ func TestSeedDemoFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope:      SeedScopeFeragameConfig,
+		Target:     SeedTargetFeragameConfig,
 		DPPs:       passports,
 		KeepDomain: true,
 	}); err != nil {
@@ -425,9 +425,9 @@ func TestSeedDemoFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 }
 
-func TestSeedDemoKeepDomainRejectedForDomainScope(t *testing.T) {
+func TestSeedDemoKeepDomainRejectedForDomainTarget(t *testing.T) {
 	_, err := SeedDemo(t.Context(), NewMemoryDomainStore(), NewMemoryConfigStore(), SeedOptions{
-		Scope:      SeedScopeFeragameDomain,
+		Target:     SeedTargetFeragameDomain,
 		KeepDomain: true,
 	})
 	if err == nil || !strings.Contains(err.Error(), "KeepDomain") {
@@ -446,8 +446,8 @@ func TestSeedDemoFeragameDomainWipesAndStages(t *testing.T) {
 	}
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameDomain,
-		DPPs:  passports,
+		Target: SeedTargetFeragameDomain,
+		DPPs:   passports,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -482,8 +482,8 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 	}
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Scope: SeedScopeFeragameFull,
-		DPPs:  passports,
+		Target: SeedTargetFeragameFull,
+		DPPs:   passports,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -671,13 +671,25 @@ func assertStagedPlanDomain(t *testing.T, got Domain) {
 		}
 	}
 	openLots := 0
-	for _, facts := range got.Kind("lot") {
-		if facts["status"] == "open" {
-			openLots++
+	openPerTruck := map[string]int{}
+	for id, facts := range got.Kind("lot") {
+		if facts["status"] != "open" {
+			continue
 		}
+		openLots++
+		truck, _ := facts["truckId"].(string)
+		if truck == "" {
+			t.Fatalf("open lot %s has no truckId", id)
+		}
+		openPerTruck[truck]++
 	}
 	if openLots != 1 {
 		t.Fatalf("open lots = %d, want exactly 1 (plan controller)", openLots)
+	}
+	for truck, n := range openPerTruck {
+		if n > 1 {
+			t.Fatalf("truck %s holds %d open lots, want at most 1", truck, n)
+		}
 	}
 }
 
@@ -796,7 +808,7 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 	}
 }
 
-func TestStageParallelTruckMatrixTopology(t *testing.T) {
+func TestSeedDemoMatrixTopology(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
 	seedConfigAndMatrix(t, domains, configs, NewMemoryDPPStore())
