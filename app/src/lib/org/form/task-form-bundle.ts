@@ -132,7 +132,7 @@ export function numberingFromBundle(
 	return bundle.numbering;
 }
 
-/** Server-precomputed dataReport displays (`bindings.chromeDisplay`). */
+/** Server-precomputed dataReport / measures displays (`bindings.chromeDisplay`). */
 export function chromeDisplayFromBundleBindings(
 	bindings: Record<string, unknown>
 ): Record<string, unknown> | undefined {
