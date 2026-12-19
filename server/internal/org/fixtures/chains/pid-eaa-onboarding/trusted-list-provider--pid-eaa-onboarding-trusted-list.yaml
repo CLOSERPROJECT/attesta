@@ -1,0 +1,179 @@
+# Chain 010 pid-eaa-onboarding, segment 7 of 7 (legacy step 7). See CONVERSION.md.
+# The Trusted List operator notifies and publishes the provider's trust anchor, citing its registration
+# certificate Passport. Tracing this terminal Passport upstream walks the whole onboarding chain.
+id: trusted-list-provider--pid-eaa-onboarding-trusted-list
+org: trusted-list-provider
+timezone: Europe/Brussels
+roles:
+    - {slug: trustedlistoperator, name: Trusted List operator, palette: green}
+stream:
+    key: pid-eaa-onboarding-trusted-list
+    title: PID/EAA notification and Trusted List publication
+    description: Notify the Commission or Member States and publish the provider's trust anchors in a Trusted List.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: publication, entity: trustedListEntry}
+    steps:
+        - job: publication
+domain:
+    entities:
+        trustedListEntry:
+            label: {one: Trusted List entry, other: Trusted List entries}
+            fields:
+                - notificationScope
+                - entityType
+                - notificationStatus
+                - notificationReference
+                - trustedListType
+                - trustAnchorReference
+                - publicationStatus
+                - publishedAt
+                - trustedListUrl
+                - locked
+            number:
+                id: "'TL-' & $string($n)"
+            inputs:
+                registrationCertificate:
+                    from: provider-registration-certificates/pid-eaa-onboarding-reg-cert/registrationCertificate
+                    min: 1
+                    label: {one: Registration certificate, other: Registration certificates}
+dpp:
+    subject: {entity: trustedListEntry}
+    identity:
+        gtin: '"09506000010076"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"PID/EAA Trusted List entry"'
+        description: '$lookup($domain.trustedListEntry, $subjectId).trustedListType'
+    snapshot:
+        expr: |-
+            (
+              $e := $lookup($domain.trustedListEntry, $subjectId);
+              $rc := $inputs[field = "registrationCertificate"][0];
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Trusted List entry",
+                "trustedListEntry": $subjectId,
+                "registrationCertificateId": $rc.lot,
+                "legalName": $rc.snapshot.legalName,
+                "notificationScope": $e.notificationScope,
+                "entityType": $e.entityType,
+                "notificationStatus": $e.notificationStatus,
+                "notificationReference": $e.notificationReference,
+                "trustedListType": $e.trustedListType,
+                "trustAnchorReference": $e.trustAnchorReference,
+                "publicationStatus": $e.publicationStatus,
+                "publishedAt": $e.publishedAt,
+                "trustedListUrl": $e.trustedListUrl,
+                "rows": [
+                  $row("Trusted List entry", $subjectId),
+                  $row("Registration certificate", $rc.lot),
+                  $row("Provider", $rc.snapshot.legalName),
+                  $row("Entity type", $e.entityType),
+                  $row("Notification", $e.notificationScope & " (" & $e.notificationStatus & ")"),
+                  $row("Trusted List type", $e.trustedListType),
+                  $row("Trust anchor reference", $e.trustAnchorReference),
+                  $row("Published at", $e.publishedAt),
+                  $row("Trusted List URL", $e.trustedListUrl)
+                ]
+              }
+            )
+steps:
+    publication:
+        repeatable: true
+        title: Notification and Trusted List publication
+        startLabel: Notify a provider
+        instanceId: $trustedListEntry.id
+        label: $trustedListEntry.id
+        substeps:
+            - id: notify
+              roles: [trustedlistoperator]
+              title: Notify Commission or Member States
+              inputFields: {registrationCertificate: trustedListEntry.registrationCertificate}
+              schema:
+                  type: object
+                  required: [registrationCertificate, notificationScope, entityType, notificationStatus]
+                  properties:
+                      registrationCertificate: {type: string, title: Registration certificate}
+                      notificationScope:
+                          type: string
+                          title: Notification scope
+                          enum: [MVP - not applicable, MVP+ - Commission notification, MVP+ - Member State notification, MVP+ - TL URL submission]
+                      entityType:
+                          type: string
+                          title: Entity type
+                          enum: [PID Provider, QEAA Provider, PuB-EAA Provider, Non-qualified EAA Provider]
+                      notificationStatus:
+                          type: string
+                          title: Notification status
+                          enum: [not_applicable, submitted, acknowledged, rejected]
+                      notificationReference: {type: string, title: Notification reference}
+              uiSchema:
+                  ui:options:
+                      order: [registrationCertificate, notificationScope, entityType, notificationStatus, notificationReference]
+                  notificationStatus: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Not applicable, Submitted, Acknowledged, Rejected]}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: trustedListEntry
+                        as: trustedListEntry
+                        set:
+                            registrationCertificate: $.registrationCertificate
+                            notificationScope: $.notificationScope
+                            entityType: $.entityType
+                            notificationStatus: $.notificationStatus
+                            notificationReference: $.notificationReference
+            - id: publish
+              roles: [trustedlistoperator]
+              title: Publish trust anchors in Trusted List
+              # many: a "pending" publication is resubmitted once the list is actually published.
+              submit: many
+              doneWhen: $lookup($domain.trustedListEntry, $instance.id).publicationStatus = "published"
+              readyWhen: >-
+                $type($lookup($domain.trustedListEntry, $instance.id).notificationStatus) = "string"
+                and $not($lookup($domain.trustedListEntry, $instance.id).publicationStatus = "published")
+              schema:
+                  type: object
+                  required: [trustedListType, trustAnchorReference, publicationStatus, publishedAt]
+                  properties:
+                      trustedListType:
+                          type: string
+                          title: Trusted List type
+                          enum: [WEBUILD pilot TL, EU PID Provider TL, EU PuB-EAA Provider TL, Member State QTSP TL, National non-qualified EAA Provider TL]
+                      trustAnchorReference: {type: string, minLength: 1, title: Trust anchor reference}
+                      publicationStatus: {type: string, title: Publication status, enum: [published, pending, rejected]}
+                      publishedAt: {type: string, format: date, title: Published at, default: $today}
+                      trustedListUrl: {type: string, format: uri, title: Trusted List URL}
+              uiSchema:
+                  ui:options:
+                      order: [trustedListType, trustAnchorReference, publicationStatus, publishedAt, trustedListUrl]
+                  publicationStatus: {ui:components: {selectWidget: radioWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: trustedListEntry
+                        id: $instance.id
+                        set:
+                            trustedListType: $.trustedListType
+                            trustAnchorReference: $.trustAnchorReference
+                            publicationStatus: $.publicationStatus
+                            publishedAt: $.publishedAt
+                            trustedListUrl: $.trustedListUrl
+            - id: lock
+              roles: [trustedlistoperator]
+              title: Issue Trusted List entry Passport
+              readyWhen: >-
+                $lookup($domain.trustedListEntry, $instance.id).publicationStatus = "published"
+                and $not($lookup($domain.trustedListEntry, $instance.id).locked = true)
+              blockedReason: >-
+                $type($lookup($domain.trustedListEntry, $instance.id).publicationStatus) = "string"
+                ? "Not published: no Passport is issued until the trust anchor is in the Trusted List"
+                : "Publish the trust anchors first"
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: trustedListEntry
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

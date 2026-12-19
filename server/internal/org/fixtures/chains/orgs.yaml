@@ -12,3 +12,8 @@ orgs:
   - {slug: ifw, name: "IFW"}
   - {slug: atlant-3d, name: "Atlant-3D"}
   - {slug: out-of-use, name: "Out of Use"}
+  - {slug: pid-eaa-provider, name: "PID/EAA Provider"}
+  - {slug: provider-registration-authority, name: "Provider Registration Authority"}
+  - {slug: access-certificate-authority, name: "Access Certificate Authority"}
+  - {slug: provider-registration-certificates, name: "Provider Registration Certificates"}
+  - {slug: trusted-list-provider, name: "Trusted List Provider"}
