@@ -58,9 +58,9 @@ There is no zoom tree, no group-by and no drill-down. Rows and totals are the tw
 
 A Task's Chrome measures are computed for one Job instance, the Task's `$instance.id`. The root kind is the stream's measure root, and the server resolves which entities stand for it from `stream.instance` and `stream.steps` alone:
 
-1. A Job that is a step's `each` Job: the instance is one root entity, and the figure is that entity's.
+1. A Job that is a step's `each` Job, whose `each` kind is the root kind: the instance is one root entity, and the figure is that entity's.
 2. The anchor Job when `stream.instance.entity` is the root kind: the instance is the root entity.
-3. The anchor Job otherwise: the members of the anchor instance, summed as the Act now card sums them.
+3. The anchor Job otherwise: the members of the anchor instance, summed over the card's step (`stream.card.items.step`) as the Act now card sums them. Without a card step, the stream's one each step of the root kind is used, and Config load rejects a second.
 4. Any other Job has no path to the root, and Config load rejects a measures rule or a `$measures` read on its Tasks.
 
 A Task whose instance is not yet known paints "—" and binds no `$measures`, so an expression sees it absent, never zero.
