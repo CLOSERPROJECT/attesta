@@ -8,52 +8,6 @@ import (
 
 var mapStarDerived = regexp.MustCompile(`^(.+)\.\*\.(.+)$`)
 
-func readChromeRules(payload map[string]any) []ChromeRule {
-	raw, _ := payload["chrome"].(map[string]any)
-	if len(raw) == 0 {
-		return nil
-	}
-	out := make([]ChromeRule, 0, len(raw))
-	for _, id := range sortedStringKeys(raw) {
-		entry, _ := raw[id].(map[string]any)
-		if entry == nil {
-			continue
-		}
-		kind, _ := entry["kind"].(string)
-		after, _ := entry["after"].(string)
-		before, _ := entry["before"].(string)
-		title, _ := entry["title"].(string)
-		hideIfNull, _ := entry["hideIfNull"].(bool)
-		placeholder, _ := entry["placeholder"].(string)
-		layoutNewRow, _ := entry["layoutNewRow"].(bool)
-		switch kind {
-		case "readonly":
-			expr, _ := entry["expr"].(string)
-			if expr == "" {
-				continue
-			}
-			out = append(out, ChromeRule{
-				ID: id, Kind: kind, Expr: expr,
-				Title: title, Before: before, After: after,
-				HideIfNull: hideIfNull, Placeholder: placeholder,
-				LayoutNewRow: layoutNewRow,
-			})
-		case "dataReport":
-			expr, _ := entry["expr"].(string)
-			if strings.TrimSpace(expr) == "" {
-				continue
-			}
-			out = append(out, ChromeRule{
-				ID: id, Kind: kind, Expr: expr,
-				Title: title, Before: before, After: after,
-				HideIfNull: hideIfNull, Placeholder: placeholder,
-				LayoutNewRow: layoutNewRow,
-			})
-		}
-	}
-	return out
-}
-
 func authoredPropertyKeys(schema map[string]any) map[string]struct{} {
 	props, _ := schema["properties"].(map[string]any)
 	out := make(map[string]struct{}, len(props))
@@ -64,7 +18,7 @@ func authoredPropertyKeys(schema map[string]any) map[string]struct{} {
 }
 
 func chromeTitle(entry map[string]any, id string, rule ChromeRule) string {
-	if rule.Kind == "dataReport" && rule.Title != "" {
+	if rule.Kind == chromeKindDataReport && rule.Title != "" {
 		return rule.Title
 	}
 	if title, ok := entry["title"].(string); ok && title != "" {
@@ -77,9 +31,9 @@ func chromeTitle(entry map[string]any, id string, rule ChromeRule) string {
 // Unknown kinds return ("", false) — callers must not invent a fallback widget.
 func stringFieldForChrome(kind string) (string, bool) {
 	switch kind {
-	case "readonly":
+	case chromeKindReadonly:
 		return "readonlyField", true
-	case "dataReport":
+	case chromeKindDataReport:
 		return "dataReportField", true
 	default:
 		return "", false

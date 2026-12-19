@@ -91,7 +91,7 @@ func TestNumberingForChromePeeksNextWithoutReserving(t *testing.T) {
 	chrome := []ChromeRule{{ID: "progressiveNumber", Kind: "readonly", Expr: "$next.lot"}}
 	before := map[string]map[string]int64{"lot": {"CO/2026-10-29": 2}}
 
-	got := numberingForChrome(cfg, domain, chrome, map[string]any{"client": "CO"}, "2026-10-29")
+	got := peekChrome(cfg, chrome, domain, map[string]any{"client": "CO"}, "2026-10-29")
 	if !reflect.DeepEqual(got, map[string]int64{"lot": 3}) {
 		t.Fatalf("numbering = %#v, want lot→3", got)
 	}
@@ -99,20 +99,20 @@ func TestNumberingForChromePeeksNextWithoutReserving(t *testing.T) {
 		t.Fatalf("peek reserved counters: %#v", domain.Counters)
 	}
 	// Missing client still peeks a bucket (JSONata concatenates); not the CO counter.
-	if got := numberingForChrome(cfg, domain, chrome, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"lot": 1}) {
+	if got := peekChrome(cfg, chrome, domain, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"lot": 1}) {
 		t.Fatalf("draft without client = %#v, want lot→1 for a fresh bucket", got)
 	}
-	if got := numberingForChrome(cfg, domain, chrome, map[string]any{"client": "CO"}, ""); got == nil || len(got) != 0 {
+	if got := peekChrome(cfg, chrome, domain, map[string]any{"client": "CO"}, ""); got == nil || len(got) != 0 {
 		t.Fatalf("missing plant day with $next chrome = %#v, want empty non-nil map", got)
 	}
 	strictCfg := OrgConfig{Domain: DomainConfig{Entities: map[string]EntityKindSpec{
 		"lot": {Number: &EntityNumbering{Bucket: "client", ID: "$string($n)"}},
 	}}}
-	if got := numberingForChrome(strictCfg, domain, chrome, map[string]any{}, "2026-10-29"); got == nil || len(got) != 0 {
+	if got := peekChrome(strictCfg, chrome, domain, map[string]any{}, "2026-10-29"); got == nil || len(got) != 0 {
 		t.Fatalf("bucket expr that fails with $next chrome = %#v, want empty non-nil map", got)
 	}
 	plantWide := []ChromeRule{{ID: "n", Kind: "readonly", Expr: "$next.container"}}
-	if got := numberingForChrome(cfg, EmptyDomain(), plantWide, map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"container": 1}) {
+	if got := peekChrome(cfg, plantWide, EmptyDomain(), map[string]any{}, "2026-10-29"); !reflect.DeepEqual(got, map[string]int64{"container": 1}) {
 		t.Fatalf("plant-wide numbering = %#v, want container→1", got)
 	}
 }
@@ -175,4 +175,8 @@ func TestAssignEntityNumberDayFreeKindNeedsNoDay(t *testing.T) {
 	if working.Counters["container"][""] != 1 {
 		t.Fatalf("counters = %#v, want container[\"\"] = 1", working.Counters)
 	}
+}
+
+func peekChrome(cfg OrgConfig, rules []ChromeRule, domain Domain, draft map[string]any, day string) map[string]int64 {
+	return taskChrome{cfg: cfg, rules: rules}.peekNumbering(domain, draft, day)
 }
