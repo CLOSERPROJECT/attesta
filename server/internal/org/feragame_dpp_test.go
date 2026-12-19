@@ -172,6 +172,9 @@ func TestFeragamePassportLockJobFlow(t *testing.T) {
 	if rec.DigitalLink != wantLink || rec.Snapshot["subjectId"] != loadID {
 		t.Fatalf("passport record = %#v", rec)
 	}
+	if rec.ProductName != "Carico Feragame" {
+		t.Fatalf("issued ProductName = %q, want the authored dpp.identity.productName", rec.ProductName)
+	}
 	freezeRows, _ := json.Marshal(rec.Snapshot["rows"])
 	loadRows, _ := json.Marshal(loadSnap["rows"])
 	if string(freezeRows) != string(loadRows) {
