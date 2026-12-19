@@ -166,3 +166,124 @@ func TestValidateJobSeedField(t *testing.T) {
 		t.Fatalf("empty job: %v", err)
 	}
 }
+
+// provisionalBoardJob projects lot_processing on truck T-A, where L-A1 has started and L-A2 has not.
+func provisionalBoardJob(t *testing.T, op OperatorIdentity, startReady string, seedBound bool, shape func(*streamMembers) *streamMembers) WorklistJob {
+	t.Helper()
+	cfg, ev, job, _, _, members := slotsFixture(t, op, startReady)
+	job.SeedField, job.InstanceID = "", ""
+	if seedBound {
+		job.SeedField = "lotId"
+	}
+	stream := members.stream
+	if shape != nil {
+		members = shape(members)
+	}
+	return projectWorklistJob(cfg, ev, "lot_processing", job, op, stream, members)
+}
+
+func TestProvisionalRowsCanStartHonoursStartsWhenAndRepeatable(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	cfg, ev, job, _, _, members := slotsFixture(t, op, "true")
+	job.SeedField, job.InstanceID = "lotId", ""
+	project := func(job Job) WorklistJob {
+		return projectWorklistJob(cfg, ev, "lot_processing", job, op, members.stream, members)
+	}
+	if wl := project(job); !wl.CanStart || len(wl.ProvisionalStarts) == 0 {
+		t.Fatalf("baseline = %#v, want canStart with offers", wl)
+	}
+
+	satisfied, unsatisfied := job, job
+	satisfied.StartsWhen = &StartsWhen{Task: StartsWhenRef{JobID: "intake", TaskID: "arrive"}}
+	unsatisfied.StartsWhen = &StartsWhen{Task: StartsWhenRef{JobID: "lot_processing", TaskID: "weigh"}}
+	if wl := project(satisfied); !wl.CanStart {
+		t.Fatalf("satisfied startsWhen = %#v, want canStart", wl)
+	}
+	if wl := project(unsatisfied); wl.CanStart || len(wl.ProvisionalStarts) != 0 {
+		t.Fatalf("unsatisfied startsWhen = %#v, want no canStart and no offers", wl)
+	}
+
+	once := job
+	once.Repeatable = false
+	if wl := project(once); wl.CanStart || len(wl.ProvisionalStarts) != 0 {
+		t.Fatalf("non-repeatable started Job = %#v, want no canStart and no offers", wl)
+	}
+}
+
+func TestProvisionalRowsSeedBoundReadyRowOffersAndCanStart(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	wl := provisionalBoardJob(t, op, `$instance.id = "L-A2"`, true, nil)
+	if !wl.CanStart || len(wl.ProvisionalStarts) != 1 {
+		t.Fatalf("canStart %v starts %#v, want one offer for the ready row", wl.CanStart, wl.ProvisionalStarts)
+	}
+	got := wl.ProvisionalStarts[0]
+	if got.TaskID != "start" || got.Seed["lotId"] != "L-A2" || got.StreamInstanceID != "T-A" {
+		t.Fatalf("offer = %#v", got)
+	}
+}
+
+func TestProvisionalRowsNotReadyYieldsNoOfferAndABlockedReason(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	wl := provisionalBoardJob(t, op, "false", true, nil)
+	if wl.CanStart || len(wl.ProvisionalStarts) != 0 {
+		t.Fatalf("canStart %v starts %#v, want neither", wl.CanStart, wl.ProvisionalStarts)
+	}
+	_, ev, job, _, wlJob, members := slotsFixture(t, op, "false")
+	job.SeedField = "lotId"
+	statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "L-A2")
+	if statuses["start"] != TaskStatusUpcoming || blocked["start"] != "busy on T-A" {
+		t.Fatalf("statuses %#v blocked %#v", statuses, blocked)
+	}
+}
+
+func TestProvisionalRowsNilMembersSeedBoundCannotStartUnboundCan(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	noMembers := func(*streamMembers) *streamMembers { return nil }
+	bound := provisionalBoardJob(t, op, "true", true, noMembers)
+	if bound.CanStart || len(bound.ProvisionalStarts) != 0 {
+		t.Fatalf("seed-bound without members = %#v", bound)
+	}
+	unbound := provisionalBoardJob(t, op, "true", false, noMembers)
+	if !unbound.CanStart || len(unbound.ProvisionalStarts) != 0 {
+		t.Fatalf("unbound without members = %#v", unbound)
+	}
+	unmapped := func(m *streamMembers) *streamMembers {
+		return &streamMembers{ev: m.ev, id: "", steps: m.steps, anchorJob: m.anchorJob, stream: m.stream, each: m.each}
+	}
+	if wl := provisionalBoardJob(t, op, "true", true, unmapped); wl.CanStart || len(wl.ProvisionalStarts) != 0 {
+		t.Fatalf("seed-bound with no stream instance id = %#v", wl)
+	}
+}
+
+func TestProvisionalRowsSeedBoundWithoutEachStepKeepsUnboundFallback(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	noEach := func(m *streamMembers) *streamMembers {
+		out := *m
+		out.steps = nil
+		for _, st := range m.steps {
+			if st.Each == nil {
+				out.steps = append(out.steps, st)
+			}
+		}
+		return &out
+	}
+	ready := provisionalBoardJob(t, op, "true", true, noEach)
+	if !ready.CanStart || len(ready.ProvisionalStarts) != 0 {
+		t.Fatalf("fallback ready = %#v", ready)
+	}
+	if wl := provisionalBoardJob(t, op, `$instance.id = "L-A2"`, true, noEach); wl.CanStart {
+		t.Fatalf("fallback reads an empty $instance.id, got canStart")
+	}
+}
+
+func TestProvisionalRowsRoleBlindCanStartWithoutOffers(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", RoleBlind: true}
+	wl := provisionalBoardJob(t, op, `$instance.id = "L-A2"`, true, nil)
+	if !wl.CanStart || len(wl.ProvisionalStarts) != 0 {
+		t.Fatalf("role-blind = canStart %v starts %#v", wl.CanStart, wl.ProvisionalStarts)
+	}
+	other := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"office"}}
+	if wl := provisionalBoardJob(t, other, `$instance.id = "L-A2"`, true, nil); wl.CanStart || len(wl.ProvisionalStarts) != 0 {
+		t.Fatalf("wrong role = %#v", wl)
+	}
+}

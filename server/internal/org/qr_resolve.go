@@ -164,7 +164,8 @@ func qrProvisionalReadyWhenOk(cfg OrgConfig, ev *exprDomain, nav QrNavigate, see
 	if !ok {
 		return false
 	}
-	return readyWhenOkForCommit(ev, taskPayload(tc), seedBindingOf(job).qrProjectionSeed(seed), streamBindingFrom(cfg, streamID))
+	readiness, _ := readinessOnRow(ev, tc, seedBindingOf(job).qrProjectionSeed(seed), streamBindingFrom(cfg, streamID))
+	return readiness == taskReady
 }
 
 func qrErr(code, message string) QrResolveResult {
@@ -187,13 +188,8 @@ func qrSeedBoundProvisionalGated(binding seedBinding, match QrMatch, op Operator
 		return false
 	}
 	taskID := strings.TrimSpace(match.TaskID)
-	job := binding.job
-	ordered := OrderedTaskIDs(job.Tasks)
-	if len(ordered) == 0 || ordered[0] != taskID {
-		return false
-	}
-	tc, ok := TaskByID(job.Tasks, taskID)
-	if !ok {
+	firstID, tc, ok := firstTask(binding.job)
+	if !ok || firstID != taskID {
 		return false
 	}
 	roles := rolesFromTask(tc)

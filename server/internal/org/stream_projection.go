@@ -362,14 +362,9 @@ func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op Opera
 		return statuses, nil
 	}
 	first := ordered[0]
-	readiness := taskReady
-	if tc, ok := TaskByID(job.Tasks, first); ok {
-		readiness = foldReadyWhen(ev, taskReady, tc, projectionSeed, stream)
-		if readiness == taskNotReady {
-			if reason := evaluateBlockedReason(ev, taskPayload(tc), projectionSeed, stream); reason != "" {
-				blocked = map[string]string{first: reason}
-			}
-		}
+	readiness, reason := seedBindingOf(job).firstTaskOnRow(ev, projectionSeed, stream)
+	if reason != "" {
+		blocked = map[string]string{first: reason}
 	}
 	chrome, _ := worklistTaskByID(wlJob, first)
 	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
