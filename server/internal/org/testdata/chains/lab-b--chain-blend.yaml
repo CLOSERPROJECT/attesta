@@ -1,0 +1,104 @@
+# Example B of the Org Config authoring guide: a campaign takes many batch
+# Passports from lab-a/chain-collect, and its allocation rows say how many kg it
+# draws from each. The platform keeps the quantities as facts and reserves nothing.
+id: lab-b--chain-blend
+org: lab-b
+timezone: Europe/Rome
+roles:
+    - {slug: operator, name: Operator, palette: amber}
+stream:
+    key: chain-blend
+    title: Blend campaigns
+    instance: {job: campaign, entity: campaign}
+    steps:
+        - job: campaign
+domain:
+    entities:
+        campaign:
+            label: {one: Campaign, other: Campaigns}
+            fields: [line, locked]
+            inputs:
+                lots:
+                    from: lab-a/chain-collect/batch
+                    many: true
+                    min: 1
+                    label: {one: Batch, other: Batches}
+        allocation:
+            label: {one: Allocation, other: Allocations}
+            refs: {campaignId: campaign}
+            fields: [netKg]
+            inputs:
+                lot: {from: lab-a/chain-collect/batch, min: 1}
+dpp:
+    subject: {entity: campaign}
+    identity:
+        gtin: '"09506000999036"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Blend campaign"'
+        description: '"Blend of " & $join($inputs.lot, ", ")'
+    snapshot:
+        expr: |-
+            (
+              $allocs := $domain.allocation.*[campaignId = $subjectId];
+              {
+                "campaign": $subjectId,
+                "line": $lookup($domain.campaign, $subjectId).line,
+                "lots": $inputs.lot,
+                "sourceKg": $sum($inputs.snapshot.weightKg),
+                "allocatedKg": $sum($allocs.netKg)
+              }
+            )
+steps:
+    campaign:
+        repeatable: true
+        title: Campaign
+        startLabel: Open campaign
+        instanceId: $campaign.id
+        label: $campaign.id
+        substeps:
+            - id: open
+              roles: [operator]
+              inputFields:
+                  lots: campaign.lots
+                  allocations[].lot: allocation.lot
+              schema:
+                  type: object
+                  required: [campaignId, lots, allocations]
+                  properties:
+                      campaignId: {type: string, minLength: 1}
+                      line: {type: string}
+                      lots: {type: array, minItems: 1, items: {type: string}}
+                      allocations:
+                          type: array
+                          items:
+                              type: object
+                              required: [lot, netKg]
+                              properties:
+                                  lot: {type: string}
+                                  netKg: {type: number, exclusiveMinimum: 0}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: campaign
+                        as: campaign
+                        id: $.campaignId
+                        set: {line: $.line, lots: $.lots}
+                      - op: mintMany
+                        entity: allocation
+                        count: $count($.allocations)
+                        id: "$campaign.id & '-A' & $string($index + 1)"
+                        set:
+                            campaignId: $campaign.id
+                            lot: $.allocations[$index].lot
+                            netKg: $.allocations[$index].netKg
+            - id: lock
+              roles: [operator]
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: campaign
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

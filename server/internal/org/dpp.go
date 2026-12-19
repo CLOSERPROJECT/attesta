@@ -13,6 +13,10 @@ import (
 type DPPConfig struct {
 	Subject  DPPSubjectConfig  `json:"subject" yaml:"subject"`
 	Identity DPPIdentityConfig `json:"identity" yaml:"identity"`
+	// Inputs evaluates to the Digital Link paths of the upstream Passports this
+	// Passport names, for Configs that bind them on another entity than the
+	// subject. Empty means the subject entity's own input fields.
+	Inputs   string            `json:"inputs,omitempty" yaml:"inputs"`
 	Snapshot DPPSnapshotConfig `json:"snapshot" yaml:"snapshot"`
 }
 
@@ -163,7 +167,8 @@ type passportIssue struct {
 }
 
 // issueDPP evaluates root passport identity + snapshot, create-once persists,
-// and returns Commit links (not HttpPort).
+// and returns Commit links (not HttpPort). inputs were gathered before the Domain
+// write, so issue never reads the upstream Passports again.
 func issueDPP(
 	ctx context.Context,
 	store DPPStore,
@@ -172,6 +177,7 @@ func issueDPP(
 	subjectID string,
 	bindings ExprBindings,
 	issuedAt string,
+	inputs []passportInputView,
 ) (passportIssue, error) {
 	if store == nil {
 		return passportIssue{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
@@ -196,7 +202,7 @@ func issueDPP(
 	}
 
 	evalBindings := mergeBindings(ev.bindings(subjectID, nil), bindings)
-	evalBindings = mergeBindings(evalBindings, ExprBindings{"subjectId": subjectID})
+	evalBindings = mergeBindings(evalBindings, ExprBindings{"subjectId": subjectID, inputsBinding: inputsBag(inputs)})
 
 	identity, err := evalDPPIdentity(cfg.DPP.Identity, evalBindings)
 	if err != nil {
@@ -226,6 +232,7 @@ func issueDPP(
 		IssuedAt:      issuedAt,
 		DigitalLink:   link,
 		Kind:          entity,
+		Inputs:        frozenInputs(inputs),
 	}
 	if err := store.Create(ctx, record); err != nil {
 		if err == ErrDPPExists {
@@ -306,9 +313,16 @@ func evalDPPString(raw any, label string, bindings ExprBindings) (string, error)
 const DPPSnapshotChromeID = "passportSnapshot"
 
 // passportSnapshot evaluates passport.snapshot.expr for one subject, the same projection Commit freezes.
-func (e *exprDomain) passportSnapshot(expr, subjectID string) (map[string]any, error) {
-	bindings := mergeBindings(e.bindings(subjectID, nil), ExprBindings{"subjectId": subjectID})
+func (e *exprDomain) passportSnapshot(expr, subjectID string, inputs []passportInputView) (map[string]any, error) {
+	bindings := mergeBindings(e.passportBindings(subjectID), ExprBindings{inputsBinding: inputsBag(inputs)})
 	return evalDPPSnapshot(expr, bindings)
+}
+
+// passportBindings are what every Passport expression sees before `$inputs`:
+// the Lock preview has no transform aliases, so dpp.inputs reads only these and
+// gathers the same Passports in the preview and at issue.
+func (e *exprDomain) passportBindings(subjectID string) ExprBindings {
+	return mergeBindings(e.bindings(subjectID, nil), ExprBindings{"subjectId": subjectID})
 }
 
 func evalDPPSnapshot(expr string, bindings ExprBindings) (map[string]any, error) {

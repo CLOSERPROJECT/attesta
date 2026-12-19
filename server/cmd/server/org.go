@@ -115,6 +115,7 @@ func (s *Server) orgAPI() http.Handler {
 			Domains:   s.orgDomains,
 			Configs:   s.orgConfigs,
 			LinkStore: s.orgLinks,
+			DPPs:      s.orgDPPs,
 		},
 		TaskCommitter: &org.TaskCommitter{
 			Domains:      s.orgDomains,

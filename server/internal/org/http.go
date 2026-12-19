@@ -347,7 +347,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 		)
 		if err == nil {
 			mount.Ref.Seed = parseSeedQuery(r.URL.Query())
-			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref)
+			bundle, err = h.DomainLoader.buildTaskFormBundle(r.Context(), mount)
 		}
 	}
 	if err != nil {

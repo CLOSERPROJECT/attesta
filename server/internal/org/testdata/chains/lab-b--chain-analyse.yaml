@@ -32,8 +32,15 @@ dpp:
         lot: '$subjectId'
         serial: '$subjectId'
         productName: '"Sample analysis"'
+        description: '"Analysis of batch " & $inputs[field = "sourceBatch"][0].lot'
     snapshot:
-        expr: '{"sample": $subjectId, "result": $lookup($domain.sample, $subjectId).result}'
+        expr: |-
+            {
+              "sample": $subjectId,
+              "result": $lookup($domain.sample, $subjectId).result,
+              "sourceWeightKg": $inputs[field = "sourceBatch"][0].snapshot.weightKg,
+              "references": $count($inputs[field = "references"])
+            }
 steps:
     sample:
         repeatable: true

@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -72,9 +73,22 @@ type DerivedRule struct {
 	Overridable *bool  `json:"overridable,omitempty"`
 }
 
+// BundleDeps are the stores a bundle reads beyond Config and Domain.
+type BundleDeps struct {
+	// Passports resolves the Lock preview's `$inputs`. Nil binds none, which only
+	// matches what would freeze when the subject holds no inputs.
+	Passports DPPStore
+}
+
 // BuildTaskFormBundle projects schema/ui + chrome/derived rules for one Task.
 // Living code stays generic (no fixture Task id branches).
 func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*TaskFormBundle, error) {
+	return BuildTaskFormBundleWith(context.Background(), cfg, domain, ref, BundleDeps{})
+}
+
+// BuildTaskFormBundleWith is BuildTaskFormBundle reading deps, so a Lock form's
+// passport snapshot preview evaluates what Commit freezes.
+func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, ref ActionableTaskRef, deps BundleDeps) (*TaskFormBundle, error) {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
 	if !ok {
 		return nil, fmt.Errorf("org: unknown job %q", ref.JobID)
@@ -144,7 +158,7 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef) (*
 	if err := evaluateDataReports(chrome, bindings); err != nil {
 		return nil, err
 	}
-	if err := evaluateDPPSnapshotChrome(cfg, payload, ev, ref, bindings); err != nil {
+	if err := evaluateDPPSnapshotChrome(ctx, cfg, payload, ev, ref, bindings, deps); err != nil {
 		return nil, err
 	}
 	day, _ := bindings["today"].(string)
@@ -314,13 +328,17 @@ func ensureDPPSnapshotChrome(
 }
 
 // evaluateDPPSnapshotChrome puts live passport.snapshot into chromeDisplay
-// via passportSnapshot — same projection Commit freezes.
+// via passportSnapshot — same projection Commit freezes. An input that does not
+// resolve shows as the chrome's error: the form must still open so the operator
+// can fix the field.
 func evaluateDPPSnapshotChrome(
+	ctx context.Context,
 	cfg OrgConfig,
 	payload map[string]any,
 	ev *exprDomain,
 	ref ActionableTaskRef,
 	bindings map[string]any,
+	deps BundleDeps,
 ) error {
 	if !taskOnSubmitDPP(payload) || cfg.DPP == nil {
 		return nil
@@ -329,14 +347,23 @@ func evaluateDPPSnapshotChrome(
 	if strings.TrimSpace(ref.JobInstanceID) == "" {
 		return nil
 	}
-	snap, err := ev.passportSnapshot(cfg.DPP.Snapshot.Expr, ref.JobInstanceID)
-	if err != nil {
-		return fmt.Errorf("org: passport snapshot chrome: %w", err)
-	}
 	display, _ := bindings["chromeDisplay"].(map[string]any)
 	if display == nil {
 		display = map[string]any{}
 		bindings["chromeDisplay"] = display
+	}
+	var inputs []passportInputView
+	if deps.Passports != nil {
+		var err error
+		inputs, err = gatherPassportInputs(ctx, cfg, ev, ref.JobInstanceID, newInputResolver(deps.Passports), false)
+		if err != nil {
+			display[DPPSnapshotChromeID] = map[string]any{"error": err.Error()}
+			return nil
+		}
+	}
+	snap, err := ev.passportSnapshot(cfg.DPP.Snapshot.Expr, ref.JobInstanceID, inputs)
+	if err != nil {
+		return fmt.Errorf("org: passport snapshot chrome: %w", err)
 	}
 	display[DPPSnapshotChromeID] = snap
 	return nil

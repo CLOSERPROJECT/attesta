@@ -1,10 +1,15 @@
 package org
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
@@ -123,7 +128,7 @@ func canonicalPassportPath(raw string) error {
 // checkInputWrites validates the input fields this Commit changed on the entities
 // it touched. Unchanged values were checked when they were written. It reads the
 // Passport store and writes nothing, so it is safe inside a Domain Update
-// callback. min is left to Passport issue.
+// callback. min is left to gatherPassportInputs.
 func checkInputWrites(ctx context.Context, cfg OrgConfig, before, after Domain, touched []EntityTouch, r *inputResolver) error {
 	seen := map[entityKey]struct{}{}
 	for _, touch := range touched {
@@ -235,4 +240,317 @@ func (s PassportSources) String() string {
 		names[i] = src.String()
 	}
 	return strings.Join(names, ", ")
+}
+
+// passportInputView is one upstream Passport that a Passport being issued names.
+// Field is the input field holding it, or "" when dpp.inputs returned a path that
+// no input field of the subject or its linked entities holds.
+type passportInputView struct {
+	Field  string
+	Record DPPRecord
+	Digest string
+}
+
+// gatherPassportInputs resolves the upstream Passports a Passport for subjectID
+// names. Commit calls it inside the Domain Update callback and hands the result
+// to issueDPP, so nothing is resolved after the Domain write. The Lock preview
+// calls it with enforceMin false, so it shows what would freeze before the
+// operator has filled every input.
+func gatherPassportInputs(ctx context.Context, cfg OrgConfig, ev *exprDomain, subjectID string, r *inputResolver, enforceMin bool) ([]passportInputView, error) {
+	if cfg.DPP == nil {
+		return nil, nil
+	}
+	subjectKind := strings.TrimSpace(cfg.DPP.Subject.Entity)
+	if _, ok := ev.Kind(subjectKind)[subjectID]; !ok {
+		return nil, nil
+	}
+	expr := strings.TrimSpace(cfg.DPP.Inputs)
+	holders := inputHolders(cfg.Domain, ev.Domain, subjectKind, subjectID, expr != "")
+	if enforceMin {
+		if err := checkInputMins(cfg.Domain, holders); err != nil {
+			return nil, err
+		}
+	}
+
+	type pick struct{ holder, field, link string }
+	var picks []pick
+	if expr == "" {
+		for _, h := range holders {
+			for _, field := range sortedKeys(cfg.Domain.Entities[h.kind].Inputs) {
+				links, _ := inputLinks(cfg.Domain.Entities[h.kind].Inputs[field], h.facts[field])
+				for _, link := range links {
+					picks = append(picks, pick{h.kind, field, link})
+				}
+			}
+		}
+	} else {
+		links, err := evalDPPInputs(expr, ev.passportBindings(subjectID))
+		if err != nil {
+			return nil, &CommitError{Kind: "input", Message: err.Error()}
+		}
+		for _, link := range links {
+			kind, field := holderOf(cfg.Domain, holders, link)
+			picks = append(picks, pick{kind, field, link})
+		}
+	}
+
+	var views []passportInputView
+	seen := map[string]struct{}{}
+	for _, p := range picks {
+		if _, dup := seen[p.link]; dup {
+			continue
+		}
+		seen[p.link] = struct{}{}
+		label, specs := "passport.inputs", allInputSpecs(cfg.Domain)
+		if p.field != "" {
+			label, specs = p.holder+"."+p.field, []PassportInputSpec{cfg.Domain.Entities[p.holder].Inputs[p.field]}
+		}
+		rec, err := resolveInput(ctx, specs, p.link, r)
+		if err != nil {
+			var ce *CommitError
+			if errors.As(err, &ce) {
+				return nil, err
+			}
+			var bad inputValueError
+			if errors.As(err, &bad) {
+				return nil, &CommitError{Kind: "input", Message: fmt.Sprintf("%s: %v", label, err)}
+			}
+			return nil, err
+		}
+		digest, err := passportDigest(rec)
+		if err != nil {
+			return nil, err
+		}
+		views = append(views, passportInputView{Field: p.field, Record: rec, Digest: digest})
+	}
+	return views, nil
+}
+
+// inputHolder is an entity whose input fields may feed the Passport.
+type inputHolder struct {
+	kind, id string
+	facts    map[string]any
+}
+
+// inputHolders lists the subject, then (when dpp.inputs is set) every entity one
+// declared ref away from it in either direction, by kind then id. Only kinds that
+// declare inputs are listed. One hop covers rows that ref their parent and a
+// parent the subject refs; deeper shapes name their paths in dpp.inputs and are
+// attributed to no field.
+func inputHolders(dc DomainConfig, d Domain, subjectKind, subjectID string, linked bool) []inputHolder {
+	subjectSpec := dc.Entities[subjectKind]
+	subjectFacts := d.Entities[subjectKind][subjectID]
+	var out []inputHolder
+	seen := map[entityKey]struct{}{}
+	add := func(kind, id string) {
+		facts, ok := d.Entities[kind][id]
+		key := entityKey{kind, id}
+		if _, dup := seen[key]; dup || !ok || len(dc.Entities[kind].Inputs) == 0 {
+			return
+		}
+		seen[key] = struct{}{}
+		out = append(out, inputHolder{kind, id, facts})
+	}
+	add(subjectKind, subjectID)
+	if !linked {
+		return out
+	}
+	for _, kind := range sortedKeys(dc.Entities) {
+		spec := dc.Entities[kind]
+		if len(spec.Inputs) == 0 {
+			continue
+		}
+		var ids []string
+		for _, via := range spec.refsTo(subjectKind) {
+			for id, facts := range d.Entities[kind] {
+				if refID(facts, via) == subjectID {
+					ids = append(ids, id)
+				}
+			}
+		}
+		for _, via := range subjectSpec.refsTo(kind) {
+			if id := refID(subjectFacts, via); id != "" {
+				ids = append(ids, id)
+			}
+		}
+		slices.Sort(ids)
+		for _, id := range ids {
+			add(kind, id)
+		}
+	}
+	return out
+}
+
+// checkInputMins enforces min per holder: min is declared on the entity kind, so
+// each linked entity of that kind must hold min Passports in the field, as the
+// subject must under the default inputs. A row that names no upstream Passport
+// therefore blocks the Lock. How many rows a Passport needs is not an input
+// law; Config states it with readyWhen or the Task schema.
+func checkInputMins(dc DomainConfig, holders []inputHolder) error {
+	for _, h := range holders {
+		inputs := dc.Entities[h.kind].Inputs
+		for _, field := range sortedKeys(inputs) {
+			in := inputs[field]
+			links, err := inputLinks(in, h.facts[field])
+			if err != nil {
+				return &CommitError{Kind: "input", Message: fmt.Sprintf("%s.%s: %v (%s %s)", h.kind, field, err, h.kind, h.id)}
+			}
+			if len(links) < in.Min {
+				return &CommitError{Kind: "input", Message: fmt.Sprintf("%s.%s: holds %d Passports, fewer than min %d (%s %s)", h.kind, field, len(links), in.Min, h.kind, h.id)}
+			}
+		}
+	}
+	return nil
+}
+
+// holderOf names the first holder field, in holder then field order, that holds
+// link. Reuse is allowed, so the same path may sit in several fields.
+func holderOf(dc DomainConfig, holders []inputHolder, link string) (string, string) {
+	for _, h := range holders {
+		inputs := dc.Entities[h.kind].Inputs
+		for _, field := range sortedKeys(inputs) {
+			links, _ := inputLinks(inputs[field], h.facts[field])
+			if slices.Contains(links, link) {
+				return h.kind, field
+			}
+		}
+	}
+	return "", ""
+}
+
+func allInputSpecs(dc DomainConfig) []PassportInputSpec {
+	var out []PassportInputSpec
+	for _, kind := range sortedKeys(dc.Entities) {
+		inputs := dc.Entities[kind].Inputs
+		for _, field := range sortedKeys(inputs) {
+			out = append(out, inputs[field])
+		}
+	}
+	return out
+}
+
+// resolveInput re-checks a value at issue: the Config may have changed since the
+// value was written, and dpp.inputs paths were never checked on write.
+func resolveInput(ctx context.Context, specs []PassportInputSpec, link string, r *inputResolver) (DPPRecord, error) {
+	if err := canonicalPassportPath(link); err != nil {
+		return DPPRecord{}, inputValueError{link, err}
+	}
+	rec, refusal, err := r.admit(ctx, specs, link)
+	if err != nil {
+		return DPPRecord{}, err
+	}
+	if refusal != nil {
+		return DPPRecord{}, inputValueError{link, refusal.err(nil)}
+	}
+	return rec, nil
+}
+
+// evalDPPInputs reads dpp.inputs as Digital Link paths. Undefined, null and ""
+// name none, so an expression over rows with a cleared input still evaluates.
+func evalDPPInputs(expr string, bindings ExprBindings) ([]string, error) {
+	got, err := evaluateExpr(expr, map[string]any{}, bindings)
+	if err != nil {
+		return nil, fmt.Errorf("passport.inputs: %w", err)
+	}
+	var items []any
+	switch v := got.(type) {
+	case nil:
+		return nil, nil
+	case string:
+		items = []any{v}
+	case []any:
+		items = v
+	default:
+		return nil, fmt.Errorf("passport.inputs must evaluate to Digital Link paths, got %T", got)
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		s, ok := item.(string)
+		if !ok && item != nil {
+			return nil, fmt.Errorf("passport.inputs must evaluate to Digital Link paths, got %T", item)
+		}
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
+// inputsBag is `$inputs`: each upstream record with its snapshot, tagged with the
+// field holding it. Snapshots pass through JSON so a Mongo-decoded record reads
+// like a fresh one.
+func inputsBag(views []passportInputView) []any {
+	out := make([]any, 0, len(views))
+	for _, v := range views {
+		rec := v.Record
+		out = append(out, map[string]any{
+			"field":         v.Field,
+			"digitalLink":   rec.DigitalLink,
+			"org":           rec.Org,
+			"stream":        rec.Stream,
+			"kind":          rec.Kind,
+			"subjectId":     rec.SubjectID,
+			"gtin":          rec.GTIN,
+			"lot":           rec.Lot,
+			"serial":        rec.Serial,
+			"productName":   rec.ProductName,
+			"description":   rec.Description,
+			"issuedAt":      rec.IssuedAt,
+			"configVersion": rec.ConfigVersion,
+			"digest":        v.Digest,
+			"snapshot":      cloneMapJSON(rec.Snapshot),
+		})
+	}
+	return out
+}
+
+func frozenInputs(views []passportInputView) []PassportInput {
+	if len(views) == 0 {
+		return nil
+	}
+	out := make([]PassportInput, len(views))
+	for i, v := range views {
+		rec := v.Record
+		out[i] = PassportInput{
+			Field:       v.Field,
+			Org:         rec.Org,
+			Stream:      rec.Stream,
+			Kind:        rec.Kind,
+			SubjectID:   rec.SubjectID,
+			DigitalLink: rec.DigitalLink,
+			GTIN:        rec.GTIN,
+			Lot:         rec.Lot,
+			Serial:      rec.Serial,
+			ProductName: rec.ProductName,
+			IssuedAt:    rec.IssuedAt,
+			Digest:      v.Digest,
+		}
+	}
+	return out
+}
+
+// passportDigest fingerprints an issued record: a multibase (base64url) sha2-256
+// multihash of the record's JSON with keys sorted and no HTML escaping. Issued
+// records never change, so every field counts; the store's own id is not part of
+// the record. Going through a generic map sorts keys independently of struct
+// field order and makes a Mongo-decoded record hash like the one that was
+// created. It is not the credential's digestMultibase: that waits for byte-stable,
+// signed credentials.
+func passportDigest(rec DPPRecord) (string, error) {
+	raw, err := json.Marshal(rec)
+	if err != nil {
+		return "", err
+	}
+	var generic any
+	if err := json.Unmarshal(raw, &generic); err != nil {
+		return "", err
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(generic); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
+	return "u" + base64.RawURLEncoding.EncodeToString(append([]byte{0x12, 0x20}, sum[:]...)), nil
 }
