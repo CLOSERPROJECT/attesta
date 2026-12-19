@@ -22,7 +22,7 @@ export type ChromeDisplay = {
 	/** Present for server-painted chrome (`dataReport`, `measures`). */
 	title?: string | null;
 	/**
-	 * Flat row list for flat `kind: dataReport` / `measures` (e.g. weightCheck, lotSummary).
+	 * Flat row list for flat `kind: dataReport` / `measures`.
 	 * When non-empty and `sections` empty/absent, dataReportField paints title+rows.
 	 */
 	rows?: readonly ChromeRecapRowDisplay[];

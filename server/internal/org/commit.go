@@ -29,7 +29,6 @@ type CommitRequest struct {
 	Mint          *CommitMint    `json:"mint,omitempty"`
 	// StreamInstanceID is the Org stream instance scope from the HTTP API (not JSON).
 	StreamInstanceID string `json:"-"`
-	// Locale is the viewer's locale from the HTTP API (not JSON); it prints Chrome figures in next bundles.
 	Locale string `json:"-"`
 }
 
