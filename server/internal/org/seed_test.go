@@ -8,13 +8,13 @@ import (
 )
 
 // seedConfigAndMatrix puts Active Config then stages the parallel-truck matrix
-// (same path as SeedDemo Matrix / CLI --days 0).
+// (same path as the CLI --days 0).
 func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore, passports DPPStore) {
 	t.Helper()
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Target: SeedTargetFeragameDomain,
-		Matrix: true,
-		DPPs:   passports,
+		Target:  SeedTargetFeragameDomain,
+		Staging: MatrixSeedStaging(),
+		DPPs:    passports,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -809,7 +809,7 @@ func TestStageParallelTruckMatrixTopology(t *testing.T) {
 }
 
 func TestSeedDemoDefaultPlanSpansDefaultSeedDays(t *testing.T) {
-	plan, err := defaultSeedPlan(seedDemoClockDay)
+	plan, err := SeedStaging{}.plan()
 	if err != nil {
 		t.Fatal(err)
 	}

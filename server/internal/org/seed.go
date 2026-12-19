@@ -3,70 +3,54 @@ package org
 import (
 	"context"
 	"fmt"
-	"time"
 )
 
-// SeedTarget selects what SeedDemo writes. Zero value is SeedTargetBoth.
 type SeedTarget int
 
 const (
 	// SeedTargetBoth puts Active Config then stages Domain per WipeDomain /
-	// empty-Domain rules (prior SeedDemo behavior).
+	// empty-Domain rules.
 	SeedTargetBoth SeedTarget = iota
-	// SeedTargetFeragameConfig puts Active Config and (unless KeepDomain) wipes
-	// Domain (+ passports) to empty; never stages.
+	// SeedTargetFeragameConfig never stages; unless KeepDomain it wipes Domain
+	// (+ passports) to empty.
 	SeedTargetFeragameConfig
-	// SeedTargetFeragameDomain puts Active Config and always wipes+stages Domain.
+	// SeedTargetFeragameDomain always wipes and stages Domain.
 	SeedTargetFeragameDomain
-	// SeedTargetFeragameIdentity is identical to Config;
-	// cmd/server pairs it with Feragame Appwrite hard reset.
+	// SeedTargetFeragameIdentity acts as Config; cmd/server pairs it with the
+	// Feragame Appwrite hard reset.
 	SeedTargetFeragameIdentity
-	// SeedTargetFeragameFull is identical to Domain (wipe+stage);
-	// cmd/server pairs it with Feragame Appwrite hard reset.
+	// SeedTargetFeragameFull acts as Domain; cmd/server pairs it with the
+	// Feragame Appwrite hard reset.
 	SeedTargetFeragameFull
 )
 
-// SeedOptions controls Domain wipe and empty-Domain staging during SeedDemo.
-// Only mise run seed / tests should call SeedDemo; WipeDomain follows Seed Replace —
-// never ungated in prod.
+// SeedOptions controls Domain wipe and staging during SeedDemo. WipeDomain
+// follows Seed Replace, so never ungated in prod.
 //
 // Staging runs when WipeDomain is set, or when Domain is missing or empty
-// (no JobInstances and no Submissions). SkipEmptyDomainStaging opts out of that
-// missing/empty path so callers can keep Active Config without staged data.
-// Target narrows the write surface; see SeedTarget.
+// (no JobInstances and no Submissions).
 type SeedOptions struct {
 	WipeDomain bool
 	// SkipEmptyDomainStaging keeps a missing or empty Domain untouched when
 	// WipeDomain is false. API/smoke helpers that only want Active Config
 	// set this — without it, EmptyDomain() would pick up the focused fixture.
 	SkipEmptyDomainStaging bool
-	// DPPs is wiped for the org when Domain is rebuilt (seed --replace /
-	// Feragame targets). Optional in tests that never lock; mise run seed must wire it.
+	// DPPs is wiped for the org when Domain is rebuilt; mise run seed must wire
+	// it so deterministic seed subject ids can Lock again.
 	DPPs DPPStore
 	// KeepDomain is valid only with Feragame Config/Identity: put Active Config
 	// and leave Domain (+ passports) untouched. Rejected for Domain/Full.
 	KeepDomain bool
-	// Target selects Feragame config/domain/identity/full or both (default).
-	Target SeedTarget
-	// Plan stages Domain via stageFeragamePlannedDomain. Nil stages the default
-	// plan (DefaultSeedDays ending seedDemoClockDay) unless Matrix is set.
-	Plan *FeragameSeedPlanParams
-	// Matrix stages the parallel-truck fixture (CLI --days 0) instead of a plan.
-	Matrix bool
+	Target     SeedTarget
+	// Staging is ignored by targets that never stage.
+	Staging SeedStaging
 }
 
-// SeedDemo applies the demo Feragame fixture per opts.Target:
-//   - SeedTargetBoth (default): Active Config, then Domain when WipeDomain is set
-//     or Domain is missing/empty (unless SkipEmptyDomainStaging).
-//   - SeedTargetFeragameConfig / Identity: Active Config; wipe Domain to empty
-//     unless KeepDomain; never stages.
-//   - SeedTargetFeragameDomain / Full: Active Config + always wipe + stage
-//     (KeepDomain is invalid).
+// SeedDemo applies the demo Feragame fixture per opts.Target.
 //
-// Every SeedDemo path first drops retired stream keys under the fixture org
-// (Active Config, versioned configs, Domain) so renamed-fixture orphans do not
-// survive a normal seed. KeepDomain still leaves the fixture stream's Domain
-// (+ passports) untouched.
+// Every path first drops retired stream keys under the fixture org (Active
+// Config, versioned configs, Domain) so renamed-fixture orphans do not survive
+// a normal seed; KeepDomain still leaves the fixture stream's Domain untouched.
 //
 // Demo/fixture only — product hosts must not require this demo seed path.
 // There is no harness /api/runs snapshot PUT — reset is this re-seed path.
@@ -90,8 +74,7 @@ func SeedDemo(ctx context.Context, domains DomainStore, configs ConfigStore, opt
 		return seedDemoBoth(ctx, domains, configs, SeedOptions{
 			WipeDomain: true,
 			DPPs:       opts.DPPs,
-			Plan:       opts.Plan,
-			Matrix:     opts.Matrix,
+			Staging:    opts.Staging,
 		})
 	default:
 		if opts.KeepDomain {
@@ -141,7 +124,7 @@ func seedDemoBoth(ctx context.Context, domains DomainStore, configs ConfigStore,
 	if domains == nil {
 		return OrgConfig{}, fmt.Errorf("org: domain store required to seed Domain")
 	}
-	if err := seedStagedDemoDomain(ctx, domains, configs, opts.DPPs, scope, opts.Plan, opts.Matrix); err != nil {
+	if err := opts.Staging.stage(ctx, domains, configs, opts.DPPs, scope); err != nil {
 		return OrgConfig{}, err
 	}
 	return cfg, nil
@@ -188,48 +171,6 @@ func domainSeedEmpty(ctx context.Context, domains DomainStore, scope Scope) (boo
 		return false, err
 	}
 	return len(open.JobInstances) == 0 && len(open.Submissions) == 0, nil
-}
-
-// seedStagedDemoDomain wipes then stages Domain. A nil plan (and Matrix false)
-// becomes defaultSeedPlan(seedDemoClockDay).
-//
-// When passports is set, org rows are deleted before Domain Put so deterministic
-// seed subject ids can Lock again after --replace / --feragame-domain / --feragame-full.
-// A nil passports store still stages Domain facts via an ephemeral DPPStore for lock.
-func seedStagedDemoDomain(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore, scope Scope, plan *FeragameSeedPlanParams, matrix bool) error {
-	if matrix {
-		return StageParallelTruckMatrix(ctx, domains, configs, passports)
-	}
-	scope, err := scope.Normalize()
-	if err != nil {
-		return err
-	}
-	if passports != nil {
-		if err := passports.DeleteByOrg(ctx, scope.Org); err != nil {
-			return err
-		}
-	}
-	if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {
-		return err
-	}
-	dppStore := passports
-	if dppStore == nil {
-		dppStore = NewMemoryDPPStore()
-	}
-	if plan == nil {
-		plan, err = defaultSeedPlan(seedDemoClockDay)
-		if err != nil {
-			return err
-		}
-	}
-	c := &TaskCommitter{
-		Domains:    domains,
-		Configs:    configs,
-		Authorizer: AllowAllAuthorizer{},
-		DPPs:       dppStore,
-		Now:        func() time.Time { return seedDemoClockDay },
-	}
-	return stageFeragamePlannedDomain(ctx, c, scope, *plan)
 }
 
 func seedCommit(ctx context.Context, c *TaskCommitter, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {

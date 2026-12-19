@@ -54,11 +54,8 @@ type SeedDeps struct {
 	OrgTarget org.SeedTarget
 	// KeepDomain leaves Domain untouched with Feragame config/identity targets.
 	KeepDomain bool
-	// Plan stages simulated plant days wherever Domain is staged; nil lets
-	// SeedDemo build its default short plan unless Matrix is set.
-	Plan *org.FeragameSeedPlanParams
-	// Matrix stages the parallel-truck fixture (--days 0) instead of a plan.
-	Matrix bool
+	// Staging is ignored by targets that never stage Domain.
+	Staging org.SeedStaging
 	// Nil picks a time-based source in Seed.
 	RNG     catalogStreamRNG
 	Fixture *demoFixture
@@ -187,8 +184,7 @@ func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
 		DPPs:       deps.OrgDPPs,
 		Target:     deps.OrgTarget,
 		KeepDomain: deps.KeepDomain,
-		Plan:       deps.Plan,
-		Matrix:     deps.Matrix,
+		Staging:    deps.Staging,
 	}
 	if _, err := org.SeedDemo(ctx, deps.OrgDomains, deps.OrgConfigs, opts); err != nil {
 		return fmt.Errorf("seed: org: %w", err)
