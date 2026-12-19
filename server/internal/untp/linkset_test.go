@@ -1,8 +1,10 @@
 package untp
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -21,7 +23,7 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 		t.Fatalf("unknown = %q ok=%v", got, ok)
 	}
 
-	full := BuildLinkset("https://ex.test", "/01/1")
+	full := BuildLinkset("https://ex.test", "/01/1", LinksetOptions{DTE: true})
 	if _, ok := FilterLinkset(Linkset{}, "dpp"); ok {
 		t.Fatal("empty linkset")
 	}
@@ -91,5 +93,19 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 	}
 	if _, _, _, err := ParsePath("/01/09506000134352/10/l/21/%20"); err == nil {
 		t.Fatal("blank serial")
+	}
+}
+
+func TestBuildLinksetOmitsDTEUnlessEnabled(t *testing.T) {
+	linkset := BuildLinkset("https://ex.test", "/01/1", LinksetOptions{})
+	raw, err := json.Marshal(linkset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"dte"`) {
+		t.Fatalf("linkset advertises dte without events: %s", raw)
+	}
+	if linkset.Linkset[0].DPP == nil || linkset.Linkset[0].PIP == nil {
+		t.Fatalf("dpp/pip missing: %#v", linkset.Linkset[0])
 	}
 }

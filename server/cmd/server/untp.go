@@ -100,11 +100,21 @@ func buildUNTPDPPCredential(baseURL string, cfg RuntimeConfig, workflowKey strin
 		characteristics["processId"] = process.ID.Hex()
 	}
 	return untp.BuildDPPCredential(untp.DPPInput{
-		BaseURL:         baseURL,
-		Link:            link,
-		Product:         untpProductIdentity(cfg, process),
-		Characteristics: characteristics,
+		BaseURL:          baseURL,
+		Link:             link,
+		Product:          untpProductIdentity(cfg, process),
+		Characteristics:  characteristics,
+		RelatedDocuments: untpEventsRelatedDocuments(baseURL, link),
 	})
+}
+
+func untpEventsRelatedDocuments(baseURL, link string) []untp.Link {
+	return []untp.Link{{
+		LinkURL:   untp.AbsoluteURL(baseURL, link) + "/events",
+		LinkName:  "Digital Traceability Events",
+		MediaType: "application/json",
+		LinkType:  untp.LinkTypeDTE,
+	}}
 }
 
 func buildUNTPTraceabilityEvents(baseURL string, def WorkflowDef, cfg RuntimeConfig, process *Process, link string) []UNTPModifyEvent {
@@ -154,8 +164,8 @@ func streamUNTPEventInputs(def WorkflowDef, process *Process) []untp.EventInput 
 	return events
 }
 
-func buildUNTPLinkset(baseURL, link string) UNTPLinkset {
-	return untp.BuildLinkset(baseURL, link)
+func buildUNTPLinkset(baseURL, link string, opts untp.LinksetOptions) UNTPLinkset {
+	return untp.BuildLinkset(baseURL, link, opts)
 }
 
 func untpLinksetScope(linkType string) (string, bool) {
@@ -170,8 +180,11 @@ func prefersLinksetResponse(r *http.Request) bool {
 	return untp.PrefersLinkset(r)
 }
 
-func (s *Server) serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
-	linkset := buildUNTPLinkset(requestBaseURL(r), link)
+// streamUNTPLinksetOptions: Formata Streams serve /events, so the linkset advertises DTE.
+var streamUNTPLinksetOptions = untp.LinksetOptions{DTE: true}
+
+func (s *Server) serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string, opts untp.LinksetOptions) {
+	linkset := buildUNTPLinkset(requestBaseURL(r), link, opts)
 	if scope != "all" {
 		filtered, ok := filterUNTPLinkset(linkset, scope)
 		if !ok {
