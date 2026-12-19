@@ -1,0 +1,112 @@
+id: closing-the-loop--gallium-v2-collection
+org: closing-the-loop
+timezone: Europe/Rome
+roles:
+    - {slug: operator, name: Operator, palette: amber}
+stream:
+    key: gallium-v2-collection
+    title: Collection and dismantling of gallium waste
+    description: Registration of a gallium-bearing waste batch, its waste information record and shipment documentation
+    categorySlug: recycling-and-recovery
+    instance: {job: batch, entity: batch}
+    steps:
+        - job: batch
+    measures:
+        weight: {label: Weight, sum: batch.weightTons, unit: t}
+    history:
+        entity: batch
+        closedWhen: '$.locked = true'
+        show: [weight]
+        views:
+            rows: {label: Waste batch}
+domain:
+    entities:
+        batch:
+            label: {one: Waste batch, other: Waste batches}
+            fields: [deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl, shipmentNotes, wasteDocumentationUrl, locked]
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000015019"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Gallium-bearing waste batch"'
+        description: '"Collected and dismantled gallium waste, shipped to analysis"'
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              {"batch": $subjectId, "deviceModel": $b.deviceModel, "quantities": $b.quantities,
+               "collectedOn": $b.collectedOn, "wasteCode": $b.wasteCode, "weightTons": $b.weightTons,
+               "wasteInformationRecord": $b.wasteInformationRecordUrl,
+               "shipmentDocuments": $b.wasteDocumentationUrl}
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Waste batch
+        startLabel: Register waste batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [operator]
+              title: Waste information record
+              schema:
+                  type: object
+                  required: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+                      deviceModel: {type: string, minLength: 1, title: Device model/type}
+                      quantities: {type: string, minLength: 1, title: Quantities}
+                      collectedOn: {type: string, format: date, title: Date of collection}
+                      wasteCode: {type: string, minLength: 1, title: Waste code}
+                      weightTons: {type: number, exclusiveMinimum: 0, title: Weight (tons)}
+                      wasteInformationRecordUrl: {type: string, format: uri, title: Waste information record (link)}
+              uiSchema:
+                  ui:options:
+                      order: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set:
+                            deviceModel: $.deviceModel
+                            quantities: $.quantities
+                            collectedOn: $.collectedOn
+                            wasteCode: $.wasteCode
+                            weightTons: $.weightTons
+                            wasteInformationRecordUrl: $.wasteInformationRecordUrl
+            - id: shipment
+              roles: [operator]
+              title: Waste shipment documentation
+              schema:
+                  type: object
+                  required: [wasteDocumentationUrl]
+                  properties:
+                      shipmentNotes: {type: string, title: Additional information}
+                      wasteDocumentationUrl: {type: string, format: uri, title: Waste documentation (link)}
+              uiSchema:
+                  shipmentNotes: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            shipmentNotes: $.shipmentNotes
+                            wasteDocumentationUrl: $.wasteDocumentationUrl
+            - id: lock
+              roles: [operator]
+              title: Issue waste batch passport
+              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteDocumentationUrl) = "string" and $not($lookup($domain.batch, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

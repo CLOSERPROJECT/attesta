@@ -1,0 +1,127 @@
+id: dockweiler--gallium-v2-tmga
+org: dockweiler
+timezone: Europe/Rome
+roles:
+    - {slug: headofrd, name: Head of R&D, palette: emerald}
+    - {slug: tbsoperator, name: T&BS operator, palette: lime}
+    - {slug: headofshipping, name: Head of shipping, palette: blue}
+    - {slug: headofquality, name: Head of Quality, palette: orange}
+stream:
+    key: gallium-v2-tmga
+    title: TMGa production
+    description: Trimethylgallium (TMGa) production from recovered gallium, with transfilling, safety data sheet and certificate of analysis
+    categorySlug: recycling-and-recovery
+    instance: {job: tmgaBatch, entity: tmgaBatch}
+    steps:
+        - job: tmgaBatch
+    measures:
+        batches: {label: TMGa batches, count: tmgaBatch}
+    history:
+        entity: tmgaBatch
+        closedWhen: '$.locked = true'
+        show: [batches]
+        views:
+            rows: {label: TMGa batch}
+domain:
+    entities:
+        tmgaBatch:
+            label: {one: TMGa batch, other: TMGa batches}
+            fields: [transfillingDocumentUrl, safetyDataSheetUrl, certificateOfAnalysisUrl, processInformation, locked]
+            inputs:
+                recovery:
+                    from: critical/gallium-v2-recovery/recovery
+                    min: 1
+                    label: {one: Recovered gallium, other: Recovered gallium}
+dpp:
+    subject: {entity: tmgaBatch}
+    identity:
+        gtin: '"09506000015040"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"TMGa batch"'
+        description: '"Trimethylgallium batch with certificate of analysis"'
+    snapshot:
+        expr: |-
+            (
+              $t := $lookup($domain.tmgaBatch, $subjectId);
+              {"tmgaBatch": $subjectId, "transfillingDocument": $t.transfillingDocumentUrl,
+               "safetyDataSheet": $t.safetyDataSheetUrl, "certificateOfAnalysis": $t.certificateOfAnalysisUrl,
+               "processInformation": $t.processInformation,
+               "sourceRecovery": $inputs[field = "recovery"][0].lot}
+            )
+steps:
+    tmgaBatch:
+        repeatable: true
+        title: TMGa batch
+        startLabel: Start TMGa batch
+        instanceId: $tmgaBatch.id
+        label: $tmgaBatch.id
+        substeps:
+            - id: transfilling
+              roles: [headofrd, tbsoperator]
+              title: Transfilling document
+              inputFields: {recovery: tmgaBatch.recovery}
+              schema:
+                  type: object
+                  required: [tmgaBatchId, recovery]
+                  properties:
+                      tmgaBatchId: {type: string, minLength: 1, title: TMGa batch ID}
+                      recovery: {type: string, title: Recovered gallium used}
+                      transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
+              uiSchema:
+                  ui:options:
+                      order: [tmgaBatchId, recovery, transfillingDocumentUrl]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: tmgaBatch
+                        as: tmgaBatch
+                        id: $.tmgaBatchId
+                        set:
+                            recovery: $.recovery
+                            transfillingDocumentUrl: $.transfillingDocumentUrl
+            - id: safetyDataSheet
+              roles: [headofshipping]
+              title: Safety Data Sheet
+              schema:
+                  type: object
+                  properties:
+                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: tmgaBatch
+                        id: $instance.id
+                        set:
+                            safetyDataSheetUrl: $.safetyDataSheetUrl
+            - id: certificate
+              roles: [headofquality]
+              title: Certificate of Analysis
+              schema:
+                  type: object
+                  required: [certificateOfAnalysisUrl, processInformation]
+                  properties:
+                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of Analysis (link)}
+                      processInformation: {type: string, title: Additional process information}
+              uiSchema:
+                  processInformation: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: tmgaBatch
+                        id: $instance.id
+                        set:
+                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+                            processInformation: $.processInformation
+            - id: lock
+              roles: [headofquality]
+              title: Issue TMGa batch passport
+              readyWhen: '$type($lookup($domain.tmgaBatch, $instance.id).certificateOfAnalysisUrl) = "string" and $not($lookup($domain.tmgaBatch, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: tmgaBatch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

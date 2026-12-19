@@ -1,0 +1,4 @@
+# The e-waste collection that gallium-v2's analysis takes as its second source.
+steps:
+    - {id: batch, org: organization-1, stream: gallium-ewaste-collection, task: batch/register, start: true, values: {batchId: B-GA-EW-01, deviceModel: Smartphone LED board, quantities: 3500 pezzi, collectedOn: '2026-01-20', wasteCode: '16 02 16', weightTons: 1.2, wasteInformationRecordUrl: 'https://example.org/gallium-ewaste/waste-record.pdf'}}
+    - {org: organization-1, stream: gallium-ewaste-collection, task: batch/lock, of: batch}
