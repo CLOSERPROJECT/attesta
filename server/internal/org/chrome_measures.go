@@ -112,7 +112,7 @@ func (p *chromeMeasurePlan) input(cfg OrgConfig, s chromeSubject) measureInput {
 	if p == nil || (len(p.items) == 0 && len(p.reads) == 0) {
 		return measureInput{}
 	}
-	row, ok := p.ms.jobInstanceRow(cfg, s.ev, s.jobID, s.seedID)
+	row, ok := p.ms.jobInstanceRow(cfg, s.ev, s.jobID, s.projectionSeedID)
 	return measureInput{plan: p, row: row, ok: ok}
 }
 

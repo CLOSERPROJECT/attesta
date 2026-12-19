@@ -7,8 +7,8 @@ export type TaskFormRequest = StreamScope & {
 	/** Empty / omitted = provisional start; wire may also send `new`. */
 	jobInstanceId?: string;
 	/**
-	 * `?seed.<field>=` for provisional form projection seed scope
-	 * (`projectionSeedScopeId`; distinct from Commit `jobInstanceId`).
+	 * `?seed.<field>=` for provisional form projection seed
+	 * (`projectionSeedId`; distinct from Commit `jobInstanceId`).
 	 */
 	seed?: Record<string, string>;
 };

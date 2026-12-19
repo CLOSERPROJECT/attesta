@@ -304,47 +304,6 @@ func TestBuildOrgTimelineStepsStatusRollup(t *testing.T) {
 	}
 }
 
-func TestTimelineNestExpanded(t *testing.T) {
-	if !timelineNestExpanded(string(TaskStatusTodo)) || !timelineNestExpanded(string(TaskStatusActive)) {
-		t.Fatal("todo/active should expand")
-	}
-	for _, s := range []string{"", string(TaskStatusUpcoming), string(TaskStatusIdle), string(TaskStatusDone)} {
-		if timelineNestExpanded(s) {
-			t.Fatalf("%q should not expand", s)
-		}
-	}
-}
-
-func TestTimelineAggregateTaskStatuses(t *testing.T) {
-	if _, ok := aggregateTaskStatuses(nil); ok {
-		t.Fatal("empty must omit")
-	}
-	got, ok := aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusTodo, TaskStatusUpcoming})
-	if !ok || got != TaskStatusTodo {
-		t.Fatalf("attention-first todo = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusUpcoming, TaskStatusActive})
-	if !ok || got != TaskStatusActive {
-		t.Fatalf("active over upcoming = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusUpcoming})
-	if !ok || got != TaskStatusUpcoming {
-		t.Fatalf("upcoming over done = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusIdle})
-	if !ok || got != TaskStatusIdle {
-		t.Fatalf("idle over done = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusUpcoming, TaskStatusIdle})
-	if !ok || got != TaskStatusUpcoming {
-		t.Fatalf("upcoming over idle = %q ok=%v", got, ok)
-	}
-	got, ok = aggregateTaskStatuses([]TaskStatus{TaskStatusDone, TaskStatusDone})
-	if !ok || got != TaskStatusDone {
-		t.Fatalf("all done = %q ok=%v", got, ok)
-	}
-}
-
 func TestOrgTimelineSubmissionsSkipsEmpty(t *testing.T) {
 	if got := OrgTimelineSubmissions(EmptyDomain(), "intake", "T1", "arrive"); got != nil {
 		t.Fatalf("empty = %#v", got)
@@ -462,13 +421,8 @@ func TestBuildOrgTimelineViewBootPreviewEachFormsNoRows(t *testing.T) {
 		}
 	}
 	for _, step := range view.Steps {
-		if !step.Expanded {
-			t.Fatalf("BootPreview must expand nests, step %#v", step)
-		}
-		for _, row := range step.Rows {
-			if !row.Expanded {
-				t.Fatalf("BootPreview must expand rows, row %#v", row)
-			}
+		if step.Expanded != actNowHint(TaskStatus(step.Status)) {
+			t.Fatalf("BootPreview step expanded must be the act-now hint only, step %#v", step)
 		}
 	}
 }
@@ -500,7 +454,7 @@ func TestBuildOrgTimelineViewInstanceMode(t *testing.T) {
 	}
 }
 
-func TestBuildOrgTimelineViewDoneInstanceExpandsAllNests(t *testing.T) {
+func TestBuildOrgTimelineViewDoneInstanceKeepsActNowHintOnly(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg, domain := finishedStreamFixture()
 	view := BuildOrgTimelineView(cfg, domain, op, "pv-recovery", mustTimelineInstance(t, "T1"))
@@ -511,12 +465,12 @@ func TestBuildOrgTimelineViewDoneInstanceExpandsAllNests(t *testing.T) {
 		t.Fatal("expected steps")
 	}
 	for _, step := range view.Steps {
-		if !step.Expanded {
-			t.Fatalf("done instance must expand step nests, step %#v", step)
+		if step.Expanded {
+			t.Fatalf("done instance step must not be expanded (open state is presentation), step %#v", step)
 		}
 		for _, row := range step.Rows {
-			if !row.Expanded {
-				t.Fatalf("done instance must expand row nests, row %#v", row)
+			if row.Expanded {
+				t.Fatalf("done instance row must not be expanded, row %#v", row)
 			}
 		}
 	}

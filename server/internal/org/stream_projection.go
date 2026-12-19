@@ -1,7 +1,6 @@
 package org
 
 import (
-	"strings"
 	"time"
 )
 
@@ -134,26 +133,29 @@ func ProjectStreamTimeline(cfg OrgConfig, domain Domain, op OperatorIdentity, fo
 		return StreamTimeline{}
 	}
 	ev := configExprDomain(cfg, domain, time.Now())
-	board := projectOpenInstanceBoard(cfg, ev, op, instanceID)
-	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(cfg.Stream.Steps))}
-	for _, step := range cfg.Stream.Steps {
-		jobVal, ok := cfg.Jobs.Get(step.Job)
-		if !ok {
-			continue
-		}
-		job, ok := AsJob(jobVal)
-		if !ok {
-			continue
-		}
-		wlJob, _ := worklistJobByID(board.wl, step.Job)
-		tlStep := StreamTimelineStep{
-			JobID: step.Job,
-			Title: job.Title,
-		}
-		if step.Each != nil {
-			tlStep.Rows = projectEachRows(cfg, ev, job, step, wlJob, op, board.members)
-		} else {
-			tlStep.Tasks = projectOnceTasks(job, wlJob, instanceID)
+	standing := standInstance(cfg, ev, op, instanceID)
+	out := StreamTimeline{Steps: make([]StreamTimelineStep, 0, len(standing.steps))}
+	for _, st := range standing.steps {
+		tlStep := StreamTimelineStep{JobID: st.step.Job, Title: st.job.Title}
+		switch {
+		case st.step.Each != nil:
+			one := EntityNouns(cfg, st.step.Each.Kind).One
+			tlStep.Rows = make([]StreamTimelineRow, 0, len(st.slots))
+			for _, slot := range st.slots {
+				if st.virtual {
+					continue
+				}
+				tlStep.Rows = append(tlStep.Rows, StreamTimelineRow{
+					ID:       slot.ID,
+					Label:    formatEntityInstanceLabel(one, slot.ID),
+					Finished: slot.Finished,
+					Tasks:    timelineTasksFromChrome(st.job, st.wlJob, slot.Tasks, slot.Blocked),
+				})
+			}
+		case len(st.slots) > 0:
+			tlStep.Tasks = timelineTasksFromChrome(st.job, st.wlJob, st.slots[0].Tasks, st.slots[0].Blocked)
+		default:
+			tlStep.Tasks = timelineTasksFromChrome(st.job, st.wlJob, nil, nil)
 		}
 		out.Steps = append(out.Steps, tlStep)
 	}
@@ -287,94 +289,6 @@ func firstAnchorSubmissionTime(domain Domain, jobID, instanceID string) string {
 		}
 	}
 	return earliest
-}
-
-func projectOnceTasks(job Job, wlJob WorklistJob, instanceID string) []StreamTimelineTask {
-	inst, ok := worklistInstance(wlJob, instanceID)
-	if !ok {
-		return timelineTasksFromChrome(job, wlJob, nil, nil)
-	}
-	return timelineTasksFromChrome(job, wlJob, inst.Tasks, inst.BlockedReasons)
-}
-
-func projectEachRows(cfg OrgConfig, ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []StreamTimelineRow {
-	one := EntityNouns(cfg, step.Each.Kind).One
-	slots := eachStepSlots(ev, job, step, wlJob, op, members)
-	rows := make([]StreamTimelineRow, 0, len(slots))
-	for _, slot := range slots {
-		rows = append(rows, StreamTimelineRow{
-			ID:       slot.ID,
-			Label:    formatEntityInstanceLabel(one, slot.ID),
-			Finished: slot.Finished,
-			Tasks:    timelineTasksFromChrome(job, wlJob, slot.Tasks, slot.Blocked),
-		})
-	}
-	return rows
-}
-
-// stepSlot is one member row of an each step: its Job instance's Worklist row, or the
-// not-started statuses when its Job has not started on the member.
-type stepSlot struct {
-	ID       string
-	Started  bool
-	Finished bool
-	Tasks    map[string]TaskStatus
-	Blocked  map[string]string
-}
-
-// eachStepSlots lists the step's members in eachIDs order. A seed-bound Job reads its
-// first Task's readyWhen with the member bound as $instance.id, so each not-started member
-// gets its own statuses; otherwise they are computed once and shared read-only.
-func eachStepSlots(ev *exprDomain, job Job, step StreamStep, wlJob WorklistJob, op OperatorIdentity, members *streamMembers) []stepSlot {
-	ids := members.eachIDs(step)
-	slots := make([]stepSlot, 0, len(ids))
-	seedBound := orgJobSeedField(job) != ""
-	var notStarted map[string]TaskStatus
-	var notStartedBlocked map[string]string
-	for _, id := range ids {
-		if inst, ok := worklistInstance(wlJob, id); ok {
-			slots = append(slots, stepSlot{ID: id, Started: true, Finished: inst.Finished, Tasks: inst.Tasks, Blocked: inst.BlockedReasons})
-			continue
-		}
-		if seedBound {
-			statuses, blocked := notStartedTaskStatuses(ev, job, wlJob, op, members.stream, strings.TrimSpace(id))
-			slots = append(slots, stepSlot{ID: id, Tasks: statuses, Blocked: blocked})
-			continue
-		}
-		if notStarted == nil {
-			notStarted, notStartedBlocked = notStartedTaskStatuses(ev, job, wlJob, op, members.stream, "")
-		}
-		slots = append(slots, stepSlot{ID: id, Tasks: notStarted, Blocked: notStartedBlocked})
-	}
-	return slots
-}
-
-// notStartedTaskStatuses is what an each-step Job that has not started on a member shows
-// the viewer: the first Task's readyWhen with scopeID bound as $instance.id when the Job is
-// seed-bound (no instance otherwise), split by role; every
-// later Task upcoming. Blocked carries the first Task's blockedReason when not ready.
-func notStartedTaskStatuses(ev *exprDomain, job Job, wlJob WorklistJob, op OperatorIdentity, stream *streamBinding, scopeID string) (statuses map[string]TaskStatus, blocked map[string]string) {
-	ordered := OrderedTaskIDs(job.Tasks)
-	statuses = make(map[string]TaskStatus, len(ordered))
-	for _, taskID := range ordered {
-		statuses[taskID] = TaskStatusUpcoming
-	}
-	if len(ordered) == 0 {
-		return statuses, nil
-	}
-	first := ordered[0]
-	readiness := taskReady
-	if tc, ok := TaskByID(job.Tasks, first); ok {
-		readiness = foldReadyWhen(ev, taskReady, tc, scopeID, stream)
-		if readiness == taskNotReady {
-			if reason := evaluateBlockedReason(ev, taskPayload(tc), scopeID, stream); reason != "" {
-				blocked = map[string]string{first: reason}
-			}
-		}
-	}
-	chrome, _ := worklistTaskByID(wlJob, first)
-	statuses[first] = viewerScopedStatus(readiness, rolesIntersect(op.Roles, chrome.Roles), false)
-	return statuses, blocked
 }
 
 func timelineTasksFromChrome(job Job, wlJob WorklistJob, statuses map[string]TaskStatus, blocked map[string]string) []StreamTimelineTask {

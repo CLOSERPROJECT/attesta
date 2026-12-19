@@ -44,29 +44,19 @@ type WorklistTask struct {
 	Submit string   `json:"submit"` // once (default) | many — SPA completion ignores many
 }
 
-// WorklistProvisionalStart is a seed-bound each-row first Task the viewer can
-// start (todo): no Job instance yet, readyWhen holds with Seed as $instance.id.
-// QR and CollectActionableTaskRefs match these; Commit still uses empty
-// JobInstanceID + startingNew.
-type WorklistProvisionalStart struct {
-	TaskID           string            `json:"taskId"`
-	Seed             map[string]string `json:"seed"`
-	StreamInstanceID string            `json:"streamInstanceId,omitempty"`
-}
-
 // WorklistJob is one Job's start affordance and per-instance Task statuses.
 // TaskIDs / Title / StartLabel / Color / Repeatable / Tasks are chrome-only (not a second gate body).
 type WorklistJob struct {
-	JobID             string                     `json:"jobId"`
-	CanStart          bool                       `json:"canStart"`
-	Repeatable        bool                       `json:"repeatable"`
-	Title             string                     `json:"title,omitempty"`
-	StartLabel        string                     `json:"startLabel,omitempty"`
-	Color             string                     `json:"color,omitempty"`
-	TaskIDs           []string                   `json:"taskIds"`
-	Tasks             []WorklistTask             `json:"tasks"`
-	Instances         []WorklistInstance         `json:"instances"`
-	ProvisionalStarts []WorklistProvisionalStart `json:"provisionalStarts,omitempty"`
+	JobID             string             `json:"jobId"`
+	CanStart          bool               `json:"canStart"`
+	Repeatable        bool               `json:"repeatable"`
+	Title             string             `json:"title,omitempty"`
+	StartLabel        string             `json:"startLabel,omitempty"`
+	Color             string             `json:"color,omitempty"`
+	TaskIDs           []string           `json:"taskIds"`
+	Tasks             []WorklistTask     `json:"tasks"`
+	Instances         []WorklistInstance `json:"instances"`
+	ProvisionalStarts []ProvisionalStart `json:"provisionalStarts,omitempty"`
 }
 
 // WorklistInstance is one Job instance's viewer-scoped Task status map.
@@ -151,11 +141,10 @@ func attachUnfilteredProvisionalStarts(cfg OrgConfig, ev *exprDomain, op Operato
 			if !ok {
 				continue
 			}
-			var firstRoles []string
-			if len(wl.Jobs[idx].Tasks) > 0 {
-				firstRoles = wl.Jobs[idx].Tasks[0].Roles
+			if !jobStartGate(cfg, ev, jobID, job, members) {
+				continue
 			}
-			starts := provisionalStartsForJob(cfg, ev, jobID, job, firstRoles, op, members.stream, members)
+			starts := scanProvisionalRows(cfg, ev, jobID, job, members.stream, members).startsFor(op, members.id)
 			if len(starts) == 0 {
 				continue
 			}
@@ -191,7 +180,12 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 	if len(chrome) > 0 {
 		firstRoles = chrome[0].Roles
 	}
-	canStart := jobCanStart(cfg, ev, jobID, job, firstRoles, op.Roles, stream, members, op.RoleBlind)
+	var scan provisionalScan
+	canStart := jobStartGate(cfg, ev, jobID, job, members)
+	if canStart {
+		scan = scanProvisionalRows(cfg, ev, jobID, job, stream, members)
+		canStart = (op.RoleBlind || rolesIntersect(op.Roles, firstRoles)) && scan.anyReady()
+	}
 
 	instances := make([]WorklistInstance, 0)
 	for _, inst := range ev.jobInstancesFor(jobID) {
@@ -229,6 +223,10 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		instances = append(instances, wlInst)
 	}
 
+	var starts []ProvisionalStart
+	if scan.usable {
+		starts = scan.startsFor(op, members.id)
+	}
 	return WorklistJob{
 		JobID:             jobID,
 		CanStart:          canStart,
@@ -239,114 +237,19 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		TaskIDs:           ordered,
 		Tasks:             chrome,
 		Instances:         instances,
-		ProvisionalStarts: provisionalStartsForJob(cfg, ev, jobID, job, firstRoles, op, stream, members),
+		ProvisionalStarts: starts,
 	}
 }
 
-// provisionalStartsForJob lists seed-bound each-row first Tasks that are viewer
-// todo (roles + readyWhen with row id as $instance.id). Reuses the same seed
-// scope as firstTaskReadyWhenAllowsStart / form projection. Nil or unbound
-// members yield nothing (unfiltered boards attach via attachUnfilteredProvisionalStarts).
-func provisionalStartsForJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, firstRoles []string, op OperatorIdentity, stream *streamBinding, members *streamMembers) []WorklistProvisionalStart {
-	field := orgJobSeedField(job)
-	if field == "" || members == nil || members.id == "" || cfg.Stream == nil || ev == nil {
-		return nil
-	}
+// jobStartGate folds startsWhen and instance-scoped anchor suppression: an
+// anchor canStart on an instance board would open a sibling stream, and Play owns
+// that affordance (ADR-0014 / #361).
+func jobStartGate(cfg OrgConfig, ev *exprDomain, jobID string, job Job, members *streamMembers) bool {
 	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
 	if !CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask) {
-		return nil
-	}
-	if jobID == members.anchorJob {
-		return nil
-	}
-	ordered := OrderedTaskIDs(job.Tasks)
-	if len(ordered) == 0 {
-		return nil
-	}
-	first := ordered[0]
-	tc, ok := TaskByID(job.Tasks, first)
-	if !ok {
-		return nil
-	}
-	var out []WorklistProvisionalStart
-	for _, step := range members.steps {
-		if step.Job != jobID || step.Each == nil {
-			continue
-		}
-		ids := members.eachIDs(step)
-		for _, id := range ids {
-			if hasJobInstance(ev.Domain, jobID, id) {
-				continue
-			}
-			readiness := foldReadyWhen(ev, taskReady, tc, id, stream)
-			eligible := rolesIntersect(op.Roles, firstRoles)
-			if viewerScopedStatus(readiness, eligible, false) != TaskStatusTodo {
-				continue
-			}
-			out = append(out, WorklistProvisionalStart{
-				TaskID:           first,
-				Seed:             map[string]string{field: id},
-				StreamInstanceID: members.id,
-			})
-		}
-		return out
-	}
-	return nil
-}
-
-// jobCanStart folds startsWhen, instance-scoped anchor suppression, optional
-// first-Task role gate, and first-Task readyWhen into the board canStart bit.
-// roleBlind skips the role gate (OperatorIdentity.RoleBlind); Play/operators pass false.
-// Instance-scoped anchor canStart would open a sibling stream; Play owns that
-// affordance (ADR-0014 / #361).
-func jobCanStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, firstTaskRoles, viewerRoles []string, stream *streamBinding, members *streamMembers, roleBlind bool) bool {
-	refTask := referencedStartsWhenTask(cfg, job.StartsWhen)
-	canStart := CanStartJob(job, jobID, ev.Submissions, ev.JobInstances, refTask)
-	if canStart && members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
-		canStart = false
-	}
-	if canStart && !roleBlind && (len(firstTaskRoles) == 0 || !rolesIntersect(viewerRoles, firstTaskRoles)) {
-		canStart = false
-	}
-	ordered := OrderedTaskIDs(job.Tasks)
-	if canStart && len(ordered) > 0 {
-		if tc, ok := TaskByID(job.Tasks, ordered[0]); ok &&
-			!firstTaskReadyWhenAllowsStart(cfg, ev, jobID, job, tc, stream, members) {
-			canStart = false
-		}
-	}
-	return canStart
-}
-
-// firstTaskReadyWhenAllowsStart folds first-Task readyWhen into board canStart.
-// Jobs without SeedField keep the unbound (empty $instance.id) eval. With
-// SeedField, readyWhen is seed-scoped: canStart when any provisional each-row
-// (no Job instance yet) passes readyWhen with that row id as $instance.id.
-// Unfiltered boards (nil members) cannot bind a seed → readyWhen fails closed.
-func firstTaskReadyWhenAllowsStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, tc TaskConfig, stream *streamBinding, members *streamMembers) bool {
-	payload := taskPayload(tc)
-	if orgJobSeedField(job) == "" {
-		return readyWhenOkForCommit(ev, payload, "", stream)
-	}
-	if members == nil || members.id == "" || cfg.Stream == nil {
 		return false
 	}
-	for _, step := range members.steps {
-		if step.Job != jobID || step.Each == nil {
-			continue
-		}
-		ids := members.eachIDs(step)
-		for _, id := range ids {
-			if hasJobInstance(ev.Domain, jobID, id) {
-				continue
-			}
-			if readyWhenOkForCommit(ev, payload, id, stream) {
-				return true
-			}
-		}
-		return false
-	}
-	return readyWhenOkForCommit(ev, payload, "", stream)
+	return members == nil || members.id == "" || cfg.Stream == nil || jobID != members.anchorJob
 }
 
 func projectWorklistTasks(tasks []TaskConfig, ordered []string) []WorklistTask {
@@ -542,25 +445,18 @@ type ActionableTaskRef struct {
 	StreamInstanceID string // HTTP/instance scope; used when ResolveStreamInstanceID is empty (provisional)
 	// Seed is ?seed.<field>= from the form open (timeline/QR). Distinct from
 	// JobInstanceID: Commit uses empty JobInstanceID + startingNew for provisional
-	// starts; ProjectionSeedScopeID may still bind Job.SeedField's seed as
+	// starts; ProjectionSeedID may still bind Job.SeedField's seed as
 	// projection-only $instance.id (reads / enumReads / chrome).
 	Seed map[string]string
 }
 
-// ProjectionSeedScopeID is the id bound as $instance.id for form projection
+// ProjectionSeedID is the id bound as $instance.id for form projection
 // (reads / enumReads / chrome) and, via the same seed, provisional readyWhen.
 // Prefer JobInstanceID. When that is empty (provisional start), Job.SeedField's
 // seed value scopes projection — Commit still uses empty JobInstanceID.
 // Config keeps $instance.id (no $row / $seed / $scope binding).
-func (ref ActionableTaskRef) ProjectionSeedScopeID(job Job) string {
-	if id := strings.TrimSpace(ref.JobInstanceID); id != "" {
-		return id
-	}
-	field := orgJobSeedField(job)
-	if field == "" || ref.Seed == nil {
-		return ""
-	}
-	return strings.TrimSpace(ref.Seed[field])
+func (ref ActionableTaskRef) ProjectionSeedID(job Job) string {
+	return seedBindingOf(job).projectionSeed(ref.JobInstanceID, ref.Seed)
 }
 
 // CollectActionableTaskRefs walks Worklist in Org Config Job order: seed-bound
@@ -588,8 +484,7 @@ func CollectActionableTaskRefs(cfg OrgConfig, wl Worklist) []ActionableTaskRef {
 			continue
 		}
 		ordered := OrderedTaskIDs(job.Tasks)
-		seedField := orgJobSeedField(job)
-		if seedField != "" {
+		if seedBindingOf(job).bound() {
 			for _, p := range wlJob.ProvisionalStarts {
 				out = append(out, ActionableTaskRef{
 					JobID:            jobID,

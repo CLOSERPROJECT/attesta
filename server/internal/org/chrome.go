@@ -120,11 +120,11 @@ func compileTaskChrome(cfg OrgConfig, payload map[string]any, jobInstanceID stri
 type chromeSubject struct {
 	ev    *exprDomain
 	jobID string
-	// seedID is the projection seed bound as $instance.id; it differs from jobInstanceID on provisional opens.
-	seedID        string
-	jobInstanceID string
-	bindings      map[string]any
-	locale        string
+	// projectionSeedID is bound as $instance.id; it differs from jobInstanceID on provisional opens.
+	projectionSeedID string
+	jobInstanceID    string
+	bindings         map[string]any
+	locale           string
 }
 
 // paint returns nil when the Task has no server-painted rule, so the wire omits chromeDisplay.

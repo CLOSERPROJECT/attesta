@@ -124,7 +124,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 		focus = org.TimelineBoot()
 	}
 	view := org.BuildOrgTimelineViewWith(orgCfg, domain, op, streamKey, focus, org.ReadOnlyTimelineHrefPolicy(streamKey, focus))
-	steps := timelineStepsFromDTO(view.Steps)
+	steps := timelineStepsFromDTO(view.Steps, view.Status == org.StreamInstanceDone)
 
 	label := view.Label
 	status := view.Status

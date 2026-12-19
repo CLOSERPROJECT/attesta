@@ -13,7 +13,7 @@ export type TaskFormBundle = {
 	 * Distinct from `jobInstanceId`: provisional opens keep `jobInstanceId` empty
 	 * (Commit `startingNew`) while this carries `seed.<seedField>` when present.
 	 */
-	projectionSeedScopeId?: string;
+	projectionSeedId?: string;
 	title: string;
 	surface: 'live';
 	schema: Schema;
