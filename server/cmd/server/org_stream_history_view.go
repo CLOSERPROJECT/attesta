@@ -84,7 +84,7 @@ func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths orgSt
 	for _, v := range []struct {
 		key  string
 		view *org.HistoryView
-	}{{org.HistoryViewRows, views.Rows}, {org.HistoryViewTotals, views.Totals}} {
+	}{{org.HistoryViewTotals, views.Totals}, {org.HistoryViewRows, views.Rows}} {
 		if v.view == nil {
 			continue
 		}

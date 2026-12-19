@@ -176,7 +176,7 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 	if len(view.ViewOptions) != 2 {
 		t.Fatalf("view options = %#v", view.ViewOptions)
 	}
-	rows, totals := view.ViewOptions[0], view.ViewOptions[1]
+	totals, rows := view.ViewOptions[0], view.ViewOptions[1]
 	if rows.Key != "rows" || rows.Label != "Lotto" || !rows.Selected || rows.Href != adminBase+"/?tab=history&view=rows" {
 		t.Fatalf("rows option = %#v", rows)
 	}
@@ -184,7 +184,7 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 		t.Fatalf("totals option = %#v", totals)
 	}
 	selected := mapOrgHistoryView(cfg, org.History{Query: org.HistoryQuery{View: org.HistoryViewTotals}}, paths, "en")
-	if !selected.ViewOptions[1].Selected || selected.ViewOptions[0].Selected {
+	if !selected.ViewOptions[0].Selected || selected.ViewOptions[1].Selected {
 		t.Fatalf("selected totals = %#v", selected.ViewOptions)
 	}
 }
