@@ -11,9 +11,10 @@ const (
 	taskRecapModeSubmission = "submission"
 )
 
-// TaskRecapTable is the server-projected overview table for one Submission address.
-// Rows are newest-first and may be one page of the full table: Total counts
-// every row and Offset is the index of Rows[0] within it.
+// Clients read TaskRecapTable.Limit; nothing else may hold the page size.
+const TaskRecapPageSize = 7
+
+// Total counts the active Scope's rows; Offset is clamped and indexes Rows[0] within them.
 type TaskRecapTable struct {
 	Mode    string          `json:"mode"` // "entity" | "submission"
 	Scope   *TaskRecapScope `json:"scope,omitempty"`
@@ -21,37 +22,28 @@ type TaskRecapTable struct {
 	Rows    []TaskRecapRow  `json:"rows"`
 	Total   int             `json:"total"`
 	Offset  int             `json:"offset"`
+	Limit   int             `json:"limit"`
 }
 
-// TaskRecapPage selects a window of TaskRecapTable rows. Limit 0 = every row.
-// Scope is the requested raw catalog key; nil, empty or unknown means the first catalog key.
+// TaskRecapPage asks for a window of the Recap. Offset past the end lands on
+// the last page; an empty or unknown Scope means the first catalog key.
 type TaskRecapPage struct {
-	Limit  int
 	Offset int
-	Scope  *string
+	Scope  string
 }
 
-// Paged slices t.Rows to p and sets Total. An Offset past the end clamps to
-// the last page so a shrunk table still paints rows.
-func (t TaskRecapTable) Paged(p TaskRecapPage) TaskRecapTable {
-	total := len(t.Rows)
-	t.Total = total
-	t.Offset = 0
-	if p.Limit <= 0 {
-		return t
-	}
-	offset := max(p.Offset, 0)
+// pageRows clamps offset so a shrunk table still paints its last page.
+func pageRows(rows []TaskRecapRow, offset, size int) ([]TaskRecapRow, int) {
+	total := len(rows)
+	offset = max(offset, 0)
 	if offset >= total && total > 0 {
-		offset = (total - 1) / p.Limit * p.Limit
+		offset = (total - 1) / size * size
 	}
-	end := min(offset+p.Limit, total)
+	end := min(offset+size, total)
 	if offset >= end {
-		t.Rows = []TaskRecapRow{}
-		return t
+		return []TaskRecapRow{}, 0
 	}
-	t.Rows = t.Rows[offset:end]
-	t.Offset = offset
-	return t
+	return rows[offset:end], offset
 }
 
 // TaskRecapCol is one table column.
@@ -70,15 +62,14 @@ type TaskRecapRow struct {
 	UserID       string         `json:"userId"`
 	UserName     string         `json:"userName"`
 	Links        []HttpLinkItem `json:"links,omitempty"`
-	// scopeKey is the Scope fact raw, so the Scope can count and filter before paging.
+	// Raw, so the Scope can count and filter before paging.
 	scopeKey string
 }
 
-// ProjectTaskRecap builds the overview table for addr from Active Config + Domain.
-// Entity mode when the Task authors recap:; otherwise submissions mode.
-// Caller attaches LinkStore links; empty matched submissions yield an empty table
-// (LoadTaskRecap maps that to ErrNotFound).
-func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (TaskRecapTable, error) {
+// Scope counts, then the Scope filter, then paging. Caller attaches LinkStore
+// links; no matching Submissions yield an empty table (LoadTaskRecap maps that
+// to ErrNotFound).
+func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress, page TaskRecapPage) (TaskRecapTable, error) {
 	addr = addr.normalized()
 	if !addr.valid() {
 		return TaskRecapTable{}, fmt.Errorf("org: submission address required")
@@ -106,14 +97,23 @@ func ProjectTaskRecap(cfg OrgConfig, domain Domain, addr SubmissionAddress) (Tas
 	if err != nil {
 		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
-	if spec != nil {
-		scope, err := parseTaskScope(leaf)
-		if err != nil {
-			return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
-		}
-		return projectEntityRecap(*spec, scope, domain, matched, cfg.Catalogs), nil
+	scope, err := parseTaskScope(leaf)
+	if err != nil {
+		return TaskRecapTable{}, fmt.Errorf("org: task %q: %w", addr.TaskID, err)
 	}
-	return projectSubmissionRecap(leaf, matched), nil
+	var table TaskRecapTable
+	if spec != nil {
+		table = projectEntityRecap(*spec, scope, domain, matched, cfg.Catalogs)
+	} else {
+		table = projectSubmissionRecap(leaf, scope, matched)
+	}
+	if scope != nil {
+		table.Scope, table.Rows = scope.narrow(table.Rows, cfg.Catalogs, page.Scope)
+	}
+	table.Limit = TaskRecapPageSize
+	table.Total = len(table.Rows)
+	table.Rows, table.Offset = pageRows(table.Rows, page.Offset, TaskRecapPageSize)
+	return table, nil
 }
 
 func projectEntityRecap(spec RecapSpec, scope *TaskScope, domain Domain, matched []Submission, catalogs map[string]any) TaskRecapTable {
@@ -200,10 +200,6 @@ func projectEntityRecap(spec RecapSpec, scope *TaskScope, domain Domain, matched
 			}
 			cells[c.Field] = v
 		}
-		scopeKey := ""
-		if scope != nil {
-			scopeKey = scope.keyOf(facts)
-		}
 		rows = append(rows, TaskRecapRow{
 			Key:          id,
 			Cells:        cells,
@@ -211,7 +207,7 @@ func projectEntityRecap(spec RecapSpec, scope *TaskScope, domain Domain, matched
 			Timestamp:    a.latest.Timestamp,
 			UserID:       a.latest.UserID,
 			UserName:     submissionUserName(a.latest),
-			scopeKey:     scopeKey,
+			scopeKey:     scope.keyOf(facts),
 		})
 	}
 
@@ -224,36 +220,12 @@ func projectEntityRecap(spec RecapSpec, scope *TaskScope, domain Domain, matched
 
 	return TaskRecapTable{
 		Mode:    taskRecapModeEntity,
-		Scope:   projectRecapScope(scope, rows, catalogs),
 		Columns: cols,
 		Rows:    rows,
 	}
 }
 
-func projectRecapScope(scope *TaskScope, rows []TaskRecapRow, catalogs map[string]any) *TaskRecapScope {
-	if scope == nil {
-		return nil
-	}
-	narrowed, _ := scope.narrow(rows, catalogs, "")
-	return narrowed
-}
-
-// FilteredByScope selects the active scope key and drops rows of other keys.
-// Requested nil, empty or unknown clamps to the first catalog key.
-// No-op without a scope.
-func (t TaskRecapTable) FilteredByScope(requested *string) TaskRecapTable {
-	if t.Scope == nil {
-		return t
-	}
-	want := ""
-	if requested != nil {
-		want = *requested
-	}
-	t.Scope, t.Rows = t.Scope.activate(t.Rows, want)
-	return t
-}
-
-func projectSubmissionRecap(leaf TaskConfig, matched []Submission) TaskRecapTable {
+func projectSubmissionRecap(leaf TaskConfig, scope *TaskScope, matched []Submission) TaskRecapTable {
 	payload := taskPayload(leaf)
 	var schema map[string]any
 	if payload != nil {
@@ -302,6 +274,7 @@ func projectSubmissionRecap(leaf TaskConfig, matched []Submission) TaskRecapTabl
 			Timestamp:    sub.Timestamp,
 			UserID:       sub.UserID,
 			UserName:     submissionUserName(sub),
+			scopeKey:     scope.keyOf(sub.Facts),
 		})
 	}
 

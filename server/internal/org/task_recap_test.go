@@ -15,7 +15,7 @@ func TestLoadTaskRecapFactsWithoutLinks(t *testing.T) {
 
 	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: truckID, TaskID: "truckArrive",
-	})
+	}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	_ = commitLotRegister(t, c, truckID, lot2)
 
 	addr := SubmissionAddress{JobID: "intake", JobInstanceID: truckID, TaskID: "register"}
-	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr)
+	table, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 		t.Fatalf("second links = %#v", table.Rows[1].Links)
 	}
 
-	page, err := loader.LoadTaskRecapPage(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{Limit: 1, Offset: 1})
+	page, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{Offset: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,21 +141,21 @@ func TestLoadTaskRecapRejectsNotDoneAndUnknown(t *testing.T) {
 
 	_, err := loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: truckID, TaskID: "register",
-	})
+	}, TaskRecapPage{})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("not-done register = %v, want ErrNotFound", err)
 	}
 
 	_, err = loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: "no-such", TaskID: "truckArrive",
-	})
+	}, TaskRecapPage{})
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown instance = %v, want ErrNotFound", err)
 	}
 
 	_, err = loader.LoadTaskRecap(t.Context(), FeragameScope(), truckID, SubmissionAddress{
 		JobID: "intake", JobInstanceID: truckID, TaskID: "",
-	})
+	}, TaskRecapPage{})
 	if err == nil || errors.Is(err, ErrNotFound) {
 		t.Fatalf("invalid address err = %v", err)
 	}
@@ -195,7 +195,7 @@ func TestHandleTaskRecapHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	if wire.Mode != taskRecapModeEntity || len(wire.Rows) != 1 ||
-		len(wire.Rows[0].Links) != 1 || wire.Rows[0].UserID != "ada" {
+		len(wire.Rows[0].Links) != 1 || wire.Rows[0].UserID != "ada" || wire.Limit != TaskRecapPageSize {
 		t.Fatalf("wire = %#v", wire)
 	}
 
@@ -227,11 +227,22 @@ func TestHandleTaskRecapHTTP(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &pagedWire); err != nil {
 		t.Fatal(err)
 	}
-	if pagedWire.Total != 2 || pagedWire.Offset != 1 || len(pagedWire.Rows) != 1 {
+	if pagedWire.Total != 2 || pagedWire.Offset != 1 || pagedWire.Limit != TaskRecapPageSize || len(pagedWire.Rows) != 1 {
 		t.Fatalf("paged wire = %#v", pagedWire)
 	}
 
-	for _, bad := range []string{"&limit=0", "&limit=x", "&limit=10&offset=-1", "&limit=10&offset=y"} {
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
+		"/api/org/task-recap?stream=pv-recovery&instance="+truckID+"&jobId=intake&taskId=register&jobInstanceId="+truckID+"&limit=1", nil))
+	var strayLimit TaskRecapTable
+	if err := json.Unmarshal(rec.Body.Bytes(), &strayLimit); err != nil {
+		t.Fatal(err)
+	}
+	if rec.Code != http.StatusOK || len(strayLimit.Rows) != 2 || strayLimit.Limit != TaskRecapPageSize {
+		t.Fatalf("stray limit must be ignored: %d %#v", rec.Code, strayLimit)
+	}
+
+	for _, bad := range []string{"&offset=-1", "&offset=y", "&limit=10&offset=1.5"} {
 		rec = httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet,
 			"/api/org/task-recap?stream=pv-recovery&instance="+truckID+"&jobId=intake&taskId=register&jobInstanceId="+truckID+bad, nil))
