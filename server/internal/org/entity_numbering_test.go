@@ -81,7 +81,7 @@ func TestPreviewAndAssignShareBucketResolution(t *testing.T) {
 	}
 }
 
-func TestNumberingForChromePeeksNextWithoutReserving(t *testing.T) {
+func TestPeekNumberingPeeksNextWithoutReserving(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
 		t.Fatal(err)
