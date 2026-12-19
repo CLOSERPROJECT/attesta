@@ -1,0 +1,134 @@
+# Chain 010 pid-eaa-onboarding, segment 3 of 7 (legacy step 3). See CONVERSION.md.
+# The provider's second visit: it requests an access certificate against its register entry Passport.
+id: pid-eaa-provider--pid-eaa-onboarding-access-cert-request
+org: pid-eaa-provider
+timezone: Europe/Brussels
+roles:
+    - {slug: providerapplicant, name: Provider applicant, palette: purple}
+stream:
+    key: pid-eaa-onboarding-access-cert-request
+    title: PID/EAA access certificate request
+    description: The registered provider requests an access certificate from the access certificate authority.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: request, entity: accessCertificateRequest}
+    steps:
+        - job: request
+domain:
+    entities:
+        accessCertificateRequest:
+            label: {one: Access certificate request, other: Access certificate requests}
+            fields:
+                - certificateSubject
+                - csrReference
+                - certificateProfile
+                - requestedProviderTypes
+                - subjectAltNames
+                - csrFileUrl
+                - locked
+            number:
+                id: "'ACR-' & $string($n)"
+            inputs:
+                registration:
+                    from: provider-registration-authority/pid-eaa-onboarding-registration/registration
+                    min: 1
+                    label: {one: Register entry, other: Register entries}
+dpp:
+    subject: {entity: accessCertificateRequest}
+    identity:
+        gtin: '"09506000010038"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"PID/EAA access certificate request"'
+        description: '$lookup($domain.accessCertificateRequest, $subjectId).certificateSubject'
+    snapshot:
+        expr: |-
+            (
+              $q := $lookup($domain.accessCertificateRequest, $subjectId);
+              $reg := $inputs[field = "registration"][0];
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Access certificate request",
+                "request": $subjectId,
+                "registryEntryId": $reg.lot,
+                "officialName": $reg.snapshot.officialName,
+                "certificateSubject": $q.certificateSubject,
+                "csrReference": $q.csrReference,
+                "certificateProfile": $q.certificateProfile,
+                "requestedProviderTypes": $q.requestedProviderTypes,
+                "subjectAltNames": $q.subjectAltNames,
+                "csrFileUrl": $q.csrFileUrl,
+                "rows": [
+                  $row("Request", $subjectId),
+                  $row("Registry entry ID", $reg.lot),
+                  $row("Subject distinguished name", $q.certificateSubject),
+                  $row("CSR reference or digest", $q.csrReference),
+                  $row("Certificate profile", $q.certificateProfile),
+                  $row("Provider type(s)", $join($q.requestedProviderTypes, ", "))
+                ]
+              }
+            )
+steps:
+    request:
+        repeatable: true
+        title: Access certificate request
+        startLabel: New access certificate request
+        instanceId: $accessCertificateRequest.id
+        label: $accessCertificateRequest.id
+        substeps:
+            - id: submit
+              roles: [providerapplicant]
+              title: Request access certificate
+              inputFields: {registration: accessCertificateRequest.registration}
+              schema:
+                  type: object
+                  required: [registration, certificateSubject, csrReference, certificateProfile, requestedProviderTypes]
+                  properties:
+                      registration: {type: string, title: Register entry}
+                      certificateSubject: {type: string, minLength: 1, title: Subject distinguished name}
+                      csrReference: {type: string, minLength: 1, title: CSR reference or digest}
+                      certificateProfile:
+                          type: string
+                          title: Certificate profile
+                          enum: [ETSI TS 119 411-8 Access Certificate, ETSI EN 319 412-6 PID/EAA Provider Certificate]
+                      requestedProviderTypes:
+                          type: array
+                          title: Provider type(s)
+                          minItems: 1
+                          uniqueItems: true
+                          items:
+                              title: Provider type(s)
+                              type: string
+                              enum: [PID Provider, QEAA Provider, PuB-EAA Provider, Non-qualified EAA Provider]
+                      subjectAltNames: {type: string, title: Subject alternative names}
+                      csrFileUrl: {type: string, format: uri, title: CSR or technical request package (link)}
+              uiSchema:
+                  ui:options:
+                      order: [registration, certificateSubject, csrReference, certificateProfile, requestedProviderTypes, subjectAltNames, csrFileUrl]
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: accessCertificateRequest
+                        as: accessCertificateRequest
+                        set:
+                            registration: $.registration
+                            certificateSubject: $.certificateSubject
+                            csrReference: $.csrReference
+                            certificateProfile: $.certificateProfile
+                            requestedProviderTypes: $.requestedProviderTypes
+                            subjectAltNames: $.subjectAltNames
+                            csrFileUrl: $.csrFileUrl
+            - id: lock
+              roles: [providerapplicant]
+              title: Issue access certificate request Passport
+              readyWhen: >-
+                $type($lookup($domain.accessCertificateRequest, $instance.id).csrReference) = "string"
+                and $not($lookup($domain.accessCertificateRequest, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: accessCertificateRequest
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
