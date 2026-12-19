@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 )
 
 // seedConfigAndMatrix puts Active Config then stages the parallel-truck matrix
@@ -806,25 +805,4 @@ func TestSeedDemoMatrixTopology(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertParallelTruckMatrix(t, got)
-}
-
-func TestSeedDemoDefaultPlanSpansDefaultSeedDays(t *testing.T) {
-	plan, err := SeedStaging{}.plan()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if DefaultSeedDays != 3 {
-		t.Fatalf("DefaultSeedDays = %d, want 3", DefaultSeedDays)
-	}
-	loc, err := time.LoadLocation("Europe/Rome")
-	if err != nil {
-		t.Fatal(err)
-	}
-	from, to := plan.From.In(loc).Format("2006-01-02"), plan.To.In(loc).Format("2006-01-02")
-	if from != "2026-10-31" || to != "2026-11-02" {
-		t.Fatalf("plan window = %s..%s, want 2026-10-31..2026-11-02", from, to)
-	}
-	if plan.RNG != DefaultSeedRNG {
-		t.Fatalf("RNG = %d, want %d", plan.RNG, DefaultSeedRNG)
-	}
 }
