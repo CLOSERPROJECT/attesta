@@ -237,20 +237,20 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 			tlStep.Title = fmt.Sprintf("%s ×%d", title, len(step.Rows))
 			tlStep.SubstepCount = len(step.Rows)
 			tlStep.Rows = buildOrgTimelineRows(cfg, job, step, domain, hrefs, viewerUserID, viewerRoles)
-			if status, ok := aggregateTaskStatuses(timelineChildStatusesFromRows(tlStep.Rows)); ok {
+			if status, ok := rollupStatus(timelineChildStatusesFromRows(tlStep.Rows)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		} else {
 			jobInstanceID := hrefs.streamInstanceID
 			tlStep.Substeps = buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, jobInstanceID, step.Tasks, hrefs, false, "", domain, viewerUserID, viewerRoles)
-			if status, ok := aggregateTaskStatuses(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
+			if status, ok := rollupStatus(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		}
 		// Board load: open only nests that roll up to act-now (todo/active); substep bodies stay client-collapsed.
-		tlStep.Expanded = timelineNestExpanded(tlStep.Status)
+		tlStep.Expanded = actNowHint(TaskStatus(tlStep.Status))
 		out = append(out, tlStep)
 	}
 	return out
@@ -274,67 +274,14 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 			Label:    label,
 			Substeps: buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, row.ID, row.Tasks, hrefs, !exists, seedField, domain, viewerUserID, viewerRoles),
 		}
-		if status, ok := aggregateTaskStatuses(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
+		if status, ok := rollupStatus(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
 			group.Status = string(status)
 			group.StatusLabel = timelineStatusLabel(group.Status)
 		}
-		group.Expanded = timelineNestExpanded(group.Status)
+		group.Expanded = actNowHint(TaskStatus(group.Status))
 		rows = append(rows, group)
 	}
 	return rows
-}
-
-// timelineNestExpanded: board load opens step/row nests that need attention (todo / active).
-func timelineNestExpanded(status string) bool {
-	switch TaskStatus(status) {
-	case TaskStatusTodo, TaskStatusActive:
-		return true
-	default:
-		return false
-	}
-}
-
-// aggregateTaskStatuses rolls up child statuses attention-first:
-// todo → active → upcoming → idle → done.
-// ok is false when statuses is empty (no status / omit chip).
-func aggregateTaskStatuses(statuses []TaskStatus) (TaskStatus, bool) {
-	if len(statuses) == 0 {
-		return "", false
-	}
-	hasActive := false
-	hasUpcoming := false
-	hasIdle := false
-	allDone := true
-	for _, s := range statuses {
-		switch s {
-		case TaskStatusTodo:
-			return TaskStatusTodo, true
-		case TaskStatusActive:
-			hasActive = true
-			allDone = false
-		case TaskStatusUpcoming:
-			hasUpcoming = true
-			allDone = false
-		case TaskStatusIdle:
-			hasIdle = true
-			allDone = false
-		case TaskStatusDone:
-		default:
-			allDone = false
-		}
-	}
-	switch {
-	case hasActive:
-		return TaskStatusActive, true
-	case hasUpcoming:
-		return TaskStatusUpcoming, true
-	case hasIdle:
-		return TaskStatusIdle, true
-	case allDone:
-		return TaskStatusDone, true
-	default:
-		return "", false
-	}
 }
 
 func timelineChildStatusesFromSubsteps(substeps []TimelineSubstepDTO) []TaskStatus {
@@ -374,7 +321,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			Status:        status,
 			StatusLabel:   timelineStatusLabel(status),
 			BlockedReason: strings.TrimSpace(task.BlockedReason),
-			OrgActionable: !hrefs.readOnly && task.State == TaskStatusTodo,
+			OrgActionable: substepActionable(task.State, hrefs.readOnly),
 			ForMyRole:     rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, ref)),
 			RoleBadges:    roleBadgesForPath(cfg, ref),
 		}
