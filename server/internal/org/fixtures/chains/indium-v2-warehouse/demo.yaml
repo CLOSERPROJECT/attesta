@@ -1,0 +1,6 @@
+# One pallet shipment takes the two devices the indium-v2 demo issued. They are
+# not issued here: a demo replays only when every stream it writes is still
+# empty, and the device stream already belongs to indium-v2's demo.
+steps:
+    - {id: ship, org: critical, stream: indium-v2-warehouse, task: shipment/packaging, start: true, values: {devices: [{passportFrom: atlant-3d/indium-v2-device/device}, {passportFrom: atlant-3d/indium-v2-device/device, nth: 1}], packagingPhotoUrl: 'https://example.org/indium/packaging.jpg', palletTypes: [Regular pallet, Small pallet]}}
+    - {org: critical, stream: indium-v2-warehouse, task: shipment/lock, of: ship}

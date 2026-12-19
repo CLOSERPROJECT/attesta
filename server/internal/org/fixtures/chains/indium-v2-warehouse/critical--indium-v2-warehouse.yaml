@@ -1,0 +1,99 @@
+# Chain 004 indium-v2-warehouse: CRITICAL's second visit (legacy step 7), packaging finished DALP devices for the warehouse.
+id: critical--indium-v2-warehouse
+org: critical
+timezone: Europe/Rome
+roles:
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: indium-v2-warehouse
+    title: Transport to warehouse
+    description: Package finished DALP devices on pallets for transport to the warehouse.
+    categorySlug: recycling-and-recovery
+    instance: {job: shipment, entity: shipment}
+    steps:
+        - job: shipment
+domain:
+    entities:
+        shipment:
+            label: {one: Warehouse shipment, other: Warehouse shipments}
+            fields: [packagingPhotoUrl, palletTypes, locked]
+            number:
+                id: "'WH-' & $yymmdd & '-' & $string($n)"
+            inputs:
+                devices:
+                    from: atlant-3d/indium-v2-device/device
+                    many: true
+                    min: 1
+                    label: {one: Device, other: Devices}
+dpp:
+    subject: {entity: shipment}
+    identity:
+        gtin: '"09506000004013"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Packaged devices for warehouse"'
+        description: '"DALP devices packaged on pallets for transport to the warehouse"'
+    snapshot:
+        expr: |-
+            (
+              $s := $lookup($domain.shipment, $subjectId);
+              $devs := $inputs[field = "devices"];
+              {
+                "shipment": $subjectId,
+                "palletTypes": $s.palletTypes,
+                "packagingPhoto": $s.packagingPhotoUrl,
+                "devices": $devs.lot,
+                "precursors": $distinct($devs.snapshot.precursor)
+              }
+            )
+steps:
+    shipment:
+        repeatable: true
+        title: Warehouse shipment
+        startLabel: Start warehouse shipment
+        instanceId: $shipment.id
+        label: $shipment.id
+        substeps:
+            - id: packaging
+              roles: [projectmanager]
+              title: Packaging
+              inputFields: {devices: shipment.devices}
+              schema:
+                  type: object
+                  required: [devices, packagingPhotoUrl, palletTypes]
+                  properties:
+                      devices:
+                          type: array
+                          minItems: 1
+                          title: Devices packaged
+                          items: {title: Devices packaged, type: string}
+                      packagingPhotoUrl: {type: string, format: uri, title: Photo of the packaging (link)}
+                      palletTypes:
+                          type: array
+                          uniqueItems: true
+                          minItems: 1
+                          title: Packaged on
+                          items: {title: Packaged on, type: string, enum: [Regular pallet, Small pallet, Large pallet]}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: shipment
+                        as: shipment
+                        set:
+                            devices: $.devices
+                            packagingPhotoUrl: $.packagingPhotoUrl
+                            palletTypes: $.palletTypes
+            - id: lock
+              roles: [projectmanager]
+              title: Issue warehouse shipment passport
+              readyWhen: >-
+                $type($lookup($domain.shipment, $instance.id).packagingPhotoUrl) = "string"
+                and $not($lookup($domain.shipment, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: shipment
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
