@@ -1,9 +1,14 @@
-# Worklist `expanded` is act-now only; nest Collapsible open is SPA Timeline presentation
+# Worklist standing is server law; nest Collapsible open state is SPA Timeline presentation
 
-Admin first-load hid forMyRole leaves under collapsed nests when DTO `expanded` stayed act-now (todo/active). Widening server `expanded` from forMyRole or projected children would still leave Show-all sticky chrome on the client and overload Worklist projection with presentation.
+Admin first-load hid forMyRole leaves under collapsed nests when DTO `expanded` stayed act-now (todo/active). Widening server `expanded` would still leave Show-all sticky chrome on the client and overload Worklist projection with presentation.
 
-**Decision:** Worklist/Timeline DTO `expanded` stays the act-now nest hint (todo/active via `timelineNestExpanded`). Do not stamp `expanded` from forMyRole or projected children. Nest Collapsible open—first paint when projected children, Show-all sticky chrome—is SPA **Timeline presentation** / nest-open policy, not server Worklist law.
+**Decision:** the line runs between **standing** and **open state**.
 
-**Considered options:** Widen server `expanded` to fix admin first-load visibility — rejected: still needs the client Show-all seam; blurs [ADR-0005](0005-org-worklist-server-projection.md)’s Worklist-vs-SPA boundary for presentation chrome.
+- **Standing is server Worklist law:** Task status, Now / Later / For you, `canStart`, Provisional starts, member chips and their status rollup, `orgActionable`, and the DTO `expanded` act-now hint (true only for todo/active nests). The server never stamps `expanded` beyond that hint: not from forMyRole, not from projected children, not for done or preview boards.
+- **Open state is SPA Timeline presentation:** which nest Collapsible is open at first paint and after Show-all toggles. That includes the done stream instance board and the boot preview, which open every nest. Nothing but the act-now hint reads DTO `expanded`.
+
+Placement of the stream page itself (tabs, History chrome) is [ADR-0024](0024-org-stream-page-assembly-in-cmd.md).
+
+**Considered options:** Widen server `expanded` to fix admin first-load visibility, or to open done and preview boards, rejected: still needs the client Show-all seam, and blurs [ADR-0005](0005-org-worklist-server-projection.md)'s Worklist-vs-SPA boundary for presentation chrome.
 
 **Amends [ADR-0005](0005-org-worklist-server-projection.md):** Worklist may ship act-now nest hints (`expanded`); nest Collapsible open stays Timeline presentation.
