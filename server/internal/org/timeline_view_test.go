@@ -421,13 +421,8 @@ func TestBuildOrgTimelineViewBootPreviewEachFormsNoRows(t *testing.T) {
 		}
 	}
 	for _, step := range view.Steps {
-		if !step.Expanded {
-			t.Fatalf("BootPreview must expand nests, step %#v", step)
-		}
-		for _, row := range step.Rows {
-			if !row.Expanded {
-				t.Fatalf("BootPreview must expand rows, row %#v", row)
-			}
+		if step.Expanded != actNowHint(TaskStatus(step.Status)) {
+			t.Fatalf("BootPreview step expanded must be the act-now hint only, step %#v", step)
 		}
 	}
 }
@@ -459,7 +454,7 @@ func TestBuildOrgTimelineViewInstanceMode(t *testing.T) {
 	}
 }
 
-func TestBuildOrgTimelineViewDoneInstanceExpandsAllNests(t *testing.T) {
+func TestBuildOrgTimelineViewDoneInstanceKeepsActNowHintOnly(t *testing.T) {
 	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
 	cfg, domain := finishedStreamFixture()
 	view := BuildOrgTimelineView(cfg, domain, op, "pv-recovery", mustTimelineInstance(t, "T1"))
@@ -470,12 +465,12 @@ func TestBuildOrgTimelineViewDoneInstanceExpandsAllNests(t *testing.T) {
 		t.Fatal("expected steps")
 	}
 	for _, step := range view.Steps {
-		if !step.Expanded {
-			t.Fatalf("done instance must expand step nests, step %#v", step)
+		if step.Expanded {
+			t.Fatalf("done instance step must not be expanded (open state is presentation), step %#v", step)
 		}
 		for _, row := range step.Rows {
-			if !row.Expanded {
-				t.Fatalf("done instance must expand row nests, row %#v", row)
+			if row.Expanded {
+				t.Fatalf("done instance row must not be expanded, row %#v", row)
 			}
 		}
 	}
