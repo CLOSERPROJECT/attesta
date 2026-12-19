@@ -274,3 +274,45 @@ func TestRollupStatus(t *testing.T) {
 		t.Fatalf("all done = %q ok=%v", got, ok)
 	}
 }
+
+func TestTimelineNotStartedRowIsTodoOnlyWhenTheWorklistWouldOfferIt(t *testing.T) {
+	op := OperatorIdentity{UserID: "u", Org: "synth", Roles: []string{"ops"}}
+	for _, tc := range []struct {
+		name  string
+		shape func(*Job)
+		want  TaskStatus
+		offer int
+	}{
+		{"startsWhen holds", func(j *Job) {
+			j.StartsWhen = &StartsWhen{Task: StartsWhenRef{JobID: "intake", TaskID: "arrive"}}
+		}, TaskStatusTodo, 1},
+		{"startsWhen does not hold", func(j *Job) {
+			j.StartsWhen = &StartsWhen{Task: StartsWhenRef{JobID: "lot_processing", TaskID: "weigh"}}
+		}, TaskStatusUpcoming, 0},
+		{"non-repeatable Job already started", func(j *Job) { j.Repeatable = false }, TaskStatusUpcoming, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, ev, job, _, _, _ := slotsFixture(t, op, "true")
+			job.SeedField, job.InstanceID = "lotId", ""
+			tc.shape(&job)
+			cfg.Jobs.Values["lot_processing"] = job
+
+			wl, _ := worklistJobByID(ProjectWorklist(cfg, ev.Domain, op, "T-A"), "lot_processing")
+			if len(wl.ProvisionalStarts) != tc.offer {
+				t.Fatalf("offers = %#v, want %d", wl.ProvisionalStarts, tc.offer)
+			}
+
+			var got TaskStatus
+			for _, step := range ProjectStreamTimeline(cfg, ev.Domain, op, mustTimelineInstance(t, "T-A")).Steps {
+				for _, row := range step.Rows {
+					if row.ID == "L-A2" {
+						got = row.Tasks[0].State
+					}
+				}
+			}
+			if got != tc.want {
+				t.Fatalf("L-A2 first Task = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
