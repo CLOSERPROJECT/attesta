@@ -55,11 +55,11 @@ func (s SeedStaging) String() string {
 	return plan.From.In(loc).Format(time.DateOnly) + ".." + plan.To.In(loc).Format(time.DateOnly)
 }
 
-func (s SeedStaging) plan() (*FeragameSeedPlanParams, error) {
+func (s SeedStaging) plan() (*feragameSeedPlanParams, error) {
 	if s == (SeedStaging{}) {
 		s = DefaultSeedStaging(seedDemoClockDay)
 	}
-	return FeragameSeedPlan(s.days, s.to, s.rng)
+	return feragameSeedPlan(s.days, s.to, s.rng)
 }
 
 // stage wipes Domain first. With passports set, org rows are deleted so

@@ -18,11 +18,6 @@ const (
 	SeedTruckBLotID = "DI-261102-1"
 )
 
-// StageParallelTruckMatrix stays exported until tests stage through SeedDemo.
-func StageParallelTruckMatrix(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore) error {
-	return MatrixSeedStaging().stage(ctx, domains, configs, passports, FeragameScope())
-}
-
 func stageParallelTruckMatrix(ctx context.Context, c *TaskCommitter, scope Scope) error {
 	orgID := scope.Org
 	admin := OperatorIdentity{UserID: "seed-admin", Org: orgID, Roles: []string{"administration"}}

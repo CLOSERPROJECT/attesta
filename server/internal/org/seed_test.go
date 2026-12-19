@@ -797,7 +797,7 @@ func assertParallelTruckMatrix(t *testing.T, got Domain) {
 	}
 }
 
-func TestStageParallelTruckMatrixTopology(t *testing.T) {
+func TestSeedDemoMatrixTopology(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
 	seedConfigAndMatrix(t, domains, configs, NewMemoryDPPStore())
