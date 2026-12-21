@@ -31,6 +31,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTaskInputFields(cfg); err != nil {
 		return err
 	}
+	if err := validateReferencing(cfg); err != nil {
+		return err
+	}
 	return validateNoSubmissionsBinding(cfg)
 }
 

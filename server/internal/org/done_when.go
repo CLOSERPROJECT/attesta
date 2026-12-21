@@ -135,7 +135,7 @@ func evaluateDoneWhen(ev *exprDomain, expression any, jobInstanceID string, stre
 	if set != nil {
 		return evaluateDoneWhenSet(ev, *set, jobInstanceID, streamRef)
 	}
-	value, err := evaluateExpr(expr, nil, ev.bindings(jobInstanceID, streamRef))
+	value, err := evaluateExpr(expr, nil, ev.gateBindings(jobInstanceID, streamRef))
 	if err != nil {
 		return false, err
 	}

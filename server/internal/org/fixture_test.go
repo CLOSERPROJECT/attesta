@@ -306,7 +306,7 @@ func TestLoadFeragameConfigFixtureRenamesJobsAndTasks(t *testing.T) {
 	if !strings.Contains(weighRW, `status = "open"`) || !strings.Contains(weighRW, "fullyProcessed") {
 		t.Fatalf("weigh.readyWhen = %q, want open-lot / startable exclusivity", weighRW)
 	}
-	if !strings.Contains(weighRW, "$instance.id") || !strings.Contains(weighRW, "truckId = $lot.truckId") {
+	if !strings.Contains(weighRW, "$instance.id") || !strings.Contains(weighRW, `$referencing("lot", "truckId", $lot.truckId)`) {
 		t.Fatalf("weigh.readyWhen = %q, want seed-bound $instance.id + per-truck $lot.truckId", weighRW)
 	}
 	if strings.Contains(weighRW, "$exists($instance.id)") {

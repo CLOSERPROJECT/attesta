@@ -437,7 +437,7 @@ steps:
               readyWhen: >-
                 (
                   $type($lookup($domain.truck, $instance.id).truckWeight) = "number"
-                  and $count($domain.lot.*[truckId = $instance.id]) >= 1
+                  and $count($referencing("lot", "truckId", $instance.id)) >= 1
                 )
               schema:
                 type: object
@@ -524,12 +524,9 @@ steps:
                   and $not($lot.status = "fullyProcessed")
                   and (
                     $lot.status = "open"
-                    or $count($domain.lot.*[truckId = $lot.truckId and status = "open"]) = 0
+                    or $count($referencing("lot", "truckId", $lot.truckId)[status = "open"]) = 0
                   )
-                  and $count($domain.pallet.*[
-                    lotId = $instance.id
-                    and $not($exists(weight))
-                  ]) >= 1
+                  and $count($referencing("pallet", "lotId", $instance.id)[$not($exists(weight))]) >= 1
                 )
               blockedReason: >-
                 (
@@ -698,9 +695,8 @@ steps:
               readyWhen: >-
                 (
                   $lookup($domain.lot, $instance.id).status = "open"
-                  and $count($domain.pallet.*[
-                    lotId = $instance.id
-                    and $exists(weight)
+                  and $count($referencing("pallet", "lotId", $instance.id)[
+                    $exists(weight)
                     and $not(progress = 'done')
                   ]) >= 1
                 )
@@ -897,7 +893,7 @@ steps:
                 (
                   $lookup($domain.lot, $instance.id).status = "open"
                   and (
-                    $pallets := $domain.pallet.*[lotId = $instance.id];
+                    $pallets := $referencing("pallet", "lotId", $instance.id);
                     $count($pallets) > 0
                     and $count($pallets[$exists(weight) and progress = "done"]) = $count($pallets)
                   )

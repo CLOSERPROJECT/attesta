@@ -43,6 +43,10 @@ The shorthand forms cover the figures plants ask for. `expr` is for the rest, an
 
 **One evaluator for the stream page and Task-form Chrome.** A measure is the same figure wherever the stream page or a Task form shows it. Act now and History compile the measures once per projection, build an in-memory reference index over the loaded records' ref facts in one pass, and evaluate every root against it; the shell only formats and lays out. A page over n roots costs O(n). Store reads use the stored refs (see Storage). Task-form Chrome shows measures through `kind: measures` (`show` items are measure keys or `a / b`), and a `dataReport` reads them as `$measures.<key>`; the server evaluates them with the same measure set and prints them with the same formatter, in exact kilograms where the stream page compacts to tonnes.
 
+## Refs in a Task's gates
+
+A Task's `readyWhen`, `doneWhen` and `blockedReason` stay JSONata over `$domain`, because a plant's rules are free-form. But every page evaluates them once per row, so a gate that filters a whole kind to find one lot's pallets has the same O(n²) cost as the measures had. These expressions therefore also bind `$referencing(kind, ref, id)`: the entities of `kind` whose declared `ref` holds `id`, read from the same in-memory index as measures and membership. Config load rejects a call that does not name a declared ref, and rejects the function outside these three expressions. It is a read, not a rule: which entities count, and how many, stays in Config.
+
 ## Card and History
 
 **`stream.card`** configures the Act now card. `show: [measure keys]` lists totals over the instance's members. `items: {step, progress}` names the each step whose members are listed, each shown as a chip with a status dot, the member's id and its progress text. `progress: a / b` is evaluated per listed member, with that member as the root. Its operands are measure keys or the member's own fields, and it renders "a/b" and the numerator measure's label next to that member's chip, not as a ratio over all members.
@@ -171,6 +175,7 @@ The truck's card reads "Camion 261102-1 · 3 lotti · Netto 4.8 t". Each lot chi
 - The stream page has three tabs: Act now, History, Past instances. Act now and Past instances live-refresh on Domain revisions; History does not.
 - Act now shows the open instances the viewer can act on now, then those that will need them later, and hides the rest. RoleBlind (Platform Admin) sees every open instance.
 - The stream page computes only the tab it shows.
+- A Task's gates may read entities through a declared ref with `$referencing`, never through an undeclared field.
 - One evaluator computes the measure figures of the stream page and of Task-form Chrome.
 - The platform stores declared refs on the record and reads by them exactly, never by matching arbitrary facts.
 
@@ -188,7 +193,7 @@ Shipped Config keys: `stream.history.related`, `stream.history.measures` (the li
 
 ## Considered options
 
-1. **Keep JSONata over `$domain`, with unit keys.** The smaller alternative: keep the expressions, and add `$byLot`-style keyed lookups so each per-lot figure is a lookup, not a scan. Rejected. It keeps every join as plant-authored code, so each plant re-derives the same index in expressions, and the platform still cannot tell which fact is the reference. The store read stays a match on any fact value. A declared ref gives the index, the validation (a measure over an unrelated kind fails at Config save), and the join in one place.
+1. **Keep JSONata over `$domain`, with unit keys.** The smaller alternative: keep the expressions, and add `$byLot`-style keyed lookups so each per-lot figure is a lookup, not a scan. Rejected. It keeps every join as plant-authored code, so each plant re-derives the same index in expressions, and the platform still cannot tell which fact is the reference. The store read stays a match on any fact value. (`$referencing` in a Task's gates is not this option: it reads a declared ref, so the platform owns the index and the validation.) A declared ref gives the index, the validation (a measure over an unrelated kind fails at Config save), and the join in one place.
 2. **Infer joins from field names** (`lotId` joins to `lot`). Rejected. A name convention is invisible in Config, breaks for `sourceLotId` and `secondarySourceLotId`, and moves a plant's naming into platform law.
 3. **Authored zoom trees** (the shipped `zoom` with `groupBy` and `drill`). Rejected. Each level restates its measures and grouping, the platform carries a navigation grammar, and the plant's nouns end up in platform i18n. Rows and totals answer the two real questions without a tree.
 4. **A wildcard index over all facts.** Rejected. Refs are declared, so the index can be exact. A wildcard index would index every fact of every entity on every write and still could not tell which one is the reference.

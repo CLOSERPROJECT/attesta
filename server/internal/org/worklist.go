@@ -314,7 +314,7 @@ func evaluateBlockedReason(ev *exprDomain, task map[string]any, jobInstanceID st
 		return ""
 	}
 	value, err := ev.memoized("blockedReason", expr, jobInstanceID, stream, func() (any, error) {
-		return evaluateExpr(expr, nil, ev.bindings(jobInstanceID, stream))
+		return evaluateExpr(expr, nil, ev.gateBindings(jobInstanceID, stream))
 	})
 	if err != nil || value == nil {
 		return ""

@@ -43,7 +43,7 @@ func evaluateReadyWhen(ev *exprDomain, expression any, jobInstanceID string, str
 		streamRef = stream[0]
 	}
 	value, err := ev.memoized("readyWhen", s, jobInstanceID, streamRef, func() (any, error) {
-		return evaluateExpr(s, nil, ev.bindings(jobInstanceID, streamRef))
+		return evaluateExpr(s, nil, ev.gateBindings(jobInstanceID, streamRef))
 	})
 	if err != nil {
 		return false, err
