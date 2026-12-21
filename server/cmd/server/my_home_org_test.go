@@ -254,3 +254,63 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 		}
 	}
 }
+
+func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
+	server := newMyOrgServer(t)
+	scope := org.FeragameScope()
+	cfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := func() PublicStreamCardView {
+		t.Helper()
+		view, err := server.buildOrgPublicStreamCardView(t.Context(), scope.Org, nil, orgCatalogKey(scope.Stream), runtimeConfigFromOrgStream(cfg, scope.Org))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return view
+	}
+	if got := card(); got.RoleCount != 3 || got.InstanceCount != 0 || got.AllCompleted {
+		t.Fatalf("empty plant card = %+v", got)
+	}
+
+	domain := org.EmptyDomain()
+	domain.JobInstances = []org.JobInstance{{
+		JobID: cfg.Stream.Instance.Job, ID: "T1",
+		Closing: org.Closing{Instance: "T1", At: time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)},
+	}}
+	if err := server.orgDomains.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	if got := card(); got.InstanceCount != 1 || got.ActiveCount != 0 || !got.AllCompleted {
+		t.Fatalf("closed-only card = %+v", got)
+	}
+
+	arriveIntakeTruck(t, server, myOrgAdminSession)
+	if got := card(); got.InstanceCount != 2 || got.ActiveCount != 1 || got.AllCompleted {
+		t.Fatalf("one open, one closed card = %+v", got)
+	}
+}
+
+type countingConfigStore struct {
+	org.ConfigStore
+	gets int
+}
+
+func (s *countingConfigStore) Get(ctx context.Context, scope org.Scope, version string) (org.OrgConfig, error) {
+	s.gets++
+	return s.ConfigStore.Get(ctx, scope, version)
+}
+
+func TestOrgStreamCardLoadsConfigOnce(t *testing.T) {
+	server := newMyOrgServer(t)
+	counted := &countingConfigStore{ConfigStore: server.orgConfigs}
+	server.orgConfigs = counted
+
+	if _, err := server.buildOrgPublicStreamCardView(t.Context(), "feragame", nil, orgCatalogKey("pv-recovery"), RuntimeConfig{OrgStreamKey: "pv-recovery"}); err != nil {
+		t.Fatal(err)
+	}
+	if counted.gets != 1 {
+		t.Fatalf("Config loads = %d, want 1", counted.gets)
+	}
+}

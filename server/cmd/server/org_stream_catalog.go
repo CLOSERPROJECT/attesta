@@ -240,50 +240,49 @@ func (s *Server) mergeAdminOrgCatalogStreams(ctx context.Context, logoURLs map[s
 }
 
 func (s *Server) buildOrgPublicStreamCardView(ctx context.Context, owningOrg string, roles []string, key string, cfg RuntimeConfig) (PublicStreamCardView, error) {
-	instanceCount := 0
-	activeCount := 0
-	owningOrg = strings.TrimSpace(owningOrg)
-	if owningOrg != "" && s.orgConfigs != nil && s.orgDomains != nil {
-		scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
-		orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
-		if err == nil {
-			domain, domainErr := s.orgDomains.GetOpen(ctx, scope)
-			if domainErr != nil && !errors.Is(domainErr, org.ErrNotFound) {
-				return PublicStreamCardView{}, domainErr
-			}
-			if errors.Is(domainErr, org.ErrNotFound) {
-				domain = org.EmptyDomain()
-			}
-			op := org.OperatorIdentity{
-				Org:   scope.Org,
-				Roles: append([]string(nil), roles...),
-			}
-			summaries := org.ListStreamInstances(orgCfg, domain, op)
-			instanceCount = len(summaries)
-			for _, sum := range summaries {
-				if sum.Status == org.StreamInstanceActive {
-					activeCount++
-				}
-			}
-		}
-	}
-	stepCount := 0
-	if cfg.OrgStreamKey != "" && owningOrg != "" {
-		if orgCfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}); err == nil && orgCfg.Stream != nil {
-			stepCount = len(orgCfg.Stream.Steps)
-		}
-	}
-	return PublicStreamCardView{
+	view := PublicStreamCardView{
 		Name:              cfg.Workflow.Name,
 		Description:       normalizeOptionalText(cfg.Workflow.Description),
 		Href:              streamPath(key) + "/",
-		InstanceCount:     instanceCount,
-		ActiveCount:       activeCount,
-		AllCompleted:      instanceCount > 0 && activeCount == 0,
-		StepCount:         stepCount,
 		OrganizationCount: len(cfg.Organizations),
 		Organizations:     publicStreamCardOrgViews(cfg.Organizations),
-	}, nil
+	}
+	owningOrg = strings.TrimSpace(owningOrg)
+	if owningOrg == "" || cfg.OrgStreamKey == "" || s.orgConfigs == nil {
+		return view, nil
+	}
+	scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
+	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
+	if err != nil || orgCfg.Stream == nil {
+		return view, nil
+	}
+	view.StepCount = len(orgCfg.Stream.Steps)
+	view.RoleCount = len(orgCfg.Roles)
+	if s.orgDomains == nil {
+		return view, nil
+	}
+
+	domain, err := s.orgDomains.GetOpen(ctx, scope)
+	if errors.Is(err, org.ErrNotFound) {
+		return view, nil
+	}
+	if err != nil {
+		return PublicStreamCardView{}, err
+	}
+	for _, instance := range org.ListStreamInstances(orgCfg, domain, org.OperatorIdentity{Org: scope.Org, Roles: roles}) {
+		view.InstanceCount++
+		if instance.Status == org.StreamInstanceActive {
+			view.ActiveCount++
+		}
+	}
+	// A limit of 0 counts the closed instances without loading their records.
+	_, closed, err := s.orgDomains.ListClosedJobInstances(ctx, scope, orgCfg.Stream.Instance.Job, 0, 0)
+	if err != nil {
+		return PublicStreamCardView{}, err
+	}
+	view.InstanceCount += closed
+	view.AllCompleted = view.InstanceCount > 0 && view.ActiveCount == 0
+	return view, nil
 }
 
 func publicStreamCardOrgViews(orgs []WorkflowOrganization) []PublicStreamCardOrgView {
