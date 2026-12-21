@@ -62,8 +62,8 @@ func TestListUpcomingStreamInstancesOrgInvolvedWaitingOnOther(t *testing.T) {
 	if got.WorkflowName != "Two-org workflow" {
 		t.Fatalf("WorkflowName = %q", got.WorkflowName)
 	}
-	if !reflect.DeepEqual(got.WaitingOn, catalogMessage("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")) {
-		t.Fatalf("WaitingOn = %+v, want waiting on org2 role", got.WaitingOn)
+	if !reflect.DeepEqual(got.Detail, catalogMessage("my_home_waiting_on_org_role", "org", "Organization 2", "role", "Department 2")) {
+		t.Fatalf("Detail = %+v, want waiting on org2 role", got.Detail)
 	}
 	wantHref := streamInstanceSubstepPath(key, processID.Hex(), "2.1")
 	if got.Href != wantHref {
@@ -174,8 +174,8 @@ func TestListUpcomingStreamInstancesSameOrgDifferentRole(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("org-admin without dep1 should see Upcoming, got %+v", items)
 	}
-	if !reflect.DeepEqual(items[0].WaitingOn, catalogMessage("my_home_waiting_on_role", "role", "Department 1")) {
-		t.Fatalf("WaitingOn = %+v, want same-org role copy", items[0].WaitingOn)
+	if !reflect.DeepEqual(items[0].Detail, catalogMessage("my_home_waiting_on_role", "role", "Department 1")) {
+		t.Fatalf("Detail = %+v, want same-org role copy", items[0].Detail)
 	}
 }
 

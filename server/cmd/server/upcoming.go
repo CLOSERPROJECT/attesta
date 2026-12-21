@@ -16,18 +16,16 @@ type StreamUpcomingItem struct {
 	WorkflowKey  string
 	WorkflowName string
 	InstanceName string
-	WaitingOn    Message
-	Href         string
+	// Who the instance waits on, or the viewer's own next Tasks (Org).
+	Detail Message
+	Href   string
 }
 
 func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountUser) ([]StreamUpcomingItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
+	if !s.hasStreamRows(user) {
 		return nil, nil
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
-	if orgSlug == "" || s.store == nil {
-		return nil, nil
-	}
 	rows, err := s.orgActNowRows(ctx, user, org.ActNowGroupLater)
 	if err != nil {
 		return nil, err
@@ -40,8 +38,8 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 			WorkflowName: row.stageTitle,
 			InstanceName: row.name,
 			// Act now knows the viewer's next Tasks, not who they wait on.
-			WaitingOn: catalogMessage("my_home_upcoming_next", "tasks", row.tasks),
-			Href:      row.href,
+			Detail: catalogMessage("my_home_upcoming_next", "tasks", row.tasks),
+			Href:   row.href,
 		})
 	}
 	catalog, err := s.workflowCatalog()
@@ -85,7 +83,7 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 				WorkflowKey:  key,
 				WorkflowName: strings.TrimSpace(cfg.Workflow.Name),
 				InstanceName: instanceName,
-				WaitingOn:    waitingOn,
+				Detail:       waitingOn,
 				Href:         streamInstanceSubstepPath(key, process.ID.Hex(), next.SubstepID),
 			})
 		}
