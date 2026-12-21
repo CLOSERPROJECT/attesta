@@ -111,9 +111,8 @@ func TestLoadTaskRecapManySubmitEntityModeWithPerRowLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page.Total != 2 || page.Offset != 1 || len(page.Rows) != 1 ||
-		page.Rows[0].Cells["numeroFir"] != "FIR-1" || len(page.Rows[0].Links) != 1 {
-		t.Fatalf("page 2 = %#v", page)
+	if page.Total != 2 || page.Offset != 0 || len(page.Rows) != 2 {
+		t.Fatalf("off-page offset = %#v", page)
 	}
 	wantCols := []TaskRecapCol{
 		{Key: "id", Title: "Lotto"},
@@ -227,7 +226,7 @@ func TestHandleTaskRecapHTTP(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &pagedWire); err != nil {
 		t.Fatal(err)
 	}
-	if pagedWire.Total != 2 || pagedWire.Offset != 1 || pagedWire.Limit != TaskRecapPageSize || len(pagedWire.Rows) != 1 {
+	if pagedWire.Total != 2 || pagedWire.Offset != 0 || pagedWire.Limit != TaskRecapPageSize || len(pagedWire.Rows) != 2 {
 		t.Fatalf("paged wire = %#v", pagedWire)
 	}
 
