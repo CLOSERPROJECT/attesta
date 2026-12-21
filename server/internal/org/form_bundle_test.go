@@ -1057,9 +1057,9 @@ func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 	}
 }
 
-// Provisional weigh reads are seed-scoped (lotId = $instance.id); stream alone
+// Provisional weigh reads are seed-bound (lotId = $instance.id); stream alone
 // does not populate palletId enum after dual-branch Domain law was dropped.
-func TestBuildTaskFormBundleProvisionalWeighNeedsSeedScope(t *testing.T) {
+func TestBuildTaskFormBundleProvisionalWeighNeedsProjectionSeed(t *testing.T) {
 	c, _, loader := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, loadID, domain := commitIntakeThroughLotsClosed(t, c)
 	cfg := mustActiveConfig(t, c)
@@ -1128,7 +1128,7 @@ func TestBuildTaskFormBundleProvisionalWeighNeedsSeedScope(t *testing.T) {
 }
 
 // seed.lotId on a provisional weigh must scope palletId enum to that lot (not all truck startables).
-func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
+func TestBuildTaskFormBundleProvisionalWeighProjectionSeedBindsPalletEnum(t *testing.T) {
 	c, _, _ := testTaskCommitter(t, AllowAllAuthorizer{})
 	truckID, load1, load2 := plantIntakeTwoLots(t, c)
 	cfg := mustActiveConfig(t, c)
@@ -1172,12 +1172,12 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 	if seeded.JobInstanceID != "" {
 		t.Fatalf("wire jobInstanceId = %q, want empty provisional", seeded.JobInstanceID)
 	}
-	if seeded.ProjectionSeedScopeID != load1 {
-		t.Fatalf("projectionSeedScopeId = %q, want seed lot %q", seeded.ProjectionSeedScopeID, load1)
+	if seeded.ProjectionSeedID != load1 {
+		t.Fatalf("projectionSeedId = %q, want seed lot %q", seeded.ProjectionSeedID, load1)
 	}
 	inst, _ := seeded.Bindings["instance"].(map[string]any)
 	if inst["id"] != load1 {
-		t.Fatalf("bindings.instance.id = %#v, want seed-scoped %q", inst["id"], load1)
+		t.Fatalf("bindings.instance.id = %#v, want seed-bound %q", inst["id"], load1)
 	}
 
 	unseeded, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
@@ -1187,13 +1187,13 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// reads are seed-scoped (lotId = $instance.id); no dual unbound truck-wide branch.
+	// reads are seed-bound (lotId = $instance.id); no dual unbound truck-wide branch.
 	wide := palletEnum(unseeded)
 	if len(wide) != 0 {
-		t.Fatalf("unseeded enum = %#v, want empty without projection seed scope", wide)
+		t.Fatalf("unseeded enum = %#v, want empty without projection seed", wide)
 	}
-	if unseeded.ProjectionSeedScopeID != "" {
-		t.Fatalf("unseeded projectionSeedScopeId = %q, want empty", unseeded.ProjectionSeedScopeID)
+	if unseeded.ProjectionSeedID != "" {
+		t.Fatalf("unseeded projectionSeedId = %q, want empty", unseeded.ProjectionSeedID)
 	}
 }
 

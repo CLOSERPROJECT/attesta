@@ -21,7 +21,7 @@ export type BootPreviewChrome = {
 
 /**
  * SPA BootPreview presentation policy: nest open, leaf lock, body preload, autofocus, chrome.
- * Server `expandAllTimelineNests` remains a DTO projection convenience — not this policy.
+ * DTO `expanded` is the act-now hint only; preview opens every nest here.
  */
 export type BootPreviewPresentation = {
 	readonly active: boolean;

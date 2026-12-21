@@ -12,10 +12,10 @@ import { TimelineEmbedOpen } from './timeline-embed-open.svelte.js';
 import { createTimelineFormCache } from './timeline-form-cache.svelte.js';
 import { createTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 import {
-	timelineScopeKey,
+	timelineRouteKey,
 	createTimelineSession,
-	timelineQueryForScope,
-	type TimelineScope,
+	timelineQueryForRoute,
+	type TimelineRoute,
 	type NavigateToInstance
 } from './timeline-session.svelte.js';
 import { TimelineModel } from './timeline-model.svelte.js';
@@ -204,7 +204,7 @@ function noopCommits() {
 }
 
 function harness(
-	scope: TimelineScope,
+	route: TimelineRoute,
 	timeline: TimelinePort,
 	extras: {
 		formFetch?: Mock<TaskFormPort['fetch']> | TaskFormPort['fetch'];
@@ -239,7 +239,7 @@ function harness(
 	const dropSeededDraft: Mock<(addr: TaskAddress) => void> =
 		(extras.dropSeededDraft as Mock<(addr: TaskAddress) => void> | undefined) ?? vi.fn();
 	const session = createTimelineSession({
-		scope,
+		route,
 		timeline,
 		model,
 		formCache,
@@ -289,11 +289,11 @@ function connectHarness(views: TimelineView[]) {
 	};
 }
 
-describe('timelineScopeKey', () => {
+describe('timelineRouteKey', () => {
 	test('encodes boot and instance distinctly', () => {
-		expect(timelineScopeKey({ kind: 'boot', stream: 'pv-recovery' })).toBe('pv-recovery||boot');
+		expect(timelineRouteKey({ kind: 'boot', stream: 'pv-recovery' })).toBe('pv-recovery||boot');
 		expect(
-			timelineScopeKey({
+			timelineRouteKey({
 				kind: 'instance',
 				stream: 'pv-recovery',
 				instance: '261102-1'
@@ -301,23 +301,23 @@ describe('timelineScopeKey', () => {
 		).toBe('pv-recovery|261102-1|instance');
 	});
 
-	test('preview scope is distinct from Play boot', () => {
-		expect(timelineScopeKey({ kind: 'preview', stream: 'pv-recovery' })).toBe(
+	test('preview route is distinct from Play boot', () => {
+		expect(timelineRouteKey({ kind: 'preview', stream: 'pv-recovery' })).toBe(
 			'pv-recovery||preview'
 		);
-		expect(timelineScopeKey({ kind: 'boot', stream: 'pv-recovery' })).not.toBe(
-			timelineScopeKey({ kind: 'preview', stream: 'pv-recovery' })
+		expect(timelineRouteKey({ kind: 'boot', stream: 'pv-recovery' })).not.toBe(
+			timelineRouteKey({ kind: 'preview', stream: 'pv-recovery' })
 		);
 	});
 });
 
-describe('timelineQueryForScope', () => {
-	test('preview scope requests preview=1', () => {
-		expect(timelineQueryForScope({ kind: 'preview', stream: 'pv-recovery' })).toEqual({
+describe('timelineQueryForRoute', () => {
+	test('preview route requests preview=1', () => {
+		expect(timelineQueryForRoute({ kind: 'preview', stream: 'pv-recovery' })).toEqual({
 			stream: 'pv-recovery',
 			preview: true
 		});
-		expect(timelineQueryForScope({ kind: 'boot', stream: 'pv-recovery' })).toEqual({
+		expect(timelineQueryForRoute({ kind: 'boot', stream: 'pv-recovery' })).toEqual({
 			stream: 'pv-recovery'
 		});
 	});
@@ -339,7 +339,7 @@ describe('TimelineSession', () => {
 		expect(session.view).toEqual(view);
 		expect(session.loading).toBe(false);
 		expect(session.error).toBe('');
-		expect(session.scopeKey).toBe('pv-recovery||boot');
+		expect(session.routeKey).toBe('pv-recovery||boot');
 		expect(model.view).toEqual(view);
 	});
 
@@ -364,7 +364,7 @@ describe('TimelineSession', () => {
 		await session.load();
 
 		expect(timeline.loads).toEqual([{ stream: 'pv-recovery', preview: true }]);
-		expect(session.scopeKey).toBe('pv-recovery||preview');
+		expect(session.routeKey).toBe('pv-recovery||preview');
 		formCache.enqueue([
 			normalizeTaskAddress({
 				stream: 'pv-recovery',
@@ -452,12 +452,12 @@ describe('TimelineSession', () => {
 			instance: '261102-1',
 			focus
 		});
-		expect(session.scope).toEqual({
+		expect(session.route).toEqual({
 			kind: 'instance',
 			stream: 'pv-recovery',
 			instance: '261102-1'
 		});
-		expect(session.scopeKey).toBe('pv-recovery|261102-1|instance');
+		expect(session.routeKey).toBe('pv-recovery|261102-1|instance');
 	});
 
 	test('load surfaces port errors without a view', async () => {
@@ -682,6 +682,68 @@ describe('TimelineSession', () => {
 		expect(recapCache.get(taskAddressKey(addr))?.table.rows).toHaveLength(1);
 	});
 
+	test('domainChanged stay soft-refreshes a ready Recap whose Scope tab is empty', async () => {
+		const scoped = {
+			mode: 'entity' as const,
+			scope: {
+				field: 'material',
+				active: 'glass',
+				options: [
+					{ key: 'glass', label: 'Glass', count: 0 },
+					{ key: 'paper', label: 'Paper', count: 2 }
+				]
+			},
+			columns: [{ key: 'n', title: 'N' }],
+			rows: [],
+			total: 0,
+			offset: 0,
+			limit: 7
+		};
+		const refreshed = {
+			...scoped,
+			scope: {
+				...scoped.scope,
+				options: [
+					{ key: 'glass', label: 'Glass', count: 0 },
+					{ key: 'paper', label: 'Paper', count: 3 }
+				]
+			}
+		};
+		let resolveRecap!: (table: typeof refreshed) => void;
+		const recapFetch = vi.fn(
+			() =>
+				new Promise<typeof refreshed>((resolve) => {
+					resolveRecap = resolve;
+				})
+		);
+		const timeline = fakeTimeline(async () => instanceView());
+		const { session, recapCache } = harness(
+			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
+			timeline,
+			{ formFetch: vi.fn(async () => formBundle()), recapFetch }
+		);
+		await session.load();
+
+		const addr = registerAddr();
+		recapCache.putReady(addr, scoped);
+		const invalidate = vi.spyOn(recapCache, 'invalidate');
+
+		const changed = session.domainChanged({
+			origin: 'own',
+			revision: 2,
+			addr,
+			follow: 'stay',
+			submitMany: true
+		});
+		await vi.waitFor(() => expect(recapFetch).toHaveBeenCalled());
+		expect(invalidate).not.toHaveBeenCalled();
+		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
+
+		resolveRecap(refreshed);
+		await changed;
+		expect(recapCache.get(taskAddressKey(addr))?.table.scope?.options[1].count).toBe(3);
+	});
+
 	test('domainChanged stay without submitMany leaves form bundles ready', async () => {
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, formCache } = harness(
@@ -840,7 +902,7 @@ describe('TimelineSession', () => {
 		expect(recapCache.get(taskAddressKey(register))?.table).not.toBe(oldRegister);
 	});
 
-	test('domainChanged advance without a view hydrates on instance scope', async () => {
+	test('domainChanged advance without a view hydrates on instance route', async () => {
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, hydrate } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
@@ -863,7 +925,7 @@ describe('TimelineSession', () => {
 		});
 	});
 
-	test('domainChanged advance without a view does nothing on boot scope', async () => {
+	test('domainChanged advance without a view does nothing on boot route', async () => {
 		const timeline = fakeTimeline(async () => bootView());
 		const { session, hydrate } = harness({ kind: 'boot', stream: 'pv-recovery' }, timeline);
 		const addr = registerAddr();
@@ -1129,7 +1191,7 @@ describe('TimelineSession', () => {
 		expect(h.session.view?.label).toBe('After own');
 	});
 
-	test('setScope + load with lower revision re-baselines so remote tips foreign-refresh', async () => {
+	test('setRoute + load with lower revision re-baselines so remote tips foreign-refresh', async () => {
 		// TimelineSession is reused across streams; load must absolute-reset known so a
 		// lower revision on the new stream is not stuck behind the prior watermark.
 		const high = instanceView('recycling', '261102-1', 5);
@@ -1153,7 +1215,7 @@ describe('TimelineSession', () => {
 		expect(session.view?.revision).toBe(5);
 		session.connect();
 
-		session.setScope({ kind: 'instance', stream: 'recycling', instance: '261102-2' });
+		session.setRoute({ kind: 'instance', stream: 'recycling', instance: '261102-2' });
 		await session.load();
 		expect(session.view?.revision).toBe(1);
 		expect(timeline.loads).toHaveLength(2);

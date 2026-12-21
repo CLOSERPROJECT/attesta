@@ -152,8 +152,7 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 		steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
 		if focus.IsBootPreview() {
-			// Locked rollups would otherwise stay collapsed (act-now expand only).
-			steps = expandAllTimelineNests(forceTimelineStepsNonActionable(steps))
+			steps = forceTimelineStepsNonActionable(steps)
 		}
 		return TimelineView{
 			Mode:     TimelineModeBoot,
@@ -177,10 +176,6 @@ func BuildOrgTimelineViewWith(cfg OrgConfig, domain Domain, op OperatorIdentity,
 		}
 	}
 	steps := BuildOrgTimelineSteps(cfg, domain, timeline, hrefs, op.UserID, op.Roles)
-	// Done board: open every step/row nest so role chips and structure are visible; substep bodies stay client-collapsed.
-	if status == StreamInstanceDone {
-		steps = expandAllTimelineNests(steps)
-	}
 	return TimelineView{
 		Mode:     TimelineModeInstance,
 		Stream:   streamKey,
@@ -200,17 +195,6 @@ func forceTimelineStepsNonActionable(steps []TimelineStepDTO) []TimelineStepDTO 
 			for j := range steps[i].Rows[r].Substeps {
 				steps[i].Rows[r].Substeps[j].OrgActionable = false
 			}
-		}
-	}
-	return steps
-}
-
-// expandAllTimelineNests opens every step/row (browse blueprint; Formata public preview parity).
-func expandAllTimelineNests(steps []TimelineStepDTO) []TimelineStepDTO {
-	for i := range steps {
-		steps[i].Expanded = true
-		for r := range steps[i].Rows {
-			steps[i].Rows[r].Expanded = true
 		}
 	}
 	return steps
@@ -237,20 +221,20 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 			tlStep.Title = fmt.Sprintf("%s ×%d", title, len(step.Rows))
 			tlStep.SubstepCount = len(step.Rows)
 			tlStep.Rows = buildOrgTimelineRows(cfg, job, step, domain, hrefs, viewerUserID, viewerRoles)
-			if status, ok := aggregateTaskStatuses(timelineChildStatusesFromRows(tlStep.Rows)); ok {
+			if status, ok := rollupStatus(timelineChildStatusesFromRows(tlStep.Rows)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		} else {
 			jobInstanceID := hrefs.streamInstanceID
 			tlStep.Substeps = buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, jobInstanceID, step.Tasks, hrefs, false, "", domain, viewerUserID, viewerRoles)
-			if status, ok := aggregateTaskStatuses(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
+			if status, ok := rollupStatus(timelineChildStatusesFromSubsteps(tlStep.Substeps)); ok {
 				tlStep.Status = string(status)
 				tlStep.StatusLabel = timelineStatusLabel(tlStep.Status)
 			}
 		}
 		// Board load: open only nests that roll up to act-now (todo/active); substep bodies stay client-collapsed.
-		tlStep.Expanded = timelineNestExpanded(tlStep.Status)
+		tlStep.Expanded = actNowHint(TaskStatus(tlStep.Status))
 		out = append(out, tlStep)
 	}
 	return out
@@ -258,7 +242,10 @@ func BuildOrgTimelineSteps(cfg OrgConfig, domain Domain, timeline StreamTimeline
 
 func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domain Domain, hrefs TimelineHrefPolicy, viewerUserID string, viewerRoles []string) []TimelineRowDTO {
 	// Timeline index ≠ Config index (projection may skip missing jobs); resolve by JobID.
-	seedField := EachRowSeed(cfg, job, configStreamStepForJob(cfg, step.JobID))
+	seedField := ""
+	if configStreamStepForJob(cfg, step.JobID).Each != nil {
+		seedField = seedBindingOf(job).field
+	}
 	rows := make([]TimelineRowDTO, 0, len(step.Rows))
 	for _, row := range step.Rows {
 		exists := orgJobInstanceExists(domain, step.JobID, row.ID)
@@ -271,67 +258,14 @@ func buildOrgTimelineRows(cfg OrgConfig, job Job, step StreamTimelineStep, domai
 			Label:    label,
 			Substeps: buildOrgTimelineTaskSubsteps(cfg, job, step.JobID, row.ID, row.Tasks, hrefs, !exists, seedField, domain, viewerUserID, viewerRoles),
 		}
-		if status, ok := aggregateTaskStatuses(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
+		if status, ok := rollupStatus(timelineChildStatusesFromSubsteps(group.Substeps)); ok {
 			group.Status = string(status)
 			group.StatusLabel = timelineStatusLabel(group.Status)
 		}
-		group.Expanded = timelineNestExpanded(group.Status)
+		group.Expanded = actNowHint(TaskStatus(group.Status))
 		rows = append(rows, group)
 	}
 	return rows
-}
-
-// timelineNestExpanded: board load opens step/row nests that need attention (todo / active).
-func timelineNestExpanded(status string) bool {
-	switch TaskStatus(status) {
-	case TaskStatusTodo, TaskStatusActive:
-		return true
-	default:
-		return false
-	}
-}
-
-// aggregateTaskStatuses rolls up child statuses attention-first:
-// todo → active → upcoming → idle → done.
-// ok is false when statuses is empty (no status / omit chip).
-func aggregateTaskStatuses(statuses []TaskStatus) (TaskStatus, bool) {
-	if len(statuses) == 0 {
-		return "", false
-	}
-	hasActive := false
-	hasUpcoming := false
-	hasIdle := false
-	allDone := true
-	for _, s := range statuses {
-		switch s {
-		case TaskStatusTodo:
-			return TaskStatusTodo, true
-		case TaskStatusActive:
-			hasActive = true
-			allDone = false
-		case TaskStatusUpcoming:
-			hasUpcoming = true
-			allDone = false
-		case TaskStatusIdle:
-			hasIdle = true
-			allDone = false
-		case TaskStatusDone:
-		default:
-			allDone = false
-		}
-	}
-	switch {
-	case hasActive:
-		return TaskStatusActive, true
-	case hasUpcoming:
-		return TaskStatusUpcoming, true
-	case hasIdle:
-		return TaskStatusIdle, true
-	case allDone:
-		return TaskStatusDone, true
-	default:
-		return "", false
-	}
 }
 
 func timelineChildStatusesFromSubsteps(substeps []TimelineSubstepDTO) []TaskStatus {
@@ -371,7 +305,7 @@ func buildOrgTimelineTaskSubsteps(cfg OrgConfig, job Job, jobID, jobInstanceID s
 			Status:        status,
 			StatusLabel:   timelineStatusLabel(status),
 			BlockedReason: strings.TrimSpace(task.BlockedReason),
-			OrgActionable: !hrefs.readOnly && task.State == TaskStatusTodo,
+			OrgActionable: substepActionable(task.State, hrefs.readOnly),
 			ForMyRole:     rolesIntersect(viewerRoles, rolesAllowedForPath(cfg, ref)),
 			RoleBadges:    roleBadgesForPath(cfg, ref),
 		}
@@ -494,18 +428,6 @@ func OrgTimelineSubmissions(domain Domain, jobID, jobInstanceID, taskID string) 
 	return out
 }
 
-// EachRowSeed is the provisional each-row start seed field for ?seed.<field>=.
-// Prefers authored Job.SeedField; falls back to a simple $.field InstanceID.
-// cfg keeps Config/each locality for kind presence and future soft checks; this
-// slice does not require field ∈ refs. Non-each steps return "".
-func EachRowSeed(cfg OrgConfig, job Job, step StreamStep) string {
-	_ = cfg
-	if step.Each == nil {
-		return ""
-	}
-	return OrgJobSeedField(job)
-}
-
 // configStreamStepForJob finds cfg.Stream.Steps by JobID, preferring Each != nil.
 func configStreamStepForJob(cfg OrgConfig, jobID string) StreamStep {
 	if cfg.Stream == nil {
@@ -530,53 +452,6 @@ func configStreamStepForJob(cfg OrgConfig, jobID string) StreamStep {
 		return fallback
 	}
 	return StreamStep{}
-}
-
-// OrgJobSeedField returns the ?seed.<field>= key for each-row provisional starts.
-// Prefers authored Job.SeedField (simple field name only). When SeedField is
-// omitted, falls back only when InstanceID is literally $.field — not a derived
-// expression ($lookup, $alias.id, …). Jobs under stream each with a derived
-// InstanceID must author SeedField; Config load rejects the omission.
-func OrgJobSeedField(job Job) string {
-	if field := strings.TrimSpace(job.SeedField); field != "" {
-		if strings.ContainsAny(field, ".([") {
-			return ""
-		}
-		return field
-	}
-	return instanceIDSeedField(job.InstanceID)
-}
-
-// instanceIDSeedField strips a Job.instanceId of the form `$.field` to the field name.
-func instanceIDSeedField(instanceID string) string {
-	expr := strings.TrimSpace(instanceID)
-	if !strings.HasPrefix(expr, "$.") {
-		return ""
-	}
-	field := strings.TrimPrefix(expr, "$.")
-	if field == "" || strings.ContainsAny(field, ".([") {
-		return ""
-	}
-	return field
-}
-
-func orgJobSeedField(job Job) string { return OrgJobSeedField(job) }
-
-// validateJobSeedField fails closed when a Job under stream each cannot resolve
-// a seed key: SeedField empty and InstanceID not a simple $.field, or SeedField
-// authored but not a simple field name.
-func validateJobSeedField(jobID string, job Job) error {
-	if OrgJobSeedField(job) != "" {
-		return nil
-	}
-	if seed := strings.TrimSpace(job.SeedField); seed != "" {
-		return fmt.Errorf("org: jobs.%s: seedField %q must be a simple field name", jobID, seed)
-	}
-	expr := strings.TrimSpace(job.InstanceID)
-	if expr == "" {
-		return nil
-	}
-	return fmt.Errorf("org: jobs.%s: seedField required when instanceId is not a simple $.field expression", jobID)
 }
 
 func orgJobInstanceExists(domain Domain, jobID, instanceID string) bool {

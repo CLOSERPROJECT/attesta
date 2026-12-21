@@ -336,7 +336,7 @@ test('Play route shows timeline accordion and start embed', async ({ page }) => 
 	await stubOrgApis(page);
 	await page.goto(playPath);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'boot');
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-route', 'boot');
 	await expect(page.getByTestId('board-chrome')).toBeVisible();
 	await expect(page.getByTestId('board-chrome-stream')).toHaveText('Riciclo');
 	await expect(page.getByTestId('board-chrome-label')).toHaveCount(0);
@@ -355,7 +355,7 @@ test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) 
 	await stubOrgApis(page);
 	await page.goto(previewPath);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'preview');
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-route', 'preview');
 	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-preview', '1');
 	// Live board uses pb-[80dvh] scroll pad; preview must not inherit that empty region.
 	await expect(page.locator('.stream-timeline-list')).toHaveCSS('padding-bottom', '0px');
@@ -429,14 +429,14 @@ test('Play Commit soft-navs to instance timeline without task route', async ({ p
 		});
 	});
 	await page.goto(playPath);
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'boot');
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-route', 'boot');
 	await expect(page.getByTestId('actionable-embed')).toBeVisible();
 	await expect(page.getByTestId('task-register')).toBeVisible();
 	const hitsBefore = taskFormHits;
 	await page.locator('form button[type=submit]').click();
 	await expect(page).toHaveURL(new RegExp(`/app/${stream}/i/${instance}`));
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
-	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-scope', 'instance');
+	await expect(page.getByTestId('org-timeline')).toHaveAttribute('data-board-route', 'instance');
 	await expect(page.getByTestId('actionable-embed')).toBeVisible();
 	// Soft-nav must not bounce through a dedicated task route.
 	await expect(page).not.toHaveURL(new RegExp(`/i/${instance}/intake/`));
@@ -445,7 +445,7 @@ test('Play Commit soft-navs to instance timeline without task route', async ({ p
 
 test('start Task seed.* is stripped from the URL', async ({ page }) => {
 	await stubOrgApis(page);
-	// Provisional start needs Worklist canStart (intake is suppressed on instance scope).
+	// Provisional start needs Worklist canStart (intake is suppressed on the instance route).
 	await page.goto(`${homePath}/lot_processing/new/weigh?seed.lotId=L-wait&keep=1`);
 	await expect(page.getByTestId('org-timeline')).toBeVisible();
 	await expect(page).toHaveURL(

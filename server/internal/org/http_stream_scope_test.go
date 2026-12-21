@@ -128,9 +128,9 @@ func TestHandleTimelineBootPreview(t *testing.T) {
 	if len(lots.Substeps) == 0 {
 		t.Fatal("preview each must expose Task substeps")
 	}
-	for _, step := range got.Steps {
-		if !step.Expanded {
-			t.Fatalf("BootPreview API must expand nests, step %#v", step)
+	for _, sub := range lots.Substeps {
+		if sub.OrgActionable {
+			t.Fatalf("preview substep must stay non-actionable: %#v", sub)
 		}
 	}
 }

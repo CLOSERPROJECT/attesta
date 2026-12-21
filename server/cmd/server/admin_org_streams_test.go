@@ -385,3 +385,108 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 		}
 	})
 }
+
+// A done board has no act-now nest, so the admin page opens every nest itself
+// instead of relying on a server-stamped expanded flag in the shared DTO.
+func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
+	steps := []org.TimelineStepDTO{
+		{
+			StepID: "1", Title: "Intake", SubstepCount: 1,
+			Substeps: []org.TimelineSubstepDTO{{SubstepID: "1.1", Title: "Arrive", Status: "done"}},
+		},
+		{
+			StepID: "2", Title: "Lots", SubstepCount: 1,
+			Rows: []org.TimelineRowDTO{{
+				ID: "L1", Label: "Lot L1",
+				Substeps: []org.TimelineSubstepDTO{{SubstepID: "2.1", Title: "Weigh", Status: "done"}},
+			}},
+		},
+	}
+	tmpl := parseTestTemplates(t)
+	render := func(openAll bool) string {
+		var out strings.Builder
+		data := struct {
+			Timeline   []TimelineStep
+			HideStatus bool
+		}{Timeline: timelineStepsFromDTO(steps, openAll)}
+		if err := tmpl.ExecuteTemplate(&out, "stream_timeline", data); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	count := func(body, class string) (total, open int) {
+		for _, tag := range strings.Split(body, "<details")[1:] {
+			head := tag[:strings.Index(tag, ">")]
+			if !strings.Contains(head, `class="`+class+`"`) {
+				continue
+			}
+			total++
+			if strings.Contains(head, "open") {
+				open++
+			}
+		}
+		return total, open
+	}
+
+	body := render(true)
+	if total, open := count(body, "stream-timeline-step"); total != 2 || open != total {
+		t.Fatalf("steps open %d of %d, want all\n%s", open, total, body)
+	}
+	if total, open := count(body, "stream-timeline-row-accordion"); total != 1 || open != total {
+		t.Fatalf("rows open %d of %d, want all\n%s", open, total, body)
+	}
+	if _, open := count(render(false), "stream-timeline-step"); open != 0 {
+		t.Fatalf("active board must keep only act-now nests open, got %d open", open)
+	}
+}
+
+// The admin page opens a done instance's nests through its own wiring, not through the DTO.
+func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	scope := org.Scope{Org: "feragame", Stream: "pv-recovery"}
+	orgCfg, err := server.loadOrgActiveConfig(t.Context(), scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, orgCfg, scope, org.SeedTruckID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the anchor step, every Task submitted: the instance is done.
+	stream := *orgCfg.Stream
+	stream.Steps = stream.Steps[:1]
+	orgCfg.Stream = &stream
+	for _, inst := range domain.JobInstances {
+		jobVal, _ := orgCfg.Jobs.Get(inst.JobID)
+		job, _ := org.AsJob(jobVal)
+		for _, taskID := range org.OrderedTaskIDs(job.Tasks) {
+			domain.Submissions = append(domain.Submissions, org.Submission{
+				JobID: inst.JobID, TaskID: taskID, JobInstanceID: inst.ID,
+				Timestamp: "2026-11-02T12:00:00Z", UserID: "u", Facts: map[string]any{},
+			})
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
+	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	if view.Status != org.StreamInstanceDone || len(view.Detail.Timeline) == 0 {
+		t.Fatalf("status = %q with %d steps, want a done board with steps", view.Status, len(view.Detail.Timeline))
+	}
+	var out strings.Builder
+	data := struct {
+		Timeline   []TimelineStep
+		HideStatus bool
+	}{Timeline: view.Detail.Timeline}
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stream_timeline", data); err != nil {
+		t.Fatal(err)
+	}
+	steps := strings.Split(out.String(), `<details class="stream-timeline-step"`)[1:]
+	if len(steps) == 0 {
+		t.Fatalf("no timeline steps rendered\n%s", out.String())
+	}
+	for _, step := range steps {
+		if head := step[:strings.Index(step, ">")]; !strings.Contains(head, "open") {
+			t.Fatalf("done board step is collapsed: %q", head)
+		}
+	}
+}

@@ -28,7 +28,7 @@
 	import { Label } from '#lib/shadcn/ui/label/index.js';
 	import { cn } from '#lib/shadcn/utils.js';
 	import { setTimelineEmbed, type TimelineEmbedApi } from './timeline-context.js';
-	import { createTimelineSession, type TimelineScope } from './timeline-session.svelte.js';
+	import { createTimelineSession, type TimelineRoute } from './timeline-session.svelte.js';
 	import {
 		TimelineModel,
 		actionableSeededRefsFromTimeline,
@@ -66,12 +66,12 @@
 	import './role-pill.css';
 
 	type Props = {
-		scope: TimelineScope;
+		route: TimelineRoute;
 		/** Preview iframe host: fire once timeline has data (or error) enough to paint. */
 		onPaintReady?: () => void | Promise<void>;
 	};
 
-	let { scope, onPaintReady }: Props = $props();
+	let { route, onPaintReady }: Props = $props();
 
 	const nestCollapse = new TimelineNestCollapse();
 	setTimelineNestCollapse(nestCollapse);
@@ -93,8 +93,8 @@
 	const passportsPort = createHttpPassportsPort();
 
 	const session = createTimelineSession({
-		// One-shot init; `$effect` below keeps scope in sync with route props.
-		scope: untrack(() => scope),
+		// One-shot init; `$effect` below keeps route in sync with route props.
+		route: untrack(() => route),
 		timeline: timelinePort,
 		events: createSseDomainEventsPort(),
 		commits: orgSession,
@@ -128,10 +128,10 @@
 	const view = $derived(session.view);
 	const error = $derived(session.error);
 	const loading = $derived(session.loading);
-	const stream = $derived(scope.stream);
-	const instance = $derived(scope.kind === 'instance' ? scope.instance : '');
-	const isBoot = $derived(scope.kind === 'boot' || scope.kind === 'preview');
-	const presentation = $derived(bootPreviewPresentation(scope.kind));
+	const stream = $derived(route.stream);
+	const instance = $derived(route.kind === 'instance' ? route.instance : '');
+	const isBoot = $derived(route.kind === 'boot' || route.kind === 'preview');
+	const presentation = $derived(bootPreviewPresentation(route.kind));
 	let streamTitle = $state('');
 	let shellPainted = $state(false);
 	/** After a deep-link gate deny, do not auto-focus first actionable. */
@@ -142,12 +142,12 @@
 
 	/** Deferred Passports aside — filled after instance timeline view loads. */
 	let passports = $state.raw<InstancePassport[]>([]);
-	let passportsLoadedScopeKey = '';
+	let passportsLoadedRouteKey = '';
 	let passportsAsideOpen = $state(true);
 	/** Active streams: aside stays hidden until the DPP chrome button toggles it on. */
 	let passportsUserRevealed = $state(false);
 
-	const scopeKey = $derived(session.scopeKey);
+	const routeKey = $derived(session.routeKey);
 
 	const focusFromUrl = $derived.by(() => {
 		const raw = searchParams.get(TIMELINE_TASK_SEARCH_KEY);
@@ -264,7 +264,7 @@
 			if (outcome.nextTaskFormBundle) {
 				timelineFormCache.putReady(nextAddr, outcome.nextTaskFormBundle);
 			}
-			if (session.scope.kind === 'boot' && target.instance) {
+			if (session.route.kind === 'boot' && target.instance) {
 				notifyOwnMoved(addr, 'leaving');
 				void session.adoptInstance(target.instance, {
 					focus: timelineTaskFromAddress(nextAddr),
@@ -301,7 +301,7 @@
 		}
 
 		if (target.kind === 'home') {
-			if (session.scope.kind === 'boot') {
+			if (session.route.kind === 'boot') {
 				notifyOwnMoved(addr, 'leaving');
 				void session.adoptInstance(target.instance, { focus: null });
 				orgSession.clearLinksStay();
@@ -371,7 +371,7 @@
 
 	// Load via TimelineSession (boot = { stream }; instance = { stream, instance }).
 	$effect(() => {
-		session.setScope(scope);
+		session.setRoute(route);
 		void session.load();
 	});
 
@@ -403,7 +403,7 @@
 	// After shell paint: preload forms + recaps; auto-focus when sole actionable (Play only).
 	$effect(() => {
 		if (!shellPainted || loading) return;
-		void scopeKey;
+		void routeKey;
 		void isBoot;
 		void presentation;
 		void model.presentation.projectAll;
@@ -418,7 +418,9 @@
 			addrs.push(addressFromTimelineTask(stream, instance, model.selection));
 		}
 		const seededRefs =
-			view && !isBoot ? actionableSeededRefsFromTimeline(view) : addrs.map((a) => ({ address: a, seed: {} }));
+			view && !isBoot
+				? actionableSeededRefsFromTimeline(view)
+				: addrs.map((a) => ({ address: a, seed: {} }));
 		// untrack: enqueue reads $state entries; without it, #setEntry re-fires this effect.
 		untrack(() => {
 			if (seededRefs.length > 0) {
@@ -464,24 +466,24 @@
 		}
 	});
 
-	// Deferred Passports: after instance timeline view loads; ignore stale on scope change.
+	// Deferred Passports: after instance timeline view loads; ignore stale on route change.
 	$effect(() => {
 		const v = view;
-		const sk = scopeKey;
+		const sk = routeKey;
 		const s = stream;
 		const inst = instance;
-		const instanceScope = scope.kind === 'instance';
+		const instanceRoute = route.kind === 'instance';
 
-		if (!instanceScope || !v || !inst) {
+		if (!instanceRoute || !v || !inst) {
 			passports = [];
-			passportsLoadedScopeKey = '';
+			passportsLoadedRouteKey = '';
 			passportsUserRevealed = false;
 			return;
 		}
 
-		if (sk !== passportsLoadedScopeKey) {
+		if (sk !== passportsLoadedRouteKey) {
 			passports = [];
-			passportsLoadedScopeKey = sk;
+			passportsLoadedRouteKey = sk;
 			passportsUserRevealed = false;
 		}
 
@@ -512,13 +514,13 @@
 	]}
 	data-testid="org-timeline"
 	data-org-board="1"
-	data-board-scope={scope.kind}
+	data-board-route={route.kind}
 	data-board-preview={chrome.markBoardPreview ? '1' : undefined}
 	data-show-all={showAll ? '1' : '0'}
 	data-stream-status={view?.status ?? ''}
 	data-substep-open={substepBodyOpen ? 'true' : 'false'}
 	{...pageChrome}
-	data-route-key={scopeKey}
+	data-route-key={routeKey}
 >
 	<div
 		class={[
@@ -553,7 +555,7 @@
 						{streamTitle || stream}
 					</span>
 				{/if}
-				{#if scope.kind === 'instance'}
+				{#if route.kind === 'instance'}
 					<span
 						class="timeline-header-title min-w-0 text-sm font-semibold text-foreground"
 						data-testid="board-chrome-label"
