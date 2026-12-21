@@ -184,7 +184,7 @@ func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, fo
 		return CategoriesEditorView{}, err
 	}
 
-	catalog, err := s.workflowCatalog()
+	catalog, err := s.listableFormataStreams()
 	if err != nil {
 		return CategoriesEditorView{}, err
 	}

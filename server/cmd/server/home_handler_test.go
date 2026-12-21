@@ -2328,7 +2328,7 @@ func TestHandleHomeErrorPaths(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			tmpl:        adminStreamsCatalogTemplates(),
 			configDir:   t.TempDir(),
-			store:       NewMemoryStore(),
+			store:       unlistableFormataStore{Store: NewMemoryStore()},
 			identity:    &fakeIdentityStore{},
 			enforceAuth: true,
 			now:         func() time.Time { return time.Now().UTC() },
