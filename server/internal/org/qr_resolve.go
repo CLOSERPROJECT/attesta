@@ -135,11 +135,11 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 				nav.StreamInstanceID = streamID
 			}
 			// Classic (non-SeedField) synth bypasses the Worklist, so it has to
-			// consult the start gate and the unbound readyWhen itself. Seed-bound
-			// provisionals already passed both.
+			// consult the start gate (of the board the link opens) and the unbound
+			// readyWhen itself. Seed-bound provisionals already passed both.
 			if strings.TrimSpace(nav.JobInstanceID) == "" && !binding.bound() {
-				job, _ := worklistJobByID(wl, nav.JobID)
-				if !job.startGate || !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
+				members := resolveStreamMembers(cfg, ev, nav.StreamInstanceID)
+				if !jobStartGate(cfg, ev, nav.JobID, binding.job, members) || !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
 					return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
 				}
 			}
