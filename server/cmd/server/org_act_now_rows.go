@@ -10,7 +10,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// orgStageActNow is one Org stage's Act now for one viewer.
 type orgStageActNow struct {
 	streamKey string
 	title     string
@@ -82,7 +81,6 @@ func (s *Server) hasOrgActNow(ctx context.Context, user *AccountUser, kind org.A
 	return slices.ContainsFunc(stages, func(stage orgStageActNow) bool { return has(stage.actNow) }), err
 }
 
-// orgActNowRow is one Org stream instance as a /my band lists it.
 type orgActNowRow struct {
 	instanceID  string
 	workflowKey string

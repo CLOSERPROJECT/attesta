@@ -9,7 +9,6 @@ import (
 	"testing"
 )
 
-// newNoFormataServer is a platform with Org stages and no Formata streams.
 func newNoFormataServer(t *testing.T) *Server {
 	t.Helper()
 	server := newAdminOrgStreamServerAligned(t)

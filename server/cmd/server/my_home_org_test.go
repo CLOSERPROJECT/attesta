@@ -18,7 +18,6 @@ const (
 	myOrgLineSession  = "my-org-line"
 )
 
-// newMyOrgServer has Feragame's Active Config on an empty plant and no Formata streams.
 func newMyOrgServer(t *testing.T) *Server {
 	t.Helper()
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)

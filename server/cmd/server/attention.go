@@ -20,7 +20,7 @@ type StreamAttentionItem struct {
 // Implementations must reuse existing actionable-Substep helpers (not invent eligibility).
 type yourTurnStreamSource interface {
 	ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error)
-	// HasYourTurn is true when ListYourTurn would be non-empty.
+	// Must agree with ListYourTurn being non-empty.
 	HasYourTurn(ctx context.Context, user *AccountUser) (bool, error)
 }
 
@@ -114,7 +114,6 @@ func (a *Attention) PendingJoinRequests(ctx context.Context, user IdentityUser) 
 	return a.affiliation.ListPendingJoinRequests(ctx, orgSlug)
 }
 
-// HasPendingStreamActions is true when PendingStreamActions would be non-empty.
 func (a *Attention) HasPendingStreamActions(ctx context.Context, user IdentityUser) (bool, error) {
 	if !a.hasStreamAttention(user) {
 		return false, nil

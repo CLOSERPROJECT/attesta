@@ -62,7 +62,6 @@ type OrgStreamPageView struct {
 	LiveRefresh   bool
 }
 
-// orgViewer is who Act now is projected for, on the stream page and on /my.
 func orgViewer(orgSlug string, roles []string, observer bool) org.OperatorIdentity {
 	return org.OperatorIdentity{Org: orgSlug, Roles: append([]string(nil), roles...), RoleBlind: observer}
 }

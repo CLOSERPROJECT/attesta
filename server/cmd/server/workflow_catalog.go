@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// Callers that list streams go through listableFormataStreams instead.
+// Expected on a platform with no Formata streams: listableFormataStreams turns it
+// into an empty map, and the /my bands ignore any catalog error.
 var errFormataWorkflowCatalogEmpty = errors.New("formata workflow catalog is empty")
 
 type workflowCatalogLoad struct {
