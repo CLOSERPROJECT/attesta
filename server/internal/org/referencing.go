@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"regexp"
+	"strconv"
 
 	"github.com/blues/jsonata-go/jtypes"
 )
@@ -52,8 +53,9 @@ func (r referencing) Call(args []reflect.Value) (reflect.Value, error) {
 }
 
 var (
-	referencingAnyRE  = regexp.MustCompile(`\$referencing\b`)
-	referencingCallRE = regexp.MustCompile(`\$referencing\s*\(\s*(?:"(\w+)"|'(\w+)')\s*,\s*(?:"(\w+)"|'(\w+)')\s*,`)
+	referencingAnyRE = regexp.MustCompile(`\$referencing\b`)
+	// Matches a masked expression (maskExprLiterals): backticks quote a name, not a string.
+	referencingCallRE = regexp.MustCompile(`\$referencing\s*\(\s*(?:"(\d+)"|'(\d+)')\s*,\s*(?:"(\d+)"|'(\d+)')\s*,`)
 	taskGatePathRE    = regexp.MustCompile(`^jobs\..+\.tasks\[\d+\]\.(readyWhen|doneWhen|blockedReason)$`)
 )
 
@@ -61,19 +63,24 @@ var (
 // declared ref: anywhere else it is undefined, and an undeclared field finds nothing.
 func validateReferencing(cfg OrgConfig) error {
 	return walkConfigStrings(cfg, func(path, s string) error {
-		reads := len(referencingAnyRE.FindAllString(quotedLiteralRE.ReplaceAllString(s, "''"), -1))
+		masked, literals := maskExprLiterals(s)
+		reads := len(referencingAnyRE.FindAllString(masked, -1))
 		if reads == 0 {
 			return nil
 		}
 		if !taskGatePathRE.MatchString(path) {
 			return fmt.Errorf("org: %s: $referencing is bound only in a Task's readyWhen, doneWhen expression and blockedReason", path)
 		}
-		calls := referencingCallRE.FindAllStringSubmatch(s, -1)
+		calls := referencingCallRE.FindAllStringSubmatch(masked, -1)
 		if len(calls) != reads {
 			return fmt.Errorf(`org: %s: $referencing must be called with a quoted kind and ref field: $referencing("kind", "ref", id)`, path)
 		}
 		for _, c := range calls {
-			kind, field := c[1]+c[2], c[3]+c[4]
+			literal := func(index string) string {
+				i, _ := strconv.Atoi(index)
+				return literals[i]
+			}
+			kind, field := literal(c[1]+c[2]), literal(c[3]+c[4])
 			spec, ok := cfg.Domain.Entities[kind]
 			if !ok {
 				return fmt.Errorf("org: %s: $referencing: kind %q not in domain.entities", path, kind)

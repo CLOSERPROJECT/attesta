@@ -4,18 +4,34 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
 var (
 	measuresReadRE = regexp.MustCompile(`\$measures\s*\.\s*([A-Za-z_]\w*)`)
 	measuresVarRE  = regexp.MustCompile(`\$measures\b`)
-	// A comment is stripped first so an apostrophe in it cannot open a literal that hides a read.
-	exprCommentRE = regexp.MustCompile(`(?s)/\*.*?\*/`)
+	// One pattern so that whichever opens first wins: an apostrophe in a comment
+	// opens no literal, and a comment marker in a literal opens no comment.
+	exprTokenRE = regexp.MustCompile(`(?s:/\*.*?\*/)|` + quotedLiteralRE.String())
 )
 
+// maskExprLiterals blanks the comments of expr and replaces each quoted literal
+// with its index in literals, keeping its quote character: '0', "1".
+func maskExprLiterals(expr string) (masked string, literals []string) {
+	masked = exprTokenRE.ReplaceAllStringFunc(expr, func(token string) string {
+		if strings.HasPrefix(token, "/*") {
+			return " "
+		}
+		literals = append(literals, token[1:len(token)-1])
+		return token[:1] + strconv.Itoa(len(literals)-1) + token[:1]
+	})
+	return masked, literals
+}
+
 func stripExprLiterals(expr string) string {
-	return quotedLiteralRE.ReplaceAllString(exprCommentRE.ReplaceAllString(expr, " "), "''")
+	masked, _ := maskExprLiterals(expr)
+	return masked
 }
 
 // A bare `$measures` is not a read.

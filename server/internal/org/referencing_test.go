@@ -79,8 +79,9 @@ func TestValidateReferencing(t *testing.T) {
 		task["id"] = "weigh"
 		cfg := OrgConfig{}
 		cfg.Domain.Entities = map[string]EntityKindSpec{
-			"truck": {},
-			"lot":   {Fields: []string{"status"}, Refs: map[string]string{"truckId": "truck"}},
+			"truck":  {},
+			"lot":    {Fields: []string{"status"}, Refs: map[string]string{"truckId": "truck"}},
+			"pv-lot": {Refs: map[string]string{"truckId": "truck"}},
 		}
 		cfg.Jobs = OrderedObject{Keys: []string{"job"}, Values: map[string]any{
 			"job": Job{Tasks: []TaskConfig{task}},
@@ -88,11 +89,15 @@ func TestValidateReferencing(t *testing.T) {
 		return cfg
 	}
 	for name, task := range map[string]TaskConfig{
-		"readyWhen":     {"readyWhen": good},
-		"doneWhen":      {"doneWhen": good},
-		"blockedReason": {"blockedReason": good},
-		"line breaks":   {"readyWhen": "$count( $referencing (\n 'lot',\n 'truckId',\n $instance.id )) > 0"},
-		"quoted text":   {"readyWhen": `"$referencing" = "x"`},
+		"readyWhen":              {"readyWhen": good},
+		"doneWhen":               {"doneWhen": good},
+		"blockedReason":          {"blockedReason": good},
+		"line breaks":            {"readyWhen": "$count( $referencing (\n 'lot',\n 'truckId',\n $instance.id )) > 0"},
+		"quoted text":            {"readyWhen": `"$referencing" = "x"`},
+		"comment":                {"readyWhen": `/* $referencing reads by ref; don't filter */ ` + good},
+		"comment inside a call":  {"readyWhen": `$referencing(/* kind */ "lot", "truckId", $instance.id)`},
+		"comment marker in text": {"readyWhen": `"/*" = "x" or ` + good + ` or "*/" = "x"`},
+		"hyphenated kind":        {"readyWhen": `$referencing("pv-lot", "truckId", $instance.id)`},
 	} {
 		if err := validateReferencing(build(task)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -108,6 +113,8 @@ func TestValidateReferencing(t *testing.T) {
 		"computed field":   {TaskConfig{"readyWhen": `$referencing("lot", $f, "x")`}, "quoted"},
 		"alias":            {TaskConfig{"readyWhen": `($r := $referencing; true)`}, "quoted"},
 		"one good one bad": {TaskConfig{"readyWhen": good + ` and $referencing($k, "truckId", "x")`}, "quoted"},
+		"quoted lookalike": {TaskConfig{"readyWhen": `"$referencing('lot', 'truckId', x)" != "" and $referencing($k, "truckId", "x")`}, "quoted"},
+		"backtick name":    {TaskConfig{"readyWhen": "$referencing(`lot`, `truckId`, \"x\")"}, "quoted"},
 		"set form":         {TaskConfig{"doneWhen": map[string]any{"entity": "lot", "where": good, "each": "true"}}, "only"},
 		"chrome":           {TaskConfig{"chrome": map[string]any{"n": map[string]any{"kind": "readonly", "expr": good}}}, "only"},
 		"transform":        {TaskConfig{"onSubmit": map[string]any{"transform": []any{map[string]any{"op": "bind", "expr": good}}}}, "only"},
