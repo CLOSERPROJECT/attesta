@@ -3,7 +3,10 @@ package org
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -20,17 +23,17 @@ const DefaultFixtureVersion = "1"
 // LoadFeragameConfigFixture parses the embedded Feragame YAML and renames
 // steps/substeps → jobs/tasks so Load speaks living nouns only.
 func LoadFeragameConfigFixture() (OrgConfig, error) {
-	return ParseFeragameConfigFixture(feragameConfigYAML)
+	return ParseOrgConfigYAML(feragameConfigYAML)
 }
 
 // LoadSecondStreamConfigFixture parses the embedded minimal second-stream YAML
 // used by isolation tests (not seeded for demo).
 func LoadSecondStreamConfigFixture() (OrgConfig, error) {
-	return ParseFeragameConfigFixture(secondStreamConfigYAML)
+	return ParseOrgConfigYAML(secondStreamConfigYAML)
 }
 
-// ParseFeragameConfigFixture parses Feragame YAML bytes into an OrgConfig with Job/Task keys.
-func ParseFeragameConfigFixture(raw []byte) (OrgConfig, error) {
+// ParseOrgConfigYAML parses authored Org Config YAML bytes into an OrgConfig with Job/Task keys.
+func ParseOrgConfigYAML(raw []byte) (OrgConfig, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(raw, &root); err != nil {
 		return OrgConfig{}, fmt.Errorf("parse feragame-config yaml: %w", err)
@@ -38,6 +41,9 @@ func ParseFeragameConfigFixture(raw []byte) (OrgConfig, error) {
 	doc := mappingContent(&root)
 	if doc == nil {
 		return OrgConfig{}, fmt.Errorf("feragame-config YAML root must be a mapping")
+	}
+	if err := rejectUnknownKeys(doc, configRootKeys, "config root"); err != nil {
+		return OrgConfig{}, err
 	}
 
 	id, err := requiredString(doc, "id")
@@ -143,6 +149,56 @@ func ParseFeragameConfigFixture(raw []byte) (OrgConfig, error) {
 	return cfg, nil
 }
 
+// configRootKeys and jobKeys are the authored keys the parser reads; a typo would
+// otherwise be dropped silently. New Config capabilities extend these lists.
+var (
+	configRootKeys = []string{"id", "org", "timezone", "roles", "stream", "domain", "catalogs", "qr", "dpp", "steps"}
+	jobKeys        = []string{"repeatable", "instanceId", "label", "title", "startLabel", "seedField", "color", "startsWhen", "substeps"}
+	// taskKeys is linted for fixtures only: runtime Tasks stay open maps so
+	// stored Configs keep loading.
+	taskKeys = []string{
+		"id", "title", "roles", "schema", "uiSchema", "chrome", "onSubmit", "onCommit", "submit",
+		"reads", "derived", "doneWhen", "readyWhen", "blockedReason", "dynamicProperties",
+		"enumCatalogs", "enumReads", "recap", "scope", "initialData",
+	}
+)
+
+func rejectUnknownKeys(m *yaml.Node, allowed []string, where string) error {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key := m.Content[i]
+		if !slices.Contains(allowed, key.Value) {
+			return fmt.Errorf("unknown key %q at %s (line %d)", key.Value, where, key.Line)
+		}
+	}
+	return nil
+}
+
+// LintTaskKeys reports Task keys outside the known set. Fixtures-only: it runs
+// in tests, never on load.
+func LintTaskKeys(cfg OrgConfig) error {
+	var problems []string
+	for _, jobID := range cfg.Jobs.Keys {
+		val, _ := cfg.Jobs.Get(jobID)
+		job, ok := AsJob(val)
+		if !ok {
+			continue
+		}
+		for _, task := range job.Tasks {
+			payload := taskPayload(task)
+			for key := range payload {
+				if !slices.Contains(taskKeys, key) {
+					problems = append(problems, fmt.Sprintf("jobs.%s task %v: unknown key %q", jobID, payload["id"], key))
+				}
+			}
+		}
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	slices.Sort(problems)
+	return errors.New(strings.Join(problems, "; "))
+}
+
 // SeedFixtureConfigStore puts the Feragame Org Config as the Active Config version for its stream.
 func SeedFixtureConfigStore(store ConfigStore) (OrgConfig, error) {
 	cfg, err := LoadFeragameConfigFixture()
@@ -172,6 +228,9 @@ func parseJob(jobID string, node *yaml.Node) (Job, []string, error) {
 	m := mappingContent(node)
 	if m == nil {
 		return Job{}, nil, fmt.Errorf("jobs.%s must be a mapping", jobID)
+	}
+	if err := rejectUnknownKeys(m, jobKeys, "jobs."+jobID); err != nil {
+		return Job{}, nil, err
 	}
 	repeatable, err := requiredBool(m, "repeatable")
 	if err != nil {
