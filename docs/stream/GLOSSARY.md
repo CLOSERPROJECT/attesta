@@ -56,7 +56,7 @@ _Avoid_: Metadata (vague), tags, executable config
 **Stream role**: A role named on a Stream blueprint to gate Substeps. Not itself a Role catalog entry. See [`GLOSSARY.md`](../../GLOSSARY.md).\
 _Avoid_: Catalog role, workflow role (in domain docs), Organization role (when meaning the blueprint gate), Config role
 
-**Upcoming stream instance**: An active Stream instance that involves the user’s Organization where the next actionable Substep is not theirs. A watchlist, not an Attention item.\
+**Upcoming stream instance**: An instance on `/my` that the viewer cannot act on yet: an Org stream instance that will need them later (the second group of [Act now](../org/GLOSSARY.md)), or a Legacy Stream instance involving their Organization whose next actionable Substep is not theirs. A watchlist, not an Attention item; instances they can act on now are under **Your turn**.\
 _Avoid_: Pending (vague), scheduled, upcoming (when meaning a calendar event)
 
 **Stream dashboard**: The screen listing stream instances for one stream.\
