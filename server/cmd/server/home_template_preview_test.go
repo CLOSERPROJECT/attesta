@@ -7,20 +7,6 @@ import (
 	"testing"
 )
 
-func testHomeFilterOptions(items ...StreamInstanceCard) []ProcessStatusGroup {
-	return buildHomeFilterOptions(items)
-}
-
-func testHomeActiveProcessGroups(items []StreamInstanceCard, statusFilter, sortKey string, page int) []ProcessStatusGroup {
-	if sortKey == "" {
-		sortKey = "time_desc"
-	}
-	if statusFilter == "" {
-		statusFilter = "all"
-	}
-	return []ProcessStatusGroup{buildHomeActiveProcessGroup("/my/streams/workflow", items, statusFilter, sortKey, page)}
-}
-
 func testHomeActiveGroup(statusFilter string, items ...StreamInstanceCard) []ProcessStatusGroup {
 	return testHomeActiveProcessGroups(items, statusFilter, "time_desc", 1)
 }

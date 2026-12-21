@@ -501,3 +501,29 @@ func TestBuildUNTPDPPCredentialGoldenBytes(t *testing.T) {
 		t.Fatalf("formata credential changed:\n%s", got)
 	}
 }
+
+func seedDPPProcess(store *MemoryStore, workflowKey string) Process {
+	doneAt := time.Date(2026, 3, 5, 14, 30, 0, 0, time.UTC)
+	process := Process{
+		ID:          primitive.NewObjectID(),
+		WorkflowKey: workflowKey,
+		CreatedAt:   time.Now().UTC(),
+		Status:      "done",
+		Progress: map[string]ProcessStep{
+			"1_1": {
+				State:  "done",
+				DoneAt: &doneAt,
+				DoneBy: &Actor{ID: "u1", Role: "dep1"},
+				Data:   map[string]interface{}{"value": float64(1)},
+			},
+		},
+		DPP: &ProcessDPP{
+			GTIN:        "09506000134352",
+			Lot:         "LOT-001",
+			Serial:      "SERIAL-001",
+			GeneratedAt: time.Now().UTC(),
+		},
+	}
+	store.SeedProcess(process)
+	return process
+}

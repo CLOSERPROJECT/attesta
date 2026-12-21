@@ -590,37 +590,6 @@ func TestHandleDeleteWorkflow(t *testing.T) {
 	})
 }
 
-func workflowStreamYAML(name string) string {
-	return "workflow:\n" +
-		"  name: \"" + name + "\"\n" +
-		"  description: \"demo\"\n" +
-		"  steps:\n" +
-		"    - id: \"1\"\n" +
-		"      title: \"Step 1\"\n" +
-		"      order: 1\n" +
-		"      organization: \"org1\"\n" +
-		"      substeps:\n" +
-		"        - id: \"1.1\"\n" +
-		"          title: \"Input\"\n" +
-		"          order: 1\n" +
-		"          roles: [\"dep1\"]\n" +
-		"          inputKey: \"value\"\n" +
-		"          inputType: \"formata\"\n" +
-		"          schema:\n" +
-		"            type: object\n" +
-		"organizations:\n" +
-		"  - slug: \"org1\"\n" +
-		"    name: \"Org\"\n" +
-		"roles:\n" +
-		"  - orgSlug: \"org1\"\n" +
-		"    slug: \"dep1\"\n" +
-		"    name: \"Dep\"\n" +
-		"users:\n" +
-		"  - id: \"u1\"\n" +
-		"    name: \"User 1\"\n" +
-		"    departmentId: \"dep1\"\n"
-}
-
 func workflowDeleteIdentity(now time.Time, sessionID string, user AccountUser) *fakeIdentityStore {
 	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	identity.listOrganizationsFunc = func(ctx context.Context) ([]IdentityOrg, error) {

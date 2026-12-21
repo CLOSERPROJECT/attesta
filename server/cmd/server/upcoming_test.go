@@ -5,7 +5,6 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -394,58 +393,5 @@ func TestPlatformAdminHomeOmitsUpcoming(t *testing.T) {
 	homeChrome := loadTestCatalogs(t)[defaultLocale]
 	if strings.Contains(body, homeChrome.T("my_home_upcoming_heading")) || strings.Contains(body, "Should not appear for PA") {
 		t.Fatalf("platform-admin /my must not show Upcoming, got:\n%s", body)
-	}
-}
-
-func writeTwoOrgWorkflowConfig(t *testing.T, path string) {
-	t.Helper()
-	content := `workflow:
-  name: "Two-org workflow"
-  steps:
-    - id: "1"
-      title: "Step 1"
-      order: 1
-      organization: "org1"
-      substeps:
-        - id: "1.1"
-          title: "Org 1 input"
-          order: 1
-          roles: ["dep1"]
-          inputKey: "value"
-          inputType: "formata"
-          schema:
-            type: object
-    - id: "2"
-      title: "Step 2"
-      order: 2
-      organization: "org2"
-      substeps:
-        - id: "2.1"
-          title: "Org 2 input"
-          order: 1
-          roles: ["dep2"]
-          inputKey: "value"
-          inputType: "formata"
-          schema:
-            type: object
-organizations:
-  - slug: "org1"
-    name: "Organization 1"
-  - slug: "org2"
-    name: "Organization 2"
-roles:
-  - orgSlug: "org1"
-    slug: "dep1"
-    name: "Department 1"
-  - orgSlug: "org2"
-    slug: "dep2"
-    name: "Department 2"
-users:
-  - id: "u1"
-    name: "User 1"
-    departmentId: "dep1"
-`
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write two-org config: %v", err)
 	}
 }

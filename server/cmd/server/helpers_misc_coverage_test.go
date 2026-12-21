@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"html/template"
 	"io"
@@ -122,63 +121,6 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	broken.renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if errRec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", errRec.Code, http.StatusInternalServerError)
-	}
-}
-
-func TestHandlePublicCatalogAdditionalOrderingAndStreamBranches(t *testing.T) {
-	now := time.Now().UTC()
-	identity := catalogAuthIdentity(now, true)
-	identity.listOrganizationsFunc = func(ctx context.Context) ([]IdentityOrg, error) {
-		return []IdentityOrg{
-			{
-				ID:   "team-empty",
-				Slug: " ",
-				Name: "Ignored",
-			},
-			{
-				ID:   "team-b",
-				Slug: "beta",
-				Name: "Same",
-				Roles: []IdentityRole{
-					{Slug: "zeta", Name: "Same"},
-					{Slug: "alpha", Name: "Same"},
-				},
-			},
-			{
-				ID:   "team-a",
-				Slug: "alpha",
-				Name: "Same",
-				Roles: []IdentityRole{
-					{Slug: "builder", Name: "Builder"},
-				},
-			},
-		}, nil
-	}
-	server := catalogServer(now, identity)
-
-	req := httptest.NewRequest(http.MethodGet, "/api/catalog", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-	rec := httptest.NewRecorder()
-	server.handlePublicCatalog(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-	}
-
-	var got PublicCatalogResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatalf("decode response: %v", err)
-	}
-	if len(got.Organizations) != 2 || got.Organizations[0].Slug != "alpha" || got.Organizations[1].Slug != "beta" {
-		t.Fatalf("organizations = %#v", got.Organizations)
-	}
-	if len(got.Roles) != 3 || got.Roles[0].Slug != "builder" || got.Roles[1].Slug != "alpha" || got.Roles[2].Slug != "zeta" {
-		t.Fatalf("roles = %#v", got.Roles)
-	}
-	for _, role := range got.Roles {
-		if role.Palette != "fallback" {
-			t.Fatalf("role %q palette = %q, want fallback", role.Slug, role.Palette)
-		}
 	}
 }
 
