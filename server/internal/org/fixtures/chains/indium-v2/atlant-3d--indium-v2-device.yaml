@@ -1,0 +1,132 @@
+# Chain 003 indium-v2, stream 06: Atlant-3D builds an electronic device by DALP from an indium precursor.
+id: atlant-3d--indium-v2-device
+org: atlant-3d
+timezone: Europe/Rome
+roles:
+    - {slug: chipdesigner, name: Chip designer, palette: rose}
+    - {slug: materialscientist, name: Material scientist, palette: yellow}
+    - {slug: qamanager, name: Q&A manager, palette: pink}
+stream:
+    key: indium-v2-device
+    title: Electronic device created using DALP
+    description: Design and build an electronic device by DALP from an advanced indium precursor and characterise the final product.
+    categorySlug: recycling-and-recovery
+    instance: {job: device, entity: device}
+    steps:
+        - job: device
+domain:
+    entities:
+        device:
+            label: {one: Device, other: Devices}
+            fields: [designFilesUrl, designInfo, processInfo, characterizationReportUrl, productInfo, locked]
+            number:
+                id: "'DEV-' & $yymmdd & '-' & $string($n)"
+            inputs:
+                precursor:
+                    from: ifw/indium-v2-precursor/precursor
+                    min: 1
+                    label: {one: Indium precursor, other: Indium precursors}
+dpp:
+    subject: {entity: device}
+    identity:
+        gtin: '"09506000003061"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Electronic device (DALP)"'
+        description: '"Electronic device deposited by DALP from recycled indium precursor"'
+    snapshot:
+        expr: |-
+            (
+              $d := $lookup($domain.device, $subjectId);
+              $in := $inputs[field = "precursor"][0];
+              {
+                "device": $subjectId,
+                "characterizationReport": $d.characterizationReportUrl,
+                "productInfo": $d.productInfo,
+                "precursor": $in.lot,
+                "tminCanisters": $in.snapshot.tminCanisters
+              }
+            )
+steps:
+    device:
+        repeatable: true
+        title: Device
+        startLabel: Start device
+        instanceId: $device.id
+        label: $device.id
+        substeps:
+            - id: design
+              roles: [chipdesigner]
+              title: Device design
+              inputFields: {precursor: device.precursor}
+              schema:
+                  type: object
+                  required: [precursor]
+                  properties:
+                      precursor: {type: string, title: Indium precursor}
+                      designFilesUrl: {type: string, format: uri, title: Device design files (link)}
+                      designInfo: {type: string, title: Device design information}
+              uiSchema:
+                  ui:options:
+                      order: [precursor, designFilesUrl, designInfo]
+                  designInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: device
+                        as: device
+                        set:
+                            precursor: $.precursor
+                            designFilesUrl: $.designFilesUrl
+                            designInfo: $.designInfo
+            - id: process
+              roles: [materialscientist]
+              title: Process information
+              readyWhen: '$exists($lookup($domain.device, $instance.id)) and $not($exists($lookup($domain.device, $instance.id).processInfo))'
+              schema:
+                  type: object
+                  required: [processInfo]
+                  properties:
+                      processInfo: {type: string, minLength: 1, title: Process information}
+              uiSchema:
+                  processInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: device
+                        id: $instance.id
+                        set: {processInfo: $.processInfo}
+            - id: characterization
+              roles: [qamanager]
+              title: Quality and characterization report
+              readyWhen: '$type($lookup($domain.device, $instance.id).processInfo) = "string"'
+              schema:
+                  type: object
+                  required: [characterizationReportUrl, productInfo]
+                  properties:
+                      characterizationReportUrl: {type: string, format: uri, title: Final product characterization report (link)}
+                      productInfo: {type: string, minLength: 1, title: Final product information}
+              uiSchema:
+                  productInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: device
+                        id: $instance.id
+                        set:
+                            characterizationReportUrl: $.characterizationReportUrl
+                            productInfo: $.productInfo
+            - id: lock
+              roles: [qamanager]
+              title: Issue device passport
+              readyWhen: >-
+                $type($lookup($domain.device, $instance.id).characterizationReportUrl) = "string"
+                and $not($lookup($domain.device, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: device
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

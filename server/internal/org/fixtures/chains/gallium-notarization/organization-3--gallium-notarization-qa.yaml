@@ -1,0 +1,176 @@
+# Converted from legacy Stream 69b299c8077d885f85644b57 (Gallium recycling notarization), step 3. See CONVERSION.md.
+id: organization-3--gallium-notarization-qa
+org: organization-3
+timezone: Europe/Rome
+roles:
+    - {slug: qainspector, name: QA inspector, palette: pink}
+stream:
+    key: gallium-notarization-qa
+    title: Gallium notarization - QA and notarization
+    description: Final QA sign-off and notarization of a refined gallium batch.
+    categorySlug: recycling-and-recovery
+    instance: {job: notarization, entity: notarization}
+    steps:
+        - job: notarization
+    measures:
+        notarized: {label: Notarized batches, count: notarization}
+    history:
+        entity: notarization
+        closedWhen: '$.locked = true'
+        show: [notarized]
+        views:
+            rows: {label: Notarization}
+domain:
+    entities:
+        notarization:
+            label: {one: Notarization, other: Notarizations}
+            fields: [qaInspector, qaMethod, qaResult, qaRiskBand, qaPurityScore, qaConfidence, qaNotes, qaEvidenceUrl, finalHash, locked]
+            catalogs: {qaMethod: testMethods, qaResult: qaResults, qaRiskBand: riskBands}
+            number:
+                bucket: $day
+                id: "'NT-' & $yymmdd & '-' & $string($n)"
+            inputs:
+                refinedBatch:
+                    from: organization-2/gallium-notarization-refinement/refinement
+                    min: 1
+                    label: {one: Refined batch, other: Refined batches}
+catalogs:
+    qaResults:
+        - {key: pass, label: Pass, color: green}
+        - {key: conditionalPass, label: Conditional pass, color: amber}
+        - {key: rework, label: Rework, color: orange}
+        - {key: reject, label: Reject, color: red}
+    riskBands:
+        - {key: low, label: Low, color: green}
+        - {key: medium, label: Medium, color: amber}
+        - {key: high, label: High, color: orange}
+        - {key: critical, label: Critical, color: red}
+    testMethods:
+        - {key: xrf, label: XRF}
+        - {key: icpMs, label: ICP-MS}
+        - {key: wetChemistry, label: Wet chemistry}
+        - {key: visualOnly, label: Visual only}
+dpp:
+    subject: {entity: notarization}
+    identity:
+        gtin: '"09506000005034"'
+        lot: '$inputs[field = "refinedBatch"][0].lot'
+        serial: '$subjectId'
+        productName: '"Recycled Gallium Batch"'
+        description: '"Gallium intake and refinement process with notarized checkpoints."'
+    snapshot:
+        expr: |-
+            (
+              $n := $lookup($domain.notarization, $subjectId);
+              $in := $inputs[field = "refinedBatch"][0];
+              {
+                "notarization": $subjectId,
+                "batchId": $in.lot,
+                "incomingKg": $in.snapshot.sourceBatchKg,
+                "refinedKg": $in.snapshot.refinedKg,
+                "purityPct": $in.snapshot.purityPct,
+                "qa": {
+                  "inspector": $n.qaInspector,
+                  "method": $n.qaMethod,
+                  "result": $n.qaResult,
+                  "riskBand": $n.qaRiskBand,
+                  "purityScore": $n.qaPurityScore,
+                  "confidence": $n.qaConfidence,
+                  "notes": $n.qaNotes,
+                  "evidence": $n.qaEvidenceUrl
+                },
+                "finalHash": $n.finalHash
+              }
+            )
+steps:
+    notarization:
+        repeatable: true
+        title: QA and notarization
+        startLabel: Receive refined batch
+        instanceId: $notarization.id
+        label: $notarization.id
+        substeps:
+            - id: receive
+              roles: [qainspector]
+              title: Receive refined batch
+              inputFields: {refinedBatch: notarization.refinedBatch}
+              schema:
+                  type: object
+                  required: [refinedBatch]
+                  properties:
+                      refinedBatch: {type: string, title: Refined batch}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: notarization
+                        as: notarization
+                        set: {refinedBatch: $.refinedBatch}
+            - id: qa
+              roles: [qainspector]
+              title: QA sign-off
+              readyWhen: '$exists($lookup($domain.notarization, $instance.id))'
+              enumCatalogs:
+                  testMethod: testMethods
+                  result: qaResults
+                  riskBand: riskBands
+              schema:
+                  type: object
+                  required: [inspectorName, result, purityScore, riskBand]
+                  properties:
+                      inspectorName: {type: string, minLength: 1, title: Inspector name}
+                      testMethod: {type: string, title: Test method}
+                      result: {type: string, title: QA result}
+                      riskBand: {type: string, title: Risk band}
+                      purityScore: {type: number, minimum: 0, maximum: 100, title: Purity score (0-100)}
+                      confidenceLevel: {type: integer, minimum: 1, maximum: 5, title: Confidence level (1-5)}
+                      notes: {type: string, title: QA notes}
+                      evidenceUrl: {type: string, format: uri, title: Evidence file (link)}
+              uiSchema:
+                  ui:options:
+                      order: [inspectorName, testMethod, result, riskBand, purityScore, confidenceLevel, notes, evidenceUrl]
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: notarization
+                        id: $instance.id
+                        set:
+                            qaInspector: $.inspectorName
+                            qaMethod: $.testMethod
+                            qaResult: $.result
+                            qaRiskBand: $.riskBand
+                            qaPurityScore: $.purityScore
+                            qaConfidence: $.confidenceLevel
+                            qaNotes: $.notes
+                            qaEvidenceUrl: $.evidenceUrl
+            - id: finalize
+              roles: [qainspector]
+              title: Finalize notarization
+              readyWhen: '$type($lookup($domain.notarization, $instance.id).qaResult) = "string"'
+              schema:
+                  type: object
+                  required: [finalHash]
+                  properties:
+                      finalHash: {type: string, minLength: 1, title: Final hash}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: notarization
+                        id: $instance.id
+                        set: {finalHash: $.finalHash}
+            - id: lock
+              roles: [qainspector]
+              title: Issue notarization passport
+              readyWhen: >-
+                $type($lookup($domain.notarization, $instance.id).finalHash) = "string"
+                and $not($lookup($domain.notarization, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: notarization
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

@@ -1,0 +1,218 @@
+# Gallium circularity chain (006), link 6 of 6 (terminal). Legacy step 6.
+# A released wafer lot may feed several deposition runs; each run records how many wafers it used.
+id: closing-the-loop--gallium-circularity-mems-deposition
+org: closing-the-loop
+timezone: Europe/Brussels
+roles:
+    - {slug: operator, name: Operator, palette: amber}
+stream:
+    key: gallium-circularity-mems-deposition
+    title: Secondary Ga atomic deposition in MEMS
+    description: Atomic deposition of secondary gallium on MEMS structures from a released GaAs wafer lot, with layer verification; the last link of the gallium circularity chain.
+    categorySlug: recycling-and-recovery
+    instance: {job: depositionRun, entity: depositionRun}
+    steps:
+        - job: depositionRun
+    measures:
+        wafersUsed: {label: Wafers used, sum: depositionRun.wafersUsed, unit: none}
+    history:
+        entity: depositionRun
+        closedWhen: '$.locked = true'
+        show: [wafersUsed]
+        views:
+            rows: {label: Deposition run}
+            totals: {label: Period}
+domain:
+    entities:
+        depositionRun:
+            label: {one: Deposition run, other: Deposition runs}
+            fields:
+                - wafersUsed
+                - substrateLotId
+                - depositionPlatform
+                - targetStructure
+                - runSheetUrl
+                - thicknessNm
+                - uniformityPct
+                - electricalCheck
+                - verificationSummary
+                - microscopyUrl
+                - locked
+            catalogs:
+                depositionPlatform: depositionPlatforms
+                electricalCheck: electricalChecks
+            inputs:
+                waferLot:
+                    from: ifw/gallium-circularity-wafers/growthBatch
+                    min: 1
+                    label: {one: Wafer lot, other: Wafer lots}
+            number:
+                bucket: $day
+                id: "'DR-' & $yymmdd & '-' & $string($n)"
+catalogs:
+    depositionPlatforms:
+        - {key: atlant3d-flow, label: ATLANT 3D flow}
+        - {key: ald, label: ALD}
+        - {key: plasma-enhanced, label: Plasma-enhanced}
+        - {key: hybrid, label: Hybrid}
+    electricalChecks:
+        - {key: pass, label: Pass, color: green}
+        - {key: conditional-pass, label: Conditional pass, color: amber}
+        - {key: fail, label: Fail, color: red}
+        - {key: not-applicable, label: Not applicable}
+dpp:
+    subject: {entity: depositionRun}
+    identity:
+        gtin: '"09506000006062"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"MEMS layer from secondary gallium"'
+        description: >-
+            (
+              $r := $lookup($domain.depositionRun, $subjectId);
+              $platform := $r.depositionPlatform;
+              $filter($catalogs.depositionPlatforms, function($c){$c.key = $platform})[0].label & " deposition, " & $string($r.thicknessNm) & " nm"
+            )
+    snapshot:
+        expr: |-
+            (
+              $r := $lookup($domain.depositionRun, $subjectId);
+              $wafers := $inputs[field = "waferLot"][0];
+              $label := function($list, $key){ ( $hit := $filter($list, function($c){$c.key = $key})[0]; $exists($hit) ? $hit.label : $key ) };
+              $str := function($v){ $exists($v) and $type($v) != "null" ? $string($v) : null };
+              $row := function($l, $v){ {"label": $l, "value": $v, "error": null, "tone": null} };
+              $released := $wafers.snapshot.releasedWaferCount;
+              $overdrawn := $type($released) = "number" and $type($r.wafersUsed) = "number" and $r.wafersUsed > $released;
+              {
+                "title": "Deposition run " & $subjectId,
+                "depositionRun": $subjectId,
+                "waferLot": $wafers.lot,
+                "wafersUsed": $r.wafersUsed,
+                "substrateLotId": $r.substrateLotId,
+                "depositionPlatform": $r.depositionPlatform,
+                "targetStructure": $r.targetStructure,
+                "runSheetUrl": $r.runSheetUrl,
+                "thicknessNm": $r.thicknessNm,
+                "uniformityPct": $r.uniformityPct,
+                "electricalCheck": $r.electricalCheck,
+                "verificationSummary": $r.verificationSummary,
+                "microscopyUrl": $r.microscopyUrl,
+                "rows": [
+                  $row("Deposition run", $subjectId),
+                  $row("Wafer lot", $wafers.lot),
+                  {
+                    "label": "Wafers used",
+                    "value": $str($r.wafersUsed) & ($type($released) = "number" ? " of " & $string($released) & " released" : ""),
+                    "error": $overdrawn ? "More wafers than the lot released" : null,
+                    "tone": $overdrawn ? "warning" : null
+                  },
+                  $row("Substrate lot", $r.substrateLotId),
+                  $row("Platform", $label($catalogs.depositionPlatforms, $r.depositionPlatform)),
+                  $row("Target structure", $r.targetStructure),
+                  $row("Thickness (nm)", $str($r.thicknessNm)),
+                  $row("Uniformity (%)", $str($r.uniformityPct)),
+                  $row("Electrical check", $label($catalogs.electricalChecks, $r.electricalCheck))
+                ]
+              }
+            )
+steps:
+    depositionRun:
+        repeatable: true
+        title: Deposition run
+        startLabel: Set up deposition run
+        instanceId: $depositionRun.id
+        label: $depositionRun.id
+        substeps:
+            - id: recipe
+              roles: [operator]
+              title: Deposition recipe setup
+              inputFields:
+                  waferLot: depositionRun.waferLot
+              enumCatalogs:
+                  depositionPlatform: depositionPlatforms
+              schema:
+                  type: object
+                  required: [waferLot, wafersUsed, substrateLotId, depositionPlatform, runSheetUrl]
+                  properties:
+                      waferLot: {type: string, title: Incoming wafer lot}
+                      wafersUsed: {type: integer, minimum: 1, title: Wafers used}
+                      substrateLotId: {type: string, minLength: 1, title: Substrate lot ID}
+                      depositionPlatform: {type: string, title: Deposition platform}
+                      targetStructure: {type: string, title: Target MEMS structure}
+                      runSheetUrl: {type: string, format: uri, title: Run sheet (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [waferLot, wafersUsed, substrateLotId, depositionPlatform, targetStructure, runSheetUrl]
+                  waferLot:
+                      ui:options: {layoutSpan: true}
+                  depositionPlatform:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  runSheetUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: depositionRun
+                        as: depositionRun
+                        set:
+                            waferLot: $.waferLot
+                            wafersUsed: $.wafersUsed
+                            substrateLotId: $.substrateLotId
+                            depositionPlatform: $.depositionPlatform
+                            targetStructure: $.targetStructure
+                            runSheetUrl: $.runSheetUrl
+            - id: verification
+              roles: [operator]
+              title: Deposited layer verification
+              enumCatalogs:
+                  electricalCheck: electricalChecks
+              schema:
+                  type: object
+                  required: [thicknessNm, electricalCheck, microscopyUrl]
+                  properties:
+                      thicknessNm: {type: number, minimum: 0, title: Thickness (nm)}
+                      uniformityPct: {type: number, minimum: 0, maximum: 100, title: Uniformity (%)}
+                      electricalCheck: {type: string, title: Electrical check}
+                      verificationSummary: {type: string, title: Verification summary}
+                      microscopyUrl: {type: string, format: uri, title: Microscopy attachment (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [thicknessNm, uniformityPct, electricalCheck, verificationSummary, microscopyUrl]
+                  electricalCheck:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  verificationSummary:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+                  microscopyUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: depositionRun
+                        id: $instance.id
+                        set:
+                            thicknessNm: $.thicknessNm
+                            uniformityPct: $.uniformityPct
+                            electricalCheck: $.electricalCheck
+                            verificationSummary: $.verificationSummary
+                            microscopyUrl: $.microscopyUrl
+            - id: lock
+              roles: [operator]
+              title: Issue MEMS deposition passport
+              readyWhen: >-
+                (
+                  $r := $lookup($domain.depositionRun, $instance.id);
+                  $type($r.electricalCheck) = "string" and $not($r.locked = true)
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: depositionRun
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

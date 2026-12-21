@@ -1,0 +1,27 @@
+# Intake batch -> refinement -> notarization, one Passport per stage.
+steps:
+    - {id: b1, org: organization-1, stream: gallium-notarization-intake, task: intake/register, role: supervisor, start: true, values: {batchId: GA-2026-014}}
+    - {org: organization-1, stream: gallium-notarization-intake, task: intake/weigh, role: mechanic, of: b1, values: {incomingKg: 85.2}}
+    - org: organization-1
+      stream: gallium-notarization-intake
+      task: intake/qa
+      role: chemist
+      of: b1
+      values: {inspectorName: Elena Rossi, testMethod: icpMs, result: pass, riskBand: low, purityScore: 96.5, confidenceLevel: 4, notes: Clean ICP-MS profile., evidenceUrl: "https://example.org/evidence/ga-2026-014-intake.pdf"}
+    - {org: organization-1, stream: gallium-notarization-intake, task: intake/certification, role: supervisor, of: b1, values: {certificationUrl: "https://example.org/certs/ga-2026-014.pdf"}}
+    - {org: organization-1, stream: gallium-notarization-intake, task: intake/lock, role: supervisor, of: b1}
+
+    - {id: r1, org: organization-2, stream: gallium-notarization-refinement, task: refinement/receive, role: analyst, start: true, values: {sourceBatch: {passportOf: b1}}}
+    - {org: organization-2, stream: gallium-notarization-refinement, task: refinement/output, role: analyst, of: r1, values: {refinedKg: 79.8}}
+    - {org: organization-2, stream: gallium-notarization-refinement, task: refinement/purity, role: analyst, of: r1, values: {purityPct: 99.95}}
+    - {org: organization-2, stream: gallium-notarization-refinement, task: refinement/lock, role: analyst, of: r1}
+
+    - {id: n1, org: organization-3, stream: gallium-notarization-qa, task: notarization/receive, role: qainspector, start: true, values: {refinedBatch: {passportOf: r1}}}
+    - org: organization-3
+      stream: gallium-notarization-qa
+      task: notarization/qa
+      role: qainspector
+      of: n1
+      values: {inspectorName: Luca Verdi, testMethod: xrf, result: pass, riskBand: low, purityScore: 99.9, confidenceLevel: 5, notes: Final sign-off., evidenceUrl: "https://example.org/evidence/ga-2026-014-qa.pdf"}
+    - {org: organization-3, stream: gallium-notarization-qa, task: notarization/finalize, role: qainspector, of: n1, values: {finalHash: "0x9f2c41ab77e0d3c85a1b6e44f0c2d9a7"}}
+    - {org: organization-3, stream: gallium-notarization-qa, task: notarization/lock, role: qainspector, of: n1}

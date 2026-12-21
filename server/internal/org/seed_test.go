@@ -2,6 +2,7 @@ package org
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -89,8 +90,8 @@ func TestSeedDemoPrunesRetiredStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(streams) != 1 || streams[0] != fixture.Stream {
-		t.Fatalf("active streams = %v, want [%q]", streams, fixture.Stream)
+	if !slices.Contains(streams, fixture.Stream) || slices.Contains(streams, orphanScope.Stream) {
+		t.Fatalf("active streams = %v, want %q and not %q", streams, fixture.Stream, orphanScope.Stream)
 	}
 	if _, err := configs.ActiveVersion(t.Context(), orphanScope); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("orphan active = %v, want ErrNotFound", err)
@@ -146,8 +147,8 @@ func TestSeedDemoKeepDomainPrunesRetiredStreams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(streams) != 1 || streams[0] != fixture.Stream {
-		t.Fatalf("active streams = %v, want [%q]", streams, fixture.Stream)
+	if !slices.Contains(streams, fixture.Stream) || slices.Contains(streams, orphanScope.Stream) {
+		t.Fatalf("active streams = %v, want %q and not %q", streams, fixture.Stream, orphanScope.Stream)
 	}
 	if _, err := domains.GetOpen(t.Context(), orphanScope); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("orphan domain survived keep-domain: %v", err)

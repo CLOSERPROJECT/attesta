@@ -1,0 +1,55 @@
+# Replay for feragame-pv: one campaign allocates two pv-recovery lots (staged by the Builtin
+# Feragame seed), then one output batch records the campaign's contribution with a kg share
+# for each of the same two lots. The trace from the output batch reaches each lot twice.
+steps:
+  - id: c1
+    org: feragame
+    stream: pv-campaign
+    task: campaign/open
+    start: true
+    values:
+      treatmentLine: Linea PCM 1
+      productionShift: Turno mattina
+      startedAt: "2026-12-19 06:00"
+      authorizationReference: AUA 1234/2024
+      authorizedOperationCode: R4
+      allocations:
+        - {lot: {passportFrom: feragame/pv-recovery/lot, nth: 0}, palletIds: [P-01, P-02], netKg: 1800}
+        - {lot: {passportFrom: feragame/pv-recovery/lot, nth: 1}, palletIds: [P-03], netKg: 1200}
+  - {org: feragame, stream: pv-campaign, task: campaign/dataSources, of: c1, values: {sourceSystem: ubiquity, machine: pcm, acquisitionMode: manualCsvUpload, intervalStart: "2026-12-19 06:00", intervalEnd: "2026-12-19 13:00"}}
+  - {org: feragame, stream: pv-campaign, task: campaign/feeding, of: c1, values: {eventAt: "2026-12-19 06:30", machine: pcmTwinShaftShredder, fedKg: 1800, palletIds: [P-01, P-02]}}
+  - {org: feragame, stream: pv-campaign, task: campaign/feeding, of: c1, values: {eventAt: "2026-12-19 09:30", machine: pcmTwinShaftShredder, fedKg: 1200, palletIds: [P-03]}}
+  - {org: feragame, stream: pv-campaign, task: campaign/logistics, of: c1, values: {eventAt: "2026-12-19 10:00", eventType: udcWeighed, unitId: UDC-17, grossKg: 640, tareKg: 90, netKg: 550}}
+  - {org: feragame, stream: pv-campaign, task: campaign/lineControl, of: c1, values: {eventAt: "2026-12-19 11:00", eventType: routineCheck, machine: pcm}}
+  - {org: feragame, stream: pv-campaign, task: campaign/massBalance, of: c1, values: {inputKg: 3000, productKg: 2200, wasteKg: 700, processLossKg: 60, tolerancePct: 2, expectedYieldPct: 70, balanceResult: pass}}
+  - {org: feragame, stream: pv-campaign, task: campaign/approveBalance, of: c1, values: {massBalanceApproved: true, productYieldApproved: true, reviewer: Marco Rinaldi, reviewDate: "2026-12-19"}}
+  - {org: feragame, stream: pv-campaign, task: campaign/close, of: c1, values: {endedAt: "2026-12-19 14:00", responsiblePerson: Marco Rinaldi, allInputsAccountedFor: true, allUdcContributionsAccountedFor: true, machineFilesAttached: true}}
+  - {org: feragame, stream: pv-campaign, task: campaign/lock, of: c1}
+
+  - id: o1
+    org: feragame
+    stream: pv-output
+    task: outputBatch/open
+    start: true
+    values: {udcId: UDC-17, material: granellaDiVetro, extractionStation: pcmHammerMill, udcNominalVolumeM3: 1.2, udcTareKg: 90}
+  - org: feragame
+    stream: pv-output
+    task: outputBatch/contribute
+    of: o1
+    values:
+      campaign: {passportOf: c1}
+      measuredFrom: "2026-12-19 06:10"
+      measuredTo: "2026-12-19 13:50"
+      scaleId: BIL-02
+      initialNetKg: 0
+      finalNetKg: 1500
+      lotShares:
+        - {lot: {passportFrom: feragame/pv-recovery/lot, nth: 0}, kg: 900}
+        - {lot: {passportFrom: feragame/pv-recovery/lot, nth: 1}, kg: 600}
+      udcStatusAfter: full
+      calculationVerified: true
+  - {org: feragame, stream: pv-output, task: outputBatch/genealogy, of: o1, values: {allContributionsAccountedFor: true, reviewer: Chiara Neri, reviewedOn: "2026-12-19"}}
+  - {org: feragame, stream: pv-output, task: outputBatch/qualify, of: o1, values: {qualificationDate: "2026-12-19", legalStatus: product, releaseDecision: released, reviewer: Chiara Neri, productBatchId: GR-261219-1, productQualificationBasis: endOfWaste, intendedUse: Granella di vetro per l'industria del vetro}}
+  - {org: feragame, stream: pv-output, task: outputBatch/evidence, of: o1, values: {laboratoryReportUrls: ["https://example.org/lab/gr-261219-1.pdf"], conformityDeclarationUrls: ["https://example.org/eow/gr-261219-1.pdf"]}}
+  - {org: feragame, stream: pv-output, task: outputBatch/candidate, of: o1, values: {productName: Granella di vetro, netKg: 1500, publicSummary: Granella di vetro recuperata da pannelli fotovoltaici a fine vita.}}
+  - {org: feragame, stream: pv-output, task: outputBatch/lock, of: o1}

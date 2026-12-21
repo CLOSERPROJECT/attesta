@@ -1,0 +1,222 @@
+# Replay: two inbound loads are issued, one treatment campaign takes both, one output batch
+# takes the campaign Passport.
+steps:
+    # Load A: partially accepted, two sorted batches.
+    - id: loadA
+      org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/arrival
+      start: true
+      values:
+          inboundLoadId: CAR-2026-0412
+          arrivalDate: '2026-11-09'
+          arrivalTime: '08:40'
+          collectionCentreName: Centro di raccolta comunale di Via Pontina
+          collectionCentreMunicipality: Pomezia
+          carrierName: Trasporti Laziali Srl
+          vehicleReference: MZ-07
+          weighingTicketReference: PES-2026-1187
+          totalDeclaredWeightKg: 3300
+          transportDocumentReferences: [FIR-2026-004412]
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/accept
+      of: loadA
+      values:
+          acceptanceOutcome: PARTIALLY_ACCEPTED
+          rejectedWeightKg: 100
+          incomingBatches:
+              - {incomingBatchId: IB-0412-1, physicalUnitId: SCARR-21, raeeGroup: R2, declaredEerCode: '20 01 23*', hazardous: true, acceptedWeightKg: 1800, visibleContents: Frigoriferi e congelatori}
+              - {incomingBatchId: IB-0412-2, physicalUnitId: CESTA-08, raeeGroup: R4, declaredEerCode: '20 01 36', hazardous: false, acceptedWeightKg: 1400, visibleContents: Piccoli elettrodomestici e apparecchi IT}
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/evidence
+      of: loadA
+      values:
+          weighingTicketUrls: [https://example.org/ecosistem/pesa/PES-2026-1187.pdf]
+          transportDocumentUrls: [https://example.org/ecosistem/fir/FIR-2026-004412.pdf]
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/sorting
+      of: loadA
+      values:
+          sortingDate: '2026-11-09'
+          sortedBatches:
+              - {sortedBatchId: SB-0412-1, parentIncomingBatchIds: [IB-0412-1], raeeGroup: R2, confirmedEerCode: '20 01 23*', hazardous: true, hpCodes: [HP14], weightKg: 1800, storageUnitId: STK-A1}
+              - {sortedBatchId: SB-0412-2, parentIncomingBatchIds: [IB-0412-2], raeeGroup: R4, confirmedEerCode: '20 01 36', hazardous: false, weightKg: 1400, storageUnitId: STK-B3}
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/review
+      of: loadA
+      values:
+          reviewDate: '2026-11-10'
+          classificationApproved: true
+          reviewer: Responsabile ambientale
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/lock
+      of: loadA
+
+    # Load B: fully accepted, two sorted batches.
+    - id: loadB
+      org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/arrival
+      start: true
+      values:
+          inboundLoadId: CAR-2026-0415
+          arrivalDate: '2026-11-12'
+          arrivalTime: '09:15'
+          collectionCentreName: Centro di raccolta comunale di Via Appia Nuova
+          collectionCentreMunicipality: Ciampino
+          carrierName: Ecotrasporti Castelli Srl
+          vehicleReference: MZ-03
+          weighingTicketReference: PES-2026-1203
+          totalDeclaredWeightKg: 2200
+          transportDocumentReferences: [FIR-2026-004455]
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/accept
+      of: loadB
+      values:
+          acceptanceOutcome: ACCEPTED
+          incomingBatches:
+              - {incomingBatchId: IB-0415-1, physicalUnitId: SCARR-22, raeeGroup: R3, declaredEerCode: '20 01 35*', hazardous: true, acceptedWeightKg: 1500, visibleContents: Televisori e monitor}
+              - {incomingBatchId: IB-0415-2, physicalUnitId: CESTA-11, raeeGroup: R4, declaredEerCode: '20 01 36', hazardous: false, acceptedWeightKg: 700, visibleContents: Piccoli elettrodomestici}
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/sorting
+      of: loadB
+      values:
+          sortingDate: '2026-11-12'
+          sortedBatches:
+              - {sortedBatchId: SB-0415-1, parentIncomingBatchIds: [IB-0415-1], raeeGroup: R3, confirmedEerCode: '20 01 35*', hazardous: true, hpCodes: [HP6, HP14], weightKg: 1500, storageUnitId: STK-A2}
+              - {sortedBatchId: SB-0415-2, parentIncomingBatchIds: [IB-0415-2], raeeGroup: R4, confirmedEerCode: '20 01 36', hazardous: false, weightKg: 700, storageUnitId: STK-B4}
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/review
+      of: loadB
+      values:
+          reviewDate: '2026-11-13'
+          classificationApproved: true
+          reviewer: Responsabile ambientale
+    - org: ecosistem
+      stream: ecosistem-raee-intake
+      task: load/lock
+      of: loadB
+
+    # Campaign: 3200 kg from load A and 2200 kg from load B (5400 kg in).
+    # Out: 3000 kg product + 1900 kg waste + 450 kg losses; variance 50 kg = 0.93 % <= 2 %.
+    - id: camp
+      org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/open
+      start: true
+      values:
+          treatmentCampaignId: CT-2026-018
+          treatmentStartDate: '2026-11-16'
+          treatmentEndDate: '2026-11-18'
+          inputLoads:
+              - {load: {passportOf: loadA}, sortedBatchIds: [SB-0412-1, SB-0412-2], weightKg: 3200}
+              - {load: {passportOf: loadB}, sortedBatchIds: [SB-0415-1, SB-0415-2], weightKg: 2200}
+          authorizedOperationCode: R4
+          authorizationReference: AUA Regione Lazio n. 2024/118
+          treatmentLine: Linea di trattamento RAEE 2
+          treatmentDescription: Depurazione manuale, triturazione e separazione magnetica e a correnti indotte.
+    - org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/depollution
+      of: camp
+      values:
+          depollutionPerformed: true
+          removedFractions:
+              - {removedFractionId: FR-018-1, componentType: BATTERY_OR_ACCUMULATOR, weightKg: 45, hazardous: true, eerCode: '16 06 01*', storageUnitId: STK-H1}
+    - org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/evidence
+      of: camp
+      values:
+          treatmentReportUrl: https://example.org/ecosistem/trattamento/CT-2026-018-verbale.pdf
+          treatmentPhotoUrls: [https://example.org/ecosistem/trattamento/CT-2026-018-foto1.jpg]
+    - org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/outputs
+      of: camp
+      values:
+          outputs:
+              - {outputBatchId: OUT-018-1, sourceInputBatchIds: [SB-0412-1, SB-0412-2, SB-0415-1, SB-0415-2], materialOrFraction: Rottame ferroso da RAEE, weightKg: 3000, legalStatus: PRODUCT, productQualificationBasis: END_OF_WASTE, outputEerCode: '19 12 02', hazardous: false, endOfWasteBasis: Reg. UE 333/2011 rottami di ferro e acciaio, conformityDeclarationReference: DC-2026-018, intendedUse: Fusione in acciaieria, storageUnitId: STK-P1}
+              - {outputBatchId: OUT-018-2, sourceInputBatchIds: [SB-0412-1, SB-0412-2, SB-0415-1, SB-0415-2], materialOrFraction: Frazione plastica e residui, weightKg: 1900, legalStatus: WASTE, outputEerCode: '19 12 04', hazardous: false, storageUnitId: STK-W1}
+    - org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/massBalance
+      of: camp
+      values:
+          processLossesKg: 450
+          tolerancePct: 2
+          balanceResult: PASS
+          balanceNotes: Scostamento entro la tolleranza ammessa.
+    - org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/close
+      of: camp
+      values:
+          closureDate: '2026-11-19'
+          allOutputsAccountedFor: true
+          closureApproved: true
+          responsiblePerson: Responsabile ambientale
+    - org: ecosistem
+      stream: ecosistem-raee-treatment
+      task: campaign/lock
+      of: camp
+
+    # Output batch OUT-018-1 leaves the gate as a product (End of Waste).
+    - id: out1
+      org: ecosistem
+      stream: ecosistem-raee-output
+      task: batch/register
+      start: true
+      values:
+          campaign: {passportOf: camp}
+          outputBatchId: OUT-018-1
+          materialOrFraction: Rottame ferroso da RAEE
+          weightKg: 2990
+          storageUnitId: STK-P1
+    - org: ecosistem
+      stream: ecosistem-raee-output
+      task: batch/release
+      of: out1
+      values:
+          releaseDate: '2026-11-20'
+          confirmedLegalStatus: PRODUCT
+          productQualificationBasis: END_OF_WASTE
+          classificationApproved: true
+          analysisReferences: [RDP-2026-0771]
+          endOfWasteDeclarationReference: DC-2026-018
+          releaseDecision: RELEASED
+          publicPassportRequired: true
+          reviewer: Responsabile ambientale
+    - org: ecosistem
+      stream: ecosistem-raee-output
+      task: batch/compliance
+      of: out1
+      values:
+          laboratoryReportUrls: [https://example.org/ecosistem/analisi/RDP-2026-0771.pdf]
+          endOfWasteDeclarationUrls: [https://example.org/ecosistem/eow/DC-2026-018.pdf]
+    - org: ecosistem
+      stream: ecosistem-raee-output
+      task: batch/shipments
+      of: out1
+      values:
+          shipments:
+              - {shipmentReference: SP-2026-0305, dispatchDate: '2026-11-21', dispatchedWeightKg: 2990, documentType: DDT, documentReference: DDT-2026-0905, destinationName: Acciaierie Tirreno Spa, destinationType: CUSTOMER, destinationOperationCode: R4, carrierName: Trasporti Laziali Srl}
+    - org: ecosistem
+      stream: ecosistem-raee-output
+      task: batch/gateOutDocs
+      of: out1
+      values:
+          deliveryNoteUrls: [https://example.org/ecosistem/ddt/DDT-2026-0905.pdf]
+          outboundWeighingTicketUrls: [https://example.org/ecosistem/pesa/PES-OUT-2026-0412.pdf]
+    - org: ecosistem
+      stream: ecosistem-raee-output
+      task: batch/lock
+      of: out1

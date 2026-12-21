@@ -1,0 +1,23 @@
+# One PV batch with two panels, dismantling requested, then its Passport.
+steps:
+    - id: p1
+      org: out-of-use
+      stream: pv-out-of-use
+      task: batch/register
+      role: operator
+      start: true
+      values: {batchId: OOU-V4-001, intakeDate: "2026-03-10", moduleCount: 18, operatorName: Chiara Monti, brandModel: "Canadian Solar CS6K-270P", serialNumbers: "CS3301\nCS3302", totalWeightKg: 324, transportDocUrl: "https://example.org/docs/oou-v4-001-transport.pdf", conditionPhotoUrls: ["https://example.org/photos/oou-v4-001.jpg"]}
+    - org: out-of-use
+      stream: pv-out-of-use
+      task: batch/test
+      role: processengineer
+      of: p1
+      values:
+          testDate: "2026-03-12"
+          testDescription: Flash test, safety and thermography on two modules.
+          panels:
+              - {panelId: CS3301, classification: reuse, measuredWp: 262.1, degradationPct: 2.9, safetyResult: PASS, thermographyUrl: "https://example.org/thermo/cs3301.png"}
+              - {panelId: CS3302, classification: repair, measuredWp: 231.0, degradationPct: 14.4, safetyResult: PASS, testReportUrls: ["https://example.org/reports/cs3302.pdf"]}
+    - {org: out-of-use, stream: pv-out-of-use, task: batch/decide, role: mechanic, of: p1, values: {dismantlingNeeded: true, observations: Frames bent on the repair candidates.}}
+    - {org: out-of-use, stream: pv-out-of-use, task: batch/fractions, role: mechanic, of: p1, values: {glassKg: 225, aluminiumFrameKg: 54, junctionBoxKg: 7, backsheetKg: 15, cellLaminateKg: 19}}
+    - {org: out-of-use, stream: pv-out-of-use, task: batch/lock, role: operator, of: p1}

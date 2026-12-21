@@ -1,0 +1,134 @@
+# Chain 003 indium-v2, stream 05: IFW synthesises an advanced indium precursor from one or more TMIn canisters.
+id: ifw--indium-v2-precursor
+org: ifw
+timezone: Europe/Rome
+roles:
+    - {slug: analyticalchemist, name: Analytical chemist, palette: teal}
+    - {slug: chemicalprocesstechnologist, name: Chemical process technologist, palette: green}
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: indium-v2-precursor
+    title: Advanced In precursor production
+    description: Synthesise an advanced indium precursor from TMIn canisters, test it and publish its data sheet.
+    categorySlug: recycling-and-recovery
+    instance: {job: precursor, entity: precursor}
+    steps:
+        - job: precursor
+domain:
+    entities:
+        precursor:
+            label: {one: Precursor, other: Precursors}
+            fields: [synthesisConditions, testReportUrl, dataSheetUrl, dataSheetInfo, locked]
+            number:
+                id: "'PRE-' & $yymmdd & '-' & $string($n)"
+            inputs:
+                tminCanisters:
+                    from: dockweiler/indium-v2-tmin/canister
+                    many: true
+                    min: 1
+                    label: {one: TMIn canister, other: TMIn canisters}
+dpp:
+    subject: {entity: precursor}
+    identity:
+        gtin: '"09506000003054"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Advanced indium precursor"'
+        description: '"Indium precursor synthesised from TMIn, with test report and data sheet"'
+    snapshot:
+        expr: |-
+            (
+              $p := $lookup($domain.precursor, $subjectId);
+              $cans := $inputs[field = "tminCanisters"];
+              {
+                "precursor": $subjectId,
+                "dataSheet": $p.dataSheetUrl,
+                "testReport": $p.testReportUrl,
+                "tminCanisters": $cans.lot,
+                "tminPurityPercent": $cans.snapshot.purityPercent
+              }
+            )
+steps:
+    precursor:
+        repeatable: true
+        title: Precursor synthesis
+        startLabel: Start precursor synthesis
+        instanceId: $precursor.id
+        label: $precursor.id
+        substeps:
+            - id: synthesis
+              roles: [analyticalchemist]
+              title: Precursor synthesis conditions report
+              inputFields: {tminCanisters: precursor.tminCanisters}
+              schema:
+                  type: object
+                  required: [tminCanisters, synthesisConditions]
+                  properties:
+                      tminCanisters:
+                          type: array
+                          minItems: 1
+                          title: TMIn canisters used
+                          items: {title: TMIn canisters used, type: string}
+                      synthesisConditions: {type: string, minLength: 1, title: Synthesis conditions (solvents, temperatures, parameters, ligands)}
+              uiSchema:
+                  ui:options:
+                      order: [tminCanisters, synthesisConditions]
+                  synthesisConditions: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: precursor
+                        as: precursor
+                        set:
+                            tminCanisters: $.tminCanisters
+                            synthesisConditions: $.synthesisConditions
+            - id: testing
+              roles: [chemicalprocesstechnologist]
+              title: Precursor testing report
+              readyWhen: '$type($lookup($domain.precursor, $instance.id).synthesisConditions) = "string"'
+              schema:
+                  type: object
+                  properties:
+                      testReportUrl: {type: string, format: uri, title: Testing report (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: precursor
+                        id: $instance.id
+                        set: {testReportUrl: $.testReportUrl}
+            - id: dataSheet
+              roles: [projectmanager]
+              title: Advanced indium precursor data sheet
+              readyWhen: '$type($lookup($domain.precursor, $instance.id).synthesisConditions) = "string" and $not($exists($lookup($domain.precursor, $instance.id).dataSheetUrl))'
+              schema:
+                  type: object
+                  required: [dataSheetUrl, dataSheetInfo]
+                  properties:
+                      dataSheetUrl: {type: string, format: uri, title: Precursor data sheet (link)}
+                      dataSheetInfo: {type: string, minLength: 1, title: Precursor additional information}
+              uiSchema:
+                  ui:options:
+                      order: [dataSheetUrl, dataSheetInfo]
+                  dataSheetInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: precursor
+                        id: $instance.id
+                        set:
+                            dataSheetUrl: $.dataSheetUrl
+                            dataSheetInfo: $.dataSheetInfo
+            - id: lock
+              roles: [projectmanager]
+              title: Issue precursor passport
+              readyWhen: >-
+                $type($lookup($domain.precursor, $instance.id).dataSheetUrl) = "string"
+                and $not($lookup($domain.precursor, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: precursor
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

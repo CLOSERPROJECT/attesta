@@ -1,0 +1,140 @@
+# Chain 010 pid-eaa-onboarding, segment 5 of 7 (legacy step 5). See CONVERSION.md.
+# The provider's third visit: it requests a registration certificate, citing two Passports of
+# different kinds from different orgs (its register entry and its issued access certificate).
+id: pid-eaa-provider--pid-eaa-onboarding-reg-cert-request
+org: pid-eaa-provider
+timezone: Europe/Brussels
+roles:
+    - {slug: providerapplicant, name: Provider applicant, palette: purple}
+stream:
+    key: pid-eaa-onboarding-reg-cert-request
+    title: PID/EAA registration certificate request
+    description: The registered provider requests a registration certificate for its entitlements and attestations.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: request, entity: registrationCertificateRequest}
+    steps:
+        - job: request
+domain:
+    entities:
+        registrationCertificateRequest:
+            label: {one: Registration certificate request, other: Registration certificate requests}
+            fields:
+                - legalName
+                - entitlements
+                - providedAttestations
+                - statusEndpoint
+                - requestPackageUrl
+                - locked
+            number:
+                id: "'RCR-' & $string($n)"
+            inputs:
+                registration:
+                    from: provider-registration-authority/pid-eaa-onboarding-registration/registration
+                    min: 1
+                    label: {one: Register entry, other: Register entries}
+                accessCertificate:
+                    from: access-certificate-authority/pid-eaa-onboarding-access-cert/accessCertificate
+                    min: 1
+                    label: {one: Access certificate, other: Access certificates}
+dpp:
+    subject: {entity: registrationCertificateRequest}
+    identity:
+        gtin: '"09506000010052"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"PID/EAA registration certificate request"'
+        description: '$lookup($domain.registrationCertificateRequest, $subjectId).legalName'
+    snapshot:
+        expr: |-
+            (
+              $q := $lookup($domain.registrationCertificateRequest, $subjectId);
+              $reg := $inputs[field = "registration"][0];
+              $ac := $inputs[field = "accessCertificate"][0];
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Registration certificate request",
+                "request": $subjectId,
+                "registryEntryId": $reg.lot,
+                "registryUri": $reg.snapshot.apiUrl,
+                "accessCertificateSerial": $ac.lot,
+                "legalName": $q.legalName,
+                "entitlements": $q.entitlements,
+                "providedAttestations": $q.providedAttestations,
+                "statusEndpoint": $q.statusEndpoint,
+                "requestPackageUrl": $q.requestPackageUrl,
+                "rows": [
+                  $row("Request", $subjectId),
+                  $row("Legal name", $q.legalName),
+                  $row("Registry entry ID", $reg.lot),
+                  $row("Registry URI", $reg.snapshot.apiUrl),
+                  $row("Access certificate serial", $ac.lot),
+                  $row("Entitlements", $join($q.entitlements, ", ")),
+                  $row("Status endpoint", $q.statusEndpoint)
+                ]
+              }
+            )
+steps:
+    request:
+        repeatable: true
+        title: Registration certificate request
+        startLabel: New registration certificate request
+        instanceId: $registrationCertificateRequest.id
+        label: $registrationCertificateRequest.id
+        substeps:
+            - id: submit
+              roles: [providerapplicant]
+              title: Request registration certificate
+              inputFields:
+                  registration: registrationCertificateRequest.registration
+                  accessCertificate: registrationCertificateRequest.accessCertificate
+              schema:
+                  type: object
+                  required: [registration, accessCertificate, legalName, entitlements, providedAttestations]
+                  properties:
+                      registration: {type: string, title: Register entry}
+                      accessCertificate: {type: string, title: Issued access certificate}
+                      legalName: {type: string, minLength: 1, title: Legal name}
+                      entitlements:
+                          type: array
+                          title: Entitlements
+                          minItems: 1
+                          uniqueItems: true
+                          items:
+                              title: Entitlements
+                              type: string
+                              enum: [QEAA_Provider, PUB_EAA_Provider, Non_Q_EAA_Provider, PID_Provider]
+                      providedAttestations: {type: string, minLength: 1, title: Provided attestations and formats}
+                      statusEndpoint: {type: string, format: uri, title: Status endpoint}
+                      requestPackageUrl: {type: string, format: uri, title: Registration certificate request package (link)}
+              uiSchema:
+                  ui:options:
+                      order: [registration, accessCertificate, legalName, entitlements, providedAttestations, statusEndpoint, requestPackageUrl]
+                  providedAttestations: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: registrationCertificateRequest
+                        as: registrationCertificateRequest
+                        set:
+                            registration: $.registration
+                            accessCertificate: $.accessCertificate
+                            legalName: $.legalName
+                            entitlements: $.entitlements
+                            providedAttestations: $.providedAttestations
+                            statusEndpoint: $.statusEndpoint
+                            requestPackageUrl: $.requestPackageUrl
+            - id: lock
+              roles: [providerapplicant]
+              title: Issue registration certificate request Passport
+              readyWhen: >-
+                $type($lookup($domain.registrationCertificateRequest, $instance.id).legalName) = "string"
+                and $not($lookup($domain.registrationCertificateRequest, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: registrationCertificateRequest
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

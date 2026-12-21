@@ -1,0 +1,167 @@
+# Chain 010 pid-eaa-onboarding, segment 6 of 7 (legacy step 6). See CONVERSION.md.
+# The registration certificate provider reviews one request Passport and issues the rc-wrp+jwt certificate.
+id: provider-registration-certificates--pid-eaa-onboarding-reg-cert
+org: provider-registration-certificates
+timezone: Europe/Brussels
+roles:
+    - {slug: registrationcertificateofficer, name: Registration certificate officer, palette: pink}
+stream:
+    key: pid-eaa-onboarding-reg-cert
+    title: PID/EAA registration certificate issuance
+    description: Review a provider's registration certificate request and issue the registration certificate.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: issuance, entity: registrationCertificate}
+    steps:
+        - job: issuance
+domain:
+    entities:
+        registrationCertificate:
+            label: {one: Registration certificate, other: Registration certificates}
+            fields:
+                - registryDataVerified
+                - entitlementVerified
+                - jwtPayloadVerified
+                - reviewOutcome
+                - reviewNotes
+                - certificateId
+                - jwtType
+                - issuedAt
+                - statusEndpoint
+                - certificateFileUrl
+                - locked
+            number:
+                id: "'RC-' & $string($n)"
+            inputs:
+                request:
+                    from: pid-eaa-provider/pid-eaa-onboarding-reg-cert-request/registrationCertificateRequest
+                    min: 1
+                    label: {one: Registration certificate request, other: Registration certificate requests}
+dpp:
+    subject: {entity: registrationCertificate}
+    identity:
+        gtin: '"09506000010069"'
+        lot: '$lookup($domain.registrationCertificate, $subjectId).certificateId'
+        serial: '$subjectId'
+        productName: '"PID/EAA registration certificate"'
+        description: '"Registration certificate " & $lookup($domain.registrationCertificate, $subjectId).certificateId'
+    snapshot:
+        expr: |-
+            (
+              $c := $lookup($domain.registrationCertificate, $subjectId);
+              $req := $inputs[field = "request"][0];
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Registration certificate",
+                "registrationCertificate": $subjectId,
+                "request": $req.lot,
+                "legalName": $req.snapshot.legalName,
+                "registryEntryId": $req.snapshot.registryEntryId,
+                "entitlements": $req.snapshot.entitlements,
+                "registryDataVerified": $c.registryDataVerified,
+                "entitlementVerified": $c.entitlementVerified,
+                "jwtPayloadVerified": $c.jwtPayloadVerified,
+                "reviewOutcome": $c.reviewOutcome,
+                "certificateId": $c.certificateId,
+                "jwtType": $c.jwtType,
+                "issuedAt": $c.issuedAt,
+                "statusEndpoint": $c.statusEndpoint,
+                "certificateFileUrl": $c.certificateFileUrl,
+                "rows": [
+                  $row("Registration certificate", $subjectId),
+                  $row("Request", $req.lot),
+                  $row("Provider", $req.snapshot.legalName),
+                  $row("Certificate ID", $c.certificateId),
+                  $row("JWT type", $c.jwtType),
+                  $row("Issued at", $c.issuedAt),
+                  $row("Status endpoint", $c.statusEndpoint)
+                ]
+              }
+            )
+steps:
+    issuance:
+        repeatable: true
+        title: Registration certificate review and issuance
+        startLabel: Review a request
+        instanceId: $registrationCertificate.id
+        label: $registrationCertificate.id
+        substeps:
+            - id: review
+              roles: [registrationcertificateofficer]
+              title: Review registration certificate request
+              inputFields: {request: registrationCertificate.request}
+              schema:
+                  type: object
+                  required: [request, registryDataVerified, entitlementVerified, jwtPayloadVerified, reviewOutcome]
+                  properties:
+                      request: {type: string, title: Registration certificate request}
+                      registryDataVerified: {type: string, title: Registry data verified, enum: [passed, failed]}
+                      entitlementVerified: {type: string, title: Entitlements verified, enum: [passed, failed]}
+                      jwtPayloadVerified: {type: string, title: rc-wrp+jwt payload verified, enum: [passed, failed]}
+                      reviewOutcome: {type: string, title: Review outcome, enum: [approve, reject, request_changes]}
+                      reviewNotes: {type: string, title: Review notes}
+              uiSchema:
+                  ui:options:
+                      order: [request, registryDataVerified, entitlementVerified, jwtPayloadVerified, reviewOutcome, reviewNotes]
+                  registryDataVerified: {ui:components: {selectWidget: radioWidget}}
+                  entitlementVerified: {ui:components: {selectWidget: radioWidget}}
+                  jwtPayloadVerified: {ui:components: {selectWidget: radioWidget}}
+                  reviewOutcome: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Approve, Reject, Request changes]}}
+                  reviewNotes: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: registrationCertificate
+                        as: registrationCertificate
+                        set:
+                            request: $.request
+                            registryDataVerified: $.registryDataVerified
+                            entitlementVerified: $.entitlementVerified
+                            jwtPayloadVerified: $.jwtPayloadVerified
+                            reviewOutcome: $.reviewOutcome
+                            reviewNotes: $.reviewNotes
+            - id: issue
+              roles: [registrationcertificateofficer]
+              title: Issue registration certificate
+              readyWhen: '$lookup($domain.registrationCertificate, $instance.id).reviewOutcome = "approve"'
+              blockedReason: >-
+                $type($lookup($domain.registrationCertificate, $instance.id).reviewOutcome) = "string"
+                ? "Request not approved: no certificate and no Passport is issued"
+                : "Review the request first"
+              schema:
+                  type: object
+                  required: [certificateId, jwtType, issuedAt, statusEndpoint]
+                  properties:
+                      certificateId: {type: string, minLength: 1, title: Registration certificate ID}
+                      jwtType: {type: string, title: JWT type, enum: [rc-wrp+jwt], default: rc-wrp+jwt}
+                      issuedAt: {type: string, format: date, title: Issued at, default: $today}
+                      statusEndpoint: {type: string, format: uri, title: Status endpoint}
+                      certificateFileUrl: {type: string, format: uri, title: Issued registration certificate (link)}
+              uiSchema:
+                  ui:options:
+                      order: [certificateId, jwtType, issuedAt, statusEndpoint, certificateFileUrl]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: registrationCertificate
+                        id: $instance.id
+                        set:
+                            certificateId: $.certificateId
+                            jwtType: $.jwtType
+                            issuedAt: $.issuedAt
+                            statusEndpoint: $.statusEndpoint
+                            certificateFileUrl: $.certificateFileUrl
+            - id: lock
+              roles: [registrationcertificateofficer]
+              title: Issue registration certificate Passport
+              readyWhen: >-
+                $type($lookup($domain.registrationCertificate, $instance.id).certificateId) = "string"
+                and $not($lookup($domain.registrationCertificate, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: registrationCertificate
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

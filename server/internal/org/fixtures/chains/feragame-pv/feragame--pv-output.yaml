@@ -1,0 +1,692 @@
+# Converted from legacy Formata Stream 6acd01f61102c6b04c6d018a (Feragame PVP v0.2), steps 5, 6 and 8.1.
+# One output batch per UDC fill; its Passport is the one downstream orgs consume. See CONVERSION.md.
+id: feragame--pv-output
+org: feragame
+timezone: Europe/Rome
+roles:
+    - {slug: operatorelogistico, name: Operatore logistico, palette: rose}
+    - {slug: responsabileproduzione, name: Responsabile produzione, palette: teal}
+    - {slug: responsabilequalitaeconformita, name: Responsabile qualita e conformita, palette: lime}
+stream:
+    key: pv-output
+    title: Lotti di output da pannelli fotovoltaici
+    description: Contributi delle campagne alle UDC, genealogia, qualifica rifiuto o prodotto e DPP del lotto di output
+    categorySlug: recycling-and-recovery
+    subCategorySlug: photovoltaic-panels
+    instance:
+        job: outputBatch
+        entity: outputBatch
+    steps:
+        - job: outputBatch
+    measures:
+        netto: {label: Netto, sum: outputBatch.netKg, unit: kg}
+        contributi: {label: Contributi campagne, sum: campaignContribution.contributionKg, unit: kg}
+    history:
+        entity: outputBatch
+        closedWhen: '$.locked = true'
+        show: [netto, contributi]
+        views:
+            rows: {label: Lotto di output}
+            totals: {label: Periodo}
+domain:
+    entities:
+        outputBatch:
+            label: {one: lotto di output, other: lotti di output}
+            fields:
+                - udcId
+                - material
+                - extractionStation
+                - udcNominalVolumeM3
+                - udcTareKg
+                - udcStatus
+                - netKg
+                - allContributionsAccountedFor
+                - genealogyReviewer
+                - genealogyReviewedOn
+                - discrepancyNotes
+                - qualificationDate
+                - legalStatus
+                - hazardous
+                - wasteCode
+                - productQualificationBasis
+                - productBatchId
+                - intendedUse
+                - productSpecificationReference
+                - conformityDeclarationReference
+                - analysisReferences
+                - releaseDecision
+                - qualificationReviewer
+                - qualificationNotes
+                - laboratoryReportUrls
+                - conformityDeclarationUrls
+                - productSpecificationUrls
+                - wasteClassificationUrls
+                - authorizationExtractUrls
+                - evidenceNotes
+                - evidenceRecordedOn
+                - productName
+                - publicSummary
+                - publicationNotes
+                - locked
+            catalogs:
+                material: {catalog: materials, label: {one: materiale, other: materiali}}
+                extractionStation: extractionStations
+                udcStatus: udcStatuses
+                legalStatus: legalStatuses
+                productQualificationBasis: qualificationBases
+                releaseDecision: releaseDecisions
+            # Both lists are collected by `contribute` from its rows, so the Passport's default inputs name every campaign and lot.
+            inputs:
+                sourceCampaigns:
+                    from: feragame/pv-campaign/campaign
+                    many: true
+                    min: 1
+                    label: {one: campagna, other: campagne}
+                sourceLots:
+                    from: feragame/pv-recovery/lot
+                    many: true
+                    min: 1
+                    label: {one: lotto in ingresso, other: lotti in ingresso}
+            number:
+                bucket: $day
+                id: "'LO-' & $yymmdd & '-' & $string($n)"
+        campaignContribution:
+            label: {one: contributo campagna, other: contributi campagna}
+            refs: {outputBatchId: outputBatch}
+            fields: [measuredFrom, measuredTo, scaleId, initialGrossKg, finalGrossKg, initialNetKg, finalNetKg, contributionKg, calculationVerified, notes]
+            inputs:
+                campaign:
+                    from: feragame/pv-campaign/campaign
+                    min: 1
+                    label: {one: campagna, other: campagne}
+            number:
+                bucket: outputBatchId
+                id: "outputBatchId & '.K' & $string($n)"
+        lotShare:
+            label: {one: quota lotto, other: quote lotto}
+            refs: {outputBatchId: outputBatch, contributionId: campaignContribution}
+            fields: [kg]
+            inputs:
+                lot:
+                    from: feragame/pv-recovery/lot
+                    min: 1
+                    label: {one: lotto in ingresso, other: lotti in ingresso}
+            number:
+                bucket: contributionId
+                id: "contributionId & '.' & $string($n)"
+catalogs:
+    # Same keys as pv-recovery's materials, so a fraction reads the same along the chain.
+    materials:
+        - {key: polvereDiVetro, label: Polvere di vetro, color: cyan}
+        - {key: granellaDiVetro, label: Granella di vetro, color: blue}
+        - {key: granellaDiVetro2, label: Granella di vetro 2, color: indigo}
+        - {key: polvereDiSilicio, label: Polvere di silicio, color: purple}
+        - {key: plastica, label: Plastica, color: orange}
+        - {key: alluminio, label: Alluminio, color: teal}
+        - {key: sopravaglio, label: Sopravaglio, color: green}
+        - {key: polvereDiAspirazione, label: Polvere di aspirazione, color: amber}
+        - {key: vetroGrosso, label: Vetro grosso, color: sky}
+        - {key: cavi, label: Cavi, color: rose}
+    extractionStations:
+        - {key: pcmPrimaryScreen, label: PCM vaglio primario}
+        - {key: pcmHammerMill, label: PCM mulino a martelli}
+        - {key: binderFlipFlopScreen, label: Binder vaglio flip-flop}
+        - {key: ecsSeparator, label: Separatore ECS}
+        - {key: dustCollection, label: Aspirazione polveri}
+        - {key: other, label: Altro}
+    udcStatuses:
+        - {key: open, label: Aperta, color: sky}
+        - {key: full, label: Piena, color: amber}
+        - {key: closed, label: Chiusa, color: green}
+        - {key: movedToStorage, label: A magazzino, color: teal}
+    legalStatuses:
+        - {key: waste, label: Rifiuto, color: amber}
+        - {key: product, label: Prodotto, color: green}
+    qualificationBases:
+        - {key: endOfWaste, label: End of Waste}
+        - {key: authorizationSpecificCriteria, label: Criteri specifici dell'autorizzazione}
+        - {key: productStandard, label: Norma di prodotto}
+        - {key: other, label: Altro}
+    releaseDecisions:
+        - {key: released, label: Rilasciato, color: green}
+        - {key: onHold, label: In attesa, color: amber}
+        - {key: rejected, label: Respinto, color: red}
+dpp:
+    subject:
+        entity: outputBatch
+    identity:
+        gtin: '"09506000020020"'
+        lot: >-
+            (
+              $b := $lookup($domain.outputBatch, $subjectId);
+              $b.legalStatus = "product" and $type($b.productBatchId) = "string" and $length($trim($b.productBatchId)) > 0
+                ? $trim($b.productBatchId)
+                : $subjectId
+            )
+        serial: '$subjectId'
+        productName: '$lookup($domain.outputBatch, $subjectId).productName'
+        description: >-
+            (
+              $b := $lookup($domain.outputBatch, $subjectId);
+              $material := $filter($catalogs.materials, function($m){$m.key = $b.material})[0].label;
+              $legal := $filter($catalogs.legalStatuses, function($l){$l.key = $b.legalStatus})[0].label;
+              $material & " — " & $legal & " — " & $string($b.netKg) & " kg"
+            )
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.outputBatch, $subjectId);
+              $serial := function($dl){ $type($dl) = "string" ? $split($dl, "/")[6] : null };
+              $label := function($catalog, $key){ $filter($catalog, function($r){$r.key = $key})[0].label };
+              $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+              $str := function($v){ $type($v) = "string" and $length($trim($v)) > 0 ? $trim($v) : null };
+              $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              $contribIds := $sort($keys($sift($domain.campaignContribution, function($v){$v.outputBatchId = $subjectId})));
+              $shares := $append([], $domain.lotShare.*[outputBatchId = $subjectId]);
+              $contributions := $count($contribIds) = 0 ? [] : $append([], $map($contribIds, function($id){(
+                $k := $lookup($domain.campaignContribution, $id);
+                $mine := $append([], $shares[contributionId = $id]);
+                {
+                  "id": $id,
+                  "campaign": $k.campaign,
+                  "contributionKg": $k.contributionKg,
+                  "lots": $count($mine) = 0 ? [] : $append([], $map($mine, function($s){ {"lot": $s.lot, "kg": $s.kg} }))
+                }
+              )}));
+              $campaignInputs := $append([], $inputs[field = "sourceCampaigns"]);
+              $lotInputs := $append([], $inputs[field = "sourceLots"]);
+              $campaigns := $count($campaignInputs) = 0 ? [] : $append([], $map($campaignInputs, function($i){ {
+                "campaign": $i.subjectId,
+                "digitalLink": $i.digitalLink,
+                "treatmentLine": $i.snapshot.campaign.treatmentLine,
+                "balanceResult": $i.snapshot.campaign.balanceResult
+              } }));
+              $lots := $count($lotInputs) = 0 ? [] : $append([], $map($lotInputs, function($i){ {
+                "lot": $i.subjectId,
+                "numeroFir": $i.lot,
+                "digitalLink": $i.digitalLink,
+                "client": $i.snapshot.lot.client
+              } }));
+              $contribRows := $count($contributions) = 0 ? [] : $map($contributions, function($c){
+                $row("Campagna " & $serial($c.campaign), $kg($c.contributionKg))
+              });
+              {
+                "title": "DPP lotto di output",
+                "subjectId": $subjectId,
+                "outputBatch": $b,
+                "material": $label($catalogs.materials, $b.material),
+                "legalStatus": $label($catalogs.legalStatuses, $b.legalStatus),
+                "contributions": $contributions,
+                "sourceCampaigns": $campaigns,
+                "sourceLots": $lots,
+                "sourceClients": $count($lots) = 0 ? [] : $append([], $distinct($lots.client)),
+                "rows": $append(
+                  [
+                    $row("Lotto di output", $subjectId),
+                    $row("Lotto prodotto", $str($b.productBatchId)),
+                    $row("UDC", $str($b.udcId)),
+                    $row("Materiale", $label($catalogs.materials, $b.material)),
+                    $row("Stato giuridico", $label($catalogs.legalStatuses, $b.legalStatus)),
+                    $row("Codice EER", $str($b.wasteCode)),
+                    $row("Base della qualifica", $label($catalogs.qualificationBases, $b.productQualificationBasis)),
+                    $row("Peso netto (kg)", $kg($b.netKg))
+                  ],
+                  $contribRows
+                )
+              }
+            )
+steps:
+    outputBatch:
+        repeatable: true
+        title: Lotto di output
+        startLabel: Nuovo lotto di output
+        instanceId: $batch.id
+        label: "'Lotto ' & $batch.id"
+        substeps:
+            - id: open
+              roles: [operatorelogistico, responsabileproduzione]
+              title: Aprire un lotto di output in una UDC
+              enumCatalogs:
+                  material: materials
+                  extractionStation: extractionStations
+              schema:
+                  type: object
+                  required: [udcId, material, extractionStation]
+                  properties:
+                      udcId: {type: string, minLength: 1, title: ID fisico UDC}
+                      material: {type: string, title: Frazione materiale}
+                      extractionStation: {type: string, title: Stazione di estrazione}
+                      udcNominalVolumeM3: {type: number, minimum: 0, title: Volume nominale UDC (m3)}
+                      udcTareKg: {type: number, minimum: 0, title: Tara UDC (kg)}
+              uiSchema:
+                  ui:options:
+                      order: [udcId, material, extractionStation, udcNominalVolumeM3, udcTareKg]
+                      layout: cols-2
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: outputBatch
+                        as: batch
+                        set:
+                            udcId: $.udcId
+                            material: $.material
+                            extractionStation: $.extractionStation
+                            udcNominalVolumeM3: $.udcNominalVolumeM3
+                            udcTareKg: $.udcTareKg
+                            udcStatus: '"open"'
+            # Legacy 5.1 and the source contributions of 8.1: one Submission per campaign that fed this UDC.
+            - id: contribute
+              roles: [operatorelogistico, responsabileproduzione]
+              title: Registrare il contributo di una campagna
+              submit: many
+              doneWhen: $not($lookup($domain.outputBatch, $instance.id).udcStatus = "open")
+              onCommit:
+                  navigation: stay
+              readyWhen: $lookup($domain.outputBatch, $instance.id).udcStatus = "open"
+              inputFields:
+                  campaign: campaignContribution.campaign
+                  lotShares[].lot: lotShare.lot
+              recap:
+                  entity: campaignContribution
+                  columns:
+                      - {field: id, title: Contributo}
+                      - {field: contributionKg, title: Contributo (kg)}
+                      - {field: finalNetKg, title: Netto finale UDC}
+                      - {field: calculationVerified, title: Verificato, format: check}
+              enumCatalogs:
+                  udcStatusAfter: udcStatuses
+              schema:
+                  type: object
+                  required: [campaign, measuredFrom, measuredTo, scaleId, initialNetKg, finalNetKg, lotShares, udcStatusAfter]
+                  properties:
+                      campaign: {type: string, title: Campagna di trattamento}
+                      measuredFrom:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora della pesata iniziale (AAAA-MM-GG hh:mm)
+                      measuredTo:
+                          type: string
+                          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2} ([01][0-9]|2[0-3]):[0-5][0-9]$'
+                          title: Data e ora della pesata finale (AAAA-MM-GG hh:mm)
+                      scaleId: {type: string, minLength: 1, title: Identificativo bilancia}
+                      initialGrossKg: {type: number, minimum: 0, title: Peso lordo iniziale UDC (kg)}
+                      finalGrossKg: {type: number, minimum: 0, title: Peso lordo finale UDC (kg)}
+                      initialNetKg: {type: number, minimum: 0, title: Contenuto netto iniziale UDC (kg)}
+                      finalNetKg:
+                          type: number
+                          exclusiveMinimum: {$data: '1/initialNetKg'}
+                          title: Contenuto netto finale UDC (kg)
+                      lotShares:
+                          type: array
+                          minItems: 1
+                          title: Contributi dei lotti in ingresso
+                          items:
+                              type: object
+                              required: [lot, kg]
+                              properties:
+                                  lot: {type: string, title: Lotto in ingresso}
+                                  kg: {type: number, exclusiveMinimum: 0, title: Contributo al lotto di output (kg)}
+                      udcStatusAfter: {type: string, title: Stato UDC dopo il contributo, default: open}
+                      calculationVerified: {type: boolean, default: false, title: Calcolo del delta verificato}
+                      notes: {type: string, title: Note}
+              uiSchema:
+                  ui:options:
+                      order: [campaign, measuredFrom, measuredTo, scaleId, initialGrossKg, finalGrossKg, initialNetKg, finalNetKg, lotShares, udcStatusAfter, calculationVerified, notes]
+                      layout: cols-2
+                  campaign:
+                      ui:options:
+                          layoutSpan: true
+                  lotShares:
+                      ui:options:
+                          layoutSpan: true
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              chrome:
+                  contributionPreview:
+                      kind: readonly
+                      title: Contributo della campagna (kg)
+                      after: finalNetKg
+                      placeholder: Netto finale meno netto iniziale…
+                      expr: >-
+                          $type($.finalNetKg) = "number" and $type($.initialNetKg) = "number" ? $.finalNetKg - $.initialNetKg : null
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            $.finalNetKg <= $.initialNetKg
+                              ? $error("Il contenuto netto finale deve superare quello iniziale")
+                              : $
+                      - op: mint
+                        entity: campaignContribution
+                        as: contribution
+                        set:
+                            outputBatchId: $instance.id
+                            campaign: $.campaign
+                            measuredFrom: $.measuredFrom
+                            measuredTo: $.measuredTo
+                            scaleId: $.scaleId
+                            initialGrossKg: $.initialGrossKg
+                            finalGrossKg: $.finalGrossKg
+                            initialNetKg: $.initialNetKg
+                            finalNetKg: $.finalNetKg
+                            contributionKg: $.finalNetKg - $.initialNetKg
+                            calculationVerified: $.calculationVerified
+                            notes: $.notes
+                      - op: mintMany
+                        entity: lotShare
+                        count: $count($.lotShares)
+                        set:
+                            outputBatchId: $instance.id
+                            contributionId: $contribution.id
+                            lot: $.lotShares[$index].lot
+                            kg: $.lotShares[$index].kg
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            udcStatus: $.udcStatusAfter
+                            netKg: $.finalNetKg
+                            sourceCampaigns: >-
+                                $append([], $distinct($append($append([], $lookup($domain.outputBatch, $instance.id).sourceCampaigns), $.campaign)))
+                            sourceLots: >-
+                                $append([], $distinct($append($append([], $lookup($domain.outputBatch, $instance.id).sourceLots), $.lotShares.lot)))
+            # Legacy 5.2. The Commit is the genealogy approval.
+            - id: genealogy
+              roles: [responsabileproduzione]
+              title: Verificare la genealogia del lotto di output
+              readyWhen: >-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    $type($b.udcStatus) = "string" and $not($b.udcStatus = "open")
+                    and $not($type($b.genealogyReviewedOn) = "string")
+                  )
+              schema:
+                  type: object
+                  required: [allContributionsAccountedFor, reviewer, reviewedOn]
+                  properties:
+                      allContributionsAccountedFor: {type: boolean, default: false, title: Tutti i contributi sono contabilizzati}
+                      reviewer: {type: string, minLength: 1, title: Responsabile della verifica}
+                      reviewedOn: {type: string, format: date, default: $today, title: Data della verifica}
+                      discrepancyNotes: {type: string, title: Difformita e note}
+              uiSchema:
+                  ui:options:
+                      order: [allContributionsAccountedFor, reviewer, reviewedOn, discrepancyNotes]
+                  discrepancyNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              chrome:
+                  genealogy:
+                      kind: dataReport
+                      title: Genealogia registrata
+                      expr: |-
+                          (
+                            $b := $lookup($domain.outputBatch, $instance.id);
+                            $serial := function($dl){ $type($dl) = "string" ? $split($dl, "/")[6] : null };
+                            $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+                            $row := function($label, $value, $tone){ {"label": $label, "value": $value, "error": null, "tone": $tone} };
+                            $contribIds := $sort($keys($sift($domain.campaignContribution, function($v){$v.outputBatchId = $instance.id})));
+                            $shares := $append([], $domain.lotShare.*[outputBatchId = $instance.id]);
+                            $contribRows := $count($contribIds) = 0 ? [] : $map($contribIds, function($id){(
+                              $k := $lookup($domain.campaignContribution, $id);
+                              $mine := $append([], $shares[contributionId = $id]);
+                              $append(
+                                [$row("Campagna " & $serial($k.campaign), $kg($k.contributionKg), null)],
+                                $count($mine) = 0 ? [] : $map($mine, function($s){ $row("· lotto " & $serial($s.lot), $kg($s.kg), null) })
+                              )
+                            )});
+                            $contribSum := $sum($append([], $domain.campaignContribution.*[outputBatchId = $instance.id].contributionKg[$type($) = "number"]));
+                            $shareSum := $sum($append([], $shares.kg[$type($) = "number"]));
+                            $delta := $shareSum - $contribSum;
+                            {
+                              "value": null,
+                              "error": null,
+                              "rows": $append(
+                                $append([], $contribRows),
+                                [
+                                  $row("Σ contributi campagne (kg)", $kg($contribSum), null),
+                                  $row("Σ quote lotti (kg)", $kg($shareSum), $delta = 0 ? "green" : "warning"),
+                                  $row("Netto finale UDC (kg)", $kg($b.netKg), $b.netKg = $contribSum ? "green" : "warning")
+                                ]
+                              )
+                            }
+                          )
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            allContributionsAccountedFor: $.allContributionsAccountedFor
+                            genealogyReviewer: $.reviewer
+                            genealogyReviewedOn: $.reviewedOn
+                            discrepancyNotes: $.discrepancyNotes
+            # Legacy 6.1. Many so an on-hold batch can be qualified again later; done once released.
+            - id: qualify
+              roles: [responsabilequalitaeconformita]
+              title: Qualificare il lotto di output
+              submit: many
+              doneWhen: $lookup($domain.outputBatch, $instance.id).releaseDecision = "released"
+              readyWhen: >-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    $type($b.genealogyReviewedOn) = "string"
+                    and $not($b.releaseDecision = "released" or $b.releaseDecision = "rejected")
+                  )
+              recap:
+                  entity: outputBatch
+                  columns:
+                      - {field: id, title: Lotto di output}
+                      - {field: legalStatus, title: Stato giuridico, labelsFrom: legalStatuses}
+                      - {field: releaseDecision, title: Decisione, labelsFrom: releaseDecisions}
+                      - {field: qualificationDate, title: Data}
+              enumCatalogs:
+                  legalStatus: legalStatuses
+                  releaseDecision: releaseDecisions
+              schema:
+                  type: object
+                  required: [qualificationDate, legalStatus, releaseDecision, reviewer]
+                  properties:
+                      qualificationDate: {type: string, format: date, default: $today, title: Data di qualificazione}
+                      legalStatus: {type: string, title: Stato giuridico confermato}
+                      releaseDecision: {type: string, title: Decisione di rilascio}
+                      reviewer: {type: string, minLength: 1, title: Responsabile della decisione}
+                      analysisReferences:
+                          type: array
+                          title: Riferimenti analisi e prove
+                          items: {type: string, minLength: 1, title: Riferimento}
+                      notes: {type: string, title: Note}
+                  dependencies:
+                      legalStatus:
+                          oneOf:
+                              - properties:
+                                    legalStatus:
+                                        enum: [waste]
+                                    wasteCode:
+                                        type: string
+                                        pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$'
+                                        title: Codice EER (es. 19 12 05)
+                                    hazardous: {type: boolean, default: false, title: Rifiuto pericoloso}
+                                required: [wasteCode]
+                              - properties:
+                                    legalStatus:
+                                        enum: [product]
+                                    productBatchId: {type: string, minLength: 1, title: ID lotto prodotto}
+                                    productQualificationBasis:
+                                        type: string
+                                        enum: [endOfWaste, authorizationSpecificCriteria, productStandard, other]
+                                        title: Base della qualifica come prodotto
+                                    intendedUse: {type: string, title: Uso previsto del prodotto}
+                                    productSpecificationReference: {type: string, title: Specifica tecnica del prodotto}
+                                    conformityDeclarationReference: {type: string, title: Dichiarazione di conformita o End of Waste}
+                                required: [productBatchId, productQualificationBasis]
+              uiSchema:
+                  ui:options:
+                      order: [qualificationDate, legalStatus, releaseDecision, reviewer, analysisReferences, notes]
+                      layout: cols-2
+                  legalStatus:
+                      ui:components:
+                          selectWidget: radioWidget
+                  releaseDecision:
+                      ui:components:
+                          selectWidget: radioWidget
+                  productQualificationBasis:
+                      ui:options:
+                          enumNames: [End of Waste, Criteri specifici dell'autorizzazione, Norma di prodotto, Altro]
+                  analysisReferences:
+                      ui:options:
+                          layoutSpan: true
+                  notes:
+                      ui:components:
+                          textWidget: textareaWidget
+                      ui:options:
+                          layoutSpan: true
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: |-
+                            (
+                              $filled := function($v){ $type($v) = "string" and $length($trim($v)) > 0 };
+                              $.legalStatus = "waste" and $not($filled($.wasteCode))
+                                ? $error("Indicare il codice EER del rifiuto")
+                                : $.legalStatus = "product" and $not($filled($.productBatchId) and $filled($.productQualificationBasis))
+                                  ? $error("Indicare lotto prodotto e base della qualifica")
+                                  : $
+                            )
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            qualificationDate: $.qualificationDate
+                            legalStatus: $.legalStatus
+                            releaseDecision: $.releaseDecision
+                            qualificationReviewer: $.reviewer
+                            analysisReferences: $.analysisReferences
+                            qualificationNotes: $.notes
+                            wasteCode: $.wasteCode
+                            hazardous: $.hazardous
+                            productBatchId: $.productBatchId
+                            productQualificationBasis: $.productQualificationBasis
+                            intendedUse: $.intendedUse
+                            productSpecificationReference: $.productSpecificationReference
+                            conformityDeclarationReference: $.conformityDeclarationReference
+            # Legacy 6.2. Documents are links until Org attachments exist.
+            - id: evidence
+              roles: [responsabilequalitaeconformita]
+              title: Collegare analisi e documenti di conformita
+              readyWhen: >-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    $type($b.legalStatus) = "string" and $not($type($b.evidenceRecordedOn) = "string")
+                  )
+              schema:
+                  type: object
+                  properties:
+                      laboratoryReportUrls:
+                          type: array
+                          title: Rapporti di laboratorio (link)
+                          items: {type: string, format: uri, title: Link}
+                      conformityDeclarationUrls:
+                          type: array
+                          title: Dichiarazioni di conformita o End of Waste (link)
+                          items: {type: string, format: uri, title: Link}
+                      productSpecificationUrls:
+                          type: array
+                          title: Specifiche tecniche dei prodotti (link)
+                          items: {type: string, format: uri, title: Link}
+                      wasteClassificationUrls:
+                          type: array
+                          title: Documenti di classificazione dei rifiuti (link)
+                          items: {type: string, format: uri, title: Link}
+                      authorizationExtractUrls:
+                          type: array
+                          title: Estratti autorizzativi applicabili (link)
+                          items: {type: string, format: uri, title: Link}
+                      evidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  ui:options:
+                      order: [laboratoryReportUrls, conformityDeclarationUrls, productSpecificationUrls, wasteClassificationUrls, authorizationExtractUrls, evidenceNotes]
+                  evidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            laboratoryReportUrls: $.laboratoryReportUrls
+                            conformityDeclarationUrls: $.conformityDeclarationUrls
+                            productSpecificationUrls: $.productSpecificationUrls
+                            wasteClassificationUrls: $.wasteClassificationUrls
+                            authorizationExtractUrls: $.authorizationExtractUrls
+                            evidenceNotes: $.evidenceNotes
+                            evidenceRecordedOn: $today
+            # Legacy 8.1, one candidate per output batch. Publication approval is the lock Commit.
+            - id: candidate
+              roles: [responsabilequalitaeconformita]
+              title: Preparare i dati pubblici del DPP
+              readyWhen: >-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    $b.releaseDecision = "released" and $not($type($b.publicSummary) = "string")
+                  )
+              initialData: |-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    {
+                      "productName": $filter($catalogs.materials, function($m){$m.key = $b.material})[0].label,
+                      "netKg": $b.netKg
+                    }
+                  )
+              schema:
+                  type: object
+                  required: [productName, netKg, publicSummary]
+                  properties:
+                      productName: {type: string, minLength: 1, title: Nome del prodotto recuperato}
+                      netKg: {type: number, exclusiveMinimum: 0, title: Peso netto del lotto (kg)}
+                      publicSummary: {type: string, minLength: 1, title: Descrizione pubblica del lotto}
+                      publicationNotes: {type: string, title: Note per il DPP}
+              uiSchema:
+                  ui:options:
+                      order: [productName, netKg, publicSummary, publicationNotes]
+                  publicSummary:
+                      ui:components:
+                          textWidget: textareaWidget
+                  publicationNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            productName: $.productName
+                            netKg: $.netKg
+                            publicSummary: $.publicSummary
+                            publicationNotes: $.publicationNotes
+            - id: lock
+              roles: [responsabilequalitaeconformita]
+              title: Verifica dati ed emetti DPP lotto di output
+              readyWhen: >-
+                  (
+                    $b := $lookup($domain.outputBatch, $instance.id);
+                    $b.releaseDecision = "released"
+                    and $type($b.publicSummary) = "string"
+                    and $type($b.evidenceRecordedOn) = "string"
+                    and $not($b.locked = true)
+                  )
+              schema:
+                  type: object
+                  properties: {}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: outputBatch
+                        id: $instance.id
+                        set:
+                            locked: true
+                  passport: {}

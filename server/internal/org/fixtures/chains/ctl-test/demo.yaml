@@ -1,0 +1,7 @@
+# One batch from collection to recycling, then its Passport.
+steps:
+    - {id: c1, org: closing-the-loop, stream: ctl-test, task: batch/collect, role: ctloperations, start: true, values: {batchId: CTL-T-001, collectedOn: "2026-06-02", collectedKg: 640}}
+    - {org: closing-the-loop, stream: ctl-test, task: batch/dismantle, role: operator, of: c1, values: {dismantledKg: 598}}
+    - {org: closing-the-loop, stream: ctl-test, task: batch/ship, role: operator, of: c1, values: {shipmentRef: SHP-CTL-0007, shippedOn: "2026-06-09"}}
+    - {org: closing-the-loop, stream: ctl-test, task: batch/recycle, role: operator, of: c1, values: {recycledKg: 551}}
+    - {org: closing-the-loop, stream: ctl-test, task: batch/lock, role: ctloperations, of: c1}

@@ -1,0 +1,188 @@
+# Converted from legacy Stream 6a329c87fe7f8941cf040ae5 ("PV stream (Out Of Use) v3 test", organization-1). See CONVERSION.md.
+id: organization-1--pv-out-of-use-v3-test
+org: organization-1
+timezone: Europe/Rome
+roles:
+    - {slug: chemicalanalyst, name: Chemical analyst, palette: violet}
+    - {slug: chemist, name: chemist, palette: blue}
+    - {slug: mechanic, name: mechanic, palette: blue}
+stream:
+    key: pv-out-of-use-v3-test
+    title: PV stream (Out Of Use) v3 test
+    description: Registration, re-use and safety testing, and mechanical dismantling of a batch of end-of-life PV modules
+    categorySlug: recycling-and-recovery
+    subCategorySlug: photovoltaic-panels
+    instance: {job: batch, entity: batch}
+    steps:
+        - job: batch
+    measures:
+        modules: {label: Modules, sum: batch.moduleCount}
+        intakeKg: {label: Intake weight, sum: batch.totalWeightKg, unit: kg}
+    history:
+        entity: batch
+        closedWhen: '$.locked = true'
+        show: [modules, intakeKg]
+        views:
+            rows: {label: PV batch}
+domain:
+    entities:
+        batch:
+            label: {one: PV batch, other: PV batches}
+            fields: [intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls, testDate, testDescription, panels, glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotoUrls, observations, dismantled, locked]
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000014012"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"PV module batch"'
+        description: '"Registration, testing and dismantling record of a PV module batch"'
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              {"batch": $subjectId, "intakeDate": $b.intakeDate, "moduleCount": $b.moduleCount,
+               "totalWeightKg": $b.totalWeightKg, "brandModel": $b.brandModel,
+               "testedPanels": $count($b.panels),
+               "panels": $b.panels.{"id": panelId, "classification": classification, "safetyResult": safetyResult,
+                 "degradationPct": degradationPct, "measuredWp": measuredWp},
+               "fractionsKg": {"glass": $b.glassKg, "aluminiumFrame": $b.aluminiumFrameKg,
+                 "junctionBox": $b.junctionBoxKg, "backsheet": $b.backsheetKg,
+                 "cellLaminate": $b.cellLaminateKg}}
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Collection of PV modules
+        startLabel: Register PV batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [chemicalanalyst]
+              title: Registration of PV modules
+              schema:
+                  type: object
+                  required: [batchId]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+                      intakeDate: {type: string, format: date, title: Date of intake}
+                      moduleCount: {type: integer, minimum: 1, title: Number of modules in batch}
+                      operatorName: {type: string, minLength: 1, title: Operator identification}
+                      brandModel: {type: string, minLength: 1, title: PV module brand & model (if readable)}
+                      serialNumbers: {type: string, title: Serial numbers (only if present and legible)}
+                      totalWeightKg: {type: number, exclusiveMinimum: 0, title: Total batch weight in kg}
+                      transportDocUrl: {type: string, format: uri, title: Transport documentation / waste documentation (link)}
+                      conditionPhotoUrls:
+                          type: array
+                          items: {title: 'Visual condition, photos of damage, breakage, delamination (links)', type: string, format: uri}
+                          title: Visual condition, photos of damage, breakage, delamination (links)
+              uiSchema:
+                  ui:options:
+                      order: [batchId, intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls]
+                  serialNumbers: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set:
+                            intakeDate: $.intakeDate
+                            moduleCount: $.moduleCount
+                            operatorName: $.operatorName
+                            brandModel: $.brandModel
+                            serialNumbers: $.serialNumbers
+                            totalWeightKg: $.totalWeightKg
+                            transportDocUrl: $.transportDocUrl
+                            conditionPhotoUrls: $.conditionPhotoUrls
+            - id: test
+              roles: [chemist]
+              title: Assessment of PV module function
+              readyWhen: '$type($lookup($domain.batch, $instance.id).intakeDate) = "string"'
+              schema:
+                  type: object
+                  required: [testDate, testDescription, panels]
+                  properties:
+                      testDate: {type: string, format: date, title: Date}
+                      testDescription: {type: string, minLength: 1, title: Description of tests}
+                      panels:
+                          type: array
+                          minItems: 1
+                          title: List of PVs
+                          description: PVs to be recycled in this batch
+                          items:
+                              type: object
+                              title: Individual panel data
+                              required: [panelId, classification, measuredWp, degradationPct, safetyResult]
+                              properties:
+                                  panelId: {type: string, minLength: 1, title: Panel ID}
+                                  classification: {type: string, minLength: 1, title: Final classification of PV module}
+                                  measuredWp: {type: number, minimum: 0, title: Measured Wp (flash test results)}
+                                  degradationPct: {type: number, minimum: 0, maximum: 100, title: Degradation (%) compared to nameplate}
+                                  safetyResult: {type: string, enum: [PASS, FAIL], title: Safety test result}
+                                  testReportUrls:
+                                      type: array
+                                      items: {title: Test report (links), type: string, format: uri}
+                                      title: Test report (links)
+                                  thermographyUrl: {type: string, format: uri, title: Thermography images / photos (link)}
+              uiSchema:
+                  ui:options:
+                      order: [testDate, testDescription, panels]
+                  testDescription: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            testDate: $.testDate
+                            testDescription: $.testDescription
+                            panels: $.panels
+            - id: dismantle
+              roles: [mechanic]
+              title: Mechanical dismantling
+              readyWhen: '$type($lookup($domain.batch, $instance.id).testDate) = "string"'
+              schema:
+                  type: object
+                  properties:
+                      glassKg: {type: number, minimum: 0, title: Weight of glass fraction (kg)}
+                      aluminiumFrameKg: {type: number, minimum: 0, title: Weight of aluminium frame (kg)}
+                      junctionBoxKg: {type: number, minimum: 0, title: Weight of junction box & cables (kg)}
+                      backsheetKg: {type: number, minimum: 0, title: Weight of backsheet (kg)}
+                      cellLaminateKg: {type: number, minimum: 0, title: Weight of cell laminate (kg)}
+                      dismantlingPhotoUrls:
+                          type: array
+                          items: {title: Photos before/after dismantling (links), type: string, format: uri}
+                          title: Photos before/after dismantling (links)
+                      observations: {type: string, minLength: 1, title: 'Observations (e.g., severe breakage, contamination)'}
+              uiSchema:
+                  ui:options:
+                      order: [glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotoUrls, observations]
+                  observations: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            glassKg: $.glassKg
+                            aluminiumFrameKg: $.aluminiumFrameKg
+                            junctionBoxKg: $.junctionBoxKg
+                            backsheetKg: $.backsheetKg
+                            cellLaminateKg: $.cellLaminateKg
+                            dismantlingPhotoUrls: $.dismantlingPhotoUrls
+                            observations: $.observations
+                            dismantled: true
+            - id: lock
+              roles: [chemicalanalyst]
+              title: Issue PV batch passport
+              readyWhen: '$lookup($domain.batch, $instance.id).dismantled = true'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
