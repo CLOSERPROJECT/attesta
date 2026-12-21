@@ -43,11 +43,14 @@ type SeedOptions struct {
 	Target     SeedTarget
 	// Staging is ignored by targets that never stage.
 	Staging SeedStaging
+	// ConfigSet is every Config to seed; nil seeds EmbeddedConfigSet.
+	ConfigSet *ConfigSet
 }
 
-// Every path first drops retired stream keys under the fixture org (Active
-// Config, versioned configs, Domain) so renamed-fixture orphans do not survive
-// a normal seed; KeepDomain still leaves the fixture stream's Domain untouched.
+// Every path first seeds the whole Config set (SeedConfigSet): it drops streams
+// of the set's orgs that the set no longer has, so renamed-fixture orphans do
+// not survive a normal seed; KeepDomain still leaves the fixture stream's Domain
+// untouched.
 //
 // Demo/fixture only — product hosts must not require this demo seed path.
 // There is no harness /api/runs snapshot PUT — reset is this re-seed path.
@@ -55,9 +58,32 @@ func SeedDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore,
 	if configs == nil {
 		return OrgConfig{}, fmt.Errorf("org: config store required")
 	}
-	if err := pruneRetiredFixtureStreams(ctx, domains, configs); err != nil {
+	set := opts.ConfigSet
+	if set == nil {
+		embedded, err := EmbeddedConfigSet()
+		if err != nil {
+			return OrgConfig{}, err
+		}
+		set = &embedded
+	}
+	// Feragame targets manage only the Feragame stream's Domain: other streams of
+	// the set get their Active Config refreshed but are never wiped by them.
+	replace := opts.WipeDomain && opts.Target == SeedTargetBoth
+	if err := SeedConfigSet(ctx, domains, configs, opts.DPPs, *set, ConfigSetSeedOptions{Replace: replace}); err != nil {
 		return OrgConfig{}, err
 	}
+	cfg, err := seedFeragameTarget(ctx, domains, configs, opts)
+	if err != nil {
+		return OrgConfig{}, err
+	}
+	// After the Feragame stage: a demo may take inputs from the Passports staging issues.
+	if err := ReplayChainDemosWith(ctx, domains, configs, opts.DPPs, *set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
+		return OrgConfig{}, err
+	}
+	return cfg, nil
+}
+
+func seedFeragameTarget(ctx context.Context, domains OpenDomainStore, configs ConfigStore, opts SeedOptions) (OrgConfig, error) {
 	switch opts.Target {
 	case SeedTargetFeragameConfig, SeedTargetFeragameIdentity:
 		if opts.KeepDomain {
@@ -81,18 +107,86 @@ func SeedDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore,
 	}
 }
 
-// pruneRetiredFixtureStreams removes Active Config, configs, and Domain for every
-// stream under the Feragame fixture org except the fixture stream key.
-func pruneRetiredFixtureStreams(ctx context.Context, domains OpenDomainStore, configs ConfigStore) error {
-	scope := FeragameScope()
-	if err := configs.DeleteExceptStream(ctx, scope.Org, scope.Stream); err != nil {
-		return fmt.Errorf("org seed: prune retired configs: %w", err)
+type ConfigSetSeedOptions struct {
+	// Replace rewrites every stream's Domain to empty and drops its Passports.
+	// Without it only a missing Domain is written.
+	Replace bool
+}
+
+// SeedConfigSet puts every Config of the set as its stream's Active Config, then
+// drops the streams of the set's orgs that the set no longer has. Orgs outside
+// the set are never touched. Domain and Passport wipes are per stream scope.
+func SeedConfigSet(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, set ConfigSet, opts ConfigSetSeedOptions) error {
+	if configs == nil {
+		return fmt.Errorf("org: config store required")
 	}
-	if domains == nil {
-		return nil
+	if err := ValidateChainSet(set); err != nil {
+		return err
 	}
-	if err := domains.DeleteExceptStream(ctx, scope.Org, scope.Stream); err != nil {
-		return fmt.Errorf("org seed: prune retired domains: %w", err)
+	inSet := map[Scope]bool{}
+	orgs := map[string]bool{}
+	for _, cfg := range set.Configs {
+		scope, err := ScopeFromConfig(cfg)
+		if err != nil {
+			return fmt.Errorf("org seed: %w", err)
+		}
+		inSet[scope] = true
+		orgs[scope.Org] = true
+		if err := configs.Put(ctx, scope, cfg.Version, cfg); err != nil {
+			return err
+		}
+		if err := configs.SetActiveVersion(ctx, scope, cfg.Version); err != nil {
+			return err
+		}
+		if domains == nil {
+			continue
+		}
+		wipe := opts.Replace
+		if !wipe {
+			// A bare Put already counts as empty and rewriting it would push the
+			// revision past what domainSeedEmpty reads as "never committed to".
+			revision, err := domains.Revision(ctx, scope)
+			if err != nil {
+				return err
+			}
+			wipe = revision == 0
+		}
+		if !wipe {
+			continue
+		}
+		if passports != nil {
+			if err := passports.DeleteByScope(ctx, scope); err != nil {
+				return err
+			}
+		}
+		if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {
+			return err
+		}
+	}
+	for slug := range orgs {
+		streams, err := configs.ListStreams(ctx, slug)
+		if err != nil {
+			return fmt.Errorf("org seed: list streams of %s: %w", slug, err)
+		}
+		for _, stream := range streams {
+			scope := Scope{Org: slug, Stream: stream}
+			if inSet[scope] {
+				continue
+			}
+			if err := configs.DeleteStream(ctx, scope); err != nil {
+				return fmt.Errorf("org seed: prune config %s/%s: %w", slug, stream, err)
+			}
+			if domains != nil {
+				if err := domains.DeleteStream(ctx, scope); err != nil {
+					return fmt.Errorf("org seed: prune domain %s/%s: %w", slug, stream, err)
+				}
+			}
+			if passports != nil {
+				if err := passports.DeleteByScope(ctx, scope); err != nil {
+					return fmt.Errorf("org seed: prune passports %s/%s: %w", slug, stream, err)
+				}
+			}
+		}
 	}
 	return nil
 }

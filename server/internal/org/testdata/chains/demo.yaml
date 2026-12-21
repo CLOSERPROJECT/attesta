@@ -1,0 +1,8 @@
+# Replay for the two-stream fixture: one batch is issued upstream, then a sample
+# of it downstream.
+steps:
+    - {id: b1, org: lab-a, stream: chain-collect, task: batch/register, role: operator, start: true, values: {batchId: B-1, weightKg: 12}}
+    - {org: lab-a, stream: chain-collect, task: batch/lock, role: operator, of: b1}
+    - {id: s1, org: lab-b, stream: chain-analyse, task: sample/receive, role: analyst, start: true, values: {sampleId: S-1, sourceBatch: {passportOf: b1}}}
+    - {org: lab-b, stream: chain-analyse, task: sample/relink, role: analyst, of: s1, values: {sourceBatch: {passportOf: b1}, result: ok}}
+    - {org: lab-b, stream: chain-analyse, task: sample/lock, role: analyst, of: s1}
