@@ -80,6 +80,10 @@ func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleCommit(w, r)
 	case path == "/api/org/qr-resolve":
 		h.handleQrResolve(w, r)
+	case path == "/api/org/input-candidates":
+		h.handleInputCandidates(w, r)
+	case path == "/api/org/input-resolve":
+		h.handleInputResolve(w, r)
 	case path == "/api/org/streams":
 		h.handleStreams(w, r)
 	case path == "/api/org/timeline":
@@ -357,7 +361,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 		)
 		if err == nil {
 			mount.Ref.Seed = parseSeedQuery(r.URL.Query())
-			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref, h.locale(r))
+			bundle, err = h.DomainLoader.buildTaskFormBundle(r.Context(), mount, h.locale(r))
 		}
 	}
 	if err != nil {
@@ -917,7 +921,7 @@ func writeCommitError(w http.ResponseWriter, err error) {
 		switch ce.Kind {
 		case "unauthorized":
 			http.Error(w, "forbidden", http.StatusForbidden)
-		case "unknown-target", "prep":
+		case "unknown-target", "prep", "input":
 			http.Error(w, ce.Message, http.StatusBadRequest)
 		case "forbidden":
 			http.Error(w, ce.Message, http.StatusForbidden)

@@ -124,6 +124,12 @@ _Avoid_: Auto-issue on Domain predicate alone; conflating Passport Domain `locke
 **Passport snapshot**: Immutable projection of related Domain facts frozen into the Passport record on Commit. Later Domain edits do not rewrite what the Passport claims. See [ADR-0007](../adr/0007-org-dpp-production.md).\
 _Avoid_: Live Domain as the passport body; mutable “current view” credentials; “passport” as just another Domain entity row
 
+**Passport chain**: Org streams linked because a downstream stream takes issued upstream **Passports** as **Passport inputs**. The linked streams may belong to different Organizations or to the same one, and the chain is traced from the inputs each Passport froze. Its user-facing label is not decided yet. See [ADR-0025](../adr/0025-org-passport-chains.md).\
+_Avoid_: Stream or Org stream for the whole chain (each is one link); one Config spanning several streams or orgs; reading another stream's live Domain
+
+**Passport input**: An issued upstream **Passport** that a downstream subject takes, and the declared source on its entity kind that says which streams may supply it. Only issued Passports can be taken, and the downstream Passport freezes which ones it took. See [ADR-0025](../adr/0025-org-passport-chains.md).\
+_Avoid_: Unissued upstream work as an input; a copy of the upstream **Passport snapshot**; a same-stream reference between entities
+
 ### Operator surfaces
 
 **Dumb executor**: Platform code only evaluates Org Config; plant business rules live in Config. See [`AGENTS.md`](../../AGENTS.md).\

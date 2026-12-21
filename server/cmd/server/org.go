@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -63,7 +65,13 @@ func (s *Server) newOrgLinkStore() org.LinkStore {
 
 func (s *Server) newOrgDPPStore() org.DPPStore {
 	if db := s.orgMongoDB(); db != nil {
-		return org.NewMongoDPPStore(db)
+		store := org.NewMongoDPPStore(db)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := store.EnsureIndexes(ctx); err != nil {
+			log.Printf("org: %v", err)
+		}
+		return store
 	}
 	return org.NewMemoryDPPStore()
 }
@@ -108,6 +116,7 @@ func (s *Server) orgAPI() http.Handler {
 			Domains:   s.orgDomains,
 			Configs:   s.orgConfigs,
 			LinkStore: s.orgLinks,
+			DPPs:      s.orgDPPs,
 		},
 		TaskCommitter: &org.TaskCommitter{
 			Domains:      s.orgDomains,

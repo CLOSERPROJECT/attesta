@@ -140,7 +140,7 @@ func seedDemoFeragameEmptyDomain(ctx context.Context, domains OpenDomainStore, c
 		return OrgConfig{}, fmt.Errorf("org: domain store required for Feragame empty-Domain seed")
 	}
 	if passports != nil {
-		if err := passports.DeleteByOrg(ctx, scope.Org); err != nil {
+		if err := passports.DeleteByScope(ctx, scope); err != nil {
 			return OrgConfig{}, err
 		}
 	}

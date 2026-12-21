@@ -67,7 +67,7 @@ func (s SeedStaging) window() feragameSeedPlanParams {
 	return s.plan
 }
 
-// stage wipes Domain first. With passports set, org rows are deleted so
+// stage wipes Domain first. With passports set, the stream's rows are deleted so
 // deterministic seed subject ids can Lock again after --replace; a nil store
 // stages through an ephemeral one.
 func (s SeedStaging) stage(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, scope Scope) error {
@@ -76,7 +76,7 @@ func (s SeedStaging) stage(ctx context.Context, domains OpenDomainStore, configs
 		return err
 	}
 	if passports != nil {
-		if err := passports.DeleteByOrg(ctx, scope.Org); err != nil {
+		if err := passports.DeleteByScope(ctx, scope); err != nil {
 			return err
 		}
 	}

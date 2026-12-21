@@ -32,6 +32,9 @@
 	import type { TaskFormPort } from './task-form-port.js';
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
+	import { setPassportInputContext } from './form/passport-input-context.js';
+	import { createHttpInputCandidatesPort } from './http-input-candidates-port.js';
+	import type { InputCandidatesPort } from './input-candidates-port.js';
 
 	type Props = {
 		stream: string;
@@ -64,6 +67,8 @@
 		onCommitted?: (outcome: CommitOutcome) => void;
 		/** `$next` peek port; tests inject a fake. */
 		taskFormPort?: TaskFormPort;
+		/** Passport input picker port; tests inject a fake. */
+		inputCandidatesPort?: InputCandidatesPort;
 	};
 
 	let {
@@ -81,12 +86,22 @@
 		draftGeneration = 0,
 		submitStart,
 		onCommitted,
-		taskFormPort = createHttpTaskFormPort()
+		taskFormPort = createHttpTaskFormPort(),
+		inputCandidatesPort = createHttpInputCandidatesPort()
 	}: Props = $props();
 
 	setTaskFormSubmitContext({
 		get omitSubmit() {
 			return omitSubmit;
+		}
+	});
+
+	setPassportInputContext({
+		get stream() {
+			return stream;
+		},
+		get port() {
+			return inputCandidatesPort;
 		}
 	});
 

@@ -1,0 +1,94 @@
+# Downstream of the two-stream chain fixture: a sample takes one batch Passport
+# from lab-a/chain-collect, plus up to two reference Passports of any kind there.
+id: lab-b--chain-analyse
+org: lab-b
+timezone: Europe/Rome
+roles:
+    - {slug: analyst, name: Analyst, palette: emerald}
+stream:
+    key: chain-analyse
+    title: Analyse samples
+    instance: {job: sample, entity: sample}
+    steps:
+        - job: sample
+domain:
+    entities:
+        sample:
+            label: {one: Sample, other: Samples}
+            fields: [result, locked]
+            inputs:
+                sourceBatch:
+                    from: lab-a/chain-collect/batch
+                    min: 1
+                    label: {one: Batch, other: Batches}
+                references:
+                    from: [lab-a/chain-collect]
+                    many: true
+                    max: 2
+dpp:
+    subject: {entity: sample}
+    identity:
+        gtin: '"09506000999029"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Sample analysis"'
+        description: '"Analysis of batch " & $inputs[field = "sourceBatch"][0].lot'
+    snapshot:
+        expr: |-
+            {
+              "sample": $subjectId,
+              "result": $lookup($domain.sample, $subjectId).result,
+              "sourceWeightKg": $inputs[field = "sourceBatch"][0].snapshot.weightKg,
+              "references": $count($inputs[field = "references"])
+            }
+steps:
+    sample:
+        repeatable: true
+        title: Sample
+        startLabel: Receive sample
+        instanceId: $sample.id
+        label: $sample.id
+        substeps:
+            - id: receive
+              roles: [analyst]
+              inputFields: {sourceBatch: sample.sourceBatch, references: sample.references}
+              schema:
+                  type: object
+                  required: [sampleId]
+                  properties:
+                      sampleId: {type: string, minLength: 1}
+                      sourceBatch: {type: string}
+                      references: {type: array, items: {type: string}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: sample
+                        as: sample
+                        id: $.sampleId
+                        set: {sourceBatch: $.sourceBatch, references: $.references}
+            - id: relink
+              roles: [analyst]
+              submit: many
+              doneWhen: $type($lookup($domain.sample, $instance.id).result) = "string"
+              inputFields: {sourceBatch: sample.sourceBatch}
+              schema:
+                  type: object
+                  properties:
+                      sourceBatch: {type: string}
+                      result: {type: string}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $instance.id
+                        set: {sourceBatch: $.sourceBatch, result: $.result}
+            - id: lock
+              roles: [analyst]
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

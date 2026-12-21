@@ -59,6 +59,7 @@
 	} from './timeline-url.js';
 	import { resolveTaskDeepLink } from '../worklist-nav.js';
 	import { createHttpPassportsPort } from '../passports/http-passports-port.js';
+	import { chainRows } from '../passports/passport-chain-rows.js';
 	import type { InstancePassport } from '../passports/types.js';
 	import { formatSubmissionTimestamp } from '../submission-table.js';
 
@@ -715,6 +716,28 @@
 											{m.org_board_passport_open()}
 											<ArrowUpRight class="size-3.5" aria-hidden="true" />
 										</Button>
+										{#each [{ heading: m.org_board_passport_inputs(), links: passport.inputs, testid: 'org-board-passport-inputs' }, { heading: m.org_board_passport_used_in(), links: passport.usedIn, testid: 'org-board-passport-used-in' }] as group (group.testid)}
+											{#if group.links.length > 0}
+												<div class="mt-1 flex min-w-0 flex-col gap-0.5" data-testid={group.testid}>
+													<span class="text-xs font-medium text-muted-foreground"
+														>{group.heading}</span
+													>
+													<ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+														{#each chainRows(group.links) as row (row.key)}
+															<li class="flex min-w-0 flex-col">
+																<a
+																	class="text-sm underline"
+																	href={row.href}
+																	target="_blank"
+																	rel="noopener noreferrer">{row.label}</a
+																>
+																<span class="text-xs text-muted-foreground">{row.meta}</span>
+															</li>
+														{/each}
+													</ul>
+												</div>
+											{/if}
+										{/each}
 									</li>
 								{/each}
 							</ul>

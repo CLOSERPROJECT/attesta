@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 const collectionOrgDPPs = "org_dpps"
@@ -24,19 +27,21 @@ func NewMongoDPPStore(db *mongo.Database) *MongoDPPStore {
 }
 
 type mongoDPPDoc struct {
-	ID            string         `bson:"_id"`
-	Org           string         `bson:"org"`
-	Stream        string         `bson:"stream"`
-	SubjectID     string         `bson:"subjectId"`
-	GTIN          string         `bson:"gtin"`
-	Lot           string         `bson:"lot"`
-	Serial        string         `bson:"serial"`
-	ProductName   string         `bson:"productName,omitempty"`
-	Description   string         `bson:"description,omitempty"`
-	Snapshot      map[string]any `bson:"snapshot"`
-	ConfigVersion string         `bson:"configVersion,omitempty"`
-	IssuedAt      string         `bson:"issuedAt"`
-	DigitalLink   string         `bson:"digitalLink"`
+	ID            string          `bson:"_id"`
+	Org           string          `bson:"org"`
+	Stream        string          `bson:"stream"`
+	SubjectID     string          `bson:"subjectId"`
+	GTIN          string          `bson:"gtin"`
+	Lot           string          `bson:"lot"`
+	Serial        string          `bson:"serial"`
+	ProductName   string          `bson:"productName,omitempty"`
+	Description   string          `bson:"description,omitempty"`
+	Snapshot      map[string]any  `bson:"snapshot"`
+	ConfigVersion string          `bson:"configVersion,omitempty"`
+	IssuedAt      string          `bson:"issuedAt"`
+	DigitalLink   string          `bson:"digitalLink"`
+	Kind          string          `bson:"kind,omitempty"`
+	Inputs        []PassportInput `bson:"inputs,omitempty"`
 }
 
 func (s *MongoDPPStore) coll() *mongo.Collection {
@@ -110,6 +115,8 @@ func (s *MongoDPPStore) Create(ctx context.Context, record DPPRecord) error {
 		ConfigVersion: record.ConfigVersion,
 		IssuedAt:      record.IssuedAt,
 		DigitalLink:   record.DigitalLink,
+		Kind:          record.Kind,
+		Inputs:        slices.Clone(record.Inputs),
 	}
 	if doc.Snapshot == nil {
 		doc.Snapshot = map[string]any{}
@@ -124,16 +131,121 @@ func (s *MongoDPPStore) Create(ctx context.Context, record DPPRecord) error {
 	return nil
 }
 
-func (s *MongoDPPStore) DeleteByOrg(ctx context.Context, org string) error {
-	org = strings.TrimSpace(org)
-	if org == "" {
-		return fmt.Errorf("org: passport delete by org requires org")
-	}
-	_, err := s.coll().DeleteMany(ctx, bson.M{"org": org})
+func (s *MongoDPPStore) DeleteByScope(ctx context.Context, scope Scope) error {
+	scope, err := scope.Normalize()
 	if err != nil {
-		return fmt.Errorf("org mongo passport delete by org: %w", err)
+		return err
+	}
+	if _, err := s.coll().DeleteMany(ctx, bson.M{"org": scope.Org, "stream": scope.Stream}); err != nil {
+		return fmt.Errorf("org mongo passport delete by scope: %w", err)
 	}
 	return nil
+}
+
+// EnsureIndexes is idempotent. The identity index is partial so a Passport without a
+// full identity (never created by issueDPP) cannot collide on empty strings.
+func (s *MongoDPPStore) EnsureIndexes(ctx context.Context) error {
+	nonEmpty := bson.M{"$gt": ""}
+	_, err := s.coll().Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys: bson.D{{Key: "gtin", Value: 1}, {Key: "lot", Value: 1}, {Key: "serial", Value: 1}},
+			Options: options.Index().SetUnique(true).
+				SetPartialFilterExpression(bson.M{"gtin": nonEmpty, "lot": nonEmpty, "serial": nonEmpty}),
+		},
+		{Keys: bson.D{
+			{Key: "org", Value: 1}, {Key: "stream", Value: 1}, {Key: "kind", Value: 1},
+			{Key: "issuedAt", Value: -1}, {Key: "_id", Value: -1},
+		}},
+		{Keys: bson.D{
+			{Key: "inputs.org", Value: 1}, {Key: "inputs.stream", Value: 1}, {Key: "inputs.subjectId", Value: 1},
+		}},
+	})
+	if err != nil {
+		return fmt.Errorf("org mongo passport indexes: %w", err)
+	}
+	return nil
+}
+
+func (s *MongoDPPStore) List(ctx context.Context, q PassportQuery) (PassportPage, error) {
+	q, cur, err := normalizePassportQuery(q)
+	if err != nil {
+		return PassportPage{}, err
+	}
+	sources := make(bson.A, 0, len(q.Sources))
+	for _, src := range q.Sources {
+		f := bson.M{"org": src.Org, "stream": src.Stream}
+		if src.Kind != "" {
+			f["kind"] = src.Kind
+		}
+		sources = append(sources, f)
+	}
+	and := bson.A{bson.M{"$or": sources}}
+	if q.Search != "" {
+		prefix := bson.M{"$regex": "^" + regexp.QuoteMeta(q.Search), "$options": "i"}
+		and = append(and, bson.M{"$or": bson.A{
+			bson.M{"lot": prefix}, bson.M{"serial": prefix}, bson.M{"subjectId": prefix},
+		}})
+	}
+	if q.Cursor != "" {
+		and = append(and, bson.M{"$or": bson.A{
+			bson.M{"issuedAt": bson.M{"$lt": cur.issuedAt}},
+			bson.M{"issuedAt": cur.issuedAt, "_id": bson.M{"$lt": cur.id}},
+		}})
+	}
+	opts := options.Find().
+		SetSort(bson.D{{Key: "issuedAt", Value: -1}, {Key: "_id", Value: -1}}).
+		SetLimit(int64(q.Limit + 1))
+	c, err := s.coll().Find(ctx, bson.M{"$and": and}, opts)
+	if err != nil {
+		return PassportPage{}, fmt.Errorf("org mongo passport list: %w", err)
+	}
+	var docs []mongoDPPDoc
+	if err := c.All(ctx, &docs); err != nil {
+		return PassportPage{}, fmt.Errorf("org mongo passport list: %w", err)
+	}
+	page := PassportPage{}
+	if len(docs) > q.Limit {
+		docs = docs[:q.Limit]
+		last := docs[len(docs)-1]
+		page.Next = passportCursor{issuedAt: last.IssuedAt, id: last.ID}.encode()
+	}
+	for _, d := range docs {
+		page.Items = append(page.Items, dppFromMongoDoc(d))
+	}
+	return page, nil
+}
+
+func consumersFilter(key PassportKey) bson.M {
+	return bson.M{"inputs": bson.M{"$elemMatch": bson.M{
+		"org": key.Org, "stream": key.Stream, "subjectId": key.SubjectID,
+	}}}
+}
+
+func (s *MongoDPPStore) CountConsumers(ctx context.Context, key PassportKey) (int, error) {
+	n, err := s.coll().CountDocuments(ctx, consumersFilter(key))
+	if err != nil {
+		return 0, fmt.Errorf("org mongo passport consumer count: %w", err)
+	}
+	return int(n), nil
+}
+
+func (s *MongoDPPStore) ListConsumers(ctx context.Context, key PassportKey) ([]DPPRecord, error) {
+	opts := options.Find().
+		SetSort(bson.D{{Key: "issuedAt", Value: -1}, {Key: "_id", Value: -1}}).
+		SetLimit(maxPassportConsumers)
+	c, err := s.coll().Find(ctx, consumersFilter(key), opts)
+	if err != nil {
+		return nil, fmt.Errorf("org mongo passport consumers: %w", err)
+	}
+	var docs []mongoDPPDoc
+	if err := c.All(ctx, &docs); err != nil {
+		return nil, fmt.Errorf("org mongo passport consumers: %w", err)
+	}
+	out := make([]DPPRecord, 0, len(docs))
+	for _, d := range docs {
+		out = append(out, dppFromMongoDoc(d))
+	}
+	return out, nil
 }
 
 func dppFromMongoDoc(doc mongoDPPDoc) DPPRecord {
@@ -150,5 +262,7 @@ func dppFromMongoDoc(doc mongoDPPDoc) DPPRecord {
 		ConfigVersion: doc.ConfigVersion,
 		IssuedAt:      doc.IssuedAt,
 		DigitalLink:   doc.DigitalLink,
+		Kind:          doc.Kind,
+		Inputs:        slices.Clone(doc.Inputs),
 	}
 }

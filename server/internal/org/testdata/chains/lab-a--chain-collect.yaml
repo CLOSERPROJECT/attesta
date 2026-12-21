@@ -1,0 +1,59 @@
+# Upstream of the two-stream chain fixture: issues one batch Passport per batch.
+id: lab-a--chain-collect
+org: lab-a
+timezone: Europe/Rome
+roles:
+    - {slug: operator, name: Operator, palette: blue}
+stream:
+    key: chain-collect
+    title: Collect batches
+    instance: {job: batch, entity: batch}
+    steps:
+        - job: batch
+domain:
+    entities:
+        batch:
+            label: {one: Batch, other: Batches}
+            fields: [weightKg, locked]
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000999012"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Collected batch"'
+    snapshot:
+        expr: '{"batch": $subjectId, "weightKg": $lookup($domain.batch, $subjectId).weightKg}'
+steps:
+    batch:
+        repeatable: true
+        title: Batch
+        startLabel: Register batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: register
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [batchId, weightKg]
+                  properties:
+                      batchId: {type: string, minLength: 1}
+                      weightKg: {type: number}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set: {weightKg: $.weightKg}
+            - id: lock
+              roles: [operator]
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}
