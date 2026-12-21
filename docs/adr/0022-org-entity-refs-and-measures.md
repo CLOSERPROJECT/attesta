@@ -45,7 +45,7 @@ The shorthand forms cover the figures plants ask for. `expr` is for the rest, an
 
 ## Refs in a Task's gates
 
-A Task's `readyWhen`, `doneWhen` and `blockedReason` stay JSONata over `$domain`, because a plant's rules are free-form. But every page evaluates them once per row, so a gate that filters a whole kind to find one lot's pallets has the same O(n²) cost as the measures had. These expressions therefore also bind `$referencing(kind, ref, id)`: the entities of `kind` whose declared `ref` holds `id`, read from the same in-memory index as measures and membership. Config load rejects a call that does not name a declared ref, and rejects the function outside these three expressions. It is a read, not a rule: which entities count, and how many, stays in Config.
+A Task's `readyWhen`, `doneWhen` and `blockedReason` stay JSONata over `$domain`, because a plant's rules are free-form. But every page evaluates them once per row, so a gate that filters a whole kind to find one entity's children has the same O(n²) cost as the measures had. These expressions therefore also bind `$referencing(kind, ref, id)`: the entities of `kind` whose declared `ref` holds `id`, read from the same in-memory index as measures and membership. Config load rejects a call that does not name a declared ref, and rejects the function outside these three expressions. It is a read, not a rule: which entities count, and how many, stays in Config.
 
 ## Card and History
 
