@@ -79,6 +79,22 @@ describe('timelineSubstepShowsTaskPanel', () => {
 	});
 });
 
+describe('held form of a Task that takes no Commit any more', () => {
+	const gate = {
+		forceLeafLocked: false,
+		hasAddress: true,
+		orgActionable: false,
+		confirmRecap: false,
+		justCompleted: false,
+		submissionCount: 0
+	};
+
+	test.each(['done', 'active', 'idle', 'upcoming'])('keeps its panel while %s', (streamStatus) => {
+		expect(embedShowsTaskPanel({ ...gate, streamStatus, formHeld: true })).toBe(true);
+		expect(embedForcePreviewLocked({ ...gate, streamStatus, formHeld: true })).toBe(false);
+	});
+});
+
 describe('timelineSubstepPreviewLocked', () => {
 	const base = {
 		hasAddress: true,
@@ -174,7 +190,7 @@ describe('timeline-substep shell wiring', () => {
 		expect(src).toContain('previewLocked');
 		expect(src).toContain('substep-form-preview');
 		expect(src).toContain('formDisabled');
-		expect(src).toContain('omitSubmit={previewLocked}');
-		expect(src).toMatch(/!orgActionable && !previewLocked/);
+		expect(src).toContain('omitSubmit={previewLocked || unsubmittable}');
+		expect(src).toMatch(/!composerVisible && !previewLocked/);
 	});
 });

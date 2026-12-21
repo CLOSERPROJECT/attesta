@@ -10,6 +10,7 @@ import {
 	findTaskFormBundle,
 	numberingFromBundle,
 	planFromTaskFormBundle,
+	sameTaskForm,
 	todayFromBundleBindings,
 	type TaskFormBundle
 } from './task-form-bundle.js';
@@ -317,5 +318,64 @@ describe('task-form-bundle', () => {
 			{ label: 'Somma pesi bancali live', value: '1180', error: null, tone: null },
 			{ label: 'Match %', value: '98.33333333333333', error: null, tone: 'green' }
 		]);
+	});
+});
+
+describe('sameTaskForm', () => {
+	const bound = (lot: unknown, truck: unknown = {}) => ({
+		domain: { lot, truck },
+		instance: { id: 'NIR-1' }
+	});
+	const readsLot = {
+		derived: { peer: { expr: '$lookup($domain.lot, $instance.id).weight' } }
+	};
+
+	test('a write elsewhere in the plant is not a difference', () => {
+		expect(
+			sameTaskForm(
+				sampleBundle({ bindings: bound({ A: {} }), numbering: { pallet: 4 } }),
+				sampleBundle({ bindings: bound({ A: {}, B: {} }), numbering: { pallet: 5 } })
+			)
+		).toBe(true);
+	});
+
+	test('compares forms without chrome, which the server sends as null', () => {
+		const chrome = null as unknown as TaskFormBundle['chrome'];
+		expect(sameTaskForm(sampleBundle({ chrome }), sampleBundle({ chrome }))).toBe(true);
+	});
+
+	test('only the kinds the form reads count', () => {
+		const a = sampleBundle({ ...readsLot, bindings: bound({ A: {} }) });
+		expect(
+			sameTaskForm(a, sampleBundle({ ...readsLot, bindings: bound({ A: {} }, { T: {} }) }))
+		).toBe(true);
+		expect(
+			sameTaskForm(a, sampleBundle({ ...readsLot, bindings: bound({ A: { weight: 1 } }) }))
+		).toBe(false);
+	});
+
+	test('an expression that takes the whole Domain compares all of it', () => {
+		const whole = {
+			chrome: [{ id: 'n', kind: 'readonly' as const, expr: '$count($keys($domain))' }]
+		};
+		expect(
+			sameTaskForm(
+				sampleBundle({ ...whole, bindings: bound({}) }),
+				sampleBundle({ ...whole, bindings: bound({}, { T: {} }) })
+			)
+		).toBe(false);
+	});
+
+	test.each([
+		{ schema: { type: 'object' as const } },
+		{ initialData: { codiceFir: 'X' } },
+		{ bindings: { domain: {}, chromeDisplay: { check: { value: '2' } } } }
+	])('rows, prefill and painted figures count', (over) => {
+		expect(
+			sameTaskForm(
+				sampleBundle({ bindings: { domain: {} } }),
+				sampleBundle({ bindings: { domain: {} }, ...over })
+			)
+		).toBe(false);
 	});
 });

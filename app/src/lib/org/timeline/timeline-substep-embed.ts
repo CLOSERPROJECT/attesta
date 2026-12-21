@@ -14,9 +14,11 @@ export function timelineSubstepShowsTaskPanel(opts: {
 	submissionCount: number;
 	/** Task status — `upcoming` mounts an empty disabled form preview. */
 	streamStatus?: string;
+	/** The operator's form stays up although the Task takes no Commit any more. */
+	formHeld?: boolean;
 }): boolean {
 	if (!opts.hasAddress) return false;
-	if (opts.orgActionable) return true;
+	if (opts.orgActionable || opts.formHeld) return true;
 	if (opts.confirmRecap || opts.justCompleted) return true;
 	if (opts.submissionCount > 0) return true;
 	return opts.streamStatus === 'upcoming';
@@ -33,10 +35,11 @@ export function timelineSubstepPreviewLocked(opts: {
 	justCompleted: boolean;
 	submissionCount: number;
 	streamStatus: string;
+	formHeld?: boolean;
 }): boolean {
 	if (!opts.hasAddress) return false;
 	if (opts.streamStatus !== 'upcoming') return false;
-	if (opts.orgActionable) return false;
+	if (opts.orgActionable || opts.formHeld) return false;
 	if (opts.confirmRecap || opts.justCompleted) return false;
 	return opts.submissionCount === 0;
 }
@@ -50,6 +53,7 @@ type EmbedPanelGate = {
 	justCompleted: boolean;
 	submissionCount: number;
 	streamStatus?: string;
+	formHeld?: boolean;
 };
 
 export function embedForcePreviewLocked(opts: EmbedPanelGate): boolean {
@@ -60,7 +64,8 @@ export function embedForcePreviewLocked(opts: EmbedPanelGate): boolean {
 			confirmRecap: opts.confirmRecap,
 			justCompleted: opts.justCompleted,
 			submissionCount: opts.submissionCount,
-			streamStatus: opts.streamStatus ?? ''
+			streamStatus: opts.streamStatus ?? '',
+			formHeld: opts.formHeld
 		});
 	}
 	return opts.hasAddress;
@@ -74,6 +79,7 @@ export function embedShowsTaskPanel(opts: EmbedPanelGate): boolean {
 		confirmRecap: opts.confirmRecap,
 		justCompleted: opts.justCompleted,
 		submissionCount: opts.submissionCount,
-		streamStatus: opts.streamStatus
+		streamStatus: opts.streamStatus,
+		formHeld: opts.formHeld
 	});
 }

@@ -7,16 +7,17 @@ import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-
 import type { TaskFormPort } from '../task-form-port.js';
 import type { TaskRecapPort } from '../task-recap-port.js';
 import type { TimelineLoadQuery, TimelinePort } from './timeline-port.js';
-import type { TimelineView } from './types.js';
+import type { TimelineSubstep, TimelineView } from './types.js';
 import { TimelineEmbedOpen } from './timeline-embed-open.svelte.js';
-import { createTimelineFormCache } from './timeline-form-cache.svelte.js';
+import { createTimelineFormCache, formEntryKey } from './timeline-form-cache.svelte.js';
 import { createTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 import {
 	timelineRouteKey,
 	createTimelineSession,
 	timelineQueryForRoute,
 	type TimelineRoute,
-	type NavigateToInstance
+	type NavigateToInstance,
+	type TimelineDrafts
 } from './timeline-session.svelte.js';
 import { TimelineModel } from './timeline-model.svelte.js';
 import type { TimelineTaskFocus } from './timeline-url.js';
@@ -203,13 +204,25 @@ function noopCommits() {
 	return { observeCommits: () => () => {} };
 }
 
+function sessionDrafts(orgSession: OrgSession): TimelineDrafts {
+	const bag = (addr: TaskAddress, seed: Record<string, string>) => {
+		const d = orgSession.draftAddress(addr, seed);
+		return [d.taskPath, d.draftBagInstanceKey] as const;
+	};
+	return {
+		edited: (addr, seed) => orgSession.hasDirtyDraft(...bag(addr, seed)),
+		dropPrefill: (addr, seed) => orgSession.dropSeededDraft(...bag(addr, seed)),
+		discard: (addr, seed) => orgSession.clearDraft(...bag(addr, seed))
+	};
+}
+
 function harness(
 	route: TimelineRoute,
 	timeline: TimelinePort,
 	extras: {
 		formFetch?: Mock<TaskFormPort['fetch']> | TaskFormPort['fetch'];
 		recapFetch?: Mock<TaskRecapPort['fetch']> | TaskRecapPort['fetch'];
-		dropSeededDraft?: Mock<(addr: TaskAddress) => void> | ((addr: TaskAddress) => void);
+		drafts?: Partial<TimelineDrafts>;
 		events?: DomainEventsPort;
 		commits?: { observeCommits(observer: CommitObserver): () => void };
 		hydrate?: Mock<HydrateFn> | HydrateFn;
@@ -236,8 +249,12 @@ function harness(
 	const navigateToInstance: Mock<NavigateToInstance> =
 		(extras.navigateToInstance as Mock<NavigateToInstance> | undefined) ?? vi.fn(async () => {});
 	const hydrate: Mock<HydrateFn> = (extras.hydrate as Mock<HydrateFn> | undefined) ?? vi.fn();
-	const dropSeededDraft: Mock<(addr: TaskAddress) => void> =
-		(extras.dropSeededDraft as Mock<(addr: TaskAddress) => void> | undefined) ?? vi.fn();
+	const drafts: TimelineDrafts = {
+		edited: () => false,
+		dropPrefill: () => {},
+		discard: () => {},
+		...extras.drafts
+	};
 	const session = createTimelineSession({
 		route,
 		timeline,
@@ -246,7 +263,7 @@ function harness(
 		recapCache,
 		navigateToInstance,
 		hydrate,
-		dropSeededDraft,
+		drafts,
 		events: extras.events,
 		commits: extras.commits
 	});
@@ -257,7 +274,6 @@ function harness(
 		recapCache,
 		navigateToInstance,
 		hydrate,
-		dropSeededDraft,
 		formFetch,
 		recapFetch
 	};
@@ -942,7 +958,7 @@ describe('TimelineSession', () => {
 		expect(hydrate).not.toHaveBeenCalled();
 	});
 
-	test('domainChanged foreign on instance soft-swaps open forms without stale', async () => {
+	test('domainChanged foreign on instance holds an open edited form and says newer data exists', async () => {
 		const staleBundle = formBundle();
 		const freshBundle = formBundle({ title: 'Register foreign' });
 		let resolveForm!: (b: TaskFormBundle) => void;
@@ -964,14 +980,10 @@ describe('TimelineSession', () => {
 		const draft = orgSession.draftAddress(addr);
 		orgSession.seedDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'seed' });
 		orgSession.setDraft(draft.taskPath, draft.draftBagInstanceKey, { client: 'dirty' });
-		const dropSeededDraft = vi.fn((a: typeof addr) => {
-			const d = orgSession.draftAddress(a);
-			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
-		});
 		const { session, model, formCache, hydrate } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
-			{ formFetch, dropSeededDraft }
+			{ formFetch, drafts: sessionDrafts(orgSession) }
 		);
 		await session.load();
 		hydrate.mockClear();
@@ -988,11 +1000,9 @@ describe('TimelineSession', () => {
 
 		resolveForm(freshBundle);
 		await changed;
-		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
-		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(staleBundle);
+		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(true);
 		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(0);
-		expect(dropSeededDraft).toHaveBeenCalledTimes(1);
-		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
 		expect(session.view?.label).toBe('After foreign');
 		expect(hydrate).toHaveBeenCalledWith({
 			stream: 'pv-recovery',
@@ -1003,6 +1013,190 @@ describe('TimelineSession', () => {
 			client: 'dirty'
 		});
 		expect(orgSession.hasDirtyDraft(draft.taskPath, draft.draftBagInstanceKey)).toBe(true);
+
+		session.acceptStale(addr);
+		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
+		expect(formCache.get(taskAddressKey(addr))?.stale).toBe(false);
+		expect(formCache.get(taskAddressKey(addr))?.draftGeneration).toBe(1);
+		expect(orgSession.getDraft(draft.taskPath, draft.draftBagInstanceKey)).toBeNull();
+	});
+
+	describe('held forms', () => {
+		const route: TimelineRoute = {
+			kind: 'instance',
+			stream: 'pv-recovery',
+			instance: '261102-1'
+		};
+		const addr = registerAddr();
+		const key = taskAddressKey(addr);
+
+		function withCard(over: Partial<TimelineSubstep>, revision = 2): TimelineView {
+			const view = instanceView('pv-recovery', '261102-1', revision);
+			view.steps[0]!.substeps![0] = { ...view.steps[0]!.substeps![0]!, ...over };
+			return view;
+		}
+
+		async function openForm(
+			next: TimelineView,
+			opts: { edited?: boolean; formFetch?: TaskFormPort['fetch'] } = {}
+		) {
+			const mounted = formBundle();
+			const discard = vi.fn();
+			const h = harness(
+				route,
+				sequencedTimeline([instanceView('pv-recovery', '261102-1', 1), next]),
+				{
+					formFetch: opts.formFetch ?? (async () => formBundle({ title: 'Fresh' })),
+					drafts: { edited: () => opts.edited ?? false, discard }
+				}
+			);
+			await h.session.load();
+			h.formCache.putReady(addr, mounted);
+			h.model.setBodyOpen(addr, true);
+			return { ...h, mounted, discard };
+		}
+
+		test('someone else wrote: an open form is held even with nothing typed', async () => {
+			const h = await openForm(withCard({}));
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
+			expect(h.formCache.get(key)?.stale).toBe(true);
+		});
+
+		test('own Commit on another Task: edits are held, an untouched form refreshes', async () => {
+			for (const edited of [true, false]) {
+				for (const change of [
+					{ follow: 'advance', submitMany: false },
+					{ follow: 'stay', submitMany: true }
+				] as const) {
+					const h = await openForm(withCard({}), { edited });
+					await h.session.ownCommitMoved({
+						addr: registerAddr({ taskId: 'seal' }),
+						revision: 2,
+						...change
+					});
+					expect(h.formCache.get(key)?.stale ?? false).toBe(edited);
+					expect(h.formCache.get(key)?.bundle?.title).toBe(edited ? 'Register' : 'Fresh');
+				}
+			}
+		});
+
+		test('own Commit of the held form ends the hold', async () => {
+			const h = await openForm(withCard({}), { edited: true });
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			expect(h.formCache.get(key)?.stale).toBe(true);
+			await h.session.ownCommitMoved({ addr, follow: 'advance', revision: 3 });
+			expect(h.formCache.get(key)?.stale).toBe(false);
+			expect(h.formCache.get(key)?.bundle?.title).toBe('Fresh');
+		});
+
+		test('closing the body takes the newest data and keeps the Draft', async () => {
+			const h = await openForm(withCard({}), { edited: true });
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			h.session.releaseClosedForms();
+			expect(h.formCache.get(key)?.stale).toBe(true);
+
+			h.model.setBodyOpen(addr, false);
+			h.session.releaseClosedForms();
+			expect(h.formCache.get(key)?.stale).toBe(false);
+			expect(h.formCache.get(key)?.bundle?.title).toBe('Fresh');
+			expect(h.discard).not.toHaveBeenCalled();
+		});
+
+		test('Task completed by someone else: the form stays, marked, and the status is live', async () => {
+			const h = await openForm(withCard({ status: 'done', orgActionable: false }), {
+				edited: true,
+				formFetch: async () => {
+					throw new Error('forbidden');
+				}
+			});
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
+			expect(h.formCache.get(key)?.unsubmittable).toBe(true);
+			expect(h.session.view?.steps[0]?.substeps?.[0]?.status).toBe('done');
+
+			h.session.acceptStale(addr);
+			expect(h.discard).toHaveBeenCalledWith(addr, {});
+			expect(h.formCache.get(key)).toBeUndefined();
+		});
+
+		test('a Task that opens again can be submitted again', async () => {
+			const h = await openForm(withCard({ status: 'idle', orgActionable: false }), {
+				edited: true
+			});
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			expect(h.formCache.get(key)?.unsubmittable).toBe(true);
+			h.formCache.setSubmittable(key, true);
+			expect(h.formCache.get(key)?.unsubmittable).toBe(false);
+			expect(h.formCache.get(key)?.stale).toBe(true);
+		});
+
+		test('Start taken by someone else: typed form keeps its card until released', async () => {
+			const seed = { lotId: 'L1' };
+			const base = '/app/pv-recovery/i/261102-1/lot';
+			const lotView = (href: string, revision: number): TimelineView => ({
+				...instanceView('pv-recovery', '261102-1', revision),
+				steps: [
+					{
+						stepId: '2',
+						title: 'Lots',
+						substepCount: 1,
+						expanded: true,
+						rows: [
+							{
+								id: 'L1',
+								label: 'L1',
+								expanded: true,
+								substeps: [
+									{
+										substepId: 'lot.weigh',
+										title: 'Weigh',
+										status: 'todo',
+										orgActionable: true,
+										href
+									}
+								]
+							}
+						]
+					}
+				]
+			});
+			const startHref = `${base}/new/weigh?seed.lotId=L1`;
+			const startedHref = `${base}/L1/weigh`;
+			const start = registerAddr({ jobId: 'lot', jobInstanceId: 'new', taskId: 'weigh' });
+			const started = registerAddr({ jobId: 'lot', jobInstanceId: 'L1', taskId: 'weigh' });
+			const h = harness(
+				route,
+				sequencedTimeline([lotView(startHref, 1), lotView(startedHref, 2)]),
+				{ formFetch: async () => formBundle(), drafts: { edited: () => true } }
+			);
+			await h.session.load();
+			const mounted = formBundle({ title: 'Start' });
+			h.formCache.putReady(start, mounted, seed);
+			h.model.setBodyOpen(start, true, seed);
+			const card = () => h.session.view?.steps[0]?.rows?.[0]?.substeps[0];
+
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			expect(card()?.href).toBe(startHref);
+			expect(card()?.orgActionable).toBe(false);
+			expect(h.formCache.get(formEntryKey(start, seed))?.unsubmittable).toBe(true);
+			expect(h.formCache.get(formEntryKey(start, seed))?.bundle).toBe(mounted);
+
+			h.session.acceptStale(start, seed);
+			expect(card()?.href).toBe(startedHref);
+			expect(h.model.isBodyOpen(started)).toBe(true);
+			expect(h.model.isBodyOpen(start, seed)).toBe(false);
+		});
+
+		test('putNextForm leaves an open edited form alone', async () => {
+			const next = formBundle({ title: 'Next' });
+			const typed = await openForm(withCard({}), { edited: true });
+			typed.session.putNextForm(addr, next);
+			expect(typed.formCache.get(key)?.bundle).toBe(typed.mounted);
+			const untouched = await openForm(withCard({}));
+			untouched.session.putNextForm(addr, next);
+			expect(untouched.formCache.get(key)?.bundle).toBe(next);
+		});
 	});
 
 	test('domainChanged foreign on closed body soft-swaps without stale', async () => {
@@ -1016,11 +1210,11 @@ describe('TimelineSession', () => {
 			n += 1;
 			return n === 1 ? first : second;
 		});
-		const dropSeededDraft = vi.fn();
+		const dropPrefill = vi.fn();
 		const { session, formCache } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
-			{ formFetch, dropSeededDraft }
+			{ formFetch, drafts: { dropPrefill } }
 		);
 		await session.load();
 
@@ -1032,7 +1226,7 @@ describe('TimelineSession', () => {
 		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
-		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
+		expect(dropPrefill).toHaveBeenCalledWith(addr, {});
 	});
 
 	test('domainChanged own advance soft-swaps ready forms (chromeDisplay freshness)', async () => {
@@ -1046,11 +1240,11 @@ describe('TimelineSession', () => {
 			n += 1;
 			return n === 1 ? first : second;
 		});
-		const dropSeededDraft = vi.fn();
+		const dropPrefill = vi.fn();
 		const { session, formCache } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
 			timeline,
-			{ formFetch, dropSeededDraft }
+			{ formFetch, drafts: { dropPrefill } }
 		);
 		await session.load();
 
@@ -1068,7 +1262,7 @@ describe('TimelineSession', () => {
 		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 		expect(formCache.get(taskAddressKey(addr))?.stale).not.toBe(true);
-		expect(dropSeededDraft).toHaveBeenCalledWith(addr);
+		expect(dropPrefill).toHaveBeenCalledWith(addr, {});
 		expect(session.view?.label).toBe('After advance');
 	});
 
@@ -1248,8 +1442,7 @@ describe('TimelineSession', () => {
 			{
 				formFetch,
 				events: events.port,
-				commits: noopCommits(),
-				dropSeededDraft: vi.fn()
+				commits: noopCommits()
 			}
 		);
 		const addr = registerAddr({ stream: 'recycling' });

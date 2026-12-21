@@ -123,7 +123,7 @@ describe('embedded-task-panel many chrome', () => {
 		expect(panel).toContain('jobInstanceId: address.jobInstanceId');
 		expect(panel).toContain('draftDirty');
 		expect(panel).toContain('resetComposerDraft');
-		expect(panel).toContain('submitMany && draftDirty ? discardAction');
+		expect(panel).toContain('submitMany && draftDirty && !unsubmittable ? discardAction');
 		expect(panel).not.toContain('manySurface');
 		expect(panel).not.toContain('ManyLandSurface');
 		expect(panel).not.toContain('reduceManyLand');

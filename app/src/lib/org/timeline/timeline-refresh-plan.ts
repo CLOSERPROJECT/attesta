@@ -35,8 +35,10 @@ export type TimelineRefreshPlan = {
 	worklistOnly: boolean;
 	/** Internal plan field for TimelineSession (not a GUI contract): remount vs soft-revalidate vs none. */
 	formMode: FormRefreshMode;
-	/** Own Commit keys in this batch (collected for the plan; TimelineSession soft-swaps all on revalidate). */
+	/** Committed Tasks in this batch: their forms are spent, so never held. */
 	ownKeys: string[];
+	/** Someone else wrote: an open form is held even when nothing was typed in it (ADR-0015). */
+	holdOpenForms: boolean;
 	/** Recaps that must refresh after this Commit (soft if ready; hard if missing/error). */
 	recapRefresh: TaskAddress[];
 	/** Refetch ready recaps in place. */
@@ -55,6 +57,7 @@ export function planTimelineRefresh(
 	let revalidateForms = false;
 	let revalidateRecaps = false;
 	let background = false;
+	let holdOpenForms = false;
 	const ownKeys: string[] = [];
 	const recaps = new Map<string, TaskAddress>();
 
@@ -65,6 +68,7 @@ export function planTimelineRefresh(
 				revalidateForms = true;
 				revalidateRecaps = true;
 				background = true;
+				holdOpenForms = true;
 			}
 			continue;
 		}
@@ -76,7 +80,7 @@ export function planTimelineRefresh(
 			remountForms = stayAftermath(change.submitMany).refreshForms || remountForms;
 		} else if (change.follow === 'advance' && facts.hasView) {
 			timeline = true;
-			// Soft-swap ready forms so server chromeDisplay (e.g. weightCheck dataReport)
+			// Refresh the other forms so server chromeDisplay (e.g. weightCheck dataReport)
 			// picks up Domain writes from this Commit — same as foreign tips.
 			revalidateForms = true;
 		} else if (change.follow === 'advance' && facts.routeKind === 'instance') {
@@ -97,7 +101,8 @@ export function planTimelineRefresh(
 		timeline,
 		worklistOnly: timeline ? false : worklistOnly,
 		formMode,
-		ownKeys: formMode === 'revalidate' ? ownKeys : [],
+		ownKeys,
+		holdOpenForms,
 		recapRefresh: [...recaps.values()],
 		revalidateRecaps,
 		background

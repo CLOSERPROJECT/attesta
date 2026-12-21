@@ -262,7 +262,7 @@ describe('TimelineFormCache', () => {
 		await cache.revalidateAll({ hold: () => false, onSwap });
 		expect(cache.get(taskAddressKey(a))?.bundle).toBe(fresh);
 		expect(onSwap).toHaveBeenCalledTimes(1);
-		expect(onSwap).toHaveBeenCalledWith(a);
+		expect(onSwap).toHaveBeenCalledWith({ address: a, seed: {} });
 		expect(cache.get(taskAddressKey(a))?.stale).toBe(false);
 		cache.dispose();
 	});
@@ -440,6 +440,62 @@ describe('TimelineFormCache', () => {
 			expect(cache.get(taskAddressKey(leaf))?.status).toBe('ready');
 		});
 		expect(fetch).toHaveBeenCalledOnce();
+		cache.dispose();
+	});
+
+	test('revalidateAll keeps a held form current when only unread facts moved', async () => {
+		const mounted = { ...bundle('a'), numbering: { pallet: 4 } };
+		mounted.bindings = { domain: { truck: { T1: {} } } };
+		const fresh = { ...bundle('a'), numbering: { pallet: 5 } };
+		fresh.bindings = { domain: { truck: { T1: {}, T2: {} } } };
+		const cache = createTimelineFormCache({
+			taskForm: { fetch: async () => fresh, peekNumbering: async () => undefined }
+		});
+		cache.beginStream('s');
+		const a = addr('a');
+		cache.putReady(a, mounted);
+
+		await cache.revalidateAll({ hold: () => true });
+		const entry = cache.get(taskAddressKey(a));
+		expect(entry?.stale).toBe(false);
+		expect(entry?.draftGeneration).toBe(0);
+		expect(entry?.bundle?.numbering).toEqual({ pallet: 5 });
+		cache.dispose();
+	});
+
+	test('refreshAllAfterDomainCommit leaves a held form mounted', async () => {
+		const mounted = bundle('a');
+		const fresh = { ...bundle('a'), title: 'new' };
+		const cache = createTimelineFormCache({
+			taskForm: { fetch: async () => fresh, peekNumbering: async () => undefined }
+		});
+		cache.beginStream('s');
+		const a = addr('a');
+		cache.putReady(a, mounted);
+
+		await cache.refreshAllAfterDomainCommit({ hold: () => true });
+		const entry = cache.get(taskAddressKey(a));
+		expect(entry?.bundle).toBe(mounted);
+		expect(entry?.stale).toBe(true);
+		expect(entry?.draftGeneration).toBe(0);
+		cache.dispose();
+	});
+
+	test('beginFreshDraft on a held form takes the newest bundle', async () => {
+		const fresh = { ...bundle('a'), title: 'new' };
+		const cache = createTimelineFormCache({
+			taskForm: { fetch: async () => fresh, peekNumbering: async () => undefined }
+		});
+		cache.beginStream('s');
+		const a = addr('a');
+		cache.putReady(a, bundle('a'));
+		await cache.revalidateAll({ hold: () => true });
+
+		cache.beginFreshDraft(a);
+		const entry = cache.get(taskAddressKey(a));
+		expect(entry?.bundle).toBe(fresh);
+		expect(entry?.stale).toBe(false);
+		expect(entry?.draftGeneration).toBe(1);
 		cache.dispose();
 	});
 });

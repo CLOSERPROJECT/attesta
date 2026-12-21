@@ -397,6 +397,11 @@ export class TimelineModel {
 		return this.#embed.isOpen(addr, seed);
 	}
 
+	/** Reassigned on every open or close. */
+	get openBodies(): Record<string, true> {
+		return this.#embed.opened;
+	}
+
 	/** True when any embed substep body is open (page chrome: data-substep-open). */
 	get hasOpenSubstepBody(): boolean {
 		void this.#embed.opened;

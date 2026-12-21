@@ -120,9 +120,19 @@
 				{ keepOnError: args.background === true }
 			);
 		},
-		dropSeededDraft: (addr) => {
-			const d = orgSession.draftAddress(addr);
-			orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
+		drafts: {
+			edited: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				return orgSession.hasDirtyDraft(d.taskPath, d.draftBagInstanceKey);
+			},
+			dropPrefill: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				orgSession.dropSeededDraft(d.taskPath, d.draftBagInstanceKey);
+			},
+			discard: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				orgSession.clearDraft(d.taskPath, d.draftBagInstanceKey);
+			}
 		}
 	});
 
@@ -263,7 +273,7 @@
 		if (target.kind === 'task') {
 			const nextAddr = normalizeTaskAddress(target);
 			if (outcome.nextTaskFormBundle) {
-				timelineFormCache.putReady(nextAddr, outcome.nextTaskFormBundle);
+				session.putNextForm(nextAddr, outcome.nextTaskFormBundle);
 			}
 			if (session.route.kind === 'boot' && target.instance) {
 				notifyOwnMoved(addr, 'leaving');
@@ -341,7 +351,7 @@
 		},
 		confirmRecapFor,
 		onCommitted,
-		acceptStale: (addr) => session.acceptStale(addr),
+		acceptStale: (addr, seed) => session.acceptStale(addr, seed),
 		get presentation() {
 			return presentation;
 		}
@@ -374,6 +384,11 @@
 	$effect(() => {
 		session.setRoute(route);
 		void session.load();
+	});
+
+	$effect(() => {
+		void model.openBodies;
+		untrack(() => session.releaseClosedForms());
 	});
 
 	// One events subscription per stream; instance changes keep it (Domain is per stream).

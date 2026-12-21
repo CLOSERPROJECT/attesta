@@ -88,7 +88,8 @@
 		confirmRecap,
 		justCompleted,
 		submissionCount: submissions.length,
-		streamStatus: status ?? ''
+		streamStatus: status ?? '',
+		formHeld: entry?.unsubmittable === true
 	});
 	const showTaskPanel = $derived(embedShowsTaskPanel(panelGate));
 	const previewLocked = $derived(embedForcePreviewLocked(panelGate));
@@ -175,7 +176,7 @@
 			</Collapsible.Trigger>
 			<Collapsible.Content class="min-w-0">
 				{#if showTaskPanel}
-					{#if previewLocked && substep.blockedReason}
+					{#if (previewLocked || entry?.unsubmittable) && substep.blockedReason}
 						<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 							<p
 								class="m-0 whitespace-pre-line text-secondary-foreground"
@@ -202,7 +203,7 @@
 						onFocus={() => timelineModel.select(address, seed)}
 						onCommitted={(outcome) =>
 							timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
-						onAcceptStale={() => timeline.acceptStale(address)}
+						onAcceptStale={() => timeline.acceptStale(address, seed)}
 					/>
 				{:else}
 					<div class="substep-details grid gap-3 px-3 pt-0 pb-3">

@@ -67,7 +67,9 @@
 		onAcceptStale
 	}: Props = $props();
 
-	const formDisabled = $derived(disabled || previewLocked);
+	/** The operator's form stays up, but the Task takes no Commit any more. */
+	const unsubmittable = $derived(entry?.unsubmittable === true);
+	const formDisabled = $derived(disabled || previewLocked || unsubmittable);
 
 	const status = $derived(entry?.status ?? 'idle');
 	const bundle = $derived(entry?.bundle ?? null);
@@ -115,7 +117,9 @@
 			jobInstanceId: address.jobInstanceId
 		})
 	);
-	const composerVisible = $derived(submitMany ? chrome.composerVisible : orgActionable);
+	const composerVisible = $derived(
+		unsubmittable || (submitMany ? chrome.composerVisible : orgActionable)
+	);
 	const doneBandVisible = $derived(chrome.doneBandVisible);
 
 	const draftAddr = $derived(orgSession.draftAddress(address, seed));
@@ -203,13 +207,19 @@
 			{error}
 		</p>
 	{:else if status === 'ready' && bundle}
-		{#if entry?.stale}
+		{#if entry?.stale || unsubmittable}
+			<!-- Sticky: the operator may be typing far below the top of a long form. -->
 			<div
-				class="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/60 px-3 py-2 text-sm"
+				class="sticky top-2 z-10 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2 text-sm"
 				role="status"
 				data-testid="embed-stale-notice"
 			>
-				<span>{m.embed_stale_notice()}</span>
+				<span class="min-w-0 flex-1 basis-60">
+					{unsubmittable ? m.embed_unsubmittable_notice() : m.embed_stale_notice()}
+					{#if draftDirty}
+						{m.embed_stale_discards()}
+					{/if}
+				</span>
 				<Button
 					type="button"
 					variant="outline"
@@ -235,8 +245,8 @@
 				{scopeKey}
 				draftGeneration={entry?.draftGeneration ?? 0}
 				disabled={formDisabled}
-				omitSubmit={previewLocked}
-				submitStart={submitMany && draftDirty ? discardAction : undefined}
+				omitSubmit={previewLocked || unsubmittable}
+				submitStart={submitMany && draftDirty && !unsubmittable ? discardAction : undefined}
 				onCommitted={onFormCommitted}
 			/>
 		{/key}
@@ -297,7 +307,7 @@
 						{@render formPane()}
 					</div>
 				{/if}
-			{:else if !orgActionable && !previewLocked}
+			{:else if !composerVisible && !previewLocked}
 				<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 			{:else}
 				<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>

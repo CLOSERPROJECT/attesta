@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { normalizeTaskAddress, type TaskAddress } from '../task-address.js';
+import { normalizeTaskAddress, taskAddressKey, type TaskAddress } from '../task-address.js';
 import {
 	planTimelineRefresh,
 	type TimelineRefreshFacts,
@@ -58,6 +58,8 @@ describe('planTimelineRefresh', () => {
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
 		expect(plan.formMode).toBe('revalidate');
+		expect(plan.ownKeys).toEqual([taskAddressKey(addr)]);
+		expect(plan.holdOpenForms).toBe(false);
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);
@@ -72,6 +74,8 @@ describe('planTimelineRefresh', () => {
 		expect(plan.timeline).toBe(true);
 		expect(plan.worklistOnly).toBe(false);
 		expect(plan.formMode).toBe('revalidate');
+		expect(plan.ownKeys).toEqual([taskAddressKey(addr)]);
+		expect(plan.holdOpenForms).toBe(false);
 		expect(plan.recapRefresh).toEqual([addr]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(false);
@@ -144,6 +148,7 @@ describe('planTimelineRefresh', () => {
 		expect(plan.recapRefresh).toEqual([]);
 		expect(plan.revalidateRecaps).toBe(true);
 		expect(plan.background).toBe(true);
+		expect(plan.holdOpenForms).toBe(true);
 	});
 
 	test('foreign on boot route only reloads the timeline', () => {
