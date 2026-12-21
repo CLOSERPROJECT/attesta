@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
@@ -266,6 +267,18 @@ func untpTestServer(t *testing.T) (*Server, *MemoryStore, Process) {
 		configDir: tempDir,
 	}
 	return server, store, process
+}
+
+func TestHandleDigitalLinkStreamStillServedWithoutLiving(t *testing.T) {
+	server, _, process := untpTestServer(t)
+	server.orgDPPs = org.NewMemoryDPPStore()
+	link := digitalLinkURL(process.DPP.GTIN, process.DPP.Lot, process.DPP.Serial)
+	req := httptest.NewRequest(http.MethodGet, link+"?format=json", nil)
+	rr := httptest.NewRecorder()
+	server.handleDigitalLinkDPP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want stream DPP still served", rr.Code)
+	}
 }
 
 func TestHandleDigitalLinkLinksetParam(t *testing.T) {
