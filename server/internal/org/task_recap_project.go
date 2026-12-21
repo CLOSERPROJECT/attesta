@@ -254,6 +254,8 @@ func projectSubmissionRecap(leaf TaskConfig, scope *TaskScope, matched []Submiss
 		}
 	}
 
+	sortByFieldOrder(keyOrder, payload)
+
 	cols := make([]TaskRecapCol, 0, len(keyOrder))
 	for _, k := range keyOrder {
 		title := k

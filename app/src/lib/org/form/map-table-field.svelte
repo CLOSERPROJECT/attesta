@@ -92,7 +92,7 @@
 		const sample = order[0];
 		if (!sample) return [] as string[];
 		const rowCfg = objCtx.propertyConfig(config, sample, objCtx.isAdditionalProperty(sample));
-		return objectRowMapColumnKeys(rowCfg.schema.properties);
+		return objectRowMapColumnKeys(rowCfg.schema.properties, rowCfg.uiSchema);
 	});
 
 	const valueColumnTitle = $derived.by(() => {
