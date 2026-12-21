@@ -393,16 +393,10 @@ type HomeView struct {
 	ProcessGroups       []ProcessStatusGroup
 	Preview             StreamInstanceDetailView
 	ShowPreview         bool
-	PreviewIframeSrc    string // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
-	LiveUpdates         bool   // stream-list SSE (Formata list channel or Org domain-revision)
-	OrgEventsURL        string // stamped /api/org/events?… for list SSE; empty → Formata list SSE
-	// Org stream page (Act now and History tabs). Zero value keeps Formata / legacy admin list.
-	OrgPresentBoard bool
-	BoardTabs       []StreamBoardTabView     // empty when only Act now is shown
-	LiveRefresh     bool                     // the shown tab refreshes on Domain revisions
-	ActNow          *StreamActNowView        // nil on the History and Past instances tabs
-	History         *StreamHistoryView       // nil unless the History tab is shown
-	PastInstances   *StreamPastInstancesView // nil unless the Past instances tab is shown
+	PreviewIframeSrc    string             // when set, stream preview dialog embeds SPA (org); else Formata timeline HTML
+	LiveUpdates         bool               // stream-list SSE (Formata list channel or Org domain-revision)
+	OrgEventsURL        string             // stamped /api/org/events?… for list SSE; empty → Formata list SSE
+	Org                 *OrgStreamPageView // nil on the Formata stream list
 }
 
 type LoginView struct {
@@ -5595,20 +5589,11 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			orgCfg = loaded
 		}
 	}
-	op := org.OperatorIdentity{
-		Org:       scope.Org,
-		Roles:     append([]string(nil), user.RoleSlugs...),
-		RoleBlind: opts.Present.Observer,
-	}
 	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
-	now := time.Now()
-	if s.now != nil {
-		now = s.now()
-	}
 	paths := opts.Present.Paths
-	board, boardErr := s.presentOrgStreamBoard(ctx, orgCfg, scope, op, now, paths, r.URL.Query(), localeFromRequest(r))
-	if boardErr != nil {
-		logRequestError(r, boardErr, "failed to present Org stream page for stream %s", workflowKey)
+	page, pageErr := s.presentOrgStreamPage(ctx, orgCfg, scope, user.RoleSlugs, opts.Present, r.URL.Query(), localeFromRequest(r))
+	if pageErr != nil {
+		logRequestError(r, pageErr, "failed to present Org stream page for stream %s", workflowKey)
 	}
 
 	previewSrc := ""
@@ -5627,7 +5612,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		PreviewIframeSrc:    previewSrc,
 		LiveUpdates:         opts.LiveUpdates,
 		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
-		OrgPresentBoard:     true,
+		Org:                 &page,
 	}
 	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
 		view.Start = &StartStreamInstanceView{
@@ -5637,11 +5622,6 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 			Direct:      true,
 		}
 	}
-	view.BoardTabs = board.Tabs
-	view.LiveRefresh = board.LiveRefresh
-	view.ActNow = board.ActNow
-	view.History = board.History
-	view.PastInstances = board.PastInstances
 	return view
 }
 

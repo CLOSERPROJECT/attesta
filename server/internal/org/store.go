@@ -36,10 +36,7 @@ func ScopeFromConfig(cfg OrgConfig) (Scope, error) {
 	return Scope{Org: cfg.Org, Stream: cfg.Stream.Key}.Normalize()
 }
 
-// DomainStore persists the stream Domain: every record a Commit wrote, each
-// stamped closed or not (ADR-0020). Only closing writes stamps; the store never
-// evaluates Config.
-type DomainStore interface {
+type OpenDomainStore interface {
 	// GetOpen returns the Open Domain: the records with no closing time, plus
 	// every counter. ErrNotFound when no Domain is stored.
 	GetOpen(ctx context.Context, scope Scope) (Domain, error)
@@ -65,6 +62,9 @@ type DomainStore interface {
 	// DeleteExceptStream removes every Domain for org whose stream key is not keepStream.
 	// Seed uses this to drop retired fixture stream keys while keeping keepStream.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
+}
+
+type DomainEntityReader interface {
 	// ListEntitiesByCreatedAt returns every entity of kind whose CreatedAt is in
 	// [from, to) (half-open UTC instant range). Open and closed. ErrNotFound when
 	// no Domain head exists for scope (same empty policy as GetOpen).
@@ -81,6 +81,9 @@ type DomainStore interface {
 	// not found. Empty ids yield empty maps. ErrNotFound when no Domain head exists
 	// for scope.
 	ListEntitiesByRef(ctx context.Context, scope Scope, kind, field string, ids []string) (EntityMap, map[string]EntityMeta, error)
+}
+
+type ClosedJobInstancePager interface {
 	// ListClosedJobInstances returns up to limit of jobID's closed Job instances,
 	// newest first (by the revision that created them), skipping offset; total
 	// counts closed instances only. Open instances are omitted. ErrNotFound when
@@ -88,12 +91,23 @@ type DomainStore interface {
 	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 
+// DomainStore persists the stream Domain: every record a Commit wrote, each
+// stamped closed or not (ADR-0020). Only closing writes stamps; the store never
+// evaluates Config.
+type DomainStore interface {
+	OpenDomainStore
+	DomainEntityReader
+	ClosedJobInstancePager
+}
+
+var _ DomainStore = (*MemoryDomainStore)(nil)
+
 // LoadReferencing returns entities of kind that reference one of ids on target.
 // Non-empty via selects that join field (JoinVia); empty via unions every refsTo(target) field.
 // Reads the store's Meta.Refs index (ListEntitiesByRef), not live facts. Open Domain
 // membership uses the same JoinVia field selection over facts instead — see
 // idsByEntityFieldValue / resolveStreamMembers (dual path, ADR-0022).
-func LoadReferencing(ctx context.Context, store DomainStore, domain DomainConfig, scope Scope, kind, target, via string, ids []string) (EntityMap, map[string]EntityMeta, error) {
+func LoadReferencing(ctx context.Context, store DomainEntityReader, domain DomainConfig, scope Scope, kind, target, via string, ids []string) (EntityMap, map[string]EntityMeta, error) {
 	kind, target, via = strings.TrimSpace(kind), strings.TrimSpace(target), strings.TrimSpace(via)
 	var fields []string
 	if via != "" {

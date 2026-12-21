@@ -70,7 +70,7 @@ func (s SeedStaging) window() feragameSeedPlanParams {
 // stage wipes Domain first. With passports set, org rows are deleted so
 // deterministic seed subject ids can Lock again after --replace; a nil store
 // stages through an ephemeral one.
-func (s SeedStaging) stage(ctx context.Context, domains DomainStore, configs ConfigStore, passports DPPStore, scope Scope) error {
+func (s SeedStaging) stage(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, scope Scope) error {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return err
