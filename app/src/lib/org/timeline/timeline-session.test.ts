@@ -9,7 +9,7 @@ import type { TaskRecapPort } from '../task-recap-port.js';
 import type { TimelineLoadQuery, TimelinePort } from './timeline-port.js';
 import type { TimelineSubstep, TimelineView } from './types.js';
 import { TimelineEmbedOpen } from './timeline-embed-open.svelte.js';
-import { createTimelineFormCache, formEntryKey } from './timeline-form-cache.svelte.js';
+import { createTimelineFormCache, formEntryKey, isHeldForm } from './timeline-form-cache.svelte.js';
 import { createTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 import {
 	timelineRouteKey,
@@ -509,8 +509,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'stay',
-			submitMany: false
+			follow: 'stay'
 		});
 
 		expect(session.view?.label).toBe('After commit');
@@ -521,7 +520,7 @@ describe('TimelineSession', () => {
 		});
 	});
 
-	test('domainChanged stay submitMany soft-refetches ready form bundles without skeleton', async () => {
+	test('domainChanged stay soft-refetches ready form bundles without skeleton', async () => {
 		const prior = formBundle();
 		const refreshed = formBundle({ title: 'Register refreshed', bindings: { domain: { x: 1 } } });
 		let resolveForm!: (b: typeof refreshed) => void;
@@ -546,8 +545,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr: readyAddr,
-			follow: 'stay',
-			submitMany: true
+			follow: 'stay'
 		});
 		await vi.waitFor(() => expect(formFetch).toHaveBeenCalled());
 		expect(formCache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
@@ -616,8 +614,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'stay',
-			submitMany: true
+			follow: 'stay'
 		});
 		await vi.waitFor(() => expect(recapFetch).toHaveBeenCalled());
 		// Stay must not wipe the Done-band table while the soft refetch is in flight.
@@ -686,8 +683,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'stay',
-			submitMany: true
+			follow: 'stay'
 		});
 		await vi.waitFor(() => expect(recapFetch).toHaveBeenCalled());
 		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('loading');
@@ -748,8 +744,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'stay',
-			submitMany: true
+			follow: 'stay'
 		});
 		await vi.waitFor(() => expect(recapFetch).toHaveBeenCalled());
 		expect(invalidate).not.toHaveBeenCalled();
@@ -760,7 +755,7 @@ describe('TimelineSession', () => {
 		expect(recapCache.get(taskAddressKey(addr))?.table.scope?.options[1].count).toBe(3);
 	});
 
-	test('domainChanged stay without submitMany leaves form bundles ready', async () => {
+	test('domainChanged stay keeps form bundles ready when their refetch fails', async () => {
 		const timeline = fakeTimeline(async () => instanceView());
 		const { session, formCache } = harness(
 			{ kind: 'instance', stream: 'pv-recovery', instance: '261102-1' },
@@ -774,8 +769,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr: readyAddr,
-			follow: 'stay',
-			submitMany: false
+			follow: 'stay'
 		});
 
 		expect(formCache.get(taskAddressKey(readyAddr))?.status).toBe('ready');
@@ -817,8 +811,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'advance',
-			submitMany: false
+			follow: 'advance'
 		});
 		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
 		expect(recapCache.get(taskAddressKey(addr))?.table.rows[0]?.cells.n).toBe(2);
@@ -860,8 +853,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'leaving',
-			submitMany: false
+			follow: 'leaving'
 		});
 
 		expect(recapCache.get(taskAddressKey(addr))?.status).toBe('ready');
@@ -908,8 +900,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr: weigh,
-			follow: 'advance',
-			submitMany: false
+			follow: 'advance'
 		});
 
 		expect(recapCache.get(taskAddressKey(weigh))?.table.rows[0]?.cells.n).toBe(2);
@@ -930,8 +921,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'advance',
-			submitMany: false
+			follow: 'advance'
 		});
 
 		expect(timeline.loads).toHaveLength(0);
@@ -950,8 +940,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'advance',
-			submitMany: false
+			follow: 'advance'
 		});
 
 		expect(timeline.loads).toHaveLength(0);
@@ -1038,7 +1027,12 @@ describe('TimelineSession', () => {
 
 		async function openForm(
 			next: TimelineView,
-			opts: { edited?: boolean; formFetch?: TaskFormPort['fetch'] } = {}
+			opts: {
+				edited?: boolean;
+				formFetch?: TaskFormPort['fetch'];
+				drafts?: TimelineDrafts;
+				dropPrefill?: TimelineDrafts['dropPrefill'];
+			} = {}
 		) {
 			const mounted = formBundle();
 			const discard = vi.fn();
@@ -1046,8 +1040,12 @@ describe('TimelineSession', () => {
 				route,
 				sequencedTimeline([instanceView('pv-recovery', '261102-1', 1), next]),
 				{
-					formFetch: opts.formFetch ?? (async () => formBundle({ title: 'Fresh' })),
-					drafts: { edited: () => opts.edited ?? false, discard }
+					formFetch: vi.fn(opts.formFetch ?? (async () => formBundle({ title: 'Fresh' }))),
+					drafts: opts.drafts ?? {
+						edited: () => opts.edited ?? false,
+						discard,
+						...(opts.dropPrefill ? { dropPrefill: opts.dropPrefill } : {})
+					}
 				}
 			);
 			await h.session.load();
@@ -1065,10 +1063,7 @@ describe('TimelineSession', () => {
 
 		test('own Commit on another Task: edits are held, an untouched form refreshes', async () => {
 			for (const edited of [true, false]) {
-				for (const change of [
-					{ follow: 'advance', submitMany: false },
-					{ follow: 'stay', submitMany: true }
-				] as const) {
+				for (const change of [{ follow: 'advance' }, { follow: 'stay' }] as const) {
 					const h = await openForm(withCard({}), { edited });
 					await h.session.ownCommitMoved({
 						addr: registerAddr({ taskId: 'seal' }),
@@ -1135,14 +1130,23 @@ describe('TimelineSession', () => {
 		});
 
 		test('a Task that opens again can be submitted again', async () => {
-			const h = await openForm(withCard({ status: 'idle', orgActionable: false }), {
-				edited: true
-			});
+			const h = harness(
+				route,
+				sequencedTimeline([
+					withCard({}, 1),
+					withCard({ status: 'idle', orgActionable: false }, 2),
+					withCard({}, 3)
+				]),
+				{ formFetch: async () => formBundle(), drafts: { edited: () => true } }
+			);
+			await h.session.load();
+			h.formCache.putReady(addr, formBundle());
+			h.model.setBodyOpen(addr, true);
 			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
 			expect(h.formCache.get(key)?.unsubmittable).toBe(true);
-			h.formCache.setSubmittable(key, true);
-			expect(h.formCache.get(key)?.unsubmittable).toBe(false);
-			expect(h.formCache.get(key)?.stale).toBe(true);
+			await h.session.domainChanged({ origin: 'foreign', revision: 3 });
+			expect(isHeldForm(h.formCache.get(key))).toBe(false);
+			expect(h.formCache.get(key)?.draftGeneration).toBe(0);
 		});
 
 		test('Start taken by someone else: typed form keeps its card until released', async () => {
@@ -1202,14 +1206,264 @@ describe('TimelineSession', () => {
 			expect(h.model.isBodyOpen(start, seed)).toBe(false);
 		});
 
-		test('putNextForm leaves an open edited form alone', async () => {
+		test('putNextForm leaves an open edited form mounted and offers the newer one', async () => {
 			const next = formBundle({ title: 'Next' });
-			const typed = await openForm(withCard({}), { edited: true });
-			typed.session.putNextForm(addr, next);
-			expect(typed.formCache.get(key)?.bundle).toBe(typed.mounted);
-			const untouched = await openForm(withCard({}));
-			untouched.session.putNextForm(addr, next);
-			expect(untouched.formCache.get(key)?.bundle).toBe(next);
+			const h = await openForm(withCard({}), { edited: true });
+			h.session.putNextForm(addr, next);
+			expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
+			expect(h.formCache.get(key)?.stale).toBe(true);
+			await h.session.acceptStale(addr);
+			expect(h.formCache.get(key)?.bundle).toBe(next);
+		});
+
+		describe('own Commit', () => {
+			const lots = (...hrefs: string[]) => ({
+				stepId: '2',
+				title: 'Lots',
+				substepCount: hrefs.length,
+				expanded: true,
+				rows: [
+					{
+						id: 'L1',
+						label: 'L1',
+						expanded: true,
+						substeps: hrefs.map((href, i) => ({
+							substepId: `lot.weigh${i}`,
+							title: 'Weigh',
+							status: 'todo' as const,
+							orgActionable: true,
+							href
+						}))
+					}
+				]
+			});
+			const lotView = (href: string, revision: number): TimelineView => ({
+				...instanceView('pv-recovery', '261102-1', revision),
+				steps: [lots(href)]
+			});
+			const base = '/app/pv-recovery/i/261102-1/lot';
+			const seed = { lotId: 'L1' };
+			const start = registerAddr({ jobId: 'lot', jobInstanceId: 'new', taskId: 'weigh' });
+			const minted = registerAddr({ jobId: 'lot', jobInstanceId: 'L1', taskId: 'weigh' });
+			const startKey = formEntryKey(start, seed);
+
+			test.each([
+				{ staleBefore: true, foreignToo: false },
+				{ staleBefore: false, foreignToo: true },
+				{ staleBefore: true, foreignToo: true }
+			])(
+				'minting from a seeded Start lands on the new instance: %o',
+				async ({ staleBefore, foreignToo }) => {
+					const startView = lotView(`${base}/new/weigh?seed.lotId=L1`, 1);
+					const mintedView = lotView(`${base}/L1/weigh`, 3);
+					const orgSession = new OrgSession({ hydrate: false, flushOnHide: false, storage: null });
+					const bag = orgSession.draftAddress(start, seed);
+					let n = 0;
+					const h = harness(
+						route,
+						sequencedTimeline(
+							staleBefore ? [startView, startView, mintedView] : [startView, mintedView]
+						),
+						{
+							formFetch: async () => formBundle({ title: `Fetched ${(n += 1)}` }),
+							drafts: sessionDrafts(orgSession)
+						}
+					);
+					await h.session.load();
+					h.formCache.putReady(start, formBundle({ title: 'Start' }), seed);
+					h.model.setBodyOpen(start, true, seed);
+					orgSession.setDraft(bag.taskPath, bag.draftBagInstanceKey, { kg: 1 });
+					if (staleBefore) {
+						await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+						expect(h.formCache.get(startKey)?.stale).toBe(true);
+					}
+
+					orgSession.clearDraft(bag.taskPath, bag.draftBagInstanceKey);
+					if (foreignToo) void h.session.domainChanged({ origin: 'foreign', revision: 3 });
+					h.session.putNextForm(minted, formBundle({ title: 'Minted' }));
+					h.model.select(minted);
+					await h.session.ownCommitMoved({
+						addr: start,
+						seed,
+						landed: minted,
+						follow: 'stay',
+						revision: 3
+					});
+
+					const card = h.session.view?.steps[0]?.rows?.[0]?.substeps[0];
+					expect(card?.href).toBe(`${base}/L1/weigh`);
+					expect(card?.orgActionable).toBe(true);
+					expect(isHeldForm(h.formCache.get(startKey))).toBe(false);
+					const form = h.formCache.get(taskAddressKey(minted));
+					expect(isHeldForm(form)).toBe(false);
+					expect(form?.bundle?.title).toMatch(/^Fetched/);
+				}
+			);
+
+			test('typing on in the minted form is not lost to the refresh', async () => {
+				const h = harness(route, sequencedTimeline([lotView(`${base}/L1/weigh`, 1)]), {
+					formFetch: async () => formBundle({ title: 'Fresh' }),
+					drafts: { edited: (addr) => addr.jobInstanceId === 'L1' }
+				});
+				await h.session.load();
+				const mounted = formBundle({ title: 'Minted' });
+				h.session.putNextForm(minted, mounted);
+				h.model.select(minted);
+				await h.session.ownCommitMoved({
+					addr: start,
+					seed,
+					landed: minted,
+					follow: 'stay',
+					revision: 2
+				});
+				expect(h.formCache.get(taskAddressKey(minted))?.bundle).toBe(mounted);
+				expect(h.formCache.get(taskAddressKey(minted))?.stale).toBe(true);
+			});
+
+			test('the submitted form reopens empty even when its data did not change', async () => {
+				for (const follow of ['stay', 'advance'] as const) {
+					const h = await openForm(withCard({}), { formFetch: async () => formBundle() });
+					await h.session.ownCommitMoved({ addr, follow, revision: 2 });
+					expect(h.formCache.get(key)?.draftGeneration).toBe(1);
+				}
+			});
+
+			test('advancing to an open, stale, untouched form reopens it on the newest data', async () => {
+				const next = formBundle({ title: 'From the Commit' });
+				const dropPrefill = vi.fn();
+				const h = await openForm(withCard({}), { formFetch: async () => next, dropPrefill });
+				h.formFetch.mockImplementationOnce(async () => formBundle({ title: 'Foreign' }));
+				await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+				expect(h.formCache.get(key)?.stale).toBe(true);
+
+				h.session.putNextForm(addr, next);
+				await h.session.ownCommitMoved({
+					addr: registerAddr({ taskId: 'seal' }),
+					follow: 'advance',
+					revision: 3
+				});
+				expect(h.formCache.get(key)?.bundle).toBe(next);
+				expect(h.formCache.get(key)?.draftGeneration).toBe(1);
+				expect(isHeldForm(h.formCache.get(key))).toBe(false);
+				expect(dropPrefill).toHaveBeenCalledWith(addr, {});
+			});
+
+			test('a held form nobody typed in refreshes quietly', async () => {
+				const h = await openForm(withCard({}));
+				h.formFetch.mockImplementationOnce(async () => formBundle({ title: 'Foreign' }));
+				await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+				expect(h.formCache.get(key)?.stale).toBe(true);
+				await h.session.ownCommitMoved({
+					addr: registerAddr({ taskId: 'seal' }),
+					follow: 'advance',
+					revision: 3
+				});
+				expect(isHeldForm(h.formCache.get(key))).toBe(false);
+				expect(h.formCache.get(key)?.bundle?.title).toBe('Fresh');
+			});
+
+			test('an untouched form drops its old prefill', async () => {
+				const orgSession = new OrgSession({ hydrate: false, flushOnHide: false, storage: null });
+				const bag = orgSession.draftAddress(addr);
+				const h = await openForm(withCard({}), { drafts: sessionDrafts(orgSession) });
+				orgSession.seedDraft(bag.taskPath, bag.draftBagInstanceKey, { kg: 1 });
+				await h.session.ownCommitMoved({
+					addr: registerAddr({ taskId: 'seal' }),
+					follow: 'stay',
+					revision: 2
+				});
+				expect(h.formCache.get(key)?.bundle?.title).toBe('Fresh');
+				expect(orgSession.getDraft(bag.taskPath, bag.draftBagInstanceKey)).toBeNull();
+			});
+
+			test.each(['ready', 'error'])(
+				'once + stay unblocks a Task whose preview was %s: its form is fetched again',
+				async (preview) => {
+					const blocked = withCard({ status: 'upcoming', orgActionable: false }, 1);
+					const formFetch = vi.fn<TaskFormPort['fetch']>(async () => {
+						if (preview === 'error') throw new Error('refused');
+						return formBundle({ title: 'Preview' });
+					});
+					const h = harness(route, sequencedTimeline([blocked, withCard({})]), { formFetch });
+					await h.session.load();
+					h.model.setBodyOpen(addr, true);
+					h.formCache.enqueue([addr]);
+					await vi.waitFor(() => expect(h.formCache.get(key)?.status).toBe(preview));
+
+					formFetch.mockImplementation(async () => formBundle({ title: 'Live' }));
+					await h.session.ownCommitMoved({
+						addr: registerAddr({ taskId: 'seal' }),
+						follow: 'stay',
+						revision: 2
+					});
+					expect(h.formCache.get(key)?.bundle?.title).toBe('Live');
+					expect(isHeldForm(h.formCache.get(key))).toBe(false);
+				}
+			);
+		});
+
+		describe('failed refresh', () => {
+			async function failedForm() {
+				const orgSession = new OrgSession({ hydrate: false, flushOnHide: false, storage: null });
+				const bag = orgSession.draftAddress(addr);
+				const h = await openForm(withCard({}), { drafts: sessionDrafts(orgSession) });
+				orgSession.setDraft(bag.taskPath, bag.draftBagInstanceKey, { kg: 1 });
+				h.formFetch.mockImplementation(async () => {
+					throw new Error('offline');
+				});
+				await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+				const typed = () => orgSession.getDraft(bag.taskPath, bag.draftBagInstanceKey);
+				return { ...h, typed };
+			}
+
+			test('does not claim newer data, and loading keeps the typed values until it succeeds', async () => {
+				const h = await failedForm();
+				expect(h.formCache.get(key)?.stale ?? false).toBe(false);
+				expect(h.formCache.get(key)?.refreshFailed).toBe(true);
+
+				await h.session.acceptStale(addr);
+				expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
+				expect(h.formCache.get(key)?.refreshFailed).toBe(true);
+				expect(h.typed()).toEqual({ kg: 1 });
+
+				h.formFetch.mockImplementation(async () => formBundle({ title: 'Fresh' }));
+				await h.session.acceptStale(addr);
+				expect(h.formCache.get(key)?.bundle?.title).toBe('Fresh');
+				expect(isHeldForm(h.formCache.get(key))).toBe(false);
+				expect(h.typed()).toBeNull();
+			});
+
+			test('loading that finds the same form keeps what was typed', async () => {
+				const h = await failedForm();
+				h.formFetch.mockImplementation(async () => formBundle());
+				await h.session.acceptStale(addr);
+				expect(isHeldForm(h.formCache.get(key))).toBe(false);
+				expect(h.typed()).toEqual({ kg: 1 });
+			});
+
+			test('a stale form whose next fetch fails loads again instead of using the older copy', async () => {
+				const h = await openForm(withCard({}), { edited: true });
+				await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+				h.formFetch.mockImplementationOnce(async () => {
+					throw new Error('offline');
+				});
+				await h.session.domainChanged({ origin: 'foreign', revision: 3 });
+				h.formFetch.mockImplementation(async () => formBundle({ title: 'Newest' }));
+				await h.session.acceptStale(addr);
+				expect(h.formCache.get(key)?.bundle?.title).toBe('Newest');
+			});
+
+			test('reopened while the closed form still loads: held, not swapped', async () => {
+				const h = await failedForm();
+				let land!: (b: TaskFormBundle) => void;
+				h.formFetch.mockImplementation(() => new Promise((resolve) => (land = resolve)));
+				h.model.setBodyOpen(addr, false);
+				h.session.releaseClosedForms();
+				h.model.setBodyOpen(addr, true);
+				land(formBundle({ title: 'Fresh' }));
+				await vi.waitFor(() => expect(h.formCache.get(key)?.stale).toBe(true));
+				expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
+			});
 		});
 	});
 
@@ -1269,8 +1523,7 @@ describe('TimelineSession', () => {
 			origin: 'own',
 			revision: 2,
 			addr,
-			follow: 'advance',
-			submitMany: false
+			follow: 'advance'
 		});
 
 		expect(formCache.get(taskAddressKey(addr))?.status).toBe('ready');
@@ -1365,7 +1618,6 @@ describe('TimelineSession', () => {
 		const moved = h.session.ownCommitMoved({
 			addr,
 			follow: 'stay',
-			submitMany: false,
 			revision: 2
 		});
 		h.onRevision!(2);
@@ -1386,7 +1638,6 @@ describe('TimelineSession', () => {
 		await h.session.ownCommitMoved({
 			addr,
 			follow: 'stay',
-			submitMany: false,
 			revision: 2
 		});
 		expect(h.timeline.loads).toHaveLength(2);
@@ -1436,7 +1687,7 @@ describe('TimelineSession', () => {
 		expect(session.view?.revision).toBe(2);
 	});
 
-	test('own stay submitMany: lagging timeline reset must not make SSE echo mark form stale', async () => {
+	test('own stay: lagging timeline reset must not make SSE echo mark form stale', async () => {
 		// Pesa bancale path: stay+many remount, body still open (done-band / reopen Add).
 		// If reload paints an older revision than noteOwn, reset must not rewind known
 		// or the Commit's own SSE becomes "another operator" stale.
@@ -1468,7 +1719,6 @@ describe('TimelineSession', () => {
 		const moved = session.ownCommitMoved({
 			addr,
 			follow: 'stay',
-			submitMany: true,
 			revision: 2
 		});
 		await moved;
@@ -1573,7 +1823,6 @@ describe('TimelineSession', () => {
 		const own = session.ownCommitMoved({
 			addr,
 			follow: 'stay',
-			submitMany: false,
 			revision: 2
 		});
 		const foreign = session.domainChanged({ origin: 'foreign', revision: 3 });
@@ -1585,7 +1834,7 @@ describe('TimelineSession', () => {
 		expect(formCache.get(taskAddressKey(addr))?.bundle).toBe(freshBundle);
 	});
 
-	test('same-tick own stay submitMany plus foreign soft-remounts (ready paint, then draft bump)', async () => {
+	test('same-tick own stay plus foreign soft-remounts (ready paint, then draft bump)', async () => {
 		const first = instanceView('recycling', '261102-1', 1);
 		const second = { ...first, label: 'Remount batch', revision: 3 };
 		let n = 0;
@@ -1619,7 +1868,6 @@ describe('TimelineSession', () => {
 		const own = session.ownCommitMoved({
 			addr,
 			follow: 'stay',
-			submitMany: true,
 			revision: 2
 		});
 		const foreign = session.domainChanged({ origin: 'foreign', revision: 3 });

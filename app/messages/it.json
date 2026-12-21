@@ -39,6 +39,7 @@
 	"embed_tab_form": "Nuovo",
 	"embed_tab_recap": "Fatti",
 	"embed_stale_notice": "Ci sono dati più recenti per questa attività.",
+	"embed_refresh_failed_notice": "Non è stato possibile caricare i dati più recenti per questa attività.",
 	"embed_unsubmittable_notice": "Questo modulo non si può più inviare: nel frattempo l'attività è stata completata o modificata.",
 	"embed_stale_discards": "Se carichi i dati più recenti, perdi quello che hai inserito.",
 	"embed_stale_reload": "Carica i dati più recenti",

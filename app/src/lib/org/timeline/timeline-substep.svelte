@@ -214,7 +214,7 @@
 							onOpenChange={(next) => timelineModel.setBodyOpen(address, next, seed)}
 							onFocus={() => timelineModel.select(address, seed)}
 							onCommitted={(outcome) =>
-								timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
+								timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany, seed })}
 							onAcceptStale={() => timeline.acceptStale(address, seed)}
 						/>
 					{/if}

@@ -9,7 +9,7 @@ import type { TimelineView } from './types.js';
 import type { DomainChange, OwnDomainChange } from './timeline-refresh-plan.js';
 import { planTimelineRefresh, type TimelineRefreshPlan } from './timeline-refresh-plan.js';
 import { formEntryKey, isHeldForm } from './timeline-form-cache.svelte.js';
-import type { FormHold, TimelineFormCache } from './timeline-form-cache.svelte.js';
+import type { FormCacheRef, FormHold, TimelineFormCache } from './timeline-form-cache.svelte.js';
 import type { EmbedSeed } from './timeline-embed-open.svelte.js';
 import { keepHeldCards, timelineCards } from './timeline-held-cards.js';
 import type { TimelineRecapCache } from './timeline-recap-cache.svelte.js';
@@ -59,8 +59,9 @@ export type TimelineSessionOptions = {
 
 export type OwnCommitMoved = {
 	addr: TaskAddress;
+	seed?: EmbedSeed;
+	landed?: TaskAddress;
 	follow: OwnDomainChange['follow'];
-	submitMany?: boolean;
 	revision: number | null;
 };
 
@@ -84,11 +85,14 @@ export type TimelineSession = {
 	ownCommitMoved(args: OwnCommitMoved): Promise<void>;
 	/** Listen to the stream's Domain revisions and own Commit lifecycle; returns dispose. */
 	connect(): () => void;
-	/** Operator asked for the newest data on a held form: what they typed goes. */
-	acceptStale(addr: TaskAddress, seed?: EmbedSeed): void;
+	/**
+	 * Operator asked for the newest data on a held form: what they typed goes once
+	 * it is loaded. Settles when loaded or failed.
+	 */
+	acceptStale(addr: TaskAddress, seed?: EmbedSeed): Promise<void>;
 	/** A held form that is no longer open takes the newest data; a Draft in it survives. */
 	releaseClosedForms(): void;
-	/** Bundle a Commit returned for the next Task; ignored when that form is open with edits. */
+	/** Bundle a Commit returned for the next Task; held when that form is open with edits. */
 	putNextForm(addr: TaskAddress, bundle: TaskFormBundle): void;
 	adoptInstance(instance: string, opts?: AdoptInstanceOptions): Promise<void>;
 	/** Sync session when route props change (without soft-nav). */
@@ -155,22 +159,28 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 	const openAndHeld: FormHold = (entry) =>
 		isHeldForm(entry) && model.isBodyOpen(entry.address, entry.seed);
 
+	const editedAndOpen: FormHold = ({ address, seed }) =>
+		model.isBodyOpen(address, seed) && drafts.edited(address, seed);
+
+	const dropPrefill = ({ address, seed }: FormCacheRef) => drafts.dropPrefill(address, seed);
+
 	/**
 	 * Which mounted forms a refresh leaves alone. A form that was only a locked
 	 * preview when the refresh began has nothing to protect.
 	 */
-	function holdFor(plan: Pick<TimelineRefreshPlan, 'ownKeys' | 'holdOpenForms'>): FormHold {
-		const { ownKeys, holdOpenForms } = plan;
+	function holdFor(plan: TimelineRefreshPlan): FormHold {
+		const { ownKeys, landedKeys, holdOpenForms } = plan;
 		const locked = (view ? timelineCards(view) : [])
 			.filter((card) => !card.sub.orgActionable)
 			.map((card) => card.key);
 		return (entry) => {
-			const { address, seed } = entry;
-			if (ownKeys.includes(entry.key) || !model.isBodyOpen(address, seed)) return false;
-			// Own keys carry no seed: a seeded Start whose Draft is gone is the committed one.
-			if (ownKeys.includes(taskAddressKey(address)) && !drafts.edited(address, seed)) return false;
-			if (openAndHeld(entry)) return true;
-			return drafts.edited(address, seed) || (holdOpenForms && !locked.includes(entry.key));
+			if (ownKeys.includes(entry.key)) return false;
+			if (editedAndOpen(entry)) return true;
+			if (!holdOpenForms || landedKeys.includes(entry.key)) return false;
+			return (
+				model.isBodyOpen(entry.address, entry.seed) &&
+				(isHeldForm(entry) || !locked.includes(entry.key))
+			);
 		};
 	}
 
@@ -243,17 +253,12 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 	async function executePlan(plan: TimelineRefreshPlan): Promise<void> {
 		const waves: Promise<void>[] = [];
 		const hold = holdFor(plan);
-		for (const key of plan.ownKeys) formCache.clearHold(key);
 
-		if (plan.formMode === 'remount') {
-			waves.push(formCache.refreshAllAfterDomainCommit({ hold }));
-		} else if (plan.formMode === 'revalidate') {
-			waves.push(
-				formCache.revalidateAll({
-					hold,
-					onSwap: ({ address, seed }) => drafts.dropPrefill(address, seed)
-				})
-			);
+		if (plan.forms) {
+			for (const entry of Object.values(formCache.entries)) {
+				if (isHeldForm(entry) && !hold(entry)) formCache.clearHold(entry.key);
+			}
+			waves.push(formCache.revalidateAll({ hold, onSwap: dropPrefill, spent: plan.ownKeys }));
 		}
 
 		// Hard-fetch missing/error, and ready-empty (timeline preload of submitMany
@@ -313,8 +318,9 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			origin: 'own',
 			revision: args.revision,
 			addr: args.addr,
-			follow: args.follow,
-			submitMany: args.submitMany ?? false
+			seed: args.seed,
+			landed: args.landed,
+			follow: args.follow
 		});
 	}
 
@@ -385,31 +391,36 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		},
 		acceptStale(addr: TaskAddress, seed: EmbedSeed = {}) {
 			const key = formEntryKey(addr, seed);
-			const place = view && timelineCards(view).find((card) => card.key === key)?.place;
-			drafts.discard(addr, seed);
-			formCache.acceptStale(key);
-			if (!loaded) return;
-			paint(loaded, openAndHeld);
-			const card = timelineCards(loaded).find((c) => c.place === place);
-			// The card went back to the address the server gave it: keep the operator on it.
-			if (!card?.ref || card.key === key) return;
-			model.setBodyOpen(addr, false, seed);
-			model.select(card.ref.address, card.ref.seed);
+			return formCache.acceptStale(key, {
+				onSwap: () => {
+					const place = view && timelineCards(view).find((card) => card.key === key)?.place;
+					drafts.discard(addr, seed);
+					if (!loaded) return;
+					paint(loaded, openAndHeld);
+					const card = timelineCards(loaded).find((c) => c.place === place);
+					// The card went back to the address the server gave it: keep the operator on it.
+					if (!card?.ref || card.key === key) return;
+					model.setBodyOpen(addr, false, seed);
+					model.select(card.ref.address, card.ref.seed);
+				}
+			});
 		},
 		releaseClosedForms() {
 			const closed = Object.values(formCache.entries).filter(
 				(e) => isHeldForm(e) && !model.isBodyOpen(e.address, e.seed)
 			);
 			if (closed.length === 0) return;
-			for (const { key, address, seed } of closed) {
-				drafts.dropPrefill(address, seed);
-				formCache.acceptStale(key);
+			for (const { key } of closed) {
+				void formCache.acceptStale(key, {
+					// It may be open again by the time the data arrives.
+					hold: (entry) => model.isBodyOpen(entry.address, entry.seed),
+					onSwap: dropPrefill
+				});
 			}
 			if (loaded) paint(loaded, openAndHeld);
 		},
 		putNextForm(addr: TaskAddress, bundle: TaskFormBundle) {
-			if (model.isBodyOpen(addr) && drafts.edited(addr, {})) return;
-			formCache.putReady(addr, bundle);
+			formCache.offerReady(addr, bundle, { hold: editedAndOpen, onSwap: dropPrefill });
 		},
 		async adoptInstance(instance: string, adoptOpts: AdoptInstanceOptions = {}) {
 			if (adoptOpts.bundle && adoptOpts.bundleAddr) {

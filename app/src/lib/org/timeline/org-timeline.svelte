@@ -246,23 +246,19 @@
 		model.pinJustCompleted(addr, outcome.submissionId);
 	}
 
-	function onCommitted(addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) {
+	const onCommitted: TimelineEmbedApi['onCommitted'] = (addr, outcome, opts) => {
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
 		const revision = outcome.revision ?? null;
-		function notifyOwnMoved(
-			movedAddr: TaskAddress,
-			follow: 'stay' | 'leaving' | 'advance',
-			submitMany?: boolean
-		) {
-			void session.ownCommitMoved({ addr: movedAddr, follow, submitMany, revision });
+		function notifyOwnMoved(follow: 'stay' | 'leaving' | 'advance', landed?: TaskAddress) {
+			void session.ownCommitMoved({ addr, seed: opts?.seed, landed, follow, revision });
 		}
 		if (decision.kind === 'stay') {
 			const aftermath = stayAftermath(Boolean(opts?.submitMany));
 			if (aftermath.clearUnderFormLinks) {
 				orgSession.clearLinksStay();
 			}
-			notifyOwnMoved(addr, 'stay', Boolean(opts?.submitMany));
+			notifyOwnMoved('stay');
 			markConfirmRecap(addr);
 			return;
 		}
@@ -276,7 +272,7 @@
 				session.putNextForm(nextAddr, outcome.nextTaskFormBundle);
 			}
 			if (session.route.kind === 'boot' && target.instance) {
-				notifyOwnMoved(addr, 'leaving');
+				notifyOwnMoved('leaving');
 				void session.adoptInstance(target.instance, {
 					focus: timelineTaskFromAddress(nextAddr),
 					bundleAddr: nextAddr,
@@ -292,7 +288,7 @@
 					orgSession.clearLinksStay();
 				}
 				setFocus(nextAddr);
-				notifyOwnMoved(nextAddr, 'stay', Boolean(opts?.submitMany));
+				notifyOwnMoved('stay', nextAddr);
 				markConfirmRecap(nextAddr);
 				return;
 			}
@@ -301,10 +297,10 @@
 				navigate: (t) => {
 					if (t.kind === 'task') {
 						setFocus(normalizeTaskAddress(t));
-						notifyOwnMoved(addr, 'advance');
+						notifyOwnMoved('advance');
 						return;
 					}
-					notifyOwnMoved(addr, 'leaving');
+					notifyOwnMoved('leaving');
 					navigateOrgTarget(t);
 				}
 			});
@@ -313,23 +309,23 @@
 
 		if (target.kind === 'home') {
 			if (session.route.kind === 'boot') {
-				notifyOwnMoved(addr, 'leaving');
+				notifyOwnMoved('leaving');
 				void session.adoptInstance(target.instance, { focus: null });
 				orgSession.clearLinksStay();
 				return;
 			}
 			clearFocus();
 			orgSession.clearLinksStay();
-			notifyOwnMoved(addr, 'advance');
+			notifyOwnMoved('advance');
 			return;
 		}
 
-		notifyOwnMoved(addr, 'leaving');
+		notifyOwnMoved('leaving');
 		applyCommitFollowThrough(decision, {
 			clearLinksStay: () => orgSession.clearLinksStay(),
 			navigate: navigateOrgTarget
 		});
-	}
+	};
 
 	const timelineApi: TimelineEmbedApi = {
 		getEntry,

@@ -221,7 +221,13 @@
 				data-testid="embed-stale-notice"
 			>
 				<span class="min-w-0 flex-1 basis-60">
-					{unsubmittable ? m.embed_unsubmittable_notice() : m.embed_stale_notice()}
+					{#if unsubmittable}
+						{m.embed_unsubmittable_notice()}
+					{:else if entry?.refreshFailed}
+						{m.embed_refresh_failed_notice()}
+					{:else}
+						{m.embed_stale_notice()}
+					{/if}
 					{#if draftDirty}
 						{m.embed_stale_discards()}
 					{/if}

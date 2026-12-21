@@ -18,8 +18,12 @@ export type TimelineEmbedApi = {
 	toggleEmbedOpen: (addr: TaskAddress) => boolean;
 	/** Stay Commit confirmation: once-recap / many-recap cue. */
 	confirmRecapFor: (addr: TaskAddress) => boolean;
-	onCommitted: (addr: TaskAddress, outcome: CommitOutcome, opts?: { submitMany?: boolean }) => void;
-	acceptStale: (addr: TaskAddress, seed?: EmbedSeed) => void;
+	onCommitted: (
+		addr: TaskAddress,
+		outcome: CommitOutcome,
+		opts?: { submitMany?: boolean; seed?: EmbedSeed }
+	) => void;
+	acceptStale: (addr: TaskAddress, seed?: EmbedSeed) => Promise<void>;
 	/** BootPreview nest/leaf/body/lock policy (Play boot/instance = inactive). */
 	presentation: BootPreviewPresentation;
 };

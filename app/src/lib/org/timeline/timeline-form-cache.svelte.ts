@@ -33,19 +33,27 @@ export type TimelineFormEntry = {
 	draftGeneration: number;
 	/** Held as mounted while newer data exists; see acceptStale. */
 	stale?: boolean;
+	/** Held as mounted, and the last fetch failed: nobody knows whether newer data exists. */
+	refreshFailed?: boolean;
 	/** Held as mounted although the Task can no longer be submitted; see acceptStale. */
 	unsubmittable?: boolean;
 };
 
 /** The mounted form is the operator's: it changes only when they accept, reset, commit or close it. */
 export function isHeldForm(
-	entry: Pick<TimelineFormEntry, 'stale' | 'unsubmittable'> | undefined
+	entry: Pick<TimelineFormEntry, 'stale' | 'refreshFailed' | 'unsubmittable'> | undefined
 ): boolean {
-	return Boolean(entry?.stale || entry?.unsubmittable);
+	return Boolean(entry?.stale || entry?.refreshFailed || entry?.unsubmittable);
 }
 
 /** Asked when a fetch lands: true keeps the mounted form as it is. */
 export type FormHold = (entry: TimelineFormEntry) => boolean;
+
+export type FormLanding = {
+	hold: FormHold;
+	/** The form was replaced or dropped, not merely refreshed in place. */
+	onSwap?: (ref: FormCacheRef) => void;
+};
 
 export type TimelineFormCacheOptions = {
 	taskForm?: TaskFormPort;
@@ -206,92 +214,92 @@ export class TimelineFormCache {
 		this.#cache.carry(entry);
 	}
 
+	/** putReady for a form that may be on screen: what is mounted follows the refresh rule. */
+	offerReady(addr: TaskAddress, bundle: TaskFormBundle, landing: FormLanding): void {
+		const key = formEntryKey(addr);
+		const current = this.#cache.get(key);
+		if (current?.status !== 'ready') {
+			this.putReady(addr, bundle);
+			return;
+		}
+		this.#cache.drop(key);
+		this.#land(current, bundle, landing);
+	}
+
 	/**
-	 * Remount-only: advance draftGeneration while keeping the ready bundle, or
-	 * take the newest one when the form was held.
-	 * Prefer TimelineSession.domainChanged with a stay submitMany — that path drops
-	 * stale bindings and refetches.
+	 * The operator cleared the form: reopen it on the newest bundle at hand.
 	 * No-op when the address is not cached (nothing to re-bind).
 	 */
 	beginFreshDraft(addr: TaskAddress, seed?: EmbedSeed): void {
 		const existing = this.#cache.get(formEntryKey(addr, seed));
 		if (!existing) return;
-		if (isHeldForm(existing)) {
-			this.acceptStale(existing.key);
+		if (existing.unsubmittable) {
+			this.invalidate(existing.key);
 			return;
 		}
 		const entry: TimelineFormEntry = {
 			...existing,
+			bundle: this.#pendingBundles.get(existing.key) ?? existing.bundle,
+			stale: false,
 			draftGeneration: existing.draftGeneration + 1
 		};
+		this.#pendingBundles.delete(existing.key);
 		this.#cache.set(entry);
 		if (entry.status === 'ready' && entry.bundle) this.#cache.carry(entry);
-	}
-
-	/**
-	 * Stay submitMany after Domain Commit: every cached form bundle in the current
-	 * stream may hold stale bindings.domain. Ready entries keep paint while
-	 * refetching (always-open composer must not flash a skeleton), then swap the
-	 * bundle and advance draftGeneration so Form remounts on a cleared draft +
-	 * fresh chrome bindings. Held entries stay as mounted. Error/loading entries
-	 * hard-restart. Resolves when every fetch in the wave settles (including abort /
-	 * gen-discard).
-	 */
-	refreshAllAfterDomainCommit(opts: { hold?: FormHold } = {}): Promise<void> {
-		const pending: Promise<void>[] = [];
-		for (const entry of Object.values(this.entries)) {
-			if (entry.status === 'ready') {
-				pending.push(this.#refreshOne(entry, { hold: opts.hold ?? (() => false), remount: true }));
-			} else if (entry.status === 'error' || entry.status === 'loading') {
-				this.#bumpDraftOnReady.add(entry.key);
-				pending.push(this.#restartFetch(entry));
-			}
-		}
-		return joinFetches(pending);
 	}
 
 	/**
 	 * Background refetch of ready bundles; nothing drops to a skeleton. When a fetch
 	 * lands with a different form, hold(entry) decides: held → keep the mounted
 	 * bundle, stash the new one, mark stale; otherwise swap the bundle in and call
-	 * onSwap. Resolves when every fetch in the wave settles (including abort /
+	 * onSwap. `spent` forms were just committed, so they reopen even on an equal
+	 * bundle. Resolves when every fetch in the wave settles (including abort /
 	 * gen-discard).
 	 */
-	revalidateAll(opts: { hold: FormHold; onSwap?: (ref: FormCacheRef) => void }): Promise<void> {
+	revalidateAll(opts: FormLanding & { spent?: readonly string[] }): Promise<void> {
 		const pending: Promise<void>[] = [];
 		for (const entry of Object.values(this.entries)) {
+			const spent = opts.spent?.includes(entry.key) === true;
 			if (entry.status === 'ready') {
-				pending.push(this.#refreshOne(entry, { ...opts, remount: false }));
+				pending.push(this.#refreshOne(entry, { ...opts, spent }));
 			} else if (entry.status === 'error' || entry.status === 'loading') {
+				if (spent) this.#bumpDraftOnReady.add(entry.key);
 				pending.push(this.#restartFetch(entry));
 			}
 		}
 		return joinFetches(pending);
 	}
 
-	/** Ends a hold with the newest data: the stashed bundle, a refetch, or no form at all. */
-	acceptStale(key: string): void {
+	/**
+	 * Ends a hold with the newest data. A form that takes no Commit any more goes;
+	 * the stashed bundle swaps in at once. After a failed fetch the data is loaded
+	 * first and the mounted form stays until it arrives, so a second failure loses
+	 * nothing; `hold` is asked only then.
+	 */
+	async acceptStale(key: string, landing: Partial<FormLanding> = {}): Promise<void> {
 		const current = this.#cache.get(key);
 		if (!current || !isHeldForm(current)) return;
+		const { hold = () => false, onSwap } = landing;
 		if (current.unsubmittable) {
 			this.invalidate(key);
+			onSwap?.(current);
 			return;
 		}
 		const pending = this.#pendingBundles.get(key);
-		if (pending) {
+		if (pending && !current.refreshFailed) {
 			this.#swap(current, pending);
+			onSwap?.(current);
 			return;
 		}
-		this.#bumpDraftOnReady.add(key);
-		void this.#restartFetch(current);
+		await this.#refreshOne(current, { hold, onSwap });
 	}
 
-	/** Drops the hold without loading anything: the form was committed, so a refresh follows. */
+	/** Drops the hold without loading anything: for a form a refresh is about to replace. */
 	clearHold(key: string): void {
 		const current = this.#cache.get(key);
 		if (!current || !isHeldForm(current)) return;
 		this.#pendingBundles.delete(key);
-		this.#cache.set({ ...current, stale: false, unsubmittable: false });
+		this.#cache.set({ ...current, stale: false, refreshFailed: false, unsubmittable: false });
 	}
 
 	/** Whether the Task behind a held form still accepts a Commit. */
@@ -327,20 +335,18 @@ export class TimelineFormCache {
 			...current,
 			bundle,
 			stale: false,
+			refreshFailed: false,
+			unsubmittable: false,
 			draftGeneration: current.draftGeneration + 1
 		};
 		this.#cache.set(entry);
 		this.#cache.recarry(entry);
 	}
 
-	/**
-	 * Keeps ready paint while fetching. `remount` reopens the form even when the
-	 * fresh bundle is the same one (own Commit: the mounted values are spent). A
-	 * failure keeps the prior ready paint.
-	 */
+	/** Keeps ready paint while fetching; a failure keeps the mounted form. */
 	#refreshOne(
 		{ key, address, seed }: TimelineFormEntry,
-		opts: { hold: FormHold; onSwap?: (ref: FormCacheRef) => void; remount: boolean }
+		landing: FormLanding & { spent?: boolean }
 	): Promise<void> {
 		return this.#cache.refetch(
 			key,
@@ -348,33 +354,43 @@ export class TimelineFormCache {
 			(result) => {
 				const current = this.#cache.get(key);
 				if (current?.status !== 'ready') return;
-				const held = opts.hold(current);
-				if (!result.ok) {
-					if (held) {
-						this.#pendingBundles.delete(key);
-						this.#cache.set({ ...current, stale: true });
-					}
-					return;
+				if (result.ok) {
+					this.#land(current, result.value, landing);
+				} else if (isHeldForm(current) || landing.hold(current)) {
+					this.#cache.set({ ...current, refreshFailed: true });
 				}
-				const fresh = result.value;
-				const unchanged = current.bundle !== null && sameTaskForm(current.bundle, fresh);
-				if (unchanged && (held || !opts.remount)) {
-					// Not a swap: the form reads the same, only its `$next` preview may move.
-					this.#pendingBundles.delete(key);
-					const entry: TimelineFormEntry = { ...current, bundle: fresh, stale: false };
-					this.#cache.set(entry);
-					this.#cache.recarry(entry);
-					return;
-				}
-				if (held) {
-					this.#pendingBundles.set(key, fresh);
-					this.#cache.set({ ...current, stale: true });
-					return;
-				}
-				this.#swap(current, fresh);
-				opts.onSwap?.({ address, seed });
 			}
 		);
+	}
+
+	/** The one place that decides whether a newer bundle replaces the mounted form. */
+	#land(
+		current: TimelineFormEntry,
+		fresh: TaskFormBundle,
+		{ hold, onSwap, spent = false }: FormLanding & { spent?: boolean }
+	): void {
+		const { key, address, seed } = current;
+		const same = current.bundle !== null && sameTaskForm(current.bundle, fresh);
+		if (same && !spent) {
+			// Not a swap: the form reads the same, only its `$next` preview may move.
+			this.#pendingBundles.delete(key);
+			const entry: TimelineFormEntry = {
+				...current,
+				bundle: fresh,
+				stale: false,
+				refreshFailed: false
+			};
+			this.#cache.set(entry);
+			this.#cache.recarry(entry);
+			return;
+		}
+		if (hold(current)) {
+			this.#pendingBundles.set(key, fresh);
+			this.#cache.set({ ...current, stale: true, refreshFailed: false });
+			return;
+		}
+		this.#swap(current, fresh);
+		onSwap?.({ address, seed });
 	}
 }
 
