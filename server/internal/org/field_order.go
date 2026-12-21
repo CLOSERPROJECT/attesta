@@ -20,7 +20,7 @@ const (
 // authored order wins.
 func stampFieldOrder(task *yaml.Node, payload map[string]any) {
 	ui, _ := payload["uiSchema"].(map[string]any)
-	if stamped := stampSchemaOrder(child(task, "schema"), ui); stamped != nil {
+	if stamped := stampSchemaOrder(yamlValue(task, "schema"), ui); stamped != nil {
 		payload["uiSchema"] = stamped
 	}
 }
@@ -44,28 +44,42 @@ func stampSchemaOrder(schema *yaml.Node, ui map[string]any) map[string]any {
 		}
 	}
 
-	if items := child(schema, "items"); items != nil {
+	if items := yamlValue(schema, "items"); items != nil {
 		stampChild("items", items)
 	}
-	if template := child(schema, "additionalProperties"); template != nil {
+	if template := yamlValue(schema, "additionalProperties"); template != nil {
 		stampChild("additionalProperties", template)
 	}
 
-	props := mappingContent(child(schema, "properties"))
-	if props == nil || len(props.Content) == 0 {
-		return ui
-	}
 	var order []string
-	for i := 0; i+1 < len(props.Content); i += 2 {
-		order = append(order, props.Content[i].Value)
-		stampChild(props.Content[i].Value, props.Content[i+1])
+	for _, field := range schemaFields(schema) {
+		if !slices.Contains(order, field.key) {
+			order = append(order, field.key)
+		}
+		stampChild(field.key, field.value)
+	}
+	// A field a dependency reveals goes right after the one that reveals it.
+	for _, dependency := range yamlEntries(yamlValue(schema, "dependencies")) {
+		at := slices.Index(order, dependency.key)
+		if at < 0 {
+			continue
+		}
+		for _, field := range schemaFields(dependency.value) {
+			if !slices.Contains(order, field.key) {
+				at++
+				order = slices.Insert(order, at, field.key)
+			}
+			stampChild(field.key, field.value)
+		}
+	}
+	if len(order) == 0 {
+		return ui
 	}
 
 	opts, isMap := ui[uiOptionsKey].(map[string]any)
 	if (!isMap && ui[uiOptionsKey] != nil) || opts[orderKey] != nil {
 		return ui
 	}
-	order = placeDependentFields(order, child(schema, "dependencies"))
 	stamped := make([]any, 0, len(order)+1)
 	for _, name := range order {
 		stamped = append(stamped, name)
@@ -76,6 +90,84 @@ func stampSchemaOrder(schema *yaml.Node, ui map[string]any) map[string]any {
 	opts[orderKey] = append(stamped, orderRest)
 	set(uiOptionsKey, opts)
 	return ui
+}
+
+// schemaFields lists the properties schema declares, its own before those its
+// combinators and conditionals add. A name can repeat.
+func schemaFields(schema *yaml.Node) []yamlEntry {
+	fields := yamlEntries(yamlValue(schema, "properties"))
+	for _, key := range []string{"allOf", "anyOf", "oneOf"} {
+		if branches := yamlResolve(yamlValue(schema, key)); branches != nil {
+			for _, branch := range branches.Content {
+				fields = append(fields, schemaFields(branch)...)
+			}
+		}
+	}
+	for _, key := range []string{"then", "else"} {
+		if branch := yamlValue(schema, key); branch != nil {
+			fields = append(fields, schemaFields(branch)...)
+		}
+	}
+	return fields
+}
+
+type yamlEntry struct {
+	key   string
+	value *yaml.Node
+}
+
+func yamlResolve(n *yaml.Node) *yaml.Node {
+	for n != nil && n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	return n
+}
+
+// yamlEntries reads a mapping as it decodes: aliases followed and `<<` merges
+// expanded where they are written. A key written out wins over a merged one, and
+// an earlier merge source over a later one.
+func yamlEntries(n *yaml.Node) []yamlEntry {
+	m := mappingContent(yamlResolve(n))
+	if m == nil {
+		return nil
+	}
+	isMerge := func(key *yaml.Node) bool { return key.Tag == "!!merge" }
+	seen := map[string]bool{}
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if !isMerge(m.Content[i]) {
+			seen[m.Content[i].Value] = true
+		}
+	}
+	var out []yamlEntry
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		key, value := m.Content[i], m.Content[i+1]
+		if !isMerge(key) {
+			out = append(out, yamlEntry{key.Value, value})
+			continue
+		}
+		sources := []*yaml.Node{value}
+		if list := yamlResolve(value); list != nil && list.Kind == yaml.SequenceNode {
+			sources = list.Content
+		}
+		for _, source := range sources {
+			for _, merged := range yamlEntries(source) {
+				if !seen[merged.key] {
+					seen[merged.key] = true
+					out = append(out, merged)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func yamlValue(mapping *yaml.Node, key string) *yaml.Node {
+	for _, entry := range yamlEntries(mapping) {
+		if entry.key == key {
+			return entry.value
+		}
+	}
+	return nil
 }
 
 // sortByFieldOrder sorts names like the Task form shows them. Names the order
@@ -94,37 +186,4 @@ func sortByFieldOrder(names []string, payload map[string]any) {
 		return len(order)
 	}
 	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(rank(a), rank(b)) })
-}
-
-// placeDependentFields puts the properties a dependency reveals right after the
-// property that reveals them.
-func placeDependentFields(order []string, dependencies *yaml.Node) []string {
-	deps := mappingContent(dependencies)
-	if deps == nil {
-		return order
-	}
-	for i := 0; i+1 < len(deps.Content); i += 2 {
-		at := slices.Index(order, deps.Content[i].Value)
-		if at < 0 {
-			continue
-		}
-		dependency := deps.Content[i+1]
-		branches := []*yaml.Node{dependency}
-		if oneOf := child(dependency, "oneOf"); oneOf != nil {
-			branches = append(branches, oneOf.Content...)
-		}
-		for _, branch := range branches {
-			props := mappingContent(child(branch, "properties"))
-			if props == nil {
-				continue
-			}
-			for j := 0; j+1 < len(props.Content); j += 2 {
-				if name := props.Content[j].Value; !slices.Contains(order, name) {
-					at++
-					order = slices.Insert(order, at, name)
-				}
-			}
-		}
-	}
-	return order
 }

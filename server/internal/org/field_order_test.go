@@ -178,3 +178,116 @@ func TestSubmissionRecapColumnsFollowFieldOrder(t *testing.T) {
 		t.Fatalf("columns = %v, want %v", keys, want)
 	}
 }
+
+const fieldOrderIndirectConfig = `
+id: order
+org: synth
+timezone: Europe/Rome
+stream:
+  key: order
+  title: Order
+  description: d
+  steps:
+    - job: j
+  instance:
+    job: j
+    label: $instance.id
+steps:
+  j:
+    repeatable: true
+    instanceId: $.zulu
+    label: $.zulu
+    substeps:
+      - id: anchors
+        schema: &shared
+          type: object
+          properties: &sharedProps
+            zulu: {type: string}
+            alpha: {type: string}
+      - id: aliasSchema
+        schema: *shared
+      - id: aliasProps
+        schema:
+          type: object
+          properties:
+            nested:
+              type: object
+              properties: *sharedProps
+      - id: merged
+        schema:
+          type: object
+          properties:
+            yankee: {type: string}
+            <<: *sharedProps
+            bravo: {type: string}
+            alpha: {type: number}
+      - id: mergedList
+        schema:
+          type: object
+          properties:
+            <<: [{yankee: {type: string}, bravo: {type: string}}, *sharedProps, {bravo: {type: number}}]
+      - id: mergedSchema
+        schema:
+          <<: *shared
+      - id: revealed
+        schema:
+          type: object
+          properties:
+            zulu: {type: string}
+          dependencies:
+            zulu:
+              oneOf:
+                - properties:
+                    mike:
+                      type: object
+                      properties:
+                        yankee: {type: string}
+                        bravo: {type: string}
+      - id: combined
+        schema:
+          type: object
+          properties:
+            zulu: {type: string}
+          allOf:
+            - if: {properties: {zulu: {const: a}}}
+              then:
+                properties:
+                  yankee: {type: string}
+                  bravo: {type: string}
+              else:
+                properties:
+                  xray: {type: string}
+          anyOf:
+            - properties: {whiskey: {type: string}}
+          oneOf:
+            - properties:
+                delta:
+                  type: object
+                  properties:
+                    victor: {type: string}
+                    echo: {type: string}
+`
+
+func TestParseOrgConfigKeepsFieldOrderThroughIndirection(t *testing.T) {
+	cfg, err := ParseOrgConfigYAML([]byte(fieldOrderIndirectConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(task string, want []any, path ...string) {
+		t.Helper()
+		_, ui := fieldOrderUi(t, cfg, task)
+		if got := orderAt(t, ui, path...); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s %v order = %v, want %v", task, path, got, want)
+		}
+	}
+	check("aliasSchema", []any{"zulu", "alpha", "*"})
+	check("aliasProps", []any{"zulu", "alpha", "*"}, "nested")
+	// Merged keys sit where `<<` is written; a key also written out keeps its own place.
+	check("merged", []any{"yankee", "zulu", "bravo", "alpha", "*"})
+	// Of two merge sources naming a key, the earlier one places it.
+	check("mergedList", []any{"yankee", "bravo", "zulu", "alpha", "*"})
+	check("mergedSchema", []any{"zulu", "alpha", "*"})
+	check("revealed", []any{"yankee", "bravo", "*"}, "mike")
+	check("combined", []any{"zulu", "yankee", "bravo", "xray", "whiskey", "delta", "*"})
+	check("combined", []any{"victor", "echo", "*"}, "delta")
+}

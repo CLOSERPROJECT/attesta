@@ -307,7 +307,7 @@ func decodeFixtureTask(jobID, path string, node *yaml.Node) (TaskConfig, []strin
 		return nil, nil, fmt.Errorf("jobs.%s.%s: nested tasks / kind group are not supported", jobID, path)
 	}
 
-	stampFieldOrder(m, payload)
+	stampFieldOrder(node, payload)
 	return TaskConfig(payload), rolesFromTask(payload), nil
 }
 
