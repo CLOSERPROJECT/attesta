@@ -170,8 +170,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 			// Own keys carry no seed: a seeded Start whose Draft is gone is the committed one.
 			if (ownKeys.includes(taskAddressKey(address)) && !drafts.edited(address, seed)) return false;
 			if (openAndHeld(entry)) return true;
-			if (locked.includes(entry.key)) return false;
-			return holdOpenForms || drafts.edited(address, seed);
+			return drafts.edited(address, seed) || (holdOpenForms && !locked.includes(entry.key));
 		};
 	}
 

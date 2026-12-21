@@ -44,6 +44,19 @@ export function timelineSubstepPreviewLocked(opts: {
 	return opts.submissionCount === 0;
 }
 
+/**
+ * Whether a blocked Task mounts its panel yet. The reason is the content; the
+ * read-only form joins it once loaded, so neither loading nor a refused preview
+ * (a provisional Start nobody may open) takes its place.
+ */
+export function blockedPanelMounted(opts: {
+	previewLocked: boolean;
+	blockedReason: string | undefined;
+	formStatus: string | undefined;
+}): boolean {
+	return !opts.previewLocked || !opts.blockedReason || opts.formStatus === 'ready';
+}
+
 type EmbedPanelGate = {
 	/** From `BootPreviewPresentation.forceLeafLocked` (adapter). */
 	forceLeafLocked: boolean;

@@ -31,7 +31,7 @@
 	import { createTimelineSession, type TimelineRoute } from './timeline-session.svelte.js';
 	import {
 		TimelineModel,
-		actionableSeededRefsFromTimeline,
+		formRefsFromTimeline,
 		recapAddressesFromTimeline,
 		setTimelineModel
 	} from './timeline-model.svelte.js';
@@ -435,15 +435,14 @@
 		}
 		const seededRefs =
 			view && !isBoot
-				? actionableSeededRefsFromTimeline(view)
+				? formRefsFromTimeline(view, {
+						isBodyOpen: (addr, seed) => model.isBodyOpen(addr, seed),
+						orphan: model.orphanFocus
+					})
 				: addrs.map((a) => ({ address: a, seed: {} }));
 		// untrack: enqueue reads $state entries; without it, #setEntry re-fires this effect.
 		untrack(() => {
-			if (seededRefs.length > 0) {
-				timelineFormCache.enqueueSeeded(seededRefs);
-			} else if (addrs.length > 0) {
-				timelineFormCache.enqueue(addrs);
-			}
+			timelineFormCache.enqueueSeeded(seededRefs);
 			// task-recap requires stream instance; boot Play has none.
 			if (view && !isBoot) {
 				timelineRecapCache.enqueue(recapAddressesFromTimeline(view));

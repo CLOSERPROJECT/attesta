@@ -202,6 +202,8 @@
 		<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 	{:else if status === 'loading' || status === 'idle'}
 		<p class="m-0 text-secondary-foreground" data-testid="embed-form-skeleton">{m.loading()}</p>
+	{:else if status === 'error' && previewLocked}
+		<p class="m-0 text-secondary-foreground">{m.substep_nothing_to_preview()}</p>
 	{:else if status === 'error'}
 		<p class="text-sm text-red-700" data-testid="embed-form-error" role="alert">
 			{error}

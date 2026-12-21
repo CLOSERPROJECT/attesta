@@ -20,7 +20,11 @@
 	import TimelineRoleBadges from './timeline-role-badges.svelte';
 	import { timelineRoleBadgesVisible } from './timeline-role-badge-label.js';
 	import { draftMarkVisible } from './timeline-draft-mark.js';
-	import { embedForcePreviewLocked, embedShowsTaskPanel } from './timeline-substep-embed.js';
+	import {
+		blockedPanelMounted,
+		embedForcePreviewLocked,
+		embedShowsTaskPanel
+	} from './timeline-substep-embed.js';
 	import { timelineSubstepTrailVisible } from './timeline-substep-trail.js';
 	import type { TimelineSubstep } from './types.js';
 
@@ -93,6 +97,13 @@
 	});
 	const showTaskPanel = $derived(embedShowsTaskPanel(panelGate));
 	const previewLocked = $derived(embedForcePreviewLocked(panelGate));
+	const panelMounted = $derived(
+		blockedPanelMounted({
+			previewLocked,
+			blockedReason: substep.blockedReason,
+			formStatus: entry?.status
+		})
+	);
 	const orgActionable = $derived(presentation.orgActionable(!!substep.orgActionable));
 	const bodyOpen = $derived(address ? timelineModel.isBodyOpen(address, seed) : false);
 
@@ -186,25 +197,27 @@
 							</p>
 						</div>
 					{/if}
-					<EmbeddedTaskPanel
-						{address}
-						{entry}
-						{seed}
-						submitMany={!!substep.submitMany}
-						{submissions}
-						{focused}
-						{confirmRecap}
-						{orgActionable}
-						{previewLocked}
-						disabled={previewLocked}
-						open={bodyOpen}
-						bodyId={embedBodyId}
-						onOpenChange={(next) => timelineModel.setBodyOpen(address, next, seed)}
-						onFocus={() => timelineModel.select(address, seed)}
-						onCommitted={(outcome) =>
-							timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
-						onAcceptStale={() => timeline.acceptStale(address, seed)}
-					/>
+					{#if panelMounted}
+						<EmbeddedTaskPanel
+							{address}
+							{entry}
+							{seed}
+							submitMany={!!substep.submitMany}
+							{submissions}
+							{focused}
+							{confirmRecap}
+							{orgActionable}
+							{previewLocked}
+							disabled={previewLocked}
+							open={bodyOpen}
+							bodyId={embedBodyId}
+							onOpenChange={(next) => timelineModel.setBodyOpen(address, next, seed)}
+							onFocus={() => timelineModel.select(address, seed)}
+							onCommitted={(outcome) =>
+								timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany })}
+							onAcceptStale={() => timeline.acceptStale(address, seed)}
+						/>
+					{/if}
 				{:else}
 					<div class="substep-details grid gap-3 px-3 pt-0 pb-3">
 						{#if substep.blockedReason}

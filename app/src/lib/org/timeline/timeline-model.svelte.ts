@@ -149,6 +149,24 @@ export function actionableSeededRefsFromTimeline(
 	return out;
 }
 
+/**
+ * Forms an instance timeline shows: every actionable card, plus the forms an open
+ * body can only read: a blocked Task's preview, and a focused Task without a card.
+ */
+export function formRefsFromTimeline(
+	view: TimelineView,
+	open: { isBodyOpen: (addr: TaskAddress, seed: EmbedSeed) => boolean; orphan: TaskAddress | null }
+): SeededTaskRef[] {
+	const out = actionableSeededRefsFromTimeline(view);
+	for (const sub of walkSubsteps(view)) {
+		if (sub.orgActionable || sub.status !== 'upcoming' || !sub.href) continue;
+		const ref = parseTaskHref(sub.href, view.stream, view.instance);
+		if (ref && open.isBodyOpen(ref.address, ref.seed)) out.push(ref);
+	}
+	if (open.orphan) out.push({ address: open.orphan, seed: {} });
+	return out;
+}
+
 /** Org-actionable Task addresses from the timeline projection (optional Show-all). */
 export function actionableAddressesFromTimeline(
 	view: TimelineView,

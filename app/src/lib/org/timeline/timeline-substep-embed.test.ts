@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+	blockedPanelMounted,
 	embedForcePreviewLocked,
 	embedShowsTaskPanel,
 	timelineSubstepPreviewLocked,
@@ -92,6 +93,30 @@ describe('held form of a Task that takes no Commit any more', () => {
 	test.each(['done', 'active', 'idle', 'upcoming'])('keeps its panel while %s', (streamStatus) => {
 		expect(embedShowsTaskPanel({ ...gate, streamStatus, formHeld: true })).toBe(true);
 		expect(embedForcePreviewLocked({ ...gate, streamStatus, formHeld: true })).toBe(false);
+	});
+});
+
+describe('blockedPanelMounted', () => {
+	const blocked = { previewLocked: true, blockedReason: 'Carico respinto' };
+
+	test.each([undefined, 'idle', 'loading', 'error'])(
+		'reason alone while form is %s',
+		(formStatus) => {
+			expect(blockedPanelMounted({ ...blocked, formStatus })).toBe(false);
+		}
+	);
+
+	test('the loaded form joins the reason', () => {
+		expect(blockedPanelMounted({ ...blocked, formStatus: 'ready' })).toBe(true);
+	});
+
+	test('a real load still shows without a reason, or on a Task to do', () => {
+		expect(
+			blockedPanelMounted({ ...blocked, blockedReason: undefined, formStatus: 'loading' })
+		).toBe(true);
+		expect(blockedPanelMounted({ ...blocked, previewLocked: false, formStatus: 'loading' })).toBe(
+			true
+		);
 	});
 });
 

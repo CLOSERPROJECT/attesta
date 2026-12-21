@@ -1081,6 +1081,20 @@ describe('TimelineSession', () => {
 			}
 		});
 
+		test('an open preview of a blocked Task takes the newest data without a notice', async () => {
+			const blocked = withCard({ status: 'upcoming', orgActionable: false }, 1);
+			const h = harness(route, sequencedTimeline([blocked, withCard({})]), {
+				formFetch: async () => formBundle({ title: 'Fresh' })
+			});
+			await h.session.load();
+			h.formCache.putReady(addr, formBundle());
+			h.model.setBodyOpen(addr, true);
+			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+			expect(h.formCache.get(key)?.bundle?.title).toBe('Fresh');
+			expect(h.formCache.get(key)?.stale).toBe(false);
+			expect(h.formCache.get(key)?.unsubmittable ?? false).toBe(false);
+		});
+
 		test('own Commit of the held form ends the hold', async () => {
 			const h = await openForm(withCard({}), { edited: true });
 			await h.session.domainChanged({ origin: 'foreign', revision: 2 });

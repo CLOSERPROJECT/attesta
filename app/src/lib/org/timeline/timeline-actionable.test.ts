@@ -5,6 +5,7 @@ import {
 	actionableAddressesFromTimeline,
 	actionableSeededRefsFromTimeline,
 	firstActionableAddress,
+	formRefsFromTimeline,
 	recapAddressesFromTimeline,
 	soleActionableAddress,
 	timelineSubstepShown
@@ -323,5 +324,40 @@ describe('timelineSubstepShown', () => {
 				}
 			})
 		).toBe(true);
+	});
+});
+
+describe('formRefsFromTimeline', () => {
+	const at = (jobInstance: string, taskId: string) =>
+		`/app/pv-recovery/i/261102-1/lot/${jobInstance}/${taskId}`;
+	const view = viewWithActionables([
+		{ substepId: 'lot.weigh', href: at('L1', 'weigh') },
+		{ substepId: 'lot.close', href: at('L1', 'close') },
+		{ substepId: 'lot.lock', href: at('L1', 'lock') },
+		{ substepId: 'lot.sort', href: `${at('new', 'sort')}?seed.lotId=L2` }
+	]);
+	const [, close, lock, sort] = view.steps[0]!.substeps!;
+	Object.assign(close!, { status: 'upcoming', orgActionable: false });
+	Object.assign(lock!, { status: 'done', orgActionable: false });
+	Object.assign(sort!, { status: 'upcoming', orgActionable: false });
+
+	test('adds a blocked Task once its body is open, with its seed; never a done one', () => {
+		const refs = (open: boolean) =>
+			formRefsFromTimeline(view, { isBodyOpen: () => open, orphan: null }).map((r) => [
+				r.address.taskId,
+				r.seed
+			]);
+		expect(refs(false)).toEqual([['weigh', {}]]);
+		expect(refs(true)).toEqual([
+			['weigh', {}],
+			['close', {}],
+			['sort', { lotId: 'L2' }]
+		]);
+	});
+
+	test('adds a focused Task without a card', () => {
+		const orphan = actionableAddressesFromTimeline(view)[0]!;
+		const refs = formRefsFromTimeline({ ...base, steps: [] }, { isBodyOpen: () => false, orphan });
+		expect(refs).toEqual([{ address: orphan, seed: {} }]);
 	});
 });
