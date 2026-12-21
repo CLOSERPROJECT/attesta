@@ -1,0 +1,323 @@
+# Gallium circularity chain (006), link 3 of 6. Legacy step 3.
+# A recovery batch merges several sample passports; each feed row records the grams fed (Example B).
+id: critical--gallium-circularity-recovery
+org: critical
+timezone: Europe/Brussels
+roles:
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: gallium-circularity-recovery
+    title: Secondary semiconductor recovery
+    description: Recovery of a secondary gallium intermediate from characterized e-waste samples, with yield report and release for purification.
+    categorySlug: recycling-and-recovery
+    instance: {job: recoveryBatch, entity: recoveryBatch}
+    steps:
+        - job: recoveryBatch
+    measures:
+        feedMass: {label: Sample mass fed (g), sum: feed.massG, unit: none}
+        recoveredGa: {label: Recovered Ga (g), sum: recoveryBatch.recoveredGaG, unit: none}
+        releasedKg: {label: Intermediate released, sum: recoveryBatch.netMassKg, unit: kg}
+    history:
+        entity: recoveryBatch
+        closedWhen: '$.locked = true'
+        show: [feedMass, recoveredGa, releasedKg]
+        views:
+            rows: {label: Recovery batch}
+            totals: {label: Period}
+domain:
+    entities:
+        recoveryBatch:
+            label: {one: Recovery batch, other: Recovery batches}
+            fields:
+                - recoveryRoute
+                - keyOperations
+                - processNotes
+                - assayCertificateUrl
+                - assayMethod
+                - recoveredGaG
+                - recoveryYieldPct
+                - keyImpurities
+                - destinationOrg
+                - intermediateForm
+                - netMassKg
+                - releaseDocumentUrl
+                - safetyDataSheetUrl
+                - locked
+            catalogs:
+                recoveryRoute: recoveryRoutes
+                assayMethod: assayMethods
+                destinationOrg: recipients
+                intermediateForm: intermediateForms
+            inputs:
+                feedSamples:
+                    from: organization-2/gallium-circularity-sampling/sample
+                    many: true
+                    min: 1
+                    label: {one: Feed sample, other: Feed samples}
+            number:
+                bucket: $day
+                id: "'RB-' & $yymmdd & '-' & $string($n)"
+        feed:
+            label: {one: Feed, other: Feeds}
+            refs: {recoveryBatchId: recoveryBatch}
+            fields: [massG]
+            inputs:
+                sample:
+                    from: organization-2/gallium-circularity-sampling/sample
+                    min: 1
+                    label: {one: Sample, other: Samples}
+catalogs:
+    recoveryRoutes:
+        - {key: mechanical-preconcentration-plus-leach, label: Mechanical pre-concentration + leach}
+        - {key: thermal-treatment-plus-hydromet, label: Thermal treatment + hydrometallurgy}
+        - {key: direct-hydromet, label: Direct hydrometallurgy}
+        - {key: mixed-route, label: Mixed route}
+    assayMethods:
+        - {key: icp-oes, label: ICP-OES}
+        - {key: icp-ms, label: ICP-MS}
+        - {key: xrf, label: XRF}
+        - {key: titration, label: Titration}
+    intermediateForms:
+        - {key: gallium-bearing-solution, label: Gallium-bearing solution}
+        - {key: gallium-oxide, label: Gallium oxide}
+        - {key: metallic-gallium, label: Metallic gallium}
+    # Legacy destinationOrg enum value `dockweiler-chemicals` is the org `dockweiler`.
+    recipients:
+        - {key: dockweiler, label: Dockweiler}
+        - {key: other, label: Other recipient}
+dpp:
+    subject: {entity: recoveryBatch}
+    identity:
+        gtin: '"09506000006031"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Secondary gallium intermediate"'
+        description: >-
+            (
+              $form := $lookup($domain.recoveryBatch, $subjectId).intermediateForm;
+              $filter($catalogs.intermediateForms, function($c){$c.key = $form})[0].label
+            )
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.recoveryBatch, $subjectId);
+              $feeds := [$domain.feed.*[recoveryBatchId = $subjectId]]^(sample);
+              $label := function($list, $key){ ( $hit := $filter($list, function($c){$c.key = $key})[0]; $exists($hit) ? $hit.label : $key ) };
+              $str := function($v){ $exists($v) and $type($v) != "null" ? $string($v) : null };
+              $row := function($l, $v){ {"label": $l, "value": $v, "error": null, "tone": null} };
+              $fed := [$map($feeds, function($f){(
+                $in := $inputs[digitalLink = $f.sample][0];
+                {
+                  "digitalLink": $f.sample,
+                  "sample": $exists($in) ? $in.serial : $f.sample,
+                  "samplingRun": $in.lot,
+                  "massG": $f.massG,
+                  "estimatedGaContentPct": $in.snapshot.estimatedGaContentPct,
+                  "estimatedGaG": $type($in.snapshot.estimatedGaContentPct) = "number" ? $f.massG * $in.snapshot.estimatedGaContentPct / 100 : null
+                }
+              )})];
+              $gaFed := $sum($append([], $fed.estimatedGaG[$type($) = "number"]));
+              $fedYield := $gaFed > 0 and $type($b.recoveredGaG) = "number" ? $round(100 * $b.recoveredGaG / $gaFed, 1) : null;
+              {
+                "title": "Recovery batch " & $subjectId,
+                "recoveryBatch": $subjectId,
+                "recoveryRoute": $b.recoveryRoute,
+                "keyOperations": $b.keyOperations,
+                "assayMethod": $b.assayMethod,
+                "recoveredGaG": $b.recoveredGaG,
+                "recoveryYieldPct": $b.recoveryYieldPct,
+                "keyImpurities": $b.keyImpurities,
+                "intermediateForm": $b.intermediateForm,
+                "netMassKg": $b.netMassKg,
+                "destinationOrg": $b.destinationOrg,
+                "assayCertificateUrl": $b.assayCertificateUrl,
+                "releaseDocumentUrl": $b.releaseDocumentUrl,
+                "safetyDataSheetUrl": $b.safetyDataSheetUrl,
+                "feeds": $fed,
+                "estimatedGaFedG": $gaFed,
+                "yieldOnEstimatedGaPct": $fedYield,
+                "rows": $append(
+                  [
+                    $row("Recovery batch", $subjectId),
+                    $row("Route", $label($catalogs.recoveryRoutes, $b.recoveryRoute)),
+                    $row("Recovered Ga (g)", $str($b.recoveredGaG)),
+                    $row("Reported yield (%)", $str($b.recoveryYieldPct)),
+                    $row("Estimated Ga fed (g)", $str($round($gaFed, 3))),
+                    $row("Yield on estimated Ga fed (%)", $str($fedYield)),
+                    $row("Assay method", $label($catalogs.assayMethods, $b.assayMethod)),
+                    $row("Intermediate", $label($catalogs.intermediateForms, $b.intermediateForm)),
+                    $row("Net mass released (kg)", $str($b.netMassKg)),
+                    $row("Destination", $label($catalogs.recipients, $b.destinationOrg))
+                  ],
+                  $map($fed, function($f){ $row("Feed " & $f.sample & " (g)", $str($f.massG)) })
+                )
+              }
+            )
+steps:
+    recoveryBatch:
+        repeatable: true
+        title: Recovery batch
+        startLabel: Start recovery batch
+        instanceId: $recoveryBatch.id
+        label: $recoveryBatch.id
+        substeps:
+            - id: route
+              roles: [projectmanager]
+              title: Recovery process route log
+              inputFields:
+                  feeds[].sample: feed.sample
+              enumCatalogs:
+                  recoveryRoute: recoveryRoutes
+              schema:
+                  type: object
+                  required: [feeds, recoveryRoute, keyOperations]
+                  properties:
+                      feeds:
+                          type: array
+                          minItems: 1
+                          title: Feed samples
+                          items:
+                              type: object
+                              required: [sample, massG]
+                              properties:
+                                  sample: {type: string, title: Sample}
+                                  massG: {type: number, exclusiveMinimum: 0, title: Mass fed (g)}
+                      recoveryRoute: {type: string, title: Recovery route}
+                      keyOperations:
+                          type: array
+                          minItems: 1
+                          uniqueItems: true
+                          title: Key operations
+                          items:
+                              title: Key operations
+                              type: string
+                              enum: [crushing, sieving, roasting, alkaline-leach, acidic-leach, solvent-extraction, cementation, precipitation, electrowinning]
+                      processNotes: {type: string, title: Process notes}
+              uiSchema:
+                  ui:options:
+                      order: [feeds, recoveryRoute, keyOperations, processNotes]
+                  recoveryRoute:
+                      ui:components: {selectWidget: radioWidget}
+                  processNotes:
+                      ui:components: {textWidget: textareaWidget}
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                            $count($.feeds) != $count($distinct($.feeds.sample))
+                              ? $error("Each sample can be fed only once per recovery batch")
+                              : $
+                      - op: mint
+                        entity: recoveryBatch
+                        as: recoveryBatch
+                        set:
+                            feedSamples: '[$.feeds.sample]'
+                            recoveryRoute: $.recoveryRoute
+                            keyOperations: $.keyOperations
+                            processNotes: $.processNotes
+                      - op: mintMany
+                        entity: feed
+                        count: $count($.feeds)
+                        id: "$recoveryBatch.id & '-' & $string($index + 1)"
+                        set:
+                            recoveryBatchId: $recoveryBatch.id
+                            sample: $.feeds[$index].sample
+                            massG: $.feeds[$index].massG
+            - id: yieldReport
+              roles: [projectmanager]
+              title: Gallium recovery yield report
+              enumCatalogs:
+                  assayMethod: assayMethods
+              schema:
+                  type: object
+                  required: [assayMethod, recoveredGaG, recoveryYieldPct, assayCertificateUrl]
+                  properties:
+                      assayMethod: {type: string, title: Assay method}
+                      recoveredGaG: {type: number, minimum: 0, title: Recovered gallium mass (g)}
+                      recoveryYieldPct: {type: number, minimum: 0, maximum: 100, title: Recovery yield (%)}
+                      keyImpurities:
+                          type: array
+                          title: Key impurities
+                          items:
+                              type: object
+                              required: [element, ppm]
+                              properties:
+                                  element: {type: string, minLength: 1, title: Element}
+                                  ppm: {type: number, minimum: 0, title: ppm}
+                      assayCertificateUrl: {type: string, format: uri, title: Assay certificate (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [assayMethod, recoveredGaG, recoveryYieldPct, keyImpurities, assayCertificateUrl]
+                  assayMethod:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  keyImpurities:
+                      ui:options: {layoutSpan: true}
+                  assayCertificateUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recoveryBatch
+                        id: $instance.id
+                        set:
+                            assayMethod: $.assayMethod
+                            recoveredGaG: $.recoveredGaG
+                            recoveryYieldPct: $.recoveryYieldPct
+                            keyImpurities: $.keyImpurities
+                            assayCertificateUrl: $.assayCertificateUrl
+            - id: release
+              roles: [projectmanager]
+              title: Secondary gallium intermediate release
+              enumCatalogs:
+                  destinationOrg: recipients
+                  intermediateForm: intermediateForms
+              schema:
+                  type: object
+                  required: [destinationOrg, intermediateForm, netMassKg, releaseDocumentUrl, safetyDataSheetUrl]
+                  properties:
+                      destinationOrg: {type: string, default: dockweiler, title: Destination organization}
+                      intermediateForm: {type: string, title: Intermediate form}
+                      netMassKg: {type: number, exclusiveMinimum: 0, title: Net mass (kg)}
+                      releaseDocumentUrl: {type: string, format: uri, title: Release document (link)}
+                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [destinationOrg, intermediateForm, netMassKg, releaseDocumentUrl, safetyDataSheetUrl]
+                  destinationOrg:
+                      ui:components: {selectWidget: radioWidget}
+                  intermediateForm:
+                      ui:components: {selectWidget: radioWidget}
+                  releaseDocumentUrl:
+                      ui:options: {layoutSpan: true}
+                  safetyDataSheetUrl:
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recoveryBatch
+                        id: $instance.id
+                        set:
+                            destinationOrg: $.destinationOrg
+                            intermediateForm: $.intermediateForm
+                            netMassKg: $.netMassKg
+                            releaseDocumentUrl: $.releaseDocumentUrl
+                            safetyDataSheetUrl: $.safetyDataSheetUrl
+            - id: lock
+              roles: [projectmanager]
+              title: Issue intermediate passport
+              readyWhen: >-
+                (
+                  $b := $lookup($domain.recoveryBatch, $instance.id);
+                  $type($b.netMassKg) = "number" and $count($b.feedSamples) >= 1 and $not($b.locked = true)
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recoveryBatch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

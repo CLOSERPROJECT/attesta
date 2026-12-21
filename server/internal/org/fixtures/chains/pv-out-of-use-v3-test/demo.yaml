@@ -1,0 +1,21 @@
+# One PV batch with a single assessed panel, dismantled, then its Passport.
+steps:
+    - id: p1
+      org: organization-1
+      stream: pv-out-of-use-v3-test
+      task: batch/register
+      role: chemicalanalyst
+      start: true
+      values: {batchId: TEST-V3-001, intakeDate: "2026-04-02", moduleCount: 6, operatorName: Sara Gallo, brandModel: "JA Solar JAM60S", totalWeightKg: 108}
+    - org: organization-1
+      stream: pv-out-of-use-v3-test
+      task: batch/test
+      role: chemist
+      of: p1
+      values:
+          testDate: "2026-04-03"
+          testDescription: Flash test on one module.
+          panels:
+              - {panelId: JA0001, classification: recycle, measuredWp: 205.4, degradationPct: 17.8, safetyResult: PASS}
+    - {org: organization-1, stream: pv-out-of-use-v3-test, task: batch/dismantle, role: mechanic, of: p1, values: {glassKg: 75, aluminiumFrameKg: 18, junctionBoxKg: 2.5, backsheetKg: 5, cellLaminateKg: 6, observations: Clean dismantling.}}
+    - {org: organization-1, stream: pv-out-of-use-v3-test, task: batch/lock, role: chemicalanalyst, of: p1}

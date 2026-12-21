@@ -1,0 +1,112 @@
+# Chain 003 indium-v2, stream 02: due2lab quantifies indium in a sample drawn from a waste batch Passport.
+id: due2lab--indium-v2-analysis
+org: due2lab
+timezone: Europe/Rome
+roles:
+    - {slug: analyst, name: Analyst, palette: emerald}
+stream:
+    key: indium-v2-analysis
+    title: Quantification of indium content in waste sample
+    description: Analyse a sample of an indium waste batch and report its indium content and other valuable elements.
+    categorySlug: recycling-and-recovery
+    instance: {job: sample, entity: sample}
+    steps:
+        - job: sample
+domain:
+    entities:
+        sample:
+            label: {one: Sample, other: Samples}
+            fields: [analysisInfo, indiumContentMgKg, otherElements, analysisReportUrl, locked]
+            inputs:
+                sourceBatch:
+                    from: closing-the-loop/indium-v2-collection/batch
+                    min: 1
+                    label: {one: Waste batch, other: Waste batches}
+dpp:
+    subject: {entity: sample}
+    identity:
+        gtin: '"09506000003023"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Indium content analysis"'
+        description: '"Indium and valuable-element analysis of a waste sample"'
+    snapshot:
+        expr: |-
+            (
+              $s := $lookup($domain.sample, $subjectId);
+              $in := $inputs[field = "sourceBatch"][0];
+              {
+                "sample": $subjectId,
+                "indiumContentMgKg": $s.indiumContentMgKg,
+                "otherElements": $s.otherElements,
+                "analysisReport": $s.analysisReportUrl,
+                "sourceBatch": $in.lot,
+                "sourceWeightKg": $in.snapshot.weightKg
+              }
+            )
+steps:
+    sample:
+        repeatable: true
+        title: Sample analysis
+        startLabel: Receive sample
+        instanceId: $sample.id
+        label: $sample.id
+        substeps:
+            - id: receive
+              roles: [analyst]
+              title: Receive sample
+              inputFields: {sourceBatch: sample.sourceBatch}
+              schema:
+                  type: object
+                  required: [sampleId, sourceBatch]
+                  properties:
+                      sampleId: {type: string, minLength: 1, title: Sample ID}
+                      sourceBatch: {type: string, title: Source waste batch}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: sample
+                        as: sample
+                        id: $.sampleId
+                        set: {sourceBatch: $.sourceBatch}
+            - id: results
+              roles: [analyst]
+              title: Indium waste analysis results
+              readyWhen: '$exists($lookup($domain.sample, $instance.id)) and $not($exists($lookup($domain.sample, $instance.id).analysisReportUrl))'
+              schema:
+                  type: object
+                  required: [analysisReportUrl]
+                  properties:
+                      indiumContentMgKg: {type: number, minimum: 0, title: Indium content (mg/kg)}
+                      otherElements: {type: string, title: Other valuable elements found}
+                      analysisReportUrl: {type: string, format: uri, title: Analysis report (pdf link)}
+                      analysisInfo: {type: string, title: Additional analysis information}
+              uiSchema:
+                  ui:options:
+                      order: [indiumContentMgKg, otherElements, analysisReportUrl, analysisInfo]
+                  otherElements: {ui:components: {textWidget: textareaWidget}}
+                  analysisInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $instance.id
+                        set:
+                            indiumContentMgKg: $.indiumContentMgKg
+                            otherElements: $.otherElements
+                            analysisReportUrl: $.analysisReportUrl
+                            analysisInfo: $.analysisInfo
+            - id: lock
+              roles: [analyst]
+              title: Issue analysis passport
+              readyWhen: >-
+                $type($lookup($domain.sample, $instance.id).analysisReportUrl) = "string"
+                and $not($lookup($domain.sample, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

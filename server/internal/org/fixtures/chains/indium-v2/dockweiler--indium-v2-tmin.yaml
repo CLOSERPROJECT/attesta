@@ -1,0 +1,135 @@
+# Chain 003 indium-v2, stream 04: Dockweiler produces TMIn (trimethylindium) canisters from recovered indium.
+id: dockweiler--indium-v2-tmin
+org: dockweiler
+timezone: Europe/Rome
+roles:
+    - {slug: headofrd, name: Head of R&D, palette: emerald}
+    - {slug: tbsoperator, name: T&BS operator, palette: lime}
+    - {slug: headofshipping, name: Head of shipping, palette: blue}
+    - {slug: headofquality, name: Head of Quality, palette: orange}
+stream:
+    key: indium-v2-tmin
+    title: TMIn production
+    description: Fill TMIn canisters from recovered indium and document handling (safety data sheet) and quality (certificate of analysis).
+    categorySlug: recycling-and-recovery
+    instance: {job: canister, entity: canister}
+    steps:
+        - job: canister
+domain:
+    entities:
+        canister:
+            label: {one: TMIn canister, other: TMIn canisters}
+            fields: [transfillingInfo, transfillingDocumentUrl, safetyDataSheetUrl, certificateOfAnalysisUrl, purityPercent, coaInfo, locked]
+            inputs:
+                sourceRecovery:
+                    from: critical/indium-v2-recovery/recovery
+                    min: 1
+                    label: {one: Recovered indium run, other: Recovered indium runs}
+dpp:
+    subject: {entity: canister}
+    identity:
+        gtin: '"09506000003047"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"TMIn canister"'
+        description: '"Trimethylindium canister with safety data sheet and certificate of analysis"'
+    snapshot:
+        expr: |-
+            (
+              $c := $lookup($domain.canister, $subjectId);
+              $in := $inputs[field = "sourceRecovery"][0];
+              {
+                "canister": $subjectId,
+                "purityPercent": $c.purityPercent,
+                "certificateOfAnalysis": $c.certificateOfAnalysisUrl,
+                "safetyDataSheet": $c.safetyDataSheetUrl,
+                "sourceRecovery": $in.lot,
+                "sourceSample": $in.snapshot.sourceSample,
+                "sourceBatch": $in.snapshot.sourceBatch
+              }
+            )
+steps:
+    canister:
+        repeatable: true
+        title: TMIn canister
+        startLabel: Prepare TMIn canister
+        instanceId: $canister.id
+        label: $canister.id
+        substeps:
+            - id: transfilling
+              roles: [headofrd, tbsoperator]
+              title: Transfilling document
+              inputFields: {sourceRecovery: canister.sourceRecovery}
+              schema:
+                  type: object
+                  required: [canisterId, sourceRecovery]
+                  properties:
+                      canisterId: {type: string, minLength: 1, title: Canister ID}
+                      sourceRecovery: {type: string, title: Recovered indium run}
+                      transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
+                      transfillingInfo: {type: string, title: Canister preparation and usage}
+              uiSchema:
+                  transfillingInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: canister
+                        as: canister
+                        id: $.canisterId
+                        set:
+                            sourceRecovery: $.sourceRecovery
+                            transfillingDocumentUrl: $.transfillingDocumentUrl
+                            transfillingInfo: $.transfillingInfo
+            - id: safetyDataSheet
+              roles: [headofshipping]
+              title: Safety data sheet
+              readyWhen: '$exists($lookup($domain.canister, $instance.id)) and $not($exists($lookup($domain.canister, $instance.id).safetyDataSheetUrl))'
+              schema:
+                  type: object
+                  required: [safetyDataSheetUrl]
+                  properties:
+                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: canister
+                        id: $instance.id
+                        set: {safetyDataSheetUrl: $.safetyDataSheetUrl}
+            - id: certificateOfAnalysis
+              roles: [headofquality]
+              title: Certificate of analysis
+              readyWhen: '$type($lookup($domain.canister, $instance.id).safetyDataSheetUrl) = "string"'
+              schema:
+                  type: object
+                  required: [certificateOfAnalysisUrl, coaInfo]
+                  properties:
+                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
+                      purityPercent: {type: number, minimum: 0, maximum: 100, title: TMIn purity (%)}
+                      coaInfo: {type: string, minLength: 1, title: Additional process information}
+              uiSchema:
+                  ui:options:
+                      order: [certificateOfAnalysisUrl, purityPercent, coaInfo]
+                  coaInfo: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: canister
+                        id: $instance.id
+                        set:
+                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+                            purityPercent: $.purityPercent
+                            coaInfo: $.coaInfo
+            - id: lock
+              roles: [headofquality]
+              title: Issue TMIn canister passport
+              readyWhen: >-
+                $type($lookup($domain.canister, $instance.id).certificateOfAnalysisUrl) = "string"
+                and $not($lookup($domain.canister, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: canister
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

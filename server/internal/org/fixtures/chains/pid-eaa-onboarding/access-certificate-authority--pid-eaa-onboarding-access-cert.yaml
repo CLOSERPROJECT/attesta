@@ -1,0 +1,167 @@
+# Chain 010 pid-eaa-onboarding, segment 4 of 7 (legacy step 4). See CONVERSION.md.
+# The access CA reviews one request Passport and issues the access certificate; the Passport is the issuance record.
+id: access-certificate-authority--pid-eaa-onboarding-access-cert
+org: access-certificate-authority
+timezone: Europe/Brussels
+roles:
+    - {slug: accesscaofficer, name: Access CA officer, palette: orange}
+stream:
+    key: pid-eaa-onboarding-access-cert
+    title: PID/EAA access certificate issuance
+    description: Review a provider's access certificate request and issue the access certificate.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: issuance, entity: accessCertificate}
+    steps:
+        - job: issuance
+domain:
+    entities:
+        accessCertificate:
+            label: {one: Access certificate, other: Access certificates}
+            fields:
+                - registryMatch
+                - subjectValidation
+                - policyValidation
+                - reviewOutcome
+                - reviewNotes
+                - certificateSerial
+                - issuedAt
+                - validUntil
+                - revocationEndpoint
+                - certificateFileUrl
+                - locked
+            number:
+                id: "'AC-' & $string($n)"
+            inputs:
+                request:
+                    from: pid-eaa-provider/pid-eaa-onboarding-access-cert-request/accessCertificateRequest
+                    min: 1
+                    label: {one: Access certificate request, other: Access certificate requests}
+dpp:
+    subject: {entity: accessCertificate}
+    identity:
+        gtin: '"09506000010045"'
+        lot: '$lookup($domain.accessCertificate, $subjectId).certificateSerial'
+        serial: '$subjectId'
+        productName: '"PID/EAA access certificate"'
+        description: '"Certificate serial " & $lookup($domain.accessCertificate, $subjectId).certificateSerial'
+    snapshot:
+        expr: |-
+            (
+              $c := $lookup($domain.accessCertificate, $subjectId);
+              $req := $inputs[field = "request"][0];
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Access certificate",
+                "accessCertificate": $subjectId,
+                "request": $req.lot,
+                "registryEntryId": $req.snapshot.registryEntryId,
+                "certificateSubject": $req.snapshot.certificateSubject,
+                "certificateProfile": $req.snapshot.certificateProfile,
+                "registryMatch": $c.registryMatch,
+                "subjectValidation": $c.subjectValidation,
+                "policyValidation": $c.policyValidation,
+                "reviewOutcome": $c.reviewOutcome,
+                "certificateSerial": $c.certificateSerial,
+                "issuedAt": $c.issuedAt,
+                "validUntil": $c.validUntil,
+                "revocationEndpoint": $c.revocationEndpoint,
+                "certificateFileUrl": $c.certificateFileUrl,
+                "rows": [
+                  $row("Access certificate", $subjectId),
+                  $row("Request", $req.lot),
+                  $row("Subject", $req.snapshot.certificateSubject),
+                  $row("Certificate serial", $c.certificateSerial),
+                  $row("Issued at", $c.issuedAt),
+                  $row("Valid until", $c.validUntil),
+                  $row("Revocation status endpoint", $c.revocationEndpoint)
+                ]
+              }
+            )
+steps:
+    issuance:
+        repeatable: true
+        title: Access certificate review and issuance
+        startLabel: Review a request
+        instanceId: $accessCertificate.id
+        label: $accessCertificate.id
+        substeps:
+            - id: review
+              roles: [accesscaofficer]
+              title: Review access certificate request
+              inputFields: {request: accessCertificate.request}
+              schema:
+                  type: object
+                  required: [request, registryMatch, subjectValidation, policyValidation, reviewOutcome]
+                  properties:
+                      request: {type: string, title: Access certificate request}
+                      registryMatch: {type: string, title: Register data matches request, enum: [passed, failed]}
+                      subjectValidation: {type: string, title: Subject and SAN validation, enum: [passed, failed]}
+                      policyValidation: {type: string, title: CP/CPS validation, enum: [passed, failed]}
+                      reviewOutcome: {type: string, title: Review outcome, enum: [approve, reject, request_changes]}
+                      reviewNotes: {type: string, title: Review notes}
+              uiSchema:
+                  ui:options:
+                      order: [request, registryMatch, subjectValidation, policyValidation, reviewOutcome, reviewNotes]
+                  registryMatch: {ui:components: {selectWidget: radioWidget}}
+                  subjectValidation: {ui:components: {selectWidget: radioWidget}}
+                  policyValidation: {ui:components: {selectWidget: radioWidget}}
+                  reviewOutcome: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Approve, Reject, Request changes]}}
+                  reviewNotes: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: accessCertificate
+                        as: accessCertificate
+                        set:
+                            request: $.request
+                            registryMatch: $.registryMatch
+                            subjectValidation: $.subjectValidation
+                            policyValidation: $.policyValidation
+                            reviewOutcome: $.reviewOutcome
+                            reviewNotes: $.reviewNotes
+            - id: issue
+              roles: [accesscaofficer]
+              title: Issue access certificate
+              readyWhen: '$lookup($domain.accessCertificate, $instance.id).reviewOutcome = "approve"'
+              blockedReason: >-
+                $type($lookup($domain.accessCertificate, $instance.id).reviewOutcome) = "string"
+                ? "Request not approved: no certificate and no Passport is issued"
+                : "Review the request first"
+              schema:
+                  type: object
+                  required: [certificateSerial, issuedAt, validUntil, revocationEndpoint]
+                  properties:
+                      certificateSerial: {type: string, minLength: 1, title: Certificate serial}
+                      issuedAt: {type: string, format: date, title: Issued at, default: $today}
+                      validUntil: {type: string, format: date, title: Valid until}
+                      revocationEndpoint: {type: string, format: uri, title: Revocation status endpoint}
+                      certificateFileUrl: {type: string, format: uri, title: Issued access certificate (link)}
+              uiSchema:
+                  ui:options:
+                      order: [certificateSerial, issuedAt, validUntil, revocationEndpoint, certificateFileUrl]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: accessCertificate
+                        id: $instance.id
+                        set:
+                            certificateSerial: $.certificateSerial
+                            issuedAt: $.issuedAt
+                            validUntil: $.validUntil
+                            revocationEndpoint: $.revocationEndpoint
+                            certificateFileUrl: $.certificateFileUrl
+            - id: lock
+              roles: [accesscaofficer]
+              title: Issue access certificate Passport
+              readyWhen: >-
+                $type($lookup($domain.accessCertificate, $instance.id).certificateSerial) = "string"
+                and $not($lookup($domain.accessCertificate, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: accessCertificate
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

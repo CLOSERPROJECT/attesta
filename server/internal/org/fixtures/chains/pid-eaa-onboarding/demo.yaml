@@ -1,0 +1,150 @@
+# One happy-path onboarding of a PID provider, approving outcomes throughout (a
+# Passport is only issued on a positive outcome). The register entry is bound
+# twice downstream, by the access-certificate request and by the
+# registration-certificate request, so the trace from the Trusted List entry
+# reaches it by two paths.
+steps:
+  - id: app
+    org: pid-eaa-provider
+    stream: pid-eaa-onboarding-application
+    task: application/apply
+    start: true
+    values:
+      officialName: Aurora Identity Services B.V.
+      officialIdentifiers: "KvK 81234567; LEI 5493001KJTIIGC8Y1R12"
+      memberState: NL
+      contactEmail: onboarding@aurora-identity.example.org
+      providerTypes: [PID Provider, QEAA Provider]
+      serviceDescription: Issues the national PID and qualified electronic attestations of attributes to EUDI wallets.
+      intendedUse: Wallet-based identification and qualified attestation issuance for Dutch residents.
+      websiteUrl: https://example.org/aurora-identity
+      entitlementEvidenceUrl: https://example.org/aurora-identity/entitlement-evidence.pdf
+  - {org: pid-eaa-provider, stream: pid-eaa-onboarding-application, task: application/lock, of: app}
+
+  - id: reg
+    org: provider-registration-authority
+    stream: pid-eaa-onboarding-registration
+    task: registration/review
+    start: true
+    values:
+      application: {passportOf: app}
+      completeness: complete
+      identityCheck: passed
+      entitlementCheck: passed
+      reviewOutcome: recommend_acceptance
+      reviewNotes: Evidence matches the commercial register extract.
+  - org: provider-registration-authority
+    stream: pid-eaa-onboarding-registration
+    task: registration/decide
+    of: reg
+    values:
+      decision: accepted
+      providerNotified: true
+      decisionRecordUrl: https://example.org/registry/decisions/aurora-identity.pdf
+  - org: provider-registration-authority
+    stream: pid-eaa-onboarding-registration
+    task: registration/publish
+    of: reg
+    values:
+      registryEntryId: NL-PRV-000123
+      registryUrl: https://example.org/registry/providers/NL-PRV-000123
+      apiUrl: https://example.org/registry/api/providers/NL-PRV-000123
+      signatureStatus: sealed
+  - {org: provider-registration-authority, stream: pid-eaa-onboarding-registration, task: registration/lock, of: reg}
+
+  - id: acr
+    org: pid-eaa-provider
+    stream: pid-eaa-onboarding-access-cert-request
+    task: request/submit
+    start: true
+    values:
+      registration: {passportOf: reg}
+      certificateSubject: "CN=Aurora Identity Services B.V., O=Aurora Identity Services B.V., C=NL"
+      csrReference: CSR-2026-0042
+      certificateProfile: ETSI TS 119 411-8 Access Certificate
+      requestedProviderTypes: [PID Provider, QEAA Provider]
+      subjectAltNames: DNS:issuer.aurora-identity.example.org
+      csrFileUrl: https://example.org/aurora-identity/csr-2026-0042.pem
+  - {org: pid-eaa-provider, stream: pid-eaa-onboarding-access-cert-request, task: request/lock, of: acr}
+
+  - id: ac
+    org: access-certificate-authority
+    stream: pid-eaa-onboarding-access-cert
+    task: issuance/review
+    start: true
+    values:
+      request: {passportOf: acr}
+      registryMatch: passed
+      subjectValidation: passed
+      policyValidation: passed
+      reviewOutcome: approve
+      reviewNotes: Subject and SANs match the register entry.
+  - org: access-certificate-authority
+    stream: pid-eaa-onboarding-access-cert
+    task: issuance/issue
+    of: ac
+    values:
+      certificateSerial: 4F3A9C21D07B
+      issuedAt: "2026-12-01"
+      validUntil: "2027-12-01"
+      revocationEndpoint: https://example.org/ca/crl/access.crl
+      certificateFileUrl: https://example.org/ca/certs/4F3A9C21D07B.pem
+  - {org: access-certificate-authority, stream: pid-eaa-onboarding-access-cert, task: issuance/lock, of: ac}
+
+  - id: rcr
+    org: pid-eaa-provider
+    stream: pid-eaa-onboarding-reg-cert-request
+    task: request/submit
+    start: true
+    values:
+      registration: {passportOf: reg}
+      accessCertificate: {passportOf: ac}
+      legalName: Aurora Identity Services B.V.
+      entitlements: [PID_Provider, QEAA_Provider]
+      providedAttestations: "PID; Qualified electronic attestation of residence"
+      statusEndpoint: https://example.org/aurora-identity/status
+      requestPackageUrl: https://example.org/aurora-identity/rc-request-package.zip
+  - {org: pid-eaa-provider, stream: pid-eaa-onboarding-reg-cert-request, task: request/lock, of: rcr}
+
+  - id: rc
+    org: provider-registration-certificates
+    stream: pid-eaa-onboarding-reg-cert
+    task: issuance/review
+    start: true
+    values:
+      request: {passportOf: rcr}
+      registryDataVerified: passed
+      entitlementVerified: passed
+      jwtPayloadVerified: passed
+      reviewOutcome: approve
+  - org: provider-registration-certificates
+    stream: pid-eaa-onboarding-reg-cert
+    task: issuance/issue
+    of: rc
+    values:
+      certificateId: RC-NL-2026-0042
+      statusEndpoint: https://example.org/rc/status/RC-NL-2026-0042
+      certificateFileUrl: https://example.org/rc/certs/RC-NL-2026-0042.jwt
+  - {org: provider-registration-certificates, stream: pid-eaa-onboarding-reg-cert, task: issuance/lock, of: rc}
+
+  - id: tl
+    org: trusted-list-provider
+    stream: pid-eaa-onboarding-trusted-list
+    task: publication/notify
+    start: true
+    values:
+      registrationCertificate: {passportOf: rc}
+      notificationScope: MVP+ - Member State notification
+      entityType: PID Provider
+      notificationStatus: acknowledged
+      notificationReference: NOTIF-NL-2026-017
+  - org: trusted-list-provider
+    stream: pid-eaa-onboarding-trusted-list
+    task: publication/publish
+    of: tl
+    values:
+      trustedListType: EU PID Provider TL
+      trustAnchorReference: https://example.org/tl/trust-anchor.cer
+      publicationStatus: published
+      trustedListUrl: https://example.org/tl/eu-pid-providers.xml
+  - {org: trusted-list-provider, stream: pid-eaa-onboarding-trusted-list, task: publication/lock, of: tl}

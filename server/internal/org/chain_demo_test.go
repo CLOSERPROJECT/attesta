@@ -241,10 +241,9 @@ func TestOrderChainDemosRejectsCycle(t *testing.T) {
 	}
 }
 
-// TestEmbeddedChainDemos is the gate a converted chain's demo.yaml must pass:
-// the whole shipped set seeds into memory, every demo replays, and each chain
-// ends on an issued Passport.
-func TestEmbeddedChainDemos(t *testing.T) {
+// seedEmbeddedChains seeds the shipped set and replays every demo into memory stores.
+func seedEmbeddedChains(t *testing.T) (ConfigSet, DPPStore) {
+	t.Helper()
 	ctx := context.Background()
 	set, err := EmbeddedConfigSet()
 	if err != nil {
@@ -260,6 +259,15 @@ func TestEmbeddedChainDemos(t *testing.T) {
 	if _, err := SeedDemo(ctx, domains, configs, SeedOptions{DPPs: dpps, ConfigSet: &set, Staging: staging}); err != nil {
 		t.Fatalf("seed and replay: %v", err)
 	}
+	return set, dpps
+}
+
+// TestEmbeddedChainDemos is the gate a converted chain's demo.yaml must pass:
+// the whole shipped set seeds into memory, every demo replays, and each chain
+// ends on an issued Passport.
+func TestEmbeddedChainDemos(t *testing.T) {
+	ctx := context.Background()
+	set, dpps := seedEmbeddedChains(t)
 	for _, demo := range set.Demos {
 		if len(demo.Steps) == 0 {
 			t.Errorf("%s: no steps", demo.File)

@@ -1,0 +1,117 @@
+id: critical--gallium-v2-recovery
+org: critical
+timezone: Europe/Rome
+roles:
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: gallium-v2-recovery
+    title: Gallium recovery and refinement
+    description: Recovery of gallium from analysed samples, with the recovery report and process documentation
+    categorySlug: recycling-and-recovery
+    instance: {job: recovery, entity: recovery}
+    steps:
+        - job: recovery
+    measures:
+        recoveries: {label: Recovery runs, count: recovery}
+    history:
+        entity: recovery
+        closedWhen: '$.locked = true'
+        show: [recoveries]
+        views:
+            rows: {label: Recovery run}
+domain:
+    entities:
+        recovery:
+            label: {one: Recovery run, other: Recovery runs}
+            fields: [recoveryReportUrl, recoveryInformation, processFileUrls, locked]
+            inputs:
+                samples:
+                    from: due2lab/gallium-v2-analysis/sample
+                    many: true
+                    min: 1
+                    label: {one: Analysed sample, other: Analysed samples}
+dpp:
+    subject: {entity: recovery}
+    identity:
+        gtin: '"09506000015033"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Recovered gallium"'
+        description: '"Gallium recovery run with report and process documentation"'
+    snapshot:
+        expr: |-
+            (
+              $r := $lookup($domain.recovery, $subjectId);
+              {"recovery": $subjectId, "recoveryReport": $r.recoveryReportUrl,
+               "recoveryInformation": $r.recoveryInformation, "processFiles": $r.processFileUrls,
+               "sourceSamples": $inputs[field = "samples"].lot}
+            )
+steps:
+    recovery:
+        repeatable: true
+        title: Gallium recovery
+        startLabel: Start recovery run
+        instanceId: $recovery.id
+        label: $recovery.id
+        substeps:
+            - id: report
+              roles: [projectmanager]
+              title: Gallium recovery results report
+              inputFields: {samples: recovery.samples}
+              schema:
+                  type: object
+                  required: [recoveryId, samples, recoveryReportUrl, recoveryInformation]
+                  properties:
+                      recoveryId: {type: string, minLength: 1, title: Recovery run ID}
+                      samples:
+                          type: array
+                          minItems: 1
+                          items: {title: Analysed samples recovered in this run, type: string}
+                          title: Analysed samples recovered in this run
+                      recoveryReportUrl: {type: string, format: uri, title: Recovery report (link)}
+                      recoveryInformation: {type: string, title: Recovery information}
+              uiSchema:
+                  ui:options:
+                      order: [recoveryId, samples, recoveryReportUrl, recoveryInformation]
+                  recoveryInformation: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: recovery
+                        as: recovery
+                        id: $.recoveryId
+                        set:
+                            samples: $.samples
+                            recoveryReportUrl: $.recoveryReportUrl
+                            recoveryInformation: $.recoveryInformation
+            - id: process
+              roles: [projectmanager]
+              title: Process information and images
+              schema:
+                  type: object
+                  required: [processFileUrls]
+                  properties:
+                      processFileUrls:
+                          type: array
+                          minItems: 1
+                          items: {title: Process supplementary files (links), type: string, format: uri}
+                          title: Process supplementary files (links)
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recovery
+                        id: $instance.id
+                        set:
+                            processFileUrls: $.processFileUrls
+            - id: lock
+              roles: [projectmanager]
+              title: Issue recovery passport
+              readyWhen: '$count($lookup($domain.recovery, $instance.id).processFileUrls) > 0 and $not($lookup($domain.recovery, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: recovery
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

@@ -1,0 +1,127 @@
+id: ifw--gallium-v2-precursor
+org: ifw
+timezone: Europe/Rome
+roles:
+    - {slug: analyticalchemist, name: Analytical chemist, palette: teal}
+    - {slug: chemicalprocesstechnologist, name: Chemical process technologist, palette: green}
+    - {slug: projectmanager, name: Project manager, palette: blue}
+stream:
+    key: gallium-v2-precursor
+    title: Advanced Ga precursor production
+    description: Synthesis, testing and data sheet of an advanced gallium precursor made from a TMGa batch
+    categorySlug: recycling-and-recovery
+    instance: {job: precursor, entity: precursor}
+    steps:
+        - job: precursor
+    measures:
+        precursors: {label: Precursor batches, count: precursor}
+    history:
+        entity: precursor
+        closedWhen: '$.locked = true'
+        show: [precursors]
+        views:
+            rows: {label: Precursor batch}
+domain:
+    entities:
+        precursor:
+            label: {one: Precursor batch, other: Precursor batches}
+            fields: [synthesisConditions, testingReportUrl, precursorDataSheetUrl, precursorInformation, locked]
+            inputs:
+                tmgaBatch:
+                    from: dockweiler/gallium-v2-tmga/tmgaBatch
+                    min: 1
+                    label: {one: TMGa batch, other: TMGa batches}
+dpp:
+    subject: {entity: precursor}
+    identity:
+        gtin: '"09506000015057"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Gallium precursor"'
+        description: '"Advanced gallium precursor with data sheet"'
+    snapshot:
+        expr: |-
+            (
+              $p := $lookup($domain.precursor, $subjectId);
+              {"precursor": $subjectId, "synthesisConditions": $p.synthesisConditions,
+               "testingReport": $p.testingReportUrl, "dataSheet": $p.precursorDataSheetUrl,
+               "precursorInformation": $p.precursorInformation,
+               "sourceTmgaBatch": $inputs[field = "tmgaBatch"][0].lot}
+            )
+steps:
+    precursor:
+        repeatable: true
+        title: Precursor batch
+        startLabel: Start precursor batch
+        instanceId: $precursor.id
+        label: $precursor.id
+        substeps:
+            - id: synthesis
+              roles: [analyticalchemist]
+              title: Precursor synthesis conditions report
+              inputFields: {tmgaBatch: precursor.tmgaBatch}
+              schema:
+                  type: object
+                  required: [precursorId, tmgaBatch, synthesisConditions]
+                  properties:
+                      precursorId: {type: string, minLength: 1, title: Precursor batch ID}
+                      tmgaBatch: {type: string, title: TMGa batch used}
+                      synthesisConditions: {type: string, title: Synthesis conditions (solvents, temperatures, parameters, ligand information)}
+              uiSchema:
+                  ui:options:
+                      order: [precursorId, tmgaBatch, synthesisConditions]
+                  synthesisConditions: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: precursor
+                        as: precursor
+                        id: $.precursorId
+                        set:
+                            tmgaBatch: $.tmgaBatch
+                            synthesisConditions: $.synthesisConditions
+            - id: testing
+              roles: [chemicalprocesstechnologist]
+              title: Precursor testing report
+              schema:
+                  type: object
+                  properties:
+                      testingReportUrl: {type: string, format: uri, title: Testing report (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: precursor
+                        id: $instance.id
+                        set:
+                            testingReportUrl: $.testingReportUrl
+            - id: dataSheet
+              roles: [projectmanager]
+              title: Advanced gallium precursor data sheet
+              schema:
+                  type: object
+                  required: [precursorDataSheetUrl, precursorInformation]
+                  properties:
+                      precursorDataSheetUrl: {type: string, format: uri, title: Precursor data sheet (link)}
+                      precursorInformation: {type: string, title: Precursor additional information}
+              uiSchema:
+                  precursorInformation: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: precursor
+                        id: $instance.id
+                        set:
+                            precursorDataSheetUrl: $.precursorDataSheetUrl
+                            precursorInformation: $.precursorInformation
+            - id: lock
+              roles: [projectmanager]
+              title: Issue precursor passport
+              readyWhen: '$type($lookup($domain.precursor, $instance.id).precursorDataSheetUrl) = "string" and $not($lookup($domain.precursor, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: precursor
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

@@ -1,0 +1,228 @@
+# Chain 010 pid-eaa-onboarding, segment 2 of 7 (legacy step 2). See CONVERSION.md.
+# The registrar reviews one application Passport, decides, and publishes the register entry.
+# A Passport is issued only for an accepted, published registration: the Passport is the approval.
+id: provider-registration-authority--pid-eaa-onboarding-registration
+org: provider-registration-authority
+timezone: Europe/Brussels
+roles:
+    - {slug: registrarofficer, name: Registrar officer, palette: cyan}
+stream:
+    key: pid-eaa-onboarding-registration
+    title: PID/EAA provider registration
+    description: Review a provider's registration application, decide, and publish the provider in the register.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: registration, entity: registration}
+    steps:
+        - job: registration
+domain:
+    entities:
+        registration:
+            label: {one: Registration, other: Registrations}
+            fields:
+                - completeness
+                - identityCheck
+                - entitlementCheck
+                - reviewOutcome
+                - reviewNotes
+                - decision
+                - decisionDate
+                - providerNotified
+                - rejectionReason
+                - decisionRecordUrl
+                - registryEntryId
+                - registryUrl
+                - apiUrl
+                - publishedAt
+                - signatureStatus
+                - locked
+            number:
+                id: "'REG-' & $string($n)"
+            inputs:
+                application:
+                    from: pid-eaa-provider/pid-eaa-onboarding-application/application
+                    min: 1
+                    label: {one: Registration application, other: Registration applications}
+dpp:
+    subject: {entity: registration}
+    identity:
+        gtin: '"09506000010021"'
+        lot: '$lookup($domain.registration, $subjectId).registryEntryId'
+        serial: '$subjectId'
+        productName: '"PID/EAA provider register entry"'
+        description: '"Registry entry " & $lookup($domain.registration, $subjectId).registryEntryId'
+    snapshot:
+        expr: |-
+            (
+              $r := $lookup($domain.registration, $subjectId);
+              $app := $inputs[field = "application"][0];
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Provider register entry",
+                "registration": $subjectId,
+                "application": $app.lot,
+                "officialName": $app.snapshot.officialName,
+                "memberState": $app.snapshot.memberState,
+                "providerTypes": $app.snapshot.providerTypes,
+                "completeness": $r.completeness,
+                "identityCheck": $r.identityCheck,
+                "entitlementCheck": $r.entitlementCheck,
+                "reviewOutcome": $r.reviewOutcome,
+                "decision": $r.decision,
+                "decisionDate": $r.decisionDate,
+                "providerNotified": $r.providerNotified,
+                "decisionRecordUrl": $r.decisionRecordUrl,
+                "registryEntryId": $r.registryEntryId,
+                "registryUrl": $r.registryUrl,
+                "apiUrl": $r.apiUrl,
+                "publishedAt": $r.publishedAt,
+                "signatureStatus": $r.signatureStatus,
+                "rows": [
+                  $row("Registration", $subjectId),
+                  $row("Application", $app.lot),
+                  $row("Provider", $app.snapshot.officialName),
+                  $row("Decision", $r.decision),
+                  $row("Decision date", $r.decisionDate),
+                  $row("Registry entry ID", $r.registryEntryId),
+                  $row("Register URL", $r.registryUrl),
+                  $row("API URL", $r.apiUrl),
+                  $row("Signature status", $r.signatureStatus)
+                ]
+              }
+            )
+steps:
+    registration:
+        repeatable: true
+        title: Registration review and publication
+        startLabel: Review an application
+        instanceId: $registration.id
+        label: $registration.id
+        substeps:
+            - id: review
+              roles: [registrarofficer]
+              title: Review registration data
+              inputFields: {application: registration.application}
+              schema:
+                  type: object
+                  required: [application, completeness, identityCheck, entitlementCheck, reviewOutcome]
+                  properties:
+                      application: {type: string, title: Registration application}
+                      completeness:
+                          type: string
+                          title: Completeness check
+                          enum: [complete, clarification_needed, incomplete]
+                      identityCheck:
+                          type: string
+                          title: Identity and identifier check
+                          enum: [passed, failed]
+                      entitlementCheck:
+                          type: string
+                          title: Provider entitlement check
+                          enum: [passed, failed, not_applicable]
+                      reviewOutcome:
+                          type: string
+                          title: Review outcome
+                          enum: [recommend_acceptance, request_clarification, recommend_rejection]
+                      reviewNotes: {type: string, title: Review notes}
+              uiSchema:
+                  ui:options:
+                      order: [application, completeness, identityCheck, entitlementCheck, reviewOutcome, reviewNotes]
+                  completeness: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Complete, Clarification needed, Incomplete]}}
+                  identityCheck: {ui:components: {selectWidget: radioWidget}}
+                  entitlementCheck: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Passed, Failed, Not applicable]}}
+                  reviewOutcome: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Recommend acceptance, Request clarification, Recommend rejection]}}
+                  reviewNotes: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: registration
+                        as: registration
+                        set:
+                            application: $.application
+                            completeness: $.completeness
+                            identityCheck: $.identityCheck
+                            entitlementCheck: $.entitlementCheck
+                            reviewOutcome: $.reviewOutcome
+                            reviewNotes: $.reviewNotes
+            - id: decide
+              roles: [registrarofficer]
+              title: Confirm registration decision
+              readyWhen: '$type($lookup($domain.registration, $instance.id).reviewOutcome) = "string"'
+              schema:
+                  type: object
+                  required: [decision, decisionDate, providerNotified]
+                  properties:
+                      decision:
+                          type: string
+                          title: Registration decision
+                          enum: [accepted, rejected]
+                      decisionDate: {type: string, format: date, title: Decision date, default: $today}
+                      providerNotified: {type: boolean, title: Provider notified, default: false}
+                      rejectionReason: {type: string, title: Rejection or restriction reason}
+                      decisionRecordUrl: {type: string, format: uri, title: Decision record (link)}
+              uiSchema:
+                  ui:options:
+                      order: [decision, decisionDate, providerNotified, rejectionReason, decisionRecordUrl]
+                  decision: {ui:components: {selectWidget: radioWidget}}
+                  rejectionReason: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: registration
+                        id: $instance.id
+                        set:
+                            decision: $.decision
+                            decisionDate: $.decisionDate
+                            providerNotified: $.providerNotified
+                            rejectionReason: $.rejectionReason
+                            decisionRecordUrl: $.decisionRecordUrl
+            - id: publish
+              roles: [registrarofficer]
+              title: Publish provider in register
+              readyWhen: '$lookup($domain.registration, $instance.id).decision = "accepted"'
+              blockedReason: >-
+                $lookup($domain.registration, $instance.id).decision = "rejected"
+                ? "Registration rejected: the provider is not published and no Passport is issued"
+                : "Confirm the registration decision first"
+              schema:
+                  type: object
+                  required: [registryEntryId, registryUrl, apiUrl, publishedAt, signatureStatus]
+                  properties:
+                      registryEntryId: {type: string, minLength: 1, title: Registry entry ID}
+                      registryUrl: {type: string, format: uri, title: Human-readable register URL}
+                      apiUrl: {type: string, format: uri, title: Machine-readable API URL}
+                      publishedAt: {type: string, format: date, title: Publication date, default: $today}
+                      signatureStatus:
+                          type: string
+                          title: Signed or sealed JSON status
+                          enum: [signed, sealed, pending]
+              uiSchema:
+                  ui:options:
+                      order: [registryEntryId, registryUrl, apiUrl, publishedAt, signatureStatus]
+                  signatureStatus: {ui:components: {selectWidget: radioWidget}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: registration
+                        id: $instance.id
+                        set:
+                            registryEntryId: $.registryEntryId
+                            registryUrl: $.registryUrl
+                            apiUrl: $.apiUrl
+                            publishedAt: $.publishedAt
+                            signatureStatus: $.signatureStatus
+            - id: lock
+              roles: [registrarofficer]
+              title: Issue register entry Passport
+              readyWhen: >-
+                $lookup($domain.registration, $instance.id).decision = "accepted"
+                and $type($lookup($domain.registration, $instance.id).registryEntryId) = "string"
+                and $not($lookup($domain.registration, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: registration
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

@@ -1,0 +1,227 @@
+# Chain 008 indium-monolith: the single-org precursor of the multi-org Indium chain (placeholder org organization-1).
+id: organization-1--indium-monolith
+org: organization-1
+timezone: Europe/Rome
+roles:
+    - {slug: mechanic, name: mechanic, palette: blue}
+    - {slug: supervisor, name: supervisor, palette: cyan}
+stream:
+    key: indium-monolith
+    title: Indium collection, recovery and repurposing
+    description: One organisation runs the whole indium flow on a waste batch, from collection to DALP deposition.
+    categorySlug: recycling-and-recovery
+    instance: {job: batch, entity: batch}
+    steps:
+        - job: batch
+    measures:
+        weight: {label: Weight, sum: batch.weightKg, unit: kg}
+    history:
+        entity: batch
+        closedWhen: '$.locked = true'
+        show: [weight]
+        views:
+            rows: {label: Indium batch}
+domain:
+    entities:
+        batch:
+            label: {one: Indium batch, other: Indium batches}
+            fields:
+                - deviceType
+                - quantity
+                - weightKg
+                - collectedOn
+                - wasteCode
+                - wasteInformationNotes
+                - dismantlingLogUrl
+                - wasteShipmentDocumentsUrl
+                - analysisResultsUrl
+                - recoveryReportUrl
+                - recoveryProcessUrl
+                - certificateOfAnalysisUrl
+                - safetyDataSheetUrl
+                - transfillingDocumentUrl
+                - precursorSynthesisReportUrl
+                - precursorTestingReportUrl
+                - precursorDataSheetUrl
+                - qualityReportUrl
+                - locked
+dpp:
+    subject: {entity: batch}
+    identity:
+        gtin: '"09506000008011"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Indium batch (single-organisation flow)"'
+        description: '"Indium waste collected, recovered and repurposed within one organisation"'
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.batch, $subjectId);
+              {
+                "batch": $subjectId,
+                "deviceType": $b.deviceType,
+                "quantity": $b.quantity,
+                "weightKg": $b.weightKg,
+                "collectedOn": $b.collectedOn,
+                "wasteCode": $b.wasteCode,
+                "analysisResults": $b.analysisResultsUrl,
+                "recoveryReport": $b.recoveryReportUrl,
+                "certificateOfAnalysis": $b.certificateOfAnalysisUrl,
+                "precursorDataSheet": $b.precursorDataSheetUrl,
+                "qualityReport": $b.qualityReportUrl
+              }
+            )
+steps:
+    batch:
+        repeatable: true
+        title: Indium batch
+        startLabel: Record waste batch
+        instanceId: $batch.id
+        label: $batch.id
+        substeps:
+            - id: wasteInformation
+              roles: [mechanic, supervisor]
+              title: Waste information recording
+              schema:
+                  type: object
+                  required: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteInformationNotes, dismantlingLogUrl, wasteShipmentDocumentsUrl]
+                  properties:
+                      batchId: {type: string, minLength: 1, title: Batch ID}
+                      deviceType: {type: string, minLength: 1, title: Device/model type}
+                      quantity: {type: integer, minimum: 1, title: Quantity (devices)}
+                      weightKg: {type: number, exclusiveMinimum: 0, title: Weight (kg)}
+                      collectedOn: {type: string, format: date, title: Date of collection}
+                      wasteCode: {type: string, pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$', title: Waste code (EWC, e.g. 16 02 13*)}
+                      wasteInformationNotes: {type: string, minLength: 1, title: Waste information record}
+                      dismantlingLogUrl: {type: string, format: uri, title: Dismantling log (link)}
+                      wasteShipmentDocumentsUrl: {type: string, format: uri, title: Waste shipment documents (link)}
+              uiSchema:
+                  ui:options:
+                      order: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteInformationNotes, dismantlingLogUrl, wasteShipmentDocumentsUrl]
+                  wasteInformationNotes: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: batch
+                        as: batch
+                        id: $.batchId
+                        set:
+                            deviceType: $.deviceType
+                            quantity: $.quantity
+                            weightKg: $.weightKg
+                            collectedOn: $.collectedOn
+                            wasteCode: $.wasteCode
+                            wasteInformationNotes: $.wasteInformationNotes
+                            dismantlingLogUrl: $.dismantlingLogUrl
+                            wasteShipmentDocumentsUrl: $.wasteShipmentDocumentsUrl
+            - id: analysis
+              roles: [mechanic, supervisor]
+              title: Analysis of indium waste
+              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteShipmentDocumentsUrl) = "string"'
+              schema:
+                  type: object
+                  required: [analysisResultsUrl]
+                  properties:
+                      analysisResultsUrl: {type: string, format: uri, title: Indium waste analysis results (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {analysisResultsUrl: $.analysisResultsUrl}
+            - id: recovery
+              roles: [mechanic, supervisor]
+              title: In recovery processes
+              readyWhen: '$type($lookup($domain.batch, $instance.id).analysisResultsUrl) = "string"'
+              schema:
+                  type: object
+                  required: [recoveryReportUrl, recoveryProcessUrl]
+                  properties:
+                      recoveryReportUrl: {type: string, format: uri, title: Indium recovery results report (link)}
+                      recoveryProcessUrl: {type: string, format: uri, title: Process information and images (link)}
+              uiSchema:
+                  ui:options:
+                      order: [recoveryReportUrl, recoveryProcessUrl]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            recoveryReportUrl: $.recoveryReportUrl
+                            recoveryProcessUrl: $.recoveryProcessUrl
+            - id: tmin
+              roles: [mechanic, supervisor]
+              title: TMIn production
+              readyWhen: '$type($lookup($domain.batch, $instance.id).recoveryReportUrl) = "string"'
+              schema:
+                  type: object
+                  required: [certificateOfAnalysisUrl, transfillingDocumentUrl, safetyDataSheetUrl]
+                  properties:
+                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
+                      transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
+                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+              uiSchema:
+                  ui:options:
+                      order: [certificateOfAnalysisUrl, transfillingDocumentUrl, safetyDataSheetUrl]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+                            transfillingDocumentUrl: $.transfillingDocumentUrl
+                            safetyDataSheetUrl: $.safetyDataSheetUrl
+            - id: precursor
+              roles: [mechanic, supervisor]
+              title: Advanced In precursor production
+              readyWhen: '$type($lookup($domain.batch, $instance.id).certificateOfAnalysisUrl) = "string"'
+              schema:
+                  type: object
+                  required: [precursorSynthesisReportUrl, precursorTestingReportUrl, precursorDataSheetUrl]
+                  properties:
+                      precursorSynthesisReportUrl: {type: string, format: uri, title: Precursor synthesis conditions report (link)}
+                      precursorTestingReportUrl: {type: string, format: uri, title: Precursor testing report (link)}
+                      precursorDataSheetUrl: {type: string, format: uri, title: Advanced indium precursor data sheet (link)}
+              uiSchema:
+                  ui:options:
+                      order: [precursorSynthesisReportUrl, precursorTestingReportUrl, precursorDataSheetUrl]
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set:
+                            precursorSynthesisReportUrl: $.precursorSynthesisReportUrl
+                            precursorTestingReportUrl: $.precursorTestingReportUrl
+                            precursorDataSheetUrl: $.precursorDataSheetUrl
+            - id: deposition
+              roles: [mechanic, supervisor]
+              title: DALP In deposition
+              readyWhen: '$type($lookup($domain.batch, $instance.id).precursorDataSheetUrl) = "string"'
+              schema:
+                  type: object
+                  required: [qualityReportUrl]
+                  properties:
+                      qualityReportUrl: {type: string, format: uri, title: Quality report of product (link)}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {qualityReportUrl: $.qualityReportUrl}
+            - id: lock
+              roles: [supervisor]
+              title: Issue indium batch passport
+              readyWhen: >-
+                $type($lookup($domain.batch, $instance.id).qualityReportUrl) = "string"
+                and $not($lookup($domain.batch, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: batch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

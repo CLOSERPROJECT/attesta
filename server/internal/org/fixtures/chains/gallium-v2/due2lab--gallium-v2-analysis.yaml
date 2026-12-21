@@ -1,0 +1,97 @@
+id: due2lab--gallium-v2-analysis
+org: due2lab
+timezone: Europe/Rome
+roles:
+    - {slug: analyst, name: Analyst, palette: emerald}
+stream:
+    key: gallium-v2-analysis
+    title: Quantification of gallium content in waste sample
+    description: Analysis of a gallium waste sample drawn from a collected waste batch
+    categorySlug: recycling-and-recovery
+    instance: {job: sample, entity: sample}
+    steps:
+        - job: sample
+    measures:
+        samples: {label: Samples, count: sample}
+    history:
+        entity: sample
+        closedWhen: '$.locked = true'
+        show: [samples]
+        views:
+            rows: {label: Sample}
+domain:
+    entities:
+        sample:
+            label: {one: Sample, other: Samples}
+            fields: [galliumContentPct, analysisReportUrl, analysisNotes, locked]
+            inputs:
+                sourceBatch:
+                    # Shared with chain 017: the same analysis serves both collection variants.
+                    from: [closing-the-loop/gallium-v2-collection/batch, organization-1/gallium-ewaste-collection/batch]
+                    min: 1
+                    label: {one: Waste batch, other: Waste batches}
+dpp:
+    subject: {entity: sample}
+    identity:
+        gtin: '"09506000015026"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Gallium waste analysis"'
+        description: '"Gallium content analysis of a waste sample"'
+    snapshot:
+        expr: |-
+            (
+              $s := $lookup($domain.sample, $subjectId);
+              $in := $inputs[field = "sourceBatch"][0];
+              {"sample": $subjectId, "galliumContentPct": $s.galliumContentPct,
+               "analysisReport": $s.analysisReportUrl, "notes": $s.analysisNotes,
+               "sourceBatch": $in.lot, "sourceWeightTons": $in.snapshot.weightTons}
+            )
+steps:
+    sample:
+        repeatable: true
+        title: Sample analysis
+        startLabel: Receive sample
+        instanceId: $sample.id
+        label: $sample.id
+        substeps:
+            - id: analysis
+              roles: [analyst]
+              title: Gallium waste analysis results
+              inputFields: {sourceBatch: sample.sourceBatch}
+              schema:
+                  type: object
+                  required: [sampleId, sourceBatch, analysisReportUrl]
+                  properties:
+                      sampleId: {type: string, minLength: 1, title: Sample ID}
+                      sourceBatch: {type: string, title: Source waste batch}
+                      galliumContentPct: {type: number, minimum: 0, maximum: 100, title: Gallium content (%)}
+                      analysisReportUrl: {type: string, format: uri, title: Analysis report (pdf, link)}
+                      analysisNotes: {type: string, title: Additional analysis information}
+              uiSchema:
+                  ui:options:
+                      order: [sampleId, sourceBatch, galliumContentPct, analysisReportUrl, analysisNotes]
+                  analysisNotes: {ui:components: {textWidget: textareaWidget}}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: sample
+                        as: sample
+                        id: $.sampleId
+                        set:
+                            sourceBatch: $.sourceBatch
+                            galliumContentPct: $.galliumContentPct
+                            analysisReportUrl: $.analysisReportUrl
+                            analysisNotes: $.analysisNotes
+            - id: lock
+              roles: [analyst]
+              title: Issue analysis passport
+              readyWhen: '$type($lookup($domain.sample, $instance.id).analysisReportUrl) = "string" and $not($lookup($domain.sample, $instance.id).locked = true)'
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: sample
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

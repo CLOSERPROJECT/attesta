@@ -1,0 +1,329 @@
+# Gallium circularity chain (006), link 1 of 6. Legacy step 1. Feeds organization-2 sampling.
+id: organization-1--gallium-circularity-scrap-sorting
+org: organization-1
+timezone: Europe/Brussels
+roles:
+    - {slug: supervisor, name: Supervisor, palette: cyan}
+    - {slug: chemicalanalyst, name: Chemical analyst, palette: violet}
+stream:
+    key: gallium-circularity-scrap-sorting
+    title: Foundry scrap collection and sorting
+    description: Intake, sorting and outbound transfer of gallium-bearing foundry scrap, the first link of the gallium circularity chain.
+    categorySlug: recycling-and-recovery
+    instance: {job: scrapBatch, entity: scrapBatch}
+    steps:
+        - job: scrapBatch
+    measures:
+        grossKg: {label: Gross mass, sum: scrapBatch.grossMassKg, unit: kg}
+        acceptedKg: {label: Accepted fractions, sum: fraction.netMassKg, unit: kg}
+        acceptedShare: {label: Accepted share, ratio: acceptedKg / grossKg}
+    history:
+        entity: scrapBatch
+        closedWhen: '$.locked = true'
+        show: [grossKg, acceptedKg, acceptedShare]
+        views:
+            rows: {label: Scrap batch}
+            totals: {label: Period}
+domain:
+    entities:
+        scrapBatch:
+            label: {one: Scrap batch, other: Scrap batches}
+            fields:
+                - intakeDate
+                - sourceFacility
+                - sourceLine
+                - scrapClass
+                - grossMassKg
+                - containerCount
+                - suspectedContaminants
+                - intakeNotes
+                - sortingMethod
+                - rejectedMassKg
+                - rejectionReason
+                - sortingPhotoUrls
+                - shipmentReference
+                - destinationOrg
+                - dispatchDate
+                - transportDocumentUrl
+                - batchSummary
+                - chainOfCustody
+                - locked
+            catalogs:
+                scrapClass: scrapClasses
+                sortingMethod: sortingMethods
+                destinationOrg: recipients
+            number:
+                bucket: $day
+                id: "'SB-' & $yymmdd & '-' & $string($n)"
+        # One row per accepted fraction of the sorting log; the shipment carries them all.
+        fraction:
+            label: {one: Fraction, other: Fractions}
+            refs: {scrapBatchId: scrapBatch}
+            fields: [fractionCode, netMassKg, description]
+catalogs:
+    scrapClasses:
+        - {key: gaas-wafer-breakage, label: GaAs wafer breakage}
+        - {key: mbe-consumables, label: MBE consumables}
+        - {key: sputter-target-remnants, label: Sputter target remnants}
+        - {key: polishing-sludge, label: Polishing sludge}
+        - {key: mixed-semiconductor-scrap, label: Mixed semiconductor scrap}
+    sortingMethods:
+        - {key: visual-and-label-review, label: Visual and label review}
+        - {key: xrf-assisted, label: XRF-assisted}
+        - {key: supplier-declaration, label: Supplier declaration}
+        - {key: combined-method, label: Combined method}
+    # Legacy destinationOrg enum value `erp` named the sampling partner: organization-2 runs step 2.
+    recipients:
+        - {key: organization-2, label: Organization 2}
+        - {key: other, label: Other recipient}
+dpp:
+    subject: {entity: scrapBatch}
+    identity:
+        gtin: '"09506000006017"'
+        lot: '$lookup($domain.scrapBatch, $subjectId).shipmentReference'
+        serial: '$subjectId'
+        productName: '"Sorted gallium-bearing foundry scrap"'
+        description: >-
+            (
+              $b := $lookup($domain.scrapBatch, $subjectId);
+              $class := $b.scrapClass;
+              $filter($catalogs.scrapClasses, function($c){$c.key = $class})[0].label & " from " & $b.sourceFacility
+            )
+    snapshot:
+        expr: |-
+            (
+              $b := $lookup($domain.scrapBatch, $subjectId);
+              $fractions := [$domain.fraction.*[scrapBatchId = $subjectId]]^(fractionCode);
+              $label := function($list, $key){ ( $hit := $filter($list, function($c){$c.key = $key})[0]; $exists($hit) ? $hit.label : $key ) };
+              $str := function($v){ $exists($v) and $type($v) != "null" ? $string($v) : null };
+              $row := function($l, $v){ {"label": $l, "value": $v, "error": null, "tone": null} };
+              $accepted := $sum($fractions.netMassKg);
+              {
+                "title": "Sorted scrap shipment " & $b.shipmentReference,
+                "scrapBatch": $subjectId,
+                "shipmentReference": $b.shipmentReference,
+                "scrapClass": $b.scrapClass,
+                "sourceFacility": $b.sourceFacility,
+                "sourceLine": $b.sourceLine,
+                "intakeDate": $b.intakeDate,
+                "grossMassKg": $b.grossMassKg,
+                "acceptedMassKg": $accepted,
+                "rejectedMassKg": $b.rejectedMassKg,
+                "fractions": $fractions,
+                "suspectedContaminants": $b.suspectedContaminants,
+                "sortingMethod": $b.sortingMethod,
+                "destinationOrg": $b.destinationOrg,
+                "dispatchDate": $b.dispatchDate,
+                "transportDocumentUrl": $b.transportDocumentUrl,
+                "rows": $append(
+                  [
+                    $row("Scrap batch", $subjectId),
+                    $row("Shipment reference", $b.shipmentReference),
+                    $row("Scrap class", $label($catalogs.scrapClasses, $b.scrapClass)),
+                    $row("Source", $b.sourceFacility & " / " & $b.sourceLine),
+                    $row("Intake date", $b.intakeDate),
+                    $row("Gross mass (kg)", $str($b.grossMassKg)),
+                    $row("Accepted fractions (kg)", $str($accepted)),
+                    $row("Rejected (kg)", $str($b.rejectedMassKg)),
+                    $row("Sorting method", $label($catalogs.sortingMethods, $b.sortingMethod)),
+                    $row("Destination", $label($catalogs.recipients, $b.destinationOrg)),
+                    $row("Dispatch date", $b.dispatchDate)
+                  ],
+                  $map($fractions, function($f){ $row("Fraction " & $f.fractionCode & " (kg)", $str($f.netMassKg)) })
+                )
+              }
+            )
+steps:
+    scrapBatch:
+        repeatable: true
+        title: Scrap batch
+        startLabel: Register scrap batch
+        instanceId: $scrapBatch.id
+        label: $scrapBatch.id
+        substeps:
+            - id: intake
+              roles: [supervisor, chemicalanalyst]
+              title: Scrap batch intake register
+              enumCatalogs:
+                  scrapClass: scrapClasses
+              schema:
+                  type: object
+                  required: [intakeDate, sourceFacility, sourceLine, scrapClass, grossMassKg]
+                  properties:
+                      intakeDate: {type: string, format: date, default: $today, title: Intake date}
+                      sourceFacility: {type: string, minLength: 1, title: Source facility or site}
+                      sourceLine: {type: string, minLength: 1, title: Source process line}
+                      scrapClass: {type: string, title: Scrap class}
+                      grossMassKg: {type: number, exclusiveMinimum: 0, title: Gross mass (kg)}
+                      containerCount: {type: integer, minimum: 1, title: Number of containers}
+                      suspectedContaminants:
+                          type: array
+                          uniqueItems: true
+                          title: Suspected contaminants
+                          items:
+                              title: Suspected contaminants
+                              type: string
+                              enum: [arsenic, indium, germanium, aluminium, silicon, organics, halides, unknown]
+                      intakeNotes: {type: string, title: Intake notes}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [intakeDate, grossMassKg, sourceFacility, sourceLine, scrapClass, containerCount, suspectedContaminants, intakeNotes]
+                  scrapClass:
+                      ui:components: {selectWidget: radioWidget}
+                      ui:options: {layoutSpan: true}
+                  suspectedContaminants:
+                      ui:options: {layoutSpan: true}
+                  intakeNotes:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: scrapBatch
+                        as: scrapBatch
+                        set:
+                            intakeDate: $.intakeDate
+                            sourceFacility: $.sourceFacility
+                            sourceLine: $.sourceLine
+                            scrapClass: $.scrapClass
+                            grossMassKg: $.grossMassKg
+                            containerCount: $.containerCount
+                            suspectedContaminants: $.suspectedContaminants
+                            intakeNotes: $.intakeNotes
+            - id: sorting
+              roles: [supervisor]
+              title: Sorting and segregation log
+              enumCatalogs:
+                  sortingMethod: sortingMethods
+              schema:
+                  type: object
+                  required: [sortingMethod, acceptedFractions, sortingPhotoUrls]
+                  properties:
+                      sortingMethod: {type: string, title: Sorting method}
+                      acceptedFractions:
+                          type: array
+                          minItems: 1
+                          title: Accepted fractions
+                          items:
+                              type: object
+                              required: [fractionCode, netMassKg]
+                              properties:
+                                  fractionCode: {type: string, minLength: 1, title: Fraction code}
+                                  netMassKg: {type: number, exclusiveMinimum: 0, title: Net mass (kg)}
+                                  description: {type: string, title: Description}
+                      rejectedMassKg: {type: number, minimum: 0, title: Rejected mass (kg)}
+                      rejectionReason: {type: string, title: Rejection reason}
+                      sortingPhotoUrls:
+                          type: array
+                          minItems: 1
+                          title: Sorting photos (links)
+                          items: {title: Sorting photos (links), type: string, format: uri}
+              uiSchema:
+                  ui:options:
+                      order: [sortingMethod, acceptedFractions, rejectedMassKg, rejectionReason, sortingPhotoUrls]
+                  sortingMethod:
+                      ui:components: {selectWidget: radioWidget}
+                  rejectionReason:
+                      ui:components: {textWidget: textareaWidget}
+              onSubmit:
+                  transform:
+                      # Mass balance: what was sorted cannot weigh more than what came in (gross includes packaging).
+                      - op: bind
+                        expr: >-
+                            (
+                              $gross := $lookup($domain.scrapBatch, $instance.id).grossMassKg;
+                              $sorted := $sum($.acceptedFractions.netMassKg) + ($type($.rejectedMassKg) = "number" ? $.rejectedMassKg : 0);
+                              $count($.acceptedFractions) != $count($distinct($.acceptedFractions.fractionCode))
+                                ? $error("Each accepted fraction needs its own fraction code")
+                                : $type($gross) = "number" and $sorted > $gross
+                                  ? $error("Accepted plus rejected mass (" & $string($sorted) & " kg) exceeds the gross intake mass (" & $string($gross) & " kg)")
+                                  : $
+                            )
+                      - op: patch
+                        entity: scrapBatch
+                        id: $instance.id
+                        set:
+                            sortingMethod: $.sortingMethod
+                            rejectedMassKg: $.rejectedMassKg
+                            rejectionReason: $.rejectionReason
+                            sortingPhotoUrls: $.sortingPhotoUrls
+                      - op: mintMany
+                        entity: fraction
+                        count: $count($.acceptedFractions)
+                        id: "$instance.id & '-F' & $string($index + 1)"
+                        set:
+                            scrapBatchId: $instance.id
+                            fractionCode: $.acceptedFractions[$index].fractionCode
+                            netMassKg: $.acceptedFractions[$index].netMassKg
+                            description: $.acceptedFractions[$index].description
+            - id: dispatch
+              roles: [supervisor]
+              title: Outbound transfer dossier
+              enumCatalogs:
+                  destinationOrg: recipients
+              schema:
+                  type: object
+                  required: [shipmentReference, destinationOrg, dispatchDate, transportDocumentUrl]
+                  properties:
+                      shipmentReference:
+                          type: string
+                          pattern: '^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$'
+                          title: Shipment reference
+                          description: Printed on the transport document; becomes the lot of the shipment passport.
+                      destinationOrg: {type: string, default: organization-2, title: Destination organization}
+                      dispatchDate: {type: string, format: date, default: $today, title: Dispatch date}
+                      transportDocumentUrl: {type: string, format: uri, title: Transport document (link)}
+                      batchSummary: {type: string, title: Batch summary}
+                      chainOfCustody: {type: string, title: Chain of custody}
+              uiSchema:
+                  ui:options:
+                      layout: cols-2
+                      order: [shipmentReference, dispatchDate, destinationOrg, transportDocumentUrl, batchSummary, chainOfCustody]
+                  shipmentReference:
+                      ui:options:
+                          shadcn4Text: {class: org-text-uppercase}
+                  destinationOrg:
+                      ui:components: {selectWidget: radioWidget}
+                  transportDocumentUrl:
+                      ui:options: {layoutSpan: true}
+                  batchSummary:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+                  chainOfCustody:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      # The reference is a Digital Link lot: a slash or space would corrupt the passport path.
+                      - op: bind
+                        expr: >-
+                            $contains($trim($.shipmentReference), /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/)
+                              ? $
+                              : $error("Shipment reference: up to 20 letters, digits, dots or dashes")
+                      - op: patch
+                        entity: scrapBatch
+                        id: $instance.id
+                        set:
+                            shipmentReference: $uppercase($trim($.shipmentReference))
+                            destinationOrg: $.destinationOrg
+                            dispatchDate: $.dispatchDate
+                            transportDocumentUrl: $.transportDocumentUrl
+                            batchSummary: $.batchSummary
+                            chainOfCustody: $.chainOfCustody
+            - id: lock
+              roles: [supervisor]
+              title: Issue scrap shipment passport
+              readyWhen: >-
+                (
+                  $b := $lookup($domain.scrapBatch, $instance.id);
+                  $type($b.shipmentReference) = "string" and $not($b.locked = true)
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: scrapBatch
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

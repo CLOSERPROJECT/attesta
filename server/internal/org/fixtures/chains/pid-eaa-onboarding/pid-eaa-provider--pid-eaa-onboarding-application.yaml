@@ -1,0 +1,139 @@
+# Chain 010 pid-eaa-onboarding, segment 1 of 7 (legacy step 1). See CONVERSION.md.
+# The applicant's registration application; its Passport is what the registration authority reviews.
+id: pid-eaa-provider--pid-eaa-onboarding-application
+org: pid-eaa-provider
+timezone: Europe/Brussels
+roles:
+    - {slug: providerapplicant, name: Provider applicant, palette: purple}
+stream:
+    key: pid-eaa-onboarding-application
+    title: PID/EAA provider registration application
+    description: The provider applies for registration as a PID or attestation provider.
+    categorySlug: workflow-and-operations
+    subCategorySlug: approval-workflow
+    instance: {job: application, entity: application}
+    steps:
+        - job: application
+domain:
+    entities:
+        application:
+            label: {one: Application, other: Applications}
+            fields:
+                - officialName
+                - officialIdentifiers
+                - memberState
+                - contactEmail
+                - providerTypes
+                - serviceDescription
+                - intendedUse
+                - websiteUrl
+                - entitlementEvidenceUrl
+                - locked
+            number:
+                id: "'APP-' & $string($n)"
+dpp:
+    subject: {entity: application}
+    identity:
+        gtin: '"09506000010014"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"PID/EAA provider registration application"'
+        description: '$lookup($domain.application, $subjectId).officialName'
+    snapshot:
+        expr: |-
+            (
+              $a := $lookup($domain.application, $subjectId);
+              $row := function($label, $value){ {"label": $label, "value": $value} };
+              {
+                "title": "Registration application",
+                "application": $subjectId,
+                "officialName": $a.officialName,
+                "officialIdentifiers": $a.officialIdentifiers,
+                "memberState": $a.memberState,
+                "contactEmail": $a.contactEmail,
+                "providerTypes": $a.providerTypes,
+                "serviceDescription": $a.serviceDescription,
+                "intendedUse": $a.intendedUse,
+                "websiteUrl": $a.websiteUrl,
+                "entitlementEvidenceUrl": $a.entitlementEvidenceUrl,
+                "rows": [
+                  $row("Application", $subjectId),
+                  $row("Official provider name", $a.officialName),
+                  $row("Official identifiers", $a.officialIdentifiers),
+                  $row("Member State", $a.memberState),
+                  $row("Provider type(s)", $join($a.providerTypes, ", ")),
+                  $row("Contact email", $a.contactEmail)
+                ]
+              }
+            )
+steps:
+    application:
+        repeatable: true
+        title: Registration application
+        startLabel: New application
+        instanceId: $application.id
+        label: $application.id
+        substeps:
+            - id: apply
+              roles: [providerapplicant]
+              title: Submit registration application
+              schema:
+                  type: object
+                  required: [officialName, officialIdentifiers, memberState, contactEmail, providerTypes, serviceDescription, intendedUse]
+                  properties:
+                      officialName: {type: string, minLength: 1, title: Official provider name}
+                      officialIdentifiers: {type: string, minLength: 1, title: Official identifiers}
+                      memberState: {type: string, minLength: 1, title: Member State}
+                      contactEmail: {type: string, format: email, title: Contact email}
+                      providerTypes:
+                          type: array
+                          title: Provider type(s)
+                          minItems: 1
+                          uniqueItems: true
+                          items:
+                              title: Provider type(s)
+                              type: string
+                              enum: [PID Provider, QEAA Provider, PuB-EAA Provider, Non-qualified EAA Provider]
+                      serviceDescription: {type: string, minLength: 1, title: Services provided}
+                      intendedUse: {type: string, minLength: 1, title: Intended use of wallet data}
+                      websiteUrl: {type: string, format: uri, title: Provider URL}
+                      entitlementEvidenceUrl: {type: string, format: uri, title: Qualification or public-sector evidence (link)}
+              uiSchema:
+                  ui:options:
+                      order: [officialName, officialIdentifiers, memberState, contactEmail, providerTypes, serviceDescription, intendedUse, websiteUrl, entitlementEvidenceUrl]
+                      layout: cols-2
+                  serviceDescription:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+                  intendedUse:
+                      ui:components: {textWidget: textareaWidget}
+                      ui:options: {layoutSpan: true}
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: application
+                        as: application
+                        set:
+                            officialName: $.officialName
+                            officialIdentifiers: $.officialIdentifiers
+                            memberState: $.memberState
+                            contactEmail: $.contactEmail
+                            providerTypes: $.providerTypes
+                            serviceDescription: $.serviceDescription
+                            intendedUse: $.intendedUse
+                            websiteUrl: $.websiteUrl
+                            entitlementEvidenceUrl: $.entitlementEvidenceUrl
+            - id: lock
+              roles: [providerapplicant]
+              title: Issue application Passport
+              readyWhen: >-
+                $type($lookup($domain.application, $instance.id).officialName) = "string"
+                and $not($lookup($domain.application, $instance.id).locked = true)
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: application
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

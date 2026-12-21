@@ -1,0 +1,677 @@
+# Ecosistem RAEE chain, segment 2 of 3 (legacy 6ab12febae92a46e52014216, steps 3-4 and the
+# campaign half of 6.3). Unit: one treatment campaign. It takes issued inbound-load Passports
+# from ecosistem-raee-intake, one allocation row per load with the kg it feeds in.
+id: ecosistem--ecosistem-raee-treatment
+org: ecosistem
+timezone: Europe/Rome
+roles:
+    - slug: operatoretrattamento
+      name: Operatore trattamento
+      palette: sky
+    - slug: responsabileaccettazione
+      name: Responsabile accettazione e classificazione
+      palette: red
+    - slug: responsabileambientale
+      name: Responsabile ambientale e conformità
+      palette: pink
+stream:
+    key: ecosistem-raee-treatment
+    title: Trattamento RAEE
+    description: Campagne di trattamento dei lotti RAEE accettati, con depurazione, creazione e classificazione degli output e bilancio di massa.
+    categorySlug: recycling-and-recovery
+    subCategorySlug: power-electronics
+    instance:
+        job: campaign
+        entity: treatmentCampaign
+    steps:
+        - job: campaign
+    measures:
+        ingresso: {label: In trattamento, sum: treatmentCampaign.totalInputWeightKg, unit: kg}
+        output: {label: Output, sum: campaignOutput.weightKg, by: legalStatus, unit: kg, of: ingresso, rest: {label: Perdite e scostamento}}
+        prodotto: {label: Prodotto/EoW, sum: campaignOutput.weightKg, where: 'legalStatus = "PRODUCT"', unit: kg}
+        resa: {label: Resa prodotto, ratio: prodotto / ingresso}
+    history:
+        entity: treatmentCampaign
+        closedWhen: '$.locked = true'
+        show: [ingresso, output, resa]
+        views:
+            rows: {label: Campagna}
+            totals: {label: Periodo}
+domain:
+    entities:
+        treatmentCampaign:
+            label: {one: Campagna di trattamento, other: Campagne di trattamento}
+            fields:
+                - treatmentStartDate
+                - treatmentEndDate
+                - authorizedOperationCode
+                - authorizationReference
+                - treatmentLine
+                - treatmentDescription
+                - totalInputWeightKg
+                - operatorNotes
+                - depollutionPerformed
+                - depollutionNotes
+                - treatmentReportUrl
+                - treatmentPhotoUrls
+                - equipmentLogUrls
+                - evidenceNotes
+                - totalInputKg
+                - totalWasteOutputKg
+                - totalProductOutputKg
+                - processLossesKg
+                - balanceVarianceKg
+                - balanceVariancePct
+                - tolerancePct
+                - balanceResult
+                - balanceNotes
+                - closureDate
+                - allOutputsAccountedFor
+                - closureApproved
+                - responsiblePerson
+                - unresolvedDeviations
+                - closureNotes
+                - locked
+        # One row per bound load Passport: which sorted batches of that load went in, and how many kg.
+        campaignInput:
+            label: {one: Carico in trattamento, other: Carichi in trattamento}
+            refs: {campaignId: treatmentCampaign}
+            fields: [sortedBatchIds, weightKg]
+            inputs:
+                load:
+                    from: ecosistem/ecosistem-raee-intake/inboundLoad
+                    min: 1
+                    label: {one: Carico RAEE, other: Carichi RAEE}
+        removedFraction:
+            label: {one: Frazione rimossa, other: Frazioni rimosse}
+            refs: {campaignId: treatmentCampaign}
+            fields: [componentType, componentTypeOther, weightKg, hazardous, resultingWasteBatchId, eerCode, storageUnitId]
+        campaignOutput:
+            label: {one: Lotto di output, other: Lotti di output}
+            refs: {campaignId: treatmentCampaign}
+            fields:
+                - sourceInputBatchIds
+                - materialOrFraction
+                - weightKg
+                - legalStatus
+                - productQualificationBasis
+                - outputEerCode
+                - hazardous
+                - hpCodes
+                - endOfWasteBasis
+                - conformityDeclarationReference
+                - intendedUse
+                - storageUnitId
+                - notes
+            catalogs: {legalStatus: {catalog: legalStatuses, label: {one: stato giuridico, other: stati giuridici}}}
+catalogs:
+    legalStatuses:
+        - {key: WASTE, label: Rifiuto, color: amber}
+        - {key: PRODUCT, label: Prodotto/EoW, color: emerald}
+    # Recovery and disposal operations, Directive 2008/98/EC Annexes I-II.
+    operationCodes:
+        - {key: R1, label: R1}
+        - {key: R2, label: R2}
+        - {key: R3, label: R3}
+        - {key: R4, label: R4}
+        - {key: R5, label: R5}
+        - {key: R6, label: R6}
+        - {key: R7, label: R7}
+        - {key: R8, label: R8}
+        - {key: R9, label: R9}
+        - {key: R10, label: R10}
+        - {key: R11, label: R11}
+        - {key: R12, label: R12}
+        - {key: R13, label: R13}
+        - {key: D1, label: D1}
+        - {key: D2, label: D2}
+        - {key: D3, label: D3}
+        - {key: D4, label: D4}
+        - {key: D5, label: D5}
+        - {key: D6, label: D6}
+        - {key: D7, label: D7}
+        - {key: D8, label: D8}
+        - {key: D9, label: D9}
+        - {key: D10, label: D10}
+        - {key: D11, label: D11}
+        - {key: D12, label: D12}
+        - {key: D13, label: D13}
+        - {key: D14, label: D14}
+        - {key: D15, label: D15}
+dpp:
+    subject:
+        entity: treatmentCampaign
+    identity:
+        gtin: '"09506000019024"'
+        lot: '$subjectId'
+        serial: '$subjectId'
+        productName: '"Campagna di trattamento RAEE"'
+        description: >-
+            (
+              $c := $lookup($domain.treatmentCampaign, $subjectId);
+              "Trattamento RAEE " & $c.authorizedOperationCode & " su " & $c.treatmentLine
+            )
+    # Load Passports are bound on allocation rows, not on the campaign itself.
+    inputs: '$distinct($append([], $domain.campaignInput.*[campaignId = $subjectId].load))'
+    snapshot:
+        expr: |-
+            (
+              $c := $lookup($domain.treatmentCampaign, $subjectId);
+              $withId := function($m){ $sort($append([], $each($m, function($v, $k){ $merge([$v, {"id": $k}]) })), function($a, $b){ $a.id > $b.id }) };
+              $mine := function($kind){ $withId($sift($lookup($domain, $kind), function($v){ $v.campaignId = $subjectId })) };
+              $allocs := $mine("campaignInput");
+              $fractions := $mine("removedFraction");
+              $outputs := $mine("campaignOutput");
+              $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+              $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+              {
+                "title": "Passaporto campagna di trattamento RAEE",
+                "campaign": $subjectId,
+                "treatmentStartDate": $c.treatmentStartDate,
+                "treatmentEndDate": $c.treatmentEndDate,
+                "authorizedOperationCode": $c.authorizedOperationCode,
+                "authorizationReference": $c.authorizationReference,
+                "treatmentLine": $c.treatmentLine,
+                "totalInputWeightKg": $c.totalInputWeightKg,
+                "inputs": $map($allocs, function($a){ (
+                  $in := $inputs[digitalLink = $a.load][0];
+                  {
+                    "load": $exists($in.lot) ? $in.lot : $a.load,
+                    "digitalLink": $a.load,
+                    "collectionCentre": $in.snapshot.collectionCentre,
+                    "sortedBatchIds": $a.sortedBatchIds,
+                    "weightKg": $a.weightKg
+                  }
+                ) }),
+                "depollutionPerformed": $c.depollutionPerformed,
+                "removedFractions": $map($fractions, function($f){ {
+                  "id": $f.id, "componentType": $f.componentType = "OTHER" ? $f.componentTypeOther : $f.componentType,
+                  "weightKg": $f.weightKg, "hazardous": $f.hazardous, "eerCode": $f.eerCode
+                } }),
+                "outputs": $map($outputs, function($o){ {
+                  "id": $o.id, "material": $o.materialOrFraction, "weightKg": $o.weightKg, "legalStatus": $o.legalStatus,
+                  "productQualificationBasis": $o.productQualificationBasis, "eerCode": $o.outputEerCode,
+                  "hazardous": $o.hazardous, "hpCodes": $o.hpCodes, "endOfWasteBasis": $o.endOfWasteBasis,
+                  "intendedUse": $o.intendedUse
+                } }),
+                "massBalance": {
+                  "totalInputKg": $c.totalInputKg,
+                  "totalWasteOutputKg": $c.totalWasteOutputKg,
+                  "totalProductOutputKg": $c.totalProductOutputKg,
+                  "processLossesKg": $c.processLossesKg,
+                  "balanceVarianceKg": $c.balanceVarianceKg,
+                  "balanceVariancePct": $c.balanceVariancePct,
+                  "tolerancePct": $c.tolerancePct,
+                  "balanceResult": $c.balanceResult
+                },
+                "closureDate": $c.closureDate,
+                "rows": $append(
+                  [
+                    $row("Campagna", $subjectId),
+                    $row("Operazione autorizzata", $c.authorizedOperationCode),
+                    $row("Linea", $c.treatmentLine),
+                    $row("In trattamento (kg)", $kg($c.totalInputWeightKg))
+                  ],
+                  $append(
+                    $map($allocs, function($a){ (
+                      $in := $inputs[digitalLink = $a.load][0];
+                      $row("Carico " & ($exists($in.lot) ? $in.lot : $a.load), $kg($a.weightKg) & " kg")
+                    ) }),
+                    $append(
+                      $map($outputs, function($o){ $row(
+                        "Output " & $o.id,
+                        $o.materialOrFraction & " · " & $o.legalStatus & " · " & $kg($o.weightKg) & " kg"
+                      ) }),
+                      [$row("Esito bilancio di massa", $c.balanceResult)]
+                    )
+                  )
+                )
+              }
+            )
+steps:
+    campaign:
+        repeatable: true
+        title: Campagna di trattamento
+        startLabel: Nuova campagna
+        instanceId: $campaign.id
+        label: $campaign.id
+        substeps:
+            - id: open
+              roles: [operatoretrattamento]
+              title: Compilare il verbale di trattamento
+              inputFields:
+                  inputLoads[].load: campaignInput.load
+              enumCatalogs:
+                  authorizedOperationCode: operationCodes
+              schema:
+                  type: object
+                  required: [treatmentCampaignId, treatmentStartDate, inputLoads, authorizedOperationCode, treatmentLine]
+                  properties:
+                      treatmentCampaignId: {type: string, minLength: 1, title: ID campagna di trattamento}
+                      treatmentStartDate: {type: string, format: date, default: $today, title: Data inizio trattamento}
+                      treatmentEndDate: {type: string, format: date, title: Data fine trattamento}
+                      inputLoads:
+                          type: array
+                          minItems: 1
+                          title: Carichi in trattamento
+                          items:
+                              type: object
+                              required: [load, sortedBatchIds, weightKg]
+                              properties:
+                                  load: {type: string, title: Carico RAEE (passaporto)}
+                                  sortedBatchIds:
+                                      type: array
+                                      minItems: 1
+                                      title: ID lotti smistati trattati
+                                      items: {title: ID lotti smistati trattati, type: string, minLength: 1}
+                                  weightKg: {type: number, exclusiveMinimum: 0, title: Peso in trattamento (kg)}
+                      authorizedOperationCode:
+                          type: string
+                          title: Operazione R/D autorizzata
+                          description: Copiare il codice esatto dall'autorizzazione Ecosistem; non inferirlo automaticamente.
+                      authorizationReference: {type: string, title: Riferimento dell'autorizzazione}
+                      treatmentLine: {type: string, minLength: 1, title: Linea o impianto utilizzato}
+                      treatmentDescription: {type: string, title: Descrizione delle operazioni eseguite}
+                      operatorNotes: {type: string, title: Note dell'operatore}
+              uiSchema:
+                  ui:options:
+                      order: [treatmentCampaignId, treatmentStartDate, treatmentEndDate, inputLoads, authorizedOperationCode, authorizationReference, treatmentLine, treatmentDescription, operatorNotes]
+                  treatmentDescription:
+                      ui:components:
+                          textWidget: textareaWidget
+                  operatorNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: mint
+                        entity: treatmentCampaign
+                        as: campaign
+                        id: $.treatmentCampaignId
+                        set:
+                            treatmentStartDate: $.treatmentStartDate
+                            treatmentEndDate: $.treatmentEndDate
+                            authorizedOperationCode: $.authorizedOperationCode
+                            authorizationReference: $.authorizationReference
+                            treatmentLine: $.treatmentLine
+                            treatmentDescription: $.treatmentDescription
+                            totalInputWeightKg: $sum($.inputLoads.weightKg)
+                            operatorNotes: $.operatorNotes
+                      - op: mintMany
+                        entity: campaignInput
+                        count: $count($.inputLoads)
+                        id: "$campaign.id & '-IN' & $string($index + 1)"
+                        set:
+                            campaignId: $campaign.id
+                            load: $.inputLoads[$index].load
+                            sortedBatchIds: $.inputLoads[$index].sortedBatchIds
+                            weightKg: $.inputLoads[$index].weightKg
+            - id: depollution
+              roles: [operatoretrattamento]
+              title: Registrare depurazione e frazioni rimosse
+              recap:
+                  entity: removedFraction
+                  columns:
+                      - {field: id, title: Frazione rimossa}
+                      - {field: componentType, title: Tipo}
+                      - {field: weightKg, title: Peso (kg)}
+                      - {field: hazardous, title: Pericolosa}
+              schema:
+                  type: object
+                  required: [depollutionPerformed, removedFractions]
+                  properties:
+                      depollutionPerformed: {type: boolean, default: false, title: Depurazione eseguita}
+                      removedFractions:
+                          type: array
+                          title: Componenti e frazioni rimosse
+                          items:
+                              type: object
+                              title: Frazione rimossa
+                              required: [removedFractionId, componentType, weightKg, hazardous]
+                              properties:
+                                  removedFractionId: {type: string, minLength: 1, title: ID frazione rimossa}
+                                  componentType:
+                                      type: string
+                                      title: Tipo di componente o sostanza
+                                      enum: [BATTERY_OR_ACCUMULATOR, REFRIGERANT_OR_GAS, OIL, MERCURY_COMPONENT, PRINTED_CIRCUIT_BOARD, CABLE, TONER_OR_INK, OTHER]
+                                  componentTypeOther: {type: string, title: Altro tipo di componente}
+                                  weightKg: {type: number, minimum: 0, title: Peso (kg)}
+                                  hazardous: {type: boolean, default: false, title: Frazione pericolosa}
+                                  resultingWasteBatchId: {type: string, title: ID lotto rifiuto generato}
+                                  eerCode:
+                                      type: string
+                                      pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$'
+                                      title: Codice EER della frazione (es. 16 06 01*)
+                                  storageUnitId: {type: string, title: ID unità di stoccaggio}
+                      depollutionNotes: {type: string, title: Note sulla depurazione}
+              uiSchema:
+                  ui:options:
+                      order: [depollutionPerformed, removedFractions, depollutionNotes]
+                  removedFractions:
+                      items:
+                          componentType:
+                              ui:options:
+                                  enumNames:
+                                      - Pile o accumulatori
+                                      - Refrigeranti o gas
+                                      - Oli
+                                      - Componenti contenenti mercurio
+                                      - Schede a circuito stampato
+                                      - Cavi
+                                      - Toner o inchiostri
+                                      - Altro
+                  depollutionNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: treatmentCampaign
+                        id: $instance.id
+                        set:
+                            depollutionPerformed: $.depollutionPerformed
+                            depollutionNotes: $.depollutionNotes
+                      - op: mintMany
+                        entity: removedFraction
+                        count: $count($.removedFractions)
+                        id: $.removedFractions[$index].removedFractionId
+                        set:
+                            campaignId: $instance.id
+                            componentType: $.removedFractions[$index].componentType
+                            componentTypeOther: $.removedFractions[$index].componentTypeOther
+                            weightKg: $.removedFractions[$index].weightKg
+                            hazardous: $.removedFractions[$index].hazardous
+                            resultingWasteBatchId: $.removedFractions[$index].resultingWasteBatchId
+                            eerCode: $.removedFractions[$index].eerCode
+                            storageUnitId: $.removedFractions[$index].storageUnitId
+            - id: evidence
+              roles: [operatoretrattamento]
+              title: Caricare verbale, fotografie e log
+              schema:
+                  type: object
+                  properties:
+                      treatmentReportUrl: {type: string, format: uri, title: Verbale o rapporto di trattamento (link)}
+                      treatmentPhotoUrls:
+                          type: array
+                          title: Fotografie prima, durante e dopo il trattamento (link)
+                          items: {title: 'Fotografie prima, durante e dopo il trattamento (link)', type: string, format: uri}
+                      equipmentLogUrls:
+                          type: array
+                          title: Log o registrazioni degli impianti (link)
+                          items: {title: Log o registrazioni degli impianti (link), type: string, format: uri}
+                      evidenceNotes: {type: string, title: Note sulle evidenze}
+              uiSchema:
+                  ui:options:
+                      order: [treatmentReportUrl, treatmentPhotoUrls, equipmentLogUrls, evidenceNotes]
+                  evidenceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: treatmentCampaign
+                        id: $instance.id
+                        set:
+                            treatmentReportUrl: $.treatmentReportUrl
+                            treatmentPhotoUrls: $.treatmentPhotoUrls
+                            equipmentLogUrls: $.equipmentLogUrls
+                            evidenceNotes: $.evidenceNotes
+            - id: outputs
+              roles: [responsabileaccettazione, operatoretrattamento]
+              title: Creare i lotti di output
+              recap:
+                  entity: campaignOutput
+                  columns:
+                      - {field: id, title: Lotto di output}
+                      - {field: materialOrFraction, title: Materiale}
+                      - {field: legalStatus, title: Stato giuridico, labelsFrom: legalStatuses}
+                      - {field: weightKg, title: Peso (kg)}
+              schema:
+                  type: object
+                  required: [outputs]
+                  properties:
+                      outputs:
+                          type: array
+                          minItems: 1
+                          title: Lotti di output
+                          items:
+                              type: object
+                              title: Lotto di output
+                              required: [outputBatchId, sourceInputBatchIds, materialOrFraction, weightKg, legalStatus]
+                              properties:
+                                  outputBatchId: {type: string, minLength: 1, title: ID lotto di output}
+                                  sourceInputBatchIds:
+                                      type: array
+                                      minItems: 1
+                                      title: ID lotti smistati di origine
+                                      items: {title: ID lotti smistati di origine, type: string, minLength: 1}
+                                  materialOrFraction: {type: string, minLength: 1, title: Materiale, componente o frazione}
+                                  weightKg: {type: number, minimum: 0, title: Peso del lotto (kg)}
+                                  legalStatus:
+                                      type: string
+                                      title: Stato giuridico proposto
+                                      enum: [WASTE, PRODUCT]
+                                  productQualificationBasis:
+                                      type: string
+                                      title: Base della qualifica come prodotto
+                                      description: Compilare solo se lo stato giuridico proposto è PRODUCT.
+                                      enum: [END_OF_WASTE, PREPARATION_FOR_REUSE, OTHER]
+                                  outputEerCode:
+                                      type: string
+                                      pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$'
+                                      title: Codice EER se rifiuto (es. 19 12 03)
+                                  hazardous: {type: boolean, default: false, title: Rifiuto pericoloso}
+                                  hpCodes:
+                                      type: array
+                                      uniqueItems: true
+                                      title: Caratteristiche di pericolo HP
+                                      items:
+                                          title: Caratteristiche di pericolo HP
+                                          type: string
+                                          enum: [HP1, HP2, HP3, HP4, HP5, HP6, HP7, HP8, HP9, HP10, HP11, HP12, HP13, HP14, HP15]
+                                  endOfWasteBasis: {type: string, title: Base normativa o autorizzativa End of Waste}
+                                  conformityDeclarationReference: {type: string, title: Riferimento dichiarazione di conformità}
+                                  intendedUse: {type: string, title: Uso previsto se prodotto}
+                                  storageUnitId: {type: string, title: ID unità di stoccaggio}
+                                  notes: {type: string, title: Note}
+              uiSchema:
+                  outputs:
+                      items:
+                          legalStatus:
+                              ui:components:
+                                  selectWidget: radioWidget
+                              ui:options:
+                                  enumNames: [Rifiuto, Prodotto/EoW]
+                          productQualificationBasis:
+                              ui:options:
+                                  enumNames: [End of Waste, Preparazione per il riutilizzo, Altro]
+                          hpCodes:
+                              ui:components:
+                                  arrayField: multiEnumField
+                                  checkboxesWidget: multiSelectWidget
+                          notes:
+                              ui:components:
+                                  textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                          $count($.outputs[legalStatus = "WASTE" and $not($exists(outputEerCode))]) > 0
+                            ? $error("Ogni output qualificato come rifiuto richiede il codice EER")
+                            : $count($.outputs[legalStatus = "PRODUCT" and $not($exists(productQualificationBasis))]) > 0
+                              ? $error("Ogni output qualificato come prodotto richiede la base della qualifica")
+                              : $
+                      - op: mintMany
+                        entity: campaignOutput
+                        count: $count($.outputs)
+                        id: $.outputs[$index].outputBatchId
+                        set:
+                            campaignId: $instance.id
+                            sourceInputBatchIds: $.outputs[$index].sourceInputBatchIds
+                            materialOrFraction: $.outputs[$index].materialOrFraction
+                            weightKg: $.outputs[$index].weightKg
+                            legalStatus: $.outputs[$index].legalStatus
+                            productQualificationBasis: $.outputs[$index].productQualificationBasis
+                            outputEerCode: $.outputs[$index].outputEerCode
+                            hazardous: $.outputs[$index].hazardous
+                            hpCodes: $.outputs[$index].hpCodes
+                            endOfWasteBasis: $.outputs[$index].endOfWasteBasis
+                            conformityDeclarationReference: $.outputs[$index].conformityDeclarationReference
+                            intendedUse: $.outputs[$index].intendedUse
+                            storageUnitId: $.outputs[$index].storageUnitId
+                            notes: $.outputs[$index].notes
+            # Totals and variance come from the Domain; the operator enters losses, tolerance and the verdict.
+            - id: massBalance
+              roles: [responsabileambientale]
+              title: Verificare il bilancio di massa
+              readyWhen: $count($domain.campaignOutput.*[campaignId = $instance.id]) >= 1
+              chrome:
+                  computedBalance:
+                      kind: dataReport
+                      title: Bilancio calcolato dai lotti registrati
+                      expr: |-
+                          (
+                            $c := $lookup($domain.treatmentCampaign, $instance.id);
+                            $outs := $append([], $domain.campaignOutput.*[campaignId = $instance.id]);
+                            $removed := $sum($append([], $domain.removedFraction.*[campaignId = $instance.id].weightKg));
+                            $in := $c.totalInputWeightKg;
+                            $waste := $sum($append([], $outs[legalStatus = "WASTE"].weightKg));
+                            $product := $sum($append([], $outs[legalStatus = "PRODUCT"].weightKg));
+                            $kg := function($v){ $type($v) = "number" ? $string($v) : null };
+                            $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
+                            {
+                              "value": null,
+                              "error": null,
+                              "rows": [
+                                $row("Input totale (kg)", $kg($in)),
+                                $row("Output qualificati come rifiuto (kg)", $kg($waste)),
+                                $row("Output qualificati come prodotto/EoW (kg)", $kg($product)),
+                                $row("Frazioni rimosse in depurazione (kg, informativo)", $kg($removed)),
+                                $row("Non attribuito prima delle perdite (kg)", $kg($in - $waste - $product))
+                              ]
+                            }
+                          )
+              schema:
+                  type: object
+                  required: [processLossesKg, tolerancePct, balanceResult]
+                  properties:
+                      processLossesKg: {type: number, minimum: 0, title: Perdite, emissioni o umidità (kg)}
+                      tolerancePct: {type: number, minimum: 0, title: Tolleranza ammessa (%)}
+                      balanceResult:
+                          type: string
+                          title: Esito del bilancio
+                          enum: [PASS, REVIEW_REQUIRED, FAIL]
+                      balanceNotes: {type: string, title: Motivazione di scostamenti e note}
+              uiSchema:
+                  ui:options:
+                      order: [processLossesKg, tolerancePct, balanceResult, balanceNotes]
+                  balanceResult:
+                      ui:components:
+                          selectWidget: radioWidget
+                      ui:options:
+                          enumNames: [Conforme, Da rivedere, Non conforme]
+                  balanceNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                          (
+                            $c := $lookup($domain.treatmentCampaign, $instance.id);
+                            $outs := $append([], $domain.campaignOutput.*[campaignId = $instance.id]);
+                            $in := $c.totalInputWeightKg;
+                            $waste := $sum($append([], $outs[legalStatus = "WASTE"].weightKg));
+                            $product := $sum($append([], $outs[legalStatus = "PRODUCT"].weightKg));
+                            $variance := $in - $waste - $product - $.processLossesKg;
+                            $pct := $in > 0 ? $round(100 * $variance / $in, 2) : 0;
+                            $.balanceResult = "PASS" and $abs($pct) > $.tolerancePct
+                              ? $error("Esito PASS non ammesso: scostamento " & $string($pct) & " % oltre la tolleranza")
+                              : $merge([$, {
+                                  "totalInputKg": $in,
+                                  "totalWasteOutputKg": $waste,
+                                  "totalProductOutputKg": $product,
+                                  "balanceVarianceKg": $variance,
+                                  "balanceVariancePct": $pct
+                                }])
+                          )
+                      - op: patch
+                        entity: treatmentCampaign
+                        id: $instance.id
+                        set:
+                            totalInputKg: $.totalInputKg
+                            totalWasteOutputKg: $.totalWasteOutputKg
+                            totalProductOutputKg: $.totalProductOutputKg
+                            processLossesKg: $.processLossesKg
+                            balanceVarianceKg: $.balanceVarianceKg
+                            balanceVariancePct: $.balanceVariancePct
+                            tolerancePct: $.tolerancePct
+                            balanceResult: $.balanceResult
+                            balanceNotes: $.balanceNotes
+            # Campaign half of legacy 6.3; shipment documentation is attested per output batch downstream.
+            - id: close
+              roles: [responsabileambientale]
+              title: Approvare la chiusura della campagna
+              submit: many
+              doneWhen: $lookup($domain.treatmentCampaign, $instance.id).closureApproved = true
+              readyWhen: >-
+                $lookup($domain.treatmentCampaign, $instance.id).balanceResult in ["PASS", "REVIEW_REQUIRED"]
+              blockedReason: >-
+                $lookup($domain.treatmentCampaign, $instance.id).balanceResult = "FAIL"
+                  ? 'Bilancio di massa non conforme'
+                  : ''
+              schema:
+                  type: object
+                  required: [closureDate, allOutputsAccountedFor, closureApproved, responsiblePerson]
+                  properties:
+                      closureDate: {type: string, format: date, default: $today, title: Data di chiusura}
+                      allOutputsAccountedFor: {type: boolean, default: false, title: Tutti gli output sono contabilizzati}
+                      closureApproved: {type: boolean, default: false, title: Chiusura approvata}
+                      responsiblePerson: {type: string, minLength: 1, title: Responsabile della chiusura}
+                      unresolvedDeviations: {type: string, title: Difformità ancora aperte}
+                      closureNotes: {type: string, title: Note finali}
+              uiSchema:
+                  ui:options:
+                      order: [closureDate, allOutputsAccountedFor, closureApproved, responsiblePerson, unresolvedDeviations, closureNotes]
+                  unresolvedDeviations:
+                      ui:components:
+                          textWidget: textareaWidget
+                  closureNotes:
+                      ui:components:
+                          textWidget: textareaWidget
+              onSubmit:
+                  transform:
+                      - op: bind
+                        expr: >-
+                          $.closureApproved = true and $not($.allOutputsAccountedFor = true)
+                            ? $error("Non si può approvare la chiusura se non tutti gli output sono contabilizzati")
+                            : $
+                      - op: patch
+                        entity: treatmentCampaign
+                        id: $instance.id
+                        set:
+                            closureDate: $.closureDate
+                            allOutputsAccountedFor: $.allOutputsAccountedFor
+                            closureApproved: $.closureApproved
+                            responsiblePerson: $.responsiblePerson
+                            unresolvedDeviations: $.unresolvedDeviations
+                            closureNotes: $.closureNotes
+            - id: lock
+              roles: [responsabileambientale]
+              title: Emettere il passaporto della campagna
+              readyWhen: >-
+                (
+                  $c := $lookup($domain.treatmentCampaign, $instance.id);
+                  $c.closureApproved = true
+                  and $not($c.locked = true)
+                  and $count($domain.campaignInput.*[campaignId = $instance.id]) >= 1
+                  and $count($domain.campaignOutput.*[campaignId = $instance.id]) >= 1
+                )
+              schema: {type: object, properties: {}}
+              onSubmit:
+                  transform:
+                      - op: patch
+                        entity: treatmentCampaign
+                        id: $instance.id
+                        set: {locked: true}
+                  passport: {}

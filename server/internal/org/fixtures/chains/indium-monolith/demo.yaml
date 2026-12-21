@@ -1,0 +1,9 @@
+# The one-organisation Indium draft: a single batch through all six Tasks.
+steps:
+    - {id: batch, org: organization-1, stream: indium-monolith, task: batch/wasteInformation, start: true, values: {batchId: B-IM-01, deviceType: 'LCD monitor 19"', quantity: 40, weightKg: 560, collectedOn: '2026-02-03', wasteCode: '16 02 13*', wasteInformationNotes: Ritiro da isola ecologica, dismantlingLogUrl: 'https://example.org/indium-monolith/dismantling.pdf', wasteShipmentDocumentsUrl: 'https://example.org/indium-monolith/shipment.pdf'}}
+    - {org: organization-1, stream: indium-monolith, task: batch/analysis, of: batch, values: {analysisResultsUrl: 'https://example.org/indium-monolith/analysis.pdf'}}
+    - {org: organization-1, stream: indium-monolith, task: batch/recovery, of: batch, values: {recoveryReportUrl: 'https://example.org/indium-monolith/recovery.pdf', recoveryProcessUrl: 'https://example.org/indium-monolith/process.pdf'}}
+    - {org: organization-1, stream: indium-monolith, task: batch/tmin, of: batch, values: {certificateOfAnalysisUrl: 'https://example.org/indium-monolith/coa.pdf', transfillingDocumentUrl: 'https://example.org/indium-monolith/transfilling.pdf', safetyDataSheetUrl: 'https://example.org/indium-monolith/sds.pdf'}}
+    - {org: organization-1, stream: indium-monolith, task: batch/precursor, of: batch, values: {precursorSynthesisReportUrl: 'https://example.org/indium-monolith/synthesis.pdf', precursorTestingReportUrl: 'https://example.org/indium-monolith/testing.pdf', precursorDataSheetUrl: 'https://example.org/indium-monolith/datasheet.pdf'}}
+    - {org: organization-1, stream: indium-monolith, task: batch/deposition, of: batch, values: {qualityReportUrl: 'https://example.org/indium-monolith/quality.pdf'}}
+    - {org: organization-1, stream: indium-monolith, task: batch/lock, of: batch}
