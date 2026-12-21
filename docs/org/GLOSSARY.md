@@ -147,28 +147,34 @@ _Avoid_: Whole-config execution id as the load key; org-only Load without stream
 **Worklist**: Server projection of act-now Jobs and **Task status** values for one Org stream instance, rendered as the `/app` timeline. Finished rediscovery is the `/my` dashboard and timeline. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Job surface; Chrome; board; Operator home (the `/my` landing); peer home bands for In progress / Completed; plant-wide Worklist across instances
 
+**Provisional start**: The Worklist's offer to start a Job's first Task before its Job instance exists. For a Job with `seedField` it is bound to one `each` row, and that row's id, the **projection seed**, binds as `$instance.id` for form projection and provisional `readyWhen`, while Commit still opens a new Job instance. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md#seed-bound-provisional-start).\
+_Avoid_: Provisional Start Scope; seed scope; scope id
+
 **Recap**: Timeline overview table for one Task at a Submission address. Config may project Domain entities via `entitiesTouched`, or fall back to one row per Submission. See [ADR-0016](../adr/0016-org-task-recap-entities.md).\
 _Avoid_: Stamping createdBy on entities; mint-time field snapshots; SPA re-deriving the table from Domain
 
 **Scope**: Task-level tab selector over a catalog of a many-submit Task. The active key narrows the Recap to matching entities and fills (and hides) the form field it names. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).\
-_Avoid_: Recap group; groupBy; filter (a Scope also fills the form)
+_Avoid_: Recap group; groupBy; filter (a Scope also fills the form); provisional start scope; seed scope (that is the projection seed of a **Provisional start**); the Go `org.Scope` (the (org, stream) persistence key, not this noun)
 
 **branch**: Timeline accordion that groups Tasks: a once Job chapter (`data-nest=step`) or one `each` Job-instance row (`data-nest=row`).\
 _Avoid_: “steps and step instances”; calling a Task a branch; git / code branch
 
-**Act now** (it: Adesso): The present tab of an Org stream page: the open Org stream instances where the viewer can act on a substep now, then those where a substep of theirs is not ready yet; others are hidden. A card carries the instance's measures, its members with a status rollup and, for a viewer with Config roles, the titles of those substeps (For you); Platform Admin (RoleBlind) sees every open instance read-only with no For you. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+**Act now** (it: Adesso): The present tab of an Org stream page: the open Org stream instances where the viewer can act on a substep now, then those where a substep of theirs is not ready yet; others are hidden. A card carries the instance's measures, its members with a status rollup and, for a viewer with Config roles, the titles of those substeps (For you); Platform Admin (RoleBlind) sees every open instance in one list, oldest first, read-only, with no For you; a viewer with no Config roles is not RoleBlind. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Worklist (one instance's projection); Operator home; inbox; wait time; empty Config roles as the open-list observer
 
 **Measure**: A named figure Config declares under `stream.measures`, computed over one root entity and the entities that ref it (sum, count, ratio, an optional split by a catalog-bound fact). Act now cards and History views show the same measure from one evaluator, and the page formats its unit. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Expression over `$domain` (the escape hatch `expr` never binds it); History-only metric; ratio of ratios
 
-**History** (it: Storico): The past half of an Org stream page: entities that Config's History filter calls closed, shown in History views. Its filter is read-side and separate from closing out of the Open Domain. See [ADR-0020](../adr/0020-org-open-domain.md) and [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+**History** (it: Storico): One of the three tabs of an Org stream page (Act now, History, Past instances): entities that Config's History filter calls closed, shown in History views. Its filter is read-side and separate from closing out of the Open Domain. See [ADR-0020](../adr/0020-org-open-domain.md), [ADR-0022](../adr/0022-org-entity-refs-and-measures.md) and [ADR-0024](../adr/0024-org-stream-page-assembly-in-cmd.md).\
 _Avoid_: Recap (Task Recap); Archive; done filter; treating History as the closed part of the Domain
 
-**History view**: One of two Config-labeled ways to read History: **rows** (closed entities newest first, paged, each with its measures) and **totals** (measures summed over a plant-day range chosen with the range picker). See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
+**Past instances** (it: Istanze passate): The third tab of an Org stream page: the stream's closed anchor instances, newest first, paged. Open instances are in Act now. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md) and [ADR-0024](../adr/0024-org-stream-page-assembly-in-cmd.md).\
+_Avoid_: Archive; open + closed list
+
+**History view**: One of two Config-labeled ways to read History: **rows** (closed entities newest first, paged, each with its measures) and **totals** (measures summed over a plant-day range chosen with the range picker). History opens on totals; its views list totals first. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Zoom; drill-down; group-by levels; day bars
 
-**Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles: which chips, badges and controls show, leaf forMyRole vs Show-all projection, and nest Collapsible open (first paint + Show-all sticky). Derived in the SPA, never authored in Config; DTO `expanded` stays act-now only. See [ADR-0023](../adr/0023-worklist-expanded-act-now.md).\
+**Timeline presentation**: The UI states the `/app` timeline derives from Worklist data and viewer toggles. Standing (status, Now/Later/For you, starts, chips) is server Worklist law; Collapsible open state, including the done board and the boot preview opening every nest, is SPA presentation. Never authored in Config; DTO `expanded` stays act-now only. See [ADR-0023](../adr/0023-worklist-expanded-act-now.md).\
 _Avoid_: chrome (the Task display catalog); board chrome; styling from stream status directly; server-owned nest paint
 
 ## Historical / rejected

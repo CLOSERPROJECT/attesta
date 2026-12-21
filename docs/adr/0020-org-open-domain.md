@@ -33,6 +33,7 @@ Every Config expression binds the whole Domain, so evaluation and the Task form 
 1. **A `close` transform op on the Task that ends an instance.** Rejected. The last Task is not fixed: a Feragame truck ends with its weight check or its last lot's lock, in either order. Each would need a guard that re-derives finished, which the platform already computes. An op closing a carried container cannot tell whether the lot that minted it still needs it for its Passport snapshot.
 2. **A `closedWhen` evaluated at read time.** Rejected. Finding open instances would evaluate every instance ever recorded on every read, the cost this ADR removes, and the store would evaluate Config.
 3. **Close each entity on its own (a lot at its lock).** Rejected: its open instance still reads it.
+4. **A History-closed stamp at Commit, filtered by the store.** Rejected. The store would have to evaluate History's `closedWhen` or freeze it at Commit, and a Config change would strand the stamp. History stays a read-side filter; reconsider only on measured thrash of its root reads.
 
 ## Consequences
 

@@ -55,7 +55,7 @@ Arrivals follow a **queue controller**, not free randomness: on each intake day,
 
 ### 3.3 Processing
 
-Shifts at 06–14, 14–22, 22–06 (assumed; adjustable). Each shift draws a pallet budget from the sheet's distribution and spends it on the queue, oldest lot first, **one open lot plant-wide**:
+Shifts at 06–14, 14–22, 22–06 (assumed; adjustable). Each shift draws a pallet budget from the sheet's distribution and spends it on the queue, oldest lot first, **one open lot plant-wide** (planner model; the fixture gates per truck, #365):
 
 - `lot_processing/startLot` (logistic) when the line is free.
 - `weigh` per pallet (logistic): weight ~N(690, ~110) clamped to 460–860; tare mostly industrial, some euro, rarely custom; ~90% `NIR`, ~10% `IR` (assumed); average panel weight 18–22 kg, `panelCount` derived as the form does.
@@ -95,6 +95,8 @@ Each slice is one PR, buildable and green on `go test ./internal/org/`, `go test
 
 ### Slice 1 — Fixture: materials and plant-wide line
 
+**Superseded (#365): one open lot per stream instance (truck).** The plant-wide revert did not ship; the fixture keeps per-truck exclusivity. Slice 1's other fixture changes (materials, vetro grosso, cavi) stand.
+
 - Catalog `materials`: add `vetroGrosso` (Vetro grosso) and `cavi` (Cavi).
 - `startLot` `readyWhen` / `blockedReason` / `reads`: back to one open lot plant-wide (drop `truckId = $stream.id` from the open-lot count; the waiting-lot enum stays per truck). `blockedReason` names the truck holding the open lot.
 - Followers: per-truck exclusivity tests become plant-wide; fixture authoring doc (#365 paragraph); Feragame glossary (lot session `_Avoid_`, relationships, intake Job note). The existing two-truck matrix stays valid (one open lot).
@@ -118,9 +120,9 @@ Replay through `TaskCommitter` on memory stores; integration test over ~7 days: 
 ### Slice 4 — CLI and docs
 
 - `attesta seed` flags, valid with `--feragame-domain`, `--feragame-full` and `--replace`: `--days N` (default 3 for a fast demo; use 30 for a full month, ending now in plant time), `--to YYYY-MM-DD`, `--rng N` (default fixed). `--days 0` keeps the small matrix.
-- Prepare / `services:up` empty-only staging: use the month plan (decision in §7).
+- Prepare / `services:up` empty-only staging: same 3-day default as `seed` (decision in §7).
 - QUICKSTART seed bullets; `seed --help`.
-- Title: `feat(seed): stage a month of Feragame activity by default`.
+- Title: `feat(seed): stage Feragame activity from the planned seed`. The shipped default is 3 plant days (`seedDefaultDays`); a month is opt-in.
 
 ### Slice 5 — Run and UAT
 
@@ -134,7 +136,7 @@ Replay through `TaskCommitter` on memory stores; integration test over ~7 days: 
 
 ## 7. Open decisions
 
-- ~~Should prepare / `services:up` stage the month plan on an empty Domain (slower first boot), or only explicit `seed` flags?~~ **Locked 2026-12-15:** month plan by default on empty Domain / prepare / `services:up`; `--days 0` keeps the small two-truck matrix.
+- ~~Should prepare / `services:up` stage the month plan on an empty Domain (slower first boot), or only explicit `seed` flags?~~ ~~Locked 2026-12-15: month plan by default on empty Domain / prepare / `services:up`.~~ **Superseded:** the default is 3 plant days (`seedDefaultDays` in `server/cmd/server/seed_cmd.go`) for `seed`, prepare and `services:up`, a fast first boot. A month is opt-in with `--days 30`; `--days 0` keeps the small two-truck matrix.
 
 ## 8. Out of scope
 
