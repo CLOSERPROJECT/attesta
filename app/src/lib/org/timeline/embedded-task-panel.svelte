@@ -1,6 +1,6 @@
 <script lang="ts">
 	import XIcon from '@lucide/svelte/icons/x';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { searchParams } from 'sv-router';
 	import { Button } from '#lib/shadcn/ui/button/index.js';
 	import * as m from '#lib/paraglide/messages.js';
@@ -13,12 +13,9 @@
 	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
-	import {
-		isHeldForm,
-		timelineFormCache,
-		type TimelineFormEntry
-	} from './timeline-form-cache.svelte.js';
+	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
+	import HeldFormNotice from './held-form-notice.svelte';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
 	import { manyChrome, stayConfirmSurface } from './commit-stay-recap.js';
@@ -49,7 +46,7 @@
 		onOpenChange?: (open: boolean) => void;
 		onCommitted?: (outcome: CommitOutcome) => void;
 		onFocus?: () => void;
-		onAcceptStale?: () => void;
+		onAcceptStale?: () => Promise<void>;
 	};
 
 	let {
@@ -145,6 +142,7 @@
 		untrack(() => onOpenChange?.(true));
 	});
 
+	let panelEl = $state<HTMLElement | null>(null);
 	let formPaneEl = $state<HTMLElement | null>(null);
 	/**
 	 * One-shot scroll after: opening once, or opening many with composer visible.
@@ -183,6 +181,17 @@
 		});
 	}
 
+	/** The clicked button goes with the notice: keep the keyboard on the form, or on the Task when the form went too. */
+	async function acceptNewest() {
+		const taskHeader = panelEl
+			?.closest('[data-testid="actionable-embed"]')
+			?.querySelector<HTMLElement>('.substep-accordion-summary');
+		await onAcceptStale?.();
+		await tick();
+		if (document.activeElement && document.activeElement !== document.body) return;
+		(formPaneEl ?? taskHeader)?.focus();
+	}
+
 	function onFormCommitted(outcome: CommitOutcome) {
 		onCommitted?.(outcome);
 	}
@@ -212,37 +221,8 @@
 		<p class="text-sm text-red-700" data-testid="embed-form-error" role="alert">
 			{error}
 		</p>
-	{:else if status === 'ready' && bundle}
-		{#if isHeldForm(entry)}
-			<!-- Sticky: the operator may be typing far below the top of a long form. -->
-			<div
-				class="sticky top-2 z-10 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2 text-sm"
-				role="status"
-				data-testid="embed-stale-notice"
-			>
-				<span class="min-w-0 flex-1 basis-60">
-					{#if unsubmittable}
-						{m.embed_unsubmittable_notice()}
-					{:else if entry?.refreshFailed}
-						{m.embed_refresh_failed_notice()}
-					{:else}
-						{m.embed_stale_notice()}
-					{/if}
-					{#if draftDirty}
-						{m.embed_stale_discards()}
-					{/if}
-				</span>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					data-testid="embed-stale-reload"
-					onclick={() => onAcceptStale?.()}
-				>
-					{m.embed_stale_reload()}
-				</Button>
-			</div>
-		{/if}
+	{:else if entry?.status === 'ready' && bundle}
+		<HeldFormNotice {entry} {draftDirty} onAccept={acceptNewest} />
 		<!-- The live form reads the Draft only at mount: remount when its opening would differ. -->
 		{#key taskFormOpeningKey(draftAddr, scopeKey)}
 			<TaskForm
@@ -269,6 +249,7 @@
 {/snippet}
 
 <div
+	bind:this={panelEl}
 	class="substep-embed"
 	data-testid="embedded-task-panel"
 	data-address-key={key}
@@ -307,6 +288,7 @@
 					<div data-testid="embed-composer-region">
 						<div
 							class="outline-none"
+							tabindex="-1"
 							data-testid="embed-form-pane"
 							bind:this={formPaneEl}
 							onfocusin={() => onFocus?.()}
@@ -315,14 +297,24 @@
 						</div>
 					</div>
 				{:else if previewLocked}
-					<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
+					<div
+						class="outline-none"
+						tabindex="-1"
+						data-testid="embed-form-pane"
+						bind:this={formPaneEl}
+					>
 						{@render formPane()}
 					</div>
 				{/if}
 			{:else if !composerVisible && !previewLocked}
 				<TimelineOnceRecap {address} data-testid="embed-once-recap" />
 			{:else}
-				<div class="outline-none" data-testid="embed-form-pane" bind:this={formPaneEl}>
+				<div
+					class="outline-none"
+					tabindex="-1"
+					data-testid="embed-form-pane"
+					bind:this={formPaneEl}
+				>
 					{@render formPane()}
 				</div>
 			{/if}
