@@ -208,7 +208,6 @@ steps:
                       notes: {type: string, title: Note di ingresso}
               uiSchema:
                   ui:options:
-                      order: [inboundLoadId, arrivalDate, arrivalTime, collectionCentreName, collectionCentreMunicipality, carrierName, vehicleReference, weighingTicketReference, totalDeclaredWeightKg, transportDocumentReferences, notes]
                       layout: cols-2
                   notes:
                       ui:components:
@@ -284,8 +283,6 @@ steps:
                       rejectedWeightKg: {type: number, minimum: 0, title: Peso respinto (kg)}
                       acceptanceNotes: {type: string, title: Note di accettazione}
               uiSchema:
-                  ui:options:
-                      order: [acceptanceOutcome, incomingBatches, rejectedWeightKg, acceptanceNotes]
                   acceptanceOutcome:
                       ui:components:
                           selectWidget: radioWidget
@@ -354,8 +351,6 @@ steps:
                           items: {title: Fotografie del carico e dei contenitori (link), type: string, format: uri}
                       evidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
-                  ui:options:
-                      order: [weighingTicketUrls, transportDocumentUrls, intakePhotoUrls, evidenceNotes]
                   evidenceNotes:
                       ui:components:
                           textWidget: textareaWidget
@@ -438,8 +433,6 @@ steps:
                                   notes: {type: string, title: Note}
                       sortingNotes: {type: string, title: Note generali}
               uiSchema:
-                  ui:options:
-                      order: [sortingDate, sortedBatches, sortingNotes]
                   sortedBatches:
                       items:
                           raeeGroup:
@@ -505,8 +498,6 @@ steps:
                       authorizationReference: {type: string, title: Riferimento autorizzativo applicabile}
                       correctiveActions: {type: string, title: Azioni correttive o difformità}
               uiSchema:
-                  ui:options:
-                      order: [reviewDate, classificationApproved, reviewer, authorizationReference, correctiveActions]
                   correctiveActions:
                       ui:components:
                           textWidget: textareaWidget

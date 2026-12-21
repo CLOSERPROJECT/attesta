@@ -70,8 +70,6 @@ steps:
                       designFiles: {type: string, title: Device design files}
                       designInformation: {type: string, title: Device design information}
               uiSchema:
-                  ui:options:
-                      order: [deviceId, precursor, designFiles, designInformation]
                   designInformation: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

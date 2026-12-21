@@ -96,8 +96,6 @@ steps:
                       dismantlingLogUrl: {type: string, format: uri, title: Dismantling log (link)}
                       wasteShipmentDocumentsUrl: {type: string, format: uri, title: Waste shipment documents (link)}
               uiSchema:
-                  ui:options:
-                      order: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteInformationNotes, dismantlingLogUrl, wasteShipmentDocumentsUrl]
                   wasteInformationNotes: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
@@ -139,9 +137,6 @@ steps:
                   properties:
                       recoveryReportUrl: {type: string, format: uri, title: Indium recovery results report (link)}
                       recoveryProcessUrl: {type: string, format: uri, title: Process information and images (link)}
-              uiSchema:
-                  ui:options:
-                      order: [recoveryReportUrl, recoveryProcessUrl]
               onSubmit:
                   transform:
                       - op: patch
@@ -161,9 +156,6 @@ steps:
                       certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
                       transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
                       safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
-              uiSchema:
-                  ui:options:
-                      order: [certificateOfAnalysisUrl, transfillingDocumentUrl, safetyDataSheetUrl]
               onSubmit:
                   transform:
                       - op: patch
@@ -184,9 +176,6 @@ steps:
                       precursorSynthesisReportUrl: {type: string, format: uri, title: Precursor synthesis conditions report (link)}
                       precursorTestingReportUrl: {type: string, format: uri, title: Precursor testing report (link)}
                       precursorDataSheetUrl: {type: string, format: uri, title: Advanced indium precursor data sheet (link)}
-              uiSchema:
-                  ui:options:
-                      order: [precursorSynthesisReportUrl, precursorTestingReportUrl, precursorDataSheetUrl]
               onSubmit:
                   transform:
                       - op: patch

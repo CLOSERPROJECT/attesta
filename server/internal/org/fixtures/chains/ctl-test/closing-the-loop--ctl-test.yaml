@@ -51,9 +51,6 @@ steps:
                       batchId: {type: string, minLength: 1, title: Batch ID}
                       collectedOn: {type: string, format: date, title: Collection date}
                       collectedKg: {type: number, minimum: 0, title: Collected weight (kg)}
-              uiSchema:
-                  ui:options:
-                      order: [batchId, collectedOn, collectedKg]
               onSubmit:
                   transform:
                       - op: mint

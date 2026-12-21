@@ -194,8 +194,6 @@ steps:
                               enum: [crushing, sieving, roasting, alkaline-leach, acidic-leach, solvent-extraction, cementation, precipitation, electrowinning]
                       processNotes: {type: string, title: Process notes}
               uiSchema:
-                  ui:options:
-                      order: [feeds, recoveryRoute, keyOperations, processNotes]
                   recoveryRoute:
                       ui:components: {selectWidget: radioWidget}
                   processNotes:
@@ -248,7 +246,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [assayMethod, recoveredGaG, recoveryYieldPct, keyImpurities, assayCertificateUrl]
                   assayMethod:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}
@@ -285,7 +282,6 @@ steps:
               uiSchema:
                   ui:options:
                       layout: cols-2
-                      order: [destinationOrg, intermediateForm, netMassKg, releaseDocumentUrl, safetyDataSheetUrl]
                   destinationOrg:
                       ui:components: {selectWidget: radioWidget}
                   intermediateForm:

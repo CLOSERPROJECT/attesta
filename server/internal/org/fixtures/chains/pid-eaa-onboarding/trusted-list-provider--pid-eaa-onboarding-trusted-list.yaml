@@ -109,8 +109,6 @@ steps:
                           enum: [not_applicable, submitted, acknowledged, rejected]
                       notificationReference: {type: string, title: Notification reference}
               uiSchema:
-                  ui:options:
-                      order: [registrationCertificate, notificationScope, entityType, notificationStatus, notificationReference]
                   notificationStatus: {ui:components: {selectWidget: radioWidget}, ui:options: {enumNames: [Not applicable, Submitted, Acknowledged, Rejected]}}
               onSubmit:
                   transform:
@@ -145,8 +143,6 @@ steps:
                       publishedAt: {type: string, format: date, title: Published at, default: $today}
                       trustedListUrl: {type: string, format: uri, title: Trusted List URL}
               uiSchema:
-                  ui:options:
-                      order: [trustedListType, trustAnchorReference, publicationStatus, publishedAt, trustedListUrl]
                   publicationStatus: {ui:components: {selectWidget: radioWidget}}
               onSubmit:
                   transform:

@@ -260,7 +260,6 @@ steps:
                       udcTareKg: {type: number, minimum: 0, title: Tara UDC (kg)}
               uiSchema:
                   ui:options:
-                      order: [udcId, material, extractionStation, udcNominalVolumeM3, udcTareKg]
                       layout: cols-2
               onSubmit:
                   transform:
@@ -331,7 +330,6 @@ steps:
                       notes: {type: string, title: Note}
               uiSchema:
                   ui:options:
-                      order: [campaign, measuredFrom, measuredTo, scaleId, initialGrossKg, finalGrossKg, initialNetKg, finalNetKg, lotShares, udcStatusAfter, calculationVerified, notes]
                       layout: cols-2
                   campaign:
                       ui:options:
@@ -412,8 +410,6 @@ steps:
                       reviewedOn: {type: string, format: date, default: $today, title: Data della verifica}
                       discrepancyNotes: {type: string, title: Difformita e note}
               uiSchema:
-                  ui:options:
-                      order: [allContributionsAccountedFor, reviewer, reviewedOn, discrepancyNotes]
                   discrepancyNotes:
                       ui:components:
                           textWidget: textareaWidget
@@ -524,7 +520,6 @@ steps:
                                 required: [productBatchId, productQualificationBasis]
               uiSchema:
                   ui:options:
-                      order: [qualificationDate, legalStatus, releaseDecision, reviewer, analysisReferences, notes]
                       layout: cols-2
                   legalStatus:
                       ui:components:
@@ -606,8 +601,6 @@ steps:
                           items: {type: string, format: uri, title: Link}
                       evidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
-                  ui:options:
-                      order: [laboratoryReportUrls, conformityDeclarationUrls, productSpecificationUrls, wasteClassificationUrls, authorizationExtractUrls, evidenceNotes]
                   evidenceNotes:
                       ui:components:
                           textWidget: textareaWidget
@@ -650,8 +643,6 @@ steps:
                       publicSummary: {type: string, minLength: 1, title: Descrizione pubblica del lotto}
                       publicationNotes: {type: string, title: Note per il DPP}
               uiSchema:
-                  ui:options:
-                      order: [productName, netKg, publicSummary, publicationNotes]
                   publicSummary:
                       ui:components:
                           textWidget: textareaWidget

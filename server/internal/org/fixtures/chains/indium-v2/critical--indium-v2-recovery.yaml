@@ -76,8 +76,6 @@ steps:
                       recoveryReportUrl: {type: string, format: uri, title: Recovery report (link)}
                       recoveryInfo: {type: string, minLength: 1, title: Recovery information}
               uiSchema:
-                  ui:options:
-                      order: [sourceAnalysis, recoveredIndiumKg, recoveryReportUrl, recoveryInfo]
                   recoveryInfo: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

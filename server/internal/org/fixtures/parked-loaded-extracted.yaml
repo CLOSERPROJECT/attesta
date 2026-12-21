@@ -10,9 +10,6 @@ schema:
   properties:
       checkedLoadedWeight: {type: number, exclusiveMinimum: 0, title: Peso caricato verificato}
       checkedContainerSum: {type: number, exclusiveMinimum: 0, title: Somma pesi contenitori verificata}
-uiSchema:
-  ui:options:
-      order: [checkedLoadedWeight, checkedContainerSum]
 chrome:
   resultsReport:
       kind: dataReport

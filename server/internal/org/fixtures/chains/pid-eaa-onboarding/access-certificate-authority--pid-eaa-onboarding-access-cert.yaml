@@ -101,8 +101,6 @@ steps:
                       reviewOutcome: {type: string, title: Review outcome, enum: [approve, reject, request_changes]}
                       reviewNotes: {type: string, title: Review notes}
               uiSchema:
-                  ui:options:
-                      order: [request, registryMatch, subjectValidation, policyValidation, reviewOutcome, reviewNotes]
                   registryMatch: {ui:components: {selectWidget: radioWidget}}
                   subjectValidation: {ui:components: {selectWidget: radioWidget}}
                   policyValidation: {ui:components: {selectWidget: radioWidget}}
@@ -137,9 +135,6 @@ steps:
                       validUntil: {type: string, format: date, title: Valid until}
                       revocationEndpoint: {type: string, format: uri, title: Revocation status endpoint}
                       certificateFileUrl: {type: string, format: uri, title: Issued access certificate (link)}
-              uiSchema:
-                  ui:options:
-                      order: [certificateSerial, issuedAt, validUntil, revocationEndpoint, certificateFileUrl]
               onSubmit:
                   transform:
                       - op: patch

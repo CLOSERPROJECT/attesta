@@ -75,9 +75,6 @@ steps:
                   properties:
                       shipmentRef: {type: string, minLength: 1, title: Shipment reference}
                       shipmentKg: {type: number, exclusiveMinimum: 0, title: Shipment weight (kg)}
-              uiSchema:
-                  ui:options:
-                      order: [shipmentRef, shipmentKg]
               onSubmit:
                   transform:
                       - op: mint
@@ -114,8 +111,6 @@ steps:
                       outcome: {type: string, title: Outcome}
                       comments: {type: string, title: Comments}
               uiSchema:
-                  ui:options:
-                      order: [inspector, outcome, comments]
                   comments:
                       ui:components:
                           textWidget: textareaWidget

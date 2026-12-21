@@ -274,8 +274,6 @@ steps:
                       treatmentDescription: {type: string, title: Descrizione delle operazioni eseguite}
                       operatorNotes: {type: string, title: Note dell'operatore}
               uiSchema:
-                  ui:options:
-                      order: [treatmentCampaignId, treatmentStartDate, treatmentEndDate, inputLoads, authorizedOperationCode, authorizationReference, treatmentLine, treatmentDescription, operatorNotes]
                   treatmentDescription:
                       ui:components:
                           textWidget: textareaWidget
@@ -345,8 +343,6 @@ steps:
                                   storageUnitId: {type: string, title: ID unità di stoccaggio}
                       depollutionNotes: {type: string, title: Note sulla depurazione}
               uiSchema:
-                  ui:options:
-                      order: [depollutionPerformed, removedFractions, depollutionNotes]
                   removedFractions:
                       items:
                           componentType:
@@ -401,8 +397,6 @@ steps:
                           items: {title: Log o registrazioni degli impianti (link), type: string, format: uri}
                       evidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
-                  ui:options:
-                      order: [treatmentReportUrl, treatmentPhotoUrls, equipmentLogUrls, evidenceNotes]
                   evidenceNotes:
                       ui:components:
                           textWidget: textareaWidget
@@ -563,8 +557,6 @@ steps:
                           enum: [PASS, REVIEW_REQUIRED, FAIL]
                       balanceNotes: {type: string, title: Motivazione di scostamenti e note}
               uiSchema:
-                  ui:options:
-                      order: [processLossesKg, tolerancePct, balanceResult, balanceNotes]
                   balanceResult:
                       ui:components:
                           selectWidget: radioWidget
@@ -631,8 +623,6 @@ steps:
                       unresolvedDeviations: {type: string, title: Difformità ancora aperte}
                       closureNotes: {type: string, title: Note finali}
               uiSchema:
-                  ui:options:
-                      order: [closureDate, allOutputsAccountedFor, closureApproved, responsiblePerson, unresolvedDeviations, closureNotes]
                   unresolvedDeviations:
                       ui:components:
                           textWidget: textareaWidget

@@ -82,8 +82,6 @@ steps:
                       analysisReportUrl: {type: string, format: uri, title: Analysis report (pdf link)}
                       analysisInfo: {type: string, title: Additional analysis information}
               uiSchema:
-                  ui:options:
-                      order: [indiumContentMgKg, otherElements, analysisReportUrl, analysisInfo]
                   otherElements: {ui:components: {textWidget: textareaWidget}}
                   analysisInfo: {ui:components: {textWidget: textareaWidget}}
               onSubmit:

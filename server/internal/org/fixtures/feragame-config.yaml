@@ -240,9 +240,6 @@ steps:
                 required: [truckWeight]
                 properties:
                     truckWeight: {type: number, exclusiveMinimum: 0, title: Peso lordo camion}
-              uiSchema:
-                ui:options:
-                    order: [truckWeight]
               onSubmit:
                 transform:
                     - op: mint
@@ -293,11 +290,6 @@ steps:
                     client:
                         type: string
                         title: Cliente
-                    wasteCode:
-                        type: string
-                        title: Codice CER
-                        enum: ['160214']
-                        default: '160214'
                     numeroFir: {type: string, minLength: 1, title: Numero FIR}
                     palletCount: {type: integer, minimum: 1, title: Numero di bancali}
                     truckWeightAfter:
@@ -305,23 +297,15 @@ steps:
                         exclusiveMinimum: 0
                         exclusiveMaximum: {$data: '1/truckWeightBeforeNumber'}
                         title: Peso camion dopo scarico
-                    truckWeightBeforeNumber: {type: number}
                     notes: {type: string, title: Note}
+                    wasteCode:
+                        type: string
+                        title: Codice CER
+                        enum: ['160214']
+                        default: '160214'
+                    truckWeightBeforeNumber: {type: number}
               uiSchema:
                 ui:options:
-                    order:
-                        [
-                            client,
-                            progressiveNumber,
-                            numeroFir,
-                            palletCount,
-                            truckWeightBefore,
-                            truckWeightAfter,
-                            lotNetWeight,
-                            notes,
-                            wasteCode,
-                            truckWeightBeforeNumber,
-                        ]
                     layout: cols-3
                 numeroFir:
                     ui:options:
@@ -595,6 +579,11 @@ steps:
                 required: [palletId, averagePanelWeight, tareKind, weight, idoneita]
                 properties:
                     palletId: {type: string, title: Bancale}
+                    # Floor is resolvedTareWeight (0 when tare unresolved). Cannot also set exclusiveMinimum: 0.
+                    weight:
+                        type: number
+                        exclusiveMinimum: {$data: '1/resolvedTareWeight'}
+                        title: Peso
                     averagePanelWeight:
                         type: number
                         exclusiveMinimum: 0
@@ -604,11 +593,6 @@ steps:
                         type: string
                         title: Tara
                         default: industrial
-                    # Floor is resolvedTareWeight (0 when tare unresolved). Cannot also set exclusiveMinimum: 0.
-                    weight:
-                        type: number
-                        exclusiveMinimum: {$data: '1/resolvedTareWeight'}
-                        title: Peso
                     idoneita:
                         type: string
                         title: IR / NIR
@@ -632,17 +616,6 @@ steps:
                               required: [customTareWeight]
               uiSchema:
                 ui:options:
-                    order:
-                        [
-                            palletId,
-                            weight,
-                            averagePanelWeight,
-                            tareKind,
-                            customTareWeight,
-                            idoneita,
-                            panelCount,
-                            resolvedTareWeight,
-                        ]
                     layout: cols-2
                 panelCount:
                     ui:field: derivedLeaf
@@ -814,8 +787,6 @@ steps:
                                 title: Incompleto
                                 default: false
               uiSchema:
-                ui:options:
-                    order: [material, weight, incomplete, continuesContainerId, priorBinWeight]
                 continuesContainerId:
                     ui:components:
                         stringField: hiddenField

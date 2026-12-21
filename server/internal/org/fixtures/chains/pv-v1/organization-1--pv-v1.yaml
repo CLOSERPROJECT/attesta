@@ -76,8 +76,6 @@ steps:
                           items: {title: 'Visual condition, photos of damage, breakage, delamination (links)', type: string, format: uri}
                           title: Visual condition, photos of damage, breakage, delamination (links)
               uiSchema:
-                  ui:options:
-                      order: [batchId, intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls]
                   serialNumbers: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
@@ -111,8 +109,6 @@ steps:
                       thermographyUrl: {type: string, format: uri, title: Thermography images / photos (link)}
                       classification: {type: string, minLength: 1, title: Final classification of PV module}
               uiSchema:
-                  ui:options:
-                      order: [testDescription, testDate, measuredWp, degradationPct, safetyResult, testReportUrl, thermographyUrl, classification]
                   testDescription: {ui:components: {textWidget: textareaWidget}}
                   safetyResult: {ui:components: {stringField: enumField, selectWidget: radioWidget}}
               onSubmit:
@@ -148,8 +144,6 @@ steps:
                           title: Photos before/after dismantling (links)
                       observations: {type: string, minLength: 1, title: 'Observations (e.g., severe breakage, contamination)'}
               uiSchema:
-                  ui:options:
-                      order: [glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotoUrls, observations]
                   observations: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

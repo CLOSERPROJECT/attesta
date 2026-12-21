@@ -107,8 +107,6 @@ steps:
                       purityPercent: {type: number, minimum: 0, maximum: 100, title: TMIn purity (%)}
                       coaInfo: {type: string, minLength: 1, title: Additional process information}
               uiSchema:
-                  ui:options:
-                      order: [certificateOfAnalysisUrl, purityPercent, coaInfo]
                   coaInfo: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:

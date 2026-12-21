@@ -305,7 +305,6 @@ steps:
                       notes: {type: string, title: Note della campagna}
               uiSchema:
                   ui:options:
-                      order: [treatmentLine, productionShift, startedAt, authorizationReference, authorizedOperationCode, feedingOperator, logisticsOperator, lineControlOperator, allocations, notes]
                       layout: cols-2
                   allocations:
                       ui:options:
@@ -402,7 +401,6 @@ steps:
                       notes: {type: string, title: Note sulla sorgente}
               uiSchema:
                   ui:options:
-                      order: [sourceSystem, machine, acquisitionMode, intervalStart, intervalEnd, exportedAt, sourceRecordReference, ftpRemotePath, csvFileUrls, notes]
                       layout: cols-2
                   csvFileUrls:
                       ui:options:
@@ -471,7 +469,6 @@ steps:
                       notes: {type: string, title: Note}
               uiSchema:
                   ui:options:
-                      order: [eventAt, machine, fedKg, palletIds, notes]
                       layout: cols-3
                   palletIds:
                       ui:options:
@@ -535,7 +532,6 @@ steps:
                       notes: {type: string, title: Note}
               uiSchema:
                   ui:options:
-                      order: [eventAt, eventType, unitId, station, scaleId, grossKg, tareKg, netKg, storageLocation, notes]
                       layout: cols-3
                   notes:
                       ui:components:
@@ -603,7 +599,6 @@ steps:
                       notes: {type: string, title: Note}
               uiSchema:
                   ui:options:
-                      order: [eventAt, eventType, machine, durationMinutes, recoveredKg, unrecoveredLossKg, correctiveAction, evidenceUrls, notes]
                       layout: cols-3
                   correctiveAction:
                       ui:components:
@@ -683,7 +678,6 @@ steps:
                       calculationNotes: {type: string, title: Formule, rettifiche e note}
               uiSchema:
                   ui:options:
-                      order: [inputKg, productKg, wasteKg, processLossKg, aspirationDustProductKg, aspirationDustWasteKg, tolerancePct, expectedYieldPct, balanceResult, calculationNotes]
                       layout: cols-2
                   balanceResult:
                       ui:components:
@@ -785,7 +779,6 @@ steps:
                       correctiveActions: {type: string, title: Azioni correttive o verifiche richieste}
               uiSchema:
                   ui:options:
-                      order: [massBalanceApproved, productYieldApproved, reviewer, reviewDate, correctiveActions]
                       layout: cols-2
                   correctiveActions:
                       ui:components:
@@ -828,7 +821,6 @@ steps:
                       closureNotes: {type: string, title: Note finali}
               uiSchema:
                   ui:options:
-                      order: [endedAt, responsiblePerson, allInputsAccountedFor, allUdcContributionsAccountedFor, machineFilesAttached, unresolvedDeviations, closureNotes]
                       layout: cols-2
                   unresolvedDeviations:
                       ui:components:

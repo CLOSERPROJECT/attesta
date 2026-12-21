@@ -83,8 +83,6 @@ steps:
                       wasteRecordUrl: {type: string, format: uri, title: Waste information record (link)}
                       wasteRecordNotes: {type: string, title: Notes}
               uiSchema:
-                  ui:options:
-                      order: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteRecordUrl, wasteRecordNotes]
                   wasteRecordNotes: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
@@ -115,8 +113,6 @@ steps:
                       shipmentDocumentsUrl: {type: string, format: uri, title: Shipment documents (link)}
                       shipmentInfo: {type: string, minLength: 1, title: Shipment information}
               uiSchema:
-                  ui:options:
-                      order: [wasteRegime, shipmentDocumentsUrl, shipmentInfo]
                   wasteRegime:
                       ui:components: {stringField: enumField, selectWidget: radioWidget}
                       ui:options: {enumNames: ['Hazardous waste (Basel)', 'Non-hazardous waste (Annex VII)']}
@@ -190,8 +186,6 @@ steps:
                       wasteDocumentationUrl: {type: string, format: uri, title: Waste documentation (link)}
                       documentationInfo: {type: string, title: Additional information}
               uiSchema:
-                  ui:options:
-                      order: [wasteDocumentationUrl, documentationInfo]
                   documentationInfo: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
                   transform:
