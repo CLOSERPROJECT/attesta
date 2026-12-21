@@ -46,8 +46,17 @@ Flags:
 
 Feragame target flags are mutually exclusive. Domain wipe is the default for
 Feragame paths unless --keep-domain is set on config/identity. Every seed that
-runs SeedDemo also drops retired stream keys under the Feragame fixture org
-(Active Config, configs, Domain) so renamed-fixture orphans do not linger.
+runs SeedDemo also seeds the whole Org Config set (the Feragame fixture plus
+fixtures/chains/): each Config becomes its stream's Active Config, and streams
+of those orgs that left the set are dropped (Active Config, configs, Domain,
+Passports). Orgs outside the set are never touched. The Feragame target flags
+leave the other streams' Domains alone; --replace rewrites every stream's
+Domain (+ Passports) to empty. The default seed also creates each fixtures/chains
+org in Appwrite with a demo org admin <slug>@demo.attesta.test (password = email)
+holding every role the org's Configs name. A chain's demo.yaml (a Commit script) is
+then replayed through the normal Commit path when every stream it touches has no
+Domain records or Passports; --replace or a new stack replays, a plain re-seed
+that keeps Domain does not.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
 --feragame-full) stages planned plant days (default %d).

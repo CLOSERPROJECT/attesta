@@ -781,15 +781,28 @@ func (s *MongoDomainStore) DeleteExceptStream(ctx context.Context, org, keepStre
 	if org == "" || keepStream == "" {
 		return fmt.Errorf("org: DeleteExceptStream requires org and keepStream")
 	}
+	filter := bson.D{{Key: "org", Value: org}, {Key: "stream", Value: bson.D{{Key: "$ne", Value: keepStream}}}}
+	return s.deleteMatching(ctx, "delete except stream", filter)
+}
+
+func (s *MongoDomainStore) DeleteStream(ctx context.Context, scope Scope) error {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return err
+	}
+	filter := bson.D{{Key: "org", Value: scope.Org}, {Key: "stream", Value: scope.Stream}}
+	return s.deleteMatching(ctx, "delete stream", filter)
+}
+
+func (s *MongoDomainStore) deleteMatching(ctx context.Context, op string, filter bson.D) error {
 	if err := s.ensureIndexes(ctx); err != nil {
 		return err
 	}
 	sess, err := s.db.Client().StartSession()
 	if err != nil {
-		return domainTxnError("delete except stream", err)
+		return domainTxnError(op, err)
 	}
 	defer sess.EndSession(ctx)
-	filter := bson.D{{Key: "org", Value: org}, {Key: "stream", Value: bson.D{{Key: "$ne", Value: keepStream}}}}
 	_, err = sess.WithTransaction(ctx, func(sc mongo.SessionContext) (any, error) {
 		for _, coll := range []*mongo.Collection{s.heads(), s.entities(), s.submissions(), s.jobInstances(), s.counters()} {
 			if _, err := coll.DeleteMany(sc, filter); err != nil {
@@ -799,7 +812,7 @@ func (s *MongoDomainStore) DeleteExceptStream(ctx context.Context, org, keepStre
 		return nil, nil
 	}, domainTxnOptions())
 	if err != nil {
-		return domainTxnError("delete except stream", err)
+		return domainTxnError(op, err)
 	}
 	return nil
 }

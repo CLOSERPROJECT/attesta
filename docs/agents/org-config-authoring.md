@@ -198,6 +198,24 @@ dpp:
 
 A gathered path is tagged with the input field that holds it on the subject or a linked entity (`lot` here). A path that no such field holds is frozen with an empty `field`, and must still come from a source declared somewhere in this Config.
 
+### Chain fixture set (`server/internal/org/fixtures/chains/`)
+
+`mise run seed` puts every Config of the embedded set (the Feragame fixture plus `chains/**`) as its stream's Active Config. `TestEmbeddedConfigSet` parses, lints (`ValidateChainSet`, `LintTaskKeys`) and chain-checks the whole set.
+
+- **Layout.** `chains/<chain>/<org>--<stream.key>.yaml`, one Org stream per file; the file stem equals the YAML `id`. `chains/orgs.yaml` is `orgs: [{slug, name}]` for every org that owns a file; `canonifySlug(name)` must equal `slug`. `demo.yaml` beside a chain's files is not a Config.
+- **Set lint.** Every `inputs.from` names an Org stream in the set that has a `dpp` block, and a given `kind` equals that stream's `dpp.subject.entity`. A literal `dpp.identity.gtin` has a valid GS1 check digit (the error names the right one) and is unique across the set. A role slug has one name and palette per org.
+- **GTIN blocks.** `09506000` + chain number (3 digits) + stream index in the chain (2 digits, from 01) + check digit.
+- **Seed.** A stream that leaves the set is pruned (Config, Domain, Passports) only in orgs the set contains. `--replace` empties each stream's Domain and Passports per scope. The default seed creates each listed org with a demo org admin `<slug>@demo.attesta.test` (password = email) holding every role its Configs name.
+- **Demo script (`demo.yaml`).** Optional, beside a chain's files; an ordered list of Commits the seed replays through `TaskCommitter.Commit` (the HTTP entry point) as the org's demo user, so every check (input check, `min` at issue, `readyWhen`) applies and the chain shows a traced tree after seeding. Clock is fixed, one minute per step. A step names `org`, `stream`, `task` (`<jobId>/<taskId>`), optional `role` (default: every role of the org), `values` (the form submission), and one of `start: true` (mint a Job instance), `of: <stepId>` (the instance that step minted) or `instance: <id>`. In `values`, `{passportOf: <stepId>}` is that step's host-free Digital Link path and `{instanceOf: <stepId>}` its Job instance id. `{entityOf: <stepId>, kind: <entityKind>, nth: <n>}` is the id of the n-th (0-based, default 0) entity of that kind the step's Commit minted, in transform order; use it for ids the Config derives from the plant day or a counter, never spell them literally. It is also accepted as `instance:` to act on a minted child instance. A missing step or entity errors naming the step. `{passportFrom: "<org>/<stream>[/<kind>]"}` is the host-free Digital Link path of the newest Passport already issued by that source (`nth: <n>` picks the n-th newest, 0-based), so a demo can take inputs from another chain or from the Builtin Feragame stream (`feragame/pv-recovery/lot`); with no such Passport the error names the step, except in the seed, which logs a warning naming the demo and the source, skips that demo, and carries on. Ids are local to one file; a failure names the file and step.
+- **Replay order and idempotence.** Demos replay in dependency order: a demo whose streams declare `inputs.from` a stream another demo writes runs after that demo; otherwise by file path; a cycle is an error. `SeedDemo` replays after the Feragame stage, so `feragame/pv-recovery/lot` Passports from the staged plant day exist (the Feragame-only scopes that wipe the Domain leave none, so a demo that references them is skipped there). A chain replays only when every stream its steps **write** has no Domain records and no Passports, so `--replace` or a new stack replays and a plain re-seed does not; streams it only references through `passportFrom` do not count. `TestEmbeddedChainDemos` replays every embedded demo in memory over a five-day Feragame plan and checks each chain's last step issued a Passport, so a skipped demo fails it: run it before committing a demo.
+
+```yaml
+steps:
+  - {id: b1, org: lab-a, stream: chain-collect, task: batch/register, start: true, values: {batchId: B-1, weightKg: 12}}
+  - {org: lab-a, stream: chain-collect, task: batch/lock, of: b1}
+  - {id: s1, org: lab-b, stream: chain-analyse, task: sample/receive, start: true, values: {sampleId: S-1, sourceBatch: {passportOf: b1}}}
+```
+
 ## Domain reads (`reads.*.sort`)
 
 Task `reads` project matching Domain entity ids (or keyed string facts) at form open / row projection / stream membership. Shape: `entity`, optional `where`, `key`, optional `sort`.

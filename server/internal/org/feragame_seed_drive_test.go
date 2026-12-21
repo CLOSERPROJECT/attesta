@@ -197,7 +197,12 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 		}
 	}
 	passports.mu.RLock()
-	passportCount := len(passports.byKey)
+	passportCount := 0
+	for _, rec := range passports.byKey {
+		if rec.Org == scope.Org && rec.Stream == scope.Stream {
+			passportCount++
+		}
+	}
 	passports.mu.RUnlock()
 	if passportCount != locked {
 		t.Fatalf("passports = %d, locked lots = %d", passportCount, locked)

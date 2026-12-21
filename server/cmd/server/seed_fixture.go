@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
@@ -206,4 +207,65 @@ func demoFixtureWithPlatformAdminFromEnv(base demoFixture) demoFixture {
 
 func demoOrgSlug(name string) string {
 	return canonifySlug(strings.TrimSpace(name))
+}
+
+const demoSetUserDomain = "demo.attesta.test"
+
+// demoFixtureOrgsFromSet is one org and one org-admin demo user per orgs.yaml
+// entry. The user holds every role the org's Configs name, so Cerbos membership
+// matches what each Task requires.
+func demoFixtureOrgsFromSet(set org.ConfigSet) ([]demoFixtureOrg, []demoFixtureUser) {
+	var orgs []demoFixtureOrg
+	var users []demoFixtureUser
+	for _, o := range set.Orgs {
+		roles := identityRolesFromDefs(set.OrgRoles(o.Slug))
+		orgs = append(orgs, demoFixtureOrg{Name: o.Name, Roles: roles})
+		slugs := make([]string, 0, len(roles))
+		for _, r := range roles {
+			slugs = append(slugs, r.Slug)
+		}
+		email := o.Slug + "@" + demoSetUserDomain
+		users = append(users, demoFixtureUser{
+			Email:           email,
+			Password:        email,
+			Name:            o.Name + " Demo",
+			OrgAdminSlugs:   []string{o.Slug},
+			MembershipRoles: map[string][]string{o.Slug: slugs},
+		})
+	}
+	return orgs, users
+}
+
+// demoFixtureWithConfigSet adds the set's orgs and demo users to base and makes
+// Platform Admin an admin of each. An org base already has keeps its entry and
+// gains the set's roles.
+func demoFixtureWithConfigSet(base demoFixture, set org.ConfigSet) demoFixture {
+	setOrgs, setUsers := demoFixtureOrgsFromSet(set)
+	out := demoFixture{
+		Orgs:  append([]demoFixtureOrg(nil), base.Orgs...),
+		Users: append([]demoFixtureUser(nil), base.Users...),
+	}
+	for _, so := range setOrgs {
+		i := slices.IndexFunc(out.Orgs, func(o demoFixtureOrg) bool { return demoOrgSlug(o.Name) == demoOrgSlug(so.Name) })
+		if i < 0 {
+			out.Orgs = append(out.Orgs, so)
+			continue
+		}
+		merged := append([]IdentityRole(nil), out.Orgs[i].Roles...)
+		for _, r := range so.Roles {
+			if !slices.ContainsFunc(merged, func(m IdentityRole) bool { return m.Slug == r.Slug }) {
+				merged = append(merged, r)
+			}
+		}
+		out.Orgs[i].Roles = merged
+	}
+	out.Users = append(out.Users, setUsers...)
+	for i := range out.Users {
+		if out.Users[i].PlatformAdmin {
+			for _, so := range setOrgs {
+				out.Users[i].OrgAdminSlugs = append(slices.Clone(out.Users[i].OrgAdminSlugs), demoOrgSlug(so.Name))
+			}
+		}
+	}
+	return out
 }

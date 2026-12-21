@@ -55,10 +55,20 @@ type SeedDeps struct {
 	KeepDomain bool
 	// Staging is ignored by targets that never stage Domain.
 	Staging org.SeedStaging
+	// ConfigSet is every Org Config to seed and the orgs to create identity for;
+	// nil uses the embedded set.
+	ConfigSet *org.ConfigSet
 	// Nil picks a time-based source in Seed.
 	RNG     catalogStreamRNG
 	Fixture *demoFixture
 	Now     func() time.Time
+}
+
+func (d SeedDeps) configSet() (org.ConfigSet, error) {
+	if d.ConfigSet != nil {
+		return *d.ConfigSet, nil
+	}
+	return org.EmbeddedConfigSet()
 }
 
 func seedTargetFeragame(target org.SeedTarget) bool {
@@ -104,8 +114,18 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 		switch {
 		case err == nil:
 			// Empty-only: skip identity/taxonomy/catalog rewrite, but still apply
-			// org SeedDemo so retired Feragame stream keys are pruned and Active
-			// Config stays aligned with the fixture.
+			// org SeedDemo so retired stream keys are pruned and Active Config
+			// stays aligned with the fixture. Orgs new to the set still get an
+			// identity, or a re-seed would leave their Configs without members.
+			set, err := deps.configSet()
+			if err != nil {
+				return err
+			}
+			if setOrgs, setUsers := demoFixtureOrgsFromSet(set); len(setOrgs) > 0 {
+				if err := seedDemoIdentity(ctx, deps.Identity, demoFixture{Orgs: setOrgs, Users: setUsers}, false); err != nil {
+					return err
+				}
+			}
 			return applyOrgSeed(ctx, deps)
 		case errors.Is(err, ErrIdentityNotFound):
 		default:
@@ -116,6 +136,12 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 	fixture := defaultDemoFixture()
 	if deps.Fixture != nil {
 		fixture = *deps.Fixture
+	} else {
+		set, err := deps.configSet()
+		if err != nil {
+			return err
+		}
+		fixture = demoFixtureWithConfigSet(fixture, set)
 	}
 	fixture = demoFixtureWithPlatformAdminFromEnv(fixture)
 
@@ -184,6 +210,7 @@ func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
 		Target:     deps.OrgTarget,
 		KeepDomain: deps.KeepDomain,
 		Staging:    deps.Staging,
+		ConfigSet:  deps.ConfigSet,
 	}
 	if _, err := org.SeedDemo(ctx, deps.OrgDomains, deps.OrgConfigs, opts); err != nil {
 		return fmt.Errorf("seed: org: %w", err)
