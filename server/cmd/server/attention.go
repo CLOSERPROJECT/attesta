@@ -20,6 +20,8 @@ type StreamAttentionItem struct {
 // Implementations must reuse existing actionable-Substep helpers (not invent eligibility).
 type yourTurnStreamSource interface {
 	ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error)
+	// HasYourTurn is true when ListYourTurn would be non-empty.
+	HasYourTurn(ctx context.Context, user *AccountUser) (bool, error)
 }
 
 // Attention aggregates Attention items for a user: things that need them to act.
@@ -73,11 +75,7 @@ func (a *Attention) HasAttention(ctx context.Context, user IdentityUser) (bool, 
 		if len(items) > 0 {
 			return true, nil
 		}
-		streams, err := a.PendingStreamActions(ctx, user)
-		if err != nil {
-			return false, err
-		}
-		return len(streams) > 0, nil
+		return a.HasPendingStreamActions(ctx, user)
 	}
 	invites, err := a.affiliation.ListPendingInvitesForUser(ctx, userID)
 	if err != nil {
@@ -116,14 +114,23 @@ func (a *Attention) PendingJoinRequests(ctx context.Context, user IdentityUser) 
 	return a.affiliation.ListPendingJoinRequests(ctx, orgSlug)
 }
 
+// HasPendingStreamActions is true when PendingStreamActions would be non-empty.
+func (a *Attention) HasPendingStreamActions(ctx context.Context, user IdentityUser) (bool, error) {
+	if !a.hasStreamAttention(user) {
+		return false, nil
+	}
+	return a.streams.HasYourTurn(ctx, accountUserForStreamAttention(user))
+}
+
+func (a *Attention) hasStreamAttention(user IdentityUser) bool {
+	return a != nil && a.streams != nil && a.affiliation != nil && !user.IsPlatformAdmin && a.affiliation.IsAffiliated(user)
+}
+
 // PendingStreamActions returns your-turn Stream Attention items for affiliated
 // Members and Org admins. Empty for platform admins, unaffiliated users, or when
 // no active instance has an actionable Substep for the user. Upcoming is excluded.
 func (a *Attention) PendingStreamActions(ctx context.Context, user IdentityUser) ([]StreamAttentionItem, error) {
-	if a == nil || a.streams == nil || a.affiliation == nil {
-		return nil, nil
-	}
-	if user.IsPlatformAdmin || !a.affiliation.IsAffiliated(user) {
+	if !a.hasStreamAttention(user) {
 		return nil, nil
 	}
 	return a.streams.ListYourTurn(ctx, accountUserForStreamAttention(user))

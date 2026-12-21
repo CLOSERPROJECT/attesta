@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
@@ -149,7 +150,9 @@ func (s *Server) listOrgDiscoveryStreams(ctx context.Context, user *AccountUser)
 			if errors.Is(loadErr, org.ErrNotFound) {
 				continue
 			}
-			return nil, loadErr
+			// One broken stage must not blank /my.
+			log.Printf("discovery: load stage %s/%s: %v", orgSlug, streamKey, loadErr)
+			continue
 		}
 		if cfg.Stream == nil {
 			continue

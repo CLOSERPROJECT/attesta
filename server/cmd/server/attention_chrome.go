@@ -10,7 +10,7 @@ func (s *Server) attentionService() *Attention {
 	return NewAttention(s.affiliationService()).WithYourTurnStreams(s)
 }
 
-func (s *Server) populateAttention(base *PageBase, user *AccountUser) {
+func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *AccountUser) {
 	if base == nil || user == nil || s == nil {
 		return
 	}
@@ -20,7 +20,7 @@ func (s *Server) populateAttention(base *PageBase, user *AccountUser) {
 	// Platform-admin Organization-creation Attention does not require an Appwrite user id.
 	// PA sessions stay org-creation-only — no stream Attention.
 	if user.IsPlatformAdmin {
-		items, err := attention.PendingOrganizationCreationRequests(context.Background(), identity)
+		items, err := attention.PendingOrganizationCreationRequests(ctx, identity)
 		if err != nil {
 			log.Printf("org-creation attention check failed for %s: %v", user.Email, err)
 			return
@@ -35,23 +35,23 @@ func (s *Server) populateAttention(base *PageBase, user *AccountUser) {
 		return
 	}
 	if s.affiliationService().IsAffiliated(identity) {
-		joins, err := attention.PendingJoinRequests(context.Background(), identity)
+		joins, err := attention.PendingJoinRequests(ctx, identity)
 		if err != nil {
 			log.Printf("join attention check failed for %s: %v", user.Email, err)
 			return
 		}
 		base.HasJoinRequestAttention = len(joins) > 0
-		streams, streamErr := attention.PendingStreamActions(context.Background(), identity)
+		hasStreams, streamErr := attention.HasPendingStreamActions(ctx, identity)
 		if streamErr != nil {
 			log.Printf("stream attention check failed for %s: %v", user.Email, streamErr)
 			// Join Attention still applies when the stream catalog is unavailable.
 			base.HasAttention = base.HasJoinRequestAttention
 			return
 		}
-		base.HasAttention = base.HasJoinRequestAttention || len(streams) > 0
+		base.HasAttention = base.HasJoinRequestAttention || hasStreams
 		return
 	}
-	has, err := attention.HasAttention(context.Background(), identity)
+	has, err := attention.HasAttention(ctx, identity)
 	if err != nil {
 		log.Printf("attention check failed for %s: %v", user.Email, err)
 		return

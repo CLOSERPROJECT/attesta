@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"strings"
 )
 
@@ -281,7 +282,9 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 			}
 			card, buildErr := s.buildOrgPublicStreamCardView(ctx, user.OrgSlug, user.RoleSlugs, item.WorkflowKey, orgCfg)
 			if buildErr != nil {
-				return nil, buildErr
+				// One broken stage must not blank /my.
+				log.Printf("discovery: card for stage %s/%s: %v", user.OrgSlug, streamKey, buildErr)
+				continue
 			}
 			href := strings.TrimSpace(item.Href)
 			if href == "" {

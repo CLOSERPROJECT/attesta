@@ -1596,7 +1596,11 @@ func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workf
 	}
 	base.ShowMyOrgLink = showMyOrg
 	s.populateAccountSettings(&base, user)
-	s.populateAttention(&base, user)
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	s.populateAttention(ctx, &base, user)
 	return base
 }
 
@@ -2167,6 +2171,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	r = r.WithContext(withActNowMemo(r.Context()))
 	showCreateStream, authErr := s.canViewFormataBuilder(r.Context(), user)
 	if authErr != nil {
 		logRequestError(r, authErr, "cerbos check failed for formata builder card")

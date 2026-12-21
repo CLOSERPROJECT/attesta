@@ -3,21 +3,61 @@ package main
 import (
 	"context"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// ListYourTurn implements yourTurnStreamSource for Server by reusing
-// nextAuthorizedSubstepBody (same eligibility as stream-dashboard "available").
+// ListYourTurn lists the Org stream instances in the Now group of each stage's Act
+// now, then the Formata ones (same eligibility as the stream page's "available").
 func (s *Server) ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error) {
 	return s.listYourTurnStreamAttention(ctx, user)
 }
 
+// HasYourTurn answers for the attention dot without listing every Org stage.
+func (s *Server) HasYourTurn(ctx context.Context, user *AccountUser) (bool, error) {
+	if !s.hasStreamRows(user) {
+		return false, nil
+	}
+	has, err := s.hasOrgActNow(ctx, user, org.ActNowGroupNow)
+	if err != nil || has {
+		return has, err
+	}
+	items, err := s.formataYourTurn(ctx, user)
+	return len(items) > 0, err
+}
+
+// hasStreamRows excludes Platform Admin and people without an Organization.
+func (s *Server) hasStreamRows(user *AccountUser) bool {
+	return s != nil && s.store != nil && user != nil && !user.IsPlatformAdmin && strings.TrimSpace(user.OrgSlug) != ""
+}
+
 func (s *Server) listYourTurnStreamAttention(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
+	if !s.hasStreamRows(user) {
 		return nil, nil
 	}
-	if strings.TrimSpace(user.OrgSlug) == "" || s.store == nil {
-		return nil, nil
+	rows, err := s.orgActNowRows(ctx, user, org.ActNowGroupNow)
+	if err != nil {
+		return nil, err
 	}
+	items := make([]StreamAttentionItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, StreamAttentionItem{
+			ProcessID:    row.instanceID,
+			WorkflowKey:  row.workflowKey,
+			WorkflowName: row.stageTitle,
+			InstanceName: row.name,
+			SubstepTitle: row.tasks,
+			Href:         row.href,
+		})
+	}
+	formata, err := s.formataYourTurn(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	return append(items, formata...), nil
+}
+
+func (s *Server) formataYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error) {
 	catalog, err := s.workflowCatalog()
 	if err != nil {
 		// Chrome runs on pages without a workflow configDir; treat unloadable
