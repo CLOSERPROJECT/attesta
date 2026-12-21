@@ -132,8 +132,7 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 - nit: `producedWaferCount` has no title (appears in the authored order; looks chrome-bound, left alone).
 
 **Platform bugs (not fixed here).**
-- Platform: scalar array rows are labeled `<title>-<n>` (e.g. "URL-1"), and nested object rows in arrays still render in alphabetical order (no `order` on `items`).
-- Platform: the `/my` card for an Org stream shows "nessuna esecuzione" and "0 ruoli" even with closed demo instances and roles in the Config.
+- Platform: scalar array rows are labeled `<title>-<n>` (e.g. "URL-1").
 - Nit: Config text is English under the Italian app chrome ("Aggiungi elemento", "Da fare"); there is no per-Config locale.
 
 **Fixed.** Config-level items marked (fixed) above, as fixups of this family's convert commit.

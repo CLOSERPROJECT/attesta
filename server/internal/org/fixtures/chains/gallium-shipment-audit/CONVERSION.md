@@ -58,7 +58,6 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 - nit: field order was already authored (no change).
 
 **Platform bugs (not fixed here).**
-- Platform: the `/my` card for an Org stream shows "nessuna esecuzione" and "0 ruoli" even with closed demo instances and roles in the Config.
 - Nit: Config text is English under the Italian app chrome ("Aggiungi elemento", "Da fare"); there is no per-Config locale.
 
 **Fixed.** Config-level items marked (fixed) above, as fixups of this family's convert commit.

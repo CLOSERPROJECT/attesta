@@ -139,9 +139,6 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 - rough: field order alphabetical (fixed, 14 Tasks).
 - rough (platform): Inputs tree of the output marks the nested lots under the campaign as "già mostrato sopra" although the direct `sourceLots` entries expand later (see report).
 
-**Platform bugs (not fixed here).**
-- Platform: the `/my` card for an Org stream shows "nessuna esecuzione" and "0 ruoli" even with closed demo instances and roles in the Config.
-
 **Fixed.** Config-level items marked (fixed) above, as fixups of this family's convert commit.
 
 ## Integration fixes
