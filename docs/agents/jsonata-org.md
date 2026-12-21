@@ -10,6 +10,7 @@ Org Config runs chrome / transform / QR / HttpPort bodies through [`jsonata-go`]
 - **Empty maps** — same pattern with `$count($keys(...)) = 0` before mapping.
 - **One-element `$each` unwraps to a bare object** — if a consumer expects an array (e.g. sidecar label entries), wrap: `[$each(...)]`.
 - **`$each` / `$sift` over maps is unordered** — jsonata-go walks Go map keys; do not rely on insertion or progressive id order. Prefer `$sort($keys(...), …)` then `$map` (see Feragame labels body). Lexical `$sort` alone puts `.10` before `.2`; use a numeric comparator on the suffix after the last `.`.
+- **`x ~> $f(y)` works once per evaluation** — the engine adds `x` to the call's arguments for good, so inside a filter or a `$map` function the second pass gets it twice and fails. Write `$f(x, y)` there, or `x ~> $f` when `f` takes only `x`.
 - **`$exists` after `$lookup`** — can be true for missing keys; sift or check the field you care about.
 - **Safe sums** — null/empty arrays need an explicit `$reduce` (or equivalent) helper; do not assume `$sum` alone is enough.
 - **`$error("…")`** — jsonata-go built-in that throws; use in transform `bind` to abort Commit (maps to HTTP 400 `prep` with the message). Prefer for Config-authored cross-field / Domain guards when SPA Ajv `$data` alone is not enough. Pair with a hidden derived + `$data` schema bound for client UX — see **Dynamic numeric bounds (A+B pattern)** in [`org-config-authoring.md`](org-config-authoring.md).

@@ -34,6 +34,9 @@ jobs:
       - name: 🧩 App unit tests
         run: mise run app:test
         shell: bash
+      - name: 🏁 Go race detector (Org expressions)
+        run: mise run server:test:race
+        shell: bash
       # Service containers cannot override the command, and the replica set must be initiated before tests connect.
       - name: 🍃 Start Mongo replica set
         run: |
