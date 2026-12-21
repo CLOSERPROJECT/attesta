@@ -205,7 +205,7 @@ func TestBuildTaskFormBundleExposesCatalogsNotTaskTareKinds(t *testing.T) {
 	}
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "intake", TaskID: "register",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -545,9 +545,83 @@ func (ms *measureSet) progress(r measureRow) (MeasureProgress, bool) {
 	if ms.progNum == nil {
 		return MeasureProgress{}, false
 	}
-	total := r[ms.progDen.cell].total
-	if total <= 0 {
-		return MeasureProgress{}, false
+	p := ms.fraction(r, ms.progNum, ms.progDen)
+	return p, p.Total > 0
+}
+
+func (ms *measureSet) fraction(r measureRow, num, den *measureDef) MeasureProgress {
+	return MeasureProgress{Done: r[num.cell].total, Total: r[den.cell].total, Label: num.label}
+}
+
+// addFraction registers an "a / b" operand pair after compileMeasures; it must run
+// before need, which narrows the set to the cells already known.
+func (ms *measureSet) addFraction(cfg OrgConfig, path, spec string) (num, den *measureDef, err error) {
+	return (&measureCompiler{cfg: cfg, ms: ms}).operands(path, spec)
+}
+
+// measureRoots is how a Job's instance reaches the measure root: it is the root
+// (self), or the root entities are the members of step.
+type measureRoots struct {
+	self bool
+	step StreamStep
+}
+
+// measureRootPath resolves, from stream.steps and stream.instance only, how a Job
+// instance maps onto root entities, so no plant Job is named in Go.
+func measureRootPath(cfg OrgConfig, root, jobID string) (measureRoots, error) {
+	fail := fmt.Errorf("org: job %q has no path to measure root %q", jobID, root)
+	if cfg.Stream == nil {
+		return measureRoots{}, fail
 	}
-	return MeasureProgress{Done: r[ms.progNum.cell].total, Total: total, Label: ms.progNum.label}, true
+	eachRoot := func(step StreamStep) bool {
+		return step.Each != nil && strings.TrimSpace(step.Each.Kind) == root
+	}
+	for _, step := range cfg.Stream.Steps {
+		if step.Job == jobID && eachRoot(step) {
+			return measureRoots{self: true}, nil
+		}
+	}
+	if jobID != cfg.Stream.Instance.Job {
+		return measureRoots{}, fail
+	}
+	if strings.TrimSpace(cfg.Stream.Instance.Entity) == root {
+		return measureRoots{self: true}, nil
+	}
+	var found []StreamStep
+	for _, step := range cfg.Stream.Steps {
+		if !eachRoot(step) {
+			continue
+		}
+		if cfg.Stream.Card != nil && cfg.Stream.Card.Items != nil && step.Job == strings.TrimSpace(cfg.Stream.Card.Items.Step) {
+			return measureRoots{step: step}, nil
+		}
+		found = append(found, step)
+	}
+	switch len(found) {
+	case 0:
+		return measureRoots{}, fail
+	case 1:
+		return measureRoots{step: found[0]}, nil
+	}
+	return measureRoots{}, fmt.Errorf("org: job %q reaches measure root %q through several each steps; name one in stream.card.items.step", jobID, root)
+}
+
+// jobInstanceRow is the Task's instance as measure input; false when it has no
+// instance yet or its Job has no path to the root. Members are summed as Act now does.
+func (ms *measureSet) jobInstanceRow(cfg OrgConfig, ev *exprDomain, jobID, instanceID string) (measureRow, bool) {
+	if instanceID == "" {
+		return nil, false
+	}
+	path, err := measureRootPath(cfg, ms.root, jobID)
+	if err != nil {
+		return nil, false
+	}
+	if path.self {
+		return ms.row(ev, instanceID), true
+	}
+	var rows []measureRow
+	for _, id := range resolveStreamMembers(cfg, ev, instanceID).eachIDs(path.step) {
+		rows = append(rows, ms.row(ev, id))
+	}
+	return ms.sum(rows), true
 }

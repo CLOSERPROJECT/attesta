@@ -290,7 +290,7 @@ func TestMarkProgressPartialMapAfterWeigh(t *testing.T) {
 
 	mark, err := BuildTaskFormBundle(mustActiveConfig(t, c), mustDomain(t, c), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "markProgress", JobInstanceID: lotID,
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -560,7 +560,7 @@ func flatSchemaDefaultsProbeConfig() OrgConfig {
 func TestBuildTaskFormBundleFlatSeedsSchemaDefaults(t *testing.T) {
 	bundle, err := BuildTaskFormBundle(flatSchemaDefaultsProbeConfig(), EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,7 +623,7 @@ func TestBuildTaskFormBundleFlatRequiredEnumSeedsOnlySingleton(t *testing.T) {
 	}
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "job", TaskID: "pick",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -700,7 +700,7 @@ func TestBuildTaskFormBundleObjectMapKeepsRowAndFormDefaults(t *testing.T) {
 	})
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "x",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -834,7 +834,7 @@ func TestBuildTaskFormBundleAuthoredInitialDataFromDomainAndCatalogs(t *testing.
 	})
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "probe", TaskID: "seedProbe", JobInstanceID: "P1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -870,7 +870,7 @@ func TestBuildTaskFormBundleOmitsBlankInitialDataExpr(t *testing.T) {
 		cfg := authoredInitialDataProbeConfig(expr)
 		bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 			JobID: "probe", TaskID: "seedProbe",
-		})
+		}, "")
 		if err != nil {
 			t.Fatalf("expr=%#v: %v", expr, err)
 		}
@@ -890,7 +890,7 @@ func TestBuildTaskFormBundleInitialDataRejectsNonObject(t *testing.T) {
 	cfg := authoredInitialDataProbeConfig(`["not", "an", "object"]`)
 	_, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "probe", TaskID: "seedProbe",
-	})
+	}, "")
 	if err == nil {
 		t.Fatal("expected initialData non-object error")
 	}
@@ -1044,7 +1044,7 @@ func TestBuildTaskFormBundleCellMapDoesNotInventCells(t *testing.T) {
 	})
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "markProgress", JobInstanceID: "x",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1086,7 +1086,7 @@ func TestBuildTaskFormBundleProvisionalWeighNeedsSeedScope(t *testing.T) {
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: truckID,
 		Seed:             map[string]string{"lotId": loadID},
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1097,7 +1097,7 @@ func TestBuildTaskFormBundleProvisionalWeighNeedsSeedScope(t *testing.T) {
 	streamOnly, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: truckID,
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1107,7 +1107,7 @@ func TestBuildTaskFormBundleProvisionalWeighNeedsSeedScope(t *testing.T) {
 
 	unbound, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1155,7 +1155,7 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: truckID,
 		Seed:             map[string]string{"lotId": load1},
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1183,7 +1183,7 @@ func TestBuildTaskFormBundleProvisionalWeighSeedScopesPalletEnum(t *testing.T) {
 	unseeded, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: truckID,
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1241,7 +1241,7 @@ func TestTaskFormBundleNumberingPeeksEmptyDomain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register", JobInstanceID: "261029-1"})
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{JobID: "intake", TaskID: "register", JobInstanceID: "261029-1"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1330,7 +1330,7 @@ func TestBuildTaskFormBundleScopeOptions(t *testing.T) {
 	}
 	ref := ActionableTaskRef{JobID: "lot_processing", TaskID: "weigh"}
 
-	unscoped, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	unscoped, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1347,7 +1347,7 @@ func TestBuildTaskFormBundleScopeOptions(t *testing.T) {
 
 	job, _ := AsJob(cfg.Jobs.Values["lot_processing"])
 	job.Tasks[0]["scope"] = map[string]any{"field": "tareKind", "from": "materials"}
-	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref)
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1365,7 +1365,7 @@ func TestBuildTaskFormBundleScopeOptions(t *testing.T) {
 	}
 
 	delete(cfg.Catalogs, "materials")
-	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref); err == nil || !strings.Contains(err.Error(), "scope") {
+	if _, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref, ""); err == nil || !strings.Contains(err.Error(), "scope") {
 		t.Fatalf("unresolvable scope catalog err = %v", err)
 	}
 }

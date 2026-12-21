@@ -46,7 +46,7 @@ export type CreateConfigFormOptions<T extends Record<string, unknown> = Record<s
 	getCatalogs?: () => unknown;
 	/** See ConfigFormOptions.getInstance — `$instance` for derived exprs. */
 	getInstance?: () => unknown;
-	/** Plant day from the bundle; undefined falls back to the operator-local day for schema defaults. */
+	/** Plant day from the bundle; undefined drops `$today` defaults. */
 	getToday?: () => string | undefined;
 	/**
 	 * First sync tick — non-dirty bag populate (schema defaults / remount).

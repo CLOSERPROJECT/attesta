@@ -17,7 +17,7 @@ func TestFeragameFixtureSelectsProjectFromCatalogs(t *testing.T) {
 
 	weigh, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "L1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestFeragameFixtureSelectsProjectFromCatalogs(t *testing.T) {
 
 	reg, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "intake", TaskID: "register", JobInstanceID: "T1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestFeragameFixtureSelectsProjectFromCatalogs(t *testing.T) {
 
 	container, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "containerReg", JobInstanceID: "L1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestFeragameFixtureSelectsProjectFromCatalogs(t *testing.T) {
 
 	mark, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "markProgress", JobInstanceID: "L1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

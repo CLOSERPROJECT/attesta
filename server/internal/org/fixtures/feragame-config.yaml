@@ -39,6 +39,9 @@ stream:
         bancali: {label: bancali, count: pallet, where: '$exists(weight)'}
         recuperato: {label: Recuperato, sum: container.weight, via: sourceLotId, by: material, unit: kg, of: netto, rest: {label: Non recuperato}}
         resa: {label: Resa, ratio: recuperato / netto}
+        pesoBancali: {label: Peso bancali, sum: pallet.weight, unit: kg}
+        completati: {label: Bancali completati, count: pallet, where: 'progress = "done"'}
+        incompleti: {label: Contenitori incompleti, count: container, via: sourceLotId, where: 'incomplete = true'}
     card:
         show: [netto]
         items:
@@ -450,7 +453,7 @@ steps:
                           $tare := $truck.lastScaleReading;
                           $expectedNet := $type($gross) = "number" and $type($tare) = "number" ? $gross - $tare : undefined;
                           $lotIds := $sort($keys($sift($domain.lot, function($v){$v.truckId = $instance.id})));
-                          $lotSum := $sum($append([], $domain.lot.*[truckId=$instance.id].netWeight[$type($)="number"]));
+                          $lotSum := $measures.netto;
                           $delta := $type($expectedNet) = "number" ? $lotSum - $expectedNet : undefined;
                           $m := $type($expectedNet) = "number" ? $max([$expectedNet, $lotSum]) : 0;
                           $pct := $m = 0 ? 0 : 100 * $min([$expectedNet, $lotSum]) / $m;
@@ -904,52 +907,9 @@ steps:
                 properties: {}
               chrome:
                 lotSummary:
-                    kind: dataReport
+                    kind: measures
                     title: Riepilogo lotto
-                    expr: |-
-                        (
-                          $lot := $exists($instance.id) ? $lookup($domain.lot, $instance.id);
-                          $pallets := $append([], $domain.pallet.*[lotId = $instance.id]);
-                          $containers := $append([], $domain.container.*[sourceLotId = $instance.id]);
-                          $kg := function($v){ $type($v) = "number" ? $string($v) : null };
-                          $row := function($label, $value){ {"label": $label, "value": $value, "error": null, "tone": null} };
-                          $net := $lot.netWeight;
-                          $weighed := $pallets[$type(weight) = "number"];
-                          $palletKg := $sum($append([], $weighed.weight));
-                          $done := $pallets[progress = "done"];
-                          $recovered := $sum($append([], $containers.weight[$type($) = "number"]));
-                          $present := $count($containers) = 0 ? [] : $append([], $distinct($containers.material));
-                          $extra := $append([], $present[$not($ in $catalogs.materials.key)]);
-                          $materials := $append(
-                            $append([], $catalogs.materials[key in $present].key),
-                            $sort($extra, function($a, $b){ $string($a) > $string($b) })
-                          );
-                          $materialRows := $count($containers) = 0 ? [] : $map($materials, function($m){(
-                            $rows := $append([], $containers[material = $m]);
-                            $label := $filter($catalogs.materials, function($c){$c.key = $m})[0].label;
-                            $row(($label ? $label : $m) & ($count($rows[incomplete = true]) > 0 ? " (incompleto)" : ""), $kg($sum($append([], $rows.weight[$type($) = "number"]))))
-                          )});
-                          $yield := $type($net) = "number" and $net > 0 ? $string($round(100 * $recovered / $net, 1)) & " %" : null;
-                          {
-                            "value": null,
-                            "error": null,
-                            "rows": $append(
-                              [
-                                $row("Netto lotto (kg)", $kg($net)),
-                                $row("Bancali pesati", $string($count($weighed)) & " / " & $string($count($pallets))),
-                                $row("Peso bancali (kg)", $kg($palletKg)),
-                                $row("Bancali completati", $string($count($done)) & " / " & $string($count($pallets)))
-                              ],
-                              $append(
-                                $materialRows,
-                                [
-                                  $row("Totale recuperato (kg)", $kg($recovered)),
-                                  $row("Resa", $yield)
-                                ]
-                              )
-                            )
-                          }
-                        )
+                    show: [netto, bancali / palletCount, pesoBancali, completati / palletCount, recuperato, incompleti, resa]
                 currentOperator:
                     kind: readonly
                     title: Operatore corrente

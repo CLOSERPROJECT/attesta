@@ -154,7 +154,7 @@ func main() {
 	refs := org.CollectActionableTaskRefs(cfg, wl)
 	var haveWC bool
 	for _, ref := range refs {
-		b, err := org.BuildTaskFormBundle(cfg, domain, ref)
+		b, err := org.BuildTaskFormBundle(cfg, domain, ref, "")
 		must(err)
 		cd, _ := b.Bindings["chromeDisplay"].(map[string]any)
 		if b.TaskID == "weightCheck" {

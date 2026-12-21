@@ -9,10 +9,10 @@ export type ChromeReadonly = {
 	before?: string;
 };
 
-/** Server-eval display chrome; SPA paints `bindings.chromeDisplay[id]` only. */
-export type ChromeDataReport = {
+/** Server-painted chrome (`dataReport`, `measures`); SPA paints `bindings.chromeDisplay[id]` only. */
+export type ChromeServerDisplay = {
 	id: string;
-	kind: 'dataReport';
+	kind: 'dataReport' | 'measures';
 	title?: string;
 	before?: string;
 	after?: string;
@@ -20,7 +20,7 @@ export type ChromeDataReport = {
 	expr?: string;
 };
 
-export type ChromeEntry = ChromeReadonly | ChromeDataReport;
+export type ChromeEntry = ChromeReadonly | ChromeServerDisplay;
 
 /** Frozen FormPlan — produced from a server TaskFormBundle, never client compile. */
 export type TaskFormPlan = {

@@ -40,6 +40,16 @@ type API struct {
 	Changes DomainChangeFeed
 	// EventsHeartbeat is the keepalive interval on /api/org/events (0 → 25s).
 	EventsHeartbeat time.Duration
+	// Locale names the viewer's locale for server-formatted numbers; nil means "",
+	// which formats in the root locale.
+	Locale func(*http.Request) string
+}
+
+func (h *API) locale(r *http.Request) string {
+	if h.Locale == nil {
+		return ""
+	}
+	return h.Locale(r)
 }
 
 // StreamPlayStart is the anchor Job's first Task (Play / mint.startingNew).
@@ -334,7 +344,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if focus.IsBootPreview() {
 		bundle, err = h.DomainLoader.LoadTaskBundleForBootPreview(
-			r.Context(), scope, op, jobID, taskID, jobInstanceID,
+			r.Context(), scope, op, jobID, taskID, jobInstanceID, h.locale(r),
 		)
 	} else {
 		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
@@ -347,7 +357,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 		)
 		if err == nil {
 			mount.Ref.Seed = parseSeedQuery(r.URL.Query())
-			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref)
+			bundle, err = BuildTaskFormBundle(mount.Config, mount.Domain, mount.Ref, h.locale(r))
 		}
 	}
 	if err != nil {
@@ -642,6 +652,7 @@ func (h *API) handleCommit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	req.StreamInstanceID = instanceID
+	req.Locale = h.locale(r)
 
 	result, err := h.TaskCommitter.Commit(r.Context(), scope, op, req)
 	if err != nil {

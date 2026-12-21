@@ -29,6 +29,7 @@ type CommitRequest struct {
 	Mint          *CommitMint    `json:"mint,omitempty"`
 	// StreamInstanceID is the Org stream instance scope from the HTTP API (not JSON).
 	StreamInstanceID string `json:"-"`
+	Locale string `json:"-"`
 }
 
 func (req CommitRequest) mintKind() MintKind {
@@ -280,7 +281,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	} else {
 		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind)
+	nav, continueNav, nextBundle, err := resolveCommitDestination(cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale)
 	if err != nil {
 		return CommitResult{}, err
 	}
@@ -332,6 +333,7 @@ func resolveCommitDestination(
 	ref TaskPathRef,
 	jobInstanceID string,
 	mintKind MintKind,
+	locale string,
 ) (nav CommitNext, continueNav CommitNext, bundle *TaskFormBundle, err error) {
 	authored := commitNavAdvance
 	if jobVal, ok := cfg.Jobs.Get(ref.JobID); ok {
@@ -341,7 +343,7 @@ func resolveCommitDestination(
 			}
 		}
 	}
-	defaultNav, defaultBundle, err := resolveDefaultCommitDestination(cfg, domain, wl, ref, jobInstanceID)
+	defaultNav, defaultBundle, err := resolveDefaultCommitDestination(cfg, domain, wl, ref, jobInstanceID, locale)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -355,7 +357,7 @@ func resolveCommitDestination(
 				TaskID:        ref.TaskID,
 				JobInstanceID: jobInstanceID,
 			}
-			b, err := BuildTaskFormBundle(cfg, domain, same)
+			b, err := BuildTaskFormBundle(cfg, domain, same, locale)
 			if err != nil {
 				return "", "", nil, err
 			}
@@ -375,11 +377,11 @@ func resolveDefaultCommitDestination(
 	domain Domain,
 	wl Worklist,
 	ref TaskPathRef,
-	jobInstanceID string,
+	jobInstanceID, locale string,
 ) (CommitNext, *TaskFormBundle, error) {
 	jobID := ref.JobID
 	if advance, ok := NextAdvanceTaskRef(cfg, wl, jobID, jobInstanceID); ok {
-		b, err := BuildTaskFormBundle(cfg, domain, advance)
+		b, err := BuildTaskFormBundle(cfg, domain, advance, locale)
 		if err != nil {
 			return "", nil, err
 		}

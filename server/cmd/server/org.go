@@ -103,6 +103,7 @@ func (s *Server) orgProductArtifacts() *org.SidecarHttpPort {
 func (s *Server) orgAPI() http.Handler {
 	s.ensureOrgStores()
 	return &org.API{
+		Locale: localeFromRequest,
 		DomainLoader: &org.DomainLoader{
 			Domains:   s.orgDomains,
 			Configs:   s.orgConfigs,

@@ -7,28 +7,17 @@ import { createAjvFormValidator } from './ajv-form-validator.js';
 export const TODAY_DEFAULT_SENTINEL = '$today';
 
 /**
- * Local calendar date as `YYYY-MM-DD` (operator-local timezone). Fallback only when a
- * bundle carries no plant day — the plant day comes from `bindings.today`.
- */
-export function localCalendarDateISO(now: Date = new Date()): string {
-	const y = now.getFullYear();
-	const m = String(now.getMonth() + 1).padStart(2, '0');
-	const d = String(now.getDate()).padStart(2, '0');
-	return `${y}-${m}-${d}`;
-}
-
-/**
- * Replace authored `default: $today` on `format: date` schemas with a real
- * ISO date. Config stays authority — other date fields are untouched.
+ * Replace authored `default: $today` on `format: date` schemas with the plant day from
+ * `bindings.today`. The SPA never computes a day: with none, the default is dropped.
  */
 export function resolveSchemaDateDefaultSentinels(
 	schema: Schema,
-	today: string = localCalendarDateISO()
+	today: string | undefined
 ): Schema {
 	return resolveNode(schema, today) as Schema;
 }
 
-function resolveNode(node: unknown, today: string): unknown {
+function resolveNode(node: unknown, today: string | undefined): unknown {
 	if (node === null || typeof node !== 'object' || Array.isArray(node)) {
 		return node;
 	}
@@ -36,7 +25,11 @@ function resolveNode(node: unknown, today: string): unknown {
 	const out: Record<string, unknown> = { ...schema };
 
 	if (schema.format === 'date' && schema.default === TODAY_DEFAULT_SENTINEL) {
-		out.default = today;
+		if (today === undefined) {
+			delete out.default;
+		} else {
+			out.default = today;
+		}
 	}
 
 	if (schema.properties && typeof schema.properties === 'object') {
@@ -72,12 +65,12 @@ function resolveNode(node: unknown, today: string): unknown {
 export function resolveFormDataDateSentinels<T extends Record<string, unknown>>(
 	schema: Schema,
 	formData: T,
-	today: string = localCalendarDateISO()
+	today: string | undefined
 ): T {
 	return resolveFormDataNode(schema, formData, today) as T;
 }
 
-function resolveFormDataNode(schema: Schema, data: unknown, today: string): unknown {
+function resolveFormDataNode(schema: Schema, data: unknown, today: string | undefined): unknown {
 	if (data === null || typeof data !== 'object' || Array.isArray(data)) {
 		return data;
 	}
@@ -89,7 +82,11 @@ function resolveFormDataNode(schema: Schema, data: unknown, today: string): unkn
 		if (!(key in out)) continue;
 		const propSchema = prop as Schema;
 		if (propSchema.format === 'date' && out[key] === TODAY_DEFAULT_SENTINEL) {
-			out[key] = today;
+			if (today === undefined) {
+				delete out[key];
+			} else {
+				out[key] = today;
+			}
 			continue;
 		}
 		if (propSchema.properties && typeof propSchema.properties === 'object') {
@@ -107,7 +104,7 @@ function resolveFormDataNode(schema: Schema, data: unknown, today: string): unkn
 export function mergeSchemaDefaultsIntoFormData<T extends Record<string, unknown>>(
 	schema: Schema,
 	formData: T,
-	today: string = localCalendarDateISO()
+	today: string | undefined
 ): T {
 	const resolvedSchema = resolveSchemaDateDefaultSentinels(schema, today);
 	const resolvedFormData = resolveFormDataDateSentinels(resolvedSchema, formData, today);

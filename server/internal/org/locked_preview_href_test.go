@@ -132,7 +132,7 @@ func TestProvisionalUpcomingNonStartHasSeededHrefAndMayHydrate(t *testing.T) {
 	bundle, err := BuildTaskFormBundle(cfg, domain, ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: "T1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatalf("hydrate provisional weigh: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestProvisionalWeighBundleOmitsEmptyEnum(t *testing.T) {
 	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ActionableTaskRef{
 		JobID: "lot_processing", TaskID: "weigh", JobInstanceID: "",
 		StreamInstanceID: "T1",
-	})
+	}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

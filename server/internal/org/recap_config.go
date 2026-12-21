@@ -19,6 +19,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := ValidateStreamConfig(cfg); err != nil {
 		return err
 	}
+	if err := validateTaskChrome(cfg); err != nil {
+		return err
+	}
 	if err := ValidateDPPConfig(cfg); err != nil {
 		return err
 	}
