@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 
 import { OrgSession } from '../session.svelte.js';
+import { ConfigForm } from './config-form.svelte.js';
 import {
 	probeSyncDeepLocalArrayAdd,
 	probeSyncDeepLocalWholeAssign,
@@ -51,6 +52,32 @@ describe('publishDeepLocalJson / probes', () => {
 		expect(setDraft).not.toHaveBeenCalled();
 	});
 
+	test('a derived key settling is prefill; an edit dirties and stays dirty', async () => {
+		const session = new OrgSession({ hydrate: false, storage: null, flushOnHide: false });
+		const engine = new ConfigForm<Record<string, unknown>>({
+			schema: { type: 'object' },
+			initialValue: { weight: 10 },
+			derived: { double: { expr: '$data.weight * 2' } }
+		});
+		const state: DeepLocalDraftSyncState = { lastJson: '', primed: false };
+		const tick = () =>
+			publishDeepLocalJson(JSON.stringify(engine.value), state, {
+				seedDraft: (next) => session.seedDraft('lot/weigh', 'L1', next),
+				setDraft: (next) => session.setDraft('lot/weigh', 'L1', next),
+				isComputedValue: engine.isComputedValue
+			});
+
+		tick();
+		await engine.whenSettled();
+		tick();
+		expect(session.getDraft('lot/weigh', 'L1')).toEqual({ weight: 10, double: 20 });
+		expect(session.hasDirtyDraft('lot/weigh', 'L1')).toBe(false);
+
+		engine.writePath('weight', 11);
+		tick();
+		expect(session.hasDirtyDraft('lot/weigh', 'L1')).toBe(true);
+	});
+
 	test('OrgSession: first tick leaves hasDirtyDraft false; edit dirties', () => {
 		const session = new OrgSession({
 			load: { load: async () => null! },
@@ -83,7 +110,7 @@ describe('syncDeepLocalToDraft seed vs dirty wiring (source)', () => {
 		const taskSrc = readFileSync(join(libDir, '../task-form.svelte'), 'utf8');
 
 		expect(syncSrc).toContain('publishDeepLocalJson');
-		expect(syncSrc).toMatch(/primed\s*\?\s*publish\.setDraft\s*:\s*publish\.seedDraft/);
+		expect(syncSrc).toMatch(/edited\s*\?\s*publish\.setDraft\s*:\s*publish\.seedDraft/);
 		expect(createSrc).toContain('seedValue');
 		expect(createSrc).toContain('seedDraft: (next) => options.seedValue');
 		expect(createSrc).toContain('setDraft: (next) => setValue');
