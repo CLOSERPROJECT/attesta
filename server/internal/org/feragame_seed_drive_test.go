@@ -8,16 +8,19 @@ import (
 
 func TestSeedDemoPlanStagesDomain(t *testing.T) {
 	rome := mustLoc("Europe/Rome")
-	from := time.Date(2026, 11, 16, 0, 0, 0, 0, rome)
 	to := time.Date(2026, 11, 20, 0, 0, 0, 0, rome) // Mon–Fri week
 
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
 	passports := NewMemoryDPPStore()
-	_, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
+	staging, err := PlannedSeedStaging(5, to, planTestRNG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
 		DPPs:       passports,
-		Plan:       &FeragameSeedPlanParams{From: from, To: to, RNG: planTestRNG},
+		Staging:    staging,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -28,7 +31,7 @@ func TestSeedDemoPlanStagesDomain(t *testing.T) {
 	}
 	assertStagedPlanDomain(t, open)
 
-	// Nil Plan builds the default 1-day plan — never the matrix.
+	// The zero SeedStaging is the default plan, never the matrix.
 	defaultDomains := NewMemoryDomainStore()
 	defaultConfigs := NewMemoryConfigStore()
 	if _, err := SeedDemo(t.Context(), defaultDomains, defaultConfigs, SeedOptions{WipeDomain: true}); err != nil {
@@ -45,7 +48,7 @@ func TestSeedDemoPlanStagesDomain(t *testing.T) {
 		def.Kind("lot")[SeedTruckBLotID] != nil &&
 		def.Kind("lot")[SeedTruckBLotID]["status"] != "open" &&
 		def.Kind("lot")[SeedTruckBLotID]["status"] != "fullyProcessed" {
-		t.Fatal("nil Plan staged the parallel-truck matrix topology")
+		t.Fatal("zero SeedStaging staged the matrix topology")
 	}
 }
 
@@ -84,8 +87,8 @@ func TestSeedDriveBindsAndClocksEvents(t *testing.T) {
 			Bind: FeragameSeedBind{Truck: 1, Lot: 1},
 		},
 		{
-			At: at.Add(10 * time.Minute),
-			Op: OperatorIdentity{UserID: "seed-admin", Org: scope.Org, Roles: []string{"administration"}},
+			At:      at.Add(10 * time.Minute),
+			Op:      OperatorIdentity{UserID: "seed-admin", Org: scope.Org, Roles: []string{"administration"}},
 			Request: CommitRequest{TaskPath: "intake/weightCheck", Value: map[string]any{}},
 			Bind:    FeragameSeedBind{Truck: 1},
 		},
@@ -134,10 +137,14 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
 	passports := NewMemoryDPPStore()
+	staging, err := PlannedSeedStaging(7, to, planTestRNG)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
 		DPPs:       passports,
-		Plan:       &FeragameSeedPlanParams{From: from, To: to, RNG: planTestRNG},
+		Staging:    staging,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -373,49 +373,49 @@ func TestSeedReplaceFromArgs(t *testing.T) {
 	}
 }
 
-func TestSeedOrgScopeFromArgs(t *testing.T) {
-	scope, err := seedOrgScopeFromArgs(nil)
-	if err != nil || scope != org.SeedScopeBoth {
-		t.Fatalf("default = %v %v, want Both", scope, err)
+func TestSeedTargetFromArgs(t *testing.T) {
+	target, err := seedTargetFromArgs(nil)
+	if err != nil || target != org.SeedTargetBoth {
+		t.Fatalf("default = %v %v, want Both", target, err)
 	}
 	cases := []struct {
 		flag string
-		want org.SeedScope
+		want org.SeedTarget
 	}{
-		{"--feragame-config", org.SeedScopeFeragameConfig},
-		{"--feragame-domain", org.SeedScopeFeragameDomain},
-		{"--feragame-identity", org.SeedScopeFeragameIdentity},
-		{"--feragame-full", org.SeedScopeFeragameFull},
+		{"--feragame-config", org.SeedTargetFeragameConfig},
+		{"--feragame-domain", org.SeedTargetFeragameDomain},
+		{"--feragame-identity", org.SeedTargetFeragameIdentity},
+		{"--feragame-full", org.SeedTargetFeragameFull},
 	}
 	for _, tc := range cases {
-		scope, err = seedOrgScopeFromArgs([]string{tc.flag})
-		if err != nil || scope != tc.want {
-			t.Fatalf("%s = %v %v, want %v", tc.flag, scope, err, tc.want)
+		target, err = seedTargetFromArgs([]string{tc.flag})
+		if err != nil || target != tc.want {
+			t.Fatalf("%s = %v %v, want %v", tc.flag, target, err, tc.want)
 		}
 	}
-	if _, err := seedOrgScopeFromArgs([]string{"--feragame-config", "--feragame-full"}); err == nil {
+	if _, err := seedTargetFromArgs([]string{"--feragame-config", "--feragame-full"}); err == nil {
 		t.Fatal("expected mutual exclusion error")
 	}
 }
 
 func TestSeedKeepDomainFromArgs(t *testing.T) {
-	keep, err := seedKeepDomainFromArgs(nil, org.SeedScopeFeragameConfig)
+	keep, err := seedKeepDomainFromArgs(nil, org.SeedTargetFeragameConfig)
 	if err != nil || keep {
 		t.Fatalf("default = %v %v", keep, err)
 	}
-	keep, err = seedKeepDomainFromArgs([]string{"--feragame-config", "--keep-domain"}, org.SeedScopeFeragameConfig)
+	keep, err = seedKeepDomainFromArgs([]string{"--feragame-config", "--keep-domain"}, org.SeedTargetFeragameConfig)
 	if err != nil || !keep {
 		t.Fatalf("config keep = %v %v", keep, err)
 	}
-	keep, err = seedKeepDomainFromArgs([]string{"--feragame-identity", "--keep-domain"}, org.SeedScopeFeragameIdentity)
+	keep, err = seedKeepDomainFromArgs([]string{"--feragame-identity", "--keep-domain"}, org.SeedTargetFeragameIdentity)
 	if err != nil || !keep {
 		t.Fatalf("identity keep = %v %v", keep, err)
 	}
-	if _, err := seedKeepDomainFromArgs([]string{"--feragame-domain", "--keep-domain"}, org.SeedScopeFeragameDomain); err == nil {
+	if _, err := seedKeepDomainFromArgs([]string{"--feragame-domain", "--keep-domain"}, org.SeedTargetFeragameDomain); err == nil {
 		t.Fatal("expected keep-domain rejected with domain")
 	}
-	if _, err := seedKeepDomainFromArgs([]string{"--keep-domain"}, org.SeedScopeBoth); err == nil {
-		t.Fatal("expected keep-domain rejected with default scope")
+	if _, err := seedKeepDomainFromArgs([]string{"--keep-domain"}, org.SeedTargetBoth); err == nil {
+		t.Fatal("expected keep-domain rejected with default target")
 	}
 }
 
@@ -439,54 +439,50 @@ func TestSeedUsageExamplesUseAttestaBinary(t *testing.T) {
 	}
 }
 
-func TestSeedPlanFromArgs(t *testing.T) {
-	rome, err := time.LoadLocation("Europe/Rome")
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestSeedStagingFromArgs(t *testing.T) {
 	// 23:30 UTC on 2026-12-14 is already the 15th in Rome.
 	now := time.Date(2026, 12, 14, 23, 30, 0, 0, time.UTC)
-	span := func(p *org.FeragameSeedPlanParams) string {
-		return p.From.In(rome).Format(time.DateOnly) + ".." + p.To.In(rome).Format(time.DateOnly)
+	planned := func(days int, to time.Time, rng uint64) org.SeedStaging {
+		t.Helper()
+		staging, err := org.PlannedSeedStaging(days, to, rng)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return staging
 	}
+	nov22 := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
 
 	t.Run("empty-only default is a short window ending on the plant day of now", func(t *testing.T) {
-		p, matrix, err := seedPlanFromArgs(nil, org.SeedScopeBoth, false, now)
-		if err != nil || p == nil || matrix {
-			t.Fatalf("plan = %v, matrix=%v, %v", p, matrix, err)
+		got, err := seedStagingFromArgs(nil, org.SeedTargetBoth, false, now)
+		if err != nil || got != org.DefaultSeedStaging(now) {
+			t.Fatalf("staging = %v, %v", got, err)
 		}
-		if got := span(p); got != "2026-12-13..2026-12-15" {
+		if got.String() != "2026-12-13..2026-12-15" {
 			t.Fatalf("span = %s", got)
-		}
-		if p.RNG != org.DefaultSeedRNG {
-			t.Fatalf("RNG = %d, want default %d", p.RNG, org.DefaultSeedRNG)
 		}
 	})
 
 	cases := []struct {
 		name    string
 		args    []string
-		scope   org.SeedScope
+		target  org.SeedTarget
 		replace bool
-		want    string
-		wantRNG uint64
+		want    org.SeedStaging
+		span    string
 	}{
-		{"space form", []string{"--feragame-domain", "--days", "7", "--rng", "9", "--to", "2026-11-22"}, org.SeedScopeFeragameDomain, false, "2026-11-16..2026-11-22", 9},
-		{"equals form", []string{"--feragame-full", "--days=7", "--rng=9", "--to=2026-11-22"}, org.SeedScopeFeragameFull, false, "2026-11-16..2026-11-22", 9},
-		{"replace accepts flags", []string{"--replace", "--days", "3"}, org.SeedScopeBoth, true, "2026-12-13..2026-12-15", org.DefaultSeedRNG},
-		{"domain without flags is the short default", []string{"--feragame-domain"}, org.SeedScopeFeragameDomain, false, "2026-12-13..2026-12-15", org.DefaultSeedRNG},
+		{"space form", []string{"--feragame-domain", "--days", "7", "--rng", "9", "--to", "2026-11-22"}, org.SeedTargetFeragameDomain, false, planned(7, nov22, 9), "2026-11-16..2026-11-22"},
+		{"equals form", []string{"--feragame-full", "--days=7", "--rng=9", "--to=2026-11-22"}, org.SeedTargetFeragameFull, false, planned(7, nov22, 9), "2026-11-16..2026-11-22"},
+		{"replace accepts flags", []string{"--replace", "--days", "3"}, org.SeedTargetBoth, true, org.DefaultSeedStaging(now), "2026-12-13..2026-12-15"},
+		{"domain without flags is the short default", []string{"--feragame-domain"}, org.SeedTargetFeragameDomain, false, org.DefaultSeedStaging(now), "2026-12-13..2026-12-15"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			p, matrix, err := seedPlanFromArgs(tc.args, tc.scope, tc.replace, now)
-			if err != nil || p == nil || matrix {
-				t.Fatalf("plan = %v, matrix=%v, %v", p, matrix, err)
+			got, err := seedStagingFromArgs(tc.args, tc.target, tc.replace, now)
+			if err != nil || got != tc.want {
+				t.Fatalf("staging = %v, %v; want %v", got, err, tc.want)
 			}
-			if got := span(p); got != tc.want {
-				t.Fatalf("span = %s, want %s", got, tc.want)
-			}
-			if p.RNG != tc.wantRNG {
-				t.Fatalf("RNG = %d, want %d", p.RNG, tc.wantRNG)
+			if got.String() != tc.span {
+				t.Fatalf("span = %s, want %s", got, tc.span)
 			}
 		})
 	}
@@ -496,33 +492,24 @@ func TestSeedPlanFromArgs(t *testing.T) {
 			{"--feragame-domain", "--days", "0"},
 			{"--feragame-domain", "--days=0", "--to", "2026-11-22", "--rng", "4"},
 		} {
-			p, matrix, err := seedPlanFromArgs(args, org.SeedScopeFeragameDomain, false, now)
-			if err != nil || p != nil || !matrix {
-				t.Fatalf("%v: plan=%v matrix=%v err=%v; want nil, true, nil", args, p, matrix, err)
+			got, err := seedStagingFromArgs(args, org.SeedTargetFeragameDomain, false, now)
+			if err != nil || got != org.MatrixSeedStaging() || got.String() != "matrix" {
+				t.Fatalf("%v: staging=%v err=%v; want matrix", args, got, err)
 			}
 		}
 	})
 
-	t.Run("flags need a staging scope", func(t *testing.T) {
+	t.Run("flags need a staging target", func(t *testing.T) {
 		for _, tc := range []struct {
-			args  []string
-			scope org.SeedScope
+			args   []string
+			target org.SeedTarget
 		}{
-			{[]string{"--feragame-config", "--days", "7"}, org.SeedScopeFeragameConfig},
-			{[]string{"--feragame-identity", "--rng", "1"}, org.SeedScopeFeragameIdentity},
-			{[]string{"--to", "2026-11-22"}, org.SeedScopeBoth},
+			{[]string{"--feragame-config", "--days", "7"}, org.SeedTargetFeragameConfig},
+			{[]string{"--feragame-identity", "--rng", "1"}, org.SeedTargetFeragameIdentity},
+			{[]string{"--to", "2026-11-22"}, org.SeedTargetBoth},
 		} {
-			if _, _, err := seedPlanFromArgs(tc.args, tc.scope, false, now); err == nil {
+			if _, err := seedStagingFromArgs(tc.args, tc.target, false, now); err == nil {
 				t.Fatalf("%v: expected error", tc.args)
-			}
-		}
-	})
-
-	t.Run("config and identity never stage", func(t *testing.T) {
-		for _, scope := range []org.SeedScope{org.SeedScopeFeragameConfig, org.SeedScopeFeragameIdentity} {
-			p, matrix, err := seedPlanFromArgs(nil, scope, false, now)
-			if p != nil || matrix || err != nil {
-				t.Fatalf("scope %v = %v, %v, %v; want nil, false, nil", scope, p, matrix, err)
 			}
 		}
 	})
@@ -538,7 +525,7 @@ func TestSeedPlanFromArgs(t *testing.T) {
 			{"--feragame-domain", "--rng=x"},
 			{"--feragame-domain", "--rng"},
 		} {
-			if _, _, err := seedPlanFromArgs(args, org.SeedScopeFeragameDomain, false, now); err == nil {
+			if _, err := seedStagingFromArgs(args, org.SeedTargetFeragameDomain, false, now); err == nil {
 				t.Fatalf("%v: expected error", args)
 			}
 		}
@@ -566,7 +553,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 		OrgConfigs: configs,
 		OrgDomains: domains,
 		OrgDPPs:    passports,
-		OrgScope:   org.SeedScopeFeragameConfig,
+		OrgTarget:  org.SeedTargetFeragameConfig,
 		KeepDomain: true,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
@@ -617,7 +604,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
 		OrgDomains: domains,
 		OrgConfigs: configs,
 		OrgDPPs:    passports,
-		OrgScope:   org.SeedScopeFeragameConfig,
+		OrgTarget:  org.SeedTargetFeragameConfig,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -667,7 +654,7 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 		OrgDomains: domains,
 		OrgConfigs: configs,
 		OrgDPPs:    passports,
-		OrgScope:   org.SeedScopeFeragameDomain,
+		OrgTarget:  org.SeedTargetFeragameDomain,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -687,7 +674,7 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 }
 
 func TestSeedFeragameDomainStagesThePlan(t *testing.T) {
-	plan, err := org.FeragameSeedPlan(7, time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), org.DefaultSeedRNG)
+	staging, err := org.PlannedSeedStaging(7, time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), org.DefaultSeedRNG)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -696,8 +683,8 @@ func TestSeedFeragameDomainStagesThePlan(t *testing.T) {
 		OrgDomains: domains,
 		OrgConfigs: org.NewMemoryConfigStore(),
 		OrgDPPs:    org.NewMemoryDPPStore(),
-		OrgScope:   org.SeedScopeFeragameDomain,
-		Plan:       plan,
+		OrgTarget:  org.SeedTargetFeragameDomain,
+		Staging:    staging,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -725,8 +712,8 @@ func TestSeedFeragameDomainDays0StagesMatrix(t *testing.T) {
 		OrgDomains: domains,
 		OrgConfigs: org.NewMemoryConfigStore(),
 		OrgDPPs:    org.NewMemoryDPPStore(),
-		OrgScope:   org.SeedScopeFeragameDomain,
-		Matrix:     true,
+		OrgTarget:  org.SeedTargetFeragameDomain,
+		Staging:    org.MatrixSeedStaging(),
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -798,7 +785,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testin
 		OrgDomains: domains,
 		OrgConfigs: configs,
 		OrgDPPs:    passports,
-		OrgScope:   org.SeedScopeFeragameIdentity,
+		OrgTarget:  org.SeedTargetFeragameIdentity,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -885,7 +872,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 		OrgDomains: domains,
 		OrgConfigs: configs,
 		OrgDPPs:    passports,
-		OrgScope:   org.SeedScopeFeragameFull,
+		OrgTarget:  org.SeedTargetFeragameFull,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -940,7 +927,7 @@ func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
 	err := Seed(t.Context(), SeedDeps{
 		OrgDomains: org.NewMemoryDomainStore(),
 		OrgConfigs: org.NewMemoryConfigStore(),
-		OrgScope:   org.SeedScopeFeragameIdentity,
+		OrgTarget:  org.SeedTargetFeragameIdentity,
 	})
 	if err == nil || !strings.Contains(err.Error(), "identity is required") {
 		t.Fatalf("err = %v, want identity required", err)
@@ -948,7 +935,7 @@ func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
 	err = Seed(t.Context(), SeedDeps{
 		Identity:   newSeedFakeIdentity(),
 		OrgDomains: org.NewMemoryDomainStore(),
-		OrgScope:   org.SeedScopeFeragameIdentity,
+		OrgTarget:  org.SeedTargetFeragameIdentity,
 	})
 	if err == nil || !strings.Contains(err.Error(), "org config store required") {
 		t.Fatalf("err = %v, want org config required", err)
@@ -956,7 +943,7 @@ func TestSeedFeragameIdentityRequiresIdentityAndLivingStores(t *testing.T) {
 	err = Seed(t.Context(), SeedDeps{
 		Identity:   newSeedFakeIdentity(),
 		OrgConfigs: org.NewMemoryConfigStore(),
-		OrgScope:   org.SeedScopeFeragameIdentity,
+		OrgTarget:  org.SeedTargetFeragameIdentity,
 	})
 	if err == nil || !strings.Contains(err.Error(), "org domain store required") {
 		t.Fatalf("err = %v, want org domain required", err)
