@@ -57,6 +57,9 @@ type WorklistJob struct {
 	Tasks             []WorklistTask     `json:"tasks"`
 	Instances         []WorklistInstance `json:"instances"`
 	ProvisionalStarts []ProvisionalStart `json:"provisionalStarts,omitempty"`
+	// startGate is jobStartGate alone: CanStart also folds roles and rows, which the
+	// timeline reads per row.
+	startGate bool
 }
 
 // WorklistInstance is one Job instance's viewer-scoped Task status map.
@@ -181,7 +184,8 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		firstRoles = chrome[0].Roles
 	}
 	var scan provisionalScan
-	canStart := jobStartGate(cfg, ev, jobID, job, members)
+	startGate := jobStartGate(cfg, ev, jobID, job, members)
+	canStart := startGate
 	if canStart {
 		scan = scanProvisionalRows(cfg, ev, jobID, job, stream, members)
 		canStart = (op.RoleBlind || rolesIntersect(op.Roles, firstRoles)) && scan.anyReady()
@@ -238,6 +242,7 @@ func projectWorklistJob(cfg OrgConfig, ev *exprDomain, jobID string, job Job, op
 		Tasks:             chrome,
 		Instances:         instances,
 		ProvisionalStarts: starts,
+		startGate:         startGate,
 	}
 }
 
