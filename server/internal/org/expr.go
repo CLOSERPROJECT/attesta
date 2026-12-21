@@ -33,10 +33,67 @@ func evaluateExpr(expression string, input any, bindings ExprBindings) (any, err
 	return c.eval(input)
 }
 
-// compiledExpr lets a loop over entities compile and bind once, then Eval per entity.
-// It is for one goroutine: its functions carry state from the evaluation that calls them.
+// parsedExpr is what every evaluation of one expression text shares, on any goroutine.
+// It is read only: bind copies whatever an evaluation writes on.
+type parsedExpr struct {
+	source string
+	// expr is nil when a parse serves one evaluation only: `x ~> $f(y)` makes jsonata-go
+	// insert x into the parsed call for good, so a second one would pass x twice.
+	expr *jsonata.Expr
+	// builtins are the library's functions the text may call. jsonata-go keeps one object
+	// per function for the whole process and writes the called name and the evaluation
+	// context on it at each call, so evaluations running together must not share them.
+	builtins map[string]reflect.Value
+}
+
+// parsedExprs is keyed by expression text. Texts come from Config, so it grows with
+// Config edits and not with requests.
+var parsedExprs sync.Map
+
+func parseExpr(source string) (*parsedExpr, error) {
+	if p, ok := parsedExprs.Load(source); ok {
+		return p.(*parsedExpr), nil
+	}
+	expr, err := jsonata.Compile(source)
+	if err != nil {
+		return nil, exprError{Kind: "compile", Message: err.Error()}
+	}
+	p := &parsedExpr{source: source, expr: expr, builtins: sharedBuiltins(source)}
+	if strings.Contains(source, "~>") {
+		p.expr = nil
+	}
+	parsedExprs.Store(source, p)
+	return p, nil
+}
+
+func (p *parsedExpr) bind(bindings ExprBindings) (*jsonata.Expr, error) {
+	expr := p.expr
+	if expr == nil {
+		var err error
+		if expr, err = jsonata.Compile(p.source); err != nil {
+			return nil, exprError{Kind: "compile", Message: err.Error()}
+		}
+	}
+	own := *expr
+	vars := make(map[string]any, len(p.builtins)+len(bindings))
+	for name, shared := range p.builtins {
+		fn := reflect.New(shared.Type())
+		fn.Elem().Set(shared)
+		vars[name] = fn.Interface()
+	}
+	for name, v := range bindings {
+		vars[name] = v
+	}
+	if err := own.RegisterVars(vars); err != nil {
+		return nil, exprError{Kind: "compile", Message: err.Error()}
+	}
+	return &own, nil
+}
+
+// compiledExpr lets a loop over entities bind once, then Eval per entity. It is for one
+// goroutine: its functions carry state from the evaluation that calls them.
 type compiledExpr struct {
-	source   string
+	parsed   *parsedExpr
 	bindings ExprBindings
 	expr     *jsonata.Expr
 	used     bool
@@ -47,32 +104,25 @@ func compileExpr(expression string, bindings ExprBindings) (*compiledExpr, error
 	if expression == "" {
 		return nil, exprError{Kind: "compile", Message: "empty expression"}
 	}
-	c := &compiledExpr{source: expression}
+	parsed, err := parseExpr(expression)
+	if err != nil {
+		return nil, err
+	}
+	c := &compiledExpr{parsed: parsed}
 	return c, c.rebind(bindings)
 }
 
 func (c *compiledExpr) rebind(bindings ExprBindings) error {
-	expr, err := jsonata.Compile(c.source)
+	expr, err := c.parsed.bind(bindings)
 	if err != nil {
-		return exprError{Kind: "compile", Message: err.Error()}
-	}
-	vars := ownBuiltins(c.source)
-	for k, v := range bindings {
-		vars[k] = v
-	}
-	if err := expr.RegisterVars(vars); err != nil {
-		return exprError{Kind: "compile", Message: err.Error()}
+		return err
 	}
 	c.expr, c.bindings, c.used = expr, bindings, false
 	return nil
 }
 
-// singleUse: evaluating `x ~> $f(y)` makes jsonata-go insert x into the parsed call for
-// good, so the next evaluation of the same parse would pass x twice.
-func (c *compiledExpr) singleUse() bool { return strings.Contains(c.source, "~>") }
-
 func (c *compiledExpr) eval(input any) (any, error) {
-	if c.used && c.singleUse() {
+	if c.used && c.parsed.expr == nil {
 		if err := c.rebind(c.bindings); err != nil {
 			return nil, err
 		}
@@ -90,38 +140,25 @@ func (c *compiledExpr) eval(input any) (any, error) {
 
 var exprNameRE = regexp.MustCompile(`\$([A-Za-z0-9_]+)`)
 
-// ownBuiltins returns a private copy of every built-in function the expression may call,
-// to register over the library's. jsonata-go keeps one object per built-in for the whole
-// process and writes the called name and the evaluation context on it at each call, so two
-// evaluations running together race and one can read the other's context.
-func ownBuiltins(expression string) map[string]any {
-	own := map[string]any{}
-	for _, m := range exprNameRE.FindAllStringSubmatch(expression, -1) {
-		if shared := sharedBuiltin(m[1]); shared.IsValid() {
-			fn := reflect.New(shared.Type())
-			fn.Elem().Set(shared)
-			own[m[1]] = fn.Interface()
+// sharedBuiltins finds the library's per-process functions among the $names of a text. It
+// only reads them: calling one would write on it. A function the library builds anew for
+// each evaluation ($now, $millis hold its clock) is not shared.
+func sharedBuiltins(source string) map[string]reflect.Value {
+	found := map[string]reflect.Value{}
+	for _, m := range exprNameRE.FindAllStringSubmatch(source, -1) {
+		name := m[1]
+		if _, seen := found[name]; seen {
+			continue
 		}
-	}
-	return own
-}
-
-var sharedBuiltins sync.Map // name → reflect.Value of the library's function; invalid when the name is not one
-
-// sharedBuiltin only reads the library's function: calling it would write on it. A function
-// the library builds anew for each evaluation ($now, $millis hold its clock) is not shared.
-func sharedBuiltin(name string) reflect.Value {
-	if v, ok := sharedBuiltins.Load(name); ok {
-		return v.(reflect.Value)
-	}
-	var fn reflect.Value
-	if expr, err := jsonata.Compile("$" + name); err == nil {
+		expr, err := jsonata.Compile("$" + name)
+		if err != nil {
+			continue
+		}
 		first, _ := expr.Eval(nil)
 		second, _ := expr.Eval(nil)
 		if v := reflect.ValueOf(first); jtypes.IsCallable(v) && first == second {
-			fn = v.Elem()
+			found[name] = v.Elem()
 		}
 	}
-	sharedBuiltins.Store(name, fn)
-	return fn
+	return found
 }

@@ -99,3 +99,48 @@ func TestExprClockIsReadAtEachEvaluation(t *testing.T) {
 		}
 	}
 }
+
+func TestExprIsParsedOnce(t *testing.T) {
+	const expr = `$k & "-parsed-once"`
+	first, err := parseExpr(expr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := parseExpr(expr); err != nil || again != first {
+		t.Fatalf("parsed again: %p then %p, %v", first, again, err)
+	}
+	for _, bad := range []string{`$k &`, `$k &`} {
+		if _, err := parseExpr(bad); err == nil {
+			t.Fatalf("%q compiled", bad)
+		}
+	}
+}
+
+func TestExprVariableDoesNotOutliveItsEvaluation(t *testing.T) {
+	const expr = `$exists($kept) ? $kept : "unbound"`
+	for _, step := range []struct {
+		bindings ExprBindings
+		want     string
+	}{
+		{ExprBindings{"kept": "a"}, "a"},
+		{nil, "unbound"},
+		{ExprBindings{"kept": "b"}, "b"},
+		{ExprBindings{"other": "c"}, "unbound"},
+	} {
+		got, err := evaluateExpr(expr, nil, step.bindings)
+		if err != nil || got != step.want {
+			t.Fatalf("with %v: got %v, %v; want %s", step.bindings, got, err, step.want)
+		}
+	}
+}
+
+// A block assigns its own variables; the next evaluation of the shared parse must not see them.
+func TestExprAssignmentDoesNotOutliveItsEvaluation(t *testing.T) {
+	const expr = `($before := $exists($mine); $mine := v; {"before": $before, "v": $mine})`
+	for _, v := range []string{"a", "b"} {
+		got, err := evaluateExpr(expr, map[string]any{"v": v}, nil)
+		if want := map[string]any{"before": false, "v": v}; err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("got %#v, %v; want %#v", got, err, want)
+		}
+	}
+}
