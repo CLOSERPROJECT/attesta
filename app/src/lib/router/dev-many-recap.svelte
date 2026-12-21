@@ -6,7 +6,6 @@
 	} from '../org/timeline/timeline-recap-cache.svelte.js';
 	import ManyRecapDoneBand from '../org/timeline/many-recap-done-band.svelte';
 	import { normalizeTaskAddress, type TaskAddress } from '../org/task-address.js';
-	import { RECAP_PAGE_SIZE } from '../org/recap-pager.js';
 	import {
 		EMPTY_TASK_RECAP_TABLE,
 		type TaskRecapPort,
@@ -46,6 +45,7 @@
 			],
 			total: n,
 			offset: 0,
+			limit: n,
 			rows: Array.from({ length: n }, (_, i) => {
 				const ts = new Date(Date.UTC(2024, 0, n - i, 12)).toISOString();
 				return {
@@ -66,6 +66,7 @@
 		};
 	}
 
+	const LAB_PAGE_SIZE = 5;
 	const PAGED_TOTAL = 23;
 	const pagedFull = tableWithRows('ready-paged', PAGED_TOTAL);
 
@@ -73,7 +74,8 @@
 		return {
 			...pagedFull,
 			offset,
-			rows: pagedFull.rows.slice(offset, offset + RECAP_PAGE_SIZE)
+			limit: LAB_PAGE_SIZE,
+			rows: pagedFull.rows.slice(offset, offset + LAB_PAGE_SIZE)
 		};
 	}
 
@@ -81,7 +83,7 @@
 	const labFetch: TaskRecapPort = {
 		fetch: (req) =>
 			req.taskId === 'ready-paged'
-				? Promise.resolve(pagedSlice(req.page?.offset ?? 0))
+				? Promise.resolve(pagedSlice(req.offset ?? 0))
 				: new Promise<TaskRecapTable>(() => {})
 	};
 
@@ -124,7 +126,7 @@
 		{
 			id: 'ready-paged',
 			label: 'ready paged',
-			note: `${PAGED_TOTAL} rows, ${RECAP_PAGE_SIZE} per page — pager pages through the lab port; Done(N) shows the full total.`,
+			note: `${PAGED_TOTAL} rows, ${LAB_PAGE_SIZE} per page — pager pages through the lab port; Done(N) shows the full total.`,
 			address: addr('ready-paged')
 		}
 	];
@@ -144,7 +146,7 @@
 	<header class="grid gap-1">
 		<h1 class="text-lg font-semibold text-foreground">Many-recap lab</h1>
 		<p class="text-sm text-muted-foreground">
-			Left: plain TimelineManyRecap (substep, no form). Right: ManyRecapDoneBand with formActive.
+			Left: plain TimelineManyRecap (substep, no form). Right: ManyRecapDoneBand with composerVisible.
 			Each demo sits in open todo-substep chrome.
 		</p>
 	</header>
@@ -165,7 +167,7 @@
 						'order-3 md:order-2'
 					]}
 				>
-					Done band (formActive)
+					Done band (composerVisible)
 				</p>
 				<div class={['min-w-0', 'order-2 md:order-3']}>
 					<LabActiveSubstepShell mark="1.1" title={`Plain · ${row.label}`}>
@@ -181,7 +183,7 @@
 					<LabActiveSubstepShell mark="1.2" title={`Done band · ${row.label}`} composerOpen={true}>
 						<ManyRecapDoneBand
 							address={row.address}
-							formActive={true}
+							composerVisible={true}
 							bandTestId={`lab-done-band-${row.id}`}
 							recapTestId={`lab-done-recap-${row.id}`}
 						/>

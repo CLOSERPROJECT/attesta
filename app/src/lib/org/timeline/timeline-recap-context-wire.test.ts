@@ -32,9 +32,18 @@ describe('timeline recap cache context wire', () => {
 		expect(src).toContain('putError');
 		expect(src).toContain('ManyRecapDoneBand');
 		expect(src).toContain('TimelineManyRecap');
-		expect(src).toContain('formActive={true}');
+		expect(src).toContain('composerVisible={true}');
 		/* Plain column: TimelineManyRecap direct under lab shell (no band). */
 		expect(src).toMatch(/title=\{`Plain · \$\{row\.label\}`\}>\s*<TimelineManyRecap/s);
 		expect(src).toContain('muted={false}');
+	});
+
+	test('embedded panel stays an adapter: no port, pager or slice helpers; busy via cache', () => {
+		const src = readFileSync(join(import.meta.dirname, 'embedded-task-panel.svelte'), 'utf8');
+		expect(src).not.toMatch(/task-recap-port|http-task-recap|recap-pager|recapPager/);
+		expect(src).not.toMatch(/\.slice\(|\.filter\(|clampRecap|RECAP_PAGE_SIZE|\.expanded\b/);
+		expect(src).toContain('recapCache.busy(address)');
+		expect(src).toContain('recapCache.showActiveScope()');
+		expect(src).not.toMatch(/scopeLoading|pendingOffset|showPage|showFirstPage/);
 	});
 });

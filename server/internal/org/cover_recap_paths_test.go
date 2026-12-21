@@ -218,7 +218,7 @@ func TestProjectTaskRecapErrorEdges(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := ProjectTaskRecap(tc.cfg, domain, tc.addr)
+			_, err := ProjectTaskRecap(tc.cfg, domain, tc.addr, TaskRecapPage{})
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Fatalf("err=%v, want %q", err, tc.wantErr)
 			}
@@ -254,7 +254,7 @@ func TestProjectTaskRecapSkipsEmptyTouchIDAndEmptyFactKey(t *testing.T) {
 			{Op: "mint", Entity: "lot", ID: "L1"},
 		},
 	}}
-	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"})
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestProjectTaskRecapSkipsEmptyTouchIDAndEmptyFactKey(t *testing.T) {
 			Facts: map[string]any{"a": 3, "b": 4},
 		},
 	}
-	table, err = ProjectTaskRecap(flat, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"})
+	table, err = ProjectTaskRecap(flat, domain, SubmissionAddress{JobID: "j", TaskID: "t", JobInstanceID: "i"}, TaskRecapPage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,21 +301,21 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 	if _, err := (&DomainLoader{
 		Domains: domains,
 		Configs: activeVersionErrStore{ConfigStore: loader.Configs, err: errors.New("active boom")},
-	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr); err == nil || !strings.Contains(err.Error(), "active boom") {
+	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{}); err == nil || !strings.Contains(err.Error(), "active boom") {
 		t.Fatalf("ActiveVersion = %v", err)
 	}
 
 	if _, err := (&DomainLoader{
 		Domains: domains,
 		Configs: getConfigErrStore{ConfigStore: loader.Configs, err: errors.New("get cfg boom")},
-	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr); err == nil || !strings.Contains(err.Error(), "get cfg boom") {
+	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{}); err == nil || !strings.Contains(err.Error(), "get cfg boom") {
 		t.Fatalf("Configs.Get = %v", err)
 	}
 
 	if _, err := (&DomainLoader{
 		Domains: domains, Configs: loader.Configs,
 		LinkStore: &errLinkStore{err: errors.New("links boom")},
-	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr); err == nil || !strings.Contains(err.Error(), "links boom") {
+	}).LoadTaskRecap(t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{}); err == nil || !strings.Contains(err.Error(), "links boom") {
 		t.Fatalf("LinkStore = %v", err)
 	}
 
@@ -337,20 +337,25 @@ func TestLoadTaskRecapConfigAndLinkErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := (&DomainLoader{Domains: domains, Configs: badJobs}).LoadTaskRecap(
-		t.Context(), FeragameScope(), truckID, addr,
+		t.Context(), FeragameScope(), truckID, addr, TaskRecapPage{},
 	); err == nil || !strings.Contains(err.Error(), "is not a Job") {
 		t.Fatalf("ProjectTaskRecap = %v", err)
 	}
 }
 
-func TestParseTaskRecapPageScope(t *testing.T) {
+func TestParseTaskRecapPage(t *testing.T) {
 	t.Parallel()
-	page, ok := parseTaskRecapPage(url.Values{"scope": {"glass"}, "limit": {"5"}})
-	if !ok || page.Scope == nil || *page.Scope != "glass" || page.Limit != 5 {
+	page, ok := parseTaskRecapPage(url.Values{"scope": {"glass"}, "offset": {"14"}, "limit": {"5"}})
+	if !ok || page != (TaskRecapPage{Scope: "glass", Offset: 14}) {
 		t.Fatalf("page = %#v ok=%v", page, ok)
 	}
 	page, ok = parseTaskRecapPage(url.Values{})
-	if !ok || page.Scope != nil {
-		t.Fatalf("absent scope = %#v ok=%v", page, ok)
+	if !ok || page != (TaskRecapPage{}) {
+		t.Fatalf("absent = %#v ok=%v", page, ok)
+	}
+	for _, bad := range []string{"-1", "x", "1.5"} {
+		if _, ok := parseTaskRecapPage(url.Values{"offset": {bad}}); ok {
+			t.Fatalf("offset %q accepted", bad)
+		}
 	}
 }

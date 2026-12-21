@@ -148,7 +148,8 @@ function emptyRecapFetch() {
 		columns: [],
 		rows: [],
 		total: 0,
-		offset: 0
+		offset: 0,
+		limit: 7
 	}));
 }
 
@@ -559,7 +560,8 @@ describe('TimelineSession', () => {
 				}
 			],
 			total: 1,
-			offset: 0
+			offset: 0,
+			limit: 7
 		};
 		const nextTable = {
 			...oldTable,
@@ -627,7 +629,8 @@ describe('TimelineSession', () => {
 				userName: string;
 			}>,
 			total: 0,
-			offset: 0
+			offset: 0,
+			limit: 7
 		};
 		const nextTable = {
 			...emptyTable,
@@ -716,7 +719,8 @@ describe('TimelineSession', () => {
 				}
 			],
 			total: 1,
-			offset: 0
+			offset: 0,
+			limit: 7
 		});
 		const recapFetch = vi.fn(async () => recapTable('register', 2));
 		const timeline = fakeTimeline(async () => instanceView());
@@ -758,7 +762,8 @@ describe('TimelineSession', () => {
 				}
 			],
 			total: 1,
-			offset: 0
+			offset: 0,
+			limit: 7
 		});
 		const recapFetch = vi.fn(async () => recapTable('register', 2));
 		const timeline = fakeTimeline(async () => instanceView());
@@ -803,7 +808,8 @@ describe('TimelineSession', () => {
 				}
 			],
 			total: 1,
-			offset: 0
+			offset: 0,
+			limit: 7
 		});
 		const recapFetch = vi.fn(async (req: { taskId: string }) => recapTable(req.taskId, 2));
 		const timeline = fakeTimeline(async () => instanceView());
