@@ -37,6 +37,13 @@ export type TimelineFormEntry = {
 	unsubmittable?: boolean;
 };
 
+/** The mounted form is the operator's: it changes only when they accept, reset, commit or close it. */
+export function isHeldForm(
+	entry: Pick<TimelineFormEntry, 'stale' | 'unsubmittable'> | undefined
+): boolean {
+	return Boolean(entry?.stale || entry?.unsubmittable);
+}
+
 /** Asked when a fetch lands: true keeps the mounted form as it is. */
 export type FormHold = (entry: TimelineFormEntry) => boolean;
 
@@ -209,7 +216,7 @@ export class TimelineFormCache {
 	beginFreshDraft(addr: TaskAddress, seed?: EmbedSeed): void {
 		const existing = this.#cache.get(formEntryKey(addr, seed));
 		if (!existing) return;
-		if (existing.stale || existing.unsubmittable) {
+		if (isHeldForm(existing)) {
 			this.acceptStale(existing.key);
 			return;
 		}
@@ -265,7 +272,7 @@ export class TimelineFormCache {
 	/** Ends a hold with the newest data: the stashed bundle, a refetch, or no form at all. */
 	acceptStale(key: string): void {
 		const current = this.#cache.get(key);
-		if (!current?.stale && !current?.unsubmittable) return;
+		if (!current || !isHeldForm(current)) return;
 		if (current.unsubmittable) {
 			this.invalidate(key);
 			return;
@@ -282,7 +289,7 @@ export class TimelineFormCache {
 	/** Drops the hold without loading anything: the form was committed, so a refresh follows. */
 	clearHold(key: string): void {
 		const current = this.#cache.get(key);
-		if (!current?.stale && !current?.unsubmittable) return;
+		if (!current || !isHeldForm(current)) return;
 		this.#pendingBundles.delete(key);
 		this.#cache.set({ ...current, stale: false, unsubmittable: false });
 	}

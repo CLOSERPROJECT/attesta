@@ -13,7 +13,11 @@
 	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
-	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
+	import {
+		isHeldForm,
+		timelineFormCache,
+		type TimelineFormEntry
+	} from './timeline-form-cache.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
 	import ManyRecapDoneBand from './many-recap-done-band.svelte';
@@ -209,7 +213,7 @@
 			{error}
 		</p>
 	{:else if status === 'ready' && bundle}
-		{#if entry?.stale || unsubmittable}
+		{#if isHeldForm(entry)}
 			<!-- Sticky: the operator may be typing far below the top of a long form. -->
 			<div
 				class="sticky top-2 z-10 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2 text-sm"

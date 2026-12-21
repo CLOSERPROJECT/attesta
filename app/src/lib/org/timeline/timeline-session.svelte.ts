@@ -8,7 +8,7 @@ import type { TimelineLoadQuery, TimelinePort } from './timeline-port.js';
 import type { TimelineView } from './types.js';
 import type { DomainChange, OwnDomainChange } from './timeline-refresh-plan.js';
 import { planTimelineRefresh, type TimelineRefreshPlan } from './timeline-refresh-plan.js';
-import { formEntryKey } from './timeline-form-cache.svelte.js';
+import { formEntryKey, isHeldForm } from './timeline-form-cache.svelte.js';
 import type { FormHold, TimelineFormCache } from './timeline-form-cache.svelte.js';
 import type { EmbedSeed } from './timeline-embed-open.svelte.js';
 import { keepHeldCards, timelineCards } from './timeline-held-cards.js';
@@ -153,7 +153,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 	applyRouteToModel(opts.route);
 
 	const openAndHeld: FormHold = (entry) =>
-		Boolean(entry.stale || entry.unsubmittable) && model.isBodyOpen(entry.address, entry.seed);
+		isHeldForm(entry) && model.isBodyOpen(entry.address, entry.seed);
 
 	/**
 	 * Which mounted forms a refresh leaves alone. A form that was only a locked
@@ -398,7 +398,7 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		},
 		releaseClosedForms() {
 			const closed = Object.values(formCache.entries).filter(
-				(e) => (e.stale || e.unsubmittable) && !model.isBodyOpen(e.address, e.seed)
+				(e) => isHeldForm(e) && !model.isBodyOpen(e.address, e.seed)
 			);
 			if (closed.length === 0) return;
 			for (const { key, address, seed } of closed) {
