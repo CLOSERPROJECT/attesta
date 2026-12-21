@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"fmt"
 	"strings"
 )
@@ -125,10 +126,12 @@ type chromeSubject struct {
 	jobInstanceID    string
 	bindings         map[string]any
 	locale           string
+	// passports resolves the Lock preview's `$inputs`; nil binds none.
+	passports DPPStore
 }
 
 // paint returns nil when the Task has no server-painted rule, so the wire omits chromeDisplay.
-func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
+func (c taskChrome) paint(ctx context.Context, s chromeSubject) (map[string]any, error) {
 	plan, err := compileChromeMeasurePlan(c.cfg, c.rules)
 	if err != nil {
 		return nil, err
@@ -146,7 +149,7 @@ func (c taskChrome) paint(s chromeSubject) (map[string]any, error) {
 			display[id] = dto
 		}
 	}
-	snap, ok, err := c.paintDPPSnapshot(s.ev, s.jobInstanceID)
+	snap, ok, err := c.paintDPPSnapshot(ctx, s)
 	if err != nil {
 		return nil, err
 	}
@@ -206,14 +209,24 @@ func (c taskChrome) paintDataReports(s chromeSubject, in measureInput) (map[stri
 }
 
 // Same gate as ensureDPPSnapshotChrome so the rule and its display stay in lockstep.
-func (c taskChrome) paintDPPSnapshot(ev *exprDomain, jobInstanceID string) (any, bool, error) {
+// An input that does not resolve shows as the chrome's error: the form must still
+// open so the operator can fix the field.
+func (c taskChrome) paintDPPSnapshot(ctx context.Context, s chromeSubject) (any, bool, error) {
 	if !taskOnSubmitDPP(c.payload) || c.cfg.DPP == nil {
 		return nil, false, nil
 	}
-	if strings.TrimSpace(jobInstanceID) == "" {
+	if strings.TrimSpace(s.jobInstanceID) == "" {
 		return nil, false, nil
 	}
-	snap, err := ev.passportSnapshot(c.cfg.DPP.Snapshot.Expr, jobInstanceID)
+	var inputs []passportInputView
+	if s.passports != nil {
+		var err error
+		inputs, err = gatherPassportInputs(ctx, c.cfg, s.ev, s.jobInstanceID, newInputResolver(s.passports), false)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true, nil
+		}
+	}
+	snap, err := s.ev.passportSnapshot(c.cfg.DPP.Snapshot.Expr, s.jobInstanceID, inputs)
 	if err != nil {
 		return nil, false, fmt.Errorf("org: passport snapshot chrome: %w", err)
 	}

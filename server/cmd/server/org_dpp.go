@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
@@ -23,6 +24,11 @@ type OrgDPPPageView struct {
 	Org          string
 	SubjectID    string
 	SnapshotJSON string
+	// Inputs is the public upstream DAG below this Passport; UsedIn is set only
+	// for viewers allowed to see consumers (ShowUsedIn).
+	Inputs     []*org.PassportNode
+	UsedIn     []*org.PassportNode
+	ShowUsedIn bool
 }
 
 func (s *Server) loadOrgDPPByIdentity(ctx context.Context, gtin, lot, serial string) (org.DPPRecord, bool) {
@@ -48,11 +54,11 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 			http.NotFound(w, r)
 			return
 		}
-		s.serveUNTPLinkset(w, r, link, scope)
+		s.serveUNTPLinkset(w, r, link, scope, untp.LinksetOptions{})
 		return
 	}
 	if prefersLinksetResponse(r) {
-		s.serveUNTPLinkset(w, r, link, "all")
+		s.serveUNTPLinkset(w, r, link, "all", untp.LinksetOptions{})
 		return
 	}
 	if prefersJSONResponse(r) {
@@ -83,8 +89,94 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		SubjectID:    rec.SubjectID,
 		SnapshotJSON: snapshotJSON,
 	}
+	view.Inputs, view.UsedIn, view.ShowUsedIn = s.orgDPPChainView(r, rec)
+	w.Header().Add("Vary", "Cookie")
 	if err := s.render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// usedInVisibility is the ADR-0025 visibility rule for the downstream direction,
+// per Passport: signed-in members of its issuing Org and Platform Admin only. It
+// is a predicate rather than a check on the root so a trace cannot expand into
+// other Organizations' consumers. The upstream tree is public and needs no check.
+func (s *Server) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
+	user, _, err := s.currentUser(r)
+	if err != nil || user == nil {
+		return func(org.DPPRecord) bool { return false }
+	}
+	if user.IsPlatformAdmin {
+		return func(org.DPPRecord) bool { return true }
+	}
+	if !s.emailVerificationService().AllowsAppAccess(*user) {
+		return func(org.DPPRecord) bool { return false }
+	}
+	slug := strings.TrimSpace(user.OrgSlug)
+	return func(rec org.DPPRecord) bool { return slug != "" && slug == rec.Org }
+}
+
+// orgDPPChainView degrades to an empty chain when the store errors: the page is
+// still the Passport, only the optional sections drop out.
+func (s *Server) orgDPPChainView(r *http.Request, rec org.DPPRecord) (inputs, usedIn []*org.PassportNode, showUsedIn bool) {
+	if len(rec.Inputs) > 0 {
+		if tree, err := org.TracePassports(r.Context(), s.orgDPPs, rec, org.TraceUp, org.TraceLimits{}, nil); err == nil {
+			inputs = tree.Children
+		}
+	}
+	usedInVisible := s.usedInVisibility(r)
+	if usedInVisible(rec) {
+		if tree, err := org.TracePassports(r.Context(), s.orgDPPs, rec, org.TraceDown, org.TraceLimits{Depth: 1}, usedInVisible); err == nil {
+			usedIn, showUsedIn = tree.Children, true
+		}
+	}
+	return inputs, usedIn, showUsedIn
+}
+
+type orgDPPChainResponse struct {
+	Direction org.TraceDirection `json:"direction"`
+	Root      org.PassportNode   `json:"root"`
+}
+
+// serveOrgDPPChain is GET {digital link}/chain?direction=up|down&depth=n.
+func (s *Server) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {
+	dir := org.TraceUp
+	switch strings.TrimSpace(r.URL.Query().Get("direction")) {
+	case "", "up":
+	case "down":
+		dir = org.TraceDown
+	default:
+		http.Error(w, "direction must be up or down", http.StatusBadRequest)
+		return
+	}
+	depth := 0
+	if raw := strings.TrimSpace(r.URL.Query().Get("depth")); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 {
+			http.Error(w, "depth must be a positive integer", http.StatusBadRequest)
+			return
+		}
+		depth = n
+	}
+	w.Header().Add("Vary", "Cookie")
+	usedInVisible := s.usedInVisibility(r)
+	if dir == org.TraceDown && !usedInVisible(rec) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	root, err := org.TracePassports(r.Context(), s.orgDPPs, rec, dir, org.TraceLimits{Depth: depth}, usedInVisible)
+	if err != nil {
+		http.Error(w, "failed to trace passport chain", http.StatusInternalServerError)
+		return
+	}
+	base := requestBaseURL(r)
+	absolutizePassportLinks(&root, base)
+	writeJSON(w, orgDPPChainResponse{Direction: dir, Root: root})
+}
+
+func absolutizePassportLinks(n *org.PassportNode, base string) {
+	n.Passport.DigitalLink = untp.AbsoluteURL(base, n.Passport.DigitalLink)
+	for _, c := range n.Children {
+		absolutizePassportLinks(c, base)
 	}
 }
 

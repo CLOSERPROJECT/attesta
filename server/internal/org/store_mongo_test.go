@@ -28,6 +28,33 @@ func TestEncodeDecodeMongoKey(t *testing.T) {
 	}
 }
 
+func TestDecodeStringKeyedMapPlainsDriverContainers(t *testing.T) {
+	got := decodeStringKeyedMap(map[string]any{
+		"lots":   bson.A{"a", bson.A{"b"}},
+		"nested": bson.D{{Key: "k", Value: bson.A{"x"}}},
+		"m":      bson.M{"k": bson.A{"y"}},
+	})
+	lots, ok := got["lots"].([]any)
+	if !ok || len(lots) != 2 {
+		t.Fatalf("lots = %#v", got["lots"])
+	}
+	if _, ok := lots[1].([]any); !ok {
+		t.Fatalf("inner = %#v", lots[1])
+	}
+	nested, ok := got["nested"].(map[string]any)
+	if !ok {
+		t.Fatalf("nested = %#v", got["nested"])
+	}
+	if _, ok := nested["k"].([]any); !ok {
+		t.Fatalf("nested k = %#v", nested["k"])
+	}
+	if m, ok := got["m"].(map[string]any); !ok || m["k"] == nil {
+		t.Fatalf("m = %#v", got["m"])
+	} else if _, ok := m["k"].([]any); !ok {
+		t.Fatalf("m k = %#v", m["k"])
+	}
+}
+
 func TestMongoCodecAndValidationWithoutDB(t *testing.T) {
 	domains := NewMongoDomainStore(nil)
 	if domains == nil {

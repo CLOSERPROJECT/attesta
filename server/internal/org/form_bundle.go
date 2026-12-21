@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -51,7 +52,20 @@ type DerivedRule struct {
 	Overridable *bool  `json:"overridable,omitempty"`
 }
 
+// BundleDeps are the stores a bundle reads beyond Config and Domain.
+type BundleDeps struct {
+	// Passports resolves the Lock preview's `$inputs`. Nil binds none, which only
+	// matches what would freeze when the subject holds no inputs.
+	Passports DPPStore
+}
+
 func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string) (*TaskFormBundle, error) {
+	return BuildTaskFormBundleWith(context.Background(), cfg, domain, ref, locale, BundleDeps{})
+}
+
+// BuildTaskFormBundleWith is BuildTaskFormBundle reading deps, so a Lock form's
+// passport snapshot preview evaluates what Commit freezes.
+func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string, deps BundleDeps) (*TaskFormBundle, error) {
 	jobVal, ok := cfg.Jobs.Get(ref.JobID)
 	if !ok {
 		return nil, fmt.Errorf("org: unknown job %q", ref.JobID)
@@ -77,6 +91,9 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 	projectionSeedID := ref.ProjectionSeedID(job)
 	projected, err := projectTaskForm(ev, payload, projectionSeedID, jobInstanceLabel(domain, ref.JobID, projectionSeedID), stream)
 	if err != nil {
+		return nil, err
+	}
+	if err := injectPassportPickers(cfg.Domain.Entities, payload, projected.UiSchema); err != nil {
 		return nil, err
 	}
 
@@ -117,9 +134,9 @@ func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, lo
 		return nil, err
 	}
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
-	display, err := tc.paint(chromeSubject{
+	display, err := tc.paint(ctx, chromeSubject{
 		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,
-		bindings: bindings, locale: locale,
+		bindings: bindings, locale: locale, passports: deps.Passports,
 	})
 	if err != nil {
 		return nil, err

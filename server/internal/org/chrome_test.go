@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -28,7 +29,7 @@ func TestTaskChromePaintNilWithoutServerRules(t *testing.T) {
 		t.Fatalf("chromeDisplay present without server-painted rules: %#v", bundle.Bindings["chromeDisplay"])
 	}
 	tc := taskChrome{cfg: cfg, rules: bundle.Chrome}
-	if got, err := tc.paint(chromeSubject{bindings: map[string]any{}}); err != nil || got != nil {
+	if got, err := tc.paint(context.Background(), chromeSubject{bindings: map[string]any{}}); err != nil || got != nil {
 		t.Fatalf("paint = %#v err=%v, want nil", got, err)
 	}
 }

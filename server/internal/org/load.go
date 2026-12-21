@@ -43,6 +43,8 @@ type DomainLoader struct {
 	Configs ConfigStore
 	// LinkStore supplies post-Commit links for TaskRecapTable rows. Nil → cells only.
 	LinkStore LinkStore
+	// DPPs resolves Passport inputs for the Lock form's snapshot preview.
+	DPPs DPPStore
 }
 
 // Load returns the stream Domain (empty when none stored) and the Active Config
@@ -234,7 +236,11 @@ func (l *DomainLoader) loadTaskBundle(
 	if err != nil {
 		return nil, err
 	}
-	return BuildTaskFormBundle(m.Config, m.Domain, m.Ref, "")
+	return l.buildTaskFormBundle(ctx, m, "")
+}
+
+func (l *DomainLoader) buildTaskFormBundle(ctx context.Context, m taskFormMount, locale string) (*TaskFormBundle, error) {
+	return BuildTaskFormBundleWith(ctx, m.Config, m.Domain, m.Ref, locale, BundleDeps{Passports: l.DPPs})
 }
 
 // prepareTaskFormMount loads Active Config then gates open Domain + Worklist.

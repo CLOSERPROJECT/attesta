@@ -3,6 +3,8 @@ package org
 import (
 	"strings"
 	"time"
+
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 // Kinds, ids and entitiesTouched are stored verbatim as field values. Only the
@@ -242,7 +244,46 @@ func decodeStringKeyedMap(m map[string]any) map[string]any {
 	}
 	out := make(map[string]any, len(m))
 	for k, v := range m {
-		out[decodeMongoKey(k)] = v
+		out[decodeMongoKey(k)] = plainBSON(v)
+	}
+	return out
+}
+
+// plainBSON turns the driver's named container types back into []any and
+// map[string]any, so executors type-switch on one shape whether a Domain came
+// from memory or from Mongo.
+func plainBSON(v any) any {
+	switch x := v.(type) {
+	case bson.A:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = plainBSON(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = plainBSON(item)
+		}
+		return out
+	case bson.M:
+		return plainBSONMap(x)
+	case map[string]any:
+		return plainBSONMap(x)
+	case bson.D:
+		out := make(map[string]any, len(x))
+		for _, e := range x {
+			out[e.Key] = plainBSON(e.Value)
+		}
+		return out
+	}
+	return v
+}
+
+func plainBSONMap(m map[string]any) map[string]any {
+	out := make(map[string]any, len(m))
+	for k, v := range m {
+		out[k] = plainBSON(v)
 	}
 	return out
 }

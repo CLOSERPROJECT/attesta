@@ -28,6 +28,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := ValidateDoneWhenConfig(cfg); err != nil {
 		return err
 	}
+	if err := validateTaskInputFields(cfg); err != nil {
+		return err
+	}
 	return validateNoSubmissionsBinding(cfg)
 }
 

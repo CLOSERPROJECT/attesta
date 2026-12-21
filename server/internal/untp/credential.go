@@ -36,10 +36,11 @@ type EventInput struct {
 
 // DPPInput feeds BuildDPPCredential without Stream or living engine types.
 type DPPInput struct {
-	BaseURL         string
-	Link            string
-	Product         ProductIdentity
-	Characteristics map[string]interface{}
+	BaseURL          string
+	Link             string
+	Product          ProductIdentity
+	Characteristics  map[string]interface{}
+	RelatedDocuments []Link
 }
 
 // DTEInput feeds BuildDTECredential without Stream or living engine types.
@@ -77,20 +78,15 @@ func BuildDPPCredential(in DPPInput) Credential {
 		characteristics["gs1Element"] = element
 	}
 	subject := Product{
-		Type:          []string{"Product"},
-		ID:            productID,
-		Name:          name,
-		Description:   strings.TrimSpace(in.Product.Description),
-		IDScheme:      IdentifierScheme{Type: []string{"IdentifierScheme"}, ID: GS1DigitalLinkScheme, Name: "GS1 Digital Link"},
-		BatchNumber:   strings.TrimSpace(in.Product.BatchNumber),
-		ItemNumber:    strings.TrimSpace(in.Product.ItemNumber),
-		IDGranularity: "item",
-		RelatedDocument: []Link{{
-			LinkURL:   productID + "/events",
-			LinkName:  "Digital Traceability Events",
-			MediaType: "application/json",
-			LinkType:  LinkTypeDTE,
-		}},
+		Type:            []string{"Product"},
+		ID:              productID,
+		Name:            name,
+		Description:     strings.TrimSpace(in.Product.Description),
+		IDScheme:        IdentifierScheme{Type: []string{"IdentifierScheme"}, ID: GS1DigitalLinkScheme, Name: "GS1 Digital Link"},
+		BatchNumber:     strings.TrimSpace(in.Product.BatchNumber),
+		ItemNumber:      strings.TrimSpace(in.Product.ItemNumber),
+		IDGranularity:   "item",
+		RelatedDocument: in.RelatedDocuments,
 		Characteristics: characteristics,
 	}
 	credential := Credential{

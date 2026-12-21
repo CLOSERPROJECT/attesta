@@ -4,6 +4,7 @@ const (
 	VCCredentialsContext = "https://www.w3.org/ns/credentials/v2"
 	VocabularyContext    = "https://vocabulary.uncefact.org/untp/"
 	LinkTypeDTE          = "https://test.uncefact.org/vocabulary/linkTypes/dte"
+	LinkTypeDPP          = "https://test.uncefact.org/vocabulary/link-type/dpp"
 	GS1DigitalLinkScheme = "https://id.gs1.org"
 )
 

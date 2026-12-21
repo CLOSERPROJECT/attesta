@@ -207,6 +207,8 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 
 	// Gates are re-evaluated on each retry so a concurrent Commit cannot slip past readyWhen.
 	var applied appliedCommit
+	var passportInputs []passportInputView
+	inputs := newInputResolver(c.DPPs)
 	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
 		stream := streamBindingFrom(cfg, streamID)
@@ -243,6 +245,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if err != nil {
 			return Domain{}, err
 		}
+		if err := checkInputWrites(ctx, cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
+			return Domain{}, err
+		}
 		if wantsPassport {
 			if c.DPPs == nil {
 				return Domain{}, &CommitError{Kind: "prep", Message: "passport store not configured"}
@@ -251,6 +256,10 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			if _, err := c.DPPs.Get(ctx, scope, applied.JobInstanceID); err == nil {
 				return Domain{}, &CommitError{Kind: "passport-exists", Message: "passport already issued for subject"}
 			} else if !errors.Is(err, ErrNotFound) {
+				return Domain{}, err
+			}
+			passportInputs, err = gatherPassportInputs(ctx, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, inputs, true)
+			if err != nil {
 				return Domain{}, err
 			}
 		}
@@ -281,7 +290,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	} else {
 		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale)
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs})
 	if err != nil {
 		return CommitResult{}, err
 	}
@@ -297,7 +306,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		NextTaskFormBundle: nextBundle,
 	}
 	if wantsPassport {
-		issued, err := issueDPP(ctx, c.DPPs, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, applied.Bindings, ts)
+		issued, err := issueDPP(ctx, c.DPPs, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, applied.Bindings, ts, passportInputs)
 		if err != nil {
 			return CommitResult{}, err
 		}
@@ -327,6 +336,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 // bundle) so the SPA follows Commit navigation only; stay parks form UX once
 // the client holds the real Job instance id (later none+stay Commits).
 func resolveCommitDestination(
+	ctx context.Context,
 	cfg OrgConfig,
 	domain Domain,
 	wl Worklist,
@@ -334,6 +344,7 @@ func resolveCommitDestination(
 	jobInstanceID string,
 	mintKind MintKind,
 	locale string,
+	deps BundleDeps,
 ) (nav CommitNext, continueNav CommitNext, bundle *TaskFormBundle, err error) {
 	authored := commitNavAdvance
 	if jobVal, ok := cfg.Jobs.Get(ref.JobID); ok {
@@ -343,7 +354,7 @@ func resolveCommitDestination(
 			}
 		}
 	}
-	defaultNav, defaultBundle, err := resolveDefaultCommitDestination(cfg, domain, wl, ref, jobInstanceID, locale)
+	defaultNav, defaultBundle, err := resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -357,7 +368,7 @@ func resolveCommitDestination(
 				TaskID:        ref.TaskID,
 				JobInstanceID: jobInstanceID,
 			}
-			b, err := BuildTaskFormBundle(cfg, domain, same, locale)
+			b, err := BuildTaskFormBundleWith(ctx, cfg, domain, same, locale, deps)
 			if err != nil {
 				return "", "", nil, err
 			}
@@ -373,15 +384,17 @@ func resolveCommitDestination(
 // home when remaining work or finished (ADR-0006 hard cut: overview is not a
 // Commit destination).
 func resolveDefaultCommitDestination(
+	ctx context.Context,
 	cfg OrgConfig,
 	domain Domain,
 	wl Worklist,
 	ref TaskPathRef,
 	jobInstanceID, locale string,
+	deps BundleDeps,
 ) (CommitNext, *TaskFormBundle, error) {
 	jobID := ref.JobID
 	if advance, ok := NextAdvanceTaskRef(cfg, wl, jobID, jobInstanceID); ok {
-		b, err := BuildTaskFormBundle(cfg, domain, advance, locale)
+		b, err := BuildTaskFormBundleWith(ctx, cfg, domain, advance, locale, deps)
 		if err != nil {
 			return "", nil, err
 		}

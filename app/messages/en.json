@@ -85,6 +85,8 @@
 	"org_passports_load_failed": "org passports load failed ({status})",
 	"org_board_passports_heading": "Digital Product Passports",
 	"org_board_passport_open": "Open DPP",
+	"org_board_passport_inputs": "Inputs",
+	"org_board_passport_used_in": "Used in",
 	"org_board_dpp_button": "DPP ({count})",
 
 	"org_commit_failed": "org commit failed ({status})",
@@ -115,5 +117,19 @@
 	"form_validation_timeout": "Validation terminated by timeout",
 	"form_validation_error": "Something went wrong during validation",
 	"form_combobox_empty": "No results",
-	"form_date_range_placeholder": "Pick a date range"
+	"form_date_range_placeholder": "Pick a date range",
+	"org_input_candidates_failed": "org input-candidates failed ({status})",
+	"org_input_resolve_failed": "org input-resolve failed ({status})",
+	"passport_input_search": "Search by lot or serial",
+	"passport_input_scan": "Scan or paste",
+	"passport_input_empty": "No issued Passports",
+	"passport_input_used_in": "Used in {count}",
+	"passport_input_remove": "Remove",
+	"passport_input_more": "Load more",
+	"passport_input_max": "At most {max} Passports",
+	"passport_input_open": "Open Passport",
+	"passport_input_not_a_passport": "That is not a Passport Digital Link",
+	"passport_input_not_found": "No Passport has been issued at this Digital Link",
+	"passport_input_wrong_source": "Not from an accepted source. Accepted: {sources}",
+	"passport_input_loading": "Loading…"
 }

@@ -37,8 +37,13 @@ export function createHttpPassportsPort(options: HttpPassportsPortOptions = {}):
 				);
 			}
 			const body = (await res.json()) as InstancePassportsView;
+			const passports = Array.isArray(body.passports) ? body.passports : [];
 			return {
-				passports: Array.isArray(body.passports) ? body.passports : []
+				passports: passports.map((p) => ({
+					...p,
+					inputs: Array.isArray(p.inputs) ? p.inputs : [],
+					usedIn: Array.isArray(p.usedIn) ? p.usedIn : []
+				}))
 			};
 		}
 	};

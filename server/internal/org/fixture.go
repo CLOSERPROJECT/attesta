@@ -159,7 +159,7 @@ var (
 	taskKeys = []string{
 		"id", "title", "roles", "schema", "uiSchema", "chrome", "onSubmit", "onCommit", "submit",
 		"reads", "derived", "doneWhen", "readyWhen", "blockedReason", "dynamicProperties",
-		"enumCatalogs", "enumReads", "recap", "scope", "initialData",
+		"enumCatalogs", "enumReads", "recap", "scope", "initialData", "inputFields",
 	}
 )
 

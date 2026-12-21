@@ -82,3 +82,16 @@ func TestAbsoluteURL(t *testing.T) {
 		t.Fatalf("AbsoluteURL empty base = %q", got)
 	}
 }
+
+func TestParseChainPath(t *testing.T) {
+	gtin, lot, serial, ok, err := ParseChainPath("/01/09506000134352/10/LOT-1/21/S-1/chain")
+	if err != nil || !ok || gtin != "09506000134352" || lot != "LOT-1" || serial != "S-1" {
+		t.Fatalf("got %q %q %q %v %v", gtin, lot, serial, ok, err)
+	}
+	if _, _, _, ok, _ := ParseChainPath("/01/09506000134352/10/LOT-1/21/S-1/events"); ok {
+		t.Fatal("events path is not a chain path")
+	}
+	if _, _, _, ok, err := ParseChainPath("/01/bad/10/LOT-1/21/S-1/chain"); !ok || err == nil {
+		t.Fatalf("bad gtin: ok=%v err=%v", ok, err)
+	}
+}

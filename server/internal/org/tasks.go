@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -366,4 +367,84 @@ func taskPayload(task any) map[string]any {
 	default:
 		return nil
 	}
+}
+
+// inputFieldPathRE is a top-level schema property or a property of an array's
+// items, the two places a picker can sit.
+var inputFieldPathRE = regexp.MustCompile(`^([A-Za-z_]\w*)(?:\[\]\.([A-Za-z_]\w*))?$`)
+
+// validateTaskInputFields checks each Task's `inputFields: {<propertyPath>:
+// <kind>.<field>}` against the declared inputs and the Task schema, so the picker
+// is never attached to a property that cannot hold what the input stores.
+func validateTaskInputFields(cfg OrgConfig) error {
+	for _, jobID := range cfg.Jobs.Keys {
+		job, ok := AsJob(cfg.Jobs.Values[jobID])
+		if !ok {
+			continue
+		}
+		for i, t := range job.Tasks {
+			raw, present := t["inputFields"]
+			if !present {
+				continue
+			}
+			prefix := fmt.Sprintf("jobs.%s.tasks[%d] %q: inputFields", jobID, i, t.ID())
+			fields, ok := raw.(map[string]any)
+			if !ok {
+				return fmt.Errorf("%s must map a property path to <kind>.<field>", prefix)
+			}
+			schema, _ := t["schema"].(map[string]any)
+			for _, path := range sortedKeys(fields) {
+				target, _ := fields[path].(string)
+				if err := validateTaskInputField(cfg.Domain, schema, path, target); err != nil {
+					return fmt.Errorf("%s.%s: %w", prefix, path, err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func validateTaskInputField(d DomainConfig, schema map[string]any, path, target string) error {
+	kind, field, ok := strings.Cut(target, ".")
+	if !ok {
+		return fmt.Errorf("target %q is not <kind>.<field>", target)
+	}
+	in, declared := d.Entities[kind].Inputs[field]
+	if !declared {
+		return fmt.Errorf("%q is not in domain.entities.%s.inputs", field, kind)
+	}
+	m := inputFieldPathRE.FindStringSubmatch(path)
+	if m == nil {
+		return fmt.Errorf("path must be <property> or <arrayProperty>[].<property>")
+	}
+	node := schemaProperty(schema, m[1])
+	if node == nil {
+		return fmt.Errorf("no schema property %q", m[1])
+	}
+	if m[2] != "" {
+		if node["type"] != "array" {
+			return fmt.Errorf("schema property %q must be an array", m[1])
+		}
+		items, _ := node["items"].(map[string]any)
+		if node = schemaProperty(items, m[2]); node == nil {
+			return fmt.Errorf("no schema property %q in %s items", m[2], m[1])
+		}
+	}
+	if !in.Many {
+		if node["type"] != "string" {
+			return fmt.Errorf("%s.%s holds one Passport: the schema property must be type string", kind, field)
+		}
+		return nil
+	}
+	items, _ := node["items"].(map[string]any)
+	if node["type"] != "array" || items["type"] != "string" {
+		return fmt.Errorf("%s.%s holds many Passports: the schema property must be an array of strings", kind, field)
+	}
+	return nil
+}
+
+func schemaProperty(schema map[string]any, name string) map[string]any {
+	props, _ := schema["properties"].(map[string]any)
+	node, _ := props[name].(map[string]any)
+	return node
 }
