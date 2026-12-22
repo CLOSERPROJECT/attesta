@@ -10,7 +10,7 @@ ripgrep = "latest"
 # --- Public ---
 
 [tasks."checkout:init"]
-description = "Prepare this checkout: .env, ports, submodules (no Docker). Idempotent."
+description = "Prepare this checkout: .env, ports (no Docker). Idempotent."
 run = "bash scripts/checkout.sh init"
 
 [tasks."checkout:info"]
@@ -97,10 +97,7 @@ run = "bash scripts/dev.sh server"
 [tasks."server:generate"]
 hide = true
 description = "Generate Goa code and the OpenAPI spec."
-run = [
-  "bash scripts/checkout.sh submodules",
-  "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go generate ./design'",
-]
+run = "sh -c 'cd server && GOCACHE=${GOCACHE:-/tmp/gocache-attesta} go generate ./design'"
 
 [tasks."server:test"]
 hide = true

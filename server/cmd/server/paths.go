@@ -75,7 +75,7 @@ func streamInstanceSubstepPath(key, instanceID, substepID string) string {
 }
 
 // organizationPath joins /my/organization with rest.
-// rest may be "profile", "/roles", or "formata-builder?stream=x".
+// rest may be "profile", "/roles", or "roles?x=1".
 func organizationPath(rest string) string {
 	rest = strings.TrimSpace(rest)
 	if rest == "" {

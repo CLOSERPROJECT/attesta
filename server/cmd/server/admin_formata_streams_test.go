@@ -144,7 +144,7 @@ func TestHandleMyFormataStreamListKeepsMyPathBase(t *testing.T) {
 		ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "org1",
 		RoleSlugs: []string{"dep1"}, Status: "active", CreatedAt: now,
 	}
-	server.identity = workflowDeleteIdentity(now, "member-session", member)
+	server.identity = org1SessionIdentity(now, "member-session", member)
 	server.enforceAuth = true
 
 	req := httptest.NewRequest(http.MethodGet, "/my/streams/"+key+"/", nil)
@@ -168,7 +168,7 @@ func TestHandleMyFormataStreamInstanceKeepsMyPathBase(t *testing.T) {
 		ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "org1",
 		RoleSlugs: []string{"dep1"}, Status: "active", CreatedAt: now,
 	}
-	server.identity = workflowDeleteIdentity(now, "member-session", member)
+	server.identity = org1SessionIdentity(now, "member-session", member)
 	server.enforceAuth = true
 
 	req := httptest.NewRequest(http.MethodGet, "/my/streams/"+key+"/instance/"+processID.Hex(), nil)
@@ -424,7 +424,7 @@ func TestHandleAdminFormataStreamListValidationPaths(t *testing.T) {
 			t.Fatalf("soft ref validation message missing, want %q, got:\n%s", refsMsg, body)
 		}
 
-		req = httptest.NewRequest(http.MethodGet, "/admin/streams/"+key+"/?"+homeErrorQueryKey+"=home_stream_deleted", nil)
+		req = httptest.NewRequest(http.MethodGet, "/admin/streams/"+key+"/?"+homeErrorQueryKey+"=stream_action_error_step_locked", nil)
 		req.AddCookie(adminCookie)
 		rec = httptest.NewRecorder()
 		server.handleAdminStreamRoutes(rec, req)
@@ -432,9 +432,9 @@ func TestHandleAdminFormataStreamListValidationPaths(t *testing.T) {
 			t.Fatalf("flash status = %d body=%s", rec.Code, rec.Body.String())
 		}
 		body = rec.Body.String()
-		deletedMsg := loadTestCatalogs(t)[defaultLocale].T("home_stream_deleted")
-		if !strings.Contains(body, deletedMsg) {
-			t.Fatalf("flash error must win over soft ref validation message, want %q, got:\n%s", deletedMsg, body)
+		flashMsg := loadTestCatalogs(t)[defaultLocale].T("stream_action_error_step_locked")
+		if !strings.Contains(body, flashMsg) {
+			t.Fatalf("flash error must win over soft ref validation message, want %q, got:\n%s", flashMsg, body)
 		}
 		if strings.Contains(body, refsMsg) {
 			t.Fatalf("flash error must suppress soft ref message, got:\n%s", body)

@@ -4,22 +4,6 @@ import (
 	"time"
 )
 
-// StreamCardView is the view model for templates/components/stream_card.html.
-type StreamCardView struct {
-	Key               string
-	Name              string
-	Description       string
-	Counts            WorkflowProcessCounts
-	HasUserTurn       bool
-	CanClone          bool
-	CanEdit           bool
-	EditAction        string
-	EditRequiresPurge bool
-	CanDelete         bool
-	DeleteReasonKey   string
-	DeleteAction      string
-}
-
 // PublicStreamCardOrgView is one participating organization avatar on a public stream card.
 type PublicStreamCardOrgView struct {
 	Name     string
@@ -37,21 +21,14 @@ type StartStreamInstanceView struct {
 	Direct bool
 }
 
-// ManagedPublicStreamCardView wraps a public stream card with optional /my management actions.
+// ManagedPublicStreamCardView wraps a public stream card with its start button.
 type ManagedPublicStreamCardView struct {
-	Card              PublicStreamCardView
-	Key               string
-	CanClone          bool
-	CanEdit           bool
-	EditAction        string
-	EditRequiresPurge bool
-	CanDelete         bool
-	DeleteReasonKey   string
-	DeleteAction      string
-	Startable         bool
-	StartAction       string
-	ReturnPath        string
-	StartDirect       bool
+	Card        PublicStreamCardView
+	Key         string
+	Startable   bool
+	StartAction string
+	ReturnPath  string
+	StartDirect bool
 }
 
 // StreamTaxonomyOptionView is one option in a taxonomy filter select.

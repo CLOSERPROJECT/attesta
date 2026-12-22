@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"html/template"
 	"os"
 	"strings"
@@ -90,7 +89,7 @@ func testTemplates() *template.Template {
   {{else if eq .Body "dept_dashboard_body"}}{{template "dept_dashboard_body" .}}
   {{else if eq .Body "dept_process_body"}}{{template "dept_process_body" .}}{{end}}
 {{end}}
-	{{define "home_picker_body"}}HOME_PICKER GROUPS {{len .Groups}}{{if .ShowCreateStream}} CREATE{{end}}{{end}}
+	{{define "home_picker_body"}}HOME_PICKER GROUPS {{len .Groups}}{{end}}
 	{{define "public_home_body"}}PUBLIC_HOME{{end}}
 	{{define "public_home.html"}}{{template "layout.html" .}}{{end}}
 	{{define "signup_body"}}SIGNUP {{.Email}} {{.ErrorKey}}{{end}}
@@ -237,7 +236,6 @@ func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[
 
 type fakeAuthorizer struct {
 	decide       func(actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error)
-	deleteDecide func(user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error)
 	accessDecide func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
 }
 
@@ -246,13 +244,6 @@ func (f fakeAuthorizer) CanComplete(ctx context.Context, actor Actor, processID 
 		return true, nil
 	}
 	return f.decide(actor, processID, workflowKey, sub, stepOrder, stepOrgSlug, sequenceOK)
-}
-
-func (f fakeAuthorizer) CanDeleteStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error) {
-	if f.deleteDecide == nil {
-		return true, nil
-	}
-	return f.deleteDecide(user, workflowKey, createdByUserID, hasProcesses)
 }
 
 func (f fakeAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
@@ -271,24 +262,15 @@ func fakeCanAccessDecision(user *AccountUser, resourceKind string, resourceAttr 
 		return user.IsPlatformAdmin
 	case resourceKind == cerbosResourceOrgAdminConsole && action == cerbosActionAccess:
 		return userIsOrgAdmin(user)
-	case resourceKind == cerbosResourceCatalog && action == cerbosActionView:
-		return user.IsPlatformAdmin || userIsOrgAdmin(user)
-	case resourceKind == cerbosResourceFormataBuilder && action == cerbosActionView:
-		return user.IsPlatformAdmin || userIsOrgAdmin(user)
-	case resourceKind == cerbosResourceFormataBuilder && action == cerbosActionSave:
-		return user.IsPlatformAdmin || userIsOrgAdmin(user)
-	case resourceKind == "stream" && action == cerbosActionEdit:
-		if user.IsPlatformAdmin {
-			return true
-		}
-		if strings.TrimSpace(formataStreamUserID(user)) != strings.TrimSpace(fmt.Sprint(resourceAttr["createdByUserId"])) {
-			return false
-		}
-		hasProcesses, _ := resourceAttr["hasProcesses"].(bool)
-		return !hasProcesses
-	case resourceKind == "stream" && action == cerbosActionPurge:
-		return user.IsPlatformAdmin
 	default:
 		return false
 	}
+}
+
+func org1SessionIdentity(now time.Time, sessionID string, user AccountUser) *fakeIdentityStore {
+	identity := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
+	identity.listOrganizationsFunc = func(ctx context.Context) ([]IdentityOrg, error) {
+		return []IdentityOrg{{ID: "org-1", Slug: "org1", Name: "Org", Roles: []IdentityRole{{Slug: "dep1", Name: "Dep"}}}}, nil
+	}
+	return identity
 }

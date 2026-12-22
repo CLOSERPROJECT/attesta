@@ -100,8 +100,6 @@ func TestHandleAdminStagesRendersCatalog(t *testing.T) {
 		testCatalogT(t, "stream_taxonomy_all_subcategories"),
 		testCatalogT(t, "stream_taxonomy_uncategorized"),
 		"Supply Chain",
-		`href="/my/organization/formata-builder?new=true"`,
-		testCatalogT(t, "my_home_create_stream"),
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in streams catalog, got: %s", want, body)
@@ -263,36 +261,6 @@ func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
-	}
-}
-
-func TestHandleAdminStagesFormataAuthErrorStillRenders(t *testing.T) {
-	store := NewMemoryStore()
-	seedPlatformAdminTaxonomy(t, store)
-	server := newStagesAdminServer(t, store)
-	server.authorizer = fakeAuthorizer{
-		accessDecide: func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
-			if resourceKind == cerbosResourceFormataBuilder {
-				return false, errors.New("cerbos unavailable")
-			}
-			return fakeCanAccessDecision(user, resourceKind, resourceAttr, action), nil
-		},
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
-	rec := httptest.NewRecorder()
-	server.handleAdminStages(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `id="platform-admin-stages"`) {
-		t.Fatalf("expected streams catalog despite formata auth error, got: %s", body)
-	}
-	if strings.Contains(body, testCatalogT(t, "my_home_create_stream")) {
-		t.Fatalf("create stream must be hidden when formata auth check errors, got: %s", body)
 	}
 }
 

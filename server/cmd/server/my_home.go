@@ -135,31 +135,6 @@ func buildMyHomeCategorySidebar(groups []MyHomeStreamGroupView) CategorySidebarV
 	}
 }
 
-// streamManagementFlags derives CanClone/CanEdit/CanDelete for managed stream cards.
-func (s *Server) streamManagementFlags(ctx context.Context, user *AccountUser, key string, stream FormataBuilderStream, hasProcesses, canEditSavedStreams bool) (canClone, canEdit, editRequiresPurge, canDelete bool, deleteReasonKey string) {
-	if s.authorizer == nil || user == nil {
-		return false, false, false, false, ""
-	}
-	canClone = canEditSavedStreams
-	if canEditSavedStreams {
-		if allowed, err := s.canEditStream(ctx, user, key, formataStreamCreatorID(stream), hasProcesses); err == nil {
-			canEdit = allowed
-			editRequiresPurge = allowed && hasProcesses
-		}
-	}
-	if allowed, err := s.authorizer.CanDeleteStream(ctx, user, key, formataStreamCreatorID(stream), hasProcesses); err == nil {
-		canDelete = allowed
-	}
-	if !canDelete {
-		if hasProcesses {
-			deleteReasonKey = "home_stream_delete_has_processes"
-		} else {
-			deleteReasonKey = "home_stream_delete_forbidden"
-		}
-	}
-	return canClone, canEdit, editRequiresPurge, canDelete, deleteReasonKey
-}
-
 func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser, locale string) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
 	catalog, err := s.listableFormataStreams()
 	if err != nil {
@@ -173,27 +148,6 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser, 
 		}
 	}
 	logoURLs := organizationLogoURLMap(ctx, s.identity)
-
-	canEditSavedStreams := false
-	if user != nil {
-		if allowed, err := s.canViewFormataBuilder(ctx, user); err == nil {
-			canEditSavedStreams = allowed
-		}
-	}
-
-	streamsByKey := map[string]FormataBuilderStream{}
-	if s.store != nil {
-		streams, listErr := s.store.ListFormataBuilderStreams(ctx)
-		if listErr != nil {
-			return nil, nil, listErr
-		}
-		for _, stream := range streams {
-			if stream.ID.IsZero() {
-				continue
-			}
-			streamsByKey[stream.ID.Hex()] = stream
-		}
-	}
 
 	var accessibleKeys []string
 	for _, key := range sortedWorkflowKeys(catalog) {
@@ -210,22 +164,14 @@ func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser, 
 			return nil, nil, buildErr
 		}
 		href := streamPath(key) + "/"
-		deleteAction := streamPath(key) + "/delete"
 		if user != nil && user.IsPlatformAdmin {
 			href = adminFormataStreamPath(key)
-			deleteAction = strings.TrimSuffix(adminFormataStreamPath(key), "/") + "/delete"
 		}
 		card.Href = href
 
 		managed := ManagedPublicStreamCardView{
-			Key:          key,
-			Card:         card,
-			EditAction:   organizationPath("formata-builder?stream=" + key),
-			DeleteAction: deleteAction,
-		}
-		if stream, ok := streamsByKey[key]; ok {
-			hasProcesses := card.InstanceCount > 0
-			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReasonKey = s.streamManagementFlags(ctx, user, key, stream, hasProcesses, canEditSavedStreams)
+			Key:  key,
+			Card: card,
 		}
 		cardsByKey[key] = managed
 	}
@@ -248,27 +194,6 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 		return nil, err
 	}
 	logoURLs := organizationLogoURLMap(ctx, s.identity)
-
-	canEditSavedStreams := false
-	if user != nil {
-		if allowed, err := s.canViewFormataBuilder(ctx, user); err == nil {
-			canEditSavedStreams = allowed
-		}
-	}
-
-	streamsByKey := map[string]FormataBuilderStream{}
-	if s.store != nil {
-		streams, listErr := s.store.ListFormataBuilderStreams(ctx)
-		if listErr != nil {
-			return nil, listErr
-		}
-		for _, stream := range streams {
-			if stream.ID.IsZero() {
-				continue
-			}
-			streamsByKey[stream.ID.Hex()] = stream
-		}
-	}
 
 	cards := make([]ManagedPublicStreamCardView, 0, len(items))
 	for _, item := range items {
@@ -315,17 +240,11 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 		card.Href = href
 
 		managed := ManagedPublicStreamCardView{
-			Key:          item.WorkflowKey,
-			Card:         card,
-			EditAction:   organizationPath("formata-builder?stream=" + item.WorkflowKey),
-			DeleteAction: streamPath(item.WorkflowKey) + "/delete",
-			Startable:    item.Startable,
-			StartAction:  item.StartAction,
-			ReturnPath:   returnPath,
-		}
-		if stream, ok := streamsByKey[item.WorkflowKey]; ok {
-			hasProcesses := card.InstanceCount > 0
-			managed.CanClone, managed.CanEdit, managed.EditRequiresPurge, managed.CanDelete, managed.DeleteReasonKey = s.streamManagementFlags(ctx, user, item.WorkflowKey, stream, hasProcesses, canEditSavedStreams)
+			Key:         item.WorkflowKey,
+			Card:        card,
+			Startable:   item.Startable,
+			StartAction: item.StartAction,
+			ReturnPath:  returnPath,
 		}
 		cards = append(cards, managed)
 	}

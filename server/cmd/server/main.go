@@ -327,31 +327,12 @@ type PageBase struct {
 	LocaleNext              string
 }
 
-type PublicCatalogResponse struct {
-	Organizations []PublicCatalogOrganization `json:"organizations"`
-	Roles         []PublicCatalogRole         `json:"roles"`
-	Categories    []TaxonomyCategoryNode      `json:"categories"`
-}
-
-type PublicCatalogOrganization struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"`
-}
-
-type PublicCatalogRole struct {
-	OrgSlug string `json:"orgSlug"`
-	Name    string `json:"name"`
-	Slug    string `json:"slug"`
-	Palette string `json:"palette"`
-}
-
 type HomeWorkflowPickerView struct {
 	PageBase
 	Groups                     []MyHomeStreamGroupView
 	Sidebar                    CategorySidebarView
 	DiscoveryStreams           []ManagedPublicStreamCardView
 	DiscoveryCatalog           *StreamTaxonomyCatalogView
-	ShowCreateStream           bool
 	Unaffiliated               bool
 	PendingJoinRequests        []OrgAdminJoinRequestRow
 	PendingStreamActions       []StreamAttentionItem
@@ -469,7 +450,6 @@ type PlatformAdminView struct {
 	Streams                    AdminStreamsView
 	Stream                     *AdminStreamView
 	StreamVanished             *AdminStreamVanishedView
-	ShowCreateStream           bool
 	Breadcrumbs                BreadcrumbsView
 	Console                    AdminConsoleView
 	SearchQuery                string
@@ -1496,16 +1476,10 @@ func userHasOrganizationContext(user *AccountUser) bool {
 }
 
 const (
-	cerbosResourceCatalog              = "catalog"
-	cerbosResourceFormataBuilder       = "formata_builder"
 	cerbosResourceOrgAdminConsole      = "org_admin_console"
 	cerbosResourcePlatformAdminConsole = "platform_admin_console"
 
 	cerbosActionAccess = "access"
-	cerbosActionEdit   = "edit"
-	cerbosActionPurge  = "purge_history"
-	cerbosActionSave   = "save"
-	cerbosActionView   = "view"
 )
 
 func (s *Server) authorizeUserAction(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
@@ -1526,44 +1500,6 @@ func (s *Server) canAccessOrgAdminConsole(ctx context.Context, user *AccountUser
 	return s.authorizeUserAction(ctx, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
 		"orgSlug": strings.TrimSpace(user.OrgSlug),
 	}, cerbosActionAccess)
-}
-
-func (s *Server) canViewCatalog(ctx context.Context, user *AccountUser) (bool, error) {
-	return s.authorizeUserAction(ctx, user, cerbosResourceCatalog, "public-catalog", nil, cerbosActionView)
-}
-
-func (s *Server) canViewFormataBuilder(ctx context.Context, user *AccountUser) (bool, error) {
-	return s.canAccessFormataBuilder(ctx, user, cerbosActionView)
-}
-
-func (s *Server) canSaveFormataBuilder(ctx context.Context, user *AccountUser) (bool, error) {
-	return s.canAccessFormataBuilder(ctx, user, cerbosActionSave)
-}
-
-// canAccessFormataBuilder gates Formata view/save: unaffiliated users are denied
-// before Cerbos; platform admins skip the affiliation check (empty OrgSlug is OK).
-func (s *Server) canAccessFormataBuilder(ctx context.Context, user *AccountUser, action string) (bool, error) {
-	if user == nil {
-		return false, nil
-	}
-	if !user.IsPlatformAdmin && !s.affiliationService().IsAffiliated(identityUserForAffiliation(user)) {
-		return false, nil
-	}
-	return s.authorizeUserAction(ctx, user, cerbosResourceFormataBuilder, "formata-builder", nil, action)
-}
-
-func (s *Server) canEditStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error) {
-	return s.authorizeUserAction(ctx, user, "stream", strings.TrimSpace(workflowKey), map[string]interface{}{
-		"workflowKey":     strings.TrimSpace(workflowKey),
-		"createdByUserId": strings.TrimSpace(createdByUserID),
-		"hasProcesses":    hasProcesses,
-	}, cerbosActionEdit)
-}
-
-func (s *Server) canPurgeWorkflowData(ctx context.Context, user *AccountUser, workflowKey string) (bool, error) {
-	return s.authorizeUserAction(ctx, user, "stream", strings.TrimSpace(workflowKey), map[string]interface{}{
-		"workflowKey": strings.TrimSpace(workflowKey),
-	}, cerbosActionPurge)
 }
 
 func logCapabilityCheckError(err error, message string, args ...interface{}) {
@@ -1626,13 +1562,6 @@ func isProcessClosed(def WorkflowDef, process *Process) bool {
 	}
 	status := strings.TrimSpace(process.Status)
 	return status == processStatusDone || status == processStatusTerminated || process.Termination != nil || isProcessDone(def, process)
-}
-
-func formataStreamCreatorID(stream FormataBuilderStream) string {
-	if trimmed := strings.TrimSpace(stream.CreatedByUserID); trimmed != "" {
-		return trimmed
-	}
-	return strings.TrimSpace(stream.UpdatedByUserID)
 }
 
 func (s *Server) selectedWorkflowUnvalidated(r *http.Request) (string, RuntimeConfig, error) {
@@ -2130,10 +2059,6 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	r = r.WithContext(withActNowMemo(r.Context()))
-	showCreateStream, authErr := s.canViewFormataBuilder(r.Context(), user)
-	if authErr != nil {
-		logRequestError(r, authErr, "cerbos check failed for formata builder card")
-	}
 	var discoveryStreams []ManagedPublicStreamCardView
 	var discoveryCatalog *StreamTaxonomyCatalogView
 	if !user.IsPlatformAdmin {
@@ -2204,7 +2129,6 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		PageBase:                   base,
 		DiscoveryStreams:           discoveryStreams,
 		DiscoveryCatalog:           discoveryCatalog,
-		ShowCreateStream:           showCreateStream && authErr == nil,
 		PendingJoinRequests:        joinRequestsBand.PendingJoinRequests,
 		PendingStreamActions:       yourTurnBand.PendingStreamActions,
 		UpcomingStreams:            upcomingBand.UpcomingStreams,
@@ -2278,9 +2202,6 @@ func (s *Server) handleOrganizationRoutes(w http.ResponseWriter, r *http.Request
 		s.handleOrgAdminUsers(w, r)
 	case strings.HasPrefix(path, "/logo/"):
 		s.handleOrgAdminLogo(w, cloneRequestWithPath(r, path))
-	case path == "/formata-builder" || strings.HasPrefix(path, "/formata-builder/"):
-		suffix := strings.TrimPrefix(path, "/formata-builder")
-		s.handleOrgAdminFormataBuilder(w, cloneRequestWithPath(r, organizationPath("formata-builder"+suffix)))
 	default:
 		http.NotFound(w, r)
 	}
@@ -2335,101 +2256,12 @@ func (s *Server) handleDocs(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) handlePublicCatalog(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if _, ok := s.requireCatalogAccessAPI(w, r); !ok {
-		return
-	}
-	if s == nil || s.identity == nil {
-		http.Error(w, "catalog not configured", http.StatusInternalServerError)
-		return
-	}
-
-	organizations, err := s.identity.ListOrganizations(r.Context())
-	if err != nil {
-		http.Error(w, "failed to list organizations", http.StatusInternalServerError)
-		return
-	}
-
-	response := PublicCatalogResponse{
-		Organizations: make([]PublicCatalogOrganization, 0, len(organizations)),
-		Roles:         []PublicCatalogRole{},
-	}
-	for _, org := range organizations {
-		orgSlug := strings.TrimSpace(org.Slug)
-		if orgSlug == "" {
-			continue
-		}
-		response.Organizations = append(response.Organizations, PublicCatalogOrganization{
-			Name: strings.TrimSpace(org.Name),
-			Slug: orgSlug,
-		})
-
-		for _, role := range org.Roles {
-			if canonifySlug(role.Slug) == "org-admin" {
-				continue
-			}
-			response.Roles = append(response.Roles, PublicCatalogRole{
-				OrgSlug: orgSlug,
-				Name:    strings.TrimSpace(role.Name),
-				Slug:    strings.TrimSpace(role.Slug),
-				Palette: resolveRolePalette(role),
-			})
-		}
-	}
-	sort.Slice(response.Organizations, func(i, j int) bool {
-		if response.Organizations[i].Name == response.Organizations[j].Name {
-			return response.Organizations[i].Slug < response.Organizations[j].Slug
-		}
-		return response.Organizations[i].Name < response.Organizations[j].Name
-	})
-	sort.Slice(response.Roles, func(i, j int) bool {
-		if response.Roles[i].OrgSlug != response.Roles[j].OrgSlug {
-			return response.Roles[i].OrgSlug < response.Roles[j].OrgSlug
-		}
-		if response.Roles[i].Name != response.Roles[j].Name {
-			return response.Roles[i].Name < response.Roles[j].Name
-		}
-		return response.Roles[i].Slug < response.Roles[j].Slug
-	})
-
-	categories, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
-	if err != nil {
-		http.Error(w, "failed to load taxonomy", http.StatusInternalServerError)
-		return
-	}
-	response.Categories = categories
-
-	writeJSON(w, response)
-}
-
-func (s *Server) requireCatalogAccessAPI(w http.ResponseWriter, r *http.Request) (*AccountUser, bool) {
-	user, _, ok := s.requireVerifiedPost(w, r)
-	if !ok {
-		return nil, false
-	}
-	allowed, err := s.canViewCatalog(r.Context(), user)
-	if err != nil {
-		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for public catalog")
-		return nil, false
-	}
-	if !allowed {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return nil, false
-	}
-	return user, true
-}
-
 func (s *Server) newMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("../web/dist"))))
 	mux.HandleFunc("/docs", s.handleDocs)
 	mux.HandleFunc("/docs/", s.handleDocs)
 	mux.HandleFunc("/about", s.handleAbout)
-	mux.HandleFunc("/api/catalog", s.handlePublicCatalog)
 	// One prefix so new org.API.ServeHTTP leaves do not need a second mux.Handle (#445).
 	mux.Handle("/api/org/", s.orgAPI())
 	mux.HandleFunc("/01/", s.handleDigitalLinkDPP)
@@ -2451,8 +2283,6 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/invite/", s.handleInvite)
 	mux.HandleFunc("/reset", s.handleResetRequest)
 	mux.HandleFunc("/reset/", s.handleResetSet)
-	mux.HandleFunc("/formata-arch", s.handleEmbeddedFormataArch)
-	mux.HandleFunc("/formata-arch/", s.handleEmbeddedFormataArch)
 	mux.HandleFunc("/app", s.handleAppSPA)
 	mux.HandleFunc("/app/", s.handleAppSPA)
 	mux.HandleFunc("/organization/logo/", s.handleOrganizationLogo)
@@ -5310,13 +5140,6 @@ func (s *Server) handleStreamRoutes(w http.ResponseWriter, r *http.Request) {
 	case tail == "/instance/start":
 		s.handleStartProcess(w, cloneRequestWithPath(scopedReq, tail))
 		return
-	case tail == "/delete":
-		if cfg.isOrgKind() {
-			http.NotFound(w, r)
-			return
-		}
-		s.handleDeleteWorkflow(w, cloneRequestWithPath(scopedReq, tail))
-		return
 	case strings.HasPrefix(tail, "/instance/"):
 		s.handleProcessRoutes(w, cloneRequestWithPath(scopedReq, tail))
 		return
@@ -5330,89 +5153,6 @@ func (s *Server) handleStreamRoutes(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
-}
-
-func (s *Server) handleDeleteWorkflow(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	workflowKey, _, err := s.selectedWorkflowUnvalidated(r)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if s.store == nil {
-		http.Error(w, "store not configured", http.StatusInternalServerError)
-		return
-	}
-
-	streamID, err := primitive.ObjectIDFromHex(workflowKey)
-	if err != nil {
-		redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_saved_only")
-		return
-	}
-	stream, err := s.store.LoadFormataBuilderStreamByID(r.Context(), streamID)
-	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_not_found")
-			return
-		}
-		http.Error(w, "failed to load stream", http.StatusInternalServerError)
-		return
-	}
-
-	hasProcesses, err := s.store.HasProcessesByWorkflow(r.Context(), workflowKey)
-	if err != nil {
-		http.Error(w, "failed to check stream processes", http.StatusInternalServerError)
-		return
-	}
-	if s.authorizer == nil {
-		http.Error(w, "cerbos check failed", http.StatusBadGateway)
-		return
-	}
-	allowed, err := s.authorizer.CanDeleteStream(r.Context(), user, workflowKey, formataStreamCreatorID(*stream), hasProcesses)
-	if err != nil {
-		logRequestError(r, err, "cerbos check failed for stream %s delete", workflowKey)
-		http.Error(w, "cerbos check failed", http.StatusBadGateway)
-		return
-	}
-	canPurgeWorkflowData, err := s.canPurgeWorkflowData(r.Context(), user, workflowKey)
-	if err != nil {
-		logRequestError(r, err, "cerbos check failed for stream %s purge_history", workflowKey)
-		http.Error(w, "cerbos check failed", http.StatusBadGateway)
-		return
-	}
-	if !allowed {
-		switch {
-		case hasProcesses && !canPurgeWorkflowData:
-			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_has_processes")
-		default:
-			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_delete_forbidden")
-		}
-		return
-	}
-
-	if canPurgeWorkflowData {
-		if err := s.store.DeleteWorkflowData(r.Context(), workflowKey); err != nil {
-			http.Error(w, "failed to delete stream data", http.StatusInternalServerError)
-			return
-		}
-	}
-	if err := s.store.DeleteFormataBuilderStream(r.Context(), streamID); err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			redirectHomeWithMessage(w, r, homeErrorQueryKey, "home_stream_not_found")
-			return
-		}
-		http.Error(w, "failed to delete stream", http.StatusInternalServerError)
-		return
-	}
-
-	redirectHomeWithMessage(w, r, homeConfirmationQueryKey, "home_stream_deleted")
 }
 
 type formataWorkflowHomeOptions struct {
@@ -6419,19 +6159,6 @@ func (s *Server) streamProcessAttachment(w http.ResponseWriter, r *http.Request,
 	if _, err := io.Copy(w, download); err != nil {
 		return
 	}
-}
-
-func actorForSubstepUser(user *AccountUser, workflowKey string) Actor {
-	actor := Actor{
-		ID:          accountActorID(user),
-		OrgSlug:     user.OrgSlug,
-		RoleSlugs:   append([]string(nil), user.RoleSlugs...),
-		WorkflowKey: workflowKey,
-	}
-	if len(user.RoleSlugs) > 0 {
-		actor.Role = user.RoleSlugs[0]
-	}
-	return actor
 }
 
 func (s *Server) handleCompleteSubstep(w http.ResponseWriter, r *http.Request, processID, substepID string) {

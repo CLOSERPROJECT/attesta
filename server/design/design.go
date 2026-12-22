@@ -4,7 +4,7 @@ import . "goa.design/goa/v3/dsl"
 
 var _ = API("attesta", func() {
 	Title("Attesta")
-	Description("Design-first contract for Attesta workflow, admin, auth, catalog, Formata Builder, and DPP endpoints.")
+	Description("Design-first contract for Attesta workflow, admin, auth, and DPP endpoints.")
 	Server("attesta", func() {
 		Host("development", func() {
 			URI("http://localhost:3000")
@@ -55,21 +55,6 @@ var _ = Service("workflow", func() {
 			POST("/my/streams/{workflow_key}/instance/start")
 			Response(StatusSeeOther)
 			Response(StatusBadRequest)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("deleteWorkflow", func() {
-		Payload(func() {
-			Field(1, "workflow_key", String)
-			Required("workflow_key")
-		})
-		Result(Empty)
-		HTTP(func() {
-			POST("/my/streams/{workflow_key}/delete")
-			Response(StatusSeeOther)
-			Response(StatusForbidden)
-			Response(StatusNotFound)
 			Response(StatusInternalServerError)
 		})
 	})
@@ -204,43 +189,6 @@ var _ = Service("workflow", func() {
 			GET("/my/streams/{workflow_key}/events")
 			Response(StatusOK)
 			Response(StatusBadRequest)
-		})
-	})
-})
-
-var CatalogResponse = Type("CatalogResponse", func() {
-	Field(1, "organizations", ArrayOf(CatalogOrganization))
-	Field(2, "roles", ArrayOf(CatalogRole))
-	Required("organizations", "roles")
-})
-
-var CatalogOrganization = Type("CatalogOrganization", func() {
-	Field(1, "name", String)
-	Field(2, "slug", String)
-	Required("name", "slug")
-})
-
-var CatalogRole = Type("CatalogRole", func() {
-	Field(1, "orgSlug", String)
-	Field(2, "name", String)
-	Field(3, "slug", String)
-	Field(4, "color", String)
-	Field(5, "border", String)
-	Required("orgSlug", "name", "slug", "color", "border")
-})
-
-var _ = Service("catalog", func() {
-	Description("Authenticated API endpoints used by the Formata Builder and other admin clients.")
-
-	Method("publicCatalog", func() {
-		Result(CatalogResponse)
-		HTTP(func() {
-			GET("/api/catalog")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusInternalServerError)
-			Response(StatusBadGateway)
 		})
 	})
 })
@@ -544,81 +492,6 @@ var _ = Service("admin", func() {
 			GET("/organization/logo/{org_slug}")
 			Response(StatusOK)
 			Response(StatusNotFound)
-		})
-	})
-})
-
-var _ = Service("formata_builder", func() {
-	Description("Embedded Formata Builder UI and stream persistence endpoints.")
-
-	Method("builderApp", func() {
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/organization/formata-builder")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusBadGateway)
-			Response(StatusNotFound)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("builderAsset", func() {
-		Payload(func() {
-			Field(1, "asset_path", String)
-			Required("asset_path")
-		})
-		Result(Empty)
-		HTTP(func() {
-			GET("/my/organization/formata-builder/{asset_path}")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusBadGateway)
-			Response(StatusNotFound)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("loadStream", func() {
-		Payload(func() {
-			Field(1, "stream_id", String)
-			Required("stream_id")
-		})
-		Result(Any)
-		HTTP(func() {
-			GET("/my/organization/formata-builder/stream/{stream_id}")
-			Response(StatusOK)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusBadGateway)
-			Response(StatusNotFound)
-			Response(StatusInternalServerError)
-		})
-	})
-
-	Method("saveStream", func() {
-		Payload(func() {
-			Field(1, "body", String)
-			Field(2, "new", Boolean)
-			Field(3, "stream", String)
-			Required("body")
-		})
-		Result(Empty)
-		HTTP(func() {
-			POST("/my/organization/formata-builder")
-			Param("stream")
-			Param("new")
-			Body("body")
-			Response(StatusNoContent)
-			Response(StatusBadRequest)
-			Response(StatusForbidden)
-			Response(StatusUnauthorized)
-			Response(StatusConflict)
-			Response(StatusRequestEntityTooLarge)
-			Response(StatusBadGateway)
-			Response(StatusInternalServerError)
 		})
 	})
 })

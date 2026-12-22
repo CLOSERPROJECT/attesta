@@ -193,40 +193,17 @@
             {{ template "icon-layout-grid" . }}
             <span>{{ t `my_home_manage_categories` }}</span>
           </a>
-          {{ if .ShowCreateStream }}
-            <a class="btn btn-lg btn-primary"
-               href="/my/organization/formata-builder?new=true">
-              {{ template "icon-plus" . }}
-              <span>{{ t `my_home_create_stream` }}</span>
-            </a>
-          {{ end }}
         </div>
       </section>
     {{ else }}
       <section class="my-home-streams" aria-label="{{ t `my_home_streams_aria` }}">
-        {{ if .ShowCreateStream }}
-          <div class="panel-head-actions my-home-catalog-heading">
-            <div class="panel-heading my-home-section-heading">
-              {{ template "icon-layers-2" . }}
-              <div class="my-home-section-heading-copy">
-                <h2>{{ t `my_home_choose_stream_heading` }}</h2>
-                <p>{{ t `my_home_choose_stream_lead` }}</p>
-              </div>
-            </div>
-            <div class="panel-actions">
-              <a class="btn btn-primary"
-                 href="/my/organization/formata-builder?new=true">{{ template "icon-plus" . }} {{ t `my_home_create_stream` }}</a>
-            </div>
+        <div class="panel-heading my-home-section-heading my-home-catalog-heading">
+          {{ template "icon-layers-2" . }}
+          <div class="my-home-section-heading-copy">
+            <h2>{{ t `my_home_choose_stream_heading` }}</h2>
+            <p>{{ t `my_home_choose_stream_lead` }}</p>
           </div>
-        {{ else }}
-          <div class="panel-heading my-home-section-heading my-home-catalog-heading">
-            {{ template "icon-layers-2" . }}
-            <div class="my-home-section-heading-copy">
-              <h2>{{ t `my_home_choose_stream_heading` }}</h2>
-              <p>{{ t `my_home_choose_stream_lead` }}</p>
-            </div>
-          </div>
-        {{ end }}
+        </div>
         {{ if .Confirmation }}
           <p class="confirmation confirmation-with-icon">
             {{ template "icon-check-circle" . }}

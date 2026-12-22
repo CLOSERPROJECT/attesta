@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 
@@ -189,18 +188,6 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	}
 }
 
-func TestMergeStringMapCoverage(t *testing.T) {
-	got := mergeStringMap(map[string]interface{}{"a": 1}, map[string]interface{}{"b": "2", "a": "overwrite"})
-	if got["b"] != "2" || got["a"] != "overwrite" {
-		t.Fatalf("got=%v", got)
-	}
-	if empty := mergeStringMap(nil, nil); len(empty) != 0 {
-		t.Fatalf("empty=%v", empty)
-	}
-	if onlyExtra := mergeStringMap(nil, map[string]interface{}{"x": 1}); onlyExtra["x"] != 1 {
-		t.Fatalf("onlyExtra=%v", onlyExtra)
-	}
-}
 func TestSMTPMailerSecureModesDialErrors(t *testing.T) {
 	msg := MailMessage{To: []string{"user@example.com"}, Subject: "s", Body: "b"}
 	for _, secure := range []smtpSecureMode{smtpSecureStartTLS, smtpSecureImplicitTLS, smtpSecurePlain} {
@@ -239,120 +226,6 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	}
 }
 
-func TestStreamManagementFlagsNilAuthorizer(t *testing.T) {
-	server := &Server{}
-	clone, edit, purge, del, reason := server.streamManagementFlags(context.Background(), &AccountUser{Email: "a@b.c"}, "k", FormataBuilderStream{}, false, true)
-	if clone || edit || purge || del || reason != "" {
-		t.Fatalf("expected all false/empty, got %v %v %v %v %q", clone, edit, purge, del, reason)
-	}
-}
-
-func TestFormataBuilderAuthErrorAndForbidden(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-formata-cov"
-	account := AccountUser{
-		ID:             primitive.NewObjectID(),
-		IdentityUserID: "member-1",
-		Email:          "member@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"viewer"},
-		Status:         "active",
-		CreatedAt:      now,
-	}
-	sessions := map[string]AccountUser{sessionID: account}
-	identity := testIdentityForSessions(now, sessions)
-
-	t.Run("view cerbos error", func(t *testing.T) {
-		server := &Server{
-			identity: identity,
-			store:    NewMemoryStore(),
-			tmpl:     parseTestTemplates(t),
-			authorizer: fakeAuthorizer{
-				accessDecide: func(_ *AccountUser, _, _ string, _ map[string]interface{}, _ string) (bool, error) {
-					return false, errors.New("cerbos down")
-				},
-			},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
-		}
-		req := httptest.NewRequest(http.MethodGet, organizationPath("formata-builder"), nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
-		if rec.Code != http.StatusBadGateway {
-			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("view forbidden", func(t *testing.T) {
-		server := &Server{
-			identity: identity,
-			store:    NewMemoryStore(),
-			tmpl:     parseTestTemplates(t),
-			authorizer: fakeAuthorizer{
-				accessDecide: func(_ *AccountUser, _, _ string, _ map[string]interface{}, _ string) (bool, error) {
-					return false, nil
-				},
-			},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
-		}
-		req := httptest.NewRequest(http.MethodGet, organizationPath("formata-builder"), nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("status=%d", rec.Code)
-		}
-	})
-
-	t.Run("save cerbos error", func(t *testing.T) {
-		server := &Server{
-			identity: identity,
-			store:    NewMemoryStore(),
-			tmpl:     parseTestTemplates(t),
-			authorizer: fakeAuthorizer{
-				accessDecide: func(_ *AccountUser, _, _ string, _ map[string]interface{}, _ string) (bool, error) {
-					return false, errors.New("cerbos save down")
-				},
-			},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
-		}
-		req := httptest.NewRequest(http.MethodPost, organizationPath("formata-builder"), strings.NewReader(`{}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
-		if rec.Code != http.StatusBadGateway {
-			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
-		}
-	})
-
-	t.Run("save forbidden", func(t *testing.T) {
-		server := &Server{
-			identity: identity,
-			store:    NewMemoryStore(),
-			tmpl:     parseTestTemplates(t),
-			authorizer: fakeAuthorizer{
-				accessDecide: func(_ *AccountUser, _, _ string, _ map[string]interface{}, _ string) (bool, error) {
-					return false, nil
-				},
-			},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
-		}
-		req := httptest.NewRequest(http.MethodPost, organizationPath("formata-builder"), strings.NewReader(`{}`))
-		req.Header.Set("Content-Type", "application/json")
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-		rec := httptest.NewRecorder()
-		server.handleMyRoutes(rec, req)
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("status=%d", rec.Code)
-		}
-	})
-}
-
 func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	admin := &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}
 	server := &Server{store: NewMemoryStore(), tmpl: parseTestTemplates(t)}
@@ -388,37 +261,5 @@ func TestHandleOrganizationRootDirectUnauth(t *testing.T) {
 	server.handleOrganizationRoot(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
-	}
-}
-
-func TestFormataBuilderInvalidBody(t *testing.T) {
-	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-formata-body"
-	account := AccountUser{
-		ID:             primitive.NewObjectID(),
-		IdentityUserID: "admin-1",
-		Email:          "admin@example.com",
-		OrgSlug:        "acme",
-		RoleSlugs:      []string{"org-admin"},
-		Status:         "active",
-		CreatedAt:      now,
-	}
-	sessions := map[string]AccountUser{sessionID: account}
-	identity := testIdentityForSessions(now, sessions)
-	server := &Server{
-		identity:    identity,
-		store:       NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-	}
-	req := httptest.NewRequest(http.MethodPost, organizationPath("formata-builder"), errReadCloser{})
-	req.Header.Set("Content-Type", "application/json")
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	server.handleMyRoutes(rec, req)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 }

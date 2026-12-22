@@ -40,30 +40,15 @@ func TestShortHashLabel(t *testing.T) {
 	}
 }
 
-func TestFormataStreamCreatorID(t *testing.T) {
-	stream := FormataBuilderStream{
-		CreatedByUserID: " creator-1 ",
-		UpdatedByUserID: " updater-1 ",
-	}
-	if got := formataStreamCreatorID(stream); got != "creator-1" {
-		t.Fatalf("formataStreamCreatorID(created) = %q, want creator-1", got)
-	}
-
-	stream.CreatedByUserID = "   "
-	if got := formataStreamCreatorID(stream); got != "updater-1" {
-		t.Fatalf("formataStreamCreatorID(updated) = %q, want updater-1", got)
-	}
-}
-
 func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
 	server := &Server{catalogs: loadTestCatalogs(t)}
 	if got := server.flashMessage(nil, server.flashCodeFromURL(nil, homeConfirmationQueryKey)); got != "" {
 		t.Fatalf("flashMessage(nil) = %q, want empty", got)
 	}
 
-	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=home_stream_deleted", nil)
+	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=home_workflow_refs_invalid", nil)
 	got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey))
-	want := loadTestCatalogs(t)[defaultLocale].T("home_stream_deleted")
+	want := loadTestCatalogs(t)[defaultLocale].T("home_workflow_refs_invalid")
 	if got != want {
 		t.Fatalf("flashMessage() = %q, want %q", got, want)
 	}

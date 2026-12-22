@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Per-checkout local environment: .env, ports, Compose project name, submodules.
+# Per-checkout local environment: .env, ports, Compose project name.
 set -euo pipefail
 
 ROOT_DIR="${ATTESTA_ROOT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -99,12 +99,11 @@ usage() {
 Usage: scripts/checkout.sh <command>
 
 Commands:
-  init          dotenv + ports + submodules, then info (idempotent)
+  init          dotenv + ports, then info (idempotent)
   dotenv        Ensure .env exists (primary copy, else .env.example); never overwrite
   ports [--classic|--generated]
                 Write .env.checkout if missing; never overwrite. Default: classic
                 ports on the primary checkout, generated ports elsewhere
-  submodules    Initialize git submodules
   info          Print resolved ports, URLs, and Compose project name
   export        Same as info, prefixed with `export `
   project-name  Print this checkout's Compose-safe project name
@@ -525,20 +524,10 @@ cmd_dotenv() {
   fail ".env is missing and neither a primary .env nor .env.example was available"
 }
 
-cmd_submodules() {
-  [[ $# -eq 0 ]] || fail "submodules accepts no arguments"
-  git -C "${ROOT_DIR}" submodule update --init --recursive --quiet && return 0
-  # Linked checkouts sometimes ship formata-arch with a broken module gitdir;
-  # go generate only needs the tree on disk.
-  [[ -e "${ROOT_DIR}/server/cmd/server/formata-arch/package.json" ]] \
-    || fail "git submodules are missing; run: git submodule update --init --recursive"
-}
-
 cmd_init() {
   [[ $# -eq 0 ]] || fail "init accepts no arguments"
   cmd_dotenv
   cmd_ports
-  cmd_submodules
 }
 
 main() {
@@ -555,7 +544,6 @@ main() {
     init) cmd_init "$@" ;;
     dotenv) cmd_dotenv "$@" ;;
     ports) cmd_ports "$@" ;;
-    submodules) cmd_submodules "$@" ;;
     info) cmd_info "$@" ;;
     export) cmd_export "$@" ;;
     project-name) cmd_project_name "$@" ;;

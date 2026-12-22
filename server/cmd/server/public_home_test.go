@@ -202,7 +202,6 @@ func TestPublicHomeEmptyStates(t *testing.T) {
 			p := b.visit(target)
 			b.says(p, "public_streams_none")
 			b.saysNot(p, "public_streams_see_all")
-			b.saysNot(p, "my_home_create_stream")
 			if strings.Contains(p.raw, "formata-builder") {
 				t.Errorf("%s leads to the Builder", target)
 			}

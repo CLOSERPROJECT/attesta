@@ -26,7 +26,7 @@ mise install
 mise run checkout:init
 ```
 
-`checkout:init` ensures `.env` (from the primary checkout when present, otherwise `.env.example`), writes `.env.checkout` ports/Compose identity if missing, inits submodules, and prints URLs. It is idempotent and never overwrites. An older `.env.worktree` is renamed to `.env.checkout` on first use. Appwrite runtime credentials after prepare live in `.env.appwrite`.
+`checkout:init` ensures `.env` (from the primary checkout when present, otherwise `.env.example`), writes `.env.checkout` ports/Compose identity if missing, and prints URLs. It is idempotent and never overwrites. An older `.env.worktree` is renamed to `.env.checkout` on first use. Appwrite runtime credentials after prepare live in `.env.appwrite`.
 
 Linked Cursor/git worktrees run the same init via `.cursor/worktrees.json`. `services:up`, `dev`, and `docker` all run `checkout:init` first, so any of them works on a fresh checkout.
 

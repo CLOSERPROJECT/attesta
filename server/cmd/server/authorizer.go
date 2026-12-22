@@ -12,7 +12,6 @@ import (
 
 type Authorizer interface {
 	CanComplete(ctx context.Context, actor Actor, processID string, workflowKey string, sub WorkflowSub, stepOrder int, stepOrgSlug string, sequenceOK bool) (bool, error)
-	CanDeleteStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error)
 	CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
 }
 
@@ -148,31 +147,6 @@ func (a *CerbosAuthorizer) CanComplete(ctx context.Context, actor Actor, process
 	)
 }
 
-func (a *CerbosAuthorizer) CanDeleteStream(ctx context.Context, user *AccountUser, workflowKey string, createdByUserID string, hasProcesses bool) (bool, error) {
-	if user == nil {
-		return false, nil
-	}
-	principalID, roles, attr := principalForAccountUser(user)
-
-	return a.checkResourceAction(ctx,
-		map[string]interface{}{
-			"id":    principalID,
-			"roles": roles,
-			"attr": mergeStringMap(attr, map[string]interface{}{
-				"workflowKey": strings.TrimSpace(workflowKey),
-			}),
-		},
-		"stream",
-		strings.TrimSpace(workflowKey),
-		map[string]interface{}{
-			"workflowKey":     strings.TrimSpace(workflowKey),
-			"createdByUserId": strings.TrimSpace(createdByUserID),
-			"hasProcesses":    hasProcesses,
-		},
-		"delete",
-	)
-}
-
 func (a *CerbosAuthorizer) CanAccess(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
 	if user == nil {
 		return false, nil
@@ -189,18 +163,4 @@ func (a *CerbosAuthorizer) CanAccess(ctx context.Context, user *AccountUser, res
 		resourceAttr,
 		strings.TrimSpace(action),
 	)
-}
-
-func mergeStringMap(base map[string]interface{}, extra map[string]interface{}) map[string]interface{} {
-	if len(base) == 0 && len(extra) == 0 {
-		return map[string]interface{}{}
-	}
-	merged := make(map[string]interface{}, len(base)+len(extra))
-	for key, value := range base {
-		merged[key] = value
-	}
-	for key, value := range extra {
-		merged[key] = value
-	}
-	return merged
 }

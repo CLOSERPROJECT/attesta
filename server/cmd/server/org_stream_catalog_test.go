@@ -46,7 +46,7 @@ func TestMergeAdminOrgCatalogStreamsUsesDomainInstanceCounts(t *testing.T) {
 	if managed.Card.Href != adminOrgStreamPath("feragame", "pv-recovery") {
 		t.Fatalf("Href = %q, want admin Org stream path", managed.Card.Href)
 	}
-	if managed.CanEdit || managed.CanDelete || managed.CanClone || managed.Startable {
-		t.Fatalf("management flags must stay false: %#v", managed)
+	if managed.Startable {
+		t.Fatalf("admin catalog card must not offer Start: %#v", managed)
 	}
 }

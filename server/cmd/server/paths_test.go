@@ -41,7 +41,7 @@ func TestOrganizationPath(t *testing.T) {
 		{"", "/my/organization"},
 		{"profile", "/my/organization/profile"},
 		{"/roles", "/my/organization/roles"},
-		{"formata-builder?stream=x", "/my/organization/formata-builder?stream=x"},
+		{"roles?x=1", "/my/organization/roles?x=1"},
 	}
 	for _, tc := range cases {
 		if got := organizationPath(tc.rest); got != tc.want {

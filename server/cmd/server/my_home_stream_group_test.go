@@ -276,34 +276,9 @@ func TestHomePickerBodyTemplateRendersUnaffiliatedEmptyState(t *testing.T) {
 	}
 }
 
-func TestHomePickerBodyTemplateRendersCreateStreamAction(t *testing.T) {
-	tmpl := parseTestTemplates(t)
-
-	var out bytes.Buffer
-	view := HomeWorkflowPickerView{
-		PageBase:         PageBase{Body: "home_picker_body"},
-		ShowCreateStream: true,
-	}
-	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
-		t.Fatalf("render home_picker_body template: %v", err)
-	}
-	body := out.String()
-
-	for _, want := range []string{
-		`class="panel-head-actions my-home-catalog-heading"`,
-		`class="panel-actions"`,
-		`href="/my/organization/formata-builder?new=true"`,
-		loadTestCatalogs(t)[defaultLocale].T("my_home_create_stream"),
-	} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("expected %q in home picker with create CTA, got: %s", want, body)
-		}
-	}
-}
-
 func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	const key = "home_stream_not_found"
+	const key = "home_workflow_refs_invalid"
 	want := testCatalogT(t, key)
 
 	var out bytes.Buffer

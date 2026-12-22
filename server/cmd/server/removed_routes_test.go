@@ -57,6 +57,15 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 
 	removed := []string{
 		instance + "/substep/1.1/override",
+		stream + "/delete",
+		"/my/organization/formata-builder",
+		"/my/organization/formata-builder/",
+		"/my/organization/formata-builder?new=true",
+		"/my/organization/formata-builder/stream/" + saved.ID.Hex(),
+		"/formata-arch",
+		"/formata-arch/",
+		"/formata-arch/assets/index.js",
+		"/api/catalog",
 	}
 	for session := range sessions {
 		for _, path := range removed {
