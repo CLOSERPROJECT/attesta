@@ -2,6 +2,7 @@ package org
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -172,8 +173,7 @@ func yamlValue(mapping *yaml.Node, key string) *yaml.Node {
 
 // sortByFieldOrder sorts names like the Task form shows them. Names the order
 // does not list keep their relative position.
-func sortByFieldOrder(names []string, payload map[string]any) {
-	ui, _ := payload["uiSchema"].(map[string]any)
+func sortByFieldOrder(names []string, ui map[string]any) {
 	opts, _ := ui[uiOptionsKey].(map[string]any)
 	order, _ := opts[orderKey].([]any)
 	rank := func(name string) int {
@@ -186,4 +186,30 @@ func sortByFieldOrder(names []string, payload map[string]any) {
 		return len(order)
 	}
 	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(rank(a), rank(b)) })
+}
+
+// nestedFieldOrder lists the properties inside prop, at any depth, like the Task form shows
+// them. The paths are those of TaskRecapCol.Titles; ui is the uiSchema of prop.
+func nestedFieldOrder(prop, ui map[string]any) []string {
+	var out []string
+	var walk func(node, ui map[string]any, path string)
+	walk = func(node, ui map[string]any, path string) {
+		if items, isList := node["items"].(map[string]any); isList {
+			itemsUi, _ := ui["items"].(map[string]any)
+			walk(items, itemsUi, path)
+			return
+		}
+		props, _ := node["properties"].(map[string]any)
+		names := slices.Sorted(maps.Keys(props))
+		sortByFieldOrder(names, ui)
+		for _, name := range names {
+			child, _ := props[name].(map[string]any)
+			childUi, _ := ui[name].(map[string]any)
+			childPath := joinPath(path, name)
+			out = append(out, childPath)
+			walk(child, childUi, childPath)
+		}
+	}
+	walk(prop, ui, "")
+	return out
 }

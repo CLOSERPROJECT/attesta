@@ -44,6 +44,28 @@ describe('recap-presentation', () => {
 		expect(presentRecapCell(null)).toEqual({ mode: 'text', text: '—' });
 	});
 
+	test('objects and lists read as facts, in the authored order, not as JSON', () => {
+		const labels = (value: unknown, order?: string[]) => {
+			const cell = presentRecapCell(value, { order });
+			return cell.mode === 'records' && cell.records.map((r) => r.map(({ name }) => name));
+		};
+		const row = { charlie: 'c', other: 1, site: { a: 1, b: 2 }, xray: 'x' };
+		expect(labels([row, { xray: 1 }], ['xray', 'site', 'site.b', 'site.a', 'charlie'])).toEqual([
+			['xray', 'site', 'charlie', 'other'],
+			['xray']
+		]);
+		const site = presentRecapCell({ site: row.site }, { order: ['site', 'site.b', 'site.a'] });
+		expect(JSON.stringify(site)).toMatch(/"name":"b".*"name":"a"/);
+		expect(labels(row)).toEqual([['charlie', 'other', 'site', 'xray']]);
+
+		const text = (value: unknown) => presentRecapCell(value);
+		expect(text(['arsenic', 'silicon'])).toEqual({ mode: 'text', text: 'arsenic, silicon' });
+		expect(text([])).toEqual({ mode: 'text', text: '—' });
+		expect(text({})).toEqual({ mode: 'text', text: '—' });
+		expect(labels([{ a: 1 }, {}])).toEqual([['a']]);
+		expect(text([[1, 2]])).toEqual({ mode: 'text', text: '[[1,2]]' });
+	});
+
 	test('buildRecapViewModel presents rows in order', () => {
 		const rows = [row('a', 'Glass', true), row('b', 'Plastic', false)];
 		const vm = buildRecapViewModel(
@@ -122,6 +144,7 @@ describe('recap-presentation', () => {
 					['a', 'b']
 				],
 				[{ plan: file('a') }, ['a']],
+				[[{ plan: file('a') }, {}, 'x'], ['a']],
 				[
 					[{ panelId: 'P1', shot: file('a'), reports: [file('b')] }, { panelId: 'P2' }],
 					['a', 'b']

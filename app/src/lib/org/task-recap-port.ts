@@ -38,6 +38,8 @@ export type TaskRecapCol = {
 	 * `panelId`, `site.plan`. Rows of a list add nothing to a path.
 	 */
 	titles?: Record<string, string>;
+	/** Those properties as the Task form shows them, titled or not, by the same paths. */
+	order?: string[];
 };
 
 export type TaskRecapRow = {

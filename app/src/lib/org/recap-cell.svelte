@@ -50,11 +50,11 @@
 {:else if cell.mode === 'records'}
 	<ul class="m-0 grid max-w-md list-none gap-2 p-0 wrap-anywhere whitespace-normal">
 		{#each cell.records as record, i (i)}
-			<li>
+			<li class="border-border not-first:border-t not-first:pt-2">
 				<dl class="m-0 grid gap-x-3 gap-y-2 sm:grid-cols-[auto_1fr] sm:gap-y-1">
 					{#each record as { name, label, cell: part } (name)}
 						<div class="sm:contents">
-							<dt class="text-xs text-(--org-soft-fg) sm:text-sm">{label}</dt>
+							<dt class="text-(--org-soft-fg) max-sm:text-xs">{label}</dt>
 							<dd class="m-0"><RecapCell cell={part} {fileScope} /></dd>
 						</div>
 					{/each}

@@ -63,7 +63,10 @@ function parseColumns(raw: unknown): TaskRecapCol[] {
 			key,
 			title,
 			...(body.format === 'check' ? { format: 'check' as const } : {}),
-			...(titles ? { titles } : {})
+			...(titles ? { titles } : {}),
+			...(Array.isArray(body.order)
+				? { order: body.order.filter((path) => typeof path === 'string') }
+				: {})
 		});
 	}
 	return cols;

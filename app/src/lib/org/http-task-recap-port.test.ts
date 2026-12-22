@@ -64,9 +64,14 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.limit).toBe(1);
 	});
 
-	test('reads the titles of nested properties', async () => {
+	test('reads the titles and the order of nested properties', async () => {
 		const columns = [
-			{ key: 'panels', title: 'Panels', titles: { shot: 'Photo', 'site.kg': 'Peso', bad: 1 } },
+			{
+				key: 'panels',
+				title: 'Panels',
+				titles: { shot: 'Photo', 'site.kg': 'Peso', bad: 1 },
+				order: ['shot', 'site', 1]
+			},
 			{ key: 'note', title: 'Note', titles: null },
 			{ key: 'ok', title: 'OK', format: 'check' }
 		];
@@ -81,7 +86,12 @@ describe('HttpTaskRecapPort', () => {
 			jobInstanceId: 'T1'
 		});
 		expect(got.columns).toEqual([
-			{ key: 'panels', title: 'Panels', titles: { shot: 'Photo', 'site.kg': 'Peso' } },
+			{
+				key: 'panels',
+				title: 'Panels',
+				titles: { shot: 'Photo', 'site.kg': 'Peso' },
+				order: ['shot', 'site']
+			},
 			{ key: 'note', title: 'Note' },
 			{ key: 'ok', title: 'OK', format: 'check' }
 		]);
