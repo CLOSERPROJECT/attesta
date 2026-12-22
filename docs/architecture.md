@@ -84,7 +84,7 @@ Process done (Stream dpp.*)    → process   ─┼─► GET /01/{gtin}/10/{lot
 
 Org hit: Org HTML/credential/linkset; Stream-only extras (`/events`, process attachments) are not served on that branch. Detail: [`untp.md`](untp.md), ADR-0007.
 
-### Passport chain trace
+### Passport trace
 
 An Org Passport freezes its upstream inputs at issue ([ADR-0025](adr/0025-org-passport-chains.md)). `org.TracePassports` walks them into a DAG (breadth-first, deduped by Digital Link, so a shared ancestor is expanded once and referenced after; depth and node caps; missing upstream → placeholder). Surfaces:
 

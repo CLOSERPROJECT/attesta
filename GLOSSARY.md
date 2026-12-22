@@ -1,6 +1,6 @@
 # Attesta
 
-**Org** and **Stream** are different product nouns—do not mix them. `/my` hosts Formata Streams and may host **Org-backed streams**; `/app` is the instance-scoped Org operator surface.
+**Org** and the legacy Formata **Stream** are different product nouns—do not mix them. The public **Stream**, calculated from connected Org Configs, and its **Stages** are in the Org glossary ([ADR-0026](docs/adr/0026-calculated-streams.md)). `/my` hosts Formata Streams and may host **Org-backed streams**; `/app` is the instance-scoped Org operator surface.
 
 - **Org** (`/app`, Org-backed `/my`): [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)
 - **Stream** (Formata `/my`): [`docs/stream/GLOSSARY.md`](docs/stream/GLOSSARY.md)
