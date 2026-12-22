@@ -257,17 +257,10 @@ export function createTimelineSession(opts: TimelineSessionOptions): TimelineSes
 		}
 	}
 
-	/**
-	 * Which forms the server still serves (ViewerMayMountTask): an actionable card,
-	 * or an unfinished Task of an existing Job instance. A Start that stopped being
-	 * actionable is refused, and so is one whose card moved to its Job instance.
-	 */
+	/** Which forms the server still serves: it refuses the others, so they are not asked for. */
 	function servedBy(next: TimelineView): (entry: TimelineFormEntry) => boolean {
 		const served = timelineCards(next)
-			.filter(
-				({ ref, sub }) =>
-					sub.orgActionable || (!ref?.address.provisionalJob && sub.status !== 'done')
-			)
+			.filter(({ sub }) => sub.formServed)
 			.map((card) => card.key);
 		const orphan = model.orphanFocus;
 		const orphanKey = orphan && !orphan.provisionalJob ? formEntryKey(orphan) : null;

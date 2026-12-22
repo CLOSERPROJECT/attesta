@@ -289,12 +289,7 @@ func (l *DomainLoader) prepareTaskFormMountWithConfig(
 		JobInstanceID:    jobInstanceID,
 		StreamInstanceID: strings.TrimSpace(streamInstanceID),
 	}
-	var wl Worklist
-	if ref.StreamInstanceID == "" {
-		wl = projectWorklistUnfiltered(cfg, domain, op)
-	} else {
-		wl = ProjectWorklist(cfg, domain, op, ref.StreamInstanceID)
-	}
+	wl := mountWorklist(cfg, domain, op, ref.StreamInstanceID)
 	if !ViewerMayMountTask(cfg, wl, ref, op.Roles) {
 		return taskFormMount{}, ErrTaskBundleForbidden
 	}
@@ -305,6 +300,14 @@ func (l *DomainLoader) prepareTaskFormMountWithConfig(
 		Ref:    ref,
 		Roles:  op.Roles,
 	}, nil
+}
+
+// mountWorklist is the board ViewerMayMountTask judges a Task form against.
+func mountWorklist(cfg OrgConfig, domain Domain, op OperatorIdentity, streamInstanceID string) Worklist {
+	if streamInstanceID == "" {
+		return projectWorklistUnfiltered(cfg, domain, op)
+	}
+	return ProjectWorklist(cfg, domain, op, streamInstanceID)
 }
 
 func normalizeTaskFormAddress(scope Scope, jobID, taskID, jobInstanceID string) (Scope, string, string, string, error) {

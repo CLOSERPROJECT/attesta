@@ -44,6 +44,7 @@ function bootView(stream = 'pv-recovery'): TimelineView {
 						title: 'Truck arrive',
 						status: 'todo',
 						orgActionable: true,
+						formServed: true,
 						href: `/app/${stream}/new/intake/new/truckArrive`
 					}
 				]
@@ -76,6 +77,7 @@ function instanceView(
 						title: 'Register',
 						status: 'todo',
 						orgActionable: true,
+						formServed: true,
 						href: `/app/${stream}/i/${instance}/intake/${instance}/register`
 					}
 				]
@@ -1093,8 +1095,16 @@ describe('TimelineSession', () => {
 				substepId: string,
 				status: TimelineSubstep['status'],
 				orgActionable: boolean,
-				href: string
-			): TimelineSubstep => ({ substepId, title: substepId, status, orgActionable, href });
+				href: string,
+				formServed = status !== 'done'
+			): TimelineSubstep => ({
+				substepId,
+				title: substepId,
+				status,
+				orgActionable,
+				formServed,
+				href
+			});
 			const view = (subs: TimelineSubstep[]): TimelineView => ({
 				...instanceView(),
 				steps: [{ ...instanceView().steps[0]!, substeps: subs }]
@@ -1104,12 +1114,15 @@ describe('TimelineSession', () => {
 			const upcoming = `${base}/intake/261102-1/seal`;
 			const rowStart = `${base}/lot/new/weigh?seed.lotId=L1`;
 			const lockedStart = `${base}/lot/new/weigh?seed.lotId=L2`;
+			// A later Task of a row not started yet: the server previews it.
+			const laterOfRow = `${base}/lot/new/tare?seed.lotId=L2`;
 			const before = view([
 				card('register', 'todo', true, done),
 				card('check', 'todo', true, open),
 				card('seal', 'upcoming', false, upcoming),
 				card('weigh', 'todo', true, rowStart),
-				card('weigh2', 'todo', true, lockedStart)
+				card('weigh2', 'todo', true, lockedStart),
+				card('tare', 'upcoming', false, laterOfRow)
 			]);
 			const after = view([
 				card('register', 'done', false, done),
@@ -1117,7 +1130,8 @@ describe('TimelineSession', () => {
 				card('seal', 'upcoming', false, upcoming),
 				// The started row moved to its Job instance; the other row is locked now.
 				card('weigh', 'done', false, `${base}/lot/L1/weigh`),
-				card('weigh2', 'upcoming', false, lockedStart)
+				card('weigh2', 'upcoming', false, lockedStart, false),
+				card('tare', 'upcoming', false, laterOfRow)
 			]);
 			const formFetch = vi.fn(async (req) => formBundle({ taskId: req.taskId }));
 			const { session, formCache } = harness(
@@ -1130,6 +1144,8 @@ describe('TimelineSession', () => {
 			for (const { address, seed } of refs) formCache.putReady(address, formBundle(), seed);
 			const seal = registerAddr({ taskId: 'seal' });
 			formCache.putReady(seal, formBundle());
+			const tare = timelineCards(before).find((c) => c.sub.substepId === 'tare')!.ref!;
+			formCache.putReady(tare.address, formBundle(), tare.seed);
 
 			await session.domainChanged(
 				origin === 'own'
@@ -1137,7 +1153,11 @@ describe('TimelineSession', () => {
 					: { origin, revision: 2 }
 			);
 
-			expect(formFetch.mock.calls.map(([req]) => req.taskId).sort()).toEqual(['check', 'seal']);
+			expect(formFetch.mock.calls.map(([req]) => req.taskId).sort()).toEqual([
+				'check',
+				'seal',
+				'tare'
+			]);
 		}
 	);
 
@@ -1244,12 +1264,15 @@ describe('TimelineSession', () => {
 		});
 
 		test('Task completed by someone else: the form stays, marked, and the status is live', async () => {
-			const h = await openForm(withCard({ status: 'done', orgActionable: false }), {
-				edited: true,
-				formFetch: async () => {
-					throw new Error('forbidden');
+			const h = await openForm(
+				withCard({ status: 'done', orgActionable: false, formServed: false }),
+				{
+					edited: true,
+					formFetch: async () => {
+						throw new Error('forbidden');
+					}
 				}
-			});
+			);
 			await h.session.domainChanged({ origin: 'foreign', revision: 2 });
 			expect(h.formCache.get(key)?.bundle).toBe(h.mounted);
 			expect(h.formCache.get(key)?.unsubmittable).toBe(true);
@@ -1302,6 +1325,7 @@ describe('TimelineSession', () => {
 										title: 'Weigh',
 										status: 'todo',
 										orgActionable: true,
+										formServed: true,
 										href
 									}
 								]
@@ -1363,6 +1387,7 @@ describe('TimelineSession', () => {
 							title: 'Weigh',
 							status: 'todo' as const,
 							orgActionable: true,
+							formServed: true,
 							href
 						}))
 					}

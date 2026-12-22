@@ -21,6 +21,8 @@ export type TimelineSubstep = {
 	status: TaskStatus;
 	statusLabel?: string;
 	orgActionable?: boolean;
+	/** The server answers a fetch of this card's form, submittable or only readable. */
+	formServed?: boolean;
 	/** Substep matches at least one of the operator's roles (any status). Default timeline filter. */
 	forMyRole?: boolean;
 	/** Viewer has a submission on this done substep — modifies the Done chip label. */
