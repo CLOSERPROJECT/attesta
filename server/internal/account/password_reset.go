@@ -36,29 +36,23 @@ func (s Pages) AskReset(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 
-	if s.people != nil {
-		if err := s.people.CreateRecovery(r.Context(), email, s.resetRedirectURL(r)); err != nil {
-			if errors.Is(err, identity.ErrNotFound) {
-				http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
-				return
-			}
-			page.LogError(r, err, "failed to create password recovery for %s", email)
-			_ = s.site.RenderStatus(w, r, http.StatusBadGateway, "reset_request.html", resetRequestView{
-				Base:     s.site.Base(r, "reset_request_body"),
-				Email:    email,
-				ErrorKey: "reset_request_error_send_failed",
-			})
+	if err := s.people.CreateRecovery(r.Context(), email, s.resetRedirectURL(r)); err != nil {
+		if errors.Is(err, identity.ErrNotFound) {
+			http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 			return
 		}
+		page.LogError(r, err, "failed to create password recovery for %s", email)
+		_ = s.site.RenderStatus(w, r, http.StatusBadGateway, "reset_request.html", resetRequestView{
+			Base:     s.site.Base(r, "reset_request_body"),
+			Email:    email,
+			ErrorKey: "reset_request_error_send_failed",
+		})
+		return
 	}
 	http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 }
 
 func (s Pages) SetPassword(w http.ResponseWriter, r *http.Request) {
-	if s.people == nil {
-		http.NotFound(w, r)
-		return
-	}
 	userID, secret := resetConfirmParams(r)
 	if userID == "" || secret == "" {
 		http.Error(w, "invalid or expired reset link", http.StatusBadRequest)

@@ -40,10 +40,6 @@ func (s Pages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor ac
 }
 
 func (s Pages) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
-	if s.people == nil {
-		http.NotFound(w, r)
-		return
-	}
 	userID, secret := emailVerificationConfirmParams(r)
 	if userID == "" || secret == "" {
 		s.redirectEmailVerificationFailure(w, r)
@@ -155,9 +151,6 @@ func (s Pages) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Req
 }
 
 func (s Pages) postVerificationAppPathForUserID(r *http.Request, userID string) string {
-	if s.people == nil {
-		return page.HomePath
-	}
 	user, err := s.people.GetUserByID(r.Context(), userID)
 	if err != nil {
 		return page.HomePath

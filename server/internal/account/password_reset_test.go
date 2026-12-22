@@ -520,18 +520,6 @@ func TestHandleResetRequestAdditionalBranches(t *testing.T) {
 }
 
 func TestHandleResetConfirmAdditionalBranches(t *testing.T) {
-	t.Run("identity missing", func(t *testing.T) {
-		server := &testArea{site: pagetest.SiteOf(resetTemplates()), now: time.Now}
-		req := httptest.NewRequest(http.MethodGet, "/reset/confirm?userId=user-1&secret=secret-1", nil)
-		rec := httptest.NewRecorder()
-
-		server.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-		}
-	})
-
 	t.Run("invalid post form", func(t *testing.T) {
 		server := &testArea{identity: &identitytest.Store{}, site: pagetest.SiteOf(resetTemplates()), now: time.Now}
 		req := httptest.NewRequest(http.MethodPost, "/reset/confirm?userId=user-1&secret=secret-1", strings.NewReader("%zz"))

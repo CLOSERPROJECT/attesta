@@ -25,9 +25,6 @@ func (g Guards) Visitor(r *http.Request) (Visitor, error) {
 	if isPlatformAdminSessionValue(secret) {
 		return g.platformAdminVisitor()
 	}
-	if g.people == nil {
-		return Visitor{}, identity.ErrUnauthorized
-	}
 	session, err := g.people.GetSession(r.Context(), secret)
 	if err != nil {
 		return Visitor{}, err
@@ -77,7 +74,7 @@ func (g Guards) StartPlatformAdminSession(w http.ResponseWriter, r *http.Request
 // EndSession signs the visitor out here even when identity cannot forget the session.
 func (g Guards) EndSession(w http.ResponseWriter, r *http.Request) {
 	secret, err := SessionSecret(r)
-	if err == nil && g.people != nil && !isPlatformAdminSessionValue(secret) {
+	if err == nil && !isPlatformAdminSessionValue(secret) {
 		if err := g.people.DeleteSession(r.Context(), secret); err != nil {
 			page.LogError(r, err, "failed to delete session during logout")
 		}

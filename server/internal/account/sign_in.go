@@ -82,10 +82,6 @@ func (s Pages) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if s.people == nil {
-		http.Error(w, "login unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	session, err := s.people.CreateEmailPasswordSession(r.Context(), email, password)
 	if isLoginCredentialError(err) {
 		view := loginView{
@@ -126,10 +122,6 @@ func (s Pages) SignupForm(w http.ResponseWriter, r *http.Request) {
 func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse signup form")
-		return
-	}
-	if s.people == nil {
-		http.Error(w, "signup unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))

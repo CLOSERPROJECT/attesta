@@ -517,22 +517,6 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 	}
 }
 
-func TestHandleLoginIdentityUnavailable(t *testing.T) {
-	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
-	form := url.Values{}
-	form.Set("email", "u1@example.com")
-	form.Set("password", "secure-password")
-	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-
-	server.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
-	}
-}
-
 func TestHandleLogoutWithoutCookieStillRedirects(t *testing.T) {
 	server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 	req := httptest.NewRequest(http.MethodPost, "/logout", nil)
@@ -749,20 +733,6 @@ func TestHandleSignupRejectsEmptyConfirmPassword(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "signup_error_password_mismatch") {
 		t.Fatalf("body = %q", rec.Body.String())
-	}
-}
-
-func TestHandleSignupIdentityUnavailable(t *testing.T) {
-	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
-	server := &testArea{site: pagetest.SiteOf(signupTemplates()), now: time.Now}
-	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User+One&email=u1%40example.com&password=secure-password&confirm_password=secure-password"))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-
-	server.ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
 	}
 }
 

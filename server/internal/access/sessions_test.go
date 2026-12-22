@@ -137,7 +137,7 @@ func TestVisitorIsNobodyWithATamperedCookie(t *testing.T) {
 }
 
 func TestPlatformAdminCookieFollowsTheSettings(t *testing.T) {
-	guards := access.New(nil, nil, nil, clock)
+	guards := guardsWith(t, nil)
 	t.Setenv("ADMIN_EMAIL", "ADMIN@EXAMPLE.COM")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	r := requestWith("/", session(accesstest.PlatformAdminSession()))
@@ -204,13 +204,10 @@ func TestVisitorIsNobodyWhileIdentityFails(t *testing.T) {
 	noSession := &identitytest.Store{
 		GetSessionFunc: func(context.Context, string) (identity.Session, error) { return identity.Session{}, boom },
 	}
-	for _, tc := range []struct {
-		people identity.Store
-		want   error
-	}{{noUser, boom}, {noSession, boom}, {nil, identity.ErrUnauthorized}} {
-		visitor, err := access.New(tc.people, nil, nil, clock).Visitor(requestWith("/", session("member")))
-		if !errors.Is(err, tc.want) || visitor.User != nil {
-			t.Errorf("visitor = %+v, %v, want %v", visitor.User, err, tc.want)
+	for _, people := range []identity.Store{noUser, noSession} {
+		visitor, err := access.New(people, nil, nil, clock).Visitor(requestWith("/", session("member")))
+		if !errors.Is(err, boom) || visitor.User != nil {
+			t.Errorf("visitor = %+v, %v, want %v", visitor.User, err, boom)
 		}
 	}
 }

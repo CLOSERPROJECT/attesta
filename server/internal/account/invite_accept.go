@@ -19,10 +19,6 @@ func inviteAcceptParams(r *http.Request) (string, string, string, string) {
 }
 
 func (s Pages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
-	if s.people == nil {
-		http.NotFound(w, r)
-		return
-	}
 	teamID, membershipID, userID, secret := inviteAcceptParams(r)
 	if teamID == "" || membershipID == "" || userID == "" || secret == "" {
 		http.Error(w, "invalid invite link", http.StatusBadRequest)

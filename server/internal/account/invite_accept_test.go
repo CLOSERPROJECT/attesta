@@ -136,16 +136,6 @@ func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 }
 
 func TestHandleInviteAcceptBranches(t *testing.T) {
-	t.Run("identity missing", func(t *testing.T) {
-		server := &testArea{now: time.Now}
-		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
-		rec := httptest.NewRecorder()
-		server.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-		}
-	})
-
 	t.Run("invalid params", func(t *testing.T) {
 		server := &testArea{identity: &identitytest.Store{}, now: time.Now}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1", nil)

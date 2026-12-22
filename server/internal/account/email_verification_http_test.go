@@ -516,16 +516,6 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 			t.Fatalf("status = %d", rec.Code)
 		}
 	})
-
-	t.Run("nil identity not found", func(t *testing.T) {
-		server := &testArea{}
-		req := httptest.NewRequest(http.MethodGet, emailVerificationConfirmPath()+"?userId=u&secret=s", nil)
-		rec := httptest.NewRecorder()
-		server.ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d", rec.Code)
-		}
-	})
 }
 
 func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
@@ -574,11 +564,6 @@ func TestPostVerificationAppPathForUserIDFallback(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	if got := server.pages().postVerificationAppPathForUserID(req, "missing"); got != page.HomePath {
 		t.Fatalf("got %q, want %s", got, page.HomePath)
-	}
-
-	nilIdentity := &testArea{}
-	if got := nilIdentity.pages().postVerificationAppPathForUserID(req, "any"); got != page.HomePath {
-		t.Fatalf("nil identity got %q, want %s", got, page.HomePath)
 	}
 }
 
