@@ -50,6 +50,6 @@ Every Config expression binds the whole Domain, so evaluation and the Task form 
 - Expressions over plant history undercount silently. Count-based ids move to [ADR-0021](0021-org-entity-numbering.md). Any other rule over history (uniqueness, running totals) needs a platform feature, not an expression.
 - startsWhen `all` quantifies over open Job instances.
 - Closing is checked only for the Commit's own instance, so Config must finish or end an instance through its own Tasks. Because closing is final, Config must not let an instance be finished before its work is over.
-- Closed does not mean that every Task was done. A reader must not work out the state of a closed instance from its Tasks: the outcome on the anchor says whether it was ended early.
+- Closed does not mean that every Task was done. A reader must not work out the state of a closed instance from its Tasks: the outcome on the anchor says whether somebody ended it.
 - A second try is a new instance. An ended one issues no Passport for the work it stopped, and Passports issued in it earlier stay. Its Passport inputs are not reserved ([ADR-0025](0025-org-passport-chains.md)), so another instance may take the same ones.
 - The closing Commit stamps every record of the instance once (about 230 for a Feragame truck).

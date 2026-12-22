@@ -29,10 +29,10 @@ _Avoid_: version (Config version is a different noun), etag
 **Open Domain**: The part of an Org stream's Domain that Config expressions bind: the records of open Org stream instances plus plant-scoped records not yet closed. An instance and the entities it minted leave it in the Commit that **closes** the instance, except those carried by `openWhile`. See [ADR-0020](../adr/0020-org-open-domain.md).\
 _Avoid_: Live Domain; active Domain; a Domain per instance; History's closed filter as leaving the Open Domain
 
-**Closed** (Org stream instance): The instance takes no more work and never reopens, because a Commit finished it or ended it early with an **Outcome**. See [ADR-0020](../adr/0020-org-open-domain.md).\
+**Closed** (Org stream instance): The instance takes no more work and never reopens, because a Commit finished it or ended it early with an **Outcome**. `/app` calls work with an Outcome **Closed early** (it: Chiuso in anticipo). See [ADR-0020](../adr/0020-org-open-domain.md).\
 _Avoid_: Reading closed as done; reopening; Archive
 
-**Outcome** (status `ended`): Why an Org stream instance was closed before its work was finished: a name declared in `stream.outcomes`, with the person's reason. A finished instance has none. See [ADR-0020](../adr/0020-org-open-domain.md) and [authoring](../agents/org-config-authoring.md#ending-work-early-onsubmitclose).\
+**Outcome** (status `ended`): Why somebody ended an Org stream instance: a name declared in `stream.outcomes`, with the person's reason. An instance that closed only because it was finished has none. See [ADR-0020](../adr/0020-org-open-domain.md) and [authoring](../agents/org-config-authoring.md#ending-work-early-onsubmitclose).\
 _Avoid_: Task status; a decision that can be taken again (on hold, request changes); rejected Passport
 
 **Entity number**: The progressive the platform assigns at Commit to a minted entity of a numbered kind, from a per-bucket counter declared on the kind; the entity's id is built from it and it is never reused. See [ADR-0021](../adr/0021-org-entity-numbering.md).\
