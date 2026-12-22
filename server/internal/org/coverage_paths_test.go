@@ -1285,6 +1285,7 @@ func (e *errDomainStore) ListClosedJobInstances(context.Context, Scope, string, 
 	return nil, 0, e.err
 }
 
+func (e *errDomainStore) AnyOutcome(context.Context, Scope) (bool, error) { return false, e.err }
 func (e *errDomainStore) FilesInSubmissions(context.Context, Scope, []string) (map[string]bool, error) {
 	return nil, e.err
 }

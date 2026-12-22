@@ -115,6 +115,7 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 			byRev, openOrdered, byInstance,
 			unique(scoped("jobId", "id")),
 			plain(scoped("jobId", "rev", "i")),
+			plain(scoped("outcome.key")),
 		},
 	} {
 		if _, err := coll.Indexes().CreateMany(ctx, models); err != nil {
@@ -803,6 +804,25 @@ func (s *MongoDomainStore) ListClosedJobInstances(ctx context.Context, scope Sco
 		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
 	}
 	return asm.domain.JobInstances, int(total), nil
+}
+
+func (s *MongoDomainStore) AnyOutcome(ctx context.Context, scope Scope) (bool, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return false, err
+	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		return false, err
+	}
+	filter := append(scopeFilter(scope), bson.E{Key: "outcome.key", Value: bson.D{{Key: "$gt", Value: ""}}})
+	err = s.jobInstances().FindOne(ctx, filter, options.FindOne().SetProjection(bson.D{{Key: "_id", Value: 1}})).Err()
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("org mongo domain any outcome: %w", err)
+	}
+	return true, nil
 }
 
 func (s *MongoDomainStore) FilesInSubmissions(ctx context.Context, scope Scope, ids []string) (map[string]bool, error) {

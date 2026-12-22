@@ -242,6 +242,20 @@ func contractOutcome(t *testing.T, s DomainStore, org string) {
 	}); err == nil {
 		t.Fatal("an outcome on open work: want it refused")
 	}
+	anyOutcome := func(stream string) bool {
+		t.Helper()
+		found, err := s.AnyOutcome(t.Context(), Scope{Org: org, Stream: stream})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if err := s.Put(t.Context(), Scope{Org: org, Stream: "other"}, closingFixture()); err != nil {
+		t.Fatal(err)
+	}
+	if anyOutcome("main") || anyOutcome("missing") {
+		t.Fatal("an outcome was found where none is stored")
+	}
 	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d, err := closeTruckT1(t.Context(), d)
 		d.JobInstances[0].Outcome = late
@@ -255,6 +269,9 @@ func contractOutcome(t *testing.T, s DomainStore, org string) {
 		if err != nil || owned.JobInstances[0].Outcome != late {
 			t.Fatalf("%s = %+v err=%v, want its outcome", id, owned.JobInstances, err)
 		}
+	}
+	if !anyOutcome("main") || anyOutcome("other") {
+		t.Fatal("an outcome counts for its own stream, and only there")
 	}
 	copied, err := s.GetInstance(t.Context(), scope, "T1")
 	if err != nil {

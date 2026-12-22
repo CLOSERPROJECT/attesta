@@ -108,6 +108,12 @@ type ClosedJobInstancePager interface {
 	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 
+type OutcomeReader interface {
+	// AnyOutcome is whether an instance of the stream was ever ended with an Outcome.
+	// A scope without a Domain has none.
+	AnyOutcome(ctx context.Context, scope Scope) (bool, error)
+}
+
 type SubmissionFileReader interface {
 	// FilesInSubmissions returns which of ids the Submissions of scope list, open and
 	// closed. A scope without a Domain lists none. It never answers on partial data: the
@@ -122,6 +128,7 @@ type DomainStore interface {
 	OpenDomainStore
 	DomainEntityReader
 	ClosedJobInstancePager
+	OutcomeReader
 	SubmissionFileReader
 }
 
@@ -526,6 +533,16 @@ func (s *MemoryDomainStore) ListClosedJobInstances(_ context.Context, scope Scop
 	start := min(max(offset, 0), total)
 	end := min(start+max(limit, 0), total)
 	return newestFirst[start:end], total, nil
+}
+
+func (s *MemoryDomainStore) AnyOutcome(_ context.Context, scope Scope) (bool, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return false, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.ContainsFunc(s.byKey[scopeKey(scope)].JobInstances, func(inst JobInstance) bool { return !inst.Outcome.isZero() }), nil
 }
 
 func (s *MemoryDomainStore) FilesInSubmissions(_ context.Context, scope Scope, ids []string) (map[string]bool, error) {
