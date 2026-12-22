@@ -460,6 +460,10 @@ recap:
 
 Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields` or `refs`; at least one column; each `columns[].field` must be one of the kind's facts (or be reserved `id`); no duplicate fields; unknown column keys are rejected. `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. `format` accepts only `check`, cannot combine with `labelsFrom`, and is rejected on reserved `id`. Omit `labelsFrom` / `format` or set them to YAML null to leave the column unmapped / default-boolean; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged; `format` is carried on `TaskRecapCol` for the SPA. Submission-mode recap does not use `labelsFrom` or `format`. Omit `recap` (or leave it empty) when the Task has no overview table.
 
+### Required choices (Task form)
+
+A multi-choice (`uniqueItems: true`, with the options in `items.enum` or as `items.oneOf` constants) listed in `required` needs at least one option in the form; write `minItems: 0` to let it stay empty. A required switch or checkbox only needs an answer, and may be sent as "no": for a consent that must be given, add `const: true`.
+
 ### File fields (Task form)
 
 A **File field** ([ADR-0027](../adr/0027-org-task-form-files.md)) stores what a person uploads. One file, or several:
