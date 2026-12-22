@@ -1,7 +1,12 @@
 package org
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
+	"log"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -396,8 +401,7 @@ func TestMintClosedID(t *testing.T) {
 	_, err := c.Commit(t.Context(), closingScope(), closingOp(), CommitRequest{
 		TaskPath: "yard/remint", JobInstanceID: "B1", Value: map[string]any{"ticketId": "T-S1"},
 	})
-	// Commit maps the store sentinel to kind mutate; the message stays ErrClosedRecord.
-	wantCommitErr(t, err, CodeAlreadyExists, ErrClosedRecord.Error())
+	wantCommitErr(t, err, CodeAlreadyExists, "belongs to closed work")
 	open, getErr := domains.GetOpen(t.Context(), closingScope())
 	if getErr != nil {
 		t.Fatal(getErr)
@@ -497,4 +501,20 @@ func TestClosingIsRefusedAfterTheWrite(t *testing.T) {
 		_, err = c.Commit(t.Context(), closingScope(), closingOp(), start)
 		wantCommitErr(t, err, CodeConfigRule, "no answer")
 	})
+}
+
+func TestRefuseStoreKeepsTheStoreErrorOutOfTheAnswer(t *testing.T) {
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	err := refuseStore(fmt.Errorf("%w: E11000 duplicate key error collection: attesta.org_entities", ErrClosedRecord))
+
+	var refusal *Refusal
+	if !errors.As(err, &refusal) || refusal.Code != CodeAlreadyExists || strings.Contains(refusal.Message, "E11000") {
+		t.Fatalf("err = %v, want %q without the store error", err, CodeAlreadyExists)
+	}
+	if !strings.Contains(logged.String(), "E11000") {
+		t.Fatalf("log = %q, want the store error", logged.String())
+	}
 }

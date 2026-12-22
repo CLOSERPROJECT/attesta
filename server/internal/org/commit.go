@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -425,7 +426,9 @@ func refuseStore(err error) error {
 	case errors.Is(err, ErrFileTaken):
 		return refuse(http.StatusConflict, CodeFileTaken, "a file in this form is already part of another submission. Remove it and upload it again.")
 	case errors.Is(err, ErrClosedRecord):
-		return refuse(http.StatusConflict, CodeAlreadyExists, err.Error())
+		// The Mongo store wraps its own error, which names the database and collection.
+		log.Printf("org: commit: %v", err)
+		return refuse(http.StatusConflict, CodeAlreadyExists, "this id belongs to closed work, use another one")
 	case errors.Is(err, ErrDPPExists):
 		return refusePassportExists()
 	default:
