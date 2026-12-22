@@ -26,7 +26,7 @@ const bundle: TaskFormBundle = {
 };
 
 const gone = new CommitDomainError('refused', 422, 'schema', {
-	fields: [{ path: ['pallet'], keyword: 'enum', params: { allowedValues: [] } }]
+	fields: [{ path: ['pallet'], keyword: 'enum', params: { allowedValues: ['B9'] } }]
 });
 
 describe('TaskForm after a refused Commit', () => {

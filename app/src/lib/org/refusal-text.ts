@@ -105,7 +105,10 @@ const REFUSALS: Record<string, Entry> = {
 	'config-rule': { commit: ({ detail }) => detail || m.refusal_general() },
 
 	schema: {
-		commit: ({ fields }) => (hasGone(fields) ? m.refusal_schema_gone() : m.refusal_schema())
+		commit: ({ fields }) => {
+			if (fields?.length && fields.every(hasNothingToChoose)) return m.refusal_schema_empty();
+			return formChanged(fields) ? m.refusal_schema_changed() : m.refusal_schema();
+		}
 	},
 	'invalid-value': onValue(() => m.refusal_invalid_value()),
 	'nothing-to-submit': { commit: () => m.refusal_nothing_to_submit() },
@@ -184,17 +187,29 @@ export function hasRefusalText(code: string): boolean {
 	return Object.hasOwn(REFUSALS, code);
 }
 
-// A choice or a row that the form still offers is gone.
-const GONE_KEYWORDS = new Set(['enum', 'additionalProperties']);
+/**
+ * What the open form offers or asks for is not what the server holds it to. The form asks for
+ * every value it requires before sending, so a `required` one is for a row or field it lacks.
+ */
+const CHANGED_KEYWORDS = new Set(['enum', 'additionalProperties', 'required']);
 
-const hasGone = (fields: RefusalDetails['fields']) =>
-	Boolean(fields?.some((f) => GONE_KEYWORDS.has(f.keyword)));
+const formChanged = (fields: RefusalDetails['fields']) =>
+	Boolean(fields?.some((f) => CHANGED_KEYWORDS.has(f.keyword)));
+
+/** An empty choice list: taken in the meantime, or never filled. The two look alike from here. */
+export function hasNothingToChoose({
+	keyword,
+	params
+}: {
+	keyword: string;
+	params: Record<string, unknown>;
+}): boolean {
+	const { allowedValues } = params;
+	return keyword === 'enum' && Array.isArray(allowedValues) && allowedValues.length === 0;
+}
 
 export function isPageOutOfDate(code: string, { fields }: RefusalDetails = {}): boolean {
-	// The form asks for every value it requires before sending: one the server still
-	// misses is for a row or field the open form does not have.
-	const unasked = fields?.some((f) => f.keyword === 'required');
-	return OUT_OF_DATE.has(code) || hasGone(fields) || Boolean(unasked);
+	return OUT_OF_DATE.has(code) || formChanged(fields);
 }
 
 function entry(code: string): Entry {

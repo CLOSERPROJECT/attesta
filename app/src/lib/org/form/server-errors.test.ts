@@ -70,7 +70,7 @@ describe('server errors of a schema refusal', () => {
 			const told = serverErrors(
 				'schema',
 				schemaRefusal([
-					{ path: ['pallet'], keyword: 'enum', params: { allowedValues: [] } },
+					{ path: ['pallet'], keyword: 'enum', params: { allowedValues: ['PAL-2'] } },
 					{
 						path: ['weights'],
 						keyword: 'additionalProperties',
@@ -86,6 +86,16 @@ describe('server errors of a schema refusal', () => {
 			]);
 		}
 	);
+
+	test.each(['en', 'it'] as const)('say that there is nothing to choose (%s)', (locale) => {
+		const told = serverErrors(
+			'schema',
+			schemaRefusal([{ path: ['pallet'], keyword: 'enum', params: { allowedValues: [] } }]),
+			{ pallet: 'PAL-1' },
+			locale
+		);
+		expect(told.map(({ message }) => message)).toEqual([m.form_nothing_to_choose({}, { locale })]);
+	});
 
 	test('put a list nobody filled in on the list, once', () => {
 		const told = serverErrors(

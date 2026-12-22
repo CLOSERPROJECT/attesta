@@ -76,8 +76,24 @@ describe('isPageOutOfDate', () => {
 			expect(isPageOutOfDate('schema', about(keyword)), keyword).toBe(true);
 		}
 		expect(isPageOutOfDate('schema', about('minimum'))).toBe(false);
-		expect(said('en', 'schema', about('enum'))).toBe(m.refusal_schema_gone({}, { locale: 'en' }));
+		for (const keyword of ['enum', 'additionalProperties', 'required']) {
+			expect(said('en', 'schema', about(keyword)), keyword).toBe(
+				m.refusal_schema_changed({}, { locale: 'en' })
+			);
+		}
 		expect(said('it', 'schema', about('minimum'))).toBe(m.refusal_schema({}, { locale: 'it' }));
+	});
+
+	test('an empty choice list is said to be empty, not changed', () => {
+		const empty = { path: ['a'], keyword: 'enum', params: { allowedValues: [] } };
+		const added = { path: ['b'], keyword: 'required', params: {} };
+		expect(isPageOutOfDate('schema', { fields: [empty] })).toBe(true);
+		expect(said('en', 'schema', { fields: [empty] })).toBe(
+			m.refusal_schema_empty({}, { locale: 'en' })
+		);
+		expect(said('en', 'schema', { fields: [empty, added] })).toBe(
+			m.refusal_schema_changed({}, { locale: 'en' })
+		);
 	});
 
 	test('what the person typed is not', () => {

@@ -13,6 +13,7 @@ import * as m from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
 import type { SchemaRefusalField } from '../commit-port.js';
+import { hasNothingToChoose } from '../refusal-text.js';
 
 /** The server checks a Commit with the same rules; `form-schema-parity.test.ts` holds both to them. */
 export const FORM_AJV_OPTIONS = { ...DEFAULT_AJV_CONFIG, $data: true, messages: false } as const;
@@ -90,7 +91,7 @@ export function wordSchemaErrors(
 			const name = params.missingProperty ?? params.additionalProperty ?? params.propertyName;
 			return {
 				path: typeof name === 'string' ? [...at, name] : at,
-				message: goneMessage(keyword, locale) ?? message
+				message: goneMessage({ keyword, params }, locale) ?? message
 			};
 		}),
 		value,
@@ -102,7 +103,12 @@ export function wordSchemaErrors(
  * The server holds the value to the form as it is now, and the open form accepted it: what it
  * offered has gone since, and Ajv's words for that ask for something the person cannot do.
  */
-function goneMessage(keyword: string, locale: Locale): string | undefined {
+function goneMessage(
+	error: { keyword: string; params: Record<string, unknown> },
+	locale: Locale
+): string | undefined {
+	const { keyword } = error;
+	if (hasNothingToChoose(error)) return m.form_nothing_to_choose({}, { locale });
 	if (keyword === 'enum') return m.form_choice_gone({}, { locale });
 	if (keyword === 'additionalProperties') return m.form_part_gone({}, { locale });
 	return undefined;
