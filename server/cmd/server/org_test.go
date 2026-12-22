@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // seedOrgDemo puts Feragame Active Config for handler tests. Product boot
@@ -59,7 +61,7 @@ func arriveIntakeTruck(t *testing.T, server *Server, sessionID string) string {
 }
 
 func TestEnsureLivingStoresUsesMemoryWithoutMongo(t *testing.T) {
-	server := &Server{store: NewMemoryStore()}
+	server := &Server{store: taxonomy.NewMemoryStore()}
 	server.ensureOrgStores()
 	if _, ok := server.orgDomains.(*org.MemoryDomainStore); !ok {
 		t.Fatalf("domains = %T, want *org.MemoryDomainStore", server.orgDomains)
@@ -111,7 +113,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -177,7 +179,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 func TestLivingDomainLoadUnauthenticated(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         time.Now,
 	}
@@ -202,7 +204,7 @@ func TestLivingDomainLoadUnverified(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -229,7 +231,7 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 		tmpl:        testTemplates(),
@@ -262,7 +264,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		orgAuthorizer: org.AllowAllAuthorizer{},
@@ -374,7 +376,7 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 func TestLivingCommitUnauthenticated(t *testing.T) {
 	server := &Server{
 		identity:      testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           time.Now,
 		orgAuthorizer: org.AllowAllAuthorizer{},
@@ -462,7 +464,7 @@ func TestLivingCommitAuthorizerDeny(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		orgAuthorizer: org.DenyAllAuthorizer{},
@@ -500,7 +502,7 @@ func TestLivingCommitMuxRegistration(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		tmpl:          testTemplates(),
@@ -532,7 +534,7 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		tmpl:          testTemplates(),
@@ -565,7 +567,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		tmpl:          testTemplates(),
@@ -589,7 +591,7 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         time.Now,
 		tmpl:        testTemplates(),

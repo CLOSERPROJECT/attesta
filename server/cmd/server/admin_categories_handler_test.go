@@ -17,31 +17,33 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type failingListCategoriesStore struct {
-	*MemoryStore
+	*taxonomy.MemoryStore
 	err error
 }
 
-func (s *failingListCategoriesStore) ListCategories(_ context.Context) ([]Category, error) {
+func (s *failingListCategoriesStore) ListCategories(_ context.Context) ([]taxonomy.Category, error) {
 	return nil, s.err
 }
 
 type failingListSubCategoriesStore struct {
-	*MemoryStore
+	*taxonomy.MemoryStore
 	err error
 }
 
-func (s *failingListSubCategoriesStore) ListSubCategories(_ context.Context, _ string) ([]SubCategory, error) {
+func (s *failingListSubCategoriesStore) ListSubCategories(_ context.Context, _ string) ([]taxonomy.SubCategory, error) {
 	return nil, s.err
 }
 
-func seedPlatformAdminTaxonomy(t *testing.T, store Store) {
+func seedPlatformAdminTaxonomy(t *testing.T, store taxonomy.Store) {
 	t.Helper()
-	err := store.ReplaceTaxonomy(t.Context(), []Category{
+	err := store.ReplaceTaxonomy(t.Context(), []taxonomy.Category{
 		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
-	}, []SubCategory{
+	}, []taxonomy.SubCategory{
 		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: english("PO management")},
 		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2, Descriptions: english("Ship orders")},
 	})
@@ -50,7 +52,7 @@ func seedPlatformAdminTaxonomy(t *testing.T, store Store) {
 	}
 }
 
-func newCategoriesAdminServer(t *testing.T, store Store) *Server {
+func newCategoriesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
@@ -88,7 +90,7 @@ func postAdminSubcategories(t *testing.T, server *Server, parentSlug string, for
 }
 
 func TestHandleAdminSubcategoriesCreate(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -116,7 +118,7 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 }
 
 func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -145,7 +147,7 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 }
 
 func TestHandleAdminSubcategoriesDelete(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -166,7 +168,7 @@ func TestHandleAdminSubcategoriesDelete(t *testing.T) {
 }
 
 func TestHandleAdminSubcategoriesReorder(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -192,7 +194,7 @@ func TestHandleAdminSubcategoriesReorder(t *testing.T) {
 }
 
 func TestHandleAdminSubcategoriesCreateDuplicateSlug(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -226,7 +228,7 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 	}
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
@@ -252,7 +254,7 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 }
 
 func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 	putStage(t, server, org.Scope{Org: "acme", Stream: "buying"}, testStage{Title: "Buying", Category: "supply-chain", SubCategory: "procurement"})
@@ -300,7 +302,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 }
 
 func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -327,7 +329,7 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -355,9 +357,9 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	if _, err := store.CreateCategory(t.Context(), Category{
+	if _, err := store.CreateCategory(t.Context(), taxonomy.Category{
 		Slug: "empty-group", Names: english("Empty Group"), Icon: "weee",
 	}); err != nil {
 		t.Fatalf("CreateCategory: %v", err)
@@ -381,9 +383,9 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	if _, err := store.CreateCategory(t.Context(), Category{
+	if _, err := store.CreateCategory(t.Context(), taxonomy.Category{
 		Slug: "second-group", Names: english("Second Group"), Icon: "weee",
 	}); err != nil {
 		t.Fatalf("CreateCategory: %v", err)
@@ -412,7 +414,7 @@ func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesCreateGroupDuplicateSlug(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -446,7 +448,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 	}
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
@@ -472,7 +474,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesCreateGroupHTMXPanelPartial(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -536,7 +538,7 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 	}
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
@@ -564,7 +566,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		store: &failingListCategoriesStore{
-			MemoryStore: NewMemoryStore(),
+			MemoryStore: taxonomy.NewMemoryStore(),
 			err:         errors.New("list categories failed"),
 		},
 		identity:    &identitytest.Store{},
@@ -585,7 +587,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -619,7 +621,7 @@ func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesNewGroupForm(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -648,7 +650,7 @@ func TestHandleAdminCategoriesNewGroupForm(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesHTMXPanelPartial(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -679,10 +681,10 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{ErrTaxonomySlugExists, adminTaxonomyErrorSlugExists},
-		{ErrInvalidTaxonomyIcon, adminTaxonomyErrorInvalidIcon},
-		{ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren},
-		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
+		{taxonomy.ErrSlugExists, adminTaxonomyErrorSlugExists},
+		{taxonomy.ErrInvalidIcon, adminTaxonomyErrorInvalidIcon},
+		{taxonomy.ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren},
+		{taxonomy.ErrReorderBoundary, adminTaxonomyErrorReorderBoundary},
 		{mongo.ErrNoDocuments, adminTaxonomyErrorCategoryNotFound},
 		{errors.New("boom"), adminTaxonomyErrorSaveFailed},
 	}
@@ -696,13 +698,13 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{ErrTaxonomySlugExists, adminTaxonomyErrorSlugExists},
-		{ErrInvalidTaxonomyIcon, adminTaxonomyErrorInvalidIcon},
+		{taxonomy.ErrSlugExists, adminTaxonomyErrorSlugExists},
+		{taxonomy.ErrInvalidIcon, adminTaxonomyErrorInvalidIcon},
 		{subCategoryInUseError{use: streams.Use{Stage: true}}, adminTaxonomyInUseByStage},
 		{subCategoryInUseError{use: streams.Use{Record: true}}, adminTaxonomyInUseByStream},
 		{subCategoryInUseError{use: streams.Use{Stage: true, Record: true}}, adminTaxonomyInUseByBoth},
 		{fmt.Errorf("%w: down", errSubCategoryUseUnknown), adminTaxonomyUseUnknown},
-		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
+		{taxonomy.ErrReorderBoundary, adminTaxonomyErrorReorderBoundary},
 		{mongo.ErrNoDocuments, adminTaxonomyErrorSubcategoryNotFound},
 		{errors.New("leaf boom"), adminTaxonomyErrorSaveFailed},
 	}
@@ -714,7 +716,7 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 }
 
 func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -763,7 +765,7 @@ func TestHandleAdminCategoriesGuardsAndUnknownIntent(t *testing.T) {
 }
 
 type failingTaxonomyMutationsStore struct {
-	*MemoryStore
+	*taxonomy.MemoryStore
 	updateCategoryErr     error
 	deleteCategoryErr     error
 	reorderCategoryErr    error
@@ -771,9 +773,9 @@ type failingTaxonomyMutationsStore struct {
 	reorderSubCategoryErr error
 }
 
-func (s *failingTaxonomyMutationsStore) UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (Category, error) {
+func (s *failingTaxonomyMutationsStore) UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (taxonomy.Category, error) {
 	if s.updateCategoryErr != nil {
-		return Category{}, s.updateCategoryErr
+		return taxonomy.Category{}, s.updateCategoryErr
 	}
 	return s.MemoryStore.UpdateCategory(ctx, slug, names, icon)
 }
@@ -792,9 +794,9 @@ func (s *failingTaxonomyMutationsStore) ReorderCategory(ctx context.Context, slu
 	return s.MemoryStore.ReorderCategory(ctx, slug, direction)
 }
 
-func (s *failingTaxonomyMutationsStore) UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (SubCategory, error) {
+func (s *failingTaxonomyMutationsStore) UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (taxonomy.SubCategory, error) {
 	if s.updateSubCategoryErr != nil {
-		return SubCategory{}, s.updateSubCategoryErr
+		return taxonomy.SubCategory{}, s.updateSubCategoryErr
 	}
 	return s.MemoryStore.UpdateSubCategory(ctx, categorySlug, slug, names, icon, descriptions)
 }
@@ -807,13 +809,13 @@ func (s *failingTaxonomyMutationsStore) ReorderSubCategory(ctx context.Context, 
 }
 
 func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
-	base := NewMemoryStore()
+	base := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, base)
 	store := &failingTaxonomyMutationsStore{
 		MemoryStore:           base,
-		updateCategoryErr:     ErrInvalidTaxonomyIcon,
-		deleteCategoryErr:     ErrCategoryHasSubCategories,
-		reorderCategoryErr:    ErrTaxonomyReorderBoundary,
+		updateCategoryErr:     taxonomy.ErrInvalidIcon,
+		deleteCategoryErr:     taxonomy.ErrCategoryHasSubCategories,
+		reorderCategoryErr:    taxonomy.ErrReorderBoundary,
 		updateSubCategoryErr:  subCategoryInUseError{use: streams.Use{Stage: true}},
 		reorderSubCategoryErr: mongo.ErrNoDocuments,
 	}

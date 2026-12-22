@@ -26,6 +26,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // routes says who gets what at every address. Each row is one address, for the methods
@@ -640,7 +642,7 @@ func appUnderTest(t *testing.T) routesApp {
 	}
 
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
 		authorizer: fakeAuthorizer{}, orgAuthorizer: org.AllowAllAuthorizer{},

@@ -9,6 +9,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
@@ -16,7 +18,7 @@ func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
 	}
@@ -42,7 +44,7 @@ func TestOrgAPIPlatformAdminOrgQueryLoadsOrg(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
 	}
@@ -79,7 +81,7 @@ func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

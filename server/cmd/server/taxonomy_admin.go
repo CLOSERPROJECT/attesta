@@ -9,6 +9,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // CategoriesEditorForm is inline create/edit state for the categories admin panel.
@@ -32,12 +34,12 @@ func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorFor
 	switch {
 	case form.Mode != "edit":
 	case form.Level == "group":
-		var category *Category
+		var category *taxonomy.Category
 		if category, err = s.store.GetCategoryBySlug(ctx, form.Slug); err == nil {
 			saved.names, icon = category.Names, category.Icon
 		}
 	case form.Level == "leaf":
-		var sub *SubCategory
+		var sub *taxonomy.SubCategory
 		if sub, err = s.store.GetSubCategoryBySlug(ctx, form.ParentSlug, form.Slug); err == nil {
 			saved, icon = adminText{sub.Names, sub.Descriptions}, sub.Icon
 		}
@@ -50,7 +52,7 @@ func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorFor
 
 // CategoriesEditorView is the server-rendered categories CRUD editor panel.
 type CategoriesEditorView struct {
-	Categories   []TaxonomyCategoryNode
+	Categories   []taxonomy.CategoryNode
 	GroupCount   int
 	LeafCount    int
 	Form         CategoriesEditorForm
@@ -58,8 +60,8 @@ type CategoriesEditorView struct {
 	Confirmation string
 }
 
-func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, blocked func(categorySlug, subSlug string) string) []TaxonomyCategoryNode {
-	out := make([]TaxonomyCategoryNode, len(nodes))
+func enrichTaxonomyEditorTree(nodes []taxonomy.CategoryNode, blocked func(categorySlug, subSlug string) string) []taxonomy.CategoryNode {
+	out := make([]taxonomy.CategoryNode, len(nodes))
 	for i, category := range nodes {
 		enriched := category
 		enriched.CanDelete = len(category.SubCategories) == 0
@@ -71,7 +73,7 @@ func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, blocked func(categor
 		enriched.CanMoveUp = i > 0
 		enriched.CanMoveDown = i < len(nodes)-1
 
-		subs := make([]TaxonomySubCategoryNode, len(category.SubCategories))
+		subs := make([]taxonomy.SubCategoryNode, len(category.SubCategories))
 		for j, sub := range category.SubCategories {
 			enrichedSub := sub
 			enrichedSub.DeleteReason = blocked(category.Slug, sub.Slug)
@@ -119,7 +121,7 @@ func parseCategoriesEditorQuery(q url.Values) CategoriesEditorForm {
 }
 
 func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
-	nodes, err := loadTaxonomyTree(ctx, s.store, locale)
+	nodes, err := taxonomy.LoadTree(ctx, s.store, locale)
 	if err != nil {
 		return CategoriesEditorView{}, err
 	}
@@ -164,7 +166,7 @@ func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, lo
 		GroupCount:   groupCount,
 		LeafCount:    leafCount,
 		Form:         form,
-		IconKeys:     taxonomyIconKeys(),
+		IconKeys:     taxonomy.IconKeys(),
 		Confirmation: strings.TrimSpace(confirmation),
 	}, nil
 }

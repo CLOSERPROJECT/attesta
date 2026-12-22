@@ -15,6 +15,8 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type seedSession struct {
@@ -121,7 +123,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 	return withSeedSession(ctx, args, workflowConfigDir(), openMongo, openIdentity, func(sess seedSession) error {
 		deps := SeedDeps{
 			Identity:       sess.Identity,
-			Store:          NewMongoStore(sess.DB),
+			Store:          taxonomy.NewMongoStore(sess.DB),
 			ConfigDir:      sess.ConfigDir,
 			CategoriesPath: sess.CategoriesPath,
 			Replace:        replace,

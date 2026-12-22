@@ -13,6 +13,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
@@ -57,7 +59,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -114,7 +116,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -160,7 +162,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -213,7 +215,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,

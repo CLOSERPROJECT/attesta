@@ -10,6 +10,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // Feedback loop for: invitee with only an unconfirmed Appwrite membership
@@ -19,7 +21,7 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 	pendingIdentity := identity.User{ID: "user-pending", Email: "pending@example.com", Status: "active"}
 
 	server := &Server{
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		tmpl:  parseTestTemplates(t),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {

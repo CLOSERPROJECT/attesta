@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
@@ -28,7 +30,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
@@ -104,7 +106,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 	}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -154,7 +156,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 	})
 
 	t.Run("pending join without org name falls back to slug", func(t *testing.T) {
-		store := NewMemoryStore()
+		store := taxonomy.NewMemoryStore()
 		requests := affiliation.NewMemoryStore()
 		idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 		idp.GetOrganizationBySlugFunc = func(_ context.Context, _ string) (*identity.Org, error) {
@@ -225,7 +227,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -304,7 +306,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -352,7 +354,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -385,7 +387,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 	}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -455,7 +457,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 	hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("store down")}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -492,7 +494,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	t.Run("hub parse form error", func(t *testing.T) {
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -511,7 +513,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	t.Run("join parse form error", func(t *testing.T) {
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -530,7 +532,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	t.Run("request org parse form error", func(t *testing.T) {
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -550,7 +552,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("join load failed")}
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -575,7 +577,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		hook := failingAffiliationStore{Store: requests, deleteJoinErr: errors.New("cannot delete")}
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -599,7 +601,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("org load failed")}
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -624,7 +626,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		hook := failingAffiliationStore{Store: requests, deleteCreationErr: errors.New("cannot delete org")}
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -648,7 +650,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findJoinErr: errors.New("hub join failed")}
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -668,7 +670,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		hook := failingAffiliationStore{Store: affiliation.NewMemoryStore(), findCreationErr: errors.New("hub org failed")}
 		server := &Server{
 			identity:    identity,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -703,7 +705,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		}
 		server := &Server{
 			identity:    idp,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -725,7 +727,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		}
 		server := &Server{
 			identity:    idp,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -754,7 +756,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		}
 		server := &Server{
 			identity:    idp,
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -772,7 +774,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 	t.Run("unauthenticated onboarding", func(t *testing.T) {
 		server := &Server{
 			identity:    testIdentityForSessions(now, map[string]AccountUser{}),
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			tmpl:        parseTestTemplates(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -849,7 +851,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,

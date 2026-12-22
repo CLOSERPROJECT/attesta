@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func resetTemplates() *template.Template {
@@ -437,7 +439,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 func TestHandleResetPageHidesAdminTopbarLinks(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	server := &Server{
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		tmpl:  tmpl,
 	}
 

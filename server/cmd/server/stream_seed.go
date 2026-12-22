@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"gopkg.in/yaml.v3"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type streamSeedEntry struct {
@@ -76,13 +78,13 @@ func seedStreams(ctx context.Context, deps SeedDeps) error {
 	if err != nil {
 		return err
 	}
-	taxonomy, err := loadTaxonomyTree(ctx, deps.Store, localized.Primary)
+	tree, err := taxonomy.LoadTree(ctx, deps.Store, localized.Primary)
 	if err != nil {
 		return err
 	}
 	keys := make([]string, len(entries))
 	for i, e := range entries {
-		if keys[i], err = checkStreamSeedEntry(e, overview, taxonomy); err != nil {
+		if keys[i], err = checkStreamSeedEntry(e, overview, tree); err != nil {
 			return err
 		}
 		if slices.Contains(keys[:i], keys[i]) {
@@ -97,13 +99,13 @@ func seedStreams(ctx context.Context, deps SeedDeps) error {
 	return nil
 }
 
-func checkStreamSeedEntry(e streamSeedEntry, overview streams.Overview, taxonomy []TaxonomyCategoryNode) (string, error) {
+func checkStreamSeedEntry(e streamSeedEntry, overview streams.Overview, tree []taxonomy.CategoryNode) (string, error) {
 	for _, locale := range supportedLocales {
 		if e.Name.Clean()[locale] == "" || e.Description.Clean()[locale] == "" {
 			return "", fmt.Errorf("%s: name and description are needed in %q", e.Final, locale)
 		}
 	}
-	if at := e.subCategory(); !taxonomyHasPath(taxonomy, at.Category, at.Slug) {
+	if at := e.subCategory(); !taxonomyHasPath(tree, at.Category, at.Slug) {
 		return "", fmt.Errorf("%s: unknown category %q", e.Final, e.Category)
 	}
 	for _, r := range overview.Reviews {

@@ -17,6 +17,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func emailVerificationTemplates() *template.Template {
@@ -42,7 +44,7 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 	})
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -75,7 +77,7 @@ func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 	})
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -111,7 +113,7 @@ func TestEmailVerificationWaitingPathRendersResendCooldown(t *testing.T) {
 	})
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -158,7 +160,7 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 				return nil
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		tmpl:  emailVerificationTemplates(),
 		now:   func() time.Time { return now },
 	}
@@ -189,7 +191,7 @@ func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 				return nil
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		tmpl:  emailVerificationTemplates(),
 		now:   func() time.Time { return now },
 	}
@@ -253,7 +255,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 			sessionID := "session-" + tc.name
 			server := &Server{
 				identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: tc.user}),
-				store:       NewMemoryStore(),
+				store:       taxonomy.NewMemoryStore(),
 				tmpl:        emailVerificationTemplates(),
 				enforceAuth: true,
 				now:         func() time.Time { return now },
@@ -296,7 +298,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 	}
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -350,7 +352,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	}
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		catalogs:    loadTestCatalogs(t),
 		enforceAuth: true,
@@ -396,7 +398,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	}
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		catalogs:    loadTestCatalogs(t),
 		enforceAuth: true,
@@ -431,7 +433,7 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -458,7 +460,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:        NewMemoryStore(),
+		store:        taxonomy.NewMemoryStore(),
 		tmplByLocale: byLocale,
 		catalogs:     cats,
 		enforceAuth:  true,
@@ -493,7 +495,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	t.Run("missing params redirects to login", func(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -520,7 +522,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 					EmailVerified:  false,
 				},
 			}),
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -547,7 +549,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 					return errors.New("bad secret")
 				},
 			},
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -564,7 +566,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	})
 
 	t.Run("method not allowed", func(t *testing.T) {
-		server := &Server{identity: &identitytest.Store{}, store: NewMemoryStore()}
+		server := &Server{identity: &identitytest.Store{}, store: taxonomy.NewMemoryStore()}
 		req := httptest.NewRequest(http.MethodPost, emailVerificationConfirmPath(), nil)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -574,7 +576,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	})
 
 	t.Run("nil identity not found", func(t *testing.T) {
-		server := &Server{store: NewMemoryStore()}
+		server := &Server{store: taxonomy.NewMemoryStore()}
 		req := httptest.NewRequest(http.MethodGet, emailVerificationConfirmPath()+"?userId=u&secret=s", nil)
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -614,7 +616,7 @@ func TestRequireVerifiedPostDeniesUnverified(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -640,7 +642,7 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 	}
 	server := &Server{
 		identity:    testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{sessionID: unverified}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -705,7 +707,7 @@ func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
 }
 
 func TestVerifiedLandingPath(t *testing.T) {
-	server := &Server{store: NewMemoryStore()}
+	server := &Server{store: taxonomy.NewMemoryStore()}
 
 	cases := []struct {
 		name string
@@ -794,14 +796,14 @@ func TestPostVerificationAppPathForUserIDFallback(t *testing.T) {
 				return identity.User{}, errors.New("missing")
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	if got := server.postVerificationAppPathForUserID(req, "missing"); got != appHomePath {
 		t.Fatalf("got %q, want %s", got, appHomePath)
 	}
 
-	nilIdentity := &Server{store: NewMemoryStore()}
+	nilIdentity := &Server{store: taxonomy.NewMemoryStore()}
 	if got := nilIdentity.postVerificationAppPathForUserID(req, "any"); got != appHomePath {
 		t.Fatalf("nil identity got %q, want %s", got, appHomePath)
 	}
@@ -814,7 +816,7 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 				return identity.User{ID: userID, Email: "user@example.com", EmailVerified: true}, nil
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 
@@ -835,7 +837,7 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 	server := &Server{
 		identity:    &identitytest.Store{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         time.Now,
@@ -855,7 +857,7 @@ func TestEmailVerificationWaitingResendUnauthorizedWithoutSession(t *testing.T) 
 	// enforceAuth off returns a nil session from requireAuthenticatedPage.
 	server := &Server{
 		identity:    &identitytest.Store{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: false,
 		now:         time.Now,
@@ -881,7 +883,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        emailVerificationTemplates(),
 		enforceAuth: true,
 		now:         func() time.Time { return now },

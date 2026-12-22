@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type loginStatusError struct {
@@ -29,7 +31,7 @@ func (e loginStatusError) GetStatusCode() int {
 
 func TestHandleHomeRedirectsToLoginWhenUnauthenticated(t *testing.T) {
 	server := &Server{
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 	}
@@ -107,7 +109,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			tmpl:  testTemplates(),
 			now:   func() time.Time { return now },
 		}
@@ -139,7 +141,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "newbie@example.com", Status: "active", EmailVerified: true}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			tmpl:  testTemplates(),
 			now:   func() time.Time { return now },
 		}
@@ -171,7 +173,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active", EmailVerified: true}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			tmpl:  testTemplates(),
 			now:   func() time.Time { return now },
 		}
@@ -204,7 +206,7 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 					return identity.User{ID: "user-3", Email: "pending@example.com", Status: "active", EmailVerified: false}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			tmpl:  testTemplates(),
 			now:   func() time.Time { return now },
 		}
@@ -420,7 +422,7 @@ func TestHandleLogoutSkipsIdentityDeleteForPlatformAdminSession(t *testing.T) {
 func TestHandleLoginPageHidesAdminTopbarLinks(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	server := &Server{
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		tmpl:  tmpl,
 	}
 
@@ -446,7 +448,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 
 	tmpl := parseTestTemplates(t)
 	server := &Server{
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        tmpl,
 		catalogs:    loadTestCatalogs(t),
 		authorizer:  fakeAuthorizer{},
@@ -874,7 +876,7 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "new@example.com", Status: "active"}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			tmpl:  testTemplates(),
 			now:   func() time.Time { return now },
 		}
@@ -915,7 +917,7 @@ func TestHandleSignupCreatesSessionAndRedirectsByOrgMembership(t *testing.T) {
 					return identity.User{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", Status: "active"}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			tmpl:  testTemplates(),
 			now:   func() time.Time { return now },
 		}

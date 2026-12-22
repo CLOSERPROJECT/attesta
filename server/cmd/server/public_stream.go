@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const publicProductsPerPage = 12
@@ -64,7 +66,7 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load public stream %q", slug)
 		return
 	}
-	taxonomy, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
+	tree, err := taxonomy.LoadTree(r.Context(), s.store, localeFromRequest(r))
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load categories")
 		return
@@ -73,7 +75,7 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	organizations := s.organizationDirectory(r.Context())
 	view := PublicStreamPageView{
 		PageBase:      s.publicPageBase(r, "public_stream_body"),
-		Breadcrumbs:   publicStreamBreadcrumbs(stream, taxonomy, locale),
+		Breadcrumbs:   publicStreamBreadcrumbs(stream, tree, locale),
 		Name:          stream.Names.In(locale),
 		Description:   stream.Descriptions.In(locale),
 		Facts:         publishedStreamFacts(stream),
@@ -87,9 +89,9 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func publicStreamBreadcrumbs(p streams.PublicStream, taxonomy []TaxonomyCategoryNode, locale string) BreadcrumbsView {
+func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) BreadcrumbsView {
 	trail := []BreadcrumbItem{{Label: catalogMessage("public_streams_all"), Href: publicHomeStreamsHref(streams.SubCategory{})}}
-	for _, category := range taxonomy {
+	for _, category := range tree {
 		for _, sub := range category.SubCategories {
 			if at := (streams.SubCategory{Category: category.Slug, Slug: sub.Slug}); at == p.SubCategory {
 				trail = append(trail, BreadcrumbItem{Label: literalMessage(sub.Name), Href: publicHomeStreamsHref(at)})

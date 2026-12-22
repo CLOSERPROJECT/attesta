@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const seedGlass = `streams:
@@ -124,9 +126,9 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 	missing.ConfigDir = t.TempDir()
 	configs := streamSeedBench(t, seedGlass)
 	configs.OrgConfigs = brokenConfigStore{configs.OrgConfigs}
-	taxonomy := streamSeedBench(t, seedGlass)
-	taxonomy.Store = &failingListCategoriesStore{MemoryStore: taxonomy.Store.(*MemoryStore), err: errors.New("down")}
-	for name, deps := range map[string]SeedDeps{"file": missing, "configs": configs, "taxonomy": taxonomy} {
+	broken := streamSeedBench(t, seedGlass)
+	broken.Store = &failingListCategoriesStore{MemoryStore: broken.Store.(*taxonomy.MemoryStore), err: errors.New("down")}
+	for name, deps := range map[string]SeedDeps{"file": missing, "configs": configs, "taxonomy": broken} {
 		if err := seedStreams(t.Context(), deps); err == nil {
 			t.Errorf("%s: no error", name)
 		}
@@ -135,8 +137,8 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 
 // The real files, against the Org Configs that the seed writes.
 func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
-	store := NewMemoryStore()
-	if err := seedTaxonomyFromFile(t.Context(), store, "../../config/categories.yaml", supportedLocales); err != nil {
+	store := taxonomy.NewMemoryStore()
+	if err := taxonomy.SeedFromFile(t.Context(), store, "../../config/categories.yaml", supportedLocales); err != nil {
 		t.Fatal(err)
 	}
 	deps := SeedDeps{

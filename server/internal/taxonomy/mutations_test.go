@@ -1,4 +1,4 @@
-package main
+package taxonomy
 
 import (
 	"errors"
@@ -37,7 +37,7 @@ func TestMemoryStoreCreateCategoryDuplicateSlug(t *testing.T) {
 	_, err = store.CreateCategory(t.Context(), Category{
 		Slug: "supply-chain", Names: english("B"), Icon: "weee",
 	})
-	if !errors.Is(err, ErrTaxonomySlugExists) {
+	if !errors.Is(err, ErrSlugExists) {
 		t.Fatalf("err=%v, want ErrTaxonomySlugExists", err)
 	}
 }
@@ -119,7 +119,7 @@ func TestMemoryStoreCreateSubCategoryDuplicateSlug(t *testing.T) {
 		CategorySlug: "supply-chain", Slug: "procurement", Names: english("B"),
 		Icon: "order-fulfillment",
 	})
-	if !errors.Is(err, ErrTaxonomySlugExists) {
+	if !errors.Is(err, ErrSlugExists) {
 		t.Fatalf("err=%v, want ErrTaxonomySlugExists", err)
 	}
 }
@@ -156,7 +156,7 @@ func TestMemoryStoreReorderCategoryUpDown(t *testing.T) {
 	if list[0].Slug != "b" || list[1].Slug != "a" {
 		t.Fatalf("order=%v %v", list[0].Slug, list[1].Slug)
 	}
-	if err := store.ReorderCategory(t.Context(), "b", "up"); !errors.Is(err, ErrTaxonomyReorderBoundary) {
+	if err := store.ReorderCategory(t.Context(), "b", "up"); !errors.Is(err, ErrReorderBoundary) {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -209,10 +209,10 @@ func TestMemoryStoreTaxonomyMutationValidationGaps(t *testing.T) {
 }
 
 func TestTaxonomyIconURLEmpty(t *testing.T) {
-	if got := taxonomyIconURL(""); got != "" {
+	if got := iconURL(""); got != "" {
 		t.Fatalf("got %q", got)
 	}
-	if got := taxonomyIconURL("batch-traceability"); got == "" {
+	if got := iconURL("batch-traceability"); got == "" {
 		t.Fatal("expected non-empty url")
 	}
 }

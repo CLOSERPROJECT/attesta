@@ -4,11 +4,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestOrgEventsRouteRequiresAuthentication(t *testing.T) {
 	server := &Server{
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 	}

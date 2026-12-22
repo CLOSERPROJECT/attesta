@@ -12,13 +12,15 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 	t.Helper()
 	return &Server{
 		authorizer: fakeAuthorizer{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", now.Add(time.Hour)), nil

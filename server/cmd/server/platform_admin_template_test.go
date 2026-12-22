@@ -5,6 +5,8 @@ import (
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
@@ -88,13 +90,13 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Categories: []TaxonomyCategoryNode{
+			Categories: []taxonomy.CategoryNode{
 				{
 					Name:    "Supply Chain",
 					Slug:    "supply-chain",
 					Icon:    "batch-traceability",
 					IconURL: "/static/taxonomy/batch-traceability.svg",
-					SubCategories: []TaxonomySubCategoryNode{
+					SubCategories: []taxonomy.SubCategoryNode{
 						{
 							Name:        "Procurement",
 							Slug:        "procurement",
@@ -205,7 +207,7 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 			GroupCount: 1,
 			LeafCount:  1,
 			IconKeys:   []string{"weee", "batch-traceability"},
-			Categories: []TaxonomyCategoryNode{
+			Categories: []taxonomy.CategoryNode{
 				{
 					Name:         "Supply Chain",
 					Slug:         "supply-chain",
@@ -214,7 +216,7 @@ func TestPlatformAdminCategoriesPanelHTMXActions(t *testing.T) {
 					CanDelete:    false,
 					DeleteReason: adminTaxonomyReasonHasSubcategories,
 					CanMoveDown:  false,
-					SubCategories: []TaxonomySubCategoryNode{
+					SubCategories: []taxonomy.SubCategoryNode{
 						{
 							Name:        "Procurement",
 							Slug:        "procurement",
@@ -269,14 +271,14 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 		CategoriesEditor: CategoriesEditorView{
 			GroupCount: 1,
 			LeafCount:  1,
-			Categories: []TaxonomyCategoryNode{
+			Categories: []taxonomy.CategoryNode{
 				{
 					Name:      "Empty Group",
 					Slug:      "empty-group",
 					Icon:      "weee",
 					IconURL:   "/static/taxonomy/weee.svg",
 					CanDelete: true,
-					SubCategories: []TaxonomySubCategoryNode{
+					SubCategories: []taxonomy.SubCategoryNode{
 						{
 							Name:         "Leaf",
 							Slug:         "leaf",

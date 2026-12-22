@@ -39,6 +39,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type WorkflowDef struct {
@@ -48,7 +50,7 @@ type WorkflowDef struct {
 
 type Server struct {
 	db                 *mongo.Database // nil keeps the Org records in memory
-	store              Store
+	store              taxonomy.Store
 	identity           identity.Store
 	affiliation        *affiliation.Affiliation
 	emailVerification  *EmailVerification
@@ -384,7 +386,7 @@ func main() {
 	people := identity.New(identity.ConfigFromEnv(), http.DefaultClient)
 	server := &Server{
 		db:                 db,
-		store:              NewMongoStore(db),
+		store:              taxonomy.NewMongoStore(db),
 		identity:           people,
 		affiliation:        affiliation.New(people, affiliation.NewMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
 		tmpl:               tmpl,
@@ -400,7 +402,7 @@ func main() {
 		turnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 		turnstileClient:    http.DefaultClient,
 	}
-	if err := bootstrapTaxonomy(ctx, server.store, workflowConfigDir(), supportedLocales); err != nil {
+	if err := taxonomy.Bootstrap(ctx, server.store, workflowConfigDir(), supportedLocales); err != nil {
 		log.Fatal(err)
 	}
 	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {
@@ -985,9 +987,9 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 		}
 		discoveryStreams = s.buildDiscoveryManagedCards(r.Context(), user, items)
 		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
-			var categories []TaxonomyCategoryNode
+			var categories []taxonomy.CategoryNode
 			if s.store != nil {
-				categories, err = loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
+				categories, err = taxonomy.LoadTree(r.Context(), s.store, localeFromRequest(r))
 				if err != nil {
 					logRequestError(r, err, "load discovery taxonomy")
 					http.Error(w, "internal error", http.StatusInternalServerError)

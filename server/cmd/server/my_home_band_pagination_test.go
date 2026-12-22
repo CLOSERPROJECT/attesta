@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -189,7 +191,7 @@ func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount in
 			IdentityUserID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -336,7 +338,7 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 	t.Helper()
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-join-page"
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	for i := 0; i < joinCount; i++ {
 		if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
@@ -383,7 +385,7 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	for i := 0; i < orgCount; i++ {
 		n := strconv.Itoa(i + 1)

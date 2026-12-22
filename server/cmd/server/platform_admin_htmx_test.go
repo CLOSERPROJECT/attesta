@@ -8,10 +8,12 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newCategoriesAdminServer(t, store)
 
@@ -53,7 +55,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		identity:    &identitytest.Store{},
 		tmpl:        testTemplates(),
 		enforceAuth: true,

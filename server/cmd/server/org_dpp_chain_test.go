@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const (
@@ -55,7 +57,7 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 	}
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		orgDPPs:     store,
 		enforceAuth: true,

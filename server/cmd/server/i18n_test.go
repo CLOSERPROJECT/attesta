@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"text/template/parse"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestCatalogsHaveSameKeysAndNoEmptyValues(t *testing.T) {
@@ -298,7 +300,7 @@ func translationKeys(node parse.Node) []string {
 }
 
 func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{

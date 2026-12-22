@@ -20,6 +20,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestPopulateAttentionNilSafe(t *testing.T) {
@@ -37,7 +39,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 	t.Run("platform admin org creation", func(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -57,7 +59,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 	t.Run("org admin join requests", func(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
-			store:       NewMemoryStore(),
+			store:       taxonomy.NewMemoryStore(),
 			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
@@ -93,7 +95,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
 			t.Fatal(err)
 		}
-		server := &Server{identity: &identitytest.Store{}, store: NewMemoryStore()}
+		server := &Server{identity: &identitytest.Store{}, store: taxonomy.NewMemoryStore()}
 		server.affiliation = testAffiliation(server, requests)
 		server.ensureOrgStores()
 		server.orgConfigs = unlistableStagesStore{server.orgConfigs}
@@ -129,7 +131,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 	}
 	server := &Server{
 		identity:    identity,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -161,7 +163,7 @@ func TestPopulateAttentionIgnoresInvitationsOfAffiliated(t *testing.T) {
 
 func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),
@@ -253,7 +255,7 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 
 func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),
@@ -306,7 +308,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		ID:              primitive.NewObjectID(),
@@ -346,7 +348,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 
 	emptyStore := &Server{
 		identity:    &identitytest.Store{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -361,7 +363,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-attention"
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	saved, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
@@ -504,7 +506,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 
 	server := &Server{
 		identity:   &identitytest.Store{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		tmpl:       parseTestTemplates(t),
 		authorizer: fakeAuthorizer{},
 	}
@@ -530,7 +532,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-your-turn"
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
@@ -651,7 +653,7 @@ func TestPlatformAdminHomeOmitsStreamBands(t *testing.T) {
 
 func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "joiner-1",
@@ -704,7 +706,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "founder-1",
@@ -866,7 +868,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -915,7 +917,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		ID:              primitive.NewObjectID(),

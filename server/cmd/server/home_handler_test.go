@@ -16,11 +16,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	server := &Server{
-		store:    NewMemoryStore(),
+		store:    taxonomy.NewMemoryStore(),
 		tmpl:     parseTestTemplates(t),
 		catalogs: loadTestCatalogs(t),
 	}
@@ -101,7 +103,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 	now := time.Date(2026, 7, 23, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		tmpl:  parseTestTemplates(t),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
@@ -147,7 +149,7 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 
 func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 	server := &Server{
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        testTemplates(),
 		enforceAuth: true,
 	}
@@ -170,7 +172,7 @@ func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
 	sessionID = "session-my-home-catalog"
 	server = &Server{
 		authorizer: fakeAuthorizer{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: {
 			ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active", CreatedAt: now,
@@ -363,7 +365,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	})
 
 	t.Run("empty discovery does not mount taxonomy filter", func(t *testing.T) {
-		emptyStore := NewMemoryStore()
+		emptyStore := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, emptyStore)
 		emptyServer := &Server{
 			authorizer:  fakeAuthorizer{},

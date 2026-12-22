@@ -9,6 +9,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // PublicHomeStreamsView is the part of the home that a choice in the sidebar replaces:
@@ -92,7 +94,7 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 		return PublicHomeStreamsView{}, err
 	}
 	locale := localeFromRequest(r)
-	taxonomy, err := loadTaxonomyTree(r.Context(), s.store, locale)
+	tree, err := taxonomy.LoadTree(r.Context(), s.store, locale)
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}
@@ -101,18 +103,18 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 		Category: strings.TrimSpace(r.URL.Query().Get("category")),
 		Slug:     strings.TrimSpace(r.URL.Query().Get("subCategory")),
 	}
-	if !taxonomyHasPath(taxonomy, selected.Category, selected.Slug) {
+	if !taxonomyHasPath(tree, selected.Category, selected.Slug) {
 		selected = streams.SubCategory{}
 	}
-	sortForReader(published, taxonomy, locale)
-	return buildPublicHomeStreams(published, taxonomy, s.organizationDirectory(r.Context()), locale, selected), nil
+	sortForReader(published, tree, locale)
+	return buildPublicHomeStreams(published, tree, s.organizationDirectory(r.Context()), locale, selected), nil
 }
 
 // sortForReader follows the sidebar, then the alphabet of locale. Streams whose
 // sub-category no longer exists come last.
-func sortForReader(published []streams.PublicStream, taxonomy []TaxonomyCategoryNode, locale string) {
+func sortForReader(published []streams.PublicStream, tree []taxonomy.CategoryNode, locale string) {
 	position := map[streams.SubCategory]int{}
-	for _, category := range taxonomy {
+	for _, category := range tree {
 		for _, sub := range category.SubCategories {
 			position[streams.SubCategory{Category: category.Slug, Slug: sub.Slug}] = len(position)
 		}
@@ -133,15 +135,15 @@ func sortForReader(published []streams.PublicStream, taxonomy []TaxonomyCategory
 	})
 }
 
-func buildPublicHomeStreams(published []streams.PublicStream, taxonomy []TaxonomyCategoryNode, organizations organizationDirectory, locale string, selected streams.SubCategory) PublicHomeStreamsView {
+func buildPublicHomeStreams(published []streams.PublicStream, tree []taxonomy.CategoryNode, organizations organizationDirectory, locale string, selected streams.SubCategory) PublicHomeStreamsView {
 	all := streams.SubCategory{}
 	view := PublicHomeStreamsView{
-		Sidebar:          publicHomeSidebar(published, taxonomy, selected),
+		Sidebar:          publicHomeSidebar(published, tree, selected),
 		NothingPublished: len(published) == 0,
 		AllHref:          publicHomeStreamsHref(all),
 	}
 	names := map[streams.SubCategory]string{}
-	for _, category := range taxonomy {
+	for _, category := range tree {
 		for _, sub := range category.SubCategories {
 			at := streams.SubCategory{Category: category.Slug, Slug: sub.Slug}
 			names[at] = sub.Name
@@ -163,7 +165,7 @@ func buildPublicHomeStreams(published []streams.PublicStream, taxonomy []Taxonom
 	return view
 }
 
-func publicHomeSidebar(published []streams.PublicStream, taxonomy []TaxonomyCategoryNode, selected streams.SubCategory) CategorySidebarView {
+func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.CategoryNode, selected streams.SubCategory) CategorySidebarView {
 	count := map[streams.SubCategory]int{}
 	for _, p := range published {
 		count[p.SubCategory]++
@@ -188,7 +190,7 @@ func publicHomeSidebar(published []streams.PublicStream, taxonomy []TaxonomyCate
 		CloseTargetID: "public-home-categories",
 		All:           &all,
 	}
-	for _, category := range taxonomy {
+	for _, category := range tree {
 		node := CategorySidebarCategoryView{
 			Slug:     category.Slug,
 			Name:     literalMessage(category.Name),
@@ -255,7 +257,7 @@ func publicHomeStreamsHref(at streams.SubCategory) string {
 	return publicHomePath(at.Category, at.Slug) + "#streams"
 }
 
-func taxonomyHasPath(categories []TaxonomyCategoryNode, categorySlug, subCategorySlug string) bool {
+func taxonomyHasPath(categories []taxonomy.CategoryNode, categorySlug, subCategorySlug string) bool {
 	cat := strings.TrimSpace(categorySlug)
 	sub := strings.TrimSpace(subCategorySlug)
 	if cat == "" || sub == "" {

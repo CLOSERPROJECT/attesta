@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestOrgAPITakesFilesUpToTheAttachmentLimit(t *testing.T) {
 	t.Setenv("ATTACHMENT_MAX_BYTES", "1024")
-	server := &Server{store: NewMemoryStore()}
+	server := &Server{store: taxonomy.NewMemoryStore()}
 	api, ok := server.orgAPI().(*org.API)
 	if !ok || api.TaskCommitter.MaxFileBytes != 1024 || api.Files.MaxBytes != 1024 {
 		t.Fatalf("orgAPI = %#v", api)
@@ -24,7 +26,7 @@ func TestOrgAPITakesFilesUpToTheAttachmentLimit(t *testing.T) {
 
 func TestServerCleansUpUploadsThatNobodyTook(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		server := &Server{store: NewMemoryStore(), now: time.Now}
+		server := &Server{store: taxonomy.NewMemoryStore(), now: time.Now}
 		server.ensureOrgStores()
 		if _, err := server.orgFiles.Save(t.Context(), org.Upload{Org: "acme", Stream: "s", UploadedAt: time.Now().AddDate(0, 0, -5)}, strings.NewReader("x"), 10, nil); err != nil {
 			t.Fatal(err)

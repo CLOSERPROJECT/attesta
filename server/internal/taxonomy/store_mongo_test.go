@@ -1,4 +1,4 @@
-package main
+package taxonomy
 
 import (
 	"context"
@@ -903,7 +903,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		categories.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
 			return &mongotest.Cursor{Items: []interface{}{Category{Slug: "a", SortOrder: 1}}}, nil
 		}
-		if err := store.ReorderCategory(t.Context(), "a", "up"); !errors.Is(err, ErrTaxonomyReorderBoundary) {
+		if err := store.ReorderCategory(t.Context(), "a", "up"); !errors.Is(err, ErrReorderBoundary) {
 			t.Fatalf("err = %v", err)
 		}
 		categories.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
@@ -933,7 +933,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		subs.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
 			return &mongotest.Cursor{Items: []interface{}{SubCategory{Slug: "a", SortOrder: 1}}}, nil
 		}
-		if err := store.ReorderSubCategory(t.Context(), "g", "a", "down"); !errors.Is(err, ErrTaxonomyReorderBoundary) {
+		if err := store.ReorderSubCategory(t.Context(), "g", "a", "down"); !errors.Is(err, ErrReorderBoundary) {
 			t.Fatalf("err = %v", err)
 		}
 		subs.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
@@ -964,7 +964,7 @@ func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 	store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories: categories,
 	}}}
-	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, ErrTaxonomySlugExists) {
+	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, ErrSlugExists) {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -1031,7 +1031,7 @@ func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}}
-	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, ErrTaxonomySlugExists) {
+	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, ErrSlugExists) {
 		t.Fatalf("err = %v", err)
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // Empty-only presence marker: when this org exists and Replace is false, Seed skips
@@ -32,7 +34,7 @@ type seedIdentity interface {
 
 type SeedDeps struct {
 	Identity seedIdentity
-	Store    Store
+	Store    taxonomy.Store
 	// Holds categories.yaml and streams.yaml; empty defaults to "config".
 	ConfigDir string
 	// Empty uses ConfigDir/categories.yaml.
@@ -153,8 +155,8 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 	if configDir == "" {
 		configDir = "config"
 	}
-	categoriesPath := resolveCategoriesSeedPath(deps.CategoriesPath, configDir)
-	if err := seedTaxonomyFromFile(ctx, deps.Store, categoriesPath, supportedLocales); err != nil {
+	categoriesPath := taxonomy.ResolveSeedPath(deps.CategoriesPath, configDir)
+	if err := taxonomy.SeedFromFile(ctx, deps.Store, categoriesPath, supportedLocales); err != nil {
 		return fmt.Errorf("seed: taxonomy: %w", err)
 	}
 

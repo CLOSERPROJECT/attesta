@@ -16,9 +16,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func newStagesAdminServer(t *testing.T, store Store) *Server {
+func newStagesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
@@ -54,7 +56,7 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 	}
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		store:      NewMemoryStore(),
+		store:      taxonomy.NewMemoryStore(),
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
@@ -74,7 +76,7 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 }
 
 func TestHandleAdminStagesRendersCatalog(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
 
@@ -125,7 +127,7 @@ func TestHandleAdminStagesRendersCatalog(t *testing.T) {
 }
 
 func TestHandleAdminStagesHTMXReturnsAdminConsole(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
 
@@ -161,7 +163,7 @@ func TestHandleAdminStagesHTMXReturnsAdminConsole(t *testing.T) {
 }
 
 func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
 	putStage(t, server, org.Scope{Org: "acme", Stream: "uncategorized"}, testStage{Title: "Uncategorized stage"})
@@ -218,7 +220,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 }
 
 func TestHandleAdminStagesMethodNotAllowed(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
 
@@ -254,7 +256,7 @@ func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			store := NewMemoryStore()
+			store := taxonomy.NewMemoryStore()
 			seedPlatformAdminTaxonomy(t, store)
 			server := newStagesAdminServer(t, store)
 			breakIt(server)
@@ -272,7 +274,7 @@ func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 }
 
 func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	server := newStagesAdminServer(t, store)
 	seedOrgDemo(t, server)
@@ -310,7 +312,7 @@ func TestHandleAdminStagesLinksStagesToTheirAdminPage(t *testing.T) {
 }
 
 func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
-	server := newStagesAdminServer(t, NewMemoryStore())
+	server := newStagesAdminServer(t, taxonomy.NewMemoryStore())
 	server.ensureOrgStores()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
 		Target:  org.SeedTargetFeragameDomain,
@@ -349,7 +351,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 	broken := template.Must(template.New("broken").Parse(`{{define "other"}}x{{end}}`))
 
 	t.Run("full page", func(t *testing.T) {
-		store := NewMemoryStore()
+		store := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, store)
 		server := newStagesAdminServer(t, store)
 		server.tmpl = broken
@@ -365,7 +367,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 	})
 
 	t.Run("htmx console", func(t *testing.T) {
-		store := NewMemoryStore()
+		store := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, store)
 		server := newStagesAdminServer(t, store)
 		server.tmpl = broken
@@ -384,9 +386,9 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 }
 
 func TestOrderByTaxonomyPutsUnknownStagesLastWithoutACategory(t *testing.T) {
-	categories := []TaxonomyCategoryNode{{
+	categories := []taxonomy.CategoryNode{{
 		Slug: "supply-chain",
-		SubCategories: []TaxonomySubCategoryNode{
+		SubCategories: []taxonomy.SubCategoryNode{
 			{Slug: "procurement"},
 			{Slug: "order-fulfillment"},
 			{Slug: "no-stage-here"},

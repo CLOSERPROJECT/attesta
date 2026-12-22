@@ -6,15 +6,17 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func streamTaxonomyTestCategories() []TaxonomyCategoryNode {
-	return []TaxonomyCategoryNode{
+func streamTaxonomyTestCategories() []taxonomy.CategoryNode {
+	return []taxonomy.CategoryNode{
 		{
 			Slug:    "supply-chain",
 			Name:    "Supply Chain",
 			IconURL: "/static/taxonomy/supply-chain.svg",
-			SubCategories: []TaxonomySubCategoryNode{
+			SubCategories: []taxonomy.SubCategoryNode{
 				{Slug: "procurement", Name: "Procurement", IconURL: "/static/taxonomy/procurement.svg"},
 				{Slug: "fulfillment", Name: "Fulfillment", IconURL: "/static/taxonomy/fulfillment.svg"},
 			},
@@ -23,7 +25,7 @@ func streamTaxonomyTestCategories() []TaxonomyCategoryNode {
 			Slug:    "circularity",
 			Name:    "Circularity",
 			IconURL: "/static/taxonomy/circularity.svg",
-			SubCategories: []TaxonomySubCategoryNode{
+			SubCategories: []taxonomy.SubCategoryNode{
 				{Slug: "recycling", Name: "Recycling", IconURL: "/static/taxonomy/recycling.svg"},
 			},
 		},

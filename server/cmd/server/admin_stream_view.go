@@ -6,6 +6,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type AdminStreamsView struct {
@@ -127,7 +129,7 @@ type AdminStreamVanishedText struct {
 type adminStreamPages struct {
 	overview      streams.Overview
 	organizations organizationDirectory
-	taxonomy      []TaxonomyCategoryNode
+	taxonomy      []taxonomy.CategoryNode
 	locale        string
 }
 

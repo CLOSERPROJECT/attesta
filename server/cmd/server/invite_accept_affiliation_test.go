@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
@@ -35,7 +37,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 					return identity.Session{}, errors.New("should not be called")
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			now:   time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-other&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
@@ -74,7 +76,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "member@example.com", OrgSlug: "acme", PasswordSet: true}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			now:   time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
@@ -104,7 +106,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 					return identity.User{ID: "user-1", Email: "new@example.com", PasswordSet: true}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			now:   time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
@@ -134,7 +136,7 @@ func TestHandleInviteAcceptAffiliationGate(t *testing.T) {
 					return identity.Session{}, errors.New("should not be called")
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			now:   time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=team-other&membershipId=membership-1&userId=user-1&secret=secret-1", nil)

@@ -3,6 +3,8 @@ package main
 import (
 	"net/http"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const (
@@ -52,7 +54,7 @@ func (s *Server) buildAndWriteStreamTaxonomyCatalog(
 	w http.ResponseWriter,
 	r *http.Request,
 	spec streamTaxonomyCatalogSpec,
-	categories []TaxonomyCategoryNode,
+	categories []taxonomy.CategoryNode,
 	candidates []streamTaxonomyCandidate,
 ) (StreamTaxonomyCatalogView, bool) {
 	categorySlug, subCategorySlug := streamTaxonomySelectionFromRequest(r, spec.ID, spec.ResultsID)
@@ -78,21 +80,21 @@ func (s *Server) writeStreamTaxonomyHTMXPartial(w http.ResponseWriter, r *http.R
 	return false
 }
 
-func streamTaxonomyCategory(categories []TaxonomyCategoryNode, slug string) (TaxonomyCategoryNode, bool) {
+func streamTaxonomyCategory(categories []taxonomy.CategoryNode, slug string) (taxonomy.CategoryNode, bool) {
 	trimmed := strings.TrimSpace(slug)
 	for _, category := range categories {
 		if category.Slug == trimmed {
 			return category, true
 		}
 	}
-	return TaxonomyCategoryNode{}, false
+	return taxonomy.CategoryNode{}, false
 }
 
-func streamTaxonomyCandidateIsUncategorized(candidate streamTaxonomyCandidate, categories []TaxonomyCategoryNode) bool {
+func streamTaxonomyCandidateIsUncategorized(candidate streamTaxonomyCandidate, categories []taxonomy.CategoryNode) bool {
 	return !taxonomyHasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug)
 }
 
-func streamTaxonomyCategories(categories []TaxonomyCategoryNode, candidates []streamTaxonomyCandidate, includeAll bool) []TaxonomyCategoryNode {
+func streamTaxonomyCategories(categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate, includeAll bool) []taxonomy.CategoryNode {
 	if includeAll {
 		return categories
 	}
@@ -102,7 +104,7 @@ func streamTaxonomyCategories(categories []TaxonomyCategoryNode, candidates []st
 			used[strings.TrimSpace(candidate.CategorySlug)] = struct{}{}
 		}
 	}
-	filtered := make([]TaxonomyCategoryNode, 0, len(used))
+	filtered := make([]taxonomy.CategoryNode, 0, len(used))
 	for _, category := range categories {
 		if _, ok := used[category.Slug]; ok {
 			filtered = append(filtered, category)
@@ -111,7 +113,7 @@ func streamTaxonomyCategories(categories []TaxonomyCategoryNode, candidates []st
 	return filtered
 }
 
-func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories []TaxonomyCategoryNode, candidates []streamTaxonomyCandidate, requestedCategory, requestedSubCategory string) StreamTaxonomyCatalogView {
+func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate, requestedCategory, requestedSubCategory string) StreamTaxonomyCatalogView {
 	filterCategories := streamTaxonomyCategories(categories, candidates, spec.IncludeAllCategories)
 	showUncategorized := spec.AlwaysShowUncategorized
 	if !showUncategorized {

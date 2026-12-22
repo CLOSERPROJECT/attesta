@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func testChainSet(t *testing.T) org.ConfigSet {
@@ -81,7 +83,7 @@ func TestSeedCreatesIdentityAndConfigsForEverySetOrg(t *testing.T) {
 
 	if err := Seed(t.Context(), SeedDeps{
 		Identity:   identity,
-		Store:      NewMemoryStore(),
+		Store:      taxonomy.NewMemoryStore(),
 		ConfigDir:  writeSeedTestConfigDir(t),
 		OrgConfigs: configs,
 		OrgDomains: org.NewMemoryDomainStore(),

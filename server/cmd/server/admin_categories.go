@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func wantsCategoriesPanelPartial(r *http.Request) bool {
@@ -61,7 +63,7 @@ func (s adminPages) ChangeCategories(w http.ResponseWriter, r *http.Request, vis
 	case "switch":
 		s.renderCategoriesEditor(w, r, admin, "", "", form)
 	case "create":
-		_, err := s.store.CreateCategory(r.Context(), Category{
+		_, err := s.store.CreateCategory(r.Context(), taxonomy.Category{
 			Slug:  canonifySlug(form.typed.names[localized.Primary]),
 			Names: form.typed.names,
 			Icon:  form.Icon,
@@ -113,7 +115,7 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 	case "switch":
 		s.renderCategoriesEditor(w, r, admin, "", "", form)
 	case "create":
-		_, err := s.store.CreateSubCategory(r.Context(), SubCategory{
+		_, err := s.store.CreateSubCategory(r.Context(), taxonomy.SubCategory{
 			CategorySlug: parentSlug,
 			Slug:         canonifySlug(form.typed.names[localized.Primary]),
 			Names:        form.typed.names,

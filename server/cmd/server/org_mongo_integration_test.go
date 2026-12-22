@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
@@ -36,7 +38,7 @@ func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
 	}
 	db := client.Database("living_wiring_test")
 	t.Cleanup(func() { _ = db.Drop(context.Background()) })
-	server := &Server{db: db, store: NewMongoStore(db)}
+	server := &Server{db: db, store: taxonomy.NewMongoStore(db)}
 	server.ensureOrgStores()
 	if _, ok := server.orgDomains.(*org.MongoDomainStore); !ok {
 		t.Fatalf("domains = %T, want *org.MongoDomainStore", server.orgDomains)

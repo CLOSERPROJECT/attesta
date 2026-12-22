@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
@@ -69,7 +71,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -91,7 +93,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -107,7 +109,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	// enforceAuth off + no cookie → sessionSecretFromRequest fails
 	open := &Server{
 		identity:    &identitytest.Store{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: false,
@@ -125,7 +127,7 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -143,7 +145,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		identity:    &identitytest.Store{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: false,
@@ -162,7 +164,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	server := &Server{store: NewMemoryStore(), tmpl: parseTestTemplates(t), authorizer: fakeAuthorizer{}, enforceAuth: true}
+	server := &Server{store: taxonomy.NewMemoryStore(), tmpl: parseTestTemplates(t), authorizer: fakeAuthorizer{}, enforceAuth: true}
 	for _, address := range []string{"/admin/categories", "/admin/categories/acme/subcategories"} {
 		req := httptest.NewRequest(http.MethodPost, address, errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -178,7 +180,7 @@ func TestAdminCategoriesParseFormErrors(t *testing.T) {
 func TestHandleOrganizationRootUnauth(t *testing.T) {
 	server := &Server{
 		identity:    &identitytest.Store{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,

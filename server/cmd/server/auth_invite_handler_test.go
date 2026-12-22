@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
@@ -39,7 +41,7 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 				return nil
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		now:   time.Now,
 	}
 
@@ -81,7 +83,7 @@ func TestHandleInviteAcceptRedirectsToInvitePasswordWhenUnset(t *testing.T) {
 				return nil
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		now:   time.Now,
 	}
 
@@ -114,7 +116,7 @@ func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 				return errors.New("establish boom")
 			},
 		},
-		store: NewMemoryStore(),
+		store: taxonomy.NewMemoryStore(),
 		now:   time.Now,
 	}
 
@@ -174,7 +176,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 					return identity.Session{}, errors.New("boom")
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			now:   time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)
@@ -192,7 +194,7 @@ func TestHandleInviteAcceptBranches(t *testing.T) {
 					return identity.Session{UserID: userID}, nil
 				},
 			},
-			store: NewMemoryStore(),
+			store: taxonomy.NewMemoryStore(),
 			now:   time.Now,
 		}
 		req := httptest.NewRequest(http.MethodGet, "/invite/accept?teamId=acme&membershipId=membership-1&userId=user-1&secret=secret-1", nil)

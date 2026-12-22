@@ -15,10 +15,12 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestSeedEmptyOnlyNoopsWhenMarkerOrgExists(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
 	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
@@ -44,7 +46,7 @@ func TestSeedAppliesIdentityWhenEmpty(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	identity := newSeedFakeIdentity()
 	dir := writeSeedTestConfigDir(t)
 
@@ -197,7 +199,7 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 	dir := writeSeedTestConfigDir(t)
 	if err := Seed(t.Context(), SeedDeps{
 		Identity:   newSeedFakeIdentity(),
-		Store:      NewMemoryStore(),
+		Store:      taxonomy.NewMemoryStore(),
 		ConfigDir:  dir,
 		Replace:    true,
 		OrgDomains: domains,
@@ -248,7 +250,7 @@ func TestSeedEmptyStoreSeedsOrgsOneToThree(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
 	if err := Seed(t.Context(), SeedDeps{
 		Identity:  idp,
@@ -300,7 +302,7 @@ func TestSeedErrorsOnMissingTaxonomyFile(t *testing.T) {
 	dir := writeSeedTestConfigDir(t)
 	err := Seed(t.Context(), SeedDeps{
 		Identity:       newSeedFakeIdentity(),
-		Store:          NewMemoryStore(),
+		Store:          taxonomy.NewMemoryStore(),
 		ConfigDir:      dir,
 		CategoriesPath: filepath.Join(t.TempDir(), "missing.yaml"),
 	})
@@ -526,7 +528,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 }
 
 func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
 	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
@@ -579,7 +581,7 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndTaxonomy(t *testing.T) {
 }
 
 func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
 	domains := org.NewMemoryDomainStore()
 	configs := org.NewMemoryConfigStore()
@@ -692,7 +694,7 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsTaxonomy(t *testi
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
 	// Marker org present — full-stack empty-only would no-op; Feragame identity must still run.
 	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
@@ -786,7 +788,7 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := newSeedFakeIdentity()
 	idp.orgs[demoFixtureMarkerOrgSlug] = identity.Org{
 		ID: demoFixtureMarkerOrgSlug, Slug: demoFixtureMarkerOrgSlug, Name: "Organization 1",
@@ -923,7 +925,7 @@ func TestSeedIdentityStoreRequiresAllOfGivenCredentials(t *testing.T) {
 
 func TestSeedRequiresIdentityAndStore(t *testing.T) {
 	t.Parallel()
-	if err := Seed(t.Context(), SeedDeps{Store: NewMemoryStore()}); err == nil || !strings.Contains(err.Error(), "identity is required") {
+	if err := Seed(t.Context(), SeedDeps{Store: taxonomy.NewMemoryStore()}); err == nil || !strings.Contains(err.Error(), "identity is required") {
 		t.Fatalf("err = %v, want identity required", err)
 	}
 	if err := Seed(t.Context(), SeedDeps{Identity: newSeedFakeIdentity()}); err == nil || !strings.Contains(err.Error(), "store is required") {
@@ -935,7 +937,7 @@ func TestSeedCanceledContext(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	err := Seed(ctx, SeedDeps{Identity: newSeedFakeIdentity(), Store: NewMemoryStore()})
+	err := Seed(ctx, SeedDeps{Identity: newSeedFakeIdentity(), Store: taxonomy.NewMemoryStore()})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
@@ -949,7 +951,7 @@ func TestSeedMarkerLookupGenericError(t *testing.T) {
 			return nil, want
 		},
 	}
-	err := Seed(t.Context(), SeedDeps{Identity: identity, Store: NewMemoryStore()})
+	err := Seed(t.Context(), SeedDeps{Identity: identity, Store: taxonomy.NewMemoryStore()})
 	if err == nil || !strings.Contains(err.Error(), "marker org lookup") {
 		t.Fatalf("err = %v, want marker org lookup wrap", err)
 	}
@@ -962,7 +964,7 @@ func TestSeedEmptyConfigDirUsesExplicitCategoriesPath(t *testing.T) {
 	dir := writeSeedTestConfigDir(t)
 	err := Seed(t.Context(), SeedDeps{
 		Identity:       newSeedFakeIdentity(),
-		Store:          NewMemoryStore(),
+		Store:          taxonomy.NewMemoryStore(),
 		ConfigDir:      "",
 		CategoriesPath: filepath.Join(dir, "categories.yaml"),
 		Fixture:        &demoFixture{},
@@ -976,7 +978,7 @@ func TestSeedCustomFixtureSucceeds(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "")
 	t.Setenv("ADMIN_PASSWORD", "")
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	dir := writeSeedTestConfigDir(t)
 	fixture := demoFixture{
 		Orgs: []demoFixtureOrg{{
@@ -1179,7 +1181,7 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@attesta.com")
 	t.Setenv("ADMIN_PASSWORD", "admin@attesta.com")
 
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	identity := newSeedFakeIdentity()
 	dir := writeSeedTestConfigDir(t)
 	deps := SeedDeps{
@@ -1190,7 +1192,7 @@ func TestSeedReplaceRewritesWhenMarkerPresent(t *testing.T) {
 	if err := Seed(t.Context(), deps); err != nil {
 		t.Fatalf("first Seed: %v", err)
 	}
-	edited := []Category{{Slug: "edited", Names: english("Edited"), Icon: "weee", SortOrder: 1}}
+	edited := []taxonomy.Category{{Slug: "edited", Names: english("Edited"), Icon: "weee", SortOrder: 1}}
 	if err := store.ReplaceTaxonomy(t.Context(), edited, nil); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}

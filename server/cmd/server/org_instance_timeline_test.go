@@ -8,6 +8,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
@@ -15,7 +17,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	server := &Server{
 		authorizer:    fakeAuthorizer{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		tmpl:          parseTestTemplates(t),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
@@ -50,7 +52,7 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 	server := &Server{
 		authorizer:    fakeAuthorizer{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
-		store:         NewMemoryStore(),
+		store:         taxonomy.NewMemoryStore(),
 		tmpl:          parseTestTemplates(t),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },

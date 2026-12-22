@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
@@ -27,7 +29,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
@@ -93,7 +95,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
@@ -129,7 +131,7 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	saved, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{
 		RequesterUserID: "user-1",
@@ -186,7 +188,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 
 	approveReq, err := requests.InsertOrganizationCreationRequest(context.Background(), affiliation.OrganizationCreationRequest{

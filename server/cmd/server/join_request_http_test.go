@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
@@ -28,7 +30,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
 		if strings.TrimSpace(slug) != "acme" {
@@ -132,7 +134,7 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
@@ -196,7 +198,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -295,7 +297,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -372,7 +374,7 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -440,7 +442,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -489,7 +491,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -518,7 +520,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 
 func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	saved, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
 		RequesterUserID: "user-1",
@@ -603,7 +605,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 
 func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 
 	approveReq, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{

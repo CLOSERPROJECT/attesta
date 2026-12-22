@@ -1,106 +1,19 @@
 package main
 
 import (
-	"context"
-	"errors"
 	"net/url"
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func TestLoadTaxonomyTree(t *testing.T) {
-	store := NewMemoryStore()
-	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
-	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2, Descriptions: english("Ship orders")},
-		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: english("PO management")},
-	})
-	if err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
-
-	got, err := loadTaxonomyTree(t.Context(), store, "en")
-	if err != nil {
-		t.Fatalf("loadTaxonomyTree: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("len(categories) = %d, want 1", len(got))
-	}
-
-	cat := got[0]
-	if cat.Name != "Supply Chain" || cat.Slug != "supply-chain" || cat.Icon != "batch-traceability" {
-		t.Fatalf("category = %#v", cat)
-	}
-	if cat.SortOrder != 1 {
-		t.Fatalf("category SortOrder = %d, want 1", cat.SortOrder)
-	}
-	if cat.IconURL != "/static/taxonomy/batch-traceability.svg" {
-		t.Fatalf("category IconURL = %q, want /static/taxonomy/batch-traceability.svg", cat.IconURL)
-	}
-	if len(cat.SubCategories) != 2 {
-		t.Fatalf("len(subcategories) = %d, want 2", len(cat.SubCategories))
-	}
-	if cat.SubCategories[0].Slug != "procurement" || cat.SubCategories[1].Slug != "order-fulfillment" {
-		t.Fatalf("sub order = %q, %q; want procurement then order-fulfillment",
-			cat.SubCategories[0].Slug, cat.SubCategories[1].Slug)
-	}
-	if cat.SubCategories[0].SortOrder != 1 || cat.SubCategories[1].SortOrder != 2 {
-		t.Fatalf("sub SortOrder = %d, %d; want 1, 2",
-			cat.SubCategories[0].SortOrder, cat.SubCategories[1].SortOrder)
-	}
-	if cat.SubCategories[0].IconURL != "/static/taxonomy/procurement-workflow.svg" {
-		t.Fatalf("procurement IconURL = %q", cat.SubCategories[0].IconURL)
-	}
-	if cat.SubCategories[1].IconURL != "/static/taxonomy/order-fulfillment.svg" {
-		t.Fatalf("order-fulfillment IconURL = %q", cat.SubCategories[1].IconURL)
-	}
-	if cat.SubCategories[0].Description != "PO management" {
-		t.Fatalf("procurement description = %q", cat.SubCategories[0].Description)
-	}
-}
-
-func TestLoadTaxonomyTreeListSubCategoriesError(t *testing.T) {
-	store := NewMemoryStore()
-	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
-	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
-	})
-	if err != nil {
-		t.Fatalf("ReplaceTaxonomy: %v", err)
-	}
-
-	listSubErr := errors.New("list subcategories failed")
-	failing := &failingListSubCategoriesStore{MemoryStore: store, err: listSubErr}
-
-	_, err = loadTaxonomyTree(context.Background(), failing, "en")
-	if !errors.Is(err, listSubErr) {
-		t.Fatalf("loadTaxonomyTree err = %v, want %v", err, listSubErr)
-	}
-}
-
-func TestTaxonomyIconKeys(t *testing.T) {
-	keys := taxonomyIconKeys()
-	if len(keys) != len(taxonomyIconAllowlist) {
-		t.Fatalf("len(keys) = %d, want %d", len(keys), len(taxonomyIconAllowlist))
-	}
-	for i := 1; i < len(keys); i++ {
-		if keys[i] < keys[i-1] {
-			t.Fatalf("keys not sorted: %q before %q", keys[i-1], keys[i])
-		}
-	}
-	if keys[0] != "approval-workflow" {
-		t.Fatalf("first key = %q, want approval-workflow", keys[0])
-	}
-}
-
 func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
-	nodes := []TaxonomyCategoryNode{
+	nodes := []taxonomy.CategoryNode{
 		{
 			Slug: "group-a",
-			SubCategories: []TaxonomySubCategoryNode{
+			SubCategories: []taxonomy.SubCategoryNode{
 				{Slug: "leaf-referenced"},
 				{Slug: "leaf-free"},
 			},
@@ -214,7 +127,7 @@ func TestParseCategoriesEditorQuery(t *testing.T) {
 }
 
 func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 
 	server := &Server{store: store}
@@ -229,7 +142,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	if view.Confirmation != "saved" {
 		t.Fatalf("Confirmation = %q", view.Confirmation)
 	}
-	if len(view.IconKeys) != len(taxonomyIconAllowlist) {
+	if len(view.IconKeys) != len(taxonomy.IconKeys()) {
 		t.Fatalf("len(IconKeys) = %d", len(view.IconKeys))
 	}
 
@@ -246,7 +159,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 }
 
 func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 
 	server := &Server{store: store}

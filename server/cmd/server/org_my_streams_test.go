@@ -13,11 +13,13 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       store,
@@ -73,7 +75,7 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -118,7 +120,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -377,7 +379,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },

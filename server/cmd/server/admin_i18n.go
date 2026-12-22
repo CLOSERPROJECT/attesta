@@ -5,6 +5,8 @@ import (
 	"log"
 
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // Platform admin confirmations (also used in flash query params).
@@ -138,7 +140,7 @@ func affiliationJoinDecideErrorKey(err error) string {
 }
 
 func taxonomyGroupMutationErrorKey(err error) string {
-	if errors.Is(err, ErrCategoryHasSubCategories) {
+	if errors.Is(err, taxonomy.ErrCategoryHasSubCategories) {
 		return adminTaxonomyErrorCategoryHasChildren
 	}
 	return taxonomyMutationErrorKey(err, adminTaxonomyErrorCategoryNotFound)
@@ -159,15 +161,15 @@ func taxonomyMutationErrorKey(err error, notFoundKey string) string {
 	switch {
 	case err == nil:
 		return ""
-	case errors.Is(err, ErrTaxonomyNameMissing):
+	case errors.Is(err, taxonomy.ErrNameMissing):
 		return adminTextErrorNameEnglish
-	case errors.Is(err, ErrTaxonomyDescriptionMissing):
+	case errors.Is(err, taxonomy.ErrDescriptionMissing):
 		return adminTaxonomyErrorDescriptionEnglish
-	case errors.Is(err, ErrTaxonomySlugExists):
+	case errors.Is(err, taxonomy.ErrSlugExists):
 		return adminTaxonomyErrorSlugExists
-	case errors.Is(err, ErrInvalidTaxonomyIcon):
+	case errors.Is(err, taxonomy.ErrInvalidIcon):
 		return adminTaxonomyErrorInvalidIcon
-	case errors.Is(err, ErrTaxonomyReorderBoundary):
+	case errors.Is(err, taxonomy.ErrReorderBoundary):
 		return adminTaxonomyErrorReorderBoundary
 	case errors.Is(err, mongo.ErrNoDocuments):
 		return notFoundKey

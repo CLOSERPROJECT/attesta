@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"net/http"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 const (
@@ -43,11 +45,11 @@ func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, adm
 
 // adminStageCatalog orders the stages as the taxonomy does, with the ones it does not
 // know last and without a category.
-func (s *Server) adminStageCatalog(ctx context.Context, locale string) ([]TaxonomyCategoryNode, []streamTaxonomyCandidate, error) {
-	var categories []TaxonomyCategoryNode
+func (s *Server) adminStageCatalog(ctx context.Context, locale string) ([]taxonomy.CategoryNode, []streamTaxonomyCandidate, error) {
+	var categories []taxonomy.CategoryNode
 	if s.store != nil {
 		var err error
-		categories, err = loadTaxonomyTree(ctx, s.store, locale)
+		categories, err = taxonomy.LoadTree(ctx, s.store, locale)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -59,7 +61,7 @@ func (s *Server) adminStageCatalog(ctx context.Context, locale string) ([]Taxono
 	return categories, orderByTaxonomy(categories, stages), nil
 }
 
-func orderByTaxonomy(categories []TaxonomyCategoryNode, candidates []streamTaxonomyCandidate) []streamTaxonomyCandidate {
+func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate) []streamTaxonomyCandidate {
 	ordered := make([]streamTaxonomyCandidate, 0, len(candidates))
 	for _, category := range categories {
 		for _, sub := range category.SubCategories {

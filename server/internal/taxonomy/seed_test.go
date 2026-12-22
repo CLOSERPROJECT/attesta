@@ -1,4 +1,4 @@
-package main
+package taxonomy
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 )
 
 func TestLoadTaxonomySeedFileParsesNestedYAML(t *testing.T) {
-	categories, subs, err := loadTaxonomySeedFile(filepath.Join("..", "..", "config", "categories.yaml"), supportedLocales)
+	categories, subs, err := loadSeedFile(filepath.Join("..", "..", "config", "categories.yaml"), testLanguages)
 	if err != nil {
 		t.Fatalf("loadTaxonomySeedFile: %v", err)
 	}
@@ -41,7 +41,7 @@ func TestLoadTaxonomySeedFileParsesNestedYAML(t *testing.T) {
 
 func TestSeedTaxonomyFullReplaceAndRerun(t *testing.T) {
 	store := NewMemoryStore()
-	yamlPath := writeTempTaxonomySeed(t, `
+	yamlPath := WriteTempTaxonomySeed(t, `
 categories:
   - slug: supply-chain
     name: {en: Supply Chain}
@@ -55,7 +55,7 @@ categories:
         description: {en: Purchase orders}
 `)
 
-	if err := seedTaxonomyFromFile(t.Context(), store, yamlPath, supportedLocales); err != nil {
+	if err := SeedFromFile(t.Context(), store, yamlPath, testLanguages); err != nil {
 		t.Fatalf("seedTaxonomyFromFile: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -73,7 +73,7 @@ categories:
 		t.Fatalf("subs = %#v", subs)
 	}
 
-	replacement := writeTempTaxonomySeed(t, `
+	replacement := WriteTempTaxonomySeed(t, `
 categories:
   - slug: compliance-and-quality
     name: {en: Compliance and Quality}
@@ -85,7 +85,7 @@ categories:
         icon: inspection-workflow
         sortOrder: 1
 `)
-	if err := seedTaxonomyFromFile(t.Context(), store, replacement, supportedLocales); err != nil {
+	if err := SeedFromFile(t.Context(), store, replacement, testLanguages); err != nil {
 		t.Fatalf("re-seed: %v", err)
 	}
 	cats, err = store.ListCategories(t.Context())
@@ -109,14 +109,14 @@ categories:
 
 func TestSeedTaxonomyRejectsUnknownIcon(t *testing.T) {
 	store := NewMemoryStore()
-	path := writeTempTaxonomySeed(t, `
+	path := WriteTempTaxonomySeed(t, `
 categories:
   - slug: supply-chain
     name: {en: Supply Chain}
     icon: not-a-real-icon
     sortOrder: 1
 `)
-	err := seedTaxonomyFromFile(t.Context(), store, path, supportedLocales)
+	err := SeedFromFile(t.Context(), store, path, testLanguages)
 	if err == nil {
 		t.Fatal("expected icon allowlist error")
 	}
@@ -126,18 +126,18 @@ categories:
 }
 
 func TestParseTaxonomySeedYAMLValidationErrors(t *testing.T) {
-	if _, _, err := parseTaxonomySeedYAML([]byte("categories: ["), supportedLocales); err == nil {
+	if _, _, err := parseSeedYAML([]byte("categories: ["), testLanguages); err == nil {
 		t.Fatal("expected yaml parse error")
 	}
-	if _, _, err := parseTaxonomySeedYAML([]byte(`
+	if _, _, err := parseSeedYAML([]byte(`
 categories:
   - name: {en: Missing Slug}
     icon: weee
     sortOrder: 1
-`), supportedLocales); err == nil || !strings.Contains(err.Error(), "slug is required") {
+`), testLanguages); err == nil || !strings.Contains(err.Error(), "slug is required") {
 		t.Fatalf("missing slug err = %v", err)
 	}
-	if _, _, err := parseTaxonomySeedYAML([]byte(`
+	if _, _, err := parseSeedYAML([]byte(`
 categories:
   - slug: supply-chain
     name: {en: Supply Chain}
@@ -147,10 +147,10 @@ categories:
     name: {en: Dup}
     icon: weee
     sortOrder: 2
-`), supportedLocales); err == nil || !strings.Contains(err.Error(), "duplicate category slug") {
+`), testLanguages); err == nil || !strings.Contains(err.Error(), "duplicate category slug") {
 		t.Fatalf("dup category err = %v", err)
 	}
-	if _, _, err := parseTaxonomySeedYAML([]byte(`
+	if _, _, err := parseSeedYAML([]byte(`
 categories:
   - slug: supply-chain
     name: {en: Supply Chain}
@@ -160,10 +160,10 @@ categories:
       - name: {en: Missing}
         icon: procurement-workflow
         sortOrder: 1
-`), supportedLocales); err == nil || !strings.Contains(err.Error(), "sub-category slug is required") {
+`), testLanguages); err == nil || !strings.Contains(err.Error(), "sub-category slug is required") {
 		t.Fatalf("missing sub slug err = %v", err)
 	}
-	if _, _, err := parseTaxonomySeedYAML([]byte(`
+	if _, _, err := parseSeedYAML([]byte(`
 categories:
   - slug: supply-chain
     name: {en: Supply Chain}
@@ -178,20 +178,20 @@ categories:
         name: {en: Dup}
         icon: order-fulfillment
         sortOrder: 2
-`), supportedLocales); err == nil || !strings.Contains(err.Error(), "duplicate sub-category slug") {
+`), testLanguages); err == nil || !strings.Contains(err.Error(), "duplicate sub-category slug") {
 		t.Fatalf("dup sub err = %v", err)
 	}
-	if err := seedTaxonomyFromFile(t.Context(), nil, writeTempTaxonomySeed(t, "categories: []\n"), supportedLocales); err == nil {
+	if err := SeedFromFile(t.Context(), nil, WriteTempTaxonomySeed(t, "categories: []\n"), testLanguages); err == nil {
 		t.Fatal("expected nil store error")
 	}
-	if err := seedTaxonomyFromFile(t.Context(), NewMemoryStore(), filepath.Join(t.TempDir(), "missing.yaml"), supportedLocales); err == nil {
+	if err := SeedFromFile(t.Context(), NewMemoryStore(), filepath.Join(t.TempDir(), "missing.yaml"), testLanguages); err == nil {
 		t.Fatal("expected missing file error")
 	}
 }
 
 func TestSeedTaxonomyBypassesCategoryDeleteGuard(t *testing.T) {
 	store := NewMemoryStore()
-	first := writeTempTaxonomySeed(t, `
+	first := WriteTempTaxonomySeed(t, `
 categories:
   - slug: supply-chain
     name: {en: Supply Chain}
@@ -203,15 +203,15 @@ categories:
         icon: procurement-workflow
         sortOrder: 1
 `)
-	if err := seedTaxonomyFromFile(t.Context(), store, first, supportedLocales); err != nil {
+	if err := SeedFromFile(t.Context(), store, first, testLanguages); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	if err := store.DeleteCategory(t.Context(), "supply-chain"); err == nil {
 		t.Fatal("expected delete guard before seed wipe")
 	}
 
-	empty := writeTempTaxonomySeed(t, "categories: []\n")
-	if err := seedTaxonomyFromFile(t.Context(), store, empty, supportedLocales); err != nil {
+	empty := WriteTempTaxonomySeed(t, "categories: []\n")
+	if err := SeedFromFile(t.Context(), store, empty, testLanguages); err != nil {
 		t.Fatalf("seed empty: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -223,7 +223,7 @@ categories:
 	}
 }
 
-func writeTempTaxonomySeed(t *testing.T, contents string) string {
+func WriteTempTaxonomySeed(t *testing.T, contents string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "categories.yaml")
 	if err := os.WriteFile(path, []byte(strings.TrimSpace(contents)+"\n"), 0o644); err != nil {
@@ -251,7 +251,7 @@ categories:
 	}
 
 	store := NewMemoryStore()
-	if err := bootstrapTaxonomy(t.Context(), store, dir, supportedLocales); err != nil {
+	if err := Bootstrap(t.Context(), store, dir, testLanguages); err != nil {
 		t.Fatalf("bootstrapTaxonomy: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -282,7 +282,7 @@ categories:
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}
 
-	if err := bootstrapTaxonomy(t.Context(), store, dir, supportedLocales); err != nil {
+	if err := Bootstrap(t.Context(), store, dir, testLanguages); err != nil {
 		t.Fatalf("bootstrapTaxonomy: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -296,7 +296,7 @@ categories:
 
 func TestBootstrapTaxonomyNoopWhenSeedFileMissing(t *testing.T) {
 	store := NewMemoryStore()
-	if err := bootstrapTaxonomy(t.Context(), store, t.TempDir(), supportedLocales); err != nil {
+	if err := Bootstrap(t.Context(), store, t.TempDir(), testLanguages); err != nil {
 		t.Fatalf("bootstrapTaxonomy missing file: %v", err)
 	}
 	cats, err := store.ListCategories(t.Context())
@@ -309,27 +309,27 @@ func TestBootstrapTaxonomyNoopWhenSeedFileMissing(t *testing.T) {
 }
 
 func TestBootstrapTaxonomyNilStoreNoop(t *testing.T) {
-	if err := bootstrapTaxonomy(t.Context(), nil, t.TempDir(), supportedLocales); err != nil {
+	if err := Bootstrap(t.Context(), nil, t.TempDir(), testLanguages); err != nil {
 		t.Fatalf("bootstrapTaxonomy nil store: %v", err)
 	}
 }
 
 func TestResolveCategoriesSeedPath(t *testing.T) {
-	if got := resolveCategoriesSeedPath("", ""); got != filepath.Join("config", "categories.yaml") {
+	if got := ResolveSeedPath("", ""); got != filepath.Join("config", "categories.yaml") {
 		t.Fatalf("empty configDir = %q", got)
 	}
-	if got := resolveCategoriesSeedPath("", "cfg"); got != filepath.Join("cfg", "categories.yaml") {
+	if got := ResolveSeedPath("", "cfg"); got != filepath.Join("cfg", "categories.yaml") {
 		t.Fatalf("configDir = %q", got)
 	}
-	if got := resolveCategoriesSeedPath("/custom/categories.yaml", "ignored"); got != "/custom/categories.yaml" {
+	if got := ResolveSeedPath("/custom/categories.yaml", "ignored"); got != "/custom/categories.yaml" {
 		t.Fatalf("explicit = %q", got)
 	}
 }
 
 func TestBootstrapTaxonomyPropagatesListError(t *testing.T) {
 	listErr := errors.New("list categories failed")
-	store := &failingListCategoriesStore{MemoryStore: NewMemoryStore(), err: listErr}
-	if err := bootstrapTaxonomy(t.Context(), store, t.TempDir(), supportedLocales); !errors.Is(err, listErr) {
+	store := &brokenListStore{MemoryStore: NewMemoryStore(), err: listErr}
+	if err := Bootstrap(t.Context(), store, t.TempDir(), testLanguages); !errors.Is(err, listErr) {
 		t.Fatalf("err = %v, want %v", err, listErr)
 	}
 }

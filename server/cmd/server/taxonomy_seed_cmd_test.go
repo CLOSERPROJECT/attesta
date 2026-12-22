@@ -3,21 +3,23 @@ package main
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestCategoriesSeedPathFromArgsResolved(t *testing.T) {
-	got := resolveCategoriesSeedPath(categoriesSeedPathFromArgs(nil), workflowConfigDir())
+	got := taxonomy.ResolveSeedPath(categoriesSeedPathFromArgs(nil), workflowConfigDir())
 	want := filepath.Join("config", "categories.yaml")
 	if got != want {
 		t.Fatalf("default path = %q, want %q", got, want)
 	}
 
-	got = resolveCategoriesSeedPath(categoriesSeedPathFromArgs([]string{"--file", "/tmp/custom.yaml"}), workflowConfigDir())
+	got = taxonomy.ResolveSeedPath(categoriesSeedPathFromArgs([]string{"--file", "/tmp/custom.yaml"}), workflowConfigDir())
 	if got != "/tmp/custom.yaml" {
 		t.Fatalf("--file path = %q", got)
 	}
 
-	got = resolveCategoriesSeedPath(categoriesSeedPathFromArgs([]string{"--file=/tmp/eq.yaml"}), workflowConfigDir())
+	got = taxonomy.ResolveSeedPath(categoriesSeedPathFromArgs([]string{"--file=/tmp/eq.yaml"}), workflowConfigDir())
 	if got != "/tmp/eq.yaml" {
 		t.Fatalf("--file= path = %q", got)
 	}

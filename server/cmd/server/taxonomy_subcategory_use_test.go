@@ -11,6 +11,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 type subCategoryUseBench struct{ *adminStreamsBench }
@@ -20,10 +22,10 @@ func newSubCategoryUseBench(t *testing.T) subCategoryUseBench {
 	t.Helper()
 	b := subCategoryUseBench{newAdminStreamsBench(t)}
 	for _, category := range []string{"energy", "metals"} {
-		if _, err := b.store.CreateCategory(t.Context(), Category{Slug: category, Names: english(category), Icon: "weee"}); err != nil {
+		if _, err := b.store.CreateCategory(t.Context(), taxonomy.Category{Slug: category, Names: english(category), Icon: "weee"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := b.store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: category, Slug: "solar", Names: english("Solar"), Icon: "weee"}); err != nil {
+		if _, err := b.store.CreateSubCategory(t.Context(), taxonomy.SubCategory{CategorySlug: category, Slug: "solar", Names: english("Solar"), Icon: "weee"}); err != nil {
 			t.Fatal(err)
 		}
 	}

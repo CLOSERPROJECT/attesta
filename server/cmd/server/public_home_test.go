@@ -17,6 +17,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 var (
@@ -322,7 +324,7 @@ func TestPublicStreamsPartialMethodAndMarkup(t *testing.T) {
 }
 
 func TestPublicHomeWithoutAStoreForLogos(t *testing.T) {
-	server := &Server{store: NewMemoryStore(), tmpl: parseTestTemplates(t)}
+	server := &Server{store: taxonomy.NewMemoryStore(), tmpl: parseTestTemplates(t)}
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {

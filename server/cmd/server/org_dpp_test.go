@@ -12,6 +12,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func orgDPPTestRecord() org.DPPRecord {
@@ -42,7 +44,7 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 		t.Fatal(err)
 	}
 	server := &Server{
-		store:   NewMemoryStore(),
+		store:   taxonomy.NewMemoryStore(),
 		tmpl:    testTemplates(),
 		orgDPPs: store,
 	}
@@ -51,7 +53,7 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 
 func TestHandleLivingPassportNotLocked404(t *testing.T) {
 	server := &Server{
-		store:   NewMemoryStore(),
+		store:   taxonomy.NewMemoryStore(),
 		tmpl:    testTemplates(),
 		orgDPPs: org.NewMemoryDPPStore(),
 	}

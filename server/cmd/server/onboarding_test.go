@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -27,7 +29,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -77,7 +79,7 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
 		identity:     testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:        NewMemoryStore(),
+		store:        taxonomy.NewMemoryStore(),
 		tmplByLocale: byLocale,
 		catalogs:     cats,
 		authorizer:   fakeAuthorizer{},
@@ -126,7 +128,7 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 	}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -156,7 +158,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -284,7 +286,7 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -332,7 +334,7 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 	}
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -457,7 +459,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 
 	server := &Server{
 		identity:    idp,
-		store:       NewMemoryStore(),
+		store:       taxonomy.NewMemoryStore(),
 		tmpl:        parseTestTemplates(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
@@ -529,7 +531,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 
 func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	if _, err := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{
 		RequesterUserID: "waiting", OrgSlug: "acme", CreatedAt: now,

@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // adminStreamsBench drives the pages as a browser does: it posts the hidden inputs of
@@ -26,7 +28,7 @@ type adminStreamsBench struct {
 	*testing.T
 	server   *Server
 	mux      http.Handler
-	store    *MemoryStore
+	store    *taxonomy.MemoryStore
 	cats     Catalogs
 	locale   string
 	versions int
@@ -37,7 +39,7 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	byLocale, cats := parseTestLocaleTemplates(t)
-	store := NewMemoryStore()
+	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	now := time.Now().UTC()
 	idp := testIdentityForSessions(now, map[string]AccountUser{
