@@ -197,21 +197,6 @@ func listenAddrFromEnv() string {
 	return ":" + port
 }
 
-func boolEnvOr(key string, fallback bool) bool {
-	raw := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
-	if raw == "" {
-		return fallback
-	}
-	switch raw {
-	case "1", "true", "yes", "on":
-		return true
-	case "0", "false", "no", "off":
-		return false
-	default:
-		return fallback
-	}
-}
-
 const (
 	emailVerificationResendCookie   = "attesta_verify_resend"
 	emailVerificationResendCooldown = 60 * time.Second

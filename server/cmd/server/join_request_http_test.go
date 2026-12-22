@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
@@ -24,11 +22,9 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-submit"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-1",
 		Email:          "newbie@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
@@ -126,12 +122,10 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-affiliated"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-2",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
@@ -167,11 +161,9 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-search"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-3",
 		Email:          "searcher@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
@@ -271,11 +263,9 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-pagination"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-page",
 		Email:          "pager@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	var sawOpts identity.OrgListOptions
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
@@ -347,11 +337,9 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-browse"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-browse",
 		Email:          "browser@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	var sawOpts identity.OrgListOptions
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
@@ -417,11 +405,9 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-htmx"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-htmx",
 		Email:          "htmx@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
@@ -473,11 +459,9 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-join-empty"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-empty",
 		Email:          "empty@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {

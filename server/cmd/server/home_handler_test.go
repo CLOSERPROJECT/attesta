@@ -15,7 +15,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
@@ -169,8 +168,8 @@ func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
 		authorizer: fakeAuthorizer{},
 		store:      taxonomy.NewMemoryStore(),
 		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: {
-			ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "acme",
-			RoleSlugs: []string{"operator"}, Status: "active", CreatedAt: now,
+			Email: "member@example.com", OrgSlug: "acme",
+			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
 		site: testSite(t),
 		now:  func() time.Time { return now },

@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
@@ -59,11 +57,9 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-page-zero"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-page-zero",
 		Email:          "zero@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	var seenOffset int

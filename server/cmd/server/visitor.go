@@ -1,28 +1,23 @@
 package main
 
 import (
+	"cmp"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 type AccountUser struct {
-	ID              primitive.ObjectID
 	IdentityUserID  string
-	OrgID           *primitive.ObjectID
 	OrgSlug         string
 	Email           string
-	PasswordHash    string
 	RoleSlugs       []string
 	Status          string
 	IsPlatformAdmin bool
-	CreatedAt       time.Time
-	LastLoginAt     *time.Time
 	// Appwrite verification gate, set by accountUserFromIdentity.
 	EmailVerified bool
 }
@@ -102,7 +97,7 @@ func identityUserForAffiliation(user *AccountUser) identity.User {
 		return identity.User{}
 	}
 	person := user.person()
-	person.ID = firstNonEmpty(person.ID, person.Email)
+	person.ID = cmp.Or(person.ID, person.Email)
 	person.RoleSlugs = make([]string, 0, len(user.RoleSlugs))
 	for _, slug := range user.RoleSlugs {
 		slug = strings.TrimSpace(slug)
@@ -127,10 +122,6 @@ func accountUserFromIdentity(identityUser identity.User) *AccountUser {
 		Status:         strings.TrimSpace(identityUser.Status),
 		EmailVerified:  identityUser.EmailVerified,
 	}
-	if user.OrgSlug != "" {
-		orgID := stableOrgObjectID(user.OrgSlug)
-		user.OrgID = &orgID
-	}
 	if user.Status == "" {
 		user.Status = "active"
 	}
@@ -138,21 +129,8 @@ func accountUserFromIdentity(identityUser identity.User) *AccountUser {
 }
 
 func userIsOrgAdmin(user *AccountUser) bool {
-	if user == nil {
-		return false
-	}
-	if !containsRole(user.RoleSlugs, "org-admin") && !containsRole(user.RoleSlugs, "org_admin") {
-		return false
-	}
-	return true
-}
-
-func userHasOrganizationContext(user *AccountUser) bool {
-	if user == nil {
-		return false
-	}
-	if user.OrgID == nil {
-		return false
-	}
-	return strings.TrimSpace(user.OrgSlug) != ""
+	return user != nil && slices.ContainsFunc(user.RoleSlugs, func(slug string) bool {
+		slug = strings.TrimSpace(slug)
+		return slug == "org-admin" || slug == "org_admin"
+	})
 }

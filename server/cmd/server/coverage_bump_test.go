@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
@@ -21,11 +19,9 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-invite-admin-labels"
 	account := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-invitee",
 		Email:          "invitee@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: account})
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {

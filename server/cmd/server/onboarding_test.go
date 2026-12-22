@@ -13,18 +13,15 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-hub"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-1",
 		Email:          "newbie@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	server := &Server{
 		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
@@ -68,11 +65,9 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-verified-notice"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-1",
 		Email:          "newbie@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	cats := loadTestCatalogs(t)
 	server := &Server{
@@ -115,12 +110,10 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-affiliated"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-2",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	server := &Server{
 		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
@@ -147,11 +140,9 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-pending"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-pending",
 		Email:          "pending@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
@@ -272,11 +263,9 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-home-unaffiliated"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-home",
 		Email:          "home@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	server := &Server{
 		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
@@ -315,11 +304,9 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-forms"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-3",
 		Email:          "joiner@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.ListOrganizationsPageFunc = func(ctx context.Context, opts identity.OrgListOptions) (identity.OrgPage, error) {
@@ -388,11 +375,9 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-onboarding-invite"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-invitee",
 		Email:          "invitee@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {

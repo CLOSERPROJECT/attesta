@@ -172,7 +172,6 @@ func platformAdminAccountUser() *AccountUser {
 		return nil
 	}
 	return &AccountUser{
-		ID:              stableObjectID("platform-admin:" + email),
 		Email:           email,
 		IsPlatformAdmin: true,
 		Status:          "active",

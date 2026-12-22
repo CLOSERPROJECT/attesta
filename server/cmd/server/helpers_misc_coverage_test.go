@@ -13,29 +13,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
-
-func TestHelperCoverageBranches(t *testing.T) {
-	t.Run("user org admin helpers", func(t *testing.T) {
-		if userIsOrgAdmin(nil) {
-			t.Fatal("nil user should not be org admin")
-		}
-		if !userIsOrgAdmin(&AccountUser{RoleSlugs: []string{"org_admin"}}) {
-			t.Fatal("org_admin role should be accepted")
-		}
-		if userHasOrganizationContext(nil) {
-			t.Fatal("nil user should not have org context")
-		}
-		if userHasOrganizationContext(&AccountUser{OrgSlug: "acme"}) {
-			t.Fatal("user without org id should not have org context")
-		}
-		orgID := primitive.NewObjectID()
-		if userHasOrganizationContext(&AccountUser{OrgID: &orgID}) {
-			t.Fatal("user without org slug should not have org context")
-		}
-	})
-}
 
 func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()

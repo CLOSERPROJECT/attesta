@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
@@ -23,13 +21,11 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-ok"
 	account := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	sessions := map[string]AccountUser{sessionID: account}
 	var deletedMembershipID string
@@ -87,13 +83,11 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-sole"
 	account := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "admin-1",
 		Email:          "owner@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	sessions := map[string]AccountUser{sessionID: account}
 	var deleteCalled bool
@@ -151,11 +145,9 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-edges"
 	account := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "solo-1",
 		Email:          "solo@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	sessions := map[string]AccountUser{sessionID: account}
 	identity := testIdentityForSessions(now, sessions)
@@ -189,13 +181,11 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-leave-err"
 	account := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "member-err",
 		Email:          "member-err@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	sessions := map[string]AccountUser{sessionID: account}
 	idp := testIdentityForSessions(now, sessions)

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -26,8 +25,8 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 	sessionID := "org-instance-timeline"
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		sessionID: {
-			ID: primitive.NewObjectID(), Email: "ops@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active", CreatedAt: now,
+			Email: "ops@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active",
 		},
 	})
 
@@ -59,8 +58,8 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 	sessionID := "org-instance-mutations"
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		sessionID: {
-			ID: primitive.NewObjectID(), Email: "ops@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration", "logistic"}, Status: "active", CreatedAt: now,
+			Email: "ops@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration", "logistic"}, Status: "active",
 		},
 	})
 	truckID := arriveIntakeTruck(t, server, sessionID)

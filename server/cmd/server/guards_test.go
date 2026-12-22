@@ -6,8 +6,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestAPICaller(t *testing.T) {
@@ -89,7 +87,7 @@ func TestPlatformAdminGuard(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	member := AccountUser{ID: primitive.NewObjectID(), Email: "member@example.com", Status: "active"}
+	member := AccountUser{Email: "member@example.com", Status: "active"}
 	server := &Server{
 		authorizer: fakeAuthorizer{},
 		identity:   testIdentityForSessions(now, map[string]AccountUser{"session-member": member}),

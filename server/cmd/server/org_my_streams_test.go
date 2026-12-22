@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -32,12 +31,12 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	otherSession := "org-discovery-other"
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		ownerSession: {
-			ID: primitive.NewObjectID(), Email: "owner@example.com", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+			Email: "owner@example.com", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 		otherSession: {
-			ID: primitive.NewObjectID(), Email: "other@example.com", OrgSlug: "other-org",
-			RoleSlugs: []string{"operator"}, Status: "active", CreatedAt: now,
+			Email: "other@example.com", OrgSlug: "other-org",
+			RoleSlugs: []string{"operator"}, Status: "active",
 		},
 	})
 
@@ -82,8 +81,8 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	sessionID := "org-single-stream"
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		sessionID: {
-			ID: primitive.NewObjectID(), Email: "admin@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+			Email: "admin@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 	})
 
@@ -136,12 +135,12 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	}
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		orgDashboardSession: {
-			ID: primitive.NewObjectID(), Email: "admin@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active", CreatedAt: now,
+			Email: "admin@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration", "logistic", "line"}, Status: "active",
 		},
 		orgDashboardObserverSession: {
-			ID: primitive.NewObjectID(), Email: "observer@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: nil, Status: "active", CreatedAt: now,
+			Email: "observer@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: nil, Status: "active",
 		},
 	})
 	return server
@@ -386,12 +385,12 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	lineSession := "org-play-line"
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		adminSession: {
-			ID: primitive.NewObjectID(), Email: "admin@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+			Email: "admin@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 		lineSession: {
-			ID: primitive.NewObjectID(), Email: "line@feragame.test", OrgSlug: "feragame",
-			RoleSlugs: []string{"line"}, Status: "active", CreatedAt: now,
+			Email: "line@feragame.test", OrgSlug: "feragame",
+			RoleSlugs: []string{"line"}, Status: "active",
 		},
 	})
 
@@ -443,12 +442,12 @@ func TestStageIsClosedToPeopleOutsideItsOrganization(t *testing.T) {
 	// Both hold the role that starts the stage: only the Organization is missing.
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		"other-org": {
-			ID: primitive.NewObjectID(), Email: "x@other.test", OrgSlug: "other-org",
-			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+			Email: "x@other.test", OrgSlug: "other-org",
+			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 		"unaffiliated": {
-			ID: primitive.NewObjectID(), Email: "new@attesta.test",
-			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+			Email:     "new@attesta.test",
+			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 	})
 	mux := testMux(server)

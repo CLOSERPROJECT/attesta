@@ -813,11 +813,9 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-attention-invite"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-attention",
 		Email:          "attention@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	idp := testIdentityForSessions(now, map[string]AccountUser{sessionID: user})
 	idp.GetOrganizationBySlugFunc = func(ctx context.Context, slug string) (*identity.Org, error) {
@@ -886,11 +884,9 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-attention-waiting"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-waiting",
 		Email:          "waiting@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()

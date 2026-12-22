@@ -127,7 +127,7 @@ func TestVisitorIsPlatformAdminFromSession(t *testing.T) {
 	}
 }
 
-func TestSessionTTLDaysAndNewSessionID(t *testing.T) {
+func TestSessionTTLDays(t *testing.T) {
 	t.Setenv("SESSION_TTL_DAYS", "45")
 	if got := sessionTTLDays(); got != 45 {
 		t.Fatalf("sessionTTLDays = %d, want 45", got)
@@ -136,6 +136,11 @@ func TestSessionTTLDaysAndNewSessionID(t *testing.T) {
 	t.Setenv("SESSION_TTL_DAYS", "0")
 	if got := sessionTTLDays(); got != 30 {
 		t.Fatalf("sessionTTLDays zero = %d, want 30", got)
+	}
+
+	t.Setenv("SESSION_TTL_DAYS", "-5")
+	if got := sessionTTLDays(); got != 30 {
+		t.Fatalf("sessionTTLDays below zero = %d, want 30", got)
 	}
 }
 
@@ -254,5 +259,21 @@ func TestEndSessionSignsOutEvenWhenIdentityFails(t *testing.T) {
 				t.Errorf("cleared %q, want %q", cleared, want)
 			}
 		})
+	}
+}
+
+func TestBoolEnvOr(t *testing.T) {
+	for _, tc := range []struct {
+		value          string
+		fallback, want bool
+	}{
+		{"true", false, true},
+		{"off", true, false},
+		{"not-a-bool", true, true},
+	} {
+		t.Setenv("FLAG_BOOL_ENV", tc.value)
+		if got := boolEnvOr("FLAG_BOOL_ENV", tc.fallback); got != tc.want {
+			t.Errorf("%q = %v, want %v", tc.value, got, tc.want)
+		}
 	}
 }

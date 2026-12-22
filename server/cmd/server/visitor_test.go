@@ -23,9 +23,6 @@ func TestAccountUserFromIdentity(t *testing.T) {
 	if !user.EmailVerified {
 		t.Fatalf("EmailVerified = %#v, want true", user.EmailVerified)
 	}
-	if !user.ID.IsZero() {
-		t.Fatalf("user ID = %s, want zero value for Appwrite-backed account", user.ID.Hex())
-	}
 
 	unverified := accountUserFromIdentity(identity.User{
 		ID:            "user-2",
@@ -138,5 +135,14 @@ func TestMayUseApp(t *testing.T) {
 				t.Fatalf("MayUseApp = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestUserIsOrgAdmin(t *testing.T) {
+	if userIsOrgAdmin(nil) {
+		t.Error("nobody is no Organization admin")
+	}
+	if !userIsOrgAdmin(&AccountUser{RoleSlugs: []string{"org_admin"}}) {
+		t.Error("the role org_admin should count")
 	}
 }

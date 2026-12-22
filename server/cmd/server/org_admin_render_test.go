@@ -16,11 +16,9 @@ import (
 )
 
 func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
-	adminOrgID := stableOrgObjectID("acme")
 	admin := &AccountUser{
 		IdentityUserID: "owner",
 		Email:          "owner@example.com",
-		OrgID:          &adminOrgID,
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
@@ -66,11 +64,9 @@ func TestLoadOrgAdminStateErrorBranches(t *testing.T) {
 
 func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	now := time.Date(2026, 3, 10, 9, 0, 0, 0, time.UTC)
-	adminOrgID := stableOrgObjectID("acme")
 	admin := &AccountUser{
 		IdentityUserID: "owner",
 		Email:          "owner@example.com",
-		OrgID:          &adminOrgID,
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",

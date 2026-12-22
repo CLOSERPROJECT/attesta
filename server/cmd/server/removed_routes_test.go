@@ -5,8 +5,6 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
-
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestRemovedRoutesAnswerNotFound(t *testing.T) {
@@ -22,8 +20,8 @@ func TestRemovedRoutesAnswerNotFound(t *testing.T) {
 	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
 	user := func(email, orgSlug string, roles ...string) AccountUser {
 		return AccountUser{
-			ID: primitive.NewObjectID(), Email: email, OrgSlug: orgSlug, RoleSlugs: roles,
-			Status: "active", CreatedAt: now,
+			Email: email, OrgSlug: orgSlug, RoleSlugs: roles,
+			Status: "active",
 		}
 	}
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{

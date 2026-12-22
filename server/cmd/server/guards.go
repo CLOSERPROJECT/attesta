@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -190,7 +191,7 @@ func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request,
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return nil, false
 	}
-	if !userHasOrganizationContext(visitor.User) {
+	if strings.TrimSpace(visitor.User.OrgSlug) == "" {
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		return nil, false
 	}
@@ -252,4 +253,19 @@ func given[T any](h func(http.ResponseWriter, *http.Request, T)) http.HandlerFun
 
 func anyoneCanCreateAccount() bool {
 	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
+}
+
+func boolEnvOr(key string, fallback bool) bool {
+	raw := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	if raw == "" {
+		return fallback
+	}
+	switch raw {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return fallback
+	}
 }

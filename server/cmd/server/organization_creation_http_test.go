@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
@@ -23,11 +21,9 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-org-creation-submit"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-1",
 		Email:          "newbie@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
@@ -87,12 +83,10 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-org-creation-affiliated"
 	user := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-2",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{

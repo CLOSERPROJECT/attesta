@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"go.mongodb.org/mongo-driver/bson/primitive"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
@@ -29,11 +27,9 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-founder-resubmit"
 	founder := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-founder",
 		Email:          "founder@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 
 	store := taxonomy.NewMemoryStore()
@@ -153,11 +149,9 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-founder-resubmit"
 	founder := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "user-founder",
 		Email:          "founder@example.com",
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()

@@ -11,7 +11,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -35,8 +34,8 @@ func newMyOrgServer(t *testing.T) *Server {
 	seedOrgDemo(t, server)
 	user := func(email string, roles ...string) AccountUser {
 		return AccountUser{
-			ID: primitive.NewObjectID(), IdentityUserID: email, Email: email, OrgSlug: "feragame",
-			RoleSlugs: roles, Status: "active", CreatedAt: now,
+			IdentityUserID: email, Email: email, OrgSlug: "feragame",
+			RoleSlugs: roles, Status: "active",
 		}
 	}
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{

@@ -10,7 +10,6 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -63,8 +62,8 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 		now:        func() time.Time { return now },
 	}
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
-		memberSession: {ID: primitive.NewObjectID(), Email: "m@lab-a.test", OrgSlug: "lab-a", Status: "active", CreatedAt: now},
-		otherSession:  {ID: primitive.NewObjectID(), Email: "o@elsewhere.test", OrgSlug: "elsewhere", Status: "active", CreatedAt: now},
+		memberSession: {Email: "m@lab-a.test", OrgSlug: "lab-a", Status: "active"},
+		otherSession:  {Email: "o@elsewhere.test", OrgSlug: "elsewhere", Status: "active"},
 	})
 	return server, map[string]org.DPPRecord{"E": e, "R1": r1, "R2": r2, "M": m}
 }
@@ -185,8 +184,8 @@ func TestOrgDPPChainDownShowsConsumersOnlyOfNodesTheViewerMaySee(t *testing.T) {
 	}
 	now := server.now()
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
-		"b-member": {ID: primitive.NewObjectID(), Email: "b@lab-b.test", OrgSlug: "lab-b", Status: "active", CreatedAt: now},
-		"c-member": {ID: primitive.NewObjectID(), Email: "c@lab-c.test", OrgSlug: "lab-c", Status: "active", CreatedAt: now},
+		"b-member": {Email: "b@lab-b.test", OrgSlug: "lab-b", Status: "active"},
+		"c-member": {Email: "c@lab-c.test", OrgSlug: "lab-c", Status: "active"},
 	})
 	r1 := recs["R1"].DigitalLink + "/chain?direction=down&depth=2"
 	got := decodeChain(t, getChainPage(server, r1, "b-member"))

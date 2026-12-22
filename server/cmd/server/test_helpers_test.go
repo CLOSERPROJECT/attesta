@@ -82,7 +82,7 @@ func testIdentityForSessions(now time.Time, sessions map[string]AccountUser) *id
 			if !ok {
 				return identity.Session{}, identity.ErrUnauthorized
 			}
-			return identitytest.Session(sessionSecret, firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email), user.ID.Hex()), now.Add(24*time.Hour)), nil
+			return identitytest.Session(sessionSecret, firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)), now.Add(24*time.Hour)), nil
 		},
 		GetCurrentUserFunc: func(ctx context.Context, sessionSecret string) (identity.User, error) {
 			user, ok := sessions[strings.TrimSpace(sessionSecret)]

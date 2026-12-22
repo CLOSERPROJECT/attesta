@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -70,7 +69,6 @@ func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 	server := &Server{
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			sessionID: {
-				ID:             primitive.NewObjectID(),
 				IdentityUserID: "user-aff",
 				Email:          "op@example.com",
 				OrgSlug:        "feragame",

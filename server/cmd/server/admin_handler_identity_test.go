@@ -2958,8 +2958,7 @@ func TestLoadOrgAdminStateIdentityFallbacks(t *testing.T) {
 		},
 		now: func() time.Time { return now },
 	}
-	adminOrgID := stableOrgObjectID("acme-org")
-	admin := &AccountUser{IdentityUserID: "owner", Email: "owner@example.com", OrgID: &adminOrgID, OrgSlug: "acme-org", RoleSlugs: []string{"org-admin"}, Status: "active"}
+	admin := &AccountUser{IdentityUserID: "owner", Email: "owner@example.com", OrgSlug: "acme-org", RoleSlugs: []string{"org-admin"}, Status: "active"}
 	gotOrg, roles, users, invites, err := server.loadOrgAdminState(t.Context(), admin, "acme-org")
 	if err != nil {
 		t.Fatalf("loadOrgAdminState error: %v", err)

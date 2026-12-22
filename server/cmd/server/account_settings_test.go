@@ -16,7 +16,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -25,13 +24,11 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 	t.Run("member to app home", func(t *testing.T) {
 		sessionID := "session-org-root-member"
 		account := AccountUser{
-			ID:             primitive.NewObjectID(),
 			IdentityUserID: "member-1",
 			Email:          "member@example.com",
 			OrgSlug:        "acme",
 			RoleSlugs:      []string{"viewer"},
 			Status:         "active",
-			CreatedAt:      now,
 		}
 		sessions := map[string]AccountUser{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
@@ -57,13 +54,11 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 	t.Run("org admin to profile", func(t *testing.T) {
 		sessionID := "session-org-root-admin"
 		account := AccountUser{
-			ID:             primitive.NewObjectID(),
 			IdentityUserID: "admin-1",
 			Email:          "admin@example.com",
 			OrgSlug:        "acme",
 			RoleSlugs:      []string{"org-admin"},
 			Status:         "active",
-			CreatedAt:      now,
 		}
 		sessions := map[string]AccountUser{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
@@ -96,11 +91,9 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 	t.Run("unaffiliated to onboarding", func(t *testing.T) {
 		sessionID := "session-org-root-unaffiliated"
 		account := AccountUser{
-			ID:             primitive.NewObjectID(),
 			IdentityUserID: "user-1",
 			Email:          "solo@example.com",
 			Status:         "active",
-			CreatedAt:      now,
 		}
 		sessions := map[string]AccountUser{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
@@ -126,12 +119,10 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 	t.Run("method not allowed", func(t *testing.T) {
 		sessionID := "session-org-root-post"
 		account := AccountUser{
-			ID:             primitive.NewObjectID(),
 			IdentityUserID: "member-1",
 			Email:          "member@example.com",
 			OrgSlug:        "acme",
 			Status:         "active",
-			CreatedAt:      now,
 		}
 		sessions := map[string]AccountUser{sessionID: account}
 		server := &Server{
@@ -281,13 +272,11 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-org-root-cerbos"
 	account := AccountUser{
-		ID:             primitive.NewObjectID(),
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-		CreatedAt:      now,
 	}
 	server := &Server{
 		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: account}),

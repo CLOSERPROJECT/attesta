@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -67,8 +66,8 @@ func TestHandleAdminOrgStreamListRequiresPlatformAdmin(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		"member-session": {
-			ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "feragame",
-			RoleSlugs: []string{"administration"}, Status: "active", CreatedAt: now,
+			Email: "member@example.com", OrgSlug: "feragame",
+			RoleSlugs: []string{"administration"}, Status: "active",
 		},
 	})
 
