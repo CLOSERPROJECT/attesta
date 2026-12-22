@@ -240,7 +240,7 @@ func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField
 	switch {
 	case errors.Is(err, ErrFileTooLarge):
 		return Upload{}, tooLarge
-	case content.err != nil:
+	case content.err != nil, r.Context().Err() != nil:
 		return Upload{}, uploadInterrupted()
 	case err != nil:
 		return Upload{}, uploadFailed()

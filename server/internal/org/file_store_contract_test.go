@@ -32,6 +32,55 @@ func TestMongoFileStoreContract(t *testing.T) {
 	})
 }
 
+func TestMongoFileStoreGivesUpWaitingWithItsRequest(t *testing.T) {
+	s := NewMongoFileStore(nil)
+	for range cap(s.saving) {
+		s.saving <- struct{}{}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.Save(ctx, contractUpload(2030), strings.NewReader("x"), 10); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestMongoFileStoreSavesAFewFilesAtOnce(t *testing.T) {
+	s := NewMongoFileStore(fileStoreTestDB(t))
+	reading := make(chan struct{}, maxRunningSaves+1)
+	finish := make(chan struct{})
+	content := func() io.Reader {
+		return io.MultiReader(readerFunc(func([]byte) (int, error) {
+			reading <- struct{}{}
+			<-finish
+			return 0, io.EOF
+		}), strings.NewReader("x"))
+	}
+	done := make(chan error)
+	for range maxRunningSaves + 1 {
+		go func() {
+			_, err := s.Save(t.Context(), contractUpload(2031), content(), 10)
+			done <- err
+		}()
+	}
+	for range maxRunningSaves {
+		<-reading
+	}
+	select {
+	case <-reading:
+		t.Error("one save too many is running")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(finish)
+	for range maxRunningSaves + 1 {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+	if len(s.saving) != 0 {
+		t.Errorf("%d places are still taken", len(s.saving))
+	}
+}
+
 func fileStoreTestDB(t *testing.T) *mongo.Database {
 	t.Helper()
 	if os.Getenv("MONGODB_URI") == "" {

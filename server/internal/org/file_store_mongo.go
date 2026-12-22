@@ -20,17 +20,23 @@ const (
 
 const discardUploadTimeout = 30 * time.Second
 
+// maxRunningSaves limits the memory of uploads: GridFS allocates 16 MiB for each file it is
+// writing, however small, so this is 128 MiB at most. More would run out of memory on a small
+// server; fewer would let a few phones on a slow line hold up everybody else.
+const maxRunningSaves = 8
+
 var _ FileStore = (*MongoFileStore)(nil)
 
 // MongoFileStore keeps the bytes in GridFS and what is known about each upload in its own
 // record. GridFS writes its file document last, so after a crash halfway only the record,
 // written first, still tells the clean-up that there are chunks to delete.
 type MongoFileStore struct {
-	db *mongo.Database
+	db     *mongo.Database
+	saving chan struct{}
 }
 
 func NewMongoFileStore(db *mongo.Database) *MongoFileStore {
-	return &MongoFileStore{db: db}
+	return &MongoFileStore{db: db, saving: make(chan struct{}, maxRunningSaves)}
 }
 
 type uploadDoc struct {
@@ -73,6 +79,12 @@ func (s *MongoFileStore) Save(ctx context.Context, upload Upload, content io.Rea
 	upload, err = newUpload(upload)
 	if err != nil {
 		return Upload{}, err
+	}
+	select {
+	case s.saving <- struct{}{}:
+		defer func() { <-s.saving }()
+	case <-ctx.Done():
+		return Upload{}, ctx.Err()
 	}
 	bucket, err := s.bucket()
 	if err != nil {
