@@ -1,37 +1,15 @@
 package main
 
 import (
-	"context"
 	"mime"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
-	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"go.mongodb.org/mongo-driver/bson/primitive"
-	"go.mongodb.org/mongo-driver/mongo"
 )
-
-type Store interface {
-	ListCategories(ctx context.Context) ([]Category, error)
-	GetCategoryBySlug(ctx context.Context, slug string) (*Category, error)
-	CreateCategory(ctx context.Context, category Category) (Category, error)
-	UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (Category, error)
-	DeleteCategory(ctx context.Context, slug string) error
-	ReorderCategory(ctx context.Context, slug, direction string) error
-	ListSubCategories(ctx context.Context, categorySlug string) ([]SubCategory, error)
-	GetSubCategoryBySlug(ctx context.Context, categorySlug, slug string) (*SubCategory, error)
-	CreateSubCategory(ctx context.Context, sub SubCategory) (SubCategory, error)
-	UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (SubCategory, error)
-	DeleteSubCategory(ctx context.Context, categorySlug, slug string) error
-	ReorderSubCategory(ctx context.Context, categorySlug, slug, direction string) error
-	EnsureTaxonomyIndexes(ctx context.Context) error
-	ReplaceTaxonomy(ctx context.Context, categories []Category, subCategories []SubCategory) error
-}
 
 type Organization struct {
 	ID               primitive.ObjectID
@@ -65,42 +43,6 @@ type AccountUser struct {
 	LastLoginAt     *time.Time
 	// Appwrite verification gate, set by accountUserFromIdentity.
 	EmailVerified bool
-}
-
-type MongoStore struct {
-	db     *mongo.Database
-	dbPort mongoport.Database
-}
-
-func NewMongoStore(db *mongo.Database) *MongoStore {
-	return &MongoStore{
-		db:     db,
-		dbPort: mongoport.New(db),
-	}
-}
-
-func (s *MongoStore) database() mongoport.Database {
-	if s.dbPort != nil {
-		return s.dbPort
-	}
-	if s.db == nil {
-		return nil
-	}
-	s.dbPort = mongoport.New(s.db)
-	return s.dbPort
-}
-
-type MemoryStore struct {
-	mu            sync.RWMutex
-	categories    map[string]Category
-	subCategories map[string]SubCategory
-}
-
-func NewMemoryStore() *MemoryStore {
-	return &MemoryStore{
-		categories:    map[string]Category{},
-		subCategories: map[string]SubCategory{},
-	}
 }
 
 func detectAttachmentContentType(filename string) string {

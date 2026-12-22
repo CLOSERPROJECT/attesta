@@ -137,7 +137,7 @@ func TestTaxonomySeedLanguages(t *testing.T) {
 		return "categories:\n  - slug: supply-chain\n    icon: weee\n    sortOrder: 1\n" + category
 	}
 	categories, subs, err := parseTaxonomySeedYAML([]byte(seed(
-		"    name: {en: Supply Chain, it: Filiera}\n    subCategories:\n      - slug: procurement\n        icon: weee\n        name: {en: Procurement}\n        description: {en: Orders, it: Ordini}\n")))
+		"    name: {en: Supply Chain, it: Filiera}\n    subCategories:\n      - slug: procurement\n        icon: weee\n        name: {en: Procurement}\n        description: {en: Orders, it: Ordini}\n")), supportedLocales)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,14 +151,14 @@ func TestTaxonomySeedLanguages(t *testing.T) {
 		"unknown language": {"    name: {en: Supply Chain, itt: Filiera}\n", `"itt"`},
 		"flat description": {"    name: {en: S}\n    subCategories:\n      - {slug: p, icon: weee, name: {en: P}, description: Orders}\n", "as en: and it:"},
 	} {
-		if _, _, err := parseTaxonomySeedYAML([]byte(seed(tc.yaml))); err == nil || !strings.Contains(err.Error(), tc.want) {
+		if _, _, err := parseTaxonomySeedYAML([]byte(seed(tc.yaml)), supportedLocales); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want it to say %q", name, err, tc.want)
 		}
 	}
 }
 
 func TestShippedTaxonomyIsInItalianToo(t *testing.T) {
-	categories, subs, err := loadTaxonomySeedFile("../../config/categories.yaml")
+	categories, subs, err := loadTaxonomySeedFile("../../config/categories.yaml", supportedLocales)
 	if err != nil {
 		t.Fatal(err)
 	}

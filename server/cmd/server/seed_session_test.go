@@ -9,6 +9,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func TestOpenSeedSessionNilOpenStore(t *testing.T) {
@@ -22,7 +23,7 @@ func TestOpenSeedSessionNilOpenStore(t *testing.T) {
 func TestOpenSeedSessionStoreOpenError(t *testing.T) {
 	t.Parallel()
 	want := errors.New("mongo down")
-	_, err := openSeedSession(t.Context(), nil, "config", func(context.Context) (Store, func(), error) {
+	_, err := openSeedSession(t.Context(), nil, "config", func(context.Context) (*mongo.Database, func(), error) {
 		return nil, nil, want
 	}, nil)
 	if !errors.Is(err, want) {
@@ -32,16 +33,16 @@ func TestOpenSeedSessionStoreOpenError(t *testing.T) {
 
 func TestOpenSeedSessionSuccessWithoutIdentity(t *testing.T) {
 	t.Parallel()
-	store := NewMemoryStore()
+	db := &mongo.Database{}
 	var cleaned bool
-	sess, err := openSeedSession(t.Context(), []string{"--file", "/tmp/cats.yaml"}, "cfg-dir", func(context.Context) (Store, func(), error) {
-		return store, func() { cleaned = true }, nil
+	sess, err := openSeedSession(t.Context(), []string{"--file", "/tmp/cats.yaml"}, "cfg-dir", func(context.Context) (*mongo.Database, func(), error) {
+		return db, func() { cleaned = true }, nil
 	}, nil)
 	if err != nil {
 		t.Fatalf("openSeedSession: %v", err)
 	}
-	if sess.Store != store {
-		t.Fatal("Store not set")
+	if sess.DB != db {
+		t.Fatal("DB not set")
 	}
 	if sess.Identity != nil {
 		t.Fatal("Identity should be unset when openIdentity is nil")
@@ -62,9 +63,9 @@ func TestOpenSeedSessionSuccessWithoutIdentity(t *testing.T) {
 }
 
 func TestOpenSeedSessionEmptyConfigDirUsesWorkflowConfigDir(t *testing.T) {
-	store := NewMemoryStore()
-	sess, err := openSeedSession(t.Context(), nil, "  ", func(context.Context) (Store, func(), error) {
-		return store, func() {}, nil
+	db := &mongo.Database{}
+	sess, err := openSeedSession(t.Context(), nil, "  ", func(context.Context) (*mongo.Database, func(), error) {
+		return db, func() {}, nil
 	}, nil)
 	if err != nil {
 		t.Fatalf("openSeedSession: %v", err)
@@ -78,8 +79,8 @@ func TestOpenSeedSessionIdentityOpenErrorRunsCleanup(t *testing.T) {
 	t.Parallel()
 	var cleaned bool
 	want := errors.New("appwrite down")
-	_, err := openSeedSession(t.Context(), nil, "cfg", func(context.Context) (Store, func(), error) {
-		return NewMemoryStore(), func() { cleaned = true }, nil
+	_, err := openSeedSession(t.Context(), nil, "cfg", func(context.Context) (*mongo.Database, func(), error) {
+		return &mongo.Database{}, func() { cleaned = true }, nil
 	}, func() (identity.Store, error) {
 		return nil, want
 	})
@@ -94,8 +95,8 @@ func TestOpenSeedSessionIdentityOpenErrorRunsCleanup(t *testing.T) {
 func TestOpenSeedSessionIdentitySuccess(t *testing.T) {
 	t.Parallel()
 	idp := &identitytest.Store{}
-	sess, err := openSeedSession(t.Context(), nil, "cfg", func(context.Context) (Store, func(), error) {
-		return NewMemoryStore(), func() {}, nil
+	sess, err := openSeedSession(t.Context(), nil, "cfg", func(context.Context) (*mongo.Database, func(), error) {
+		return &mongo.Database{}, func() {}, nil
 	}, func() (identity.Store, error) {
 		return idp, nil
 	})
@@ -125,18 +126,18 @@ func TestWithSeedSessionPropagatesOpenError(t *testing.T) {
 func TestWithSeedSessionRunsFnAndCleanup(t *testing.T) {
 	t.Parallel()
 	var cleaned bool
-	var sawStore Store
-	err := withSeedSession(t.Context(), nil, "cfg", func(context.Context) (Store, func(), error) {
-		return NewMemoryStore(), func() { cleaned = true }, nil
+	var sawDB *mongo.Database
+	err := withSeedSession(t.Context(), nil, "cfg", func(context.Context) (*mongo.Database, func(), error) {
+		return &mongo.Database{}, func() { cleaned = true }, nil
 	}, nil, func(sess seedSession) error {
-		sawStore = sess.Store
+		sawDB = sess.DB
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("withSeedSession: %v", err)
 	}
-	if sawStore == nil {
-		t.Fatal("fn did not receive store")
+	if sawDB == nil {
+		t.Fatal("fn did not receive the database")
 	}
 	if !cleaned {
 		t.Fatal("Cleanup should run after fn")
@@ -147,8 +148,8 @@ func TestWithSeedSessionCleanupRunsOnFnError(t *testing.T) {
 	t.Parallel()
 	var cleaned bool
 	want := errors.New("fn failed")
-	err := withSeedSession(t.Context(), nil, "cfg", func(context.Context) (Store, func(), error) {
-		return NewMemoryStore(), func() { cleaned = true }, nil
+	err := withSeedSession(t.Context(), nil, "cfg", func(context.Context) (*mongo.Database, func(), error) {
+		return &mongo.Database{}, func() { cleaned = true }, nil
 	}, nil, func(seedSession) error {
 		return want
 	})

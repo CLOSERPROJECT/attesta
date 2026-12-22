@@ -47,6 +47,7 @@ type WorkflowDef struct {
 }
 
 type Server struct {
+	db                 *mongo.Database // nil keeps the Org records in memory
 	store              Store
 	identity           identity.Store
 	affiliation        *affiliation.Affiliation
@@ -382,6 +383,7 @@ func main() {
 
 	people := identity.New(identity.ConfigFromEnv(), http.DefaultClient)
 	server := &Server{
+		db:                 db,
 		store:              NewMongoStore(db),
 		identity:           people,
 		affiliation:        affiliation.New(people, affiliation.NewMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
@@ -398,7 +400,7 @@ func main() {
 		turnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 		turnstileClient:    http.DefaultClient,
 	}
-	if err := bootstrapTaxonomy(ctx, server.store, workflowConfigDir()); err != nil {
+	if err := bootstrapTaxonomy(ctx, server.store, workflowConfigDir(), supportedLocales); err != nil {
 		log.Fatal(err)
 	}
 	if err := identity.EnsurePlatformAdmin(ctx, server.identity); err != nil {

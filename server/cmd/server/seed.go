@@ -154,7 +154,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 		configDir = "config"
 	}
 	categoriesPath := resolveCategoriesSeedPath(deps.CategoriesPath, configDir)
-	if err := seedTaxonomyFromFile(ctx, deps.Store, categoriesPath); err != nil {
+	if err := seedTaxonomyFromFile(ctx, deps.Store, categoriesPath, supportedLocales); err != nil {
 		return fmt.Errorf("seed: taxonomy: %w", err)
 	}
 

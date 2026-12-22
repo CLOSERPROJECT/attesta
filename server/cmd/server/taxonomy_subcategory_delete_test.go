@@ -12,7 +12,7 @@ func TestSeedReplaceBypassesTheInUseCheck(t *testing.T) {
 	wantInUse(t, b.server.DeleteSubCategory(t.Context(), "energy", "solar"), streams.Use{Stage: true})
 
 	empty := writeTempTaxonomySeed(t, "categories: []\n")
-	if err := seedTaxonomyFromFile(t.Context(), b.store, empty); err != nil {
+	if err := seedTaxonomyFromFile(t.Context(), b.store, empty, supportedLocales); err != nil {
 		t.Fatalf("seed wipe: %v", err)
 	}
 	subs, err := b.store.ListSubCategories(t.Context(), "")

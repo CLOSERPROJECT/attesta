@@ -12,7 +12,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func (s *Server) ensureOrgStores() {
@@ -39,40 +38,29 @@ func (s *Server) ensureOrgStores() {
 	}
 }
 
-func (s *Server) orgMongoDB() *mongo.Database {
-	if s == nil {
-		return nil
-	}
-	ms, ok := s.store.(*MongoStore)
-	if !ok || ms == nil {
-		return nil
-	}
-	return ms.db
-}
-
 func (s *Server) newOrgDomainStore() org.DomainStore {
-	if db := s.orgMongoDB(); db != nil {
+	if db := s.db; db != nil {
 		return org.NewMongoDomainStore(db)
 	}
 	return org.NewMemoryDomainStore()
 }
 
 func (s *Server) newOrgConfigStore() org.ConfigStore {
-	if db := s.orgMongoDB(); db != nil {
+	if db := s.db; db != nil {
 		return org.NewMongoConfigStore(db)
 	}
 	return org.NewMemoryConfigStore()
 }
 
 func (s *Server) newOrgLinkStore() org.LinkStore {
-	if db := s.orgMongoDB(); db != nil {
+	if db := s.db; db != nil {
 		return org.NewMongoLinkStore(db)
 	}
 	return org.NewMemoryLinkStore()
 }
 
 func (s *Server) newOrgDPPStore() org.DPPStore {
-	if db := s.orgMongoDB(); db != nil {
+	if db := s.db; db != nil {
 		store := org.NewMongoDPPStore(db)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -87,7 +75,7 @@ func (s *Server) newOrgDPPStore() org.DPPStore {
 const orgFileCleanupEvery = 6 * time.Hour
 
 func (s *Server) newOrgFileStore() org.FileStore {
-	if db := s.orgMongoDB(); db != nil {
+	if db := s.db; db != nil {
 		store := org.NewMongoFileStore(db)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -107,7 +95,7 @@ func (s *Server) cleanUpOrgFiles(ctx context.Context) {
 }
 
 func (s *Server) newStreamRecords() streams.Records {
-	if db := s.orgMongoDB(); db != nil {
+	if db := s.db; db != nil {
 		records := streams.NewMongoRecords(db)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()

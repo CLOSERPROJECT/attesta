@@ -136,7 +136,7 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 // The real files, against the Org Configs that the seed writes.
 func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
 	store := NewMemoryStore()
-	if err := seedTaxonomyFromFile(t.Context(), store, "../../config/categories.yaml"); err != nil {
+	if err := seedTaxonomyFromFile(t.Context(), store, "../../config/categories.yaml", supportedLocales); err != nil {
 		t.Fatal(err)
 	}
 	deps := SeedDeps{

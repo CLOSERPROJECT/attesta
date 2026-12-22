@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -19,7 +18,7 @@ import (
 )
 
 type seedSession struct {
-	Store          Store
+	DB             *mongo.Database
 	Identity       identity.Store
 	Cleanup        func()
 	ConfigDir      string
@@ -44,37 +43,26 @@ func categoriesSeedPathFromArgs(args []string) string {
 	return ""
 }
 
-func resolveCategoriesSeedPath(explicit, configDir string) string {
-	if path := strings.TrimSpace(explicit); path != "" {
-		return path
-	}
-	dir := strings.TrimSpace(configDir)
-	if dir == "" {
-		dir = "config"
-	}
-	return filepath.Join(dir, "categories.yaml")
-}
-
 // On identity open failure, store cleanup runs before return.
 func openSeedSession(
 	ctx context.Context,
 	args []string,
 	configDir string,
-	openStore func(context.Context) (Store, func(), error),
+	openDB func(context.Context) (*mongo.Database, func(), error),
 	openIdentity func() (identity.Store, error),
 ) (seedSession, error) {
-	if openStore == nil {
+	if openDB == nil {
 		return seedSession{}, fmt.Errorf("seed: store opener is required")
 	}
 	if strings.TrimSpace(configDir) == "" {
 		configDir = workflowConfigDir()
 	}
-	store, cleanup, err := openStore(ctx)
+	db, cleanup, err := openDB(ctx)
 	if err != nil {
 		return seedSession{}, err
 	}
 	sess := seedSession{
-		Store:          store,
+		DB:             db,
 		Cleanup:        cleanup,
 		ConfigDir:      configDir,
 		CategoriesPath: categoriesSeedPathFromArgs(args),
@@ -97,11 +85,11 @@ func withSeedSession(
 	ctx context.Context,
 	args []string,
 	configDir string,
-	openStore func(context.Context) (Store, func(), error),
+	openDB func(context.Context) (*mongo.Database, func(), error),
 	openIdentity func() (identity.Store, error),
 	fn func(seedSession) error,
 ) error {
-	sess, err := openSeedSession(ctx, args, configDir, openStore, openIdentity)
+	sess, err := openSeedSession(ctx, args, configDir, openDB, openIdentity)
 	if err != nil {
 		return err
 	}
@@ -130,10 +118,10 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 	if needIdentity {
 		openIdentity = func() (identity.Store, error) { return seedIdentityStore(creds) }
 	}
-	return withSeedSession(ctx, args, workflowConfigDir(), openMongoTaxonomyStore, openIdentity, func(sess seedSession) error {
+	return withSeedSession(ctx, args, workflowConfigDir(), openMongo, openIdentity, func(sess seedSession) error {
 		deps := SeedDeps{
 			Identity:       sess.Identity,
-			Store:          sess.Store,
+			Store:          NewMongoStore(sess.DB),
 			ConfigDir:      sess.ConfigDir,
 			CategoriesPath: sess.CategoriesPath,
 			Replace:        replace,
@@ -142,20 +130,20 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 			Staging:        staging,
 		}
 		// Mongo CLI seed must rewrite Active Org Config (e.g. tasks array shape).
-		if ms, ok := sess.Store.(*MongoStore); ok && ms != nil && ms.db != nil {
-			deps.OrgDomains = org.NewMongoDomainStore(ms.db)
-			deps.OrgConfigs = org.NewMongoConfigStore(ms.db)
-			dpps := org.NewMongoDPPStore(ms.db)
+		if db := sess.DB; db != nil {
+			deps.OrgDomains = org.NewMongoDomainStore(db)
+			deps.OrgConfigs = org.NewMongoConfigStore(db)
+			dpps := org.NewMongoDPPStore(db)
 			if err := dpps.EnsureIndexes(ctx); err != nil {
 				return err
 			}
 			deps.OrgDPPs = dpps
-			files := org.NewMongoFileStore(ms.db)
+			files := org.NewMongoFileStore(db)
 			if err := files.EnsureIndexes(ctx); err != nil {
 				return err
 			}
 			deps.OrgFiles = files
-			records := streams.NewMongoRecords(ms.db)
+			records := streams.NewMongoRecords(db)
 			if err := records.EnsureIndexes(ctx); err != nil {
 				return err
 			}
@@ -217,13 +205,4 @@ func openMongo(ctx context.Context) (*mongo.Database, func(), error) {
 	}
 	dbName := envOr("MONGODB_DATABASE", "closer_demo")
 	return client.Database(dbName), func() { _ = client.Disconnect(ctx) }, nil
-}
-
-// ConfigDir is resolved separately via workflowConfigDir; openers only need Store + cleanup.
-func openMongoTaxonomyStore(ctx context.Context) (Store, func(), error) {
-	db, cleanup, err := openMongo(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	return NewMongoStore(db), cleanup, nil
 }

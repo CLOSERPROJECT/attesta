@@ -36,7 +36,7 @@ func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
 	}
 	db := client.Database("living_wiring_test")
 	t.Cleanup(func() { _ = db.Drop(context.Background()) })
-	server := &Server{store: NewMongoStore(db)}
+	server := &Server{db: db, store: NewMongoStore(db)}
 	server.ensureOrgStores()
 	if _, ok := server.orgDomains.(*org.MongoDomainStore); !ok {
 		t.Fatalf("domains = %T, want *org.MongoDomainStore", server.orgDomains)
