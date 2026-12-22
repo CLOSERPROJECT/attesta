@@ -105,10 +105,6 @@
           <p>{{ t "public_marketing_dev_lead" }}</p>
           <div class="public-home-stats">
             <div>
-              <p class="public-home-stat-value">100%</p>
-              <p class="public-home-stat-label">{{ t "public_marketing_stat_openapi_label" }}</p>
-            </div>
-            <div>
               <p class="public-home-stat-value">GS1</p>
               <p class="public-home-stat-label">{{ t "public_marketing_stat_gs1_label" }}</p>
             </div>
@@ -120,11 +116,10 @@
                rel="noopener noreferrer">{{ t "public_marketing_cta_view_github" }}</a>
           </div>
         </div>
-        <pre class="public-home-code" tabindex="0"><code><span class="public-home-code-accent">GET /streams/69b299c8/dpp</span>
+        <pre class="public-home-code" tabindex="0"><code><span class="public-home-code-accent">GET /01/05012345678900/10/LOT42/21/A1B2C3D4?format=json</span>
 {
-  "dpp_url": "https://attesta.eu/01/05012345678900/21/A1B2C3D4",
-  "status": "notarized",
-  <span class="public-home-code-accent">"seal_hash": "sha256:8f2a...c190"</span>
+  "type": ["DigitalProductPassport", "VerifiableCredential"],
+  "id": "https://attesta.eu/01/05012345678900/10/LOT42/21/A1B2C3D4"
 }</code></pre>
       </div>
     </section>

@@ -37,9 +37,9 @@ func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
 		t.Fatalf("flashMessage(nil) = %q, want empty", got)
 	}
 
-	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=home_workflow_refs_invalid", nil)
+	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=pa_error_invite_failed", nil)
 	got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey))
-	want := loadTestCatalogs(t)[defaultLocale].T("home_workflow_refs_invalid")
+	want := loadTestCatalogs(t)[defaultLocale].T("pa_error_invite_failed")
 	if got != want {
 		t.Fatalf("flashMessage() = %q, want %q", got, want)
 	}

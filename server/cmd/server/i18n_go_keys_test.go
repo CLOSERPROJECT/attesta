@@ -6,6 +6,8 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -115,4 +117,40 @@ func unquoteGoString(raw string) string {
 		return unquoted
 	}
 	return strings.Trim(raw, `"`)
+}
+
+// Keys whose name is put together at run time, so no source file spells them.
+var runtimeKeyPrefixes = []string{
+	"chrome_locale_", "date_month_short_", "stream_history_range_", "stream_map_mark_", "stream_status_",
+}
+
+func TestEveryCatalogKeyIsUsed(t *testing.T) {
+	var sources strings.Builder
+	for _, pattern := range []string{"*.go", "../../internal/*/*.go", "../../templates/*.html", "../../templates/*/*.html", "../../../web/src/main.js"} {
+		paths, err := filepath.Glob(pattern)
+		if err != nil || len(paths) == 0 {
+			t.Fatalf("no sources for %q: %v", pattern, err)
+		}
+		for _, path := range paths {
+			if strings.HasSuffix(path, "_test.go") {
+				continue
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sources.Write(raw)
+		}
+	}
+	quoted := map[string]bool{}
+	for _, m := range regexp.MustCompile("[\"'`]([a-zA-Z0-9_]+)[\"'`]").FindAllStringSubmatch(sources.String(), -1) {
+		quoted[m[1]] = true
+	}
+	plural := regexp.MustCompile(`_(one|other|two|many)$`)
+	for key := range loadTestCatalogs(t)[defaultLocale] {
+		runtime := slices.ContainsFunc(runtimeKeyPrefixes, func(p string) bool { return strings.HasPrefix(key, p) })
+		if !runtime && !quoted[key] && !quoted[plural.ReplaceAllString(key, "")] {
+			t.Errorf("catalog key %q is used nowhere", key)
+		}
+	}
 }

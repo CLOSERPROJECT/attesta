@@ -103,7 +103,7 @@ func TestHomePickerBodyTemplateRendersEmptyState(t *testing.T) {
 
 func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	const key = "home_workflow_refs_invalid"
+	const key = "pa_error_invite_failed"
 	want := testCatalogT(t, key)
 
 	var out bytes.Buffer
