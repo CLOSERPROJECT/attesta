@@ -1,0 +1,45 @@
+/*
+ * Locale switch — the text fields of an admin form, one language at a time (full component).
+ *
+ * fieldset.admin-locale
+ *   legend.admin-locale-switch > strong (current) + button.admin-locale-link
+ *   p.admin-hint?                        (also under other fields and lists of the admin pages)
+ *   .form-field …
+ */
+
+.admin-locale {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-locale-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+/* Padding makes it easier to tap; the margins give the space back to the row. */
+.admin-locale-link {
+  min-height: 32px;
+  margin: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-hint {
+  margin: 0;
+  color: var(--secondary-foreground);
+  font-size: var(--text-sm);
+}

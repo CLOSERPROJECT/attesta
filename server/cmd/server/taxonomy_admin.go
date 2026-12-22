@@ -2,10 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // TaxonomyCategoryNode is a nested category in the platform taxonomy tree.
@@ -38,15 +43,39 @@ type TaxonomySubCategoryNode struct {
 
 // CategoriesEditorForm is inline create/edit state for the categories admin panel.
 type CategoriesEditorForm struct {
-	Open        bool
-	Level       string // "group" | "leaf"
-	Mode        string // "create" | "edit"
-	ParentSlug  string
-	Slug        string // edit only
-	Name        string
-	Icon        string
-	Description string
-	Error       string
+	Open       bool
+	Level      string // "group" | "leaf"
+	Mode       string // "create" | "edit"
+	ParentSlug string
+	Slug       string // edit only
+	Icon       string
+	Error      string
+	Text       AdminTextView
+	// locale and typed are what the admin posted.
+	locale string
+	typed  adminText
+}
+
+// savedTaxonomyText is what the edited record holds; nothing when the form
+// creates one, or when the record is gone.
+func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorForm) (saved adminText, icon string, err error) {
+	switch {
+	case form.Mode != "edit":
+	case form.Level == "group":
+		var category *Category
+		if category, err = s.store.GetCategoryBySlug(ctx, form.Slug); err == nil {
+			saved.names, icon = category.Names, category.Icon
+		}
+	case form.Level == "leaf":
+		var sub *SubCategory
+		if sub, err = s.store.GetSubCategoryBySlug(ctx, form.ParentSlug, form.Slug); err == nil {
+			saved, icon = adminText{sub.Names, sub.Descriptions}, sub.Icon
+		}
+	}
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		err = nil
+	}
+	return saved, icon, err
 }
 
 // CategoriesEditorView is the server-rendered categories CRUD editor panel.
@@ -76,11 +105,7 @@ func taxonomyIconKeys() []string {
 	return keys
 }
 
-func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, referenced func(categorySlug, subSlug string) bool) []TaxonomyCategoryNode {
-	if referenced == nil {
-		referenced = func(string, string) bool { return false }
-	}
-
+func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, blocked func(categorySlug, subSlug string) string) []TaxonomyCategoryNode {
 	out := make([]TaxonomyCategoryNode, len(nodes))
 	for i, category := range nodes {
 		enriched := category
@@ -96,13 +121,8 @@ func enrichTaxonomyEditorTree(nodes []TaxonomyCategoryNode, referenced func(cate
 		subs := make([]TaxonomySubCategoryNode, len(category.SubCategories))
 		for j, sub := range category.SubCategories {
 			enrichedSub := sub
-			if referenced(category.Slug, sub.Slug) {
-				enrichedSub.CanDelete = false
-				enrichedSub.DeleteReason = adminTaxonomyReasonReferencedByStream
-			} else {
-				enrichedSub.CanDelete = true
-				enrichedSub.DeleteReason = ""
-			}
+			enrichedSub.DeleteReason = blocked(category.Slug, sub.Slug)
+			enrichedSub.CanDelete = enrichedSub.DeleteReason == ""
 			enrichedSub.CanMoveUp = j > 0
 			enrichedSub.CanMoveDown = j < len(category.SubCategories)-1
 			subs[j] = enrichedSub
@@ -145,60 +165,38 @@ func parseCategoriesEditorQuery(q url.Values) CategoriesEditorForm {
 	return form
 }
 
-func populateCategoriesEditorFormFromTree(form *CategoriesEditorForm, categories []TaxonomyCategoryNode) {
-	if form == nil || !form.Open || form.Mode != "edit" {
-		return
-	}
-
-	switch form.Level {
-	case "group":
-		for _, category := range categories {
-			if category.Slug != form.Slug {
-				continue
-			}
-			form.Name = category.Name
-			form.Icon = category.Icon
-			return
-		}
-	case "leaf":
-		for _, category := range categories {
-			if category.Slug != form.ParentSlug {
-				continue
-			}
-			for _, sub := range category.SubCategories {
-				if sub.Slug != form.Slug {
-					continue
-				}
-				form.Name = sub.Name
-				form.Icon = sub.Icon
-				form.Description = sub.Description
-				return
-			}
-		}
-	}
-}
-
-func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
-	nodes, err := loadTaxonomyTree(ctx, s.store)
+func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
+	nodes, err := loadTaxonomyTree(ctx, s.store, locale)
 	if err != nil {
 		return CategoriesEditorView{}, err
 	}
 
-	catalog, err := s.listableFormataStreams()
-	if err != nil {
-		return CategoriesEditorView{}, err
+	uses, useErr := s.subCategoryUses(ctx)
+	if useErr != nil {
+		log.Printf("taxonomy: %v", useErr)
 	}
-	referenced := func(categorySlug, subCategorySlug string) bool {
-		return catalogReferencesSubCategoryPath(catalog, categorySlug, subCategorySlug)
-	}
-
-	categories := enrichTaxonomyEditorTree(nodes, referenced)
+	categories := enrichTaxonomyEditorTree(nodes, func(categorySlug, subCategorySlug string) string {
+		if useErr != nil {
+			return adminTaxonomyUseUnknown
+		}
+		return subCategoryInUseKey(uses[streams.SubCategory{Category: categorySlug, Slug: subCategorySlug}])
+	})
 	var form CategoriesEditorForm
 	if formState != nil {
 		form = *formState
 	} else {
 		form = parseCategoriesEditorQuery(q)
-		populateCategoriesEditorFormFromTree(&form, categories)
+	}
+	if form.Open {
+		saved, icon, err := s.savedTaxonomyText(ctx, form)
+		if err != nil {
+			return CategoriesEditorView{}, err
+		}
+		if formState == nil {
+			form.Icon = icon
+		}
+		form.Text = adminTextView("categories-editor", form.locale, locale, saved, form.typed)
+		form.Text.HasDescription = form.Level == "leaf"
 	}
 	form.Error = strings.TrimSpace(formErr)
 
@@ -218,7 +216,8 @@ func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, fo
 	}, nil
 }
 
-func loadTaxonomyTree(ctx context.Context, store Store) ([]TaxonomyCategoryNode, error) {
+// loadTaxonomyTree gives the names and descriptions in the language of the reader.
+func loadTaxonomyTree(ctx context.Context, store Store, locale string) ([]TaxonomyCategoryNode, error) {
 	categories, err := store.ListCategories(ctx)
 	if err != nil {
 		return nil, err
@@ -234,17 +233,17 @@ func loadTaxonomyTree(ctx context.Context, store Store) ([]TaxonomyCategoryNode,
 		subNodes := make([]TaxonomySubCategoryNode, 0, len(subs))
 		for _, sub := range subs {
 			subNodes = append(subNodes, TaxonomySubCategoryNode{
-				Name:        sub.Name,
+				Name:        sub.Names.In(locale),
 				Slug:        sub.Slug,
 				Icon:        sub.Icon,
 				IconURL:     taxonomyIconURL(sub.Icon),
 				SortOrder:   sub.SortOrder,
-				Description: sub.Description,
+				Description: sub.Descriptions.In(locale),
 			})
 		}
 
 		nodes = append(nodes, TaxonomyCategoryNode{
-			Name:          category.Name,
+			Name:          category.Names.In(locale),
 			Slug:          category.Slug,
 			Icon:          category.Icon,
 			IconURL:       taxonomyIconURL(category.Icon),

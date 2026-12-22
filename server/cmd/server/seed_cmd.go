@@ -12,11 +12,13 @@ import (
 
 var seedUsage = fmt.Sprintf(`Usage: ./attesta seed [flags]
 
-Demo fixture seed (identity + taxonomy + catalog + org by default).
+Demo fixture seed (identity + taxonomy + catalog + org + stream names by
+default).
 
 Flags:
   --replace              Rewrite even when the empty-only marker org exists;
-                         org Domain (+ passports) is wiped and rebuilt.
+                         org Domain (+ passports) is wiped and rebuilt, and
+                         the names of the public streams are written again.
   --feragame-config      Active Config for the fixture stream + wipe that
                          stream's Domain (+ passports) to empty.
                          No Appwrite. Skips Formata. Always runs.
@@ -57,6 +59,10 @@ holding every role the org's Configs name. A chain's demo.yaml (a Commit script)
 then replayed through the normal Commit path when every stream it touches has no
 Domain records or Passports; --replace or a new stack replays, a plain re-seed
 that keeps Domain does not.
+
+The default seed then names and publishes the demo streams of config/streams.yaml,
+but only while no stream has a name; --replace first removes the names given at
+/admin/streams. The Feragame target flags leave them alone.
 
 A seed that stages Domain (empty-only, --replace, --feragame-domain,
 --feragame-full) stages planned plant days (default %d).

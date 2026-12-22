@@ -191,7 +191,7 @@ func TestPlatformAdminCategoriesPanelNewGroupForm(t *testing.T) {
 	if !strings.Contains(body, `name="intent"`) || !strings.Contains(body, `value="create"`) {
 		t.Fatalf("expected create intent in group form, got:\n%s", body)
 	}
-	if strings.Contains(body, `name="description"`) || strings.Contains(body, "categories-editor-description") {
+	if strings.Contains(body, `name="description_`) || strings.Contains(body, "categories-editor-description") {
 		t.Fatalf("group form must not include description field, got:\n%s", body)
 	}
 }
@@ -283,7 +283,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 							Icon:         "weee",
 							IconURL:      "/static/taxonomy/weee.svg",
 							CanDelete:    false,
-							DeleteReason: adminTaxonomyReasonReferencedByStream,
+							DeleteReason: adminTaxonomyInUseByStream,
 						},
 					},
 				},
@@ -303,7 +303,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	if strings.Contains(body, `<dialog id="delete-sub-empty-group-leaf" class="dialog">`) {
 		t.Fatalf("expected no delete dialog for blocked leaf, got:\n%s", body)
 	}
-	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyReasonReferencedByStream)+`"`) {
+	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyInUseByStream)+`"`) {
 		t.Fatalf("expected disabled delete title for blocked leaf, got:\n%s", body)
 	}
 }
@@ -319,6 +319,7 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 				Level:      "leaf",
 				Mode:       "create",
 				ParentSlug: "supply-chain",
+				Text:       adminTextView("categories-editor", "", "en", adminText{}, adminText{}),
 			},
 			IconKeys: []string{"weee", "batch-traceability"},
 		},
@@ -334,7 +335,7 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 		`data-taxonomy-icon-picker`,
 		`/static/taxonomy/weee.svg`,
 		`/static/taxonomy/batch-traceability.svg`,
-		`name="description"`,
+		`name="description_`,
 		`hx-get="/admin/categories"`,
 		`hx-target="#platform-admin-categories"`,
 		`id="categories-editor-form"`,

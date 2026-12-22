@@ -1,0 +1,42 @@
+{{/* The stages of a stream in order, one row per step. */}}
+
+{{ define "stream_map" }}
+  <ol class="stream-map">
+    {{ range .Rows }}
+      <li class="stream-map-row">
+        <span class="stream-map-position" aria-hidden="true">{{ .Position }}</span>
+        <div class="stream-map-stages">
+          {{ range .Stages }}
+            <article class="stream-map-stage"
+                     {{ if .Mark }}data-mark="{{ .Mark }}"
+                     {{ end }}>
+              <div class="stream-map-stage-head">
+                {{ template "organization_mark" .Organization }}
+                {{ if .Mark }}<span class="stream-map-mark">{{ t .Mark.LabelKey }}</span>{{ end }}
+              </div>
+              {{ if $.UnderSubheading }}
+                <h4 class="stream-map-stage-title">{{ template "stream_map_stage_title" . }}</h4>
+              {{ else }}
+                <h3 class="stream-map-stage-title">{{ template "stream_map_stage_title" . }}</h3>
+              {{ end }}
+              {{ if .Description }}
+                <p class="stream-map-stage-description">{{ .Description }}</p>
+              {{ end }}
+              {{ if not .TakesFrom.IsZero }}
+                <p class="stream-map-stage-sources">{{ tm .TakesFrom }}</p>
+              {{ end }}
+            </article>
+          {{ end }}
+        </div>
+      </li>
+    {{ end }}
+  </ol>
+{{ end }}
+
+{{ define "stream_map_stage_title" }}
+  {{ if .Href }}
+    <a href="{{ .Href }}">{{ .Title }}</a>
+  {{ else }}
+    {{ .Title }}
+  {{ end }}
+{{ end }}

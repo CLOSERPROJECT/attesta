@@ -59,9 +59,9 @@ func TestMongoStoreReplaceTaxonomyStagesThenRenames(t *testing.T) {
 	store := &MongoStore{dbPort: db}
 
 	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
 	})
 	if err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
@@ -164,7 +164,7 @@ func TestMongoStoreReplaceTaxonomyLeavesLiveIntactWhenStagingInsertFails(t *test
 	store := &MongoStore{dbPort: db}
 
 	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, nil)
 	if !errors.Is(err, insertErr) {
 		t.Fatalf("err = %v, want %v", err, insertErr)
@@ -231,7 +231,7 @@ func TestMongoStoreDeleteCategoryWhenEmpty(t *testing.T) {
 }
 
 func TestMongoStoreGetCategoryBySlug(t *testing.T) {
-	want := Category{ID: primitive.NewObjectID(), Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability"}
+	want := Category{ID: primitive.NewObjectID(), Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability"}
 	categories := &fakeMongoCollection{
 		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
 			return fakeSingleResult{decodeFn: func(v interface{}) error {
@@ -259,7 +259,7 @@ func TestMongoStoreListAndGetAndDeleteSubCategory(t *testing.T) {
 		ID:           primitive.NewObjectID(),
 		CategorySlug: "supply-chain",
 		Slug:         "procurement",
-		Name:         "Procurement",
+		Names:         english("Procurement"),
 		Icon:         "procurement-workflow",
 		SortOrder:    1,
 	}
@@ -375,7 +375,7 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 		categories := &fakeMongoCollection{
 			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
 				return &fakeAnyCursor{
-					items: []interface{}{Category{Slug: "supply-chain", Name: "Supply Chain", Icon: "weee"}},
+					items: []interface{}{Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "weee"}},
 					err:   cursorErr,
 				}, nil
 			},
@@ -490,7 +490,7 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 		subs := &fakeMongoCollection{
 			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
 				return &fakeAnyCursor{
-					items: []interface{}{SubCategory{CategorySlug: "x", Slug: "y", Name: "Y", Icon: "weee"}},
+					items: []interface{}{SubCategory{CategorySlug: "x", Slug: "y", Names: english("Y"), Icon: "weee"}},
 					err:   cursorErr,
 				}, nil
 			},
@@ -550,7 +550,7 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 			collectionCategoriesStaging:    &fakeMongoCollection{},
 			collectionSubCategoriesStaging: &fakeMongoCollection{},
 		}}}
-		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Name: "x", Icon: "weee"}}, nil); err == nil {
+		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Names: english("x"), Icon: "weee"}}, nil); err == nil {
 			t.Fatal("expected missing slug")
 		}
 		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Slug: "x", Icon: "bad"}}, nil); err == nil {
@@ -599,7 +599,7 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 			collectionCategoriesStaging:    stagingCats,
 			collectionSubCategoriesStaging: &fakeMongoCollection{},
 		}}}
-		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Slug: "x", Name: "X", Icon: "weee"}}, nil); !errors.Is(err, insertErr) {
+		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Slug: "x", Names: english("X"), Icon: "weee"}}, nil); !errors.Is(err, insertErr) {
 			t.Fatalf("err = %v", err)
 		}
 
@@ -613,7 +613,7 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 			collectionCategoriesStaging:    stagingCats,
 			collectionSubCategoriesStaging: stagingSubs,
 		}}}
-		if err := store.ReplaceTaxonomy(t.Context(), nil, []SubCategory{{CategorySlug: "x", Slug: "y", Name: "Y", Icon: "weee"}}); !errors.Is(err, insertErr) {
+		if err := store.ReplaceTaxonomy(t.Context(), nil, []SubCategory{{CategorySlug: "x", Slug: "y", Names: english("Y"), Icon: "weee"}}); !errors.Is(err, insertErr) {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -621,7 +621,7 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 
 func TestMemoryStoreReplaceTaxonomyValidation(t *testing.T) {
 	store := NewMemoryStore()
-	if err := store.ReplaceTaxonomy(t.Context(), []Category{{Name: "X", Icon: "weee"}}, nil); err == nil {
+	if err := store.ReplaceTaxonomy(t.Context(), []Category{{Names: english("X"), Icon: "weee"}}, nil); err == nil {
 		t.Fatal("expected missing category slug")
 	}
 	if err := store.ReplaceTaxonomy(t.Context(), nil, []SubCategory{{Slug: "y", Icon: "weee"}}); err == nil {
@@ -633,7 +633,7 @@ func TestMemoryStoreReplaceTaxonomyValidation(t *testing.T) {
 
 	// Cover ensureTaxonomyMaps nil-map branches via zero-value store.
 	raw := &MemoryStore{}
-	if err := raw.ReplaceTaxonomy(t.Context(), []Category{{Slug: "x", Name: "X", Icon: "weee", SortOrder: 1}}, nil); err != nil {
+	if err := raw.ReplaceTaxonomy(t.Context(), []Category{{Slug: "x", Names: english("X"), Icon: "weee", SortOrder: 1}}, nil); err != nil {
 		t.Fatalf("ReplaceTaxonomy on zero store: %v", err)
 	}
 	cats, err := raw.ListCategories(t.Context())
@@ -657,14 +657,14 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 	}}
 	store := &MongoStore{dbPort: db}
 
-	if _, err := store.CreateCategory(t.Context(), Category{Name: "X", Icon: "batch-traceability"}); err == nil {
+	if _, err := store.CreateCategory(t.Context(), Category{Names: english("X"), Icon: "batch-traceability"}); err == nil {
 		t.Fatal("expected missing slug")
 	}
-	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Name: "X", Icon: "nope"}); err == nil {
+	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "nope"}); err == nil {
 		t.Fatal("expected invalid icon")
 	}
 
-	created, err := store.CreateCategory(t.Context(), Category{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability"})
+	created, err := store.CreateCategory(t.Context(), Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability"})
 	if err != nil {
 		t.Fatalf("CreateCategory: %v", err)
 	}
@@ -677,11 +677,11 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 
 	categories.findOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
 		return fakeSingleResult{decodeFn: func(v interface{}) error {
-			*(v.(*Category)) = Category{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 3}
+			*(v.(*Category)) = Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 3}
 			return nil
 		}}
 	}
-	created2, err := store.CreateCategory(t.Context(), Category{Slug: "recycling", Name: "Recycling", Icon: "batch-traceability"})
+	created2, err := store.CreateCategory(t.Context(), Category{Slug: "recycling", Names: english("Recycling"), Icon: "batch-traceability"})
 	if err != nil {
 		t.Fatalf("CreateCategory second: %v", err)
 	}
@@ -691,18 +691,18 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 
 	categories.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
 		return fakeSingleResult{decodeFn: func(v interface{}) error {
-			*(v.(*Category)) = Category{Slug: "supply-chain", Name: "Updated", Icon: "batch-traceability", SortOrder: 1}
+			*(v.(*Category)) = Category{Slug: "supply-chain", Names: english("Updated"), Icon: "batch-traceability", SortOrder: 1}
 			return nil
 		}}
 	}
-	updated, err := store.UpdateCategory(t.Context(), "supply-chain", "Updated", "batch-traceability")
+	updated, err := store.UpdateCategory(t.Context(), "supply-chain", english("Updated"), "batch-traceability")
 	if err != nil {
 		t.Fatalf("UpdateCategory: %v", err)
 	}
-	if updated.Name != "Updated" {
+	if updated.Names["en"] != "Updated" {
 		t.Fatalf("updated = %#v", updated)
 	}
-	if _, err := store.UpdateCategory(t.Context(), "supply-chain", "", "batch-traceability"); err == nil {
+	if _, err := store.UpdateCategory(t.Context(), "supply-chain", english(""), "batch-traceability"); err == nil {
 		t.Fatal("expected empty name")
 	}
 
@@ -724,7 +724,7 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 }
 
 func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
-	parent := Category{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability"}
+	parent := Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability"}
 	categories := &fakeMongoCollection{
 		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
 			return fakeSingleResult{decodeFn: func(v interface{}) error {
@@ -744,12 +744,12 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 	}}
 	store := &MongoStore{dbPort: db}
 
-	if _, err := store.CreateSubCategory(t.Context(), SubCategory{Slug: "x", Name: "X", Icon: "procurement-workflow"}); err == nil {
+	if _, err := store.CreateSubCategory(t.Context(), SubCategory{Slug: "x", Names: english("X"), Icon: "procurement-workflow"}); err == nil {
 		t.Fatal("expected missing parent")
 	}
 
 	created, err := store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow",
+		CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow",
 	})
 	if err != nil {
 		t.Fatalf("CreateSubCategory: %v", err)
@@ -765,7 +765,7 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 		}}
 	}
 	created2, err := store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "shipping", Name: "Shipping", Icon: "procurement-workflow",
+		CategorySlug: "supply-chain", Slug: "shipping", Names: english("Shipping"), Icon: "procurement-workflow",
 	})
 	if err != nil {
 		t.Fatalf("CreateSubCategory second: %v", err)
@@ -777,19 +777,19 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 	subs.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
 		return fakeSingleResult{decodeFn: func(v interface{}) error {
 			*(v.(*SubCategory)) = SubCategory{
-				CategorySlug: "supply-chain", Slug: "procurement", Name: "Updated", Icon: "procurement-workflow", Description: "d",
+				CategorySlug: "supply-chain", Slug: "procurement", Names: english("Updated"), Icon: "procurement-workflow", Descriptions: english("d"),
 			}
 			return nil
 		}}
 	}
-	updated, err := store.UpdateSubCategory(t.Context(), "supply-chain", "procurement", "Updated", "procurement-workflow", "d")
+	updated, err := store.UpdateSubCategory(t.Context(), "supply-chain", "procurement", english("Updated"), "procurement-workflow", english("d"))
 	if err != nil {
 		t.Fatalf("UpdateSubCategory: %v", err)
 	}
-	if updated.Name != "Updated" || updated.Description != "d" {
+	if updated.Names["en"] != "Updated" || updated.Descriptions["en"] != "d" {
 		t.Fatalf("updated = %#v", updated)
 	}
-	if _, err := store.UpdateSubCategory(t.Context(), "supply-chain", "procurement", "", "procurement-workflow", ""); err == nil {
+	if _, err := store.UpdateSubCategory(t.Context(), "supply-chain", "procurement", english(""), "procurement-workflow", english("")); err == nil {
 		t.Fatal("expected empty name")
 	}
 
@@ -829,7 +829,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
 			collectionCategories: categories,
 		}}}
-		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Name: "X", Icon: "batch-traceability"}); !errors.Is(err, findErr) {
+		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, findErr) {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -846,7 +846,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
 			collectionCategories: categories,
 		}}}
-		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Name: "X", Icon: "batch-traceability"}); !errors.Is(err, insertErr) {
+		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, insertErr) {
 			t.Fatalf("err = %v", err)
 		}
 
@@ -855,7 +855,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 			collectionCategories:  categories,
 			collectionTaxonomyMeta: bumpColl,
 		}}}
-		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Name: "X", Icon: "batch-traceability"}); err == nil || !strings.Contains(err.Error(), "bump failed") {
+		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); err == nil || !strings.Contains(err.Error(), "bump failed") {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -869,21 +869,21 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
 			collectionCategories: categories,
 		}}}
-		if _, err := store.UpdateCategory(t.Context(), "missing", "N", "batch-traceability"); !errors.Is(err, mongo.ErrNoDocuments) {
+		if _, err := store.UpdateCategory(t.Context(), "missing", english("N"), "batch-traceability"); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
-		if _, err := store.UpdateCategory(t.Context(), "x", "N", "bad-icon"); err == nil {
+		if _, err := store.UpdateCategory(t.Context(), "x", english("N"), "bad-icon"); err == nil {
 			t.Fatal("expected invalid icon")
 		}
 		categories.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
 			return fakeSingleResult{err: updateErr}
 		}
-		if _, err := store.UpdateCategory(t.Context(), "x", "N", "batch-traceability"); !errors.Is(err, updateErr) {
+		if _, err := store.UpdateCategory(t.Context(), "x", english("N"), "batch-traceability"); !errors.Is(err, updateErr) {
 			t.Fatalf("err = %v", err)
 		}
 		categories.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
 			return fakeSingleResult{decodeFn: func(v interface{}) error {
-				*(v.(*Category)) = Category{Slug: "x", Name: "N", Icon: "batch-traceability"}
+				*(v.(*Category)) = Category{Slug: "x", Names: english("N"), Icon: "batch-traceability"}
 				return nil
 			}}
 		}
@@ -891,7 +891,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 			collectionCategories:   categories,
 			collectionTaxonomyMeta: bumpColl,
 		}}}
-		if _, err := store.UpdateCategory(t.Context(), "x", "N", "batch-traceability"); err == nil || !strings.Contains(err.Error(), "bump failed") {
+		if _, err := store.UpdateCategory(t.Context(), "x", english("N"), "batch-traceability"); err == nil || !strings.Contains(err.Error(), "bump failed") {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -906,10 +906,10 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 			collectionCategories:    categories,
 			collectionSubCategories: &fakeMongoCollection{},
 		}}}
-		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "missing", Slug: "s", Name: "S", Icon: "procurement-workflow"}); !errors.Is(err, mongo.ErrNoDocuments) {
+		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "missing", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
-		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "bad"}); err == nil {
+		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "bad"}); err == nil {
 			t.Fatal("expected invalid icon")
 		}
 
@@ -928,7 +928,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 			collectionCategories:    categories,
 			collectionSubCategories: subs,
 		}}}
-		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "procurement-workflow"}); !errors.Is(err, findErr) {
+		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, findErr) {
 			t.Fatalf("err = %v", err)
 		}
 
@@ -938,7 +938,7 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		subs.insertOneFn = func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return nil, insertErr
 		}
-		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "procurement-workflow"}); !errors.Is(err, insertErr) {
+		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, insertErr) {
 			t.Fatalf("err = %v", err)
 		}
 	})
@@ -952,16 +952,16 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
 			collectionSubCategories: subs,
 		}}}
-		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", "N", "procurement-workflow", ""); !errors.Is(err, mongo.ErrNoDocuments) {
+		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("N"), "procurement-workflow", english("")); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
-		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", "N", "bad", ""); err == nil {
+		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("N"), "bad", english("")); err == nil {
 			t.Fatal("expected invalid icon")
 		}
 		subs.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
 			return fakeSingleResult{err: updateErr}
 		}
-		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", "N", "procurement-workflow", ""); !errors.Is(err, updateErr) {
+		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("N"), "procurement-workflow", english("")); !errors.Is(err, updateErr) {
 			t.Fatalf("err = %v", err)
 		}
 
@@ -1040,7 +1040,7 @@ func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 	store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
 		collectionCategories: categories,
 	}}}
-	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Name: "X", Icon: "batch-traceability"}); !errors.Is(err, ErrTaxonomySlugExists) {
+	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, ErrTaxonomySlugExists) {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -1107,7 +1107,7 @@ func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}}
-	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "procurement-workflow"}); !errors.Is(err, ErrTaxonomySlugExists) {
+	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, ErrTaxonomySlugExists) {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -1122,17 +1122,17 @@ func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 		collectionSubCategories: subs,
 		collectionTaxonomyMeta:  bumpColl,
 	}}}
-	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "procurement-workflow"}); err == nil || !strings.Contains(err.Error(), "bump failed") {
+	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); err == nil || !strings.Contains(err.Error(), "bump failed") {
 		t.Fatalf("err = %v", err)
 	}
 
 	subs.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
 		return fakeSingleResult{decodeFn: func(v interface{}) error {
-			*(v.(*SubCategory)) = SubCategory{Slug: "s", Name: "S"}
+			*(v.(*SubCategory)) = SubCategory{Slug: "s", Names: english("S")}
 			return nil
 		}}
 	}
-	if _, err := store.UpdateSubCategory(t.Context(), "g", "s", "S", "procurement-workflow", ""); err == nil || !strings.Contains(err.Error(), "bump failed") {
+	if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("S"), "procurement-workflow", english("")); err == nil || !strings.Contains(err.Error(), "bump failed") {
 		t.Fatalf("err = %v", err)
 	}
 }

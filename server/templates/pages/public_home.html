@@ -15,11 +15,7 @@
       </div>
     </section>
 
-    <div class="public-home-streams-split" id="streams">
-      {{ template "category_sidebar" .Sidebar }}
-
-      {{ template "public_home_stream_results" .StreamResults }}
-    </div>
+    {{ template "public_home_streams" .Streams }}
 
     <section class="public-home-process" id="how-it-works">
       <div class="public-home-section-head public-home-section-head-center">

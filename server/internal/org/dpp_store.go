@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -19,6 +20,9 @@ const (
 	maxPassportPageLimit     = 200
 	maxPassportConsumers     = 200
 )
+
+// ErrPassportCursor means that PassportQuery.Cursor is not the Next of a page.
+var ErrPassportCursor = errors.New("org: invalid passport cursor")
 
 // PassportKey names one Passport across streams.
 type PassportKey struct{ Org, Stream, SubjectID string }
@@ -80,11 +84,11 @@ func decodePassportCursor(raw string) (passportCursor, error) {
 	}
 	b, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return passportCursor{}, fmt.Errorf("org: invalid passport cursor")
+		return passportCursor{}, ErrPassportCursor
 	}
 	issuedAt, id, ok := strings.Cut(string(b), "\x00")
 	if !ok {
-		return passportCursor{}, fmt.Errorf("org: invalid passport cursor")
+		return passportCursor{}, ErrPassportCursor
 	}
 	return passportCursor{issuedAt: issuedAt, id: id}, nil
 }

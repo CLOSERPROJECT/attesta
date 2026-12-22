@@ -2,7 +2,7 @@
 
 Single-organization operating picture: one or more **Org streams**, each a versioned **Org Config** with its own accumulating **Domain**. Operators work **Org stream instances** (filtered views over Domain) in `/app`; discovery and timelines live on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md). Platform Admin reaches the same Org-backed streams under `/admin/streams/org/<org>/<stream>/…` (path-scoped; not affiliation)—see [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).
 
-**Org** and **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0022). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
+**Org** and the legacy Formata **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Below, **Stream** is the calculated flow of [ADR-0026](../adr/0026-calculated-streams.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0026). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
 
 ## Language
 
@@ -38,10 +38,30 @@ _Avoid_: Foreign key (as a platform check: nothing verifies the target exists); 
 **Entity label**: The singular and plural nouns a Config declares on an entity kind (`label: {one, other}`). The stream page uses them for card titles, member counts and progress text. See [ADR-0022](../adr/0022-org-entity-refs-and-measures.md).\
 _Avoid_: Plant nouns in platform i18n or executors; titles authored per card or zoom
 
+### Stream and Stage
+
+**Stream** (it: flusso): The whole flow of a final product, across one or more Organizations, calculated from the **Passport inputs** that connect their Configs. The Platform Admin names and publishes it. See [ADR-0026](../adr/0026-calculated-streams.md).\
+_Avoid_: Passport chain; one Organization's part (that is a **Stage**); a Formata Stream; an authored list of Stages
+
+**Stage** (it: fase): One Organization's part of a **Stream**: one Org Config with its own Active Config version and Domain, isolated from the Organization's other Stages. Code, the Config key `stream:` and the entries below still call it an **Org stream**. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
+_Avoid_: Stream (for one Organization's part); step; treating all of an org’s Config as one Stage; sharing entities across Stages
+
+**Final product**: The product of a **Stream**'s last **Stage**: its Passports are taken by no other Stage. A Stream has one, or one for each material.\
+_Avoid_: Output (any Stage has outputs); end stage as a Config setting
+
+**Material**: What a **Stage** says its flow is about, listed under `stream.materials`. It splits a **Stream** whose last Stage lists several. See [ADR-0026](../adr/0026-calculated-streams.md).\
+_Avoid_: Everything a Stage outputs; Category; a Domain fact
+
+**Stream record**: What the Platform Admin stores about a **Stream**: name, description, sub-category, whether it is published, and the map last confirmed. See [ADR-0026](../adr/0026-calculated-streams.md).\
+_Avoid_: A stored copy of the calculation; Org Config
+
+**Public stream card**: The public home's presentation of one published **Stream**. Distinct from the Operator-home discovery card, which presents a **Stage**. See [ADR-0026](../adr/0026-calculated-streams.md).\
+_Avoid_: Stream card (when meaning the Operator home discovery card alone), process card, landing stream tile, showcase stream
+
 ### Org stream
 
-**Org stream**: One Org Config file exposed as a Stream on `/my`: its own Active Config version and Domain, isolated from other streams of the same org. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
-_Avoid_: Formata Stream blueprint; treating all of an org’s Config as one stream; sharing entities across streams
+**Org stream**: The name code and older documents use for a **Stage**: one Org Config exposed on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
+_Avoid_: New prose or UI copy (say **Stage**); Formata Stream blueprint
 
 **Org stream instance**: A filtered view over an Org stream’s Domain, anchored on one **anchor Job** instance plus the Job instances its `each` steps select—not a Domain of its own. See [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Domain per instance; Formata Stream instance; whole-config execution
@@ -123,9 +143,6 @@ _Avoid_: Auto-issue on Domain predicate alone; conflating Passport Domain `locke
 
 **Passport snapshot**: Immutable projection of related Domain facts frozen into the Passport record on Commit. Later Domain edits do not rewrite what the Passport claims. See [ADR-0007](../adr/0007-org-dpp-production.md).\
 _Avoid_: Live Domain as the passport body; mutable “current view” credentials; “passport” as just another Domain entity row
-
-**Passport chain**: Org streams linked because a downstream stream takes issued upstream **Passports** as **Passport inputs**. The linked streams may belong to different Organizations or to the same one, and the chain is traced from the inputs each Passport froze. Its user-facing label is not decided yet. See [ADR-0025](../adr/0025-org-passport-chains.md).\
-_Avoid_: Stream or Org stream for the whole chain (each is one link); one Config spanning several streams or orgs; reading another stream's live Domain
 
 **Passport input**: An issued upstream **Passport** that a downstream subject takes, and the declared source on its entity kind that says which streams may supply it. Only issued Passports can be taken, and the downstream Passport freezes which ones it took. See [ADR-0025](../adr/0025-org-passport-chains.md).\
 _Avoid_: Unissued upstream work as an input; a copy of the upstream **Passport snapshot**; a same-stream reference between entities
@@ -215,3 +232,5 @@ _Avoid_: Calling a Task group a Task; jobs all the way down
 _Avoid_: Reviving split server/timeline status names; `available` for the other-role state
 
 **Step** / **Substep** / **Step instance**: Experiment names for Job / Task / Job instance. Timeline step+row nests are **branch**, not “step / step instance”.
+
+**Passport chain**: Former name for Org streams linked by **Passport inputs**. The whole is a **Stream** and each link is a **Stage** ([ADR-0026](../adr/0026-calculated-streams.md)).

@@ -12,16 +12,16 @@ import (
 func TestLoadTaxonomyTree(t *testing.T) {
 	store := NewMemoryStore()
 	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Name: "Order Fulfillment", Icon: "order-fulfillment", SortOrder: 2, Description: "Ship orders"},
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1, Description: "PO management"},
+		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2, Descriptions: english("Ship orders")},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: english("PO management")},
 	})
 	if err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}
 
-	got, err := loadTaxonomyTree(t.Context(), store)
+	got, err := loadTaxonomyTree(t.Context(), store, "en")
 	if err != nil {
 		t.Fatalf("loadTaxonomyTree: %v", err)
 	}
@@ -64,9 +64,9 @@ func TestLoadTaxonomyTree(t *testing.T) {
 func TestLoadTaxonomyTreeListSubCategoriesError(t *testing.T) {
 	store := NewMemoryStore()
 	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
 	})
 	if err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
@@ -75,7 +75,7 @@ func TestLoadTaxonomyTreeListSubCategoriesError(t *testing.T) {
 	listSubErr := errors.New("list subcategories failed")
 	failing := &failingListSubCategoriesStore{MemoryStore: store, err: listSubErr}
 
-	_, err = loadTaxonomyTree(context.Background(), failing)
+	_, err = loadTaxonomyTree(context.Background(), failing, "en")
 	if !errors.Is(err, listSubErr) {
 		t.Fatalf("loadTaxonomyTree err = %v, want %v", err, listSubErr)
 	}
@@ -108,11 +108,14 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 		{Slug: "group-empty"},
 	}
 
-	referenced := func(categorySlug, subSlug string) bool {
-		return categorySlug == "group-a" && subSlug == "leaf-referenced"
+	blocked := func(categorySlug, subSlug string) string {
+		if categorySlug == "group-a" && subSlug == "leaf-referenced" {
+			return adminTaxonomyInUseByStream
+		}
+		return ""
 	}
 
-	got := enrichTaxonomyEditorTree(nodes, referenced)
+	got := enrichTaxonomyEditorTree(nodes, blocked)
 
 	groupA := got[0]
 	if groupA.CanDelete {
@@ -132,7 +135,7 @@ func TestEnrichTaxonomyEditorTreeDeleteAndMoveEligibility(t *testing.T) {
 	if refLeaf.CanDelete {
 		t.Fatal("referenced leaf should not be deletable")
 	}
-	if refLeaf.DeleteReason != adminTaxonomyReasonReferencedByStream {
+	if refLeaf.DeleteReason != adminTaxonomyInUseByStream {
 		t.Fatalf("referenced leaf DeleteReason = %q", refLeaf.DeleteReason)
 	}
 	if refLeaf.CanMoveUp {
@@ -223,7 +226,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	installPackIntoFormata(t, store, tempDir)
 
 	server := &Server{store: store, configDir: tempDir}
-	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "", "saved", nil)
+	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "saved", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
 	}
@@ -241,7 +244,7 @@ func TestBuildCategoriesEditorViewCountsAndCatalogReference(t *testing.T) {
 	if cat.CanDelete {
 		t.Fatal("group with leaves should not be deletable")
 	}
-	if cat.SubCategories[0].CanDelete || cat.SubCategories[0].DeleteReason != adminTaxonomyReasonReferencedByStream {
+	if cat.SubCategories[0].CanDelete || cat.SubCategories[0].DeleteReason != adminTaxonomyInUseByStage {
 		t.Fatalf("procurement leaf = CanDelete:%v reason:%q", cat.SubCategories[0].CanDelete, cat.SubCategories[0].DeleteReason)
 	}
 	if !cat.SubCategories[1].CanDelete {
@@ -266,7 +269,7 @@ func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 		"parent": {"supply-chain"},
 		"slug":   {"procurement"},
 	}
-	view, err := server.buildCategoriesEditorView(t.Context(), q, "name required", "", nil)
+	view, err := server.buildCategoriesEditorView(t.Context(), q, "en", "name required", "", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
 	}
@@ -274,7 +277,7 @@ func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 	if !form.Open || form.Mode != "edit" || form.Level != "leaf" {
 		t.Fatalf("form = %#v", form)
 	}
-	if form.Name != "Procurement" || form.Icon != "procurement-workflow" || form.Description != "PO management" {
+	if form.Text.Name != "Procurement" || form.Icon != "procurement-workflow" || form.Text.Description != "PO management" {
 		t.Fatalf("form fields = %#v", form)
 	}
 	if form.Error != "name required" {

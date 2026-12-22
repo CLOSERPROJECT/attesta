@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -137,6 +138,9 @@ func ParseOrgConfigYAML(raw []byte) (OrgConfig, error) {
 		cfg.DPP = &dpp
 	}
 	if streamNode := child(doc, "stream"); streamNode != nil {
+		if err := rejectUnknownStructKeys(streamNode, reflect.TypeFor[StreamConfig](), "stream"); err != nil {
+			return OrgConfig{}, err
+		}
 		var stream StreamConfig
 		if err := streamNode.Decode(&stream); err != nil {
 			return OrgConfig{}, fmt.Errorf("decode stream: %w", err)
@@ -171,6 +175,75 @@ func rejectUnknownKeys(m *yaml.Node, allowed []string, where string) error {
 		}
 	}
 	return nil
+}
+
+// rejectUnknownStructKeys walks n against the yaml tags of t and rejects any key
+// that decoding would drop. A field tagged `retired` is not entered, so that
+// validation can say why it is gone.
+func rejectUnknownStructKeys(n *yaml.Node, t reflect.Type, path string) error {
+	for n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if n.Kind == yaml.SequenceNode && t.Kind() == reflect.Slice {
+		for i, item := range n.Content {
+			if err := rejectUnknownStructKeys(item, t.Elem(), fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	}
+	if n.Kind != yaml.MappingNode || (t.Kind() != reflect.Struct && t.Kind() != reflect.Map) {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key, val := n.Content[i], n.Content[i+1]
+		if key.ShortTag() == "!!merge" {
+			merged := []*yaml.Node{val}
+			if val.Kind == yaml.SequenceNode {
+				merged = val.Content
+			}
+			for _, m := range merged {
+				if err := rejectUnknownStructKeys(m, t, path); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		at := path + "." + key.Value
+		if t.Kind() == reflect.Map {
+			if err := rejectUnknownStructKeys(val, t.Elem(), at); err != nil {
+				return err
+			}
+			continue
+		}
+		field, ok := yamlField(t, key.Value)
+		if !ok {
+			err := fmt.Errorf("unknown key %q at %s (line %d)", key.Value, at, key.Line)
+			if t == reflect.TypeFor[StreamEach]() {
+				return fmt.Errorf("%w: %w", err, streamEachKeyError(key.Value))
+			}
+			return err
+		}
+		if field.Tag.Get("retired") != "" {
+			continue
+		}
+		if err := rejectUnknownStructKeys(val, field.Type, at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func yamlField(t reflect.Type, key string) (reflect.StructField, bool) {
+	for i := range t.NumField() {
+		field := t.Field(i)
+		if name, _, _ := strings.Cut(field.Tag.Get("yaml"), ","); name == key {
+			return field, true
+		}
+	}
+	return reflect.StructField{}, false
 }
 
 // LintTaskKeys reports Task keys outside the known set. Fixtures-only: it runs

@@ -31,6 +31,8 @@ type StreamConfig struct {
 	Measures        map[string]StreamMeasure `json:"measures,omitempty" yaml:"measures,omitempty"`
 	Card            *StreamCard              `json:"card,omitempty" yaml:"card,omitempty"`
 	History         *StreamHistory           `json:"history,omitempty" yaml:"history,omitempty"`
+	// Materials is what the stream is about; empty means it fits every material (ADR-0026).
+	Materials []string `json:"materials,omitempty" yaml:"materials,omitempty"`
 }
 
 // StreamMeasure is one named stream.measures entry (ADR-0022).
@@ -74,10 +76,10 @@ type StreamHistory struct {
 	Show       []string      `json:"show,omitempty" yaml:"show,omitempty"`
 	Views      *HistoryViews `json:"views,omitempty" yaml:"views,omitempty"`
 	// Related / Measures / Ratios / Zoom: retired (ADR-0022); kept so authored keys unmarshal then reject.
-	Related  []string         `json:"related,omitempty" yaml:"related,omitempty"`
-	Measures []HistoryMeasure `json:"measures,omitempty" yaml:"measures,omitempty"`
-	Ratios   []HistoryRatio   `json:"ratios,omitempty" yaml:"ratios,omitempty"`
-	Zoom     []HistoryZoom    `json:"zoom,omitempty" yaml:"zoom,omitempty"`
+	Related  []string         `json:"related,omitempty" yaml:"related,omitempty" retired:"true"`
+	Measures []HistoryMeasure `json:"measures,omitempty" yaml:"measures,omitempty" retired:"true"`
+	Ratios   []HistoryRatio   `json:"ratios,omitempty" yaml:"ratios,omitempty" retired:"true"`
+	Zoom     []HistoryZoom    `json:"zoom,omitempty" yaml:"zoom,omitempty" retired:"true"`
 }
 
 // HistoryViews is stream.history.views (rows|totals; ADR-0022).
@@ -222,6 +224,9 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 	if strings.TrimSpace(s.Title) == "" {
 		return fmt.Errorf("org: stream.title is required")
 	}
+	if err := validateStreamMaterials(s.Materials); err != nil {
+		return err
+	}
 	anchor := strings.TrimSpace(s.Instance.Job)
 	if anchor == "" {
 		return fmt.Errorf("org: stream.instance.job is required")
@@ -285,6 +290,23 @@ func ValidateStreamConfig(cfg OrgConfig) error {
 		return err
 	}
 	return validateStreamCard(cfg)
+}
+
+func validateStreamMaterials(materials []string) error {
+	seen := map[string]bool{}
+	for i, material := range materials {
+		if strings.TrimSpace(material) == "" {
+			return fmt.Errorf("org: stream.materials[%d] is blank", i)
+		}
+		if !streamKeySlug.MatchString(material) {
+			return fmt.Errorf("org: stream.materials[%d] %q must be a slug", i, material)
+		}
+		if seen[material] {
+			return fmt.Errorf("org: stream.materials[%d] %q is listed twice", i, material)
+		}
+		seen[material] = true
+	}
+	return nil
 }
 
 func validateStreamHistory(cfg OrgConfig) error {

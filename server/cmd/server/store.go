@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -50,13 +52,13 @@ type Store interface {
 	ListCategories(ctx context.Context) ([]Category, error)
 	GetCategoryBySlug(ctx context.Context, slug string) (*Category, error)
 	CreateCategory(ctx context.Context, category Category) (Category, error)
-	UpdateCategory(ctx context.Context, slug string, name, icon string) (Category, error)
+	UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (Category, error)
 	DeleteCategory(ctx context.Context, slug string) error
 	ReorderCategory(ctx context.Context, slug, direction string) error
 	ListSubCategories(ctx context.Context, categorySlug string) ([]SubCategory, error)
 	GetSubCategoryBySlug(ctx context.Context, categorySlug, slug string) (*SubCategory, error)
 	CreateSubCategory(ctx context.Context, sub SubCategory) (SubCategory, error)
-	UpdateSubCategory(ctx context.Context, categorySlug, slug, name, icon, description string) (SubCategory, error)
+	UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (SubCategory, error)
 	DeleteSubCategory(ctx context.Context, categorySlug, slug string) error
 	ReorderSubCategory(ctx context.Context, categorySlug, slug, direction string) error
 	EnsureTaxonomyIndexes(ctx context.Context) error
@@ -1234,8 +1236,6 @@ func detectAttachmentContentType(filename string) string {
 	return mimeType
 }
 
-var nonSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
-
 const maxIdentityRoleNameLen = 35
 
 var nonIdentityRoleSlugPattern = regexp.MustCompile(`[^a-z0-9]+`)
@@ -1250,14 +1250,7 @@ func canonifyIdentityRoleSlug(input string) string {
 }
 
 func canonifySlug(input string) string {
-	normalized := strings.ToLower(strings.TrimSpace(input))
-	normalized = strings.ReplaceAll(normalized, "_", "-")
-	normalized = nonSlugPattern.ReplaceAllString(normalized, "-")
-	normalized = strings.Trim(normalized, "-")
-	if normalized == "" {
-		return "item"
-	}
-	return normalized
+	return slug.From(input)
 }
 
 func canonifyRoleSlugs(roleSlugs []string) []string {

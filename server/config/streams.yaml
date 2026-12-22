@@ -1,0 +1,65 @@
+# Names of the demo Streams that Attesta calculates from Org Configs (ADR-0026).
+# Applied by `attesta seed` / `mise run seed` after the Org Configs, through the same
+# rules as the Platform Admin at /admin/streams. Skipped when any Stream already has
+# a name, unless the seed runs with --replace.
+#
+#   final        organization/stage that ends the Stream
+#   material     only when that stage ends one Stream for each material
+#   category     category/sub-category of categories.yaml
+#   published    false leaves a draft that only the Platform Admin sees
+#   name         en and it
+#   description  en and it
+#
+# A typo is an error: unknown fields, Streams and sub-categories stop the seed.
+
+streams:
+  - final: atlant-3d/gallium-v2-device
+    # The waste batches of the demo are LED monitors and smartphone boards.
+    category: recycling-and-recovery/flat-screen-displays
+    published: true
+    name:
+      en: Gallium from electronic waste to a new device
+      it: Gallio dai rifiuti elettronici a un nuovo dispositivo
+    description:
+      en: Gallium is recovered from collected electronic waste, turned into trimethylgallium (TMGa) and then into an advanced precursor, and used to make an electronic device.
+      it: Il gallio viene recuperato dai rifiuti elettronici raccolti, trasformato in trimetilgallio (TMGa) e poi in un precursore avanzato, e usato per realizzare un dispositivo elettronico.
+
+  - final: feragame/pv-output
+    category: recycling-and-recovery/photovoltaic-panels
+    published: true
+    name:
+      en: Materials from end-of-life photovoltaic panels
+      it: Materiali da pannelli fotovoltaici a fine vita
+    description:
+      en: End-of-life panels arrive by truck, are treated in campaigns with a mass balance, and leave as output lots that are classified as waste or product.
+      it: I pannelli a fine vita arrivano su camion, vengono trattati in campagne con bilancio di massa ed escono come lotti di output qualificati come rifiuto o prodotto.
+
+  - final: ecosistem/ecosistem-raee-output
+    category: recycling-and-recovery/power-electronics
+    published: true
+    name:
+      en: Treatment of waste electrical and electronic equipment
+      it: Trattamento dei RAEE
+    description:
+      en: Loads from municipal collection centres are weighed, accepted and sorted, then treated in campaigns. Each output lot is released and shipped after a check of its legal status.
+      it: I carichi dei centri comunali di raccolta vengono pesati, accettati e smistati, poi trattati in campagne. Ogni lotto di output viene rilasciato e spedito dopo la verifica del suo stato giuridico.
+
+  - final: organization-1/port-arrival
+    category: compliance-and-quality/inspection
+    published: true
+    name:
+      en: Checks on arrivals by sea
+      it: Controlli sugli arrivi da mare
+    description:
+      en: The terminal operator checks the arrival note of each shipment, records the arrival window and issues a passport for the arrival.
+      it: Il terminalista controlla la bolla di arrivo di ogni spedizione, registra il periodo di arrivo ed emette il passaporto dell'arrivo.
+
+  - final: trusted-list-provider/pid-eaa-onboarding-trusted-list
+    category: workflow-and-operations/approval-workflow
+    published: true
+    name:
+      en: Registration of digital identity providers
+      it: Registrazione dei fornitori di identità digitale
+    description:
+      en: A provider of person identification data (PID) or attestations applies for registration and requests its certificates. Once these are issued, the provider is notified and published in a Trusted List.
+      it: Un fornitore di dati di identificazione personale (PID) o di attestati chiede la registrazione e i certificati. Una volta emessi, il fornitore viene notificato e pubblicato in una Trusted List.

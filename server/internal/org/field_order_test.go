@@ -18,7 +18,6 @@ stream:
     - job: j
   instance:
     job: j
-    label: $instance.id
 steps:
   j:
     repeatable: true
@@ -191,7 +190,6 @@ stream:
     - job: j
   instance:
     job: j
-    label: $instance.id
 steps:
   j:
     repeatable: true

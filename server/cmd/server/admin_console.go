@@ -41,6 +41,12 @@ func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
 				Active:   active == "streams",
 			},
 			{
+				Href:     adminPath("stages"),
+				TitleKey: "admin_console_nav_stages",
+				Icon:     "icon-list",
+				Active:   active == "stages",
+			},
+			{
 				Href:     adminPath("categories"),
 				TitleKey: "admin_console_nav_categories",
 				Icon:     "icon-layout-grid",

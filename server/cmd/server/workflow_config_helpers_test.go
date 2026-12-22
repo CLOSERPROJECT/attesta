@@ -128,43 +128,6 @@ func writeWorkflowConfigWithCategories(t *testing.T, path, name, inputType, cate
 	}
 }
 
-func writePublicHomeWorkflowConfigWithDPP(t *testing.T, path, dppBlock string) {
-	t.Helper()
-	content := "workflow:\n" +
-		"  name: \"Workflow\"\n" +
-		"  categorySlug: \"" + publicHomeTestCategorySlug + "\"\n" +
-		"  subCategorySlug: \"" + publicHomeTestSubCategorySlug + "\"\n" +
-		"  steps:\n" +
-		"    - id: \"1\"\n" +
-		"      title: \"Step 1\"\n" +
-		"      order: 1\n" +
-		"      organization: \"org1\"\n" +
-		"      substeps:\n" +
-		"        - id: \"1.1\"\n" +
-		"          title: \"Input\"\n" +
-		"          order: 1\n" +
-		"          roles: [\"dep1\"]\n" +
-		"          inputKey: \"value\"\n" +
-		"          inputType: \"formata\"\n" +
-		"          schema:\n" +
-		"            type: object\n" +
-		"organizations:\n" +
-		"  - slug: \"org1\"\n" +
-		"    name: \"Organization 1\"\n" +
-		"roles:\n" +
-		"  - orgSlug: \"org1\"\n" +
-		"    slug: \"dep1\"\n" +
-		"    name: \"Department 1\"\n" +
-		"users:\n" +
-		"  - id: \"u1\"\n" +
-		"    name: \"User 1\"\n" +
-		"    departmentId: \"dep1\"\n" +
-		"dpp:\n" + dppBlock
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-		t.Fatalf("write temp config %s: %v", path, err)
-	}
-}
-
 func writeWorkflowConfigWithDPP(t *testing.T, path, dppBlock string) {
 	t.Helper()
 	content := "workflow:\n" +

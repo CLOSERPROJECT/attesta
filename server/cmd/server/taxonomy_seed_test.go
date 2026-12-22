@@ -29,8 +29,8 @@ func TestLoadTaxonomySeedFileParsesNestedYAML(t *testing.T) {
 			if sub.Icon != "photovoltaic-module" {
 				t.Fatalf("icon = %q", sub.Icon)
 			}
-			if !strings.Contains(sub.Description, "photovoltaic") {
-				t.Fatalf("description = %q", sub.Description)
+			if !strings.Contains(sub.Descriptions["en"], "photovoltaic") {
+				t.Fatalf("description = %q", sub.Descriptions["en"])
 			}
 		}
 	}
@@ -44,15 +44,15 @@ func TestSeedTaxonomyFullReplaceAndRerun(t *testing.T) {
 	yamlPath := writeTempTaxonomySeed(t, `
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
     subCategories:
       - slug: procurement
-        name: Procurement
+        name: {en: Procurement}
         icon: procurement-workflow
         sortOrder: 1
-        description: Purchase orders
+        description: {en: Purchase orders}
 `)
 
 	if err := seedTaxonomyFromFile(t.Context(), store, yamlPath); err != nil {
@@ -76,12 +76,12 @@ categories:
 	replacement := writeTempTaxonomySeed(t, `
 categories:
   - slug: compliance-and-quality
-    name: Compliance and Quality
+    name: {en: Compliance and Quality}
     icon: quality-control
     sortOrder: 1
     subCategories:
       - slug: inspection
-        name: Inspection
+        name: {en: Inspection}
         icon: inspection-workflow
         sortOrder: 1
 `)
@@ -112,7 +112,7 @@ func TestSeedTaxonomyRejectsUnknownIcon(t *testing.T) {
 	path := writeTempTaxonomySeed(t, `
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: not-a-real-icon
     sortOrder: 1
 `)
@@ -131,7 +131,7 @@ func TestParseTaxonomySeedYAMLValidationErrors(t *testing.T) {
 	}
 	if _, _, err := parseTaxonomySeedYAML([]byte(`
 categories:
-  - name: Missing Slug
+  - name: {en: Missing Slug}
     icon: weee
     sortOrder: 1
 `)); err == nil || !strings.Contains(err.Error(), "slug is required") {
@@ -140,11 +140,11 @@ categories:
 	if _, _, err := parseTaxonomySeedYAML([]byte(`
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
   - slug: supply-chain
-    name: Dup
+    name: {en: Dup}
     icon: weee
     sortOrder: 2
 `)); err == nil || !strings.Contains(err.Error(), "duplicate category slug") {
@@ -153,11 +153,11 @@ categories:
 	if _, _, err := parseTaxonomySeedYAML([]byte(`
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
     subCategories:
-      - name: Missing
+      - name: {en: Missing}
         icon: procurement-workflow
         sortOrder: 1
 `)); err == nil || !strings.Contains(err.Error(), "sub-category slug is required") {
@@ -166,16 +166,16 @@ categories:
 	if _, _, err := parseTaxonomySeedYAML([]byte(`
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
     subCategories:
       - slug: procurement
-        name: Procurement
+        name: {en: Procurement}
         icon: procurement-workflow
         sortOrder: 1
       - slug: procurement
-        name: Dup
+        name: {en: Dup}
         icon: order-fulfillment
         sortOrder: 2
 `)); err == nil || !strings.Contains(err.Error(), "duplicate sub-category slug") {
@@ -194,12 +194,12 @@ func TestSeedTaxonomyBypassesCategoryDeleteGuard(t *testing.T) {
 	first := writeTempTaxonomySeed(t, `
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
     subCategories:
       - slug: procurement
-        name: Procurement
+        name: {en: Procurement}
         icon: procurement-workflow
         sortOrder: 1
 `)
@@ -237,12 +237,12 @@ func TestBootstrapTaxonomySeedsWhenEmpty(t *testing.T) {
 	seed := `
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
     subCategories:
       - slug: procurement
-        name: Procurement
+        name: {en: Procurement}
         icon: procurement-workflow
         sortOrder: 1
 `
@@ -268,7 +268,7 @@ func TestBootstrapTaxonomySkipsWhenTaxonomyExists(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(`
 categories:
   - slug: from-file
-    name: From File
+    name: {en: From File}
     icon: weee
     sortOrder: 1
 `), 0o644); err != nil {
@@ -277,7 +277,7 @@ categories:
 
 	store := NewMemoryStore()
 	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "existing", Name: "Existing", Icon: "weee", SortOrder: 1},
+		{Slug: "existing", Names: english("Existing"), Icon: "weee", SortOrder: 1},
 	}, nil); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}

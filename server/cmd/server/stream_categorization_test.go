@@ -164,9 +164,9 @@ func TestApplyEffectiveStreamCategorizationMissingTaxonomyIsUncategorized(t *tes
 func seedSupplyChainProcurementTaxonomy(t *testing.T, store Store) {
 	t.Helper()
 	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
 	}); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}
@@ -364,7 +364,7 @@ func TestWorkflowCatalogKnownCategoryPathLoadsCategorized(t *testing.T) {
 func TestWorkflowCatalogSkipsTaxonomySeedFile(t *testing.T) {
 	tempDir := t.TempDir()
 	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "formata")
-	seed := "categories:\n  - slug: supply-chain\n    name: Supply Chain\n    icon: batch-traceability\n    sortOrder: 1\n"
+	seed := "categories:\n  - slug: supply-chain\n    name: {en: Supply Chain}\n    icon: batch-traceability\n    sortOrder: 1\n"
 	if err := os.WriteFile(filepath.Join(tempDir, "categories.yaml"), []byte(seed), 0o644); err != nil {
 		t.Fatalf("write categories.yaml: %v", err)
 	}
@@ -389,6 +389,9 @@ func TestIsWorkflowCatalogConfigFile(t *testing.T) {
 	if isWorkflowCatalogConfigFile("categories.yml") {
 		t.Fatal("categories.yml should be skipped")
 	}
+	if isWorkflowCatalogConfigFile("streams.yaml") {
+		t.Fatal("streams.yaml should be skipped")
+	}
 	if isWorkflowCatalogConfigFile("readme.md") {
 		t.Fatal("non-yaml should be skipped")
 	}
@@ -397,7 +400,7 @@ func TestIsWorkflowCatalogConfigFile(t *testing.T) {
 func TestEnsureEmptyConfigFoundationSkipsTaxonomySeedFileForFormata(t *testing.T) {
 	tempDir := t.TempDir()
 	writeWorkflowConfig(t, filepath.Join(tempDir, "workflow.yaml"), "Main workflow", "formata")
-	seed := "categories:\n  - slug: supply-chain\n    name: Supply Chain\n    icon: batch-traceability\n    sortOrder: 1\n"
+	seed := "categories:\n  - slug: supply-chain\n    name: {en: Supply Chain}\n    icon: batch-traceability\n    sortOrder: 1\n"
 	if err := os.WriteFile(filepath.Join(tempDir, "categories.yaml"), []byte(seed), 0o644); err != nil {
 		t.Fatalf("write categories.yaml: %v", err)
 	}

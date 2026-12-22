@@ -64,13 +64,21 @@ func TestValidateChainSetRejects(t *testing.T) {
 	}{
 		"missing upstream": {
 			mutate: func(f map[string]string) { delete(f, "c/lab-a--chain-collect.yaml") },
-			want:   "no such Org stream in the set",
+			want:   "c/lab-b--chain-analyse.yaml (lab-b/chain-analyse): domain.entities.sample.inputs.sourceBatch.from lab-a/chain-collect/batch: no such Org stream in the set",
+		},
+		"upstream issues no Passports": {
+			mutate: func(f map[string]string) {
+				before, _, _ := strings.Cut(f["c/lab-a--chain-collect.yaml"], "\ndpp:")
+				_, steps, _ := strings.Cut(f["c/lab-a--chain-collect.yaml"], "\nsteps:")
+				f["c/lab-a--chain-collect.yaml"] = strings.Replace(before+"\nsteps:"+steps, "passport: {}", "", 1)
+			},
+			want: "c/lab-b--chain-analyse.yaml (lab-b/chain-analyse): domain.entities.sample.inputs.sourceBatch.from lab-a/chain-collect/batch: that stream issues no Passports (no dpp block)",
 		},
 		"wrong kind": {
 			mutate: func(f map[string]string) {
 				f["c/lab-b--chain-analyse.yaml"] = strings.Replace(f["c/lab-b--chain-analyse.yaml"], "lab-a/chain-collect/batch", "lab-a/chain-collect/sample", 1)
 			},
-			want: `Passports are of kind "batch"`,
+			want: `c/lab-b--chain-analyse.yaml (lab-b/chain-analyse): domain.entities.sample.inputs.sourceBatch.from lab-a/chain-collect/sample: that stream's Passports are of kind "batch"`,
 		},
 		"bad check digit": {
 			mutate: func(f map[string]string) {

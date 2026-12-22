@@ -3,125 +3,213 @@
 
 categories:
   - slug: recycling-and-recovery
-    name: Recycling and Recovery
+    name:
+      en: Recycling and Recovery
+      it: Riciclo e recupero
     icon: weee
     sortOrder: 1
     subCategories:
       - slug: photovoltaic-panels
-        name: Photovoltaic Panels
+        name:
+          en: Photovoltaic Panels
+          it: Pannelli fotovoltaici
         icon: photovoltaic-module
         sortOrder: 1
-        description: Tracking disassembly and material recovery from photovoltaic panels
+        description:
+          en: Tracking disassembly and material recovery from photovoltaic panels
+          it: Tracciamento dello smontaggio e del recupero dei materiali dai pannelli fotovoltaici
       - slug: flat-screen-displays
-        name: Flat Screen Displays
+        name:
+          en: Flat Screen Displays
+          it: Schermi piatti
         icon: flat-screen
         sortOrder: 2
-        description: Managing flat screen recycling and rare material recovery
+        description:
+          en: Managing flat screen recycling and rare material recovery
+          it: Gestione del riciclo degli schermi piatti e del recupero dei materiali rari
       - slug: printed-circuit-boards-pcb
-        name: Printed Circuit Boards (PCB)
+        name:
+          en: Printed Circuit Boards (PCB)
+          it: Circuiti stampati (PCB)
         icon: pcb
         sortOrder: 3
-        description: Precious metal recovery process from electronic circuit boards
+        description:
+          en: Precious metal recovery process from electronic circuit boards
+          it: Recupero dei metalli preziosi dalle schede elettroniche
       - slug: led-lighting
-        name: LED Lighting
+        name:
+          en: LED Lighting
+          it: Illuminazione a LED
         icon: led-lighting
         sortOrder: 4
-        description: Traceability of LED device disassembly and recycling
+        description:
+          en: Traceability of LED device disassembly and recycling
+          it: Tracciabilità dello smontaggio e del riciclo dei dispositivi a LED
       - slug: power-electronics
-        name: Power Electronics
+        name:
+          en: Power Electronics
+          it: Elettronica di potenza
         icon: power-electronics
         sortOrder: 5
-        description: Component and material recovery from power devices
+        description:
+          en: Component and material recovery from power devices
+          it: Recupero di componenti e materiali dai dispositivi di potenza
 
   - slug: supply-chain
-    name: Supply Chain
+    name:
+      en: Supply Chain
+      it: Filiera di fornitura
     icon: batch-traceability
     sortOrder: 2
     subCategories:
       - slug: shipment-tracking
-        name: Shipment Tracking
+        name:
+          en: Shipment Tracking
+          it: Tracciamento delle spedizioni
         icon: shipment-tracking
         sortOrder: 1
-        description: Real-time tracking of material shipments
+        description:
+          en: Real-time tracking of material shipments
+          it: Tracciamento in tempo reale delle spedizioni di materiali
       - slug: supplier-onboarding
-        name: Supplier Onboarding
+        name:
+          en: Supplier Onboarding
+          it: Qualifica dei fornitori
         icon: supplier-onboarding
         sortOrder: 2
-        description: Qualification and registration process for new suppliers
+        description:
+          en: Qualification and registration process for new suppliers
+          it: Processo di qualifica e registrazione dei nuovi fornitori
       - slug: procurement
-        name: Procurement
+        name:
+          en: Procurement
+          it: Approvvigionamento
         icon: procurement-workflow
         sortOrder: 3
-        description: Purchase order and procurement management
+        description:
+          en: Purchase order and procurement management
+          it: Gestione degli ordini di acquisto e degli approvvigionamenti
       - slug: order-fulfillment
-        name: Order Fulfillment
+        name:
+          en: Order Fulfillment
+          it: Evasione degli ordini
         icon: order-fulfillment
         sortOrder: 4
-        description: Order fulfillment tracking through to delivery
+        description:
+          en: Order fulfillment tracking through to delivery
+          it: Monitoraggio dell'evasione degli ordini fino alla consegna
       - slug: partner-onboarding
-        name: Partner Onboarding
+        name:
+          en: Partner Onboarding
+          it: Attivazione dei partner
         icon: partner-onboarding
         sortOrder: 5
-        description: Registration and onboarding of new business partners
+        description:
+          en: Registration and onboarding of new business partners
+          it: Registrazione e attivazione di nuovi partner commerciali
 
   - slug: compliance-and-quality
-    name: Compliance and Quality
+    name:
+      en: Compliance and Quality
+      it: Conformità e qualità
     icon: quality-control
     sortOrder: 3
     subCategories:
       - slug: compliance-review
-        name: Compliance Review
+        name:
+          en: Compliance Review
+          it: Verifica di conformità
         icon: compliance-review
         sortOrder: 1
-        description: Regulatory compliance verification for processes and documents
+        description:
+          en: Regulatory compliance verification for processes and documents
+          it: Verifica della conformità normativa di processi e documenti
       - slug: quality-control
-        name: Quality Control
+        name:
+          en: Quality Control
+          it: Controllo qualità
         icon: reporting-workflow
         sortOrder: 2
-        description: Quality checks on incoming and outgoing materials
+        description:
+          en: Quality checks on incoming and outgoing materials
+          it: Controlli di qualità sui materiali in entrata e in uscita
       - slug: audit-workflow
-        name: Audit Workflow
+        name:
+          en: Audit Workflow
+          it: Gestione degli audit
         icon: audit-workflow
         sortOrder: 3
-        description: Planning and execution of internal and external audits
+        description:
+          en: Planning and execution of internal and external audits
+          it: Pianificazione ed esecuzione di audit interni ed esterni
       - slug: certification
-        name: Certification
+        name:
+          en: Certification
+          it: Certificazione
         icon: certification-workflow
         sortOrder: 4
-        description: Certification lifecycle and regulatory renewal management
+        description:
+          en: Certification lifecycle and regulatory renewal management
+          it: Ciclo di vita delle certificazioni e gestione dei rinnovi normativi
       - slug: inspection
-        name: Inspection
+        name:
+          en: Inspection
+          it: Ispezioni
         icon: inspection-workflow
         sortOrder: 5
-        description: Inspections on facilities, batches, and production processes
+        description:
+          en: Inspections on facilities, batches, and production processes
+          it: Ispezioni su impianti, lotti e processi produttivi
 
   - slug: workflow-and-operations
-    name: Workflow and Operations
+    name:
+      en: Workflow and Operations
+      it: Flussi di lavoro e operazioni
     icon: approval-workflow
     sortOrder: 4
     subCategories:
       - slug: approval-workflow
-        name: Approval Workflow
+        name:
+          en: Approval Workflow
+          it: Flussi di approvazione
         icon: data-verification
         sortOrder: 1
-        description: Multi-level approval flows for documents and processes
+        description:
+          en: Multi-level approval flows for documents and processes
+          it: Approvazioni a più livelli per documenti e processi
       - slug: change-request
-        name: Change Request
+        name:
+          en: Change Request
+          it: Richieste di modifica
         icon: change-request
         sortOrder: 2
-        description: Change request management for processes or configurations
+        description:
+          en: Change request management for processes or configurations
+          it: Gestione delle richieste di modifica a processi o configurazioni
       - slug: corrective-action
-        name: Corrective Action
+        name:
+          en: Corrective Action
+          it: Azioni correttive
         icon: corrective-action
         sortOrder: 3
-        description: Logging and follow-up of corrective actions (CAPA)
+        description:
+          en: Logging and follow-up of corrective actions (CAPA)
+          it: Registrazione e verifica delle azioni correttive (CAPA)
       - slug: maintenance
-        name: Maintenance
+        name:
+          en: Maintenance
+          it: Manutenzione
         icon: maintenance-workflow
         sortOrder: 4
-        description: Scheduling routine and extraordinary maintenance activities
+        description:
+          en: Scheduling routine and extraordinary maintenance activities
+          it: Programmazione delle attività di manutenzione ordinaria e straordinaria
       - slug: issue-tracking
-        name: Issue Tracking
+        name:
+          en: Issue Tracking
+          it: Gestione delle segnalazioni
         icon: issue-tracking
         sortOrder: 5
-        description: Reporting and resolution of operational issues
+        description:
+          en: Reporting and resolution of operational issues
+          it: Segnalazione e risoluzione dei problemi operativi

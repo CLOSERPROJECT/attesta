@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"gopkg.in/yaml.v3"
 )
 
@@ -13,20 +14,40 @@ type taxonomySeedFile struct {
 	Categories []taxonomySeedCategory `yaml:"categories"`
 }
 
+// taxonomySeedText is one text per language; a plain string is refused.
+type taxonomySeedText localized.Text
+
+func (t *taxonomySeedText) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("line %d: write the text per language, as en: and it:", node.Line)
+	}
+	text := map[string]string{}
+	if err := node.Decode(&text); err != nil {
+		return err
+	}
+	for locale := range text {
+		if _, ok := supportedLocale(locale); !ok {
+			return fmt.Errorf("line %d: unknown language %q", node.Line, locale)
+		}
+	}
+	*t = text
+	return nil
+}
+
 type taxonomySeedCategory struct {
-	Slug          string                     `yaml:"slug"`
-	Name          string                     `yaml:"name"`
-	Icon          string                     `yaml:"icon"`
-	SortOrder     int                        `yaml:"sortOrder"`
-	SubCategories []taxonomySeedSubCategory  `yaml:"subCategories"`
+	Slug          string                    `yaml:"slug"`
+	Name          taxonomySeedText          `yaml:"name"`
+	Icon          string                    `yaml:"icon"`
+	SortOrder     int                       `yaml:"sortOrder"`
+	SubCategories []taxonomySeedSubCategory `yaml:"subCategories"`
 }
 
 type taxonomySeedSubCategory struct {
-	Slug        string `yaml:"slug"`
-	Name        string `yaml:"name"`
-	Icon        string `yaml:"icon"`
-	SortOrder   int    `yaml:"sortOrder"`
-	Description string `yaml:"description,omitempty"`
+	Slug        string           `yaml:"slug"`
+	Name        taxonomySeedText `yaml:"name"`
+	Icon        string           `yaml:"icon"`
+	SortOrder   int              `yaml:"sortOrder"`
+	Description taxonomySeedText `yaml:"description,omitempty"`
 }
 
 func loadTaxonomySeedFile(path string) ([]Category, []SubCategory, error) {
@@ -59,9 +80,13 @@ func parseTaxonomySeedYAML(data []byte) ([]Category, []SubCategory, error) {
 		if err := validateTaxonomyIcon(raw.Icon); err != nil {
 			return nil, nil, fmt.Errorf("taxonomy seed category %q: %w", slug, err)
 		}
+		names, _, err := cleanTaxonomyText(localized.Text(raw.Name), nil)
+		if err != nil {
+			return nil, nil, fmt.Errorf("taxonomy seed category %q: %w", slug, err)
+		}
 		categories = append(categories, Category{
 			Slug:      slug,
-			Name:      strings.TrimSpace(raw.Name),
+			Names:     names,
 			Icon:      strings.TrimSpace(raw.Icon),
 			SortOrder: raw.SortOrder,
 		})
@@ -79,13 +104,17 @@ func parseTaxonomySeedYAML(data []byte) ([]Category, []SubCategory, error) {
 			if err := validateTaxonomyIcon(rawSub.Icon); err != nil {
 				return nil, nil, fmt.Errorf("taxonomy seed sub-category %q/%q: %w", slug, subSlug, err)
 			}
+			subNames, descriptions, err := cleanTaxonomyText(localized.Text(rawSub.Name), localized.Text(rawSub.Description))
+			if err != nil {
+				return nil, nil, fmt.Errorf("taxonomy seed sub-category %q/%q: %w", slug, subSlug, err)
+			}
 			subs = append(subs, SubCategory{
 				CategorySlug: slug,
 				Slug:         subSlug,
-				Name:         strings.TrimSpace(rawSub.Name),
+				Names:        subNames,
 				Icon:         strings.TrimSpace(rawSub.Icon),
 				SortOrder:    rawSub.SortOrder,
-				Description:  strings.TrimSpace(rawSub.Description),
+				Descriptions: descriptions,
 			})
 		}
 	}

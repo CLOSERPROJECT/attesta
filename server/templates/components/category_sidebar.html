@@ -1,7 +1,7 @@
 {{ define "category_sidebar" }}
   <aside class="category-sidebar"
          aria-label="{{ t `my_home_categories_title` }}"
-         data-landing-category-sidebar>
+         data-category-sidebar>
     <div class="category-sidebar-header">
       <div class="category-sidebar-header-main">
         {{ template "icon-layout-grid" . }}
@@ -17,6 +17,9 @@
       {{ end }}
     </div>
     <div class="category-sidebar-list">
+      {{ with .All }}
+        <div class="category-sidebar-all">{{ template "category_sidebar_leaf" . }}</div>
+      {{ end }}
       {{ range .Categories }}
         <details class="category-sidebar-category"
                  {{ if .Expanded }}open{{ end }}
@@ -32,50 +35,44 @@
               {{ end }}
               <span>{{ tm .Name }}</span>
             </span>
+            {{ with .Count }}{{ template "category_sidebar_count" . }}{{ end }}
             <span class="category-sidebar-category-chevron"
                   aria-hidden="true">{{ template "icon-chevron-right" }}</span>
           </summary>
           <div class="category-sidebar-subcategories">
             {{ range .SubCategories }}
-              {{ if .Href }}
-                <a class="category-sidebar-subcategory{{ if .Active }} is-active{{ end }}"
-                   href="{{ .Href }}"
-                   data-subcategory-slug="{{ .Slug }}">
-                  {{ if .IconURL }}
-                    <img class="category-sidebar-subcategory-icon"
-                         src="{{ .IconURL }}"
-                         alt=""
-                         width="16"
-                         height="16" />
-                  {{ end }}
-                  <span>{{ tm .Name }}</span>
-                </a>
-              {{ else }}
-                <button type="button"
-                        class="category-sidebar-subcategory{{ if .Active }} is-active{{ end }}"
-                        data-subcategory-slug="{{ .Slug }}"
-                        hx-get="{{ .PartialURL }}"
-                        hx-target="#public-home-stream-results"
-                        hx-swap="outerHTML settle:350ms"
-                        hx-push-url="{{ .PushURL }}">
-                  {{ if .IconURL }}
-                    <img class="category-sidebar-subcategory-icon"
-                         src="{{ .IconURL }}"
-                         alt=""
-                         width="16"
-                         height="16" />
-                  {{ end }}
-                  <span>{{ tm .Name }}</span>
-                </button>
-              {{ end }}
+              {{ template "category_sidebar_leaf" . }}
             {{ end }}
           </div>
         </details>
       {{ else }}
-        <div class="empty-state">
-          <p class="empty-state-title">{{ t "platform_admin_no_categories" }}</p>
-        </div>
+        {{ if not .All }}
+          <div class="empty-state">
+            <p class="empty-state-title">{{ t "platform_admin_no_categories" }}</p>
+          </div>
+        {{ end }}
       {{ end }}
     </div>
   </aside>
+{{ end }}
+
+{{ define "category_sidebar_leaf" }}
+  <a class="category-sidebar-subcategory{{ if .Active }} is-active{{ end }}{{ with .Count }}{{ if not .Number }} is-empty{{ end }}{{ end }}" {{ if .ID }}id="{{ .ID }}"{{ end }} href="{{ .Href }}" {{ if .Active }}aria-current="true"{{ end }} {{ if .PartialURL }} hx-get="{{ .PartialURL }}" hx-target="#streams" hx-swap="outerHTML settle:350ms" hx-push-url="{{ .PushURL }}" {{ end }} data-subcategory-slug="{{ .Slug }}">
+    {{ if .IconURL }}
+      <img class="category-sidebar-subcategory-icon"
+           src="{{ .IconURL }}"
+           alt=""
+           width="16"
+           height="16" />
+    {{ end }}
+    <span>{{ tm .Name }}</span>
+    {{ with .Count }}{{ template "category_sidebar_count" . }}{{ end }}
+  </a>
+{{ end }}
+
+{{ define "category_sidebar_count" }}
+  {{ if .Number }}
+    <span class="category-sidebar-count" aria-hidden="true">{{ .Number }}</span>
+  {{ end }}
+  <span class="u-visually-hidden">, {{ tm .Spoken }}</span>
 {{ end }}

@@ -5,10 +5,16 @@
 {{ end }}
 
 {{ define "platform_admin_main" }}
-  {{ if eq .ActivePanel "categories" }}
-    {{ template "platform_admin_categories_panel" . }}
+  {{ if .StreamVanished }}
+    {{ template "platform_admin_stream_vanished_panel" . }}
+  {{ else if .Stream }}
+    {{ template "platform_admin_stream_panel" . }}
   {{ else if eq .ActivePanel "streams" }}
     {{ template "platform_admin_streams_panel" . }}
+  {{ else if eq .ActivePanel "categories" }}
+    {{ template "platform_admin_categories_panel" . }}
+  {{ else if eq .ActivePanel "stages" }}
+    {{ template "platform_admin_stages_panel" . }}
   {{ else }}
     <section class="panel-section">
       {{ if .Confirmation }}
@@ -186,19 +192,19 @@
   {{ end }}
 {{ end }}
 
-{{ define "platform_admin_stream_catalog" }}
+{{ define "platform_admin_stage_catalog" }}
   <div id="{{ .ID }}" class="stream-taxonomy-catalog">
     {{ template "stream_taxonomy_filter" .Filter }}
     {{ template "stream_taxonomy_results" .Results }}
   </div>
 {{ end }}
 
-{{ define "platform_admin_streams_panel" }}
-  <div id="platform-admin-streams" class="my-home">
+{{ define "platform_admin_stages_panel" }}
+  <div id="platform-admin-stages" class="my-home">
     <div class="panel-head-actions my-home-catalog-heading">
       <div class="panel-heading">
-        <h2>{{ t `platform_admin_streams_heading` }}</h2>
-        <p>{{ t `platform_admin_streams_lead` }}</p>
+        <h2>{{ t `platform_admin_stages_heading` }}</h2>
+        <p>{{ t `platform_admin_stages_lead` }}</p>
       </div>
       {{ if .ShowCreateStream }}
         <div class="panel-actions">
@@ -207,7 +213,7 @@
         </div>
       {{ end }}
     </div>
-    {{ template "platform_admin_stream_catalog" .StreamCatalog }}
+    {{ template "platform_admin_stage_catalog" .StreamCatalog }}
   </div>
 {{ end }}
 
@@ -413,6 +419,9 @@
               {{ if .Description }}
                 <p class="platform-admin-taxonomy-description">{{ .Description }}</p>
               {{ end }}
+              {{ if .DeleteReason }}
+                <p class="admin-hint" id="why-sub-{{ $category.Slug }}-{{ .Slug }}">{{ t .DeleteReason }}</p>
+              {{ end }}
               <div class="platform-admin-taxonomy-sub-footer">
                 <div class="platform-admin-taxonomy-reorder">
                   <form class="platform-admin-taxonomy-reorder-form"
@@ -493,7 +502,8 @@
                             type="button"
                             aria-label="{{ t `platform_admin_delete_subcategory_aria` }}"
                             disabled
-                            title="{{ t .DeleteReason }}">{{ template "icon-trash" $ }}</button>
+                            title="{{ t .DeleteReason }}"
+                            aria-describedby="why-sub-{{ $category.Slug }}-{{ .Slug }}">{{ template "icon-trash" $ }}</button>
                   {{ end }}
                 </div>
               </div>
@@ -519,9 +529,11 @@
       hx-post="{{ if eq .Form.Level "leaf" }}/admin/categories/{{ .Form.ParentSlug }}/subcategories{{ else }}/admin/categories{{ end }}"
       hx-target="#platform-admin-categories"
       hx-swap="outerHTML">
-  <input type="hidden"
-         name="intent"
-         value="{{ if eq .Form.Mode "create" }}create{{ else }}update{{ end }}" />
+  {{/* The Enter key presses the first submit button, which must not be a language. */}}
+<button type="submit"
+        name="intent"
+        value="{{ if eq .Form.Mode "create" }}create{{ else }}update{{ end }}"
+        hidden></button>
   {{ if and (eq .Form.Mode "edit") (eq .Form.Level "group") }}
     <input type="hidden" name="slug" value="{{ .Form.Slug }}" />
   {{ end }}
@@ -538,20 +550,7 @@
       {{ if eq .Form.Mode "create" }}{{ t `platform_admin_form_new_category` }}{{ else }}{{ t `platform_admin_form_edit_category` }}{{ end }}
     {{ end }}
   </h3>
-  <div class="form-field">
-    <label for="categories-editor-name">{{ t `platform_admin_form_name_label` }}</label>
-    <input id="categories-editor-name"
-           name="name"
-           type="text"
-           value="{{ .Form.Name }}"
-           required />
-  </div>
-  {{ if eq .Form.Level "leaf" }}
-    <div class="form-field">
-      <label for="categories-editor-description">{{ t `platform_admin_form_description_label` }}</label>
-      <textarea id="categories-editor-description" name="description" rows="4">{{ .Form.Description }}</textarea>
-    </div>
-  {{ end }}
+  {{ template "admin_text_fields" .Form.Text }}
   <div class="form-field">
     <label for="categories-editor-icon-toggle">{{ t `platform_admin_form_icon_label` }}</label>
     <div class="platform-admin-taxonomy-icon-picker{{ if .Form.Icon }} is-selected{{ end }}"
@@ -596,15 +595,18 @@
       {{ template "icon-close" $ }}
       {{ t `chrome_cancel` }}
     </button>
-    <button class="btn btn-primary" type="submit">
-      {{ if eq .Form.Mode "create" }}
-        {{ template "icon-plus" $ }}
-        {{ t `platform_admin_form_create` }}
-      {{ else }}
-        {{ template "icon-pencil" $ }}
-        {{ t `platform_admin_form_save` }}
-      {{ end }}
-    </button>
+<button class="btn btn-primary"
+        type="submit"
+        name="intent"
+        value="{{ if eq .Form.Mode "create" }}create{{ else }}update{{ end }}">
+    {{ if eq .Form.Mode "create" }}
+      {{ template "icon-plus" $ }}
+      {{ t `platform_admin_form_create` }}
+    {{ else }}
+      {{ template "icon-pencil" $ }}
+      {{ t `platform_admin_form_save` }}
+    {{ end }}
+  </button>
   </div>
   </form>
 {{ end }}

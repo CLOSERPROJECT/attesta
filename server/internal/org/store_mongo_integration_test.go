@@ -10,10 +10,12 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/mongoenv"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
@@ -398,6 +400,72 @@ func TestMongoStreamsOfOneOrgKeepSeparateDomainsAndActiveVersions(t *testing.T) 
 	gotB, err := domains.GetOpen(ctx, scopeB)
 	if err != nil || gotB.Kind("item")["I-B"]["mark"] != "b" || len(gotB.Kind("truck")) != 0 {
 		t.Fatalf("domain B = %#v err=%v", gotB, err)
+	}
+}
+
+func TestMongoListActiveSeesARewriteFromAnotherProcess(t *testing.T) {
+	db := livingTestMongoDB(t)
+	ctx := t.Context()
+	server, seed := NewMongoConfigStore(db), NewMongoConfigStore(db)
+	digestOf := func() string {
+		t.Helper()
+		active, err := server.ListActive(ctx)
+		if err != nil || len(active) != 1 {
+			t.Fatalf("active = %+v err=%v, want one", active, err)
+		}
+		return active[0].Digest
+	}
+
+	cfg, err := LoadFeragameConfigFixture()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SeedFixtureConfigStore(seed); err != nil {
+		t.Fatal(err)
+	}
+	first := digestOf()
+	if _, err := SeedFixtureConfigStore(seed); err != nil {
+		t.Fatal(err)
+	}
+	if digestOf() != first {
+		t.Fatal("seeding the same Config again changed its digest")
+	}
+	cfg.Stream.Materials = []string{"glass"}
+	if err := seed.Put(ctx, FeragameScope(), cfg.Version, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if digestOf() == first {
+		t.Fatal("a rewrite of the same version kept its digest")
+	}
+}
+
+func TestMongoListActiveOnIncompleteDocuments(t *testing.T) {
+	db := livingTestMongoDB(t)
+	ctx := t.Context()
+	configs := NewMongoConfigStore(db)
+	if _, err := SeedFixtureConfigStore(configs); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := configs.configs().UpdateMany(ctx, bson.M{}, bson.M{"$unset": bson.M{"payload": ""}}); err != nil {
+		t.Fatal(err)
+	}
+	if active, err := configs.ListActive(ctx); err != nil || len(active) != 1 {
+		t.Fatalf("active = %+v err=%v, want the list without reading a payload", active, err)
+	}
+
+	if _, err := configs.configs().UpdateMany(ctx, bson.M{}, bson.M{"$unset": bson.M{"digest": ""}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := configs.ListActive(ctx); err == nil || !strings.Contains(err.Error(), "seed it again") {
+		t.Fatalf("err = %v, want a Config without a digest refused", err)
+	}
+
+	if _, err := configs.configs().DeleteMany(ctx, bson.M{}); err != nil {
+		t.Fatal(err)
+	}
+	if active, err := configs.ListActive(ctx); err != nil || len(active) != 0 {
+		t.Fatalf("active = %+v err=%v, want a pointer to a deleted Config left out", active, err)
 	}
 }
 

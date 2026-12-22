@@ -5,67 +5,78 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
-// ErrSubCategoryReferencedByStream is returned when normal Sub-category delete is
-// refused because a catalog Stream blueprint still references that path.
-var ErrSubCategoryReferencedByStream = errors.New("sub-category referenced by catalog stream")
+// ErrSubCategoryInUse matches every subCategoryInUseError.
+var ErrSubCategoryInUse = errors.New("sub-category in use")
 
-// catalogSubCategoryReferenced reports whether any catalog Stream blueprint
-// effectively references the Sub-category path. A nil checker skips the Restrict
-// (unrestricted — seed ReplaceTaxonomy never uses this path).
-type catalogSubCategoryReferenced func(ctx context.Context, categorySlug, subCategorySlug string) (bool, error)
+var errSubCategoryUseUnknown = errors.New("cannot check what uses the sub-category")
 
-// deleteSubCategory is the normal Sub-category delete API: refuse while a catalog
-// Stream references (categorySlug, subCategorySlug), then delete from the store.
-func deleteSubCategory(ctx context.Context, store Store, categorySlug, slug string, referenced catalogSubCategoryReferenced) error {
-	if store == nil {
-		return fmt.Errorf("store is required")
-	}
-	categorySlug = strings.TrimSpace(categorySlug)
-	slug = strings.TrimSpace(slug)
-	if referenced != nil {
-		ok, err := referenced(ctx, categorySlug, slug)
-		if err != nil {
-			return err
-		}
-		if ok {
-			return ErrSubCategoryReferencedByStream
-		}
-	}
-	return store.DeleteSubCategory(ctx, categorySlug, slug)
+type subCategoryInUseError struct{ use streams.Use }
+
+func (e subCategoryInUseError) Error() string {
+	return fmt.Sprintf("%v: %+v", ErrSubCategoryInUse, e.use)
 }
 
-// catalogReferencesSubCategoryPath reports whether any catalog Stream blueprint
-// carries the given Sub-category path (both slugs set and matching).
-func catalogReferencesSubCategoryPath(catalog map[string]RuntimeConfig, categorySlug, subCategorySlug string) bool {
-	cat := strings.TrimSpace(categorySlug)
-	sub := strings.TrimSpace(subCategorySlug)
-	if cat == "" || sub == "" {
-		return false
+func (e subCategoryInUseError) Is(target error) bool { return target == ErrSubCategoryInUse }
+
+// subCategoryUses is what the delete button and the delete itself both go by.
+func (s *Server) subCategoryUses(ctx context.Context) (map[streams.SubCategory]streams.Use, error) {
+	s.ensureOrgStores()
+	uses, err := s.streams.UsedSubCategories(ctx)
+	if err == nil {
+		err = s.addFormataSubCategoryUses(uses)
 	}
-	for _, cfg := range catalog {
-		if strings.TrimSpace(cfg.Workflow.CategorySlug) == cat &&
-			strings.TrimSpace(cfg.Workflow.SubCategorySlug) == sub {
-			return true
-		}
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errSubCategoryUseUnknown, err)
 	}
-	return false
+	return uses, nil
 }
 
-// DeleteSubCategory refuses delete while any live-catalog Stream blueprint
-// effectively references the Sub-category path, then deletes via the store.
-func (s *Server) DeleteSubCategory(ctx context.Context, categorySlug, slug string) error {
-	if s == nil || s.store == nil {
-		return fmt.Errorf("store is required")
-	}
-	return deleteSubCategory(ctx, s.store, categorySlug, slug, s.liveCatalogReferencesSubCategory)
-}
-
-func (s *Server) liveCatalogReferencesSubCategory(ctx context.Context, categorySlug, subCategorySlug string) (bool, error) {
+// A Formata stream counts as a stage: what has to change is its Config.
+func (s *Server) addFormataSubCategoryUses(uses map[streams.SubCategory]streams.Use) error {
 	catalog, err := s.listableFormataStreams()
 	if err != nil {
-		return false, err
+		return err
 	}
-	return catalogReferencesSubCategoryPath(catalog, categorySlug, subCategorySlug), nil
+	for _, cfg := range catalog {
+		at := streams.SubCategory{
+			Category: strings.TrimSpace(cfg.Workflow.CategorySlug),
+			Slug:     strings.TrimSpace(cfg.Workflow.SubCategorySlug),
+		}
+		if at.Category != "" && at.Slug != "" {
+			use := uses[at]
+			use.Stage = true
+			uses[at] = use
+		}
+	}
+	return nil
+}
+
+// subCategoryInUseKey is the reason against a delete, empty when nothing is.
+func subCategoryInUseKey(use streams.Use) string {
+	switch {
+	case use.Stage && use.Record:
+		return adminTaxonomyInUseByBoth
+	case use.Stage:
+		return adminTaxonomyInUseByStage
+	case use.Record:
+		return adminTaxonomyInUseByStream
+	}
+	return ""
+}
+
+// DeleteSubCategory refuses while the sub-category is used, or when that cannot be checked.
+func (s *Server) DeleteSubCategory(ctx context.Context, categorySlug, slug string) error {
+	at := streams.SubCategory{Category: strings.TrimSpace(categorySlug), Slug: strings.TrimSpace(slug)}
+	uses, err := s.subCategoryUses(ctx)
+	if err != nil {
+		return err
+	}
+	if use := uses[at]; use != (streams.Use{}) {
+		return subCategoryInUseError{use: use}
+	}
+	return s.store.DeleteSubCategory(ctx, at.Category, at.Slug)
 }

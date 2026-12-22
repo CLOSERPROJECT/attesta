@@ -9,7 +9,7 @@ import (
 
 func TestMergeAdminOrgCatalogStreamsUsesDomainInstanceCounts(t *testing.T) {
 	store := NewMemoryStore()
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 	server.ensureOrgStores()
 	if _, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
 		Target:  org.SeedTargetFeragameDomain,

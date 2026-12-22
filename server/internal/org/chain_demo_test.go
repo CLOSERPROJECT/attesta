@@ -227,7 +227,7 @@ func TestReplayWaitsForUpstreamDemoAndIgnoresReferencedStreams(t *testing.T) {
 
 func TestOrderChainDemosRejectsCycle(t *testing.T) {
 	cfg := func(org, from string) OrgConfig {
-		return OrgConfig{Org: org, Stream: &StreamConfig{Key: "s"}, Domain: DomainConfig{Entities: map[string]EntityKindSpec{
+		return OrgConfig{Org: org, Stream: &StreamConfig{Key: "s"}, DPP: &DPPConfig{Subject: DPPSubjectConfig{Entity: "e"}}, Domain: DomainConfig{Entities: map[string]EntityKindSpec{
 			"e": {Inputs: map[string]PassportInputSpec{"in": {From: PassportSources{{Org: from, Stream: "s"}}}}},
 		}}}
 	}

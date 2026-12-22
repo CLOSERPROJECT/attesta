@@ -26,12 +26,12 @@ func TestEnsureEmptyConfigFoundationSeedsTaxonomyAndFormataWhenEmpty(t *testing.
 	seed := `
 categories:
   - slug: supply-chain
-    name: Supply Chain
+    name: {en: Supply Chain}
     icon: batch-traceability
     sortOrder: 1
     subCategories:
       - slug: procurement
-        name: Procurement
+        name: {en: Procurement}
         icon: procurement-workflow
         sortOrder: 1
 `
@@ -95,7 +95,7 @@ func TestEnsureEmptyConfigFoundationNoopWhenTaxonomyAndFormataPresent(t *testing
 	if err := os.WriteFile(filepath.Join(dir, "categories.yaml"), []byte(`
 categories:
   - slug: from-file
-    name: From File
+    name: {en: From File}
     icon: weee
     sortOrder: 1
 `), 0o644); err != nil {
@@ -104,7 +104,7 @@ categories:
 
 	store := NewMemoryStore()
 	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "existing", Name: "Existing", Icon: "weee", SortOrder: 1},
+		{Slug: "existing", Names: english("Existing"), Icon: "weee", SortOrder: 1},
 	}, nil); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}

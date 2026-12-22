@@ -4,17 +4,24 @@
  * div.public-home
  *   section.public-home-hero | .public-home-process | .public-home-features | .public-home-dev
  *   .public-home-streams-split#streams (full-bleed band; content capped at 8xl / 88rem)
- *     aside.category-sidebar  (--card, left bleed via ::before; shared padding like results)
+ *     .nav-drawer-panel.public-home-sidebar > aside.category-sidebar
+ *                                          (--card, left bleed via ::before; a drawer on md-down)
  *     .public-home-stream-results         (--background, right bleed via ::after; padding on shell)
+ *       header.public-home-results-head
+ *         .public-home-results-title > p.public-home-results-category? + h2 + p?
+ *         button.nav-drawer-trigger      (md-down)
+ *       ul.public-home-stream-grid.public-home-stream-list > li | .empty-state
  *
  * Shared chrome footer: components/site_footer.html (+ site-footer.css).
  * Phase tiles use CSS-only component .home-phase-card (components/home-phase-card.css).
  * Feature tiles use CSS-only component .home-feature-card (components/home-feature-card.css).
- * Stream tiles use full component .public-stream-card (components/public-stream-card.css).
+ * Stream tiles use full component .published-stream-card (components/published-stream-card.css).
  * Category nav uses full component .category-sidebar (components/category-sidebar.css).
  */
 
 .public-home {
+  /* Or the page moves under the pointer when another category has fewer streams. */
+  overflow-anchor: none;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
@@ -146,10 +153,53 @@
   }
 }
 
-.public-home-stream-results.htmx-added {
+.htmx-added .public-home-stream-results {
   animation: public-home-results-fade-in 350ms ease;
 }
 
+.public-home-results-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.public-home-results-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.public-home .public-home-results-title h2 {
+  font-family: var(--font-sans);
+  font-size: var(--text-xl);
+  font-weight: var(--font-semibold);
+}
+
+.public-home-results-title p {
+  margin: 0;
+  color: var(--secondary-foreground);
+  font-size: var(--text-sm);
+}
+
+.public-home-stream-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.public-home-stream-results .empty-state {
+  gap: var(--space-3);
+  padding: var(--space-10) var(--space-4);
+}
+
+.public-home-stream-results .empty-state-title {
+  color: var(--secondary-foreground);
+  font-size: var(--text-sm);
+}
+
+/* The group headers and the grid below are also used on /my and by the stream filter. */
 .public-home-results-category-header {
   display: flex;
   align-items: center;
@@ -164,7 +214,6 @@
   flex-shrink: 0;
 }
 
-/* Unscoped: reused on /my (.my-home-catalog) as well as public home results. */
 h2.public-home-results-category-name {
   margin: 0;
   font-family: var(--font-sans);
@@ -364,11 +413,21 @@ h2.public-home-results-category-name {
     background: var(--background);
   }
 
-  .category-sidebar {
+  .public-home .nav-drawer-panel.public-home-sidebar {
+    display: block;
+    position: static;
     grid-column: 2;
     grid-row: 1;
-    border-bottom: 0;
+    width: auto;
+    height: auto;
+    max-height: none;
     border-right: 1px solid var(--border);
+    transform: none;
+  }
+
+  .public-home-sidebar .category-sidebar-close,
+  .public-home .nav-drawer-trigger {
+    display: none;
   }
 
   .public-home-stream-results {
@@ -420,52 +479,8 @@ h2.public-home-results-category-name {
     padding-inline: var(--space-4);
   }
 
-  /* Public home only: subcategory filters as a horizontal chip scroller. */
-  .public-home .category-sidebar-category-summary {
-    padding-block: var(--space-2);
-  }
-
-  .public-home .category-sidebar-subcategories {
-    flex-flow: row nowrap;
-    gap: var(--space-2);
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    box-sizing: border-box;
-    padding: 0 var(--space-3) var(--space-3);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-
-  .public-home .category-sidebar-subcategory {
-    width: auto;
-    flex-shrink: 0;
-    white-space: nowrap;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: var(--space-2) var(--space-4);
-    background: var(--card);
-  }
-
-  .public-home .category-sidebar-subcategory-icon {
-    display: block;
-  }
-
-  .public-home .category-sidebar-subcategory::before {
-    display: none;
-  }
-
-  .public-home .category-sidebar-subcategory.is-active {
-    border-color: var(--primary);
-  }
-
-  .public-home .public-home-results-category-header {
-    display: none;
-  }
-
   .public-home-stream-results {
-    gap: var(--space-3);
+    padding-inline: var(--space-4);
   }
 }
 

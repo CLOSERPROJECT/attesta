@@ -1,107 +1,37 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func seedProcurementTaxonomy(t *testing.T, store Store) {
 	t.Helper()
 	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1},
-		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Name: "Order Fulfillment", Icon: "order-fulfillment", SortOrder: 2},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
+		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2},
 	}); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}
 }
 
-func TestDeleteSubCategoryRefusedWhenCatalogStreamReferences(t *testing.T) {
-	store := NewMemoryStore()
-	seedProcurementTaxonomy(t, store)
-
-	err := deleteSubCategory(t.Context(), store, "supply-chain", "procurement",
-		func(_ context.Context, categorySlug, subCategorySlug string) (bool, error) {
-			return categorySlug == "supply-chain" && subCategorySlug == "procurement", nil
-		},
-	)
-	if !errors.Is(err, ErrSubCategoryReferencedByStream) {
-		t.Fatalf("err = %v, want ErrSubCategoryReferencedByStream", err)
-	}
-	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement"); err != nil {
-		t.Fatalf("expected sub-category retained, get err = %v", err)
-	}
-}
-
-func TestDeleteSubCategoryAllowedWhenNoCatalogStreamReferences(t *testing.T) {
-	store := NewMemoryStore()
-	seedProcurementTaxonomy(t, store)
-
-	err := deleteSubCategory(t.Context(), store, "supply-chain", "procurement",
-		func(_ context.Context, categorySlug, subCategorySlug string) (bool, error) {
-			return false, nil
-		},
-	)
-	if err != nil {
-		t.Fatalf("deleteSubCategory: %v", err)
-	}
-	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement"); !errors.Is(err, mongo.ErrNoDocuments) {
-		t.Fatalf("expected sub-category gone, err = %v", err)
-	}
-}
-
-func TestDeleteSubCategoryScansCatalogBlueprintsForMatchingPath(t *testing.T) {
-	catalog := map[string]RuntimeConfig{
-		"workflow": {
-			Workflow: WorkflowDef{
-				CategorySlug:    "supply-chain",
-				SubCategorySlug: "procurement",
-			},
-		},
-		"other": {
-			Workflow: WorkflowDef{
-				CategorySlug:    "supply-chain",
-				SubCategorySlug: "order-fulfillment",
-			},
-		},
-	}
-	if !catalogReferencesSubCategoryPath(catalog, "supply-chain", "procurement") {
-		t.Fatal("expected catalog to reference supply-chain/procurement")
-	}
-	if catalogReferencesSubCategoryPath(catalog, "supply-chain", "missing") {
-		t.Fatal("did not expect reference to missing path")
-	}
-	if catalogReferencesSubCategoryPath(map[string]RuntimeConfig{
-		"uncategorized": {Workflow: WorkflowDef{}},
-	}, "supply-chain", "procurement") {
-		t.Fatal("uncategorized blueprint must not count as a reference")
-	}
-}
-
-func TestSeedReplaceBypassesSubCategoryStreamRefRestrict(t *testing.T) {
-	store := NewMemoryStore()
-	seedProcurementTaxonomy(t, store)
-
-	err := deleteSubCategory(t.Context(), store, "supply-chain", "procurement",
-		func(_ context.Context, _, _ string) (bool, error) {
-			return true, nil
-		},
-	)
-	if !errors.Is(err, ErrSubCategoryReferencedByStream) {
-		t.Fatalf("guarded delete err = %v, want ErrSubCategoryReferencedByStream", err)
-	}
+func TestSeedReplaceBypassesTheInUseCheck(t *testing.T) {
+	b := newSubCategoryUseBench(t)
+	b.stage("a", "energy", "solar")
+	wantInUse(t, b.server.DeleteSubCategory(t.Context(), "energy", "solar"), streams.Use{Stage: true})
 
 	empty := writeTempTaxonomySeed(t, "categories: []\n")
-	if err := seedTaxonomyFromFile(t.Context(), store, empty); err != nil {
+	if err := seedTaxonomyFromFile(t.Context(), b.store, empty); err != nil {
 		t.Fatalf("seed wipe: %v", err)
 	}
-	subs, err := store.ListSubCategories(t.Context(), "")
+	subs, err := b.store.ListSubCategories(t.Context(), "")
 	if err != nil {
 		t.Fatalf("ListSubCategories: %v", err)
 	}
@@ -124,8 +54,8 @@ func TestServerDeleteSubCategoryUsesLiveCatalogRefs(t *testing.T) {
 	installPackIntoFormata(t, store, dir)
 
 	server := &Server{store: store, configDir: dir}
-	if err := server.DeleteSubCategory(t.Context(), "supply-chain", "procurement"); !errors.Is(err, ErrSubCategoryReferencedByStream) {
-		t.Fatalf("DeleteSubCategory err = %v, want ErrSubCategoryReferencedByStream", err)
+	if err := server.DeleteSubCategory(t.Context(), "supply-chain", "procurement"); !errors.Is(err, ErrSubCategoryInUse) {
+		t.Fatalf("DeleteSubCategory err = %v, want ErrSubCategoryInUse", err)
 	}
 
 	if err := server.DeleteSubCategory(t.Context(), "supply-chain", "order-fulfillment"); err != nil {
@@ -150,8 +80,8 @@ func TestServerDeleteSubCategoryRefusesWhenFormataStreamReferences(t *testing.T)
 
 	// Empty config dir: file-catalog scan would miss the Formata reference.
 	server := &Server{store: store, configDir: t.TempDir()}
-	if err := server.DeleteSubCategory(t.Context(), "supply-chain", "procurement"); !errors.Is(err, ErrSubCategoryReferencedByStream) {
-		t.Fatalf("DeleteSubCategory err = %v, want ErrSubCategoryReferencedByStream", err)
+	if err := server.DeleteSubCategory(t.Context(), "supply-chain", "procurement"); !errors.Is(err, ErrSubCategoryInUse) {
+		t.Fatalf("DeleteSubCategory err = %v, want ErrSubCategoryInUse", err)
 	}
 	if _, err := store.GetSubCategoryBySlug(t.Context(), "supply-chain", "procurement"); err != nil {
 		t.Fatalf("expected sub-category retained, get err = %v", err)

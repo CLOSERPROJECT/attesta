@@ -1,0 +1,43 @@
+{{/* A published stream on the home. The title link covers the whole card. */}}
+
+{{ define "published_stream_card" }}
+  <article class="published-stream-card">
+    <div class="published-stream-card-text">
+      {{ if .SubCategory }}
+        <p class="published-stream-card-category">{{ .SubCategory }}</p>
+      {{ end }}
+      <h3 class="published-stream-card-title">
+        <a href="{{ .Href }}">{{ .Name }}</a>
+      </h3>
+      {{ if .Description }}
+        <p class="published-stream-card-description">{{ .Description }}</p>
+      {{ end }}
+    </div>
+    <div class="published-stream-card-foot">
+      {{ template "published_stream_facts" .Facts }}
+      {{ if eq (len .Organizations) 1 }}
+        {{ template "organization_mark" index .Organizations 0 }}
+      {{ else if .Organizations }}
+        <p class="u-visually-hidden">{{ t "public_stream_organization_names" "names" .OrganizationNames }}</p>
+        <div class="published-stream-card-logos" aria-hidden="true">
+          {{ range .Organizations }}
+            <span title="{{ .Name }}">{{ template "organization_logo" . }}</span>
+          {{ end }}
+          {{ if .MoreOrganizations }}
+            <span class="published-stream-card-more">+{{ .MoreOrganizations }}</span>
+          {{ end }}
+        </div>
+      {{ end }}
+    </div>
+  </article>
+{{ end }}
+
+{{ define "published_stream_facts" }}
+  <div class="published-stream-facts">
+    <span class="stream-metric">{{ template "icon-list" . }} {{ tm .Stages }}</span>
+    <span class="stream-metric">{{ template "icon-building-grid" . }} {{ tm .Organizations }}</span>
+    {{ if .IssuesPassports }}
+      <span class="stream-dpp-badge">{{ template "icon-file-text" . }} {{ t "public_stream_passports" }}</span>
+    {{ end }}
+  </div>
+{{ end }}

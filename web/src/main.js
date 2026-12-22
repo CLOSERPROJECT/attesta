@@ -2265,47 +2265,41 @@ if (streamListRoot instanceof HTMLElement) {
   }
 }
 
-const initLandingCategorySidebar = () => {
-  const root = document.querySelector("[data-landing-category-sidebar]");
-  if (!(root instanceof HTMLElement)) {
-    return;
-  }
-  // `toggle` on <details> does not bubble — listen in the capture phase.
-  root.addEventListener(
-    "toggle",
-    (event) => {
-      const target = event.target;
-      if (!(target instanceof HTMLDetailsElement)) {
-        return;
-      }
-      if (!target.classList.contains("category-sidebar-category") || !target.open) {
-        return;
-      }
-      for (const other of root.querySelectorAll("details.category-sidebar-category")) {
-        if (other !== target) {
-          other.open = false;
-        }
-      }
-    },
-    true,
-  );
-  root.addEventListener("click", (event) => {
-    const target = event.target;
-    if (!(target instanceof Element)) {
+// On the document because HTMX replaces the sidebar. Not details[name]: the browser
+// would close the new category while the old sidebar is still there.
+document.addEventListener(
+  "toggle",
+  (event) => {
+    const opened = event.target;
+    if (!(opened instanceof HTMLDetailsElement) || !opened.open) {
       return;
     }
-    const btn = target.closest(".category-sidebar-subcategory");
-    if (!(btn instanceof HTMLElement) || !root.contains(btn)) {
-      return;
+    const others = opened.closest("[data-category-sidebar]")?.querySelectorAll("details[open]") ?? [];
+    for (const other of others) {
+      other.open = other === opened;
     }
-    for (const other of root.querySelectorAll(".category-sidebar-subcategory")) {
-      other.classList.remove("is-active");
-    }
-    btn.classList.add("is-active");
-  });
-};
+  },
+  true,
+);
 
-initLandingCategorySidebar();
+// HTMX replaces the open drawer by a closed one, which hides the link that had the
+// focus. The trigger is visible only where the panel is a drawer.
+document.addEventListener("htmx:afterSwap", (event) => {
+  const drawer = event.detail.requestConfig?.elt?.closest(".nav-drawer-panel[id]");
+  const trigger = drawer && document.querySelector(`.nav-drawer-trigger[popovertarget="${drawer.id}"]`);
+  if (trigger?.checkVisibility()) {
+    trigger.focus();
+  }
+});
+
+// The language links were rendered for the address before HTMX changed it.
+document.addEventListener("htmx:pushedIntoHistory", (event) => {
+  for (const link of document.querySelectorAll("a[href^='/locale?']")) {
+    const url = new URL(link.href);
+    url.searchParams.set("next", event.detail.path);
+    link.setAttribute("href", url.pathname + url.search);
+  }
+});
 
 const initMyHomeCategoryDrawer = () => {
   const panel = document.getElementById("my-home-category-sidebar");

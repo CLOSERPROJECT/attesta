@@ -37,3 +37,5 @@ Key spelling, the picker's behavior and paging, the digest construction, trace d
 Exclusivity or consumption accounting, several Passport kinds per stream, file attachments on Org Passports, signed credentials with digests, and an EPCIS `TransformationEvent` for Passports with inputs.
 
 **Amends** [ADR-0007](0007-org-dpp-production.md), [ADR-0014](0014-org-config-as-stream.md) and [ADR-0022](0022-org-entity-refs-and-measures.md) as noted there.
+
+**Amended by** [ADR-0026](0026-calculated-streams.md): the linked Org streams together are a **Stream**, each one is a **Stage**, and the Platform Admin publishes the whole. A set-level lint and that calculation read the same links.

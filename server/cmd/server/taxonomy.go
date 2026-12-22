@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -35,10 +37,29 @@ var ErrInvalidTaxonomyIcon = errors.New("invalid taxonomy icon")
 // ErrTaxonomyReorderBoundary is returned when a category or sub-category cannot move further in the given direction.
 var ErrTaxonomyReorderBoundary = fmt.Errorf("cannot move further")
 
+var (
+	ErrTaxonomyNameMissing        = errors.New("taxonomy: an English name is required")
+	ErrTaxonomyDescriptionMissing = errors.New("taxonomy: a description needs an English text")
+)
+
+// cleanTaxonomyText is the one rule for the text a Category or Sub-category is
+// stored with: English is required wherever there is text at all, because every
+// missing translation falls back to it.
+func cleanTaxonomyText(names, descriptions localized.Text) (localized.Text, localized.Text, error) {
+	names, descriptions = names.Clean(), descriptions.Clean()
+	switch {
+	case names[localized.Primary] == "":
+		return nil, nil, ErrTaxonomyNameMissing
+	case len(descriptions) > 0 && descriptions[localized.Primary] == "":
+		return nil, nil, ErrTaxonomyDescriptionMissing
+	}
+	return names, descriptions, nil
+}
+
 // Category is a platform-global discovery bucket for browsing Streams.
 type Category struct {
 	ID        primitive.ObjectID `bson:"_id,omitempty"`
-	Name      string             `bson:"name"`
+	Names     localized.Text     `bson:"names"`
 	Icon      string             `bson:"icon"`
 	Slug      string             `bson:"slug"`
 	SortOrder int                `bson:"sortOrder"`
@@ -47,11 +68,11 @@ type Category struct {
 // SubCategory is a discovery leaf under exactly one Category.
 type SubCategory struct {
 	ID           primitive.ObjectID `bson:"_id,omitempty"`
-	Name         string             `bson:"name"`
+	Names        localized.Text     `bson:"names"`
 	Icon         string             `bson:"icon"`
 	Slug         string             `bson:"slug"`
 	SortOrder    int                `bson:"sortOrder"`
-	Description  string             `bson:"description,omitempty"`
+	Descriptions localized.Text     `bson:"descriptions,omitempty"`
 	CategorySlug string             `bson:"categorySlug"`
 }
 
@@ -130,10 +151,12 @@ func sortSubCategories(items []SubCategory) {
 }
 
 func cloneCategory(category Category) Category {
+	category.Names = maps.Clone(category.Names)
 	return category
 }
 
 func cloneSubCategory(sub SubCategory) SubCategory {
+	sub.Names, sub.Descriptions = maps.Clone(sub.Names), maps.Clone(sub.Descriptions)
 	return sub
 }
 
@@ -176,11 +199,14 @@ func (s *MemoryStore) CreateCategory(_ context.Context, category Category) (Cate
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureTaxonomyMaps()
+	names, _, err := cleanTaxonomyText(category.Names, nil)
+	if err != nil {
+		return Category{}, err
+	}
 	slug := strings.TrimSpace(category.Slug)
-	name := strings.TrimSpace(category.Name)
 	icon := strings.TrimSpace(category.Icon)
-	if slug == "" || name == "" {
-		return Category{}, fmt.Errorf("category slug and name are required")
+	if slug == "" {
+		return Category{}, fmt.Errorf("category slug is required")
 	}
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return Category{}, err
@@ -197,14 +223,14 @@ func (s *MemoryStore) CreateCategory(_ context.Context, category Category) (Cate
 	if category.ID.IsZero() {
 		category.ID = primitive.NewObjectID()
 	}
-	category.Slug, category.Name, category.Icon = slug, name, icon
+	category.Slug, category.Names, category.Icon = slug, names, icon
 	category.SortOrder = maxOrder + 1
 	s.categories[slug] = cloneCategory(category)
 	s.taxonomyRevision++
 	return cloneCategory(category), nil
 }
 
-func (s *MemoryStore) UpdateCategory(_ context.Context, slug, name, icon string) (Category, error) {
+func (s *MemoryStore) UpdateCategory(_ context.Context, slug string, names localized.Text, icon string) (Category, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureTaxonomyMaps()
@@ -213,15 +239,15 @@ func (s *MemoryStore) UpdateCategory(_ context.Context, slug, name, icon string)
 	if !ok {
 		return Category{}, mongo.ErrNoDocuments
 	}
-	name = strings.TrimSpace(name)
-	icon = strings.TrimSpace(icon)
-	if name == "" {
-		return Category{}, fmt.Errorf("category name is required")
+	names, _, err := cleanTaxonomyText(names, nil)
+	if err != nil {
+		return Category{}, err
 	}
+	icon = strings.TrimSpace(icon)
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return Category{}, err
 	}
-	existing.Name, existing.Icon = name, icon
+	existing.Names, existing.Icon = names, icon
 	s.categories[trimmed] = cloneCategory(existing)
 	s.taxonomyRevision++
 	return cloneCategory(existing), nil
@@ -311,11 +337,13 @@ func (s *MemoryStore) CreateSubCategory(_ context.Context, sub SubCategory) (Sub
 	s.ensureTaxonomyMaps()
 	parent := strings.TrimSpace(sub.CategorySlug)
 	slug := strings.TrimSpace(sub.Slug)
-	name := strings.TrimSpace(sub.Name)
 	icon := strings.TrimSpace(sub.Icon)
-	description := strings.TrimSpace(sub.Description)
-	if parent == "" || slug == "" || name == "" {
-		return SubCategory{}, fmt.Errorf("sub-category categorySlug, slug, and name are required")
+	names, descriptions, err := cleanTaxonomyText(sub.Names, sub.Descriptions)
+	if err != nil {
+		return SubCategory{}, err
+	}
+	if parent == "" || slug == "" {
+		return SubCategory{}, fmt.Errorf("sub-category categorySlug and slug are required")
 	}
 	if _, ok := s.categories[parent]; !ok {
 		return SubCategory{}, mongo.ErrNoDocuments
@@ -336,14 +364,15 @@ func (s *MemoryStore) CreateSubCategory(_ context.Context, sub SubCategory) (Sub
 	if sub.ID.IsZero() {
 		sub.ID = primitive.NewObjectID()
 	}
-	sub.CategorySlug, sub.Slug, sub.Name, sub.Icon, sub.Description = parent, slug, name, icon, description
+	sub.CategorySlug, sub.Slug, sub.Icon = parent, slug, icon
+	sub.Names, sub.Descriptions = names, descriptions
 	sub.SortOrder = maxOrder + 1
 	s.subCategories[key] = cloneSubCategory(sub)
 	s.taxonomyRevision++
 	return cloneSubCategory(sub), nil
 }
 
-func (s *MemoryStore) UpdateSubCategory(_ context.Context, categorySlug, slug, name, icon, description string) (SubCategory, error) {
+func (s *MemoryStore) UpdateSubCategory(_ context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (SubCategory, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ensureTaxonomyMaps()
@@ -352,16 +381,15 @@ func (s *MemoryStore) UpdateSubCategory(_ context.Context, categorySlug, slug, n
 	if !ok {
 		return SubCategory{}, mongo.ErrNoDocuments
 	}
-	name = strings.TrimSpace(name)
-	icon = strings.TrimSpace(icon)
-	description = strings.TrimSpace(description)
-	if name == "" {
-		return SubCategory{}, fmt.Errorf("sub-category name is required")
+	names, descriptions, err := cleanTaxonomyText(names, descriptions)
+	if err != nil {
+		return SubCategory{}, err
 	}
+	icon = strings.TrimSpace(icon)
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return SubCategory{}, err
 	}
-	existing.Name, existing.Icon, existing.Description = name, icon, description
+	existing.Names, existing.Icon, existing.Descriptions = names, icon, descriptions
 	s.subCategories[key] = cloneSubCategory(existing)
 	s.taxonomyRevision++
 	return cloneSubCategory(existing), nil
@@ -445,7 +473,11 @@ func (s *MemoryStore) ReplaceTaxonomy(_ context.Context, categories []Category, 
 			category.ID = primitive.NewObjectID()
 		}
 		category.Slug = slug
-		category.Name = strings.TrimSpace(category.Name)
+		names, _, err := cleanTaxonomyText(category.Names, nil)
+		if err != nil {
+			return fmt.Errorf("category %q: %w", slug, err)
+		}
+		category.Names = names
 		category.Icon = strings.TrimSpace(category.Icon)
 		nextCategories[slug] = cloneCategory(category)
 	}
@@ -465,9 +497,12 @@ func (s *MemoryStore) ReplaceTaxonomy(_ context.Context, categories []Category, 
 		}
 		sub.CategorySlug = parent
 		sub.Slug = slug
-		sub.Name = strings.TrimSpace(sub.Name)
+		names, descriptions, err := cleanTaxonomyText(sub.Names, sub.Descriptions)
+		if err != nil {
+			return fmt.Errorf("sub-category %q/%q: %w", parent, slug, err)
+		}
+		sub.Names, sub.Descriptions = names, descriptions
 		sub.Icon = strings.TrimSpace(sub.Icon)
-		sub.Description = strings.TrimSpace(sub.Description)
 		nextSubs[subCategoryKey(parent, slug)] = cloneSubCategory(sub)
 	}
 
@@ -513,11 +548,14 @@ func (s *MongoStore) GetCategoryBySlug(ctx context.Context, slug string) (*Categ
 }
 
 func (s *MongoStore) CreateCategory(ctx context.Context, category Category) (Category, error) {
+	names, _, err := cleanTaxonomyText(category.Names, nil)
+	if err != nil {
+		return Category{}, err
+	}
 	slug := strings.TrimSpace(category.Slug)
-	name := strings.TrimSpace(category.Name)
 	icon := strings.TrimSpace(category.Icon)
-	if slug == "" || name == "" {
-		return Category{}, fmt.Errorf("category slug and name are required")
+	if slug == "" {
+		return Category{}, fmt.Errorf("category slug is required")
 	}
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return Category{}, err
@@ -525,7 +563,7 @@ func (s *MongoStore) CreateCategory(ctx context.Context, category Category) (Cat
 
 	maxOrder := 0
 	var top Category
-	err := s.database().Collection(collectionCategories).FindOne(
+	err = s.database().Collection(collectionCategories).FindOne(
 		ctx,
 		bson.M{},
 		options.FindOne().SetSort(bson.D{{Key: "sortOrder", Value: -1}}),
@@ -540,7 +578,7 @@ func (s *MongoStore) CreateCategory(ctx context.Context, category Category) (Cat
 	if category.ID.IsZero() {
 		category.ID = primitive.NewObjectID()
 	}
-	category.Slug, category.Name, category.Icon = slug, name, icon
+	category.Slug, category.Names, category.Icon = slug, names, icon
 	category.SortOrder = maxOrder + 1
 
 	if _, err := s.database().Collection(collectionCategories).InsertOne(ctx, category); err != nil {
@@ -555,22 +593,22 @@ func (s *MongoStore) CreateCategory(ctx context.Context, category Category) (Cat
 	return category, nil
 }
 
-func (s *MongoStore) UpdateCategory(ctx context.Context, slug, name, icon string) (Category, error) {
+func (s *MongoStore) UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (Category, error) {
 	trimmed := strings.TrimSpace(slug)
-	name = strings.TrimSpace(name)
-	icon = strings.TrimSpace(icon)
-	if name == "" {
-		return Category{}, fmt.Errorf("category name is required")
+	names, _, err := cleanTaxonomyText(names, nil)
+	if err != nil {
+		return Category{}, err
 	}
+	icon = strings.TrimSpace(icon)
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return Category{}, err
 	}
 
 	var updated Category
-	err := s.database().Collection(collectionCategories).FindOneAndUpdate(
+	err = s.database().Collection(collectionCategories).FindOneAndUpdate(
 		ctx,
 		bson.M{"slug": trimmed},
-		bson.M{"$set": bson.M{"name": name, "icon": icon}},
+		bson.M{"$set": bson.M{"names": names, "icon": icon}},
 		options.FindOneAndUpdate().SetReturnDocument(options.After),
 	).Decode(&updated)
 	if errors.Is(err, mongo.ErrNoDocuments) {
@@ -658,11 +696,13 @@ func (s *MongoStore) GetSubCategoryBySlug(ctx context.Context, categorySlug, slu
 func (s *MongoStore) CreateSubCategory(ctx context.Context, sub SubCategory) (SubCategory, error) {
 	parent := strings.TrimSpace(sub.CategorySlug)
 	slug := strings.TrimSpace(sub.Slug)
-	name := strings.TrimSpace(sub.Name)
 	icon := strings.TrimSpace(sub.Icon)
-	description := strings.TrimSpace(sub.Description)
-	if parent == "" || slug == "" || name == "" {
-		return SubCategory{}, fmt.Errorf("sub-category categorySlug, slug, and name are required")
+	names, descriptions, err := cleanTaxonomyText(sub.Names, sub.Descriptions)
+	if err != nil {
+		return SubCategory{}, err
+	}
+	if parent == "" || slug == "" {
+		return SubCategory{}, fmt.Errorf("sub-category categorySlug and slug are required")
 	}
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return SubCategory{}, err
@@ -674,7 +714,7 @@ func (s *MongoStore) CreateSubCategory(ctx context.Context, sub SubCategory) (Su
 
 	maxOrder := 0
 	var top SubCategory
-	err := s.database().Collection(collectionSubCategories).FindOne(
+	err = s.database().Collection(collectionSubCategories).FindOne(
 		ctx,
 		bson.M{"categorySlug": parent},
 		options.FindOne().SetSort(bson.D{{Key: "sortOrder", Value: -1}}),
@@ -689,7 +729,8 @@ func (s *MongoStore) CreateSubCategory(ctx context.Context, sub SubCategory) (Su
 	if sub.ID.IsZero() {
 		sub.ID = primitive.NewObjectID()
 	}
-	sub.CategorySlug, sub.Slug, sub.Name, sub.Icon, sub.Description = parent, slug, name, icon, description
+	sub.CategorySlug, sub.Slug, sub.Icon = parent, slug, icon
+	sub.Names, sub.Descriptions = names, descriptions
 	sub.SortOrder = maxOrder + 1
 
 	if _, err := s.database().Collection(collectionSubCategories).InsertOne(ctx, sub); err != nil {
@@ -704,24 +745,23 @@ func (s *MongoStore) CreateSubCategory(ctx context.Context, sub SubCategory) (Su
 	return sub, nil
 }
 
-func (s *MongoStore) UpdateSubCategory(ctx context.Context, categorySlug, slug, name, icon, description string) (SubCategory, error) {
+func (s *MongoStore) UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (SubCategory, error) {
 	parent := strings.TrimSpace(categorySlug)
 	trimmed := strings.TrimSpace(slug)
-	name = strings.TrimSpace(name)
-	icon = strings.TrimSpace(icon)
-	description = strings.TrimSpace(description)
-	if name == "" {
-		return SubCategory{}, fmt.Errorf("sub-category name is required")
+	names, descriptions, err := cleanTaxonomyText(names, descriptions)
+	if err != nil {
+		return SubCategory{}, err
 	}
+	icon = strings.TrimSpace(icon)
 	if err := validateTaxonomyIcon(icon); err != nil {
 		return SubCategory{}, err
 	}
 
 	var updated SubCategory
-	err := s.database().Collection(collectionSubCategories).FindOneAndUpdate(
+	err = s.database().Collection(collectionSubCategories).FindOneAndUpdate(
 		ctx,
 		bson.M{"categorySlug": parent, "slug": trimmed},
-		bson.M{"$set": bson.M{"name": name, "icon": icon, "description": description}},
+		bson.M{"$set": bson.M{"names": names, "icon": icon, "descriptions": descriptions}},
 		options.FindOneAndUpdate().SetReturnDocument(options.After),
 	).Decode(&updated)
 	if errors.Is(err, mongo.ErrNoDocuments) {
@@ -844,7 +884,11 @@ func (s *MongoStore) ReplaceTaxonomy(ctx context.Context, categories []Category,
 			category.ID = primitive.NewObjectID()
 		}
 		category.Slug = slug
-		category.Name = strings.TrimSpace(category.Name)
+		names, _, err := cleanTaxonomyText(category.Names, nil)
+		if err != nil {
+			return fmt.Errorf("category %q: %w", slug, err)
+		}
+		category.Names = names
 		category.Icon = strings.TrimSpace(category.Icon)
 		preparedCategories = append(preparedCategories, category)
 	}
@@ -864,9 +908,12 @@ func (s *MongoStore) ReplaceTaxonomy(ctx context.Context, categories []Category,
 		}
 		sub.CategorySlug = parent
 		sub.Slug = slug
-		sub.Name = strings.TrimSpace(sub.Name)
+		names, descriptions, err := cleanTaxonomyText(sub.Names, sub.Descriptions)
+		if err != nil {
+			return fmt.Errorf("sub-category %q/%q: %w", parent, slug, err)
+		}
+		sub.Names, sub.Descriptions = names, descriptions
 		sub.Icon = strings.TrimSpace(sub.Icon)
-		sub.Description = strings.TrimSpace(sub.Description)
 		preparedSubs = append(preparedSubs, sub)
 	}
 

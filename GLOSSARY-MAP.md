@@ -10,7 +10,7 @@ Every vocabulary file is named `GLOSSARY.md`. This map is `GLOSSARY-MAP.md`. How
 
 ## Product surfaces
 
-- [Org](./docs/org/GLOSSARY.md) (`/app`, Org-backed `/my`): platform Org Config, Domain, **Org stream** / **Org stream instance**, Jobs/Tasks, Worklist, Commit, Passport-as-capability. Source of truth for Attesta product law and Org ADRs (0005–0015).
+- [Org](./docs/org/GLOSSARY.md) (`/app`, Org-backed `/my`): platform Org Config, Domain, **Stream** / **Stage**, **Org stream instance**, Jobs/Tasks, Worklist, Commit, Passport-as-capability. Source of truth for Attesta product law and Org ADRs (0005–0015).
 - [Stream](./docs/stream/GLOSSARY.md) (`/my`, Formata): multi-org Formata Streams, Stream instances, Steps/Substeps, HTMX operator UI. Historical Formata runtime; `/my` also lists Org-backed streams (nouns for those live in the Org glossary).
 
 ## Plant payloads (Org Config instances)
@@ -20,8 +20,8 @@ Every vocabulary file is named `GLOSSARY.md`. This map is `GLOSSARY-MAP.md`. How
 ## Relationships
 
 - **`/my` hosts both:** Formata Streams and Org-backed streams (Org Config + Domain via the `org` package). `/app` is the instance-scoped Org operator surface, not a separate runtime from those Org streams.
-- **Org stream → Passport chain:** Org streams link into a **Passport chain** when one stream's Config takes another stream's issued Passports as inputs. Legacy Formata Streams convert into Passport chains of Org streams.
+- **Stage → Stream:** a **Stage** (code: Org stream) joins a **Stream** when its Config takes, or supplies, issued Passports as inputs. Streams are calculated and the Platform Admin publishes them ([ADR-0026](docs/adr/0026-calculated-streams.md)). Legacy Formata Streams convert into Streams of several Stages.
 - **Feragame → Org:** Feragame is one Organization’s Config + Domain shape evaluated by the dumb executor. Plant entity names and open/close laws belong in the Feragame glossary / fixture, not in Attesta ADRs.
 - **Shared → both surfaces:** Organization / Affiliation / Organization roles gate who may act; **Config role** slugs (Org) should align with **Organization role** slugs where Cerbos checks membership.
 - **Role catalog vs Role catalog:** Organization Role catalog lives in root [`GLOSSARY.md`](GLOSSARY.md); Config Role catalog lives in [`docs/org/GLOSSARY.md`](docs/org/GLOSSARY.md)—do not conflate.
-- **Stream nouns stay Stream:** Formata Stream / Stream instance / Step / Substep stay in the Stream glossary; **Org stream** / **Org stream instance** / Job / Task live in the Org glossary. Feragame stays a plant glossary while it is the demo Config.
+- **Two meanings of Stream until Formata goes:** the calculated **Stream** and its **Stages** live in the Org glossary. Formata Stream / Stream instance / Step / Substep stay in the legacy Stream glossary; **Org stream** / **Org stream instance** / Job / Task live in the Org glossary. Feragame stays a plant glossary while it is the demo Config.

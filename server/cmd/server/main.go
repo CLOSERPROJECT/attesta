@@ -33,6 +33,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/sse"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
@@ -180,6 +181,7 @@ type Server struct {
 	orgChanges         *org.DomainChangeHub
 	orgAuthorizer      org.Authorizer
 	orgHttpPort        org.HttpPort
+	streams            *streams.Catalog
 }
 
 type SSEHub struct {
@@ -298,7 +300,9 @@ type RoleMeta struct {
 }
 
 type PageBase struct {
-	Body                    string
+	Body string
+	// Title goes before "Attesta" in the browser tab.
+	Title                   string
 	BuildVersion            string
 	ViteDevServer           string
 	TurnstileSiteKey        string
@@ -461,6 +465,9 @@ type PlatformAdminView struct {
 	Groups                     []MyHomeStreamGroupView
 	Sidebar                    CategorySidebarView
 	StreamCatalog              StreamTaxonomyCatalogView
+	Streams                    AdminStreamsView
+	Stream                     *AdminStreamView
+	StreamVanished             *AdminStreamVanishedView
 	ShowCreateStream           bool
 	Breadcrumbs                BreadcrumbsView
 	Console                    AdminConsoleView
@@ -2106,44 +2113,6 @@ func redirectWithToastError(w http.ResponseWriter, r *http.Request, returnPath, 
 	http.Redirect(w, r, u.String(), http.StatusSeeOther)
 }
 
-func (s *Server) handlePublicHome(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-	base := s.pageBase(r, "public_home_body", "", "")
-	var user *AccountUser
-	signedIn := false
-	if u, _, err := s.currentUser(r); err == nil {
-		user = u
-		base = s.pageBaseForUser(r, user, "public_home_body", "", "")
-		signedIn = true
-	}
-	categories, err := loadTaxonomyTree(r.Context(), s.store)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	cat, sub := resolvePublicHomeSelection(categories, r.URL.Query().Get("category"), r.URL.Query().Get("subCategory"))
-	streams, err := s.publicStreamCardsForPath(r.Context(), cat, sub, user)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	view := struct {
-		PageBase
-		Sidebar       CategorySidebarView
-		StreamResults PublicHomeStreamResultsView
-	}{
-		PageBase:      base,
-		Sidebar:       buildPublicHomeCategories(categories, cat, sub),
-		StreamResults: buildPublicHomeStreamResultsView(categories, cat, sub, streams, publicHomeCreateStreamHref(signedIn)),
-	}
-	if err := s.render(w, r, "public_home.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
 func organizationInitials(name string) string {
 	runes := []rune(strings.TrimSpace(name))
 	if len(runes) == 0 {
@@ -2194,7 +2163,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
 			var categories []TaxonomyCategoryNode
 			if s.store != nil {
-				categories, err = loadTaxonomyTree(r.Context(), s.store)
+				categories, err = loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 				if err != nil {
 					logRequestError(r, err, "load discovery taxonomy")
 					http.Error(w, "internal error", http.StatusInternalServerError)
@@ -2438,7 +2407,7 @@ func (s *Server) handlePublicCatalog(w http.ResponseWriter, r *http.Request) {
 		return response.Roles[i].Slug < response.Roles[j].Slug
 	})
 
-	categories, err := loadTaxonomyTree(r.Context(), s.store)
+	categories, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 	if err != nil {
 		http.Error(w, "failed to load taxonomy", http.StatusInternalServerError)
 		return
@@ -2485,6 +2454,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/admin/{$}", s.handleAdminRoot)
 	mux.HandleFunc("/admin/organizations", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/organizations/", s.handleAdminOrgs)
+	mux.HandleFunc("/admin/stages", s.handleAdminStages)
 	mux.HandleFunc("/admin/streams", s.handleAdminStreams)
 	mux.HandleFunc("/admin/streams/", s.handleAdminStreamRoutes)
 	mux.HandleFunc("/admin/categories", s.handleAdminCategories)

@@ -4,7 +4,7 @@
     <head>
       <meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
-      <title>Attesta</title>
+      <title>{{ if .Title }}{{ .Title }} · {{ end }}Attesta</title>
       {{ if .ViteDevServer }}
         <script type="module" src="{{ .ViteDevServer }}/@vite/client"></script>
         <script type="module" src="{{ .ViteDevServer }}/src/main.js"></script>

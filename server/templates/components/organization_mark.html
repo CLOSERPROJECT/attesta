@@ -1,0 +1,21 @@
+{{/* Logo or initials, then the organization's name. */}}
+
+{{ define "organization_mark" }}
+  <span class="organization-mark">
+    {{ template "organization_logo" . }}
+    <span class="organization-mark-name">{{ .Name }}</span>
+  </span>
+{{ end }}
+
+{{/* Silent for screen readers: the caller has to say the name. */}}
+{{ define "organization_logo" }}
+  {{ if .LogoURL }}
+    <img class="organization-mark-logo"
+         src="{{ .LogoURL }}"
+         alt=""
+         width="24"
+         height="24" />
+  {{ else }}
+    <span class="organization-mark-logo" aria-hidden="true">{{ .Initials }}</span>
+  {{ end }}
+{{ end }}

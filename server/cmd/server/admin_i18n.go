@@ -106,11 +106,15 @@ const (
 	adminTaxonomyErrorCategoryHasChildren    = "admin_taxonomy_error_category_has_children"
 	adminTaxonomyErrorReorderBoundary        = "admin_taxonomy_error_reorder_boundary"
 	adminTaxonomyErrorCategoryNotFound       = "admin_taxonomy_error_category_not_found"
-	adminTaxonomyErrorSubcategoryReferenced  = "admin_taxonomy_error_subcategory_referenced"
 	adminTaxonomyErrorSubcategoryNotFound    = "admin_taxonomy_error_subcategory_not_found"
 	adminTaxonomyErrorSaveFailed             = "admin_taxonomy_error_save_failed"
+	adminTextErrorNameEnglish                = "admin_text_error_name_english"
+	adminTaxonomyErrorDescriptionEnglish     = "admin_taxonomy_error_description_english"
 	adminTaxonomyReasonHasSubcategories      = "admin_taxonomy_reason_has_subcategories"
-	adminTaxonomyReasonReferencedByStream    = "admin_taxonomy_reason_referenced_by_stream"
+	adminTaxonomyInUseByStage                = "admin_taxonomy_in_use_by_stage"
+	adminTaxonomyInUseByStream               = "admin_taxonomy_in_use_by_stream"
+	adminTaxonomyInUseByBoth                 = "admin_taxonomy_in_use_by_both"
+	adminTaxonomyUseUnknown                  = "admin_taxonomy_use_unknown"
 )
 
 func platformOrgAdminStatusKey(accepted []string, pending []string) (string, string) {
@@ -135,27 +139,37 @@ func affiliationJoinDecideErrorKey(err error) string {
 }
 
 func taxonomyGroupMutationErrorKey(err error) string {
-	return taxonomyMutationErrorKey(err, ErrCategoryHasSubCategories, adminTaxonomyErrorCategoryHasChildren, adminTaxonomyErrorCategoryNotFound)
+	if errors.Is(err, ErrCategoryHasSubCategories) {
+		return adminTaxonomyErrorCategoryHasChildren
+	}
+	return taxonomyMutationErrorKey(err, adminTaxonomyErrorCategoryNotFound)
 }
 
 func taxonomyLeafMutationErrorKey(err error) string {
-	return taxonomyMutationErrorKey(err, ErrSubCategoryReferencedByStream, adminTaxonomyErrorSubcategoryReferenced, adminTaxonomyErrorSubcategoryNotFound)
+	var inUse subCategoryInUseError
+	switch {
+	case errors.As(err, &inUse):
+		return subCategoryInUseKey(inUse.use)
+	case errors.Is(err, errSubCategoryUseUnknown):
+		return adminTaxonomyUseUnknown
+	}
+	return taxonomyMutationErrorKey(err, adminTaxonomyErrorSubcategoryNotFound)
 }
 
-// blockedErr is the one refusal that differs between categories (still have
-// sub-categories) and sub-categories (still used by a stream).
-func taxonomyMutationErrorKey(err, blockedErr error, blockedKey, notFoundKey string) string {
+func taxonomyMutationErrorKey(err error, notFoundKey string) string {
 	switch {
 	case err == nil:
 		return ""
+	case errors.Is(err, ErrTaxonomyNameMissing):
+		return adminTextErrorNameEnglish
+	case errors.Is(err, ErrTaxonomyDescriptionMissing):
+		return adminTaxonomyErrorDescriptionEnglish
 	case errors.Is(err, ErrTaxonomySlugExists):
 		return adminTaxonomyErrorSlugExists
 	case errors.Is(err, ErrInvalidTaxonomyIcon):
 		return adminTaxonomyErrorInvalidIcon
 	case errors.Is(err, ErrTaxonomyReorderBoundary):
 		return adminTaxonomyErrorReorderBoundary
-	case errors.Is(err, blockedErr):
-		return blockedKey
 	case errors.Is(err, mongo.ErrNoDocuments):
 		return notFoundKey
 	default:

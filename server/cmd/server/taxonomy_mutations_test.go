@@ -10,13 +10,13 @@ import (
 func TestMemoryStoreCreateCategoryAppendsSortOrder(t *testing.T) {
 	store := NewMemoryStore()
 	_, err := store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability",
+		Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.CreateCategory(t.Context(), Category{
-		Slug: "recycling-and-recovery", Name: "Recycling", Icon: "weee",
+		Slug: "recycling-and-recovery", Names: english("Recycling"), Icon: "weee",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -29,13 +29,13 @@ func TestMemoryStoreCreateCategoryAppendsSortOrder(t *testing.T) {
 func TestMemoryStoreCreateCategoryDuplicateSlug(t *testing.T) {
 	store := NewMemoryStore()
 	_, err := store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "A", Icon: "batch-traceability",
+		Slug: "supply-chain", Names: english("A"), Icon: "batch-traceability",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "B", Icon: "weee",
+		Slug: "supply-chain", Names: english("B"), Icon: "weee",
 	})
 	if !errors.Is(err, ErrTaxonomySlugExists) {
 		t.Fatalf("err=%v, want ErrTaxonomySlugExists", err)
@@ -45,19 +45,19 @@ func TestMemoryStoreCreateCategoryDuplicateSlug(t *testing.T) {
 func TestMemoryStoreUpdateCategoryDoesNotChangeSlug(t *testing.T) {
 	store := NewMemoryStore()
 	_, err := store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "Old", Icon: "batch-traceability",
+		Slug: "supply-chain", Names: english("Old"), Icon: "batch-traceability",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.UpdateCategory(t.Context(), "supply-chain", "New Name", "weee")
+	got, err := store.UpdateCategory(t.Context(), "supply-chain", english("New Name"), "weee")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Slug != "supply-chain" || got.Name != "New Name" || got.Icon != "weee" {
+	if got.Slug != "supply-chain" || got.Names["en"] != "New Name" || got.Icon != "weee" {
 		t.Fatalf("got %+v", got)
 	}
-	_, err = store.UpdateCategory(t.Context(), "missing", "X", "weee")
+	_, err = store.UpdateCategory(t.Context(), "missing", english("X"), "weee")
 	if !errors.Is(err, mongo.ErrNoDocuments) {
 		t.Fatalf("err=%v", err)
 	}
@@ -66,20 +66,20 @@ func TestMemoryStoreUpdateCategoryDoesNotChangeSlug(t *testing.T) {
 func TestMemoryStoreCreateSubCategoryAppendsWithinParent(t *testing.T) {
 	store := NewMemoryStore()
 	_, err := store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability",
+		Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	first, err := store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement",
-		Icon: "procurement-workflow", Description: "PO",
+		CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"),
+		Icon: "procurement-workflow", Descriptions: english("PO"),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	second, err := store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "order-fulfillment", Name: "Fulfillment",
+		CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Fulfillment"),
 		Icon: "order-fulfillment",
 	})
 	if err != nil {
@@ -93,7 +93,7 @@ func TestMemoryStoreCreateSubCategoryAppendsWithinParent(t *testing.T) {
 func TestMemoryStoreCreateSubCategoryRequiresParent(t *testing.T) {
 	store := NewMemoryStore()
 	_, err := store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "missing", Slug: "leaf", Name: "Leaf", Icon: "weee",
+		CategorySlug: "missing", Slug: "leaf", Names: english("Leaf"), Icon: "weee",
 	})
 	if !errors.Is(err, mongo.ErrNoDocuments) {
 		t.Fatalf("err=%v", err)
@@ -103,20 +103,20 @@ func TestMemoryStoreCreateSubCategoryRequiresParent(t *testing.T) {
 func TestMemoryStoreCreateSubCategoryDuplicateSlug(t *testing.T) {
 	store := NewMemoryStore()
 	_, err := store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability",
+		Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "procurement", Name: "A",
+		CategorySlug: "supply-chain", Slug: "procurement", Names: english("A"),
 		Icon: "procurement-workflow",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "procurement", Name: "B",
+		CategorySlug: "supply-chain", Slug: "procurement", Names: english("B"),
 		Icon: "order-fulfillment",
 	})
 	if !errors.Is(err, ErrTaxonomySlugExists) {
@@ -127,28 +127,28 @@ func TestMemoryStoreCreateSubCategoryDuplicateSlug(t *testing.T) {
 func TestMemoryStoreUpdateSubCategory(t *testing.T) {
 	store := NewMemoryStore()
 	_, _ = store.CreateCategory(t.Context(), Category{
-		Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability",
+		Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability",
 	})
 	_, err := store.CreateSubCategory(t.Context(), SubCategory{
-		CategorySlug: "supply-chain", Slug: "procurement", Name: "Old",
-		Icon: "procurement-workflow", Description: "d1",
+		CategorySlug: "supply-chain", Slug: "procurement", Names: english("Old"),
+		Icon: "procurement-workflow", Descriptions: english("d1"),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.UpdateSubCategory(t.Context(), "supply-chain", "procurement", "New", "order-fulfillment", "d2")
+	got, err := store.UpdateSubCategory(t.Context(), "supply-chain", "procurement", english("New"), "order-fulfillment", english("d2"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "New" || got.Icon != "order-fulfillment" || got.Description != "d2" || got.Slug != "procurement" {
+	if got.Names["en"] != "New" || got.Icon != "order-fulfillment" || got.Descriptions["en"] != "d2" || got.Slug != "procurement" {
 		t.Fatalf("%+v", got)
 	}
 }
 
 func TestMemoryStoreReorderCategoryUpDown(t *testing.T) {
 	store := NewMemoryStore()
-	_, _ = store.CreateCategory(t.Context(), Category{Slug: "a", Name: "A", Icon: "weee"})
-	_, _ = store.CreateCategory(t.Context(), Category{Slug: "b", Name: "B", Icon: "batch-traceability"})
+	_, _ = store.CreateCategory(t.Context(), Category{Slug: "a", Names: english("A"), Icon: "weee"})
+	_, _ = store.CreateCategory(t.Context(), Category{Slug: "b", Names: english("B"), Icon: "batch-traceability"})
 	if err := store.ReorderCategory(t.Context(), "b", "up"); err != nil {
 		t.Fatal(err)
 	}
@@ -163,9 +163,9 @@ func TestMemoryStoreReorderCategoryUpDown(t *testing.T) {
 
 func TestMemoryStoreReorderSubCategoryWithinParent(t *testing.T) {
 	store := NewMemoryStore()
-	_, _ = store.CreateCategory(t.Context(), Category{Slug: "g", Name: "G", Icon: "weee"})
-	_, _ = store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s1", Name: "S1", Icon: "weee"})
-	_, _ = store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s2", Name: "S2", Icon: "batch-traceability"})
+	_, _ = store.CreateCategory(t.Context(), Category{Slug: "g", Names: english("G"), Icon: "weee"})
+	_, _ = store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s1", Names: english("S1"), Icon: "weee"})
+	_, _ = store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s2", Names: english("S2"), Icon: "batch-traceability"})
 	if err := store.ReorderSubCategory(t.Context(), "g", "s2", "up"); err != nil {
 		t.Fatal(err)
 	}
@@ -177,30 +177,30 @@ func TestMemoryStoreReorderSubCategoryWithinParent(t *testing.T) {
 
 func TestMemoryStoreTaxonomyMutationValidationGaps(t *testing.T) {
 	store := NewMemoryStore()
-	_, err := store.CreateCategory(t.Context(), Category{Slug: "g", Name: "G", Icon: "batch-traceability"})
+	_, err := store.CreateCategory(t.Context(), Category{Slug: "g", Names: english("G"), Icon: "batch-traceability"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.UpdateCategory(t.Context(), "g", "G", "not-a-real-icon"); err == nil {
+	if _, err := store.UpdateCategory(t.Context(), "g", english("G"), "not-a-real-icon"); err == nil {
 		t.Fatal("expected invalid icon on update")
 	}
-	if _, err := store.UpdateCategory(t.Context(), "missing", "G", "batch-traceability"); err == nil {
+	if _, err := store.UpdateCategory(t.Context(), "missing", english("G"), "batch-traceability"); err == nil {
 		t.Fatal("expected missing category")
 	}
-	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "not-a-real-icon"}); err == nil {
+	if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "not-a-real-icon"}); err == nil {
 		t.Fatal("expected invalid leaf icon")
 	}
-	_, err = store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Name: "S", Icon: "procurement-workflow"})
+	_, err = store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.UpdateSubCategory(t.Context(), "g", "s", "", "procurement-workflow", ""); err == nil {
+	if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english(""), "procurement-workflow", english("")); err == nil {
 		t.Fatal("expected empty name")
 	}
-	if _, err := store.UpdateSubCategory(t.Context(), "g", "s", "S", "not-a-real-icon", ""); err == nil {
+	if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("S"), "not-a-real-icon", english("")); err == nil {
 		t.Fatal("expected invalid icon on leaf update")
 	}
-	if _, err := store.UpdateSubCategory(t.Context(), "g", "missing", "S", "procurement-workflow", ""); err == nil {
+	if _, err := store.UpdateSubCategory(t.Context(), "g", "missing", english("S"), "procurement-workflow", english("")); err == nil {
 		t.Fatal("expected missing leaf")
 	}
 	if err := store.ReorderSubCategory(t.Context(), "g", "missing", "up"); err == nil {

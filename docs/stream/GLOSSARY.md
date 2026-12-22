@@ -7,7 +7,7 @@ Shared membership: [`GLOSSARY.md`](../../GLOSSARY.md). Org (`/app`, Org-backed `
 ## Language
 
 **Stream**: A configured Formata blueprint of steps, substeps, roles, and forms. Starting a stream creates a new **Stream instance**. Distinct from an **Org stream**.\
-_Avoid_: Workflow, stream type, template; Org Config; Org stream
+_Avoid_: Workflow, stream type, template; Org Config; the calculated **Stream** or a **Stage** ([`docs/org/GLOSSARY.md`](../org/GLOSSARY.md))
 
 **Import-blocking issue**: A Stream document problem that prevents loading a draft in Composer.\
 _Avoid_: Critical error (vague), validation error (when meaning only this tier)
@@ -36,12 +36,9 @@ _Avoid_: Stream picker (when meaning the entire Operator home), Home
 **Startable stream**: A Stream the current affiliated user may start a new Stream instance for. Distinct from merely appearing in Stream discovery as a participant.\
 _Avoid_: Accessible stream, visible stream, can open dashboard
 
-**Public stream card**: A public-homepage presentation of a **Stream** (blueprint). Distinct from the Operator-home discovery card.\
-_Avoid_: Stream card (when meaning the Operator home discovery card alone), process card, landing stream tile, showcase stream
-
 ### Stream discovery taxonomy
 
-**Category**: A platform-global discovery bucket for browsing **Streams** (blueprints).\
+**Category**: A platform-global discovery bucket for browsing Streams and Stages.\
 _Avoid_: Topic, tag, theme
 
 **Sub-category**: A finer discovery leaf under exactly one **Category**.\
@@ -62,7 +59,7 @@ _Avoid_: Pending (vague), scheduled, upcoming (when meaning a calendar event)
 **Stream dashboard**: The screen listing stream instances for one stream.\
 _Avoid_: Home, workflow home
 
-**Platform stream catalog**: The platform-admin screen for browsing and managing Streams across the platform. Detail URLs: Formata `/admin/streams/<stream>/…`; Org-backed `/admin/streams/org/<org>/<stream>/…` (Cerbos `platform_admin`). Distinct from affiliated Stream discovery on Operator home (`/my`). See [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).\
+**Platform stream catalog**: The platform-admin screen at `/admin/stages` for browsing and managing Formata Streams and Org-backed **Stages** across the platform. Detail URLs: Formata `/admin/streams/<stream>/…`; Org-backed `/admin/streams/org/<org>/<stream>/…` (Cerbos `platform_admin`). Distinct from affiliated Stream discovery on Operator home (`/my`). See [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).\
 _Avoid_: Operator home, Stream discovery, `/my` as the Platform Admin stream surface
 
 ### Stream instance detail UI

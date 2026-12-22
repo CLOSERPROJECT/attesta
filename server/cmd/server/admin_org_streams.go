@@ -22,6 +22,10 @@ func (s *Server) handleAdminStreamRoutes(w http.ResponseWriter, r *http.Request)
 		s.handleAdminOrgStreamRoutes(w, r, admin, parts[1:])
 		return
 	}
+	if parts[0] == "calculated" {
+		s.handleAdminCalculatedStream(w, r, admin, parts[1:])
+		return
+	}
 	// Formata (multi-org): PathBase chrome on list/detail; other tails reuse /streams.
 	s.handleAdminFormataStreamRoutes(w, r, admin, parts)
 }

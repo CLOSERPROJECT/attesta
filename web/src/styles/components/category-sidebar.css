@@ -8,16 +8,19 @@
  *       p.category-sidebar-title
  *     button.category-sidebar-close?  (drawer close; CloseTargetID set)
  *   .category-sidebar-list
+ *     .category-sidebar-all? > a.category-sidebar-subcategory
  *     details.category-sidebar-category
  *       summary.category-sidebar-category-summary
  *         span.category-sidebar-category-label
  *           img.category-sidebar-category-icon?
  *           span
+ *         span.category-sidebar-count?
  *         span.category-sidebar-category-chevron
  *       .category-sidebar-subcategories
- *         a.category-sidebar-subcategory[.is-active] | button.category-sidebar-subcategory[.is-active]
+ *         a.category-sidebar-subcategory[.is-active][.is-empty]
  *           img.category-sidebar-subcategory-icon?
  *           span
+ *           span.category-sidebar-count?
  *     .empty-state
  */
 
@@ -125,6 +128,14 @@
   height: 20px;
 }
 
+.category-sidebar-count {
+  margin-inline-start: auto;
+  color: var(--secondary-foreground);
+  font-size: var(--text-sm);
+  font-weight: var(--font-normal);
+  font-variant-numeric: tabular-nums;
+}
+
 .category-sidebar-category-chevron {
   display: inline-flex;
   flex-shrink: 0;
@@ -147,24 +158,19 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: 100%;
-  overflow: hidden;
-  text-align: left;
-  border: 0;
   border-radius: 6px;
   padding: var(--space-2) var(--space-3);
-  background: transparent;
-  color: var(--secondary-foreground);
+  color: inherit;
   font-size: var(--text-sm);
-  cursor: pointer;
+  text-decoration: none;
 }
 
-a.category-sidebar-subcategory {
-  text-decoration: none;
-  color: inherit;
+.category-sidebar-subcategory.is-empty {
+  color: var(--secondary-foreground);
 }
 
 .category-sidebar-subcategory:hover {
+  text-decoration: none;
   background: var(--success-muted);
   color: var(--primary);
 }
@@ -189,6 +195,10 @@ a.category-sidebar-subcategory {
   background: var(--success-muted);
   color: var(--primary);
   font-weight: var(--font-medium);
+}
+
+.category-sidebar-subcategory.is-active .category-sidebar-count {
+  color: inherit;
 }
 
 .category-sidebar-subcategory.is-active::before {

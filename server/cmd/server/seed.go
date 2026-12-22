@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
 // Empty-only presence marker: when this org exists and Replace is false, Seed skips
@@ -47,6 +48,9 @@ type SeedDeps struct {
 	OrgDomains org.OpenDomainStore
 	OrgConfigs org.ConfigStore
 	OrgDPPs    org.DPPStore
+	// StreamRecords gets the names in ConfigDir/streams.yaml, when it is empty or with
+	// Replace. Nil leaves Streams unnamed. Feragame targets never touch it.
+	StreamRecords streams.Records
 	// Feragame targets skip Formata and bypass the empty-only marker; Domain wipe
 	// is default unless KeepDomain (config/identity only). Identity/full also
 	// hard-reset Feragame Appwrite (not orgs 1–3).
@@ -89,7 +93,8 @@ func seedTargetFeragameNeedsIdentity(target org.SeedTarget) bool {
 // rewrite and still apply org SeedDemo (prune retired streams + fixture Active Config).
 // Pass Replace to rewrite identity/taxonomy/catalog and wipe Domain.
 //
-// Apply order is intentional: identity → taxonomy → catalog streams → instances → org.
+// Apply order is intentional: identity → taxonomy → catalog streams → instances → org →
+// names of the calculated Streams.
 // Feragame targets skip Formata; identity/full hard-reset Feragame Appwrite only.
 //
 // Seed does not create the Appwrite project or API key (use prepare for that) and
@@ -126,7 +131,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 					return err
 				}
 			}
-			return applyOrgSeed(ctx, deps)
+			return seedOrgsAndStreams(ctx, deps)
 		case errors.Is(err, ErrIdentityNotFound):
 		default:
 			return fmt.Errorf("seed: marker org lookup: %w", err)
@@ -174,7 +179,7 @@ func Seed(ctx context.Context, deps SeedDeps) error {
 		return fmt.Errorf("seed: instances: %w", err)
 	}
 
-	return applyOrgSeed(ctx, deps)
+	return seedOrgsAndStreams(ctx, deps)
 }
 
 func seedFeragame(ctx context.Context, deps SeedDeps) error {
@@ -198,6 +203,17 @@ func seedFeragame(ctx context.Context, deps SeedDeps) error {
 		}
 	}
 	return applyOrgSeed(ctx, deps)
+}
+
+// seedOrgsAndStreams runs in this order because Streams are calculated from Org Configs.
+func seedOrgsAndStreams(ctx context.Context, deps SeedDeps) error {
+	if err := applyOrgSeed(ctx, deps); err != nil {
+		return err
+	}
+	if err := seedStreams(ctx, deps); err != nil {
+		return fmt.Errorf("seed: streams: %w", err)
+	}
+	return nil
 }
 
 func applyOrgSeed(ctx context.Context, deps SeedDeps) error {

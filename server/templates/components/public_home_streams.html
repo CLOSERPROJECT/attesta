@@ -1,0 +1,45 @@
+{{/* Categories and published streams. HTMX swaps all of it, so the server alone decides what is selected. */}}
+
+{{ define "public_home_streams" }}
+  <div class="public-home-streams-split" id="streams">
+    <div id="public-home-categories"
+         class="nav-drawer-panel public-home-sidebar"
+         popover>{{ template "category_sidebar" .Sidebar }}</div>
+    <div class="public-home-stream-results">
+      <header class="public-home-results-head">
+        <div class="public-home-results-title">
+          {{ with .SubCategory }}
+            <p class="public-home-results-category">{{ .Category }}</p>
+            <h2>{{ .Name }}</h2>
+            {{ if .Description }}
+              <p>{{ .Description }}</p>
+            {{ end }}
+          {{ else }}
+            <h2>{{ t "public_streams_all" }}</h2>
+          {{ end }}
+        </div>
+        <button type="button"
+                class="btn btn-outline nav-drawer-trigger"
+                popovertarget="public-home-categories">
+          {{ template "icon-layout-grid" . }} {{ t "public_streams_categories" }}
+        </button>
+      </header>
+      {{ if .Cards }}
+        <ul class="public-home-stream-grid public-home-stream-list">
+          {{ range .Cards }}
+            <li>{{ template "published_stream_card" . }}</li>
+          {{ end }}
+        </ul>
+      {{ else if .NothingPublished }}
+        <div class="empty-state">
+          <p class="empty-state-title">{{ t "public_streams_none" }}</p>
+        </div>
+      {{ else }}
+        <div class="empty-state">
+          <p class="empty-state-title">{{ t "public_streams_none_here" }}</p>
+          <a class="btn btn-secondary btn-sm" href="{{ .AllHref }}">{{ t "public_streams_see_all" }}</a>
+        </div>
+      {{ end }}
+    </div>
+  </div>
+{{ end }}

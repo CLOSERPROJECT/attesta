@@ -188,11 +188,6 @@ func ValidateChainSet(set ConfigSet) error {
 		listed[o.Slug] = true
 	}
 
-	byScope := map[Scope]OrgConfig{}
-	for _, cfg := range set.Configs {
-		byScope[configScope(cfg)] = cfg
-	}
-
 	gtinOwner := map[string]Scope{}
 	for _, cfg := range set.Configs {
 		scope := configScope(cfg)
@@ -215,22 +210,18 @@ func ValidateChainSet(set ConfigSet) error {
 				}
 			}
 		}
-		for _, kind := range cfg.Domain.sortedKinds() {
-			spec := cfg.Domain.Entities[kind]
-			for _, field := range sortedKeys(spec.Inputs) {
-				for _, src := range spec.Inputs[field].From {
-					where := fmt.Sprintf("domain.entities.%s.inputs.%s", kind, field)
-					up, ok := byScope[Scope{Org: src.Org, Stream: src.Stream}]
-					switch {
-					case !ok:
-						add(scope, "%s.from %s: no such Org stream in the set", where, src)
-					case up.DPP == nil:
-						add(scope, "%s.from %s: that stream issues no Passports (no dpp block)", where, src)
-					case src.Kind != "" && src.Kind != up.DPP.Subject.Entity:
-						add(scope, "%s.from %s: that stream's Passports are of kind %q", where, src, up.DPP.Subject.Entity)
-					}
-				}
-			}
+	}
+
+	_, broken := PassportLinks(set.Configs)
+	for _, b := range broken {
+		where := fmt.Sprintf("domain.entities.%s.inputs.%s", b.Kind, b.Field)
+		switch b.Reason {
+		case SourceMissing:
+			add(b.To, "%s.from %s: no such Org stream in the set", where, b.Source)
+		case SourceIssuesNoPassports:
+			add(b.To, "%s.from %s: that stream issues no Passports (no dpp block)", where, b.Source)
+		case SourceIssuesOtherKind:
+			add(b.To, "%s.from %s: that stream's Passports are of kind %q", where, b.Source, b.IssuedKind)
 		}
 	}
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -36,10 +39,10 @@ func (s *failingListSubCategoriesStore) ListSubCategories(_ context.Context, _ s
 func seedPlatformAdminTaxonomy(t *testing.T, store Store) {
 	t.Helper()
 	err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1, Description: "PO management"},
-		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Name: "Order Fulfillment", Icon: "order-fulfillment", SortOrder: 2, Description: "Ship orders"},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1, Descriptions: english("PO management")},
+		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2, Descriptions: english("Ship orders")},
 	})
 	if err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
@@ -122,9 +125,9 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "New Leaf")
+	form.Set("name_en", "New Leaf")
 	form.Set("icon", "weee")
-	form.Set("description", "Leaf description")
+	form.Set("description_en", "Leaf description")
 	rec := postAdminSubcategories(t, server, "supply-chain", form)
 
 	if rec.Code != http.StatusOK {
@@ -138,7 +141,7 @@ func TestHandleAdminSubcategoriesCreate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSubCategoryBySlug: %v", err)
 	}
-	if got.Name != "New Leaf" || got.Icon != "weee" || got.Description != "Leaf description" {
+	if got.Names["en"] != "New Leaf" || got.Icon != "weee" || got.Descriptions["en"] != "Leaf description" {
 		t.Fatalf("stored subcategory = %#v", got)
 	}
 }
@@ -151,9 +154,9 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 	form := url.Values{}
 	form.Set("intent", "update")
 	form.Set("slug", "procurement")
-	form.Set("name", "Updated Procurement")
+	form.Set("name_en", "Updated Procurement")
 	form.Set("icon", "weee")
-	form.Set("description", "Updated description")
+	form.Set("description_en", "Updated description")
 	rec := postAdminSubcategories(t, server, "supply-chain", form)
 
 	if rec.Code != http.StatusOK {
@@ -167,7 +170,7 @@ func TestHandleAdminSubcategoriesUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSubCategoryBySlug: %v", err)
 	}
-	if got.Name != "Updated Procurement" || got.Icon != "weee" || got.Description != "Updated description" {
+	if got.Names["en"] != "Updated Procurement" || got.Icon != "weee" || got.Descriptions["en"] != "Updated description" {
 		t.Fatalf("stored subcategory = %#v", got)
 	}
 }
@@ -226,7 +229,7 @@ func TestHandleAdminSubcategoriesCreateDuplicateSlug(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "Procurement")
+	form.Set("name_en", "Procurement")
 	form.Set("icon", "weee")
 	rec := postAdminSubcategories(t, server, "supply-chain", form)
 
@@ -265,7 +268,7 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "New Leaf")
+	form.Set("name_en", "New Leaf")
 	form.Set("icon", "weee")
 	req := httptest.NewRequest(http.MethodPost, "/admin/categories/supply-chain/subcategories", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -297,7 +300,7 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 		t.Fatalf("expected procurement in GET body, got: %s", rec.Body.String())
 	}
 
-	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "", "", nil)
+	view, err := server.buildCategoriesEditorView(t.Context(), url.Values{}, "en", "", "", nil)
 	if err != nil {
 		t.Fatalf("buildCategoriesEditorView: %v", err)
 	}
@@ -308,8 +311,8 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 	if procurement.CanDelete {
 		t.Fatal("procurement leaf should not be deletable when referenced by catalog stream")
 	}
-	if procurement.DeleteReason != adminTaxonomyReasonReferencedByStream {
-		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, testCatalogT(t, "admin_taxonomy_reason_referenced_by_stream"))
+	if procurement.DeleteReason != adminTaxonomyInUseByStage {
+		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, testCatalogT(t, adminTaxonomyInUseByStage))
 	}
 
 	form := url.Values{}
@@ -335,7 +338,7 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "New Group")
+	form.Set("name_en", "New Group")
 	form.Set("icon", "weee")
 	rec := postAdminCategories(t, server, form)
 
@@ -350,7 +353,7 @@ func TestHandleAdminCategoriesCreateGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetCategoryBySlug: %v", err)
 	}
-	if got.Name != "New Group" || got.Icon != "weee" {
+	if got.Names["en"] != "New Group" || got.Icon != "weee" {
 		t.Fatalf("stored category = %#v", got)
 	}
 }
@@ -363,7 +366,7 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 	form := url.Values{}
 	form.Set("intent", "update")
 	form.Set("slug", "supply-chain")
-	form.Set("name", "Updated Chain")
+	form.Set("name_en", "Updated Chain")
 	form.Set("icon", "weee")
 	rec := postAdminCategories(t, server, form)
 
@@ -378,7 +381,7 @@ func TestHandleAdminCategoriesUpdateGroup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetCategoryBySlug: %v", err)
 	}
-	if got.Name != "Updated Chain" || got.Icon != "weee" {
+	if got.Names["en"] != "Updated Chain" || got.Icon != "weee" {
 		t.Fatalf("stored category = %#v", got)
 	}
 }
@@ -387,7 +390,7 @@ func TestHandleAdminCategoriesDeleteGroup(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	if _, err := store.CreateCategory(t.Context(), Category{
-		Slug: "empty-group", Name: "Empty Group", Icon: "weee",
+		Slug: "empty-group", Names: english("Empty Group"), Icon: "weee",
 	}); err != nil {
 		t.Fatalf("CreateCategory: %v", err)
 	}
@@ -413,7 +416,7 @@ func TestHandleAdminCategoriesReorderGroup(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	if _, err := store.CreateCategory(t.Context(), Category{
-		Slug: "second-group", Name: "Second Group", Icon: "weee",
+		Slug: "second-group", Names: english("Second Group"), Icon: "weee",
 	}); err != nil {
 		t.Fatalf("CreateCategory: %v", err)
 	}
@@ -447,7 +450,7 @@ func TestHandleAdminCategoriesCreateGroupDuplicateSlug(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "Supply Chain")
+	form.Set("name_en", "Supply Chain")
 	form.Set("icon", "weee")
 	rec := postAdminCategories(t, server, form)
 
@@ -486,7 +489,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "New Group")
+	form.Set("name_en", "New Group")
 	form.Set("icon", "weee")
 	req := httptest.NewRequest(http.MethodPost, "/admin/categories", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -507,7 +510,7 @@ func TestHandleAdminCategoriesCreateGroupHTMXPanelPartial(t *testing.T) {
 
 	form := url.Values{}
 	form.Set("intent", "create")
-	form.Set("name", "Panel Group")
+	form.Set("name_en", "Panel Group")
 	form.Set("icon", "weee")
 	req := httptest.NewRequest(http.MethodPost, "/admin/categories", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -671,7 +674,7 @@ func TestHandleAdminCategoriesNewGroupForm(t *testing.T) {
 			t.Fatalf("expected body to contain %q, got: %s", want, body)
 		}
 	}
-	if strings.Contains(body, `name="description"`) || strings.Contains(body, "categories-editor-description") {
+	if strings.Contains(body, `name="description_`) || strings.Contains(body, "categories-editor-description") {
 		t.Fatalf("group create form must not include description field, got: %s", body)
 	}
 }
@@ -727,7 +730,10 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{nil, ""},
 		{ErrTaxonomySlugExists, adminTaxonomyErrorSlugExists},
 		{ErrInvalidTaxonomyIcon, adminTaxonomyErrorInvalidIcon},
-		{ErrSubCategoryReferencedByStream, adminTaxonomyErrorSubcategoryReferenced},
+		{subCategoryInUseError{use: streams.Use{Stage: true}}, adminTaxonomyInUseByStage},
+		{subCategoryInUseError{use: streams.Use{Record: true}}, adminTaxonomyInUseByStream},
+		{subCategoryInUseError{use: streams.Use{Stage: true, Record: true}}, adminTaxonomyInUseByBoth},
+		{fmt.Errorf("%w: down", errSubCategoryUseUnknown), adminTaxonomyUseUnknown},
 		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
 		{mongo.ErrNoDocuments, adminTaxonomyErrorSubcategoryNotFound},
 		{errors.New("leaf boom"), adminTaxonomyErrorSaveFailed},
@@ -797,11 +803,11 @@ type failingTaxonomyMutationsStore struct {
 	reorderSubCategoryErr error
 }
 
-func (s *failingTaxonomyMutationsStore) UpdateCategory(ctx context.Context, slug, name, icon string) (Category, error) {
+func (s *failingTaxonomyMutationsStore) UpdateCategory(ctx context.Context, slug string, names localized.Text, icon string) (Category, error) {
 	if s.updateCategoryErr != nil {
 		return Category{}, s.updateCategoryErr
 	}
-	return s.MemoryStore.UpdateCategory(ctx, slug, name, icon)
+	return s.MemoryStore.UpdateCategory(ctx, slug, names, icon)
 }
 
 func (s *failingTaxonomyMutationsStore) DeleteCategory(ctx context.Context, slug string) error {
@@ -818,11 +824,11 @@ func (s *failingTaxonomyMutationsStore) ReorderCategory(ctx context.Context, slu
 	return s.MemoryStore.ReorderCategory(ctx, slug, direction)
 }
 
-func (s *failingTaxonomyMutationsStore) UpdateSubCategory(ctx context.Context, categorySlug, slug, name, icon, description string) (SubCategory, error) {
+func (s *failingTaxonomyMutationsStore) UpdateSubCategory(ctx context.Context, categorySlug, slug string, names localized.Text, icon string, descriptions localized.Text) (SubCategory, error) {
 	if s.updateSubCategoryErr != nil {
 		return SubCategory{}, s.updateSubCategoryErr
 	}
-	return s.MemoryStore.UpdateSubCategory(ctx, categorySlug, slug, name, icon, description)
+	return s.MemoryStore.UpdateSubCategory(ctx, categorySlug, slug, names, icon, descriptions)
 }
 
 func (s *failingTaxonomyMutationsStore) ReorderSubCategory(ctx context.Context, categorySlug, slug, direction string) error {
@@ -840,13 +846,13 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 		updateCategoryErr:     ErrInvalidTaxonomyIcon,
 		deleteCategoryErr:     ErrCategoryHasSubCategories,
 		reorderCategoryErr:    ErrTaxonomyReorderBoundary,
-		updateSubCategoryErr:  ErrSubCategoryReferencedByStream,
+		updateSubCategoryErr:  subCategoryInUseError{use: streams.Use{Stage: true}},
 		reorderSubCategoryErr: mongo.ErrNoDocuments,
 	}
 	server := newCategoriesAdminServer(t, store)
 
 	rec := postAdminCategories(t, server, url.Values{
-		"intent": {"update"}, "slug": {"supply-chain"}, "name": {"X"}, "icon": {"batch-traceability"},
+		"intent": {"update"}, "slug": {"supply-chain"}, "name_en": {"X"}, "icon": {"batch-traceability"},
 	})
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorInvalidIcon)) {
 		t.Fatalf("update err render: %d %s", rec.Code, rec.Body.String())
@@ -863,9 +869,9 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	}
 
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
-		"intent": {"update"}, "slug": {"procurement"}, "name": {"X"}, "icon": {"procurement-workflow"},
+		"intent": {"update"}, "slug": {"procurement"}, "name_en": {"X"}, "icon": {"procurement-workflow"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorSubcategoryReferenced)) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyInUseByStage)) {
 		t.Fatalf("leaf update err render: %d %s", rec.Code, rec.Body.String())
 	}
 

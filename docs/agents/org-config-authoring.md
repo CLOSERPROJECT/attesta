@@ -261,6 +261,7 @@ stream:
   description: …             # optional
   categorySlug: …             # optional /my discovery
   subCategorySlug: …
+  materials: [pet]            # optional; see below
   instance:
     job: intake               # anchor Job (repeatable); Play starts it
     entity: truck             # the kind whose ids are the anchor Job instances' ids
@@ -271,7 +272,11 @@ stream:
       # each: {kind: lot, via: truckId}   # when lot has several refs to truck
 ```
 
-Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. An unknown key anywhere under `stream` is rejected with its full path, such as `stream.card.items.progres`. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+
+### `stream.materials` (optional)
+
+A list of slugs naming what the stream is about, not everything it outputs ([ADR-0026](../adr/0026-calculated-streams.md)). It shapes the calculated Streams: a last Stage that lists several materials makes one Stream per material, and a Stage that lists none fits every material.
 
 ### `stream.measures` (optional)
 

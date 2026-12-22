@@ -2,10 +2,7 @@
  * Stream DPP badge — passport-enabled chip (CSS-only).
  *
  * span.stream-dpp-badge
- *   text "DPP" + icon-file-text
- *
- * Page placement modifiers (public-stream.css):
- *   .public-stream-dpp-beside | .public-stream-dpp-below
+ *   text + icon-file-text
  */
 
 .stream-dpp-badge {

@@ -1440,7 +1440,7 @@ func writeSeedTestConfigDirWithLeaves(t *testing.T, leafCount int) string {
 	}
 	dir := t.TempDir()
 	var taxonomy strings.Builder
-	taxonomy.WriteString("categories:\n  - slug: supply-chain\n    name: Supply Chain\n    icon: batch-traceability\n    sortOrder: 1\n    subCategories:\n")
+	taxonomy.WriteString("categories:\n  - slug: supply-chain\n    name: {en: Supply Chain}\n    icon: batch-traceability\n    sortOrder: 1\n    subCategories:\n")
 	for i := 0; i < leafCount; i++ {
 		slug := "leaf-" + string(rune('a'+i))
 		name := "Leaf " + string(rune('A'+i))
@@ -1449,7 +1449,7 @@ func writeSeedTestConfigDirWithLeaves(t *testing.T, leafCount int) string {
 			name = "Procurement"
 		}
 		taxonomy.WriteString("      - slug: " + slug + "\n")
-		taxonomy.WriteString("        name: " + name + "\n")
+		taxonomy.WriteString("        name: {en: " + name + "}\n")
 		taxonomy.WriteString("        icon: procurement-workflow\n")
 		taxonomy.WriteString("        sortOrder: " + strconv.Itoa(i+1) + "\n")
 	}

@@ -2,176 +2,159 @@ package main
 
 import (
 	"context"
+	"errors"
+	"log"
 	"net/http"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
-const publicStreamRecentRunLimit = 8
+const publicProductsPerPage = 12
 
-func processCompletedAt(process *Process) time.Time {
-	if process == nil {
-		return time.Time{}
-	}
-	var latest time.Time
-	for _, step := range process.Progress {
-		if step.DoneAt != nil && step.DoneAt.After(latest) {
-			latest = *step.DoneAt
-		}
-	}
-	if latest.IsZero() && process.DPP != nil && !process.DPP.GeneratedAt.IsZero() {
-		return process.DPP.GeneratedAt.UTC()
-	}
-	return latest
+// PublicStreamPageView is the view model for templates/pages/public_stream.html.
+type PublicStreamPageView struct {
+	PageBase
+	Breadcrumbs   BreadcrumbsView
+	Name          string
+	Description   string
+	Facts         PublishedStreamFactsView
+	Map           StreamMapView
+	Organizations []OrganizationMarkView
+	// Products is nil when the last stages issue no Passports.
+	Products *PublicProductsView
 }
 
-func buildPublicStreamRuns(def WorkflowDef, processes []Process) []PublicStreamRunView {
-	out := make([]PublicStreamRunView, 0, publicStreamRecentRunLimit)
-	for i := range processes {
-		p := processes[i]
-		p.Progress = normalizeProgressKeys(p.Progress)
-		if deriveProcessStatus(def, &p) != processStatusDone {
-			continue
-		}
-		if p.DPP == nil {
-			continue
-		}
-		gtin := strings.TrimSpace(p.DPP.GTIN)
-		lot := strings.TrimSpace(p.DPP.Lot)
-		serial := strings.TrimSpace(p.DPP.Serial)
-		if gtin == "" || lot == "" || serial == "" {
-			continue
-		}
-		completedAt := processCompletedAt(&p)
-		completedAtISO := ""
-		if !completedAt.IsZero() {
-			completedAtISO = completedAt.UTC().Format(time.RFC3339)
-		}
-		out = append(out, PublicStreamRunView{
-			CompletedAt:    humanReadableTraceabilityTime(completedAt),
-			CompletedAtISO: completedAtISO,
-			DigitalLink:    digitalLinkURL(gtin, lot, serial),
-		})
-		if len(out) >= publicStreamRecentRunLimit {
-			break
-		}
-	}
-	return out
+type PublicProductsView struct {
+	// Unavailable means that the Passports could not be read.
+	Unavailable bool
+	Items       []PublicProductView
+	// NewestHref is set only on an older page.
+	NewestHref string
+	OlderHref  string
 }
 
-func buildPublicStreamOrganizations(cfg RuntimeConfig, logoURLs map[string]string) []PublicStreamCardOrgView {
-	orgNames := organizationNameMap(cfg)
-	seen := map[string]struct{}{}
-	out := make([]PublicStreamCardOrgView, 0)
-	for _, step := range sortedSteps(cfg.Workflow) {
-		slug := strings.TrimSpace(step.OrganizationSlug)
-		if slug == "" {
-			continue
-		}
-		if _, ok := seen[slug]; ok {
-			continue
-		}
-		seen[slug] = struct{}{}
-		name := organizationDisplayName(slug, orgNames)
-		view := PublicStreamCardOrgView{
-			Name:     name,
-			Initials: organizationInitials(name),
-		}
-		if logoURLs != nil {
-			view.LogoURL = strings.TrimSpace(logoURLs[slug])
-		}
-		out = append(out, view)
-	}
-	return out
+type PublicProductView struct {
+	// Name is empty when the Passport has none.
+	Name         string
+	Lot          string
+	Serial       string
+	Organization string
+	Href         string
+	IssuedAt     string
+	IssuedAtISO  string
 }
 
-func (s *Server) buildPublicStreamBlueprint(ctx context.Context, cfg RuntimeConfig, workflowKey string) StreamInstanceDetailView {
-	preview := makeStreamInstanceDetailReadOnly(
-		s.buildStreamInstanceDetailView(
-			ctx,
-			cfg,
-			workflowKey,
-			buildWorkflowPreviewProcess(cfg.Workflow, workflowKey),
-			Actor{},
-			"",
-			"",
-			streamInstanceDetailOptions{},
-		),
-		"public_stream_preview_readonly_reason",
-	)
-	preview.HideStatus = true
-	preview.WorkflowPath = publicStreamPath(workflowKey)
-	// Browse-only blueprint: keep top-level steps open so substeps are visible.
-	for i := range preview.Timeline {
-		preview.Timeline[i].Expanded = true
-	}
-	return preview
-}
-
+// handlePublicStream answers the same for a draft as for an address that never
+// existed, so that nobody can find out about it.
 func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	path := strings.TrimSuffix(r.URL.Path, "/")
-	const prefix = "/streams/"
-	if path == "/streams" || !strings.HasPrefix(path, prefix) {
+	s.ensureOrgStores()
+	slug := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/streams/"), "/")
+	stream, err := s.streams.PublishedBySlug(r.Context(), slug)
+	if errors.Is(err, streams.ErrNotFound) {
 		http.NotFound(w, r)
 		return
 	}
-	rest := strings.TrimPrefix(path, prefix)
-	if rest == "" || strings.Contains(rest, "/") || rest == "public" {
-		http.NotFound(w, r)
-		return
-	}
-	key := strings.TrimSpace(rest)
-	cfg, err := s.workflowByKey(key)
 	if err != nil {
-		http.NotFound(w, r)
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load public stream %q", slug)
 		return
 	}
-	ctx := r.Context()
-	logoURLs := organizationLogoURLMap(ctx, s.identity)
-	header, err := s.buildPublicStreamCardView(ctx, key, cfg, logoURLs)
+	taxonomy, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load categories")
 		return
 	}
-	header.Href = "" // page header is not a link back to itself
-
-	var recent []PublicStreamRunView
-	if header.PassportEnabled && s.store != nil {
-		processes, listErr := s.store.ListRecentProcessesByWorkflow(ctx, key, 0)
-		if listErr != nil {
-			http.Error(w, listErr.Error(), http.StatusInternalServerError)
-			return
-		}
-		recent = buildPublicStreamRuns(cfg.Workflow, processes)
-	}
-
-	base := s.pageBase(r, "public_stream_body", key, cfg.Workflow.Name)
-	var user *AccountUser
-	if u, _, err := s.currentUser(r); err == nil {
-		user = u
-		base = s.pageBaseForUser(r, user, "public_stream_body", key, cfg.Workflow.Name)
-	}
-
+	locale := localeFromRequest(r)
+	organizations := s.organizationDirectory(r.Context())
 	view := PublicStreamPageView{
-		PageBase:      base,
-		HomeHref:      publicHomePath(cfg.Workflow.CategorySlug, cfg.Workflow.SubCategorySlug),
-		Header:        header,
-		Organizations: buildPublicStreamOrganizations(cfg, logoURLs),
-		RecentRuns:    recent,
-		Blueprint:     s.buildPublicStreamBlueprint(ctx, cfg, key),
+		PageBase:      s.publicPageBase(r, "public_stream_body"),
+		Breadcrumbs:   publicStreamBreadcrumbs(stream, taxonomy, locale),
+		Name:          stream.Names.In(locale),
+		Description:   stream.Descriptions.In(locale),
+		Facts:         publishedStreamFacts(stream),
+		Map:           buildStreamMap(stream.Stages, stream.Links, organizations),
+		Organizations: organizationMarks(stream, organizations),
+		Products:      s.publicProducts(r.Context(), stream, organizations, r.URL.Query().Get("before")),
 	}
-	if streamIsStartable(user, cfg) {
-		view.Start = &StartStreamInstanceView{
-			DialogID:    "start-instance-" + key,
-			StartAction: streamPath(key) + "/instance/start",
-			ReturnPath:  publicStreamPath(key),
-		}
-	}
+	view.Title = view.Name
 	if err := s.render(w, r, "public_stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+func publicStreamBreadcrumbs(p streams.PublicStream, taxonomy []TaxonomyCategoryNode, locale string) BreadcrumbsView {
+	trail := []BreadcrumbItem{{Label: catalogMessage("public_streams_all"), Href: publicHomeStreamsHref(streams.SubCategory{})}}
+	for _, category := range taxonomy {
+		for _, sub := range category.SubCategories {
+			if at := (streams.SubCategory{Category: category.Slug, Slug: sub.Slug}); at == p.SubCategory {
+				trail = append(trail, BreadcrumbItem{Label: literalMessage(sub.Name), Href: publicHomeStreamsHref(at)})
+			}
+		}
+	}
+	trail = append(trail, BreadcrumbItem{Label: literalMessage(p.Names.In(locale)), Href: publicStreamPath(p.Slug), Current: true})
+	return BreadcrumbsView{Items: trail}
+}
+
+// productSources is where the Passports of finished products come from.
+func productSources(p streams.PublicStream) []org.PassportSource {
+	var sources []org.PassportSource
+	for _, s := range p.Stages {
+		if s.IssuesPassports && slices.Contains(p.Products, s.Scope) {
+			sources = append(sources, org.PassportSource{Org: s.Scope.Org, Stream: s.Scope.Stream})
+		}
+	}
+	return sources
+}
+
+// publicProducts keeps the page up when Passports cannot be read, as the page of a
+// Passport does for its chain.
+func (s *Server) publicProducts(ctx context.Context, p streams.PublicStream, organizations organizationDirectory, before string) *PublicProductsView {
+	sources := productSources(p)
+	if len(sources) == 0 {
+		return nil
+	}
+	query := org.PassportQuery{Sources: sources, Cursor: before, Limit: publicProductsPerPage}
+	passports, err := s.orgDPPs.List(ctx, query)
+	if pastTheEnd := err == nil && len(passports.Items) == 0; before != "" && (pastTheEnd || errors.Is(err, org.ErrPassportCursor)) {
+		query.Cursor = ""
+		passports, err = s.orgDPPs.List(ctx, query)
+	}
+	if err != nil {
+		log.Printf("products of stream %s: %v", p.Slug, err)
+		return &PublicProductsView{Unavailable: true}
+	}
+	here := publicStreamPath(p.Slug)
+	view := &PublicProductsView{}
+	if query.Cursor != "" {
+		view.NewestHref = here + "#products"
+	}
+	if passports.Next != "" {
+		view.OlderHref = here + "?" + url.Values{"before": {passports.Next}}.Encode() + "#products"
+	}
+	for _, passport := range passports.Items {
+		view.Items = append(view.Items, publicProduct(passport, organizations))
+	}
+	return view
+}
+
+func publicProduct(passport org.DPPRecord, organizations organizationDirectory) PublicProductView {
+	view := PublicProductView{
+		Name:         strings.TrimSpace(passport.ProductName),
+		Lot:          passport.Lot,
+		Serial:       passport.Serial,
+		Organization: organizations.mark(passport.Org).Name,
+		Href:         digitalLinkURL(passport.GTIN, passport.Lot, passport.Serial),
+	}
+	if issued, err := time.Parse(time.RFC3339, passport.IssuedAt); err == nil {
+		view.IssuedAt, view.IssuedAtISO = humanReadableTraceabilityTime(issued), rfc3339UTC(issued)
+	}
+	return view
 }

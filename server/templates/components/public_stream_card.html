@@ -1,4 +1,4 @@
-{{/* Public homepage stream card: title, description, optional DPP chip, run/step/role metrics, org avatars. Link when Href set. */}}
+{{/* Stream card on /my and /admin/stages: title, description, optional DPP chip, run/step/role metrics, org avatars. Link when Href set. */}}
 
 {{ define "public_stream_card" }}
   {{ if .Href }}
@@ -21,14 +21,12 @@
     <div class="public-stream-card-foot">
       <div class="public-stream-card-metrics">
         {{ template "public_stream_metrics" (dict
-          "layout" "card-row"
           "iconCtx" .
           "instanceCount" .InstanceCount
           "activeCount" .ActiveCount
           "allCompleted" .AllCompleted
           "stepCount" .StepCount
           "roleCount" .RoleCount
-          "organizationCount" 0
         ) }}
       </div>
       {{ if .Organizations }}
