@@ -43,6 +43,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 	if err := validateTaskSchemas(cfg); err != nil {
 		return err
 	}
+	if err := validateOnSubmitKeys(cfg); err != nil {
+		return err
+	}
 	if err := validateSubmitCloses(cfg); err != nil {
 		return err
 	}
@@ -68,20 +71,36 @@ func validateTaskRoles(cfg OrgConfig) error {
 			continue
 		}
 		for _, t := range job.Tasks {
-			raw, ok := t["roles"]
-			if !ok {
-				continue
-			}
 			// rolesFromTask drops what it cannot read, so a shorter result
 			// means a malformed value.
-			list, isList := raw.([]any)
+			list, isList := t["roles"].([]any)
 			roles := rolesFromTask(t)
-			if !isList || len(roles) != len(list) {
+			if t["roles"] != nil && !isList || len(roles) != len(list) {
 				return fmt.Errorf("jobs.%s Task %q: roles must be a list of non-empty strings", jobID, t.ID())
+			}
+			if len(roles) == 0 {
+				return fmt.Errorf("jobs.%s Task %q: roles is missing, so nobody could complete it", jobID, t.ID())
 			}
 			for _, role := range roles {
 				if !slices.Contains(known, role) {
 					return fmt.Errorf("jobs.%s Task %q: unknown role %q (known: %s)", jobID, t.ID(), role, strings.Join(known, ", "))
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// validateOnSubmitKeys refuses a misspelled effect, which would never run.
+func validateOnSubmitKeys(cfg OrgConfig) error {
+	known := []string{"transform", "http", "passport", "close"}
+	for _, jobID := range cfg.Jobs.Keys {
+		job, _ := AsJob(cfg.Jobs.Values[jobID])
+		for i, t := range job.Tasks {
+			onSubmit, _ := t["onSubmit"].(map[string]any)
+			for _, key := range sortedKeys(onSubmit) {
+				if !slices.Contains(known, key) {
+					return fmt.Errorf("jobs.%s.tasks[%d] %q: onSubmit: unknown key %q (known: %s)", jobID, i, t.ID(), key, strings.Join(known, ", "))
 				}
 			}
 		}

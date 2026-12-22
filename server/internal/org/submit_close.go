@@ -108,6 +108,9 @@ func validateSubmitClose(cfg OrgConfig, jobID string, task map[string]any) error
 	if taskOnSubmitDPP(task) {
 		return fmt.Errorf("onSubmit.close and onSubmit.passport exclude each other: work closed early has no Passport")
 	}
+	if needsRowProjection(task) {
+		return fmt.Errorf("onSubmit.close is not allowed on a Task with dynamicProperties: its facts are the rows, without a reason")
+	}
 	if !hasKey(cfg.Stream.Outcomes, declared.Outcome) {
 		return fmt.Errorf("onSubmit.close.outcome %q is not in stream.outcomes", declared.Outcome)
 	}
@@ -135,7 +138,10 @@ func validateReasonField(task map[string]any, name string) error {
 	if !plain {
 		return fmt.Errorf("must be plain text: type string, not a file, a Passport or a choice")
 	}
-	if needsRowProjection(task) || len(stripNonFactFields(task, map[string]any{name: true})) == 0 {
+	if hasKey(node, "default") {
+		return fmt.Errorf("must have no default: the person who closes the work says why")
+	}
+	if len(stripNonFactFields(task, map[string]any{name: true})) == 0 {
 		return fmt.Errorf("is left out of the facts")
 	}
 	return nil

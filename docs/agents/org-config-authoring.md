@@ -252,7 +252,7 @@ reads:
 
 ## Roles catalog (`roles`)
 
-Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists. When a person holds more than one of them, the Commit must name the one they act in; the choices are offered in the Task's order ([ADR-0029](../adr/0029-what-a-submission-records.md)). When the block is present, a Config is refused if a Task names a role that is not in it, or if `roles` is not a list of non-empty strings. `OrgConfig.Roles` is the block's slugs in order; without a block it is derived from the Tasks.
+Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists. When a person holds more than one of them, the Commit must name the one they act in; the choices are offered in the Task's order ([ADR-0029](../adr/0029-what-a-submission-records.md)). When the block is present, a Config is refused if a Task has no `roles`, names a role that is not in the block, or if `roles` is not a list of non-empty strings. `OrgConfig.Roles` is the block's slugs in order; without a block it is derived from the Tasks.
 
 ```yaml
 roles:
@@ -430,8 +430,9 @@ Validation refuses:
 - `close` on a Task outside `stream.instance.job`, or on a Task with `onSubmit.passport`;
 - an `outcome` that `stream.outcomes` does not declare, or a declared outcome without a `label`;
 - a `when` that does not parse or reads `$domain.submissions`;
-- a `reason` that is not a top-level `type: string` property of the Task schema, is a file, a Passport input or a choice (`enum`, `const`, `oneOf`, `anyOf`, `enumCatalogs`, `enumReads`), or is left out of the facts (chrome, `submit: false`);
-- any `close` on a Task with `dynamicProperties`.
+- a `reason` that is not a top-level `type: string` property of the Task schema, is a file, a Passport input or a choice (`enum`, `const`, `oneOf`, `anyOf`, `enumCatalogs`, `enumReads`), or is left out of the facts (chrome, `submit: false`), or has a `default`;
+- `close` on a Task with `dynamicProperties`;
+- an unknown key under `onSubmit` (known: `transform`, `http`, `passport`, `close`), with or without `close`.
 
 How to use it:
 

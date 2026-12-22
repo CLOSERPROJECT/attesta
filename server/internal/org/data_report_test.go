@@ -529,7 +529,7 @@ func TestValidateTaskChromeMeasuresBinding(t *testing.T) {
 			return cfg
 		}, "bound only in dataReport chrome"},
 		{"job without a path to the root", func(t *testing.T, cfg OrgConfig) OrgConfig {
-			cfg.Jobs.Set("offRoot", Job{Tasks: []TaskConfig{{"id": "t"}}})
+			cfg.Jobs.Set("offRoot", Job{Tasks: []TaskConfig{{"id": "t", "roles": []any{"administration"}}}})
 			return withTaskChrome(t, cfg, "offRoot", "t", "extra", map[string]any{
 				"kind": "dataReport", "expr": `{"value": $measures.netto}`,
 			})

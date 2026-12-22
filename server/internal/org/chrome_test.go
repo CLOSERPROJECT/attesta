@@ -222,7 +222,7 @@ func TestValidateTaskChrome(t *testing.T) {
 			job, task := "lot_processing", "closeLot"
 			if tc.offRoot {
 				job, task = "offRoot", "t"
-				cfg.Jobs.Set(job, Job{Tasks: []TaskConfig{{"id": task}}})
+				cfg.Jobs.Set(job, Job{Tasks: []TaskConfig{{"id": task, "roles": []any{"administration"}}}})
 			}
 			cfg = withTaskChrome(t, cfg, job, task, "figures", tc.entry)
 			err = ValidateOrgConfig(cfg)
