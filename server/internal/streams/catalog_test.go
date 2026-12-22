@@ -50,7 +50,13 @@ func (s *configStore) Get(ctx context.Context, scope org.Scope, version string) 
 func (s *configStore) put(t *testing.T, cfg org.OrgConfig) {
 	t.Helper()
 	at := org.Scope{Org: cfg.Org, Stream: cfg.Stream.Key}
-	if err := s.Put(t.Context(), at, "1", cfg); err != nil {
+	err := s.Put(t.Context(), at, "1", cfg)
+	// A stored version is never overwritten: deleting the stream frees it, as a reseed does.
+	if errors.Is(err, org.ErrConfigVersionTaken) {
+		s.remove(t, scopeName(at))
+		err = s.Put(t.Context(), at, "1", cfg)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetActiveVersion(t.Context(), at, "1"); err != nil {
@@ -327,8 +333,8 @@ func TestCatalogSettlesAMerge(t *testing.T) {
 		t.Errorf("the other record = %+v, want a draft without a stream that keeps its text", lost)
 	}
 
-	b.configs.put(t, stage("a:2", nil, "z"))
-	b.wantPublic("glass: a b z a:2 > a:2")
+	b.configs.put(t, stage("a:s2", nil, "z"))
+	b.wantPublic("glass: a b z a:s2 > a:s2")
 	if r := b.review(keep); r.State != Matched || b.review(lose).State != Gone {
 		t.Errorf("the other record came back: %s", describeReview(r))
 	}

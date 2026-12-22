@@ -424,7 +424,7 @@ func TestReviewSeenFollowsWhatTheAdminConfirms(t *testing.T) {
 
 // randomConfigs often keeps most of base, as a real change does.
 func randomConfigs(random *rand.Rand, base []org.OrgConfig) []org.OrgConfig {
-	stageNames := []string{"a", "a:2", "b", "b:2", "c", "d", "e"}
+	stageNames := []string{"a", "a:s2", "b", "b:s2", "c", "d", "e"}
 	few := random.IntN(2) == 0
 	var out []org.OrgConfig
 	for _, name := range stageNames {

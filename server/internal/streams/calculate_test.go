@@ -32,10 +32,22 @@ func stage(name string, materials []string, sources ...string) org.OrgConfig {
 		inputs[string(rune('a'+i))] = org.PassportInputSpec{From: org.PassportSources{{Org: scope(from).Org, Stream: scope(from).Stream, Kind: kind}}}
 	}
 	return org.OrgConfig{
-		Org:    scope(name).Org,
-		Stream: &org.StreamConfig{Key: scope(name).Stream, Title: strings.ToUpper(name), Materials: materials},
-		DPP:    &org.DPPConfig{Subject: org.DPPSubjectConfig{Entity: "item"}},
+		Org:      scope(name).Org,
+		Timezone: "Europe/Rome",
+		Stream: &org.StreamConfig{
+			Key: scope(name).Stream, Title: strings.ToUpper(name), Materials: materials,
+			Instance: org.StreamInstance{Job: "j"}, Steps: []org.StreamStep{{Job: "j"}},
+		},
+		DPP: &org.DPPConfig{
+			Subject:  org.DPPSubjectConfig{Entity: "item"},
+			Identity: org.DPPIdentityConfig{GTIN: "09520000000001", Lot: "1", Serial: "1"},
+			Snapshot: org.DPPSnapshotConfig{Expr: "{}"},
+		},
 		Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {Inputs: inputs}}},
+		Jobs: org.OrderedObject{Keys: []string{"j"}, Values: map[string]any{"j": org.Job{
+			Repeatable: true, InstanceID: "$.id", Label: "Job",
+			Tasks: []org.TaskConfig{{"id": "j/a", "title": "A", "roles": []any{"op"}, "schema": map[string]any{"type": "object"}}},
+		}}},
 	}
 }
 
