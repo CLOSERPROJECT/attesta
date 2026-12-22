@@ -25,6 +25,7 @@ import {
 import { createHttpLoadDomainPort } from './http-load-port.js';
 import type { LoadDomainPort } from './load-port.js';
 import { operatorFromLoad, type OperatorIdentity } from './form/operator-identity.js';
+import type { ParkedUpload } from './form/form-uploads.svelte.js';
 import type { TaskAddress } from './task-address.js';
 import { orderedJobIdsFromWorklist, taskPath, type LoadResult, type WorklistJob } from './types.js';
 
@@ -73,6 +74,9 @@ export class OrgSession {
 	// Plain Set: observers only gate Commit notifications, never render.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	readonly #commitObservers = new Set<CommitObserver>();
+	// Plain Map: read once when a form opens, never rendered.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	readonly #parkedUploads = new Map<string, readonly ParkedUpload[]>();
 	#identity: DraftIdentity | null = null;
 	#hideCleanup: (() => void) | null = null;
 
@@ -234,8 +238,29 @@ export class OrgSession {
 		return this.drafts[draftKey(taskPath, draftBagInstanceKey)]?.dirty === true;
 	};
 
+	/**
+	 * Uploads cut short by closing a form wait with its Draft, so that reopening it shows
+	 * them. Without a dirty Draft the person has discarded or sent the form.
+	 */
+	parkUploads = (
+		taskPath: string,
+		draftBagInstanceKey: string,
+		uploads: readonly ParkedUpload[]
+	): void => {
+		if (uploads.length === 0 || !this.hasDirtyDraft(taskPath, draftBagInstanceKey)) return;
+		this.#parkedUploads.set(draftKey(taskPath, draftBagInstanceKey), uploads);
+	};
+
+	takeParkedUploads = (taskPath: string, draftBagInstanceKey: string): readonly ParkedUpload[] => {
+		const key = draftKey(taskPath, draftBagInstanceKey);
+		const uploads = this.#parkedUploads.get(key) ?? [];
+		this.#parkedUploads.delete(key);
+		return uploads;
+	};
+
 	clearDraft = (taskPath: string, jobInstanceId: string): void => {
 		const key = draftKey(taskPath, jobInstanceId);
+		this.#parkedUploads.delete(key);
 		this.#cancelPersist(key);
 		if (key in this.drafts) {
 			const next = { ...this.drafts };
@@ -420,6 +445,7 @@ export class OrgSession {
 		if (prev) {
 			this.flushPendingDrafts();
 			this.drafts = {};
+			this.#parkedUploads.clear();
 			this.#cancelAllPending();
 		}
 		this.#identity = next;

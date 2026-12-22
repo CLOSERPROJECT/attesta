@@ -34,6 +34,10 @@
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 	import { setPassportInputContext } from './form/passport-input-context.js';
+	import { FormUploads } from './form/form-uploads.svelte.js';
+	import { setFormUploadsContext } from './form/form-uploads-context.js';
+	import { createHttpFileUploadPort } from './http-file-upload-port.js';
+	import type { FileUploadPort } from './file-upload-port.js';
 	import { createHttpInputCandidatesPort } from './http-input-candidates-port.js';
 	import type { InputCandidatesPort } from './input-candidates-port.js';
 
@@ -70,6 +74,8 @@
 		taskFormPort?: TaskFormPort;
 		/** Passport input picker port; tests inject a fake. */
 		inputCandidatesPort?: InputCandidatesPort;
+		/** File field upload port; tests inject a fake. */
+		fileUploadPort?: FileUploadPort;
 	};
 
 	let {
@@ -88,7 +94,8 @@
 		submitStart,
 		onCommitted,
 		taskFormPort = createHttpTaskFormPort(),
-		inputCandidatesPort = createHttpInputCandidatesPort()
+		inputCandidatesPort = createHttpInputCandidatesPort(),
+		fileUploadPort = createHttpFileUploadPort()
 	}: Props = $props();
 
 	setTaskFormSubmitContext({
@@ -111,7 +118,29 @@
 	const draftInstanceKey = $derived(draftAddr.draftBagInstanceKey);
 	const drafts = $derived(orgSession.drafts);
 
+	const uploads = untrack(
+		() =>
+			new FormUploads({
+				port: () => fileUploadPort,
+				target: () => ({
+					stream,
+					instance,
+					jobId,
+					taskId,
+					jobInstanceId: normalizeJobInstanceId(jobInstanceId)
+				}),
+				// A form with an upload on its way is one the person has filled in: hold it.
+				onStart: () => writeDraft(readDraft()),
+				parked: orgSession.takeParkedUploads(path, draftInstanceKey)
+			})
+	);
+	setFormUploadsContext(uploads);
+	// Where the uploads wait must not move with a prop that changes as the form closes.
+	const parkedAt = untrack(() => ({ path, key: draftInstanceKey }));
+
 	let submitError = $state.raw<string | null>(null);
+	let submittedTooEarly = $state(false);
+	const waitingForUpload = $derived(submittedTooEarly && uploads.running);
 	let live: LiveTaskForm | null = $state(null);
 	/** Locks fixed at mount, matching the value the live form read then. */
 	let seededFields = $state.raw<readonly string[]>([]);
@@ -224,6 +253,7 @@
 			if (generation !== openedDraftGeneration) {
 				openedDraftGeneration = generation;
 				disposeLive();
+				uploads.discard();
 				submitError = null;
 				liveNumbering = unboundLiveNumbering();
 			}
@@ -304,11 +334,29 @@
 		};
 	});
 
-	onDestroy(() => disposeLive());
+	/** Runs before the form library sees the event, so Enter in a field waits too. */
+	function holdSubmitForUploads(event: SubmitEvent) {
+		submittedTooEarly = uploads.running;
+		if (!submittedTooEarly) return;
+		event.preventDefault();
+		event.stopPropagation();
+	}
+
+	function warnBeforeUnload(event: BeforeUnloadEvent) {
+		if (uploads.running) event.preventDefault();
+	}
+
+	onDestroy(() => {
+		orgSession.parkUploads(parkedAt.path, parkedAt.key, uploads.close());
+		disposeLive();
+	});
 </script>
+
+<svelte:window onbeforeunload={warnBeforeUnload} />
 
 <section
 	class="space-y-3"
+	onsubmitcapture={holdSubmitForUploads}
 	data-testid={`task-${taskId}`}
 	data-task-path={path}
 	data-instance-id={jobInstanceId || 'provisional'}
@@ -341,6 +389,12 @@
 	{:else}
 		<p class="text-sm text-muted-foreground" data-testid="live-form-missing">
 			{m.form_unavailable()}
+		</p>
+	{/if}
+
+	{#if waitingForUpload}
+		<p class="text-sm" data-testid="task-submit-waits" role="alert">
+			{m.file_wait_for_upload()}
 		</p>
 	{/if}
 

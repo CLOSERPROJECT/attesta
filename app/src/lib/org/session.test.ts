@@ -870,4 +870,27 @@ describe('OrgSession', () => {
 		});
 		expect(session.hasDirtyDraft(provisional.taskPath, provisional.draftBagInstanceKey)).toBe(true);
 	});
+
+	test('uploads cut short wait with the Draft and go with it', () => {
+		const session = new OrgSession({ load: { load: vi.fn() }, hydrate: false, storage: null });
+		const cut = [
+			{
+				path: '["photo"]',
+				file: new File(['x'], 'a.jpg'),
+				failure: { message: '', canRetry: true }
+			}
+		];
+		session.parkUploads('job/inspect', 'J-1', cut);
+		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual([]);
+
+		session.setDraft('job/inspect', 'J-1', {});
+		session.parkUploads('job/inspect', 'J-1', cut);
+		expect(session.takeParkedUploads('job/inspect', 'J-2')).toEqual([]);
+		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual(cut);
+		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual([]);
+
+		session.parkUploads('job/inspect', 'J-1', cut);
+		session.clearDraft('job/inspect', 'J-1');
+		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual([]);
+	});
 });
