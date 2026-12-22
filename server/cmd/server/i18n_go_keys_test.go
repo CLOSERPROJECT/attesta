@@ -20,7 +20,7 @@ import (
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	cats := pagetest.Messages(t)
 	keys := collectGoCatalogKeys(t)
-	for _, spelled := range []string{"dpp_chrome_subtitle", "home_notice_email_verified", "chrome_dashboard", "login_error_invalid_credentials"} {
+	for _, spelled := range []string{"dpp_chrome_subtitle", "home_notice_email_verified", "chrome_dashboard", "login_error_invalid_credentials", "stream_stages_one", "stream_stages_other"} {
 		if _, ok := keys[spelled]; !ok {
 			t.Errorf("did not find %q; the scanner may be broken", spelled)
 		}
@@ -86,16 +86,23 @@ func goSources(t *testing.T) []string {
 }
 
 // The argument of each function of internal/page that takes a key.
-var keyArguments = map[string]int{"Text": 1, "WithNotice": 1, "Say": 0}
+var keyArguments = map[string]int{"Text": 1, "WithNotice": 1, "Say": 0, "Count": 0}
 
 func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
 	at, takesKey := keyArguments[callName(call.Fun)]
 	if !takesKey || len(call.Args) <= at {
 		return
 	}
-	if lit, ok := call.Args[at].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-		keys[unquoteGoString(lit.Value)] = struct{}{}
+	lit, ok := call.Args[at].(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return
 	}
+	key := unquoteGoString(lit.Value)
+	if callName(call.Fun) == "Count" {
+		keys[key+"_one"], keys[key+"_other"] = struct{}{}, struct{}{}
+		return
+	}
+	keys[key] = struct{}{}
 }
 
 func recordStructKeyLiteral(kv *ast.KeyValueExpr, keys map[string]struct{}) {

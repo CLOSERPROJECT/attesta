@@ -201,7 +201,7 @@ func (p adminStreamPages) summary(r streams.Review) AdminStreamSummaryView {
 	view := AdminStreamSummaryView{Name: r.Record.Names.In(p.locale)}
 	if len(stages) > 0 {
 		view.Organizations = p.organizationNames(stages)
-		view.Stages = catalogCount("stream_stages", len(stages))
+		view.Stages = page.Count("stream_stages", len(stages))
 	}
 	if len(r.Streams) == 1 {
 		view.Material = r.Streams[0].Material
@@ -250,15 +250,6 @@ func organizationsOf(stages []streams.Stage) []string {
 	return slugs
 }
 
-// catalogCount picks the _one or _other form of key.
-func catalogCount(key string, count int, args ...any) page.Message {
-	form := "_other"
-	if count == 1 {
-		form = "_one"
-	}
-	return page.Say(key+form, append(args, "count", count)...)
-}
-
 // changes says what happened to a record that needs a review, the gravest first.
 func (p adminStreamPages) changes(r streams.Review) []page.Message {
 	public := r.Record.Status == streams.Published
@@ -287,7 +278,7 @@ func (p adminStreamPages) changes(r streams.Review) []page.Message {
 			for _, slug := range hidden {
 				names = append(names, p.organizations.mark(slug).Name)
 			}
-			out = append(out, catalogCount("admin_stream_change_hidden", len(hidden), "organizations", strings.Join(names, ", ")))
+			out = append(out, page.Count("admin_stream_change_hidden", len(hidden), "organizations", strings.Join(names, ", ")))
 			if issuesFinalPassports(r.Streams[0]) {
 				out = append(out, page.Say("admin_stream_passports_name_sources"))
 			}
@@ -297,14 +288,14 @@ func (p adminStreamPages) changes(r streams.Review) []page.Message {
 			for _, scope := range r.Lost {
 				lost = append(lost, p.stage(scope))
 			}
-			out = append(out, catalogCount("admin_stream_change_lost", len(lost), "stages", p.stageNames(lost)))
+			out = append(out, page.Count("admin_stream_change_lost", len(lost), "stages", p.stageNames(lost)))
 		}
 		if len(r.Added) > 0 {
 			key := "admin_stream_change_added"
 			if r.Replaced {
 				key = "admin_stream_change_waiting"
 			}
-			out = append(out, catalogCount(key, len(r.Added), "stages", p.stageNames(r.Added)))
+			out = append(out, page.Count(key, len(r.Added), "stages", p.stageNames(r.Added)))
 		}
 		return out
 	}
@@ -481,7 +472,7 @@ func (p adminStreamPages) mergeChoice(kept streams.Review) AdminStreamChoiceView
 	choice.Action.DialogID = "merge-" + kept.Record.ID
 	choice.Action.LabelKey = "admin_stream_merge_keep"
 	choice.Action.Title = page.Say("admin_stream_merge_keep_title", "name", name)
-	choice.Action.Body = []page.Message{catalogCount("admin_stream_merge_keep_body", len(others), "names", strings.Join(others, ", "))}
+	choice.Action.Body = []page.Message{page.Count("admin_stream_merge_keep_body", len(others), "names", strings.Join(others, ", "))}
 	if hides && kept.Record.Status == streams.Draft {
 		choice.Action.Body = append(choice.Action.Body, page.Say("admin_stream_merge_keep_draft", "name", name))
 	}

@@ -226,7 +226,7 @@ func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, 
 		http.NotFound(w, r)
 		return
 	}
-	items := platformAdminOrgCreationRequestRows(r.Context(), s.Server)
+	items := s.organizationRequestRows(r.Context())
 	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
 	s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, page))
 }

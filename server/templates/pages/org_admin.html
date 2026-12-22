@@ -726,7 +726,7 @@
                     <input type="hidden" name="userId" value="{{ .UserID }}" />
                     <div class="form-field">
                       <label>{{ t `org_admin_organization_roles_label` }}</label>
-                      {{ template "roles_picker" (rolesPicker (withoutOrgAdmin .RoleOptions) false) }}
+                      {{ template "roles_picker" (rolesPicker .RoleOptions false) }}
                     </div>
                     <div class="form-field">
                       {{ if .OrgAdminStandingLocked }}

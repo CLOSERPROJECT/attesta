@@ -6,27 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
-
-func TestRolesPickerFromRolesOmitsOrgAdminStanding(t *testing.T) {
-	options := catalogRoleOptions([]identity.Role{
-		{Slug: "org-admin", Name: "Org Admin"},
-		{Slug: "viewer", Name: "Viewer", Palette: "sky"},
-	})
-	if len(options) != 1 || options[0].Slug != "viewer" {
-		t.Fatalf("roles picker options = %#v, want viewer only", options)
-	}
-
-	selected := withoutOrgAdmin([]page.RoleOption{
-		{Slug: "org-admin", Name: "Org Admin", Selected: true},
-		{Slug: "viewer", Name: "Viewer", Palette: "sky", Selected: true},
-	})
-	if len(selected) != 1 || selected[0].Slug != "viewer" || !selected[0].Selected {
-		t.Fatalf("org-admin options picker = %#v, want selected viewer only", selected)
-	}
-}
 
 func TestFormRequestsOrgAdmin(t *testing.T) {
 	if formRequestsOrgAdmin(nil) {

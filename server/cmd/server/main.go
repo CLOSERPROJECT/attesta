@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -312,7 +311,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 	}
 	var pendingOrgCreation []page.OrganizationRequestRow
 	if user.IsPlatformAdmin {
-		pendingOrgCreation = platformAdminOrgCreationRequestRows(r.Context(), s.Server)
+		pendingOrgCreation = s.organizationRequestRows(r.Context())
 	}
 	yourTurnBand := buildMyHomeYourTurnBand(pendingStreams, 1)
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
@@ -549,19 +548,6 @@ func formRequestsOrgAdmin(form url.Values) bool {
 	default:
 		return false
 	}
-}
-
-func catalogRoleOptions(roles []identity.Role) []page.RoleOption {
-	roles = identity.PickableRoles(roles)
-	options := make([]page.RoleOption, 0, len(roles))
-	for _, role := range roles {
-		options = append(options, roleOption(role))
-	}
-	return options
-}
-
-func roleOption(role identity.Role) page.RoleOption {
-	return page.RoleOption{Slug: strings.TrimSpace(role.Slug), Name: strings.TrimSpace(role.Name), Palette: role.PaletteKey()}
 }
 
 // ensureOrgAdminRoleOption reserves the Org admin slug when checking role-name collisions.
@@ -887,7 +873,11 @@ func (s *Server) platformAdminView(r *http.Request, user *access.User, confirmat
 		totalPages = (orgPage.Total + limit - 1) / limit
 	}
 	rows := platformAdminOrganizationRows(context.Background(), orgPage.Organizations, s.identity)
-	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
+	requests, err := s.affiliation.OrganizationCreationRequests(context.Background())
+	if err != nil {
+		log.Printf("failed to list pending organization creation requests: %v", err)
+		requests = nil // a cursor that breaks gives the ones before it
+	}
 	view := PlatformAdminView{
 		Base:        s.site.BaseFor(r, user.Person(), "platform_admin_body"),
 		ActivePanel: "organizations",
@@ -899,7 +889,7 @@ func (s *Server) platformAdminView(r *http.Request, user *access.User, confirmat
 			AriaLabelKey: "platform_admin_pagination_aria", HxTarget: "#platform-admin-results", PushURL: true,
 		}.Numbered(currentPage, totalPages, func(number int) string { return platformAdminPath(errs.SearchQuery, number) }),
 		Organizations:              rows,
-		PendingOrgCreationRequests: pendingRows,
+		PendingOrgCreationRequests: page.OrganizationRequestRows(requests),
 		Confirmation:               s.platformAdminConfirmation(r, confirmation),
 		OrganizationError:          errs.Organization,
 		OrganizationDialogAction:   errs.DialogAction,
@@ -911,26 +901,6 @@ func (s *Server) platformAdminView(r *http.Request, user *access.User, confirmat
 	}
 	view.Console = platformAdminConsole(view)
 	return view
-}
-
-func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []page.OrganizationRequestRow {
-	pending, err := s.affiliation.OrganizationCreationRequests(ctx)
-	if err != nil {
-		log.Printf("failed to list pending organization creation requests: %v", err)
-		return nil
-	}
-	rows := make([]page.OrganizationRequestRow, 0, len(pending))
-	for _, req := range pending {
-		rows = append(rows, page.OrganizationRequestRow{
-			ID:             req.ID.Hex(),
-			RequesterEmail: strings.TrimSpace(req.RequesterEmail),
-			ProposedName:   strings.TrimSpace(req.ProposedName),
-			ProposedSlug:   strings.TrimSpace(req.ProposedSlug),
-			CreatedAt:      page.Timestamp(req.CreatedAt),
-			CreatedAtISO:   req.CreatedAt.UTC().Format(time.RFC3339),
-		})
-	}
-	return rows
 }
 
 func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *access.User, confirmation string, errs PlatformAdminErrors) {
@@ -1263,44 +1233,6 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// roleOptionsForSlugs resolves requested role slugs against the org catalog for pill display.
-func roleOptionsForSlugs(catalog []identity.Role, slugs []string) []page.RoleOption {
-	bySlug := make(map[string]page.RoleOption, len(catalog))
-	for _, role := range catalog {
-		key := canonifySlug(role.Slug)
-		if key == "" {
-			continue
-		}
-		bySlug[key] = roleOption(role)
-	}
-	out := make([]page.RoleOption, 0, len(slugs))
-	seen := make(map[string]struct{}, len(slugs))
-	for _, slug := range slug.Unique(slugs) {
-		key := canonifySlug(slug)
-		if key == "" {
-			continue
-		}
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		if role, ok := bySlug[key]; ok {
-			role.Name = cmp.Or(role.Name, role.Slug)
-			out = append(out, role)
-			continue
-		}
-		name := slug
-		if identity.IsOrgAdminSlug(slug) {
-			name = "Org Admin"
-		}
-		out = append(out, page.RoleOption{
-			Slug: slug,
-			Name: name,
-		})
-	}
-	return out
-}
-
 func organizationRoleInUse(roleSlug string, users []OrgAdminUserRow, invites []OrgAdminInviteRow) bool {
 	trimmedRoleSlug := strings.TrimSpace(roleSlug)
 	if trimmedRoleSlug == "" {
@@ -1417,7 +1349,7 @@ func buildOrgAdminInviteRowsFromMemberships(memberships []identity.Membership, r
 			MembershipID:   strings.TrimSpace(membership.ID),
 			Email:          membership.Email,
 			RoleSlugs:      roleSlugs,
-			Roles:          roleOptionsForSlugs(roles, roleSlugs),
+			Roles:          page.RoleOptionsFor(roleSlugs, roles),
 			CreatedAt:      membership.InvitedAt,
 			CreatedAtLabel: page.Timestamp(membership.InvitedAt),
 			Status:         status,
@@ -1437,19 +1369,6 @@ func pendingOrgAdminInviteRows(invites []OrgAdminInviteRow) []OrgAdminInviteRow 
 	return pending
 }
 
-func joinRequestRows(pending []affiliation.JoinRequest, roles []identity.Role) []page.JoinRequestRow {
-	rows := make([]page.JoinRequestRow, 0, len(pending))
-	for _, req := range pending {
-		rows = append(rows, page.JoinRequestRow{
-			ID:             req.ID.Hex(),
-			RequesterEmail: strings.TrimSpace(req.RequesterEmail),
-			Roles:          roleOptionsForSlugs(roles, req.RoleSlugs),
-			CreatedAt:      page.Timestamp(req.CreatedAt),
-		})
-	}
-	return rows
-}
-
 func (s *Server) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
 	visitor := access.ForAffiliation(user)
 	pending, err := s.affiliation.JoinRequests(ctx, visitor)
@@ -1463,7 +1382,17 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *access.User) ([]pa
 	if org, orgErr := s.identity.GetOrganizationBySlug(ctx, visitor.OrgSlug); orgErr == nil && org != nil {
 		roles = identity.PickableRoles(org.Roles)
 	}
-	return joinRequestRows(pending, roles), nil
+	return page.JoinRequestRows(pending, roles), nil
+}
+
+// organizationRequestRows leaves the rest of the page standing when they cannot be listed.
+func (s stagePages) organizationRequestRows(ctx context.Context) []page.OrganizationRequestRow {
+	requests, err := s.affiliation.OrganizationCreationRequests(ctx)
+	if err != nil {
+		log.Printf("failed to list pending organization creation requests: %v", err)
+		return nil
+	}
+	return page.OrganizationRequestRows(requests)
 }
 
 func (s *Server) upcomingStreamRows(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
@@ -1492,7 +1421,7 @@ func (s *Server) loadOrgAdminState(ctx context.Context, user *access.User, orgSl
 	if identityUsersErr != nil {
 		return nil, nil, nil, nil, identityUsersErr
 	}
-	orgUsers := buildOrgAdminUserRowsFromIdentity(catalogRoleOptions(roles), identityUsers)
+	orgUsers := buildOrgAdminUserRowsFromIdentity(page.RoleOptions(roles), identityUsers)
 	annotateOrgAdminUserRows(orgUsers, user)
 
 	if memberships, membershipsErr := s.identity.ListOrganizationMemberships(ctx, org.Slug); membershipsErr == nil {
@@ -1544,7 +1473,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		RoleRows:            roleRows,
 		Users:               orgUsers,
 		Invites:             pendingInvites,
-		PendingJoinRequests: joinRequestRows(pendingJoins, roles),
+		PendingJoinRequests: page.JoinRequestRows(pendingJoins, roles),
 		InviteLink:          strings.TrimSpace(inviteLink),
 		Error:               firstNonEmpty(errs.Organization, errs.Role, errs.Invite, errs.Users),
 	}
@@ -1691,7 +1620,7 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 		s.logAndRenderOrgAdminError(w, r, user, user.OrgSlug, "", OrgAdminErrors{Role: oaErrorRoleLoadUsersFailed}, membershipsErr, "failed to list organization memberships for role action in %s", user.OrgSlug)
 		return
 	}
-	roleRows := buildOrgAdminRoleRows(org.Roles, buildOrgAdminUserRowsFromIdentity(catalogRoleOptions(org.Roles), orgUsers), buildOrgAdminInviteRowsFromMemberships(memberships, org.Roles, s.nowUTC()))
+	roleRows := buildOrgAdminRoleRows(org.Roles, buildOrgAdminUserRowsFromIdentity(page.RoleOptions(org.Roles), orgUsers), buildOrgAdminInviteRowsFromMemberships(memberships, org.Roles, s.nowUTC()))
 
 	findRoleRow := func(roleSlug string) *OrgAdminRoleRow {
 		for idx := range roleRows {

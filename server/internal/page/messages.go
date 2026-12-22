@@ -43,6 +43,15 @@ func Say(key string, args ...any) Message {
 	return Message{Key: key, Args: args}
 }
 
+// Count picks the _one or _other form of key, and puts count in it.
+func Count(key string, count int, args ...any) Message {
+	form := "_other"
+	if count == 1 {
+		form = "_one"
+	}
+	return Say(key+form, append(args, "count", count)...)
+}
+
 func Literal(text string) Message {
 	return Message{Text: text}
 }

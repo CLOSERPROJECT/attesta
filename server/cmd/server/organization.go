@@ -2,7 +2,6 @@ package main
 
 import (
 	"html/template"
-	"slices"
 	"strings"
 	"time"
 
@@ -14,7 +13,6 @@ func organizationTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"orgAdminConsole":         orgAdminConsole,
 		"orgPendingRowFromInvite": orgPendingRowFromInvite,
-		"withoutOrgAdmin":         withoutOrgAdmin,
 	}
 }
 
@@ -120,7 +118,7 @@ type OrgAdminInviteRow struct {
 }
 
 func (v OrgAdminView) InviteRoleOptions() []page.RoleOption {
-	return catalogRoleOptions(v.Roles)
+	return page.RoleOptions(v.Roles)
 }
 
 // RoleDialogAutoOpen reports whether a role dialog should reopen after a failed POST.
@@ -140,10 +138,6 @@ func (v OrgAdminView) RoleDialogAutoOpen(action, slug string) bool {
 // InviteDialogAutoOpen reports whether the add-user dialog should reopen.
 func (v OrgAdminView) InviteDialogAutoOpen() bool {
 	return strings.TrimSpace(v.InviteError) != "" || strings.TrimSpace(v.InviteLink) != ""
-}
-
-func withoutOrgAdmin(options []page.RoleOption) []page.RoleOption {
-	return slices.DeleteFunc(slices.Clone(options), func(option page.RoleOption) bool { return identity.IsOrgAdminSlug(option.Slug) })
 }
 
 func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {

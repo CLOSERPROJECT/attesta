@@ -212,7 +212,7 @@ func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.Categor
 }
 
 func streamCount(n int) *CategorySidebarCountView {
-	return &CategorySidebarCountView{Number: n, Spoken: catalogCount("public_streams_count", n)}
+	return &CategorySidebarCountView{Number: n, Spoken: page.Count("public_streams_count", n)}
 }
 
 // cardLogos fits one line of the narrowest card.
@@ -249,8 +249,8 @@ func organizationMarks(p streams.PublicStream, organizations organizationDirecto
 
 func publishedStreamFacts(p streams.PublicStream) PublishedStreamFactsView {
 	return PublishedStreamFactsView{
-		Stages:          catalogCount("stream_stages", len(p.Stages)),
-		Organizations:   catalogCount("stream_organizations", len(organizationsOf(p.Stages))),
+		Stages:          page.Count("stream_stages", len(p.Stages)),
+		Organizations:   page.Count("stream_organizations", len(organizationsOf(p.Stages))),
 		IssuesPassports: len(productSources(p)) > 0,
 	}
 }

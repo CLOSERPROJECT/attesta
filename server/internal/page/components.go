@@ -73,14 +73,6 @@ type ConsoleLink struct {
 	HasAttention bool
 }
 
-// RoleOption is a role to pick, or one that somebody has or asks for.
-type RoleOption struct {
-	Slug     string
-	Name     string
-	Palette  string
-	Selected bool
-}
-
 type rolesPickerView struct {
 	Options          []RoleOption
 	RequireSelection bool
@@ -133,14 +125,6 @@ type PendingRow struct {
 	Date         string
 }
 
-// JoinRequestRow is a request to join an Organization, in its console and on /my.
-type JoinRequestRow struct {
-	ID             string
-	RequesterEmail string
-	Roles          []RoleOption
-	CreatedAt      string
-}
-
 func pendingJoinRequest(row JoinRequestRow) PendingRow {
 	return PendingRow{
 		Email:        strings.TrimSpace(row.RequesterEmail),
@@ -148,17 +132,6 @@ func pendingJoinRequest(row JoinRequestRow) PendingRow {
 		DateLabelKey: "org_admin_requested_on",
 		Date:         strings.TrimSpace(row.CreatedAt),
 	}
-}
-
-// OrganizationRequestRow is a request for a new Organization, in the Platform Admin console
-// and on /my.
-type OrganizationRequestRow struct {
-	ID             string
-	RequesterEmail string
-	ProposedName   string
-	ProposedSlug   string
-	CreatedAt      string
-	CreatedAtISO   string
 }
 
 // OrganizationMark is a logo, or initials, next to the name.
