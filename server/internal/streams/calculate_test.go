@@ -10,17 +10,30 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-// stage is a Config of Organization name. Each source is "name", "name/kind" or,
-// for a stage that is not in the test, any other name.
+// scope reads "org", or "org:stream" for another stage of the same Organization.
+func scope(name string) org.Scope {
+	orgSlug, stream, ok := strings.Cut(name, ":")
+	if !ok {
+		stream = "s"
+	}
+	return org.Scope{Org: orgSlug, Stream: stream}
+}
+
+func scopeName(s org.Scope) string {
+	return strings.TrimSuffix(s.Org+":"+s.Stream, ":s")
+}
+
+// stage is the Config of scope(name). Each source is "name", "name/kind" or, for a
+// stage that is not in the test, any other name.
 func stage(name string, materials []string, sources ...string) org.OrgConfig {
 	inputs := map[string]org.PassportInputSpec{}
 	for i, source := range sources {
 		from, kind, _ := strings.Cut(source, "/")
-		inputs[string(rune('a'+i))] = org.PassportInputSpec{From: org.PassportSources{{Org: from, Stream: "s", Kind: kind}}}
+		inputs[string(rune('a'+i))] = org.PassportInputSpec{From: org.PassportSources{{Org: scope(from).Org, Stream: scope(from).Stream, Kind: kind}}}
 	}
 	return org.OrgConfig{
-		Org:    name,
-		Stream: &org.StreamConfig{Key: "s", Title: strings.ToUpper(name), Materials: materials},
+		Org:    scope(name).Org,
+		Stream: &org.StreamConfig{Key: scope(name).Stream, Title: strings.ToUpper(name), Materials: materials},
 		DPP:    &org.DPPConfig{Subject: org.DPPSubjectConfig{Entity: "item"}},
 		Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {Inputs: inputs}}},
 	}
@@ -34,7 +47,7 @@ func withoutPassports(cfg org.OrgConfig) org.OrgConfig {
 func names(scopes []org.Scope) string {
 	var out []string
 	for _, s := range scopes {
-		out = append(out, s.Org)
+		out = append(out, scopeName(s))
 	}
 	return strings.Join(out, " ")
 }
@@ -42,7 +55,7 @@ func names(scopes []org.Scope) string {
 func stageNames(stages []Stage) string {
 	var out []string
 	for _, s := range stages {
-		out = append(out, s.Scope.Org)
+		out = append(out, scopeName(s.Scope))
 	}
 	return strings.Join(out, " ")
 }
