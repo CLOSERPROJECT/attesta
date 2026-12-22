@@ -42,23 +42,12 @@ func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, adm
 	if authErr != nil {
 		logRequestError(r, authErr, "cerbos check failed for formata builder card")
 	}
-	view := PlatformAdminView{
+	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
 		PageBase:         s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
 		ActivePanel:      "stages",
 		Groups:           groups,
 		StreamCatalog:    streamCatalog,
 		ShowCreateStream: showCreateStream && authErr == nil,
 		Breadcrumbs:      buildPlatformAdminBreadcrumbs("stages"),
-	}
-	view.Console = platformAdminConsole(view)
-
-	if wantsAdminConsolePartial(r) {
-		if err := s.render(w, r, "admin_console", view.Console); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-		}
-		return
-	}
-	if err := s.render(w, r, "platform_admin.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	})
 }

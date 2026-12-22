@@ -643,9 +643,5 @@ func suggestedSubCategory(r streams.Review) streams.SubCategory {
 }
 
 func (p adminStreamPages) hasSubCategory(chosen streams.SubCategory) bool {
-	return slices.ContainsFunc(p.taxonomy, func(category TaxonomyCategoryNode) bool {
-		return category.Slug == chosen.Category && slices.ContainsFunc(category.SubCategories, func(sub TaxonomySubCategoryNode) bool {
-			return sub.Slug == chosen.Slug
-		})
-	})
+	return taxonomyHasPath(p.taxonomy, chosen.Category, chosen.Slug)
 }
