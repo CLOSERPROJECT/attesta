@@ -75,7 +75,7 @@
 	"stream_status_not_done": "Non svolto",
 	"stream_status_done": "Fatto",
 	"stream_status_done_me": "Fatto (Io)",
-	"stream_status_ended": "Chiuso",
+	"stream_status_ended": "Chiuso in anticipo",
 	"handoff_waiting_role_unknown": "Il prossimo lavoro aspetta un altro ruolo.",
 	"handoff_waiting_role_one": "Il prossimo lavoro aspetta il ruolo: {role}.",
 	"handoff_waiting_roles": "Il prossimo lavoro aspetta i ruoli: {roles}.",

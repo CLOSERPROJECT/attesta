@@ -75,7 +75,7 @@
 	"stream_status_not_done": "Not done",
 	"stream_status_done": "Done",
 	"stream_status_done_me": "Done (Me)",
-	"stream_status_ended": "Closed",
+	"stream_status_ended": "Closed early",
 	"handoff_waiting_role_unknown": "Next work is waiting for another role.",
 	"handoff_waiting_role_one": "Next work waits for role: {role}.",
 	"handoff_waiting_roles": "Next work waits for roles: {roles}.",
