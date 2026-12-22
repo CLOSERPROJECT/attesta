@@ -108,14 +108,12 @@ type AdminStreamFormView struct {
 	// Description belongs to Locale, as Name does.
 	Description string
 	// Typed is text in other languages that is not saved yet.
-	Typed               []AdminStreamTypedText
+	Typed               []AdminTypedText
 	SubCategories       []AdminSubCategoryGroupView
 	SubCategoryRequired bool
 	SubCategoryHintKey  string
 	SaveKey             string
 }
-
-type AdminStreamTypedText struct{ Field, Value string }
 
 type AdminSubCategoryGroupView struct {
 	Name    string
@@ -568,26 +566,17 @@ func (p adminStreamPages) form(r streams.Review, typed adminStreamForm) AdminStr
 	view.Required = view.Locale == localized.Primary
 	switch {
 	case !view.Required:
-		view.HintKey = "admin_stream_form_hint_translation"
+		view.HintKey = "admin_text_hint_translation"
 	case r.State == streams.New:
-		view.HintKey = "admin_stream_form_hint_english"
+		view.HintKey = "admin_text_hint_english"
 	}
 	if r.State == streams.New || !published && r.State != streams.Gone {
 		view.SaveKey = "admin_stream_save_draft"
 	}
 	view.Name, view.Description = text.Names[view.Locale], text.Descriptions[view.Locale]
 	view.Locales = chromeLocales(view.Locale)
-	for _, l := range supportedLocales {
-		if l == view.Locale {
-			continue
-		}
-		if v, ok := typed.names[l]; ok && v != r.Record.Names[l] {
-			view.Typed = append(view.Typed, AdminStreamTypedText{"name_" + l, v})
-		}
-		if v, ok := typed.descriptions[l]; ok && v != r.Record.Descriptions[l] {
-			view.Typed = append(view.Typed, AdminStreamTypedText{"description_" + l, v})
-		}
-	}
+	view.Typed = append(unsavedText("name", view.Locale, typed.names, r.Record.Names),
+		unsavedText("description", view.Locale, typed.descriptions, r.Record.Descriptions)...)
 
 	chosen := text.SubCategory
 	if typed.subCategory == nil && chosen == (streams.SubCategory{}) {

@@ -360,7 +360,7 @@ func TestAdminStreamFromNoNameToPublic(t *testing.T) {
 
 		page := b.get(adminStreamPath("a--s"))
 		b.says(page, "admin_stream_state_new")
-		b.says(page, "admin_stream_form_hint_english")
+		b.says(page, "admin_text_hint_english")
 		b.saysNot(page, "admin_stream_publish")
 		if !strings.Contains(page.raw, `name="name_en"`) {
 			t.Error("a stream without a name starts with English in every site language")
@@ -428,7 +428,7 @@ func TestAdminStreamTextInTwoLanguages(t *testing.T) {
 	record := b.named("a--s", "Glass")
 
 	page := b.get(adminStreamPath(record.ID) + "?lang=it")
-	b.says(page, "admin_stream_form_hint_translation")
+	b.says(page, "admin_text_hint_translation")
 	form := url.Values{"intent": {"save"}, "locale": {"it"}, "revision": {"1"}, "name_it": {" Vetro "}, "description_it": {"Tutto"}, "sub_category": {"supply-chain/procurement"}}
 	page = b.redirected(b.post(record.ID, form))
 	if !strings.Contains(page.raw, `value="Vetro"`) {

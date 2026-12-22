@@ -548,11 +548,11 @@ summary.platform-admin-taxonomy-category-head::marker {
 }
 
 .admin-stream-facts,
-.admin-stream-hint {
+.admin-hint {
   color: var(--secondary-foreground);
 }
 
-.admin-stream-hint {
+.admin-hint {
   margin: 0;
   font-size: var(--text-sm);
 }
@@ -622,7 +622,7 @@ summary.platform-admin-taxonomy-category-head::marker {
   max-width: 40rem;
 }
 
-.admin-stream-locale {
+.admin-locale {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
@@ -631,7 +631,7 @@ summary.platform-admin-taxonomy-category-head::marker {
   border: 0;
 }
 
-.admin-stream-locale-switch {
+.admin-locale-switch {
   display: flex;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
@@ -639,7 +639,7 @@ summary.platform-admin-taxonomy-category-head::marker {
   font-size: var(--text-sm);
 }
 
-.admin-stream-locale-link {
+.admin-locale-link {
   padding: 0;
   border: 0;
   background: none;

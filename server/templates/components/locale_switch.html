@@ -1,0 +1,18 @@
+{{/* The language of the fields in an admin form. A change posts the form, so typed text is kept. */}}
+
+{{ define "locale_switch" }}
+  <legend class="admin-locale-switch">
+    {{ t `admin_text_language` }}
+    {{ range . }}
+      {{ if .Current }}
+        <strong aria-current="true">{{ t .LabelKey }}</strong>
+      {{ else }}
+        <button class="admin-locale-link"
+                type="submit"
+                name="intent"
+                value="switch-{{ .Code }}"
+                formnovalidate>{{ t .LabelKey }}</button>
+      {{ end }}
+    {{ end }}
+  </legend>
+{{ end }}

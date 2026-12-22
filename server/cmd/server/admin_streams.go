@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -103,8 +102,7 @@ func (s *Server) renderAdminConsole(w http.ResponseWriter, r *http.Request, stat
 	}
 }
 
-// adminStreamForm is what the admin typed and did not save yet. A language that was
-// not on screen is missing, so that saving does not undo what somebody else wrote in it.
+// adminStreamForm is what the admin typed and did not save yet.
 type adminStreamForm struct {
 	locale       string
 	revision     int64
@@ -114,17 +112,9 @@ type adminStreamForm struct {
 }
 
 func parseAdminStreamForm(values url.Values) adminStreamForm {
-	form := adminStreamForm{names: localized.Text{}, descriptions: localized.Text{}}
+	form := adminStreamForm{names: postedText(values, "name"), descriptions: postedText(values, "description")}
 	form.locale, _ = supportedLocale(values.Get("locale"))
 	form.revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
-	for _, locale := range supportedLocales {
-		if values.Has("name_" + locale) {
-			form.names[locale] = strings.TrimSpace(values.Get("name_" + locale))
-		}
-		if values.Has("description_" + locale) {
-			form.descriptions[locale] = strings.TrimSpace(values.Get("description_" + locale))
-		}
-	}
 	if values.Has("sub_category") {
 		category, sub, _ := strings.Cut(values.Get("sub_category"), "/")
 		form.subCategory = &streams.SubCategory{Category: category, Slug: sub}
@@ -133,12 +123,10 @@ func parseAdminStreamForm(values url.Values) adminStreamForm {
 }
 
 func (f adminStreamForm) over(saved streams.Text) streams.Text {
-	text := streams.Text{Names: localized.Text{}, Descriptions: localized.Text{}, SubCategory: saved.SubCategory}
-	for _, names := range []localized.Text{saved.Names, f.names} {
-		maps.Copy(text.Names, names)
-	}
-	for _, descriptions := range []localized.Text{saved.Descriptions, f.descriptions} {
-		maps.Copy(text.Descriptions, descriptions)
+	text := streams.Text{
+		Names:        typedOver(saved.Names, f.names),
+		Descriptions: typedOver(saved.Descriptions, f.descriptions),
+		SubCategory:  saved.SubCategory,
 	}
 	if f.subCategory != nil {
 		text.SubCategory = *f.subCategory

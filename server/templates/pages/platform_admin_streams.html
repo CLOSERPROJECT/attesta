@@ -261,23 +261,10 @@
       <input type="hidden" name="locale" value="{{ .Locale }}" />
       {{ range .Typed }}<input type="hidden" name="{{ .Field }}" value="{{ .Value }}" />{{ end }}
 
-      <fieldset class="admin-stream-locale">
-        <legend class="admin-stream-locale-switch">
-          {{ t `admin_stream_form_language` }}
-          {{ range .Locales }}
-            {{ if .Current }}
-              <strong aria-current="true">{{ t .LabelKey }}</strong>
-            {{ else }}
-              <button class="admin-stream-locale-link"
-                      type="submit"
-                      name="intent"
-                      value="switch-{{ .Code }}"
-                      formnovalidate>{{ t .LabelKey }}</button>
-            {{ end }}
-          {{ end }}
-        </legend>
+      <fieldset class="admin-locale">
+        {{ template "locale_switch" .Locales }}
         {{ if .HintKey }}
-          <p class="admin-stream-hint">{{ t .HintKey }}</p>
+          <p class="admin-hint">{{ t .HintKey }}</p>
         {{ end }}
         <div class="form-field">
           <label for="stream-name">{{ t `platform_admin_form_name_label` }}</label>
@@ -313,7 +300,7 @@
           {{ end }}
         </select>
         {{ if .SubCategoryHintKey }}
-          <p class="admin-stream-hint">{{ t .SubCategoryHintKey }}</p>
+          <p class="admin-hint">{{ t .SubCategoryHintKey }}</p>
         {{ end }}
       </div>
       <div class="panel-actions admin-stream-form-actions">
