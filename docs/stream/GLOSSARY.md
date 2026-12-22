@@ -62,7 +62,7 @@ _Avoid_: Pending (vague), scheduled, upcoming (when meaning a calendar event)
 **Stream dashboard**: The screen listing stream instances for one stream.\
 _Avoid_: Home, workflow home
 
-**Platform stream catalog**: The platform-admin screen for browsing and managing Streams across the platform. Detail URLs: Formata `/admin/streams/<stream>/…`; Org-backed `/admin/streams/org/<org>/<stream>/…` (Cerbos `platform_admin`). Distinct from affiliated Stream discovery on Operator home (`/my`). See [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).\
+**Platform stream catalog**: The platform-admin screen at `/admin/stages` for browsing and managing Formata Streams and Org-backed **Stages** across the platform. Detail URLs: Formata `/admin/streams/<stream>/…`; Org-backed `/admin/streams/org/<org>/<stream>/…` (Cerbos `platform_admin`). Distinct from affiliated Stream discovery on Operator home (`/my`). See [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).\
 _Avoid_: Operator home, Stream discovery, `/my` as the Platform Admin stream surface
 
 ### Stream instance detail UI

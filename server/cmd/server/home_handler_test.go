@@ -1054,8 +1054,8 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		for _, want := range []string{
 			`aria-label="` + html.EscapeString(chrome.T("my_home_quick_actions_aria")) + `"`,
 			`class="my-home-quick-actions-list"`,
-			`href="/admin/streams"`,
-			chrome.T("my_home_manage_streams"),
+			`href="/admin/stages"`,
+			chrome.T("my_home_manage_stages"),
 			`href="/admin/organizations"`,
 			chrome.T("my_home_manage_orgs"),
 			`href="/admin/categories"`,
@@ -1966,10 +1966,10 @@ func TestHandleHomePickerDeleteButtonVisibility(t *testing.T) {
 			now:         func() time.Time { return now },
 		}
 
-		req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.handleAdminStreams(rec, req)
+		server.handleAdminStages(rec, req)
 
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -2063,7 +2063,7 @@ func TestHandleHomePickerDeleteButtonVisibility(t *testing.T) {
 	})
 }
 
-func TestHandleAdminStreamsRendersWorkflowPickerCountsByWorkflow(t *testing.T) {
+func TestHandleAdminStagesRendersWorkflowPickerCountsByWorkflow(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "secret")
 
@@ -2147,16 +2147,16 @@ func TestHandleAdminStreamsRendersWorkflowPickerCountsByWorkflow(t *testing.T) {
 
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
-		tmpl:        adminStreamsCatalogTemplates(),
+		tmpl:        adminStagesCatalogTemplates(),
 		configDir:   tempDir,
 		store:       store,
 		enforceAuth: true,
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected status %d, got %d", http.StatusOK, rec.Code)
@@ -2326,7 +2326,7 @@ func TestHandleHomeErrorPaths(t *testing.T) {
 		t.Setenv("ADMIN_PASSWORD", "change-me")
 		server := &Server{
 			authorizer:  fakeAuthorizer{},
-			tmpl:        adminStreamsCatalogTemplates(),
+			tmpl:        adminStagesCatalogTemplates(),
 			configDir:   t.TempDir(),
 			store:       unlistableFormataStore{Store: NewMemoryStore()},
 			identity:    &fakeIdentityStore{},
@@ -2334,10 +2334,10 @@ func TestHandleHomeErrorPaths(t *testing.T) {
 			now:         func() time.Time { return time.Now().UTC() },
 		}
 
-		req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.handleAdminStreams(rec, req)
+		server.handleAdminStages(rec, req)
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 		}
@@ -2717,7 +2717,7 @@ func homePickerTemplates() *template.Template {
 `))
 }
 
-func adminStreamsCatalogTemplates() *template.Template {
+func adminStagesCatalogTemplates() *template.Template {
 	return template.Must(template.New("test").Parse(`
 {{define "layout.html"}}{{template "platform_admin_body" .}}{{end}}
 {{define "platform_admin_body"}}STREAMS {{range .Groups}}{{range .Streams}}{{.Key}}:{{.Card.Name}}{{if .Card.Description}}:{{.Card.Description}}{{end}}:instances={{.Card.InstanceCount}}:active={{.Card.ActiveCount}}|{{end}}{{end}}{{end}}

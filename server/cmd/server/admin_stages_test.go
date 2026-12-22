@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func newStreamsAdminServer(t *testing.T, store Store) *Server {
+func newStagesAdminServer(t *testing.T, store Store) *Server {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
@@ -39,7 +39,7 @@ func newStreamsAdminServer(t *testing.T, store Store) *Server {
 	}
 }
 
-func TestHandleAdminStreamsRequiresPlatformAdmin(t *testing.T) {
+func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
@@ -60,25 +60,25 @@ func TestHandleAdminStreamsRequiresPlatformAdmin(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
 	}
 }
 
-func TestHandleAdminStreamsRendersCatalog(t *testing.T) {
+func TestHandleAdminStagesRendersCatalog(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -86,13 +86,13 @@ func TestHandleAdminStreamsRendersCatalog(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`id="admin-console"`,
-		`href="/admin/streams"`,
+		`href="/admin/stages"`,
 		`aria-current="page"`,
-		testCatalogT(t, "platform_admin_streams_lead"),
-		`id="platform-admin-streams"`,
-		`id="platform-admin-stream-catalog"`,
-		`id="platform-admin-stream-filter"`,
-		`id="platform-admin-stream-results"`,
+		template.HTMLEscapeString(testCatalogT(t, "platform_admin_stages_lead")),
+		`id="platform-admin-stages"`,
+		`id="platform-admin-stage-catalog"`,
+		`id="platform-admin-stage-filter"`,
+		`id="platform-admin-stage-results"`,
 		`name="category"`,
 		`name="subCategory"`,
 		`hx-push-url="false"`,
@@ -123,17 +123,17 @@ func TestHandleAdminStreamsRendersCatalog(t *testing.T) {
 	}
 }
 
-func TestHandleAdminStreamsHTMXReturnsAdminConsole(t *testing.T) {
+func TestHandleAdminStagesHTMXReturnsAdminConsole(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.Header.Set("HX-Request", "true")
 	req.Header.Set("HX-Target", "admin-console")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -147,11 +147,11 @@ func TestHandleAdminStreamsHTMXReturnsAdminConsole(t *testing.T) {
 	}
 	for _, want := range []string{
 		`hx-get="/admin/organizations"`,
-		`hx-get="/admin/streams"`,
+		`hx-get="/admin/stages"`,
 		`hx-get="/admin/categories"`,
 		`hx-target="#admin-console"`,
-		testCatalogT(t, "platform_admin_streams_lead"),
-		`id="platform-admin-streams"`,
+		template.HTMLEscapeString(testCatalogT(t, "platform_admin_stages_lead")),
+		`id="platform-admin-stages"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in streams console, got: %s", want, body)
@@ -159,10 +159,10 @@ func TestHandleAdminStreamsHTMXReturnsAdminConsole(t *testing.T) {
 	}
 }
 
-func TestHandleAdminStreamsHTMXTaxonomyPartials(t *testing.T) {
+func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 	uncategorizedBody := strings.Replace(minimalCategorizedWorkflowYAML(""), `name: "Workflow"`, `name: "Uncategorized Workflow"`, 1)
 	if err := os.WriteFile(filepath.Join(server.configDir, "uncategorized.yaml"), []byte(uncategorizedBody), 0o644); err != nil {
 		t.Fatalf("write uncategorized config: %v", err)
@@ -173,23 +173,23 @@ func TestHandleAdminStreamsHTMXTaxonomyPartials(t *testing.T) {
 
 	request := func(target, rawQuery string) string {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodGet, "/admin/streams?"+rawQuery, nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages?"+rawQuery, nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", target)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.handleAdminStreams(rec, req)
+		server.handleAdminStages(rec, req)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("target %q status = %d; body = %s", target, rec.Code, rec.Body.String())
 		}
 		return rec.Body.String()
 	}
 
-	categoryBody := request(platformStreamsCatalogTargetID, "category=supply-chain")
+	categoryBody := request(platformStagesCatalogTargetID, "category=supply-chain")
 	for _, want := range []string{
-		`id="platform-admin-stream-catalog"`,
-		`id="platform-admin-stream-filter"`,
-		`id="platform-admin-stream-results"`,
+		`id="platform-admin-stage-catalog"`,
+		`id="platform-admin-stage-filter"`,
+		`id="platform-admin-stage-results"`,
 		`value="supply-chain"`,
 		"Procurement",
 		"Order Fulfillment",
@@ -205,13 +205,13 @@ func TestHandleAdminStreamsHTMXTaxonomyPartials(t *testing.T) {
 		t.Fatalf("category partial must exclude uncategorized stream, got: %s", categoryBody)
 	}
 
-	resultsBody := request(platformStreamsResultsTargetID, "category=uncategorized")
-	if !strings.Contains(resultsBody, `id="platform-admin-stream-results"`) || !strings.Contains(resultsBody, "Uncategorized Workflow") {
+	resultsBody := request(platformStagesResultsTargetID, "category=uncategorized")
+	if !strings.Contains(resultsBody, `id="platform-admin-stage-results"`) || !strings.Contains(resultsBody, "Uncategorized Workflow") {
 		t.Fatalf("uncategorized results partial missing stream results: %s", resultsBody)
 	}
 	for _, gone := range []string{
-		`id="platform-admin-stream-catalog"`,
-		`id="platform-admin-stream-filter"`,
+		`id="platform-admin-stage-catalog"`,
+		`id="platform-admin-stage-filter"`,
 		"Accessible workflow",
 		"<html",
 	} {
@@ -221,22 +221,22 @@ func TestHandleAdminStreamsHTMXTaxonomyPartials(t *testing.T) {
 	}
 }
 
-func TestHandleAdminStreamsMethodNotAllowed(t *testing.T) {
+func TestHandleAdminStagesMethodNotAllowed(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 
-	req := httptest.NewRequest(http.MethodPost, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodPost, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 	}
 }
 
-func TestHandleAdminStreamsCatalogLoadError(t *testing.T) {
+func TestHandleAdminStagesCatalogLoadError(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
@@ -256,20 +256,20 @@ func TestHandleAdminStreamsCatalogLoadError(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusInternalServerError, rec.Body.String())
 	}
 }
 
-func TestHandleAdminStreamsFormataAuthErrorStillRenders(t *testing.T) {
+func TestHandleAdminStagesFormataAuthErrorStillRenders(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 	server.authorizer = fakeAuthorizer{
 		accessDecide: func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
 			if resourceKind == cerbosResourceFormataBuilder {
@@ -279,16 +279,16 @@ func TestHandleAdminStreamsFormataAuthErrorStillRenders(t *testing.T) {
 		},
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, `id="platform-admin-streams"`) {
+	if !strings.Contains(body, `id="platform-admin-stages"`) {
 		t.Fatalf("expected streams catalog despite formata auth error, got: %s", body)
 	}
 	if strings.Contains(body, testCatalogT(t, "my_home_create_stream")) {
@@ -296,10 +296,10 @@ func TestHandleAdminStreamsFormataAuthErrorStillRenders(t *testing.T) {
 	}
 }
 
-func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
+func TestHandleAdminStagesIncludesOrgBackedStreams(t *testing.T) {
 	store := NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	server := newStreamsAdminServer(t, store)
+	server := newStagesAdminServer(t, store)
 	seedOrgDemo(t, server)
 	server.identity = &fakeIdentityStore{
 		listOrganizationsFunc: func(context.Context) ([]IdentityOrg, error) {
@@ -307,10 +307,10 @@ func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
 		},
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 	rec := httptest.NewRecorder()
-	server.handleAdminStreams(rec, req)
+	server.handleAdminStages(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
@@ -336,19 +336,19 @@ func TestHandleAdminStreamsIncludesOrgBackedStreams(t *testing.T) {
 	}
 }
 
-func TestHandleAdminStreamsTemplateErrors(t *testing.T) {
+func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 	broken := template.Must(template.New("broken").Parse(`{{define "other"}}x{{end}}`))
 
 	t.Run("full page", func(t *testing.T) {
 		store := NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, store)
-		server := newStreamsAdminServer(t, store)
+		server := newStagesAdminServer(t, store)
 		server.tmpl = broken
 
-		req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.handleAdminStreams(rec, req)
+		server.handleAdminStages(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
@@ -358,15 +358,15 @@ func TestHandleAdminStreamsTemplateErrors(t *testing.T) {
 	t.Run("htmx console", func(t *testing.T) {
 		store := NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, store)
-		server := newStreamsAdminServer(t, store)
+		server := newStagesAdminServer(t, store)
 		server.tmpl = broken
 
-		req := httptest.NewRequest(http.MethodGet, "/admin/streams", nil)
+		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", "admin-console")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
-		server.handleAdminStreams(rec, req)
+		server.handleAdminStages(rec, req)
 
 		if rec.Code != http.StatusInternalServerError {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)

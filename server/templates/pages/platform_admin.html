@@ -7,8 +7,8 @@
 {{ define "platform_admin_main" }}
   {{ if eq .ActivePanel "categories" }}
     {{ template "platform_admin_categories_panel" . }}
-  {{ else if eq .ActivePanel "streams" }}
-    {{ template "platform_admin_streams_panel" . }}
+  {{ else if eq .ActivePanel "stages" }}
+    {{ template "platform_admin_stages_panel" . }}
   {{ else }}
     <section class="panel-section">
       {{ if .Confirmation }}
@@ -186,19 +186,19 @@
   {{ end }}
 {{ end }}
 
-{{ define "platform_admin_stream_catalog" }}
+{{ define "platform_admin_stage_catalog" }}
   <div id="{{ .ID }}" class="stream-taxonomy-catalog">
     {{ template "stream_taxonomy_filter" .Filter }}
     {{ template "stream_taxonomy_results" .Results }}
   </div>
 {{ end }}
 
-{{ define "platform_admin_streams_panel" }}
-  <div id="platform-admin-streams" class="my-home">
+{{ define "platform_admin_stages_panel" }}
+  <div id="platform-admin-stages" class="my-home">
     <div class="panel-head-actions my-home-catalog-heading">
       <div class="panel-heading">
-        <h2>{{ t `platform_admin_streams_heading` }}</h2>
-        <p>{{ t `platform_admin_streams_lead` }}</p>
+        <h2>{{ t `platform_admin_stages_heading` }}</h2>
+        <p>{{ t `platform_admin_stages_lead` }}</p>
       </div>
       {{ if .ShowCreateStream }}
         <div class="panel-actions">
@@ -207,7 +207,7 @@
         </div>
       {{ end }}
     </div>
-    {{ template "platform_admin_stream_catalog" .StreamCatalog }}
+    {{ template "platform_admin_stage_catalog" .StreamCatalog }}
   </div>
 {{ end }}
 

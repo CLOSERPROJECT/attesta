@@ -2485,7 +2485,7 @@ func (s *Server) newMux() *http.ServeMux {
 	mux.HandleFunc("/admin/{$}", s.handleAdminRoot)
 	mux.HandleFunc("/admin/organizations", s.handleAdminOrgs)
 	mux.HandleFunc("/admin/organizations/", s.handleAdminOrgs)
-	mux.HandleFunc("/admin/streams", s.handleAdminStreams)
+	mux.HandleFunc("/admin/stages", s.handleAdminStages)
 	mux.HandleFunc("/admin/streams/", s.handleAdminStreamRoutes)
 	mux.HandleFunc("/admin/categories", s.handleAdminCategories)
 	mux.HandleFunc("/admin/categories/", s.handleAdminCategoriesPath)

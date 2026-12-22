@@ -94,7 +94,7 @@ func TestBuildPlatformAdminBreadcrumbs(t *testing.T) {
 		"organizations": {labelKey: "admin_console_nav_organizations", href: "/admin/organizations"},
 		"":              {labelKey: "admin_console_nav_organizations", href: "/admin/organizations"},
 		"other":         {labelKey: "admin_console_nav_organizations", href: "/admin/organizations"},
-		"streams":       {labelKey: "admin_console_nav_streams", href: "/admin/streams"},
+		"stages":        {labelKey: "admin_console_nav_stages", href: "/admin/stages"},
 		"categories":    {labelKey: "admin_console_nav_categories", href: "/admin/categories"},
 	}
 	for panel, want := range cases {
@@ -126,8 +126,8 @@ func TestBuildAdminChromeBreadcrumbsStream(t *testing.T) {
 	if got.Items[1].Label.Key != "chrome_breadcrumb_platform_admin" || got.Items[1].Href != adminPath("") {
 		t.Fatalf("platform = %+v", got.Items[1])
 	}
-	if got.Items[2].Label.Key != "admin_console_nav_streams" || got.Items[2].Href != adminPath("streams") {
-		t.Fatalf("streams = %+v", got.Items[2])
+	if got.Items[2].Label.Key != "admin_console_nav_stages" || got.Items[2].Href != adminPath("stages") {
+		t.Fatalf("stages = %+v", got.Items[2])
 	}
 	wantHref := strings.TrimSuffix(adminFormataStreamPath("abc123"), "/")
 	if got.Items[3].Label.Key != "stream_breadcrumb_stream" || got.Items[3].Label.Args[1] != "Alpha Stream" || got.Items[3].Href != wantHref || !got.Items[3].Current {

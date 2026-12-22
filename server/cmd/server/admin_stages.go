@@ -3,11 +3,11 @@ package main
 import "net/http"
 
 const (
-	platformStreamsCatalogTargetID = "platform-admin-stream-catalog"
-	platformStreamsResultsTargetID = "platform-admin-stream-results"
+	platformStagesCatalogTargetID = "platform-admin-stage-catalog"
+	platformStagesResultsTargetID = "platform-admin-stage-results"
 )
 
-func (s *Server) handleAdminStreams(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleAdminStages(w http.ResponseWriter, r *http.Request) {
 	admin, ok := s.requirePlatformAdmin(w, r)
 	if !ok {
 		return
@@ -16,24 +16,24 @@ func (s *Server) handleAdminStreams(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	s.renderStreamsCatalog(w, r, admin)
+	s.renderStagesCatalog(w, r, admin)
 }
 
-func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, admin *AccountUser) {
+func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, admin *AccountUser) {
 	categories, groups, err := s.buildMyHomeCatalogData(r.Context(), admin)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load platform stream catalog", err, "failed to load platform admin streams")
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
 		return
 	}
 	streamCatalog, wrotePartial := s.buildAndWriteStreamTaxonomyCatalog(w, r, streamTaxonomyCatalogSpec{
-		ID:                      platformStreamsCatalogTargetID,
-		FormID:                  "platform-admin-stream-filter",
-		Action:                  "/admin/streams",
-		ResultsID:               platformStreamsResultsTargetID,
-		CatalogTemplate:         "platform_admin_stream_catalog",
+		ID:                      platformStagesCatalogTargetID,
+		FormID:                  "platform-admin-stage-filter",
+		Action:                  "/admin/stages",
+		ResultsID:               platformStagesResultsTargetID,
+		CatalogTemplate:         "platform_admin_stage_catalog",
 		IncludeAllCategories:    true,
 		AlwaysShowUncategorized: true,
-		EmptyHintKey:            "platform_admin_streams_empty_hint",
+		EmptyHintKey:            "platform_admin_stages_empty_hint",
 	}, categories, streamTaxonomyCandidatesFromGroups(groups))
 	if wrotePartial {
 		return
@@ -44,11 +44,11 @@ func (s *Server) renderStreamsCatalog(w http.ResponseWriter, r *http.Request, ad
 	}
 	view := PlatformAdminView{
 		PageBase:         s.pageBaseForUser(r, admin, "platform_admin_body", "", ""),
-		ActivePanel:      "streams",
+		ActivePanel:      "stages",
 		Groups:           groups,
 		StreamCatalog:    streamCatalog,
 		ShowCreateStream: showCreateStream && authErr == nil,
-		Breadcrumbs:      buildPlatformAdminBreadcrumbs("streams"),
+		Breadcrumbs:      buildPlatformAdminBreadcrumbs("stages"),
 	}
 	view.Console = platformAdminConsole(view)
 

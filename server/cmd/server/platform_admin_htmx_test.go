@@ -33,7 +33,7 @@ func TestHandleAdminCategoriesHTMXReturnsAdminConsole(t *testing.T) {
 	}
 	for _, want := range []string{
 		`hx-get="/admin/organizations"`,
-		`hx-get="/admin/streams"`,
+		`hx-get="/admin/stages"`,
 		`hx-target="#admin-console"`,
 		testCatalogT(t, "platform_admin_categories_lead"),
 		"Supply Chain",

@@ -35,10 +35,10 @@ func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
 				HasAttention: view.HasOrgCreationAttention,
 			},
 			{
-				Href:     adminPath("streams"),
-				TitleKey: "admin_console_nav_streams",
-				Icon:     "icon-layers-2",
-				Active:   active == "streams",
+				Href:     adminPath("stages"),
+				TitleKey: "admin_console_nav_stages",
+				Icon:     "icon-list",
+				Active:   active == "stages",
 			},
 			{
 				Href:     adminPath("categories"),

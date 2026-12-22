@@ -49,8 +49,8 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 	if c.NavItems[0].TitleKey != "admin_console_nav_organizations" || c.NavItems[0].Href != "/admin/organizations" || c.NavItems[0].Active {
 		t.Fatalf("unexpected Organizations nav: %+v", c.NavItems[0])
 	}
-	if c.NavItems[1].TitleKey != "admin_console_nav_streams" || c.NavItems[1].Href != "/admin/streams" || c.NavItems[1].Active {
-		t.Fatalf("unexpected Streams nav: %+v", c.NavItems[1])
+	if c.NavItems[1].TitleKey != "admin_console_nav_stages" || c.NavItems[1].Href != "/admin/stages" || c.NavItems[1].Active {
+		t.Fatalf("unexpected Stages nav: %+v", c.NavItems[1])
 	}
 	if c.NavItems[2].TitleKey != "admin_console_nav_categories" || c.NavItems[2].Href != "/admin/categories" || !c.NavItems[2].Active {
 		t.Fatalf("unexpected Categories nav: %+v", c.NavItems[2])
@@ -65,12 +65,12 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 		t.Fatal("Organizations soft-nav must not light Attention without HasOrgCreationAttention")
 	}
 
-	streams := platformAdminConsole(PlatformAdminView{ActivePanel: "streams"})
-	if !streams.NavItems[1].Active || streams.NavItems[0].Active || streams.NavItems[2].Active {
-		t.Fatalf("streams panel must mark only Streams active: %+v", streams.NavItems)
+	stages := platformAdminConsole(PlatformAdminView{ActivePanel: "stages"})
+	if !stages.NavItems[1].Active || stages.NavItems[0].Active || stages.NavItems[2].Active {
+		t.Fatalf("stages panel must mark only Stages active: %+v", stages.NavItems)
 	}
-	if streams.NavItems[1].Icon != "icon-layers-2" {
-		t.Fatalf("Streams nav Icon = %q", streams.NavItems[1].Icon)
+	if stages.NavItems[1].Icon != "icon-list" {
+		t.Fatalf("Stages nav Icon = %q", stages.NavItems[1].Icon)
 	}
 
 	withOrgCreation := PlatformAdminView{

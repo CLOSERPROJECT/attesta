@@ -65,7 +65,7 @@ func assertAdminFormataPathChrome(t *testing.T, body, workflowKey, liveMarker st
 	if liveMarker != "" && !strings.Contains(body, liveMarker) {
 		t.Fatalf("admin Formata LiveUpdates missing %q, got:\n%s", liveMarker, body)
 	}
-	for _, want := range append([]string{">Platform admin<", ">Streams<"}, mustContain...) {
+	for _, want := range append([]string{">Platform admin<", ">Stages<"}, mustContain...) {
 		if !strings.Contains(body, want) {
 			t.Fatalf("admin Formata PathBase chrome missing %q, got:\n%s", want, body)
 		}
@@ -111,7 +111,7 @@ func TestHandleAdminFormataStreamListUsesAdminPathBase(t *testing.T) {
 	assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-stream-list-live="1"`,
 		`href="/admin/streams/`+key+`/instance/`+processID.Hex()+`"`,
 		`hx-get="/admin/streams/`+key+`/`,
-		`href="/admin/streams"`,
+		`href="/admin/stages"`,
 		"Stream: Admin Formata Stream",
 	)
 }
@@ -220,7 +220,7 @@ func TestAdminFormataStreamMuxDeepLinks(t *testing.T) {
 		}
 		assertAdminFormataPathChrome(t, rec.Body.String(), key, `data-stream-list-live="1"`,
 			`href="`+instancePath+`"`,
-			`href="/admin/streams"`,
+			`href="/admin/stages"`,
 		)
 	})
 

@@ -34,10 +34,10 @@ func getAsPlatformAdmin(handler http.HandlerFunc, target string) *httptest.Respo
 	return rec
 }
 
-func TestAdminStreamsListsOrgStagesWithoutFormataStreams(t *testing.T) {
+func TestAdminStagesListsOrgStagesWithoutFormataStreams(t *testing.T) {
 	server := newNoFormataServer(t)
 
-	rec := getAsPlatformAdmin(server.handleAdminStreams, "/admin/streams")
+	rec := getAsPlatformAdmin(server.handleAdminStages, "/admin/stages")
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -70,7 +70,7 @@ func TestFormataLoadFailureStillSurfaces(t *testing.T) {
 	server.store = unlistableFormataStore{Store: server.store}
 
 	for target, handler := range map[string]http.HandlerFunc{
-		"/admin/streams":    server.handleAdminStreams,
+		"/admin/stages":     server.handleAdminStages,
 		"/admin/categories": server.handleAdminCategories,
 	} {
 		if rec := getAsPlatformAdmin(handler, target); rec.Code != http.StatusInternalServerError {

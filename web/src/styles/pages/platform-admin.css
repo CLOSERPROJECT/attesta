@@ -1,8 +1,8 @@
-#platform-admin-streams .my-home-catalog-heading.panel-head-actions {
+#platform-admin-stages .my-home-catalog-heading.panel-head-actions {
   margin-bottom: 0;
 }
 
-#platform-admin-streams .stream-taxonomy-filter {
+#platform-admin-stages .stream-taxonomy-filter {
   margin-top: var(--space-6);
   margin-bottom: var(--space-4);
 }

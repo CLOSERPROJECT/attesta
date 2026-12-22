@@ -810,7 +810,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	homeBody := homeRec.Body.String()
 	homeChrome := loadTestCatalogs(t)[defaultLocale]
 	orgRequestsHeading := homeChrome.T("my_home_org_requests_heading")
-	manageStreams := homeChrome.T("my_home_manage_streams")
+	manageStreams := homeChrome.T("my_home_manage_stages")
 	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
 	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
 	dashboardAttention := homeChrome.T("chrome_dashboard_aria_attention")
