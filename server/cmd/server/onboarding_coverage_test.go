@@ -452,10 +452,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	hook := &affiliationStoreHook{
-		affiliationMemoryStore: newAffiliationMemoryStore(),
-		findPendingJoinErr:     errors.New("store down"),
-	}
+	hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findJoinErr: errors.New("store down")}
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       NewMemoryStore(),
@@ -550,7 +547,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw join load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingJoinErr: errors.New("join load failed")}
+		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findJoinErr: errors.New("join load failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -571,12 +568,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw join fails renders form error", func(t *testing.T) {
-		reqID := primitive.NewObjectID()
-		hook := &affiliationStoreHook{
-			affiliationMemoryStore:  newAffiliationMemoryStore(),
-			findPendingJoinOverride: &JoinRequest{ID: reqID, RequesterUserID: "user-form-err", Status: AffiliationStatusPending},
-			deleteJoinErr:           errors.New("cannot delete"),
+		requests := newAffiliationMemoryStore()
+		if _, err := requests.InsertJoinRequest(t.Context(), JoinRequest{RequesterUserID: "user-form-err"}); err != nil {
+			t.Fatal(err)
 		}
+		hook := failingAffiliationStore{affiliationStore: requests, deleteJoinErr: errors.New("cannot delete")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -600,7 +596,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw org load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingOrgErr: errors.New("org load failed")}
+		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findCreationErr: errors.New("org load failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -621,12 +617,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("withdraw org fails renders form error", func(t *testing.T) {
-		reqID := primitive.NewObjectID()
-		hook := &affiliationStoreHook{
-			affiliationMemoryStore: newAffiliationMemoryStore(),
-			findPendingOrgOverride: &OrganizationCreationRequest{ID: reqID, RequesterUserID: "user-form-err", Status: AffiliationStatusPending, ProposedName: "X", ProposedSlug: "x"},
-			deleteOrgErr:           errors.New("cannot delete org"),
+		requests := newAffiliationMemoryStore()
+		if _, err := requests.InsertOrganizationCreationRequest(t.Context(), OrganizationCreationRequest{RequesterUserID: "user-form-err", ProposedName: "X", ProposedSlug: "x"}); err != nil {
+			t.Fatal(err)
 		}
+		hook := failingAffiliationStore{affiliationStore: requests, deleteCreationErr: errors.New("cannot delete org")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -650,7 +645,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("hub render join pending load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingJoinErr: errors.New("hub join failed")}
+		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findJoinErr: errors.New("hub join failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),
@@ -670,7 +665,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 	})
 
 	t.Run("hub render org pending load error", func(t *testing.T) {
-		hook := &affiliationStoreHook{affiliationMemoryStore: newAffiliationMemoryStore(), findPendingOrgErr: errors.New("hub org failed")}
+		hook := failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), findCreationErr: errors.New("hub org failed")}
 		server := &Server{
 			identity:    identity,
 			store:       NewMemoryStore(),

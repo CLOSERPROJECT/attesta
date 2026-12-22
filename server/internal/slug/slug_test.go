@@ -1,6 +1,9 @@
 package slug
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestFrom(t *testing.T) {
 	for name, want := range map[string]string{
@@ -14,5 +17,15 @@ func TestFrom(t *testing.T) {
 		if got := From(name); got != want {
 			t.Errorf("From(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestUnique(t *testing.T) {
+	got := Unique([]string{"Line Lead", "viewer", "line-lead", " Viewer "})
+	if want := []string{"line-lead", "viewer"}; !slices.Equal(got, want) {
+		t.Errorf("Unique = %q, want %q", got, want)
+	}
+	if got := Unique(nil); got == nil || len(got) != 0 {
+		t.Errorf("Unique(nil) = %#v, want an empty list", got)
 	}
 }

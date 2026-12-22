@@ -13,6 +13,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 )
 
 // Domain errors for affiliation submit/approve/reject/leave flows.
@@ -512,7 +513,7 @@ func (a *Affiliation) SubmitOrganizationCreationRequest(ctx context.Context, use
 	if name == "" {
 		return OrganizationCreationRequest{}, ErrAffiliationInvalidName
 	}
-	proposedSlug := canonifySlug(name)
+	proposedSlug := slug.From(name)
 	if proposedSlug == "" {
 		return OrganizationCreationRequest{}, ErrAffiliationInvalidName
 	}
@@ -746,32 +747,26 @@ func ensureDeciderOrgMatches(decidedBy identity.User, orgSlug string) error {
 	return nil
 }
 
-// RequestableJoinRoles returns Organization roles that may be named on a Join request.
 // Org admin is membership standing, not an Organization role, and is never requestable here.
-func (a *Affiliation) RequestableJoinRoles(org identity.Org) []Role {
-	return requestableJoinRoles(org)
-}
-
-func requestableJoinRoles(org identity.Org) []Role {
-	roles := rolesFromIdentityOrg(org)
-	out := make([]Role, 0, len(roles))
-	for _, role := range roles {
-		if containsRole([]string{role.Slug}, "org-admin") || containsRole([]string{role.Slug}, "org_admin") {
+func RequestableJoinRoles(org identity.Org) []identity.Role {
+	roles := make([]identity.Role, 0, len(org.Roles))
+	for _, role := range org.Roles {
+		if slug := strings.TrimSpace(role.Slug); slug == "org-admin" || slug == "org_admin" {
 			continue
 		}
-		out = append(out, role)
+		roles = append(roles, role)
 	}
-	return out
+	return roles
 }
 
 func validateJoinRequestRoles(org identity.Org, roleSlugs []string) ([]string, error) {
-	roles := canonifyRoleSlugs(roleSlugs)
+	roles := slug.Unique(roleSlugs)
 	if len(roles) == 0 {
 		return nil, ErrAffiliationInvalidRoles
 	}
 	allowed := make(map[string]struct{}, len(org.Roles))
-	for _, role := range requestableJoinRoles(org) {
-		allowed[canonifySlug(role.Slug)] = struct{}{}
+	for _, role := range RequestableJoinRoles(org) {
+		allowed[slug.From(role.Slug)] = struct{}{}
 	}
 	for _, slug := range roles {
 		if _, ok := allowed[slug]; !ok {

@@ -36,7 +36,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
-			affiliation: NewAffiliation(&identitytest.Store{}, &failingPendingOrgCreationStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, &mail.Recorder{}, nil, nil),
+			affiliation: NewAffiliation(&identitytest.Store{}, failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         time.Now,
@@ -56,7 +56,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
-			affiliation: NewAffiliation(&identitytest.Store{}, &failingPendingJoinStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, &mail.Recorder{}, nil, nil),
+			affiliation: NewAffiliation(&identitytest.Store{}, failingAffiliationStore{affiliationStore: newAffiliationMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         time.Now,
@@ -71,6 +71,27 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		})
 		if base.HasAttention || base.HasJoinRequestAttention {
 			t.Fatalf("error path must leave Attention unset: %+v", base)
+		}
+	})
+
+	t.Run("stage catalog down keeps the join mark", func(t *testing.T) {
+		requests := newAffiliationMemoryStore()
+		if _, err := requests.InsertJoinRequest(t.Context(), JoinRequest{RequesterUserID: "joiner-1", OrgSlug: "acme"}); err != nil {
+			t.Fatal(err)
+		}
+		server := &Server{identity: &identitytest.Store{}, store: NewMemoryStore()}
+		server.affiliation = testAffiliation(server, requests)
+		server.ensureOrgStores()
+		server.orgConfigs = unlistableStagesStore{server.orgConfigs}
+
+		base := &PageBase{}
+		admin := &AccountUser{IdentityUserID: "admin-1", OrgSlug: "acme", RoleSlugs: []string{"org-admin"}}
+		server.populateAttention(t.Context(), base, admin)
+		if !base.HasAttention || !base.HasJoinRequestAttention {
+			t.Fatalf("the join request must still show: %+v", base)
+		}
+		if _, err := server.ListYourTurn(t.Context(), admin); err == nil {
+			t.Fatal("ListYourTurn must report that the stages cannot be listed")
 		}
 	})
 }

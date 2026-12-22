@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 
@@ -195,4 +196,27 @@ func remembered[T any](r *http.Request) T {
 
 func given[T any](h func(http.ResponseWriter, *http.Request, T)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { h(w, r, remembered[T](r)) }
+}
+
+func identityUserForAffiliation(user *AccountUser) identity.User {
+	if user == nil {
+		return identity.User{}
+	}
+	roleSlugs := make([]string, 0, len(user.RoleSlugs))
+	for _, slug := range user.RoleSlugs {
+		slug = strings.TrimSpace(slug)
+		if slug == "" || slug == "org-admin" || slug == "org_admin" {
+			continue
+		}
+		roleSlugs = append(roleSlugs, slug)
+	}
+	return identity.User{
+		ID:              firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)),
+		Email:           strings.TrimSpace(user.Email),
+		OrgSlug:         strings.TrimSpace(user.OrgSlug),
+		RoleSlugs:       roleSlugs,
+		IsOrgAdmin:      userIsOrgAdmin(user),
+		IsPlatformAdmin: user.IsPlatformAdmin,
+		Status:          strings.TrimSpace(user.Status),
+	}
 }

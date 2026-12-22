@@ -329,7 +329,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	case err == nil && org != nil:
 		view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 		view.SelectedOrgName = strings.TrimSpace(org.Name)
-		view.SelectedOrgRoles = s.affiliation.RequestableJoinRoles(*org)
+		view.SelectedOrgRoles = requestableRoles(*org)
 	case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 		if view.ErrorKey == "" {
 			view.ErrorKey = "onboarding_error_org_not_found"
@@ -441,7 +441,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		case err == nil && org != nil:
 			view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 			view.SelectedOrgName = strings.TrimSpace(org.Name)
-			view.SelectedOrgRoles = s.affiliation.RequestableJoinRoles(*org)
+			view.SelectedOrgRoles = requestableRoles(*org)
 		case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 			if view.ErrorKey == "" {
 				view.ErrorKey = "onboarding_error_org_not_found"
@@ -483,27 +483,9 @@ func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *h
 	}
 }
 
-func identityUserForAffiliation(user *AccountUser) identity.User {
-	if user == nil {
-		return identity.User{}
-	}
-	roleSlugs := make([]string, 0, len(user.RoleSlugs))
-	for _, slug := range user.RoleSlugs {
-		slug = strings.TrimSpace(slug)
-		if slug == "" || slug == "org-admin" || slug == "org_admin" {
-			continue
-		}
-		roleSlugs = append(roleSlugs, slug)
-	}
-	return identity.User{
-		ID:              firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)),
-		Email:           strings.TrimSpace(user.Email),
-		OrgSlug:         strings.TrimSpace(user.OrgSlug),
-		RoleSlugs:       roleSlugs,
-		IsOrgAdmin:      userIsOrgAdmin(user),
-		IsPlatformAdmin: user.IsPlatformAdmin,
-		Status:          strings.TrimSpace(user.Status),
-	}
+func requestableRoles(org identity.Org) []Role {
+	org.Roles = RequestableJoinRoles(org)
+	return rolesFromIdentityOrg(org)
 }
 
 func onboardingJoinHref(searchQuery string, page int) string {

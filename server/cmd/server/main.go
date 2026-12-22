@@ -28,6 +28,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
+	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -323,7 +324,7 @@ type organizationLogoUpload struct {
 }
 
 func roleSlugsKey(roleSlugs []string) string {
-	canon := canonifyRoleSlugs(roleSlugs)
+	canon := slug.Unique(roleSlugs)
 	sorted := append([]string(nil), canon...)
 	sort.Strings(sorted)
 	return strings.Join(sorted, ",")
@@ -775,7 +776,7 @@ func (s *Server) accountUserFromIdentity(ctx context.Context, identityUser ident
 	_ = ctx
 	roleSlugs := append([]string{}, identityUser.RoleSlugs...)
 	if identityUser.IsOrgAdmin {
-		roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
+		roleSlugs = slug.Unique(append(roleSlugs, "org-admin"))
 	}
 	user := &AccountUser{
 		IdentityUserID: strings.TrimSpace(identityUser.ID),
@@ -1009,7 +1010,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	pendingStreams, streamErr := s.streamAttentionRows(r.Context(), user)
+	pendingStreams, streamErr := s.ListYourTurn(r.Context(), user)
 	if streamErr != nil {
 		logRequestError(r, streamErr, "load stream attention for home")
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -1734,7 +1735,7 @@ func isLoginCredentialError(err error) bool {
 }
 
 func requestedRoleSlugs(form url.Values) []string {
-	roles := canonifyRoleSlugs(form["roles"])
+	roles := slug.Unique(form["roles"])
 	if len(roles) > 0 {
 		return roles
 	}
@@ -1742,7 +1743,7 @@ func requestedRoleSlugs(form url.Values) []string {
 	if legacyRole == "" {
 		return []string{}
 	}
-	return canonifyRoleSlugs([]string{legacyRole})
+	return slug.Unique([]string{legacyRole})
 }
 
 // formRequestsOrgAdmin reports whether the form grants Org admin standing
@@ -2559,7 +2560,7 @@ func roleOptionsForSlugs(catalog []Role, slugs []string) []OrgAdminRoleOption {
 	}
 	out := make([]OrgAdminRoleOption, 0, len(slugs))
 	seen := make(map[string]struct{}, len(slugs))
-	for _, slug := range canonifyRoleSlugs(slugs) {
+	for _, slug := range slug.Unique(slugs) {
 		key := canonifySlug(slug)
 		if key == "" {
 			continue
@@ -2705,7 +2706,7 @@ func buildOrgAdminInviteRowsFromMemberships(memberships []identity.Membership, r
 		}
 		roleSlugs := append([]string(nil), membership.RoleSlugs...)
 		if membership.IsOrgAdmin {
-			roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
+			roleSlugs = slug.Unique(append(roleSlugs, "org-admin"))
 		}
 		orgInvites = append(orgInvites, OrgAdminInviteRow{
 			MembershipID:   strings.TrimSpace(membership.ID),
@@ -2753,7 +2754,7 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *AccountUser) ([]Or
 		return nil, nil
 	}
 	identity := identityUserForAffiliation(user)
-	pending, err := s.attentionService().PendingJoinRequests(ctx, identity)
+	pending, err := NewAttention(s.affiliation).PendingJoinRequests(ctx, identity)
 	if err != nil {
 		return nil, err
 	}
@@ -2776,13 +2777,6 @@ func (s *Server) joinAttentionRows(ctx context.Context, user *AccountUser) ([]Or
 		})
 	}
 	return rows, nil
-}
-
-func (s *Server) streamAttentionRows(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error) {
-	if s == nil || user == nil || user.IsPlatformAdmin {
-		return nil, nil
-	}
-	return s.attentionService().PendingStreamActions(ctx, identityUserForAffiliation(user))
 }
 
 func (s *Server) upcomingStreamRows(ctx context.Context, user *AccountUser) ([]StreamUpcomingItem, error) {

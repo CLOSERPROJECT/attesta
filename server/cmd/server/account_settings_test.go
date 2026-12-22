@@ -170,7 +170,7 @@ func TestAffiliationLeaveGateBlocksSoleOrgAdmin(t *testing.T) {
 	if canLeave {
 		t.Fatal("sole Org admin must not leave")
 	}
-	if reason != adminPolicySoleOrgAdminLeave {
+	if reason != reasonSoleOrgAdminLeave {
 		t.Fatalf("LeaveReason = %q", reason)
 	}
 

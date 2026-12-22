@@ -200,7 +200,7 @@ func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor Ver
 	if !onlyForHTMX(w, r) {
 		return
 	}
-	items, err := s.streamAttentionRows(r.Context(), visitor.User)
+	items, err := s.ListYourTurn(r.Context(), visitor.User)
 	if err != nil {
 		logRequestError(r, err, "load stream attention for your-turn band")
 		http.Error(w, "internal error", http.StatusInternalServerError)

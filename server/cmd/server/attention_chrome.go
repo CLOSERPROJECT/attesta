@@ -6,16 +6,12 @@ import (
 	"strings"
 )
 
-func (s *Server) attentionService() *Attention {
-	return NewAttention(s.affiliation).WithYourTurnStreams(s)
-}
-
 func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *AccountUser) {
 	if base == nil || user == nil || s == nil {
 		return
 	}
 	identity := identityUserForAffiliation(user)
-	attention := s.attentionService()
+	attention := NewAttention(s.affiliation)
 
 	// Platform-admin Organization-creation Attention does not require an Appwrite user id.
 	// PA sessions stay org-creation-only — no stream Attention.
@@ -41,7 +37,7 @@ func (s *Server) populateAttention(ctx context.Context, base *PageBase, user *Ac
 			return
 		}
 		base.HasJoinRequestAttention = len(joins) > 0
-		hasStreams, streamErr := attention.HasPendingStreamActions(ctx, identity)
+		hasStreams, streamErr := s.HasYourTurn(ctx, user)
 		if streamErr != nil {
 			log.Printf("stream attention check failed for %s: %v", user.Email, streamErr)
 			// Join Attention still applies when the stream catalog is unavailable.

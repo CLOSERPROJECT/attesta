@@ -7,47 +7,20 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
-// StreamAttentionItem is an active Stream instance whose next actionable Task
-// is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
-type StreamAttentionItem struct {
-	WorkflowName string
-	InstanceName string
-	SubstepTitle string
-	Href         string
-}
-
-// yourTurnStreamSource lists your-turn Stream Attention items for an affiliated user.
-type yourTurnStreamSource interface {
-	ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error)
-	// Must agree with ListYourTurn being non-empty.
-	HasYourTurn(ctx context.Context, user *AccountUser) (bool, error)
-}
-
-// Attention aggregates Attention items for a user: things that need them to act.
+// Attention finds the invitations and requests that need the user to act.
 // Waiting (own pending Join / Organization creation request) is not Attention.
 type Attention struct {
 	affiliation *Affiliation
-	streams     yourTurnStreamSource
 }
 
 func NewAttention(affiliation *Affiliation) *Attention {
 	return &Attention{affiliation: affiliation}
 }
 
-// WithYourTurnStreams attaches the Stream your-turn source used for affiliated Attention.
-func (a *Attention) WithYourTurnStreams(source yourTurnStreamSource) *Attention {
-	if a == nil {
-		return nil
-	}
-	a.streams = source
-	return a
-}
-
 // HasAttention reports whether the user has at least one Attention item.
 // Sources: open Invitation (unaffiliated invitee); pending Join requests (Org admin
-// for their Organization); your-turn Stream instances (affiliated Members / Org admins);
-// pending Organization creation requests (platform admin).
-// Waiting never contributes. Platform admins do not get stream Attention here.
+// for their Organization); pending Organization creation requests (platform admin).
+// Waiting never contributes.
 func (a *Attention) HasAttention(ctx context.Context, user identity.User) (bool, error) {
 	if a == nil || a.affiliation == nil {
 		return false, nil
@@ -71,10 +44,7 @@ func (a *Attention) HasAttention(ctx context.Context, user identity.User) (bool,
 		if err != nil {
 			return false, err
 		}
-		if len(items) > 0 {
-			return true, nil
-		}
-		return a.HasPendingStreamActions(ctx, user)
+		return len(items) > 0, nil
 	}
 	invites, err := a.affiliation.ListPendingInvitesForUser(ctx, userID)
 	if err != nil {
@@ -111,40 +81,4 @@ func (a *Attention) PendingJoinRequests(ctx context.Context, user identity.User)
 		return nil, nil
 	}
 	return a.affiliation.ListPendingJoinRequests(ctx, orgSlug)
-}
-
-func (a *Attention) HasPendingStreamActions(ctx context.Context, user identity.User) (bool, error) {
-	if !a.hasStreamAttention(user) {
-		return false, nil
-	}
-	return a.streams.HasYourTurn(ctx, accountUserForStreamAttention(user))
-}
-
-func (a *Attention) hasStreamAttention(user identity.User) bool {
-	return a != nil && a.streams != nil && a.affiliation != nil && !user.IsPlatformAdmin && a.affiliation.IsAffiliated(user)
-}
-
-// PendingStreamActions returns your-turn Stream Attention items for affiliated
-// Members and Org admins. Empty for platform admins, unaffiliated users, or when
-// no active instance has an actionable Task for the user. Upcoming is excluded.
-func (a *Attention) PendingStreamActions(ctx context.Context, user identity.User) ([]StreamAttentionItem, error) {
-	if !a.hasStreamAttention(user) {
-		return nil, nil
-	}
-	return a.streams.ListYourTurn(ctx, accountUserForStreamAttention(user))
-}
-
-func accountUserForStreamAttention(user identity.User) *AccountUser {
-	roleSlugs := append([]string{}, user.RoleSlugs...)
-	if user.IsOrgAdmin {
-		roleSlugs = canonifyRoleSlugs(append(roleSlugs, "org-admin"))
-	}
-	return &AccountUser{
-		IdentityUserID:  strings.TrimSpace(user.ID),
-		Email:           strings.TrimSpace(user.Email),
-		OrgSlug:         strings.TrimSpace(user.OrgSlug),
-		RoleSlugs:       roleSlugs,
-		IsPlatformAdmin: user.IsPlatformAdmin,
-		Status:          firstNonEmpty(strings.TrimSpace(user.Status), "active"),
-	}
 }

@@ -7,6 +7,15 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
+// StreamAttentionItem is an active Stream instance whose next actionable Task
+// is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
+type StreamAttentionItem struct {
+	WorkflowName string
+	InstanceName string
+	SubstepTitle string
+	Href         string
+}
+
 // ListYourTurn lists the stream instances in the Now group of each stage's Act now.
 func (s *Server) ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamAttentionItem, error) {
 	if !s.hasStreamRows(user) {
@@ -28,7 +37,8 @@ func (s *Server) ListYourTurn(ctx context.Context, user *AccountUser) ([]StreamA
 	return items, nil
 }
 
-// HasYourTurn answers for the attention dot without listing every stage.
+// HasYourTurn answers for the attention dot without listing every stage. It must
+// agree with ListYourTurn being non-empty.
 func (s *Server) HasYourTurn(ctx context.Context, user *AccountUser) (bool, error) {
 	if !s.hasStreamRows(user) {
 		return false, nil

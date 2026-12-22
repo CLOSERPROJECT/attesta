@@ -132,23 +132,6 @@ func canonifySlug(input string) string {
 	return slug.From(input)
 }
 
-func canonifyRoleSlugs(roleSlugs []string) []string {
-	canon := make([]string, 0, len(roleSlugs))
-	seen := map[string]struct{}{}
-	for _, roleSlug := range roleSlugs {
-		slug := canonifySlug(roleSlug)
-		if slug == "" {
-			continue
-		}
-		if _, exists := seen[slug]; exists {
-			continue
-		}
-		seen[slug] = struct{}{}
-		canon = append(canon, slug)
-	}
-	return canon
-}
-
 func canonifyOptionalSlug(input string) string {
 	trimmed := strings.TrimSpace(input)
 	if trimmed == "" {

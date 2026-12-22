@@ -146,7 +146,7 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 			t.Fatalf("expected %q in locked manage-user dialog, got:\n%s", want, manageDialog)
 		}
 	}
-	soleAdminHint := html.EscapeString(testCatalogT(t, adminPolicySoleOrgAdminDemote))
+	soleAdminHint := html.EscapeString(testCatalogT(t, reasonSoleOrgAdminDemote))
 	if !strings.Contains(body, soleAdminHint) {
 		t.Fatalf("expected sole-org-admin hint in page, got:\n%s", body)
 	}
@@ -160,7 +160,7 @@ func TestBuildOrgAdminRoleRowsLastRoleCannotDelete(t *testing.T) {
 	if rows[0].CanDelete {
 		t.Fatal("sole catalog role must not be deletable")
 	}
-	if rows[0].DeleteReason != reasonLastCatalogRole {
+	if rows[0].DeleteReason != adminPolicyLastCatalogRole {
 		t.Fatalf("DeleteReason = %q", rows[0].DeleteReason)
 	}
 

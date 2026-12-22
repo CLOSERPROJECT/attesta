@@ -936,7 +936,6 @@ func TestListPendingOrganizationCreationRequestsFiltersNonPending(t *testing.T) 
 }
 
 func TestAffiliationRequestableJoinRoles(t *testing.T) {
-	aff := NewAffiliation(&identitytest.Store{}, newAffiliationMemoryStore(), &mail.Recorder{}, fixedNow, nil)
 	org := identity.Org{
 		Slug: "acme",
 		Name: "Acme",
@@ -947,7 +946,7 @@ func TestAffiliationRequestableJoinRoles(t *testing.T) {
 			{Slug: "editor", Name: "Editor"},
 		},
 	}
-	got := aff.RequestableJoinRoles(org)
+	got := RequestableJoinRoles(org)
 	if len(got) != 2 {
 		t.Fatalf("RequestableJoinRoles len=%d, want 2; got=%+v", len(got), got)
 	}

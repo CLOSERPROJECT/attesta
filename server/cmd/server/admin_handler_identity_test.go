@@ -3393,7 +3393,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), reasonLastCatalogRole) {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), adminPolicyLastCatalogRole) {
 			t.Fatalf("response = %d %q", rec.Code, rec.Body.String())
 		}
 		if updateCalled {
@@ -3441,7 +3441,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		reqEdit.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recEdit := httptest.NewRecorder()
 		testMux(server).ServeHTTP(recEdit, reqEdit)
-		if recEdit.Code != http.StatusOK || !strings.Contains(recEdit.Body.String(), reasonRoleInUse) {
+		if recEdit.Code != http.StatusOK || !strings.Contains(recEdit.Body.String(), adminPolicyRoleInUse) {
 			t.Fatalf("edit response = %d %q", recEdit.Code, recEdit.Body.String())
 		}
 
@@ -3450,7 +3450,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		reqDelete.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recDelete := httptest.NewRecorder()
 		testMux(server).ServeHTTP(recDelete, reqDelete)
-		if recDelete.Code != http.StatusOK || !strings.Contains(recDelete.Body.String(), reasonRoleInUse) {
+		if recDelete.Code != http.StatusOK || !strings.Contains(recDelete.Body.String(), adminPolicyRoleInUse) {
 			t.Fatalf("delete response = %d %q", recDelete.Code, recDelete.Body.String())
 		}
 	})
