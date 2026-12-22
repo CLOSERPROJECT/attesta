@@ -379,6 +379,7 @@ func TestAdminStreamFromNoNameToPublic(t *testing.T) {
 		b.says(page, "admin_stream_publish_title")
 		b.says(page, "admin_stream_consent_products")
 		b.says(page, "admin_stream_consent_tick")
+		b.says(page, "admin_stream_passports_name_sources")
 		if dialog := page.raw[strings.Index(page.raw, `<dialog id="publish-stream"`):]; !strings.Contains(dialog, "Org a") || !strings.Contains(dialog, "Org b") {
 			t.Error("the publish dialog does not list the organizations by name")
 		}
@@ -570,6 +571,9 @@ func TestAdminStreamNewOrganizationWaitsForConsent(t *testing.T) {
 
 		page := b.get(adminStreamPath(record.ID))
 		b.says(page, "admin_stream_change_hidden_one", "organizations", "Org c")
+		if warned := b.cats[locale].T("admin_stream_passports_name_sources"); strings.Count(page.text, warned) != 2 {
+			t.Error("the new organization and the dialog must both come with the word about passports")
+		}
 		b.says(page, "stream_map_mark_hidden")
 		b.saysNot(page, "admin_stream_state_published")
 		if got := b.publicStages("Glass"); got != "b a" {
@@ -594,6 +598,16 @@ func TestAdminStreamNewOrganizationWaitsForConsent(t *testing.T) {
 			t.Errorf("public stages = %q after confirming", got)
 		}
 	})
+}
+
+func TestAdminStreamWithoutPassportsDoesNotSpeakOfThem(t *testing.T) {
+	b := newAdminStreamsBench(t)
+	b.putConfig(org.OrgConfig{Org: "a", Stream: &org.StreamConfig{Key: "s", Title: "A"}})
+	record := b.named("a--s", "Glass")
+	page := b.get(adminStreamPath(record.ID))
+	b.says(page, "admin_stream_publish_title")
+	b.saysNot(page, "admin_stream_passports_name_sources")
+	b.saysNot(page, "admin_stream_consent_products")
 }
 
 func TestAdminStreamKnownOrganizationsNeedNoConsent(t *testing.T) {

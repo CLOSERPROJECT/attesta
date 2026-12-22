@@ -216,9 +216,14 @@
               </ul>
             </div>
           {{ end }}
-          {{ if .ShowsProducts }}
+          {{ if or .ShowsProducts .NamesSources }}
             <div class="admin-stream-dialog-text">
-              <p>{{ t `admin_stream_consent_products` }}</p>
+              {{ if .ShowsProducts }}
+                <p>{{ t `admin_stream_consent_products` }}</p>
+              {{ end }}
+              {{ if .NamesSources }}
+                <p>{{ t `admin_stream_passports_name_sources` }}</p>
+              {{ end }}
             </div>
           {{ end }}
           {{ if .Organizations }}

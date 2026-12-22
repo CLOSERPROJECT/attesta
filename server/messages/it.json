@@ -833,6 +833,7 @@
 	"admin_stream_accept": "Ho capito",
 	"admin_stream_consent_body": "Queste organizzazioni appariranno al pubblico:",
 	"admin_stream_consent_products": "I prodotti finiti diventano più facili da trovare. I loro passaporti sono già pubblici, ma solo per chi ha il link.",
+	"admin_stream_passports_name_sources": "I passaporti dei prodotti finiti nominano già ogni organizzazione da cui provengono.",
 	"admin_stream_consent_tick": "Ogni organizzazione in elenco ha accettato di apparire al pubblico",
 	"admin_stream_map_heading": "Fasi",
 	"admin_stream_map_hint": "Dalla prima fonte al prodotto finito.",

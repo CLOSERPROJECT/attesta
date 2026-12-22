@@ -94,6 +94,9 @@ type AdminStreamActionView struct {
 	Organizations []OrganizationMarkView
 	// ShowsProducts means that finished products become easier to find.
 	ShowsProducts bool
+	// NamesSources means that finished products have Passports. Those name every
+	// Organization upstream, whatever the stream page hides (ADR-0025).
+	NamesSources bool
 }
 
 type AdminStreamFormView struct {
@@ -290,6 +293,9 @@ func (p adminStreamPages) changes(r streams.Review) []Message {
 				names = append(names, p.organizations.mark(slug).Name)
 			}
 			out = append(out, catalogCount("admin_stream_change_hidden", len(hidden), "organizations", strings.Join(names, ", ")))
+			if issuesFinalPassports(r.Streams[0]) {
+				out = append(out, catalogMessage("admin_stream_passports_name_sources"))
+			}
 		}
 		if len(r.Lost) > 0 {
 			var lost []streams.Stage
@@ -496,11 +502,18 @@ func (p adminStreamPages) consentAction(r streams.Review, s streams.Stream, inte
 	if intent != "publish" && r.Record.Status != streams.Published {
 		return action
 	}
+	action.NamesSources = issuesFinalPassports(s)
 	action.ShowsProducts = slices.ContainsFunc(s.Stages, func(stage streams.Stage) bool {
 		return stage.IssuesPassports && slices.Contains(s.Finals, stage.Scope) &&
 			(intent == "publish" || !slices.Contains(r.Record.Confirmed.Stages, stage.Scope))
 	})
 	return action
+}
+
+func issuesFinalPassports(s streams.Stream) bool {
+	return slices.ContainsFunc(s.Stages, func(stage streams.Stage) bool {
+		return stage.IssuesPassports && slices.Contains(s.Finals, stage.Scope)
+	})
 }
 
 // organizationsToAsk is who intent could show in public without having agreed. A draft
