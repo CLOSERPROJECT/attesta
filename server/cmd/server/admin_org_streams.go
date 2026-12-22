@@ -80,7 +80,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
 
-	base := s.pageBaseForUser(r, admin, "process_body")
+	base := s.site.BaseFor(r, admin.person(), "process_body")
 	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
 	return ProcessPageView{
 		PageBase: base,

@@ -374,6 +374,7 @@ func main() {
 		log.Fatal(err)
 	}
 
+	site.Greet(server.greeting())
 	mux := server.newMux()
 
 	addr := listenAddrFromEnv()
@@ -630,7 +631,7 @@ func (s *Server) currentUser(r *http.Request) (*AccountUser, *identity.Session, 
 	if err != nil {
 		return nil, nil, err
 	}
-	return s.accountUserFromIdentity(r.Context(), identityUser), session, nil
+	return accountUserFromIdentity(identityUser), session, nil
 }
 
 func (s *Server) requireAuthenticatedPage(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
@@ -706,8 +707,7 @@ func (s *Server) requireVerifiedPost(w http.ResponseWriter, r *http.Request) (*A
 	return user, session, true
 }
 
-func (s *Server) accountUserFromIdentity(ctx context.Context, identityUser identity.User) *AccountUser {
-	_ = ctx
+func accountUserFromIdentity(identityUser identity.User) *AccountUser {
 	roleSlugs := append([]string{}, identityUser.RoleSlugs...)
 	if identityUser.IsOrgAdmin {
 		roleSlugs = slug.Unique(append(roleSlugs, "org-admin"))
@@ -788,22 +788,22 @@ const (
 	cerbosActionAccess = "access"
 )
 
-func (s *Server) authorizeUserAction(ctx context.Context, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
+func authorizeUserAction(ctx context.Context, authorizer Authorizer, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
 	if user == nil {
 		return false, nil
 	}
-	if s == nil || s.authorizer == nil {
+	if authorizer == nil {
 		return false, errors.New("authorizer unavailable")
 	}
-	return s.authorizer.CanAccess(ctx, user, resourceKind, resourceID, resourceAttr, action)
+	return authorizer.CanAccess(ctx, user, resourceKind, resourceID, resourceAttr, action)
 }
 
-func (s *Server) canAccessPlatformAdminConsole(ctx context.Context, user *AccountUser) (bool, error) {
-	return s.authorizeUserAction(ctx, user, cerbosResourcePlatformAdminConsole, "platform-admin-console", nil, cerbosActionAccess)
+func canAccessPlatformAdminConsole(ctx context.Context, authorizer Authorizer, user *AccountUser) (bool, error) {
+	return authorizeUserAction(ctx, authorizer, user, cerbosResourcePlatformAdminConsole, "platform-admin-console", nil, cerbosActionAccess)
 }
 
-func (s *Server) canAccessOrgAdminConsole(ctx context.Context, user *AccountUser) (bool, error) {
-	return s.authorizeUserAction(ctx, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
+func canAccessOrgAdminConsole(ctx context.Context, authorizer Authorizer, user *AccountUser) (bool, error) {
+	return authorizeUserAction(ctx, authorizer, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
 		"orgSlug": strings.TrimSpace(user.OrgSlug),
 	}, cerbosActionAccess)
 }
@@ -813,33 +813,6 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 		return
 	}
 	log.Printf(message+": %v", append(args, err)...)
-}
-
-func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body string) PageBase {
-	base := s.site.Base(r, body)
-	if user == nil {
-		return base
-	}
-	base.UserEmail = strings.TrimSpace(user.Email)
-	base.IsPlatformAdmin = user.IsPlatformAdmin
-	base.ShowLogout = s.enforceAuth
-	showAdminLink, err := s.canAccessPlatformAdminConsole(context.Background(), user)
-	if err != nil {
-		logCapabilityCheckError(err, "cerbos check failed for platform admin navigation")
-	}
-	base.ShowAdminLink = showAdminLink
-	showMyOrg, orgErr := s.canAccessOrgAdminConsole(context.Background(), user)
-	if orgErr != nil {
-		logCapabilityCheckError(orgErr, "cerbos check failed for organization navigation")
-	}
-	base.ShowMyOrgLink = showMyOrg
-	s.populateAccountSettings(&base, user)
-	ctx := context.Background()
-	if r != nil {
-		ctx = r.Context()
-	}
-	s.populateAttention(ctx, &base, user)
-	return base
 }
 
 func organizationInitials(name string) string {
@@ -922,7 +895,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
-	base := s.pageBaseForUser(r, user, "home_picker_body")
+	base := s.site.BaseFor(r, user.person(), "home_picker_body")
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
 		DiscoveryCatalog:           discoveryCatalog,
@@ -1222,7 +1195,7 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	redirectTarget := next
 	if identityUser, userErr := s.identity.GetCurrentUser(r.Context(), session.Secret); userErr == nil {
-		redirectTarget = s.verifiedLandingPath(s.accountUserFromIdentity(r.Context(), identityUser), next)
+		redirectTarget = s.verifiedLandingPath(accountUserFromIdentity(identityUser), next)
 	}
 	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
 }
@@ -1412,7 +1385,7 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 func (s accountPages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
 	user := visitor.User
 	view := InviteView{
-		PageBase: s.pageBaseForUser(r, user, "invite_body"),
+		PageBase: s.site.BaseFor(r, user.person(), "invite_body"),
 		Token:    "password",
 		Email:    strings.TrimSpace(user.Email),
 		Org:      strings.TrimSpace(user.OrgSlug),
@@ -1433,7 +1406,7 @@ func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, 
 	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 	if password != confirmPassword {
 		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-			PageBase: s.pageBaseForUser(r, user, "invite_body"),
+			PageBase: s.site.BaseFor(r, user.person(), "invite_body"),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
@@ -1444,7 +1417,7 @@ func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, 
 	}
 	if err := validatePassword(password); err != nil {
 		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-			PageBase: s.pageBaseForUser(r, user, "invite_body"),
+			PageBase: s.site.BaseFor(r, user.person(), "invite_body"),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
@@ -2013,7 +1986,7 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 		confirmationOut = s.site.FlashText(r, confirmationKey)
 	}
 	view := PlatformAdminView{
-		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body"),
+		PageBase:    s.site.BaseFor(r, user.person(), "platform_admin_body"),
 		ActivePanel: "organizations",
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("organizations"),
 		SearchQuery: errs.SearchQuery,
@@ -2691,7 +2664,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	}
 
 	view := OrgAdminView{
-		PageBase:            s.pageBaseForUser(r, user, "org_admin_body"),
+		PageBase:            s.site.BaseFor(r, user.person(), "org_admin_body"),
 		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
 		Organization:        org,
@@ -3427,7 +3400,7 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, pageErr, "failed to present Org stream page for stream %s", workflowKey)
 	}
 
-	base := s.pageBaseForUser(r, user, "home_body")
+	base := s.site.BaseFor(r, user.person(), "home_body")
 	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
 	view := HomeView{
 		PageBase:            base,

@@ -41,6 +41,11 @@ func (s *Server) routes() []router.Route {
 	})
 }
 
+// greeting is who the site asks about a visitor.
+func (s *Server) greeting() (Members, Worklist) {
+	return siteMembers{people: s.identity, affiliation: s.affiliation, authorizer: s.authorizer, canSignOut: s.enforceAuth}, stagePages{s}
+}
+
 func areaTemplateFuncs() []template.FuncMap {
 	return []template.FuncMap{stageTemplateFuncs(), organizationTemplateFuncs(), adminTemplateFuncs()}
 }

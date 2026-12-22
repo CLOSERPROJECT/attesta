@@ -23,6 +23,8 @@ type Site struct {
 	catalogs  Catalogs
 	templates map[string]*template.Template // by language
 	assets    http.Handler
+	members   Members
+	worklist  Worklist
 }
 
 // loadSite reads messages and templates. Each area brings the functions that only its own
@@ -53,27 +55,18 @@ func loadSite(settings siteSettings, areas ...template.FuncMap) (*Site, error) {
 }
 
 type PageBase struct {
+	AccountMenu
+	Attention
 	Body string
 	// Title goes before "Attesta" in the browser tab.
-	Title                   string
-	BuildVersion            string
-	ViteDevServer           string
-	TurnstileSiteKey        string
-	WorkflowName            string
-	UserEmail               string
-	IsPlatformAdmin         bool
-	ShowAdminLink           bool
-	ShowMyOrgLink           bool
-	ShowAccountSettings     bool
-	AccountOrgName          string
-	LeavePath               string
-	CanLeave                bool
-	LeaveReason             string
-	ShowLogout              bool
-	HasAttention            bool
-	HasJoinRequestAttention bool
-	HasOrgCreationAttention bool
-	LocaleNext              string
+	Title            string
+	BuildVersion     string
+	ViteDevServer    string
+	TurnstileSiteKey string
+	WorkflowName     string
+	UserEmail        string
+	IsPlatformAdmin  bool
+	LocaleNext       string
 }
 
 // Base is the frame of a page for somebody who is not signed in. body names the template

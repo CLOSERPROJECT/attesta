@@ -77,7 +77,7 @@ func TestPlatformAdminConsoleNav(t *testing.T) {
 	}
 
 	withOrgCreation := PlatformAdminView{
-		PageBase:    PageBase{HasOrgCreationAttention: true},
+		PageBase:    PageBase{Attention: Attention{HasOrgCreationAttention: true}},
 		ActivePanel: "organizations",
 	}
 	orgs := platformAdminConsole(withOrgCreation)
@@ -112,7 +112,7 @@ func TestOrgAdminConsoleNav(t *testing.T) {
 	}
 
 	withJoin := OrgAdminView{
-		PageBase:    PageBase{HasJoinRequestAttention: true},
+		PageBase:    PageBase{Attention: Attention{HasJoinRequestAttention: true}},
 		ActivePanel: "members",
 	}
 	members := orgAdminConsole(withJoin)

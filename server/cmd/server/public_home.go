@@ -85,7 +85,7 @@ func (s *Server) publicPageBase(r *http.Request, body string) PageBase {
 	if err != nil {
 		return s.site.Base(r, body)
 	}
-	return s.pageBaseForUser(r, user, body)
+	return s.site.BaseFor(r, user.person(), body)
 }
 
 func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
@@ -172,9 +173,9 @@ func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	counted := &countingOpenDomainStore{DomainStore: server.orgDomains}
 	server.orgDomains = counted
 
-	has, err := server.HasYourTurn(t.Context(), &AccountUser{OrgSlug: "feragame", RoleSlugs: []string{"administration"}})
+	has, err := stagePages{server}.HasWork(t.Context(), identity.User{ID: "member-1", OrgSlug: "feragame", RoleSlugs: []string{"administration"}})
 	if err != nil || !has {
-		t.Fatalf("HasYourTurn = %v, %v", has, err)
+		t.Fatalf("HasWork = %v, %v", has, err)
 	}
 	if counted.opens != 1 {
 		t.Fatalf("GetOpen calls = %d, want 1", counted.opens)

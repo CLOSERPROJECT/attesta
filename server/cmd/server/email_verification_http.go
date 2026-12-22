@@ -136,7 +136,7 @@ func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http
 func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errorKey string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
-		PageBase:               s.pageBaseForUser(r, user, "verify_email_body"),
+		PageBase:               s.site.BaseFor(r, user.person(), "verify_email_body"),
 		Email:                  strings.TrimSpace(user.Email),
 		Confirmation:           confirmation,
 		ErrorKey:               errorKey,
@@ -190,7 +190,7 @@ func (s *Server) postVerificationAppPathForUserID(r *http.Request, userID string
 	if err != nil {
 		return appHomePath
 	}
-	return s.appLandingPath(s.accountUserFromIdentity(r.Context(), user), "")
+	return s.appLandingPath(accountUserFromIdentity(user), "")
 }
 
 type emailVerificationResendState struct {

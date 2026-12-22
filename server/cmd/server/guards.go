@@ -154,7 +154,7 @@ func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Re
 
 func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	visitor := remembered[Verified](r).Visitor
-	allowed, err := g.server.canAccessOrgAdminConsole(r.Context(), visitor.User)
+	allowed, err := canAccessOrgAdminConsole(r.Context(), g.server.authorizer, visitor.User)
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for org admin console")
 		return nil, false
@@ -172,7 +172,7 @@ func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request,
 
 func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	visitor := remembered[Verified](r).Visitor
-	allowed, err := g.server.canAccessPlatformAdminConsole(r.Context(), visitor.User)
+	allowed, err := canAccessPlatformAdminConsole(r.Context(), g.server.authorizer, visitor.User)
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for platform admin console")
 		return nil, false
@@ -199,25 +199,42 @@ func given[T any](h func(http.ResponseWriter, *http.Request, T)) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) { h(w, r, remembered[T](r)) }
 }
 
+// person keeps the ID empty when there is none. The questions about an affiliation want
+// identityUserForAffiliation instead.
+func (u *AccountUser) person() identity.User {
+	return identity.User{
+		ID:              strings.TrimSpace(u.IdentityUserID),
+		Email:           strings.TrimSpace(u.Email),
+		OrgSlug:         strings.TrimSpace(u.OrgSlug),
+		RoleSlugs:       u.RoleSlugs,
+		IsOrgAdmin:      userIsOrgAdmin(u),
+		IsPlatformAdmin: u.IsPlatformAdmin,
+		Status:          strings.TrimSpace(u.Status),
+		EmailVerified:   u.EmailVerified,
+	}
+}
+
+// accountUserOf is the way back from person. Signing in goes through
+// accountUserFromIdentity, which makes nobody a Platform Admin.
+func accountUserOf(person identity.User) *AccountUser {
+	user := accountUserFromIdentity(person)
+	user.IsPlatformAdmin = person.IsPlatformAdmin
+	return user
+}
+
 func identityUserForAffiliation(user *AccountUser) identity.User {
 	if user == nil {
 		return identity.User{}
 	}
-	roleSlugs := make([]string, 0, len(user.RoleSlugs))
+	person := user.person()
+	person.ID = firstNonEmpty(person.ID, person.Email)
+	person.RoleSlugs = make([]string, 0, len(user.RoleSlugs))
 	for _, slug := range user.RoleSlugs {
 		slug = strings.TrimSpace(slug)
 		if slug == "" || slug == "org-admin" || slug == "org_admin" {
 			continue
 		}
-		roleSlugs = append(roleSlugs, slug)
+		person.RoleSlugs = append(person.RoleSlugs, slug)
 	}
-	return identity.User{
-		ID:              firstNonEmpty(strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)),
-		Email:           strings.TrimSpace(user.Email),
-		OrgSlug:         strings.TrimSpace(user.OrgSlug),
-		RoleSlugs:       roleSlugs,
-		IsOrgAdmin:      userIsOrgAdmin(user),
-		IsPlatformAdmin: user.IsPlatformAdmin,
-		Status:          strings.TrimSpace(user.Status),
-	}
+	return person
 }

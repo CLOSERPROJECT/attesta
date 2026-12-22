@@ -24,14 +24,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func TestPopulateAttentionNilSafe(t *testing.T) {
-	var server *Server
-	server.populateAttention(context.Background(), &PageBase{}, &AccountUser{Email: "a@example.com"})
-	(&Server{}).populateAttention(context.Background(), nil, &AccountUser{Email: "a@example.com"})
-	(&Server{}).populateAttention(context.Background(), &PageBase{}, nil)
-}
-
-func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
+func TestAttentionSwallowsQueueErrors(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	wantErr := errors.New("attention store down")
@@ -49,8 +42,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		if pa == nil {
 			t.Fatal("expected platformAdminAccountUser")
 		}
-		base := &PageBase{}
-		server.populateAttention(context.Background(), base, pa)
+		base := pageFor(server, pa)
 		if base.HasAttention || base.HasOrgCreationAttention {
 			t.Fatalf("error path must leave Attention unset: %+v", base)
 		}
@@ -65,8 +57,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 			enforceAuth: true,
 			now:         time.Now,
 		}
-		base := &PageBase{}
-		server.populateAttention(context.Background(), base, &AccountUser{
+		base := pageFor(server, &AccountUser{
 			IdentityUserID: "admin-1",
 			Email:          "admin@acme.example",
 			OrgSlug:        "acme",
@@ -83,8 +74,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 			ListUserMembershipsFunc: func(context.Context, string) ([]identity.Membership, error) { return nil, wantErr },
 		}}
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-		var base PageBase
-		server.populateAttention(t.Context(), &base, &AccountUser{IdentityUserID: "newcomer", Email: "newcomer@example.com"})
+		base := pageFor(server, &AccountUser{IdentityUserID: "newcomer", Email: "newcomer@example.com"})
 		if base.HasAttention {
 			t.Fatal("expected no attention when the invitations cannot be listed")
 		}
@@ -100,9 +90,8 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server.ensureOrgStores()
 		server.orgConfigs = unlistableStagesStore{server.orgConfigs}
 
-		base := &PageBase{}
 		admin := &AccountUser{IdentityUserID: "admin-1", OrgSlug: "acme", RoleSlugs: []string{"org-admin"}}
-		server.populateAttention(t.Context(), base, admin)
+		base := pageFor(server, admin)
 		if !base.HasAttention || !base.HasJoinRequestAttention {
 			t.Fatalf("the join request must still show: %+v", base)
 		}
@@ -112,7 +101,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 	})
 }
 
-func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
+func TestPageHasAttentionOpenInvitation(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	identity := &identitytest.Store{
 		ListUserMembershipsFunc: func(_ context.Context, userID string) ([]identity.Membership, error) {
@@ -138,31 +127,30 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	base := server.pageBaseForUser(nil, &AccountUser{
+	base := pageFor(server, &AccountUser{
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
 		Status:         "active",
-	}, "onboarding_body")
+	})
 	if !base.HasAttention {
 		t.Fatal("expected HasAttention for open Invitation")
 	}
 }
 
-func TestPopulateAttentionIgnoresInvitationsOfAffiliated(t *testing.T) {
+func TestAttentionIgnoresInvitationsOfAffiliated(t *testing.T) {
 	server := &Server{identity: &identitytest.Store{
 		ListUserMembershipsFunc: func(context.Context, string) ([]identity.Membership, error) {
 			return []identity.Membership{{ID: "m1", OrgSlug: "other"}}, nil
 		},
 	}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	var base PageBase
-	server.populateAttention(t.Context(), &base, &AccountUser{IdentityUserID: "member-1", Email: "member@example.com", OrgSlug: "acme"})
+	base := pageFor(server, &AccountUser{IdentityUserID: "member-1", Email: "member@example.com", OrgSlug: "acme"})
 	if base.HasAttention {
 		t.Fatal("an Invitation from elsewhere must not light the mark of someone affiliated")
 	}
 }
 
-func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
+func TestPageHasAttentionWaitingDoesNotLight(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
@@ -189,11 +177,11 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
-	base := server.pageBaseForUser(nil, &AccountUser{
+	base := pageFor(server, &AccountUser{
 		IdentityUserID: "waiter-1",
 		Email:          "waiter@example.com",
 		Status:         "active",
-	}, "onboarding_body")
+	})
 	if base.HasAttention {
 		t.Fatal("Waiting must not set HasAttention")
 	}
@@ -203,7 +191,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	var withDot bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", PageBase{ShowLogout: true, HasAttention: true}); err != nil {
+	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", PageBase{AccountMenu: AccountMenu{ShowLogout: true}, Attention: Attention{HasAttention: true}}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
 	body := withDot.String()
@@ -221,7 +209,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	}
 
 	var withoutDot bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&withoutDot, "layout.html", PageBase{ShowLogout: true}); err != nil {
+	if err := tmpl.ExecuteTemplate(&withoutDot, "layout.html", PageBase{AccountMenu: AccountMenu{ShowLogout: true}}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
 	if strings.Contains(withoutDot.String(), `attention-dot`) {
@@ -234,12 +222,8 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
 	var buf bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&buf, "layout.html", PageBase{
-		ShowLogout:              true,
-		ShowAdminLink:           true,
-		ShowMyOrgLink:           true,
-		HasAttention:            true,
-		HasJoinRequestAttention: true,
-		HasOrgCreationAttention: true,
+		AccountMenu: AccountMenu{ShowLogout: true, ShowAdminLink: true, ShowMyOrgLink: true},
+		Attention:   Attention{HasAttention: true, HasJoinRequestAttention: true, HasOrgCreationAttention: true},
 	}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
@@ -255,7 +239,7 @@ func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 	}
 }
 
-func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
+func TestPageHasJoinRequestAttention(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
@@ -283,30 +267,30 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
-	adminBase := server.pageBaseForUser(nil, &AccountUser{
+	adminBase := pageFor(server, &AccountUser{
 		IdentityUserID: "admin-1",
 		Email:          "admin@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
-	}, "home_picker_body")
+	})
 	if !adminBase.HasAttention || !adminBase.HasJoinRequestAttention {
 		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
 	}
 
-	memberBase := server.pageBaseForUser(nil, &AccountUser{
+	memberBase := pageFor(server, &AccountUser{
 		IdentityUserID: "member-1",
 		Email:          "member@example.com",
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-	}, "home_picker_body")
+	})
 	if memberBase.HasAttention || memberBase.HasJoinRequestAttention {
 		t.Fatalf("Member must not see Join-request Attention: %+v", memberBase)
 	}
 }
 
-func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
+func TestPageHasOrgCreationAttention(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
@@ -342,7 +326,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
 	}
-	base := server.pageBaseForUser(nil, pa, "home_picker_body")
+	base := pageFor(server, pa)
 	if !base.HasAttention || !base.HasOrgCreationAttention {
 		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
 	}
@@ -359,7 +343,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 	emptyStore.affiliation = testAffiliation(emptyStore, affiliation.NewMemoryStore())
-	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body")
+	cleared := pageFor(emptyStore, pa)
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
@@ -505,7 +489,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	}
 }
 
-func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
+func TestPageHasAttentionYourTurnStream(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
@@ -521,14 +505,14 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	putItems(t, server, stage, "I-1")
 
 	for role, want := range map[string]bool{"operator": true, "reviewer": false} {
-		base := server.pageBaseForUser(nil, &AccountUser{
+		base := pageFor(server, &AccountUser{
 			IdentityUserID: role, OrgSlug: "acme", RoleSlugs: []string{role}, Status: "active",
-		}, "home_picker_body")
+		})
 		if base.HasAttention != want {
 			t.Fatalf("%s: HasAttention = %v, want %v", role, base.HasAttention, want)
 		}
 	}
-	if server.pageBaseForUser(nil, platformAdminAccountUser(), "home_picker_body").HasAttention {
+	if pageFor(server, platformAdminAccountUser()).HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"time"
 
@@ -132,7 +133,20 @@ func testMux(server *Server) http.Handler {
 	if server.affiliation == nil {
 		server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	}
+	if server.site != nil {
+		server.site.Greet(server.greeting())
+	}
 	return server.newMux()
+}
+
+// pageFor is what every page says to user. The server gets a site when the test did not
+// bring its own.
+func pageFor(server *Server, user *AccountUser) PageBase {
+	if server.site == nil {
+		server.site = siteOf("")
+	}
+	testMux(server)
+	return server.site.BaseFor(httptest.NewRequest(http.MethodGet, "/", nil), user.person(), "any_body")
 }
 
 func testAffiliation(server *Server, store affiliation.Store) *affiliation.Affiliation {

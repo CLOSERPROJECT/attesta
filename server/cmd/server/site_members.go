@@ -1,0 +1,81 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+)
+
+// siteMembers answers what the pages ask about a visitor's Organization and account.
+type siteMembers struct {
+	people      identity.Store
+	affiliation *affiliation.Affiliation
+	authorizer  Authorizer
+	canSignOut  bool
+}
+
+func (m siteMembers) AccountMenu(visitor identity.User) AccountMenu {
+	ctx := context.Background()
+	user := accountUserOf(visitor)
+	menu := AccountMenu{ShowLogout: m.canSignOut}
+	var err error
+	if menu.ShowAdminLink, err = canAccessPlatformAdminConsole(ctx, m.authorizer, user); err != nil {
+		logCapabilityCheckError(err, "cerbos check failed for platform admin navigation")
+	}
+	if menu.ShowMyOrgLink, err = canAccessOrgAdminConsole(ctx, m.authorizer, user); err != nil {
+		logCapabilityCheckError(err, "cerbos check failed for organization navigation")
+	}
+	if !affiliation.IsAffiliated(visitor) {
+		return menu
+	}
+	menu.ShowAccountSettings = true
+	menu.LeavePath = leaveOrganizationPath()
+	menu.CanLeave = m.affiliation.CanLeave(ctx, visitor)
+	if !menu.CanLeave {
+		menu.LeaveReason = adminPolicySoleOrgAdminLeave
+	}
+	menu.AccountOrgName = m.organizationName(ctx, visitor.OrgSlug)
+	return menu
+}
+
+// organizationName is the slug when the name cannot be found.
+func (m siteMembers) organizationName(ctx context.Context, orgSlug string) string {
+	if m.people == nil {
+		return orgSlug
+	}
+	org, err := m.people.GetOrganizationBySlug(ctx, orgSlug)
+	if err != nil || org == nil {
+		return orgSlug
+	}
+	return firstNonEmpty(strings.TrimSpace(org.Name), orgSlug)
+}
+
+func (m siteMembers) Attention(ctx context.Context, visitor identity.User) (Attention, error) {
+	switch {
+	case visitor.IsPlatformAdmin:
+		requests, err := m.affiliation.OrganizationCreationRequests(ctx)
+		if err != nil {
+			return Attention{}, fmt.Errorf("org-creation attention check failed for %s: %w", visitor.Email, err)
+		}
+		found := len(requests) > 0
+		return Attention{HasAttention: found, HasOrgCreationAttention: found}, nil
+	case visitor.ID == "": // an email is no key to memberships
+		return Attention{}, nil
+	case affiliation.IsAffiliated(visitor):
+		requests, err := m.affiliation.JoinRequests(ctx, visitor)
+		if err != nil {
+			return Attention{}, fmt.Errorf("join attention check failed for %s: %w", visitor.Email, err)
+		}
+		found := len(requests) > 0
+		return Attention{HasAttention: found, HasJoinRequestAttention: found}, nil
+	default:
+		invitations, err := m.affiliation.Invitations(ctx, visitor)
+		if err != nil {
+			return Attention{}, fmt.Errorf("attention check failed for %s: %w", visitor.Email, err)
+		}
+		return Attention{HasAttention: len(invitations) > 0}, nil
+	}
+}

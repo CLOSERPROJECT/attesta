@@ -9,13 +9,13 @@ import (
 func TestLayoutLeaveOnlyInsideAccountSettings(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{
+	view := PageBase{AccountMenu: AccountMenu{
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",
 		LeavePath:           leaveOrganizationPath(),
 		CanLeave:            true,
-	}
+	}}
 	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", view); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}

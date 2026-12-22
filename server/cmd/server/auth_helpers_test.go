@@ -34,9 +34,7 @@ func TestRequestedRoleSlugs(t *testing.T) {
 }
 
 func TestAccountUserFromIdentity(t *testing.T) {
-	server := &Server{
-		authorizer: fakeAuthorizer{}}
-	user := server.accountUserFromIdentity(context.Background(), identity.User{
+	user := accountUserFromIdentity(identity.User{
 		ID:            "user-1",
 		Email:         "legacy@example.com",
 		OrgSlug:       "acme",
@@ -55,7 +53,7 @@ func TestAccountUserFromIdentity(t *testing.T) {
 		t.Fatalf("user ID = %s, want zero value for Appwrite-backed account", user.ID.Hex())
 	}
 
-	unverified := server.accountUserFromIdentity(context.Background(), identity.User{
+	unverified := accountUserFromIdentity(identity.User{
 		ID:            "user-2",
 		Email:         "new@example.com",
 		EmailVerified: false,

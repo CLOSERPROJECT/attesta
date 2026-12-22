@@ -36,7 +36,7 @@ func TestLayoutLoadsGoogleFontsWithSwap(t *testing.T) {
 func TestLayoutShowsAccountMenuWhenLoggedIn(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", PageBase{ShowLogout: true}); err != nil {
+	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", PageBase{AccountMenu: AccountMenu{ShowLogout: true}}); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
 	body := rendered.String()

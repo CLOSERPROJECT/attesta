@@ -146,7 +146,7 @@ func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	view := PlatformAdminView{
-		PageBase:         s.pageBaseForUser(r, admin, "platform_admin_body"),
+		PageBase:         s.site.BaseFor(r, admin.person(), "platform_admin_body"),
 		ActivePanel:      "categories",
 		CategoriesEditor: editor,
 		Breadcrumbs:      buildPlatformAdminBreadcrumbs("categories"),

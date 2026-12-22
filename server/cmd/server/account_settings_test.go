@@ -172,18 +172,14 @@ func TestAccountSettingsBlockLeaveOfSoleOrgAdmin(t *testing.T) {
 		{name: "shared admins", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, members: []identity.User{owner, coOwner}, wantLeave: true},
 		{name: "member", user: &AccountUser{RoleSlugs: []string{"viewer"}}, members: []identity.User{owner}, wantLeave: true},
 		{name: "members unknown", user: &AccountUser{RoleSlugs: []string{"org-admin"}}, listErr: errors.New("list failed"), wantLeave: true},
-		{name: "nobody"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := &Server{identity: &identitytest.Store{
 				ListOrganizationUsersFunc: func(context.Context, string) ([]identity.User, error) { return tc.members, tc.listErr },
 			}}
 			server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-			if tc.user != nil {
-				tc.user.IdentityUserID, tc.user.Email, tc.user.OrgSlug = owner.ID, owner.Email, "acme"
-			}
-			var base PageBase
-			server.populateAccountSettings(&base, tc.user)
+			tc.user.IdentityUserID, tc.user.Email, tc.user.OrgSlug = owner.ID, owner.Email, "acme"
+			base := pageFor(server, tc.user)
 			if base.CanLeave != tc.wantLeave || base.LeaveReason != tc.wantReason {
 				t.Fatalf("canLeave=%v reason=%q", base.CanLeave, base.LeaveReason)
 			}
@@ -191,7 +187,7 @@ func TestAccountSettingsBlockLeaveOfSoleOrgAdmin(t *testing.T) {
 	}
 }
 
-func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
+func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	identity := &identitytest.Store{
 		GetOrganizationBySlugFunc: func(_ context.Context, slug string) (*identity.Org, error) {
@@ -220,7 +216,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	base := server.pageBaseForUser(nil, user, "home_picker_body")
+	base := pageFor(server, user)
 	if base.ShowMyOrgLink {
 		t.Fatal("non-admin must not get My organization console link")
 	}
@@ -238,7 +234,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 	}
 }
 
-func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
+func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 	server := &Server{
 		site:        siteOf(""),
 		identity:    &identitytest.Store{},
@@ -248,23 +244,19 @@ func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		now:         func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
-	base := server.pageBaseForUser(nil, &AccountUser{
+	base := pageFor(server, &AccountUser{
 		IdentityUserID: "user-1",
 		Email:          "solo@example.com",
 		Status:         "active",
-	}, "home_picker_body")
+	})
 	if base.ShowAccountSettings {
 		t.Fatal("unaffiliated must not see Account settings")
 	}
 }
 
-func TestPopulateAccountSettingsEdges(t *testing.T) {
+func TestAccountMenuOrganizationName(t *testing.T) {
 	server := &Server{}
-	server.populateAccountSettings(nil, &AccountUser{OrgSlug: "acme"})
-	server.populateAccountSettings(&PageBase{}, nil)
-
-	base := &PageBase{}
-	server.populateAccountSettings(base, &AccountUser{
+	base := pageFor(server, &AccountUser{
 		OrgSlug:   "acme",
 		RoleSlugs: []string{"viewer"},
 	})
@@ -272,24 +264,22 @@ func TestPopulateAccountSettingsEdges(t *testing.T) {
 		t.Fatalf("nil identity settings = %#v", base)
 	}
 
-	base = &PageBase{}
 	server.identity = &identitytest.Store{
 		GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
 			return nil, identity.ErrNotFound
 		},
 	}
-	server.populateAccountSettings(base, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
+	base = pageFor(server, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
 	if base.AccountOrgName != "acme" {
 		t.Fatalf("missing org keeps slug name = %q", base.AccountOrgName)
 	}
 
-	base = &PageBase{}
 	server.identity = &identitytest.Store{
 		GetOrganizationBySlugFunc: func(_ context.Context, _ string) (*identity.Org, error) {
 			return &identity.Org{Slug: "acme", Name: "   "}, nil
 		},
 	}
-	server.populateAccountSettings(base, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
+	base = pageFor(server, &AccountUser{OrgSlug: "acme", RoleSlugs: []string{"viewer"}})
 	if base.AccountOrgName != "acme" {
 		t.Fatalf("blank org name keeps slug = %q", base.AccountOrgName)
 	}
@@ -335,13 +325,13 @@ func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	chrome := loadTestCatalogs(t)[defaultLocale]
 	var rendered bytes.Buffer
-	view := PageBase{
+	view := PageBase{AccountMenu: AccountMenu{
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",
 		LeavePath:           leaveOrganizationPath(),
 		CanLeave:            true,
-	}
+	}}
 	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", view); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
@@ -370,13 +360,13 @@ func TestLayoutAccountSettingsMarkup(t *testing.T) {
 func TestLayoutAccountSettingsLeaveBlocked(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{
+	view := PageBase{AccountMenu: AccountMenu{
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",
 		CanLeave:            false,
 		LeaveReason:         "You're the only Org admin. Add another before leaving.",
-	}
+	}}
 	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", view); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
@@ -392,10 +382,10 @@ func TestLayoutAccountSettingsLeaveBlocked(t *testing.T) {
 func TestLayoutMyOrgLinkPointsToProfile(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{
+	view := PageBase{AccountMenu: AccountMenu{
 		ShowLogout:    true,
 		ShowMyOrgLink: true,
-	}
+	}}
 	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", view); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
