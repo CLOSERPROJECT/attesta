@@ -235,6 +235,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if !allowed {
 			return Domain{}, &CommitError{Kind: "unauthorized"}
 		}
+		if mintKind == MintKindStartingNew && jobStartSpent(ev, ref.JobID, job) {
+			return Domain{}, &CommitError{Kind: "conflict", Message: "this Job starts only once, and it has started"}
+		}
 		userName := strings.TrimSpace(op.DisplayName)
 		if userName == "" {
 			userName = strings.TrimSpace(op.UserID)

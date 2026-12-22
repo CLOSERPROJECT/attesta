@@ -277,7 +277,19 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "not repeatable, second start", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: operatorOnly, job: "single", task: "start", row: "L2", stream: "V1",
-		commit: 200, form: 403, upload: "stored", status: TaskStatusUpcoming,
+		commit: 409, form: 403, upload: "stored", status: TaskStatusUpcoming,
+	},
+	{
+		name: "not repeatable, second start, another role's Task", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: inspectorOnly, job: "single", task: "start", row: "L2", stream: "V1",
+		commit: 403, form: 403, upload: "forbidden", status: TaskStatusUpcoming,
+	},
+	{
+		name: "not repeatable, started in another visit", given: []func(*Domain){alreadyStarted("single", "start", "L3")}, roles: operatorOnly, job: "single", task: "start", row: "L1", stream: "V1",
+		commit: 409, form: 403, upload: "stored", status: TaskStatusUpcoming,
+	},
+	{
+		name: "not repeatable, next Task", given: []func(*Domain){alreadyStarted("single", "start", "L1")}, roles: operatorOnly, job: "single", task: "finish", instance: "L1", stream: "V1",
+		commit: 200, form: 200, upload: "stored", status: TaskStatusTodo,
 	},
 }
 

@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"sync"
 	"testing"
 )
 
@@ -136,5 +137,46 @@ func TestStartStaysInTheInstanceItWasSentFrom(t *testing.T) {
 		if err := start("", "L9", "V2"); err != nil {
 			t.Errorf("start with no page: %v", err)
 		}
+	}
+}
+
+func TestJobThatIsNotRepeatableStartsOnce(t *testing.T) {
+	testJobStartsOnceUnderConcurrentCommits(t, NewMemoryDomainStore())
+}
+
+// testJobStartsOnceUnderConcurrentCommits also covers seeds: AllowAllAuthorizer does not lift the
+// rule.
+func testJobStartsOnceUnderConcurrentCommits(t *testing.T, domains DomainStore) {
+	op := OperatorIdentity{UserID: "seed", Org: "acme"}
+	h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, op, rulesDomain())
+	if err := domains.Put(t.Context(), rulesScope, rulesDomain()); err != nil {
+		t.Fatal(err)
+	}
+	h.api.TaskCommitter.Domains = domains
+
+	lots := []string{"L1", "L2"}
+	errs := make([]error, len(lots))
+	var wg sync.WaitGroup
+	for i, lot := range lots {
+		wg.Go(func() {
+			_, errs[i] = h.api.TaskCommitter.Commit(context.Background(), rulesScope, op, CommitRequest{
+				TaskPath: "single/start", Mint: startingNewMint(), StreamInstanceID: "V1", Value: map[string]any{"lotId": lot},
+			})
+		})
+	}
+	wg.Wait()
+	refused := errs[0]
+	if refused == nil {
+		refused = errs[1]
+	} else if errs[1] != nil {
+		t.Fatalf("both starts refused: %v, %v", errs[0], errs[1])
+	}
+	wantCommitErr(t, refused, "conflict", "starts only once")
+	open, err := domains.GetOpen(t.Context(), rulesScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(newExprDomain(open, nil, "").jobInstancesFor("single")); n != 1 {
+		t.Errorf("%d Job instances, want 1", n)
 	}
 }

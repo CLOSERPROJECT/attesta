@@ -267,6 +267,10 @@ func TestMongoCommitConcurrentMintsDistinctIDs(t *testing.T) {
 	}
 }
 
+func TestMongoJobThatIsNotRepeatableStartsOnce(t *testing.T) {
+	testJobStartsOnceUnderConcurrentCommits(t, NewMongoDomainStore(livingTestMongoDB(t)))
+}
+
 func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 	db := livingTestMongoDB(t)
 	ctx := t.Context()

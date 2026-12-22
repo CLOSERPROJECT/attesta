@@ -47,13 +47,20 @@ func EvaluateTaskEligibility(cfg OrgConfig, ev *exprDomain, at TaskInstance) Tas
 // its first Task's readyWhen and the role. An anchor start there would open a sibling
 // stream, and Play owns that affordance (ADR-0014 / #361).
 func EvaluateJobStart(cfg OrgConfig, ev *exprDomain, jobID string, job Job, members *streamMembers) bool {
-	if !job.Repeatable && len(ev.jobInstancesFor(jobID)) > 0 {
+	if jobStartSpent(ev, jobID, job) {
 		return false
 	}
 	if members != nil && members.id != "" && cfg.Stream != nil && jobID == members.anchorJob {
 		return false
 	}
 	return startsWhenOk(cfg, ev, job)
+}
+
+// jobStartSpent: a Job that is not repeatable starts once among the open instances of the whole
+// stream, not once per stream instance. A Commit asks it beside the gates, because no Authorizer
+// may lift it.
+func jobStartSpent(ev *exprDomain, jobID string, job Job) bool {
+	return !job.Repeatable && len(ev.jobInstancesFor(jobID)) > 0
 }
 
 // taskDone: a once Task is done by its Submission, a many Task by its doneWhen.
