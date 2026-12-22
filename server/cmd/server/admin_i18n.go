@@ -108,7 +108,7 @@ const (
 	adminTaxonomyErrorCategoryNotFound       = "admin_taxonomy_error_category_not_found"
 	adminTaxonomyErrorSubcategoryNotFound    = "admin_taxonomy_error_subcategory_not_found"
 	adminTaxonomyErrorSaveFailed             = "admin_taxonomy_error_save_failed"
-	adminTaxonomyErrorNameEnglish            = "admin_taxonomy_error_name_english"
+	adminTextErrorNameEnglish                = "admin_text_error_name_english"
 	adminTaxonomyErrorDescriptionEnglish     = "admin_taxonomy_error_description_english"
 	adminTaxonomyReasonHasSubcategories      = "admin_taxonomy_reason_has_subcategories"
 	adminTaxonomyInUseByStage                = "admin_taxonomy_in_use_by_stage"
@@ -161,7 +161,7 @@ func taxonomyMutationErrorKey(err error, notFoundKey string) string {
 	case err == nil:
 		return ""
 	case errors.Is(err, ErrTaxonomyNameMissing):
-		return adminTaxonomyErrorNameEnglish
+		return adminTextErrorNameEnglish
 	case errors.Is(err, ErrTaxonomyDescriptionMissing):
 		return adminTaxonomyErrorDescriptionEnglish
 	case errors.Is(err, ErrTaxonomySlugExists):

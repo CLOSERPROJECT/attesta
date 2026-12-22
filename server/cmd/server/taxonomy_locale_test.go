@@ -267,7 +267,7 @@ func TestAdminCategoriesLanguages(t *testing.T) {
 	t.Run("without English the editor goes there and says so", func(t *testing.T) {
 		b := bench(t)
 		p := b.submit(subs, form("intent", "create", "locale", "it", "name_it", "Vetro"))
-		b.says(p, "admin_taxonomy_error_name_english")
+		b.says(p, "admin_text_error_name_english")
 		if got := nameField(t, p); got != "name_en=" {
 			t.Errorf("field = %s", got)
 		}

@@ -59,7 +59,7 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 
 // refuseCategoriesForm gives the form back, in English when English is what is missing.
 func (s *Server) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *AccountUser, errKey string, form *CategoriesEditorForm) {
-	if errKey == adminTaxonomyErrorNameEnglish || errKey == adminTaxonomyErrorDescriptionEnglish {
+	if errKey == adminTextErrorNameEnglish || errKey == adminTaxonomyErrorDescriptionEnglish {
 		form.Locale = localized.Primary
 	}
 	s.renderCategoriesEditor(w, r, admin, "", errKey, form)

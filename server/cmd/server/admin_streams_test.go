@@ -474,7 +474,7 @@ func TestAdminStreamNeedsAnEnglishName(t *testing.T) {
 		if rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("status = %d, want 422", rec.Code)
 		}
-		b.says(page, "admin_stream_error_name")
+		b.says(page, "admin_text_error_name_english")
 		for _, want := range []string{`name="name_en"`, `name="name_it" value="Vetro"`, `name="description_it" value="Tutto"`} {
 			if !strings.Contains(page.raw, want) {
 				t.Errorf("page lost %s", want)
