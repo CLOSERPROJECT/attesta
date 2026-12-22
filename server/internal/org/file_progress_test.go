@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -152,9 +151,7 @@ func TestUploadFailsWithoutATemporaryFile(t *testing.T) {
 	h := newFileHarness(t)
 	path := uploadPath("approve", h.open("J1"), "photo")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
-	var logged bytes.Buffer
-	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logged := captureLog(t)
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "failed")
 	if !strings.Contains(logged.String(), "no such file or directory") {
 		t.Fatalf("log = %q", logged.String())

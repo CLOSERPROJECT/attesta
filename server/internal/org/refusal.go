@@ -1,6 +1,7 @@
 package org
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -120,7 +121,16 @@ func refuseExpr(err error) *Refusal {
 }
 
 func writeRefusal(w http.ResponseWriter, r *Refusal) {
-	writeFileJSON(w, r.status, r)
+	writeJSON(w, r.status, r)
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(body)
 }
 
 // writePlainRefusal serves the endpoints that share a helper with Commit and answer in text.

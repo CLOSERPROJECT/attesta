@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -58,6 +57,11 @@ func uploadFailed() *Refusal {
 	return refuse(http.StatusInternalServerError, CodeFailed, "The file could not be stored.")
 }
 
+func uploadNotChecked(scope Scope, err error) *Refusal {
+	log.Printf("org: file upload to %q/%q: %v", scope.Org, scope.Stream, err)
+	return refuse(http.StatusInternalServerError, CodeFailed, "The upload could not be checked.")
+}
+
 func uploadInterrupted() *Refusal {
 	return refuse(http.StatusBadRequest, CodeInterrupted, "The upload stopped before the end of the file.")
 }
@@ -90,7 +94,7 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		writeRefusal(w, refusal)
 		return
 	}
-	writeFileJSON(w, http.StatusCreated, upload.reference())
+	writeJSON(w, http.StatusCreated, upload.reference())
 }
 
 // movingBody fails once the client sends nothing for stallAfter.
@@ -118,15 +122,6 @@ func (b *movingBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func writeFileJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(body)
-}
-
 // uploadTarget makes every check that does not need the file.
 func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q url.Values) (Upload, fileField, *Refusal) {
 	fail := func(r *Refusal) (Upload, fileField, *Refusal) { return Upload{}, fileField{}, r }
@@ -145,8 +140,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 		return fail(refuse(http.StatusNotFound, CodeStreamNotFound, "This stream does not exist."))
 	}
 	if err != nil {
-		log.Printf("org: file upload: active config %s/%s: %v", scope.Org, scope.Stream, err)
-		return fail(uploadFailed())
+		return fail(uploadNotChecked(scope, fmt.Errorf("active config: %w", err)))
 	}
 	job, task, err := lookupLeafTask(cfg, ref)
 	if err != nil {
@@ -154,7 +148,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	}
 	shape, err := taskFileShape(task)
 	if err != nil {
-		return fail(uploadFailed())
+		return fail(uploadNotChecked(scope, fmt.Errorf("Task %s: %w", ref, err)))
 	}
 	field, ok := shape.find(fieldPath)
 	if !ok {
@@ -172,7 +166,7 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 		RolesAllowed: rolesAllowedForPath(cfg, ref),
 	})
 	if err != nil {
-		return fail(uploadFailed())
+		return fail(uploadNotChecked(scope, fmt.Errorf("authorizer: %w", err)))
 	}
 	if !allowed {
 		return fail(refuse(http.StatusForbidden, CodeForbidden, "Your role cannot complete this Task."))
@@ -225,7 +219,7 @@ func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgCon
 		var err error
 		domain, err = ReadStreamInstanceDomain(ctx, a.Domains, cfg, scope, instanceID)
 		if err != nil && !errors.Is(err, ErrNotFound) {
-			return uploadFailed()
+			return uploadNotChecked(scope, fmt.Errorf("instance %q: %w", instanceID, err))
 		}
 	}
 	switch checkTaskInstance(cfg, configExprDomain(cfg, domain, a.clock()), job, taskAct{

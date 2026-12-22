@@ -1,9 +1,13 @@
 package org
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -50,6 +54,24 @@ func TestCommitDenialDetails(t *testing.T) {
 	got := answer(inspectorOnly)
 	if got.Code != CodeRoleNotAllowed || got.Detail != "" || !reflect.DeepEqual(got.Roles, rolesAllowedForPath(cfg, TaskPathRef{JobID: "visit", TaskID: "ready"})) {
 		t.Errorf("inspector: %#v", got)
+	}
+}
+
+func TestRoleChoiceListsOnlyTheRolesThePersonHas(t *testing.T) {
+	cfg := rulesConfig(t)
+	task, _ := TaskByID(cfg.Jobs.Values["visit"].(Job).Tasks, "both")
+	task["roles"] = []any{"inspector", "driver", "operator"}
+	cfg.RoleDefs = append(cfg.RoleDefs, RoleDef{Slug: "driver", Name: "Driver"}, RoleDef{Slug: "guest", Name: "Guest"})
+	op := OperatorIdentity{UserID: "olga", Org: "acme", Roles: []string{"operator", "guest", "driver"}}
+	h := newRulesHarness(t, cfg, roleAuthorizer{}, op, rulesDomain())
+	rule := taskRule{job: "visit", task: "both", instance: "V1", stream: "V1"}
+	rec := h.serve(http.MethodPost, "/api/org/commit"+rule.query(false), "application/json", rule.commitBody(t))
+	var got Refusal
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Code != CodeRoleChoiceNeeded || !reflect.DeepEqual(got.Roles, []string{"driver", "operator"}) {
+		t.Errorf("refusal = %#v", got)
 	}
 }
 
@@ -123,4 +145,49 @@ func TestCommitRefusesABadRequestInJSON(t *testing.T) {
 			t.Errorf("%s %.40s: %d %q, want %d %q", tc.query, tc.body, rec.Code, got.Code, tc.status, tc.code)
 		}
 	}
+}
+
+type activeConfigDownStore struct {
+	ConfigStore
+	err error
+}
+
+func (s activeConfigDownStore) ActiveVersion(context.Context, Scope) (string, error) {
+	return "", s.err
+}
+
+func TestCommitSaysNothingOfWhatBrokeWhileReading(t *testing.T) {
+	down := errors.New("mongo at 10.0.0.7 is down")
+	for name, tc := range map[string]struct {
+		breakIt func(*API)
+		code    RefusalCode
+	}{
+		"no Config store":  {func(api *API) { api.TaskCommitter.Configs = nil }, CodeNotConfigured},
+		"Config store":     {func(api *API) { api.TaskCommitter.Configs = activeConfigDownStore{api.TaskCommitter.Configs, down} }, CodeFailed},
+		"no Domain store":  {func(api *API) { api.DomainLoader.Domains = nil }, CodeNotConfigured},
+		"the Domain store": {func(api *API) { api.DomainLoader.Domains = &errDomainStore{down} }, CodeFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newRulesHarness(t, rulesConfig(t), roleAuthorizer{}, OperatorIdentity{UserID: "olga", Org: "acme", Roles: operatorOnly}, rulesDomain())
+			tc.breakIt(h.api)
+			logged := captureLog(t)
+			rule := taskRule{job: "visit", task: "once", instance: "V1", stream: "V1"}
+			rec := h.serve(http.MethodPost, "/api/org/commit"+rule.query(false), "application/json", rule.commitBody(t))
+			wantRefusal(t, rec, http.StatusInternalServerError, string(tc.code))
+			if strings.Contains(rec.Body.String(), "10.0.0.7") {
+				t.Errorf("the answer shows the error: %s", rec.Body)
+			}
+			if tc.code == CodeFailed && !strings.Contains(logged.String(), "10.0.0.7") {
+				t.Errorf("the log misses the error: %q", logged)
+			}
+		})
+	}
+}
+
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	return &logged
 }

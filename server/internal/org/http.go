@@ -923,7 +923,7 @@ func (h *API) streamInstance(ctx context.Context, scope Scope, cfg OrgConfig, in
 		return Domain{}, refuse(http.StatusNotFound, CodeInstanceNotFound, "instance not found")
 	}
 	if err != nil {
-		log.Printf("org: stream instance %s/%s %s: %v", scope.Org, scope.Stream, instanceID, err)
+		log.Printf("org: stream instance %s/%s %q: %v", scope.Org, scope.Stream, instanceID, err)
 		return Domain{}, refuse(http.StatusInternalServerError, CodeFailed, "failed to resolve instance")
 	}
 	return domain, nil
