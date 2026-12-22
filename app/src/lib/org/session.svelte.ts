@@ -431,6 +431,12 @@ export class OrgSession {
 		}
 	};
 
+	/** The form that was refused has been reopened on the newest data: the refusal is no longer true. */
+	clearCommitRefusal = (): void => {
+		this.commitError = null;
+		this.commitRefusal = null;
+	};
+
 	/** Clear session leave-link state (stay → recap, or non-stay post-Commit navigate). */
 	clearLinksStay = (): void => {
 		this.lastHttpLinks = [];

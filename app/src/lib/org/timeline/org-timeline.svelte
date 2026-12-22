@@ -262,6 +262,11 @@
 		model.pinJustCompleted(addr, outcome.submissionId);
 	}
 
+	const acceptStale: TimelineEmbedApi['acceptStale'] = async (addr, seed) => {
+		await session.acceptStale(addr, seed);
+		orgSession.clearCommitRefusal();
+	};
+
 	const onCommitted: TimelineEmbedApi['onCommitted'] = (addr, outcome, opts) => {
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
@@ -363,7 +368,7 @@
 		},
 		confirmRecapFor,
 		onCommitted,
-		acceptStale: (addr, seed) => session.acceptStale(addr, seed),
+		acceptStale,
 		get presentation() {
 			return presentation;
 		}
@@ -694,7 +699,7 @@
 							onOpenChange={(next) => model.setBodyOpen(orphanFocus, next)}
 							onFocus={() => setFocus(orphanFocus)}
 							onCommitted={(outcome) => onCommitted(orphanFocus, outcome)}
-							onAcceptStale={() => session.acceptStale(orphanFocus)}
+							onAcceptStale={() => acceptStale(orphanFocus)}
 						/>
 					</section>
 				{/if}

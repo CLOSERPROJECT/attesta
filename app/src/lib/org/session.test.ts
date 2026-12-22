@@ -303,6 +303,10 @@ describe('OrgSession', () => {
 
 			expect(outOfDate).toHaveBeenCalledTimes(times);
 			expect(session.commitRefusal?.code).toBe(code);
+
+			session.clearCommitRefusal();
+			expect(session.commitRefusal).toBeNull();
+			expect(session.commitError).toBeNull();
 		}
 	);
 
