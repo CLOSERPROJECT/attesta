@@ -28,9 +28,3 @@ func TestPrintFiles(t *testing.T) {
 		t.Error("PrintFiles changed the record it printed")
 	}
 }
-
-func TestAMeasureSplitByAFileNamesIt(t *testing.T) {
-	if got := measureKeyOf(map[string]any{"fileId": "f", "name": "a.png"}); got != "a.png" {
-		t.Errorf("measureKeyOf = %q", got)
-	}
-}

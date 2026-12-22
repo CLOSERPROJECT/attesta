@@ -486,9 +486,6 @@ func measureKeyOf(v any) string {
 	case string:
 		return strings.TrimSpace(t)
 	}
-	if name, ok := fileName(v); ok {
-		return name
-	}
 	return fmt.Sprint(v)
 }
 

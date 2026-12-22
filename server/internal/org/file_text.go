@@ -30,21 +30,13 @@ func printFiles(v any) any {
 }
 
 func fileText(facts map[string]any) (string, bool) {
-	name, ok := fileName(facts)
-	if !ok {
+	_, isFile := facts[fileIDKey]
+	name, named := facts["name"].(string)
+	if !isFile || !named {
 		return "", false
 	}
 	size, _ := floatFromAny(facts["size"])
 	return fmt.Sprintf("%s (%s, SHA-256 %v)", name, fileSizeText(size), facts["sha256"]), true
-}
-
-func fileName(v any) (string, bool) {
-	facts, _ := v.(map[string]any)
-	if _, isFile := facts[fileIDKey]; !isFile {
-		return "", false
-	}
-	name, ok := facts["name"].(string)
-	return name, ok
 }
 
 func fileSizeText(size float64) string {
