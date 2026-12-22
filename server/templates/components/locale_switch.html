@@ -16,3 +16,35 @@
     {{ end }}
   </legend>
 {{ end }}
+
+{{/* Name and description in one language (AdminTextView). */}}
+
+{{ define "admin_text_fields" }}
+  <input type="hidden" name="locale" value="{{ .Locale }}" />
+  {{ range .Typed }}<input type="hidden" name="{{ .Field }}" value="{{ .Value }}" />{{ end }}
+  <fieldset class="admin-locale">
+    {{ template "locale_switch" .Locales }}
+    {{ if .HintKey }}
+      <p class="admin-hint">{{ t .HintKey }}</p>
+    {{ end }}
+    <div class="form-field">
+      <label for="{{ .ID }}-name">{{ t `platform_admin_form_name_label` }}</label>
+      <input id="{{ .ID }}-name"
+             name="name_{{ .Locale }}"
+             type="text"
+             lang="{{ .Locale }}"
+             value="{{ .Name }}"
+             autocomplete="off"
+             {{ if .NameRequired }}required{{ end }} />
+    </div>
+    {{ if .HasDescription }}
+      <div class="form-field">
+        <label for="{{ .ID }}-description">{{ t `platform_admin_form_description_label` }}</label>
+        <textarea id="{{ .ID }}-description"
+                  name="description_{{ .Locale }}"
+                  rows="4"
+                  lang="{{ .Locale }}">{{ .Description }}</textarea>
+      </div>
+    {{ end }}
+  </fieldset>
+{{ end }}

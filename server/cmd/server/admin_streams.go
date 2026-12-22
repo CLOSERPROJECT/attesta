@@ -104,15 +104,14 @@ func (s *Server) renderAdminConsole(w http.ResponseWriter, r *http.Request, stat
 
 // adminStreamForm is what the admin typed and did not save yet.
 type adminStreamForm struct {
-	locale       string
-	revision     int64
-	names        localized.Text
-	descriptions localized.Text
-	subCategory  *streams.SubCategory
+	locale      string
+	revision    int64
+	text        adminText
+	subCategory *streams.SubCategory
 }
 
 func parseAdminStreamForm(values url.Values) adminStreamForm {
-	form := adminStreamForm{names: postedText(values, "name"), descriptions: postedText(values, "description")}
+	form := adminStreamForm{text: postedAdminText(values)}
 	form.locale, _ = supportedLocale(values.Get("locale"))
 	form.revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	if values.Has("sub_category") {
@@ -123,11 +122,8 @@ func parseAdminStreamForm(values url.Values) adminStreamForm {
 }
 
 func (f adminStreamForm) over(saved streams.Text) streams.Text {
-	text := streams.Text{
-		Names:        typedOver(saved.Names, f.names),
-		Descriptions: typedOver(saved.Descriptions, f.descriptions),
-		SubCategory:  saved.SubCategory,
-	}
+	typed := f.text.over(adminText{saved.Names, saved.Descriptions})
+	text := streams.Text{Names: typed.names, Descriptions: typed.descriptions, SubCategory: saved.SubCategory}
 	if f.subCategory != nil {
 		text.SubCategory = *f.subCategory
 	}
@@ -226,7 +222,7 @@ func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, adm
 func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *AccountUser, form adminStreamForm) {
 	view := AdminStreamVanishedView{}
 	for _, locale := range supportedLocales {
-		text := AdminStreamVanishedText{LocaleKey: chromeLocaleLabelKey(locale), Name: form.names[locale], Description: form.descriptions[locale]}
+		text := AdminStreamVanishedText{LocaleKey: chromeLocaleLabelKey(locale), Name: form.text.names[locale], Description: form.text.descriptions[locale]}
 		if text.Name != "" || text.Description != "" {
 			view.Texts = append(view.Texts, text)
 		}

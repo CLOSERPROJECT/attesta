@@ -277,7 +277,7 @@ func TestBuildCategoriesEditorViewEditFormPopulation(t *testing.T) {
 	if !form.Open || form.Mode != "edit" || form.Level != "leaf" {
 		t.Fatalf("form = %#v", form)
 	}
-	if form.Name != "Procurement" || form.Icon != "procurement-workflow" || form.Description != "PO management" {
+	if form.Text.Name != "Procurement" || form.Icon != "procurement-workflow" || form.Text.Description != "PO management" {
 		t.Fatalf("form fields = %#v", form)
 	}
 	if form.Error != "name required" {

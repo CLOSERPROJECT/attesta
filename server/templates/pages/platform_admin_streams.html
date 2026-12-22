@@ -265,32 +265,7 @@
       {{/* The Enter key presses the first submit button, which must not be a language. */}}
       <button type="submit" name="intent" value="save" hidden></button>
       <input type="hidden" name="revision" value="{{ .Revision }}" />
-      <input type="hidden" name="locale" value="{{ .Locale }}" />
-      {{ range .Typed }}<input type="hidden" name="{{ .Field }}" value="{{ .Value }}" />{{ end }}
-
-      <fieldset class="admin-locale">
-        {{ template "locale_switch" .Locales }}
-        {{ if .HintKey }}
-          <p class="admin-hint">{{ t .HintKey }}</p>
-        {{ end }}
-        <div class="form-field">
-          <label for="stream-name">{{ t `platform_admin_form_name_label` }}</label>
-          <input id="stream-name"
-                 name="name_{{ .Locale }}"
-                 type="text"
-                 lang="{{ .Locale }}"
-                 value="{{ .Name }}"
-                 autocomplete="off"
-                 {{ if .Required }}required{{ end }} />
-        </div>
-        <div class="form-field">
-          <label for="stream-description">{{ t `platform_admin_form_description_label` }}</label>
-          <textarea id="stream-description"
-                    name="description_{{ .Locale }}"
-                    rows="4"
-                    lang="{{ .Locale }}">{{ .Description }}</textarea>
-        </div>
-      </fieldset>
+      {{ template "admin_text_fields" .Text }}
 
       <div class="form-field">
         <label for="stream-sub-category">{{ t `admin_stream_sub_category_label` }}</label>

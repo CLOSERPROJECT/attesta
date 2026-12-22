@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
@@ -98,22 +97,14 @@ type AdminStreamActionView struct {
 }
 
 type AdminStreamFormView struct {
-	Href     string
-	Revision int64
-	Locale   string
-	Locales  []TemplateLocale
-	Primary  bool
-	HintKey  string
-	Required bool // the name, because Locale is the primary one
-	Name     string
-	// Description belongs to Locale, as Name does.
-	Description string
-	// Typed is text in other languages that is not saved yet.
-	Typed               []AdminTypedText
+	Href                string
+	Revision            int64
+	Text                AdminTextView
 	SubCategories       []AdminSubCategoryGroupView
 	SubCategoryRequired bool
 	SubCategoryHintKey  string
 	SaveKey             string
+	Primary             bool
 }
 
 type AdminSubCategoryGroupView struct {
@@ -579,35 +570,20 @@ func markOf(r streams.Review, scope org.Scope) StreamMapMark {
 }
 
 func (p adminStreamPages) form(r streams.Review, typed adminStreamForm) AdminStreamFormView {
-	text := typed.over(r.Record.Text)
-	published := r.Record.Status == streams.Published
+	saved, published := r.Record.Text, r.Record.Status == streams.Published
 	view := AdminStreamFormView{
 		Href:                adminStreamPath(r.Ref()),
 		Revision:            r.Record.Revision,
-		Locale:              firstNonEmpty(typed.locale, p.locale),
-		Primary:             r.State == streams.New || r.Record.Status == streams.Draft && !p.hasSubCategory(r.Record.SubCategory),
+		Text:                adminTextView("stream", typed.locale, p.locale, adminText{saved.Names, saved.Descriptions}, typed.text),
+		Primary:             r.State == streams.New || r.Record.Status == streams.Draft && !p.hasSubCategory(saved.SubCategory),
 		SaveKey:             "admin_stream_save",
 		SubCategoryRequired: published,
-	}
-	if typed.locale == "" && text.Names[localized.Primary] == "" {
-		view.Locale = localized.Primary
-	}
-	view.Required = view.Locale == localized.Primary
-	switch {
-	case !view.Required:
-		view.HintKey = "admin_text_hint_translation"
-	case r.State == streams.New:
-		view.HintKey = "admin_text_hint_english"
 	}
 	if r.State == streams.New || !published && r.State != streams.Gone {
 		view.SaveKey = "admin_stream_save_draft"
 	}
-	view.Name, view.Description = text.Names[view.Locale], text.Descriptions[view.Locale]
-	view.Locales = chromeLocales(view.Locale)
-	view.Typed = append(unsavedText("name", view.Locale, typed.names, r.Record.Names),
-		unsavedText("description", view.Locale, typed.descriptions, r.Record.Descriptions)...)
 
-	chosen := text.SubCategory
+	chosen := typed.over(saved).SubCategory
 	if typed.subCategory == nil && chosen == (streams.SubCategory{}) {
 		if suggested := suggestedSubCategory(r); p.hasSubCategory(suggested) {
 			chosen, view.SubCategoryHintKey = suggested, "admin_stream_sub_category_suggested"

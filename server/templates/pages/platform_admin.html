@@ -534,8 +534,6 @@
         name="intent"
         value="{{ if eq .Form.Mode "create" }}create{{ else }}update{{ end }}"
         hidden></button>
-  <input type="hidden" name="locale" value="{{ .Form.Locale }}" />
-  {{ range .Form.Typed }}<input type="hidden" name="{{ .Field }}" value="{{ .Value }}" />{{ end }}
   {{ if and (eq .Form.Mode "edit") (eq .Form.Level "group") }}
     <input type="hidden" name="slug" value="{{ .Form.Slug }}" />
   {{ end }}
@@ -552,31 +550,7 @@
       {{ if eq .Form.Mode "create" }}{{ t `platform_admin_form_new_category` }}{{ else }}{{ t `platform_admin_form_edit_category` }}{{ end }}
     {{ end }}
   </h3>
-  <fieldset class="admin-locale">
-    {{ template "locale_switch" .Form.Locales }}
-    {{ if .Form.HintKey }}
-      <p class="admin-hint">{{ t .Form.HintKey }}</p>
-    {{ end }}
-    <div class="form-field">
-      <label for="categories-editor-name">{{ t `platform_admin_form_name_label` }}</label>
-      <input id="categories-editor-name"
-             name="name_{{ .Form.Locale }}"
-             type="text"
-             lang="{{ .Form.Locale }}"
-             value="{{ .Form.Name }}"
-             autocomplete="off"
-             {{ if .Form.Required }}required{{ end }} />
-    </div>
-    {{ if eq .Form.Level "leaf" }}
-      <div class="form-field">
-        <label for="categories-editor-description">{{ t `platform_admin_form_description_label` }}</label>
-        <textarea id="categories-editor-description"
-                  name="description_{{ .Form.Locale }}"
-                  rows="4"
-                  lang="{{ .Form.Locale }}">{{ .Form.Description }}</textarea>
-      </div>
-    {{ end }}
-  </fieldset>
+  {{ template "admin_text_fields" .Form.Text }}
   <div class="form-field">
     <label for="categories-editor-icon-toggle">{{ t `platform_admin_form_icon_label` }}</label>
     <div class="platform-admin-taxonomy-icon-picker{{ if .Form.Icon }} is-selected{{ end }}"

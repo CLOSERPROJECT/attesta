@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 )
@@ -51,62 +50,32 @@ type CategoriesEditorForm struct {
 	Slug       string // edit only
 	Icon       string
 	Error      string
-	// Name and Description are the ones of Locale.
-	Locale      string
-	Locales     []TemplateLocale
-	Name        string
-	Description string
-	Required    bool // the name, because Locale is the primary one
-	HintKey     string
-	// Typed is text in other languages that is not saved yet.
-	Typed []AdminTypedText
-	// typedNames and typedDescriptions are what the admin posted.
-	typedNames        localized.Text
-	typedDescriptions localized.Text
-}
-
-// show fills the fields with what is saved, under what the admin typed.
-func (f *CategoriesEditorForm) show(names, descriptions localized.Text, reader string) {
-	if f.Locale == "" {
-		f.Locale = reader
-		if f.Mode == "create" {
-			f.Locale = localized.Primary
-		}
-	}
-	f.Locales = chromeLocales(f.Locale)
-	f.Required = f.Locale == localized.Primary
-	switch {
-	case !f.Required:
-		f.HintKey = "admin_text_hint_translation"
-	case f.Mode == "create":
-		f.HintKey = "admin_text_hint_english"
-	}
-	f.Name = typedOver(names, f.typedNames)[f.Locale]
-	f.Description = typedOver(descriptions, f.typedDescriptions)[f.Locale]
-	f.Typed = append(unsavedText("name", f.Locale, f.typedNames, names),
-		unsavedText("description", f.Locale, f.typedDescriptions, descriptions)...)
+	Text       AdminTextView
+	// locale and typed are what the admin posted.
+	locale string
+	typed  adminText
 }
 
 // savedTaxonomyText is what the edited record holds; nothing when the form
 // creates one, or when the record is gone.
-func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorForm) (names, descriptions localized.Text, icon string, err error) {
+func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorForm) (saved adminText, icon string, err error) {
 	switch {
 	case form.Mode != "edit":
 	case form.Level == "group":
 		var category *Category
 		if category, err = s.store.GetCategoryBySlug(ctx, form.Slug); err == nil {
-			names, icon = category.Names, category.Icon
+			saved.names, icon = category.Names, category.Icon
 		}
 	case form.Level == "leaf":
 		var sub *SubCategory
 		if sub, err = s.store.GetSubCategoryBySlug(ctx, form.ParentSlug, form.Slug); err == nil {
-			names, descriptions, icon = sub.Names, sub.Descriptions, sub.Icon
+			saved, icon = adminText{sub.Names, sub.Descriptions}, sub.Icon
 		}
 	}
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		err = nil
 	}
-	return names, descriptions, icon, err
+	return saved, icon, err
 }
 
 // CategoriesEditorView is the server-rendered categories CRUD editor panel.
@@ -219,14 +188,15 @@ func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, lo
 		form = parseCategoriesEditorQuery(q)
 	}
 	if form.Open {
-		names, descriptions, icon, err := s.savedTaxonomyText(ctx, form)
+		saved, icon, err := s.savedTaxonomyText(ctx, form)
 		if err != nil {
 			return CategoriesEditorView{}, err
 		}
 		if formState == nil {
 			form.Icon = icon
 		}
-		form.show(names, descriptions, locale)
+		form.Text = adminTextView("categories-editor", form.locale, locale, saved, form.typed)
+		form.Text.HasDescription = form.Level == "leaf"
 	}
 	form.Error = strings.TrimSpace(formErr)
 

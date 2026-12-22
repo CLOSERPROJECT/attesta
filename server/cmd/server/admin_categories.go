@@ -38,21 +38,20 @@ func (s *Server) handleAdminCategories(w http.ResponseWriter, r *http.Request) {
 func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (intent string, form *CategoriesEditorForm) {
 	intent, switchTo, _ := strings.Cut(strings.TrimSpace(r.Form.Get("intent")), "-")
 	form = &CategoriesEditorForm{
-		Open:              true,
-		Level:             level,
-		Mode:              "create",
-		ParentSlug:        parentSlug,
-		Slug:              strings.TrimSpace(r.Form.Get("slug")),
-		Icon:              strings.TrimSpace(r.Form.Get("icon")),
-		typedNames:        postedText(r.Form, "name"),
-		typedDescriptions: postedText(r.Form, "description"),
+		Open:       true,
+		Level:      level,
+		Mode:       "create",
+		ParentSlug: parentSlug,
+		Slug:       strings.TrimSpace(r.Form.Get("slug")),
+		Icon:       strings.TrimSpace(r.Form.Get("icon")),
+		typed:      postedAdminText(r.Form),
 	}
 	if form.Slug != "" {
 		form.Mode = "edit"
 	}
-	form.Locale, _ = supportedLocale(r.Form.Get("locale"))
+	form.locale, _ = supportedLocale(r.Form.Get("locale"))
 	if intent == "switch" {
-		form.Locale, _ = supportedLocale(switchTo)
+		form.locale, _ = supportedLocale(switchTo)
 	}
 	return intent, form
 }
@@ -60,7 +59,7 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 // refuseCategoriesForm gives the form back, in English when English is what is missing.
 func (s *Server) refuseCategoriesForm(w http.ResponseWriter, r *http.Request, admin *AccountUser, errKey string, form *CategoriesEditorForm) {
 	if errKey == adminTextErrorNameEnglish || errKey == adminTaxonomyErrorDescriptionEnglish {
-		form.Locale = localized.Primary
+		form.locale = localized.Primary
 	}
 	s.renderCategoriesEditor(w, r, admin, "", errKey, form)
 }
@@ -77,8 +76,8 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 		s.renderCategoriesEditor(w, r, admin, "", "", form)
 	case "create":
 		_, err := s.store.CreateCategory(r.Context(), Category{
-			Slug:  canonifySlug(form.typedNames[localized.Primary]),
-			Names: form.typedNames,
+			Slug:  canonifySlug(form.typed.names[localized.Primary]),
+			Names: form.typed.names,
 			Icon:  form.Icon,
 		})
 		if err != nil {
@@ -87,9 +86,9 @@ func (s *Server) handleAdminCategoriesPost(w http.ResponseWriter, r *http.Reques
 		}
 		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmCategoryCreated, "", nil)
 	case "update":
-		names, _, _, err := s.savedTaxonomyText(r.Context(), *form)
+		saved, _, err := s.savedTaxonomyText(r.Context(), *form)
 		if err == nil {
-			_, err = s.store.UpdateCategory(r.Context(), form.Slug, typedOver(names, form.typedNames), form.Icon)
+			_, err = s.store.UpdateCategory(r.Context(), form.Slug, form.typed.over(saved).names, form.Icon)
 		}
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyGroupMutationErrorKey(err), form)
@@ -151,10 +150,10 @@ func (s *Server) handleAdminSubcategoriesPost(w http.ResponseWriter, r *http.Req
 	case "create":
 		_, err := s.store.CreateSubCategory(r.Context(), SubCategory{
 			CategorySlug: parentSlug,
-			Slug:         canonifySlug(form.typedNames[localized.Primary]),
-			Names:        form.typedNames,
+			Slug:         canonifySlug(form.typed.names[localized.Primary]),
+			Names:        form.typed.names,
 			Icon:         form.Icon,
-			Descriptions: form.typedDescriptions,
+			Descriptions: form.typed.descriptions,
 		})
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyLeafMutationErrorKey(err), form)
@@ -162,10 +161,10 @@ func (s *Server) handleAdminSubcategoriesPost(w http.ResponseWriter, r *http.Req
 		}
 		s.renderCategoriesEditor(w, r, admin, adminTaxonomyConfirmSubcategoryCreated, "", nil)
 	case "update":
-		names, descriptions, _, err := s.savedTaxonomyText(r.Context(), *form)
+		saved, _, err := s.savedTaxonomyText(r.Context(), *form)
 		if err == nil {
-			_, err = s.store.UpdateSubCategory(r.Context(), parentSlug, form.Slug,
-				typedOver(names, form.typedNames), form.Icon, typedOver(descriptions, form.typedDescriptions))
+			text := form.typed.over(saved)
+			_, err = s.store.UpdateSubCategory(r.Context(), parentSlug, form.Slug, text.names, form.Icon, text.descriptions)
 		}
 		if err != nil {
 			s.refuseCategoriesForm(w, r, admin, taxonomyLeafMutationErrorKey(err), form)

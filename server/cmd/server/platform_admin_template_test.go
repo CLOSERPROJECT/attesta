@@ -319,6 +319,7 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 				Level:      "leaf",
 				Mode:       "create",
 				ParentSlug: "supply-chain",
+				Text:       adminTextView("categories-editor", "", "en", adminText{}, adminText{}),
 			},
 			IconKeys: []string{"weee", "batch-traceability"},
 		},
