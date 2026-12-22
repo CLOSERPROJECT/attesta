@@ -35,6 +35,7 @@ type mongoOrgConfigDoc struct {
 	Stream  string `bson:"stream"`
 	Version string `bson:"version"`
 	Payload []byte `bson:"payload"`
+	Digest  string `bson:"digest"`
 }
 
 type mongoActiveConfigDoc struct {
@@ -100,7 +101,7 @@ func (s *MongoConfigStore) Put(ctx context.Context, scope Scope, version string,
 	} else {
 		cfg.Stream.Key = scope.Stream
 	}
-	payload, err := json.Marshal(cfg)
+	payload, digest, err := encodeConfig(cfg)
 	if err != nil {
 		return fmt.Errorf("org mongo config encode: %w", err)
 	}
@@ -110,6 +111,7 @@ func (s *MongoConfigStore) Put(ctx context.Context, scope Scope, version string,
 		Stream:  scope.Stream,
 		Version: version,
 		Payload: payload,
+		Digest:  digest,
 	}
 	_, err = s.configs().ReplaceOne(ctx, bson.M{"_id": doc.ID}, doc, options.Replace().SetUpsert(true))
 	if err != nil {
@@ -192,6 +194,40 @@ func (s *MongoConfigStore) ListStreams(ctx context.Context, org string) ([]strin
 		return nil, fmt.Errorf("org mongo list streams: %w", err)
 	}
 	sort.Strings(out)
+	return out, nil
+}
+
+func (s *MongoConfigStore) ListActive(ctx context.Context) ([]ActiveConfig, error) {
+	var pointers []mongoActiveConfigDoc
+	cur, err := s.active().Find(ctx, bson.M{})
+	if err != nil {
+		return nil, fmt.Errorf("org mongo list active: %w", err)
+	}
+	if err := cur.All(ctx, &pointers); err != nil {
+		return nil, fmt.Errorf("org mongo list active: %w", err)
+	}
+	ids := make([]string, len(pointers))
+	for i, p := range pointers {
+		ids[i] = configKey(Scope{Org: p.Org, Stream: p.Stream}, p.Version)
+	}
+	var stored []mongoOrgConfigDoc
+	cur, err = s.configs().Find(ctx, bson.M{"_id": bson.M{"$in": ids}}, options.Find().SetProjection(bson.M{"payload": 0}))
+	if err != nil {
+		return nil, fmt.Errorf("org mongo list active: digests: %w", err)
+	}
+	if err := cur.All(ctx, &stored); err != nil {
+		return nil, fmt.Errorf("org mongo list active: digests: %w", err)
+	}
+	// A pointer whose Config was deleted between the two reads is left out.
+	out := make([]ActiveConfig, 0, len(stored))
+	for _, doc := range stored {
+		// Without a digest a rewrite in place would go unseen.
+		if doc.Digest == "" {
+			return nil, fmt.Errorf("org mongo list active: %s/%s version %s was stored without a digest: seed it again", doc.Org, doc.Stream, doc.Version)
+		}
+		out = append(out, ActiveConfig{Scope: Scope{Org: doc.Org, Stream: doc.Stream}, Version: doc.Version, Digest: doc.Digest})
+	}
+	sortActiveConfigs(out)
 	return out, nil
 }
 

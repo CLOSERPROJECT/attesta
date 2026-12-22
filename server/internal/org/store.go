@@ -1,7 +1,11 @@
 package org
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -160,11 +164,36 @@ type ConfigStore interface {
 	SetActiveVersion(ctx context.Context, scope Scope, version string) error
 	// ListStreams returns stream keys that have an Active Config pointer for org.
 	ListStreams(ctx context.Context, org string) ([]string, error)
+	// ListActive returns the Active Config of every org, ordered by org then stream.
+	ListActive(ctx context.Context) ([]ActiveConfig, error)
 	// DeleteExceptStream removes Active Config pointers and versioned configs for
 	// org whose stream key is not keepStream. Seed uses this to drop retired keys.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
 	// DeleteStream removes the Active Config pointer and every version of one stream.
 	DeleteStream(ctx context.Context, scope Scope) error
+}
+
+// ActiveConfig says which Config is active without loading it. Two equal values
+// mean equal content: a seed rewrites a version in place, so Version alone does not.
+type ActiveConfig struct {
+	Scope   Scope
+	Version string
+	Digest  string
+}
+
+func sortActiveConfigs(active []ActiveConfig) {
+	slices.SortFunc(active, func(a, b ActiveConfig) int {
+		return cmp.Or(strings.Compare(a.Scope.Org, b.Scope.Org), strings.Compare(a.Scope.Stream, b.Scope.Stream))
+	})
+}
+
+func encodeConfig(cfg OrgConfig) (payload []byte, digest string, err error) {
+	payload, err = json.Marshal(cfg)
+	if err != nil {
+		return nil, "", err
+	}
+	sum := sha256.Sum256(payload)
+	return payload, hex.EncodeToString(sum[:]), nil
 }
 
 // ErrNotFound is returned when a Domain or Org Config document is missing.
@@ -457,13 +486,18 @@ func listDomainEntities(domain Domain, kind string, from, to *time.Time, refs ma
 // MemoryConfigStore is an in-memory ConfigStore.
 type MemoryConfigStore struct {
 	mu       sync.RWMutex
-	byOrgVer map[string]OrgConfig // key: org + "\x00" + stream + "\x00" + version
-	active   map[string]string    // org + "\x00" + stream → active version
+	byOrgVer map[string]memoryConfig // key: org + "\x00" + stream + "\x00" + version
+	active   map[string]string       // org + "\x00" + stream → active version
+}
+
+type memoryConfig struct {
+	cfg    OrgConfig
+	digest string
 }
 
 func NewMemoryConfigStore() *MemoryConfigStore {
 	return &MemoryConfigStore{
-		byOrgVer: map[string]OrgConfig{},
+		byOrgVer: map[string]memoryConfig{},
 		active:   map[string]string{},
 	}
 }
@@ -487,11 +521,11 @@ func (s *MemoryConfigStore) Get(_ context.Context, scope Scope, version string) 
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	cfg, ok := s.byOrgVer[configKey(scope, version)]
+	stored, ok := s.byOrgVer[configKey(scope, version)]
 	if !ok {
 		return OrgConfig{}, ErrNotFound
 	}
-	return cfg, nil
+	return stored.cfg, nil
 }
 
 func (s *MemoryConfigStore) Put(_ context.Context, scope Scope, version string, cfg OrgConfig) error {
@@ -512,7 +546,11 @@ func (s *MemoryConfigStore) Put(_ context.Context, scope Scope, version string, 
 	} else {
 		cfg.Stream.Key = scope.Stream
 	}
-	s.byOrgVer[configKey(scope, version)] = cfg
+	_, digest, err := encodeConfig(cfg)
+	if err != nil {
+		return fmt.Errorf("org: config encode: %w", err)
+	}
+	s.byOrgVer[configKey(scope, version)] = memoryConfig{cfg: cfg, digest: digest}
 	return nil
 }
 
@@ -568,6 +606,19 @@ func (s *MemoryConfigStore) ListStreams(_ context.Context, org string) ([]string
 		out = append(out, stream)
 	}
 	sort.Strings(out)
+	return out, nil
+}
+
+func (s *MemoryConfigStore) ListActive(context.Context) ([]ActiveConfig, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]ActiveConfig, 0, len(s.active))
+	for key, version := range s.active {
+		org, stream, _ := strings.Cut(key, "\x00")
+		scope := Scope{Org: org, Stream: stream}
+		out = append(out, ActiveConfig{Scope: scope, Version: version, Digest: s.byOrgVer[configKey(scope, version)].digest})
+	}
+	sortActiveConfigs(out)
 	return out, nil
 }
 
