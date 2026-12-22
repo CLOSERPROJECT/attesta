@@ -29,6 +29,7 @@ func (a appliedCommit) submissionAddress() SubmissionAddress {
 // Config/Domain context in → Domain + bindings + Job instance id out. Prep,
 // transform op parsing, mint.startingNew, and Mutate stay behind this seam;
 // callers see CommitError kinds, not TransformError / InstanceExprError / MutateError.
+// The caller has asked checkTaskInstance first.
 func applyConfigCommit(
 	domain Domain,
 	cfg OrgConfig,
@@ -45,11 +46,6 @@ func applyConfigCommit(
 	jobID := ref.JobID
 	taskID := ref.TaskID
 	today := plantDay(cfg, now)
-
-	if mintKind == MintKindNone && !hasJobInstance(domain, jobID, jobInstanceID) {
-		// domain is the Open Domain: a Job instance missing from it is closed.
-		return appliedCommit{}, &CommitError{Kind: "conflict", Message: "job instance is closed"}
-	}
 
 	stream := streamBindingFrom(cfg, ResolveStreamInstanceID(cfg, domain, jobID, jobInstanceID))
 	var rowIDs []string
@@ -91,13 +87,6 @@ func applyConfigCommit(
 
 	resultInstanceID := jobInstanceID
 	if mintKind == MintKindStartingNew {
-		ids := OrderedTaskIDs(job.Tasks)
-		if len(ids) == 0 || ids[0] != taskID {
-			return appliedCommit{}, &CommitError{
-				Kind:    "prep",
-				Message: "mint.startingNew requires the first Task in Job order",
-			}
-		}
 		id, label, err := EvaluateJobInstanceExprs(job, prep.Facts, run.Bindings)
 		if err != nil {
 			return appliedCommit{}, mapApplyCommitError(err)

@@ -206,39 +206,32 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	}, field, nil
 }
 
-// uploadInstance holds an upload to the instance rules of handleCommit and Commit.
 func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, jobInstanceID, instanceID string) *fileRefusal {
-	if jobInstanceID == "" {
-		if IsAnchorStartTask(cfg, ref.JobID, ref.TaskID) {
-			return nil
-		}
-		if OrderedTaskIDs(job.Tasks)[0] != ref.TaskID {
-			return badUpload("jobInstanceId is required: this Task does not start its Job.")
-		}
-	}
 	instanceID = strings.TrimSpace(instanceID)
-	if instanceID == "" {
-		return badUpload("instance is required.")
-	}
-	domain, err := ReadStreamInstanceDomain(ctx, a.Domains, cfg, scope, instanceID)
-	if errors.Is(err, ErrNotFound) {
-		return refuseFile(http.StatusNotFound, "instance-not-found", "This instance does not exist.")
-	}
-	if err != nil {
-		return uploadFailed()
-	}
-	if jobInstanceID == "" {
-		jobInstanceID, ref.JobID = instanceID, cfg.Stream.Instance.Job
-	}
-	if !JobInstanceBelongsToStream(cfg, domain, ref.JobID, jobInstanceID, instanceID) {
-		return refuseFile(http.StatusConflict, "wrong-instance", "This Task belongs to another instance.")
-	}
-	for _, inst := range domain.JobInstances {
-		if inst.JobID == ref.JobID && inst.ID == jobInstanceID && !inst.Closing.Closed() {
-			return nil
+	domain := EmptyDomain()
+	if anchorStart := jobInstanceID == "" && isAnchorJob(cfg, ref.JobID); instanceID != "" && !anchorStart {
+		var err error
+		domain, err = ReadStreamInstanceDomain(ctx, a.Domains, cfg, scope, instanceID)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return uploadFailed()
 		}
 	}
-	return refuseFile(http.StatusConflict, "closed", "This work is already closed.")
+	switch checkTaskInstance(cfg, configExprDomain(cfg, domain, a.clock()), job, taskAct{
+		Ref: ref, JobInstanceID: jobInstanceID, StreamInstanceID: instanceID,
+	}) {
+	case instanceOK:
+		return nil
+	case instanceNotFirstTask:
+		return badUpload("jobInstanceId is required: this Task does not start its Job.")
+	case instanceRequired:
+		return badUpload("instance is required.")
+	case instanceUnknown:
+		return refuseFile(http.StatusNotFound, "instance-not-found", "This instance does not exist.")
+	case instanceWrong:
+		return refuseFile(http.StatusConflict, "wrong-instance", "This Task belongs to another instance.")
+	default:
+		return refuseFile(http.StatusConflict, "closed", "This work is already closed.")
+	}
 }
 
 func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField) (Upload, *fileRefusal) {

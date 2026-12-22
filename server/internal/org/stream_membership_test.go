@@ -5,6 +5,10 @@ import (
 	"testing"
 )
 
+func belongsToStream(cfg OrgConfig, domain Domain, jobID, jobInstanceID, streamInstanceID string) bool {
+	return resolveStreamMembers(cfg, newExprDomain(domain, cfg.Catalogs, ""), streamInstanceID).has(jobID, jobInstanceID)
+}
+
 func TestJobInstanceBelongsToStreamAnchor(t *testing.T) {
 	cfg, err := LoadFeragameConfigFixture()
 	if err != nil {
@@ -16,10 +20,10 @@ func TestJobInstanceBelongsToStreamAnchor(t *testing.T) {
 		{JobID: "intake", ID: "T-B", Label: "Truck B"},
 	}
 
-	if !JobInstanceBelongsToStream(cfg, domain, "intake", "T-A", "T-A") {
+	if !belongsToStream(cfg, domain, "intake", "T-A", "T-A") {
 		t.Fatal("anchor instance must belong to itself")
 	}
-	if JobInstanceBelongsToStream(cfg, domain, "intake", "T-B", "T-A") {
+	if belongsToStream(cfg, domain, "intake", "T-B", "T-A") {
 		t.Fatal("other anchor instance must not belong")
 	}
 }
@@ -108,13 +112,13 @@ func TestJobInstanceBelongsToStreamEachRows(t *testing.T) {
 		{JobID: "lot_processing", ID: "L-B1", Label: "Lotto L-B1"},
 	}
 
-	if !JobInstanceBelongsToStream(cfg, domain, "lot_processing", "L-A1", "T-A") {
+	if !belongsToStream(cfg, domain, "lot_processing", "L-A1", "T-A") {
 		t.Fatal("each row for truck A lot must belong to T-A")
 	}
-	if !JobInstanceBelongsToStream(cfg, domain, "lot_processing", "L-A2", "T-A") {
+	if !belongsToStream(cfg, domain, "lot_processing", "L-A2", "T-A") {
 		t.Fatal("each-selected entity id belongs even before a Job instance exists (start row)")
 	}
-	if JobInstanceBelongsToStream(cfg, domain, "lot_processing", "L-B1", "T-A") {
+	if belongsToStream(cfg, domain, "lot_processing", "L-B1", "T-A") {
 		t.Fatal("truck B lot must not belong to T-A")
 	}
 }

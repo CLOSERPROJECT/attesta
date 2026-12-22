@@ -183,21 +183,12 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			Message: fmt.Sprintf("Task %q has no onSubmit.transform", taskPath),
 		}
 	}
-	if req.StreamInstanceID != "" && jobInstanceID != "" {
-		domainForMember, err := c.Domains.GetOpen(ctx, scope)
-		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
-				return CommitResult{}, err
-			}
-			domainForMember = EmptyDomain()
-		}
-		if !JobInstanceBelongsToStream(cfg, domainForMember, ref.JobID, jobInstanceID, req.StreamInstanceID) {
-			return CommitResult{}, &CommitError{
-				Kind:    "conflict",
-				Message: "job instance is not a member of the stream instance",
-			}
-		}
+	act := taskAct{
+		Ref:              ref,
+		JobInstanceID:    jobInstanceID,
+		StreamInstanceID: strings.TrimSpace(req.StreamInstanceID),
 	}
+	act.Unscoped = act.StreamInstanceID == ""
 
 	wantsPassport := taskOnSubmitDPP(task)
 
@@ -209,14 +200,18 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	ts := clock.Format(time.RFC3339Nano)
 	today := plantDay(cfg, clock)
 
-	// Gates are re-evaluated on each retry so a concurrent Commit cannot slip past readyWhen.
+	// Instance rules and gates are re-evaluated on each retry, so a concurrent Commit cannot
+	// slip past them.
 	var applied appliedCommit
 	var passportInputs []passportInputView
 	inputs := newInputResolver(c.DPPs)
 	_, revision, err := c.Domains.Update(ctx, scope, func(domain Domain) (Domain, error) {
+		ev := newExprDomain(domain, cfg.Catalogs, today)
+		if err := commitInstanceError(checkTaskInstance(cfg, ev, job, act)); err != nil {
+			return Domain{}, err
+		}
 		streamID := EffectiveStreamInstanceID(cfg, domain, ref.JobID, jobInstanceID, req.StreamInstanceID)
 		stream := streamBindingFrom(cfg, streamID)
-		ev := newExprDomain(domain, cfg.Catalogs, today)
 		at := TaskInstance{Ref: ref, JobInstanceID: jobInstanceID, Stream: stream}
 		if mintKind == MintKindStartingNew {
 			at.StartID = seedBindingOf(job).startingNewSeed(ev, value, stream)
@@ -332,6 +327,24 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		_ = c.LinkStore.Put(ctx, scope, applied.submissionAddress(), ts, result.Links)
 	}
 	return result, nil
+}
+
+// commitInstanceError words an answer given over the Open Domain, where closed work and work that
+// never started look the same. instanceRequired is not among them: a Commit that names no
+// stream instance is Unscoped, and handleCommit asks for the name.
+func commitInstanceError(answer instanceAnswer) error {
+	switch answer {
+	case instanceOK:
+		return nil
+	case instanceNotFirstTask:
+		return &CommitError{Kind: "prep", Message: "mint.startingNew requires the first Task in Job order"}
+	case instanceUnknown:
+		return &CommitError{Kind: "conflict", Message: "stream instance is closed or not started"}
+	case instanceWrong:
+		return &CommitError{Kind: "conflict", Message: "job instance is not a member of the stream instance"}
+	default:
+		return &CommitError{Kind: "conflict", Message: "job instance is closed or not started"}
+	}
 }
 
 // resolveCommitDestination evaluates authored onCommit.navigation first, then

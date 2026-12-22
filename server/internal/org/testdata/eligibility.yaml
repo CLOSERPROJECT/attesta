@@ -204,3 +204,32 @@ steps:
               onSubmit:
                   transform:
                       - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    loose:
+        repeatable: true
+        title: On no step
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+            - id: finish
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId]
+                  properties:
+                      lotId: {type: string}
+                      photo: {type: string, format: file, title: Photo}
+              onSubmit:
+                  transform:
+                      - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}

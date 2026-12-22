@@ -165,7 +165,7 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "closed instance, not ready", roles: operatorOnly, job: "visit", task: "ready", instance: "V0", stream: "V0",
-		commit: 403, form: 403, upload: "closed",
+		commit: 409, form: 403, upload: "closed",
 	},
 	{
 		name: "instance of another visit", roles: operatorOnly, job: "visit", task: "once", instance: "V2", stream: "V1",
@@ -226,6 +226,18 @@ var taskRules = []taskRule{
 	{
 		name: "start a row that has started", given: []func(*Domain){alreadyStarted("lot", "take", "L1")}, roles: operatorOnly, job: "lot", task: "take", row: "L1", stream: "V1",
 		commit: 400, form: 403, upload: "stored", status: TaskStatusDone,
+	},
+	{
+		name: "start a row from a closed visit", roles: operatorOnly, job: "lot", task: "take", row: "L1", stream: "V0",
+		commit: 409, form: 403, upload: "closed",
+	},
+	{
+		name: "start a Job on no step", roles: operatorOnly, job: "loose", task: "start", row: "L1", stream: "V1",
+		commit: 200, form: 403, upload: "stored", canStart: true,
+	},
+	{
+		name: "Job on no step, started", given: []func(*Domain){alreadyStarted("loose", "start", "L1")}, roles: operatorOnly, job: "loose", task: "finish", instance: "L1", stream: "V1",
+		commit: 409, form: 403, upload: "wrong-instance", canStart: true,
 	},
 	{
 		name: "startsWhen some, none", roles: operatorOnly, job: "some", task: "start", row: "L1", stream: "V1",
