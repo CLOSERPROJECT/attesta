@@ -4,7 +4,7 @@
  * nav.sidebar-nav
  *   a.sidebar-nav-link[.is-active]   (or button, on pages that still use buttons)
  *     .icon-svg?
- *     span.sidebar-nav-title | status_tag micro-partial
+ *     span.sidebar-nav-title
  */
 
 .sidebar-nav {
@@ -48,10 +48,6 @@
 .sidebar-nav-link .icon-svg {
   flex: 0 0 auto;
   color: inherit;
-}
-
-.sidebar-nav-link .status-tag {
-  align-self: flex-start;
 }
 
 .sidebar-nav-link:hover,

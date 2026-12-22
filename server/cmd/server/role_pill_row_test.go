@@ -11,9 +11,7 @@ func TestRolePillRowTemplate(t *testing.T) {
 
 	var out bytes.Buffer
 	view := RolePillRowView{
-		LabelKey: "stream_chrome_tip_steps",
-		Size:     "sm",
-		Class:    "u-m-0",
+		Size: "sm",
 		Pills: []RolePillView{
 			{Label: "QA", Palette: "emerald"},
 			{Label: "Ops", Palette: "orange"},
@@ -24,9 +22,7 @@ func TestRolePillRowTemplate(t *testing.T) {
 	}
 	body := out.String()
 	for _, want := range []string{
-		`class="role-pill-row u-m-0"`,
-		`class="role-pill-label"`,
-		testCatalogInHTML(t, "stream_chrome_tip_steps"),
+		`class="role-pill-row"`,
 		`class="pill role-pill pill-sm"`,
 		`data-role-palette="emerald"`,
 		">QA<",

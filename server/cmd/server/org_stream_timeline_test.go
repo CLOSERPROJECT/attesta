@@ -38,7 +38,7 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 		"Linea occupata: lotto L-open",
 		`class="substep"`,
 		`data-task-status="upcoming"`,
-		`class="substep-accordion js-process-substep-panel"`,
+		`class="substep-accordion"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in:\n%s", want, body)
@@ -69,7 +69,6 @@ func TestSubstepShellRendersOrgActionableCardLink(t *testing.T) {
 	}
 	body := out.String()
 	for _, want := range []string{
-		`data-org-actionable="true"`,
 		`class="substep-card-link"`,
 		`href="/app/pv-recovery/i/T1/intake/T1/check"`,
 		testCatalogT(t, "stream_chrome_submissions_summary", "count", 2),
@@ -111,7 +110,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 	body := out.String()
 	compact := strings.Join(strings.Fields(body), " ")
 	for _, want := range []string{
-		`class="substep-accordion js-process-substep-panel"`,
+		`class="substep-accordion"`,
 		`class="substep-org-submissions" open`,
 		testCatalogT(t, "stream_chrome_submissions_summary", "count", 1),
 	} {
@@ -149,7 +148,7 @@ func TestSubstepShellOmitsEmptySubmissionsShell(t *testing.T) {
 	}
 }
 
-func TestSubstepShellOmitsDataOrgActionableWhenNotActionable(t *testing.T) {
+func TestSubstepShellIsNoCardLinkWhenNotActionable(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	view := TimelineSubstep{
 		SubstepID: "intake.check",
@@ -162,8 +161,8 @@ func TestSubstepShellOmitsDataOrgActionableWhenNotActionable(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := out.String()
-	if strings.Contains(body, `data-org-actionable="true"`) {
-		t.Fatalf("non-actionable must omit data-org-actionable, got:\n%s", body)
+	if strings.Contains(body, `class="substep-card-link"`) || strings.Contains(body, view.Href) {
+		t.Fatalf("non-actionable must not link to the Task, got:\n%s", body)
 	}
 }
 

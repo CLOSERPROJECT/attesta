@@ -1,10 +1,7 @@
 {{ define "substep_shell" }}
   {{ $substepDomID := replace .SubstepID "." "-" }}
   {{ $statusLabel := taskStatus .Status }}
-  <li class="substep"
-      data-task-status="{{ .Status }}"
-      {{ if .Actionable }}data-org-actionable="true"
-      {{ end }}>
+  <li class="substep" data-task-status="{{ .Status }}">
     {{ if and .Actionable .Href }}
       <a class="substep-card-link"
          href="{{ .Href }}"
@@ -25,8 +22,7 @@
         </details>
       {{ end }}
     {{ else }}
-      <details class="substep-accordion js-process-substep-panel"
-               data-substep-id="{{ .SubstepID }}"
+      <details class="substep-accordion"
                aria-labelledby="substep-{{ $substepDomID }}-heading">
         <summary class="substep-accordion-summary">
           <div class="substep-summary-main">

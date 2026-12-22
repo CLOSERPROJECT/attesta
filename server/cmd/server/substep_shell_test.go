@@ -29,7 +29,8 @@ func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 		`class="substep-details"`,
 		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.TaskStatus("active")) + `">` + cat.TaskStatus("active") + `</span>`,
 		"Capture batch data",
-		`class="substep-accordion js-process-substep-panel" data-substep-id="1.1" aria-labelledby="substep-1-1-heading">`,
+		`class="substep-accordion" aria-labelledby="substep-1-1-heading">`,
+		`<span class="pill pill-panel">1.1</span>`,
 	} {
 		assertContainsHTML(t, body, want)
 	}

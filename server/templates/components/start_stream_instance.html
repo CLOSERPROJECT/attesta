@@ -1,8 +1,7 @@
 {{ define "start_stream_instance" }}
   <form method="post" action="{{ .StartAction }}" class="u-m-0">
     <button type="submit"
-            class="btn btn-primary{{ if .CardTrigger }} btn-lg stage-card-start{{ end }}"
-            data-start-stream-direct>
+            class="btn btn-primary{{ if .CardTrigger }} btn-lg stage-card-start{{ end }}">
       {{ template "icon-play" . }}
       {{ t "stream_chrome_start" }}
     </button>

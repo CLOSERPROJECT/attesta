@@ -2,22 +2,20 @@
  * Stage card — stage tile on /my and /admin/stages (full component).
  *
  * .stage-card-shell
- *   button.stage-card-start (optional Startable control)
+ *   form > button.stage-card-start (optional, start_stream_instance)
  *   a.stage-card | article.stage-card
- *   .stage-card-header
- *     h3.stage-card-title
- *     p.stage-card-description
- *     span.stream-dpp-badge (+ icon-file-text)
- *   .stage-card-foot
- *     .stage-card-metrics
- *       .stage-card-metrics-row > span.stream-metric[.stream-metric-active]
- *     hr.stage-card-rule
- *     .stage-card-orgs
- *       .stage-card-orgs-head > strong + span.stage-card-orgs-count
- *       .stage-card-avatars > img | span.stage-card-avatar
- *   start_stream_instance (optional Startable card trigger + dialog)
+ *     .stage-card-header
+ *       h3.stage-card-title
+ *       p.stage-card-description?
+ *     .stage-card-foot
+ *       .stage-card-metrics
+ *         .stage-card-metrics-row > span.stream-metric[.stream-metric-active]
+ *       hr.stage-card-rule
+ *       .stage-card-orgs
+ *         .stage-card-orgs-head > strong + span.stage-card-orgs-count
+ *         .stage-card-avatars > span.stage-card-avatar
  *
- * Shared chips: stream-dpp-badge.css, stream-metric.css.
+ * Shared chips: stream-metric.css.
  */
 
 .stage-card-shell {
@@ -159,20 +157,15 @@ a.stage-card:hover {
   gap: var(--space-2);
 }
 
-.stage-card-avatars img,
-.stage-card-avatar {
-  width: 32px;
-  height: 32px;
-  border: 1.5px solid var(--border);
-  border-radius: 6px;
-  object-fit: cover;
-}
-
 .stage-card-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
   background: var(--muted);
   color: var(--primary);
   font-size: var(--text-xs);

@@ -103,7 +103,7 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 	}
 
 	bare := render(HomeView{})
-	for _, unwanted := range []string{"stream-preview-dialog", "data-start-stream-direct", "data-stream-list-live"} {
+	for _, unwanted := range []string{"stream-preview-dialog", "/instance/start", "data-stream-list-live"} {
 		if strings.Contains(bare, unwanted) {
 			t.Fatalf("a viewer with nothing to preview or start must not get %q, got:\n%s", unwanted, bare)
 		}

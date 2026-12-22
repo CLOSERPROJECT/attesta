@@ -346,13 +346,9 @@ type RolePillView struct {
 	Palette string
 }
 
-// RolePillRowView is the view model for templates/components/role_pill_row.html.
-// Size is "" (default), "sm", or "lg". Class is an optional extra class on the row (e.g. "u-m-0").
 type RolePillRowView struct {
-	Pills    []RolePillView
-	LabelKey string
-	Size     string
-	Class    string
+	Pills []RolePillView
+	Size  string // "" (default), "sm" or "lg"
 }
 
 // OrgPendingRowView is the view model for templates/components/org_pending_row.html.

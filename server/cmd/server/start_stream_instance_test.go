@@ -26,7 +26,7 @@ func TestStartStreamInstanceTemplatePostsToTheStartAddress(t *testing.T) {
 				tc.wantClass,
 				`method="post"`,
 				`action="/my/streams/wf-a/instance/start"`,
-				`data-start-stream-direct`,
+				`type="submit"`,
 				testCatalogT(t, "stream_chrome_start"),
 			} {
 				if !strings.Contains(body, want) {

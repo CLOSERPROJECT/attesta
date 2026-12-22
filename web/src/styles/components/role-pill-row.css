@@ -1,8 +1,7 @@
 /*
  * Role pill row — read-only list of palette-colored role pills (full component).
  *
- * div.role-pill-row[.u-m-0?]
- *   span.role-pill-label?          — optional prefix (“Required roles:”)
+ * div.role-pill-row
  *   span.pill.role-pill[.pill-sm|.pill-lg][data-role-palette]
  *
  * Pill primitives (.pill, .pill-sm, .pill-lg, .role-pill) stay in shared.css.
@@ -13,10 +12,4 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-1);
-}
-
-.role-pill-label {
-  margin-right: var(--space-1);
-  font-size: var(--text-xs);
-  color: var(--secondary-foreground);
 }
