@@ -1,8 +1,10 @@
 import { useDatePickerForDateFormat } from '@sjsf/form/fields/extra-widgets/date-picker';
 import { overrideByRecord } from '@sjsf/form/lib/resolver';
 import { theme as shadcnTheme } from '@sjsf/shadcn4-theme';
-// compat resolver maps string enums → enumField; include registers the component.
+// compat resolver maps string enums → enumField and unique enum arrays → multiEnumField;
+// each include registers the component.
 import '@sjsf/form/fields/extra/enum-include';
+import '@sjsf/form/fields/extra/multi-enum-include';
 import '#lib/shadcn/extra-widgets.js';
 import { authoredFieldThemeOverrides } from './authored-field-registry.js';
 import CheckboxOnlyField from './checkbox-only-field.svelte';
