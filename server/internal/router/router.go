@@ -73,7 +73,15 @@ func New(rows ...Route) http.Handler {
 	for path, rows := range at {
 		mux.Handle(path, address(rows))
 	}
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// ServeMux sends "/a//b" to "/a/b", except for CONNECT. There it finds a row but loses
+		// the empty part, and PathValue panics.
+		if r.Method == http.MethodConnect && strings.Contains(r.URL.EscapedPath(), "//") {
+			http.NotFound(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func overlap(a, b []string) bool {

@@ -86,6 +86,33 @@ func TestRequests(t *testing.T) {
 	}
 }
 
+func TestConnectToAnAddressWithAnEmptyPart(t *testing.T) {
+	stage := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(r.PathValue("stage")))
+	})
+	app := router.New(
+		router.Row("anyone", "/stages/{stage}/", stage),
+		router.Row("anyone", "/stages/{stage}/items/{item}", stage),
+		router.Row("anyone", "/", page("rest")),
+	)
+	for _, tt := range []struct {
+		method, address string
+		status          int
+	}{
+		{"CONNECT", "/stages//x", 404},
+		{"CONNECT", "/stages//", 404},
+		{"CONNECT", "/stages//items/1", 404},
+		{"CONNECT", "/stages/a/x", 200},
+		{"GET", "/stages//x", 301},
+	} {
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.address, nil))
+		if rec.Code != tt.status {
+			t.Errorf("%s %s: got %d, want %d", tt.method, tt.address, rec.Code, tt.status)
+		}
+	}
+}
+
 func TestOnlyChangesNothingButTheWords(t *testing.T) {
 	row := router.Row("members", "GET /x", page("x"), check("role"))
 	only := router.Only("members with a role", row)
