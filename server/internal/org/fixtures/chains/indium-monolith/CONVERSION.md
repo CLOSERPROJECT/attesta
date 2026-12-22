@@ -33,13 +33,13 @@ None. Considered chain 003's streams: not reusable (different org, different fie
 
 ## Dropped or stubbed fields
 
-All file fields are uri links: `Dismantling log` -> `dismantlingLogUrl`, `Waste shipment documents` -> `wasteShipmentDocumentsUrl`, `Indium waste analysis results` -> `analysisResultsUrl`, `Indium recovery results report` -> `recoveryReportUrl`, recovery `File field` ("Process information and images") -> `recoveryProcessUrl`, `Certificate of Analysis`/`Safety data sheet`/`Transfilling document` -> `*Url`, the three precursor files -> `precursor*Url`, `Quality report of product` -> `qualityReportUrl`. The legacy text `Waste information record` -> `wasteInformationNotes`. Legacy group titles ("Group title") are flattened.
+All file fields are File fields: `Dismantling log` -> `dismantlingLog`, `Waste shipment documents` -> `wasteShipmentDocuments`, `Indium waste analysis results` -> `analysisResults`, `Indium recovery results report` -> `recoveryReport`, recovery `File field` ("Process information and images") -> `recoveryProcess`, `Certificate of Analysis`/`Safety data sheet`/`Transfilling document` -> the same names in camelCase, the three precursor files -> `precursor*`, `Quality report of product` -> `qualityReport`. The legacy text `Waste information record` -> `wasteInformationNotes`. Legacy group titles ("Group title") are flattened.
 
 ## UI evaluation
 
 Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay creates the demo instance (stream page, Past instances tab), the first Task form loads for the demo user, and the last Passport page renders (identity, snapshot, Inputs tree, "Used in" only when signed in as the issuing org; signed out it is absent). Every Task schema was linted statically for missing titles and unlabeled enums.
 
-**Works.** Single-organisation stream (organization-1): demo B-IM-01 closed with Passport; Tasks are URL-stub heavy and render as link fields.
+**Works.** Single-organisation stream (organization-1): demo B-IM-01 closed with Passport; Tasks are upload heavy.
 
 **Issues.**
 - rough: field order alphabetical (fixed, 4 Tasks).

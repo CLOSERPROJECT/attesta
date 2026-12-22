@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy, untrack, type Snippet } from 'svelte';
-	import type { FailureValidationResult } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -31,9 +30,13 @@
 	} from './form/live-numbering.js';
 	import { createHttpTaskFormPort } from './http-task-form-port.js';
 	import type { TaskFormPort } from './task-form-port.js';
-	import { formatSubmitValidationError } from './form/submit-validation.js';
+	import { submitErrorLines, type SubmitValidationError } from './form/submit-validation.js';
+	import { scrollFormIntoView } from './timeline/scroll-form-into-view.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 	import { setPassportInputContext } from './form/passport-input-context.js';
+	import { setFormUploadsContext } from './form/form-uploads-context.js';
+	import { createHttpFileUploadPort } from './http-file-upload-port.js';
+	import type { FileUploadPort } from './file-upload-port.js';
 	import { createHttpInputCandidatesPort } from './http-input-candidates-port.js';
 	import type { InputCandidatesPort } from './input-candidates-port.js';
 
@@ -70,6 +73,8 @@
 		taskFormPort?: TaskFormPort;
 		/** Passport input picker port; tests inject a fake. */
 		inputCandidatesPort?: InputCandidatesPort;
+		/** File field upload port; tests inject a fake. */
+		fileUploadPort?: FileUploadPort;
 	};
 
 	let {
@@ -88,12 +93,19 @@
 		submitStart,
 		onCommitted,
 		taskFormPort = createHttpTaskFormPort(),
-		inputCandidatesPort = createHttpInputCandidatesPort()
+		inputCandidatesPort = createHttpInputCandidatesPort(),
+		fileUploadPort = createHttpFileUploadPort()
 	}: Props = $props();
+
+	/** Not `orgSession.committing`: another form of the page may be the one that was sent. */
+	let submitting = $state(false);
 
 	setTaskFormSubmitContext({
 		get omitSubmit() {
 			return omitSubmit;
+		},
+		get submitting() {
+			return submitting;
 		}
 	});
 
@@ -111,7 +123,29 @@
 	const draftInstanceKey = $derived(draftAddr.draftBagInstanceKey);
 	const drafts = $derived(orgSession.drafts);
 
-	let submitError = $state.raw<string | null>(null);
+	const { uploads, close: closeUploads } = untrack(() =>
+		orgSession.openUploads(path, draftInstanceKey, {
+			port: () => fileUploadPort,
+			target: () => ({
+				stream,
+				instance,
+				jobId,
+				taskId,
+				jobInstanceId: normalizeJobInstanceId(jobInstanceId)
+			}),
+			// A form with an upload on its way is one the person has filled in: hold it.
+			onStart: () => writeDraft(readDraft())
+		})
+	);
+	setFormUploadsContext(uploads);
+
+	let submitErrors = $state.raw<readonly string[]>([]);
+	let submitPresses = $state(0);
+	let submittedTooEarly = $state(false);
+	const submitHold = $derived(submittedTooEarly ? uploads.submitHold : null);
+	$effect(() => {
+		if (uploads.submitHold === null) submittedTooEarly = false;
+	});
 	let live: LiveTaskForm | null = $state(null);
 	/** Locks fixed at mount, matching the value the live form read then. */
 	let seededFields = $state.raw<readonly string[]>([]);
@@ -160,25 +194,27 @@
 		return out;
 	}
 
-	function onFormSubmitError(result: FailureValidationResult) {
-		submitError = formatSubmitValidationError(result);
+	function onSubmitErrors(errors: readonly SubmitValidationError[]) {
+		submitErrors = live ? submitErrorLines(errors, live.plan.schemas) : [];
 	}
 
 	async function submitSealed(value: Record<string, unknown>) {
 		if (orgSession.committing) return;
-		submitError = null;
 		const mint = needsStartingNewMint({ provisionalJob, instance })
 			? ({ kind: 'startingNew' } as const)
 			: ({ kind: 'none' } as const);
-		const outcome = await orgSession.commit({
-			stream,
-			instance: instance || undefined,
-			taskPath: path,
-			jobInstanceId: normalizeJobInstanceId(jobInstanceId),
-			value,
-			mint,
-			draftBagInstanceKey: draftInstanceKey
-		});
+		submitting = true;
+		const outcome = await orgSession
+			.commit({
+				stream,
+				instance: instance || undefined,
+				taskPath: path,
+				jobInstanceId: normalizeJobInstanceId(jobInstanceId),
+				value,
+				mint,
+				draftBagInstanceKey: draftInstanceKey
+			})
+			.finally(() => (submitting = false));
 		if (outcome == null) return;
 		onCommitted?.(outcome);
 	}
@@ -199,7 +235,7 @@
 				onSubmit: (value) => {
 					void submitSealed(value);
 				},
-				onSubmitError: onFormSubmitError
+				onSubmitErrors
 			});
 			return;
 		}
@@ -224,7 +260,7 @@
 			if (generation !== openedDraftGeneration) {
 				openedDraftGeneration = generation;
 				disposeLive();
-				submitError = null;
+				uploads.discard();
 				liveNumbering = unboundLiveNumbering();
 			}
 			if (live !== null) {
@@ -304,11 +340,30 @@
 		};
 	});
 
-	onDestroy(() => disposeLive());
+	/** Runs before the form library sees the event, so Enter in a field waits too. */
+	function holdSubmitForUploads(event: SubmitEvent) {
+		submitPresses += 1;
+		submittedTooEarly = uploads.submitHold !== null;
+		if (!submittedTooEarly) return;
+		event.preventDefault();
+		event.stopPropagation();
+	}
+
+	function warnBeforeUnload(event: BeforeUnloadEvent) {
+		if (uploads.running) event.preventDefault();
+	}
+
+	onDestroy(() => {
+		closeUploads();
+		disposeLive();
+	});
 </script>
+
+<svelte:window onbeforeunload={warnBeforeUnload} />
 
 <section
 	class="space-y-3"
+	onsubmitcapture={holdSubmitForUploads}
 	data-testid={`task-${taskId}`}
 	data-task-path={path}
 	data-instance-id={jobInstanceId || 'provisional'}
@@ -344,9 +399,37 @@
 		</p>
 	{/if}
 
-	{#if submitError}
-		<p class="text-sm text-red-700" data-testid="task-submit-error" role="alert">
-			{submitError}
-		</p>
-	{/if}
+	<p class="sr-only" role="status">{submitting ? m.committing() : ''}</p>
+
+	<!-- Built anew on each press: a message that did not change is shown and announced again. -->
+	{#key submitPresses}
+		{#if submitHold}
+			<p
+				class="text-sm"
+				data-testid="task-submit-waits"
+				role="alert"
+				{@attach (el) => scrollFormIntoView(el)}
+			>
+				{submitHold}
+			</p>
+		{/if}
+
+		{#if submitErrors.length > 0}
+			<div
+				class="text-sm text-destructive"
+				data-testid="task-submit-error"
+				role="alert"
+				{@attach (el) => {
+					// Untracked: the page must not jump here by itself when the hold ends.
+					if (untrack(() => submitHold) === null) scrollFormIntoView(el);
+				}}
+			>
+				<ul class="m-0 grid list-none gap-1 p-0">
+					{#each submitErrors as line (line)}
+						<li>{line}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+	{/key}
 </section>

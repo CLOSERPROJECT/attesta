@@ -18,7 +18,7 @@ domain:
     entities:
         batch:
             label: {one: Lotto, other: Lotti}
-            fields: [raeeComments, eerGroup, testDate, degradationPct, testDescription, finalClassification, measuredWp, safetyResult, testReportUrl, thermographyUrls, observations, weightGlassKg, weightAluminiumFrameKg, weightBacksheetKg, weightCellLaminateKg, weightJunctionBoxCablesKg, dismantlingPhotoUrls, locked]
+            fields: [raeeComments, eerGroup, testDate, degradationPct, testDescription, finalClassification, measuredWp, safetyResult, testReport, thermography, observations, weightGlassKg, weightAluminiumFrameKg, weightBacksheetKg, weightCellLaminateKg, weightJunctionBoxCablesKg, dismantlingPhotos, locked]
 dpp:
     subject: {entity: batch}
     identity:
@@ -33,11 +33,11 @@ dpp:
               {"batch": $subjectId, "eerGroup": $b.eerGroup,
                "measuredWp": $b.measuredWp, "degradationPct": $b.degradationPct,
                "safetyResult": $b.safetyResult, "finalClassification": $b.finalClassification,
-               "testReport": $b.testReportUrl, "thermography": $b.thermographyUrls,
+               "testReport": $b.testReport, "thermography": $b.thermography,
                "weightsKg": {"glass": $b.weightGlassKg, "aluminiumFrame": $b.weightAluminiumFrameKg,
                  "backsheet": $b.weightBacksheetKg, "cellLaminate": $b.weightCellLaminateKg,
                  "junctionBoxCables": $b.weightJunctionBoxCablesKg},
-               "dismantlingPhotos": $b.dismantlingPhotoUrls}
+               "dismantlingPhotos": $b.dismantlingPhotos}
             )
 steps:
     batch:
@@ -86,7 +86,7 @@ steps:
               title: Assessment of PV module function
               schema:
                   type: object
-                  required: [testDate, degradationPct, testDescription, finalClassification, measuredWp, safetyResult, testReportUrl, thermographyUrls]
+                  required: [testDate, degradationPct, testDescription, finalClassification, measuredWp, safetyResult, testReport, thermography]
                   properties:
                       testDate: {type: string, format: date, title: Date}
                       degradationPct: {type: number, title: Degradation (%) compared to nameplate}
@@ -94,11 +94,11 @@ steps:
                       finalClassification: {type: string, title: Final classification of PV module}
                       measuredWp: {type: number, minimum: 0, title: Measured Wp (flash test results)}
                       safetyResult: {type: string, enum: [PASS, FAIL], title: Safety test result (PASS/FAIL)}
-                      testReportUrl: {type: string, format: uri, title: Test report (link)}
-                      thermographyUrls:
+                      testReport: {type: string, format: file, title: Test report, accept: [application/pdf, image/*]}
+                      thermography:
                           type: array
-                          title: Thermography images / photos (links)
-                          items: {title: Thermography images / photos (links), type: string, format: uri}
+                          title: Thermography images / photos
+                          items: {type: string, format: file, accept: [image/*]}
               uiSchema:
                   testDescription:
                       ui:components:
@@ -115,24 +115,24 @@ steps:
                             finalClassification: $.finalClassification
                             measuredWp: $.measuredWp
                             safetyResult: $.safetyResult
-                            testReportUrl: $.testReportUrl
-                            thermographyUrls: $.thermographyUrls
+                            testReport: $.testReport
+                            thermography: $.thermography
             - id: dismantle
               roles: [supervisor, mechanic]
               title: Mechanical dismantling
               schema:
                   type: object
-                  required: [weightGlassKg, weightAluminiumFrameKg, weightBacksheetKg, weightCellLaminateKg, weightJunctionBoxCablesKg, dismantlingPhotoUrls, observations]
+                  required: [weightGlassKg, weightAluminiumFrameKg, weightBacksheetKg, weightCellLaminateKg, weightJunctionBoxCablesKg, dismantlingPhotos, observations]
                   properties:
                       weightGlassKg: {type: number, minimum: 0, title: Weight of glass fraction (kg)}
                       weightAluminiumFrameKg: {type: number, minimum: 0, title: Weight of aluminium frame (kg)}
                       weightBacksheetKg: {type: number, minimum: 0, title: Weight of backsheet (kg)}
                       weightCellLaminateKg: {type: number, minimum: 0, title: Weight of cell laminate (kg)}
                       weightJunctionBoxCablesKg: {type: number, minimum: 0, title: Weight of junction box and cables (kg)}
-                      dismantlingPhotoUrls:
+                      dismantlingPhotos:
                           type: array
-                          title: Photos before/after dismantling (links)
-                          items: {title: Photos before/after dismantling (links), type: string, format: uri}
+                          title: Photos before/after dismantling
+                          items: {type: string, format: file, accept: [image/*]}
                       observations: {type: string, title: Observations (e.g., severe breakage, contamination)}
               uiSchema:
                   observations:
@@ -149,7 +149,7 @@ steps:
                             weightBacksheetKg: $.weightBacksheetKg
                             weightCellLaminateKg: $.weightCellLaminateKg
                             weightJunctionBoxCablesKg: $.weightJunctionBoxCablesKg
-                            dismantlingPhotoUrls: $.dismantlingPhotoUrls
+                            dismantlingPhotos: $.dismantlingPhotos
                             observations: $.observations
             - id: lock
               roles: [supervisor]

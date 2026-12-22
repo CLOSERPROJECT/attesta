@@ -47,8 +47,10 @@
 		GUEST_TIMELINE_BOTTOM_SPACER
 	} from '../../preview-embed-canvas.js';
 	import EmbeddedTaskPanel from './embedded-task-panel.svelte';
+	import { scrollFormIntoView } from './scroll-form-into-view.js';
 	import { SCOPE_SEARCH_KEY } from '../scope-options.js';
 	import { stayAftermath } from './commit-stay-recap.js';
+	import { takeScanFocus } from './take-scan-focus.js';
 	import {
 		addressFromTimelineTask,
 		TIMELINE_TASK_SEARCH_KEY,
@@ -401,6 +403,13 @@
 		}
 	});
 
+	$effect(() => {
+		void orgSession.scanFocus;
+		const s = stream;
+		const i = instance;
+		untrack(() => takeScanFocus(orgSession, model, s, i));
+	});
+
 	// Orphan chrome: open once when the orphan address appears (not on every re-run).
 	$effect(() => {
 		const orphan = model.orphanFocus;
@@ -631,7 +640,13 @@
 	</div>
 
 	{#if orgSession.commitError}
-		<p class="text-sm text-red-700" data-testid="org-commit-error" role="alert">
+		<!-- It stands far above the button that was pressed, off a phone's screen. -->
+		<p
+			class="text-sm text-destructive"
+			data-testid="org-commit-error"
+			role="alert"
+			{@attach (el) => scrollFormIntoView(el)}
+		>
 			{m.commit_denied()}: {orgSession.commitError}
 		</p>
 	{/if}
@@ -641,7 +656,7 @@
 			{m.loading()}
 		</p>
 	{:else if error && !view}
-		<p class="text-sm text-red-700" data-testid="org-timeline-error" role="alert">
+		<p class="text-sm text-destructive" data-testid="org-timeline-error" role="alert">
 			{error}
 		</p>
 	{:else}

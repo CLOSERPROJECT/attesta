@@ -24,7 +24,7 @@ domain:
                 - certificateProfile
                 - requestedProviderTypes
                 - subjectAltNames
-                - csrFileUrl
+                - csrFile
                 - locked
             number:
                 id: "'ACR-' & $string($n)"
@@ -57,7 +57,7 @@ dpp:
                 "certificateProfile": $q.certificateProfile,
                 "requestedProviderTypes": $q.requestedProviderTypes,
                 "subjectAltNames": $q.subjectAltNames,
-                "csrFileUrl": $q.csrFileUrl,
+                "csrFile": $q.csrFile,
                 "rows": [
                   $row("Request", $subjectId),
                   $row("Registry entry ID", $reg.lot),
@@ -101,7 +101,7 @@ steps:
                               type: string
                               enum: [PID Provider, QEAA Provider, PuB-EAA Provider, Non-qualified EAA Provider]
                       subjectAltNames: {type: string, title: Subject alternative names}
-                      csrFileUrl: {type: string, format: uri, title: CSR or technical request package (link)}
+                      csrFile: {type: string, format: file, title: CSR or technical request package}
               onSubmit:
                   transform:
                       - op: mint
@@ -114,7 +114,7 @@ steps:
                             certificateProfile: $.certificateProfile
                             requestedProviderTypes: $.requestedProviderTypes
                             subjectAltNames: $.subjectAltNames
-                            csrFileUrl: $.csrFileUrl
+                            csrFile: $.csrFile
             - id: lock
               roles: [providerapplicant]
               title: Issue access certificate request Passport

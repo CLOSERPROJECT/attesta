@@ -16,7 +16,7 @@ domain:
     entities:
         shipment:
             label: {one: Warehouse shipment, other: Warehouse shipments}
-            fields: [packagingPhotoUrl, palletTypes, locked]
+            fields: [packagingPhoto, palletTypes, locked]
             number:
                 id: "'WH-' & $yymmdd & '-' & $string($n)"
             inputs:
@@ -41,7 +41,7 @@ dpp:
               {
                 "shipment": $subjectId,
                 "palletTypes": $s.palletTypes,
-                "packagingPhoto": $s.packagingPhotoUrl,
+                "packagingPhoto": $s.packagingPhoto,
                 "devices": $devs.lot,
                 "precursors": $distinct($devs.snapshot.precursor)
               }
@@ -60,14 +60,14 @@ steps:
               inputFields: {devices: shipment.devices}
               schema:
                   type: object
-                  required: [devices, packagingPhotoUrl, palletTypes]
+                  required: [devices, packagingPhoto, palletTypes]
                   properties:
                       devices:
                           type: array
                           minItems: 1
                           title: Devices packaged
                           items: {title: Devices packaged, type: string}
-                      packagingPhotoUrl: {type: string, format: uri, title: Photo of the packaging (link)}
+                      packagingPhoto: {type: string, format: file, title: Photo of the packaging, accept: [image/*]}
                       palletTypes:
                           type: array
                           uniqueItems: true
@@ -81,13 +81,13 @@ steps:
                         as: shipment
                         set:
                             devices: $.devices
-                            packagingPhotoUrl: $.packagingPhotoUrl
+                            packagingPhoto: $.packagingPhoto
                             palletTypes: $.palletTypes
             - id: lock
               roles: [projectmanager]
               title: Issue warehouse shipment passport
               readyWhen: >-
-                $type($lookup($domain.shipment, $instance.id).packagingPhotoUrl) = "string"
+                $type($lookup($domain.shipment, $instance.id).packagingPhoto) = "object"
                 and $not($lookup($domain.shipment, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

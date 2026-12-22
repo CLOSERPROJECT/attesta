@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestIsHTMXRequest(t *testing.T) {
@@ -80,6 +81,20 @@ func TestLogRequests(t *testing.T) {
 	if !strings.Contains(line, "/ping ") {
 		t.Fatalf("log line = %q, want elapsed duration", line)
 	}
+}
+
+func TestLogRequestsLetsAHandlerSetADeadline(t *testing.T) {
+	server := httptest.NewServer(logRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(time.Minute)); err != nil {
+			t.Error("an upload that stalls would hold its place for ever: ", err)
+		}
+	})))
+	defer server.Close()
+	res, err := http.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
 }
 
 func TestPrefersJSONResponse(t *testing.T) {

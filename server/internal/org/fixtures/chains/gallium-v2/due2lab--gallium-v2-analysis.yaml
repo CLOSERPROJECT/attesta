@@ -23,7 +23,7 @@ domain:
     entities:
         sample:
             label: {one: Sample, other: Samples}
-            fields: [galliumContentPct, analysisReportUrl, analysisNotes, locked]
+            fields: [galliumContentPct, analysisReport, analysisNotes, locked]
             inputs:
                 sourceBatch:
                     # Shared with chain 017: the same analysis serves both collection variants.
@@ -44,7 +44,7 @@ dpp:
               $s := $lookup($domain.sample, $subjectId);
               $in := $inputs[field = "sourceBatch"][0];
               {"sample": $subjectId, "galliumContentPct": $s.galliumContentPct,
-               "analysisReport": $s.analysisReportUrl, "notes": $s.analysisNotes,
+               "analysisReport": $s.analysisReport, "notes": $s.analysisNotes,
                "sourceBatch": $in.lot, "sourceWeightTons": $in.snapshot.weightTons}
             )
 steps:
@@ -61,12 +61,12 @@ steps:
               inputFields: {sourceBatch: sample.sourceBatch}
               schema:
                   type: object
-                  required: [sampleId, sourceBatch, analysisReportUrl]
+                  required: [sampleId, sourceBatch, analysisReport]
                   properties:
                       sampleId: {type: string, minLength: 1, title: Sample ID}
                       sourceBatch: {type: string, title: Source waste batch}
                       galliumContentPct: {type: number, minimum: 0, maximum: 100, title: Gallium content (%)}
-                      analysisReportUrl: {type: string, format: uri, title: Analysis report (pdf, link)}
+                      analysisReport: {type: string, format: file, title: Analysis report (pdf), accept: [application/pdf, image/*]}
                       analysisNotes: {type: string, title: Additional analysis information}
               uiSchema:
                   analysisNotes: {ui:components: {textWidget: textareaWidget}}
@@ -79,12 +79,12 @@ steps:
                         set:
                             sourceBatch: $.sourceBatch
                             galliumContentPct: $.galliumContentPct
-                            analysisReportUrl: $.analysisReportUrl
+                            analysisReport: $.analysisReport
                             analysisNotes: $.analysisNotes
             - id: lock
               roles: [analyst]
               title: Issue analysis passport
-              readyWhen: '$type($lookup($domain.sample, $instance.id).analysisReportUrl) = "string" and $not($lookup($domain.sample, $instance.id).locked = true)'
+              readyWhen: '$type($lookup($domain.sample, $instance.id).analysisReport) = "object" and $not($lookup($domain.sample, $instance.id).locked = true)'
               schema: {type: object, properties: {}}
               onSubmit:
                   transform:

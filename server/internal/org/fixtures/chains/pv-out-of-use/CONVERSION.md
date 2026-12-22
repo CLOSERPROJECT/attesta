@@ -37,7 +37,7 @@ Written in full: it is the reference PV Config. v3 and v3-test are mechanical ea
 
 ## Dropped or stubbed fields
 
-- File and photo fields (transport documentation, visual condition photos, test reports, thermography, dismantling photos) became optional URL fields (`type: string, format: uri`, arrays for multi-file); there is no upload seam. Legacy `required` on files is not carried over for this reason.
+- File and photo fields (transport documentation, visual condition photos, test reports, thermography, dismantling photos) are optional File fields (`type: string, format: file`, arrays for multi-file). Legacy `required` on files is not carried over.
 - Legacy free-text field names (`Batch ID`, `Date of intake`, ...) became camelCase ids; titles keep the legacy wording.
 - `serialNumbers` stays free text (one per line) rather than an array: batches can have many modules.
 

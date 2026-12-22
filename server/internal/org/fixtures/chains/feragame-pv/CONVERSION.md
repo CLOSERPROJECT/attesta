@@ -71,11 +71,11 @@ No segment of this family exists elsewhere. `pv-recovery` is reused as the upstr
 
 ## Dropped or stubbed fields
 
-Files (URL stubs, `type: string, format: uri`, arrays for lists):
+File fields (`type: string, format: file`, arrays for lists):
 
-- 3.2 `dataSources[].csvFiles` → `dataSource.csvFileUrls`
-- 4.3 `lineEvidence` (substep-level list) → `lineEvent.evidenceUrls` (per event)
-- 6.2 `laboratoryReports`, `conformityDeclarations`, `productSpecifications`, `wasteClassificationDocuments`, `authorizationExtracts` → `outputBatch.*Urls` (per batch, not per campaign)
+- 3.2 `dataSources[].csvFiles` → `dataSource.csvFiles`
+- 4.3 `lineEvidence` (substep-level list) → `lineEvent.evidenceFiles` (per event)
+- 6.2 `laboratoryReports`, `conformityDeclarations`, `productSpecifications`, `wasteClassificationDocuments`, `authorizationExtracts` → the same names on `outputBatch` (per batch, not per campaign)
 
 Dropped or replaced:
 
@@ -113,7 +113,7 @@ Both files are valid YAML. With `inputs` and `inputFields` stripped they parse w
 `demo.yaml` replays after the Builtin Feragame staging and takes the two newest `feragame/pv-recovery/lot` Passports (`passportFrom`, `nth` 0 and 1):
 
 - `pv-campaign`: one campaign allocating both lots (1800 kg with pallets P-01, P-02; 1200 kg with P-03), a data source, two feedings, a UDC weighing and a line check, mass balance (pass), approval, close, lock. Issues one `campaign` Passport.
-- `pv-output`: one output batch (granella di vetro, UDC-17) with one campaign contribution (0 to 1500 kg) and lot shares of 900 and 600 kg for the same two lots, genealogy, product qualification (end of waste, released), evidence links, public candidate, lock. Issues one `outputBatch` Passport.
+- `pv-output`: one output batch (granella di vetro, UDC-17) with one campaign contribution (0 to 1500 kg) and lot shares of 900 and 600 kg for the same two lots, genealogy, product qualification (end of waste, released), evidence files, public candidate, lock. Issues one `outputBatch` Passport.
 
 Expected upstream trace from the output Passport (lot ids vary with the staged plant days; the trace expands a node at its shallowest occurrence, so the lots are expanded as direct inputs and marked seen under the campaign):
 

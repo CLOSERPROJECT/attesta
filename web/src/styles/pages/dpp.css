@@ -95,6 +95,12 @@
   font-family: var(--font-mono);
 }
 
+/* A `pre` keeps its line breaks but does not make new ones: a long file line widened the page. */
+.dpp-integrity-hash-full {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .dpp-integrity-hash-button {
   display: none;
   width: fit-content;

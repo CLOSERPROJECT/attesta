@@ -178,6 +178,34 @@ func TestSubmissionRecapColumnsFollowFieldOrder(t *testing.T) {
 	}
 }
 
+func TestSubmissionRecapOrdersNestedProperties(t *testing.T) {
+	cfg, err := ParseOrgConfigYAML([]byte(fieldOrderConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, _ := AsJob(cfg.Jobs.Values["j"])
+	leaf, _ := TaskByID(job.Tasks, "plain")
+	rows := nodeAt(t, leaf, "schema/properties/rows/items/properties")
+	rows["xray"] = map[string]any{"type": "object", "properties": map[string]any{"b": map[string]any{}, "a": map[string]any{}}}
+	rows["unlisted"] = map[string]any{}
+	nodeAt(t, leaf, "uiSchema/rows/items")["xray"] = map[string]any{uiOptionsKey: map[string]any{orderKey: []any{"b", "a"}}}
+
+	facts := map[string]any{"zulu": "x", "nested": map[string]any{}, "rows": []any{}, "undeclared": map[string]any{"a": 1}}
+	table := projectSubmissionRecap(leaf, nil, []Submission{{Timestamp: "t", Facts: facts}})
+	got := map[string][]string{}
+	for _, col := range table.Columns {
+		got[col.Key] = col.Order
+	}
+	want := map[string][]string{
+		"zulu": nil, "undeclared": nil,
+		"nested": {"yankee", "bravo"},
+		"rows":   {"xray", "xray.b", "xray.a", "charlie", "unlisted"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+}
+
 const fieldOrderIndirectConfig = `
 id: order
 org: synth

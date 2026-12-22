@@ -210,11 +210,7 @@ async function stubOrgApis(page: Page) {
 		const url = new URL(route.request().url());
 		const hasInstance = Boolean(url.searchParams.get('instance')?.trim());
 		const isPreview = url.searchParams.get('preview') === '1';
-		const body = hasInstance
-			? timelineStub
-			: isPreview
-				? previewTimelineStub
-				: bootTimelineStub;
+		const body = hasInstance ? timelineStub : isPreview ? previewTimelineStub : bootTimelineStub;
 		await route.fulfill({
 			status: 200,
 			contentType: 'application/json',
@@ -392,7 +388,6 @@ test('Preview route shows locked forms, no chrome, no Commit', async ({ page }) 
 });
 
 test('Play Commit soft-navs to instance timeline without task route', async ({ page }) => {
-
 	await stubOrgApis(page);
 	let taskFormHits = 0;
 	await page.unroute('**/api/org/task-form**');
@@ -453,4 +448,353 @@ test('start Task seed.* is stripped from the URL', async ({ page }) => {
 	);
 	expect(page.url()).not.toContain('seed.lotId');
 	expect(page.url()).toContain('keep=1');
+});
+
+test('a refused Commit brings its message into view on a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubOrgApis(page);
+	const rows = Object.fromEntries(
+		Array.from({ length: 12 }, (_, i) => [`f${i}`, { type: 'string', title: `Campo ${i}` }])
+	);
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: { type: 'object', properties: rows }
+			}
+		})
+	);
+	await page.route('**/api/org/commit**', (route) =>
+		route.fulfill({ status: 403, body: 'forbidden' })
+	);
+	await page.goto(homePath);
+	const submit = page.locator('form button[type=submit]');
+	await submit.scrollIntoViewIfNeeded();
+	await expect(page.getByTestId('board-chrome-label')).not.toBeInViewport();
+	await submit.click();
+	await expect(page.getByRole('alert')).toContainText('forbidden');
+	await expect(page.getByTestId('org-commit-error')).toBeInViewport({ ratio: 1 });
+});
+
+test('an upload goes on when the scope tab changes', async ({ page }) => {
+	await stubOrgApis(page);
+	const value = {
+		type: 'object',
+		title: 'Foto',
+		properties: { fileId: { type: 'string' } },
+		anyOf: [true]
+	};
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: { type: 'object', properties: { kind: { type: 'string' }, photo: value } },
+				uiSchema: {
+					photo: {
+						'ui:components': { anyOfField: 'fileUploadField' },
+						'ui:options': { fileUpload: { field: 'photo', many: false } }
+					}
+				},
+				scope: {
+					field: 'kind',
+					options: [
+						{ key: 'a', label: 'A' },
+						{ key: 'b', label: 'B' }
+					]
+				}
+			}
+		})
+	);
+	let finish = () => {};
+	const held = new Promise<void>((resolve) => (finish = resolve));
+	await page.route('**/api/org/files**', async (route) => {
+		await held;
+		await route.fulfill({
+			status: 201,
+			json: { fileId: 'f1', name: 'a.jpg', type: 'image/jpeg', size: 3, sha256: 'ab' }
+		});
+	});
+	await page.goto(homePath);
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+	await expect(page.getByTestId('file-upload-row')).toContainText('a.jpg');
+	await page.locator('[data-scope-key=b]').click();
+	await expect(page).toHaveURL(/scope=b/);
+	await expect(page.getByTestId('file-upload-row').getByRole('progressbar')).toBeVisible();
+
+	await page.locator('form button[type=submit]').click();
+	await expect(page.getByTestId('task-submit-waits')).toBeVisible();
+	finish();
+	await expect(page.getByTestId('file-upload-file')).toContainText('a.jpg');
+	await expect(page.getByTestId('task-submit-waits')).toHaveCount(0);
+});
+
+test('a refused form says what is missing, and each error goes once its field is answered', async ({
+	page
+}) => {
+	await stubOrgApis(page);
+	const text = { type: 'string' };
+	const file = {
+		type: 'object',
+		title: 'Foto',
+		required: ['fileId'],
+		properties: { fileId: text, name: text },
+		anyOf: [true]
+	};
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: {
+					type: 'object',
+					required: ['checks', 'done', 'photo'],
+					properties: {
+						checks: {
+							type: 'array',
+							title: 'Controlli',
+							uniqueItems: true,
+							items: { ...text, enum: ['Trovato', 'Firmato'] }
+						},
+						done: { type: 'boolean', title: 'Fatto' },
+						photo: file
+					}
+				},
+				uiSchema: {
+					photo: {
+						'ui:components': { anyOfField: 'fileUploadField' },
+						'ui:options': { fileUpload: { field: 'photo', many: false } }
+					}
+				}
+			}
+		})
+	);
+	await page.route('**/api/org/files**', (route) =>
+		route.fulfill({
+			status: 201,
+			json: { fileId: 'f1', name: 'a.jpg', type: 'image/jpeg', size: 3, sha256: 'ab' }
+		})
+	);
+	let sent: unknown;
+	await page.route('**/api/org/commit**', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({ status: 403, body: 'forbidden' });
+	});
+	await page.goto(homePath);
+	const submit = page.locator('form button[type=submit]');
+	const summary = page.getByTestId('task-submit-error');
+	const onFields = page.locator('form [data-slot=field-error]');
+	await submit.click();
+	for (const title of ['Controlli', 'Fatto', 'Foto']) {
+		await expect(summary).toContainText(`${title}: This field is required.`);
+	}
+	await expect(onFields).toHaveText(Array(3).fill('This field is required.'));
+
+	await page
+		.getByRole('group', { name: 'Controlli (required)' })
+		.getByRole('checkbox', { name: 'Firmato' })
+		.click();
+	await expect(onFields).toHaveCount(2);
+	await page.getByRole('radiogroup', { name: 'Fatto' }).getByRole('radio', { name: 'No' }).click();
+	await expect(summary.getByRole('listitem')).toHaveText(['Foto: This field is required.']);
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+	await expect(summary).toHaveCount(0);
+	await expect(onFields).toHaveCount(0);
+	expect(sent).toBeUndefined();
+	await submit.click();
+	await expect
+		.poll(() => sent)
+		.toMatchObject({ value: { checks: ['Firmato'], done: false, photo: { fileId: 'f1' } } });
+});
+
+test('a multi-choice can be emptied again where the Config allows it', async ({ page }) => {
+	await stubOrgApis(page);
+	const boxes = (title: string, more = {}) => ({
+		type: 'array',
+		title,
+		uniqueItems: true,
+		items: { type: 'string', enum: [`${title} 1`, `${title} 2`] },
+		...more
+	});
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: {
+					type: 'object',
+					required: ['any', 'some'],
+					properties: {
+						any: boxes('Any', { minItems: 0 }),
+						some: boxes('Some'),
+						optional: boxes('Optional', { minItems: 1 }),
+						site: { type: 'object', required: ['inside'], properties: { inside: boxes('Inside') } }
+					}
+				},
+				uiSchema: {}
+			}
+		})
+	);
+	let sent: { value: Record<string, unknown> } | undefined;
+	await page.route('**/api/org/commit**', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({ status: 403, body: 'forbidden' });
+	});
+	await page.goto(homePath);
+	for (const title of ['Any', 'Some', 'Optional', 'Inside']) {
+		const box = page.getByRole('checkbox', { name: `${title} 1` });
+		await box.click();
+		await expect(box).toBeChecked();
+		await box.click();
+		await expect(box).not.toBeChecked();
+	}
+	const submit = page.locator('form button[type=submit]');
+	await submit.click();
+	await expect(page.getByTestId('task-submit-error').getByRole('listitem')).toHaveText([
+		'Some: This field is required.'
+	]);
+	await page.getByRole('checkbox', { name: 'Some 2' }).click();
+	await submit.click();
+	await expect.poll(() => sent?.value).toEqual({ any: [], some: ['Some 2'] });
+});
+
+/** A phone with a form of one file and many fields, whose uploads never end. */
+async function openLongForm(page: Page, fields: number, type: string, required = false) {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubOrgApis(page);
+	const rows = Object.fromEntries(
+		Array.from({ length: fields }, (_, i) => [`f${i}`, { type, title: `Campo ${i}` }])
+	);
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: {
+					type: 'object',
+					required: required ? Object.keys(rows) : [],
+					properties: {
+						photo: {
+							type: 'object',
+							title: 'Foto',
+							properties: { fileId: { type: 'string' } },
+							anyOf: [true]
+						},
+						...rows
+					}
+				},
+				uiSchema: {
+					photo: {
+						'ui:components': { anyOfField: 'fileUploadField' },
+						'ui:options': { fileUpload: { field: 'photo', many: false } }
+					}
+				}
+			}
+		})
+	);
+	await page.route('**/api/org/files**', () => {});
+	await page.goto(homePath);
+	return () =>
+		page
+			.locator('input[type=file]')
+			.first()
+			.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+}
+
+test('a held submit shows its message on a phone, on every press', async ({ page }) => {
+	const chooseFile = await openLongForm(page, 12, 'string');
+	await chooseFile();
+	const lastField = page.getByRole('textbox', { name: 'Campo 11' });
+	const waits = page.getByTestId('task-submit-waits');
+	for (let press = 0; press < 2; press++) {
+		await page.getByRole('textbox', { name: 'Campo 0', exact: true }).scrollIntoViewIfNeeded();
+		await lastField.evaluate((el) => {
+			const { bottom } = el.getBoundingClientRect();
+			window.scrollBy({ top: bottom - innerHeight + 4, behavior: 'instant' });
+		});
+		await lastField.press('Enter');
+		await expect(waits).toBeInViewport({ ratio: 1 });
+	}
+});
+
+test('a held submit shows its message, not the errors of an earlier press', async ({ page }) => {
+	const chooseFile = await openLongForm(page, 40, 'boolean', true);
+	const submit = page.locator('form button[type=submit]');
+	await submit.click();
+	await expect(page.getByTestId('task-submit-error').getByRole('listitem')).toHaveCount(40);
+	await chooseFile();
+	await submit.click();
+	const waits = page.getByTestId('task-submit-waits');
+	await expect(waits).toBeVisible();
+	// Behind the bars that stick to the top it would count as in the viewport.
+	const seen = await waits.evaluate((el) => {
+		const { left, top, height } = el.getBoundingClientRect();
+		return el.contains(document.elementFromPoint(left + 1, top + height / 2));
+	});
+	expect(seen).toBe(true);
+});
+
+test('a recap with files fits a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubOrgApis(page);
+	const file = {
+		fileId: 'f1',
+		name: `${'fotografia_dell_imballaggio_'.repeat(4)}0001.jpg`,
+		type: 'image/jpeg',
+		size: 3,
+		sha256: 'ab'
+	};
+	const done = structuredClone(timelineStub);
+	Object.assign(done.steps[0].substeps[0], {
+		status: 'done',
+		statusLabel: 'done',
+		orgActionable: false,
+		submissions: [{ submissionId: 's1', timestamp: '2026-12-22T06:50:00Z', userName: 'Ada' }]
+	});
+	await page.unroute('**/api/org/timeline**');
+	await page.route('**/api/org/timeline**', (route) => route.fulfill({ json: done }));
+	await page.route('**/api/org/task-recap**', (route) =>
+		route.fulfill({
+			json: {
+				mode: 'submission',
+				columns: [
+					{ key: 'photo', title: 'Foto' },
+					{ key: 'panels', title: 'Pannelli' }
+				],
+				rows: [
+					{
+						key: 's1',
+						cells: { photo: file, panels: [{ id: 'P1', thermography: file }] },
+						submissionId: 's1',
+						timestamp: '2026-12-22T06:50:00Z',
+						userId: 'u1',
+						userName: 'Ada'
+					}
+				]
+			}
+		})
+	);
+	await page.goto(homePath);
+	await page.getByRole('checkbox', { name: 'Show all' }).click();
+	await page.getByText('Registrazione').first().click();
+	const links = page.getByTestId('recap-file');
+	await expect(links).toHaveCount(2);
+	for (const link of await links.all()) {
+		await link.scrollIntoViewIfNeeded();
+		await expect(link).toBeInViewport({ ratio: 1 });
+	}
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+	expect(await page.evaluate(() => scrollX)).toBe(0);
 });

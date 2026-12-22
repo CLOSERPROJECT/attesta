@@ -18,7 +18,7 @@ domain:
     entities:
         arrival:
             label: {one: Arrivo, other: Arrivi}
-            fields: [checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bollaUrl, locked]
+            fields: [checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bolla, locked]
 dpp:
     subject: {entity: arrival}
     identity:
@@ -32,7 +32,7 @@ dpp:
               $a := $lookup($domain.arrival, $subjectId);
               {"arrival": $subjectId, "checks": $a.checks,
                "window": {"start": $a.arrivalWindowStart, "end": $a.arrivalWindowEnd},
-               "qrCode": $a.qrCode, "bolla": $a.bollaUrl}
+               "qrCode": $a.qrCode, "bolla": $a.bolla}
             )
 steps:
     arrival:
@@ -47,7 +47,7 @@ steps:
               title: Verifica ordine
               schema:
                   type: object
-                  required: [arrivalId, checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bollaUrl]
+                  required: [arrivalId, checks, arrivalWindowStart, arrivalWindowEnd, qrCode, bolla]
                   properties:
                       arrivalId: {type: string, minLength: 1, title: Numero di arrivo}
                       checks:
@@ -58,7 +58,7 @@ steps:
                       arrivalWindowStart: {type: string, format: date, title: Arrivo dal}
                       arrivalWindowEnd: {type: string, format: date, title: Arrivo al}
                       qrCode: {type: string, title: Codice QR}
-                      bollaUrl: {type: string, format: uri, title: Bolla (link)}
+                      bolla: {type: string, format: file, title: Bolla, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: mint
@@ -70,7 +70,7 @@ steps:
                             arrivalWindowStart: $.arrivalWindowStart
                             arrivalWindowEnd: $.arrivalWindowEnd
                             qrCode: $.qrCode
-                            bollaUrl: $.bollaUrl
+                            bolla: $.bolla
             - id: lock
               roles: [supervisor]
               title: Emetti passaporto arrivo

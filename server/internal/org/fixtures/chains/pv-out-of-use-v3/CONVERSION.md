@@ -34,7 +34,7 @@ v3 is superseded by v4 (`pv-out-of-use`) but not identical to it: v4 adds the di
 
 ## Dropped or stubbed fields
 
-- File and photo fields (transport documentation, visual condition photos, test reports, thermography, dismantling photos) became optional URL fields (`type: string, format: uri`, arrays for multi-file); there is no upload seam. Legacy `required` on files is not carried over for this reason.
+- File and photo fields (transport documentation, visual condition photos, test reports, thermography, dismantling photos) are optional File fields (`type: string, format: file`, arrays for multi-file). Legacy `required` on files is not carried over.
 - Legacy free-text field names (`Batch ID`, `Date of intake`, ...) became camelCase ids; titles keep the legacy wording.
 
 ## Demo

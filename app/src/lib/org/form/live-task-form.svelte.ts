@@ -95,7 +95,7 @@ export class LiveTaskForm {
 						void ports.onSubmit?.(this.#plan.sealSubmission(value as Record<string, unknown>));
 					}
 				: undefined,
-			onSubmitError: ports.onSubmitError
+			onSubmitErrors: ports.onSubmitErrors
 		});
 		(form as FormState<Record<string, unknown>> & { liveTaskForm?: LiveTaskForm }).liveTaskForm =
 			this;
@@ -103,7 +103,7 @@ export class LiveTaskForm {
 	};
 
 	#disposeFormOnly = (): void => {
-		this.#form?.disposeLocalDraftSync?.();
+		this.#form?.stopFollowing?.();
 		this.#form = undefined;
 	};
 

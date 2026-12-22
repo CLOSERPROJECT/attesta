@@ -49,4 +49,13 @@ describe('Submit of a rendered form', () => {
 		expect(form(true)).toContain('<input');
 		expect(form(true)).not.toContain('type="submit"');
 	});
+
+	test('shows that the form is on its way after the first press', () => {
+		const html = render(SubmitContextFixture, {
+			props: { omitSubmit: false, submitting: true }
+		}).body;
+		expect(html).toContain(m.committing());
+		expect(html).toContain('aria-busy="true"');
+		expect(form(false)).not.toContain(m.committing());
+	});
 });

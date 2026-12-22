@@ -43,8 +43,8 @@ None across chains. The QA form and catalogs are duplicated in the org-1 and org
 
 | Legacy field | Treatment |
 | --- | --- |
-| `evidenceFile` (1.1 and 3.1; `string`, `format: data-url`, `fileField`) | `evidenceUrl`: `string`, `format: uri`, titled "Evidence file (link)" |
-| `Certification` (1.4, file, no type) | `certificationUrl`: `string`, `format: uri` |
+| `evidenceFile` (1.1 and 3.1; `string`, `format: data-url`, `fileField`) | `evidenceFile`: `string`, `format: file`, titled "Evidence file" |
+| `Certification` (1.4, file, no type) | `certification`: `string`, `format: file` |
 | `rangeWidget` on `confidenceLevel` / `purityScore` | dropped; default number input |
 | `ui:options.help` text on QA fields | dropped (no help texts mapped) |
 | `ui:options.order` | dropped; the form follows the order of `schema.properties` |

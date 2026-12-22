@@ -2,6 +2,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { untrack } from 'svelte';
 
+	import type { FileScope } from './file-value.js';
 	import HttpLinkStrip from './form/http-link-strip.svelte';
 	import { claimJustCompletedWash } from './many-recap-just-completed-wash.js';
 	import RecapCell from './recap-cell.svelte';
@@ -11,6 +12,7 @@
 
 	type Props = {
 		table: TaskRecapTable;
+		fileScope: FileScope;
 		/** Just-completed Commit submissionId (Submission.timestamp) to highlight. */
 		highlightSubmissionId?: string;
 		/** Soft cell colors while an embed composer is open; otherwise foreground. */
@@ -26,6 +28,7 @@
 
 	let {
 		table,
+		fileScope,
 		highlightSubmissionId,
 		muted = false,
 		onHighlightWash,
@@ -98,7 +101,7 @@
 			>
 				{#each row.cells as cell, ci (view.columns[ci]?.key ?? ci)}
 					<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>
-						<RecapCell {cell} />
+						<RecapCell {cell} {fileScope} />
 					</td>
 				{/each}
 				<td class={['px-2 py-2 font-normal whitespace-nowrap', tone]}>

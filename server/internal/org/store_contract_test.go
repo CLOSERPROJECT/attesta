@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -82,6 +84,8 @@ func runDomainStoreContract(t *testing.T, newStore func(t *testing.T) DomainStor
 		{"list entities by declared ref", contractListEntitiesByRef},
 		{"a record without refs is invisible to ref reads", contractListEntitiesByRefIgnoresRecordsWithoutRefs},
 		{"list closed job instances pages newest first", contractListClosedJobInstances},
+		{"files in submissions, open and closed", contractFilesInSubmissions},
+		{"a file is taken once", contractFileTakenOnce},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -925,5 +929,84 @@ func contractListEntitiesByRefIgnoresRecordsWithoutRefs(t *testing.T, s DomainSt
 	got, _, err := s.ListEntitiesByRef(t.Context(), scope, "pallet", "lotId", []string{"L1"})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("a record written without refs = %#v err=%v, want it invisible", got, err)
+	}
+}
+
+func takeFilesInJob(jobInstanceID string, files ...string) func(Domain) (Domain, error) {
+	return func(d Domain) (Domain, error) {
+		d.Submissions = append(d.Submissions, Submission{JobID: "job", TaskID: "t", JobInstanceID: jobInstanceID, Files: files})
+		return d, nil
+	}
+}
+
+func contractFilesInSubmissions(t *testing.T, s DomainStore, org string) {
+	// Dots and underscores: a scope or an id must never be encoded like a fact key.
+	scope := Scope{Org: org + ".a_b", Stream: "main.v1_x"}
+	listed := func(scope Scope, ids ...string) string {
+		t.Helper()
+		got, err := s.FilesInSubmissions(t.Context(), scope, ids)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(sortedKeys(got), " ")
+	}
+	if got := listed(scope, "f1"); got != "" {
+		t.Fatalf("a scope without a Domain lists %q", got)
+	}
+	closed := Closing{Instance: "J1", At: time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)}
+	domain := EmptyDomain()
+	domain.JobInstances = []JobInstance{{JobID: "job", ID: "J1", Closing: closed}, {JobID: "job", ID: "J2"}}
+	domain.Submissions = []Submission{{JobID: "job", TaskID: "t", JobInstanceID: "J1", Files: []string{"f1", "f2"}}}
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Update(t.Context(), scope, takeFilesInJob("J2", "f3")); err != nil {
+		t.Fatal(err)
+	}
+	open, err := s.GetOpen(t.Context(), scope)
+	if err != nil || len(open.Submissions) != 1 || !slices.Equal(open.Submissions[0].Files, []string{"f3"}) {
+		t.Fatalf("open Submissions = %+v, %v", open.Submissions, err)
+	}
+	if got := listed(Scope{Org: " " + scope.Org, Stream: scope.Stream + " "}, "f0", "f1", "f3"); got != "f1 f3" {
+		t.Fatalf("listed = %q, want the closed f1 and the open f3", got)
+	}
+	if got := listed(Scope{Org: scope.Org, Stream: "other"}, "f1", "f3"); got != "" {
+		t.Fatalf("another stream lists %q", got)
+	}
+	if _, err := s.FilesInSubmissions(t.Context(), Scope{Org: org}, []string{"f1"}); err == nil {
+		t.Fatal("a scope without a stream must be an error, not an empty answer")
+	}
+}
+
+func contractFileTakenOnce(t *testing.T, s DomainStore, org string) {
+	scope := Scope{Org: org, Stream: "main"}
+	closed := Closing{Instance: "J1", At: time.Date(2026, 3, 11, 18, 0, 0, 0, time.UTC)}
+	domain := EmptyDomain()
+	domain.JobInstances = []JobInstance{{JobID: "job", ID: "J1", Closing: closed}, {JobID: "job", ID: "J2"}}
+	domain.Submissions = []Submission{{JobID: "job", TaskID: "t", JobInstanceID: "J1", Files: []string{"f1"}}}
+	if err := s.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Update(t.Context(), scope, takeFilesInJob("J2", "f2", "f1")); !errors.Is(err, ErrFileTaken) {
+		t.Fatalf("taking a file of a closed Submission = %v", err)
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, 4)
+	for i := range errs {
+		wg.Go(func() { _, _, errs[i] = s.Update(t.Context(), scope, takeFilesInJob("J2", "f2")) })
+	}
+	wg.Wait()
+	won := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			won++
+		case !errors.Is(err, ErrFileTaken):
+			t.Errorf("a loser got %v", err)
+		}
+	}
+	open, err := s.GetOpen(t.Context(), scope)
+	if won != 1 || err != nil || len(open.Submissions) != 1 {
+		t.Fatalf("%d writes took the file, %d Submissions, %v", won, len(open.Submissions), err)
 	}
 }

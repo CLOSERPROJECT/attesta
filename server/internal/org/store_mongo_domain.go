@@ -14,6 +14,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 	"go.mongodb.org/mongo-driver/mongo/readconcern"
+	"go.mongodb.org/mongo-driver/mongo/readpref"
 	"go.mongodb.org/mongo-driver/mongo/writeconcern"
 )
 
@@ -108,7 +109,7 @@ func (s *MongoDomainStore) ensureIndexes(ctx context.Context) error {
 			plain(scoped("kind", "createdAt", "id")),
 			plain(scoped("kind", "refs")),
 		},
-		s.submissions(): {byRev, openOrdered, byInstance},
+		s.submissions(): {byRev, openOrdered, byInstance, plain(scoped("files"))},
 		s.counters():    {unique(scoped("kind", "bucket"))},
 		s.jobInstances(): {
 			byRev, openOrdered, byInstance,
@@ -437,6 +438,15 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 
 	if err := s.advanceHead(sc, scope, revision, found); err != nil {
 		return Domain{}, 0, domainWriteError(err)
+	}
+	// The snapshot is enough: a concurrent write that took the same file moved the head too,
+	// so one of the two loses there and runs again against the other's Submission.
+	taken, err := s.filesInSubmissions(sc, scope, write.files())
+	if err != nil {
+		return Domain{}, 0, domainWriteError(err)
+	}
+	if len(taken) > 0 {
+		return Domain{}, 0, ErrFileTaken
 	}
 	if err := s.writeRecords(sc, scope, revision+1, write); err != nil {
 		return Domain{}, 0, domainWriteError(err)
@@ -773,6 +783,46 @@ func (s *MongoDomainStore) ListClosedJobInstances(ctx context.Context, scope Sco
 		return nil, 0, fmt.Errorf("org mongo domain list closed job instances: %w", err)
 	}
 	return asm.domain.JobInstances, int(total), nil
+}
+
+func (s *MongoDomainStore) FilesInSubmissions(ctx context.Context, scope Scope, ids []string) (map[string]bool, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureIndexes(ctx); err != nil {
+		return nil, err
+	}
+	listed, err := s.filesInSubmissions(ctx, scope, ids)
+	if err != nil {
+		return nil, fmt.Errorf("org mongo domain files in submissions: %w", err)
+	}
+	return listed, nil
+}
+
+func (s *MongoDomainStore) filesInSubmissions(ctx context.Context, scope Scope, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	want := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		want[id] = struct{}{}
+	}
+	filter := append(scopeFilter(scope), bson.E{Key: "files", Value: bson.D{{Key: "$in", Value: ids}}})
+	// A secondary may lag, and a missing Submission would look like a file nobody uses.
+	coll, err := s.submissions().Clone(options.Collection().SetReadPreference(readpref.Primary()))
+	if err != nil {
+		return nil, err
+	}
+	err = streamDocs(ctx, coll, filter, options.Find().SetProjection(bson.D{{Key: "files", Value: 1}}), func(doc domainSubmissionDoc) {
+		for _, id := range doc.Files {
+			if _, ok := want[id]; ok {
+				out[id] = true
+			}
+		}
+	})
+	return out, err
 }
 
 func (s *MongoDomainStore) DeleteExceptStream(ctx context.Context, org, keepStream string) error {

@@ -7,11 +7,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Schema } from '@sjsf/form';
 import { createAjvFormValidator } from './ajv-form-validator.js';
-import {
-	formatSubmitValidationError,
-	messagesAtExactPath,
-	messagesUnderPath
-} from './submit-validation.js';
+import { stillWrong } from './submit-errors.svelte.js';
+import { messagesAtExactPath, messagesUnderPath, submitErrorLines } from './submit-validation.js';
 
 const libDir = dirname(fileURLToPath(import.meta.url));
 
@@ -41,18 +38,86 @@ describe('submit validation visibility', () => {
 		expect(messagesAtExactPath(errors, ['progress'])).toEqual([]);
 		expect(messagesUnderPath(errors, ['progress']).length).toBeGreaterThan(0);
 		expect(
-			formatSubmitValidationError({ errors }),
-			'onSubmitError banner must name nested path'
-		).toMatch(/progress\.b/);
+			submitErrorLines(errors, { schema: stringOnlyProgress, uiSchema: {} })[0],
+			'the lines under Submit must name the nested path'
+		).toMatch(/^progress, b: /);
 	});
 
-	test('createConfigForm / mapTable / TaskForm wire onSubmitError path', () => {
+	test('each line names its field as the form does, with the number of its row', () => {
+		const text = (title?: string) => ({ type: 'string', title });
+		const schema = {
+			type: 'object',
+			required: ['sortingPhotos', 'field'],
+			properties: {
+				sortingPhotos: { ...text('Sorting photos') },
+				field: text('Plot'),
+				kind: text(),
+				note: text('Note'),
+				panels: {
+					type: 'array',
+					title: 'Panels',
+					items: { type: 'object', required: ['id'], properties: { id: text('Panel ID') } }
+				},
+				rows: { type: 'array', title: 'Rows', minItems: 1, items: text() },
+				tags: { type: 'array', title: 'Tags', items: text() },
+				links: { type: 'array', title: 'Links', items: text() }
+			},
+			if: { properties: { kind: { const: 'other' } } },
+			then: { required: ['why'], properties: { why: text('Reason') } }
+		} as unknown as Schema;
+		const uiSchema = { note: { 'ui:options': { title: 'Remarks' } } };
+		const { errors = [] } = createAjvFormValidator(undefined, 'en').validateFormValue(schema, {
+			kind: 'other',
+			note: 3,
+			panels: [{ id: 'P1' }, {}],
+			rows: [],
+			tags: ['a', undefined],
+			links: [undefined, undefined]
+		});
+		expect(submitErrorLines(errors, { schema, uiSchema }).sort()).toEqual([
+			'Links: This field is required.',
+			'Panels 2, Panel ID: This field is required.',
+			'Plot: This field is required.',
+			'Reason: This field is required.',
+			'Remarks: must be string',
+			'Rows: This field is required.',
+			'Sorting photos: This field is required.',
+			'Tags 2: This field is required.'
+		]);
+		const it = createAjvFormValidator(undefined, 'it').validateFormValue(schema, { rows: ['a'] });
+		expect(it.errors?.map((error) => error.message)).toContain('Campo obbligatorio.');
+	});
+
+	test('a list with only blank entries is asked for once', () => {
+		const schema = {
+			type: 'object',
+			properties: { rows: { type: 'array', minItems: 2, items: { type: 'string' } } }
+		} as Schema;
+		const { errors } = createAjvFormValidator(undefined, 'en').validateFormValue(schema, {
+			rows: [undefined, undefined]
+		});
+		expect(errors).toEqual([{ path: ['rows'], message: 'This field is required.' }]);
+	});
+
+	test('an error goes away with its cause, and no new field is blamed before the next submit', () => {
+		const refused = [
+			{ path: ['photo'], message: 'required' },
+			{ path: ['rows', 1, 'id'], message: 'required' }
+		];
+		const now = [
+			{ path: ['rows', 1, 'id'], message: 'too short' },
+			{ path: ['note'], message: 'required' }
+		];
+		expect(stillWrong(refused, now)).toEqual([{ path: ['rows', 1, 'id'], message: 'too short' }]);
+	});
+
+	test('createConfigForm / mapTable / TaskForm wire onSubmitErrors path', () => {
 		const createCfg = readFileSync(join(libDir, 'create-config-form.svelte.ts'), 'utf8');
 		const mapSrc = readFileSync(join(libDir, 'map-table-field.svelte'), 'utf8');
 		const task = readFileSync(join(libDir, '../task-form.svelte'), 'utf8');
 		const ajvSrc = readFileSync(join(libDir, 'ajv-form-validator.ts'), 'utf8');
 		const bundleSrc = readFileSync(join(libDir, 'task-form-bundle.ts'), 'utf8');
-		expect(createCfg).toContain('onSubmitError');
+		expect(createCfg).toContain('onSubmitErrors');
 		expect(mapSrc).toContain('getFieldComponent');
 		expect(mapSrc).toContain('data-testid="map-table"');
 		expect(mapSrc).not.toContain('rowTable');
@@ -64,7 +129,7 @@ describe('submit validation visibility', () => {
 		expect(bundleSrc).not.toContain('normalizeFormCellMaps');
 		expect(bundleSrc).not.toContain('form-cell-map');
 		expect(task).toContain('task-submit-error');
-		expect(task).toContain('onSubmitError');
+		expect(task).toContain('onSubmitErrors');
 		expect(task).toContain('initialData');
 		expect(task).toContain('planFromTaskFormBundle');
 		expect(task).toContain('ConfigForm');

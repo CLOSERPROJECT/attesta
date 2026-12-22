@@ -41,7 +41,7 @@ Widget-only strings (combobox empty, date placeholders) use `extraUiOptions` / u
 | --- | --- |
 | SPA shell | `m.*` only; no new EN/IT literals outside `app/messages/`. |
 | Plant copy | Display Worklist / form bundle / QR messages verbatim — edit YAML via [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md), not Paraglide. |
-| Platform errors | Show Go HTTP bodies as English v1; Paraglide prefixes only. (Server-rendered pages translate messages our own code produces; library and external error text stays English, ADR-0017.) Role slugs are ids, not copy. |
+| Platform errors | Show Go HTTP bodies as English v1; Paraglide prefixes only. An error with a stable code or status (file uploads, the Passport picker) gets `m.*` copy chosen by that code; plain text bodies stay in English. (Server-rendered pages translate messages our own code produces; library and external error text stays English, ADR-0017.) Role slugs are ids, not copy. |
 
 **Verify:** chrome is English by default (plant Config copy stays as authored); CI must run `app` build so Paraglide compiles. Go Commit/Load/QR catalogs and dual-locale Config are out of scope for this wiring.
 
@@ -49,7 +49,7 @@ Widget-only strings (combobox empty, date placeholders) use `extraUiOptions` / u
 
 | Gap | Notes |
 | --- | --- |
-| Go platform errors | English bodies by policy (ADR track 3). |
+| Go platform errors | Plain text bodies are English by policy (ADR track 3). |
 | shadcn dialog `Close` | Default/sr-only English in dialog chrome. |
 | SJSF upstream fallbacks | Untranslated label ids still chain to English pack. |
 | Icon / primitive a11y | bits-ui / lucide may still surface English aria strings. |

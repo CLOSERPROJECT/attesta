@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -31,7 +30,9 @@ type Gate func(w http.ResponseWriter, r *http.Request) (OperatorIdentity, bool)
 type API struct {
 	DomainLoader  *DomainLoader
 	TaskCommitter *TaskCommitter
-	Gate          Gate
+	// Files backs /api/org/files; nil → route unavailable (500).
+	Files *FileAccess
+	Gate  Gate
 	// DPPs backs GET /api/org/passports; nil → empty list (timeline stays independent).
 	DPPs DPPStore
 	// Artifacts fetches sidecar bytes with the shared secret; nil → artifact route unavailable.
@@ -92,6 +93,10 @@ func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handlePassports(w, r)
 	case path == "/api/org/events":
 		h.handleEvents(w, r)
+	case path == filesPath:
+		h.handleFileUpload(w, r)
+	case strings.HasPrefix(path, filesPath+"/"):
+		h.handleFileOpen(w, r, strings.TrimPrefix(path, filesPath+"/"))
 	case strings.HasPrefix(path, ArtifactProxyPathPrefix):
 		h.handleArtifact(w, r, strings.TrimPrefix(path, ArtifactProxyPathPrefix))
 	default:
@@ -407,9 +412,8 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
+	body, ok := readJSONBody(w, r)
+	if !ok {
 		return
 	}
 	var req taskFormNumberingBody
@@ -420,6 +424,7 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var numbering map[string]int64
+	var err error
 	if focus.IsBootPreview() {
 		numbering, err = h.DomainLoader.PeekTaskFormNumberingForBootPreview(
 			r.Context(), scope, jobID, taskID, req.Draft,
@@ -704,7 +709,7 @@ func (h *API) handleQrResolve(w http.ResponseWriter, r *http.Request) {
 	_ = enc.Encode(result)
 }
 
-// preparePOSTAuth gates a POST, requires org, and reads the body (1 MiB).
+// preparePOSTAuth gates a POST, requires org, and reads the body.
 // depOK is the route-specific dependency (TaskCommitter or DomainLoader); Gate is always required.
 func (h *API) preparePOSTAuth(
 	w http.ResponseWriter,
@@ -729,13 +734,7 @@ func (h *API) preparePOSTAuth(
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	var err error
-	body, err = io.ReadAll(io.LimitReader(r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "failed to read body", http.StatusBadRequest)
-		return
-	}
-	ok = true
+	body, ok = readJSONBody(w, r)
 	return
 }
 
@@ -846,16 +845,7 @@ func (h *API) resolveStreamScope(
 		http.Error(w, "stream required", http.StatusBadRequest)
 		return Scope{}, OrgConfig{}, false
 	}
-	version, err := configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			http.Error(w, "stream not found", http.StatusNotFound)
-			return Scope{}, OrgConfig{}, false
-		}
-		http.Error(w, "failed to resolve stream", http.StatusInternalServerError)
-		return Scope{}, OrgConfig{}, false
-	}
-	cfg, err := configs.Get(ctx, scope, version)
+	cfg, err := activeConfig(ctx, configs, scope)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "stream not found", http.StatusNotFound)
@@ -921,11 +911,11 @@ func writeCommitError(w http.ResponseWriter, err error) {
 		switch ce.Kind {
 		case "unauthorized":
 			http.Error(w, "forbidden", http.StatusForbidden)
-		case "unknown-target", "prep", "input":
+		case "unknown-target", "prep", "input", "file":
 			http.Error(w, ce.Message, http.StatusBadRequest)
 		case "forbidden":
 			http.Error(w, ce.Message, http.StatusForbidden)
-		case "mutate", "passport-exists", "conflict":
+		case "mutate", "passport-exists", "conflict", "file-taken":
 			http.Error(w, ce.Message, http.StatusConflict)
 		default:
 			http.Error(w, "commit failed", http.StatusInternalServerError)

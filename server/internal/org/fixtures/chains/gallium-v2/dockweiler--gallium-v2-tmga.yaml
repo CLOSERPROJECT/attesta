@@ -26,7 +26,7 @@ domain:
     entities:
         tmgaBatch:
             label: {one: TMGa batch, other: TMGa batches}
-            fields: [transfillingDocumentUrl, safetyDataSheetUrl, certificateOfAnalysisUrl, processInformation, locked]
+            fields: [transfillingDocument, safetyDataSheet, certificateOfAnalysis, processInformation, locked]
             inputs:
                 recovery:
                     from: critical/gallium-v2-recovery/recovery
@@ -44,8 +44,8 @@ dpp:
         expr: |-
             (
               $t := $lookup($domain.tmgaBatch, $subjectId);
-              {"tmgaBatch": $subjectId, "transfillingDocument": $t.transfillingDocumentUrl,
-               "safetyDataSheet": $t.safetyDataSheetUrl, "certificateOfAnalysis": $t.certificateOfAnalysisUrl,
+              {"tmgaBatch": $subjectId, "transfillingDocument": $t.transfillingDocument,
+               "safetyDataSheet": $t.safetyDataSheet, "certificateOfAnalysis": $t.certificateOfAnalysis,
                "processInformation": $t.processInformation,
                "sourceRecovery": $inputs[field = "recovery"][0].lot}
             )
@@ -67,7 +67,7 @@ steps:
                   properties:
                       tmgaBatchId: {type: string, minLength: 1, title: TMGa batch ID}
                       recovery: {type: string, title: Recovered gallium used}
-                      transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
+                      transfillingDocument: {type: string, format: file, title: Transfilling document, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: mint
@@ -76,29 +76,29 @@ steps:
                         id: $.tmgaBatchId
                         set:
                             recovery: $.recovery
-                            transfillingDocumentUrl: $.transfillingDocumentUrl
+                            transfillingDocument: $.transfillingDocument
             - id: safetyDataSheet
               roles: [headofshipping]
               title: Safety Data Sheet
               schema:
                   type: object
                   properties:
-                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+                      safetyDataSheet: {type: string, format: file, title: Safety data sheet, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: tmgaBatch
                         id: $instance.id
                         set:
-                            safetyDataSheetUrl: $.safetyDataSheetUrl
+                            safetyDataSheet: $.safetyDataSheet
             - id: certificate
               roles: [headofquality]
               title: Certificate of Analysis
               schema:
                   type: object
-                  required: [certificateOfAnalysisUrl, processInformation]
+                  required: [certificateOfAnalysis, processInformation]
                   properties:
-                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of Analysis (link)}
+                      certificateOfAnalysis: {type: string, format: file, title: Certificate of Analysis, accept: [application/pdf, image/*]}
                       processInformation: {type: string, title: Additional process information}
               uiSchema:
                   processInformation: {ui:components: {textWidget: textareaWidget}}
@@ -108,12 +108,12 @@ steps:
                         entity: tmgaBatch
                         id: $instance.id
                         set:
-                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+                            certificateOfAnalysis: $.certificateOfAnalysis
                             processInformation: $.processInformation
             - id: lock
               roles: [headofquality]
               title: Issue TMGa batch passport
-              readyWhen: '$type($lookup($domain.tmgaBatch, $instance.id).certificateOfAnalysisUrl) = "string" and $not($lookup($domain.tmgaBatch, $instance.id).locked = true)'
+              readyWhen: '$type($lookup($domain.tmgaBatch, $instance.id).certificateOfAnalysis) = "object" and $not($lookup($domain.tmgaBatch, $instance.id).locked = true)'
               schema: {type: object, properties: {}}
               onSubmit:
                   transform:

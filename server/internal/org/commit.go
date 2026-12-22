@@ -112,7 +112,19 @@ type TaskCommitter struct {
 	DPPs DPPStore
 	// Changes hears about Domain writes; nil disables notifications (seeds, tests).
 	Changes DomainChangeNotifier
-	Now     func() time.Time
+	// Files holds the uploads of File fields. Nil fails a Commit that sends a file.
+	Files FileStore
+	// MaxFileBytes is the largest file a File field takes. Wired by cmd/server; org does not
+	// getenv. 0 is no limit.
+	MaxFileBytes int64
+	Now          func() time.Time
+}
+
+func (c *TaskCommitter) clock() time.Time {
+	if c.Now == nil {
+		return time.Now().UTC()
+	}
+	return c.Now().UTC()
 }
 
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
@@ -197,11 +209,11 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 
 	wantsPassport := taskOnSubmitDPP(task)
 
-	now := c.Now
-	if now == nil {
-		now = time.Now
+	clock := c.clock()
+	value, files, err := c.takeFiles(ctx, scope, op, ref, jobInstanceID, task, req.Value, clock)
+	if err != nil {
+		return CommitResult{}, err
 	}
-	clock := now().UTC()
 	ts := clock.Format(time.RFC3339Nano)
 	today := plantDay(cfg, clock)
 
@@ -217,7 +229,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		// as $instance.id for readyWhen.
 		readyInstanceID := jobInstanceID
 		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
-			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, req.Value, stream)
+			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, value, stream)
 		}
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
@@ -241,7 +253,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if userName == "" {
 			userName = strings.TrimSpace(op.UserID)
 		}
-		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, req.Value, transform, clock, mintKind)
+		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, value, files, transform, clock, mintKind)
 		if err != nil {
 			return Domain{}, err
 		}
@@ -268,6 +280,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	if errors.Is(err, ErrDomainConflict) {
 		return CommitResult{}, &CommitError{Kind: "conflict", Message: "the data changed while saving; please retry"}
 	}
+	if errors.Is(err, ErrFileTaken) {
+		return CommitResult{}, &CommitError{Kind: "file-taken", Message: "a file in this form is already part of another submission. Remove it and upload it again."}
+	}
 	if errors.Is(err, ErrClosedRecord) {
 		return CommitResult{}, &CommitError{Kind: "mutate", Message: err.Error()}
 	}
@@ -290,7 +305,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	} else {
 		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs})
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes})
 	if err != nil {
 		return CommitResult{}, err
 	}

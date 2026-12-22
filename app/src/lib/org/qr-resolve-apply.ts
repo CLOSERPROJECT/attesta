@@ -6,12 +6,23 @@ import {
 } from './qr-resolve-port.js';
 import type { PostCommitTarget } from './worklist-nav.js';
 
+/** A scanned provisional Task for the timeline to open; `seed` picks its row. */
+export type ScanFocus = {
+	stream: string;
+	instance: string;
+	jobId: string;
+	taskId: string;
+	seed: Record<string, string>;
+};
+
 export type QrApplyNavigate = {
 	kind: 'navigate';
 	target: PostCommitTarget;
 	taskPath: string;
 	draftInstanceKey: string;
 	seed: Record<string, unknown>;
+	/** Set when the Task has no Job instance yet. */
+	focus?: ScanFocus;
 };
 
 export type QrApplyOutcome = QrApplyNavigate | { kind: 'error'; message: string };
@@ -46,17 +57,29 @@ export function interpretQrResolve(result: QrResolveResult, stream: string): QrA
 	if (!nav) {
 		return { kind: 'error', message: qrResolveFailedMessage() };
 	}
-	const draft = resolveDraftAddress({
-		task: nav,
-		hrefSeed: seedAsStrings(result.seed ?? undefined),
-		openSeed: null
-	});
+	const strings = seedAsStrings(result.seed ?? undefined);
+	const row = nav.seedField ? strings[nav.seedField] : undefined;
+	// The Draft bag must be the one the row's `?seed.*` link opens.
+	const rowSeed = nav.seedField && row ? { [nav.seedField]: row } : strings;
+	const draft = resolveDraftAddress({ task: nav, hrefSeed: rowSeed, openSeed: null });
+	const target = qrNavigateTarget(nav, stream);
 	return {
 		kind: 'navigate',
-		target: qrNavigateTarget(nav, stream),
+		target,
 		taskPath: draft.taskPath,
 		draftInstanceKey: draft.draftBagInstanceKey,
-		seed: result.seed ?? {}
+		seed: result.seed ?? {},
+		...(nav.jobInstanceId === ''
+			? {
+					focus: {
+						stream,
+						instance: (nav.streamInstanceId ?? '').trim(),
+						jobId: nav.jobId,
+						taskId: nav.taskId,
+						seed: rowSeed
+					}
+				}
+			: {})
 	};
 }
 

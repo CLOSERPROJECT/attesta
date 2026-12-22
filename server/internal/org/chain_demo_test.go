@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -32,7 +33,7 @@ func TestReplayChainDemosIssuesAndLinksPassports(t *testing.T) {
 	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 		t.Fatal(err)
 	}
 	up, err := dpps.Get(ctx, Scope{Org: "lab-a", Stream: "chain-collect"}, "B-1")
@@ -58,7 +59,7 @@ func TestReplayChainDemosIssuesAndLinksPassports(t *testing.T) {
 	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 		t.Fatalf("re-seed replayed: %v", err)
 	}
 	// Replace wipes and replays.
@@ -68,7 +69,7 @@ func TestReplayChainDemosIssuesAndLinksPassports(t *testing.T) {
 	if n := passportCount(t, dpps, Scope{Org: "lab-a", Stream: "chain-collect"}); n != 0 {
 		t.Fatalf("replace left %d Passports", n)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 		t.Fatal(err)
 	}
 	if n := passportCount(t, dpps, Scope{Org: "lab-b", Stream: "chain-analyse"}); n != 1 {
@@ -85,7 +86,7 @@ func TestReplayChainDemosNamesTheFailingStep(t *testing.T) {
 	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	err := ReplayChainDemos(ctx, domains, configs, dpps, set)
+	err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set)
 	if err == nil || !strings.Contains(err.Error(), "step 4") || !strings.Contains(err.Error(), "nope") {
 		t.Fatalf("want an error naming step 4 and the bad reference, got %v", err)
 	}
@@ -120,7 +121,7 @@ func TestReplayPassportFromResolvesNewestAndNth(t *testing.T) {
 		if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 			t.Fatal(err)
 		}
-		if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+		if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 			t.Fatalf("%s: %v", tc.ref, err)
 		}
 		want, err := dpps.Get(ctx, Scope{Org: "lab-a", Stream: "chain-collect"}, tc.wantSubject)
@@ -150,7 +151,7 @@ func TestReplayPassportFromErrorsNameTheStep(t *testing.T) {
 		if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 			t.Fatal(err)
 		}
-		err := ReplayChainDemos(ctx, domains, configs, dpps, set)
+		err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set)
 		if err == nil || !strings.Contains(err.Error(), "step 1") || !strings.Contains(err.Error(), "passportFrom") {
 			t.Fatalf("%s: want an error naming step 1 and passportFrom, got %v", ref, err)
 		}
@@ -166,14 +167,14 @@ func TestReplaySkipMissingUpstreamSkipsOnlyThatDemo(t *testing.T) {
 	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplayChainDemosWith(ctx, domains, configs, dpps, set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
+	if err := ReplayChainDemosWith(ctx, domains, configs, dpps, NewMemoryFileStore(), set, ReplayOptions{SkipMissingUpstream: true}); err != nil {
 		t.Fatalf("skip option must not fail: %v", err)
 	}
 	page, err := dpps.List(ctx, PassportQuery{Sources: []PassportSource{{Org: "lab-b", Stream: "chain-analyse"}}, Limit: 1})
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("skipped demo issued Passports: %+v, %v", page.Items, err)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err == nil || !strings.Contains(err.Error(), "passportFrom") {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err == nil || !strings.Contains(err.Error(), "passportFrom") {
 		t.Fatalf("default replay must still fail on the missing upstream, got %v", err)
 	}
 }
@@ -202,7 +203,7 @@ func TestReplayWaitsForUpstreamDemoAndIgnoresReferencedStreams(t *testing.T) {
 	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 		t.Fatal(err)
 	}
 	// Wipe only the downstream stream: its demo replays although the upstream
@@ -217,7 +218,7 @@ func TestReplayWaitsForUpstreamDemoAndIgnoresReferencedStreams(t *testing.T) {
 	if err := domains.Put(ctx, down, EmptyDomain()); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 		t.Fatalf("downstream demo skipped or failed: %v", err)
 	}
 	if n := passportCount(t, dpps, down); n != 1 {
@@ -244,22 +245,35 @@ func TestOrderChainDemosRejectsCycle(t *testing.T) {
 // seedEmbeddedChains seeds the shipped set and replays every demo into memory stores.
 func seedEmbeddedChains(t *testing.T) (ConfigSet, DPPStore) {
 	t.Helper()
+	set, dpps, _ := seedEmbeddedChainsWithFiles(t)
+	return set, dpps
+}
+
+type seededFiles struct {
+	configs ConfigStore
+	domains OpenDomainStore
+	files   *MemoryFileStore
+}
+
+func seedEmbeddedChainsWithFiles(t *testing.T) (ConfigSet, DPPStore, seededFiles) {
+	t.Helper()
 	ctx := context.Background()
 	set, err := EmbeddedConfigSet()
 	if err != nil {
 		t.Fatal(err)
 	}
 	configs, domains, dpps := NewMemoryConfigStore(), NewMemoryDomainStore(), NewMemoryDPPStore()
+	files := NewMemoryFileStore()
 	// A short window may lock no lot; five days issue the pv-recovery
 	// lot Passports that demos reference with passportFrom.
 	staging, err := PlannedSeedStaging(5, seedDemoClockDay, DefaultSeedRNG)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SeedDemo(ctx, domains, configs, SeedOptions{DPPs: dpps, ConfigSet: &set, Staging: staging}); err != nil {
+	if _, err := SeedDemo(ctx, domains, configs, SeedOptions{DPPs: dpps, Files: files, ConfigSet: &set, Staging: staging}); err != nil {
 		t.Fatalf("seed and replay: %v", err)
 	}
-	return set, dpps
+	return set, dpps, seededFiles{configs: configs, domains: domains, files: files}
 }
 
 // TestEmbeddedChainDemos is the gate a converted chain's demo.yaml must pass:
@@ -279,6 +293,59 @@ func TestEmbeddedChainDemos(t *testing.T) {
 			t.Errorf("%s: last step's stream %s/%s issued no Passport (%v)", demo.File, last.Org, last.Stream, err)
 		}
 	}
+}
+
+// Every file a demo uploads must be listed by a Submission of its instance and open there.
+func TestEmbeddedChainDemoFilesOpen(t *testing.T) {
+	ctx := context.Background()
+	_, dpps, seeded := seedEmbeddedChainsWithFiles(t)
+	uploads, err := seeded.files.ListUploadedBefore(ctx, time.Now().Add(time.Hour), UploadCursor{}, 1000)
+	if err != nil || len(uploads) == 0 {
+		t.Fatalf("uploads = %d, %v", len(uploads), err)
+	}
+	access := &FileAccess{Configs: seeded.configs, Domains: seeded.domains, Files: seeded.files}
+	opened := map[string]bool{}
+	read := map[Scope]bool{}
+	for _, u := range uploads {
+		if read[u.scope()] {
+			continue
+		}
+		read[u.scope()] = true
+		page, err := dpps.List(ctx, PassportQuery{Sources: []PassportSource{{Org: u.Org, Stream: u.Stream}}, Limit: maxPassportPageLimit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := activeConfig(ctx, seeded.configs, u.scope())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, passport := range page.Items {
+			// A Passport's subject is its stream instance, or an entity of the instance its lot names.
+			for _, instance := range []string{passport.SubjectID, passport.Lot} {
+				domain, err := ReadStreamInstanceDomain(ctx, seeded.domains, cfg, u.scope(), instance)
+				if errors.Is(err, ErrNotFound) {
+					continue
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, sub := range domain.Submissions {
+					for _, id := range sub.Files {
+						if _, err := access.shownFile(ctx, u.Org, u.Stream, instance, id); err != nil {
+							t.Errorf("%s/%s %s: file %s does not open: %v", u.Org, u.Stream, instance, id, err)
+						}
+						opened[id] = true
+					}
+				}
+			}
+		}
+	}
+	for _, u := range uploads {
+		if !opened[u.ID] {
+			t.Errorf("%s/%s %s/%s: no Submission of an issued Passport lists %s (%s)", u.Org, u.Stream, u.JobID, u.TaskID, u.Name, u.Field)
+		}
+	}
+	t.Logf("%d files", len(uploads))
 }
 
 func issuedAfter(t *testing.T, later, earlier string) bool {
@@ -328,7 +395,7 @@ func TestReplayEntityOfResolvesMintedIds(t *testing.T) {
 	if err := SeedConfigSet(ctx, domains, configs, dpps, set, ConfigSetSeedOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplayChainDemos(ctx, domains, configs, dpps, set); err != nil {
+	if err := ReplayChainDemos(ctx, domains, configs, dpps, NewMemoryFileStore(), set); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := dpps.Get(ctx, Scope{Org: "lab-b", Stream: "chain-analyse"}, "B-1"); err != nil {

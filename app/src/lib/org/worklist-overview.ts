@@ -1,5 +1,6 @@
 import * as m from '#lib/paraglide/messages.js';
 
+import { filesIn, fileText, isFileValue } from './file-value.js';
 import type { TaskSubmit } from './types.js';
 
 /** Home / embed many chrome when Config submit is many. */
@@ -24,8 +25,10 @@ export function formatFactValue(value: unknown): string {
 	if (value === null || value === undefined) return '—';
 	if (typeof value === 'string') return value;
 	if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+	const files = filesIn(value);
+	if (files.length > 0) return files.map(fileText).join(', ');
 	try {
-		return JSON.stringify(value);
+		return JSON.stringify(value, (_, part) => (isFileValue(part) ? fileText(part) : part));
 	} catch {
 		return String(value);
 	}

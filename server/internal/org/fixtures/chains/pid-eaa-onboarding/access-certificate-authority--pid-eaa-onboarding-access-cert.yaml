@@ -28,7 +28,7 @@ domain:
                 - issuedAt
                 - validUntil
                 - revocationEndpoint
-                - certificateFileUrl
+                - certificateFile
                 - locked
             number:
                 id: "'AC-' & $string($n)"
@@ -66,7 +66,7 @@ dpp:
                 "issuedAt": $c.issuedAt,
                 "validUntil": $c.validUntil,
                 "revocationEndpoint": $c.revocationEndpoint,
-                "certificateFileUrl": $c.certificateFileUrl,
+                "certificateFile": $c.certificateFile,
                 "rows": [
                   $row("Access certificate", $subjectId),
                   $row("Request", $req.lot),
@@ -134,7 +134,7 @@ steps:
                       issuedAt: {type: string, format: date, title: Issued at, default: $today}
                       validUntil: {type: string, format: date, title: Valid until}
                       revocationEndpoint: {type: string, format: uri, title: Revocation status endpoint}
-                      certificateFileUrl: {type: string, format: uri, title: Issued access certificate (link)}
+                      certificateFile: {type: string, format: file, title: Issued access certificate}
               onSubmit:
                   transform:
                       - op: patch
@@ -145,7 +145,7 @@ steps:
                             issuedAt: $.issuedAt
                             validUntil: $.validUntil
                             revocationEndpoint: $.revocationEndpoint
-                            certificateFileUrl: $.certificateFileUrl
+                            certificateFile: $.certificateFile
             - id: lock
               roles: [accesscaofficer]
               title: Issue access certificate Passport

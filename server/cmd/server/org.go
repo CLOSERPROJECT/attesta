@@ -27,6 +27,9 @@ func (s *Server) ensureOrgStores() {
 	if s.orgDPPs == nil {
 		s.orgDPPs = s.newOrgDPPStore()
 	}
+	if s.orgFiles == nil {
+		s.orgFiles = s.newOrgFileStore()
+	}
 	if s.orgChanges == nil {
 		s.orgChanges = org.NewDomainChangeHub()
 	}
@@ -80,6 +83,28 @@ func (s *Server) newOrgDPPStore() org.DPPStore {
 	return org.NewMemoryDPPStore()
 }
 
+const orgFileCleanupEvery = 6 * time.Hour
+
+func (s *Server) newOrgFileStore() org.FileStore {
+	if db := s.orgMongoDB(); db != nil {
+		store := org.NewMongoFileStore(db)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := store.EnsureIndexes(ctx); err != nil {
+			log.Printf("org: %v", err)
+		}
+		return store
+	}
+	return org.NewMemoryFileStore()
+}
+
+// cleanUpOrgFiles runs until ctx ends.
+func (s *Server) cleanUpOrgFiles(ctx context.Context) {
+	s.ensureOrgStores()
+	cleanup := org.FileCleanup{Files: s.orgFiles, Submissions: s.orgDomains, Now: s.now}
+	cleanup.Run(ctx, orgFileCleanupEvery)
+}
+
 func (s *Server) newStreamRecords() streams.Records {
 	if db := s.orgMongoDB(); db != nil {
 		records := streams.NewMongoRecords(db)
@@ -130,10 +155,11 @@ func (s *Server) orgAPI() http.Handler {
 	return &org.API{
 		Locale: localeFromRequest,
 		DomainLoader: &org.DomainLoader{
-			Domains:   s.orgDomains,
-			Configs:   s.orgConfigs,
-			LinkStore: s.orgLinks,
-			DPPs:      s.orgDPPs,
+			Domains:      s.orgDomains,
+			Configs:      s.orgConfigs,
+			LinkStore:    s.orgLinks,
+			DPPs:         s.orgDPPs,
+			MaxFileBytes: attachmentMaxBytes(),
 		},
 		TaskCommitter: &org.TaskCommitter{
 			Domains:      s.orgDomains,
@@ -144,6 +170,15 @@ func (s *Server) orgAPI() http.Handler {
 			DPPs:         s.orgDPPs,
 			Changes:      s.orgChanges,
 			PublicOrigin: publicorigin.FromEnv(),
+			Files:        s.orgFiles,
+			MaxFileBytes: attachmentMaxBytes(),
+		},
+		Files: &org.FileAccess{
+			Files:      s.orgFiles,
+			Domains:    s.orgDomains,
+			Configs:    s.orgConfigs,
+			Authorizer: s.orgProductAuthorizer(),
+			MaxBytes:   attachmentMaxBytes(),
 		},
 		DPPs:      s.orgDPPs,
 		Gate:      s.orgVerifiedGate,

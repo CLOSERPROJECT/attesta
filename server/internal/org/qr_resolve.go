@@ -40,6 +40,9 @@ type QrNavigate struct {
 	JobInstanceID    string `json:"jobInstanceId"`
 	TaskID           string `json:"taskId"`
 	StreamInstanceID string `json:"streamInstanceId,omitempty"`
+	// SeedField names the seed entry that picks the provisional row: the client
+	// files its Draft under that entry alone, as the row's own link does.
+	SeedField string `json:"seedField,omitempty"`
 }
 
 type QrResolveError struct {
@@ -142,6 +145,9 @@ func ResolveQR(cfg OrgConfig, domain Domain, op OperatorIdentity, raw string) Qr
 				if !jobStartGate(cfg, ev, nav.JobID, binding.job, members) || !qrProvisionalReadyWhenOk(cfg, ev, nav, seed, nav.StreamInstanceID) {
 					return qrErr("ineligible", msgOr(rule.Messages.OnIneligible, "Ineligible"))
 				}
+			}
+			if strings.TrimSpace(nav.JobInstanceID) == "" && projectionSeed != "" {
+				nav.SeedField = binding.field
 			}
 			return QrResolveResult{Navigate: &nav, Seed: seed}
 		default:

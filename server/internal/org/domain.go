@@ -65,6 +65,8 @@ type Submission struct {
 	UserName        string         `json:"userName,omitempty"`
 	Facts           map[string]any `json:"facts"`
 	EntitiesTouched []EntityTouch  `json:"entitiesTouched"`
+	// Files are the uploads this Submission took: the only record that a file is in use.
+	Files []string `json:"files,omitempty"`
 }
 
 // JobInstance is one occurrence of a repeatable Job in the Domain.

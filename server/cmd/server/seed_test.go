@@ -200,7 +200,7 @@ func TestSeedOrgStoresWipeDomainOnReplace(t *testing.T) {
 		Replace:    true,
 		OrgDomains: domains,
 		OrgConfigs: configs,
-		OrgDPPs:    passports,
+		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -535,7 +535,7 @@ func TestSeedFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	if err := Seed(t.Context(), SeedDeps{
 		OrgConfigs: configs,
 		OrgDomains: domains,
-		OrgDPPs:    passports,
+		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
 		OrgTarget:  org.SeedTargetFeragameConfig,
 		KeepDomain: true,
 	}); err != nil {
@@ -586,8 +586,8 @@ func TestSeedFeragameConfigWipesDomainSkipsIdentityAndFormata(t *testing.T) {
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
-		OrgDPPs:    passports,
-		OrgTarget:  org.SeedTargetFeragameConfig,
+		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
+		OrgTarget: org.SeedTargetFeragameConfig,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -636,8 +636,8 @@ func TestSeedFeragameDomainWipesAndStagesWithoutIdentity(t *testing.T) {
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
-		OrgDPPs:    passports,
-		OrgTarget:  org.SeedTargetFeragameDomain,
+		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
+		OrgTarget: org.SeedTargetFeragameDomain,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -665,9 +665,9 @@ func TestSeedFeragameDomainStagesThePlan(t *testing.T) {
 	if err := Seed(t.Context(), SeedDeps{
 		OrgDomains: domains,
 		OrgConfigs: org.NewMemoryConfigStore(),
-		OrgDPPs:    org.NewMemoryDPPStore(),
-		OrgTarget:  org.SeedTargetFeragameDomain,
-		Staging:    staging,
+		OrgDPPs:    org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),
+		OrgTarget: org.SeedTargetFeragameDomain,
+		Staging:   staging,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -694,9 +694,9 @@ func TestSeedFeragameDomainDays0StagesMatrix(t *testing.T) {
 	if err := Seed(t.Context(), SeedDeps{
 		OrgDomains: domains,
 		OrgConfigs: org.NewMemoryConfigStore(),
-		OrgDPPs:    org.NewMemoryDPPStore(),
-		OrgTarget:  org.SeedTargetFeragameDomain,
-		Staging:    org.MatrixSeedStaging(),
+		OrgDPPs:    org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),
+		OrgTarget: org.SeedTargetFeragameDomain,
+		Staging:   org.MatrixSeedStaging(),
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -767,8 +767,8 @@ func TestSeedFeragameIdentityHardResetsIdentityWipesDomainSkipsFormata(t *testin
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
-		OrgDPPs:    passports,
-		OrgTarget:  org.SeedTargetFeragameIdentity,
+		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
+		OrgTarget: org.SeedTargetFeragameIdentity,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}
@@ -854,8 +854,8 @@ func TestSeedFeragameFullHardResetsAndStages(t *testing.T) {
 		Store:      store,
 		OrgDomains: domains,
 		OrgConfigs: configs,
-		OrgDPPs:    passports,
-		OrgTarget:  org.SeedTargetFeragameFull,
+		OrgDPPs:    passports, OrgFiles: org.NewMemoryFileStore(),
+		OrgTarget: org.SeedTargetFeragameFull,
 	}); err != nil {
 		t.Fatalf("Seed: %v", err)
 	}

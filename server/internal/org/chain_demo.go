@@ -27,7 +27,8 @@ type ChainDemo struct {
 // instance an earlier step minted) or Instance (a literal id, or an entityOf
 // ref) names the Job instance. Values may hold {passportOf: <stepId>} and
 // {instanceOf: <stepId>} anywhere; they resolve to that step's Passport Digital
-// Link path and Job instance id. {entityOf: <stepId>, kind: <entityKind>, nth: n}
+// Link path and Job instance id. In a File field, {file: <name>} uploads a generated sample
+// of that name (by extension) as the step's person. {entityOf: <stepId>, kind: <entityKind>, nth: n}
 // resolves to the id of the n-th (0-based) entity of that kind the step's Commit
 // minted, in the order the Config minted them; the demo then never spells ids the
 // Config derives from the plant day. {passportFrom: "<org>/<stream>[/<kind>]", nth: n} resolves to the
@@ -178,11 +179,12 @@ type ReplayOptions struct {
 // (orderChainDemos). A chain replays only when every stream its script writes
 // still has an empty Domain, so a re-seed that keeps Domain never repeats it;
 // --replace empties Domains first and replays.
-func ReplayChainDemos(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, set ConfigSet) error {
-	return ReplayChainDemosWith(ctx, domains, configs, passports, set, ReplayOptions{})
+// files takes the samples a demo uploads; a demo with none does not need it.
+func ReplayChainDemos(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, set ConfigSet) error {
+	return ReplayChainDemosWith(ctx, domains, configs, passports, files, set, ReplayOptions{})
 }
 
-func ReplayChainDemosWith(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, set ConfigSet, opts ReplayOptions) error {
+func ReplayChainDemosWith(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, set ConfigSet, opts ReplayOptions) error {
 	if domains == nil || passports == nil {
 		return nil
 	}
@@ -218,7 +220,7 @@ func ReplayChainDemosWith(ctx context.Context, domains OpenDomainStore, configs 
 				continue
 			}
 		}
-		if err := replayChainDemo(ctx, domains, configs, passports, set, demo, now); err != nil {
+		if err := replayChainDemo(ctx, domains, configs, passports, files, set, demo, now); err != nil {
 			return fmt.Errorf("org seed: %w", err)
 		}
 	}
@@ -382,27 +384,22 @@ func demoStreamsEmpty(ctx context.Context, domains OpenDomainStore, passports DP
 	return true, nil
 }
 
-func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, set ConfigSet, demo ChainDemo, now func() time.Time) error {
+func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs ConfigStore, passports DPPStore, files FileStore, set ConfigSet, demo ChainDemo, now func() time.Time) error {
 	committer := &TaskCommitter{
 		Domains:    domains,
 		Configs:    configs,
 		Authorizer: AllowAllAuthorizer{},
 		DPPs:       passports,
 		Now:        now,
+		Files:      files,
 	}
 	done := map[string]replayedStep{}
 	for i, s := range demo.Steps {
 		where := demoStepName(demo.File, i, s)
 		scope := Scope{Org: s.Org, Stream: s.Stream}
-		value := map[string]any{}
-		if s.Values != nil {
-			resolved, err := resolveDemoValue(ctx, passports, done, s.Values)
-			if err != nil {
-				return fmt.Errorf("%s: %w", where, err)
-			}
-			value = resolved.(map[string]any)
-		}
-		req := CommitRequest{TaskPath: s.Task, JobInstanceID: s.Instance.ID, Value: value}
+		roles := demoRoles(set, s)
+		op := OperatorIdentity{UserID: s.Org + "@demo.attesta.test", DisplayName: s.Org + "@demo.attesta.test", Org: s.Org, Roles: roles}
+		req := CommitRequest{TaskPath: s.Task, JobInstanceID: s.Instance.ID, Value: map[string]any{}}
 		if s.Instance.Ref != nil {
 			id, err := s.Instance.Ref.resolve(done)
 			if err != nil {
@@ -420,8 +417,19 @@ func replayChainDemo(ctx context.Context, domains OpenDomainStore, configs Confi
 			}
 			req.JobInstanceID = prior.instance
 		}
-		roles := demoRoles(set, s)
-		op := OperatorIdentity{UserID: s.Org + "@demo.attesta.test", DisplayName: s.Org + "@demo.attesta.test", Org: s.Org, Roles: roles}
+		if s.Values != nil {
+			ref, err := ParseTaskPath(s.Task)
+			if err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
+			resolver := demoResolver{passports: passports, done: done, files: files,
+				upload: Upload{Org: s.Org, Stream: s.Stream, JobID: ref.JobID, JobInstanceID: req.JobInstanceID, TaskID: ref.TaskID, UserID: op.UserID}}
+			resolved, err := resolver.resolve(ctx, s.Values, "")
+			if err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
+			req.Value = resolved.(map[string]any)
+		}
 		res, err := committer.Commit(ctx, scope, op, req)
 		if err != nil {
 			return fmt.Errorf("%s: commit %s/%s %s: %w", where, s.Org, s.Stream, s.Task, err)
@@ -460,17 +468,31 @@ func demoRoles(set ConfigSet, s DemoStep) []string {
 	return roles
 }
 
-func resolveDemoValue(ctx context.Context, passports DPPStore, done map[string]replayedStep, v any) (any, error) {
+type demoResolver struct {
+	passports DPPStore
+	done      map[string]replayedStep
+	files     FileStore
+	// upload says who uploads for which Task; the field path comes from where a file sits.
+	upload Upload
+}
+
+// at is the path of v in the form, as fileField.Path spells it.
+func (r demoResolver) resolve(ctx context.Context, v any, at string) (any, error) {
 	switch x := v.(type) {
 	case map[string]any:
 		if ref, ok, err := parseEntityRef(x); ok {
 			if err != nil {
 				return nil, err
 			}
-			return ref.resolve(done)
+			return ref.resolve(r.done)
+		}
+		if name, ok := demoFileName(x); ok {
+			target := r.upload
+			target.Field = at
+			return demoUpload(ctx, r.files, target, name)
 		}
 		if src, ok := x["passportFrom"]; ok && (len(x) == 1 || len(x) == 2 && x["nth"] != nil) {
-			return passportFromSource(ctx, passports, src, x["nth"])
+			return passportFromSource(ctx, r.passports, src, x["nth"])
 		}
 		if len(x) == 1 {
 			for key, ref := range x {
@@ -478,14 +500,14 @@ func resolveDemoValue(ctx context.Context, passports DPPStore, done map[string]r
 					break
 				}
 				id, _ := ref.(string)
-				prior, ok := done[id]
+				prior, ok := r.done[id]
 				if !ok {
 					return nil, fmt.Errorf("%s %q names no earlier step", key, id)
 				}
 				if key == "instanceOf" {
 					return prior.instance, nil
 				}
-				rec, err := passports.Get(ctx, prior.scope, prior.instance)
+				rec, err := r.passports.Get(ctx, prior.scope, prior.instance)
 				if err != nil {
 					return nil, fmt.Errorf("passportOf %q: no Passport issued for %s: %w", id, strings.TrimSpace(prior.instance), err)
 				}
@@ -494,25 +516,37 @@ func resolveDemoValue(ctx context.Context, passports DPPStore, done map[string]r
 		}
 		out := make(map[string]any, len(x))
 		for k, item := range x {
-			r, err := resolveDemoValue(ctx, passports, done, item)
+			resolved, err := r.resolve(ctx, item, joinPath(at, k))
 			if err != nil {
 				return nil, err
 			}
-			out[k] = r
+			out[k] = resolved
 		}
 		return out, nil
 	case []any:
 		out := make([]any, len(x))
 		for i, item := range x {
-			r, err := resolveDemoValue(ctx, passports, done, item)
+			// The files of one field share its path; rows of a list add "[]" to it.
+			itemAt := at + "[]"
+			if m, ok := item.(map[string]any); ok {
+				if _, isFile := demoFileName(m); isFile {
+					itemAt = at
+				}
+			}
+			resolved, err := r.resolve(ctx, item, itemAt)
 			if err != nil {
 				return nil, err
 			}
-			out[i] = r
+			out[i] = resolved
 		}
 		return out, nil
 	}
 	return v, nil
+}
+
+func demoFileName(m map[string]any) (string, bool) {
+	name, ok := m["file"].(string)
+	return name, ok && len(m) == 1
 }
 
 var errNoUpstreamPassport = errors.New("no Passport")

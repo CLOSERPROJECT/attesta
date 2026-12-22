@@ -36,7 +36,7 @@ None. No other converted segment has the same content.
 
 | Legacy field | Treatment |
 | --- | --- |
-| `Report` (2.1, file, no type) | `inspectionReportUrl`: `string`, `format: uri` |
+| `Report` (2.1, file, no type) | `inspectionReport`: `string`, `format: file` |
 | `Approval` (3.1, string) | enum via catalog `approvals` (see hard call 3) |
 | `shipmentKg` / `shipmentRef` titles equal to the key ("shipmentKg") | replaced with readable titles |
 | Roles `dep1`..`dep3` | kept verbatim (placeholders) |
@@ -44,7 +44,7 @@ None. No other converted segment has the same content.
 
 ## Demo
 
-`demo.yaml` registers shipment `SHIP-2026-001` (420.5 kg), attaches the inspection report link, records outcome `accepted`, approves it and issues the `shipment` Passport. One Passport, no upstream:
+`demo.yaml` registers shipment `SHIP-2026-001` (420.5 kg), uploads a sample inspection report, records outcome `accepted`, approves it and issues the `shipment` Passport. One Passport, no upstream:
 
     org1/gallium-shipment-audit  SHIP-2026-001
 

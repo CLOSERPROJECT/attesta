@@ -419,7 +419,7 @@ func stampPlaceholder(fieldUi map[string]any, text string, force bool) bool {
 }
 
 func acceptsPlaceholder(schema map[string]any) bool {
-	if schema["readOnly"] == true {
+	if schema["readOnly"] == true || schema["format"] == fileFormat {
 		return false
 	}
 	switch t := schema["type"].(type) {

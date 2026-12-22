@@ -1,6 +1,6 @@
 import * as m from '#lib/paraglide/messages.js';
 
-import { interpretQrResolve } from './qr-resolve-apply.js';
+import { interpretQrResolve, type ScanFocus } from './qr-resolve-apply.js';
 import type { QrResolvePort, QrResolveResult } from './qr-resolve-port.js';
 import { qrResolveFailedMessage, QrResolveHttpError } from './qr-resolve-port.js';
 import type { PostCommitTarget } from './worklist-nav.js';
@@ -8,6 +8,8 @@ import type { PostCommitTarget } from './worklist-nav.js';
 export type QrScanDraftBag = {
 	getDraft: (taskPath: string, draftInstanceKey: string) => Record<string, unknown> | null;
 	setDraft: (taskPath: string, draftInstanceKey: string, value: Record<string, unknown>) => void;
+	rememberOpenSeed?: (taskPath: string, seed: Record<string, string>) => void;
+	requestScanFocus?: (focus: ScanFocus) => void;
 };
 
 export type QrScanFlowDeps = {
@@ -54,6 +56,10 @@ export async function runQrScan(
 		...prior,
 		...outcome.seed
 	});
+	if (outcome.focus) {
+		deps.drafts.rememberOpenSeed?.(outcome.taskPath, outcome.focus.seed);
+		deps.drafts.requestScanFocus?.(outcome.focus);
+	}
 	const fromInstance = (deps.instance ?? '').trim();
 	const toInstance = outcome.target.kind === 'task' ? outcome.target.instance.trim() : '';
 	const switched = Boolean(fromInstance) && Boolean(toInstance) && fromInstance !== toInstance;

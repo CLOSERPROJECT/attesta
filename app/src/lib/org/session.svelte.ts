@@ -13,6 +13,7 @@ import {
 	type DraftEntry,
 	type ResolvedDraftAddress
 } from './drafts.js';
+import type { ScanFocus } from './qr-resolve-apply.js';
 import {
 	browserStorage,
 	orgDraftStorageKey,
@@ -24,6 +25,7 @@ import {
 import { createHttpLoadDomainPort } from './http-load-port.js';
 import type { LoadDomainPort } from './load-port.js';
 import { operatorFromLoad, type OperatorIdentity } from './form/operator-identity.js';
+import { FormUploads, type FormUploadsDeps } from './form/form-uploads.svelte.js';
 import type { TaskAddress } from './task-address.js';
 import { orderedJobIdsFromWorklist, taskPath, type LoadResult, type WorklistJob } from './types.js';
 
@@ -72,6 +74,9 @@ export class OrgSession {
 	// Plain Set: observers only gate Commit notifications, never render.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	readonly #commitObservers = new Set<CommitObserver>();
+	// Plain Map: read once when a form opens, never rendered.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	readonly #uploads = new Map<string, FormUploads>();
 	#identity: DraftIdentity | null = null;
 	#hideCleanup: (() => void) | null = null;
 
@@ -89,6 +94,8 @@ export class OrgSession {
 	 * Timeline embeds with an href seed prop do not need this; deep-links do.
 	 */
 	openSeeds = $state.raw<Record<string, Record<string, string>>>({});
+	/** Waits for the timeline of its stream instance: `?task=` cannot name a seeded row. */
+	scanFocus = $state.raw<ScanFocus | null>(null);
 
 	constructor(options: OrgSessionOptions = {}) {
 		this.load = options.load ?? createHttpLoadDomainPort();
@@ -205,6 +212,10 @@ export class OrgSession {
 		return seed ? { ...seed } : null;
 	};
 
+	requestScanFocus = (focus: ScanFocus): void => {
+		this.scanFocus = focus;
+	};
+
 	draftAddress = (
 		task: Pick<TaskAddress, 'jobId' | 'taskId' | 'jobInstanceId'>,
 		hrefSeed?: Record<string, string>
@@ -227,8 +238,30 @@ export class OrgSession {
 		return this.drafts[draftKey(taskPath, draftBagInstanceKey)]?.dirty === true;
 	};
 
+	/**
+	 * The uploads of a Draft, for a form that opens on it. Those that closing the form cuts short
+	 * wait with the Draft; without a dirty Draft the person has discarded or sent the form.
+	 */
+	openUploads = (
+		taskPath: string,
+		draftBagInstanceKey: string,
+		deps: FormUploadsDeps
+	): { uploads: FormUploads; close: () => void } => {
+		const key = draftKey(taskPath, draftBagInstanceKey);
+		const uploads = this.#uploads.get(key) ?? new FormUploads();
+		this.#uploads.set(key, uploads);
+		uploads.join(deps);
+		const close = () =>
+			uploads.leave(() => {
+				if (!uploads.empty && this.hasDirtyDraft(taskPath, draftBagInstanceKey)) return;
+				if (this.#uploads.get(key) === uploads) this.#uploads.delete(key);
+			});
+		return { uploads, close };
+	};
+
 	clearDraft = (taskPath: string, jobInstanceId: string): void => {
 		const key = draftKey(taskPath, jobInstanceId);
+		this.#uploads.get(key)?.discard();
 		this.#cancelPersist(key);
 		if (key in this.drafts) {
 			const next = { ...this.drafts };
@@ -413,6 +446,8 @@ export class OrgSession {
 		if (prev) {
 			this.flushPendingDrafts();
 			this.drafts = {};
+			for (const uploads of this.#uploads.values()) uploads.discard();
+			this.#uploads.clear();
 			this.#cancelAllPending();
 		}
 		this.#identity = next;

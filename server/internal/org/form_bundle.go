@@ -57,6 +57,8 @@ type BundleDeps struct {
 	// Passports resolves the Lock preview's `$inputs`. Nil binds none, which only
 	// matches what would freeze when the subject holds no inputs.
 	Passports DPPStore
+	// MaxFileBytes is the largest upload; 0 when the reader cannot upload anyway.
+	MaxFileBytes int64
 }
 
 func BuildTaskFormBundle(cfg OrgConfig, domain Domain, ref ActionableTaskRef, locale string) (*TaskFormBundle, error) {
@@ -117,6 +119,11 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 		chromeFieldIDs[i] = c.ID
 	}
 	uiSchema = withDefaultPlaceholders(uiSchema, schema, chromeFieldIDs)
+	files, err := taskFileShape(payload)
+	if err != nil {
+		return nil, fmt.Errorf("org: task %s/%s: %w", ref.JobID, ref.TaskID, err)
+	}
+	compileFileShape(files, schema, uiSchema, deps.MaxFileBytes)
 	paintHideRootFormTitle(uiSchema)
 	expandFormLayout(uiSchema)
 
@@ -133,6 +140,7 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	if err != nil {
 		return nil, err
 	}
+	initial = withoutFiles(files, initial).(map[string]any)
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
 	display, err := tc.paint(ctx, chromeSubject{
 		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,

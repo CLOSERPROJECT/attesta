@@ -74,22 +74,22 @@ None. The critical, dockweiler, ifw and closing-the-loop segments of this chain 
 
 ## Dropped or stubbed fields
 
-File fields stubbed as URL fields (`format: uri`, Q3):
+File fields (`type: string, format: file`, arrays for lists):
 
 | legacy step.field | Config field |
 | --- | --- |
-| 1.2 `Sorting Photos` (file list) | `scrapBatch.sortingPhotoUrls` (array) |
-| 1.3 `transportDocument` | `scrapBatch.transportDocumentUrl` |
-| 2.2 `Sample Photo Set` | `samplingRun.samplePhotoUrls` (array: the legacy title says "set") |
-| 3.2 `Assay Certificate` | `recoveryBatch.assayCertificateUrl` |
-| 3.3 `releaseDocument` | `recoveryBatch.releaseDocumentUrl` |
-| 3.3 `safetyAttachment` | `recoveryBatch.safetyDataSheetUrl` |
-| 4.2 `certificateOfAnalysis` | `purificationBatch.certificateOfAnalysisUrl` |
-| 4.3 `transferSpecSheet` | `purificationBatch.transferSpecSheetUrl` |
-| 5.2 `metrologyReport` | `growthBatch.metrologyReportUrl` |
-| 5.3 `releasePackage` | `growthBatch.releasePackageUrl` |
-| 6.1 `runSheet` | `depositionRun.runSheetUrl` |
-| 6.2 `microscopyAttachment` | `depositionRun.microscopyUrl` |
+| 1.2 `Sorting Photos` (file list) | `scrapBatch.sortingPhotos` (array) |
+| 1.3 `transportDocument` | `scrapBatch.transportDocument` |
+| 2.2 `Sample Photo Set` | `samplingRun.samplePhotos` (array: the legacy title says "set") |
+| 3.2 `Assay Certificate` | `recoveryBatch.assayCertificate` |
+| 3.3 `releaseDocument` | `recoveryBatch.releaseDocument` |
+| 3.3 `safetyAttachment` | `recoveryBatch.safetyDataSheet` |
+| 4.2 `certificateOfAnalysis` | `purificationBatch.certificateOfAnalysis` |
+| 4.3 `transferSpecSheet` | `purificationBatch.transferSpecSheet` |
+| 5.2 `metrologyReport` | `growthBatch.metrologyReport` |
+| 5.3 `releasePackage` | `growthBatch.releasePackage` |
+| 6.1 `runSheet` | `depositionRun.runSheet` |
+| 6.2 `microscopyAttachment` | `depositionRun.microscopy` |
 
 Replaced by Passport inputs (free-text hand-off ids dropped):
 

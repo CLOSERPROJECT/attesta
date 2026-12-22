@@ -64,6 +64,39 @@ describe('HttpTaskRecapPort', () => {
 		expect(got.limit).toBe(1);
 	});
 
+	test('reads the titles and the order of nested properties', async () => {
+		const columns = [
+			{
+				key: 'panels',
+				title: 'Panels',
+				titles: { shot: 'Photo', 'site.kg': 'Peso', bad: 1 },
+				order: ['shot', 'site', 1]
+			},
+			{ key: 'note', title: 'Note', titles: null },
+			{ key: 'ok', title: 'OK', format: 'check' }
+		];
+		const port = createHttpTaskRecapPort({
+			fetch: async () => new Response(JSON.stringify({ ...sampleTable, columns }), { status: 200 })
+		});
+		const got = await port.fetch({
+			stream: 'pv-recovery',
+			instance: '261102-1',
+			jobId: 'intake',
+			taskId: 'register',
+			jobInstanceId: 'T1'
+		});
+		expect(got.columns).toEqual([
+			{
+				key: 'panels',
+				title: 'Panels',
+				titles: { shot: 'Photo', 'site.kg': 'Peso' },
+				order: ['shot', 'site']
+			},
+			{ key: 'note', title: 'Note' },
+			{ key: 'ok', title: 'OK', format: 'check' }
+		]);
+	});
+
 	test('sends offset but never limit, and reads total + offset + limit for a page', async () => {
 		const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
 			const url = new URL(String(input), 'http://x');
@@ -256,5 +289,13 @@ describe('HttpTaskRecapPort', () => {
 			name: 'TaskRecapError',
 			status: 404
 		} satisfies Partial<TaskRecapError>);
+	});
+
+	test('a platform admin reads the Organization of the page', async () => {
+		const fetchFn = vi.fn(async (_: RequestInfo | URL) => new Response('', { status: 404 }));
+		const port = createHttpTaskRecapPort({ fetch: fetchFn, pageSearch: '?org=acme&task=x' });
+		const req = { stream: 's', instance: 'i', jobId: 'j', taskId: 't', jobInstanceId: 'i' };
+		await port.fetch(req).catch(() => {});
+		expect(String(fetchFn.mock.calls[0][0])).toContain('&org=acme');
 	});
 });

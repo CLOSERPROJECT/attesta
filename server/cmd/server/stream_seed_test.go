@@ -141,7 +141,7 @@ func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
 	}
 	deps := SeedDeps{
 		Store: store, ConfigDir: "../../config", Replace: true, StreamRecords: streams.NewMemoryRecords(),
-		OrgConfigs: org.NewMemoryConfigStore(), OrgDomains: org.NewMemoryDomainStore(), OrgDPPs: org.NewMemoryDPPStore(),
+		OrgConfigs: org.NewMemoryConfigStore(), OrgDomains: org.NewMemoryDomainStore(), OrgDPPs: org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),
 	}
 	if err := seedOrgsAndStreams(t.Context(), deps); err != nil {
 		t.Fatal(err)

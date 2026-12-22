@@ -18,7 +18,7 @@ domain:
     entities:
         device:
             label: {one: Device, other: Devices}
-            fields: [designFilesUrl, designInfo, processInfo, characterizationReportUrl, productInfo, locked]
+            fields: [designFiles, designInfo, processInfo, characterizationReport, productInfo, locked]
             number:
                 id: "'DEV-' & $yymmdd & '-' & $string($n)"
             inputs:
@@ -41,7 +41,7 @@ dpp:
               $in := $inputs[field = "precursor"][0];
               {
                 "device": $subjectId,
-                "characterizationReport": $d.characterizationReportUrl,
+                "characterizationReport": $d.characterizationReport,
                 "productInfo": $d.productInfo,
                 "precursor": $in.lot,
                 "tminCanisters": $in.snapshot.tminCanisters
@@ -64,7 +64,7 @@ steps:
                   required: [precursor]
                   properties:
                       precursor: {type: string, title: Indium precursor}
-                      designFilesUrl: {type: string, format: uri, title: Device design files (link)}
+                      designFiles: {type: string, format: file, title: Device design files}
                       designInfo: {type: string, title: Device design information}
               uiSchema:
                   designInfo: {ui:components: {textWidget: textareaWidget}}
@@ -75,7 +75,7 @@ steps:
                         as: device
                         set:
                             precursor: $.precursor
-                            designFilesUrl: $.designFilesUrl
+                            designFiles: $.designFiles
                             designInfo: $.designInfo
             - id: process
               roles: [materialscientist]
@@ -100,9 +100,9 @@ steps:
               readyWhen: '$type($lookup($domain.device, $instance.id).processInfo) = "string"'
               schema:
                   type: object
-                  required: [characterizationReportUrl, productInfo]
+                  required: [characterizationReport, productInfo]
                   properties:
-                      characterizationReportUrl: {type: string, format: uri, title: Final product characterization report (link)}
+                      characterizationReport: {type: string, format: file, title: Final product characterization report, accept: [application/pdf, image/*]}
                       productInfo: {type: string, minLength: 1, title: Final product information}
               uiSchema:
                   productInfo: {ui:components: {textWidget: textareaWidget}}
@@ -112,13 +112,13 @@ steps:
                         entity: device
                         id: $instance.id
                         set:
-                            characterizationReportUrl: $.characterizationReportUrl
+                            characterizationReport: $.characterizationReport
                             productInfo: $.productInfo
             - id: lock
               roles: [qamanager]
               title: Issue device passport
               readyWhen: >-
-                $type($lookup($domain.device, $instance.id).characterizationReportUrl) = "string"
+                $type($lookup($domain.device, $instance.id).characterizationReport) = "object"
                 and $not($lookup($domain.device, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

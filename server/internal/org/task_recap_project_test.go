@@ -3,6 +3,7 @@ package org
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -681,4 +682,38 @@ func rowKeys(rows []TaskRecapRow) []string {
 		out[i] = r.Key
 	}
 	return out
+}
+
+func TestSubmissionRecapTitlesNestedProperties(t *testing.T) {
+	cfg := fileFieldsConfig(t)
+	job, _ := AsJob(cfg.Jobs.Values["job"])
+	task, _ := TaskByID(job.Tasks, "inspect")
+	props := nodeAt(t, task, "schema/properties")
+	nodeAt(t, props, "panels/items/properties")["site"] = map[string]any{
+		"type": "object", "title": "Sito", "properties": map[string]any{"rows": map[string]any{
+			"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"kg": map[string]any{"type": "number", "title": "Peso"}}},
+		}},
+	}
+	domain := Domain{Submissions: []Submission{{JobID: "job", TaskID: "inspect", JobInstanceID: "J", Timestamp: "t", Facts: map[string]any{
+		"note": "x", "undeclared": map[string]any{"a": 1}, "site": map[string]any{}, "reports": []any{}, "panels": []any{},
+	}}}}
+	table, err := ProjectTaskRecap(cfg, domain, SubmissionAddress{JobID: "job", TaskID: "inspect", JobInstanceID: "J"}, TaskRecapPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]map[string]string{}
+	for _, col := range table.Columns {
+		got[col.Key] = col.Titles
+	}
+	want := map[string]map[string]string{
+		"note": nil, "undeclared": nil, "reports": nil,
+		"site":   {"plan": "Plan"},
+		"panels": {"thermography": "Thermography", "reports": "Panel reports", "site": "Sito", "site.rows.kg": "Peso"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("titles = %v, want %v", got, want)
+	}
+	if raw, _ := json.Marshal(TaskRecapCol{Key: "note", Title: "Note"}); string(raw) != `{"key":"note","title":"Note"}` {
+		t.Errorf("a column without nested titles = %s", raw)
+	}
 }

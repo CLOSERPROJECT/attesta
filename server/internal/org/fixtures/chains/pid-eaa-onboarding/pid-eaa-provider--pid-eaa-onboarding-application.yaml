@@ -27,7 +27,7 @@ domain:
                 - serviceDescription
                 - intendedUse
                 - websiteUrl
-                - entitlementEvidenceUrl
+                - entitlementEvidence
                 - locked
             number:
                 id: "'APP-' & $string($n)"
@@ -55,7 +55,7 @@ dpp:
                 "serviceDescription": $a.serviceDescription,
                 "intendedUse": $a.intendedUse,
                 "websiteUrl": $a.websiteUrl,
-                "entitlementEvidenceUrl": $a.entitlementEvidenceUrl,
+                "entitlementEvidence": $a.entitlementEvidence,
                 "rows": [
                   $row("Application", $subjectId),
                   $row("Official provider name", $a.officialName),
@@ -97,7 +97,7 @@ steps:
                       serviceDescription: {type: string, minLength: 1, title: Services provided}
                       intendedUse: {type: string, minLength: 1, title: Intended use of wallet data}
                       websiteUrl: {type: string, format: uri, title: Provider URL}
-                      entitlementEvidenceUrl: {type: string, format: uri, title: Qualification or public-sector evidence (link)}
+                      entitlementEvidence: {type: string, format: file, title: Qualification or public-sector evidence}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -121,7 +121,7 @@ steps:
                             serviceDescription: $.serviceDescription
                             intendedUse: $.intendedUse
                             websiteUrl: $.websiteUrl
-                            entitlementEvidenceUrl: $.entitlementEvidenceUrl
+                            entitlementEvidence: $.entitlementEvidence
             - id: lock
               roles: [providerapplicant]
               title: Issue application Passport

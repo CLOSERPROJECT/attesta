@@ -52,9 +52,9 @@ domain:
                 - operatorNotes
                 - depollutionPerformed
                 - depollutionNotes
-                - treatmentReportUrl
-                - treatmentPhotoUrls
-                - equipmentLogUrls
+                - treatmentReport
+                - treatmentPhotos
+                - equipmentLogs
                 - evidenceNotes
                 - totalInputKg
                 - totalWasteOutputKg
@@ -386,15 +386,15 @@ steps:
               schema:
                   type: object
                   properties:
-                      treatmentReportUrl: {type: string, format: uri, title: Verbale o rapporto di trattamento (link)}
-                      treatmentPhotoUrls:
+                      treatmentReport: {type: string, format: file, title: Verbale o rapporto di trattamento, accept: [application/pdf, image/*]}
+                      treatmentPhotos:
                           type: array
-                          title: Fotografie prima, durante e dopo il trattamento (link)
-                          items: {title: 'Fotografie prima, durante e dopo il trattamento (link)', type: string, format: uri}
-                      equipmentLogUrls:
+                          title: Fotografie prima, durante e dopo il trattamento
+                          items: {type: string, format: file, accept: [image/*]}
+                      equipmentLogs:
                           type: array
-                          title: Log o registrazioni degli impianti (link)
-                          items: {title: Log o registrazioni degli impianti (link), type: string, format: uri}
+                          title: Log o registrazioni degli impianti
+                          items: {type: string, format: file}
                       evidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
                   evidenceNotes:
@@ -406,9 +406,9 @@ steps:
                         entity: treatmentCampaign
                         id: $instance.id
                         set:
-                            treatmentReportUrl: $.treatmentReportUrl
-                            treatmentPhotoUrls: $.treatmentPhotoUrls
-                            equipmentLogUrls: $.equipmentLogUrls
+                            treatmentReport: $.treatmentReport
+                            treatmentPhotos: $.treatmentPhotos
+                            equipmentLogs: $.equipmentLogs
                             evidenceNotes: $.evidenceNotes
             - id: outputs
               roles: [responsabileaccettazione, operatoretrattamento]

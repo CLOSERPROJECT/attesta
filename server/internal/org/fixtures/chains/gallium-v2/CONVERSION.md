@@ -43,7 +43,7 @@ Chain: `closing-the-loop` batch -> `due2lab` sample -> `critical` recovery run (
 | 7 | Category: legacy `subCategorySlug: e-waste` does not exist in `server/config/categories.yaml`; all streams use `recycling-and-recovery` with no `subCategorySlug` (dropped at integration instead of substituting `printed-circuit-boards-pcb`). | Omit sub category; `led-lighting`; `power-electronics` | Revisit if an e-waste subcategory is added. |
 | 8 | Timezone `Europe/Rome` on every stream (legacy has none). | Per-org country zones | Only affects `$today`; a platform default is safest for a demo. |
 | 9 | Where a legacy Task had no `required`, fields stay optional (4.1 transfilling document, 4.2 safety data sheet, 5.2 testing report, 6.1/6.2). | Make them required | Faithful to legacy; locking is guarded by `readyWhen` on the key final artefact (analysis report, process files, CoA, data sheet, characterization report). |
-| 10 | Legacy 6.1 "Device design files" is `type: string` with no file widget, so it stays a plain text field `designFiles`, not a URL. | Convert to URI | It was never a file field. |
+| 10 | Legacy 6.1 "Device design files" is `type: string` with no file widget, so it stays a plain text field `designFiles`, not a File field. | Make it a File field | It was never a file field. |
 | 11 | Lock Task roles: the role of the last legacy Task (operator; analyst; projectmanager; headofquality; projectmanager; qamanager). | A dedicated role | No approval role exists in legacy. |
 
 ## Reuse
@@ -56,16 +56,16 @@ Chain: `closing-the-loop` batch -> `due2lab` sample -> `critical` recovery run (
 
 | Stream | Field | Legacy | Now |
 | --- | --- | --- | --- |
-| collection | Waste information record | native file | `wasteInformationRecordUrl` (uri) |
-| collection | Waste documentation | native file | `wasteDocumentationUrl` (uri) |
-| analysis | Analysis report (pdf) | native file | `analysisReportUrl` (uri) |
-| recovery | Recovery report | native file | `recoveryReportUrl` (uri) |
-| recovery | Process supplementary files | file list | `processFileUrls` (array of uri) |
+| collection | Waste information record | native file | `wasteInformationRecord` (file) |
+| collection | Waste documentation | native file | `wasteDocumentation` (file) |
+| analysis | Analysis report (pdf) | native file | `analysisReport` (file) |
+| recovery | Recovery report | native file | `recoveryReport` (file) |
+| recovery | Process supplementary files | file list | `processFiles` (array of files) |
 | recovery | blank-titled array " " of "Process A" strings | junk Composer default | dropped |
-| tmga | Transfiling document, Safety data sheet, Certificate of Analysis | native files | `transfillingDocumentUrl`, `safetyDataSheetUrl`, `certificateOfAnalysisUrl` (uri) |
-| precursor | Testing report, Precursor data sheet | native files | `testingReportUrl`, `precursorDataSheetUrl` (uri) |
+| tmga | Transfiling document, Safety data sheet, Certificate of Analysis | native files | `transfillingDocument`, `safetyDataSheet`, `certificateOfAnalysis` (file) |
+| precursor | Testing report, Precursor data sheet | native files | `testingReport`, `precursorDataSheet` (file) |
 | precursor | "Supplementatry process informationString field" (typo, generic default title) | string | `synthesisConditions` (textarea, titled from the legacy `inputKey`) |
-| device | Final product characterization report | native file | `characterizationReportUrl` (uri) |
+| device | Final product characterization report | native file | `characterizationReport` (file) |
 | all | legacy `inputKey` descriptions | free text | used only as titles, not keys |
 
 ## UI evaluation

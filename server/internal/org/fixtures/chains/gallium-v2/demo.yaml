@@ -1,30 +1,30 @@
 # Two analyses feed one recovery: sample a1 from this chain's collection batch,
 # sample a2 from gallium-ewaste's collection (the multi-source sourceBatch input).
 steps:
-    - {id: batch, org: closing-the-loop, stream: gallium-v2-collection, task: batch/register, start: true, values: {batchId: B-GA-V2-01, deviceModel: Monitor LED 24", quantities: 800 pezzi, collectedOn: '2026-01-15', wasteCode: '16 02 13*', weightTons: 6.4, wasteInformationRecordUrl: 'https://example.org/gallium-v2/waste-record.pdf'}}
-    - {org: closing-the-loop, stream: gallium-v2-collection, task: batch/shipment, of: batch, values: {shipmentNotes: Trasporto su bilico, wasteDocumentationUrl: 'https://example.org/gallium-v2/shipment.pdf'}}
+    - {id: batch, org: closing-the-loop, stream: gallium-v2-collection, task: batch/register, start: true, values: {batchId: B-GA-V2-01, deviceModel: Monitor LED 24", quantities: 800 pezzi, collectedOn: '2026-01-15', wasteCode: '16 02 13*', weightTons: 6.4, wasteInformationRecord: {file: "waste-record.pdf"}}}
+    - {org: closing-the-loop, stream: gallium-v2-collection, task: batch/shipment, of: batch, values: {shipmentNotes: Trasporto su bilico, wasteDocumentation: {file: "shipment.pdf"}}}
     - {org: closing-the-loop, stream: gallium-v2-collection, task: batch/lock, of: batch}
 
-    - {id: a1, org: due2lab, stream: gallium-v2-analysis, task: sample/analysis, start: true, values: {sampleId: S-GA-01, sourceBatch: {passportOf: batch}, galliumContentPct: 0.012, analysisReportUrl: 'https://example.org/gallium-v2/analysis-1.pdf', analysisNotes: Campione dal lotto di raccolta v2}}
+    - {id: a1, org: due2lab, stream: gallium-v2-analysis, task: sample/analysis, start: true, values: {sampleId: S-GA-01, sourceBatch: {passportOf: batch}, galliumContentPct: 0.012, analysisReport: {file: "analysis-1.pdf"}, analysisNotes: Campione dal lotto di raccolta v2}}
     - {org: due2lab, stream: gallium-v2-analysis, task: sample/lock, of: a1}
-    - {id: a2, org: due2lab, stream: gallium-v2-analysis, task: sample/analysis, start: true, values: {sampleId: S-GA-02, sourceBatch: {passportFrom: organization-1/gallium-ewaste-collection/batch}, galliumContentPct: 0.018, analysisReportUrl: 'https://example.org/gallium-v2/analysis-2.pdf', analysisNotes: Campione dal lotto RAEE}}
+    - {id: a2, org: due2lab, stream: gallium-v2-analysis, task: sample/analysis, start: true, values: {sampleId: S-GA-02, sourceBatch: {passportFrom: organization-1/gallium-ewaste-collection/batch}, galliumContentPct: 0.018, analysisReport: {file: "analysis-2.pdf"}, analysisNotes: Campione dal lotto RAEE}}
     - {org: due2lab, stream: gallium-v2-analysis, task: sample/lock, of: a2}
 
-    - {id: rec, org: critical, stream: gallium-v2-recovery, task: recovery/report, start: true, values: {recoveryId: REC-GA-01, samples: [{passportOf: a1}, {passportOf: a2}], recoveryReportUrl: 'https://example.org/gallium-v2/recovery.pdf', recoveryInformation: Recupero del gallio per estrazione}}
-    - {org: critical, stream: gallium-v2-recovery, task: recovery/process, of: rec, values: {processFileUrls: ['https://example.org/gallium-v2/process.pdf']}}
+    - {id: rec, org: critical, stream: gallium-v2-recovery, task: recovery/report, start: true, values: {recoveryId: REC-GA-01, samples: [{passportOf: a1}, {passportOf: a2}], recoveryReport: {file: "recovery.pdf"}, recoveryInformation: Recupero del gallio per estrazione}}
+    - {org: critical, stream: gallium-v2-recovery, task: recovery/process, of: rec, values: {processFiles: [{file: "process.pdf"}]}}
     - {org: critical, stream: gallium-v2-recovery, task: recovery/lock, of: rec}
 
-    - {id: tmga, org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/transfilling, start: true, values: {tmgaBatchId: TMGA-01, recovery: {passportOf: rec}, transfillingDocumentUrl: 'https://example.org/gallium-v2/transfilling.pdf'}}
-    - {org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/safetyDataSheet, of: tmga, values: {safetyDataSheetUrl: 'https://example.org/gallium-v2/sds.pdf'}}
-    - {org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/certificate, of: tmga, values: {certificateOfAnalysisUrl: 'https://example.org/gallium-v2/coa.pdf', processInformation: Purificazione e verifica di purezza}}
+    - {id: tmga, org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/transfilling, start: true, values: {tmgaBatchId: TMGA-01, recovery: {passportOf: rec}, transfillingDocument: {file: "transfilling.pdf"}}}
+    - {org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/safetyDataSheet, of: tmga, values: {safetyDataSheet: {file: "sds.pdf"}}}
+    - {org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/certificate, of: tmga, values: {certificateOfAnalysis: {file: "coa.pdf"}, processInformation: Purificazione e verifica di purezza}}
     - {org: dockweiler, stream: gallium-v2-tmga, task: tmgaBatch/lock, of: tmga}
 
     - {id: pre, org: ifw, stream: gallium-v2-precursor, task: precursor/synthesis, start: true, values: {precursorId: PRE-GA-01, tmgaBatch: {passportOf: tmga}, synthesisConditions: 'Sintesi MOCVD, 650 C'}}
-    - {org: ifw, stream: gallium-v2-precursor, task: precursor/testing, of: pre, values: {testingReportUrl: 'https://example.org/gallium-v2/testing.pdf'}}
-    - {org: ifw, stream: gallium-v2-precursor, task: precursor/dataSheet, of: pre, values: {precursorDataSheetUrl: 'https://example.org/gallium-v2/datasheet.pdf', precursorInformation: Scheda tecnica del precursore}}
+    - {org: ifw, stream: gallium-v2-precursor, task: precursor/testing, of: pre, values: {testingReport: {file: "testing.pdf"}}}
+    - {org: ifw, stream: gallium-v2-precursor, task: precursor/dataSheet, of: pre, values: {precursorDataSheet: {file: "datasheet.pdf"}, precursorInformation: Scheda tecnica del precursore}}
     - {org: ifw, stream: gallium-v2-precursor, task: precursor/lock, of: pre}
 
     - {id: dev, org: atlant-3d, stream: gallium-v2-device, task: device/design, start: true, values: {deviceId: DEV-GA-01, precursor: {passportOf: pre}, designInformation: Layout per stampa DALP}}
     - {org: atlant-3d, stream: gallium-v2-device, task: device/process, of: dev, values: {processInformation: Stampa e ricottura}}
-    - {org: atlant-3d, stream: gallium-v2-device, task: device/characterization, of: dev, values: {characterizationReportUrl: 'https://example.org/gallium-v2/characterization.pdf', finalProductInformation: Caratterizzazione conforme}}
+    - {org: atlant-3d, stream: gallium-v2-device, task: device/characterization, of: dev, values: {characterizationReport: {file: "characterization.pdf"}, finalProductInformation: Caratterizzazione conforme}}
     - {org: atlant-3d, stream: gallium-v2-device, task: device/lock, of: dev}

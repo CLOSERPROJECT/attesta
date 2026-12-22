@@ -48,6 +48,7 @@ type SeedDeps struct {
 	OrgDomains org.OpenDomainStore
 	OrgConfigs org.ConfigStore
 	OrgDPPs    org.DPPStore
+	OrgFiles   org.FileStore
 	// StreamRecords gets the names in ConfigDir/streams.yaml, when it is empty or with
 	// Replace. Nil leaves Streams unnamed. Feragame targets never touch it.
 	StreamRecords streams.Records
@@ -223,6 +224,7 @@ func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
 	opts := org.SeedOptions{
 		WipeDomain: deps.Replace,
 		DPPs:       deps.OrgDPPs,
+		Files:      deps.OrgFiles,
 		Target:     deps.OrgTarget,
 		KeepDomain: deps.KeepDomain,
 		Staging:    deps.Staging,

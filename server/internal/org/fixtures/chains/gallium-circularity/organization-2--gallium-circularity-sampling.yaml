@@ -38,7 +38,7 @@ domain:
                 - estimatedGaContentPct
                 - majorCoElements
                 - analysisReport
-                - samplePhotoUrls
+                - samplePhotos
             catalogs:
                 samplingMethod: samplingMethods
                 matrixType: matrixTypes
@@ -110,7 +110,7 @@ dpp:
                 "matrixType": $run.matrixType,
                 "majorCoElements": $run.majorCoElements,
                 "analysisReport": $run.analysisReport,
-                "samplePhotoUrls": $run.samplePhotoUrls,
+                "samplePhotos": $run.samplePhotos,
                 "recipientOrg": $s.recipientOrg,
                 "custodySealId": $s.custodySealId,
                 "dispatchDate": $s.dispatchDate,
@@ -193,7 +193,7 @@ steps:
                   matrixType: matrixTypes
               schema:
                   type: object
-                  required: [matrixType, estimatedGaContentPct, analysisReport, samplePhotoUrls]
+                  required: [matrixType, estimatedGaContentPct, analysisReport, samplePhotos]
                   properties:
                       matrixType: {type: string, title: Matrix type}
                       estimatedGaContentPct: {type: number, minimum: 0, maximum: 100, title: Estimated Ga content (%)}
@@ -206,11 +206,11 @@ steps:
                               type: string
                               enum: [arsenic, indium, germanium, copper, silver, aluminium, silicon, iron]
                       analysisReport: {type: string, minLength: 1, title: Analysis report}
-                      samplePhotoUrls:
+                      samplePhotos:
                           type: array
                           minItems: 1
-                          title: Sample photo set (links)
-                          items: {title: Sample photo set (links), type: string, format: uri}
+                          title: Sample photo set
+                          items: {type: string, format: file, accept: [image/*]}
               uiSchema:
                   matrixType:
                       ui:components: {selectWidget: radioWidget}
@@ -226,7 +226,7 @@ steps:
                             estimatedGaContentPct: $.estimatedGaContentPct
                             majorCoElements: $.majorCoElements
                             analysisReport: $.analysisReport
-                            samplePhotoUrls: $.samplePhotoUrls
+                            samplePhotos: $.samplePhotos
     sample:
         repeatable: true
         title: Sample dispatch

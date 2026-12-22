@@ -75,7 +75,7 @@
 <style>
 	.readonly-field__error {
 		margin: 0.25rem 0 0.75rem;
-		color: oklch(0.55 0.18 25);
+		color: var(--destructive);
 		font-size: 0.85rem;
 	}
 </style>

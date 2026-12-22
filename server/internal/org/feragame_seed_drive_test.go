@@ -19,8 +19,8 @@ func TestSeedDemoPlanStagesDomain(t *testing.T) {
 	}
 	_, err = SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
-		DPPs:       passports,
-		Staging:    staging,
+		DPPs:       passports, Files: NewMemoryFileStore(),
+		Staging: staging,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -143,8 +143,8 @@ func TestSeedDriveWeekIntegration(t *testing.T) {
 	}
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
-		DPPs:       passports,
-		Staging:    staging,
+		DPPs:       passports, Files: NewMemoryFileStore(),
+		Staging: staging,
 	})
 	if err != nil {
 		t.Fatal(err)

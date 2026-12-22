@@ -52,6 +52,7 @@ type domainSubmissionDoc struct {
 	UserName        string         `bson:"userName,omitempty"`
 	Facts           map[string]any `bson:"facts"`
 	EntitiesTouched []EntityTouch  `bson:"entitiesTouched"`
+	Files           []string       `bson:"files,omitempty"`
 	Instance        string         `bson:"instance,omitempty"`
 	ClosedAt        time.Time      `bson:"closedAt,omitempty"`
 }
@@ -105,6 +106,7 @@ func submissionDocs(scope Scope, rev int64, subs []Submission, closings map[jobK
 			UserName:        s.UserName,
 			Facts:           encodeStringKeyedMap(s.Facts),
 			EntitiesTouched: append([]EntityTouch(nil), s.EntitiesTouched...),
+			Files:           s.Files,
 			Instance:        closing.Instance,
 			ClosedAt:        closing.At,
 		}
@@ -213,6 +215,7 @@ func (a *domainAssembler) addSubmission(doc domainSubmissionDoc) {
 		UserName:        doc.UserName,
 		Facts:           decodeStringKeyedMap(doc.Facts),
 		EntitiesTouched: doc.EntitiesTouched,
+		Files:           nilIfEmpty(doc.Files),
 	})
 }
 

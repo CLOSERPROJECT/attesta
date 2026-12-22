@@ -3,7 +3,7 @@ import * as m from '#lib/paraglide/messages.js';
 import type { HttpLinkItem } from './commit-port.js';
 import { parseHttpLinkItem } from './parse-http-link-item.js';
 import { isPaletteName } from './palette/palette-name.js';
-import { appendStreamScope } from './stream-scope.js';
+import { appendStreamScope, orgFromPageSearch } from './stream-scope.js';
 import {
 	TaskRecapError,
 	type TaskRecapCol,
@@ -19,16 +19,22 @@ export type HttpTaskRecapPortOptions = {
 	fetch?: typeof fetch;
 	/** Origin prefix; empty = same-origin (Go hosts `/app` + `/api/org/…`). */
 	baseUrl?: string;
+	/** Override page search for PA `org=` (tests / non-DOM). Default: window.location.search. */
+	pageSearch?: string | URLSearchParams;
 };
 
-function taskRecapUrl(base: string, req: TaskRecapRequest): string {
+function taskRecapUrl(
+	base: string,
+	req: TaskRecapRequest,
+	pageSearch?: string | URLSearchParams
+): string {
 	const params = appendStreamScope(
 		new URLSearchParams({
 			jobId: req.jobId,
 			taskId: req.taskId,
 			jobInstanceId: req.jobInstanceId
 		}),
-		{ stream: req.stream, instance: req.instance }
+		{ stream: req.stream, instance: req.instance, org: orgFromPageSearch(pageSearch) }
 	);
 	if (req.offset !== undefined) {
 		params.set('offset', String(req.offset));
@@ -52,10 +58,26 @@ function parseColumns(raw: unknown): TaskRecapCol[] {
 		const key = typeof body.key === 'string' ? body.key : '';
 		if (!key) continue;
 		const title = typeof body.title === 'string' && body.title.trim() !== '' ? body.title : key;
-		const format = body.format === 'check' ? 'check' : undefined;
-		cols.push(format ? { key, title, format } : { key, title });
+		const titles = parseTitles(body.titles);
+		cols.push({
+			key,
+			title,
+			...(body.format === 'check' ? { format: 'check' as const } : {}),
+			...(titles ? { titles } : {}),
+			...(Array.isArray(body.order)
+				? { order: body.order.filter((path) => typeof path === 'string') }
+				: {})
+		});
 	}
 	return cols;
+}
+
+function parseTitles(raw: unknown): Record<string, string> | undefined {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+	const titles = Object.entries(raw).filter(
+		(entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== ''
+	);
+	return titles.length > 0 ? Object.fromEntries(titles) : undefined;
 }
 
 function parseLinks(raw: unknown): HttpLinkItem[] | undefined {
@@ -148,7 +170,7 @@ export function createHttpTaskRecapPort(options: HttpTaskRecapPortOptions = {}):
 
 	return {
 		async fetch(req) {
-			const res = await fetchFn(taskRecapUrl(base, req), {
+			const res = await fetchFn(taskRecapUrl(base, req, options.pageSearch), {
 				method: 'GET',
 				credentials: 'include',
 				headers: { Accept: 'application/json' },

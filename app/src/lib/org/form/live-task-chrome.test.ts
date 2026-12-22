@@ -3,14 +3,16 @@ import { describe, expect, test } from 'vitest';
 import feragameConfigYaml from '$org-fixtures/feragame-config.yaml?raw';
 
 import * as m from '#lib/paraglide/messages.js';
+import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
-import { forChrome, transitionLiveNumbering } from './live-numbering.js';
+import { forChrome, settleLiveNumberingPeek, transitionLiveNumbering } from './live-numbering.js';
 import {
 	evaluateChromeEntry,
+	displayFromChromeDisplayBag,
 	formatChromeEvalValue,
 	startLiveTaskChrome
 } from './live-task-chrome.svelte.js';
-import type { TaskFormPlan } from './task-form-plan.js';
+import type { ChromeServerDisplay, TaskFormPlan } from './task-form-plan.js';
 import { loadFeragameConfig, taskConfig } from './load-feragame-config.js';
 import { operatorFromLoad } from './operator-identity.js';
 
@@ -25,6 +27,29 @@ describe('formatChromeEvalValue', () => {
 	test('string value paints', () => {
 		expect(formatChromeEvalValue('Ada')).toEqual({ value: 'Ada', error: null });
 	});
+});
+
+describe('a form value that cannot be shown', () => {
+	test.each(['en', 'it'] as const)(
+		'a failed numbering request reads as a sentence, not a code (%s)',
+		async (locale) => {
+			overwriteGetLocale(() => locale);
+			const got = await evaluateChromeEntry(
+				'$next.lot',
+				{},
+				{},
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				forChrome(settleLiveNumberingPeek(undefined))
+			);
+			for (const text of [got.error, m.chrome_display_missing()]) {
+				expect(text).toMatch(/^\p{Lu}.+ .+\.$/u);
+				expect(text).not.toMatch(/chrome/i);
+			}
+		}
+	);
 });
 
 describe('evaluateChromeEntry $operator', () => {
@@ -210,6 +235,20 @@ describe('$next.<kind> preview', () => {
 			hold
 		);
 		expect(got).toEqual({ value: '3', error: null });
+	});
+});
+
+describe('files in chrome', () => {
+	const file = { fileId: 'f1', name: 'a.pdf', type: '', size: 2048, sha256: 'ab' };
+
+	test('an expression and a report row print them by name', () => {
+		expect(formatChromeEvalValue([file]).value).toBe('a.pdf (2 KB)');
+		const rows = [{ label: 'Photo', value: file }];
+		const shown = displayFromChromeDisplayBag({ passportSnapshot: { rows } }, {
+			id: 'passportSnapshot',
+			kind: 'dataReport'
+		} as ChromeServerDisplay);
+		expect(shown.rows?.[0].value).toBe('a.pdf (2 KB)');
 	});
 });
 

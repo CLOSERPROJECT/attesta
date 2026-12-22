@@ -25,7 +25,7 @@ domain:
     entities:
         batch:
             label: {one: Waste batch, other: Waste batches}
-            fields: [deviceType, quantity, weightKg, collectedOn, wasteCode, wasteRecordUrl, wasteRecordNotes, wasteRegime, shipmentInfo, shipmentDocumentsUrl, dismantlingInfo, dismantlingReportUrl, documentationInfo, wasteDocumentationUrl, locked]
+            fields: [deviceType, quantity, weightKg, collectedOn, wasteCode, wasteRecord, wasteRecordNotes, wasteRegime, shipmentInfo, shipmentDocuments, dismantlingInfo, dismantlingReport, documentationInfo, wasteDocumentation, locked]
         fraction:
             label: {one: Indium-containing fraction, other: Indium-containing fractions}
             refs: {batchId: batch}
@@ -72,7 +72,7 @@ steps:
               title: Waste information record
               schema:
                   type: object
-                  required: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteRecordUrl]
+                  required: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteRecord]
                   properties:
                       batchId: {type: string, minLength: 1, title: Batch ID}
                       deviceType: {type: string, minLength: 1, title: Device model/type}
@@ -80,7 +80,7 @@ steps:
                       weightKg: {type: number, exclusiveMinimum: 0, title: Weight (kg)}
                       collectedOn: {type: string, format: date, title: Date of collection}
                       wasteCode: {type: string, pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$', title: Waste code (EWC, e.g. 16 02 13*)}
-                      wasteRecordUrl: {type: string, format: uri, title: Waste information record (link)}
+                      wasteRecord: {type: string, format: file, title: Waste information record, accept: [application/pdf, image/*]}
                       wasteRecordNotes: {type: string, title: Notes}
               uiSchema:
                   wasteRecordNotes: {ui:components: {textWidget: textareaWidget}}
@@ -96,21 +96,21 @@ steps:
                             weightKg: $.weightKg
                             collectedOn: $.collectedOn
                             wasteCode: $.wasteCode
-                            wasteRecordUrl: $.wasteRecordUrl
+                            wasteRecord: $.wasteRecord
                             wasteRecordNotes: $.wasteRecordNotes
             - id: shipmentDocuments
               roles: [operator]
               title: Waste shipment documents (received waste)
-              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteRecordUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteRecord) = "object"'
               schema:
                   type: object
-                  required: [wasteRegime, shipmentDocumentsUrl, shipmentInfo]
+                  required: [wasteRegime, shipmentDocuments, shipmentInfo]
                   properties:
                       wasteRegime:
                           type: string
                           title: Shipment regime
                           enum: [basel, annexVii]
-                      shipmentDocumentsUrl: {type: string, format: uri, title: Shipment documents (link)}
+                      shipmentDocuments: {type: string, format: file, title: Shipment documents, accept: [application/pdf, image/*]}
                       shipmentInfo: {type: string, minLength: 1, title: Shipment information}
               uiSchema:
                   wasteRegime:
@@ -124,18 +124,18 @@ steps:
                         id: $instance.id
                         set:
                             wasteRegime: $.wasteRegime
-                            shipmentDocumentsUrl: $.shipmentDocumentsUrl
+                            shipmentDocuments: $.shipmentDocuments
                             shipmentInfo: $.shipmentInfo
             - id: dismantling
               roles: [operator]
               title: Dismantling log
-              readyWhen: '$type($lookup($domain.batch, $instance.id).shipmentDocumentsUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).shipmentDocuments) = "object"'
               schema:
                   type: object
                   required: [dismantlingInfo]
                   properties:
                       dismantlingInfo: {type: string, minLength: 1, title: Dismantling information}
-                      dismantlingReportUrl: {type: string, format: uri, title: Dismantling report (link)}
+                      dismantlingReport: {type: string, format: file, title: Dismantling report, accept: [application/pdf, image/*]}
               uiSchema:
                   dismantlingInfo: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
@@ -145,7 +145,7 @@ steps:
                         id: $instance.id
                         set:
                             dismantlingInfo: $.dismantlingInfo
-                            dismantlingReportUrl: $.dismantlingReportUrl
+                            dismantlingReport: $.dismantlingReport
             - id: fractions
               roles: [operator]
               title: Indium-containing fraction weights
@@ -181,9 +181,9 @@ steps:
                 $count($keys($sift($domain.fraction, function($v){$v.batchId = $instance.id}))) > 0
               schema:
                   type: object
-                  required: [wasteDocumentationUrl]
+                  required: [wasteDocumentation]
                   properties:
-                      wasteDocumentationUrl: {type: string, format: uri, title: Waste documentation (link)}
+                      wasteDocumentation: {type: string, format: file, title: Waste documentation, accept: [application/pdf, image/*]}
                       documentationInfo: {type: string, title: Additional information}
               uiSchema:
                   documentationInfo: {ui:components: {textWidget: textareaWidget}}
@@ -193,13 +193,13 @@ steps:
                         entity: batch
                         id: $instance.id
                         set:
-                            wasteDocumentationUrl: $.wasteDocumentationUrl
+                            wasteDocumentation: $.wasteDocumentation
                             documentationInfo: $.documentationInfo
             - id: lock
               roles: [operator]
               title: Issue waste batch passport
               readyWhen: >-
-                $type($lookup($domain.batch, $instance.id).wasteDocumentationUrl) = "string"
+                $type($lookup($domain.batch, $instance.id).wasteDocumentation) = "object"
                 and $not($lookup($domain.batch, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

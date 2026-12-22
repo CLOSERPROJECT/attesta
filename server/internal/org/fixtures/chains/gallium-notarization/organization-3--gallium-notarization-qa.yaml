@@ -24,7 +24,7 @@ domain:
     entities:
         notarization:
             label: {one: Notarization, other: Notarizations}
-            fields: [qaInspector, qaMethod, qaResult, qaRiskBand, qaPurityScore, qaConfidence, qaNotes, qaEvidenceUrl, finalHash, locked]
+            fields: [qaInspector, qaMethod, qaResult, qaRiskBand, qaPurityScore, qaConfidence, qaNotes, qaEvidenceFile, finalHash, locked]
             catalogs: {qaMethod: testMethods, qaResult: qaResults, qaRiskBand: riskBands}
             number:
                 bucket: $day
@@ -77,7 +77,7 @@ dpp:
                   "purityScore": $n.qaPurityScore,
                   "confidence": $n.qaConfidence,
                   "notes": $n.qaNotes,
-                  "evidence": $n.qaEvidenceUrl
+                  "evidence": $n.qaEvidenceFile
                 },
                 "finalHash": $n.finalHash
               }
@@ -124,7 +124,7 @@ steps:
                       purityScore: {type: number, minimum: 0, maximum: 100, title: Purity score (0-100)}
                       confidenceLevel: {type: integer, minimum: 1, maximum: 5, title: Confidence level (1-5)}
                       notes: {type: string, title: QA notes}
-                      evidenceUrl: {type: string, format: uri, title: Evidence file (link)}
+                      evidenceFile: {type: string, format: file, title: Evidence file}
               uiSchema:
                   notes:
                       ui:components:
@@ -142,7 +142,7 @@ steps:
                             qaPurityScore: $.purityScore
                             qaConfidence: $.confidenceLevel
                             qaNotes: $.notes
-                            qaEvidenceUrl: $.evidenceUrl
+                            qaEvidenceFile: $.evidenceFile
             - id: finalize
               roles: [qainspector]
               title: Finalize notarization

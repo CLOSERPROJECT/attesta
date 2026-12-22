@@ -2,6 +2,7 @@ package org
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,7 +42,9 @@ type MutateRequest struct {
 	TaskID        string
 	JobInstanceID string
 	Facts         map[string]any
-	Ops           []MutateOp
+	// Files are the uploads the Submission takes.
+	Files []string
+	Ops   []MutateOp
 	// Entities is the Config's kind declarations; a mint or patch stamps the
 	// refs they declare. Nil stamps none.
 	Entities  map[string]EntityKindSpec
@@ -123,6 +126,7 @@ func Mutate(domain Domain, req MutateRequest) (Domain, error) {
 			UserName:        strings.TrimSpace(req.UserName),
 			Facts:           cloneFacts(req.Facts),
 			EntitiesTouched: entitiesTouched,
+			Files:           slices.Clone(req.Files),
 		}
 		next.Submissions = append(next.Submissions, sub)
 	}

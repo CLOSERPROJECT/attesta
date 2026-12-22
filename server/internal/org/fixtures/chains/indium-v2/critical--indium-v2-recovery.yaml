@@ -24,7 +24,7 @@ domain:
     entities:
         recovery:
             label: {one: Recovery run, other: Recovery runs}
-            fields: [recoveryInfo, recoveredIndiumKg, recoveryReportUrl, processSteps, supplementaryFileUrls, locked]
+            fields: [recoveryInfo, recoveredIndiumKg, recoveryReport, processSteps, supplementaryFiles, locked]
             number:
                 id: "'REC-' & $yymmdd & '-' & $string($n)"
             inputs:
@@ -48,7 +48,7 @@ dpp:
               {
                 "recovery": $subjectId,
                 "recoveredIndiumKg": $r.recoveredIndiumKg,
-                "recoveryReport": $r.recoveryReportUrl,
+                "recoveryReport": $r.recoveryReport,
                 "processSteps": $r.processSteps,
                 "sourceSample": $in.lot,
                 "sourceIndiumContentMgKg": $in.snapshot.indiumContentMgKg,
@@ -69,11 +69,11 @@ steps:
               inputFields: {sourceAnalysis: recovery.sourceAnalysis}
               schema:
                   type: object
-                  required: [sourceAnalysis, recoveryReportUrl, recoveryInfo]
+                  required: [sourceAnalysis, recoveryReport, recoveryInfo]
                   properties:
                       sourceAnalysis: {type: string, title: Analysed sample}
                       recoveredIndiumKg: {type: number, minimum: 0, title: Recovered indium (kg)}
-                      recoveryReportUrl: {type: string, format: uri, title: Recovery report (link)}
+                      recoveryReport: {type: string, format: file, title: Recovery report, accept: [application/pdf, image/*]}
                       recoveryInfo: {type: string, minLength: 1, title: Recovery information}
               uiSchema:
                   recoveryInfo: {ui:components: {textWidget: textareaWidget}}
@@ -85,25 +85,25 @@ steps:
                         set:
                             sourceAnalysis: $.sourceAnalysis
                             recoveredIndiumKg: $.recoveredIndiumKg
-                            recoveryReportUrl: $.recoveryReportUrl
+                            recoveryReport: $.recoveryReport
                             recoveryInfo: $.recoveryInfo
             - id: process
               roles: [projectmanager]
               title: Process information and images
-              readyWhen: '$type($lookup($domain.recovery, $instance.id).recoveryReportUrl) = "string"'
+              readyWhen: '$type($lookup($domain.recovery, $instance.id).recoveryReport) = "object"'
               schema:
                   type: object
-                  required: [supplementaryFileUrls]
+                  required: [supplementaryFiles]
                   properties:
                       processSteps:
                           type: array
                           title: Process steps followed
                           items: {type: string, minLength: 1, title: Step}
-                      supplementaryFileUrls:
+                      supplementaryFiles:
                           type: array
                           minItems: 1
-                          title: Process supplementary files (links)
-                          items: {type: string, format: uri, title: File link}
+                          title: Process supplementary files
+                          items: {type: string, format: file}
               onSubmit:
                   transform:
                       - op: patch
@@ -111,12 +111,12 @@ steps:
                         id: $instance.id
                         set:
                             processSteps: $.processSteps
-                            supplementaryFileUrls: $.supplementaryFileUrls
+                            supplementaryFiles: $.supplementaryFiles
             - id: lock
               roles: [projectmanager]
               title: Issue recovery passport
               readyWhen: >-
-                $exists($lookup($domain.recovery, $instance.id).supplementaryFileUrls)
+                $exists($lookup($domain.recovery, $instance.id).supplementaryFiles)
                 and $not($lookup($domain.recovery, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

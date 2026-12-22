@@ -29,7 +29,7 @@ domain:
                 - decisionDate
                 - providerNotified
                 - rejectionReason
-                - decisionRecordUrl
+                - decisionRecord
                 - registryEntryId
                 - registryUrl
                 - apiUrl
@@ -71,7 +71,7 @@ dpp:
                 "decision": $r.decision,
                 "decisionDate": $r.decisionDate,
                 "providerNotified": $r.providerNotified,
-                "decisionRecordUrl": $r.decisionRecordUrl,
+                "decisionRecord": $r.decisionRecord,
                 "registryEntryId": $r.registryEntryId,
                 "registryUrl": $r.registryUrl,
                 "apiUrl": $r.apiUrl,
@@ -157,7 +157,7 @@ steps:
                       decisionDate: {type: string, format: date, title: Decision date, default: $today}
                       providerNotified: {type: boolean, title: Provider notified, default: false}
                       rejectionReason: {type: string, title: Rejection or restriction reason}
-                      decisionRecordUrl: {type: string, format: uri, title: Decision record (link)}
+                      decisionRecord: {type: string, format: file, title: Decision record, accept: [application/pdf, image/*]}
               uiSchema:
                   decision: {ui:components: {selectWidget: radioWidget}}
                   rejectionReason: {ui:components: {textWidget: textareaWidget}}
@@ -171,7 +171,7 @@ steps:
                             decisionDate: $.decisionDate
                             providerNotified: $.providerNotified
                             rejectionReason: $.rejectionReason
-                            decisionRecordUrl: $.decisionRecordUrl
+                            decisionRecord: $.decisionRecord
             - id: publish
               roles: [registrarofficer]
               title: Publish provider in register

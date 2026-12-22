@@ -2,7 +2,7 @@
 
 Single-organization operating picture: one or more **Org streams**, each a versioned **Org Config** with its own accumulating **Domain**. Operators work **Org stream instances** (filtered views over Domain) in `/app`; discovery and timelines live on `/my`. See [ADR-0014](../adr/0014-org-config-as-stream.md). Platform Admin reaches the same Org-backed streams under `/admin/streams/org/<org>/<stream>/…` (path-scoped; not affiliation)—see [ADR-0017](../adr/0017-platform-admin-org-stream-seam.md).
 
-**Org** and the legacy Formata **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Below, **Stream** is the calculated flow of [ADR-0026](../adr/0026-calculated-streams.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0026). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
+**Org** and the legacy Formata **Stream** remain different product nouns—see root [`GLOSSARY.md`](../../GLOSSARY.md). Below, **Stream** is the calculated flow of [ADR-0026](../adr/0026-calculated-streams.md). Formata Stream runtime: [`docs/stream/GLOSSARY.md`](../stream/GLOSSARY.md). Shared membership: root glossary. Map: [`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md). Decisions: [`docs/adr/`](../adr/) (0005–0027). Config authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md).
 
 ## Language
 
@@ -118,6 +118,12 @@ _Avoid_: Treating entity fields alone as completion; putting the submitter only 
 
 **Draft**: Working data of an in-progress Task before Submission. Not part of Domain until Commit succeeds.\
 _Avoid_: Submission; Domain
+
+**File field** (it: campo file): A Task form field that stores one or more files, declared in the Org Config like any other field. See [ADR-0027](../adr/0027-org-task-form-files.md).\
+_Avoid_: Evidence field; attachment (legacy Formata); link field
+
+**Upload**: A file sent from a **File field**. A **Submission** takes it, and one that none takes is removed. See [ADR-0027](../adr/0027-org-task-form-files.md).\
+_Avoid_: Draft; attachment
 
 ### Roles
 

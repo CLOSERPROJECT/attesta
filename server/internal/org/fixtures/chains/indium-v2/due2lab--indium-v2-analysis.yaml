@@ -16,7 +16,7 @@ domain:
     entities:
         sample:
             label: {one: Sample, other: Samples}
-            fields: [analysisInfo, indiumContentMgKg, otherElements, analysisReportUrl, locked]
+            fields: [analysisInfo, indiumContentMgKg, otherElements, analysisReport, locked]
             inputs:
                 sourceBatch:
                     from: closing-the-loop/indium-v2-collection/batch
@@ -39,7 +39,7 @@ dpp:
                 "sample": $subjectId,
                 "indiumContentMgKg": $s.indiumContentMgKg,
                 "otherElements": $s.otherElements,
-                "analysisReport": $s.analysisReportUrl,
+                "analysisReport": $s.analysisReport,
                 "sourceBatch": $in.lot,
                 "sourceWeightKg": $in.snapshot.weightKg
               }
@@ -72,14 +72,14 @@ steps:
             - id: results
               roles: [analyst]
               title: Indium waste analysis results
-              readyWhen: '$exists($lookup($domain.sample, $instance.id)) and $not($exists($lookup($domain.sample, $instance.id).analysisReportUrl))'
+              readyWhen: '$exists($lookup($domain.sample, $instance.id)) and $not($exists($lookup($domain.sample, $instance.id).analysisReport))'
               schema:
                   type: object
-                  required: [analysisReportUrl]
+                  required: [analysisReport]
                   properties:
                       indiumContentMgKg: {type: number, minimum: 0, title: Indium content (mg/kg)}
                       otherElements: {type: string, title: Other valuable elements found}
-                      analysisReportUrl: {type: string, format: uri, title: Analysis report (pdf link)}
+                      analysisReport: {type: string, format: file, title: Analysis report (pdf), accept: [application/pdf, image/*]}
                       analysisInfo: {type: string, title: Additional analysis information}
               uiSchema:
                   otherElements: {ui:components: {textWidget: textareaWidget}}
@@ -92,13 +92,13 @@ steps:
                         set:
                             indiumContentMgKg: $.indiumContentMgKg
                             otherElements: $.otherElements
-                            analysisReportUrl: $.analysisReportUrl
+                            analysisReport: $.analysisReport
                             analysisInfo: $.analysisInfo
             - id: lock
               roles: [analyst]
               title: Issue analysis passport
               readyWhen: >-
-                $type($lookup($domain.sample, $instance.id).analysisReportUrl) = "string"
+                $type($lookup($domain.sample, $instance.id).analysisReport) = "object"
                 and $not($lookup($domain.sample, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

@@ -26,7 +26,7 @@ domain:
     entities:
         batch:
             label: {one: Batch, other: Batches}
-            fields: [batchId, incomingKg, qaInspector, qaMethod, qaResult, qaRiskBand, qaPurityScore, qaConfidence, qaNotes, qaEvidenceUrl, certificationUrl, locked]
+            fields: [batchId, incomingKg, qaInspector, qaMethod, qaResult, qaRiskBand, qaPurityScore, qaConfidence, qaNotes, qaEvidenceFile, certification, locked]
             catalogs: {qaMethod: testMethods, qaResult: qaResults, qaRiskBand: riskBands}
 catalogs:
     qaResults:
@@ -67,9 +67,9 @@ dpp:
                   "purityScore": $b.qaPurityScore,
                   "confidence": $b.qaConfidence,
                   "notes": $b.qaNotes,
-                  "evidence": $b.qaEvidenceUrl
+                  "evidence": $b.qaEvidenceFile
                 },
-                "certification": $b.certificationUrl
+                "certification": $b.certification
               }
             )
 steps:
@@ -129,7 +129,7 @@ steps:
                       purityScore: {type: number, minimum: 0, maximum: 100, title: Purity score (0-100)}
                       confidenceLevel: {type: integer, minimum: 1, maximum: 5, title: Confidence level (1-5)}
                       notes: {type: string, title: QA notes}
-                      evidenceUrl: {type: string, format: uri, title: Evidence file (link)}
+                      evidenceFile: {type: string, format: file, title: Evidence file}
               uiSchema:
                   notes:
                       ui:components:
@@ -147,27 +147,27 @@ steps:
                             qaPurityScore: $.purityScore
                             qaConfidence: $.confidenceLevel
                             qaNotes: $.notes
-                            qaEvidenceUrl: $.evidenceUrl
+                            qaEvidenceFile: $.evidenceFile
             - id: certification
               roles: [supervisor]
               title: Upload gallium certification
               readyWhen: '$type($lookup($domain.batch, $instance.id).qaResult) = "string"'
               schema:
                   type: object
-                  required: [certificationUrl]
+                  required: [certification]
                   properties:
-                      certificationUrl: {type: string, format: uri, title: Gallium certification (link)}
+                      certification: {type: string, format: file, title: Gallium certification, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: batch
                         id: $instance.id
-                        set: {certificationUrl: $.certificationUrl}
+                        set: {certification: $.certification}
             - id: lock
               roles: [supervisor]
               title: Issue batch passport
               readyWhen: >-
-                $type($lookup($domain.batch, $instance.id).certificationUrl) = "string"
+                $type($lookup($domain.batch, $instance.id).certification) = "object"
                 and $not($lookup($domain.batch, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

@@ -23,7 +23,7 @@ domain:
     entities:
         batch:
             label: {one: Waste batch, other: Waste batches}
-            fields: [deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl, shipmentNotes, wasteDocumentationUrl, locked]
+            fields: [deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecord, shipmentNotes, wasteDocumentation, locked]
 dpp:
     subject: {entity: batch}
     identity:
@@ -38,8 +38,8 @@ dpp:
               $b := $lookup($domain.batch, $subjectId);
               {"batch": $subjectId, "deviceModel": $b.deviceModel, "quantities": $b.quantities,
                "collectedOn": $b.collectedOn, "wasteCode": $b.wasteCode, "weightTons": $b.weightTons,
-               "wasteInformationRecord": $b.wasteInformationRecordUrl,
-               "shipmentDocuments": $b.wasteDocumentationUrl}
+               "wasteInformationRecord": $b.wasteInformationRecord,
+               "shipmentDocuments": $b.wasteDocumentation}
             )
 steps:
     batch:
@@ -54,7 +54,7 @@ steps:
               title: Waste information record
               schema:
                   type: object
-                  required: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecordUrl]
+                  required: [batchId, deviceModel, quantities, collectedOn, wasteCode, weightTons, wasteInformationRecord]
                   properties:
                       batchId: {type: string, minLength: 1, title: Batch ID}
                       deviceModel: {type: string, minLength: 1, title: Device model/type}
@@ -62,7 +62,7 @@ steps:
                       collectedOn: {type: string, format: date, title: Date of collection}
                       wasteCode: {type: string, minLength: 1, title: Waste code}
                       weightTons: {type: number, exclusiveMinimum: 0, title: Weight (tons)}
-                      wasteInformationRecordUrl: {type: string, format: uri, title: Waste information record (link)}
+                      wasteInformationRecord: {type: string, format: file, title: Waste information record, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: mint
@@ -75,16 +75,16 @@ steps:
                             collectedOn: $.collectedOn
                             wasteCode: $.wasteCode
                             weightTons: $.weightTons
-                            wasteInformationRecordUrl: $.wasteInformationRecordUrl
+                            wasteInformationRecord: $.wasteInformationRecord
             - id: shipment
               roles: [operator]
               title: Waste shipment documentation
               schema:
                   type: object
-                  required: [wasteDocumentationUrl]
+                  required: [wasteDocumentation]
                   properties:
                       shipmentNotes: {type: string, title: Additional information}
-                      wasteDocumentationUrl: {type: string, format: uri, title: Waste documentation (link)}
+                      wasteDocumentation: {type: string, format: file, title: Waste documentation, accept: [application/pdf, image/*]}
               uiSchema:
                   shipmentNotes: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
@@ -94,11 +94,11 @@ steps:
                         id: $instance.id
                         set:
                             shipmentNotes: $.shipmentNotes
-                            wasteDocumentationUrl: $.wasteDocumentationUrl
+                            wasteDocumentation: $.wasteDocumentation
             - id: lock
               roles: [operator]
               title: Issue waste batch passport
-              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteDocumentationUrl) = "string" and $not($lookup($domain.batch, $instance.id).locked = true)'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteDocumentation) = "object" and $not($lookup($domain.batch, $instance.id).locked = true)'
               schema: {type: object, properties: {}}
               onSubmit:
                   transform:

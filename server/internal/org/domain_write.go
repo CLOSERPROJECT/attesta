@@ -273,6 +273,14 @@ func deriveCounterWrites(before, after map[string]map[string]int64, mints map[st
 	return out, nil
 }
 
+func (w domainWrite) files() []string {
+	var out []string
+	for _, sub := range w.Submissions {
+		out = append(out, sub.Files...)
+	}
+	return out
+}
+
 // applyTo returns d with the write applied, leaving d unchanged.
 func (w domainWrite) applyTo(d Domain) Domain {
 	out := cloneDomain(d)

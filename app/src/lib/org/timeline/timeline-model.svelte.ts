@@ -1,7 +1,7 @@
 import { createContext } from 'svelte';
 import { SvelteSet } from 'svelte/reactivity';
 
-import { taskAddressKey, type TaskAddress } from '../task-address.js';
+import { normalizeJobInstanceId, taskAddressKey, type TaskAddress } from '../task-address.js';
 import { outlineLetter } from './outline-label.js';
 import type { TimelineRow, TimelineStep, TimelineSubstep, TimelineView } from './types.js';
 import {
@@ -124,7 +124,12 @@ function addressKey(addr: TaskAddress): string {
 
 function focusEquals(a: TimelineTaskFocus | null, b: TimelineTaskFocus | null): boolean {
 	if (a == null || b == null) return a === b;
-	return a.jobId === b.jobId && a.jobInstanceId === b.jobInstanceId && a.taskId === b.taskId;
+	return (
+		a.jobId === b.jobId &&
+		a.taskId === b.taskId &&
+		// The URL spells a provisional instance `new`; an address leaves it empty.
+		normalizeJobInstanceId(a.jobInstanceId) === normalizeJobInstanceId(b.jobInstanceId)
+	);
 }
 
 /**
@@ -508,7 +513,7 @@ export class TimelineModel {
 		const unchanged = focusEquals(this.selection, focus);
 		this.#justCompleted.onFocusChange(focus, this.stream, this.instance);
 		this.selection = focus;
-		this.selectionSeed = {};
+		if (!unchanged) this.selectionSeed = {};
 		this.#syncUrl(focus);
 		if (unchanged) return;
 		const addr = addressFromTimelineTask(this.stream, this.instance, focus);

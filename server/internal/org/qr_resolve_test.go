@@ -272,6 +272,9 @@ func TestResolveQRProvisionalStartWhenLotNotYetOpen(t *testing.T) {
 	if got.Seed["palletId"] != palletID {
 		t.Fatalf("seed = %#v", got.Seed)
 	}
+	if got.Navigate.SeedField != "lotId" {
+		t.Fatalf("seedField = %q, want lotId", got.Navigate.SeedField)
+	}
 }
 
 func TestResolveQRWhenSkipsEmptyEntityID(t *testing.T) {

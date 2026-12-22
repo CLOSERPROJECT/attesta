@@ -25,7 +25,7 @@ domain:
     entities:
         device:
             label: {one: Device, other: Devices}
-            fields: [designFiles, designInformation, processInformation, characterizationReportUrl, finalProductInformation, locked]
+            fields: [designFiles, designInformation, processInformation, characterizationReport, finalProductInformation, locked]
             inputs:
                 precursor:
                     from: ifw/gallium-v2-precursor/precursor
@@ -45,7 +45,7 @@ dpp:
               $d := $lookup($domain.device, $subjectId);
               {"device": $subjectId, "designFiles": $d.designFiles, "designInformation": $d.designInformation,
                "processInformation": $d.processInformation,
-               "characterizationReport": $d.characterizationReportUrl,
+               "characterizationReport": $d.characterizationReport,
                "finalProductInformation": $d.finalProductInformation,
                "sourcePrecursor": $inputs[field = "precursor"][0].lot}
             )
@@ -102,9 +102,9 @@ steps:
               title: Quality and characterization report
               schema:
                   type: object
-                  required: [characterizationReportUrl, finalProductInformation]
+                  required: [characterizationReport, finalProductInformation]
                   properties:
-                      characterizationReportUrl: {type: string, format: uri, title: Final product characterization report (link)}
+                      characterizationReport: {type: string, format: file, title: Final product characterization report, accept: [application/pdf, image/*]}
                       finalProductInformation: {type: string, title: Final product information}
               uiSchema:
                   finalProductInformation: {ui:components: {textWidget: textareaWidget}}
@@ -114,12 +114,12 @@ steps:
                         entity: device
                         id: $instance.id
                         set:
-                            characterizationReportUrl: $.characterizationReportUrl
+                            characterizationReport: $.characterizationReport
                             finalProductInformation: $.finalProductInformation
             - id: lock
               roles: [qamanager]
               title: Issue device passport
-              readyWhen: '$type($lookup($domain.device, $instance.id).characterizationReportUrl) = "string" and $not($lookup($domain.device, $instance.id).locked = true)'
+              readyWhen: '$type($lookup($domain.device, $instance.id).characterizationReport) = "object" and $not($lookup($domain.device, $instance.id).locked = true)'
               schema: {type: object, properties: {}}
               onSubmit:
                   transform:

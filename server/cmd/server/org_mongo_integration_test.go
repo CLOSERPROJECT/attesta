@@ -43,6 +43,9 @@ func TestEnsureLivingStoresUsesMongoWhenAvailable(t *testing.T) {
 	if _, ok := server.orgDPPs.(*org.MongoDPPStore); !ok {
 		t.Fatalf("passports = %T, want *org.MongoDPPStore", server.orgDPPs)
 	}
+	if _, ok := server.orgFiles.(*org.MongoFileStore); !ok {
+		t.Fatalf("files = %T, want *org.MongoFileStore", server.orgFiles)
+	}
 	_, err = server.orgConfigs.ActiveVersion(t.Context(), org.FeragameScope())
 	if !errors.Is(err, org.ErrNotFound) {
 		t.Fatalf("expected no Active Config from ensureOrgStores, got %v", err)

@@ -1302,6 +1302,10 @@ func (e *errDomainStore) ListClosedJobInstances(context.Context, Scope, string, 
 	return nil, 0, e.err
 }
 
+func (e *errDomainStore) FilesInSubmissions(context.Context, Scope, []string) (map[string]bool, error) {
+	return nil, e.err
+}
+
 func TestChromeCompileHelpersAndSequenceEdges(t *testing.T) {
 	rules := readChromeRules(map[string]any{
 		"chrome": map[string]any{

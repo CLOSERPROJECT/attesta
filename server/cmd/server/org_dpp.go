@@ -72,7 +72,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 	}
 	snapshotJSON := "{}"
 	if rec.Snapshot != nil {
-		if raw, err := json.MarshalIndent(rec.Snapshot, "", "  "); err == nil {
+		if raw, err := json.MarshalIndent(org.PrintFiles(rec.Snapshot), "", "  "); err == nil {
 			snapshotJSON = string(raw)
 		}
 	}
