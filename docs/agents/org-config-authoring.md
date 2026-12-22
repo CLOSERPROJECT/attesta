@@ -283,7 +283,7 @@ stream:
       # each: {kind: lot, via: truckId}   # when lot has several refs to truck
 ```
 
-Validation (`ValidateOrgConfig` when a Config is parsed and when it is stored — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. An unknown key anywhere under `stream` is rejected with its full path, such as `stream.card.items.progres`. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+Validation (`ValidateOrgConfig` when a Config is parsed and when it is stored — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. An unknown key anywhere under `stream` is rejected with its full path, such as `stream.card.items.progres`. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance. `stream.outcomes` (optional) names the ways to [end work early](#ending-work-early-onsubmitclose).
 
 ### `stream.materials` (optional)
 
@@ -386,13 +386,61 @@ Top-level `qr.rules` (ordered) resolve Scan / cold `?entityId=` against the unfi
 
 ### Closing and the Open Domain
 
-Expressions, Commit gates, Worklist and the stream list bind the **Open Domain** only ([ADR-0020](../adr/0020-org-open-domain.md)). An Org stream instance **closes in the Commit that finishes it**: the same finished rule `/my` already uses (anchor Job instance finished, and every Job instance each `each` step selects finished). That Commit stamps the instance's Job instances, their Submissions, and every entity those Submissions **minted**. An entity the instance only patched is never stamped with that close. Records written outside every stream instance stay open; this ADR gives no way to close them. Closing is final—no reopen.
+Expressions, Commit gates, Worklist and the stream list bind the **Open Domain** only ([ADR-0020](../adr/0020-org-open-domain.md)). An Org stream instance **closes in the Commit that finishes it**, by the same finished rule `/my` already uses (anchor Job instance finished, and every Job instance each `each` step selects finished), or in a Commit that [ends it early](#ending-work-early-onsubmitclose). That Commit stamps the instance's Job instances, their Submissions, and every entity those Submissions **minted**. An entity the instance only patched is never stamped with that close. Records written outside every stream instance stay open; this ADR gives no way to close them. Closing is final—no reopen.
 
 Because `$domain` omits closed records, **counts and uniqueness over plant history undercount silently**. Do not encode running totals or “how many X ever” in expressions; numbered ids use [`number`](#entity-numbering-domainentitieskindnumber) ([ADR-0021](../adr/0021-org-entity-numbering.md)). Any other history rule needs a platform feature, not a Config expression.
 
 **`repeatable: false` and Job `startsWhen`** (including `all`) quantify over **open** Job instances only. A closed instance no longer blocks starting another of the same Job.
 
-Closing is checked only for the Commit's own instance, so Config must finish an instance through its own Tasks, and must not let the finished rule become true before the instance's work is over.
+Closing is checked only for the Commit's own instance, so Config must finish or end an instance through its own Tasks, and must not let the finished rule become true before the instance's work is over.
+
+### Ending work early (`onSubmit.close`)
+
+Use it when somebody decides that the work stops here and will never be finished, such as a rejected delivery. Name the outcomes under `stream`, and declare `close` on the Task where the decision is taken:
+
+```yaml
+stream:
+  outcomes:
+    rejected: {label: Rejected}
+# ...
+# a later Task of the anchor Job
+- id: decide
+  title: Accept or reject the delivery
+  roles: [inspector]
+  schema:
+    type: object
+    required: [decision]
+    properties:
+      decision: {type: string, title: Decision, enum: [accepted, rejected]}
+      rejectionReason: {type: string, title: "Reason (needed to reject; rejecting ends the work)"}
+  onSubmit:
+    transform:
+      - {op: patch, entity: delivery, id: $instance.id, set: {decision: $.decision}}
+    close:
+      outcome: rejected               # a key of stream.outcomes
+      when: '$.decision = "rejected"' # JSONata
+      reason: rejectionReason         # a field of this form
+```
+
+`when` is evaluated once, over the Domain after this Commit's transform. `$` is the submitted facts, and `$domain` and the transform's `as` names are bound as in the transform. On a first Task (the one that starts the instance) `$instance` is unbound: use `$` or an `as` name. An error in `when` refuses the Commit. When `when` holds and the reason is empty or only spaces, the Commit is refused with `reason-required` and the message is shown on that field. An ending Commit sends the person to the instance, whatever `onCommit` says. `onSubmit.http` still runs. What closing does is in [ADR-0020](../adr/0020-org-open-domain.md).
+
+Validation refuses:
+
+- a missing or empty `outcome`, `when` or `reason`, and any other key under `close`;
+- `close` on a Task outside `stream.instance.job`, or on a Task with `onSubmit.passport`;
+- an `outcome` that `stream.outcomes` does not declare, or a declared outcome without a `label`;
+- a `when` that does not parse or reads `$domain.submissions`;
+- a `reason` that is not a top-level `type: string` property of the Task schema, is a file, a Passport input or a choice (`enum`, `const`, `oneOf`, `anyOf`, `enumCatalogs`, `enumReads`), or is left out of the facts (chrome, `submit: false`);
+- any `close` on a Task with `dynamicProperties`.
+
+How to use it:
+
+- **Only for a final decision.** A decision that can be taken again, such as "on hold" or "request changes", is not an outcome. Keep the work open and gate it with `readyWhen` / `doneWhen`.
+- **Evidence first.** A closed instance takes no uploads, so a Task that uploads evidence for the decision comes before the deciding Task.
+- **Say it on the form.** The reason field's `title` or `description` says that it is needed for this decision and that the work then ends. It is not `required` in the schema, because other decisions need no reason.
+- **No guards downstream.** Later Tasks need no `readyWhen` against the rejected value.
+- **A second try is a new instance.** The id of the ended one is not used again.
+- **Keys are kept.** The stored value is the outcome key, and the label comes from the Active Config. A removed key is shown as it is.
 
 ### `openWhile` (entity kind)
 
@@ -528,5 +576,7 @@ Per Task, optional `onCommit` keys control **server-side** post-Commit routing (
 
 - **`navigation`:** `advance` keeps role-eligible auto-advance on the Job instance; `home` / `overview` force that destination (`overview` maps to **home** on the wire); `stay` parks on the submitted Task (download links; many-submit loops typically stay) and Commit ships deferred **Continue**. When Commit is **`mint.startingNew`** with authored `stay`, the wire first returns **`task`** + same-Task minted form bundle so the client lands on the real Job instance; subsequent `none`+`stay` Commits park ([ADR-0006](../adr/0006-org-operator-worklist-home.md)).
 - **`advanceTarget: false`:** never auto-advance to the next Task after this Commit. When nothing else is authored, land on **Worklist** home.
+
+A Commit that [ends the instance early](#ending-work-early-onsubmitclose) ignores both keys.
 
 The SPA follows Commit `navigation` only—it must not infer stay from links or invent navigate-from-stay to adopt a minted instance.

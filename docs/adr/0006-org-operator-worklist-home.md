@@ -12,6 +12,8 @@ Operators need a place to act next without a second rule engine or a list of fin
 
 **Amended by [ADR-0028](0028-remove-the-formata-runtime.md):** Org is the only stream runtime, so this home is the only one for working a stream instance.
 
+**Amended by [ADR-0020](0020-org-open-domain.md):** a Commit that ends the instance early leads `home`, also when the Task authors `stay` or `advance`.
+
 **Considered options:** (1) Four home bands + overview handoff — rejected: home is act-now only. (2) Keep Archive / overview for Org streams — rejected: the `/app` timeline and Past instances cover finished work. (3) Always stay on overview for role handoff — rejected: handoff is the next viewer’s act-now list. (4) Role-blind client filtering from Org Config — rejected (ADR-0005). (5) SPA re-derives post-Commit destination from Worklist — rejected. (6) Domain calendar Archive hierarchy — rejected. (7) `/app` as the operator landing — rejected (ADR-0014).
 
 **Rejected:** In progress/Completed on instance home; overview as the timeline; inventing stay from HTTP links; SPA inventing navigate-from-stay to adopt a minted Job instance; treating `/app` (unscoped) as the affiliated landing.

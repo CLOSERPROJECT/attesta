@@ -26,8 +26,14 @@ _Avoid_: Forms writing entities directly
 **Domain revision**: The count of writes to one Org stream's Domain, +1 per write; timelines compare it to know their projections are stale. See [ADR-0015](../adr/0015-org-domain-change-feed.md).\
 _Avoid_: version (Config version is a different noun), etag
 
-**Open Domain**: The part of an Org stream's Domain that Config expressions bind: the records of open Org stream instances plus plant-scoped records not yet closed. An instance and the entities it minted leave it in the Commit that finishes the instance. See [ADR-0020](../adr/0020-org-open-domain.md).\
+**Open Domain**: The part of an Org stream's Domain that Config expressions bind: the records of open Org stream instances plus plant-scoped records not yet closed. An instance and the entities it minted leave it in the Commit that **closes** the instance, except those carried by `openWhile`. See [ADR-0020](../adr/0020-org-open-domain.md).\
 _Avoid_: Live Domain; active Domain; a Domain per instance; History's closed filter as leaving the Open Domain
+
+**Closed** (Org stream instance): The instance takes no more work and never reopens, because a Commit finished it or ended it early with an **Outcome**. See [ADR-0020](../adr/0020-org-open-domain.md).\
+_Avoid_: Reading closed as done; reopening; Archive
+
+**Outcome** (status `ended`): Why an Org stream instance was closed before its work was finished: a name declared in `stream.outcomes`, with the person's reason. A finished instance has none. See [ADR-0020](../adr/0020-org-open-domain.md) and [authoring](../agents/org-config-authoring.md#ending-work-early-onsubmitclose).\
+_Avoid_: Task status; a decision that can be taken again (on hold, request changes); rejected Passport
 
 **Entity number**: The progressive the platform assigns at Commit to a minted entity of a numbered kind, from a per-bucket counter declared on the kind; the entity's id is built from it and it is never reused. See [ADR-0021](../adr/0021-org-entity-numbering.md).\
 _Avoid_: Count-based id expressions; auto-increment; renumbering on correction; an `id` on a numbered mint
@@ -101,7 +107,7 @@ _Avoid_: Filtering the default list on orgActionable alone; treating forMyRole a
 **Job instance**: One occurrence of a repeatable Job within the Org stream Domain. Distinct from Domain entities the Config may mint for the same real-world beat.\
 _Avoid_: Step instance (legacy experiment name); whole-config execution instance; Node (domain docs); treating the Job instance as a substitute for a Domain entity
 
-**finished** (Job instance): Platform rule—a Job instance is finished when every `submit: once` Task on it is `done` and every `submit: many` Task’s **doneWhen** is true. Drives the timeline, the member rollup on Act now cards and what leaves the **Open Domain**.\
+**finished** (Job instance): Platform rule—a Job instance is finished when every `submit: once` Task on it is `done` and every `submit: many` Task’s **doneWhen** is true. Drives the timeline, the member rollup on Act now cards and, with an **Outcome**, what leaves the **Open Domain**.\
 _Avoid_: Domain-predicate-only finished; ignoring `submit: many` Tasks for finished; a separate Job-level doneWhen expression
 
 **Task path**: Stable address of a Task under a Job (Job key + Task key).\
@@ -202,7 +208,7 @@ _Avoid_: Folding Drafts into Commit; SPA re-deriving post-Commit destination
 **Load**: Bring Worklist and Active Config context into the operator UI for one Org stream instance. Keyed by (org, stream, Org stream instance). See [ADR-0005](../adr/0005-org-worklist-server-projection.md) and [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Whole-config execution id as the load key; org-only Load without stream and instance
 
-**Worklist**: Server projection of act-now Jobs and **Task status** values for one Org stream instance, rendered as the `/app` timeline. Finished instances are found again under **Past instances**. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
+**Worklist**: Server projection of act-now Jobs and **Task status** values for one Org stream instance, rendered as the `/app` timeline. Closed instances are found again under **Past instances**. See [ADR-0005](../adr/0005-org-worklist-server-projection.md), [ADR-0006](../adr/0006-org-operator-worklist-home.md), and [ADR-0014](../adr/0014-org-config-as-stream.md).\
 _Avoid_: Job surface; Chrome; board; Operator home (the `/my` landing); peer home bands for In progress / Completed; plant-wide Worklist across instances
 
 **Provisional start**: The Worklist's offer to start a Job's first Task before its Job instance exists. For a Job with `seedField` it is bound to one `each` row, and that row's id, the **projection seed**, binds as `$instance.id` for form projection and provisional `readyWhen`, while Commit still opens a new Job instance. Authoring: [`org-config-authoring.md`](../agents/org-config-authoring.md#seed-bound-provisional-start).\

@@ -6,6 +6,8 @@ The Org Worklist and the `/my` timeline named the same Task states differently (
 
 **Amends [ADR-0005](0005-org-worklist-server-projection.md), [ADR-0006](0006-org-operator-worklist-home.md) and [ADR-0008](0008-org-task-submit-cardinality.md):** their status words are rewritten to this vocabulary, and `idle` is a Worklist status.
 
+**Amended by [ADR-0020](0020-org-open-domain.md):** on a closed Org stream instance a Task is only `done` or `upcoming`. It is `done` when it has a Submission or is done by the rule above, also for `submit: many`.
+
 **Amended by [ADR-0028](0028-remove-the-formata-runtime.md):** these are the only Task statuses, since no second runtime keeps its own.
 
 **Considered options:** (1) Keep the split server/timeline names — rejected: one state, several names, and `available` contradicting itself across layers. (2) Rename Formata statuses too — rejected: out of scope; Formata stays as is (a display-only rename would have been possible). (3) `others` or `ready` for the other-role state, keeping `active` for the viewer’s — rejected: `others` says whose, not that the work is current; operators read “To do” as theirs and “Active” as live work, with the role pill saying whose. (4) Keep `idle` out of the Worklist — rejected: the Worklist already carries per-instance Submission counts and `done` already depends on history, so a second translation layer buys nothing.
