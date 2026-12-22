@@ -104,7 +104,9 @@ const REFUSALS: Record<string, Entry> = {
 	'passport-exists': { commit: () => m.refusal_passport_exists() },
 	'config-rule': { commit: ({ detail }) => detail || m.refusal_general() },
 
-	schema: { commit: () => m.refusal_schema() },
+	schema: {
+		commit: ({ fields }) => (hasGone(fields) ? m.refusal_schema_gone() : m.refusal_schema())
+	},
 	'invalid-value': onValue(() => m.refusal_invalid_value()),
 	'nothing-to-submit': { commit: () => m.refusal_nothing_to_submit() },
 	'unknown-row': { commit: () => m.refusal_unknown_row() },
@@ -185,8 +187,14 @@ export function hasRefusalText(code: string): boolean {
 // A choice or a row that the form still offers is gone.
 const GONE_KEYWORDS = new Set(['enum', 'additionalProperties']);
 
+const hasGone = (fields: RefusalDetails['fields']) =>
+	Boolean(fields?.some((f) => GONE_KEYWORDS.has(f.keyword)));
+
 export function isPageOutOfDate(code: string, { fields }: RefusalDetails = {}): boolean {
-	return OUT_OF_DATE.has(code) || Boolean(fields?.some((f) => GONE_KEYWORDS.has(f.keyword)));
+	// The form asks for every value it requires before sending: one the server still
+	// misses is for a row or field the open form does not have.
+	const unasked = fields?.some((f) => f.keyword === 'required');
+	return OUT_OF_DATE.has(code) || hasGone(fields) || Boolean(unasked);
 }
 
 function entry(code: string): Entry {

@@ -85,14 +85,27 @@ export function wordSchemaErrors(
 	}));
 	return finishErrors(
 		localizeErrors(errors, locale).map((error) => {
-			const { at, params, message = '' } = error as (typeof errors)[number] & ErrorObject;
+			const { at, keyword, params, message = '' } = error as (typeof errors)[number] & ErrorObject;
 			// Ajv does not say which property is one too many; the path does.
 			const name = params.missingProperty ?? params.additionalProperty ?? params.propertyName;
-			return { path: typeof name === 'string' ? [...at, name] : at, message };
+			return {
+				path: typeof name === 'string' ? [...at, name] : at,
+				message: goneMessage(keyword, locale) ?? message
+			};
 		}),
 		value,
 		locale
 	);
+}
+
+/**
+ * The server holds the value to the form as it is now, and the open form accepted it: what it
+ * offered has gone since, and Ajv's words for that ask for something the person cannot do.
+ */
+function goneMessage(keyword: string, locale: Locale): string | undefined {
+	if (keyword === 'enum') return m.form_choice_gone({}, { locale });
+	if (keyword === 'additionalProperties') return m.form_part_gone({}, { locale });
+	return undefined;
 }
 
 /** Missing, or a list without the entries it needs: the same thing to the person. */

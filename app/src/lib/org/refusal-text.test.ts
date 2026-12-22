@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
+import * as m from '#lib/paraglide/messages.js';
 import { hasRefusalText, isPageOutOfDate, refusalText } from './refusal-text.js';
 
 const codes = [
@@ -67,6 +68,16 @@ describe('isPageOutOfDate', () => {
 		for (const code of ['task-done', 'closed', 'not-ready', 'data-changed']) {
 			expect(isPageOutOfDate(code), code).toBe(true);
 		}
+	});
+
+	test('a schema refusal about what the open form does not have is', () => {
+		const about = (keyword: string) => ({ fields: [{ path: ['a'], keyword, params: {} }] });
+		for (const keyword of ['enum', 'additionalProperties', 'required']) {
+			expect(isPageOutOfDate('schema', about(keyword)), keyword).toBe(true);
+		}
+		expect(isPageOutOfDate('schema', about('minimum'))).toBe(false);
+		expect(said('en', 'schema', about('enum'))).toBe(m.refusal_schema_gone({}, { locale: 'en' }));
+		expect(said('it', 'schema', about('minimum'))).toBe(m.refusal_schema({}, { locale: 'it' }));
 	});
 
 	test('what the person typed is not', () => {

@@ -50,6 +50,7 @@ describe('TaskForm after a refused Commit', () => {
 		await submit.click();
 		await expect.element(error).toBeInTheDocument();
 		await expect.element(field).toHaveValue('B1');
+		await expect.element(error).toHaveTextContent(`Pallet: ${m.form_choice_gone()}`);
 
 		await userEvent.fill(field, 'B2');
 		await expect.element(error).not.toBeInTheDocument();

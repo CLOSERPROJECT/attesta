@@ -1064,16 +1064,12 @@ describe('TimelineSession', () => {
 		];
 		const view = bootView('recycling');
 		const commits = fakeCommitsPort();
-		const h = harness(
-			{ kind: 'boot', stream: 'recycling' },
-			sequencedTimeline([view, view]),
-			{
-				formFetch: vi.fn(async () => formBundle({ title: 'Fresh', actingRoles })),
-				drafts: { edited: () => true },
-				events: fakeDomainEventsPort().port,
-				commits: commits.port
-			}
-		);
+		const h = harness({ kind: 'boot', stream: 'recycling' }, sequencedTimeline([view, view]), {
+			formFetch: vi.fn(async () => formBundle({ title: 'Fresh', actingRoles })),
+			drafts: { edited: () => true },
+			events: fakeDomainEventsPort().port,
+			commits: commits.port
+		});
 		await h.session.load();
 		h.session.connect();
 		const addr = timelineCards(h.session.view!)[0]!.ref!.address;

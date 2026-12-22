@@ -64,6 +64,29 @@ describe('server errors of a schema refusal', () => {
 		expect(told.map(({ path }) => path)).toEqual([['weights', 'PAL-3']]);
 	});
 
+	test.each(['en', 'it'] as const)(
+		'say for a person that what was offered is gone (%s)',
+		(locale) => {
+			const told = serverErrors(
+				'schema',
+				schemaRefusal([
+					{ path: ['pallet'], keyword: 'enum', params: { allowedValues: [] } },
+					{
+						path: ['weights'],
+						keyword: 'additionalProperties',
+						params: { additionalProperty: 'PAL-3' }
+					}
+				]),
+				{ pallet: 'PAL-1', weights: { 'PAL-3': 1 } },
+				locale
+			);
+			expect(told.map(({ message }) => message)).toEqual([
+				m.form_choice_gone({}, { locale }),
+				m.form_part_gone({}, { locale })
+			]);
+		}
+	);
+
 	test('put a list nobody filled in on the list, once', () => {
 		const told = serverErrors(
 			'schema',
