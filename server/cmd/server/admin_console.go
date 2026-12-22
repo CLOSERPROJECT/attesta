@@ -91,6 +91,10 @@ func orgAdminConsole(view OrgAdminView) AdminConsoleView {
 	}
 }
 
+func (v OrgAdminView) InviteRoleOptions() []RolesPickerOption {
+	return catalogRoleOptions(v.Roles)
+}
+
 // RoleDialogAutoOpen reports whether a role dialog should reopen after a failed POST.
 func (v OrgAdminView) RoleDialogAutoOpen(action, slug string) bool {
 	if strings.TrimSpace(v.RoleError) == "" {

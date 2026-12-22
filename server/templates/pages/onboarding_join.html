@@ -97,7 +97,7 @@
       <div class="form-field">
         <label>{{ t "onboarding_join_roles_label" }}</label>
         {{ if .SelectedOrgRoles }}
-          {{ template "roles_picker" (rolesPickerFromRoles .SelectedOrgRoles true) }}
+          {{ template "roles_picker" (rolesPicker .SelectedOrgRoles true) }}
         {{ else }}
           <div class="empty-state">
             <p class="empty-state-title">{{ t "onboarding_join_no_roles" }}</p>

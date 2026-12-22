@@ -59,7 +59,7 @@ func TestOrgPendingRowFromJoinRequest(t *testing.T) {
 	got := orgPendingRowFromJoinRequest(OrgAdminJoinRequestRow{
 		RequesterEmail: " join@example.com ",
 		CreatedAt:      " 2026-03-20 10:00 UTC ",
-		Roles: []OrgAdminRoleOption{
+		Roles: []RolesPickerOption{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 		},
 	})
@@ -75,7 +75,7 @@ func TestOrgPendingRowFromInvite(t *testing.T) {
 	got := orgPendingRowFromInvite(OrgAdminInviteRow{
 		Email:          " pending@example.com ",
 		CreatedAtLabel: " 2026-03-21 11:00 UTC ",
-		Roles: []OrgAdminRoleOption{
+		Roles: []RolesPickerOption{
 			{Slug: "approver", Name: "Approver", Palette: "orange"},
 		},
 	})

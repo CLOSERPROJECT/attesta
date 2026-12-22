@@ -70,7 +70,7 @@ type OnboardingJoinView struct {
 	HasSearched      bool
 	SelectedOrgSlug  string
 	SelectedOrgName  string
-	SelectedOrgRoles []Role
+	SelectedOrgRoles []RolesPickerOption
 	CurrentPage      int
 	TotalPages       int
 	Pagination       PaginationView
@@ -303,7 +303,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 	case err == nil && org != nil:
 		view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 		view.SelectedOrgName = strings.TrimSpace(org.Name)
-		view.SelectedOrgRoles = organizationCatalogRoles(rolesFromIdentityOrg(*org))
+		view.SelectedOrgRoles = catalogRoleOptions(rolesFromIdentityOrg(*org))
 	case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 		if view.ErrorKey == "" {
 			view.ErrorKey = "onboarding_error_org_not_found"
@@ -415,7 +415,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		case err == nil && org != nil:
 			view.SelectedOrgSlug = strings.TrimSpace(org.Slug)
 			view.SelectedOrgName = strings.TrimSpace(org.Name)
-			view.SelectedOrgRoles = organizationCatalogRoles(rolesFromIdentityOrg(*org))
+			view.SelectedOrgRoles = catalogRoleOptions(rolesFromIdentityOrg(*org))
 		case errors.Is(err, identity.ErrNotFound), err == nil && org == nil:
 			if view.ErrorKey == "" {
 				view.ErrorKey = "onboarding_error_org_not_found"

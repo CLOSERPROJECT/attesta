@@ -396,19 +396,11 @@ type RolesPickerView struct {
 	RequireSelection bool
 }
 
-func rolesPickerFromRoles(roles []Role, requireSelection bool) RolesPickerView {
-	options := make([]RolesPickerOption, 0, len(roles))
-	for _, role := range organizationCatalogRoles(roles) {
-		options = append(options, RolesPickerOption{
-			Slug:    role.Slug,
-			Name:    role.Name,
-			Palette: role.Palette,
-		})
-	}
+func rolesPicker(options []RolesPickerOption, requireSelection bool) RolesPickerView {
 	return RolesPickerView{Options: options, RequireSelection: requireSelection}
 }
 
-func rolesPickerFromOrgAdminOptions(options []OrgAdminRoleOption, requireSelection bool) RolesPickerView {
+func rolesPickerFromOrgAdminOptions(options []RolesPickerOption, requireSelection bool) RolesPickerView {
 	out := make([]RolesPickerOption, 0, len(options))
 	for _, option := range options {
 		if isOrgAdminRoleSlug(option.Slug) {

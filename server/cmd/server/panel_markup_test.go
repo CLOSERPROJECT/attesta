@@ -204,7 +204,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 				MembershipID: "membership-pending",
 				Email:        "pending@example.com",
 				Status:       "pending",
-				Roles: []OrgAdminRoleOption{
+				Roles: []RolesPickerOption{
 					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 				},
 				CreatedAtLabel: "2026-03-20 10:00 UTC",

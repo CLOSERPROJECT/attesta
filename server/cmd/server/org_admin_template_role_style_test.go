@@ -23,7 +23,7 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 				Email:      "user@example.com",
 				Activated:  true,
 				IsOrgAdmin: true,
-				RoleOptions: []OrgAdminRoleOption{
+				RoleOptions: []RolesPickerOption{
 					{
 						Slug:     "qa-reviewer",
 						Name:     "QA Reviewer",
@@ -116,7 +116,7 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 				IsOrgAdmin:             true,
 				IsSelf:                 true,
 				OrgAdminStandingLocked: true,
-				RoleOptions: []OrgAdminRoleOption{
+				RoleOptions: []RolesPickerOption{
 					{Slug: "approver", Name: "Approver", Selected: true},
 				},
 			},

@@ -21,7 +21,7 @@ func TestOrgAdminListRowMarkup(t *testing.T) {
 				Email:     "member@example.com",
 				Activated: true,
 				CanDelete: true,
-				RoleOptions: []OrgAdminRoleOption{
+				RoleOptions: []RolesPickerOption{
 					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald", Selected: true},
 				},
 			},

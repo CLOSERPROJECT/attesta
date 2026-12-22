@@ -235,7 +235,7 @@ type OrgAdminView struct {
 type OrgAdminJoinRequestRow struct {
 	ID             string
 	RequesterEmail string
-	Roles          []OrgAdminRoleOption
+	Roles          []RolesPickerOption
 	CreatedAt      string
 }
 
@@ -248,13 +248,6 @@ type OrgAdminErrors struct {
 	RolePalette  string
 	Invite       string
 	Users        string
-}
-
-type OrgAdminRoleOption struct {
-	Slug     string
-	Name     string
-	Palette  string
-	Selected bool
 }
 
 type OrgAdminRoleRow struct {
@@ -276,14 +269,14 @@ type OrgAdminUserRow struct {
 	OrgAdminStandingLocked bool
 	CanDelete              bool
 	DeleteReason           string
-	RoleOptions            []OrgAdminRoleOption
+	RoleOptions            []RolesPickerOption
 }
 
 type OrgAdminInviteRow struct {
 	MembershipID   string
 	Email          string
 	RoleSlugs      []string
-	Roles          []OrgAdminRoleOption
+	Roles          []RolesPickerOption
 	CreatedAt      time.Time
 	CreatedAtLabel string
 	Status         string
@@ -1649,6 +1642,15 @@ func rolesFromIdentityOrg(org identity.Org) []Role {
 	return roles
 }
 
+// catalogRoleOptions leaves Org admin out: it is standing, never picked as a Role.
+func catalogRoleOptions(roles []Role) []RolesPickerOption {
+	options := make([]RolesPickerOption, 0, len(roles))
+	for _, role := range organizationCatalogRoles(roles) {
+		options = append(options, RolesPickerOption{Slug: role.Slug, Name: role.Name, Palette: role.Palette})
+	}
+	return options
+}
+
 // ensureOrgAdminRoleOption reserves the Org admin slug when checking role-name
 // collisions. Org admin is membership standing, not a Role catalog entry — do not
 // use this to populate role pickers.
@@ -2368,10 +2370,10 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func buildOrgAdminRolePills(roles []Role) []OrgAdminRoleOption {
-	rolePills := make([]OrgAdminRoleOption, 0, len(roles))
+func buildOrgAdminRolePills(roles []Role) []RolesPickerOption {
+	rolePills := make([]RolesPickerOption, 0, len(roles))
 	for _, role := range roles {
-		rolePills = append(rolePills, OrgAdminRoleOption{
+		rolePills = append(rolePills, RolesPickerOption{
 			Slug:    role.Slug,
 			Name:    role.Name,
 			Palette: role.Palette,
@@ -2381,7 +2383,7 @@ func buildOrgAdminRolePills(roles []Role) []OrgAdminRoleOption {
 }
 
 // roleOptionsForSlugs resolves requested role slugs against the org catalog for pill display.
-func roleOptionsForSlugs(catalog []Role, slugs []string) []OrgAdminRoleOption {
+func roleOptionsForSlugs(catalog []Role, slugs []string) []RolesPickerOption {
 	bySlug := make(map[string]Role, len(catalog))
 	for _, role := range catalog {
 		key := canonifySlug(role.Slug)
@@ -2390,7 +2392,7 @@ func roleOptionsForSlugs(catalog []Role, slugs []string) []OrgAdminRoleOption {
 		}
 		bySlug[key] = role
 	}
-	out := make([]OrgAdminRoleOption, 0, len(slugs))
+	out := make([]RolesPickerOption, 0, len(slugs))
 	seen := make(map[string]struct{}, len(slugs))
 	for _, slug := range slug.Unique(slugs) {
 		key := canonifySlug(slug)
@@ -2406,7 +2408,7 @@ func roleOptionsForSlugs(catalog []Role, slugs []string) []OrgAdminRoleOption {
 			if name == "" {
 				name = role.Slug
 			}
-			out = append(out, OrgAdminRoleOption{
+			out = append(out, RolesPickerOption{
 				Slug:    role.Slug,
 				Name:    name,
 				Palette: role.Palette,
@@ -2417,7 +2419,7 @@ func roleOptionsForSlugs(catalog []Role, slugs []string) []OrgAdminRoleOption {
 		if isOrgAdminRoleSlug(slug) {
 			name = "Org Admin"
 		}
-		out = append(out, OrgAdminRoleOption{
+		out = append(out, RolesPickerOption{
 			Slug: slug,
 			Name: name,
 		})
@@ -2463,7 +2465,7 @@ func buildOrgAdminRoleRows(roles []Role, users []OrgAdminUserRow, invites []OrgA
 	return rows
 }
 
-func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []identity.User) []OrgAdminUserRow {
+func buildOrgAdminUserRowsFromIdentity(rolePills []RolesPickerOption, users []identity.User) []OrgAdminUserRow {
 	eligible := make([]identity.User, 0, len(users))
 	for _, orgUser := range users {
 		if identity.IsPlatformAdmin(orgUser.Email) {
@@ -2476,12 +2478,12 @@ func buildOrgAdminUserRowsFromIdentity(rolePills []OrgAdminRoleOption, users []i
 	orgUsers := make([]OrgAdminUserRow, 0, len(eligible))
 	for _, orgUser := range eligible {
 		roleSlugs := orgUser.RoleSlugs
-		roleOptions := make([]OrgAdminRoleOption, 0, len(rolePills))
+		roleOptions := make([]RolesPickerOption, 0, len(rolePills))
 		for _, role := range rolePills {
 			if isOrgAdminRoleSlug(role.Slug) {
 				continue
 			}
-			roleOptions = append(roleOptions, OrgAdminRoleOption{
+			roleOptions = append(roleOptions, RolesPickerOption{
 				Slug:     role.Slug,
 				Name:     role.Name,
 				Palette:  role.Palette,

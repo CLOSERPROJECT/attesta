@@ -10,7 +10,7 @@ import (
 func sharedTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"orgPendingRowFromJoinRequest": orgPendingRowFromJoinRequest,
-		"rolesPickerFromRoles":         rolesPickerFromRoles,
+		"rolesPicker":                  rolesPicker,
 		"dataAutoOpen":                 dataAutoOpen,
 		"paginationLinkAttrs":          paginationLinkAttrs,
 		"dict": func(values ...any) (map[string]any, error) {

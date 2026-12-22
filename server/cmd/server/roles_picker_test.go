@@ -76,15 +76,15 @@ func TestRolesPickerTemplateEmptyOptions(t *testing.T) {
 }
 
 func TestRolesPickerFromRolesOmitsOrgAdminStanding(t *testing.T) {
-	view := rolesPickerFromRoles([]Role{
+	options := catalogRoleOptions([]Role{
 		{Slug: "org-admin", Name: "Org Admin"},
 		{Slug: "viewer", Name: "Viewer", Palette: "sky"},
-	}, false)
-	if len(view.Options) != 1 || view.Options[0].Slug != "viewer" {
-		t.Fatalf("roles picker options = %#v, want viewer only", view.Options)
+	})
+	if len(options) != 1 || options[0].Slug != "viewer" {
+		t.Fatalf("roles picker options = %#v, want viewer only", options)
 	}
 
-	selected := rolesPickerFromOrgAdminOptions([]OrgAdminRoleOption{
+	selected := rolesPickerFromOrgAdminOptions([]RolesPickerOption{
 		{Slug: "org-admin", Name: "Org Admin", Selected: true},
 		{Slug: "viewer", Name: "Viewer", Palette: "sky", Selected: true},
 	}, false)
@@ -112,7 +112,7 @@ func TestOnboardingJoinDialogDisablesSubmitUntilRoles(t *testing.T) {
 	view := OnboardingJoinView{
 		SelectedOrgSlug:  "acme",
 		SelectedOrgName:  "Acme Org",
-		SelectedOrgRoles: []Role{{Slug: "viewer", Name: "Viewer", Palette: "sky"}},
+		SelectedOrgRoles: []RolesPickerOption{{Slug: "viewer", Name: "Viewer", Palette: "sky"}},
 	}
 
 	var out bytes.Buffer

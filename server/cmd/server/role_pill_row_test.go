@@ -47,7 +47,7 @@ func TestRolePillRowTemplateEmptyPillsRendersNothing(t *testing.T) {
 }
 
 func TestRolePillRowFromOrgAdminOptions(t *testing.T) {
-	got := rolePillRowFromOrgAdminOptions([]OrgAdminRoleOption{
+	got := rolePillRowFromOrgAdminOptions([]RolesPickerOption{
 		{Slug: "qa", Name: "QA Reviewer", Palette: "emerald"},
 		{Slug: " ", Name: "", Palette: "red"},
 	}, "lg")
@@ -57,7 +57,7 @@ func TestRolePillRowFromOrgAdminOptions(t *testing.T) {
 }
 
 func TestRolePillRowSelectedFromOrgAdminOptions(t *testing.T) {
-	got := rolePillRowSelectedFromOrgAdminOptions([]OrgAdminRoleOption{
+	got := rolePillRowSelectedFromOrgAdminOptions([]RolesPickerOption{
 		{Slug: "qa", Name: "QA", Palette: "emerald", Selected: true},
 		{Slug: "ops", Name: "Ops", Palette: "orange", Selected: false},
 	}, "sm")
