@@ -35,14 +35,14 @@ func TestSeedDemoSetsActiveConfigWithoutWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Org != "feragame" || cfg.Version != DefaultFixtureVersion {
+	if cfg.Org != "feragame" || cfg.Version != fixtureVersion(t) {
 		t.Fatalf("cfg = %#v", cfg)
 	}
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 
@@ -190,7 +190,7 @@ func TestSeedDemoWipesDomainAndSeedsStagedFixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.ActiveConfigVersion != DefaultFixtureVersion {
+	if loaded.ActiveConfigVersion != fixtureVersion(t) {
 		t.Fatalf("active = %q", loaded.ActiveConfigVersion)
 	}
 	if _, ok := loaded.Config.Jobs.Get("intake"); !ok {
@@ -328,7 +328,7 @@ func TestSeedDemoSkipEmptyDomainStaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 }
@@ -356,14 +356,14 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Org != "feragame" || cfg.Version != DefaultFixtureVersion {
+	if cfg.Org != "feragame" || cfg.Version != fixtureVersion(t) {
 		t.Fatalf("cfg = %#v", cfg)
 	}
 	version, err := configs.ActiveVersion(t.Context(), FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != DefaultFixtureVersion {
+	if version != fixtureVersion(t) {
 		t.Fatalf("active = %q", version)
 	}
 	got, err := domains.GetOpen(t.Context(), FeragameScope())
@@ -453,7 +453,7 @@ func TestSeedDemoFeragameDomainWipesAndStages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Org != "feragame" || cfg.Version != DefaultFixtureVersion {
+	if cfg.Org != "feragame" || cfg.Version != fixtureVersion(t) {
 		t.Fatalf("cfg = %#v", cfg)
 	}
 	got, err := domains.GetOpen(t.Context(), FeragameScope())
@@ -489,7 +489,7 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Org != "feragame" || cfg.Version != DefaultFixtureVersion {
+	if cfg.Org != "feragame" || cfg.Version != fixtureVersion(t) {
 		t.Fatalf("cfg = %#v", cfg)
 	}
 	got, err := domains.GetOpen(t.Context(), FeragameScope())

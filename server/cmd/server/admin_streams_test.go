@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,11 +22,12 @@ import (
 // the forms that a page shows. Organization a is called "Org a" and its stage "A".
 type adminStreamsBench struct {
 	*testing.T
-	server *Server
-	mux    http.Handler
-	store  *MemoryStore
-	cats   Catalogs
-	locale string
+	server   *Server
+	mux      http.Handler
+	store    *MemoryStore
+	cats     Catalogs
+	locale   string
+	versions int
 }
 
 func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
@@ -80,13 +82,35 @@ func (b *adminStreamsBench) put(stages ...string) {
 	}
 }
 
+// declaredStage adds what a store asks of any Config to one that only declares
+// what these tests read: its identity, inputs and Passports.
+func declaredStage(cfg org.OrgConfig) org.OrgConfig {
+	cfg.Timezone = "Europe/Rome"
+	cfg.Jobs = org.OrderedObject{Keys: []string{"work"}, Values: map[string]any{"work": org.Job{Repeatable: true}}}
+	stream := *cfg.Stream
+	stream.Instance = org.StreamInstance{Job: "work"}
+	stream.Steps = []org.StreamStep{{Job: "work"}}
+	cfg.Stream = &stream
+	if cfg.DPP != nil {
+		dpp := *cfg.DPP
+		dpp.Identity = org.DPPIdentityConfig{GTIN: "09506000134352", Lot: "$.id", Serial: "$.id"}
+		dpp.Snapshot = org.DPPSnapshotConfig{Expr: "{}"}
+		cfg.DPP = &dpp
+	}
+	return cfg
+}
+
 func (b *adminStreamsBench) putConfig(cfg org.OrgConfig) {
 	b.Helper()
+	cfg = declaredStage(cfg)
 	at := org.Scope{Org: cfg.Org, Stream: cfg.Stream.Key}
-	if err := b.server.orgConfigs.Put(b.Context(), at, "1", cfg); err != nil {
+	// A stored version never changes, so each declaration is its own.
+	b.versions++
+	version := strconv.Itoa(b.versions)
+	if err := b.server.orgConfigs.Put(b.Context(), at, version, cfg); err != nil {
 		b.Fatal(err)
 	}
-	if err := b.server.orgConfigs.SetActiveVersion(b.Context(), at, "1"); err != nil {
+	if err := b.server.orgConfigs.SetActiveVersion(b.Context(), at, version); err != nil {
 		b.Fatal(err)
 	}
 }

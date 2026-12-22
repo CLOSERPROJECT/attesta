@@ -166,9 +166,15 @@ func (c EntityCursor) after(createdAt time.Time, id string) bool {
 	return createdAt.Before(c.CreatedAt) || (createdAt.Equal(c.CreatedAt) && id < c.ID)
 }
 
+// ErrConfigVersionTaken means Put met a stored version that holds other content.
+var ErrConfigVersionTaken = errors.New("org: config version already holds other content; store the Config under a new version")
+
 // ConfigStore persists versioned Org Config documents and the Active Config version pointer.
 type ConfigStore interface {
 	Get(ctx context.Context, scope Scope, version string) (OrgConfig, error)
+	// Put refuses a Config that fails ValidateOrgConfig. A stored version never
+	// changes: the same content again does nothing, other content is
+	// ErrConfigVersionTaken.
 	Put(ctx context.Context, scope Scope, version string, cfg OrgConfig) error
 	ActiveVersion(ctx context.Context, scope Scope) (string, error)
 	SetActiveVersion(ctx context.Context, scope Scope, version string) error
@@ -194,7 +200,8 @@ func LoadActiveConfig(ctx context.Context, configs ConfigStore, scope Scope) (Or
 }
 
 // ActiveConfig says which Config is active without loading it. Two equal values
-// mean equal content: a seed rewrites a version in place, so Version alone does not.
+// mean equal content: DeleteStream frees a version for other content, so Version
+// alone does not.
 type ActiveConfig struct {
 	Scope   Scope
 	Version string
@@ -205,6 +212,37 @@ func sortActiveConfigs(active []ActiveConfig) {
 	slices.SortFunc(active, func(a, b ActiveConfig) int {
 		return cmp.Or(strings.Compare(a.Scope.Org, b.Scope.Org), strings.Compare(a.Scope.Stream, b.Scope.Stream))
 	})
+}
+
+// prepareConfig is the Config exactly as a store keeps it under scope and version.
+func prepareConfig(scope Scope, version string, cfg OrgConfig) (Scope, OrgConfig, []byte, string, error) {
+	fail := func(err error) (Scope, OrgConfig, []byte, string, error) {
+		return Scope{}, OrgConfig{}, nil, "", err
+	}
+	scope, err := scope.Normalize()
+	if err != nil {
+		return fail(err)
+	}
+	version = strings.TrimSpace(version)
+	if version == "" {
+		return fail(fmt.Errorf("org: version required"))
+	}
+	cfg.Org = scope.Org
+	cfg.Version = version
+	var stream StreamConfig
+	if cfg.Stream != nil {
+		stream = *cfg.Stream
+	}
+	stream.Key = scope.Stream
+	cfg.Stream = &stream
+	if err := ValidateOrgConfig(cfg); err != nil {
+		return fail(err)
+	}
+	payload, digest, err := encodeConfig(cfg)
+	if err != nil {
+		return fail(fmt.Errorf("org: config encode: %w", err))
+	}
+	return scope, cfg, payload, digest, nil
 }
 
 func encodeConfig(cfg OrgConfig) (payload []byte, digest string, err error) {
@@ -580,28 +618,20 @@ func (s *MemoryConfigStore) Get(_ context.Context, scope Scope, version string) 
 }
 
 func (s *MemoryConfigStore) Put(_ context.Context, scope Scope, version string, cfg OrgConfig) error {
-	scope, err := scope.Normalize()
+	scope, cfg, _, digest, err := prepareConfig(scope, version, cfg)
 	if err != nil {
 		return err
 	}
-	version = strings.TrimSpace(version)
-	if version == "" {
-		return fmt.Errorf("org: version required")
-	}
+	key := configKey(scope, cfg.Version)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cfg.Org = scope.Org
-	cfg.Version = version
-	if cfg.Stream == nil {
-		cfg.Stream = &StreamConfig{Key: scope.Stream}
-	} else {
-		cfg.Stream.Key = scope.Stream
+	if stored, ok := s.byOrgVer[key]; ok {
+		if stored.digest != digest {
+			return fmt.Errorf("%s/%s version %s: %w", scope.Org, scope.Stream, cfg.Version, ErrConfigVersionTaken)
+		}
+		return nil
 	}
-	_, digest, err := encodeConfig(cfg)
-	if err != nil {
-		return fmt.Errorf("org: config encode: %w", err)
-	}
-	s.byOrgVer[configKey(scope, version)] = memoryConfig{cfg: cfg, digest: digest}
+	s.byOrgVer[key] = memoryConfig{cfg: cfg, digest: digest}
 	return nil
 }
 

@@ -172,10 +172,6 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	if err != nil {
 		return CommitResult{}, err
 	}
-	if err := ValidateOrgConfig(cfg); err != nil {
-		return CommitResult{}, &CommitError{Kind: "prep", Message: err.Error()}
-	}
-
 	job, task, err := lookupLeafTask(cfg, ref)
 	if err != nil {
 		return CommitResult{}, &CommitError{Kind: "unknown-target", Message: err.Error()}

@@ -61,7 +61,7 @@ func committerWithReadyWhen(t *testing.T, taskID, readyWhen string, auth Authori
 
 	domains := NewMemoryDomainStore()
 	configs := NewMemoryConfigStore()
-	cfg.Version = DefaultFixtureVersion
+	cfg.Version = "1"
 	if err := configs.Put(t.Context(), FeragameScope(), cfg.Version, cfg); err != nil {
 		t.Fatal(err)
 	}

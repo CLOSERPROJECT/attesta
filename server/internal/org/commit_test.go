@@ -472,7 +472,10 @@ func TestCommitFailureAfterNumberedMintConsumesNoNumber(t *testing.T) {
 	})
 
 	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
-	if err := c.Configs.Put(t.Context(), FeragameScope(), DefaultFixtureVersion, cfg); err != nil {
+	if err := c.Configs.Put(t.Context(), FeragameScope(), "edited", cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Configs.SetActiveVersion(t.Context(), FeragameScope(), "edited"); err != nil {
 		t.Fatal(err)
 	}
 	_, err = c.Commit(t.Context(), FeragameScope(), adminOp(), CommitRequest{

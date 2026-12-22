@@ -186,9 +186,7 @@ func TestARequiredListOfFilesMayNotBeEmpty(t *testing.T) {
 		"reports": map[string]any{"type": "array", "title": "Reports", "items": map[string]any{"type": "string", "format": "file"}},
 		"extra":   map[string]any{"type": "array", "items": map[string]any{"type": "string", "format": "file"}},
 	}}
-	if err := h.committer.Configs.Put(t.Context(), fileScope, "1", cfg); err != nil {
-		t.Fatal(err)
-	}
+	mustPutActiveVersion(t, h.committer.Configs, fileScope, "2", cfg)
 	instance := h.open("J1")
 	for _, empty := range []map[string]any{{}, {"reports": nil}, {"reports": []any{}}} {
 		_, err := h.commit(fileInspect, "approve", instance, empty)
@@ -263,9 +261,7 @@ func visitConfig(t *testing.T) OrgConfig {
 
 func TestTheFirstTaskOfAnotherJobTakesItsFile(t *testing.T) {
 	h := newFileHarness(t)
-	if err := h.committer.Configs.Put(t.Context(), fileScope, "1", visitConfig(t)); err != nil {
-		t.Fatal(err)
-	}
+	mustPutActiveVersion(t, h.committer.Configs, fileScope, "2", visitConfig(t))
 	job := h.open("J1")
 	path := strings.Replace(uploadPath("arrive", job, "photo"), "jobId=job", "jobId=visit", 1)
 	start := strings.Replace(path, "&jobInstanceId="+job, "", 1)

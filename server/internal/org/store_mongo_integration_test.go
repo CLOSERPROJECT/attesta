@@ -61,14 +61,7 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 		t.Fatalf("submissions = %#v", got.Submissions)
 	}
 
-	cfg := OrgConfig{
-		ID:      "cfg-1",
-		Org:     org,
-		Version: "v1",
-		Roles:   []string{"administration"},
-		Jobs:    newOrderedObject(),
-	}
-	cfg.Jobs.Set("intake", map[string]any{"repeatable": true})
+	cfg := submitCardinalityConfig()
 	if err := configs.Put(ctx, Scope{Org: org, Stream: "main"}, "v1", cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -82,12 +75,12 @@ func TestMongoDomainAndConfigStoreRoundTrip(t *testing.T) {
 	if loaded.Version != "v1" || loaded.Org != org {
 		t.Fatalf("loaded = %#v", loaded)
 	}
-	intakeVal, ok := loaded.Jobs.Get("intake")
-	if !ok || len(loaded.Jobs.Keys) != 1 || loaded.Jobs.Keys[0] != "intake" {
+	sessionVal, ok := loaded.Jobs.Get("session")
+	if !ok || len(loaded.Jobs.Keys) != 1 || loaded.Jobs.Keys[0] != "session" {
 		t.Fatalf("jobs = %#v", loaded.Jobs)
 	}
-	if _, typed := intakeVal.(Job); !typed {
-		t.Fatalf("Get should normalize Job, got %T", intakeVal)
+	if _, typed := sessionVal.(Job); !typed {
+		t.Fatalf("Get should normalize Job, got %T", sessionVal)
 	}
 	active, err := configs.ActiveVersion(ctx, Scope{Org: org, Stream: "main"})
 	if err != nil {
@@ -189,7 +182,7 @@ func TestMongoSeedDemoWipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if active != DefaultFixtureVersion {
+	if active != fixtureVersion(t) {
 		t.Fatalf("active = %q", active)
 	}
 }
@@ -431,11 +424,11 @@ func TestMongoListActiveSeesARewriteFromAnotherProcess(t *testing.T) {
 		t.Fatal("seeding the same Config again changed its digest")
 	}
 	cfg.Stream.Materials = []string{"glass"}
-	if err := seed.Put(ctx, FeragameScope(), cfg.Version, cfg); err != nil {
-		t.Fatal(err)
+	if err := seed.Put(ctx, FeragameScope(), cfg.Version, cfg); !errors.Is(err, ErrConfigVersionTaken) {
+		t.Fatalf("Put of other content = %v, want ErrConfigVersionTaken", err)
 	}
-	if digestOf() == first {
-		t.Fatal("a rewrite of the same version kept its digest")
+	if digestOf() != first {
+		t.Fatal("a refused Put changed the stored digest")
 	}
 }
 

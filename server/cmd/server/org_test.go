@@ -131,7 +131,7 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &wire); err != nil {
 		t.Fatal(err)
 	}
-	if wire["org"] != "feragame" || wire["activeConfigVersion"] != org.DefaultFixtureVersion {
+	if wire["org"] != "feragame" || wire["activeConfigVersion"] != fixtureVersion(t) {
 		t.Fatalf("got = %#v", wire)
 	}
 	if wire["configId"] != "feragame-config" {

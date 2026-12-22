@@ -194,10 +194,12 @@ func TestSeedConfigSetKeepsSiblingStreamsAndWipesPerScope(t *testing.T) {
 	stale := Scope{Org: "lab-a", Stream: "retired"}
 	other := Scope{Org: "lab-c", Stream: "untouched"}
 	staleCfg := set.Configs[0]
-	staleCfg.Stream = &StreamConfig{Key: "retired"}
+	staleStream, otherStream := *set.Configs[0].Stream, *set.Configs[0].Stream
+	staleStream.Key, otherStream.Key = "retired", "untouched"
+	staleCfg.Stream = &staleStream
 	otherCfg := set.Configs[0]
 	otherCfg.Org = "lab-c"
-	otherCfg.Stream = &StreamConfig{Key: "untouched"}
+	otherCfg.Stream = &otherStream
 	for scope, cfg := range map[Scope]OrgConfig{stale: staleCfg, other: otherCfg} {
 		mustPutActive(t, configs, scope, cfg)
 		if err := domains.Put(ctx, scope, EmptyDomain()); err != nil {
@@ -264,10 +266,15 @@ func passportCount(t *testing.T, dpps DPPStore, scope Scope) int {
 
 func mustPutActive(t *testing.T, configs ConfigStore, scope Scope, cfg OrgConfig) {
 	t.Helper()
-	if err := configs.Put(context.Background(), scope, "1", cfg); err != nil {
+	mustPutActiveVersion(t, configs, scope, "1", cfg)
+}
+
+func mustPutActiveVersion(t *testing.T, configs ConfigStore, scope Scope, version string, cfg OrgConfig) {
+	t.Helper()
+	if err := configs.Put(context.Background(), scope, version, cfg); err != nil {
 		t.Fatal(err)
 	}
-	if err := configs.SetActiveVersion(context.Background(), scope, "1"); err != nil {
+	if err := configs.SetActiveVersion(context.Background(), scope, version); err != nil {
 		t.Fatal(err)
 	}
 }

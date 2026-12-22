@@ -51,9 +51,7 @@ func TestCommitReadyWhenSeesPlantDay(t *testing.T) {
 		job, _ := AsJob(cfg.Jobs.Values["session"])
 		job.Tasks[0]["readyWhen"] = tc.today
 		cfg.Jobs.Values["session"] = job
-		if err := c.Configs.Put(t.Context(), scope, "v1", cfg); err != nil {
-			t.Fatal(err)
-		}
+		mustPutActiveVersion(t, c.Configs, scope, tc.name, cfg)
 		_, err := c.Commit(t.Context(), scope, op, CommitRequest{
 			TaskPath: "session/start",
 			Value:    map[string]any{},

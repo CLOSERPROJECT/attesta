@@ -18,9 +18,6 @@ var feragameConfigYAML []byte
 //go:embed fixtures/second-stream-config.yaml
 var secondStreamConfigYAML []byte
 
-// DefaultFixtureVersion is the Config version assigned when seeding the Feragame fixture.
-const DefaultFixtureVersion = "1"
-
 // LoadFeragameConfigFixture parses the embedded Feragame YAML and renames
 // steps/substeps → jobs/tasks so Load speaks living nouns only.
 func LoadFeragameConfigFixture() (OrgConfig, error) {
@@ -103,7 +100,6 @@ func ParseOrgConfigYAML(raw []byte) (OrgConfig, error) {
 	cfg := OrgConfig{
 		ID:       id,
 		Org:      org,
-		Version:  DefaultFixtureVersion,
 		Timezone: timezone,
 		Jobs:     jobs,
 		RoleDefs: roleDefs,
@@ -150,6 +146,13 @@ func ParseOrgConfigYAML(raw []byte) (OrgConfig, error) {
 	if err := ValidateOrgConfig(cfg); err != nil {
 		return OrgConfig{}, err
 	}
+	// The version follows the content: a stored version never changes, so an
+	// edited file has to seed as a new one.
+	_, digest, err := encodeConfig(cfg)
+	if err != nil {
+		return OrgConfig{}, fmt.Errorf("org: config encode: %w", err)
+	}
+	cfg.Version = digest[:12]
 	return cfg, nil
 }
 
