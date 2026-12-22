@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -279,7 +280,7 @@ func TestSeedDemoKeepsAStreamWhoseInstancesAreAllClosed(t *testing.T) {
 	if err := domains.Put(t.Context(), scope, closingFixture()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := domains.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := domains.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		for i := range d.JobInstances {
 			d.JobInstances[i].Closing = Closing{Instance: d.JobInstances[i].ID, At: closeT1}
 		}

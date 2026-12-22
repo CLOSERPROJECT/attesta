@@ -318,7 +318,7 @@ type conflictOnceStore struct {
 	failed bool
 }
 
-func (s *conflictOnceStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+func (s *conflictOnceStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	if s.failed {
 		return s.DomainStore.Update(ctx, scope, fn, alongside...)
 	}
@@ -327,7 +327,7 @@ func (s *conflictOnceStore) Update(ctx context.Context, scope Scope, fn func(Dom
 	if err != nil {
 		return Domain{}, 0, err
 	}
-	if _, err := fn(open); err != nil {
+	if _, err := fn(ctx, open); err != nil {
 		return Domain{}, 0, err
 	}
 	return Domain{}, 0, ErrDomainConflict
@@ -451,7 +451,7 @@ func TestAFileOfAnotherScopeIsNotServedEvenWhenShown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := h.domains.Update(t.Context(), fileScope, func(d Domain) (Domain, error) {
+	if _, _, err := h.domains.Update(t.Context(), fileScope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Submissions = append(d.Submissions, Submission{JobID: "job", TaskID: "approve", JobInstanceID: job, Files: []string{foreign.ID}})
 		return d, nil
 	}); err != nil {

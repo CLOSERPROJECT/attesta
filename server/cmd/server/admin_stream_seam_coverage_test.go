@@ -136,7 +136,7 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 
 	t.Run("closed instance reads by address", func(t *testing.T) {
 		closed := newAdminOrgStreamServer(t)
-		if _, _, err := closed.orgDomains.Update(t.Context(), org.FeragameScope(), func(d org.Domain) (org.Domain, error) {
+		if _, _, err := closed.orgDomains.Update(t.Context(), org.FeragameScope(), func(_ context.Context, d org.Domain) (org.Domain, error) {
 			for i, inst := range d.JobInstances {
 				if inst.ID == org.SeedTruckID {
 					d.JobInstances[i].Closing = org.Closing{Instance: org.SeedTruckID, At: time.Date(2026, 11, 19, 11, 0, 0, 0, time.UTC)}

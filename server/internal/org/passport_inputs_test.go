@@ -161,14 +161,14 @@ func (s *countingDPPStore) GetByIdentity(ctx context.Context, gtin, lot, serial 
 // losing a write race.
 type retryingDomainStore struct{ *MemoryDomainStore }
 
-func (s retryingDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+func (s retryingDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	open, err := s.GetOpen(ctx, scope)
 	if errors.Is(err, ErrNotFound) {
 		open = EmptyDomain()
 	} else if err != nil {
 		return Domain{}, 0, err
 	}
-	if _, err := fn(open); err != nil {
+	if _, err := fn(ctx, open); err != nil {
 		return Domain{}, 0, err
 	}
 	return s.MemoryDomainStore.Update(ctx, scope, fn, alongside...)

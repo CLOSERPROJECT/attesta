@@ -382,7 +382,7 @@ var errDomainRetry = errors.New("org: domain update attempt lost a race")
 
 // Update does not use sess.WithTransaction: its automatic callback retry would
 // re-run fn (Commit's gates) without bound and never surface ErrDomainConflict.
-func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return Domain{}, 0, fmt.Errorf("org mongo domain update: %w", err)
@@ -407,7 +407,7 @@ func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Doma
 	return Domain{}, 0, ErrDomainConflict
 }
 
-func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, scope Scope, fn func(Domain) (Domain, error), alongside []StoreAlongside) (Domain, int64, error) {
+func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside []StoreAlongside) (Domain, int64, error) {
 	if err := sess.StartTransaction(domainTxnOptions()); err != nil {
 		return Domain{}, 0, domainTxnError("update", err)
 	}
@@ -424,8 +424,11 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 		return Domain{}, 0, domainWriteError(err)
 	}
 	// deriveDomainWrite needs current untouched, so fn gets a copy.
-	next, err := fn(cloneDomain(current))
+	next, err := fn(sc, cloneDomain(current))
 	if err != nil {
+		if lostDomainRace(err) {
+			return Domain{}, 0, errDomainRetry
+		}
 		return Domain{}, 0, err
 	}
 	write, err := deriveDomainWrite(current, next)

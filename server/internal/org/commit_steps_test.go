@@ -329,7 +329,7 @@ type leavingDomainStore struct {
 	leave func()
 }
 
-func (s leavingDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+func (s leavingDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	defer s.leave()
 	return s.DomainStore.Update(ctx, scope, fn, alongside...)
 }

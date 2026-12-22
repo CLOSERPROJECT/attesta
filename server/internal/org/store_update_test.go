@@ -11,7 +11,7 @@ import (
 
 type conflictDomainStore struct{ DomainStore }
 
-func (conflictDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
+func (conflictDomainStore) Update(context.Context, Scope, func(context.Context, Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
 	return Domain{}, 0, ErrDomainConflict
 }
 
@@ -23,7 +23,7 @@ func TestMemoryDomainStoreUpdateConcurrentAppendsAllLand(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _, err := s.Update(context.Background(), Scope{Org: "acme", Stream: "main"}, func(d Domain) (Domain, error) {
+			_, _, err := s.Update(context.Background(), Scope{Org: "acme", Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 				d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", JobInstanceID: string(rune('a' + i))})
 				return d, nil
 			})

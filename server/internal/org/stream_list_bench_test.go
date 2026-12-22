@@ -458,9 +458,9 @@ type captureDomainStore struct {
 	before, after Domain
 }
 
-func (c *captureDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
-	return c.DomainStore.Update(ctx, scope, func(d Domain) (Domain, error) {
-		next, err := fn(d)
+func (c *captureDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+	return c.DomainStore.Update(ctx, scope, func(ctx context.Context, d Domain) (Domain, error) {
+		next, err := fn(ctx, d)
 		c.before, c.after = d, next
 		return next, err
 	}, alongside...)
@@ -576,7 +576,7 @@ func BenchmarkMongoDomainStore(b *testing.B) {
 	b.Run(fmt.Sprintf("weighUpdate/trucks=%d/open=1", n), func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
-			_, _, err := store.Update(context.Background(), scope, func(d Domain) (Domain, error) {
+			_, _, err := store.Update(context.Background(), scope, func(_ context.Context, d Domain) (Domain, error) {
 				return write.applyTo(d), nil
 			})
 			if err != nil {

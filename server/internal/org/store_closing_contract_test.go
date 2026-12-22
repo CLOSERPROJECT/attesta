@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func closingFixture() Domain {
 // closeTruckT1 is the Commit that finishes T1: it appends its Submission, mints
 // a label that closes with T1 and a container that T1 carries, patches the
 // plant's silo, and stamps T1's Job instances and truck.
-func closeTruckT1(d Domain) (Domain, error) {
+func closeTruckT1(_ context.Context, d Domain) (Domain, error) {
 	d.Submissions = append(d.Submissions, Submission{
 		JobID: "lot_processing", TaskID: "lock", JobInstanceID: "L1", Facts: map[string]any{},
 		EntitiesTouched: []EntityTouch{
@@ -166,7 +167,7 @@ func contractClosingSplitsOpenFromInstance(t *testing.T, s DomainStore, org stri
 	}
 
 	// The carried container closes in a later Commit, which another instance makes.
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Submissions = append(d.Submissions, Submission{
 			JobID: "intake", TaskID: "arrive", JobInstanceID: "T2", Facts: map[string]any{},
 			EntitiesTouched: []EntityTouch{{Op: "patch", Entity: "container", ID: "C1"}},
@@ -216,7 +217,7 @@ func contractClosingRefusesRestamp(t *testing.T, s DomainStore, org string) {
 		"stamp a Job instance without a time":   func(d *Domain) { d.JobInstances[0].Closing = Closing{Instance: "T9"} },
 		"stamp a closing time without an owner": func(d *Domain) { setEntityClosing(d, "silo", "S1", Closing{At: closeT2}) },
 	} {
-		_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 			restamp(&d)
 			return d, nil
 		})
@@ -235,14 +236,14 @@ func contractOutcome(t *testing.T, s DomainStore, org string) {
 		t.Fatal(err)
 	}
 	late := Outcome{Key: "late", Reason: "after hours", UserName: "Ada"}
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.JobInstances[2].Outcome = late
 		return d, nil
 	}); err == nil {
 		t.Fatal("an outcome on open work: want it refused")
 	}
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
-		d, err := closeTruckT1(d)
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
+		d, err := closeTruckT1(t.Context(), d)
 		d.JobInstances[0].Outcome = late
 		d.JobInstances = append(d.JobInstances, JobInstance{JobID: "intake", ID: "T3", Closing: Closing{Instance: "T3", At: closeT1}, Outcome: late})
 		return d, err
@@ -279,7 +280,7 @@ func contractClosedRecordsAreOutOfReach(t *testing.T, s DomainStore, org string)
 	revision, _ := s.Revision(t.Context(), scope)
 
 	// The open callback cannot see truck T1, so a patch of it is a patch of nothing.
-	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Submissions = append(d.Submissions, Submission{
 			JobID: "intake", TaskID: "arrive", JobInstanceID: "T2", Facts: map[string]any{},
 			EntitiesTouched: []EntityTouch{{Op: "patch", Entity: "truck", ID: "T1"}},
@@ -306,7 +307,7 @@ func contractClosedRecordsAreOutOfReach(t *testing.T, s DomainStore, org string)
 		},
 	} {
 		calls := 0
-		_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+		_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 			calls++
 			return mint(d), nil
 		})
@@ -379,7 +380,7 @@ func contractUpdateMayMutateItsArgument(t *testing.T, s DomainStore, org string)
 	if err := s.Put(t.Context(), scope, closingFixture()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	if _, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Entities["silo"]["S1"]["kg"] = 42.0
 		d.Submissions = append(d.Submissions, Submission{
 			JobID: "intake", TaskID: "arrive", JobInstanceID: "T2", Facts: map[string]any{},
@@ -396,7 +397,7 @@ func contractUpdateMayMutateItsArgument(t *testing.T, s DomainStore, org string)
 
 	// The store persists what the Submissions account for: a change made in place
 	// without one is refused (memory) or never reaches the record (Mongo).
-	_, _, _ = s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	_, _, _ = s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Entities["silo"]["S1"]["kg"] = 7.0
 		return d, nil
 	})

@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,7 +16,7 @@ import (
 func stampInstanceClosed(t *testing.T, domains DomainStore, cfg OrgConfig, streamID string) {
 	t.Helper()
 	at := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
-	if _, _, err := domains.Update(t.Context(), FeragameScope(), func(d Domain) (Domain, error) {
+	if _, _, err := domains.Update(t.Context(), FeragameScope(), func(_ context.Context, d Domain) (Domain, error) {
 		members := resolveStreamMembers(cfg, configExprDomain(cfg, d, at), streamID)
 		owned := map[jobKey]bool{}
 		for i, inst := range d.JobInstances {

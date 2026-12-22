@@ -157,7 +157,8 @@ func (t taskCommit) on(domain Domain) *exprDomain {
 // as failed and may be stored.
 //
 //   - Before the write: the request, the files and, inside Domains.Update, every rule on the Domain
-//     it writes to. A lost race runs those rules again and nothing else, so they have no effects.
+//     it writes to. What those rules look up is read with the Domain, as one state. A lost race runs
+//     them again and nothing else, so they have no effects.
 //   - The write: Domain and Passport in one transaction (ADR-0019).
 //   - After it, once and in this order: next form, HTTP calls, links, change notification. None is
 //     tried again.
@@ -175,7 +176,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	var passport *DPPRecord
 	effects := c.effects(asked.scope)
 	inputs := newInputResolver(c.DPPs)
-	_, revision, err := c.Domains.Update(ctx, asked.scope, func(domain Domain) (Domain, error) {
+	_, revision, err := c.Domains.Update(ctx, asked.scope, func(ctx context.Context, domain Domain) (Domain, error) {
 		role, err := c.authorize(ctx, asked, domain)
 		if err != nil {
 			return Domain{}, err

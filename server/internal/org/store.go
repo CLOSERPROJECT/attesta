@@ -63,7 +63,9 @@ type OpenDomainStore interface {
 	// writes its result only if no other write landed in between. The result may
 	// append records and stamp closings (zero to {S,·}, {S,0} to {S,t}); anything
 	// else is an error. fn may run more than once and must not have side effects;
-	// its error is returned unchanged. A minted entity or appended Job instance
+	// what else it looks up with its ctx is read as of the same state as the Domain.
+	// Its error is returned unchanged, unless that ctx lost a race, which runs fn
+	// again. A minted entity or appended Job instance
 	// whose id a closed record holds fails with ErrClosedRecord, not a retry. An
 	// appended Submission that lists a file which another Submission lists, open or
 	// closed, fails with ErrFileTaken; of two concurrent writes only one can take it.
@@ -71,7 +73,7 @@ type OpenDomainStore interface {
 	// error is returned unchanged and leaves nothing written.
 	// Returns the written Domain and the revision of this write, or
 	// ErrDomainConflict when retries are exhausted.
-	Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error)
+	Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error)
 	// DeleteExceptStream removes every Domain for org whose stream key is not keepStream.
 	// Seed uses this to drop retired fixture stream keys while keeping keepStream.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
@@ -342,7 +344,7 @@ func (s *MemoryDomainStore) Put(_ context.Context, scope Scope, domain Domain) e
 	return nil
 }
 
-func (s *MemoryDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+func (s *MemoryDomainStore) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return Domain{}, 0, err
@@ -355,7 +357,7 @@ func (s *MemoryDomainStore) Update(ctx context.Context, scope Scope, fn func(Dom
 		full = EmptyDomain()
 	}
 	open := openDomain(full)
-	next, err := fn(cloneDomain(open))
+	next, err := fn(ctx, cloneDomain(open))
 	if err != nil {
 		return Domain{}, 0, err
 	}

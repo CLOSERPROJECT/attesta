@@ -74,10 +74,10 @@ type changedBeforeUpdate struct {
 	change func(*Domain)
 }
 
-func (s changedBeforeUpdate) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
-	return s.MemoryDomainStore.Update(ctx, scope, func(d Domain) (Domain, error) {
+func (s changedBeforeUpdate) Update(ctx context.Context, scope Scope, fn func(context.Context, Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+	return s.MemoryDomainStore.Update(ctx, scope, func(ctx context.Context, d Domain) (Domain, error) {
 		s.change(&d)
-		return fn(d)
+		return fn(ctx, d)
 	}, alongside...)
 }
 

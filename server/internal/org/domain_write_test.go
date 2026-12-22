@@ -1,6 +1,7 @@
 package org
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -171,7 +172,7 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredFactChange(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, _, err := s.Update(t.Context(), scope, func(d Domain) (Domain, error) {
+	_, _, err := s.Update(t.Context(), scope, func(_ context.Context, d Domain) (Domain, error) {
 		d.Entities["lot"]["L1"]["client"] = "SU"
 		d.Submissions = append(d.Submissions, Submission{JobID: "j", TaskID: "t", UserID: "ada"})
 		return d, nil
@@ -192,7 +193,7 @@ func TestMemoryDomainStoreUpdateRejectsUndeclaredFactChange(t *testing.T) {
 
 func TestMemoryDomainStoreUpdateRejectsUndeclaredEntityChange(t *testing.T) {
 	s := NewMemoryDomainStore()
-	_, _, err := s.Update(t.Context(), Scope{Org: "acme", Stream: "main"}, func(d Domain) (Domain, error) {
+	_, _, err := s.Update(t.Context(), Scope{Org: "acme", Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 		putKind(&d, "lot", EntityMap{"L9": {}})
 		return d, nil
 	})

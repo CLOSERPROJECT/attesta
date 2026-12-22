@@ -1264,7 +1264,7 @@ func (e *errDomainStore) Revision(context.Context, Scope) (int64, error) {
 	return 0, e.err
 }
 func (e *errDomainStore) Put(context.Context, Scope, Domain) error { return e.err }
-func (e *errDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
+func (e *errDomainStore) Update(context.Context, Scope, func(context.Context, Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
 	return Domain{}, 0, e.err
 }
 func (e *errDomainStore) DeleteStream(context.Context, Scope) error { return e.err }

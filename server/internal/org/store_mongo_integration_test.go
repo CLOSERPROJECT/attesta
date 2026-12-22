@@ -288,6 +288,54 @@ func TestMongoOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T) {
 	testOfTwoCommitsIssuingTogetherOneIsStored(t, mongoParcelStores)
 }
 
+// overtakenDPPStore lets another Commit store first, between a Commit's read of the Domain and its
+// first Passport lookup.
+type overtakenDPPStore struct {
+	DPPStore
+	overtake func()
+}
+
+func (s *overtakenDPPStore) Get(ctx context.Context, scope Scope, subjectID string) (DPPRecord, error) {
+	if overtake := s.overtake; overtake != nil {
+		s.overtake = nil
+		overtake()
+	}
+	return s.DPPStore.Get(ctx, scope, subjectID)
+}
+
+func TestMongoACommitDecidesOnOneStateOfDomainAndPassports(t *testing.T) {
+	h := newParcelHarnessOn(t, mongoParcelStores)
+	parcel := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+	winner := *h.committer
+	overtaken := &overtakenDPPStore{DPPStore: h.passports}
+	overtaken.overtake = func() {
+		h.committer = &winner
+		if _, err := h.commit("lock", parcel); err != nil {
+			t.Errorf("the winning Commit: %v", err)
+		}
+	}
+	loser := winner
+	loser.DPPs = overtaken
+	h.committer = &loser
+	_, err := h.commit("lock", parcel)
+	wantCommitErr(t, err, CodeClosed, "")
+}
+
+// A read inside the transaction can fail the way a write does.
+func TestMongoUpdateRunsAgainWhenAReadInItLosesARace(t *testing.T) {
+	store := NewMongoDomainStore(livingTestMongoDB(t))
+	runs := 0
+	_, _, err := store.Update(t.Context(), parcelScope, func(_ context.Context, d Domain) (Domain, error) {
+		if runs++; runs == 1 {
+			return Domain{}, fmt.Errorf("lookup: %w", mongo.CommandError{Labels: []string{"TransientTransactionError"}})
+		}
+		return d, nil
+	})
+	if err != nil || runs != 2 {
+		t.Errorf("err = %v after %d runs, want stored on the second", err, runs)
+	}
+}
+
 func TestMongoTheCommitThatClosesIssuesItsPassport(t *testing.T) {
 	testTheCommitThatClosesIssuesItsPassport(t, mongoParcelStores)
 }
@@ -314,7 +362,7 @@ func TestMongoFirstTaskCanStartAndEndAnInstance(t *testing.T) {
 func TestMongoAttemptThatLostLeavesNoPassport(t *testing.T) {
 	domains, passports := mongoParcelStores(t)
 	attempts := 0
-	_, revision, err := domains.Update(t.Context(), parcelScope, func(d Domain) (Domain, error) {
+	_, revision, err := domains.Update(t.Context(), parcelScope, func(_ context.Context, d Domain) (Domain, error) {
 		return d, nil
 	}, func(ctx context.Context) error {
 		attempts++
@@ -343,7 +391,7 @@ func TestMongoStreamsIssuingOneIdentityTogetherStoreItOnce(t *testing.T) {
 	for i := range n {
 		wg.Go(func() {
 			scope := Scope{Org: "acme", Stream: fmt.Sprintf("s%d", i)}
-			_, _, errs[i] = domains.Update(context.Background(), scope, func(d Domain) (Domain, error) {
+			_, _, errs[i] = domains.Update(context.Background(), scope, func(_ context.Context, d Domain) (Domain, error) {
 				return d, nil
 			}, func(ctx context.Context) error {
 				return passports.Create(ctx, DPPRecord{Org: scope.Org, Stream: scope.Stream, SubjectID: "P", GTIN: "1", Lot: "A", Serial: "S1"})
@@ -388,7 +436,7 @@ func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := 0
-	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(d Domain) (Domain, error) {
+	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 		calls++
 		if calls == 1 {
 			// Lands between this Update's read and its conditional write.
@@ -396,7 +444,7 @@ func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		return appendSubmission("a")(d)
+		return appendSubmission("a")(t.Context(), d)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -422,7 +470,7 @@ func TestMongoDomainUpdateConflictWhenRetriesExhausted(t *testing.T) {
 	if err := domains.Put(ctx, Scope{Org: org, Stream: "main"}, EmptyDomain()); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(d Domain) (Domain, error) {
+	_, _, err := domains.Update(ctx, Scope{Org: org, Stream: "main"}, func(_ context.Context, d Domain) (Domain, error) {
 		if err := domains.Put(ctx, Scope{Org: org, Stream: "main"}, EmptyDomain()); err != nil {
 			t.Fatal(err)
 		}
