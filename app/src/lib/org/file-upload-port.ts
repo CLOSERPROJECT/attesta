@@ -13,7 +13,7 @@ export type FileUploadTarget = {
 	field: string;
 };
 
-export type FileUploadOptions = {
+export type FileSendOptions = {
 	/** Aborting drops the upload; the promise then rejects. */
 	signal: AbortSignal;
 	/** Share of the bytes that left the browser, 0 to 1. */
@@ -22,7 +22,7 @@ export type FileUploadOptions = {
 
 export type FileUploadPort = {
 	/** Rejects with FileUploadError. */
-	upload(target: FileUploadTarget, file: File, options: FileUploadOptions): Promise<FileValue>;
+	upload(target: FileUploadTarget, file: File, options: FileSendOptions): Promise<FileValue>;
 };
 
 /**

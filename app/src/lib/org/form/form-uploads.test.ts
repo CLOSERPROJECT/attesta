@@ -4,7 +4,7 @@ import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
 import {
 	FileUploadError,
-	type FileUploadOptions as SendOptions,
+	type FileSendOptions,
 	type FileUploadPort,
 	type FileUploadTarget
 } from '../file-upload-port.js';
@@ -25,7 +25,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve));
 type Sent = {
 	target: FileUploadTarget;
 	file: File;
-	options: SendOptions;
+	options: FileSendOptions;
 	done: (value: FileValue) => void;
 	fail: (error: Error) => void;
 };

@@ -9,7 +9,7 @@ import FileUploadFixture from './file-upload-fixture.svelte';
 import { mergeSchemaDefaultsIntoFormData } from './schema-defaults.js';
 
 const text = { type: 'string' };
-/** As compileFileFields in Go writes it. */
+/** As compileFileShape in Go writes it. */
 const value = {
 	type: 'object',
 	required: ['fileId'],

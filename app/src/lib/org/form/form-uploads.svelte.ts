@@ -8,13 +8,18 @@ import {
 	type FileUploadTarget
 } from '../file-upload-port.js';
 import type { FileValue } from '../file-value.js';
-import { refuseBeforeSending, uploadFailure, type FileUploadOptions } from './file-upload-model.js';
+import {
+	refuseBeforeSending,
+	uploadFailure,
+	type FileUploadOptions,
+	type UploadFailure
+} from './file-upload-model.js';
 
 export type UploadRow = {
 	id: number;
 	file: File;
 	/** Null while it runs. */
-	failure: { message: string; canRetry: boolean } | null;
+	failure: UploadFailure | null;
 	/** Share sent, 0 to 1. */
 	progress: number;
 };
@@ -24,7 +29,7 @@ export type ParkedUpload = {
 	/** Where its field is in the form value, list positions included. */
 	path: string;
 	file: File;
-	failure: { message: string; canRetry: boolean };
+	failure: UploadFailure;
 };
 
 export type FormUploadsDeps = {
