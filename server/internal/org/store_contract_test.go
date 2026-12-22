@@ -994,6 +994,14 @@ func contractFileTakenOnce(t *testing.T, s DomainStore, org string) {
 	if _, _, err := s.Update(t.Context(), scope, takeFilesInJob("J2", "f2", "f1")); !errors.Is(err, ErrFileTaken) {
 		t.Fatalf("taking a file of a closed Submission = %v", err)
 	}
+	// Both are wrong here: the stores must name the same one.
+	_, _, err := s.Update(t.Context(), scope, func(ctx context.Context, d Domain) (Domain, error) {
+		d.JobInstances = append(d.JobInstances, JobInstance{JobID: "job", ID: "J1"})
+		return takeFilesInJob("J2", "f1")(ctx, d)
+	})
+	if !errors.Is(err, ErrFileTaken) {
+		t.Fatalf("a taken file and the id of a closed record = %v", err)
+	}
 	var wg sync.WaitGroup
 	errs := make([]error, 4)
 	for i := range errs {

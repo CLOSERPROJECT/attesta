@@ -370,11 +370,11 @@ func (s *MemoryDomainStore) Update(ctx context.Context, scope Scope, fn func(con
 	if err := derivedWriteMustMatch(open, next, write); err != nil {
 		return Domain{}, 0, err
 	}
-	if write.reusesClosedID(full) {
-		return Domain{}, 0, ErrClosedRecord
-	}
 	if len(filesListed(full.Submissions, write.files())) > 0 {
 		return Domain{}, 0, ErrFileTaken
+	}
+	if write.reusesClosedID(full) {
+		return Domain{}, 0, ErrClosedRecord
 	}
 	for _, store := range alongside {
 		if err := store(ctx); err != nil {
