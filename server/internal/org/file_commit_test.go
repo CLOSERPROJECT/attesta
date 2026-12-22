@@ -318,9 +318,9 @@ type conflictOnceStore struct {
 	failed bool
 }
 
-func (s *conflictOnceStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *conflictOnceStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	if s.failed {
-		return s.DomainStore.Update(ctx, scope, fn)
+		return s.DomainStore.Update(ctx, scope, fn, alongside...)
 	}
 	s.failed = true
 	open, err := s.GetOpen(ctx, scope)

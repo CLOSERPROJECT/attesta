@@ -17,8 +17,6 @@ type appliedCommit struct {
 	TaskID        string
 	Facts         map[string]any
 	Bindings      ExprBindings
-	// PassportInputs are what the Passport this Task issues will name.
-	PassportInputs []passportInputView
 }
 
 func (a appliedCommit) submissionAddress() SubmissionAddress {

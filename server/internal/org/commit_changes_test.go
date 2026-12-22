@@ -1,7 +1,6 @@
 package org
 
 import (
-	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -96,7 +95,8 @@ func TestCommitDoesNotNotifyWhenNothingWasWritten(t *testing.T) {
 
 func TestCommitNotifiesWhenLaterSideRecordFails(t *testing.T) {
 	c, domains, _ := testTaskCommitter(t, AllowAllAuthorizer{})
-	c.DPPs = &createErrDPPStore{err: errors.New("boom")}
+	c.DPPs = NewMemoryDPPStore()
+	c.LinkStore = failingLinkStore{}
 	c.Now = func() time.Time { return time.Date(2026, 11, 4, 14, 0, 0, 0, time.UTC) }
 	loadID, _ := seedFullyProcessedLoad(t, c)
 
@@ -108,8 +108,8 @@ func TestCommitNotifiesWhenLaterSideRecordFails(t *testing.T) {
 		JobInstanceID: loadID,
 		Value:         map[string]any{},
 	})
-	if err == nil {
-		t.Fatal("Commit succeeded, want DPP create error")
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	calls := notifier.recorded()

@@ -278,7 +278,7 @@ type passportInputView struct {
 
 // gatherPassportInputs resolves the upstream Passports a Passport for subjectID
 // names. Commit calls it inside the Domain Update callback and hands the result
-// to issueDPP, so nothing is resolved after the Domain write. The Lock preview
+// to freezeDPP, so nothing is resolved after the Domain write. The Lock preview
 // calls it with enforceMin false, so it shows what would freeze before the
 // operator has filled every input.
 func gatherPassportInputs(ctx context.Context, cfg OrgConfig, ev *exprDomain, subjectID string, r *inputResolver, enforceMin bool) ([]passportInputView, error) {

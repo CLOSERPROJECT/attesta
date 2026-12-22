@@ -28,6 +28,12 @@ type parcelHarness struct {
 	log       []string
 }
 
+func newParcelHarnessOn(t *testing.T, stores func(*testing.T) (DomainStore, DPPStore)) *parcelHarness {
+	t.Helper()
+	domains, passports := stores(t)
+	return newParcelHarness(t, domains, passports)
+}
+
 func newParcelHarness(t *testing.T, domains DomainStore, passports DPPStore) *parcelHarness {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/commit-effects.yaml")
@@ -247,57 +253,213 @@ func TestCommitRefusedCausesNothing(t *testing.T) {
 	}
 }
 
-func TestCommitSurvivesALinkStoreThatFails(t *testing.T) {
-	h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
-	parcel := h.open(map[string]any{"code": "P1", "serial": "S1"})
-	h.committer.LinkStore = failingLinkStore{}
-	res, err := h.commit("seal", parcel)
-	if err != nil {
-		t.Fatal(err)
+func (h *parcelHarness) wantFailed(res CommitResult, want ...EffectCode) {
+	h.t.Helper()
+	var got []EffectCode
+	for _, f := range res.FailedEffects {
+		got = append(got, f.Code)
 	}
-	if len(res.Links) != 2 {
-		t.Errorf("links = %#v", res.Links)
+	if !reflect.DeepEqual(got, want) {
+		h.t.Errorf("failed effects = %q, want %q", got, want)
 	}
 }
 
-func TestCommitStoredButNextFormFails(t *testing.T) {
-	h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
-	parcel := h.open(map[string]any{"code": "P1", "serial": "S1", "broken": true})
-	h.log = nil
-	if _, err := h.commit("seal", parcel); err == nil {
-		t.Fatal("want an error")
-	}
-	if got := h.revision(); got != 2 {
-		t.Errorf("revision %d, want 2: the Commit is stored", got)
-	}
-	h.wantLog("authorize", "notify")
+// Once stored, a Commit is a success that names what went wrong.
+func TestCommitStoredIsNeverRefused(t *testing.T) {
+	t.Run("links", func(t *testing.T) {
+		h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
+		parcel := h.open(map[string]any{"code": "P1", "serial": "S1"})
+		h.committer.LinkStore = failingLinkStore{}
+		res, err := h.commit("seal", parcel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Links) != 2 {
+			t.Errorf("links = %#v", res.Links)
+		}
+		h.wantFailed(res, EffectLinksNotSaved)
+	})
+	t.Run("http", func(t *testing.T) {
+		h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
+		parcel := h.open(map[string]any{"code": "P1", "serial": "S1"})
+		h.http.errs = []error{errors.New("printer down")}
+		res, err := h.commit("seal", parcel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.Links) != 1 || res.Links[0].Label != "Manifest" || res.Navigation != CommitNextTask {
+			t.Errorf("links = %#v, navigation %q", res.Links, res.Navigation)
+		}
+		h.wantFailed(res, EffectHTTPFailed)
+		if got := h.revision(); got != res.Revision || got != 2 {
+			t.Errorf("revision %d, result says %d, want 2", got, res.Revision)
+		}
+	})
+	t.Run("next form", func(t *testing.T) {
+		h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
+		parcel := h.open(map[string]any{"code": "P1", "serial": "S1", "broken": true})
+		h.log = nil
+		res, err := h.commit("seal", parcel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Navigation != CommitNextHome || res.NextTaskFormBundle != nil || len(res.Links) != 2 {
+			t.Errorf("navigation = %q, next form %#v, links %#v", res.Navigation, res.NextTaskFormBundle, res.Links)
+		}
+		h.wantFailed(res, EffectNextFormFailed)
+		h.wantLog("authorize", "http /effects/label", "http /effects/manifest", "links", "notify")
+	})
+	t.Run("the person leaves", func(t *testing.T) {
+		h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
+		parcel := h.open(map[string]any{"code": "P1", "serial": "S1"})
+		ctx, leave := context.WithCancel(t.Context())
+		h.committer.Domains = leavingDomainStore{h.domains, leave}
+		h.committer.HttpPort = cancellableHttpPort{h.http}
+		res, err := h.committer.Commit(ctx, parcelScope, parcelOp, CommitRequest{TaskPath: "parcel/seal", JobInstanceID: parcel, Value: map[string]any{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.wantFailed(res)
+	})
 }
 
-func TestCommitStoredButPassportFails(t *testing.T) {
-	for name, tc := range map[string]struct {
-		value map[string]any
-		setup func(h *parcelHarness)
-	}{
-		"identity does not evaluate": {value: map[string]any{"code": "P1"}},
-		"insert fails": {value: map[string]any{"code": "P1", "serial": "S1"}, setup: func(h *parcelHarness) {
-			h.committer.DPPs = &createErrDPPStore{err: errors.New("boom")}
-		}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			h := newParcelHarness(t, NewMemoryDomainStore(), NewMemoryDPPStore())
-			parcel := h.sealed(tc.value)
-			if tc.setup != nil {
-				tc.setup(h)
-			}
-			if _, err := h.commit("lock", parcel); err == nil {
-				t.Fatal("want an error")
-			}
-			if got := h.revision(); got != 3 {
-				t.Errorf("revision %d, want 3: the Commit is stored", got)
-			}
-			h.wantLog("authorize", "notify")
-		})
+// leavingDomainStore ends the request as soon as the write is stored.
+type leavingDomainStore struct {
+	DomainStore
+	leave func()
+}
+
+func (s leavingDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
+	defer s.leave()
+	return s.DomainStore.Update(ctx, scope, fn, alongside...)
+}
+
+type cancellableHttpPort struct{ HttpPort }
+
+func (p cancellableHttpPort) Request(ctx context.Context, req HttpRequest) (HttpPortResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return HttpPortResponse{}, err
 	}
+	return p.HttpPort.Request(ctx, req)
+}
+
+type createFailsDPPStore struct{ DPPStore }
+
+func (createFailsDPPStore) Create(context.Context, DPPRecord) error { return errors.New("boom") }
+
+func (h *parcelHarness) wantNoPassport(parcel string) {
+	h.t.Helper()
+	if _, err := h.passports.Get(h.t.Context(), parcelScope, parcel); !errors.Is(err, ErrNotFound) {
+		h.t.Errorf("passport of %s = %v, want none", parcel, err)
+	}
+}
+
+func TestPassportIsStoredWithTheDomainOrNotAtAll(t *testing.T) {
+	testPassportIsStoredWithTheDomainOrNotAtAll(t, func(*testing.T) (DomainStore, DPPStore) {
+		return NewMemoryDomainStore(), NewMemoryDPPStore()
+	})
+}
+
+func testPassportIsStoredWithTheDomainOrNotAtAll(t *testing.T, stores func(*testing.T) (DomainStore, DPPStore)) {
+	refused := func(t *testing.T, h *parcelHarness, parcel string) error {
+		t.Helper()
+		before := h.revision()
+		_, err := h.commit("lock", parcel)
+		if err == nil {
+			t.Fatal("want an error")
+		}
+		if after := h.revision(); after != before {
+			t.Errorf("revision %d → %d: a refused Commit is stored", before, after)
+		}
+		open, err2 := h.domains.GetOpen(t.Context(), parcelScope)
+		if err2 != nil || open.Kind("parcel")[parcel]["locked"] != nil {
+			t.Errorf("parcel = %#v, %v, want it open and not locked", open.Kind("parcel")[parcel], err2)
+		}
+		h.wantLog("authorize")
+		return err
+	}
+
+	t.Run("identity does not evaluate", func(t *testing.T) {
+		h := newParcelHarnessOn(t, stores)
+		parcel := h.sealed(map[string]any{"code": "P1"})
+		wantCommitErr(t, refused(t, h, parcel), CodeConfigError, "")
+		h.wantNoPassport(parcel)
+	})
+	t.Run("insert fails", func(t *testing.T) {
+		h := newParcelHarnessOn(t, stores)
+		parcel := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+		h.committer.DPPs = createFailsDPPStore{h.passports}
+		if err := refused(t, h, parcel); err.Error() != "boom" {
+			t.Errorf("err = %v", err)
+		}
+		h.committer.DPPs = h.passports
+		if _, err := h.commit("lock", parcel); err != nil {
+			t.Errorf("the same Commit again: %v", err)
+		}
+		if _, err := h.passports.Get(t.Context(), parcelScope, parcel); err != nil {
+			t.Error(err)
+		}
+	})
+	t.Run("identity already issued", func(t *testing.T) {
+		h := newParcelHarnessOn(t, stores)
+		first := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+		if _, err := h.commit("lock", first); err != nil {
+			t.Fatal(err)
+		}
+		second := h.sealed(map[string]any{"code": "P2", "serial": "S1"})
+		wantCommitErr(t, refused(t, h, second), CodePassportExists, "")
+		h.wantNoPassport(second)
+	})
+}
+
+// issueTogether locks both parcels at once and returns the refusal of the one that lost.
+func (h *parcelHarness) issueTogether(a, b string) error {
+	h.t.Helper()
+	before := h.revision()
+	// The harness log is not for concurrent use.
+	h.committer.Authorizer, h.committer.HttpPort, h.committer.LinkStore, h.committer.Changes = roleAuthorizer{}, nil, nil, nil
+	errs := make(chan error)
+	for _, parcel := range []string{a, b} {
+		go func() {
+			_, err := h.commit("lock", parcel)
+			errs <- err
+		}()
+	}
+	lost, other := <-errs, <-errs
+	if lost == nil {
+		lost, other = other, lost
+	}
+	if lost == nil || other != nil {
+		h.t.Fatalf("errors = %v and %v, want one stored and one refused", lost, other)
+	}
+	if after := h.revision(); after != before+1 {
+		h.t.Errorf("revision %d → %d, want one Commit stored", before, after)
+	}
+	page, err := h.passports.List(h.t.Context(), PassportQuery{Sources: []PassportSource{{Org: "acme", Stream: "parcels"}}})
+	if err != nil || len(page.Items) != 1 {
+		h.t.Errorf("%d Passports, %v, want 1", len(page.Items), err)
+	}
+	return lost
+}
+
+func TestOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T) {
+	testOfTwoCommitsIssuingTogetherOneIsStored(t, func(*testing.T) (DomainStore, DPPStore) {
+		return NewMemoryDomainStore(), NewMemoryDPPStore()
+	})
+}
+
+func testOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T, stores func(*testing.T) (DomainStore, DPPStore)) {
+	t.Run("same subject", func(t *testing.T) {
+		h := newParcelHarnessOn(t, stores)
+		parcel := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+		wantCommitErr(t, h.issueTogether(parcel, parcel), CodeClosed, "")
+	})
+	t.Run("same identity", func(t *testing.T) {
+		h := newParcelHarnessOn(t, stores)
+		first := h.sealed(map[string]any{"code": "P1", "serial": "S1"})
+		second := h.sealed(map[string]any{"code": "P2", "serial": "S1"})
+		wantCommitErr(t, h.issueTogether(first, second), CodePassportExists, "")
+	})
 }
 
 // Each request breaks its own rule and the ones below it.

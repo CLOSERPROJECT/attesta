@@ -55,8 +55,6 @@ export type CommitResult = {
 	nextTaskFormBundle?: TaskFormBundle | null;
 	/** Successful HttpPort side-effects; empty when Task has no onSubmit.http. */
 	links?: HttpLinkItem[];
-	/** HttpPort failures; Domain remains committed server-side. */
-	httpErrors?: string[];
 	/** Domain revision this Commit wrote. */
 	revision?: number;
 };

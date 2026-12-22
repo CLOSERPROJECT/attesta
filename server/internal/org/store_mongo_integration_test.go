@@ -271,6 +271,90 @@ func TestMongoJobThatIsNotRepeatableStartsOnce(t *testing.T) {
 	testJobStartsOnceUnderConcurrentCommits(t, NewMongoDomainStore(livingTestMongoDB(t)))
 }
 
+func mongoParcelStores(t *testing.T) (DomainStore, DPPStore) {
+	db := livingTestMongoDB(t)
+	passports := NewMongoDPPStore(db)
+	if err := passports.EnsureIndexes(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return NewMongoDomainStore(db), passports
+}
+
+func TestMongoPassportIsStoredWithTheDomainOrNotAtAll(t *testing.T) {
+	testPassportIsStoredWithTheDomainOrNotAtAll(t, mongoParcelStores)
+}
+
+func TestMongoOfTwoCommitsIssuingTogetherOneIsStored(t *testing.T) {
+	testOfTwoCommitsIssuingTogetherOneIsStored(t, mongoParcelStores)
+}
+
+func TestMongoAttemptThatLostLeavesNoPassport(t *testing.T) {
+	domains, passports := mongoParcelStores(t)
+	attempts := 0
+	_, revision, err := domains.Update(t.Context(), parcelScope, func(d Domain) (Domain, error) {
+		return d, nil
+	}, func(ctx context.Context) error {
+		attempts++
+		if err := passports.Create(ctx, DPPRecord{Org: "acme", Stream: "parcels", SubjectID: "P1", GTIN: "1", Lot: "A", Serial: "S1"}); err != nil {
+			return err
+		}
+		if attempts == 1 {
+			return errDomainRetry
+		}
+		return nil
+	})
+	if err != nil || revision != 1 || attempts != 2 {
+		t.Fatalf("revision %d after %d attempts: %v", revision, attempts, err)
+	}
+	if _, err := passports.Get(t.Context(), parcelScope, "P1"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The streams share no head, so only the Passport itself can stop the second one.
+func TestMongoStreamsIssuingOneIdentityTogetherStoreItOnce(t *testing.T) {
+	domains, passports := mongoParcelStores(t)
+	const n = 4
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			scope := Scope{Org: "acme", Stream: fmt.Sprintf("s%d", i)}
+			_, _, errs[i] = domains.Update(context.Background(), scope, func(d Domain) (Domain, error) {
+				return d, nil
+			}, func(ctx context.Context) error {
+				return passports.Create(ctx, DPPRecord{Org: scope.Org, Stream: scope.Stream, SubjectID: "P", GTIN: "1", Lot: "A", Serial: "S1"})
+			})
+		})
+	}
+	wg.Wait()
+	stored := 0
+	for i, err := range errs {
+		scope := Scope{Org: "acme", Stream: fmt.Sprintf("s%d", i)}
+		revision, revErr := domains.Revision(t.Context(), scope)
+		if revErr != nil {
+			t.Fatal(revErr)
+		}
+		_, getErr := passports.Get(t.Context(), scope, "P")
+		switch {
+		case err == nil:
+			stored++
+			if revision != 1 || getErr != nil {
+				t.Errorf("%s stored: revision %d, passport %v", scope.Stream, revision, getErr)
+			}
+		case errors.Is(err, ErrDPPExists) || errors.Is(err, ErrDomainConflict):
+			if revision != 0 || !errors.Is(getErr, ErrNotFound) {
+				t.Errorf("%s refused: revision %d, passport %v", scope.Stream, revision, getErr)
+			}
+		default:
+			t.Errorf("%s: %v", scope.Stream, err)
+		}
+	}
+	if stored != 1 {
+		t.Errorf("%d stored, want 1", stored)
+	}
+}
+
 func TestMongoDomainPutBumpsRevisionSoStaleUpdateRetries(t *testing.T) {
 	db := livingTestMongoDB(t)
 	ctx := t.Context()

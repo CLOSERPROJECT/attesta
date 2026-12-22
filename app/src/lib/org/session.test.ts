@@ -504,8 +504,7 @@ describe('OrgSession', () => {
 					url: 'https://example.test/01/09506000134352',
 					action: 'link' as const
 				}
-			],
-			httpErrors: ['warn']
+			]
 		}));
 		const session = new OrgSession({
 			load: { load: async () => sample },
@@ -522,7 +521,6 @@ describe('OrgSession', () => {
 			mint: { kind: 'none' }
 		});
 		expect(session.lastHttpLinks).toHaveLength(1);
-		expect(session.lastHttpErrors).toEqual(['warn']);
 
 		const stayCommit = vi.fn(async () => ({
 			org: 'feragame',
@@ -537,8 +535,7 @@ describe('OrgSession', () => {
 					url: 'https://example.test/01/09506000134352',
 					action: 'link' as const
 				}
-			],
-			httpErrors: ['warn']
+			]
 		}));
 		const staySession = new OrgSession({
 			load: { load: async () => sample },
@@ -559,7 +556,6 @@ describe('OrgSession', () => {
 		expect(staySession.lastHttpLinks).toHaveLength(1);
 		staySession.clearLinksStay();
 		expect(staySession.lastHttpLinks).toEqual([]);
-		expect(staySession.lastHttpErrors).toEqual([]);
 	});
 
 	test('commit denial keeps Draft and re-Loads Worklist', async () => {

@@ -78,21 +78,17 @@ function parseContinueNavigation(raw: unknown): ContinueNavigation | null {
 	return null;
 }
 
-/** Normalize Commit JSON so SPA always sees arrays for links / httpErrors. */
+/** Normalize Commit JSON so SPA always sees an array for links. */
 export function parseCommitResult(raw: unknown): CommitResult {
 	const body = raw as CommitResult;
 	const linksRaw = Array.isArray((raw as { links?: unknown })?.links)
 		? (raw as { links: unknown[] }).links
-		: [];
-	const errorsRaw = Array.isArray((raw as { httpErrors?: unknown })?.httpErrors)
-		? (raw as { httpErrors: unknown[] }).httpErrors
 		: [];
 	const links: HttpLinkItem[] = [];
 	for (const item of linksRaw) {
 		const parsed = parseHttpLinkItem(item);
 		if (parsed) links.push(parsed);
 	}
-	const httpErrors = errorsRaw.filter((e): e is string => typeof e === 'string');
 	const nextBundle = parseOptionalTaskFormBundle(
 		(raw as { nextTaskFormBundle?: unknown })?.nextTaskFormBundle
 	);
@@ -115,7 +111,6 @@ export function parseCommitResult(raw: unknown): CommitResult {
 		continueNavigation,
 		nextTaskFormBundle: nextBundle,
 		links,
-		httpErrors,
 		...(submissionId !== undefined ? { submissionId } : {}),
 		...(revision !== undefined ? { revision } : {})
 	};

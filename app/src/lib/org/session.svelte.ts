@@ -93,7 +93,6 @@ export class OrgSession {
 	commitRefusal = $state.raw<CommitDomainError | null>(null);
 	/** Last Commit HttpPort links (FormPlan strip can wait for ticket 14). */
 	lastHttpLinks = $state.raw<HttpLinkItem[]>([]);
-	lastHttpErrors = $state.raw<string[]>([]);
 	drafts = $state.raw<Record<string, DraftEntry>>({});
 	/**
 	 * Seed captured for a Task path after URL strip (timeline soft-nav loses `?seed.*`).
@@ -398,7 +397,6 @@ export class OrgSession {
 				}
 			}
 			this.lastHttpLinks = committed.links ?? [];
-			this.lastHttpErrors = committed.httpErrors ?? [];
 			this.clearDraft(req.taskPath, bagKey ?? req.jobInstanceId);
 			this.clearOpenSeed(req.taskPath);
 			return {
@@ -417,7 +415,6 @@ export class OrgSession {
 				for (const observer of this.#commitObservers) observer.outOfDate?.();
 			}
 			this.lastHttpLinks = [];
-			this.lastHttpErrors = [];
 			await this.refreshKeepDrafts();
 			return null;
 		} finally {
@@ -429,7 +426,6 @@ export class OrgSession {
 	/** Clear session leave-link state (stay → recap, or non-stay post-Commit navigate). */
 	clearLinksStay = (): void => {
 		this.lastHttpLinks = [];
-		this.lastHttpErrors = [];
 	};
 
 	#syncIdentityFromResult = (

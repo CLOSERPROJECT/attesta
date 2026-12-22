@@ -312,8 +312,8 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 	if !strings.HasPrefix(committed.Links[0].URL, "data:application/pdf;base64,") {
 		t.Fatalf("labels url = %q", committed.Links[0].URL)
 	}
-	if len(committed.HttpErrors) != 0 {
-		t.Fatalf("httpErrors = %#v", committed.HttpErrors)
+	if len(committed.FailedEffects) != 0 {
+		t.Fatalf("failedEffects = %#v", committed.FailedEffects)
 	}
 	if len(committed.Worklist.Jobs) == 0 {
 		t.Fatal("Commit JSON missing worklist jobs")

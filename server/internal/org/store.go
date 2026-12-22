@@ -40,6 +40,11 @@ func ScopeFromConfig(cfg OrgConfig) (Scope, error) {
 	return Scope{Org: cfg.Org, Stream: cfg.Stream.Key}.Normalize()
 }
 
+// StoreAlongside stores records together with a Domain write. ctx carries the write's
+// transaction, so what it writes with ctx to the same database is stored with the Domain
+// or not at all. It runs once per attempt.
+type StoreAlongside func(ctx context.Context) error
+
 type OpenDomainStore interface {
 	// GetOpen returns the Open Domain: the records with no closing time, plus
 	// every counter. ErrNotFound when no Domain is stored.
@@ -62,9 +67,11 @@ type OpenDomainStore interface {
 	// whose id a closed record holds fails with ErrClosedRecord, not a retry. An
 	// appended Submission that lists a file which another Submission lists, open or
 	// closed, fails with ErrFileTaken; of two concurrent writes only one can take it.
+	// alongside, at most one, runs last, when nothing but the write itself is left; its
+	// error is returned unchanged and leaves nothing written.
 	// Returns the written Domain and the revision of this write, or
 	// ErrDomainConflict when retries are exhausted.
-	Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error)
+	Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error)
 	// DeleteExceptStream removes every Domain for org whose stream key is not keepStream.
 	// Seed uses this to drop retired fixture stream keys while keeping keepStream.
 	DeleteExceptStream(ctx context.Context, org, keepStream string) error
@@ -335,7 +342,7 @@ func (s *MemoryDomainStore) Put(_ context.Context, scope Scope, domain Domain) e
 	return nil
 }
 
-func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *MemoryDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return Domain{}, 0, err
@@ -366,6 +373,11 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	}
 	if len(filesListed(full.Submissions, write.files())) > 0 {
 		return Domain{}, 0, ErrFileTaken
+	}
+	for _, store := range alongside {
+		if err := store(ctx); err != nil {
+			return Domain{}, 0, err
+		}
 	}
 	write.apply(&full)
 	s.byKey[key] = full

@@ -74,11 +74,11 @@ type changedBeforeUpdate struct {
 	change func(*Domain)
 }
 
-func (s changedBeforeUpdate) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s changedBeforeUpdate) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	return s.MemoryDomainStore.Update(ctx, scope, func(d Domain) (Domain, error) {
 		s.change(&d)
 		return fn(d)
-	})
+	}, alongside...)
 }
 
 func TestCommitChecksTheInstanceOnTheDomainItWrites(t *testing.T) {

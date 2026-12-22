@@ -77,7 +77,8 @@ type CommitResult struct {
 	// NextTaskFormBundle when Navigation or ContinueNavigation is task.
 	NextTaskFormBundle *TaskFormBundle `json:"nextTaskFormBundle,omitempty"`
 	Links              []HttpLinkItem  `json:"links,omitempty"`
-	HttpErrors         []string        `json:"httpErrors,omitempty"`
+	// FailedEffects is what went wrong after the Commit was stored.
+	FailedEffects []FailedEffect `json:"failedEffects,omitempty"`
 }
 
 type TaskCommitter struct {
@@ -94,10 +95,10 @@ type TaskCommitter struct {
 	// PublicOrigin is the configured absolute origin (PUBLIC_BASE_URL). Empty omits
 	// $qrEndpoint. Wired by cmd/server; org does not getenv.
 	PublicOrigin string
-	// LinkStore persists Commit links[] after HttpPort. Nil skips persist; Put errors
-	// never fail Commit or roll back Domain (response still returns links for stay UI).
+	// LinkStore persists Commit links[] after HttpPort. Nil skips persist.
 	LinkStore LinkStore
-	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook.
+	// DPPs persists Passport records when onSubmit.passport is set. Required for that hook, and
+	// in the same database as Domains: a Passport is stored with the Domain or not at all.
 	DPPs DPPStore
 	// Changes hears about Domain writes; nil disables notifications (seeds, tests).
 	Changes DomainChangeNotifier
@@ -151,8 +152,8 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		return CommitResult{}, err
 	}
 
-	// The rules run again on each retry, so a concurrent Commit cannot slip past them.
 	var applied appliedCommit
+	var passport *DPPRecord
 	effects := c.effects(asked.scope)
 	inputs := newInputResolver(c.DPPs)
 	_, revision, err := c.Domains.Update(ctx, asked.scope, func(domain Domain) (Domain, error) {
@@ -163,27 +164,26 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if applied, err = asked.applyTo(ctx, domain, inputs); err != nil {
 			return Domain{}, err
 		}
-		return applied.Domain, effects.check(ctx, asked, &applied, inputs)
+		passport, err = effects.freezePassport(ctx, asked, applied, inputs)
+		return applied.Domain, err
+	}, func(ctx context.Context) error {
+		return effects.storePassport(ctx, passport)
 	})
 	if err != nil {
 		return CommitResult{}, refuseStore(err)
 	}
 	if c.Changes != nil {
-		// Deferred so remote boards refetch after DPP/link side records exist, and
-		// still hear about the write if a later step fails.
+		// Deferred so remote boards refetch once the links are saved.
 		defer c.Changes.DomainChanged(asked.scope, revision)
 	}
 
-	result, err := c.destination(ctx, asked, applied)
-	if err != nil {
-		return CommitResult{}, err
-	}
+	// Stored work is finished even when the person has left.
+	ctx = context.WithoutCancel(ctx)
+	result := c.destination(ctx, asked, applied)
 	result.Revision = revision
-	caused, err := effects.run(ctx, asked, applied)
-	if err != nil {
-		return CommitResult{}, err
-	}
-	result.Links, result.HttpErrors = caused.links, caused.httpErrors
+	links, failed := effects.run(ctx, asked, applied, passport)
+	result.Links = links
+	result.FailedEffects = append(result.FailedEffects, failed...)
 	return result, nil
 }
 
@@ -312,14 +312,16 @@ func refuseStore(err error) error {
 		return refuse(http.StatusConflict, CodeFileTaken, "a file in this form is already part of another submission. Remove it and upload it again.")
 	case errors.Is(err, ErrClosedRecord):
 		return refuse(http.StatusConflict, CodeAlreadyExists, err.Error())
+	case errors.Is(err, ErrDPPExists):
+		return refusePassportExists()
 	default:
 		return err
 	}
 }
 
 // destination is the result of a stored Commit without its effects: where the person goes next, on
-// the Worklist they now see.
-func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied appliedCommit) (CommitResult, error) {
+// the Worklist they now see. Without a next form that is home.
+func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied appliedCommit) CommitResult {
 	streamInstanceID := t.act.StreamInstanceID
 	if streamInstanceID == "" && t.mint == MintKindStartingNew && isAnchorJob(t.cfg, t.act.Ref.JobID) {
 		streamInstanceID = applied.JobInstanceID
@@ -331,8 +333,9 @@ func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied a
 		wl = ProjectWorklist(t.cfg, applied.Domain, t.op, streamInstanceID)
 	}
 	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, t.cfg, applied.Domain, wl, t.act.Ref, applied.JobInstanceID, t.mint, t.locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes})
+	var failed []FailedEffect
 	if err != nil {
-		return CommitResult{}, err
+		failed = append(failed, t.effectFailed(EffectNextFormFailed, err))
 	}
 	return CommitResult{
 		Org:                t.scope.Org,
@@ -343,7 +346,8 @@ func (c *TaskCommitter) destination(ctx context.Context, t taskCommit, applied a
 		Navigation:         nav,
 		ContinueNavigation: continueNav,
 		NextTaskFormBundle: nextBundle,
-	}, nil
+		FailedEffects:      failed,
+	}
 }
 
 // commitInstanceError words an answer given over the Open Domain, where closed work and work that
@@ -371,6 +375,8 @@ func commitInstanceError(answer instanceAnswer) error {
 // startingNew + stay lands on the minted same-Task address (navigation=task +
 // bundle) so the SPA follows Commit navigation only; stay parks form UX once
 // the client holds the real Job instance id (later none+stay Commits).
+//
+// An error says why the next form is missing; the destination returned with it holds.
 func resolveCommitDestination(
 	ctx context.Context,
 	cfg OrgConfig,
@@ -390,10 +396,6 @@ func resolveCommitDestination(
 			}
 		}
 	}
-	defaultNav, defaultBundle, err := resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
-	if err != nil {
-		return "", "", nil, err
-	}
 	switch authored {
 	case commitNavHome, commitNavOverview:
 		return CommitNextHome, "", nil, nil
@@ -404,15 +406,14 @@ func resolveCommitDestination(
 				TaskID:        ref.TaskID,
 				JobInstanceID: jobInstanceID,
 			}
-			b, err := BuildTaskFormBundleWith(ctx, cfg, domain, same, locale, deps)
-			if err != nil {
-				return "", "", nil, err
-			}
-			return CommitNextTask, "", b, nil
+			nav, bundle, err = formOrHome(ctx, cfg, domain, same, locale, deps)
+			return nav, "", bundle, err
 		}
-		return CommitNextStay, defaultNav, defaultBundle, nil
+		continueNav, bundle, err = resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
+		return CommitNextStay, continueNav, bundle, err
 	default:
-		return defaultNav, "", defaultBundle, nil
+		nav, bundle, err = resolveDefaultCommitDestination(ctx, cfg, domain, wl, ref, jobInstanceID, locale, deps)
+		return nav, "", bundle, err
 	}
 }
 
@@ -428,15 +429,18 @@ func resolveDefaultCommitDestination(
 	jobInstanceID, locale string,
 	deps BundleDeps,
 ) (CommitNext, *TaskFormBundle, error) {
-	jobID := ref.JobID
-	if advance, ok := NextAdvanceTaskRef(cfg, wl, jobID, jobInstanceID); ok {
-		b, err := BuildTaskFormBundleWith(ctx, cfg, domain, advance, locale, deps)
-		if err != nil {
-			return "", nil, err
-		}
-		return CommitNextTask, b, nil
+	if advance, ok := NextAdvanceTaskRef(cfg, wl, ref.JobID, jobInstanceID); ok {
+		return formOrHome(ctx, cfg, domain, advance, locale, deps)
 	}
 	return CommitNextHome, nil, nil
+}
+
+func formOrHome(ctx context.Context, cfg OrgConfig, domain Domain, next ActionableTaskRef, locale string, deps BundleDeps) (CommitNext, *TaskFormBundle, error) {
+	bundle, err := BuildTaskFormBundleWith(ctx, cfg, domain, next, locale, deps)
+	if err != nil {
+		return CommitNextHome, nil, err
+	}
+	return CommitNextTask, bundle, nil
 }
 
 // explainDenial says why the Authorizer refused, from what is already known. It decides

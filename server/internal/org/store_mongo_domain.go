@@ -382,7 +382,7 @@ var errDomainRetry = errors.New("org: domain update attempt lost a race")
 
 // Update does not use sess.WithTransaction: its automatic callback retry would
 // re-run fn (Commit's gates) without bound and never surface ErrDomainConflict.
-func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return Domain{}, 0, fmt.Errorf("org mongo domain update: %w", err)
@@ -396,7 +396,7 @@ func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Doma
 	}
 	defer sess.EndSession(ctx)
 	for range maxDomainUpdateAttempts {
-		next, revision, err := s.updateOnce(ctx, sess, scope, fn)
+		next, revision, err := s.updateOnce(ctx, sess, scope, fn, alongside)
 		if errors.Is(err, errDomainRetry) {
 			// Without jitter, writers that lose together retry together and lose again.
 			time.Sleep(rand.N(10 * time.Millisecond))
@@ -407,7 +407,7 @@ func (s *MongoDomainStore) Update(ctx context.Context, scope Scope, fn func(Doma
 	return Domain{}, 0, ErrDomainConflict
 }
 
-func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, scope Scope, fn func(Domain) (Domain, error), alongside []StoreAlongside) (Domain, int64, error) {
 	if err := sess.StartTransaction(domainTxnOptions()); err != nil {
 		return Domain{}, 0, domainTxnError("update", err)
 	}
@@ -450,6 +450,14 @@ func (s *MongoDomainStore) updateOnce(ctx context.Context, sess mongo.Session, s
 	}
 	if err := s.writeRecords(sc, scope, revision+1, write); err != nil {
 		return Domain{}, 0, domainWriteError(err)
+	}
+	for _, store := range alongside {
+		if err := store(sc); err != nil {
+			if lostDomainRace(err) {
+				return Domain{}, 0, errDomainRetry
+			}
+			return Domain{}, 0, err
+		}
 	}
 	if err := commitDomainTxn(ctx, sc, sess); err != nil {
 		return Domain{}, 0, domainWriteError(err)
@@ -645,14 +653,18 @@ func domainWriteError(err error) error {
 	if errors.Is(err, ErrClosedRecord) {
 		return err
 	}
-	if errors.Is(err, errDomainRetry) || mongo.IsDuplicateKeyError(err) {
-		return errDomainRetry
-	}
-	var se mongo.ServerError
-	if errors.As(err, &se) && (se.HasErrorLabel("TransientTransactionError") || se.HasErrorCode(codeWriteConflict)) {
+	if lostDomainRace(err) || mongo.IsDuplicateKeyError(err) {
 		return errDomainRetry
 	}
 	return domainTxnError("update", err)
+}
+
+func lostDomainRace(err error) bool {
+	if errors.Is(err, errDomainRetry) {
+		return true
+	}
+	var se mongo.ServerError
+	return errors.As(err, &se) && (se.HasErrorLabel("TransientTransactionError") || se.HasErrorCode(codeWriteConflict))
 }
 
 func (s *MongoDomainStore) ListEntitiesByCreatedAt(ctx context.Context, scope Scope, kind string, from, to time.Time) (EntityMap, map[string]EntityMeta, error) {

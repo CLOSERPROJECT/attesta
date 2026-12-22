@@ -54,8 +54,7 @@ const sampleResult = {
 		sealFieldIds: ['codiceFir'],
 		bindings: { domain: {} }
 	},
-	links: [{ label: 'Stampa etichette', url: 'blob:labels', action: 'link' as const }],
-	httpErrors: [] as string[]
+	links: [{ label: 'Stampa etichette', url: 'blob:labels', action: 'link' as const }]
 };
 
 describe('parseSubmissionCounts', () => {
@@ -150,14 +149,12 @@ describe('HttpCommitDomainPort', () => {
 		expect(got.worklist).toEqual(sampleResult.worklist);
 		expect(got.nextTaskFormBundle).toEqual(sampleResult.nextTaskFormBundle);
 		expect(got.links).toEqual(sampleResult.links);
-		expect(got.httpErrors).toEqual([]);
 		expect(fetchFn).toHaveBeenCalledOnce();
 	});
 
-	test('normalizes missing links/httpErrors/worklist/navigation/bundle', async () => {
+	test('normalizes missing links/worklist/navigation/bundle', async () => {
 		const {
 			links: _l,
-			httpErrors: _e,
 			worklist: _w,
 			navigation: _nav,
 			nextTaskFormBundle: _n,
@@ -180,7 +177,6 @@ describe('HttpCommitDomainPort', () => {
 			mint: { kind: 'none' }
 		});
 		expect(got.links).toEqual([]);
-		expect(got.httpErrors).toEqual([]);
 		expect(got.worklist).toEqual(emptyWorklist());
 		expect(got.navigation).toBe('home');
 		expect(got.continueNavigation).toBeNull();

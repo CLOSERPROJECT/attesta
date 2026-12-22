@@ -458,12 +458,12 @@ type captureDomainStore struct {
 	before, after Domain
 }
 
-func (c *captureDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error) {
+func (c *captureDomainStore) Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error), alongside ...StoreAlongside) (Domain, int64, error) {
 	return c.DomainStore.Update(ctx, scope, func(d Domain) (Domain, error) {
 		next, err := fn(d)
 		c.before, c.after = d, next
 		return next, err
-	})
+	}, alongside...)
 }
 
 func benchWeighCommitter(domains DomainStore) *TaskCommitter {

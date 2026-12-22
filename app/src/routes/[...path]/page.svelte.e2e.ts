@@ -418,7 +418,6 @@ test('Play Commit soft-navs to instance timeline without task route', async ({ p
 				continueNavigation: null,
 				nextTaskFormBundle: null,
 				httpLinks: [],
-				httpErrors: [],
 				worklist: homeLoad.worklist
 			})
 		});

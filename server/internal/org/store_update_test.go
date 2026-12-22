@@ -11,7 +11,7 @@ import (
 
 type conflictDomainStore struct{ DomainStore }
 
-func (conflictDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error)) (Domain, int64, error) {
+func (conflictDomainStore) Update(context.Context, Scope, func(Domain) (Domain, error), ...StoreAlongside) (Domain, int64, error) {
 	return Domain{}, 0, ErrDomainConflict
 }
 
