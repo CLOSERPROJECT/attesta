@@ -534,3 +534,85 @@ test('an upload goes on when the scope tab changes', async ({ page }) => {
 	await expect(page.getByTestId('file-upload-file')).toContainText('a.jpg');
 	await expect(page.getByTestId('task-submit-waits')).toHaveCount(0);
 });
+
+test('a refused form says what is missing, and each error goes once its field is answered', async ({
+	page
+}) => {
+	await stubOrgApis(page);
+	const text = { type: 'string' };
+	const file = {
+		type: 'object',
+		title: 'Foto',
+		required: ['fileId'],
+		properties: { fileId: text, name: text },
+		anyOf: [true]
+	};
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: {
+					type: 'object',
+					required: ['checks', 'done', 'photo'],
+					properties: {
+						checks: {
+							type: 'array',
+							title: 'Controlli',
+							uniqueItems: true,
+							items: { ...text, enum: ['Trovato', 'Firmato'] }
+						},
+						done: { type: 'boolean', title: 'Fatto' },
+						photo: file
+					}
+				},
+				uiSchema: {
+					photo: {
+						'ui:components': { anyOfField: 'fileUploadField' },
+						'ui:options': { fileUpload: { field: 'photo', many: false } }
+					}
+				}
+			}
+		})
+	);
+	await page.route('**/api/org/files**', (route) =>
+		route.fulfill({
+			status: 201,
+			json: { fileId: 'f1', name: 'a.jpg', type: 'image/jpeg', size: 3, sha256: 'ab' }
+		})
+	);
+	let sent: unknown;
+	await page.route('**/api/org/commit**', (route) => {
+		sent = route.request().postDataJSON();
+		return route.fulfill({ status: 403, body: 'forbidden' });
+	});
+	await page.goto(homePath);
+	const submit = page.locator('form button[type=submit]');
+	const summary = page.getByTestId('task-submit-error');
+	const onFields = page.locator('form [data-slot=field-error]');
+	await submit.click();
+	for (const title of ['Controlli', 'Fatto', 'Foto']) {
+		await expect(summary).toContainText(`${title}: This field is required.`);
+	}
+	await expect(onFields).toHaveText(Array(3).fill('This field is required.'));
+
+	await page
+		.getByRole('group', { name: 'Controlli (required)' })
+		.getByRole('checkbox', { name: 'Firmato' })
+		.click();
+	await expect(onFields).toHaveCount(2);
+	await page.getByRole('radiogroup', { name: 'Fatto' }).getByRole('radio', { name: 'No' }).click();
+	await expect(summary.getByRole('listitem')).toHaveText(['Foto: This field is required.']);
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+	await expect(summary).toHaveCount(0);
+	await expect(onFields).toHaveCount(0);
+	expect(sent).toBeUndefined();
+	await submit.click();
+	await expect
+		.poll(() => sent)
+		.toMatchObject({ value: { checks: ['Firmato'], done: false, photo: { fileId: 'f1' } } });
+});
