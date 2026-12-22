@@ -75,8 +75,11 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		writeFileRefusal(w, refuseFile(http.StatusInternalServerError, "not-configured", "File uploads are not configured."))
 		return
 	}
+	// Up to about twice the limit the client gets its answer; past that, a closed connection.
+	drain := func() { drainBody(r, 2*a.MaxBytes+multipartOverhead) }
 	op, ok := h.Gate(w, r)
 	if !ok {
+		drain()
 		return
 	}
 	upload, field, refusal := a.uploadTarget(r.Context(), op, r.URL.Query())
@@ -84,8 +87,7 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		upload, refusal = a.receiveFile(r, upload, field)
 	}
 	if refusal != nil {
-		// Up to about twice the limit the client gets its answer; past that, a closed connection.
-		drainBody(r, 2*a.MaxBytes+multipartOverhead)
+		drain()
 		writeFileRefusal(w, refusal)
 		return
 	}

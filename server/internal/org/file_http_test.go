@@ -206,6 +206,23 @@ func TestTooLargeAnswerReachesAClientThatIsStillSending(t *testing.T) {
 	h.wantStored(0)
 }
 
+func TestSignedOutAnswerReachesAClientThatIsStillSending(t *testing.T) {
+	h := newFileHarness(t)
+	h.access.MaxBytes = 4 << 20
+	api := h.api(fileInspect)
+	api.Gate = func(w http.ResponseWriter, _ *http.Request) (OperatorIdentity, bool) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return OperatorIdentity{}, false
+	}
+	server := httptest.NewServer(api)
+	defer server.Close()
+	body, contentType := multipartBody(t, filePart{"a.png", "", strings.Repeat("x", 4<<20)})
+	res := postLikeABrowser(t, server, uploadPath("approve", "J1", "photo"), contentType, bytes.NewReader(body), int64(len(body)))
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status = %d", res.StatusCode)
+	}
+}
+
 func TestUploadNeedsAStore(t *testing.T) {
 	h := newFileHarness(t)
 	job := h.open("J1")
