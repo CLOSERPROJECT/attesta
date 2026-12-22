@@ -19,12 +19,12 @@ import (
 
 func TestPrepareDemoStackPublicEntrySeedDisabled(t *testing.T) {
 	// nil HTTPClient → DefaultClient via defaultPrepareHooks.
-	err := PrepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemo(t.Context(), prepareDeps{
 		SeedEnabled: boolPtr(false),
 		HTTPClient:  nil,
 	})
 	if err != nil {
-		t.Fatalf("PrepareDemoStack: %v", err)
+		t.Fatalf("prepareDemo: %v", err)
 	}
 }
 
@@ -43,7 +43,7 @@ func TestPrepareReadyTimeoutEnv(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("ATTESTA_APPWRITE_READY_TIMEOUT_SECONDS", tc.env)
-			got := prepareReadyTimeout(PrepareDeps{})
+			got := prepareReadyTimeout(prepareDeps{})
 			if got != tc.want {
 				t.Fatalf("prepareReadyTimeout = %d, want %d", got, tc.want)
 			}
@@ -51,7 +51,7 @@ func TestPrepareReadyTimeoutEnv(t *testing.T) {
 	}
 	t.Run("explicit override", func(t *testing.T) {
 		t.Setenv("ATTESTA_APPWRITE_READY_TIMEOUT_SECONDS", "45")
-		got := prepareReadyTimeout(PrepareDeps{ReadyTimeoutSeconds: intPtr(7)})
+		got := prepareReadyTimeout(prepareDeps{ReadyTimeoutSeconds: intPtr(7)})
 		if got != 7 {
 			t.Fatalf("got %d, want 7", got)
 		}
@@ -60,14 +60,14 @@ func TestPrepareReadyTimeoutEnv(t *testing.T) {
 
 func TestPrepareSeedEnabledNilReadsEnv(t *testing.T) {
 	t.Setenv("ATTESTA_SEED", "true")
-	if !prepareSeedEnabled(PrepareDeps{}) {
+	if !prepareSeedEnabled(prepareDeps{}) {
 		t.Fatal("expected ATTESTA_SEED=true to enable")
 	}
 	t.Setenv("ATTESTA_SEED", "0")
-	if prepareSeedEnabled(PrepareDeps{}) {
+	if prepareSeedEnabled(prepareDeps{}) {
 		t.Fatal("expected ATTESTA_SEED=0 to disable")
 	}
-	if !prepareSeedEnabled(PrepareDeps{SeedEnabled: boolPtr(true)}) {
+	if !prepareSeedEnabled(prepareDeps{SeedEnabled: boolPtr(true)}) {
 		t.Fatal("explicit true should win")
 	}
 }
@@ -78,11 +78,11 @@ func TestPreparePolicyIsSoftUnknown(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unknown policy") {
 		t.Fatalf("err = %v, want unknown policy", err)
 	}
-	soft, err := preparePolicyIsSoft(PreparePolicyWorktree)
+	soft, err := preparePolicyIsSoft(preparePolicyWorktree)
 	if err != nil || !soft {
 		t.Fatalf("worktree soft=%v err=%v", soft, err)
 	}
-	soft, err = preparePolicyIsSoft(PreparePolicyCoolify)
+	soft, err = preparePolicyIsSoft(preparePolicyCoolify)
 	if err != nil || soft {
 		t.Fatalf("coolify soft=%v err=%v", soft, err)
 	}
@@ -94,7 +94,7 @@ func TestPrepareDemoStackNilWaitSeedError(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(5),
 		Endpoint:            srv.URL + "/v1",
@@ -130,7 +130,7 @@ func TestAttestaSeedEnabledTruthy(t *testing.T) {
 
 func TestPrepareDemoStackSeedDisabledNoop(t *testing.T) {
 	var calls []string
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled: boolPtr(false),
 		Seed: func(context.Context, identity.Config) error {
 			calls = append(calls, "seed")
@@ -147,7 +147,7 @@ func TestPrepareDemoStackSeedDisabledNoop(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("prepareDemoStack: %v", err)
+		t.Fatalf("prepareDemoWith: %v", err)
 	}
 	if len(calls) != 0 {
 		t.Fatalf("calls = %#v, want no-op", calls)
@@ -161,7 +161,7 @@ func TestPrepareDemoStackOrderWaitBootstrapSeed(t *testing.T) {
 	var calls []string
 	envPath := filepath.Join(t.TempDir(), "attesta-appwrite.env")
 
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		Endpoint:            "http://appwrite/v1",
 		ReadyTimeoutSeconds: intPtr(30),
@@ -202,7 +202,7 @@ func TestPrepareDemoStackOrderWaitBootstrapSeed(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("prepareDemoStack: %v", err)
+		t.Fatalf("prepareDemoWith: %v", err)
 	}
 	if got := strings.Join(calls, ","); got != "wait,bootstrap,seed" {
 		t.Fatalf("order = %q, want wait,bootstrap,seed", got)
@@ -218,10 +218,10 @@ func TestParsePrepareArgsPolicy(t *testing.T) {
 		rest    []string
 		wantErr string
 	}{
-		{name: "default coolify", args: nil, policy: PreparePolicyCoolify},
-		{name: "equals coolify", args: []string{"--policy=coolify"}, policy: PreparePolicyCoolify},
-		{name: "equals worktree", args: []string{"--policy=worktree"}, policy: PreparePolicyWorktree},
-		{name: "space worktree", args: []string{"--policy", "worktree"}, policy: PreparePolicyWorktree},
+		{name: "default coolify", args: nil, policy: preparePolicyCoolify},
+		{name: "equals coolify", args: []string{"--policy=coolify"}, policy: preparePolicyCoolify},
+		{name: "equals worktree", args: []string{"--policy=worktree"}, policy: preparePolicyWorktree},
+		{name: "space worktree", args: []string{"--policy", "worktree"}, policy: preparePolicyWorktree},
 		{name: "unknown policy", args: []string{"--policy=staging"}, wantErr: "unknown policy"},
 		{name: "missing value", args: []string{"--policy"}, wantErr: "--policy requires"},
 		{name: "retired soft flag", args: []string{"--soft-bootstrap"}, wantErr: "unknown flag"},
@@ -357,10 +357,10 @@ func TestPrepareDemoStackWorktreePolicySoftBootstrapContinues(t *testing.T) {
 	t.Setenv("APPWRITE_API_KEY", "existing-key")
 
 	var calls []string
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(30),
-		Policy:              PreparePolicyWorktree,
+		Policy:              preparePolicyWorktree,
 		Endpoint:            "http://appwrite/v1",
 		Seed: func(_ context.Context, creds identity.Config) error {
 			calls = append(calls, "seed")
@@ -380,7 +380,7 @@ func TestPrepareDemoStackWorktreePolicySoftBootstrapContinues(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("prepareDemoStack: %v", err)
+		t.Fatalf("prepareDemoWith: %v", err)
 	}
 	if got := strings.Join(calls, ","); got != "wait,bootstrap,seed" {
 		t.Fatalf("order = %q, want wait,bootstrap,seed after soft bootstrap", got)
@@ -389,10 +389,10 @@ func TestPrepareDemoStackWorktreePolicySoftBootstrapContinues(t *testing.T) {
 
 func TestPrepareDemoStackCoolifyPolicyHardBootstrapFails(t *testing.T) {
 	var calls []string
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(30),
-		Policy:              PreparePolicyCoolify,
+		Policy:              preparePolicyCoolify,
 		Seed: func(context.Context, identity.Config) error {
 			calls = append(calls, "seed")
 			return nil
@@ -408,7 +408,7 @@ func TestPrepareDemoStackCoolifyPolicyHardBootstrapFails(t *testing.T) {
 		},
 	})
 	if err == nil {
-		t.Fatal("prepareDemoStack: expected error")
+		t.Fatal("prepareDemoWith: expected error")
 	}
 	if !strings.Contains(err.Error(), "console unavailable") {
 		t.Fatalf("error = %v", err)
@@ -424,10 +424,10 @@ func TestPrepareDemoStackWorktreePolicySkipsMissingCredentials(t *testing.T) {
 	t.Setenv("APPWRITE_API_KEY", "")
 
 	var seeded bool
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(0),
-		Policy:              PreparePolicyWorktree,
+		Policy:              preparePolicyWorktree,
 		Endpoint:            "http://appwrite/v1",
 		Seed: func(context.Context, identity.Config) error {
 			seeded = true
@@ -439,7 +439,7 @@ func TestPrepareDemoStackWorktreePolicySkipsMissingCredentials(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("prepareDemoStack: %v", err)
+		t.Fatalf("prepareDemoWith: %v", err)
 	}
 	if seeded {
 		t.Fatal("seed ran despite missing credentials under worktree policy")
@@ -451,7 +451,7 @@ func TestPrepareDemoStackTimeoutZeroSkipsWait(t *testing.T) {
 
 	var waited bool
 	var seeded bool
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(0),
 		Endpoint:            "http://127.0.0.1:9/v1",
@@ -472,7 +472,7 @@ func TestPrepareDemoStackTimeoutZeroSkipsWait(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("prepareDemoStack: %v", err)
+		t.Fatalf("prepareDemoWith: %v", err)
 	}
 	if waited {
 		t.Fatal("Wait was called despite timeout 0")
@@ -489,7 +489,7 @@ func TestPrepareDemoStackPassesBootstrapCredsWithoutMutatingEnv(t *testing.T) {
 	t.Setenv("APPWRITE_ENDPOINT", "http://appwrite/v1")
 
 	var seedCreds identity.Config
-	err := prepareDemoStack(t.Context(), PrepareDeps{
+	err := prepareDemoWith(t.Context(), prepareDeps{
 		SeedEnabled:         boolPtr(true),
 		ReadyTimeoutSeconds: intPtr(0),
 		EnvFilePath:         envPath,
@@ -507,7 +507,7 @@ func TestPrepareDemoStackPassesBootstrapCredsWithoutMutatingEnv(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("prepareDemoStack: %v", err)
+		t.Fatalf("prepareDemoWith: %v", err)
 	}
 	if seedCreds.Endpoint != "http://appwrite/v1" || seedCreds.ProjectID != "attesta" || seedCreds.APIKey != "fresh-key" {
 		t.Fatalf("seed creds = %#v", seedCreds)

@@ -17,11 +17,11 @@ const defaultAppwriteReadyTimeoutSeconds = 120
 
 // Prepare host policies (ADR-0004). Empty Policy means coolify.
 const (
-	PreparePolicyCoolify  = "coolify"
-	PreparePolicyWorktree = "worktree"
+	preparePolicyCoolify  = "coolify"
+	preparePolicyWorktree = "worktree"
 )
 
-type PrepareDeps struct {
+type prepareDeps struct {
 	// Non-nil overrides ATTESTA_SEED.
 	SeedEnabled *bool
 
@@ -43,7 +43,7 @@ type PrepareDeps struct {
 	Seed func(ctx context.Context, creds identity.Config) error
 }
 
-// Unexported wait/bootstrap doubles for same-package tests; Seed stays on PrepareDeps.
+// The steps that reach Appwrite, so a test can stand in for them; seeding is on prepareDeps.
 type prepareHooks struct {
 	Wait      func(ctx context.Context, healthURL string, timeoutSec int) error
 	Bootstrap func(ctx context.Context, keysFile string) (identity.Config, error)
@@ -62,13 +62,13 @@ func defaultPrepareHooks(client *http.Client) prepareHooks {
 }
 
 // Wait → bootstrap → seed when enabled. prepare→seed passes credentials by value;
-// the on-disk env file is only the Server restart adapter (main applies it).
+// the on-disk env file is only there for the server when it restarts.
 // Standalone seed applies the file; prepare does not. Disabled seed is a no-op success.
-func PrepareDemoStack(ctx context.Context, deps PrepareDeps) error {
-	return prepareDemoStack(ctx, deps, defaultPrepareHooks(deps.HTTPClient))
+func prepareDemo(ctx context.Context, deps prepareDeps) error {
+	return prepareDemoWith(ctx, deps, defaultPrepareHooks(deps.HTTPClient))
 }
 
-func prepareDemoStack(ctx context.Context, deps PrepareDeps, hooks prepareHooks) error {
+func prepareDemoWith(ctx context.Context, deps prepareDeps, hooks prepareHooks) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -130,7 +130,7 @@ func prepareDemoStack(ctx context.Context, deps PrepareDeps, hooks prepareHooks)
 	return nil
 }
 
-func prepareSeedEnabled(deps PrepareDeps) bool {
+func prepareSeedEnabled(deps prepareDeps) bool {
 	if deps.SeedEnabled != nil {
 		return *deps.SeedEnabled
 	}
@@ -139,10 +139,10 @@ func prepareSeedEnabled(deps PrepareDeps) bool {
 
 func normalizePreparePolicy(policy string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(policy)) {
-	case "", PreparePolicyCoolify:
-		return PreparePolicyCoolify, nil
-	case PreparePolicyWorktree:
-		return PreparePolicyWorktree, nil
+	case "", preparePolicyCoolify:
+		return preparePolicyCoolify, nil
+	case preparePolicyWorktree:
+		return preparePolicyWorktree, nil
 	default:
 		return "", fmt.Errorf("prepare: unknown policy %q (want coolify or worktree)", policy)
 	}
@@ -153,7 +153,7 @@ func preparePolicyIsSoft(policy string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return normalized == PreparePolicyWorktree, nil
+	return normalized == preparePolicyWorktree, nil
 }
 
 func attestaSeedEnabled(value string) bool {
@@ -165,7 +165,7 @@ func attestaSeedEnabled(value string) bool {
 	}
 }
 
-func normalizePrepareDeps(deps PrepareDeps) PrepareDeps {
+func normalizePrepareDeps(deps prepareDeps) prepareDeps {
 	deps.Endpoint = strings.TrimRight(strings.TrimSpace(deps.Endpoint), "/")
 	deps.HealthURL = strings.TrimSpace(deps.HealthURL)
 	deps.EnvFilePath = strings.TrimSpace(deps.EnvFilePath)
@@ -178,7 +178,7 @@ func normalizePrepareDeps(deps PrepareDeps) PrepareDeps {
 	return deps
 }
 
-func prepareReadyTimeout(deps PrepareDeps) int {
+func prepareReadyTimeout(deps prepareDeps) int {
 	if deps.ReadyTimeoutSeconds != nil {
 		return *deps.ReadyTimeoutSeconds
 	}

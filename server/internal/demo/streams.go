@@ -55,7 +55,7 @@ func loadStreamSeedFile(path string) ([]streamSeedEntry, error) {
 
 // seedStreams names the demo Streams. Every entry is checked before the first write:
 // a half-written set would count as already seeded the next time.
-func seedStreams(ctx context.Context, deps SeedDeps) error {
+func seedStreams(ctx context.Context, deps seedDeps) error {
 	if deps.StreamRecords == nil || deps.OrgConfigs == nil {
 		return nil
 	}

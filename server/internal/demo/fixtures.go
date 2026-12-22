@@ -16,11 +16,11 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-// Empty-only presence marker: when this org exists and Replace is false, Seed skips
+// Empty-only presence marker: when this org exists and Replace is false, seedFixtures skips
 // identity and taxonomy rewrite but still applies org SeedDemo when OrgConfigs is set.
 const demoFixtureMarkerOrgSlug = "organization-1"
 
-// Narrow IdentityStore surface for Seed; full IdentityStore remains the HTTP/session type.
+// The few calls of identity.Store that seeding makes, so a test can fake them.
 type seedIdentity interface {
 	GetOrganizationBySlug(ctx context.Context, slug string) (*identity.Org, error)
 	DeleteOrganizationAsAdmin(ctx context.Context, orgSlug string) error
@@ -34,7 +34,7 @@ type seedIdentity interface {
 	AddOrganizationUserByIDAsAdmin(ctx context.Context, orgSlug, userID string, roleSlugs []string, isOrgAdmin bool) (identity.Membership, error)
 }
 
-type SeedDeps struct {
+type seedDeps struct {
 	Identity seedIdentity
 	Store    taxonomy.Store
 	// Holds categories.yaml and streams.yaml; empty defaults to "config".
@@ -68,7 +68,7 @@ type SeedDeps struct {
 	Fixture   *demoFixture
 }
 
-func (d SeedDeps) configSet() (org.ConfigSet, error) {
+func (d seedDeps) configSet() (org.ConfigSet, error) {
 	if d.ConfigSet != nil {
 		return *d.ConfigSet, nil
 	}
@@ -97,8 +97,8 @@ func seedTargetFeragameNeedsIdentity(target org.SeedTarget) bool {
 // Feragame targets skip the taxonomy; identity/full hard-reset Feragame Appwrite only.
 //
 // seedFixtures does not create the Appwrite project or API key (use prepare for that) and
-// does not read ATTESTA_SEED (hosts gate via PrepareDemoStack / ADR-0004).
-func seedFixtures(ctx context.Context, deps SeedDeps) error {
+// does not read ATTESTA_SEED (hosts gate via Prepare / ADR-0004).
+func seedFixtures(ctx context.Context, deps seedDeps) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func seedFixtures(ctx context.Context, deps SeedDeps) error {
 	return seedOrgsAndStreams(ctx, deps)
 }
 
-func seedFeragame(ctx context.Context, deps SeedDeps) error {
+func seedFeragame(ctx context.Context, deps seedDeps) error {
 	if deps.OrgConfigs == nil {
 		return fmt.Errorf("seed: org config store required for Feragame targets")
 	}
@@ -184,7 +184,7 @@ func seedFeragame(ctx context.Context, deps SeedDeps) error {
 }
 
 // seedOrgsAndStreams runs in this order because Streams are calculated from Org Configs.
-func seedOrgsAndStreams(ctx context.Context, deps SeedDeps) error {
+func seedOrgsAndStreams(ctx context.Context, deps seedDeps) error {
 	if err := applyOrgSeed(ctx, deps); err != nil {
 		return err
 	}
@@ -194,7 +194,7 @@ func seedOrgsAndStreams(ctx context.Context, deps SeedDeps) error {
 	return nil
 }
 
-func applyOrgSeed(ctx context.Context, deps SeedDeps) error {
+func applyOrgSeed(ctx context.Context, deps seedDeps) error {
 	if deps.OrgConfigs == nil {
 		return nil
 	}

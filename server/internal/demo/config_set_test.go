@@ -81,7 +81,7 @@ func TestSeedCreatesIdentityAndConfigsForEverySetOrg(t *testing.T) {
 	identity := newSeedFakeIdentity()
 	configs := org.NewMemoryConfigStore()
 
-	if err := seedFixtures(t.Context(), SeedDeps{
+	if err := seedFixtures(t.Context(), seedDeps{
 		Identity:   identity,
 		Store:      taxonomy.NewMemoryStore(),
 		ConfigDir:  writeSeedTestConfigDir(t),

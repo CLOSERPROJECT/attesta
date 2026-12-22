@@ -10,6 +10,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
+// Prepare waits for Appwrite, creates its project and key, and seeds; it does nothing
+// unless ATTESTA_SEED is set. args are the flags of the prepare command.
 func Prepare(ctx context.Context, args []string) error {
 	policy, rest, err := parsePrepareArgs(args)
 	if err != nil {
@@ -19,20 +21,20 @@ func Prepare(ctx context.Context, args []string) error {
 		return fmt.Errorf("prepare: unexpected arguments: %s", strings.Join(rest, " "))
 	}
 
-	deps := PrepareDeps{Policy: policy}
+	deps := prepareDeps{Policy: policy}
 
-	return PrepareDemoStack(ctx, deps.withSeedRunner(func(ctx context.Context, creds identity.Config) error {
+	return prepareDemo(ctx, deps.withSeedRunner(func(ctx context.Context, creds identity.Config) error {
 		return runSeedSession(ctx, nil, false, org.SeedTargetBoth, false, &creds)
 	}))
 }
 
-func (d PrepareDeps) withSeedRunner(seed func(context.Context, identity.Config) error) PrepareDeps {
+func (d prepareDeps) withSeedRunner(seed func(context.Context, identity.Config) error) prepareDeps {
 	d.Seed = seed
 	return d
 }
 
 func parsePrepareArgs(args []string) (policy string, rest []string, err error) {
-	policy = PreparePolicyCoolify
+	policy = preparePolicyCoolify
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {

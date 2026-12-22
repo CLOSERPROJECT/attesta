@@ -29,7 +29,7 @@ type seedSession struct {
 	CategoriesPath string
 }
 
-// Empty means Seed should default to ConfigDir/categories.yaml.
+// Empty means seedFixtures should default to ConfigDir/categories.yaml.
 func categoriesSeedPathFromArgs(args []string) string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -100,7 +100,7 @@ func withSeedSession(
 }
 
 // creds nil → ambient identity (standalone seed applies the runtime env file);
-// non-nil → prepare→seed by value (skip file apply; main is the Server restart adapter).
+// non-nil → prepare→seed by value (skip file apply; the file is for the server when it restarts).
 // Feragame config/domain skip Appwrite open; identity/full open Appwrite. Mongo
 // still opens for org stores.
 func runSeedSession(ctx context.Context, args []string, replace bool, target org.SeedTarget, keepDomain bool, creds *identity.Config) error {
@@ -119,7 +119,7 @@ func runSeedSession(ctx context.Context, args []string, replace bool, target org
 		openIdentity = func() (identity.Store, error) { return seedIdentityStore(creds) }
 	}
 	return withSeedSession(ctx, args, defaultConfigDir, mongoenv.Open, openIdentity, func(sess seedSession) error {
-		deps := SeedDeps{
+		deps := seedDeps{
 			Identity:       sess.Identity,
 			Store:          taxonomy.NewMongoStore(sess.DB),
 			ConfigDir:      sess.ConfigDir,

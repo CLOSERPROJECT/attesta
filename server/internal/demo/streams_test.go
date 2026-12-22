@@ -27,9 +27,9 @@ const seedGlass = `streams:
 `
 
 // streamSeedBench has the stages a and b of one Stream, and c alone.
-func streamSeedBench(t *testing.T, file string) SeedDeps {
+func streamSeedBench(t *testing.T, file string) seedDeps {
 	t.Helper()
-	deps := SeedDeps{
+	deps := seedDeps{
 		Store: seedBenchTaxonomy(t), OrgConfigs: org.NewMemoryConfigStore(), StreamRecords: streams.NewMemoryRecords(), ConfigDir: t.TempDir(),
 	}
 	putSeedStage(t, deps.OrgConfigs, "a", "")
@@ -98,14 +98,14 @@ func (unreadableTaxonomy) ListCategories(context.Context) ([]taxonomy.Category, 
 	return nil, errors.New("down")
 }
 
-func writeStreamSeed(t *testing.T, deps SeedDeps, file string) {
+func writeStreamSeed(t *testing.T, deps seedDeps, file string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(deps.ConfigDir, "streams.yaml"), []byte(file), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func seededStreams(t *testing.T, deps SeedDeps) string {
+func seededStreams(t *testing.T, deps seedDeps) string {
 	t.Helper()
 	records, err := deps.StreamRecords.List(t.Context())
 	if err != nil {
@@ -190,7 +190,7 @@ func TestSeedStreamsReportsStoreErrors(t *testing.T) {
 	configs.OrgConfigs = brokenSeedConfigs{configs.OrgConfigs}
 	broken := streamSeedBench(t, seedGlass)
 	broken.Store = unreadableTaxonomy{broken.Store}
-	for name, deps := range map[string]SeedDeps{"file": missing, "configs": configs, "taxonomy": broken} {
+	for name, deps := range map[string]seedDeps{"file": missing, "configs": configs, "taxonomy": broken} {
 		if err := seedStreams(t.Context(), deps); err == nil {
 			t.Errorf("%s: no error", name)
 		}
@@ -203,7 +203,7 @@ func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
 	if err := taxonomy.New(store, page.Languages, nil).Seed(t.Context(), "../../config/categories.yaml", ""); err != nil {
 		t.Fatal(err)
 	}
-	deps := SeedDeps{
+	deps := seedDeps{
 		Store: store, ConfigDir: "../../config", Replace: true, StreamRecords: streams.NewMemoryRecords(),
 		OrgConfigs: org.NewMemoryConfigStore(), OrgDomains: org.NewMemoryDomainStore(), OrgDPPs: org.NewMemoryDPPStore(), OrgFiles: org.NewMemoryFileStore(),
 	}
@@ -226,7 +226,7 @@ func TestSeedStreamsFileMatchesTheEmbeddedConfigs(t *testing.T) {
 }
 
 func TestSeedFeragameLeavesStreamNamesAlone(t *testing.T) {
-	deps := SeedDeps{
+	deps := seedDeps{
 		OrgTarget: org.SeedTargetFeragameConfig, Replace: true, StreamRecords: streams.NewMemoryRecords(), ConfigDir: t.TempDir(),
 		OrgConfigs: org.NewMemoryConfigStore(), OrgDomains: org.NewMemoryDomainStore(),
 	}

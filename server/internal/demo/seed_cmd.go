@@ -1,3 +1,6 @@
+// Package demo fills a stack with the demo fixtures: organizations, people, taxonomy,
+// Org Configs, demo work and the names of the public streams. It backs the prepare and
+// seed commands; the server never calls it.
 package demo
 
 import (
@@ -83,6 +86,7 @@ Examples:
 Local checkout: mise run seed -- <flags> (same flags after --).
 `, org.DefaultSeedDays, org.DefaultSeedDays)
 
+// Seed writes the demo fixtures. args are the flags of the seed command.
 func Seed(ctx context.Context, args []string) error {
 	if seedHelpFromArgs(args) {
 		fmt.Print(seedUsage)
