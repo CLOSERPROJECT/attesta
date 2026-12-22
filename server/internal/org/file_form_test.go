@@ -120,26 +120,38 @@ func TestTheLoadedFormCarriesTheUploadLimit(t *testing.T) {
 	}
 }
 
-func TestAFileListKeepsItsShapeInInitialData(t *testing.T) {
+func TestInitialDataNeverFillsAFileField(t *testing.T) {
 	cfg := fileFieldsConfig(t)
 	job, _ := AsJob(cfg.Jobs.Values["job"])
 	task, _ := TaskByID(job.Tasks, "inspect")
 	file := map[string]any{"fileId": "f1", "name": "a.pdf"}
-	domain := Domain{Entities: map[string]EntityMap{"job": {"J": {"id": "J", "photo": []any{file}, "one": []any{file}, "none": []any{}}}}}
-	// JSONata gives a list of one as its only item.
-	task["initialData"] = `{
-		"photo": $domain.job.J.photo, "reports": $domain.job.J.one, "site": {"plan": $domain.job.J.none},
-		"panels": [{"panelId": "P", "reports": $domain.job.J.one}]
-	}`
-	bundle, err := BuildTaskFormBundleWith(t.Context(), cfg, domain, ActionableTaskRef{JobID: "job", TaskID: "inspect", JobInstanceID: "J", StreamInstanceID: "J"}, "", BundleDeps{})
-	if err != nil {
-		t.Fatal(err)
+	domain := Domain{Entities: map[string]EntityMap{"job": {"J": {"id": "J", "photo": file, "list": []any{file, file}}}}}
+	build := func(initialData string) map[string]any {
+		t.Helper()
+		task["initialData"] = initialData
+		bundle, err := BuildTaskFormBundleWith(t.Context(), cfg, domain, ActionableTaskRef{JobID: "job", TaskID: "inspect", JobInstanceID: "J", StreamInstanceID: "J"}, "", BundleDeps{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cloneMapJSON(bundle.InitialData)
 	}
+	got := build(`{
+		"note": "n", "photo": $domain.job.J.photo, "reports": $domain.job.J.list, "site": {"plan": $domain.job.J.photo, "x": 1},
+		"panels": [{"panelId": "P", "reports": $domain.job.J.list}, {"panelId": "Q", "thermography": $domain.job.J.photo}]
+	}`)
 	want := map[string]any{
-		"photo": file, "reports": []any{file}, "site": map[string]any{},
-		"panels": []any{map[string]any{"panelId": "P", "reports": []any{file}}},
+		"note": "n", "site": map[string]any{"x": 1.0},
+		"panels": []any{map[string]any{"panelId": "P"}, map[string]any{"panelId": "Q"}},
 	}
-	if got := cloneMapJSON(bundle.InitialData); !reflect.DeepEqual(got, want) {
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("initialData = %v, want %v", got, want)
+	}
+	// JSONata gives a list of one row as that row.
+	got = build(`{"panels": $domain.job.J.{"panelId": id, "thermography": photo}}`)
+	if raw, _ := json.Marshal(got); strings.Contains(string(raw), "f1") || !strings.Contains(string(raw), `"panelId":"J"`) {
+		t.Errorf("one row = %s", raw)
+	}
+	if kept := domain.Entities["job"]["J"]["photo"]; !reflect.DeepEqual(kept, file) {
+		t.Errorf("the entity lost its photo: %v", kept)
 	}
 }

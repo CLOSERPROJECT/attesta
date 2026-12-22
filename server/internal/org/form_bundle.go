@@ -140,7 +140,7 @@ func BuildTaskFormBundleWith(ctx context.Context, cfg OrgConfig, domain Domain, 
 	if err != nil {
 		return nil, err
 	}
-	initial = fitFileValues(files, initial).(map[string]any)
+	initial = withoutFiles(files, initial).(map[string]any)
 	bindings := buildFormBindings(ev, ref.JobID, projectionSeedID, stream)
 	display, err := tc.paint(ctx, chromeSubject{
 		ev: ev, jobID: ref.JobID, projectionSeedID: projectionSeedID, jobInstanceID: ref.JobInstanceID,

@@ -63,34 +63,17 @@ func putFileUpload(node map[string]any, field fileField, maxBytes int64) {
 	childUiNode(node, "ui:components")["anyOfField"] = "fileUploadField"
 }
 
-// fitFileValues gives every File field of v the shape its form expects: JSONata turns a list
-// of one file into that file, and an untouched field must be missing, not empty.
-func fitFileValues(shape *fileShape, v any) any {
-	list, isList := v.([]any)
-	switch {
-	case shape.field != nil && shape.field.Many:
-		if !isList && v != nil {
-			return []any{v}
-		}
-		if len(list) == 0 {
-			return nil
-		}
-		return list
-	case shape.field != nil:
+// withoutFiles copies v without its File fields. A form cannot take over a file that a record
+// already holds: it was uploaded for another Task, or a Submission has taken it.
+func withoutFiles(shape *fileShape, v any) any {
+	if shape.items != nil {
+		list, isList := v.([]any)
 		if !isList {
-			return v
-		}
-		if len(list) == 0 {
-			return nil
-		}
-		return list[0]
-	case shape.items != nil:
-		if !isList && v != nil {
-			list = []any{v}
+			return withoutFiles(shape.items, v)
 		}
 		rows := make([]any, len(list))
 		for i, row := range list {
-			rows[i] = fitFileValues(shape.items, row)
+			rows[i] = withoutFiles(shape.items, row)
 		}
 		return rows
 	}
@@ -100,11 +83,13 @@ func fitFileValues(shape *fileShape, v any) any {
 	}
 	out := cloneFacts(facts)
 	for name, child := range shape.props {
-		if _, present := out[name]; !present {
-			continue
-		}
-		if out[name] = fitFileValues(child, out[name]); out[name] == nil {
+		value, present := out[name]
+		switch {
+		case !present:
+		case child.field != nil:
 			delete(out, name)
+		default:
+			out[name] = withoutFiles(child, value)
 		}
 	}
 	return out

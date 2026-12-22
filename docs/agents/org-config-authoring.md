@@ -478,6 +478,7 @@ reports:
 - **`accept`** is optional; without it every type is taken. Entries are MIME types or `type/*`. The server decides the type from the content, so list what it can tell: the image formats (iPhone photos are `image/heic`), `application/pdf`, `text/csv`, `text/plain`, `application/json`, `application/zip`, and the full MIME types of Office and OpenDocument files. `image/*` also takes SVG, which is stored but only ever downloaded.
 - **Required:** list the property in `required`. `minItems` alone does not make a list required.
 - **In transforms** the value is one object, `{fileId, name, type, size, sha256}`, or a list of them. Copy it whole (`photo: $.photo`): the file opens only where a Submission or an entity still holds its `fileId`.
+- **`initialData` cannot fill a File field:** the form leaves it empty, because a file that a record already holds cannot be submitted again.
 - `fileId` is reserved as a property name in every form, and a Commit that sends an object with that key outside a File field is refused.
 
 ### `scope` (Task, optional)
