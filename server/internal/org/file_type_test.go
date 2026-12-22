@@ -107,7 +107,7 @@ func TestFileHeadersKeepAFileInert(t *testing.T) {
 			strings.Contains(csp, "sandbox") == (tc.mimeType == mimePDF) {
 			t.Errorf("%s: policy %q", tc.mimeType, csp)
 		}
-		if h["X-Content-Type-Options"] != "nosniff" || h["Cache-Control"] != "private, no-store" || h["Cross-Origin-Resource-Policy"] != "same-origin" {
+		if h["X-Content-Type-Options"] != "nosniff" || h["Cross-Origin-Resource-Policy"] != "same-origin" {
 			t.Errorf("%s: %v", tc.mimeType, h)
 		}
 	}

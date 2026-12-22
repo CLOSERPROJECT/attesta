@@ -173,6 +173,13 @@ func (s *Server) orgAPI() http.Handler {
 			Files:        s.orgFiles,
 			MaxFileBytes: attachmentMaxBytes(),
 		},
+		Files: &org.FileAccess{
+			Files:      s.orgFiles,
+			Domains:    s.orgDomains,
+			Configs:    s.orgConfigs,
+			Authorizer: s.orgProductAuthorizer(),
+			MaxBytes:   attachmentMaxBytes(),
+		},
 		DPPs:      s.orgDPPs,
 		Gate:      s.orgVerifiedGate,
 		Artifacts: s.orgProductArtifacts(),

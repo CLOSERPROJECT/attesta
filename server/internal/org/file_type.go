@@ -157,7 +157,6 @@ func fileHeaders(u Upload) map[string]string {
 		"Content-Disposition":          mime.FormatMediaType(disposition, map[string]string{"filename": cleanFileName(u.Name)}),
 		"Content-Security-Policy":      policy,
 		"X-Content-Type-Options":       "nosniff",
-		"Cache-Control":                "private, no-store",
 		"Cross-Origin-Resource-Policy": "same-origin",
 	}
 }

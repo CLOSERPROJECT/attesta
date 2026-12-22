@@ -56,7 +56,7 @@ func (t *fileTaker) object(shape *fileShape, value map[string]any, at string, ro
 	}
 	for _, name := range sortedKeys(value) {
 		if shape.props[name] == nil {
-			if err := refuseReferences(value[name], joinPath(at, name)); err != nil {
+			if err := checkNoReferences(value[name], joinPath(at, name)); err != nil {
 				return nil, err
 			}
 		}
@@ -183,22 +183,22 @@ func (t *fileTaker) take(field fileField, raw any, rows []int) (any, error) {
 	return u.reference(), nil
 }
 
-// refuseReferences fails on a file reference where no File field is declared: it would show a
+// checkNoReferences fails on a file reference where no File field is declared: it would show a
 // file that nobody checked.
-func refuseReferences(v any, at string) error {
+func checkNoReferences(v any, at string) error {
 	switch x := v.(type) {
 	case map[string]any:
 		if _, forged := x[fileIDKey]; forged {
 			return refuseReference(at)
 		}
 		for _, key := range sortedKeys(x) {
-			if err := refuseReferences(x[key], joinPath(at, key)); err != nil {
+			if err := checkNoReferences(x[key], joinPath(at, key)); err != nil {
 				return err
 			}
 		}
 	case []any:
 		for _, item := range x {
-			if err := refuseReferences(item, at+"[]"); err != nil {
+			if err := checkNoReferences(item, at+"[]"); err != nil {
 				return err
 			}
 		}

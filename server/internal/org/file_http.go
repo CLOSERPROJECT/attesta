@@ -16,6 +16,24 @@ import (
 	"time"
 )
 
+// FileAccess decides who may upload a file from a File field and who may open one (ADR-0027).
+type FileAccess struct {
+	Files      FileStore
+	Domains    OpenDomainStore
+	Configs    ConfigStore
+	Authorizer Authorizer
+	// MaxBytes is the largest file a File field takes; 0 refuses uploads.
+	MaxBytes int64
+	Now      func() time.Time
+}
+
+func (a *FileAccess) clock() time.Time {
+	if a.Now == nil {
+		return time.Now().UTC()
+	}
+	return a.Now().UTC()
+}
+
 const filesPath = "/api/org/files"
 
 // multipartOverhead is room for the part headers around a file of exactly the limit.
@@ -49,29 +67,33 @@ func uploadInterrupted() *fileRefusal {
 
 func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		writeFileJSON(w, http.StatusMethodNotAllowed, refuseFile(0, "method-not-allowed", "Send a file with POST."))
+		writeFileRefusal(w, refuseFile(http.StatusMethodNotAllowed, "method-not-allowed", "Send a file with POST."))
 		return
 	}
-	c := h.TaskCommitter
-	if h.Gate == nil || c == nil || c.Files == nil || c.MaxFileBytes <= 0 {
-		writeFileJSON(w, http.StatusInternalServerError, refuseFile(0, "not-configured", "File uploads are not configured."))
+	a := h.Files
+	if h.Gate == nil || a == nil || a.Files == nil || a.MaxBytes <= 0 {
+		writeFileRefusal(w, refuseFile(http.StatusInternalServerError, "not-configured", "File uploads are not configured."))
 		return
 	}
 	op, ok := h.Gate(w, r)
 	if !ok {
 		return
 	}
-	upload, field, refusal := c.uploadTarget(r.Context(), op, r.URL.Query())
+	upload, field, refusal := a.uploadTarget(r.Context(), op, r.URL.Query())
 	if refusal == nil {
-		upload, refusal = c.receiveFile(r, upload, field)
+		upload, refusal = a.receiveFile(r, upload, field)
 	}
 	if refusal != nil {
 		// Up to about twice the limit the client gets its answer; past that, a closed connection.
-		drainBody(r, 2*c.MaxFileBytes+multipartOverhead)
-		writeFileJSON(w, refusal.status, refusal)
+		drainBody(r, 2*a.MaxBytes+multipartOverhead)
+		writeFileRefusal(w, refusal)
 		return
 	}
 	writeFileJSON(w, http.StatusCreated, upload.reference())
+}
+
+func writeFileRefusal(w http.ResponseWriter, refusal *fileRefusal) {
+	writeFileJSON(w, refusal.status, refusal)
 }
 
 func writeFileJSON(w http.ResponseWriter, status int, body any) {
@@ -84,7 +106,7 @@ func writeFileJSON(w http.ResponseWriter, status int, body any) {
 }
 
 // uploadTarget makes every check that does not need the file.
-func (c *TaskCommitter) uploadTarget(ctx context.Context, op OperatorIdentity, q url.Values) (Upload, fileField, *fileRefusal) {
+func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q url.Values) (Upload, fileField, *fileRefusal) {
 	fail := func(r *fileRefusal) (Upload, fileField, *fileRefusal) { return Upload{}, fileField{}, r }
 	org := strings.TrimSpace(op.Org)
 	if org == "" {
@@ -96,7 +118,7 @@ func (c *TaskCommitter) uploadTarget(ctx context.Context, op OperatorIdentity, q
 	if err != nil || ref.JobID == "" || ref.TaskID == "" || fieldPath == "" {
 		return fail(badUpload("stream, jobId, taskId and field are required."))
 	}
-	cfg, err := activeConfig(ctx, c.Configs, scope)
+	cfg, err := activeConfig(ctx, a.Configs, scope)
 	if errors.Is(err, ErrNotFound) {
 		return fail(refuseFile(http.StatusNotFound, "stream-not-found", "This stream does not exist."))
 	}
@@ -115,10 +137,10 @@ func (c *TaskCommitter) uploadTarget(ctx context.Context, op OperatorIdentity, q
 	if !ok {
 		return fail(refuseFile(http.StatusBadRequest, "unknown-field", "This Task has no such file field."))
 	}
-	if refusal := c.uploadInstance(ctx, scope, cfg, job, ref, q); refusal != nil {
+	if refusal := a.uploadInstance(ctx, scope, cfg, job, ref, q); refusal != nil {
 		return fail(refusal)
 	}
-	allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
+	allowed, err := a.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 		Operator:     op,
 		Org:          scope.Org,
 		Stream:       scope.Stream,
@@ -139,12 +161,12 @@ func (c *TaskCommitter) uploadTarget(ctx context.Context, op OperatorIdentity, q
 	}
 	return Upload{
 		Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, TaskID: ref.TaskID,
-		Field: field.Path, UserID: op.UserID, UploadedAt: c.clock(),
+		Field: field.Path, UserID: op.UserID, UploadedAt: a.clock(),
 	}, field, nil
 }
 
 // uploadInstance holds an upload to the instance rules of handleCommit and Commit.
-func (c *TaskCommitter) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, q url.Values) *fileRefusal {
+func (a *FileAccess) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, q url.Values) *fileRefusal {
 	jobInstanceID := NormalizeJobInstanceID(q.Get("jobInstanceId"))
 	if jobInstanceID == "" {
 		if IsAnchorStartTask(cfg, ref.JobID, ref.TaskID) {
@@ -158,7 +180,7 @@ func (c *TaskCommitter) uploadInstance(ctx context.Context, scope Scope, cfg Org
 	if instanceID == "" {
 		return badUpload("instance is required.")
 	}
-	domain, err := ReadStreamInstanceDomain(ctx, c.Domains, cfg, scope, instanceID)
+	domain, err := ReadStreamInstanceDomain(ctx, a.Domains, cfg, scope, instanceID)
 	if errors.Is(err, ErrNotFound) {
 		return refuseFile(http.StatusNotFound, "instance-not-found", "This instance does not exist.")
 	}
@@ -179,18 +201,10 @@ func (c *TaskCommitter) uploadInstance(ctx context.Context, scope Scope, cfg Org
 	return refuseFile(http.StatusConflict, "closed", "This work is already closed.")
 }
 
-func activeConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
-	version, err := configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return OrgConfig{}, err
-	}
-	return configs.Get(ctx, scope, version)
-}
-
-func (c *TaskCommitter) receiveFile(r *http.Request, upload Upload, field fileField) (Upload, *fileRefusal) {
+func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField) (Upload, *fileRefusal) {
 	tooLarge := refuseFile(http.StatusRequestEntityTooLarge, "too-large", "The file is too large.")
-	tooLarge.MaxBytes = c.MaxFileBytes
-	limit := c.MaxFileBytes + multipartOverhead
+	tooLarge.MaxBytes = a.MaxBytes
+	limit := a.MaxBytes + multipartOverhead
 	if r.ContentLength > limit {
 		return Upload{}, tooLarge
 	}
@@ -222,7 +236,7 @@ func (c *TaskCommitter) receiveFile(r *http.Request, upload Upload, field fileFi
 	if !field.accepts(upload.Type) {
 		return Upload{}, refuseFile(http.StatusUnsupportedMediaType, "wrong-type", "This field does not accept this type of file.")
 	}
-	upload, err = c.Files.Save(r.Context(), upload, io.MultiReader(bytes.NewReader(head), content), c.MaxFileBytes)
+	upload, err = a.Files.Save(r.Context(), upload, io.MultiReader(bytes.NewReader(head), content), a.MaxBytes)
 	switch {
 	case errors.Is(err, ErrFileTooLarge):
 		return Upload{}, tooLarge
@@ -233,7 +247,7 @@ func (c *TaskCommitter) receiveFile(r *http.Request, upload Upload, field fileFi
 	}
 	if _, err := parts.NextPart(); err != io.EOF {
 		// If this fails, the clean-up of uploads that nobody took removes the file later.
-		_ = c.Files.Delete(context.WithoutCancel(r.Context()), upload.ID)
+		_ = a.Files.Delete(context.WithoutCancel(r.Context()), upload.ID)
 		if err != nil {
 			return Upload{}, uploadInterrupted()
 		}
@@ -263,8 +277,8 @@ func (h *API) handleFileOpen(w http.ResponseWriter, r *http.Request, id string) 
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	c := h.TaskCommitter
-	if h.Gate == nil || c == nil || c.Files == nil {
+	a := h.Files
+	if h.Gate == nil || a == nil || a.Files == nil {
 		http.Error(w, "org files not configured", http.StatusInternalServerError)
 		return
 	}
@@ -273,48 +287,62 @@ func (h *API) handleFileOpen(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	q := r.URL.Query()
-	upload, err := c.shownFile(r.Context(), op.Org, q.Get("stream"), strings.TrimSpace(q.Get("instance")), id)
-	var content io.ReadCloser
-	if err == nil && r.Method == http.MethodGet {
-		content, err = c.Files.Open(r.Context(), id)
+	upload, err := a.shownFile(r.Context(), op.Org, q.Get("stream"), strings.TrimSpace(q.Get("instance")), id)
+	if err != nil {
+		writeFileOpenError(w, err)
+		return
 	}
+	serveFile(w, r, a.Files, upload, "private, no-store")
+}
+
+func writeFileOpenError(w http.ResponseWriter, err error) {
 	if errors.Is(err, ErrNotFound) {
 		http.Error(w, "file not found", http.StatusNotFound)
 		return
 	}
-	if err != nil {
-		http.Error(w, "failed to open file", http.StatusInternalServerError)
-		return
+	http.Error(w, "failed to open file", http.StatusInternalServerError)
+}
+
+// serveFile sends a file that the caller has decided the viewer may open. Who may open it
+// also decides how long it may be cached, so cacheControl comes from the caller.
+func serveFile(w http.ResponseWriter, r *http.Request, files FileStore, upload Upload, cacheControl string) {
+	var content io.ReadCloser
+	if r.Method != http.MethodHead {
+		var err error
+		if content, err = files.Open(r.Context(), upload.ID); err != nil {
+			writeFileOpenError(w, err)
+			return
+		}
+		defer content.Close()
 	}
 	for key, value := range fileHeaders(upload) {
 		w.Header().Set(key, value)
 	}
+	w.Header().Set("Cache-Control", cacheControl)
 	w.Header().Set("Content-Length", strconv.FormatInt(upload.Size, 10))
-	if content == nil {
-		return
+	if content != nil {
+		_, _ = io.Copy(w, content)
 	}
-	defer content.Close()
-	_, _ = io.Copy(w, content)
 }
 
 // shownFile returns ErrNotFound unless the Org stream instance shows the file.
-func (c *TaskCommitter) shownFile(ctx context.Context, org, stream, instanceID, id string) (Upload, error) {
+func (a *FileAccess) shownFile(ctx context.Context, org, stream, instanceID, id string) (Upload, error) {
 	scope, err := Scope{Org: org, Stream: stream}.Normalize()
 	if err != nil || instanceID == "" || !fileIDRE.MatchString(id) {
 		return Upload{}, ErrNotFound
 	}
-	cfg, err := activeConfig(ctx, c.Configs, scope)
+	cfg, err := activeConfig(ctx, a.Configs, scope)
 	if err != nil {
 		return Upload{}, err
 	}
-	domain, err := ReadStreamInstanceDomain(ctx, c.Domains, cfg, scope, instanceID)
+	domain, err := ReadStreamInstanceDomain(ctx, a.Domains, cfg, scope, instanceID)
 	if err != nil {
 		return Upload{}, err
 	}
 	if !instanceShowsFile(cfg, domain, instanceID, id) {
 		return Upload{}, ErrNotFound
 	}
-	upload, err := c.Files.Get(ctx, id)
+	upload, err := a.Files.Get(ctx, id)
 	if err != nil {
 		return Upload{}, err
 	}

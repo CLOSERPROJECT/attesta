@@ -38,10 +38,10 @@ func TestReplayUploadsTheFilesADemoNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope := Scope{Org: "lab-a", Stream: "chain-collect"}
-	c := &TaskCommitter{Configs: configs, Domains: domains, Files: files}
+	access := &FileAccess{Configs: configs, Domains: domains, Files: files}
 	contents := map[string][]byte{}
 	for _, id := range submittedFiles(t, domains, configs, scope, "B-1") {
-		upload, err := c.shownFile(ctx, scope.Org, scope.Stream, "B-1", id)
+		upload, err := access.shownFile(ctx, scope.Org, scope.Stream, "B-1", id)
 		if err != nil {
 			t.Fatalf("file %s: %v", id, err)
 		}

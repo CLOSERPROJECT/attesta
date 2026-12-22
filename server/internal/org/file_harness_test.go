@@ -35,6 +35,7 @@ func (roleAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit) (bool, e
 type fileHarness struct {
 	t         *testing.T
 	committer *TaskCommitter
+	access    *FileAccess
 	domains   DomainStore
 	files     FileStore
 	now       time.Time
@@ -64,12 +65,17 @@ func newFileHarnessOn(t *testing.T, domains DomainStore, files FileStore) *fileH
 		Files: files, MaxFileBytes: fileTestLimit,
 		Now: func() time.Time { return h.now },
 	}
+	h.access = &FileAccess{
+		Files: files, Domains: domains, Configs: configs, Authorizer: roleAuthorizer{},
+		MaxBytes: fileTestLimit, Now: h.committer.Now,
+	}
 	return h
 }
 
 func (h *fileHarness) api(op OperatorIdentity) *API {
 	return &API{
 		TaskCommitter: h.committer,
+		Files:         h.access,
 		DomainLoader:  &DomainLoader{Domains: h.domains, Configs: h.committer.Configs},
 		Gate:          func(http.ResponseWriter, *http.Request) (OperatorIdentity, bool) { return op, true },
 	}

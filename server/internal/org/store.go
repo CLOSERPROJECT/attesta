@@ -183,6 +183,14 @@ type ConfigStore interface {
 	DeleteStream(ctx context.Context, scope Scope) error
 }
 
+func activeConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
+	version, err := configs.ActiveVersion(ctx, scope)
+	if err != nil {
+		return OrgConfig{}, err
+	}
+	return configs.Get(ctx, scope, version)
+}
+
 // ActiveConfig says which Config is active without loading it. Two equal values
 // mean equal content: a seed rewrites a version in place, so Version alone does not.
 type ActiveConfig struct {

@@ -303,7 +303,7 @@ func TestEmbeddedChainDemoFilesOpen(t *testing.T) {
 	if err != nil || len(uploads) == 0 {
 		t.Fatalf("uploads = %d, %v", len(uploads), err)
 	}
-	committer := &TaskCommitter{Configs: seeded.configs, Domains: seeded.domains, Files: seeded.files}
+	access := &FileAccess{Configs: seeded.configs, Domains: seeded.domains, Files: seeded.files}
 	opened := map[string]bool{}
 	read := map[Scope]bool{}
 	for _, u := range uploads {
@@ -331,7 +331,7 @@ func TestEmbeddedChainDemoFilesOpen(t *testing.T) {
 				}
 				for _, sub := range domain.Submissions {
 					for _, id := range sub.Files {
-						if _, err := committer.shownFile(ctx, u.Org, u.Stream, instance, id); err != nil {
+						if _, err := access.shownFile(ctx, u.Org, u.Stream, instance, id); err != nil {
 							t.Errorf("%s/%s %s: file %s does not open: %v", u.Org, u.Stream, instance, id, err)
 						}
 						opened[id] = true

@@ -188,7 +188,7 @@ func TestUploadAbortedByTheClientLeavesNothing(t *testing.T) {
 
 func TestTooLargeAnswerReachesAClientThatIsStillSending(t *testing.T) {
 	h := newFileHarness(t)
-	h.committer.MaxFileBytes = 4 << 20
+	h.access.MaxBytes = 4 << 20
 	job := h.open("J1")
 	server := httptest.NewServer(h.api(fileInspect))
 	defer server.Close()
@@ -214,9 +214,9 @@ func TestUploadNeedsAStore(t *testing.T) {
 	h.api(fileInspect).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
 	wantRefusal(t, rec, http.StatusMethodNotAllowed, "method-not-allowed")
 
-	h.committer.Files = failingFileStore{h.files}
+	h.access.Files = failingFileStore{h.files}
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "failed")
-	h.committer.Files = nil
+	h.access.Files = nil
 	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "not-configured")
 }
 

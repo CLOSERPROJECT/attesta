@@ -115,7 +115,7 @@ type TaskCommitter struct {
 	// Files holds the uploads of File fields. Nil fails a Commit that sends a file.
 	Files FileStore
 	// MaxFileBytes is the largest file a File field takes. Wired by cmd/server; org does not
-	// getenv. 0 refuses uploads.
+	// getenv. 0 is no limit.
 	MaxFileBytes int64
 	Now          func() time.Time
 }

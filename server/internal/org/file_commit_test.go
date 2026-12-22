@@ -391,17 +391,17 @@ func TestOpenHeaders(t *testing.T) {
 	if !reflect.DeepEqual(get.Header(), head.Header()) {
 		t.Errorf("HEAD %v differs from GET %v", head.Header(), get.Header())
 	}
-	if ct, cd := get.Header().Get("Content-Type"), get.Header().Get("Content-Disposition"); ct != mimeBinary || !strings.HasPrefix(cd, "attachment") || get.Header().Get("Content-Length") != "24" {
+	if ct, cd := get.Header().Get("Content-Type"), get.Header().Get("Content-Disposition"); ct != mimeBinary || !strings.HasPrefix(cd, "attachment") || get.Header().Get("Content-Length") != "24" || get.Header().Get("Cache-Control") != "private, no-store" {
 		t.Errorf("headers = %v", get.Header())
 	}
 	if rec := h.fetch(fileInspect, http.MethodDelete, "file-fields", job, svg["fileId"]); rec.Code != http.StatusMethodNotAllowed {
 		t.Errorf("DELETE = %d", rec.Code)
 	}
-	h.committer.Files = failingFileStore{h.files}
+	h.access.Files = failingFileStore{h.files}
 	if rec := h.fetch(fileInspect, http.MethodGet, "file-fields", job, svg["fileId"]); rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "down") {
 		t.Errorf("a failing store = %d %q", rec.Code, rec.Body)
 	}
-	h.committer.Files = nil
+	h.access.Files = nil
 	if rec := h.fetch(fileInspect, http.MethodGet, "file-fields", job, svg["fileId"]); rec.Code != http.StatusInternalServerError {
 		t.Errorf("no store = %d", rec.Code)
 	}

@@ -30,7 +30,9 @@ type Gate func(w http.ResponseWriter, r *http.Request) (OperatorIdentity, bool)
 type API struct {
 	DomainLoader  *DomainLoader
 	TaskCommitter *TaskCommitter
-	Gate          Gate
+	// Files backs /api/org/files; nil → route unavailable (500).
+	Files *FileAccess
+	Gate  Gate
 	// DPPs backs GET /api/org/passports; nil → empty list (timeline stays independent).
 	DPPs DPPStore
 	// Artifacts fetches sidecar bytes with the shared secret; nil → artifact route unavailable.
