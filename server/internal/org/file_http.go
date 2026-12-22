@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -42,9 +44,9 @@ const filesPath = "/api/org/files"
 // multipartOverhead is room for the part headers around a file of exactly the limit.
 const multipartOverhead = 1 << 20
 
-// uploadStallAfter ends an upload that sends nothing for this long: only a few run at once
-// (maxRunningSaves), so clients that went silent would hold up everybody else. A minute lets a
-// phone change network or cross a spot without signal. There is no limit on the whole upload.
+// uploadStallAfter ends an upload that sends nothing for this long, or clients that went silent
+// would keep their connection and temporary file. A minute lets a phone change network or cross
+// a spot without signal. There is no limit on the whole upload.
 const uploadStallAfter = time.Minute
 
 // fileRefusal is the error body of the upload endpoint. /app translates Code, so a code
@@ -272,27 +274,58 @@ func (a *FileAccess) receiveFile(r *http.Request, upload Upload, field fileField
 	if !field.accepts(upload.Type) {
 		return Upload{}, refuseFile(http.StatusUnsupportedMediaType, "wrong-type", "This field does not accept this type of file.")
 	}
-	upload, err = a.Files.Save(r.Context(), upload, io.MultiReader(bytes.NewReader(head), content), a.MaxBytes)
-	switch {
-	case errors.Is(err, ErrFileTooLarge):
-		return Upload{}, tooLarge
-	case content.err != nil, r.Context().Err() != nil:
-		return Upload{}, uploadInterrupted()
-	case err != nil:
+	failed := func(err error) (Upload, *fileRefusal) {
+		log.Printf("org: file upload: %v", err)
 		return Upload{}, uploadFailed()
 	}
-	if _, err := parts.NextPart(); err != io.EOF {
-		// If this fails, the clean-up of uploads that nobody took removes the file later.
-		_ = a.Files.Delete(context.WithoutCancel(r.Context()), upload.ID)
-		if err != nil {
-			return Upload{}, uploadInterrupted()
-		}
+	// The store saves only a few files at once (maxRunningSaves). It gets the file when all of it
+	// is here, so that a slow line takes no place from the others.
+	file, err := unnamedTempFile()
+	if err != nil {
+		return failed(err)
+	}
+	defer file.Close()
+	size, err := io.Copy(file, io.LimitReader(io.MultiReader(bytes.NewReader(head), content), a.MaxBytes+1))
+	switch {
+	case size > a.MaxBytes:
+		return Upload{}, tooLarge
+	case content.err != nil:
+		return Upload{}, uploadInterrupted()
+	case err != nil:
+		return failed(err)
+	}
+	if _, err := parts.NextPart(); err == nil {
 		return Upload{}, badUpload("Send exactly one part, and make it a file.")
+	} else if err != io.EOF {
+		return Upload{}, uploadInterrupted()
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return failed(err)
+	}
+	upload, err = a.Files.Save(r.Context(), upload, file, a.MaxBytes)
+	switch {
+	case r.Context().Err() != nil:
+		return Upload{}, uploadInterrupted()
+	case err != nil:
+		return failed(err)
 	}
 	return upload, nil
 }
 
-// readErrorKeeper tells a broken request apart from a failing store after Save.
+// unnamedTempFile has lost its name already, so the system frees it even after a crash.
+func unnamedTempFile() (*os.File, error) {
+	file, err := os.CreateTemp("", "attesta-upload-*")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(file.Name()); err != nil {
+		_ = file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+// readErrorKeeper tells a broken request apart from a full disk.
 type readErrorKeeper struct {
 	src io.Reader
 	err error

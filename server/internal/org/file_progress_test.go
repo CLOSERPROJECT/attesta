@@ -2,12 +2,16 @@ package org
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -81,22 +85,79 @@ func (c *uploadClient) wantAnswer(status int) {
 	}
 }
 
-func TestUploadThatStallsEndsAndFreesItsPlace(t *testing.T) {
+func TestUploadThatStallsEnds(t *testing.T) {
 	c, store, path := newUploadClient(t, 0)
 	body, contentType := multipartBody(t, filePart{"a.png", "", pngHead + strings.Repeat("x", 20_000)})
 	c.head(path, contentType, len(body))
 	c.send(string(body[:10_000]))
-	select {
-	case err := <-store.ended:
-		if err == nil {
-			t.Fatal("half a file was stored")
-		}
-	case <-time.After(20 * testStall):
-		t.Fatal("the stalled upload still holds its place")
-	}
 	c.wantAnswer(http.StatusBadRequest)
 	if _, err := c.answer.ReadByte(); err != io.EOF {
 		t.Fatalf("the connection of a stalled upload stays open: %v", err)
+	}
+	if len(store.ended) != 0 {
+		t.Fatal("half a file reached the store")
+	}
+}
+
+func TestSlowUploadsDoNotHoldUpTheOthers(t *testing.T) {
+	temp := t.TempDir()
+	t.Setenv("TMPDIR", temp)
+	h := newFileHarnessOn(t, NewMemoryDomainStore(), NewMongoFileStore(fileStoreTestDB(t)))
+	api, path := h.api(fileInspect), uploadPath("approve", h.open("J1"), "photo")
+	body, contentType := multipartBody(t, filePart{"a.png", "", pngHead + strings.Repeat("x", 20_000)})
+	post := func(ctx context.Context, body io.Reader) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, path, body)
+		req.Header.Set("Content-Type", contentType)
+		rec := httptest.NewRecorder()
+		api.ServeHTTP(rec, req)
+		return rec
+	}
+
+	const slow = maxRunningSaves + 1
+	halfway, goOn, answers := make(chan struct{}, slow), make(chan struct{}), make(chan int, slow)
+	for range slow {
+		pause := readerFunc(func([]byte) (int, error) {
+			halfway <- struct{}{}
+			<-goOn
+			return 0, io.EOF
+		})
+		go func() {
+			answers <- post(t.Context(), io.MultiReader(bytes.NewReader(body[:10_000]), pause, bytes.NewReader(body[10_000:]))).Code
+		}()
+	}
+	for i := range slow {
+		select {
+		case <-halfway:
+		case <-time.After(5 * time.Second):
+			t.Errorf("only %d of %d slow uploads are being received", i, slow)
+		}
+	}
+	if left, err := os.ReadDir(temp); err != nil || len(left) != 0 {
+		t.Errorf("a crash now would leave %v, %v", left, err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if rec := post(ctx, bytes.NewReader(body)); rec.Code != http.StatusCreated {
+		t.Errorf("a normal upload = %d %s", rec.Code, rec.Body)
+	}
+	close(goOn)
+	for range slow {
+		if code := <-answers; code != http.StatusCreated {
+			t.Errorf("a slow upload = %d", code)
+		}
+	}
+}
+
+func TestUploadFailsWithoutATemporaryFile(t *testing.T) {
+	h := newFileHarness(t)
+	path := uploadPath("approve", h.open("J1"), "photo")
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	wantRefusal(t, h.post(fileInspect, path, filePart{"a.png", "", pngHead}), http.StatusInternalServerError, "failed")
+	if !strings.Contains(logged.String(), "no such file or directory") {
+		t.Fatalf("log = %q", logged.String())
 	}
 }
 

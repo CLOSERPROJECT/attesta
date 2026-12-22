@@ -22,7 +22,8 @@ const discardUploadTimeout = 30 * time.Second
 
 // maxRunningSaves limits the memory of uploads: GridFS allocates 16 MiB for each file it is
 // writing, however small, so this is 128 MiB at most. More would run out of memory on a small
-// server; fewer would let a few phones on a slow line hold up everybody else.
+// server. A Save holds its place for as long as its content takes to read, so callers must not
+// pass a request body.
 const maxRunningSaves = 8
 
 var _ FileStore = (*MongoFileStore)(nil)
