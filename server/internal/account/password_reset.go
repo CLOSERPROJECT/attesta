@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"errors"
@@ -10,7 +10,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-func (s accountPages) resetRedirectURL(r *http.Request) string {
+func (s Pages) resetRedirectURL(r *http.Request) string {
 	return s.site.Origin(r) + "/reset/confirm"
 }
 
@@ -19,7 +19,7 @@ func resetConfirmParams(r *http.Request) (string, string) {
 	return strings.TrimSpace(query.Get("userId")), strings.TrimSpace(query.Get("secret"))
 }
 
-func (s accountPages) ResetForm(w http.ResponseWriter, r *http.Request) {
+func (s Pages) ResetForm(w http.ResponseWriter, r *http.Request) {
 	view := ResetRequestView{
 		Base:         s.site.Base(r, "reset_request_body"),
 		Confirmation: s.site.FlashCode(r, "notice"),
@@ -29,7 +29,7 @@ func (s accountPages) ResetForm(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s accountPages) AskReset(w http.ResponseWriter, r *http.Request) {
+func (s Pages) AskReset(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse reset request form")
 		return
@@ -54,7 +54,7 @@ func (s accountPages) AskReset(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 }
 
-func (s accountPages) SetPassword(w http.ResponseWriter, r *http.Request) {
+func (s Pages) SetPassword(w http.ResponseWriter, r *http.Request) {
 	if s.people == nil {
 		http.NotFound(w, r)
 		return

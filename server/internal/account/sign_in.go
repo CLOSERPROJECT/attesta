@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"crypto/subtle"
@@ -13,7 +13,7 @@ import (
 )
 
 // sentInside answers the request of somebody who is signed in already.
-func (s accountPages) sentInside(w http.ResponseWriter, r *http.Request) bool {
+func (s Pages) sentInside(w http.ResponseWriter, r *http.Request) bool {
 	visitor, err := s.guards.Visitor(r)
 	if err != nil {
 		return false
@@ -26,7 +26,7 @@ func (s accountPages) sentInside(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
+func (s Pages) LoginForm(w http.ResponseWriter, r *http.Request) {
 	if s.sentInside(w, r) {
 		return
 	}
@@ -41,7 +41,7 @@ func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
+func (s Pages) Login(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse login form")
 		return
@@ -113,7 +113,7 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
 }
 
-func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
+func (s Pages) SignupForm(w http.ResponseWriter, r *http.Request) {
 	if s.sentInside(w, r) {
 		return
 	}
@@ -123,7 +123,7 @@ func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
+func (s Pages) Signup(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse signup form")
 		return
@@ -209,7 +209,7 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
 }
 
-func (s accountPages) Logout(w http.ResponseWriter, r *http.Request) {
+func (s Pages) Logout(w http.ResponseWriter, r *http.Request) {
 	s.guards.EndSession(w, r)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }

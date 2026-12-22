@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"net/http"
@@ -33,8 +33,8 @@ func (a *testArea) guards() access.Guards {
 	return access.New(a.identity, a.affiliation, a.authorizer, a.nowUTC)
 }
 
-func (a *testArea) pages() accountPages {
-	return newAccountPages(a.site, a.identity, a.affiliation, a.guards(), a.turnstile, a.nowUTC)
+func (a *testArea) pages() Pages {
+	return New(a.site, a.identity, a.affiliation, a.guards(), a.turnstile, a.nowUTC)
 }
 
 // ServeHTTP repeats the account rows of cmd/server, which judges them in its route tests.

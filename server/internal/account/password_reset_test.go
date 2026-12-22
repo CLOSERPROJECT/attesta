@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"context"
@@ -75,7 +75,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, req)
 

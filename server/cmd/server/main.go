@@ -40,6 +40,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/account"
 )
 
 type WorkflowDef struct {
@@ -56,7 +58,7 @@ type Server struct {
 	authorizer    access.Authorizer
 	now           func() time.Time
 	appDevServer  string
-	turnstile     Turnstile
+	turnstile     account.Turnstile
 	orgDomains    org.DomainStore
 	orgConfigs    org.ConfigStore
 	orgLinks      org.LinkStore
@@ -117,7 +119,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	turnstile := turnstileFromEnv()
+	turnstile := account.TurnstileFromEnv()
 	site, err := page.Load(page.Settings{
 		Files:            os.DirFS("."),
 		Assets:           "../web/dist",

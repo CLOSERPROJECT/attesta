@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"errors"
@@ -18,7 +18,7 @@ func inviteAcceptParams(r *http.Request) (string, string, string, string) {
 		strings.TrimSpace(query.Get("secret"))
 }
 
-func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
+func (s Pages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if s.people == nil {
 		http.NotFound(w, r)
 		return
@@ -60,7 +60,7 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, established.RedirectPath, http.StatusSeeOther)
 }
 
-func (s accountPages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
+func (s Pages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
 	user := visitor.User
 	view := InviteView{
 		Base:  s.site.BaseFor(r, user.Person(), "invite_body"),
@@ -74,7 +74,7 @@ func (s accountPages) InvitePasswordForm(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
+func (s Pages) SetInvitePassword(w http.ResponseWriter, r *http.Request, visitor access.SignedIn) {
 	user, session := visitor.User, visitor.Session
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse invite password form")

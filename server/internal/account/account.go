@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"time"
@@ -9,7 +9,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-type accountPages struct {
+type Pages struct {
 	site        *page.Site
 	people      identity.Store
 	affiliation *affiliation.Affiliation
@@ -18,11 +18,11 @@ type accountPages struct {
 	now         func() time.Time
 }
 
-func newAccountPages(site *page.Site, people identity.Store, affiliation *affiliation.Affiliation, guards access.Guards, turnstile Turnstile, now func() time.Time) accountPages {
-	return accountPages{site: site, people: people, affiliation: affiliation, guards: guards, turnstile: turnstile, now: now}
+func New(site *page.Site, people identity.Store, affiliation *affiliation.Affiliation, guards access.Guards, turnstile Turnstile, now func() time.Time) Pages {
+	return Pages{site: site, people: people, affiliation: affiliation, guards: guards, turnstile: turnstile, now: now}
 }
 
-func (s accountPages) verification() *EmailVerification {
+func (s Pages) verification() *EmailVerification {
 	return NewEmailVerification(s.people)
 }
 

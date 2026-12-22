@@ -1,4 +1,4 @@
-package main
+package account
 
 // Email verification HTTP handler tests (waiting path, confirm, gate helpers).
 
@@ -319,7 +319,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Add(-30*time.Second).Unix(), 10),
@@ -362,7 +362,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, req)
 
@@ -416,7 +416,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, page.VerifyEmailPath+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Unix(), 10),

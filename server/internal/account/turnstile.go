@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"context"
@@ -29,7 +29,7 @@ type Turnstile struct {
 	verifyURL          string // empty: Cloudflare's
 }
 
-func turnstileFromEnv() Turnstile {
+func TurnstileFromEnv() Turnstile {
 	return Turnstile{
 		siteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
 		secretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),

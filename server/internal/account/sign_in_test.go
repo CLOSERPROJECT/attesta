@@ -1,4 +1,4 @@
-package main
+package account
 
 import (
 	"context"
@@ -417,7 +417,7 @@ func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
 	server := &testArea{site: pagetest.Site(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/login?notice=login_notice_password_reset_success", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, req)
 
@@ -475,7 +475,7 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 	form.Set("password", "bad-password")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	rec := httptest.NewRecorder()
 
 	server.ServeHTTP(rec, req)
@@ -503,7 +503,7 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 	form.Set("password", "short")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: "PARAGLIDE_LOCALE", Value: "en"})
 	rec := httptest.NewRecorder()
 
 	server.ServeHTTP(rec, req)

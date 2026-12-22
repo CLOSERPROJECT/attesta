@@ -9,6 +9,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/account"
 )
 
 // pages is what the route table calls, by area. An area reaches into Server until it
@@ -16,7 +18,7 @@ import (
 type pages struct {
 	site         *page.Site
 	public       publicPages
-	account      accountPages
+	account      account.Pages
 	stages       stagePages
 	organization organizationPages
 	onboarding   onboardingPages
@@ -44,8 +46,8 @@ func (s *Server) routes() []router.Route {
 	})
 }
 
-func (s *Server) accountPages() accountPages {
-	return newAccountPages(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
+func (s *Server) accountPages() account.Pages {
+	return account.New(s.site, s.identity, s.affiliation, s.guards(), s.turnstile, s.nowUTC)
 }
 
 func (s *Server) guards() access.Guards {
