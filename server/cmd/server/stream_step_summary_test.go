@@ -10,7 +10,7 @@ func TestStepSummaryTemplateRendersSubstepCount(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	summary := StepSummaryView{StepID: "1", Title: "Production", SubstepCount: 3}
+	summary := stepSummaryView{StepID: "1", Title: "Production", SubstepCount: 3}
 	if err := tmpl.ExecuteTemplate(&out, "stream_step_summary", summary); err != nil {
 		t.Fatalf("render stream_step_summary template: %v", err)
 	}
@@ -37,7 +37,7 @@ func TestStepSummaryTemplateOmitsMetaWithoutSubsteps(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "stream_step_summary", StepSummaryView{StepID: "2", Title: "Review"}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "stream_step_summary", stepSummaryView{StepID: "2", Title: "Review"}); err != nil {
 		t.Fatalf("render stream_step_summary template: %v", err)
 	}
 	if body := out.String(); strings.Contains(body, "stream-step-summary-meta") || !strings.Contains(body, "Review") {

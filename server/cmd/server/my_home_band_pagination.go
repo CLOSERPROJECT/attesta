@@ -10,81 +10,76 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-const myHomeBandPageSize = 5
+const bandPageSize = 5
 
-// myHomeBandMeta describes path, aria, and template for one /my home band.
+// homeBand describes path, aria, and template for one /my home band.
 // Section DOM id is derived from Path (e.g. /my/home/your-turn → my-home-your-turn).
-type myHomeBandMeta struct {
+type homeBand struct {
 	Path         string
 	AriaLabelKey string
 	Template     string
 }
 
-func (m myHomeBandMeta) ID() string {
-	return myHomeBandSectionID(m.Path)
+func (m homeBand) ID() string {
+	return homeBandID(m.Path)
 }
 
-func myHomeBandSectionID(path string) string {
+func homeBandID(path string) string {
 	return strings.ReplaceAll(strings.TrimPrefix(path, "/"), "/", "-")
 }
 
 var (
-	myHomeYourTurnBand = myHomeBandMeta{
+	homeYourTurn = homeBand{
 		Path:         "/my/home/your-turn",
 		AriaLabelKey: "my_home_pagination_your_turn",
 		Template:     "my_home_your_turn",
 	}
-	myHomeUpcomingBand = myHomeBandMeta{
+	homeUpcoming = homeBand{
 		Path:         "/my/home/upcoming",
 		AriaLabelKey: "my_home_pagination_upcoming",
 		Template:     "my_home_upcoming",
 	}
-	myHomeJoinRequestsBand = myHomeBandMeta{
+	homeJoinRequests = homeBand{
 		Path:         "/my/home/join-requests",
 		AriaLabelKey: "my_home_pagination_join_requests",
 		Template:     "my_home_join_requests",
 	}
-	myHomeOrgCreationBand = myHomeBandMeta{
+	homeOrgCreation = homeBand{
 		Path:         "/my/home/org-creation",
 		AriaLabelKey: "my_home_pagination_org_creation",
 		Template:     "my_home_org_creation",
 	}
 )
 
-// MyHomeBandPageView holds shared pagination fields for home-band partials.
-type MyHomeBandPageView struct {
+type bandPageView struct {
 	Pagination page.Pagination
 	TotalPages int
 }
 
-// MyHomeYourTurnBandView is the HTMX/page partial for the Your turn band.
-type MyHomeYourTurnBandView struct {
-	PendingStreamActions []StreamAttentionItem
-	MyHomeBandPageView
+type yourTurnBandView struct {
+	PendingStreamActions []yourTurnItem
+	bandPageView
 }
 
-// MyHomeUpcomingBandView is the HTMX/page partial for the Upcoming band.
-type MyHomeUpcomingBandView struct {
-	UpcomingStreams []StreamUpcomingItem
-	MyHomeBandPageView
+type upcomingBandView struct {
+	UpcomingStreams []upcomingItem
+	bandPageView
 }
 
-// MyHomeJoinRequestsBandView is the HTMX/page partial for Join-request Attention.
-type MyHomeJoinRequestsBandView struct {
+type joinRequestsBandView struct {
 	PendingJoinRequests []page.JoinRequestRow
-	MyHomeBandPageView
+	bandPageView
 }
 
-// MyHomeOrgCreationBandView is the HTMX/page partial for org-creation Attention.
-type MyHomeOrgCreationBandView struct {
+type orgCreationBandView struct {
 	PendingOrgCreationRequests []page.OrganizationRequestRow
-	MyHomeBandPageView
+	bandPageView
 }
 
-func normalizeMyHomeBandPage(raw int, totalItems int) int {
+func clampBandPage(raw int, totalItems int) int {
 	totalPages := 1
 	if totalItems > 0 {
-		totalPages = (totalItems + myHomeBandPageSize - 1) / myHomeBandPageSize
+		totalPages = (totalItems + bandPageSize - 1) / bandPageSize
 	}
 	if raw < 1 {
 		return 1
@@ -95,69 +90,69 @@ func normalizeMyHomeBandPage(raw int, totalItems int) int {
 	return raw
 }
 
-func myHomeBandHref(basePath string, page int) string {
+func bandHref(basePath string, page int) string {
 	if page < 1 {
 		page = 1
 	}
 	return basePath + "?page=" + strconv.Itoa(page)
 }
 
-func paginateMyHomeBand[T any](items []T, page int) (paged []T, currentPage, totalPages int) {
+func paginateBand[T any](items []T, page int) (paged []T, currentPage, totalPages int) {
 	total := len(items)
-	currentPage = normalizeMyHomeBandPage(page, total)
+	currentPage = clampBandPage(page, total)
 	totalPages = 1
 	if total > 0 {
-		totalPages = (total + myHomeBandPageSize - 1) / myHomeBandPageSize
+		totalPages = (total + bandPageSize - 1) / bandPageSize
 	}
 	if total == 0 {
 		return items, currentPage, totalPages
 	}
-	start := (currentPage - 1) * myHomeBandPageSize
-	end := min(start+myHomeBandPageSize, total)
+	start := (currentPage - 1) * bandPageSize
+	end := min(start+bandPageSize, total)
 	return items[start:end], currentPage, totalPages
 }
 
-func buildMyHomeBandPagination(basePath, sectionID, ariaLabelKey string, currentPage, totalPages int) page.Pagination {
+func buildBandPagination(basePath, sectionID, ariaLabelKey string, currentPage, totalPages int) page.Pagination {
 	return page.Pagination{AriaLabelKey: ariaLabelKey, Inline: true, HxTarget: "#" + sectionID}.
-		Numbered(currentPage, totalPages, func(number int) string { return myHomeBandHref(basePath, number) })
+		Numbered(currentPage, totalPages, func(number int) string { return bandHref(basePath, number) })
 }
 
-func buildMyHomeBandPage(meta myHomeBandMeta, currentPage, totalPages int) MyHomeBandPageView {
-	return MyHomeBandPageView{
+func buildBandPage(meta homeBand, currentPage, totalPages int) bandPageView {
+	return bandPageView{
 		TotalPages: totalPages,
-		Pagination: buildMyHomeBandPagination(meta.Path, meta.ID(), meta.AriaLabelKey, currentPage, totalPages),
+		Pagination: buildBandPagination(meta.Path, meta.ID(), meta.AriaLabelKey, currentPage, totalPages),
 	}
 }
 
-func buildMyHomeYourTurnBand(items []StreamAttentionItem, page int) MyHomeYourTurnBandView {
-	paged, currentPage, totalPages := paginateMyHomeBand(items, page)
-	return MyHomeYourTurnBandView{
+func buildYourTurnBand(items []yourTurnItem, page int) yourTurnBandView {
+	paged, currentPage, totalPages := paginateBand(items, page)
+	return yourTurnBandView{
 		PendingStreamActions: paged,
-		MyHomeBandPageView:   buildMyHomeBandPage(myHomeYourTurnBand, currentPage, totalPages),
+		bandPageView:         buildBandPage(homeYourTurn, currentPage, totalPages),
 	}
 }
 
-func buildMyHomeUpcomingBand(items []StreamUpcomingItem, page int) MyHomeUpcomingBandView {
-	paged, currentPage, totalPages := paginateMyHomeBand(items, page)
-	return MyHomeUpcomingBandView{
-		UpcomingStreams:    paged,
-		MyHomeBandPageView: buildMyHomeBandPage(myHomeUpcomingBand, currentPage, totalPages),
+func buildUpcomingBand(items []upcomingItem, page int) upcomingBandView {
+	paged, currentPage, totalPages := paginateBand(items, page)
+	return upcomingBandView{
+		UpcomingStreams: paged,
+		bandPageView:    buildBandPage(homeUpcoming, currentPage, totalPages),
 	}
 }
 
-func buildMyHomeJoinRequestsBand(items []page.JoinRequestRow, page int) MyHomeJoinRequestsBandView {
-	paged, currentPage, totalPages := paginateMyHomeBand(items, page)
-	return MyHomeJoinRequestsBandView{
+func buildJoinRequestsBand(items []page.JoinRequestRow, page int) joinRequestsBandView {
+	paged, currentPage, totalPages := paginateBand(items, page)
+	return joinRequestsBandView{
 		PendingJoinRequests: paged,
-		MyHomeBandPageView:  buildMyHomeBandPage(myHomeJoinRequestsBand, currentPage, totalPages),
+		bandPageView:        buildBandPage(homeJoinRequests, currentPage, totalPages),
 	}
 }
 
-func buildMyHomeOrgCreationBand(items []page.OrganizationRequestRow, page int) MyHomeOrgCreationBandView {
-	paged, currentPage, totalPages := paginateMyHomeBand(items, page)
-	return MyHomeOrgCreationBandView{
+func buildOrgCreationBand(items []page.OrganizationRequestRow, page int) orgCreationBandView {
+	paged, currentPage, totalPages := paginateBand(items, page)
+	return orgCreationBandView{
 		PendingOrgCreationRequests: paged,
-		MyHomeBandPageView:         buildMyHomeBandPage(myHomeOrgCreationBand, currentPage, totalPages),
+		bandPageView:               buildBandPage(homeOrgCreation, currentPage, totalPages),
 	}
 }
 
@@ -174,7 +169,7 @@ func onlyForHTMX(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (s stagePages) renderMyHomeBand(w http.ResponseWriter, r *http.Request, meta myHomeBandMeta, view any) {
+func (s stagePages) renderBand(w http.ResponseWriter, r *http.Request, meta homeBand, view any) {
 	if err := s.site.Render(w, r, meta.Template, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
@@ -184,13 +179,13 @@ func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor acc
 	if !onlyForHTMX(w, r) {
 		return
 	}
-	items, err := s.ListYourTurn(r.Context(), visitor.User)
+	items, err := s.listYourTurn(r.Context(), visitor.User)
 	if err != nil {
 		page.LogError(r, err, "load stream attention for your-turn band")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, bandPage(r)))
+	s.renderBand(w, r, homeYourTurn, buildYourTurnBand(items, bandPage(r)))
 }
 
 func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
@@ -203,7 +198,7 @@ func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor acc
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, bandPage(r)))
+	s.renderBand(w, r, homeUpcoming, buildUpcomingBand(items, bandPage(r)))
 }
 
 func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
@@ -216,7 +211,7 @@ func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, bandPage(r)))
+	s.renderBand(w, r, homeJoinRequests, buildJoinRequestsBand(items, bandPage(r)))
 }
 
 func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
@@ -228,5 +223,5 @@ func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	items := s.organizationRequestRows(r.Context())
-	s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, bandPage(r)))
+	s.renderBand(w, r, homeOrgCreation, buildOrgCreationBand(items, bandPage(r)))
 }

@@ -258,7 +258,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	t.Run("htmx category refreshes filter and results", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain", nil)
 		req.Header.Set("HX-Request", "true")
-		req.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
+		req.Header.Set("HX-Target", homeCatalogID)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -288,7 +288,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	t.Run("htmx subcategory refreshes results only", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 		req.Header.Set("HX-Request", "true")
-		req.Header.Set("HX-Target", homeDiscoveryResultsTargetID)
+		req.Header.Set("HX-Target", homeCatalogResultsID)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)

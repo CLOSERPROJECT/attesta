@@ -17,7 +17,7 @@ func TestStartStreamInstanceTemplatePostsToTheStartAddress(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out bytes.Buffer
-			view := StartStreamInstanceView{StartAction: "/my/streams/wf-a/instance/start", CardTrigger: tc.cardTrigger}
+			view := startInstanceView{StartAction: "/my/streams/wf-a/instance/start", CardTrigger: tc.cardTrigger}
 			if err := tmpl.ExecuteTemplate(&out, "start_stream_instance", view); err != nil {
 				t.Fatalf("render: %v", err)
 			}

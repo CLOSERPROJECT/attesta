@@ -7,16 +7,16 @@ import (
 
 func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := []TimelineStep{{
-		Summary: StepSummaryView{
+	view := []timelineStep{{
+		Summary: stepSummaryView{
 			StepID:       "2",
 			Title:        "Lavorazione ×2",
 			SubstepCount: 2,
 		},
 		Expanded: true,
-		Rows: []TimelineRowGroup{{
+		Rows: []timelineRowGroup{{
 			ID: "L-wait", Label: "Lotto L-wait", Expanded: true,
-			Substeps: []TimelineSubstep{{
+			Substeps: []timelineSubstep{{
 				SubstepID:     "lot_processing/startLot",
 				Title:         "Apri lotto",
 				Status:        "upcoming",
@@ -47,11 +47,11 @@ func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
 
 func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := TimelineSubstep{
+	view := timelineSubstep{
 		SubstepID: "intake.arrive",
 		Title:     "Arrive",
 		Status:    "done",
-		Submissions: []TimelineSubmissionView{
+		Submissions: []timelineSubmissionView{
 			{Timestamp: "2026-11-19T10:00:00Z", TimestampHuman: "2026-11-19 10:00 UTC", UserID: "ops@test", RoleName: "Operator"},
 		},
 	}
@@ -75,7 +75,7 @@ func TestSubstepShellRendersDoneAccordionWithOpenSubmissions(t *testing.T) {
 
 func TestSubstepShellOmitsEmptySubmissionsShell(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := TimelineSubstep{
+	view := timelineSubstep{
 		SubstepID: "intake.check",
 		Title:     "Check",
 		Status:    "todo",
@@ -100,7 +100,7 @@ func TestSubstepShellOrgTaskStatusHookAndLabel(t *testing.T) {
 		"idle":     "Idle",
 		"done":     "Done",
 	} {
-		view := TimelineSubstep{
+		view := timelineSubstep{
 			SubstepID: "intake.check",
 			Title:     "Check",
 			Status:    status,

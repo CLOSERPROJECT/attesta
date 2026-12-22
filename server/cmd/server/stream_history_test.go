@@ -16,18 +16,18 @@ func renderHistoryTemplate(t *testing.T, name string, data any) string {
 }
 
 func TestStreamHistoryRowsTemplateColumnsBarAndDPP(t *testing.T) {
-	body := renderHistoryTemplate(t, "stream_history_rows", StreamHistoryView{
+	body := renderHistoryTemplate(t, "stream_history_rows", historyView{
 		IDHeading:   "lotto",
 		SplitHeads:  []string{"Recuperato"},
 		ScalarHeads: []string{"Netto", "Resa"},
-		Legend:      []StreamMeasureSliceView{{Label: "Vetro", Palette: "cyan"}, {Label: "Alluminio", Palette: "fallback"}},
-		Rows: []StreamHistoryRowView{{
+		Legend:      []measureSliceView{{Label: "Vetro", Palette: "cyan"}, {Label: "Alluminio", Palette: "fallback"}},
+		Rows: []historyRowView{{
 			ID: "CO-261102-1", Href: "/app/pv-recovery/i/261102-1", Day: "2026-12-16", DPPHref: "https://example.test/dl/CO-261102-1",
-			Split: []StreamMeasureView{{Key: "recuperato", Label: "Recuperato", Value: "0.8 t", Slices: []StreamMeasureSliceView{
+			Split: []measureView{{Key: "recuperato", Label: "Recuperato", Value: "0.8 t", Slices: []measureSliceView{
 				{Label: "Vetro", Palette: "cyan", Value: "0.6 t", Share: "75%", Width: 75},
 				{Label: "Alluminio", Palette: "fallback", Value: "0.2 t", Share: "25%", Width: 25},
 			}}},
-			Scalar: []StreamMeasureView{{Key: "netto", Label: "Netto", Value: "1.0 t"}, {Key: "resa", Label: "Resa", Value: "80%"}},
+			Scalar: []measureView{{Key: "netto", Label: "Netto", Value: "1.0 t"}, {Key: "resa", Label: "Resa", Value: "80%"}},
 		}},
 	})
 	for _, want := range []string{
@@ -59,9 +59,9 @@ func TestStreamHistoryRowsTemplateColumnsBarAndDPP(t *testing.T) {
 }
 
 func TestStreamHistoryRowsTemplateDashWithoutDigitalLink(t *testing.T) {
-	body := renderHistoryTemplate(t, "stream_history_rows", StreamHistoryView{
+	body := renderHistoryTemplate(t, "stream_history_rows", historyView{
 		IDHeading: "lotto",
-		Rows:      []StreamHistoryRowView{{ID: "CO-1", Day: "2026-01-05"}},
+		Rows:      []historyRowView{{ID: "CO-1", Day: "2026-01-05"}},
 	})
 	if strings.Contains(body, "stream-dpp-badge") || !strings.Contains(body, "—") {
 		t.Fatalf("a row without a Digital Link shows a dash, got: %s", body)
@@ -76,8 +76,8 @@ func TestStreamHistoryRowsTemplateDashWithoutDigitalLink(t *testing.T) {
 
 func TestStreamHistoryRowsLoadMoreKeepsTab(t *testing.T) {
 	more := "/my/streams/pv-recovery/?rows=40&tab=history&view=rows"
-	body := renderHistoryTemplate(t, "stream_history_rows", StreamHistoryView{
-		Rows:     []StreamHistoryRowView{{ID: "L1"}},
+	body := renderHistoryTemplate(t, "stream_history_rows", historyView{
+		Rows:     []historyRowView{{ID: "L1"}},
 		MoreHref: more,
 	})
 	for _, want := range []string{
@@ -90,20 +90,20 @@ func TestStreamHistoryRowsLoadMoreKeepsTab(t *testing.T) {
 			t.Fatalf("expected %q in load more, got: %s", want, body)
 		}
 	}
-	if strings.Contains(renderHistoryTemplate(t, "stream_history_rows", StreamHistoryView{Rows: []StreamHistoryRowView{{ID: "L1"}}}), "stream-history-more") {
+	if strings.Contains(renderHistoryTemplate(t, "stream_history_rows", historyView{Rows: []historyRowView{{ID: "L1"}}}), "stream-history-more") {
 		t.Fatal("no load more link without MoreHref")
 	}
 }
 
 func TestStreamHistoryTotalsTemplateKPIsAndBreakdown(t *testing.T) {
-	body := renderHistoryTemplate(t, "stream_history_totals", StreamHistoryView{
-		Totals: []StreamMeasureView{{Label: "Netto", Value: "12.0 t"}, {Label: "Resa", Value: "—"}},
-		Breakdowns: []StreamMeasureView{{
+	body := renderHistoryTemplate(t, "stream_history_totals", historyView{
+		Totals: []measureView{{Label: "Netto", Value: "12.0 t"}, {Label: "Resa", Value: "—"}},
+		Breakdowns: []measureView{{
 			Label: "Recuperato", Noun: "materiale",
-			Slices: []StreamMeasureSliceView{{Label: "Vetro", Palette: "cyan", Value: "0.6 t", Share: "75%", Width: 75}},
+			Slices: []measureSliceView{{Label: "Vetro", Palette: "cyan", Value: "0.6 t", Share: "75%", Width: 75}},
 		}, {
 			Label:  "Scarto",
-			Slices: []StreamMeasureSliceView{{Label: "X", Palette: "fallback", Value: "1 kg", Share: "100%", Width: 100}},
+			Slices: []measureSliceView{{Label: "X", Palette: "fallback", Value: "1 kg", Share: "100%", Width: 100}},
 		}},
 	})
 	for _, want := range []string{

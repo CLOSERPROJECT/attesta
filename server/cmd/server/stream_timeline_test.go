@@ -8,15 +8,15 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func testStreamTimeline() []TimelineStep {
-	return []TimelineStep{{
-		Summary: StepSummaryView{
+func testStreamTimeline() []timelineStep {
+	return []timelineStep{{
+		Summary: stepSummaryView{
 			StepID:       "1",
 			Title:        "Production",
 			SubstepCount: 1,
 		},
 		Expanded: true,
-		Substeps: []TimelineSubstep{testTimelineSubstep()},
+		Substeps: []timelineSubstep{testTimelineSubstep()},
 	}}
 }
 
@@ -101,9 +101,9 @@ func TestTimelineStepsFromDTO(t *testing.T) {
 
 	got := timelineStepsFromDTO(steps, org.StreamInstanceActive)
 	sub := got[0].Substeps[0]
-	if got[0].Summary != (StepSummaryView{StepID: "1", Title: "Intake", SubstepCount: 1}) ||
+	if got[0].Summary != (stepSummaryView{StepID: "1", Title: "Intake", SubstepCount: 1}) ||
 		sub.SubstepID != "intake.check" || sub.Title != "Check" || sub.Status != "todo" || sub.BlockedReason != "wait" ||
-		len(sub.Submissions) != 1 || sub.Submissions[0] != (TimelineSubmissionView{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test", RoleName: "Laboratory"}) {
+		len(sub.Submissions) != 1 || sub.Submissions[0] != (timelineSubmissionView{Timestamp: "2026-11-19T11:00:00Z", TimestampHuman: "19 Nov", UserID: "ops@test", RoleName: "Laboratory"}) {
 		t.Fatalf("once step = %#v", got[0])
 	}
 	if got[0].Expanded || !got[1].Expanded || got[1].Rows[0].Expanded {

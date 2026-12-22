@@ -181,7 +181,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		return rec.Body.String()
 	}
 
-	categoryBody := request(platformStagesCatalogTargetID, "category=supply-chain")
+	categoryBody := request(readOnlyCatalogID, "category=supply-chain")
 	for _, want := range []string{
 		`id="platform-admin-stage-catalog"`,
 		`id="platform-admin-stage-filter"`,
@@ -202,7 +202,7 @@ func TestHandleAdminStagesHTMXTaxonomyPartials(t *testing.T) {
 		t.Fatalf("category partial must exclude uncategorized stream, got: %s", categoryBody)
 	}
 
-	resultsBody := request(platformStagesResultsTargetID, "category=uncategorized")
+	resultsBody := request(readOnlyCatalogResultsID, "category=uncategorized")
 	if !strings.Contains(resultsBody, `id="platform-admin-stage-results"`) || !strings.Contains(resultsBody, "Uncategorized stage") {
 		t.Fatalf("uncategorized results partial missing stream results: %s", resultsBody)
 	}
@@ -330,7 +330,7 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	i := slices.IndexFunc(stages, func(stage streamTaxonomyCandidate) bool {
+	i := slices.IndexFunc(stages, func(stage stageCandidate) bool {
 		return stage.Card.Card.Href == readOnlyStagePath(org.FeragameScope())
 	})
 	if i < 0 {
@@ -393,15 +393,15 @@ func TestOrderByTaxonomyPutsUnknownStagesLastWithoutACategory(t *testing.T) {
 			{Slug: "no-stage-here"},
 		},
 	}}
-	stage := func(name, category, sub string) streamTaxonomyCandidate {
-		return streamTaxonomyCandidate{
-			Card:            ManagedStageCardView{Card: StageCardView{Name: name}},
+	stage := func(name, category, sub string) stageCandidate {
+		return stageCandidate{
+			Card:            managedStageCardView{Card: stageCardView{Name: name}},
 			CategorySlug:    category,
 			SubCategorySlug: sub,
 		}
 	}
 
-	got := orderByTaxonomy(categories, []streamTaxonomyCandidate{
+	got := orderByTaxonomy(categories, []stageCandidate{
 		stage("A", "supply-chain", "order-fulfillment"),
 		stage("B", "supply-chain", "procurement"),
 		stage("C", "", ""),

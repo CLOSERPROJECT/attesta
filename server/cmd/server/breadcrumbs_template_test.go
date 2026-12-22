@@ -11,7 +11,7 @@ import (
 
 func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	view := ProcessPageView{
+	view := instanceView{
 		Base: page.Base{
 			Body:         "process_body",
 			WorkflowName: "Alpha Stream",

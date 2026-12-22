@@ -9,8 +9,8 @@ import (
 func TestManagedStageCardRendersShellAndMyHref(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := ManagedStageCardView{
-		Card: StageCardView{
+	view := managedStageCardView{
+		Card: stageCardView{
 			Name: "Alpha",
 			Href: "/my/streams/wf-a/",
 		},
@@ -35,10 +35,10 @@ func TestManagedStageCardRendersShellAndMyHref(t *testing.T) {
 func TestManagedStageCardRendersStartWhenStartable(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := ManagedStageCardView{
+	view := managedStageCardView{
 		Startable:   true,
 		StartAction: "/my/streams/wf-a/instance/start",
-		Card: StageCardView{
+		Card: stageCardView{
 			Name: "Alpha",
 			Href: "/my/streams/wf-a/",
 		},
@@ -61,8 +61,8 @@ func TestManagedStageCardRendersStartWhenStartable(t *testing.T) {
 func TestManagedStageCardOmitsStartWhenNotStartable(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := ManagedStageCardView{
-		Card: StageCardView{
+	view := managedStageCardView{
+		Card: stageCardView{
 			Name: "Alpha",
 			Href: "/my/streams/wf-a/",
 		},

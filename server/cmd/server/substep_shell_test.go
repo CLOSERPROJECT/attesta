@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-func testTimelineSubstep() TimelineSubstep {
-	return TimelineSubstep{
+func testTimelineSubstep() timelineSubstep {
+	return timelineSubstep{
 		SubstepID: "1.1",
 		Title:     "Capture batch data",
 		Status:    "active",

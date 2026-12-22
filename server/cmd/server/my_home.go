@@ -4,22 +4,22 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-type ManagedStageCardView struct {
-	Card        StageCardView
+type managedStageCardView struct {
+	Card        stageCardView
 	Startable   bool
 	StartAction string
 }
 
-type HomeWorkflowPickerView struct {
+type homeView struct {
 	page.Base
-	DiscoveryCatalog           *StreamTaxonomyCatalogView
+	DiscoveryCatalog           *StageCatalogView
 	PendingJoinRequests        []page.JoinRequestRow
-	PendingStreamActions       []StreamAttentionItem
-	UpcomingStreams            []StreamUpcomingItem
-	YourTurnBand               MyHomeYourTurnBandView
-	UpcomingBand               MyHomeUpcomingBandView
-	JoinRequestsBand           MyHomeJoinRequestsBandView
-	OrgCreationBand            MyHomeOrgCreationBandView
+	PendingStreamActions       []yourTurnItem
+	UpcomingStreams            []upcomingItem
+	YourTurnBand               yourTurnBandView
+	UpcomingBand               upcomingBandView
+	JoinRequestsBand           joinRequestsBandView
+	OrgCreationBand            orgCreationBandView
 	PendingOrgCreationRequests []page.OrganizationRequestRow
 	Error                      string
 	Confirmation               string

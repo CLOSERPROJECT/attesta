@@ -71,7 +71,7 @@ func TestPlatformAdminPanelMarkup(t *testing.T) {
 
 func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	render := func(view HomeView) string {
+	render := func(view stageView) string {
 		t.Helper()
 		view.WorkflowName, view.WorkflowDescription = "Demo workflow", "What it does"
 		var out bytes.Buffer
@@ -81,11 +81,11 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 		return out.String()
 	}
 
-	body := render(HomeView{
+	body := render(stageView{
 		PreviewIframeSrc: "/app/demo/preview",
 		OrgEventsURL:     "/my/streams/demo/org-events",
-		Start:            &StartStreamInstanceView{StartAction: "/my/streams/demo/instance/start"},
-		Org:              OrgStreamPageView{LiveRefresh: true},
+		Start:            &startInstanceView{StartAction: "/my/streams/demo/instance/start"},
+		Org:              tabView{LiveRefresh: true},
 	})
 	assertContainsHTML(t, body, `data-org-events-url="/my/streams/demo/org-events" data-stream-list-live="1"`)
 	at := -1
@@ -105,7 +105,7 @@ func TestStreamHomeHeaderHoldsPreviewThenStart(t *testing.T) {
 		at = next
 	}
 
-	bare := render(HomeView{})
+	bare := render(stageView{})
 	for _, unwanted := range []string{"stream-preview-dialog", "/instance/start", "data-stream-list-live"} {
 		if strings.Contains(bare, unwanted) {
 			t.Fatalf("a viewer with nothing to preview or start must not get %q, got:\n%s", unwanted, bare)

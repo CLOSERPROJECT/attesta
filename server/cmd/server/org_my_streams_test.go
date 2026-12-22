@@ -95,7 +95,7 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var recovery *streamTaxonomyCandidate
+	var recovery *stageCandidate
 	for i := range items {
 		if strings.Contains(items[i].Card.Card.Href, "pv-recovery") {
 			recovery = &items[i]
@@ -337,7 +337,7 @@ func TestOrgStreamTabsComputeOnlyOpenTab(t *testing.T) {
 		t.Fatalf("Act now: GetOpen calls = %d, entity list calls = %d, want some and none", spy.opens, spy.lists)
 	}
 	*spy = spyOrgDomainStore{DomainStore: spy.DomainStore}
-	present(url.Values{orgStreamTabQueryKey: {orgStreamTabHistory}})
+	present(url.Values{tabQueryKey: {tabHistory}})
 	if spy.opens != 0 || spy.lists == 0 {
 		t.Fatalf("History: GetOpen calls = %d, entity list calls = %d, want none and some", spy.opens, spy.lists)
 	}

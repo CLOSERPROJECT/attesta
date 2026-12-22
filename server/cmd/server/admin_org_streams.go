@@ -45,7 +45,7 @@ func readOnlyScope(r *http.Request) org.Scope {
 	return org.Scope{Org: strings.TrimSpace(r.PathValue("org")), Stream: strings.TrimSpace(r.PathValue("stage"))}
 }
 
-func (s stagePages) readOnlyInstanceView(r *http.Request, admin *access.User, stage Stage, domain org.Domain, instanceID string) ProcessPageView {
+func (s stagePages) readOnlyInstanceView(r *http.Request, admin *access.User, stage Stage, domain org.Domain, instanceID string) instanceView {
 	focus, err := org.TimelineInstance(instanceID)
 	if err != nil {
 		focus = org.TimelineBoot()
@@ -53,7 +53,7 @@ func (s stagePages) readOnlyInstanceView(r *http.Request, admin *access.User, st
 	timeline := org.BuildOrgTimelineViewWith(stage.Config, domain, org.OperatorIdentity{Org: stage.Org}, stage.Key, focus, org.ReadOnlyTimelineHrefPolicy(stage.Key, focus))
 	base := s.site.BaseFor(r, admin.Person(), "process_body")
 	base.WorkflowName = stage.name()
-	return ProcessPageView{
+	return instanceView{
 		Base:         base,
 		Breadcrumbs:  readOnlyInstanceBreadcrumbs(stage, instanceID, timeline.Label),
 		ProcessID:    instanceID,

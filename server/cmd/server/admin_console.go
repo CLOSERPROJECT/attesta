@@ -74,7 +74,7 @@ type PlatformAdminView struct {
 	page.Base
 	ActivePanel                string
 	CategoriesEditor           CategoriesEditorView
-	StreamCatalog              StreamTaxonomyCatalogView
+	StreamCatalog              StageCatalogView
 	Streams                    AdminStreamsView
 	Stream                     *AdminStreamView
 	StreamVanished             *AdminStreamVanishedView

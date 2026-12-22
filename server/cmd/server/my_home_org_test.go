@@ -108,13 +108,13 @@ func TestMyHomeListsOrgInstancesInYourTurnAndUpcoming(t *testing.T) {
 func TestMyHomeOrgBandsPaginate(t *testing.T) {
 	server := newMyOrgServer(t)
 	var last string
-	for i := 0; i <= myHomeBandPageSize; i++ {
+	for i := 0; i <= bandPageSize; i++ {
 		last = arriveIntakeTruck(t, server, myOrgAdminSession)
 	}
 	for band, session := range map[string]string{"your-turn": myOrgAdminSession, "upcoming": myOrgLineSession} {
 		first := getMy(t, server, session, "/my/home/"+band)
 		second := getMy(t, server, session, "/my/home/"+band+"?page=2")
-		if got := strings.Count(first, `class="list-row"`); got != myHomeBandPageSize {
+		if got := strings.Count(first, `class="list-row"`); got != bandPageSize {
 			t.Fatalf("%s page 1 rows = %d", band, got)
 		}
 		// Oldest first, so the newest truck is alone on page 2.
@@ -249,7 +249,7 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "feragame", RoleSlugs: []string{"administration"}},
 		"unaffiliated":   {RoleSlugs: []string{"administration"}},
 	} {
-		yourTurn, err := server.stagePages().ListYourTurn(t.Context(), user)
+		yourTurn, err := server.stagePages().listYourTurn(t.Context(), user)
 		if err != nil || len(yourTurn) != 0 {
 			t.Fatalf("%s your turn = %v, %v", name, yourTurn, err)
 		}
@@ -268,7 +268,7 @@ func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := stage.Config
-	card := func() StageCardView {
+	card := func() stageCardView {
 		t.Helper()
 		view, err := server.stagePages().card(t.Context(), stage, stage.Org, nil)
 		if err != nil {

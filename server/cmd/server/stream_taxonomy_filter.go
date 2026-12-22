@@ -9,29 +9,29 @@ import (
 )
 
 const (
-	streamTaxonomyUncategorized  = "uncategorized"
-	homeDiscoveryCatalogTargetID = "home-stream-discovery"
-	homeDiscoveryResultsTargetID = "home-stream-discovery-results"
+	uncategorized        = "uncategorized"
+	homeCatalogID        = "home-stream-discovery"
+	homeCatalogResultsID = "home-stream-discovery-results"
 
-	platformStagesCatalogTargetID = "platform-admin-stage-catalog"
-	platformStagesResultsTargetID = "platform-admin-stage-results"
+	readOnlyCatalogID        = "platform-admin-stage-catalog"
+	readOnlyCatalogResultsID = "platform-admin-stage-results"
 )
 
-type streamTaxonomyCandidate struct {
-	Card            ManagedStageCardView
+type stageCandidate struct {
+	Card            managedStageCardView
 	CategorySlug    string
 	SubCategorySlug string
 }
 
-func candidateFor(stage Stage, card ManagedStageCardView) streamTaxonomyCandidate {
-	return streamTaxonomyCandidate{
+func candidateFor(stage Stage, card managedStageCardView) stageCandidate {
+	return stageCandidate{
 		Card:            card,
 		CategorySlug:    strings.TrimSpace(stage.Config.Stream.CategorySlug),
 		SubCategorySlug: strings.TrimSpace(stage.Config.Stream.SubCategorySlug),
 	}
 }
 
-type streamTaxonomyCatalogSpec struct {
+type catalogSpec struct {
 	ID              string
 	FormID          string
 	Action          string
@@ -44,10 +44,10 @@ type streamTaxonomyCatalogSpec struct {
 
 // ReadOnlyCatalog shows the stages of every Organization, filtered as the request asks.
 // Not ok means that it has answered: with the part that the filter swaps, or with an error.
-func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog StreamTaxonomyCatalogView, ok bool) {
-	fail := func(err error) (StreamTaxonomyCatalogView, bool) {
+func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog StageCatalogView, ok bool) {
+	fail := func(err error) (StageCatalogView, bool) {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
-		return StreamTaxonomyCatalogView{}, false
+		return StageCatalogView{}, false
 	}
 	categories, err := s.categories.Tree(r.Context(), page.Language(r))
 	if err != nil {
@@ -57,11 +57,11 @@ func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (cat
 	if err != nil {
 		return fail(err)
 	}
-	return s.catalog(w, r, streamTaxonomyCatalogSpec{
-		ID:              platformStagesCatalogTargetID,
+	return s.catalog(w, r, catalogSpec{
+		ID:              readOnlyCatalogID,
 		FormID:          "platform-admin-stage-filter",
 		Action:          page.AdminPath("stages"),
-		ResultsID:       platformStagesResultsTargetID,
+		ResultsID:       readOnlyCatalogResultsID,
 		CatalogTemplate: "platform_admin_stage_catalog",
 		EveryCategory:   true,
 		EmptyHintKey:    "platform_admin_stages_empty_hint",
@@ -70,8 +70,8 @@ func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (cat
 
 // orderByTaxonomy orders the stages as the taxonomy does, with the ones it does not
 // know last and without a category.
-func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate) []streamTaxonomyCandidate {
-	ordered := make([]streamTaxonomyCandidate, 0, len(candidates))
+func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []stageCandidate) []stageCandidate {
+	ordered := make([]stageCandidate, 0, len(candidates))
 	for _, category := range categories {
 		for _, sub := range category.SubCategories {
 			for _, candidate := range candidates {
@@ -82,26 +82,15 @@ func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []streamTaxo
 		}
 	}
 	for _, candidate := range candidates {
-		if streamTaxonomyCandidateIsUncategorized(candidate, categories) {
-			ordered = append(ordered, streamTaxonomyCandidate{Card: candidate.Card})
+		if isUncategorized(candidate, categories) {
+			ordered = append(ordered, stageCandidate{Card: candidate.Card})
 		}
 	}
 	return ordered
 }
 
-func streamTaxonomyTarget(r *http.Request, catalogTargetID, resultsTargetID string) string {
-	if r == nil || !page.IsHTMX(r) {
-		return ""
-	}
-	target := strings.TrimSpace(r.Header.Get("HX-Target"))
-	if target == catalogTargetID || target == resultsTargetID {
-		return target
-	}
-	return ""
-}
-
-func streamTaxonomySelectionFromRequest(r *http.Request, catalogTargetID, resultsTargetID string) (string, string) {
-	if streamTaxonomyTarget(r, catalogTargetID, resultsTargetID) == "" {
+func chosenCategory(r *http.Request, catalogID, resultsID string) (string, string) {
+	if !page.Swaps(r, catalogID) && !page.Swaps(r, resultsID) {
 		return "", ""
 	}
 	return strings.TrimSpace(r.URL.Query().Get("category")), strings.TrimSpace(r.URL.Query().Get("subCategory"))
@@ -112,25 +101,25 @@ func streamTaxonomySelectionFromRequest(r *http.Request, catalogTargetID, result
 func (s stagePages) catalog(
 	w http.ResponseWriter,
 	r *http.Request,
-	spec streamTaxonomyCatalogSpec,
+	spec catalogSpec,
 	categories []taxonomy.CategoryNode,
-	candidates []streamTaxonomyCandidate,
-) (catalog StreamTaxonomyCatalogView, ok bool) {
-	categorySlug, subCategorySlug := streamTaxonomySelectionFromRequest(r, spec.ID, spec.ResultsID)
-	catalog = buildStreamTaxonomyCatalogView(spec, categories, candidates, categorySlug, subCategorySlug)
-	return catalog, !s.writeStreamTaxonomyHTMXPartial(w, r, spec.CatalogTemplate, catalog)
+	candidates []stageCandidate,
+) (catalog StageCatalogView, ok bool) {
+	categorySlug, subCategorySlug := chosenCategory(r, spec.ID, spec.ResultsID)
+	catalog = buildCatalog(spec, categories, candidates, categorySlug, subCategorySlug)
+	return catalog, !s.writeCatalogPart(w, r, spec.CatalogTemplate, catalog)
 }
 
-// writeStreamTaxonomyHTMXPartial writes the catalog or results fragment when
+// writeCatalogPart writes the catalog or results fragment when
 // HX-Target matches. Returns true when a partial response was written.
-func (s stagePages) writeStreamTaxonomyHTMXPartial(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog StreamTaxonomyCatalogView) bool {
-	switch streamTaxonomyTarget(r, catalog.ID, catalog.Results.ID) {
-	case catalog.ID:
+func (s stagePages) writeCatalogPart(w http.ResponseWriter, r *http.Request, catalogTemplate string, catalog StageCatalogView) bool {
+	switch {
+	case page.Swaps(r, catalog.ID):
 		if err := s.site.Render(w, r, catalogTemplate, catalog); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return true
-	case catalog.Results.ID:
+	case page.Swaps(r, catalog.Results.ID):
 		if err := s.site.Render(w, r, "stream_taxonomy_results", catalog.Results); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
@@ -139,7 +128,7 @@ func (s stagePages) writeStreamTaxonomyHTMXPartial(w http.ResponseWriter, r *htt
 	return false
 }
 
-func streamTaxonomyCategory(categories []taxonomy.CategoryNode, slug string) (taxonomy.CategoryNode, bool) {
+func findCategory(categories []taxonomy.CategoryNode, slug string) (taxonomy.CategoryNode, bool) {
 	trimmed := strings.TrimSpace(slug)
 	for _, category := range categories {
 		if category.Slug == trimmed {
@@ -149,11 +138,11 @@ func streamTaxonomyCategory(categories []taxonomy.CategoryNode, slug string) (ta
 	return taxonomy.CategoryNode{}, false
 }
 
-func streamTaxonomyCandidateIsUncategorized(candidate streamTaxonomyCandidate, categories []taxonomy.CategoryNode) bool {
+func isUncategorized(candidate stageCandidate, categories []taxonomy.CategoryNode) bool {
 	return !taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug)
 }
 
-func streamTaxonomyCategories(categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate, includeAll bool) []taxonomy.CategoryNode {
+func offeredCategories(categories []taxonomy.CategoryNode, candidates []stageCandidate, includeAll bool) []taxonomy.CategoryNode {
 	if includeAll {
 		return categories
 	}
@@ -172,12 +161,12 @@ func streamTaxonomyCategories(categories []taxonomy.CategoryNode, candidates []s
 	return filtered
 }
 
-func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories []taxonomy.CategoryNode, candidates []streamTaxonomyCandidate, requestedCategory, requestedSubCategory string) StreamTaxonomyCatalogView {
-	filterCategories := streamTaxonomyCategories(categories, candidates, spec.EveryCategory)
+func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidates []stageCandidate, requestedCategory, requestedSubCategory string) StageCatalogView {
+	filterCategories := offeredCategories(categories, candidates, spec.EveryCategory)
 	showUncategorized := spec.EveryCategory
 	if !showUncategorized {
 		for _, candidate := range candidates {
-			if streamTaxonomyCandidateIsUncategorized(candidate, categories) {
+			if isUncategorized(candidate, categories) {
 				showUncategorized = true
 				break
 			}
@@ -188,12 +177,12 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 	subCategorySlug := ""
 	switch strings.TrimSpace(requestedCategory) {
 	case "":
-	case streamTaxonomyUncategorized:
+	case uncategorized:
 		if showUncategorized {
-			categorySlug = streamTaxonomyUncategorized
+			categorySlug = uncategorized
 		}
 	default:
-		if category, ok := streamTaxonomyCategory(filterCategories, requestedCategory); ok {
+		if category, ok := findCategory(filterCategories, requestedCategory); ok {
 			categorySlug = category.Slug
 			for _, subCategory := range category.SubCategories {
 				if subCategory.Slug == strings.TrimSpace(requestedSubCategory) {
@@ -204,10 +193,10 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 		}
 	}
 
-	categoryOptions := make([]StreamTaxonomyOptionView, 0, len(filterCategories))
-	var subCategoryOptions []StreamTaxonomyOptionView
+	categoryOptions := make([]categoryOptionView, 0, len(filterCategories))
+	var subCategoryOptions []categoryOptionView
 	for _, category := range filterCategories {
-		categoryOptions = append(categoryOptions, StreamTaxonomyOptionView{
+		categoryOptions = append(categoryOptions, categoryOptionView{
 			Value:    category.Slug,
 			Label:    category.Name,
 			IconURL:  category.IconURL,
@@ -216,9 +205,9 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 		if category.Slug != categorySlug {
 			continue
 		}
-		subCategoryOptions = make([]StreamTaxonomyOptionView, 0, len(category.SubCategories))
+		subCategoryOptions = make([]categoryOptionView, 0, len(category.SubCategories))
 		for _, subCategory := range category.SubCategories {
-			subCategoryOptions = append(subCategoryOptions, StreamTaxonomyOptionView{
+			subCategoryOptions = append(subCategoryOptions, categoryOptionView{
 				Value:    subCategory.Slug,
 				Label:    subCategory.Name,
 				IconURL:  subCategory.IconURL,
@@ -227,13 +216,13 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 		}
 	}
 
-	streams := make([]ManagedStageCardView, 0, len(candidates))
+	streams := make([]managedStageCardView, 0, len(candidates))
 	for _, candidate := range candidates {
 		switch categorySlug {
 		case "":
 			streams = append(streams, candidate.Card)
-		case streamTaxonomyUncategorized:
-			if streamTaxonomyCandidateIsUncategorized(candidate, categories) {
+		case uncategorized:
+			if isUncategorized(candidate, categories) {
 				streams = append(streams, candidate.Card)
 			}
 		default:
@@ -247,9 +236,9 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 		}
 	}
 
-	return StreamTaxonomyCatalogView{
+	return StageCatalogView{
 		ID: spec.ID,
-		Filter: StreamTaxonomyFilterView{
+		Filter: catalogFilterView{
 			FormID:              spec.FormID,
 			Action:              spec.Action,
 			CatalogTargetID:     spec.ID,
@@ -258,10 +247,10 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 			SubCategoryOptions:  subCategoryOptions,
 			ShowUncategorized:   showUncategorized,
 			AllCategoriesActive: categorySlug == "",
-			UncategorizedActive: categorySlug == streamTaxonomyUncategorized,
-			SubCategoryDisabled: categorySlug == "" || categorySlug == streamTaxonomyUncategorized,
+			UncategorizedActive: categorySlug == uncategorized,
+			SubCategoryDisabled: categorySlug == "" || categorySlug == uncategorized,
 		},
-		Results: StreamTaxonomyResultsView{
+		Results: catalogResultsView{
 			ID:           spec.ResultsID,
 			Streams:      streams,
 			EmptyHintKey: spec.EmptyHintKey,
@@ -269,37 +258,32 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 	}
 }
 
-// StreamTaxonomyFilterView is the view model for
-// templates/components/stream_taxonomy_filter.html.
-type StreamTaxonomyFilterView struct {
+type catalogFilterView struct {
 	FormID              string
 	Action              string
 	CatalogTargetID     string
 	ResultsTargetID     string
-	CategoryOptions     []StreamTaxonomyOptionView
-	SubCategoryOptions  []StreamTaxonomyOptionView
+	CategoryOptions     []categoryOptionView
+	SubCategoryOptions  []categoryOptionView
 	ShowUncategorized   bool
 	AllCategoriesActive bool
 	UncategorizedActive bool
 	SubCategoryDisabled bool
 }
 
-// StreamTaxonomyResultsView is the independently swappable card-grid region.
-type StreamTaxonomyResultsView struct {
+type catalogResultsView struct {
 	ID           string
-	Streams      []ManagedStageCardView
+	Streams      []managedStageCardView
 	EmptyHintKey string
 }
 
-// StreamTaxonomyCatalogView contains the filter and its results region.
-type StreamTaxonomyCatalogView struct {
+type StageCatalogView struct {
 	ID      string
-	Filter  StreamTaxonomyFilterView
-	Results StreamTaxonomyResultsView
+	Filter  catalogFilterView
+	Results catalogResultsView
 }
 
-// StreamTaxonomyOptionView is one option in a taxonomy filter select.
-type StreamTaxonomyOptionView struct {
+type categoryOptionView struct {
 	Value    string
 	Label    string
 	IconURL  string

@@ -11,27 +11,27 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-// StreamAttentionItem is an active Stream instance whose next actionable Task
+// yourTurnItem is an active Stream instance whose next actionable Task
 // is the current user's to complete (your-turn). Distinct from Upcoming / Waiting.
-type StreamAttentionItem struct {
+type yourTurnItem struct {
 	WorkflowName string
 	InstanceName string
 	SubstepTitle string
 	Href         string
 }
 
-// ListYourTurn lists the stream instances in the Now group of each stage's Act now.
-func (s stagePages) ListYourTurn(ctx context.Context, user *access.User) ([]StreamAttentionItem, error) {
-	if !s.hasStreamRows(user) {
+// listYourTurn lists the stream instances in the Now group of each stage's Act now.
+func (s stagePages) listYourTurn(ctx context.Context, user *access.User) ([]yourTurnItem, error) {
+	if !s.hasStages(user) {
 		return nil, nil
 	}
-	rows, err := s.orgActNowRows(ctx, user, org.ActNowGroupNow)
+	rows, err := s.actNowRows(ctx, user, org.ActNowGroupNow)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]StreamAttentionItem, 0, len(rows))
+	items := make([]yourTurnItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, StreamAttentionItem{
+		items = append(items, yourTurnItem{
 			WorkflowName: row.stageTitle,
 			InstanceName: row.name,
 			SubstepTitle: row.tasks,
@@ -42,20 +42,20 @@ func (s stagePages) ListYourTurn(ctx context.Context, user *access.User) ([]Stre
 }
 
 // HasWork answers for the attention dot without listing every stage. It must agree with
-// ListYourTurn being non-empty.
+// listYourTurn being non-empty.
 func (s stagePages) HasWork(ctx context.Context, visitor identity.User) (bool, error) {
 	user := access.FromPage(visitor)
-	if user.IdentityUserID == "" || !s.hasStreamRows(user) {
+	if user.IdentityUserID == "" || !s.hasStages(user) {
 		return false, nil
 	}
-	has, err := s.hasOrgActNow(ctx, user, org.ActNowGroupNow)
+	has, err := s.hasActNow(ctx, user, org.ActNowGroupNow)
 	if err != nil {
 		return false, fmt.Errorf("stream attention check failed for %s: %w", visitor.Email, err)
 	}
 	return has, nil
 }
 
-// hasStreamRows excludes Platform Admin and people without an Organization.
-func (s stagePages) hasStreamRows(user *access.User) bool {
+// hasStages excludes Platform Admin and people without an Organization.
+func (s stagePages) hasStages(user *access.User) bool {
 	return user != nil && !user.IsPlatformAdmin && strings.TrimSpace(user.OrgSlug) != ""
 }

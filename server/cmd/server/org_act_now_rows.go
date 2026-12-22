@@ -12,7 +12,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-type orgStageActNow struct {
+type stageActNow struct {
 	stage  Stage
 	actNow org.ActNow
 }
@@ -21,7 +21,7 @@ type actNowMemoKey struct{}
 
 type actNowMemo struct {
 	loaded bool
-	stages []orgStageActNow
+	stages []stageActNow
 }
 
 // withActNowMemo makes one request project Act now once per stage, however many
@@ -32,7 +32,7 @@ func withActNowMemo(ctx context.Context) context.Context {
 
 // viewerActNow skips, and logs, a stage that fails to load. A non-nil enough ends
 // the walk at the first stage it accepts.
-func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]orgStageActNow, error) {
+func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough func(org.ActNow) bool) ([]stageActNow, error) {
 	memo, _ := ctx.Value(actNowMemoKey{}).(*actNowMemo)
 	if memo != nil && memo.loaded {
 		return memo.stages, nil
@@ -42,8 +42,8 @@ func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough 
 	if err != nil {
 		return nil, err
 	}
-	op := orgViewer(orgSlug, user.RoleSlugs, false)
-	stages := make([]orgStageActNow, 0, len(keys))
+	op := viewerIdentity(orgSlug, user.RoleSlugs, false)
+	stages := make([]stageActNow, 0, len(keys))
 	for _, key := range keys {
 		stage, err := s.load(ctx, org.Scope{Org: orgSlug, Stream: key})
 		if errors.Is(err, org.ErrNotFound) {
@@ -57,7 +57,7 @@ func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough 
 			log.Printf("act now for stage %s/%s: %v", orgSlug, key, err)
 			continue
 		}
-		stages = append(stages, orgStageActNow{stage: stage, actNow: actNow})
+		stages = append(stages, stageActNow{stage: stage, actNow: actNow})
 		if enough != nil && enough(actNow) {
 			return stages, nil
 		}
@@ -72,27 +72,27 @@ func hasActNowGroup(actNow org.ActNow, kind org.ActNowGroupKind) bool {
 	return slices.ContainsFunc(actNow.Groups, func(g org.ActNowGroup) bool { return g.Kind == kind })
 }
 
-// hasOrgActNow reports whether any stage has a group of kind, projecting no further
+// hasActNow reports whether any stage has a group of kind, projecting no further
 // than the first that does: the attention dot is on every page.
-func (s stagePages) hasOrgActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
+func (s stagePages) hasActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
 	has := func(actNow org.ActNow) bool { return hasActNowGroup(actNow, kind) }
 	stages, err := s.viewerActNow(ctx, user, has)
-	return slices.ContainsFunc(stages, func(of orgStageActNow) bool { return has(of.actNow) }), err
+	return slices.ContainsFunc(stages, func(of stageActNow) bool { return has(of.actNow) }), err
 }
 
-type orgActNowRow struct {
+type actNowRow struct {
 	stageTitle string
 	name       string
 	tasks      string
 	href       string
 }
 
-func (s stagePages) orgActNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]orgActNowRow, error) {
+func (s stagePages) actNowRows(ctx context.Context, user *access.User, kind org.ActNowGroupKind) ([]actNowRow, error) {
 	stages, err := s.viewerActNow(ctx, user, nil)
 	if err != nil {
 		return nil, err
 	}
-	var rows []orgActNowRow
+	var rows []actNowRow
 	for _, of := range stages {
 		for _, group := range of.actNow.Groups {
 			if group.Kind != kind {
@@ -103,7 +103,7 @@ func (s stagePages) orgActNowRows(ctx context.Context, user *access.User, kind o
 				for _, task := range card.ForYou {
 					titles = append(titles, task.Title)
 				}
-				rows = append(rows, orgActNowRow{
+				rows = append(rows, actNowRow{
 					stageTitle: of.stage.name(),
 					name:       strings.TrimSpace(upperFirst(card.Noun) + " " + card.InstanceID),
 					tasks:      strings.Join(titles, ", "),

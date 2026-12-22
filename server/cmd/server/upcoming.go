@@ -10,9 +10,9 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-// StreamUpcomingItem is an active stream instance the user cannot act on yet, from the
+// upcomingItem is an active stream instance the user cannot act on yet, from the
 // Later group of Act now. A watchlist, not an Attention item: it lights no dot.
-type StreamUpcomingItem struct {
+type upcomingItem struct {
 	WorkflowName string
 	InstanceName string
 	// The viewer's own next Tasks: Act now does not know who they wait on.
@@ -20,17 +20,17 @@ type StreamUpcomingItem struct {
 	Href   string
 }
 
-func (s stagePages) listUpcoming(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
-	if !s.hasStreamRows(user) {
+func (s stagePages) listUpcoming(ctx context.Context, user *access.User) ([]upcomingItem, error) {
+	if !s.hasStages(user) {
 		return nil, nil
 	}
-	rows, err := s.orgActNowRows(ctx, user, org.ActNowGroupLater)
+	rows, err := s.actNowRows(ctx, user, org.ActNowGroupLater)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]StreamUpcomingItem, 0, len(rows))
+	items := make([]upcomingItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, StreamUpcomingItem{
+		items = append(items, upcomingItem{
 			WorkflowName: row.stageTitle,
 			InstanceName: row.name,
 			Detail:       page.Say("my_home_upcoming_next", "tasks", row.tasks),

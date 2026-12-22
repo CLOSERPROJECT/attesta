@@ -12,7 +12,7 @@ func TestStageCardTemplateRendersCoreFields(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:        "PV Module Tracing",
 		Description: "End-to-end tracing of photovoltaic modules",
 	}
@@ -43,7 +43,7 @@ func TestStageCardTemplateRendersCoreFields(t *testing.T) {
 func TestStageCardTemplateLinksWhenHrefSet(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name: "Linked Stream",
 		Href: "/streams/linked",
 	}
@@ -65,7 +65,7 @@ func TestStageCardTemplateLinksWhenHrefSet(t *testing.T) {
 func TestStageCardTemplateStaysArticleWithoutHref(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	card := StageCardView{Name: "Static"}
+	card := stageCardView{Name: "Static"}
 	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestStageCardTemplateStaysArticleWithoutHref(t *testing.T) {
 func TestStageCardTemplateRendersStepsAndRolesMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	card := StageCardView{Name: "PV", StepCount: 3, RoleCount: 4}
+	card := stageCardView{Name: "PV", StepCount: 3, RoleCount: 4}
 	if err := tmpl.ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestStageCardTemplateRendersOrgInitialsWithAccessibleName(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name: "PV Module Tracing",
 		Organizations: []page.OrganizationMark{
 			{Name: "Acme Corp"},
@@ -131,7 +131,7 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:          "Empty Stream",
 		InstanceCount: 0,
 	}
@@ -166,7 +166,7 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 
 func TestStageCardTemplateSaysAllClosedWhenOneEndedEarly(t *testing.T) {
 	var out bytes.Buffer
-	card := StageCardView{Name: "Settled Stream", InstanceCount: 2, AllCompleted: true, AnyEndedEarly: true}
+	card := stageCardView{Name: "Settled Stream", InstanceCount: 2, AllCompleted: true, AnyEndedEarly: true}
 	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stage_card", card); err != nil {
 		t.Fatalf("render stage_card template: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:          "Settled Stream",
 		InstanceCount: 1,
 		AllCompleted:  true,
@@ -220,7 +220,7 @@ func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:          "Settled Stream",
 		InstanceCount: 2,
 		AllCompleted:  true,
@@ -249,7 +249,7 @@ func TestStageCardTemplateRendersOneActiveNowMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:          "Active Stream",
 		InstanceCount: 1,
 		ActiveCount:   1,
@@ -287,7 +287,7 @@ func TestStageCardTemplateRendersPluralActiveNowMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:          "Active Stream",
 		InstanceCount: 3,
 		ActiveCount:   2,
@@ -322,7 +322,7 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	card := StageCardView{
+	card := stageCardView{
 		Name:              "PV Module Tracing",
 		InstanceCount:     28,
 		AllCompleted:      true,

@@ -13,12 +13,12 @@ import (
 
 // everyStage lists the stages of every Organization, in the order of the
 // Organizations. Platform Admin only reads, so no card can start work.
-func (s stagePages) everyStage(ctx context.Context) ([]streamTaxonomyCandidate, error) {
+func (s stagePages) everyStage(ctx context.Context) ([]stageCandidate, error) {
 	organizations, err := s.people.ListOrganizations(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var stages []streamTaxonomyCandidate
+	var stages []stageCandidate
 	for _, organization := range organizations {
 		slug := strings.TrimSpace(organization.Slug)
 		if slug == "" {
@@ -41,7 +41,7 @@ func (s stagePages) everyStage(ctx context.Context) ([]streamTaxonomyCandidate, 
 				return nil, err
 			}
 			card.Href = readOnlyStagePath(stage.scope())
-			stages = append(stages, candidateFor(stage, ManagedStageCardView{Card: card}))
+			stages = append(stages, candidateFor(stage, managedStageCardView{Card: card}))
 		}
 	}
 	return stages, nil
@@ -49,8 +49,8 @@ func (s stagePages) everyStage(ctx context.Context) ([]streamTaxonomyCandidate, 
 
 // card leaves Href to the caller: a member and Platform Admin open a stage at
 // different addresses.
-func (s stagePages) card(ctx context.Context, stage Stage, organization string, roles []string) (StageCardView, error) {
-	view := StageCardView{
+func (s stagePages) card(ctx context.Context, stage Stage, organization string, roles []string) (stageCardView, error) {
+	view := stageCardView{
 		Name:              stage.name(),
 		Description:       stage.description(),
 		StepCount:         len(stage.Config.Stream.Steps),
@@ -63,7 +63,7 @@ func (s stagePages) card(ctx context.Context, stage Stage, organization string, 
 		return view, nil
 	}
 	if err != nil {
-		return StageCardView{}, err
+		return stageCardView{}, err
 	}
 	for _, instance := range org.ListStreamInstances(stage.Config, domain, org.OperatorIdentity{Org: stage.Org, Roles: roles}) {
 		view.InstanceCount++
@@ -74,19 +74,19 @@ func (s stagePages) card(ctx context.Context, stage Stage, organization string, 
 	// A limit of 0 counts the closed instances without loading their records.
 	_, closed, err := s.records.Domains.ListClosedJobInstances(ctx, stage.scope(), stage.Config.Stream.Instance.Job, 0, 0)
 	if err != nil {
-		return StageCardView{}, err
+		return stageCardView{}, err
 	}
 	view.InstanceCount += closed
 	view.AllCompleted = view.InstanceCount > 0 && view.ActiveCount == 0
 	if view.AllCompleted {
 		if view.AnyEndedEarly, err = s.records.Domains.AnyOutcome(ctx, stage.scope()); err != nil {
-			return StageCardView{}, err
+			return stageCardView{}, err
 		}
 	}
 	return view, nil
 }
 
-type StageCardView struct {
+type stageCardView struct {
 	Name          string
 	Description   string
 	Href          string // empty keeps a non-link article

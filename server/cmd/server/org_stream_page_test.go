@@ -55,7 +55,7 @@ func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
 	}
 }
 
-func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView {
+func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) stageView {
 	t.Helper()
 	scope := org.FeragameScope()
 	stage, err := server.stagePages().load(t.Context(), scope)
@@ -148,7 +148,7 @@ func putPastInstances(t *testing.T, server *Server, n int) {
 
 func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
-	putPastInstances(t, server, orgPastInstancesPageSize+2)
+	putPastInstances(t, server, 12)
 	base := "/admin/streams/org/feragame/pv-recovery/"
 
 	req := httptest.NewRequest(http.MethodGet, base+"?tab=past-instances&page=2", nil)
@@ -210,7 +210,7 @@ func TestMapOrgPastInstancesViewHidesLabelThatRepeatsID(t *testing.T) {
 		{ID: "T-02", Label: "Truck 02"},
 		{ID: "T-03"},
 	}}
-	view := mapOrgPastInstancesView(past, memberMode(org.FeragameScope()).Paths)
+	view := mapPastInstances(past, memberMode(org.FeragameScope()).Paths)
 	if view.Noun != "Camion" {
 		t.Fatalf("Noun = %q", view.Noun)
 	}
@@ -264,18 +264,18 @@ func TestOrgStreamTabDefaultsToActNow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := orgStreamTab(cfg, qv); got != orgStreamTabActNow {
+		if got := chosenTab(cfg, qv); got != tabActNow {
 			t.Fatalf("orgStreamTab(%q) = %q, want Act now", raw, got)
 		}
 	}
-	if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != orgStreamTabHistory {
+	if got := chosenTab(cfg, url.Values{"tab": {"history"}}); got != tabHistory {
 		t.Fatalf("tab=history = %q", got)
 	}
 }
 
 func TestOrgStreamTabHistoryRequiresConfiguredHistory(t *testing.T) {
 	for _, cfg := range []org.OrgConfig{streamCfgWithHistory(false)} {
-		if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != orgStreamTabActNow {
+		if got := chosenTab(cfg, url.Values{"tab": {"history"}}); got != tabActNow {
 			t.Fatalf("tab=history without stream.history = %q, want Act now", got)
 		}
 	}
@@ -287,8 +287,8 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 	paths := readOnlyMode(org.FeragameScope()).Paths
 	labels := []string{"stream_act_now_heading", "stream_history_heading", "stream_board_tab_past_instances"}
 	hrefs := []string{base + "/", base + "/?tab=history", base + "/?tab=past-instances"}
-	for selected, tab := range []string{orgStreamTabActNow, orgStreamTabHistory, orgStreamTabPastInstances} {
-		tabs := orgStreamPageTabs(cfg, paths, tab)
+	for selected, tab := range []string{tabActNow, tabHistory, tabPastInstances} {
+		tabs := tabLinks(cfg, paths, tab)
 		if len(tabs) != 3 {
 			t.Fatalf("tab %q: tabs = %#v, want three", tab, tabs)
 		}
@@ -298,7 +298,7 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 			}
 		}
 	}
-	onlyPast := orgStreamPageTabs(streamCfgWithHistory(false), paths, orgStreamTabPastInstances)
+	onlyPast := tabLinks(streamCfgWithHistory(false), paths, tabPastInstances)
 	if len(onlyPast) != 2 || onlyPast[0].LabelKey != "stream_act_now_heading" || !onlyPast[1].Selected {
 		t.Fatalf("without History tabs are Act now and Past instances, got %#v", onlyPast)
 	}
@@ -317,10 +317,10 @@ func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 		tab  string
 		live bool
 	}{
-		{"", orgStreamTabActNow, true},
-		{"tab=history", orgStreamTabHistory, false},
-		{"tab=past-instances", orgStreamTabPastInstances, true},
-		{"tab=bogus", orgStreamTabActNow, true},
+		{"", tabActNow, true},
+		{"tab=history", tabHistory, false},
+		{"tab=past-instances", tabPastInstances, true},
+		{"tab=bogus", tabActNow, true},
 	} {
 		qv, err := url.ParseQuery(tc.raw)
 		if err != nil {
@@ -334,9 +334,9 @@ func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 			t.Fatalf("%q: Tab %q LiveRefresh %v, want %q %v", tc.raw, page.Tab, page.LiveRefresh, tc.tab, tc.live)
 		}
 		set := map[string]bool{
-			orgStreamTabActNow:        page.ActNow != nil,
-			orgStreamTabHistory:       page.History != nil,
-			orgStreamTabPastInstances: page.PastInstances != nil,
+			tabActNow:        page.ActNow != nil,
+			tabHistory:       page.History != nil,
+			tabPastInstances: page.PastInstances != nil,
 		}
 		for tab, isSet := range set {
 			if isSet != (tab == tc.tab) {
@@ -348,7 +348,7 @@ func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 
 func TestOrgStreamPageTemplateDispatchesOnTab(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	render := func(view HomeView) string {
+	render := func(view stageView) string {
 		t.Helper()
 		var out strings.Builder
 		if err := tmpl.ExecuteTemplate(&out, "stream_dashboard_results", view); err != nil {
@@ -356,10 +356,10 @@ func TestOrgStreamPageTemplateDispatchesOnTab(t *testing.T) {
 		}
 		return out.String()
 	}
-	stray := render(HomeView{Org: OrgStreamPageView{
-		Tab:     orgStreamTabHistory,
-		History: &StreamHistoryView{HeadingKey: "stream_history_heading", EmptyKey: "stream_history_empty"},
-		ActNow:  &StreamActNowView{EmptyKey: "stream_act_now_empty"},
+	stray := render(stageView{Org: tabView{
+		Tab:     tabHistory,
+		History: &historyView{HeadingKey: "stream_history_heading", EmptyKey: "stream_history_empty"},
+		ActNow:  &actNowView{EmptyKey: "stream_act_now_empty"},
 	}})
 	if !strings.Contains(stray, `id="stream-history"`) || strings.Contains(stray, `id="stream-act-now"`) || strings.Contains(stray, `id="stream-past-instances"`) {
 		t.Fatalf("history tab must render only the history panel:\n%s", stray)

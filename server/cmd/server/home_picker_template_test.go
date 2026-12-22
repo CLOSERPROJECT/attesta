@@ -12,18 +12,18 @@ import (
 func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := HomeWorkflowPickerView{
+	view := homeView{
 		Base: page.Base{Body: "home_picker_body"},
-		DiscoveryCatalog: &StreamTaxonomyCatalogView{
-			ID: homeDiscoveryCatalogTargetID,
-			Results: StreamTaxonomyResultsView{Streams: []ManagedStageCardView{
+		DiscoveryCatalog: &StageCatalogView{
+			ID: homeCatalogID,
+			Results: catalogResultsView{Streams: []managedStageCardView{
 				{
 					Startable:   true,
 					StartAction: "/my/streams/wf-start/instance/start",
-					Card:        StageCardView{Name: "Startable Stream", Href: "/my/streams/wf-start/"},
+					Card:        stageCardView{Name: "Startable Stream", Href: "/my/streams/wf-start/"},
 				},
 				{
-					Card: StageCardView{Name: "Watch Stream", Href: "/my/streams/wf-watch/"},
+					Card: stageCardView{Name: "Watch Stream", Href: "/my/streams/wf-watch/"},
 				},
 			}},
 		},
@@ -67,7 +67,7 @@ func TestHomePickerBodyTemplateRendersEmptyState(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := HomeWorkflowPickerView{
+	view := homeView{
 		Base: page.Base{Body: "home_picker_body"},
 	}
 	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
@@ -107,7 +107,7 @@ func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
 	want := testCatalogT(t, key)
 
 	var out bytes.Buffer
-	view := HomeWorkflowPickerView{
+	view := homeView{
 		Base:  page.Base{Body: "home_picker_body"},
 		Error: key,
 	}

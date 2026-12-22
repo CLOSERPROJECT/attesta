@@ -241,7 +241,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 		}
 	}
 	r = r.WithContext(withActNowMemo(r.Context()))
-	var discoveryCatalog *StreamTaxonomyCatalogView
+	var discoveryCatalog *StageCatalogView
 	if !user.IsPlatformAdmin {
 		candidates, err := s.ownStages(r.Context(), user)
 		if err != nil {
@@ -256,11 +256,11 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 				http.Error(w, "internal error", http.StatusInternalServerError)
 				return
 			}
-			catalog, ok := s.catalog(w, r, streamTaxonomyCatalogSpec{
-				ID:              homeDiscoveryCatalogTargetID,
+			catalog, ok := s.catalog(w, r, catalogSpec{
+				ID:              homeCatalogID,
 				FormID:          "home-stream-discovery-filter",
 				Action:          page.HomePath,
-				ResultsID:       homeDiscoveryResultsTargetID,
+				ResultsID:       homeCatalogResultsID,
 				CatalogTemplate: "home_stream_discovery_catalog",
 				EmptyHintKey:    "my_home_discovery_empty_hint",
 			}, categories, candidates)
@@ -276,7 +276,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	pendingStreams, streamErr := s.ListYourTurn(r.Context(), user)
+	pendingStreams, streamErr := s.listYourTurn(r.Context(), user)
 	if streamErr != nil {
 		page.LogError(r, streamErr, "load stream attention for home")
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -292,12 +292,12 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 	if user.IsPlatformAdmin {
 		pendingOrgCreation = s.organizationRequestRows(r.Context())
 	}
-	yourTurnBand := buildMyHomeYourTurnBand(pendingStreams, 1)
-	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
-	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
-	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
+	yourTurnBand := buildYourTurnBand(pendingStreams, 1)
+	upcomingBand := buildUpcomingBand(upcomingStreams, 1)
+	joinRequestsBand := buildJoinRequestsBand(pendingJoins, 1)
+	orgCreationBand := buildOrgCreationBand(pendingOrgCreation, 1)
 	base := s.site.BaseFor(r, user.Person(), "home_picker_body")
-	view := HomeWorkflowPickerView{
+	view := homeView{
 		Base:                       base,
 		DiscoveryCatalog:           discoveryCatalog,
 		PendingJoinRequests:        joinRequestsBand.PendingJoinRequests,
@@ -2046,7 +2046,7 @@ func (s stagePages) Stage(w http.ResponseWriter, r *http.Request, visitor access
 }
 
 // renderStage leaves the frame of the page out for a request that swaps the rest.
-func (s stagePages) renderStage(w http.ResponseWriter, r *http.Request, view HomeView) {
+func (s stagePages) renderStage(w http.ResponseWriter, r *http.Request, view stageView) {
 	template := "stream.html"
 	if page.IsHTMX(r) {
 		template = "stream_dashboard_results"
@@ -2056,14 +2056,14 @@ func (s stagePages) renderStage(w http.ResponseWriter, r *http.Request, view Hom
 	}
 }
 
-func (s stagePages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) HomeView {
+func (s stagePages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) stageView {
 	shown, err := s.presentTab(r.Context(), stage, user.RoleSlugs, mode, r.URL.Query(), page.Language(r))
 	if err != nil {
 		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.Key)
 	}
 	base := s.site.BaseFor(r, user.Person(), "home_body")
 	base.WorkflowName = stage.name()
-	view := HomeView{
+	view := stageView{
 		Base:                base,
 		Breadcrumbs:         breadcrumbs,
 		WorkflowDescription: stage.description(),
@@ -2072,7 +2072,7 @@ func (s stagePages) stageView(r *http.Request, user *access.User, stage Stage, m
 		Org:                 shown,
 	}
 	if !mode.Observer && stage.startableBy(user) {
-		view.Start = &StartStreamInstanceView{StartAction: stageStartPath(stage.Key)}
+		view.Start = &startInstanceView{StartAction: stageStartPath(stage.Key)}
 	}
 	return view
 }

@@ -55,7 +55,7 @@ func TestStreamPreviewDialogMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := HomeView{
+	view := stageView{
 		Base: page.Base{
 			WorkflowName: "Org stream",
 		},

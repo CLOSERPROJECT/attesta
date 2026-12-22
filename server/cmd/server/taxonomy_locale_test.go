@@ -156,7 +156,7 @@ func TestPagesShowCategoriesInTheReadersLanguage(t *testing.T) {
 		// Choosing a category is what fills the sub-category select of /my.
 		req := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain", nil)
 		req.Header.Set("HX-Request", "true")
-		req.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
+		req.Header.Set("HX-Target", homeCatalogID)
 		req.AddCookie(&http.Cookie{Name: localeCookie, Value: locale})
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 		member := httptest.NewRecorder()

@@ -32,19 +32,19 @@ func streamTaxonomyTestCategories() []taxonomy.CategoryNode {
 	}
 }
 
-func streamTaxonomyTestCandidates() []streamTaxonomyCandidate {
-	card := func(name string) ManagedStageCardView {
-		return ManagedStageCardView{Card: StageCardView{Name: name}}
+func streamTaxonomyTestCandidates() []stageCandidate {
+	card := func(name string) managedStageCardView {
+		return managedStageCardView{Card: stageCardView{Name: name}}
 	}
-	return []streamTaxonomyCandidate{
+	return []stageCandidate{
 		{Card: card("Procurement Stream"), CategorySlug: "supply-chain", SubCategorySlug: "procurement"},
 		{Card: card("Fulfillment Stream"), CategorySlug: "supply-chain", SubCategorySlug: "fulfillment"},
 		{Card: card("Uncategorized Stream")},
 	}
 }
 
-func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) StreamTaxonomyCatalogView {
-	return buildStreamTaxonomyCatalogView(streamTaxonomyCatalogSpec{
+func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) StageCatalogView {
+	return buildCatalog(catalogSpec{
 		ID:            "catalog",
 		FormID:        "filter",
 		Action:        "/my",
@@ -54,7 +54,7 @@ func streamTaxonomyTestCatalog(category, subCategory string, includeAll bool) St
 	}, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(), category, subCategory)
 }
 
-func streamTaxonomyStreamNames(streams []ManagedStageCardView) string {
+func streamTaxonomyStreamNames(streams []managedStageCardView) string {
 	names := make([]string, 0, len(streams))
 	for _, stream := range streams {
 		names = append(names, stream.Card.Name)
@@ -91,7 +91,7 @@ func TestBuildStreamTaxonomyCatalogViewSelectionMatrix(t *testing.T) {
 		},
 		{
 			name:            "uncategorized ignores subcategory",
-			category:        streamTaxonomyUncategorized,
+			category:        uncategorized,
 			subCategory:     "procurement",
 			wantStreams:     "Uncategorized Stream",
 			wantSubDisabled: true,
@@ -149,32 +149,32 @@ func TestBuildStreamTaxonomyCatalogViewDiscoveryOptionsUseVisibleStreams(t *test
 
 func TestStreamTaxonomySelectionOnlyUsesRecognizedHTMXTargets(t *testing.T) {
 	full := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
-	if category, subCategory := streamTaxonomySelectionFromRequest(full, "catalog", "results"); category != "" || subCategory != "" {
+	if category, subCategory := chosenCategory(full, "catalog", "results"); category != "" || subCategory != "" {
 		t.Fatalf("full request selection = %q/%q, want all", category, subCategory)
 	}
 
 	otherTarget := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 	otherTarget.Header.Set("HX-Request", "true")
 	otherTarget.Header.Set("HX-Target", "other")
-	if category, subCategory := streamTaxonomySelectionFromRequest(otherTarget, "catalog", "results"); category != "" || subCategory != "" {
+	if category, subCategory := chosenCategory(otherTarget, "catalog", "results"); category != "" || subCategory != "" {
 		t.Fatalf("other HTMX target selection = %q/%q, want all", category, subCategory)
 	}
 
 	filter := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 	filter.Header.Set("HX-Request", "true")
 	filter.Header.Set("HX-Target", "results")
-	if category, subCategory := streamTaxonomySelectionFromRequest(filter, "catalog", "results"); category != "supply-chain" || subCategory != "procurement" {
+	if category, subCategory := chosenCategory(filter, "catalog", "results"); category != "supply-chain" || subCategory != "procurement" {
 		t.Fatalf("filter selection = %q/%q", category, subCategory)
 	}
 }
 
 func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 	server := &Server{site: testSite(t)}
-	spec := streamTaxonomyCatalogSpec{
-		ID:              homeDiscoveryCatalogTargetID,
+	spec := catalogSpec{
+		ID:              homeCatalogID,
 		FormID:          "home-stream-discovery-filter",
 		Action:          "/my",
-		ResultsID:       homeDiscoveryResultsTargetID,
+		ResultsID:       homeCatalogResultsID,
 		CatalogTemplate: "home_stream_discovery_catalog",
 		EmptyHintKey:    "my_home_discovery_empty_hint",
 	}
@@ -196,7 +196,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 
 	filterReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain&subCategory=procurement", nil)
 	filterReq.Header.Set("HX-Request", "true")
-	filterReq.Header.Set("HX-Target", homeDiscoveryResultsTargetID)
+	filterReq.Header.Set("HX-Target", homeCatalogResultsID)
 	filterRec := httptest.NewRecorder()
 	catalog, ok = server.stagePages().catalog(
 		filterRec, filterReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),
@@ -217,7 +217,7 @@ func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
 
 	catalogReq := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain", nil)
 	catalogReq.Header.Set("HX-Request", "true")
-	catalogReq.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
+	catalogReq.Header.Set("HX-Target", homeCatalogID)
 	catalogRec := httptest.NewRecorder()
 	_, ok = server.stagePages().catalog(
 		catalogRec, catalogReq, spec, streamTaxonomyTestCategories(), streamTaxonomyTestCandidates(),

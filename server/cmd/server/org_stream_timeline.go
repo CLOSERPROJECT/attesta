@@ -9,24 +9,23 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-// TimelineRowGroup is one each-step row (collapsible lot) under a TimelineStep.
-type TimelineRowGroup struct {
+type timelineRowGroup struct {
 	ID       string
 	Label    string
 	Expanded bool
-	Substeps []TimelineSubstep
+	Substeps []timelineSubstep
 }
 
 // timelineStepsFromDTO adapts the DTO to the server-rendered admin timeline.
 // openAll is that page's own open-state policy (done boards show every nest);
 // the DTO's Expanded only carries the act-now hint.
-func timelineStepsFromDTO(steps []org.TimelineStepDTO, instanceStatus string) []TimelineStep {
+func timelineStepsFromDTO(steps []org.TimelineStepDTO, instanceStatus string) []timelineStep {
 	openAll := instanceStatus != org.StreamInstanceActive
 	ended := instanceStatus == org.StreamInstanceEnded
-	out := make([]TimelineStep, 0, len(steps))
+	out := make([]timelineStep, 0, len(steps))
 	for _, step := range steps {
-		tl := TimelineStep{
-			Summary: StepSummaryView{
+		tl := timelineStep{
+			Summary: stepSummaryView{
 				StepID:       step.StepID,
 				Title:        step.Title,
 				SubstepCount: step.SubstepCount,
@@ -40,13 +39,13 @@ func timelineStepsFromDTO(steps []org.TimelineStepDTO, instanceStatus string) []
 	return out
 }
 
-func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll, ended bool) []TimelineRowGroup {
+func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll, ended bool) []timelineRowGroup {
 	if len(rows) == 0 {
 		return nil
 	}
-	out := make([]TimelineRowGroup, 0, len(rows))
+	out := make([]timelineRowGroup, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, TimelineRowGroup{
+		out = append(out, timelineRowGroup{
 			ID:       row.ID,
 			Label:    row.Label,
 			Expanded: openAll || row.Expanded,
@@ -56,13 +55,13 @@ func timelineRowsFromDTO(rows []org.TimelineRowDTO, openAll, ended bool) []Timel
 	return out
 }
 
-func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO, ended bool) []TimelineSubstep {
+func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO, ended bool) []timelineSubstep {
 	if len(subs) == 0 {
 		return nil
 	}
-	out := make([]TimelineSubstep, 0, len(subs))
+	out := make([]timelineSubstep, 0, len(subs))
 	for _, sub := range subs {
-		out = append(out, TimelineSubstep{
+		out = append(out, timelineSubstep{
 			SubstepID:     sub.SubstepID,
 			Title:         sub.Title,
 			Status:        sub.Status,
@@ -74,13 +73,13 @@ func timelineSubstepsFromDTO(subs []org.TimelineSubstepDTO, ended bool) []Timeli
 	return out
 }
 
-func timelineSubmissionsFromDTO(subs []org.TimelineSubmissionDTO) []TimelineSubmissionView {
+func timelineSubmissionsFromDTO(subs []org.TimelineSubmissionDTO) []timelineSubmissionView {
 	if len(subs) == 0 {
 		return nil
 	}
-	out := make([]TimelineSubmissionView, 0, len(subs))
+	out := make([]timelineSubmissionView, 0, len(subs))
 	for _, s := range subs {
-		out = append(out, TimelineSubmissionView{
+		out = append(out, timelineSubmissionView{
 			Timestamp:      s.Timestamp,
 			TimestampHuman: s.TimestampHuman,
 			UserID:         s.UserID,
@@ -105,35 +104,32 @@ func taskStatusMessage(status string) page.Message {
 	}
 }
 
-// StepSummaryView is the view model for templates/components/stream_step_summary.html.
-type StepSummaryView struct {
+type stepSummaryView struct {
 	StepID       string
 	Title        string
 	SubstepCount int
 }
 
-// TimelineSubmissionView is one Domain Submission summary under an Org timeline accordion.
-type TimelineSubmissionView struct {
+type timelineSubmissionView struct {
 	Timestamp      string
 	TimestampHuman string
 	UserID         string
 	RoleName       string
 }
 
-// TimelineSubstep is one row in the stream timeline accordion.
-type TimelineSubstep struct {
+type timelineSubstep struct {
 	SubstepID     string
 	Title         string
 	Status        string // an Org Task status (ADR-0018)
 	BlockedReason string
-	Submissions   []TimelineSubmissionView
+	Submissions   []timelineSubmissionView
 	// NotDone marks a Task of an instance ended early that nobody will do any more.
 	NotDone bool
 }
 
-type TimelineStep struct {
-	Summary  StepSummaryView
+type timelineStep struct {
+	Summary  stepSummaryView
 	Expanded bool
-	Substeps []TimelineSubstep
-	Rows     []TimelineRowGroup // set on each-steps, instead of Substeps
+	Substeps []timelineSubstep
+	Rows     []timelineRowGroup // set on each-steps, instead of Substeps
 }

@@ -12,7 +12,7 @@ func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
 		{Kind: org.ActNowGroupNow, Cards: []org.ActNowCard{{InstanceID: "T1", Noun: "Camion"}}},
 		{Kind: org.ActNowGroupLater, Cards: []org.ActNowCard{{InstanceID: "T2"}}},
 	}}
-	view := mapOrgActNowView(actNow, paths, false, "en")
+	view := mapActNow(actNow, paths, false, "en")
 	if len(view.Groups) != 2 || view.Groups[0].HeadingKey != "stream_act_now_group_now" || view.Groups[0].Later ||
 		view.Groups[1].HeadingKey != "stream_act_now_group_later" || !view.Groups[1].Later || !view.Groups[1].Cards[0].Later {
 		t.Fatalf("groups = %#v", view.Groups)
@@ -24,7 +24,7 @@ func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
 		t.Fatalf("card href = %q, want the instance timeline %q", view.Groups[0].Cards[0].Href, want)
 	}
 
-	open := mapOrgActNowView(org.ActNow{Groups: []org.ActNowGroup{{Kind: org.ActNowGroupOpen, Cards: []org.ActNowCard{{InstanceID: "T1"}}}}},
+	open := mapActNow(org.ActNow{Groups: []org.ActNowGroup{{Kind: org.ActNowGroupOpen, Cards: []org.ActNowCard{{InstanceID: "T1"}}}}},
 		readOnlyMode(org.FeragameScope()).Paths, true, "en")
 	if open.Groups[0].HeadingKey != "" || open.Groups[0].Later || open.EmptyKey != "stream_act_now_empty_observer" {
 		t.Fatalf("observer view = %#v", open)
@@ -35,7 +35,7 @@ func TestMapOrgActNowViewGroupHeadingsAndEmptyKeys(t *testing.T) {
 }
 
 func TestMapOrgActNowCardMeasuresChipsAndForYou(t *testing.T) {
-	card := mapOrgActNowCard(org.ActNowCard{
+	card := mapActNowCard(org.ActNowCard{
 		InstanceID: "T1", Noun: "Camion", MemberCount: 2, MemberNoun: "lotti",
 		Totals: []org.MeasureValue{{Key: "netto", Label: "Netto", Unit: org.MeasureUnitKg, Value: 1750, Defined: true}},
 		Members: []org.ActNowMember{

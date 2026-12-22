@@ -7,13 +7,13 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func mapOrgActNowView(actNow org.ActNow, paths stagePaths, observer bool, locale string) *StreamActNowView {
-	out := &StreamActNowView{EmptyKey: "stream_act_now_empty"}
+func mapActNow(actNow org.ActNow, paths stagePaths, observer bool, locale string) *actNowView {
+	out := &actNowView{EmptyKey: "stream_act_now_empty"}
 	if observer {
 		out.EmptyKey = "stream_act_now_empty_observer"
 	}
 	for _, group := range actNow.Groups {
-		view := StreamActNowGroupView{Later: group.Kind == org.ActNowGroupLater}
+		view := actNowGroupView{Later: group.Kind == org.ActNowGroupLater}
 		switch group.Kind {
 		case org.ActNowGroupNow:
 			view.HeadingKey = "stream_act_now_group_now"
@@ -21,7 +21,7 @@ func mapOrgActNowView(actNow org.ActNow, paths stagePaths, observer bool, locale
 			view.HeadingKey = "stream_act_now_group_later"
 		}
 		for _, card := range group.Cards {
-			view.Cards = append(view.Cards, mapOrgActNowCard(card, view.Later, paths, locale))
+			view.Cards = append(view.Cards, mapActNowCard(card, view.Later, paths, locale))
 		}
 		out.Groups = append(out.Groups, view)
 	}
@@ -37,8 +37,8 @@ func upperFirst(s string) string {
 	return string(unicode.ToUpper(r)) + s[size:]
 }
 
-func mapOrgActNowCard(card org.ActNowCard, later bool, paths stagePaths, locale string) StreamActNowCardView {
-	view := StreamActNowCardView{
+func mapActNowCard(card org.ActNowCard, later bool, paths stagePaths, locale string) actNowCardView {
+	view := actNowCardView{
 		InstanceID:  card.InstanceID,
 		Noun:        card.Noun,
 		MemberCount: card.MemberCount,
@@ -48,56 +48,54 @@ func mapOrgActNowCard(card org.ActNowCard, later bool, paths stagePaths, locale 
 		Href:        paths.Instance(card.InstanceID),
 	}
 	for _, m := range card.Members {
-		member := StreamActNowMemberView{ID: m.ID, Status: string(m.Status)}
+		member := actNowMemberView{ID: m.ID, Status: string(m.Status)}
 		if m.Progress != nil {
 			member.Progress = formatProgress(*m.Progress, locale)
 		}
 		view.Members = append(view.Members, member)
 	}
 	for _, task := range card.ForYou {
-		view.ForYou = append(view.ForYou, StreamActNowTaskView{Title: task.Title, Count: task.Count})
+		view.ForYou = append(view.ForYou, actNowTaskView{Title: task.Title, Count: task.Count})
 	}
 	return view
 }
 
-// StreamActNowView is the Org present-board Act now section on the stream home page.
-type StreamActNowView struct {
-	Groups   []StreamActNowGroupView
+type actNowView struct {
+	Groups   []actNowGroupView
 	EmptyKey string
 }
 
-// StreamActNowGroupView is the instances that share a standing for the viewer. HeadingKey
+// actNowGroupView is the instances that share a standing for the viewer. HeadingKey
 // is empty for the one list a viewer with no roles sees.
-type StreamActNowGroupView struct {
+type actNowGroupView struct {
 	HeadingKey string
 	Later      bool
-	Cards      []StreamActNowCardView
+	Cards      []actNowCardView
 }
 
-// StreamActNowCardView is one open instance card on Act now; the whole card links to the
+// actNowCardView is one open instance card on Act now; the whole card links to the
 // instance timeline.
-type StreamActNowCardView struct {
+type actNowCardView struct {
 	InstanceID  string
 	Noun        string
 	MemberCount int
 	MemberNoun  string
-	Totals      []StreamMeasureView
-	Members     []StreamActNowMemberView
-	ForYou      []StreamActNowTaskView
+	Totals      []measureView
+	Members     []actNowMemberView
+	ForYou      []actNowTaskView
 	Later       bool
 	Href        string
 }
 
-// StreamActNowMemberView is one chip: Status is done | todo | upcoming | active, Progress is
+// actNowMemberView is one chip: Status is done | todo | upcoming | active, Progress is
 // formatted for the viewer and empty when the member has none.
-type StreamActNowMemberView struct {
+type actNowMemberView struct {
 	ID       string
 	Status   string
 	Progress string
 }
 
-// StreamActNowTaskView is one For you pill; Count shows only above 1.
-type StreamActNowTaskView struct {
+type actNowTaskView struct {
 	Title string
 	Count int
 }

@@ -53,7 +53,7 @@ func TestMyHomeUpcomingBareGETRedirectsToMy(t *testing.T) {
 }
 
 func TestMyHomeYourTurnHTMXFragmentPaginatesAndClamps(t *testing.T) {
-	server, sessionID := newMyHomeBandPaginationServer(t, myHomeBandPageSize+2, 0)
+	server, sessionID := newMyHomeBandPaginationServer(t, bandPageSize+2, 0)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/your-turn?page=99", nil)
 	req.Header.Set("HX-Request", "true")
@@ -90,7 +90,7 @@ func TestMyHomeYourTurnHTMXFragmentPaginatesAndClamps(t *testing.T) {
 }
 
 func TestMyHomeUpcomingHTMXFragmentPageSlice(t *testing.T) {
-	server, sessionID := newMyHomeBandPaginationServer(t, 0, myHomeBandPageSize+1)
+	server, sessionID := newMyHomeBandPaginationServer(t, 0, bandPageSize+1)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/upcoming?page=1", nil)
 	req.Header.Set("HX-Request", "true")
@@ -114,13 +114,13 @@ func TestMyHomeUpcomingHTMXFragmentPageSlice(t *testing.T) {
 	if strings.Contains(body, `hx-push-url`) {
 		t.Fatalf("PushURL must be false, got:\n%s", body)
 	}
-	if got := strings.Count(body, `class="list-row"`); got != myHomeBandPageSize {
-		t.Fatalf("list-row count=%d, want %d; body:\n%s", got, myHomeBandPageSize, body)
+	if got := strings.Count(body, `class="list-row"`); got != bandPageSize {
+		t.Fatalf("list-row count=%d, want %d; body:\n%s", got, bandPageSize, body)
 	}
 }
 
 func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
-	server, sessionID := newMyHomeBandPaginationServer(t, myHomeBandPageSize+3, myHomeBandPageSize+2)
+	server, sessionID := newMyHomeBandPaginationServer(t, bandPageSize+3, bandPageSize+2)
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -138,12 +138,12 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 		t.Fatalf("expected your turn, upcoming, then the stages; got %d, %d, %d", yourTurnStart, upcomingStart, chooseStart)
 	}
 	yourTurnSection := body[yourTurnStart:upcomingStart]
-	if got := strings.Count(yourTurnSection, `class="list-row"`); got != myHomeBandPageSize {
-		t.Fatalf("Your turn list-row count=%d, want %d", got, myHomeBandPageSize)
+	if got := strings.Count(yourTurnSection, `class="list-row"`); got != bandPageSize {
+		t.Fatalf("Your turn list-row count=%d, want %d", got, bandPageSize)
 	}
 	upcomingSection := body[upcomingStart:chooseStart]
-	if got := strings.Count(upcomingSection, `class="list-row"`); got != myHomeBandPageSize {
-		t.Fatalf("Upcoming list-row count=%d, want %d", got, myHomeBandPageSize)
+	if got := strings.Count(upcomingSection, `class="list-row"`); got != bandPageSize {
+		t.Fatalf("Upcoming list-row count=%d, want %d", got, bandPageSize)
 	}
 	for _, want := range []string{
 		`hx-target="#my-home-your-turn"`,
@@ -171,13 +171,13 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 }
 
 func TestNormalizeMyHomeBandPage(t *testing.T) {
-	if got := normalizeMyHomeBandPage(0, 0); got != 1 {
+	if got := clampBandPage(0, 0); got != 1 {
 		t.Fatalf("empty list page 0 → %d, want 1", got)
 	}
-	if got := normalizeMyHomeBandPage(99, myHomeBandPageSize+2); got != 2 {
+	if got := clampBandPage(99, bandPageSize+2); got != 2 {
 		t.Fatalf("clamp high → %d, want 2", got)
 	}
-	if got := normalizeMyHomeBandPage(2, myHomeBandPageSize*2); got != 2 {
+	if got := clampBandPage(2, bandPageSize*2); got != 2 {
 		t.Fatalf("in-range → %d, want 2", got)
 	}
 }
@@ -228,7 +228,7 @@ func TestMyHomeJoinRequestsBareGETRedirectsToMy(t *testing.T) {
 }
 
 func TestMyHomeJoinRequestsHTMXFragmentPaginates(t *testing.T) {
-	server, sessionID := newMyHomeJoinRequestsPaginationServer(t, myHomeBandPageSize+1)
+	server, sessionID := newMyHomeJoinRequestsPaginationServer(t, bandPageSize+1)
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/join-requests?page=1", nil)
 	req.Header.Set("HX-Request", "true")
@@ -252,13 +252,13 @@ func TestMyHomeJoinRequestsHTMXFragmentPaginates(t *testing.T) {
 	if strings.Contains(body, `hx-push-url`) {
 		t.Fatalf("PushURL must be false, got:\n%s", body)
 	}
-	if got := strings.Count(body, `class="list-row"`); got != myHomeBandPageSize {
-		t.Fatalf("list-row count=%d, want %d; body:\n%s", got, myHomeBandPageSize, body)
+	if got := strings.Count(body, `class="list-row"`); got != bandPageSize {
+		t.Fatalf("list-row count=%d, want %d; body:\n%s", got, bandPageSize, body)
 	}
 }
 
 func TestOperatorHomeJoinRequestsShowAtMostPageSize(t *testing.T) {
-	server, sessionID := newMyHomeJoinRequestsPaginationServer(t, myHomeBandPageSize+2)
+	server, sessionID := newMyHomeJoinRequestsPaginationServer(t, bandPageSize+2)
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -277,8 +277,8 @@ func TestOperatorHomeJoinRequestsShowAtMostPageSize(t *testing.T) {
 	if end := strings.Index(section, `class="my-home-rule"`); end > 0 {
 		section = section[:end]
 	}
-	if got := strings.Count(section, `class="list-row"`); got != myHomeBandPageSize {
-		t.Fatalf("Join requests list-row count=%d, want %d", got, myHomeBandPageSize)
+	if got := strings.Count(section, `class="list-row"`); got != bandPageSize {
+		t.Fatalf("Join requests list-row count=%d, want %d", got, bandPageSize)
 	}
 	if !strings.Contains(body, `/my/home/join-requests?page=`) {
 		t.Fatalf("expected join-requests pager links, got:\n%s", body)
@@ -303,7 +303,7 @@ func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 }
 
 func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
-	server := newMyHomeOrgCreationPaginationServer(t, myHomeBandPageSize+1)
+	server := newMyHomeOrgCreationPaginationServer(t, bandPageSize+1)
 	sessionID := accesstest.PlatformAdminSession()
 
 	req := httptest.NewRequest(http.MethodGet, "/my/home/org-creation?page=1", nil)
@@ -328,8 +328,8 @@ func TestMyHomeOrgCreationHTMXFragmentPaginates(t *testing.T) {
 	if strings.Contains(body, `hx-push-url`) {
 		t.Fatalf("PushURL must be false, got:\n%s", body)
 	}
-	if got := strings.Count(body, `class="list-row"`); got != myHomeBandPageSize {
-		t.Fatalf("list-row count=%d, want %d; body:\n%s", got, myHomeBandPageSize, body)
+	if got := strings.Count(body, `class="list-row"`); got != bandPageSize {
+		t.Fatalf("list-row count=%d, want %d; body:\n%s", got, bandPageSize, body)
 	}
 }
 
