@@ -27,6 +27,9 @@ func (s *Server) ensureOrgStores() {
 	if s.orgDPPs == nil {
 		s.orgDPPs = s.newOrgDPPStore()
 	}
+	if s.orgFiles == nil {
+		s.orgFiles = s.newOrgFileStore()
+	}
 	if s.orgChanges == nil {
 		s.orgChanges = org.NewDomainChangeHub()
 	}
@@ -78,6 +81,19 @@ func (s *Server) newOrgDPPStore() org.DPPStore {
 		return store
 	}
 	return org.NewMemoryDPPStore()
+}
+
+func (s *Server) newOrgFileStore() org.FileStore {
+	if db := s.orgMongoDB(); db != nil {
+		store := org.NewMongoFileStore(db)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := store.EnsureIndexes(ctx); err != nil {
+			log.Printf("org: %v", err)
+		}
+		return store
+	}
+	return org.NewMemoryFileStore()
 }
 
 func (s *Server) newStreamRecords() streams.Records {
@@ -144,6 +160,8 @@ func (s *Server) orgAPI() http.Handler {
 			DPPs:         s.orgDPPs,
 			Changes:      s.orgChanges,
 			PublicOrigin: publicorigin.FromEnv(),
+			Files:        s.orgFiles,
+			MaxFileBytes: attachmentMaxBytes(),
 		},
 		DPPs:      s.orgDPPs,
 		Gate:      s.orgVerifiedGate,

@@ -91,6 +91,8 @@ func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handlePassports(w, r)
 	case path == "/api/org/events":
 		h.handleEvents(w, r)
+	case path == filesPath:
+		h.handleFileUpload(w, r)
 	case strings.HasPrefix(path, ArtifactProxyPathPrefix):
 		h.handleArtifact(w, r, strings.TrimPrefix(path, ArtifactProxyPathPrefix))
 	default:
@@ -839,16 +841,7 @@ func (h *API) resolveStreamScope(
 		http.Error(w, "stream required", http.StatusBadRequest)
 		return Scope{}, OrgConfig{}, false
 	}
-	version, err := configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			http.Error(w, "stream not found", http.StatusNotFound)
-			return Scope{}, OrgConfig{}, false
-		}
-		http.Error(w, "failed to resolve stream", http.StatusInternalServerError)
-		return Scope{}, OrgConfig{}, false
-	}
-	cfg, err := configs.Get(ctx, scope, version)
+	cfg, err := activeConfig(ctx, configs, scope)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "stream not found", http.StatusNotFound)

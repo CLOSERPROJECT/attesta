@@ -1,0 +1,253 @@
+package org
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+const filesPath = "/api/org/files"
+
+// multipartOverhead is room for the part headers around a file of exactly the limit.
+const multipartOverhead = 1 << 20
+
+// fileRefusal is the error body of the upload endpoint. /app translates Code, so a code
+// never changes meaning; Message is for people reading the API.
+type fileRefusal struct {
+	status  int
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// MaxBytes comes with too-large only.
+	MaxBytes int64 `json:"maxBytes,omitempty"`
+}
+
+func refuseFile(status int, code, message string) *fileRefusal {
+	return &fileRefusal{status: status, Code: code, Message: message}
+}
+
+func badUpload(message string) *fileRefusal {
+	return refuseFile(http.StatusBadRequest, "bad-request", message)
+}
+
+func uploadFailed() *fileRefusal {
+	return refuseFile(http.StatusInternalServerError, "failed", "The file could not be stored.")
+}
+
+func uploadInterrupted() *fileRefusal {
+	return refuseFile(http.StatusBadRequest, "interrupted", "The upload stopped before the end of the file.")
+}
+
+func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeFileJSON(w, http.StatusMethodNotAllowed, refuseFile(0, "method-not-allowed", "Send a file with POST."))
+		return
+	}
+	c := h.TaskCommitter
+	if h.Gate == nil || c == nil || c.Files == nil || c.MaxFileBytes <= 0 {
+		writeFileJSON(w, http.StatusInternalServerError, refuseFile(0, "not-configured", "File uploads are not configured."))
+		return
+	}
+	op, ok := h.Gate(w, r)
+	if !ok {
+		return
+	}
+	upload, field, refusal := c.uploadTarget(r.Context(), op, r.URL.Query())
+	if refusal == nil {
+		upload, refusal = c.receiveFile(r, upload, field)
+	}
+	if refusal != nil {
+		drainBody(r, c.MaxFileBytes+multipartOverhead)
+		writeFileJSON(w, refusal.status, refusal)
+		return
+	}
+	writeFileJSON(w, http.StatusCreated, upload.reference())
+}
+
+func writeFileJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	_ = enc.Encode(body)
+}
+
+// uploadTarget makes every check that does not need the file.
+func (c *TaskCommitter) uploadTarget(ctx context.Context, op OperatorIdentity, q url.Values) (Upload, fileField, *fileRefusal) {
+	fail := func(r *fileRefusal) (Upload, fileField, *fileRefusal) { return Upload{}, fileField{}, r }
+	org := strings.TrimSpace(op.Org)
+	if org == "" {
+		return fail(refuseFile(http.StatusForbidden, "forbidden", "An Organization is required."))
+	}
+	ref := TaskPathRef{JobID: strings.TrimSpace(q.Get("jobId")), TaskID: strings.TrimSpace(q.Get("taskId"))}
+	fieldPath := strings.TrimSpace(q.Get("field"))
+	scope, err := Scope{Org: org, Stream: q.Get("stream")}.Normalize()
+	if err != nil || ref.JobID == "" || ref.TaskID == "" || fieldPath == "" {
+		return fail(badUpload("stream, jobId, taskId and field are required."))
+	}
+	cfg, err := activeConfig(ctx, c.Configs, scope)
+	if errors.Is(err, ErrNotFound) {
+		return fail(refuseFile(http.StatusNotFound, "stream-not-found", "This stream does not exist."))
+	}
+	if err != nil {
+		return fail(uploadFailed())
+	}
+	job, task, err := lookupLeafTask(cfg, ref)
+	if err != nil {
+		return fail(refuseFile(http.StatusNotFound, "task-not-found", "This Task does not exist."))
+	}
+	shape, err := taskFileShape(task)
+	if err != nil {
+		return fail(uploadFailed())
+	}
+	field, ok := shape.find(fieldPath)
+	if !ok {
+		return fail(refuseFile(http.StatusBadRequest, "unknown-field", "This Task has no such file field."))
+	}
+	if refusal := c.uploadInstance(ctx, scope, cfg, job, ref, q); refusal != nil {
+		return fail(refusal)
+	}
+	allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
+		Operator:     op,
+		Org:          scope.Org,
+		Stream:       scope.Stream,
+		TaskPath:     ref.String(),
+		JobID:        ref.JobID,
+		TaskID:       ref.TaskID,
+		RolesAllowed: rolesAllowedForPath(cfg, ref),
+		// Only the role counts here. Whether the Task may be completed now is decided at
+		// Commit: it can become ready while the person is still filling in the form.
+		SequenceOk:  true,
+		ReadyWhenOk: true,
+	})
+	if err != nil {
+		return fail(uploadFailed())
+	}
+	if !allowed {
+		return fail(refuseFile(http.StatusForbidden, "forbidden", "Your role cannot complete this Task."))
+	}
+	return Upload{
+		Org: scope.Org, Stream: scope.Stream, JobID: ref.JobID, TaskID: ref.TaskID,
+		Field: field.Path, UserID: op.UserID, UploadedAt: c.clock(),
+	}, field, nil
+}
+
+// uploadInstance holds an upload to the instance rules of handleCommit and Commit.
+func (c *TaskCommitter) uploadInstance(ctx context.Context, scope Scope, cfg OrgConfig, job Job, ref TaskPathRef, q url.Values) *fileRefusal {
+	jobInstanceID := NormalizeJobInstanceID(q.Get("jobInstanceId"))
+	if jobInstanceID == "" {
+		if IsAnchorStartTask(cfg, ref.JobID, ref.TaskID) {
+			return nil
+		}
+		if OrderedTaskIDs(job.Tasks)[0] != ref.TaskID {
+			return badUpload("jobInstanceId is required: this Task does not start its Job.")
+		}
+	}
+	instanceID := strings.TrimSpace(q.Get("instance"))
+	if instanceID == "" {
+		return badUpload("instance is required.")
+	}
+	domain, err := ReadStreamInstanceDomain(ctx, c.Domains, cfg, scope, instanceID)
+	if errors.Is(err, ErrNotFound) {
+		return refuseFile(http.StatusNotFound, "instance-not-found", "This instance does not exist.")
+	}
+	if err != nil {
+		return uploadFailed()
+	}
+	if jobInstanceID == "" {
+		jobInstanceID, ref.JobID = instanceID, cfg.Stream.Instance.Job
+	}
+	if !JobInstanceBelongsToStream(cfg, domain, ref.JobID, jobInstanceID, instanceID) {
+		return refuseFile(http.StatusConflict, "wrong-instance", "This Task belongs to another instance.")
+	}
+	for _, inst := range domain.JobInstances {
+		if inst.JobID == ref.JobID && inst.ID == jobInstanceID && !inst.Closing.Closed() {
+			return nil
+		}
+	}
+	return refuseFile(http.StatusConflict, "closed", "This work is already closed.")
+}
+
+func activeConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
+	version, err := configs.ActiveVersion(ctx, scope)
+	if err != nil {
+		return OrgConfig{}, err
+	}
+	return configs.Get(ctx, scope, version)
+}
+
+func (c *TaskCommitter) receiveFile(r *http.Request, upload Upload, field fileField) (Upload, *fileRefusal) {
+	tooLarge := refuseFile(http.StatusRequestEntityTooLarge, "too-large", "The file is too large.")
+	tooLarge.MaxBytes = c.MaxFileBytes
+	limit := c.MaxFileBytes + multipartOverhead
+	if r.ContentLength > limit {
+		return Upload{}, tooLarge
+	}
+	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "multipart/form-data" || params["boundary"] == "" {
+		return Upload{}, badUpload("Send the file as multipart/form-data.")
+	}
+	parts := multipart.NewReader(io.LimitReader(r.Body, limit), params["boundary"])
+	part, err := parts.NextPart()
+	if err != nil {
+		return Upload{}, uploadInterrupted()
+	}
+	if part.FileName() == "" {
+		return Upload{}, badUpload("Send exactly one part, and make it a file.")
+	}
+
+	content := &readErrorKeeper{src: part}
+	head := make([]byte, fileSniffBytes)
+	n, err := io.ReadFull(content, head)
+	if n == 0 {
+		if err == io.EOF {
+			return Upload{}, refuseFile(http.StatusBadRequest, "empty", "The file is empty.")
+		}
+		return Upload{}, uploadInterrupted()
+	}
+	head = head[:n]
+	upload.Name = cleanFileName(part.FileName())
+	upload.Type = detectFileType(head, upload.Name)
+	if !field.accepts(upload.Type) {
+		return Upload{}, refuseFile(http.StatusUnsupportedMediaType, "wrong-type", "This field does not accept this type of file.")
+	}
+	upload, err = c.Files.Save(r.Context(), upload, io.MultiReader(bytes.NewReader(head), content), c.MaxFileBytes)
+	switch {
+	case errors.Is(err, ErrFileTooLarge):
+		return Upload{}, tooLarge
+	case content.err != nil:
+		return Upload{}, uploadInterrupted()
+	case err != nil:
+		return Upload{}, uploadFailed()
+	}
+	if _, err := parts.NextPart(); err != io.EOF {
+		// If this fails, the clean-up of uploads that nobody took removes the file later.
+		_ = c.Files.Delete(context.WithoutCancel(r.Context()), upload.ID)
+		if err != nil {
+			return Upload{}, uploadInterrupted()
+		}
+		return Upload{}, badUpload("Send exactly one part, and make it a file.")
+	}
+	return upload, nil
+}
+
+// readErrorKeeper tells a broken request apart from a failing store after Save.
+type readErrorKeeper struct {
+	src io.Reader
+	err error
+}
+
+func (k *readErrorKeeper) Read(p []byte) (int, error) {
+	n, err := k.src.Read(p)
+	if err != nil && err != io.EOF {
+		k.err = err
+	}
+	return n, err
+}

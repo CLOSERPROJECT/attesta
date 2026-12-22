@@ -178,6 +178,7 @@ type Server struct {
 	orgConfigs         org.ConfigStore
 	orgLinks           org.LinkStore
 	orgDPPs            org.DPPStore
+	orgFiles           org.FileStore
 	orgChanges         *org.DomainChangeHub
 	orgAuthorizer      org.Authorizer
 	orgHttpPort        org.HttpPort

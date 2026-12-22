@@ -112,7 +112,19 @@ type TaskCommitter struct {
 	DPPs DPPStore
 	// Changes hears about Domain writes; nil disables notifications (seeds, tests).
 	Changes DomainChangeNotifier
-	Now     func() time.Time
+	// Files holds the uploads of File fields. Nil fails a Commit that sends a file.
+	Files FileStore
+	// MaxFileBytes is the largest file a File field takes. Wired by cmd/server; org does not
+	// getenv. 0 refuses uploads.
+	MaxFileBytes int64
+	Now          func() time.Time
+}
+
+func (c *TaskCommitter) clock() time.Time {
+	if c.Now == nil {
+		return time.Now().UTC()
+	}
+	return c.Now().UTC()
 }
 
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
@@ -197,11 +209,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 
 	wantsPassport := taskOnSubmitDPP(task)
 
-	now := c.Now
-	if now == nil {
-		now = time.Now
-	}
-	clock := now().UTC()
+	clock := c.clock()
 	ts := clock.Format(time.RFC3339Nano)
 	today := plantDay(cfg, clock)
 
