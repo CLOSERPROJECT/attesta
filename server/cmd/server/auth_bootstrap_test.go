@@ -13,7 +13,7 @@ func TestServerMuxMountsPlatformAdminRoutes(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	server := &Server{
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 	}
 

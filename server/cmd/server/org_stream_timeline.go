@@ -1,6 +1,9 @@
 package main
 
 import (
+	"html/template"
+	"strings"
+
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
@@ -83,4 +86,19 @@ func timelineSubmissionsFromDTO(subs []org.TimelineSubmissionDTO) []TimelineSubm
 		})
 	}
 	return out
+}
+
+func stageTemplateFuncs() template.FuncMap {
+	return template.FuncMap{"taskStatus": taskStatusMessage}
+}
+
+// taskStatusMessage leaves a status that is not in ADR-0018 as it is.
+func taskStatusMessage(status string) Message {
+	s := strings.TrimSpace(status)
+	switch org.TaskStatus(s) {
+	case org.TaskStatusTodo, org.TaskStatusActive, org.TaskStatusUpcoming, org.TaskStatusIdle, org.TaskStatusDone:
+		return catalogMessage("stream_status_" + s)
+	default:
+		return literalMessage(s)
+	}
 }

@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 
-	"html/template"
 	"io"
 	"log"
 	"net"
@@ -26,7 +25,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
@@ -48,33 +47,26 @@ type WorkflowDef struct {
 }
 
 type Server struct {
-	db                 *mongo.Database // nil keeps the Org records in memory
-	store              taxonomy.Store
-	identity           identity.Store
-	affiliation        *affiliation.Affiliation
-	emailVerification  *EmailVerification
-	tmpl               *template.Template
-	tmplByLocale       map[string]*template.Template
-	catalogs           Catalogs
-	authorizer         Authorizer
-	now                func() time.Time
-	viteDevServer      string
-	appDevServer       string
-	enforceAuth        bool
-	buildVersion       string
-	turnstileSiteKey   string
-	turnstileSecretKey string
-	turnstileClient    *http.Client
-	turnstileVerifyURL string
-	orgDomains         org.DomainStore
-	orgConfigs         org.ConfigStore
-	orgLinks           org.LinkStore
-	orgDPPs            org.DPPStore
-	orgFiles           org.FileStore
-	orgChanges         *org.DomainChangeHub
-	orgAuthorizer      org.Authorizer
-	orgHttpPort        org.HttpPort
-	streams            *streams.Catalog
+	db                *mongo.Database // nil keeps the Org records in memory
+	store             taxonomy.Store
+	identity          identity.Store
+	affiliation       *affiliation.Affiliation
+	emailVerification *EmailVerification
+	site              *Site
+	authorizer        Authorizer
+	now               func() time.Time
+	appDevServer      string
+	enforceAuth       bool
+	turnstile         Turnstile
+	orgDomains        org.DomainStore
+	orgConfigs        org.ConfigStore
+	orgLinks          org.LinkStore
+	orgDPPs           org.DPPStore
+	orgFiles          org.FileStore
+	orgChanges        *org.DomainChangeHub
+	orgAuthorizer     org.Authorizer
+	orgHttpPort       org.HttpPort
+	streams           *streams.Catalog
 }
 
 type RuntimeConfig struct {
@@ -86,30 +78,6 @@ type RuntimeConfig struct {
 type WorkflowOrganization struct {
 	Slug string
 	Name string
-}
-
-type PageBase struct {
-	Body string
-	// Title goes before "Attesta" in the browser tab.
-	Title                   string
-	BuildVersion            string
-	ViteDevServer           string
-	TurnstileSiteKey        string
-	WorkflowName            string
-	UserEmail               string
-	IsPlatformAdmin         bool
-	ShowAdminLink           bool
-	ShowMyOrgLink           bool
-	ShowAccountSettings     bool
-	AccountOrgName          string
-	LeavePath               string
-	CanLeave                bool
-	LeaveReason             string
-	ShowLogout              bool
-	HasAttention            bool
-	HasJoinRequestAttention bool
-	HasOrgCreationAttention bool
-	LocaleNext              string
 }
 
 type HomeWorkflowPickerView struct {
@@ -364,42 +332,40 @@ func main() {
 		log.Fatal(err)
 	}
 
-	catalogs, err := loadCatalogs(messagesDir)
-	if err != nil {
-		log.Fatal(err)
-	}
-	tmpl, err := parseTemplates(catalogs)
-	if err != nil {
-		log.Fatal(err)
-	}
-	tmplByLocale, err := localizeTemplates(tmpl, catalogs)
-	if err != nil {
-		log.Fatal(err)
-	}
-
 	// Prepare writes APPWRITE_* under ATTESTA_ROOT_DIR; file wins over stale injected keys.
 	if err := identity.LoadKeys(); err != nil {
 		log.Fatal(err)
 	}
 
+	turnstile := Turnstile{
+		siteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
+		secretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
+		client:    http.DefaultClient,
+	}
+	site, err := loadSite(siteSettings{
+		files:            os.DirFS("."),
+		assets:           "../web/dist",
+		buildVersion:     applicationVersion(),
+		viteDevServer:    strings.TrimRight(strings.TrimSpace(os.Getenv("VITE_DEV_SERVER")), "/"),
+		turnstileSiteKey: turnstile.SiteKey(),
+		publicOrigin:     publicorigin.FromEnv(),
+	}, areaTemplateFuncs()...)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	people := identity.New(identity.ConfigFromEnv(), http.DefaultClient)
 	server := &Server{
-		db:                 db,
-		store:              taxonomy.NewMongoStore(db),
-		identity:           people,
-		affiliation:        affiliation.New(people, affiliation.NewMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
-		tmpl:               tmpl,
-		tmplByLocale:       tmplByLocale,
-		catalogs:           catalogs,
-		authorizer:         NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
-		now:                time.Now,
-		viteDevServer:      strings.TrimRight(strings.TrimSpace(os.Getenv("VITE_DEV_SERVER")), "/"),
-		appDevServer:       strings.TrimRight(strings.TrimSpace(os.Getenv("APP_DEV_SERVER")), "/"),
-		enforceAuth:        true,
-		buildVersion:       applicationVersion(),
-		turnstileSiteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
-		turnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
-		turnstileClient:    http.DefaultClient,
+		db:           db,
+		store:        taxonomy.NewMongoStore(db),
+		identity:     people,
+		affiliation:  affiliation.New(people, affiliation.NewMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
+		site:         site,
+		authorizer:   NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
+		now:          time.Now,
+		appDevServer: strings.TrimRight(strings.TrimSpace(os.Getenv("APP_DEV_SERVER")), "/"),
+		enforceAuth:  true,
+		turnstile:    turnstile,
 	}
 	if err := server.categories().Bootstrap(ctx, workflowConfigDir()); err != nil {
 		log.Fatal(err)
@@ -795,17 +761,6 @@ func (s *Server) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Reques
 	s.renderOrgAdminWithErrors(w, r, user, orgSlug, inviteLink, errs)
 }
 
-func (s *Server) pageBase(r *http.Request, body, workflowName string) PageBase {
-	return PageBase{
-		Body:             body,
-		BuildVersion:     s.buildVersion,
-		ViteDevServer:    s.viteDevServer,
-		TurnstileSiteKey: s.configuredTurnstileSiteKey(),
-		WorkflowName:     strings.TrimSpace(workflowName),
-		LocaleNext:       localeNextFromRequest(r),
-	}
-}
-
 func userIsOrgAdmin(user *AccountUser) bool {
 	if user == nil {
 		return false
@@ -860,8 +815,8 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 	log.Printf(message+": %v", append(args, err)...)
 }
 
-func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body, workflowName string) PageBase {
-	base := s.pageBase(r, body, workflowName)
+func (s *Server) pageBaseForUser(r *http.Request, user *AccountUser, body string) PageBase {
+	base := s.site.Base(r, body)
 	if user == nil {
 		return base
 	}
@@ -967,7 +922,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 	upcomingBand := buildMyHomeUpcomingBand(upcomingStreams, 1)
 	joinRequestsBand := buildMyHomeJoinRequestsBand(pendingJoins, 1)
 	orgCreationBand := buildMyHomeOrgCreationBand(pendingOrgCreation, 1)
-	base := s.pageBaseForUser(r, user, "home_picker_body", "")
+	base := s.pageBaseForUser(r, user, "home_picker_body")
 	view := HomeWorkflowPickerView{
 		PageBase:                   base,
 		DiscoveryCatalog:           discoveryCatalog,
@@ -979,13 +934,13 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:                      s.flashCodeFromURL(r, homeErrorQueryKey),
-		Confirmation:               s.flashCodeFromURL(r, homeConfirmationQueryKey),
+		Error:                      s.site.FlashCode(r, homeErrorQueryKey),
+		Confirmation:               s.site.FlashCode(r, homeConfirmationQueryKey),
 	}
-	if key := s.flashCodeFromURL(r, "notice"); key != "" {
+	if key := s.site.FlashCode(r, "notice"); key != "" {
 		view.Confirmation = key
 	}
-	if err := s.render(w, r, "home.html", view); err != nil {
+	if err := s.site.Render(w, r, "home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -1185,12 +1140,12 @@ func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	view := LoginView{
-		PageBase:     s.pageBase(r, "login_body", ""),
+		PageBase:     s.site.Base(r, "login_body"),
 		Next:         safeNextPath(r, appHomePath),
-		Confirmation: s.flashCodeFromURL(r, "notice"),
+		Confirmation: s.site.FlashCode(r, "notice"),
 		ShowSignup:   anyoneCanCreateAccount(),
 	}
-	if err := s.render(w, r, "login.html", view); err != nil {
+	if err := s.site.Render(w, r, "login.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -1203,29 +1158,29 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := strings.TrimSpace(r.FormValue("password"))
 	next := safeNextPath(r, appHomePath)
-	if err := s.verifyTurnstile(r); err != nil {
+	if err := s.turnstile.Verify(r); err != nil {
 		logRequestError(r, err, "failed to verify login turnstile response")
 		view := LoginView{
-			PageBase:   s.pageBase(r, "login_body", ""),
+			PageBase:   s.site.Base(r, "login_body"),
 			Email:      email,
 			Next:       next,
 			ErrorKey:   "login_error_verification_failed",
 			ShowSignup: anyoneCanCreateAccount(),
 		}
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "login.html", view)
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "login.html", view)
 		return
 	}
 
 	if adminEmail, adminPassword, ok := identity.PlatformAdmin(); ok && strings.EqualFold(email, adminEmail) {
 		if subtle.ConstantTimeCompare([]byte(password), []byte(adminPassword)) != 1 {
 			view := LoginView{
-				PageBase:   s.pageBase(r, "login_body", ""),
+				PageBase:   s.site.Base(r, "login_body"),
 				Email:      email,
 				Next:       next,
 				ErrorKey:   "login_error_invalid_credentials",
 				ShowSignup: anyoneCanCreateAccount(),
 			}
-			_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
+			_ = s.site.RenderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 			return
 		}
 		session, _, ok := s.platformAdminSession()
@@ -1248,13 +1203,13 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 	session, err := s.identity.CreateEmailPasswordSession(r.Context(), email, password)
 	if isLoginCredentialError(err) {
 		view := LoginView{
-			PageBase:   s.pageBase(r, "login_body", ""),
+			PageBase:   s.site.Base(r, "login_body"),
 			Email:      email,
 			Next:       next,
 			ErrorKey:   "login_error_invalid_credentials",
 			ShowSignup: anyoneCanCreateAccount(),
 		}
-		_ = s.renderStatus(w, r, http.StatusUnauthorized, "login.html", view)
+		_ = s.site.RenderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 		return
 	}
 	if err != nil {
@@ -1282,8 +1237,8 @@ func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	view := SignupView{PageBase: s.pageBase(r, "signup_body", "")}
-	if err := s.render(w, r, "signup.html", view); err != nil {
+	view := SignupView{PageBase: s.site.Base(r, "signup_body")}
+	if err := s.site.Render(w, r, "signup.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -1302,8 +1257,8 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 	password := strings.TrimSpace(r.FormValue("password"))
 	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 	if name == "" {
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			PageBase: s.pageBase(r, "signup_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
 			ErrorKey: "signup_error_name_required",
@@ -1311,8 +1266,8 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(name) > 128 {
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			PageBase: s.pageBase(r, "signup_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
 			ErrorKey: "signup_error_name_too_long",
@@ -1320,8 +1275,8 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if password != confirmPassword {
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			PageBase: s.pageBase(r, "signup_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
 			ErrorKey: "signup_error_password_mismatch",
@@ -1329,18 +1284,18 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validatePassword(password); err != nil {
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			PageBase: s.pageBase(r, "signup_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
 			ErrorKey: passwordPolicyErrorKey(err),
 		})
 		return
 	}
-	if err := s.verifyTurnstile(r); err != nil {
+	if err := s.turnstile.Verify(r); err != nil {
 		logRequestError(r, err, "failed to verify signup turnstile response")
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
-			PageBase: s.pageBase(r, "signup_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "signup.html", SignupView{
+			PageBase: s.site.Base(r, "signup_body"),
 			Email:    email,
 			Name:     name,
 			ErrorKey: "signup_error_verification_failed",
@@ -1365,7 +1320,7 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	redirectTarget := emailVerificationPath()
-	if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
+	if err := s.emailVerificationService().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
 		logRequestError(r, err, "failed to start email verification after signup for %s", email)
 		redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_send_failed")
 	} else {
@@ -1457,13 +1412,13 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 func (s accountPages) InvitePasswordForm(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
 	user := visitor.User
 	view := InviteView{
-		PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
+		PageBase: s.pageBaseForUser(r, user, "invite_body"),
 		Token:    "password",
 		Email:    strings.TrimSpace(user.Email),
 		Org:      strings.TrimSpace(user.OrgSlug),
 		Roles:    append([]string(nil), user.RoleSlugs...),
 	}
-	if err := s.render(w, r, "invite.html", view); err != nil {
+	if err := s.site.Render(w, r, "invite.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -1477,8 +1432,8 @@ func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, 
 	password := strings.TrimSpace(r.FormValue("password"))
 	confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 	if password != confirmPassword {
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-			PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+			PageBase: s.pageBaseForUser(r, user, "invite_body"),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
@@ -1488,8 +1443,8 @@ func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	if err := validatePassword(password); err != nil {
-		_ = s.renderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
-			PageBase: s.pageBaseForUser(r, user, "invite_body", ""),
+		_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "invite.html", InviteView{
+			PageBase: s.pageBaseForUser(r, user, "invite_body"),
 			Token:    "password",
 			Email:    strings.TrimSpace(user.Email),
 			Org:      strings.TrimSpace(user.OrgSlug),
@@ -1505,16 +1460,12 @@ func (s accountPages) SetInvitePassword(w http.ResponseWriter, r *http.Request, 
 	http.Redirect(w, r, appHomePath, http.StatusSeeOther)
 }
 
-func resetRedirectURL(r *http.Request) string {
-	return redirectBaseURL(r) + "/reset/confirm"
+func (s *Server) resetRedirectURL(r *http.Request) string {
+	return s.site.Origin(r) + "/reset/confirm"
 }
 
-func verifyRedirectURL(r *http.Request) string {
-	return redirectBaseURL(r) + emailVerificationConfirmPath()
-}
-
-func inviteRedirectURL(r *http.Request) string {
-	return redirectBaseURL(r) + "/invite/accept"
+func (s *Server) verifyRedirectURL(r *http.Request) string {
+	return s.site.Origin(r) + emailVerificationConfirmPath()
 }
 
 func resetConfirmParams(r *http.Request) (string, string) {
@@ -1524,10 +1475,10 @@ func resetConfirmParams(r *http.Request) (string, string) {
 
 func (s accountPages) ResetForm(w http.ResponseWriter, r *http.Request) {
 	view := ResetRequestView{
-		PageBase:     s.pageBase(r, "reset_request_body", ""),
-		Confirmation: s.flashCodeFromURL(r, "notice"),
+		PageBase:     s.site.Base(r, "reset_request_body"),
+		Confirmation: s.site.FlashCode(r, "notice"),
 	}
-	if err := s.render(w, r, "reset_request.html", view); err != nil {
+	if err := s.site.Render(w, r, "reset_request.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -1540,14 +1491,14 @@ func (s accountPages) AskReset(w http.ResponseWriter, r *http.Request) {
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 
 	if s.identity != nil {
-		if err := s.identity.CreateRecovery(r.Context(), email, resetRedirectURL(r)); err != nil {
+		if err := s.identity.CreateRecovery(r.Context(), email, s.resetRedirectURL(r)); err != nil {
 			if errors.Is(err, identity.ErrNotFound) {
 				http.Redirect(w, r, "/reset?notice="+url.QueryEscape("reset_notice_request_sent"), http.StatusSeeOther)
 				return
 			}
 			logRequestError(r, err, "failed to create password recovery for %s", email)
-			_ = s.renderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
-				PageBase: s.pageBase(r, "reset_request_body", ""),
+			_ = s.site.RenderStatus(w, r, http.StatusBadGateway, "reset_request.html", ResetRequestView{
+				PageBase: s.site.Base(r, "reset_request_body"),
 				Email:    email,
 				ErrorKey: "reset_request_error_send_failed",
 			})
@@ -1570,10 +1521,10 @@ func (s accountPages) SetPassword(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
 		view := ResetSetView{
-			PageBase: s.pageBase(r, "reset_set_body", ""),
+			PageBase: s.site.Base(r, "reset_set_body"),
 			Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 		}
-		if err := s.render(w, r, "reset_set.html", view); err != nil {
+		if err := s.site.Render(w, r, "reset_set.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -1585,16 +1536,16 @@ func (s accountPages) SetPassword(w http.ResponseWriter, r *http.Request) {
 		password := strings.TrimSpace(r.FormValue("password"))
 		confirmPassword := strings.TrimSpace(r.FormValue("confirm_password"))
 		if password != confirmPassword {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
-				PageBase: s.pageBase(r, "reset_set_body", ""),
+			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
+				PageBase: s.site.Base(r, "reset_set_body"),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: "reset_set_error_password_mismatch",
 			})
 			return
 		}
 		if err := validatePassword(password); err != nil {
-			_ = s.renderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
-				PageBase: s.pageBase(r, "reset_set_body", ""),
+			_ = s.site.RenderStatus(w, r, http.StatusBadRequest, "reset_set.html", ResetSetView{
+				PageBase: s.site.Base(r, "reset_set_body"),
 				Token:    "confirm?userId=" + url.QueryEscape(userID) + "&secret=" + url.QueryEscape(secret),
 				ErrorKey: passwordPolicyErrorKey(err),
 			})
@@ -2058,11 +2009,11 @@ func (s *Server) platformAdminView(r *http.Request, user *AccountUser, confirmat
 	pendingRows := platformAdminOrgCreationRequestRows(context.Background(), s)
 	confirmationKey := strings.TrimSpace(confirmation)
 	confirmationOut := confirmationKey
-	if confirmationKey != "" && s.flashCodeFromURL(r, flashDetailQueryKey) != "" {
-		confirmationOut = s.flashMessage(r, confirmationKey)
+	if confirmationKey != "" && s.site.FlashCode(r, flashDetailQueryKey) != "" {
+		confirmationOut = s.site.FlashText(r, confirmationKey)
 	}
 	view := PlatformAdminView{
-		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body", ""),
+		PageBase:    s.pageBaseForUser(r, user, "platform_admin_body"),
 		ActivePanel: "organizations",
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("organizations"),
 		SearchQuery: errs.SearchQuery,
@@ -2117,19 +2068,19 @@ func platformAdminOrgCreationRequestRows(ctx context.Context, s *Server) []Platf
 func (s *Server) renderPlatformAdmin(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
 	view := s.platformAdminView(r, user, confirmation, errs)
 	if wantsAdminConsolePartial(r) {
-		if err := s.render(w, r, "admin_console", view.Console); err != nil {
+		if err := s.site.Render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.render(w, r, "platform_admin.html", view); err != nil {
+	if err := s.site.Render(w, r, "platform_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
 func (s *Server) renderPlatformAdminResults(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation string, errs PlatformAdminErrors) {
 	view := s.platformAdminView(r, user, confirmation, errs)
-	if err := s.render(w, r, "platform_admin_results", view); err != nil {
+	if err := s.site.Render(w, r, "platform_admin_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -2141,7 +2092,7 @@ func (s adminPages) Organizations(w http.ResponseWriter, r *http.Request, visito
 	}
 	admin := visitor.User
 	searchQuery, page := platformAdminListStateFromRequest(r)
-	confirmation := s.flashCodeFromURL(r, "confirmation")
+	confirmation := s.site.FlashCode(r, "confirmation")
 	if isHTMXRequest(r) && htmxTargetID(r) == "platform-admin-results" {
 		s.renderPlatformAdminResults(w, r, admin, confirmation, PlatformAdminErrors{SearchQuery: searchQuery, Page: page})
 		return
@@ -2189,7 +2140,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			s.renderPlatformAdmin(w, r, admin, "", PlatformAdminErrors{Invite: paErrorOrganizationRequired, DialogAction: "invite", OrgSlug: orgSlug, InviteEmail: email, SearchQuery: searchQuery, Page: page})
 			return
 		}
-		redirectURL := inviteRedirectURL(r)
+		redirectURL := s.site.InviteURL(r)
 		org, err := s.identity.GetOrganizationBySlug(r.Context(), orgSlug)
 		if err != nil || org == nil {
 			if err != nil {
@@ -2306,7 +2257,7 @@ func (s adminPages) ChangeOrganizations(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 		if inviteEmail != "" {
-			message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, createdOrg, inviteEmail, inviteRedirectURL(r))
+			message, err := s.inviteOrganizationAdminWithSession(r.Context(), platformSession.Secret, createdOrg, inviteEmail, s.site.InviteURL(r))
 			if errors.Is(err, errPlatformAdminInviteCrossOrg) {
 				s.renderPlatformAdmin(w, r, admin, paConfirmationOrganizationCreated, PlatformAdminErrors{Invite: paErrorEmailCrossOrg, DialogAction: "invite", OrgSlug: createdOrg.Slug, InviteEmail: inviteEmail, SearchQuery: searchQuery, Page: page})
 				return
@@ -2740,7 +2691,7 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 	}
 
 	view := OrgAdminView{
-		PageBase:            s.pageBaseForUser(r, user, "org_admin_body", ""),
+		PageBase:            s.pageBaseForUser(r, user, "org_admin_body"),
 		Breadcrumbs:         buildOrgAdminBreadcrumbs(activePanel),
 		ActivePanel:         activePanel,
 		Organization:        org,
@@ -2765,12 +2716,12 @@ func (s *Server) renderOrgAdminWithErrors(w http.ResponseWriter, r *http.Request
 		view.OrganizationLogoURL = ""
 	}
 	if wantsAdminConsolePartial(r) {
-		if err := s.render(w, r, "admin_console", orgAdminConsole(view)); err != nil {
+		if err := s.site.Render(w, r, "admin_console", orgAdminConsole(view)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
 	}
-	if err := s.render(w, r, "org_admin.html", view); err != nil {
+	if err := s.site.Render(w, r, "org_admin.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -3182,7 +3133,7 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		invitation := affiliation.Invitation{OrgSlug: admin.OrgSlug, Email: email, RoleSlugs: businessRoles, IsOrgAdmin: isOrgAdmin}
-		if err := s.affiliation.Invite(r.Context(), sessionSecret, invitation, inviteRedirectURL(r)); err != nil {
+		if err := s.affiliation.Invite(r.Context(), sessionSecret, invitation, s.site.InviteURL(r)); err != nil {
 			if errors.Is(err, affiliation.ErrAlreadyAffiliated) {
 				s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorEmailCrossOrg})
 				return
@@ -3476,7 +3427,8 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 		logRequestError(r, pageErr, "failed to present Org stream page for stream %s", workflowKey)
 	}
 
-	base := s.pageBaseForUser(r, user, "home_body", cfg.Workflow.Name)
+	base := s.pageBaseForUser(r, user, "home_body")
+	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
 	view := HomeView{
 		PageBase:            base,
 		Breadcrumbs:         opts.Breadcrumbs,
@@ -3494,13 +3446,13 @@ func (s *Server) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Reque
 }
 
 func (s *Server) renderStreamDashboard(w http.ResponseWriter, r *http.Request, view HomeView) {
-	if err := s.render(w, r, "stream.html", view); err != nil {
+	if err := s.site.Render(w, r, "stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
 func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, r *http.Request, view HomeView) {
-	if err := s.render(w, r, "stream_dashboard_results", view); err != nil {
+	if err := s.site.Render(w, r, "stream_dashboard_results", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

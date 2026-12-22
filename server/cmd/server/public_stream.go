@@ -84,7 +84,7 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 		Products:      s.publicProducts(r.Context(), stream, organizations, r.URL.Query().Get("before")),
 	}
 	view.Title = view.Name
-	if err := s.render(w, r, "public_stream.html", view); err != nil {
+	if err := s.site.Render(w, r, "public_stream.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

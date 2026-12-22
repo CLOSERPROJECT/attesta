@@ -192,7 +192,7 @@ func TestPrepareDiscoveryTaxonomyCandidatesNonEmpty(t *testing.T) {
 }
 
 func TestBuildAndWriteStreamTaxonomyCatalogSelectionAndPartial(t *testing.T) {
-	server := &Server{tmpl: parseTestTemplates(t)}
+	server := &Server{site: testSite(t)}
 	spec := streamTaxonomyCatalogSpec{
 		ID:              homeDiscoveryCatalogTargetID,
 		FormID:          "home-stream-discovery-filter",

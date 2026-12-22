@@ -38,7 +38,7 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 	t.Helper()
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	byLocale, cats := parseTestLocaleTemplates(t)
+	cats := loadTestCatalogs(t)
 	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
 	now := time.Now().UTC()
@@ -53,15 +53,13 @@ func newAdminStreamsBench(t *testing.T, stages ...string) *adminStreamsBench {
 		return orgs, nil
 	}
 	server := &Server{
-		authorizer:   fakeAuthorizer{},
-		store:        store,
-		identity:     idp,
-		tmpl:         byLocale["en"],
-		tmplByLocale: byLocale,
-		catalogs:     cats,
-		orgConfigs:   org.NewMemoryConfigStore(),
-		enforceAuth:  true,
-		now:          func() time.Time { return now },
+		authorizer:  fakeAuthorizer{},
+		store:       store,
+		identity:    idp,
+		site:        testSite(t),
+		orgConfigs:  org.NewMemoryConfigStore(),
+		enforceAuth: true,
+		now:         func() time.Time { return now },
 	}
 	b := &adminStreamsBench{T: t, server: server, mux: testMux(server), store: store, cats: cats, locale: "en"}
 	b.put(stages...)

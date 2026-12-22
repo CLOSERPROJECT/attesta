@@ -45,7 +45,7 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 	}
 	server := &Server{
 		store:   taxonomy.NewMemoryStore(),
-		tmpl:    testTemplates(),
+		site:    siteOf(testTemplates()),
 		orgDPPs: store,
 	}
 	return server, store, rec
@@ -54,7 +54,7 @@ func orgDPPTestServer(t *testing.T) (*Server, org.DPPStore, org.DPPRecord) {
 func TestHandleLivingPassportNotLocked404(t *testing.T) {
 	server := &Server{
 		store:   taxonomy.NewMemoryStore(),
-		tmpl:    testTemplates(),
+		site:    siteOf(testTemplates()),
 		orgDPPs: org.NewMemoryDPPStore(),
 	}
 	link := untp.URL("09506000134352", "LOT-missing", "SER-missing")

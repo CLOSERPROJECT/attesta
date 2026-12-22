@@ -159,7 +159,7 @@ func TestLocaleStrategyMatchesAppParaglideConfig(t *testing.T) {
 func TestSharedKeysMatchAppCatalog(t *testing.T) {
 	server := loadTestCatalogs(t)
 	appDir := filepath.Join("..", "..", "..", "app", "messages")
-	app, err := loadCatalogs(appDir)
+	app, err := loadCatalogs(os.DirFS(appDir), ".")
 	if err != nil {
 		t.Fatalf("load %s: %v", appDir, err)
 	}

@@ -39,7 +39,7 @@ func openToAll(is Guards, on pages) []router.Route {
 		is.Anyone("GET /locale", on.site.SetLanguage),
 		is.Anyone("/docs", apiDocs),
 		is.Anyone("/docs/", apiDocs),
-		is.Anyone("/static/", assets),
+		is.Anyone("/static/", on.site.Assets),
 		is.Anyone("/", nothingHere),
 	}
 }
@@ -155,5 +155,3 @@ func nothingForYou(w http.ResponseWriter, r *http.Request, _ Verified) { http.No
 func nothingInStage(w http.ResponseWriter, r *http.Request, _ Verified, _ Stage) { http.NotFound(w, r) }
 
 func nothingToRun(w http.ResponseWriter, r *http.Request, _ PlatformAdmin) { http.NotFound(w, r) }
-
-var assets = http.StripPrefix("/static/", http.FileServer(http.Dir("../web/dist"))).ServeHTTP

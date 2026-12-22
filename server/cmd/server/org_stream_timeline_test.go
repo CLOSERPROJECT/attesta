@@ -110,7 +110,7 @@ func TestSubstepShellOrgTaskStatusHookAndLabel(t *testing.T) {
 			t.Fatal(err)
 		}
 		body := out.String()
-		if got := cat.TaskStatus(status); got != want {
+		if got := cat.Message(taskStatusMessage(status)); got != want {
 			t.Fatalf("TaskStatus(%s) = %q, want %q", status, got, want)
 		}
 		for _, wantFrag := range []string{

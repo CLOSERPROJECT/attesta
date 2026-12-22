@@ -1,8 +1,22 @@
 package main
 
 import (
+	"html/template"
 	"strings"
 )
+
+func adminTemplateFuncs() template.FuncMap {
+	return template.FuncMap{"platformAdminConsole": platformAdminConsole}
+}
+
+func organizationTemplateFuncs() template.FuncMap {
+	return template.FuncMap{
+		"orgAdminConsole":                        orgAdminConsole,
+		"orgPendingRowFromInvite":                orgPendingRowFromInvite,
+		"rolesPickerFromOrgAdminOptions":         rolesPickerFromOrgAdminOptions,
+		"rolePillRowSelectedFromOrgAdminOptions": rolePillRowSelectedFromOrgAdminOptions,
+	}
+}
 
 func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
 	active := strings.TrimSpace(view.ActivePanel)

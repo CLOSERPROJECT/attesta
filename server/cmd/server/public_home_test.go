@@ -324,7 +324,7 @@ func TestPublicStreamsPartialMethodAndMarkup(t *testing.T) {
 }
 
 func TestPublicHomeWithoutAStoreForLogos(t *testing.T) {
-	server := &Server{store: taxonomy.NewMemoryStore(), tmpl: parseTestTemplates(t)}
+	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t)}
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	if rec.Code != http.StatusOK {

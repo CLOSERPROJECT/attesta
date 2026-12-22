@@ -23,7 +23,7 @@ func newAdminOrgStreamServer(t *testing.T) *Server {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -42,7 +42,7 @@ func newAdminOrgStreamServerAligned(t *testing.T) *Server {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

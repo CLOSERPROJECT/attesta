@@ -72,7 +72,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -94,7 +94,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -110,7 +110,7 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	open := &Server{
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: false,
 		now:         func() time.Time { return now },
@@ -128,7 +128,7 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -146,7 +146,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	server := &Server{
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: false,
 		now:         func() time.Time { return now },
@@ -164,7 +164,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	server := &Server{store: taxonomy.NewMemoryStore(), tmpl: parseTestTemplates(t), authorizer: fakeAuthorizer{}, enforceAuth: true}
+	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t), authorizer: fakeAuthorizer{}, enforceAuth: true}
 	for _, address := range []string{"/admin/categories", "/admin/categories/acme/subcategories"} {
 		req := httptest.NewRequest(http.MethodPost, address, errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -181,7 +181,7 @@ func TestHandleOrganizationRootUnauth(t *testing.T) {
 	server := &Server{
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         time.Now,

@@ -21,17 +21,24 @@ type turnstileVerifyResponse struct {
 	ErrorCodes []string `json:"error-codes"`
 }
 
-// configuredTurnstileSiteKey returns a key only when server-side validation is enabled.
-// Requiring both values avoids presenting a widget that the server does not enforce.
-func (s *Server) configuredTurnstileSiteKey() string {
-	if strings.TrimSpace(s.turnstileSiteKey) == "" || strings.TrimSpace(s.turnstileSecretKey) == "" {
-		return ""
-	}
-	return s.turnstileSiteKey
+// Turnstile asks Cloudflare whether a person filled in the form.
+type Turnstile struct {
+	siteKey, secretKey string
+	client             *http.Client
+	verifyURL          string // empty: Cloudflare's
 }
 
-func (s *Server) verifyTurnstile(r *http.Request) error {
-	if s.configuredTurnstileSiteKey() == "" {
+// SiteKey is empty unless both keys are set, so that no page shows a widget that the
+// server does not enforce.
+func (t Turnstile) SiteKey() string {
+	if strings.TrimSpace(t.siteKey) == "" || strings.TrimSpace(t.secretKey) == "" {
+		return ""
+	}
+	return t.siteKey
+}
+
+func (t Turnstile) Verify(r *http.Request) error {
+	if t.SiteKey() == "" {
 		return nil
 	}
 
@@ -43,13 +50,13 @@ func (s *Server) verifyTurnstile(r *http.Request) error {
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	values := url.Values{
-		"secret":   {s.turnstileSecretKey},
+		"secret":   {t.secretKey},
 		"response": {token},
 	}
 	if remoteIP := requestRemoteIP(r); remoteIP != "" {
 		values.Set("remoteip", remoteIP)
 	}
-	endpoint := s.turnstileVerifyURL
+	endpoint := t.verifyURL
 	if endpoint == "" {
 		endpoint = turnstileSiteverifyURL
 	}
@@ -59,7 +66,7 @@ func (s *Server) verifyTurnstile(r *http.Request) error {
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	client := s.turnstileClient
+	client := t.client
 	if client == nil {
 		client = http.DefaultClient
 	}

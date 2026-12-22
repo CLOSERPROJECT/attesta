@@ -60,7 +60,7 @@ func newCategoriesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 		authorizer:  fakeAuthorizer{},
 		store:       store,
 		identity:    &identitytest.Store{},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -230,7 +230,7 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -446,7 +446,7 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -536,7 +536,7 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -564,7 +564,7 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 			err:   errors.New("list categories failed"),
 		},
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

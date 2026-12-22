@@ -58,7 +58,7 @@ func TestPlatformAdminViewDoesNotCallHydratedMembershipList(t *testing.T) {
 		},
 	}
 
-	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server := &Server{site: siteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
@@ -167,7 +167,7 @@ func TestPlatformAdminViewAppwriteCallCeiling(t *testing.T) {
 	defer appwriteAPI.Close()
 
 	idp := identity.New(identity.Config{Endpoint: appwriteAPI.URL + "/v1", ProjectID: "project-1", APIKey: "api-key-1"}, appwriteAPI.Client())
-	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server := &Server{site: siteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	_ = server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 
@@ -199,7 +199,7 @@ func TestPlatformAdminViewUsesOrganizationPageTotal(t *testing.T) {
 			return nil, nil
 		},
 	}
-	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server := &Server{site: siteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{SearchQuery: "ac", Page: 2})
 	if view.TotalPages != 3 || view.CurrentPage != 2 || len(view.Organizations) != 1 {
@@ -235,7 +235,7 @@ func TestPlatformAdminViewPassesPagedTeamIDToLiteMemberships(t *testing.T) {
 			}, nil
 		},
 	}
-	server := &Server{identity: idp, authorizer: fakeAuthorizer{}}
+	server := &Server{site: siteOf(""), identity: idp, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	view := server.platformAdminView(nil, &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})
 	if seenTeamID != "hashed-team-id" {

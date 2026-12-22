@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"html/template"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -44,7 +43,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	now := time.Now().UTC()
 	server := &Server{
 		authorizer: fakeAuthorizer{},
-		tmpl:       template.Must(template.New("platform-admin-test").Parse(`{{define "platform_admin.html"}}{{range .Organizations}}{{.Name}}:{{.Slug}}|{{end}}{{.Error}}{{end}}`)),
+		site:       siteOf(`{{define "platform_admin.html"}}{{range .Organizations}}{{.Name}}:{{.Slug}}|{{end}}{{.Error}}{{end}}`),
 		identity: &identitytest.Store{
 			ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
 				return []identity.Org{
@@ -68,7 +67,7 @@ func TestRenderPlatformAdminAdditionalBranches(t *testing.T) {
 	}
 
 	broken := &Server{
-		authorizer: fakeAuthorizer{}, tmpl: template.Must(template.New("broken").Parse(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`)), now: func() time.Time { return now }}
+		authorizer: fakeAuthorizer{}, site: siteOf(`{{define "platform_admin.html"}}{{template "missing" .}}{{end}}`), now: func() time.Time { return now }}
 	errRec := httptest.NewRecorder()
 	broken.affiliation = testAffiliation(broken, affiliation.NewMemoryStore())
 	broken.renderPlatformAdmin(errRec, httptest.NewRequest(http.MethodGet, "/admin/organizations", nil), &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true}, "", PlatformAdminErrors{})

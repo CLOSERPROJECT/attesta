@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html/template"
 	"net/http"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
@@ -9,7 +10,7 @@ import (
 // pages is what the route table calls, by area. An area reaches into Server until it
 // has a package of its own.
 type pages struct {
-	site         sitePages
+	site         *Site
 	public       publicPages
 	account      accountPages
 	stages       stagePages
@@ -21,7 +22,6 @@ type pages struct {
 }
 
 type (
-	sitePages         struct{ *Server }
 	publicPages       struct{ *Server }
 	accountPages      struct{ *Server }
 	stagePages        struct{ *Server }
@@ -36,7 +36,11 @@ func (s *Server) newMux() http.Handler {
 
 func (s *Server) routes() []router.Route {
 	return routeTable(Guards{s}, pages{
-		site: sitePages{s}, public: publicPages{s}, account: accountPages{s}, stages: stagePages{s},
+		site: s.site, public: publicPages{s}, account: accountPages{s}, stages: stagePages{s},
 		organization: organizationPages{s}, onboarding: onboardingPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
 	})
+}
+
+func areaTemplateFuncs() []template.FuncMap {
+	return []template.FuncMap{stageTemplateFuncs(), organizationTemplateFuncs(), adminTemplateFuncs()}
 }

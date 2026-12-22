@@ -33,7 +33,7 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -99,7 +99,7 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -153,7 +153,7 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 				return identity.OrgPage{}, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -245,7 +245,7 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

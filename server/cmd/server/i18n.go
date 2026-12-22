@@ -4,22 +4,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/http"
-	"os"
-	"path/filepath"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 const (
 	defaultLocale = "en"
 	localeCookie  = "PARAGLIDE_LOCALE"
-	// Dir is relative to cwd, like templateGlobPatterns.
-	messagesDir = "messages"
 	// Same inlang envelope as app/messages; not a message.
 	catalogSchemaKey = "$schema"
 )
@@ -124,28 +120,17 @@ func (c Catalog) Has(key string) bool {
 	return ok
 }
 
-// TaskStatus returns a status that is not in ADR-0018 unchanged.
-func (c Catalog) TaskStatus(status string) string {
-	s := strings.TrimSpace(status)
-	switch org.TaskStatus(s) {
-	case org.TaskStatusTodo, org.TaskStatusActive, org.TaskStatusUpcoming, org.TaskStatusIdle, org.TaskStatusDone:
-		return c.T("stream_status_" + s)
-	default:
-		return s
-	}
-}
-
-func loadCatalogs(dir string) (Catalogs, error) {
+func loadCatalogs(files fs.FS, dir string) (Catalogs, error) {
 	cats := make(Catalogs, len(supportedLocales))
 	for _, locale := range supportedLocales {
-		path := filepath.Join(dir, locale+".json")
-		raw, err := os.ReadFile(path)
+		name := path.Join(dir, locale+".json")
+		raw, err := fs.ReadFile(files, name)
 		if err != nil {
-			return nil, fmt.Errorf("read catalog %s: %w", path, err)
+			return nil, fmt.Errorf("read catalog %s: %w", name, err)
 		}
 		var entries map[string]string
 		if err := json.Unmarshal(raw, &entries); err != nil {
-			return nil, fmt.Errorf("parse catalog %s: %w", path, err)
+			return nil, fmt.Errorf("parse catalog %s: %w", name, err)
 		}
 		delete(entries, catalogSchemaKey)
 		cats[locale] = Catalog(entries)
@@ -220,17 +205,13 @@ func localeFromAcceptLanguage(header string) (string, bool) {
 	return "", false
 }
 
-// bindLocale registers the locale-bound funcs on tmpl. render must close over
-// tmpl itself: a clone executing partials through the base set would use the
-// wrong locale.
-func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template.Template {
-	cat := cats[locale]
-	return tmpl.Funcs(template.FuncMap{
-		"t":          cat.T,
-		"tm":         cat.Message,
-		"taskStatus": cat.TaskStatus,
-		"shortDay":   cat.ShortDay,
-		"lang":       func() string { return locale },
+// bindLocale gives tmpl the functions that depend on the language.
+func bindLocale(tmpl *template.Template, cat Catalog, locale string) {
+	tmpl.Funcs(template.FuncMap{
+		"t":        cat.T,
+		"tm":       cat.Message,
+		"shortDay": cat.ShortDay,
+		"lang":     func() string { return locale },
 		"locales": func() []TemplateLocale {
 			return chromeLocales(locale)
 		},
@@ -241,74 +222,6 @@ func bindLocale(tmpl *template.Template, cats Catalogs, locale string) *template
 			return renderTemplate(tmpl, name, data)
 		},
 	})
-}
-
-// localizeTemplates must run before the base set executes: html/template
-// refuses to Clone afterwards.
-func localizeTemplates(base *template.Template, cats Catalogs) (map[string]*template.Template, error) {
-	out := make(map[string]*template.Template, len(supportedLocales))
-	for _, locale := range supportedLocales {
-		clone, err := base.Clone()
-		if err != nil {
-			return nil, fmt.Errorf("clone templates for %s: %w", locale, err)
-		}
-		out[locale] = bindLocale(clone, cats, locale)
-	}
-	return out, nil
-}
-
-func (s *Server) tmplFor(r *http.Request) *template.Template {
-	if tmpl, ok := s.tmplByLocale[localeFromRequest(r)]; ok {
-		return tmpl
-	}
-	return s.tmpl
-}
-
-// renderStatus sets Vary and the locale cookie before WriteHeader: headers set
-// after it are silently dropped, which is why handlers must not write the status
-// themselves.
-func (s *Server) renderStatus(w http.ResponseWriter, r *http.Request, status int, name string, data any) error {
-	// The page's language comes from these request headers, so a shared cache
-	// must not serve one visitor's language to another.
-	w.Header().Add("Vary", "Cookie")
-	w.Header().Add("Vary", "Accept-Language")
-	// Paraglide in /app writes the cookie with whatever it resolved, English
-	// fallback included; matching it keeps both surfaces on one language.
-	if r != nil && !hasLocaleCookie(r) {
-		writeLocaleCookie(w, r, localeFromRequest(r))
-	}
-	if status != http.StatusOK {
-		w.WriteHeader(status)
-	}
-	return s.tmplFor(r).ExecuteTemplate(w, name, data)
-}
-
-func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, data any) error {
-	return s.renderStatus(w, r, http.StatusOK, name, data)
-}
-
-func (s *Server) catalogFor(r *http.Request) (Catalog, bool) {
-	if s == nil || s.catalogs == nil {
-		return nil, false
-	}
-	cat, ok := s.catalogs[localeFromRequest(r)]
-	return cat, ok
-}
-
-func (s *Server) message(r *http.Request, m Message) string {
-	cat, ok := s.catalogFor(r)
-	if !ok {
-		return firstNonEmpty(m.Key, m.Text)
-	}
-	return cat.Message(m)
-}
-
-func (s *Server) msg(r *http.Request, key string, args ...any) string {
-	cat, ok := s.catalogFor(r)
-	if !ok {
-		return key
-	}
-	return cat.T(key, args...)
 }
 
 func hasLocaleCookie(r *http.Request) bool {

@@ -29,7 +29,7 @@ func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 	}
 }
 
-// collectGoCatalogKeys walks non-test Go sources for catalog key literals in msg(),
+// collectGoCatalogKeys walks non-test Go sources for catalog key literals in Text(),
 // ErrorKey / Confirmation struct fields, and pathWithNotice(..., key).
 func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 	t.Helper()
@@ -83,7 +83,7 @@ func goSources(t *testing.T) []string {
 func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
 	name := callName(call.Fun)
 	switch name {
-	case "msg":
+	case "Text":
 		if len(call.Args) < 2 {
 			return
 		}

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"html"
-	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,9 +21,8 @@ import (
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	server := &Server{
-		store:    taxonomy.NewMemoryStore(),
-		tmpl:     parseTestTemplates(t),
-		catalogs: loadTestCatalogs(t),
+		store: taxonomy.NewMemoryStore(),
+		site:  testSite(t),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rec := httptest.NewRecorder()
@@ -95,7 +93,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if strings.Contains(body, `>Platform</p>`) {
 		t.Fatalf("expected Platform footer heading not rendered, got %q", body)
 	}
-	if server.tmpl.Lookup("public_home_footer_nav") == nil {
+	if server.site.templates["en"].Lookup("public_home_footer_nav") == nil {
 		t.Fatal("expected parked template define public_home_footer_nav")
 	}
 }
@@ -104,7 +102,7 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 	now := time.Date(2026, 7, 23, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		store: taxonomy.NewMemoryStore(),
-		tmpl:  parseTestTemplates(t),
+		site:  testSite(t),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				if sessionSecret != "session-public-home" {
@@ -150,7 +148,7 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 	server := &Server{
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -177,7 +175,7 @@ func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
 			ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active", CreatedAt: now,
 		}}),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -321,7 +319,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			store:       server.store,
 			identity:    &identitytest.Store{},
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			enforceAuth: true,
 			orgConfigs:  server.orgConfigs,
 			now:         server.now,
@@ -371,7 +369,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			store:       emptyStore,
 			identity:    server.identity,
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			enforceAuth: true,
 			now:         server.now,
 		}
@@ -467,7 +465,7 @@ func TestOrgStreamIsStartable(t *testing.T) {
 
 func TestPagesAnswerServerErrorWhenTheirTemplateFails(t *testing.T) {
 	server, sessionID := newHomeCatalogServer(t)
-	server.tmpl = template.Must(template.New("broken").Parse(`{{define "other"}}x{{end}}`))
+	server.site = siteOf(`{{define "other"}}x{{end}}`)
 	for _, target := range []string{"/my", "/my/streams/alpha/"} {
 		req := httptest.NewRequest(http.MethodGet, target, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})

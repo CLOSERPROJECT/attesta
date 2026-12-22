@@ -13,13 +13,13 @@ import (
 )
 
 func TestFlashCodeFromURLNoticeUsesCatalogKeysOnly(t *testing.T) {
-	server := &Server{catalogs: loadTestCatalogs(t)}
+	server := &Server{site: testSite(t)}
 	req := httptest.NewRequest(http.MethodGet, "/onboarding?notice=home_notice_email_verified", nil)
-	if got := server.flashCodeFromURL(req, "notice"); got != "home_notice_email_verified" {
+	if got := server.site.FlashCode(req, "notice"); got != "home_notice_email_verified" {
 		t.Fatalf("known notice = %q", got)
 	}
 	opaque := httptest.NewRequest(http.MethodGet, "/login?notice=password_reset_success", nil)
-	if got := server.flashCodeFromURL(opaque, "notice"); got != "" {
+	if got := server.site.FlashCode(opaque, "notice"); got != "" {
 		t.Fatalf("opaque notice = %q, want empty", got)
 	}
 }

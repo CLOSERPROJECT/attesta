@@ -130,6 +130,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		},
 	}
 	server := &Server{
+		site:        siteOf(""),
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
@@ -141,7 +142,7 @@ func TestPageBaseForUserHasAttentionOpenInvitation(t *testing.T) {
 		IdentityUserID: "invitee-1",
 		Email:          "invitee@example.com",
 		Status:         "active",
-	}, "onboarding_body", "")
+	}, "onboarding_body")
 	if !base.HasAttention {
 		t.Fatal("expected HasAttention for open Invitation")
 	}
@@ -176,6 +177,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
 	server := &Server{
+		site: siteOf(""),
 		identity: &identitytest.Store{
 			ListUserMembershipsFunc: func(_ context.Context, _ string) ([]identity.Membership, error) {
 				return nil, nil
@@ -191,7 +193,7 @@ func TestPageBaseForUserHasAttentionWaitingDoesNotLight(t *testing.T) {
 		IdentityUserID: "waiter-1",
 		Email:          "waiter@example.com",
 		Status:         "active",
-	}, "onboarding_body", "")
+	}, "onboarding_body")
 	if base.HasAttention {
 		t.Fatal("Waiting must not set HasAttention")
 	}
@@ -269,6 +271,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		t.Fatalf("InsertJoinRequest: %v", err)
 	}
 	server := &Server{
+		site: siteOf(""),
 		identity: &identitytest.Store{
 			ListUserMembershipsFunc: func(_ context.Context, _ string) ([]identity.Membership, error) {
 				return nil, nil
@@ -286,7 +289,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"org-admin"},
 		Status:         "active",
-	}, "home_picker_body", "")
+	}, "home_picker_body")
 	if !adminBase.HasAttention || !adminBase.HasJoinRequestAttention {
 		t.Fatalf("Org admin with pending Join must light Attention chrome: %+v", adminBase)
 	}
@@ -297,7 +300,7 @@ func TestPageBaseForUserHasJoinRequestAttention(t *testing.T) {
 		OrgSlug:        "acme",
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
-	}, "home_picker_body", "")
+	}, "home_picker_body")
 	if memberBase.HasAttention || memberBase.HasJoinRequestAttention {
 		t.Fatalf("Member must not see Join-request Attention: %+v", memberBase)
 	}
@@ -322,6 +325,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
 	}
 	server := &Server{
+		site:        siteOf(""),
 		identity:    &identitytest.Store{},
 		store:       store,
 		authorizer:  fakeAuthorizer{},
@@ -338,7 +342,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	if strings.TrimSpace(pa.IdentityUserID) != "" {
 		t.Fatalf("platform admin must have empty IdentityUserID for this regression, got %q", pa.IdentityUserID)
 	}
-	base := server.pageBaseForUser(nil, pa, "home_picker_body", "")
+	base := server.pageBaseForUser(nil, pa, "home_picker_body")
 	if !base.HasAttention || !base.HasOrgCreationAttention {
 		t.Fatalf("platform admin with pending org creation must light Attention chrome: %+v", base)
 	}
@@ -347,6 +351,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 	}
 
 	emptyStore := &Server{
+		site:        siteOf(""),
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
@@ -354,7 +359,7 @@ func TestPageBaseForUserHasOrgCreationAttention(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 	emptyStore.affiliation = testAffiliation(emptyStore, affiliation.NewMemoryStore())
-	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body", "")
+	cleared := emptyStore.pageBaseForUser(nil, pa, "home_picker_body")
 	if cleared.HasAttention || cleared.HasOrgCreationAttention {
 		t.Fatalf("empty org-creation queue must clear Attention chrome: %+v", cleared)
 	}
@@ -419,7 +424,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -507,7 +512,7 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	server := &Server{
 		identity:   &identitytest.Store{},
 		store:      taxonomy.NewMemoryStore(),
-		tmpl:       parseTestTemplates(t),
+		site:       testSite(t),
 		authorizer: fakeAuthorizer{},
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
@@ -518,12 +523,12 @@ func TestPageBaseForUserHasAttentionYourTurnStream(t *testing.T) {
 	for role, want := range map[string]bool{"operator": true, "reviewer": false} {
 		base := server.pageBaseForUser(nil, &AccountUser{
 			IdentityUserID: role, OrgSlug: "acme", RoleSlugs: []string{role}, Status: "active",
-		}, "home_picker_body", "")
+		}, "home_picker_body")
 		if base.HasAttention != want {
 			t.Fatalf("%s: HasAttention = %v, want %v", role, base.HasAttention, want)
 		}
 	}
-	if server.pageBaseForUser(nil, platformAdminAccountUser(), "home_picker_body", "").HasAttention {
+	if server.pageBaseForUser(nil, platformAdminAccountUser(), "home_picker_body").HasAttention {
 		t.Fatal("platform admin must not get stream Attention on HasAttention")
 	}
 }
@@ -563,7 +568,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -667,7 +672,7 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 	}
 	server := &Server{
 		store: store,
-		tmpl:  parseTestTemplates(t),
+		site:  testSite(t),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "member-1", now.Add(time.Hour)), nil
@@ -747,7 +752,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -869,7 +874,7 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -941,7 +946,7 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },

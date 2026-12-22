@@ -63,7 +63,7 @@ func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public home")
 		return
 	}
-	if err := s.render(w, r, "public_home.html", view); err != nil {
+	if err := s.site.Render(w, r, "public_home.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -75,7 +75,7 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := s.render(w, r, "public_home_streams", view); err != nil {
+	if err := s.site.Render(w, r, "public_home_streams", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -83,9 +83,9 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 func (s *Server) publicPageBase(r *http.Request, body string) PageBase {
 	user, _, err := s.currentUser(r)
 	if err != nil {
-		return s.pageBase(r, body, "")
+		return s.site.Base(r, body)
 	}
-	return s.pageBaseForUser(r, user, body, "")
+	return s.pageBaseForUser(r, user, body)
 }
 
 func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {

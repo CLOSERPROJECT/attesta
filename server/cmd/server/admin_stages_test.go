@@ -34,7 +34,7 @@ func newStagesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 				return []identity.Org{{Slug: "acme", Name: "Acme"}}, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -60,7 +60,7 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -348,13 +348,13 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 }
 
 func TestHandleAdminStagesTemplateErrors(t *testing.T) {
-	broken := template.Must(template.New("broken").Parse(`{{define "other"}}x{{end}}`))
+	broken := siteOf(`{{define "other"}}x{{end}}`)
 
 	t.Run("full page", func(t *testing.T) {
 		store := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, store)
 		server := newStagesAdminServer(t, store)
-		server.tmpl = broken
+		server.site = broken
 
 		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
@@ -370,7 +370,7 @@ func TestHandleAdminStagesTemplateErrors(t *testing.T) {
 		store := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, store)
 		server := newStagesAdminServer(t, store)
-		server.tmpl = broken
+		server.site = broken
 
 		req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)
 		req.Header.Set("HX-Request", "true")

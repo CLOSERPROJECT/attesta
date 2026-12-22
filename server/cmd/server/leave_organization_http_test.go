@@ -60,7 +60,7 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -117,7 +117,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -163,7 +163,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -216,7 +216,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },

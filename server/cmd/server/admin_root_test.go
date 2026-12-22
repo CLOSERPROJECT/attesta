@@ -20,7 +20,7 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -45,7 +45,7 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return time.Now().UTC() },
 	}
@@ -67,7 +67,7 @@ func TestMuxAdminRootRedirects(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -93,7 +93,7 @@ func TestMuxAdminRootTrailingSlashRedirects(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -119,7 +119,7 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -147,7 +147,7 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 				return nil, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

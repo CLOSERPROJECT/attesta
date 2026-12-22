@@ -289,7 +289,7 @@ func TestPlatformAdminViewCarriesPaginationView(t *testing.T) {
 			return nil, nil
 		},
 	}
-	server := &Server{identity: identity, authorizer: fakeAuthorizer{}}
+	server := &Server{site: siteOf(""), identity: identity, authorizer: fakeAuthorizer{}}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	view := server.platformAdminView(
 		nil,
@@ -342,7 +342,7 @@ func TestBuildOnboardingJoinViewCarriesPaginationView(t *testing.T) {
 			Total:         onboardingJoinSearchLimit + 1,
 		}, nil
 	}
-	server := &Server{identity: idp, tmpl: parseTestTemplates(t)}
+	server := &Server{identity: idp, site: testSite(t)}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 	rec := httptest.NewRecorder()

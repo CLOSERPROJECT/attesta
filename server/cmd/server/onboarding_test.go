@@ -30,7 +30,7 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -76,15 +76,14 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		Status:         "active",
 		CreatedAt:      now,
 	}
-	byLocale, cats := parseTestLocaleTemplates(t)
+	cats := loadTestCatalogs(t)
 	server := &Server{
-		identity:     testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:        taxonomy.NewMemoryStore(),
-		tmplByLocale: byLocale,
-		catalogs:     cats,
-		authorizer:   fakeAuthorizer{},
-		enforceAuth:  true,
-		now:          func() time.Time { return now },
+		site:        testSite(t),
+		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:       taxonomy.NewMemoryStore(),
+		authorizer:  fakeAuthorizer{},
+		enforceAuth: true,
+		now:         func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, onboardingPath()+"?notice=home_notice_email_verified", nil)
@@ -129,7 +128,7 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -177,7 +176,7 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -287,7 +286,7 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -335,7 +334,7 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -460,7 +459,7 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -539,7 +538,7 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{}, store: store, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now },
+		authorizer: fakeAuthorizer{}, store: store, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now },
 		identity: testIdentityForSessions(now, map[string]AccountUser{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
 	server.affiliation = testAffiliation(server, requests)

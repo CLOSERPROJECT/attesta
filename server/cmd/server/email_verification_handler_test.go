@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"errors"
-	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -21,14 +20,14 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
-func emailVerificationTemplates() *template.Template {
-	return template.Must(template.New("verify-test").Parse(`
+func emailVerificationTemplates() string {
+	return `
 {{define "layout.html"}}{{if eq .Body "verify_email_body"}}{{template "verify_email_body" .}}{{else if eq .Body "home_picker_body"}}HOME{{end}}{{end}}
 {{define "verify_email_body"}}VERIFY_EMAIL {{.Email}}{{if .Confirmation}} {{.Confirmation}}{{end}}{{if .ErrorKey}} {{.ErrorKey}}{{end}}{{if .ResendDisabled}} RESEND_DISABLED{{end}}{{if .ResendAvailableAt}} RESEND_AT={{.ResendAvailableAt}}{{end}}{{if .ResendRemainingSeconds}} RESEND_IN={{.ResendRemainingSeconds}}{{end}}{{end}}
 {{define "verify_email.html"}}{{template "layout.html" .}}{{end}}
 {{define "home.html"}}{{template "layout.html" .}}{{end}}
 {{define "home_picker_body"}}HOME{{end}}
-`))
+`
 }
 
 func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
@@ -45,7 +44,7 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 		authorizer:  fakeAuthorizer{},
@@ -78,7 +77,7 @@ func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -114,7 +113,7 @@ func TestEmailVerificationWaitingPathRendersResendCooldown(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -161,7 +160,7 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 			},
 		},
 		store: taxonomy.NewMemoryStore(),
-		tmpl:  emailVerificationTemplates(),
+		site:  siteOf(emailVerificationTemplates()),
 		now:   func() time.Time { return now },
 	}
 
@@ -192,7 +191,7 @@ func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 			},
 		},
 		store: taxonomy.NewMemoryStore(),
-		tmpl:  emailVerificationTemplates(),
+		site:  siteOf(emailVerificationTemplates()),
 		now:   func() time.Time { return now },
 	}
 
@@ -212,11 +211,11 @@ func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 func TestVerifyRedirectURL(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "")
 	req := httptest.NewRequest(http.MethodGet, "http://attesta.local/", nil)
-	if got := verifyRedirectURL(req); got != "http://attesta.local/verify/confirm" {
+	if got := (&Server{site: siteOf("")}).verifyRedirectURL(req); got != "http://attesta.local/verify/confirm" {
 		t.Fatalf("verifyRedirectURL = %q", got)
 	}
 	t.Setenv("PUBLIC_BASE_URL", "https://app.example")
-	if got := verifyRedirectURL(req); got != "https://app.example/verify/confirm" {
+	if got := (&Server{site: siteOf("")}).verifyRedirectURL(req); got != "https://app.example/verify/confirm" {
 		t.Fatalf("configured verify redirect = %q", got)
 	}
 }
@@ -256,7 +255,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 			server := &Server{
 				identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: tc.user}),
 				store:       taxonomy.NewMemoryStore(),
-				tmpl:        emailVerificationTemplates(),
+				site:        siteOf(emailVerificationTemplates()),
 				enforceAuth: true,
 				now:         func() time.Time { return now },
 			}
@@ -299,7 +298,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -353,8 +352,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
-		catalogs:    loadTestCatalogs(t),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -399,8 +397,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	server := &Server{
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
-		catalogs:    loadTestCatalogs(t),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -434,7 +431,7 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 			},
 		}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -450,8 +447,8 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	sessionID := "session-notice"
-	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
+		site: testSite(t),
 		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
 			sessionID: {
 				IdentityUserID: "user-1",
@@ -460,11 +457,9 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:        taxonomy.NewMemoryStore(),
-		tmplByLocale: byLocale,
-		catalogs:     cats,
-		enforceAuth:  true,
-		now:          func() time.Time { return now },
+		store:       taxonomy.NewMemoryStore(),
+		enforceAuth: true,
+		now:         func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -643,7 +638,7 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{sessionID: unverified}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -838,7 +833,7 @@ func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 	server := &Server{
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         time.Now,
 	}
@@ -858,7 +853,7 @@ func TestEmailVerificationWaitingResendUnauthorizedWithoutSession(t *testing.T) 
 	server := &Server{
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: false,
 		now:         time.Now,
 	}
@@ -884,7 +879,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 			},
 		}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        emailVerificationTemplates(),
+		site:        siteOf(emailVerificationTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -899,7 +894,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 }
 
 func TestRenderEmailVerificationWaitingTemplateError(t *testing.T) {
-	server := &Server{tmpl: template.New("empty"), now: time.Now}
+	server := &Server{site: siteOf(""), now: time.Now}
 	rec := httptest.NewRecorder()
 	server.renderEmailVerificationWaiting(rec, httptest.NewRequest(http.MethodGet, "/", nil), &AccountUser{
 		Email: "waiting@example.com",

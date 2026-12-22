@@ -71,7 +71,7 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -138,7 +138,7 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -199,7 +199,7 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -298,7 +298,7 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -375,7 +375,7 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -443,7 +443,7 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -492,7 +492,7 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -571,7 +571,7 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 				return nil, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -688,7 +688,7 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 				return nil, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

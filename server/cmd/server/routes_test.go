@@ -646,7 +646,7 @@ func appUnderTest(t *testing.T) routesApp {
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
 		authorizer: fakeAuthorizer{}, orgAuthorizer: org.AllowAllAuthorizer{},
-		store: store, tmpl: parseTestTemplates(t), catalogs: loadTestCatalogs(t),
+		store: store, site: testSite(t),
 		enforceAuth: true, now: func() time.Time { return now },
 	}
 	seedPlatformAdminTaxonomy(t, store)

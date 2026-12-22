@@ -62,7 +62,7 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
 	view := s.buildAdminOrgInstancePageView(r, visitor.User, orgSlug, streamKey, instanceID, orgCfg, domain, cfg)
-	if err := s.render(w, r, "process.html", view); err != nil {
+	if err := s.site.Render(w, r, "process.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -80,8 +80,10 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 
 	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
 
+	base := s.pageBaseForUser(r, admin, "process_body")
+	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
 	return ProcessPageView{
-		PageBase: s.pageBaseForUser(r, admin, "process_body", cfg.Workflow.Name),
+		PageBase: base,
 		Breadcrumbs: buildAdminChromeBreadcrumbs(
 			pathBase,
 			cfg.Workflow.Name,

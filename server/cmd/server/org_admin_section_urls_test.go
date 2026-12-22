@@ -52,7 +52,7 @@ func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 				return nil, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

@@ -39,7 +39,7 @@ func TestStreamTimelineTemplateRendersStepsAndSubsteps(t *testing.T) {
 		`<span class="pill pill-panel">1.1</span>`,
 		`class="substep-details"`,
 		`class="stream-step-summary-meta"`,
-		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.TaskStatus("active")) + `">` + cat.TaskStatus("active") + `</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.Message(taskStatusMessage("active"))) + `">` + cat.Message(taskStatusMessage("active")) + `</span>`,
 		"Production",
 		`data-tooltip="` + testCatalogT(t, "stream_chrome_tip_steps") + `"`,
 		"Capture batch data",

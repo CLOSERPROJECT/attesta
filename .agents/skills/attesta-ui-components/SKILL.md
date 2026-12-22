@@ -69,7 +69,7 @@ Description: strings.TrimSpace(cfg.Workflow.Description),
 Breadcrumbs: buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 ```
 
-Templates load via `parseTemplates()` / `parseTestTemplates(t)` in `templates.go` (`templates/*.html`, `pages/*.html`, `components/*.html`).
+Templates load via `loadSite()` in `site.go`, in tests via `testSite(t)` (`templates/*.html`, `pages/*.html`, `components/*.html`). A template function that only one area calls goes into that area's `…TemplateFuncs()`, not into `sharedTemplateFuncs()`.
 
 ## 3. Match a tracer
 

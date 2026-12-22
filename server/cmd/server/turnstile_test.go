@@ -32,12 +32,12 @@ func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
 	}))
 	defer verification.Close()
 
-	server := &Server{
-		turnstileSiteKey:   "site-key",
-		turnstileSecretKey: "secret-key",
-		turnstileClient:    verification.Client(),
-		turnstileVerifyURL: verification.URL,
-	}
+	server := &Server{turnstile: Turnstile{
+		siteKey:   "site-key",
+		secretKey: "secret-key",
+		client:    verification.Client(),
+		verifyURL: verification.URL,
+	}}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("cf-turnstile-response=response-token"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("CF-Connecting-IP", "203.0.113.10")
@@ -45,7 +45,7 @@ func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
 		t.Fatalf("parse form: %v", err)
 	}
 
-	if err := server.verifyTurnstile(req); err != nil {
+	if err := server.turnstile.Verify(req); err != nil {
 		t.Fatalf("verify Turnstile: %v", err)
 	}
 }
@@ -66,16 +66,16 @@ func TestVerifyTurnstileRejectsInvalidSiteverifyResponses(t *testing.T) {
 			}))
 			defer verification.Close()
 
-			server := &Server{
-				turnstileSiteKey:   "site-key",
-				turnstileSecretKey: "secret-key",
-				turnstileVerifyURL: verification.URL,
-			}
+			server := &Server{turnstile: Turnstile{
+				siteKey:   "site-key",
+				secretKey: "secret-key",
+				verifyURL: verification.URL,
+			}}
 			req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("cf-turnstile-response=response-token"))
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-			if err := server.verifyTurnstile(req); err == nil {
-				t.Fatal("verifyTurnstile succeeded for an invalid Siteverify response")
+			if err := server.turnstile.Verify(req); err == nil {
+				t.Fatal("Verify succeeded for an invalid Siteverify response")
 			}
 		})
 	}
@@ -83,8 +83,8 @@ func TestVerifyTurnstileRejectsInvalidSiteverifyResponses(t *testing.T) {
 
 func TestVerifyTurnstileSkipsValidationWhenDisabled(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/login", nil)
-	if err := (&Server{}).verifyTurnstile(req); err != nil {
-		t.Fatalf("verifyTurnstile when disabled: %v", err)
+	if err := (Turnstile{}).Verify(req); err != nil {
+		t.Fatalf("Verify when disabled: %v", err)
 	}
 }
 
@@ -141,9 +141,8 @@ func TestHandleLoginRejectsInvalidTurnstileBeforeIdentity(t *testing.T) {
 			called = true
 			return identity.Session{}, nil
 		}},
-		tmpl:               testTemplates(),
-		turnstileSiteKey:   "site-key",
-		turnstileSecretKey: "secret-key",
+		site:      siteOf(testTemplates()),
+		turnstile: Turnstile{siteKey: "site-key", secretKey: "secret-key"},
 	}
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader("email=user%40example.com&password=password"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -166,9 +165,8 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 			called = true
 			return identity.User{}, nil
 		}},
-		tmpl:               testTemplates(),
-		turnstileSiteKey:   "site-key",
-		turnstileSecretKey: "secret-key",
+		site:      siteOf(testTemplates()),
+		turnstile: Turnstile{siteKey: "site-key", secretKey: "secret-key"},
 	}
 	t.Setenv("ANYONE_CAN_CREATE_ACCOUNT", "true")
 	req := httptest.NewRequest(http.MethodPost, "/signup", strings.NewReader("name=User&email=user%40example.com&password=long-enough-password&confirm_password=long-enough-password"))
@@ -189,13 +187,13 @@ func TestHandleSignupRejectsInvalidTurnstileBeforeAccountCreation(t *testing.T) 
 }
 
 func TestTurnstileSiteKeyRequiresBothKeys(t *testing.T) {
-	if got := (&Server{turnstileSiteKey: "site-key"}).configuredTurnstileSiteKey(); got != "" {
+	if got := (Turnstile{siteKey: "site-key"}).SiteKey(); got != "" {
 		t.Fatalf("site key without secret = %q", got)
 	}
-	if got := (&Server{turnstileSecretKey: "secret-key"}).configuredTurnstileSiteKey(); got != "" {
+	if got := (Turnstile{secretKey: "secret-key"}).SiteKey(); got != "" {
 		t.Fatalf("site key without public key = %q", got)
 	}
-	if got := (&Server{turnstileSiteKey: "site-key", turnstileSecretKey: "secret-key"}).configuredTurnstileSiteKey(); got != "site-key" {
+	if got := (Turnstile{siteKey: "site-key", secretKey: "secret-key"}).SiteKey(); got != "site-key" {
 		t.Fatalf("site key = %q", got)
 	}
 }

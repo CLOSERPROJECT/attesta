@@ -11,7 +11,7 @@ import (
 )
 
 func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
-	s.renderEmailVerificationWaiting(w, r, visitor.User, s.flashCodeFromURL(r, "notice"), "")
+	s.renderEmailVerificationWaiting(w, r, visitor.User, s.site.FlashCode(r, "notice"), "")
 }
 
 func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
@@ -28,7 +28,7 @@ func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, vis
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_resend_wait")
 		return
 	}
-	if err := s.emailVerificationService().Start(r.Context(), session.Secret, verifyRedirectURL(r)); err != nil {
+	if err := s.emailVerificationService().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
 		logRequestError(r, err, "failed to resend email verification for %s", user.Email)
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
 		return
@@ -136,7 +136,7 @@ func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http
 func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errorKey string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
-		PageBase:               s.pageBaseForUser(r, user, "verify_email_body", ""),
+		PageBase:               s.pageBaseForUser(r, user, "verify_email_body"),
 		Email:                  strings.TrimSpace(user.Email),
 		Confirmation:           confirmation,
 		ErrorKey:               errorKey,
@@ -144,7 +144,7 @@ func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 		ResendAvailableAt:      resend.AvailableAt,
 		ResendRemainingSeconds: resend.RemainingSeconds,
 	}
-	if err := s.render(w, r, "verify_email.html", view); err != nil {
+	if err := s.site.Render(w, r, "verify_email.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

@@ -58,7 +58,7 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		orgDPPs:     store,
 		enforceAuth: true,
 		now:         func() time.Time { return now },

@@ -7,23 +7,12 @@ import (
 	"strings"
 )
 
-var templateGlobPatterns = []string{
-	"templates/*.html",
-	"templates/pages/*.html",
-	"templates/components/*.html",
-}
-
-func templateFuncs() template.FuncMap {
+func sharedTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"platformAdminConsole":                   platformAdminConsole,
-		"orgAdminConsole":                        orgAdminConsole,
-		"rolesPickerFromRoles":                   rolesPickerFromRoles,
-		"rolesPickerFromOrgAdminOptions":         rolesPickerFromOrgAdminOptions,
-		"rolePillRowSelectedFromOrgAdminOptions": rolePillRowSelectedFromOrgAdminOptions,
-		"orgPendingRowFromJoinRequest":           orgPendingRowFromJoinRequest,
-		"orgPendingRowFromInvite":                orgPendingRowFromInvite,
-		"dataAutoOpen":                           dataAutoOpen,
-		"paginationLinkAttrs":                    paginationLinkAttrs,
+		"orgPendingRowFromJoinRequest": orgPendingRowFromJoinRequest,
+		"rolesPickerFromRoles":         rolesPickerFromRoles,
+		"dataAutoOpen":                 dataAutoOpen,
+		"paginationLinkAttrs":          paginationLinkAttrs,
 		"dict": func(values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
 				return nil, fmt.Errorf("dict: odd number of arguments")
@@ -60,16 +49,4 @@ func renderTemplate(tmpl *template.Template, name string, data any) (template.HT
 		return "", err
 	}
 	return template.HTML(buf.String()), nil
-}
-
-func parseTemplates(cats Catalogs) (*template.Template, error) {
-	tmpl := bindLocale(template.New("").Funcs(templateFuncs()), cats, defaultLocale)
-	var err error
-	for _, pattern := range templateGlobPatterns {
-		tmpl, err = tmpl.ParseGlob(pattern)
-		if err != nil {
-			return nil, fmt.Errorf("parse %s: %w", pattern, err)
-		}
-	}
-	return tmpl, nil
 }

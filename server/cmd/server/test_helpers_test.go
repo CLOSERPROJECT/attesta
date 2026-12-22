@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -18,8 +17,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 )
 
-func testTemplates() *template.Template {
-	return template.Must(template.New("test").Parse(`
+func testTemplates() string {
+	return `
 	{{define "layout.html"}}
 	  NAV Home Backoffice{{if .ShowAdminLink}} Admin{{end}}{{if .ShowMyOrgLink}} MyOrg{{end}}{{if .ShowAccountSettings}} AccountSettings{{end}} |
 	  {{if eq .Body "home_picker_body"}}{{template "home_picker_body" .}}
@@ -47,7 +46,7 @@ func testTemplates() *template.Template {
 {{define "org_dpp.html"}}{{template "layout.html" .}}{{end}}
 {{define "about_body"}}ABOUT{{end}}
 {{define "about.html"}}{{template "layout.html" .}}{{end}}
-`))
+`
 }
 
 func identityUserFromAccountUser(user AccountUser) identity.User {

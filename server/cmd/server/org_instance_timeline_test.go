@@ -18,7 +18,7 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 		authorizer:    fakeAuthorizer{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
-		tmpl:          parseTestTemplates(t),
+		site:          testSite(t),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 	}
@@ -53,7 +53,7 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 		authorizer:    fakeAuthorizer{},
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
-		tmpl:          parseTestTemplates(t),
+		site:          testSite(t),
 		enforceAuth:   true,
 		now:           func() time.Time { return now },
 	}

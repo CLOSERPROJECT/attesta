@@ -22,7 +22,7 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 
 	server := &Server{
 		store: taxonomy.NewMemoryStore(),
-		tmpl:  parseTestTemplates(t),
+		site:  testSite(t),
 		identity: &identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identity.Session{Secret: sessionSecret, ExpiresAt: time.Now().UTC().Add(time.Hour), UserID: "user-pending"}, nil

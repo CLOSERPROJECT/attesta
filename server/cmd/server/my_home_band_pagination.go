@@ -191,7 +191,7 @@ func onlyForHTMX(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) renderMyHomeBand(w http.ResponseWriter, r *http.Request, meta myHomeBandMeta, view any) {
-	if err := s.render(w, r, meta.Template, view); err != nil {
+	if err := s.site.Render(w, r, meta.Template, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

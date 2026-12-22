@@ -40,7 +40,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -73,7 +73,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		server := &Server{
 			identity: identity,
 			store:    taxonomy.NewMemoryStore(),
-			tmpl:     parseTestTemplates(t),
+			site:     testSite(t),
 			authorizer: fakeAuthorizer{
 				accessDecide: func(user *AccountUser, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
 					if resourceKind == cerbosResourceOrgAdminConsole && action == cerbosActionAccess {
@@ -111,7 +111,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -142,7 +142,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		server := &Server{
 			identity:    testIdentityForSessions(now, sessions),
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -206,6 +206,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 		},
 	}
 	server := &Server{
+		site:        siteOf(""),
 		identity:    identity,
 		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
@@ -219,7 +220,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 		RoleSlugs:      []string{"viewer"},
 		Status:         "active",
 	}
-	base := server.pageBaseForUser(nil, user, "home_picker_body", "")
+	base := server.pageBaseForUser(nil, user, "home_picker_body")
 	if base.ShowMyOrgLink {
 		t.Fatal("non-admin must not get My organization console link")
 	}
@@ -239,6 +240,7 @@ func TestPageBaseForUserAccountSettingsAffiliatedMember(t *testing.T) {
 
 func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 	server := &Server{
+		site:        siteOf(""),
 		identity:    &identitytest.Store{},
 		store:       taxonomy.NewMemoryStore(),
 		authorizer:  fakeAuthorizer{},
@@ -250,7 +252,7 @@ func TestPageBaseForUserHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 		IdentityUserID: "user-1",
 		Email:          "solo@example.com",
 		Status:         "active",
-	}, "home_picker_body", "")
+	}, "home_picker_body")
 	if base.ShowAccountSettings {
 		t.Fatal("unaffiliated must not see Account settings")
 	}
@@ -308,7 +310,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 	server := &Server{
 		identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: account}),
 		store:    taxonomy.NewMemoryStore(),
-		tmpl:     parseTestTemplates(t),
+		site:     testSite(t),
 		authorizer: fakeAuthorizer{
 			accessDecide: func(user *AccountUser, resourceKind, _ string, _ map[string]interface{}, action string) (bool, error) {
 				if resourceKind == cerbosResourceOrgAdminConsole {

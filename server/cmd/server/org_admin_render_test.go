@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -80,7 +79,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 
 	t.Run("organization not found returns 404", func(t *testing.T) {
 		server := &Server{
-			tmpl: testTemplates(),
+			site: siteOf(testTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return nil, identity.ErrNotFound
@@ -100,7 +99,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 
 	t.Run("loaded state renders org admin page", func(t *testing.T) {
 		server := &Server{
-			tmpl: testTemplates(),
+			site: siteOf(testTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{
@@ -140,7 +139,7 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 		t.Setenv("ADMIN_PASSWORD", "secret-password")
 
 		server := &Server{
-			tmpl: testTemplates(),
+			site: siteOf(testTemplates()),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{
@@ -179,9 +178,8 @@ func TestRenderOrgAdminWithErrorsBranches(t *testing.T) {
 	})
 
 	t.Run("template error returns 500", func(t *testing.T) {
-		tmpl := template.Must(template.New("broken").Parse(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`))
 		server := &Server{
-			tmpl: tmpl,
+			site: siteOf(`{{define "org_admin.html"}}{{template "missing" .}}{{end}}`),
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme"}, nil

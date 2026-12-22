@@ -92,7 +92,7 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 	switch intent {
 	case "accept_invite":
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
-		if err := aff.AcceptInvitation(r.Context(), identityUser, membershipID, inviteRedirectURL(r)); err != nil {
+		if err := aff.AcceptInvitation(r.Context(), identityUser, membershipID, s.site.InviteURL(r)); err != nil {
 			s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 			return
 		}
@@ -125,13 +125,13 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 
 func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey string) {
 	view := OnboardingHubView{
-		PageBase:           s.pageBaseForUser(r, user, "onboarding_body", ""),
+		PageBase:           s.pageBaseForUser(r, user, "onboarding_body"),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
 		WithdrawActionHref: onboardingPath(),
 		InviteActionHref:   onboardingPath(),
 		ErrorKey:           strings.TrimSpace(errorKey),
-		Confirmation:       s.flashCodeFromURL(r, "notice"),
+		Confirmation:       s.site.FlashCode(r, "notice"),
 	}
 	identityUser := identityUserForAffiliation(user)
 	aff := s.affiliation
@@ -151,7 +151,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 			}
 			roles := roleLabelsForSlugs(orgRoles, invite.RoleSlugs)
 			if invite.IsOrgAdmin {
-				adminLabel := s.msg(r, "onboarding_role_org_admin")
+				adminLabel := s.site.Text(r, "onboarding_role_org_admin")
 				if roles != "" {
 					roles = adminLabel + ", " + roles
 				} else {
@@ -191,7 +191,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 			view.PendingOrgName = joinPending.OrgSlug
 		}
 		view.PendingRoles = roleLabelsForSlugs(orgRoles, joinPending.RoleSlugs)
-		if err := s.render(w, r, "onboarding.html", view); err != nil {
+		if err := s.site.Render(w, r, "onboarding.html", view); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 		return
@@ -204,7 +204,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		view.PendingCreated = humanReadableTraceabilityTime(orgPending.CreatedAt)
 	}
 
-	if err := s.render(w, r, "onboarding.html", view); err != nil {
+	if err := s.site.Render(w, r, "onboarding.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -266,7 +266,7 @@ func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, us
 	if isHTMXRequest(r) && htmxTargetID(r) == "onboarding-join-results" {
 		templateName = "onboarding_join_results"
 	}
-	if err := s.render(w, r, templateName, view); err != nil {
+	if err := s.site.Render(w, r, templateName, view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -276,7 +276,7 @@ func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if err := s.render(w, r, "onboarding_join_dialog", view); err != nil {
+	if err := s.site.Render(w, r, "onboarding_join_dialog", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
@@ -319,7 +319,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 
 func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		PageBase:        s.pageBaseForUser(r, user, "onboarding_join_body", ""),
+		PageBase:        s.pageBaseForUser(r, user, "onboarding_join_body"),
 		BackLink:        BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
@@ -447,12 +447,12 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 
 func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, nameValue string) {
 	view := OnboardingRequestOrganizationView{
-		PageBase:  s.pageBaseForUser(r, user, "onboarding_request_organization_body", ""),
+		PageBase:  s.pageBaseForUser(r, user, "onboarding_request_organization_body"),
 		BackLink:  BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
 		ErrorKey:  strings.TrimSpace(errorKey),
 		NameValue: strings.TrimSpace(nameValue),
 	}
-	if err := s.render(w, r, "onboarding_request_organization.html", view); err != nil {
+	if err := s.site.Render(w, r, "onboarding_request_organization.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

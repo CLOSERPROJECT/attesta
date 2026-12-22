@@ -3,10 +3,16 @@ package main
 import (
 	"html"
 	"html/template"
+	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
+	"sync"
 	"testing"
+	"testing/fstest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 )
 
 // Formatter-tolerant HTML match: collapse runs of whitespace and trim space
@@ -30,13 +36,42 @@ func assertContainsHTML(t testing.TB, body, want string) {
 	}
 }
 
+var readTestSite = sync.OnceValues(func() (*Site, error) {
+	_, here, _, _ := runtime.Caller(0) // some tests change the working directory
+	return loadSite(siteSettings{files: os.DirFS(filepath.Join(filepath.Dir(here), "..", "..")), assets: "../web/dist"}, areaTemplateFuncs()...)
+})
+
+// testSite draws the real pages. Every call gives another one, so a test may change it.
+func testSite(t testing.TB) *Site {
+	t.Helper()
+	read, err := readTestSite()
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := *read
+	site.settings.publicOrigin = publicorigin.FromEnv()
+	return &site
+}
+
+// siteOf draws templates made up by a test, with keys for messages.
+func siteOf(templates string) *Site {
+	files := fstest.MapFS{}
+	for name, content := range map[string]string{
+		"messages/en.json": "{}", "messages/it.json": "{}",
+		"templates/made-up.html": templates, "templates/pages/none.html": "", "templates/components/none.html": "",
+	} {
+		files[name] = &fstest.MapFile{Data: []byte(content)}
+	}
+	site, err := loadSite(siteSettings{files: files, publicOrigin: publicorigin.FromEnv()})
+	if err != nil {
+		panic(err)
+	}
+	return site
+}
+
 func loadTestCatalogs(t testing.TB) Catalogs {
 	t.Helper()
-	cats, err := loadCatalogs(filepath.Join("..", "..", messagesDir))
-	if err != nil {
-		t.Fatalf("load catalogs: %v", err)
-	}
-	return cats
+	return testSite(t).catalogs
 }
 
 func testCatalogT(t testing.TB, key string, args ...any) string {
@@ -44,37 +79,18 @@ func testCatalogT(t testing.TB, key string, args ...any) string {
 	return loadTestCatalogs(t)[defaultLocale].T(key, args...)
 }
 
-// parseTestLocaleTemplates returns the per-locale sets the way main wires them.
-func parseTestLocaleTemplates(t testing.TB) (map[string]*template.Template, Catalogs) {
-	t.Helper()
-	cats := loadTestCatalogs(t)
-	byLocale, err := localizeTemplates(parseTestTemplatesWith(t, cats), cats)
-	if err != nil {
-		t.Fatalf("localize templates: %v", err)
-	}
-	return byLocale, cats
-}
-
 func parseTestTemplates(t testing.TB) *template.Template {
 	t.Helper()
-	return parseTestTemplatesWith(t, loadTestCatalogs(t))
+	return testSite(t).templates[defaultLocale]
+}
+
+func parseTestLocaleTemplates(t testing.TB) (map[string]*template.Template, Catalogs) {
+	t.Helper()
+	site := testSite(t)
+	return site.templates, site.catalogs
 }
 
 func testCatalogInHTML(t testing.TB, key string) string {
 	t.Helper()
 	return html.EscapeString(testCatalogT(t, key))
-}
-
-func parseTestTemplatesWith(t testing.TB, cats Catalogs) *template.Template {
-	t.Helper()
-	tmpl := bindLocale(template.New("").Funcs(templateFuncs()), cats, defaultLocale)
-	for _, pattern := range templateGlobPatterns {
-		fullPattern := filepath.Join("..", "..", pattern)
-		var err error
-		tmpl, err = tmpl.ParseGlob(fullPattern)
-		if err != nil {
-			t.Fatalf("parse templates %s: %v", fullPattern, err)
-		}
-	}
-	return tmpl
 }

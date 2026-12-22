@@ -34,7 +34,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 					return []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}}, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -50,6 +50,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "admin@example.com")
 		t.Setenv("ADMIN_PASSWORD", "change-me")
 		server := &Server{
+			site:       siteOf(""),
 			authorizer: fakeAuthorizer{},
 			identity: &identitytest.Store{
 				ListOrganizationsFunc: func(ctx context.Context) ([]identity.Org, error) {
@@ -107,7 +108,7 @@ func TestRenderPlatformAdmin(t *testing.T) {
 					}, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -268,7 +269,7 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 				return nil, identity.ErrNotFound
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -306,7 +307,7 @@ func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
 				return identity.Org{}, nil
 			},
 		},
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         time.Now,
 	}
@@ -383,7 +384,7 @@ func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.
 			},
 			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -424,7 +425,7 @@ func TestHandleAdminOrgsPlatformAdminHTMXGetAndLogo(t *testing.T) {
 				return identity.File{ID: "logo-1", Filename: "logo.png", ContentType: "image/png", Data: []byte("PNG")}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -497,7 +498,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 					return identity.Org{ID: "team-1", Slug: "acme-updated", Name: name, Roles: roles}, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -547,7 +548,7 @@ func TestHandleAdminOrgsUpdateAndDeleteOrganizationWithPlatformAdmin(t *testing.
 					return nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -588,7 +589,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 					return []identity.Org{{ID: "team-1", Slug: "acme", Name: "Acme Org"}}, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -608,7 +609,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("identity unavailable", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
@@ -622,7 +623,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("invalid subpath", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/admin/organizations/unknown", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
@@ -636,7 +637,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("missing organization name", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/admin/organizations", strings.NewReader(""))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
@@ -658,7 +659,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 					return &org, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -676,7 +677,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 
 	t.Run("method not allowed", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPut, "/admin/organizations", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 		rec := httptest.NewRecorder()
@@ -699,7 +700,7 @@ func TestHandleAdminOrgsGetAndValidationErrors(t *testing.T) {
 					return identity.Session{}, identity.ErrUnauthorized
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -773,7 +774,7 @@ func TestHandleAdminOrgsInviteOrgAdminWithPlatformAdmin(t *testing.T) {
 				return nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -855,7 +856,7 @@ func TestHandleAdminOrgsInviteOrgAdminSendsInviteForUnknownEmail(t *testing.T) {
 				return nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -927,7 +928,7 @@ func TestHandleAdminOrgsInviteOrgAdminUpdatesExistingMembershipOnly(t *testing.T
 				return nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -985,7 +986,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1027,7 +1028,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1049,7 +1050,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("missing email", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		form := url.Values{}
 		form.Set("intent", "invite_org_admin")
 		form.Set("org_slug", "acme")
@@ -1067,7 +1068,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 
 	t.Run("missing organization", func(t *testing.T) {
 		server := &Server{
-			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, identity: &identitytest.Store{}, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		form := url.Values{}
 		form.Set("intent", "invite_org_admin")
 		form.Set("email", "owner@example.com")
@@ -1091,7 +1092,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 					return nil, identity.ErrNotFound
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1123,7 +1124,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 					return &org, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1165,7 +1166,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1210,7 +1211,7 @@ func TestHandleAdminOrgsInviteOrgAdminErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1264,7 +1265,7 @@ func TestHandleAdminOrgsCreateOrganizationWithLogo(t *testing.T) {
 			},
 			DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1314,7 +1315,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 					return nil, identity.ErrNotFound
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1360,7 +1361,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1395,7 +1396,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1448,7 +1449,7 @@ func TestHandleAdminOrgsCreateOrganizationErrors(t *testing.T) {
 				},
 				DeleteSessionFunc: func(ctx context.Context, sessionSecret string) error { return nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -1552,7 +1553,7 @@ func TestHandleOrgAdminUsersUpdateOrgWithIdentityLogo(t *testing.T) {
 				return nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1635,7 +1636,7 @@ func TestHandleOrgAdminLogoWithIdentity(t *testing.T) {
 				}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1696,7 +1697,7 @@ func TestHandleOrgAdminRolesWithIdentity(t *testing.T) {
 				return org, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1748,7 +1749,7 @@ func TestHandleOrgAdminRolesSlugifiesAndTruncatesName(t *testing.T) {
 				return org, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1825,7 +1826,7 @@ func TestHandleOrgAdminUsersSetRolesWithIdentity(t *testing.T) {
 				return identity.User{}, identity.ErrNotFound
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1905,7 +1906,7 @@ func TestHandleOrgAdminUsersSetRolesBlocksSoleSelfDemote(t *testing.T) {
 				return append([]identity.User(nil), users...), nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -1983,7 +1984,7 @@ func TestHandleOrgAdminUsersSetRolesAllowsSelfDemoteWhenPeersExist(t *testing.T)
 				return identity.User{}, identity.ErrNotFound
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2056,7 +2057,7 @@ func TestHandleOrgAdminUsersSetRolesHidesPlatformAdmin(t *testing.T) {
 				return identity.User{}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2128,7 +2129,7 @@ func TestHandleOrgAdminUsersInviteWithIdentity(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2182,7 +2183,7 @@ func TestHandleOrgAdminUsersInviteIdentityDuplicatePending(t *testing.T) {
 				return nil, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2244,7 +2245,7 @@ func TestHandleOrgAdminUsersInviteIdentityExistingAndCrossOrg(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2317,7 +2318,7 @@ func TestHandleOrgAdminUsersDeleteUserWithIdentity(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2383,7 +2384,7 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 				return []identity.User{{ID: "user-1", Email: "owner@example.com", OrgSlug: "acme", IsOrgAdmin: true, Status: "active"}}, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2441,11 +2442,11 @@ func TestHandleOrgAdminUsersDeleteInviteWithIdentity(t *testing.T) {
 
 func TestIdentityOrgAdminHelpers(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "")
-	if got := inviteRedirectURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); !strings.Contains(got, "/invite/accept") {
+	if got := siteOf("").InviteURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); !strings.Contains(got, "/invite/accept") {
 		t.Fatalf("invite redirect = %q", got)
 	}
 	t.Setenv("PUBLIC_BASE_URL", "https://app.example")
-	if got := inviteRedirectURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); got != "https://app.example/invite/accept" {
+	if got := siteOf("").InviteURL(httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)); got != "https://app.example/invite/accept" {
 		t.Fatalf("configured invite redirect = %q", got)
 	}
 	if _, err := sessionSecretFromRequest(httptest.NewRequest(http.MethodGet, "/", nil)); err == nil {
@@ -2509,7 +2510,7 @@ func TestHandleOrgAdminUsersDeleteUserHidesPlatformAdmin(t *testing.T) {
 				return &org, nil
 			},
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -2558,7 +2559,7 @@ func TestHandleOrgAdminRolesIdentityErrors(t *testing.T) {
 					return current, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -2612,7 +2613,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{ID: membershipID, Email: "pending@example.com"}, nil
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=pending%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2630,7 +2631,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 		fake := baseIdentity()
 		fake.ListOrganizationUsersFunc = func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil }
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=set_roles&userId=missing&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2647,7 +2648,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return []identity.Membership{{ID: "membership-1", UserID: "user-1", Email: "owner@example.com", Confirmed: true}}, nil
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-1"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2661,7 +2662,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 	t.Run("invite rejects unknown role", func(t *testing.T) {
 		fake := baseIdentity()
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com&roles=missing"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2679,7 +2680,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2699,7 +2700,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=set_roles&userId=user-2&roles=approver&is_org_admin=1"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2719,7 +2720,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-2"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2745,7 +2746,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			}
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=update_org&name=Other+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2766,7 +2767,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Org{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=update_org&name=Updated+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2790,7 +2791,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-2"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2807,7 +2808,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return nil, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=user%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2827,7 +2828,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=pending%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2847,7 +2848,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=member%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2868,7 +2869,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=invite&email=new%40example.com&roles=approver"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2889,7 +2890,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.Membership{}, errors.New("appwrite memberships.create: duplicate membership state")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 
 		var logs bytes.Buffer
 		oldWriter := log.Writer()
@@ -2928,7 +2929,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return []identity.User{{ID: "user-2", Email: "member@example.com", OrgSlug: "acme", RoleSlugs: []string{"approver"}, Status: "active"}}, nil
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=set_roles&userId=user-2&roles=missing"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2949,7 +2950,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return identity.User{}, errors.New("boom")
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=delete_user&userId=user-2"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -2966,7 +2967,7 @@ func TestHandleOrgAdminUsersIdentityBranchErrors(t *testing.T) {
 			return nil, identity.ErrNotFound
 		}
 		server := &Server{
-			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now }}
+			authorizer: fakeAuthorizer{}, store: taxonomy.NewMemoryStore(), identity: fake, site: siteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodPost, "/my/organization/users", strings.NewReader("intent=update_org&name=Updated+Org"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
@@ -3034,7 +3035,7 @@ func TestHandleOrgAdminLogoIdentityBranches(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			store:       taxonomy.NewMemoryStore(),
 			identity:    idp,
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3155,7 +3156,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				},
 				ListOrganizationUsersFunc: func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3286,7 +3287,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3340,7 +3341,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3388,7 +3389,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3435,7 +3436,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 					return nil, nil
 				},
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3495,7 +3496,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 				ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 				ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 			},
-			tmpl:        testTemplates(),
+			site:        siteOf(testTemplates()),
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
@@ -3598,7 +3599,7 @@ func TestHandleOrgAdminUsersIdentityMultipartLogoValidation(t *testing.T) {
 			ListOrganizationUsersFunc:       func(ctx context.Context, orgSlug string) ([]identity.User, error) { return nil, nil },
 			ListOrganizationMembershipsFunc: func(ctx context.Context, orgSlug string) ([]identity.Membership, error) { return nil, nil },
 		},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

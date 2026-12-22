@@ -32,16 +32,16 @@ func TestRFC3339UTC(t *testing.T) {
 }
 
 func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
-	server := &Server{catalogs: loadTestCatalogs(t)}
-	if got := server.flashMessage(nil, server.flashCodeFromURL(nil, homeConfirmationQueryKey)); got != "" {
-		t.Fatalf("flashMessage(nil) = %q, want empty", got)
+	server := &Server{site: testSite(t)}
+	if got := server.site.FlashText(nil, server.site.FlashCode(nil, homeConfirmationQueryKey)); got != "" {
+		t.Fatalf("FlashText(nil) = %q, want empty", got)
 	}
 
 	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=pa_error_invite_failed", nil)
-	got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey))
+	got := server.site.FlashText(req, server.site.FlashCode(req, homeConfirmationQueryKey))
 	want := loadTestCatalogs(t)[defaultLocale].T("pa_error_invite_failed")
 	if got != want {
-		t.Fatalf("flashMessage() = %q, want %q", got, want)
+		t.Fatalf("FlashText() = %q, want %q", got, want)
 	}
 }
 

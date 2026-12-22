@@ -60,14 +60,6 @@ func writeLocaleCookie(w http.ResponseWriter, r *http.Request, lang string) {
 	})
 }
 
-func (s sitePages) SetLanguage(w http.ResponseWriter, r *http.Request) {
-	next := safeNextPath(r, "/")
-	if lang, ok := supportedLocale(r.URL.Query().Get("lang")); ok {
-		writeLocaleCookie(w, r, lang)
-	}
-	http.Redirect(w, r, next, http.StatusSeeOther)
-}
-
 func safeNextPath(r *http.Request, fallback string) string {
 	next := strings.TrimSpace(r.URL.Query().Get("next"))
 	if r.Method == http.MethodPost {

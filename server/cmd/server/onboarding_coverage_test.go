@@ -35,7 +35,7 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -107,7 +107,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -165,7 +165,7 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		srv := &Server{
 			identity:    idp,
 			store:       store,
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -228,7 +228,7 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -307,7 +307,7 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -355,7 +355,7 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -388,7 +388,7 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -458,7 +458,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 	server := &Server{
 		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -495,7 +495,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -514,7 +514,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -533,7 +533,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -553,7 +553,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -578,7 +578,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -602,7 +602,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -627,7 +627,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -651,7 +651,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -671,7 +671,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 		server := &Server{
 			identity:    identity,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -706,7 +706,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		server := &Server{
 			identity:    idp,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -728,7 +728,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		server := &Server{
 			identity:    idp,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -757,7 +757,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		server := &Server{
 			identity:    idp,
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -775,7 +775,7 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 		server := &Server{
 			identity:    testIdentityForSessions(now, map[string]AccountUser{}),
 			store:       taxonomy.NewMemoryStore(),
-			tmpl:        parseTestTemplates(t),
+			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
@@ -852,7 +852,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -868,7 +868,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	idp.ListUserMembershipsFunc = func(ctx context.Context, userID string) ([]identity.Membership, error) {
 		return nil, nil
 	}
-	server.tmpl = parseTestTemplates(t)
+	server.site = testSite(t)
 
 	acceptReq := httptest.NewRequest(http.MethodPost, onboardingPath(), strings.NewReader("intent=accept_invite&membership_id=missing"))
 	acceptReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")

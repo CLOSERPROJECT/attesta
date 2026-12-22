@@ -3,8 +3,6 @@ package main
 import (
 	"net/http"
 	"strings"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 )
 
 func shouldSecureCookie(r *http.Request) bool {
@@ -29,9 +27,15 @@ func requestBaseURL(r *http.Request) string {
 	return scheme + "://" + host
 }
 
-func redirectBaseURL(r *http.Request) string {
-	if base := publicorigin.FromEnv(); base != "" {
-		return base
+// Origin is how the outside reaches this server, for links that go into emails.
+func (s *Site) Origin(r *http.Request) string {
+	if s.settings.publicOrigin != "" {
+		return s.settings.publicOrigin
 	}
 	return requestBaseURL(r)
+}
+
+// InviteURL is where the link of an invitation email leads.
+func (s *Site) InviteURL(r *http.Request) string {
+	return s.Origin(r) + "/invite/accept"
 }

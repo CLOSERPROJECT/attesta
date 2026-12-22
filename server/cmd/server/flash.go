@@ -38,9 +38,9 @@ const (
 	flashDetailQueryKey      = "flash_detail"
 )
 
-// Flash codes arrive in the URL, so only catalog keys count: anything else
-// would let a crafted link put its own text in a toast.
-func (s *Server) flashCodeFromURL(r *http.Request, param string) string {
+// FlashCode is the message key that param carries. It arrives in the URL, so only
+// catalog keys count: anything else would let a crafted link put its own text in a toast.
+func (s *Site) FlashCode(r *http.Request, param string) string {
 	if r == nil || r.URL == nil {
 		return ""
 	}
@@ -48,20 +48,19 @@ func (s *Server) flashCodeFromURL(r *http.Request, param string) string {
 	if code == "" {
 		return ""
 	}
-	cat, ok := s.catalogFor(r)
-	if !ok || !cat.Has(code) {
+	if !s.catalogs[localeFromRequest(r)].Has(code) {
 		return ""
 	}
 	return code
 }
 
-func (s *Server) flashMessage(r *http.Request, code string) string {
+func (s *Site) FlashText(r *http.Request, code string) string {
 	code = strings.TrimSpace(code)
 	if code == "" {
 		return ""
 	}
-	if detail := s.flashCodeFromURL(r, flashDetailQueryKey); detail != "" {
-		return s.message(r, catalogMessage(code, "detail", s.message(r, catalogMessage(detail))))
+	if detail := s.FlashCode(r, flashDetailQueryKey); detail != "" {
+		return s.Text(r, code, "detail", s.Text(r, detail))
 	}
-	return s.message(r, catalogMessage(code))
+	return s.Text(r, code)
 }

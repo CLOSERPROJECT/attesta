@@ -27,7 +27,7 @@ func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 	for _, want := range []string{
 		`class="substep" data-task-status="active"`,
 		`class="substep-details"`,
-		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.TaskStatus("active")) + `">` + cat.TaskStatus("active") + `</span>`,
+		`<span class="status" aria-label="` + cat.T("stream_chrome_status_aria", "status", cat.Message(taskStatusMessage("active"))) + `">` + cat.Message(taskStatusMessage("active")) + `</span>`,
 		"Capture batch data",
 		`class="substep-accordion" aria-labelledby="substep-1-1-heading">`,
 		`<span class="pill pill-panel">1.1</span>`,
@@ -77,7 +77,7 @@ func TestSubstepShellStatusHasAccessibleLabel(t *testing.T) {
 		t.Fatalf("render: %v", err)
 	}
 	body := out.String()
-	if !strings.Contains(body, `aria-label="`+cat.T("stream_chrome_status_aria", "status", cat.TaskStatus("active"))+`"`) {
+	if !strings.Contains(body, `aria-label="`+cat.T("stream_chrome_status_aria", "status", cat.Message(taskStatusMessage("active")))+`"`) {
 		t.Fatalf("expected status aria-label, got: %s", body)
 	}
 }

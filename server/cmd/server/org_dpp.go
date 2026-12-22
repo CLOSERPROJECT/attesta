@@ -63,7 +63,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 
 	productName := strings.TrimSpace(rec.ProductName)
 	if productName == "" {
-		productName = s.msg(r, "dpp_chrome_subtitle")
+		productName = s.site.Text(r, "dpp_chrome_subtitle")
 	}
 	snapshotJSON := "{}"
 	if rec.Snapshot != nil {
@@ -72,7 +72,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		}
 	}
 	view := OrgDPPPageView{
-		PageBase:     s.pageBase(r, "org_dpp_body", productName),
+		PageBase:     s.site.Base(r, "org_dpp_body"),
 		DigitalLink:  link,
 		GTIN:         rec.GTIN,
 		Lot:          rec.Lot,
@@ -85,7 +85,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 	}
 	view.Inputs, view.UsedIn, view.ShowUsedIn = s.orgDPPChainView(r, rec)
 	w.Header().Add("Vary", "Cookie")
-	if err := s.render(w, r, "org_dpp.html", view); err != nil {
+	if err := s.site.Render(w, r, "org_dpp.html", view); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }

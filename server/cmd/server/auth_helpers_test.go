@@ -139,24 +139,24 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := requestBaseURL(req); got != "http://attesta.local" {
 		t.Fatalf("requestBaseURL = %q", got)
 	}
-	if got := resetRedirectURL(req); got != "http://attesta.local/reset/confirm" {
+	if got := (&Server{site: siteOf("")}).resetRedirectURL(req); got != "http://attesta.local/reset/confirm" {
 		t.Fatalf("resetRedirectURL = %q", got)
 	}
-	if got := verifyRedirectURL(req); got != "http://attesta.local/verify/confirm" {
+	if got := (&Server{site: siteOf("")}).verifyRedirectURL(req); got != "http://attesta.local/verify/confirm" {
 		t.Fatalf("verifyRedirectURL = %q", got)
 	}
-	if got := inviteRedirectURL(req); got != "http://attesta.local/invite/accept" {
+	if got := siteOf("").InviteURL(req); got != "http://attesta.local/invite/accept" {
 		t.Fatalf("inviteRedirectURL = %q", got)
 	}
 
 	t.Setenv("PUBLIC_BASE_URL", "https://app.example")
-	if got := resetRedirectURL(req); got != "https://app.example/reset/confirm" {
+	if got := (&Server{site: siteOf("")}).resetRedirectURL(req); got != "https://app.example/reset/confirm" {
 		t.Fatalf("configured reset redirect = %q", got)
 	}
-	if got := verifyRedirectURL(req); got != "https://app.example/verify/confirm" {
+	if got := (&Server{site: siteOf("")}).verifyRedirectURL(req); got != "https://app.example/verify/confirm" {
 		t.Fatalf("configured verify redirect = %q", got)
 	}
-	if got := inviteRedirectURL(req); got != "https://app.example/invite/accept" {
+	if got := siteOf("").InviteURL(req); got != "https://app.example/invite/accept" {
 		t.Fatalf("configured invite redirect = %q", got)
 	}
 

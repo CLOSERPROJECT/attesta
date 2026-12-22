@@ -1,7 +1,6 @@
 package main
 
 import (
-	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -49,7 +48,7 @@ func TestLocaleFromRequestNilRequest(t *testing.T) {
 
 func TestLoadCatalogsErrors(t *testing.T) {
 	dir := t.TempDir()
-	_, err := loadCatalogs(dir)
+	_, err := loadCatalogs(os.DirFS(dir), ".")
 	if err == nil {
 		t.Fatal("expected error for missing catalog files")
 	}
@@ -59,7 +58,7 @@ func TestLoadCatalogsErrors(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "en.json"), []byte("{}"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err = loadCatalogs(dir)
+	_, err = loadCatalogs(os.DirFS(dir), ".")
 	if err == nil {
 		t.Fatal("expected parse error for invalid it.json")
 	}
@@ -100,25 +99,21 @@ func TestChromeLocalesMarksCurrent(t *testing.T) {
 	}
 }
 
-func TestServerMsgAndTmplFor(t *testing.T) {
-	cats := loadTestCatalogs(t)
-	server := &Server{
-		catalogs:     cats,
-		tmplByLocale: map[string]*template.Template{"it": template.New("it")},
-		tmpl:         template.New("default"),
-	}
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "it"})
-	if server.tmplFor(req) != server.tmplByLocale["it"] {
-		t.Fatal("expected it template")
-	}
-	reqUnknown := httptest.NewRequest(http.MethodGet, "/", nil)
-	reqUnknown.AddCookie(&http.Cookie{Name: localeCookie, Value: "xx"})
-	if server.tmplFor(reqUnknown) != server.tmpl {
-		t.Fatal("expected fallback template for unknown cookie locale")
-	}
-	if got := server.msg(req, "chrome_locale_en"); got != cats["it"].T("chrome_locale_en") {
-		t.Fatalf("msg = %q", got)
+func TestSiteDrawsInTheLanguageOfTheRequest(t *testing.T) {
+	cats, site := loadTestCatalogs(t), testSite(t)
+	for cookie, want := range map[string]string{"it": "it", "en": "en", "xx": defaultLocale} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.AddCookie(&http.Cookie{Name: localeCookie, Value: cookie})
+		if got := site.Text(req, "chrome_locale_en"); got != cats[want].T("chrome_locale_en") {
+			t.Errorf("cookie %s: Text = %q", cookie, got)
+		}
+		rec := httptest.NewRecorder()
+		if err := site.Render(rec, req, "layout.html", site.Base(req, "")); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(rec.Body.String(), `<html lang="`+want+`"`) {
+			t.Errorf("cookie %s: page is not in %s", cookie, want)
+		}
 	}
 }
 
@@ -155,14 +150,12 @@ func TestLocaleFromRequest(t *testing.T) {
 }
 
 func TestRenderVariesByLocaleHeaders(t *testing.T) {
-	byLocale, _ := parseTestLocaleTemplates(t)
-	server := &Server{tmplByLocale: byLocale}
-	server.tmpl = server.tmplByLocale[defaultLocale]
+	server := &Server{site: testSite(t)}
 	for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
 		req := httptest.NewRequest(http.MethodGet, "/account", nil)
 		rec := httptest.NewRecorder()
-		if err := server.renderStatus(rec, req, status, "layout.html", server.pageBase(req, "", "")); err != nil {
-			t.Fatalf("renderStatus(%d) error = %v", status, err)
+		if err := server.site.RenderStatus(rec, req, status, "layout.html", server.site.Base(req, "")); err != nil {
+			t.Fatalf("RenderStatus(%d) error = %v", status, err)
 		}
 		if rec.Code != status {
 			t.Errorf("status = %d, want %d", rec.Code, status)
@@ -177,9 +170,7 @@ func TestRenderVariesByLocaleHeaders(t *testing.T) {
 }
 
 func TestRenderPersistsDetectedLocale(t *testing.T) {
-	byLocale, _ := parseTestLocaleTemplates(t)
-	server := &Server{tmplByLocale: byLocale}
-	server.tmpl = server.tmplByLocale[defaultLocale]
+	server := &Server{site: testSite(t)}
 	for _, tc := range []struct {
 		name           string
 		cookie         string
@@ -202,8 +193,8 @@ func TestRenderPersistsDetectedLocale(t *testing.T) {
 				req.Header.Set("Accept-Language", tc.acceptLanguage)
 			}
 			rec := httptest.NewRecorder()
-			if err := server.renderStatus(rec, req, tc.status, "layout.html", server.pageBase(req, "", "")); err != nil {
-				t.Fatalf("renderStatus() error = %v", err)
+			if err := server.site.RenderStatus(rec, req, tc.status, "layout.html", server.site.Base(req, "")); err != nil {
+				t.Fatalf("RenderStatus() error = %v", err)
 			}
 			var got string
 			for _, c := range rec.Result().Cookies() {
@@ -302,13 +293,10 @@ func translationKeys(node parse.Node) []string {
 func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	seedPlatformAdminTaxonomy(t, store)
-	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		store:        store,
-		tmplByLocale: byLocale,
-		catalogs:     cats,
+		site:  testSite(t),
+		store: store,
 	}
-	server.tmpl = server.tmplByLocale[defaultLocale]
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
@@ -331,44 +319,34 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	}
 }
 
-var writeHeaderBeforeRender = regexp.MustCompile(`w\.WriteHeader\([^)]*\)\s*\n\s*(_ = |if err := )?s\.render\(`)
+var writeHeaderBeforeRender = regexp.MustCompile(`w\.WriteHeader\([^)]*\)\s*\n\s*(_ = |if err := )?\w+(\.\w+)*\.Render\(`)
 
 func TestProductionHandlersUseRenderEntrypoint(t *testing.T) {
-	dir := "."
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ent := range entries {
-		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".go") || strings.HasSuffix(ent.Name(), "_test.go") {
-			continue
-		}
-		if ent.Name() == "i18n.go" {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, ent.Name()))
+	for _, path := range goSources(t) {
+		raw, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		s := string(raw)
-		if strings.Contains(s, "s.tmpl.ExecuteTemplate") || strings.Contains(s, "s.tmplFor(r).ExecuteTemplate") {
-			t.Errorf("%s: handler should use s.render, not ExecuteTemplate on s.tmpl/tmplFor", ent.Name())
+		if name := filepath.Base(path); strings.Contains(s, ".ExecuteTemplate(") && name != "site.go" && name != "templates.go" {
+			t.Errorf("%s: only Site executes a template; use Site.Render", path)
 		}
 		if writeHeaderBeforeRender.MatchString(s) {
-			t.Errorf("%s: w.WriteHeader before s.render drops Vary and the locale cookie; use s.renderStatus", ent.Name())
+			t.Errorf("%s: w.WriteHeader before Render drops Vary and the locale cookie; use RenderStatus", path)
 		}
+	}
+	if !writeHeaderBeforeRender.MatchString("w.WriteHeader(400)\n\t_ = s.site.Render(w, r, name, view)") {
+		t.Error("the pattern does not find what it looks for")
 	}
 }
 
 func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
-	byLocale, _ := parseTestLocaleTemplates(t)
-	server := &Server{tmplByLocale: byLocale}
-	server.tmpl = server.tmplByLocale[defaultLocale]
+	server := &Server{site: testSite(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/account", nil)
 	rec := httptest.NewRecorder()
-	if err := server.render(rec, req, "layout.html", server.pageBase(req, "", "")); err != nil {
-		t.Fatalf("render() error = %v", err)
+	if err := server.site.Render(rec, req, "layout.html", server.site.Base(req, "")); err != nil {
+		t.Fatalf("Render() error = %v", err)
 	}
 	if !strings.Contains(rec.Body.String(), `next=%2Faccount`) {
 		t.Fatalf("expected locale next /account in body, got:\n%s", rec.Body.String())
@@ -377,7 +355,7 @@ func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 
 func TestFlashMessageResolvesOnlyCatalogKeys(t *testing.T) {
 	cats := loadTestCatalogs(t)
-	server := &Server{catalogs: cats}
+	server := &Server{site: testSite(t)}
 	it := cats[defaultLocale]
 	for _, tc := range []struct {
 		name, query, want string
@@ -392,24 +370,21 @@ func TestFlashMessageResolvesOnlyCatalogKeys(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/?"+tc.query, nil)
-			if got := server.flashMessage(req, server.flashCodeFromURL(req, homeConfirmationQueryKey)); got != tc.want {
-				t.Fatalf("flashMessage() = %q, want %q", got, tc.want)
+			if got := server.site.FlashText(req, server.site.FlashCode(req, homeConfirmationQueryKey)); got != tc.want {
+				t.Fatalf("FlashText() = %q, want %q", got, tc.want)
 			}
 		})
 	}
 	req := httptest.NewRequest(http.MethodGet, "/?"+homeConfirmationQueryKey+"=anything", nil)
-	if got := (&Server{}).flashMessage(req, (&Server{}).flashCodeFromURL(req, homeConfirmationQueryKey)); got != "" {
-		t.Fatalf("flashMessage without catalogs = %q, want empty", got)
+	if got := (&Site{}).FlashText(req, (&Site{}).FlashCode(req, homeConfirmationQueryKey)); got != "" {
+		t.Fatalf("FlashText without catalogs = %q, want empty", got)
 	}
 }
 
 func TestHandleLoginLocalizesByCookie(t *testing.T) {
-	byLocale, cats := parseTestLocaleTemplates(t)
 	server := &Server{
-		tmplByLocale: byLocale,
-		catalogs:     cats,
+		site: testSite(t),
 	}
-	server.tmpl = server.tmplByLocale[defaultLocale]
 
 	for _, tc := range []struct {
 		name, cookie, lang, heading, forgot string

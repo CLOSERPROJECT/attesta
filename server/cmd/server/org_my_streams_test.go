@@ -23,7 +23,7 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       store,
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -76,7 +76,7 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -121,7 +121,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
@@ -380,7 +380,7 @@ func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	server := &Server{
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
+		site:        testSite(t),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}

@@ -38,8 +38,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 	server := &Server{
 		identity:    idp,
 		store:       taxonomy.NewMemoryStore(),
-		tmpl:        parseTestTemplates(t),
-		catalogs:    loadTestCatalogs(t),
+		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
@@ -59,7 +58,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 }
 
 func TestBuildOnboardingJoinDialogViewEdges(t *testing.T) {
-	server := &Server{tmpl: parseTestTemplates(t)}
+	server := &Server{site: testSite(t)}
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
 	rec := httptest.NewRecorder()
 	view, ok := server.buildOnboardingJoinDialogView(rec, req, &AccountUser{IdentityUserID: "u"}, "", "", "q", 0)

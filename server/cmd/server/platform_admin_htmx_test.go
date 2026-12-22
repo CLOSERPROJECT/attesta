@@ -57,7 +57,7 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 		authorizer:  fakeAuthorizer{},
 		store:       taxonomy.NewMemoryStore(),
 		identity:    &identitytest.Store{},
-		tmpl:        testTemplates(),
+		site:        siteOf(testTemplates()),
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
