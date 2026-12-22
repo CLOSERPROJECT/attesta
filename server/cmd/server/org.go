@@ -155,10 +155,11 @@ func (s *Server) orgAPI() http.Handler {
 	return &org.API{
 		Locale: localeFromRequest,
 		DomainLoader: &org.DomainLoader{
-			Domains:   s.orgDomains,
-			Configs:   s.orgConfigs,
-			LinkStore: s.orgLinks,
-			DPPs:      s.orgDPPs,
+			Domains:      s.orgDomains,
+			Configs:      s.orgConfigs,
+			LinkStore:    s.orgLinks,
+			DPPs:         s.orgDPPs,
+			MaxFileBytes: attachmentMaxBytes(),
 		},
 		TaskCommitter: &org.TaskCommitter{
 			Domains:      s.orgDomains,

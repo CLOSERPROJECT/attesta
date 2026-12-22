@@ -305,7 +305,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	} else {
 		wl = ProjectWorklist(cfg, applied.Domain, op, streamInstanceID)
 	}
-	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs})
+	nav, continueNav, nextBundle, err := resolveCommitDestination(ctx, cfg, applied.Domain, wl, ref, applied.JobInstanceID, mintKind, req.Locale, BundleDeps{Passports: c.DPPs, MaxFileBytes: c.MaxFileBytes})
 	if err != nil {
 		return CommitResult{}, err
 	}
