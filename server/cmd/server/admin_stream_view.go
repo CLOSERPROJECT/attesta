@@ -274,7 +274,8 @@ func (p adminStreamPages) changes(r streams.Review) []Message {
 		out = append(out, catalogMany("admin_stream_merge", names), catalogMessage("admin_stream_merge_choose"), catalogMany("admin_stream_merge_others", names))
 	default:
 		if r.Replaced {
-			out = append(out, catalogMessage("admin_stream_change_replaced", "stage", finalTitle(r.Streams[0])))
+			out = append(out, catalogMessage("admin_stream_change_replaced", "stage", finalTitle(r.Streams[0])),
+				catalogMessage("admin_stream_change_replaced_public"))
 		}
 		if hidden := organizationsOf(r.Hidden); len(hidden) > 0 {
 			var names []string

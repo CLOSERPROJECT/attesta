@@ -652,6 +652,7 @@ func TestAdminStreamReplacedProductWaitsForTheAdmin(t *testing.T) {
 
 		page := b.get(adminStreamPath(record.ID))
 		b.says(page, "admin_stream_change_replaced", "stage", "Other")
+		b.says(page, "admin_stream_change_replaced_public")
 		b.says(page, "admin_stream_change_waiting_one", "stages", "Other (Org b)")
 		b.says(page, "admin_stream_change_lost_one", "stages", "s (Org b)")
 		b.says(page, "stream_map_mark_unconfirmed")
