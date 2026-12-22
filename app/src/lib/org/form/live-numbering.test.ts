@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
 	forChrome,
+	holdLiveNumbering,
 	settleLiveNumberingPeek,
 	transitionLiveNumbering,
 	unboundLiveNumbering
@@ -101,5 +102,27 @@ describe('settleLiveNumberingPeek', () => {
 	test('empty map still peeks (omit vs empty is wire shape)', () => {
 		expect(settleLiveNumberingPeek({})).toEqual({ kind: 'peeked', map: {} });
 		expect(forChrome(settleLiveNumberingPeek({}))).toEqual({});
+	});
+});
+
+describe('holdLiveNumbering (form that takes no Commit)', () => {
+	const baseline = { lot: 7 };
+
+	test('keeps the last number shown, settled or mid-flight', () => {
+		for (const kind of ['seed', 'peeked', 'pending'] as const) {
+			expect(forChrome(holdLiveNumbering(baseline, { kind, map: { lot: 9 } }))).toEqual({
+				lot: 9
+			});
+		}
+	});
+
+	test('a peek refused before the form learned it was blocked leaves no error', () => {
+		expect(forChrome(holdLiveNumbering(baseline, settleLiveNumberingPeek(undefined)))).toEqual(
+			baseline
+		);
+	});
+
+	test('omitted baseline stays unbound', () => {
+		expect(holdLiveNumbering(undefined, unboundLiveNumbering())).toEqual({ kind: 'unbound' });
 	});
 });
