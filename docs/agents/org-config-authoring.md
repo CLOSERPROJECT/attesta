@@ -271,7 +271,7 @@ stream:
       # each: {kind: lot, via: truckId}   # when lot has several refs to truck
 ```
 
-Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
+Validation (`ValidateOrgConfig` at Config load and Commit prep — stream, DPP, and Task `recap`): `stream` present; `key` is a slug and not `i`/`new`; `instance.job` is a repeatable Job listed in `steps`; every `steps[].job` exists; `instance.entity` is in `domain.entities` and is required once any step has `each`; `each` is a kind in `domain.entities` that declares a ref to `instance.entity` (`each: {kind, via}` names the ref when it declares several, and `via` must be a ref to that kind). The old `each: {entity, where}` is rejected. An unknown key anywhere under `stream` is rejected with its full path, such as `stream.card.items.progres`. `$stream` is accepted in expressions here and bound when evaluating under an Org stream instance.
 
 ### `stream.measures` (optional)
 

@@ -74,10 +74,10 @@ type StreamHistory struct {
 	Show       []string      `json:"show,omitempty" yaml:"show,omitempty"`
 	Views      *HistoryViews `json:"views,omitempty" yaml:"views,omitempty"`
 	// Related / Measures / Ratios / Zoom: retired (ADR-0022); kept so authored keys unmarshal then reject.
-	Related  []string         `json:"related,omitempty" yaml:"related,omitempty"`
-	Measures []HistoryMeasure `json:"measures,omitempty" yaml:"measures,omitempty"`
-	Ratios   []HistoryRatio   `json:"ratios,omitempty" yaml:"ratios,omitempty"`
-	Zoom     []HistoryZoom    `json:"zoom,omitempty" yaml:"zoom,omitempty"`
+	Related  []string         `json:"related,omitempty" yaml:"related,omitempty" retired:"true"`
+	Measures []HistoryMeasure `json:"measures,omitempty" yaml:"measures,omitempty" retired:"true"`
+	Ratios   []HistoryRatio   `json:"ratios,omitempty" yaml:"ratios,omitempty" retired:"true"`
+	Zoom     []HistoryZoom    `json:"zoom,omitempty" yaml:"zoom,omitempty" retired:"true"`
 }
 
 // HistoryViews is stream.history.views (rows|totals; ADR-0022).
