@@ -413,6 +413,8 @@ func TestCatalogSettlingEnds(t *testing.T) {
 				b.must(b.SettleSplit(ctx, r.Record.ID, r.Streams[random.IntN(len(r.Streams))].Key(), r.Seen()))
 			case Merged:
 				b.must(b.SettleMerge(ctx, r.Record.ID, r.Seen()))
+			case Gone:
+				b.must(b.Unpublish(ctx, r.Record.ID, r.Record.Revision))
 			default:
 				b.must(b.Confirm(ctx, r.Record.ID, r.Seen()))
 			}

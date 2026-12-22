@@ -151,7 +151,7 @@ func (p adminStreamPages) list() AdminStreamsView {
 		switch {
 		case r.NeedsReview():
 			group = &review
-			row.Summary.Status = r.Record.Status
+			row.Summary.Status = shownStatus(r)
 			row.Note = p.changes(r)[0]
 		case r.State == streams.New:
 			group = &unnamed
@@ -181,6 +181,15 @@ func (p adminStreamPages) list() AdminStreamsView {
 		})
 	}
 	return view
+}
+
+// shownStatus is empty for a stream that is gone: "Published" would say that the
+// public sees it.
+func shownStatus(r streams.Review) streams.Status {
+	if r.State == streams.Gone {
+		return ""
+	}
+	return r.Record.Status
 }
 
 func (p adminStreamPages) summary(r streams.Review) AdminStreamSummaryView {
@@ -258,6 +267,8 @@ func (p adminStreamPages) changes(r streams.Review) []Message {
 	public := r.Record.Status == streams.Published
 	var out []Message
 	switch r.State {
+	case streams.Gone:
+		return []Message{catalogMessage("admin_stream_change_gone"), catalogMessage("admin_stream_change_gone_returns")}
 	case streams.Split:
 		out = append(out, catalogMany("admin_stream_split", len(r.Streams)))
 		if public {
@@ -363,10 +374,7 @@ func (p adminStreamPages) detail(r streams.Review, form adminStreamForm) AdminSt
 		Maps:    p.maps(r),
 		Form:    p.form(r, form),
 	}
-	view.Summary.Status = r.Record.Status
-	if r.State == streams.Gone {
-		view.Summary.Status = ""
-	}
+	view.Summary.Status = shownStatus(r)
 	view.Breadcrumbs = buildAdminStreamBreadcrumbs(r.Ref(), view.Summary.Name)
 	for _, s := range r.Streams {
 		view.Missing = append(view.Missing, p.missing(s.Missing)...)
@@ -384,12 +392,12 @@ func (p adminStreamPages) state(view *AdminStreamView, r streams.Review) {
 		Body:     []Message{catalogMessage("admin_stream_unpublish_body")},
 	}
 	switch {
+	case r.State == streams.Gone && published:
+		view.State = p.changes(r)
+		unpublish.Body = []Message{catalogMessage("admin_stream_unpublish_gone_body")}
+		view.Actions = []AdminStreamActionView{unpublish}
 	case r.State == streams.Gone:
 		view.State = []Message{catalogMessage("admin_stream_state_gone")}
-		if published {
-			view.State = append(view.State, catalogMessage("admin_stream_state_gone_published"))
-			view.Actions = []AdminStreamActionView{unpublish}
-		}
 	case r.State == streams.New:
 		view.State = []Message{catalogMessage("admin_stream_state_new")}
 		view.Link = &AdminStreamLinkView{Href: "#stream-text", Label: catalogMessage("admin_stream_go_to_name")}

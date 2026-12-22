@@ -22,7 +22,7 @@ When Configs change:
 | Splits or merges | Waits for the admin. The public page keeps the last confirmed map |
 | Loses a Stage | The Stage leaves the public page and the admin is told |
 | Loses its final product and now ends at a Stage that was never confirmed | Could be another product. The public page shows only the confirmed Stages that still exist, and no finished products, until the admin confirms |
-| Disappears | Hidden. The admin's text is kept |
+| Disappears | Hidden. The admin's text is kept, and the admin is told if it was published |
 
 A Stage whose Config is gone leaves the public page in every case.
 

@@ -362,7 +362,8 @@ func TestReviewNeedsReview(t *testing.T) {
 		{"grown with a new Organization", Published, append(slices.Clone(chain), stage("c", nil, "b")), true},
 		{"lost a stage", Published, []org.OrgConfig{stage("b", nil)}, true},
 		{"split", Published, []org.OrgConfig{stage("a", nil), stage("b", nil)}, true},
-		{"gone", Published, nil, false},
+		{"gone", Published, nil, true},
+		{"gone draft", Draft, nil, false},
 		{"grown draft", Draft, append(slices.Clone(chain), stage("c", nil, "b")), false},
 		{"split draft", Draft, []org.OrgConfig{stage("a", nil), stage("b", nil)}, true},
 	}

@@ -80,11 +80,13 @@ func (r Review) Ref() string {
 }
 
 // NeedsReview is false for a draft that only grew or shrank, because publishing
-// confirms its map anyway.
+// confirms its map anyway, and for one that is gone, because nobody saw it.
 func (r Review) NeedsReview() bool {
 	switch r.State {
 	case Split, Merged:
 		return true
+	case Gone:
+		return r.Record.Status == Published
 	case Matched:
 		return r.Record.Status == Published && len(r.Added)+len(r.Hidden)+len(r.Lost) > 0
 	}

@@ -746,12 +746,42 @@ func TestAdminStreamGone(t *testing.T) {
 		b.locale = locale
 		record := b.published("a--s", "Glass")
 		b.remove("a")
+
+		list := b.get("/admin/streams")
+		b.says(list, "admin_streams_group_review")
+		b.says(list, "admin_stream_change_gone")
+		b.saysNot(list, "admin_streams_group_gone")
+		b.saysNot(list, "admin_stream_status_published")
+
 		page := b.get(adminStreamPath(record.ID))
-		b.says(page, "admin_stream_state_gone")
-		b.says(page, "admin_stream_state_gone_published")
+		b.says(page, "admin_stream_change_gone")
+		b.says(page, "admin_stream_change_gone_returns")
+		b.says(page, "admin_stream_unpublish_gone_body")
+		b.saysNot(page, "admin_stream_status_published")
+		if !strings.Contains(page.raw, `class="admin-stream-state warning"`) {
+			t.Error("the page does not stand out as something to do")
+		}
+
 		page = b.act(adminStreamPath(record.ID), "unpublish")
-		b.saysNot(page, "admin_stream_state_gone_published")
+		b.says(page, "admin_stream_state_gone")
+		b.saysNot(page, "admin_stream_change_gone")
+		list = b.get("/admin/streams")
+		b.says(list, "admin_streams_group_gone")
+		b.saysNot(list, "admin_streams_group_review")
 	})
+}
+
+func TestAdminStreamGoneComesBackByItself(t *testing.T) {
+	b := newAdminStreamsBench(t, "a")
+	b.published("a--s", "Glass")
+	b.remove("a")
+	if got := b.publicStages("Glass"); got != "not public" {
+		t.Fatalf("public stages = %q while the stream is gone", got)
+	}
+	b.put("a")
+	if got := b.publicStages("Glass"); got != "a" {
+		t.Errorf("public stages = %q, want the page back", got)
+	}
 }
 
 func TestAdminStreamRefusesADecisionAboutAnOldPage(t *testing.T) {
