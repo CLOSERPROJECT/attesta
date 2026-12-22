@@ -61,14 +61,20 @@ func TestTaskRulesIntegrationCerbosPolicy(t *testing.T) {
 	testCommitRoleRule(t, auth)
 }
 
+// integrationCerbos skips only where nobody named a Cerbos: with CERBOS_URL set, one that does not
+// answer fails.
 func integrationCerbos(t *testing.T) *CerbosAuthorizer {
 	t.Helper()
 	cerbosURL := strings.TrimSpace(os.Getenv("CERBOS_URL"))
-	if cerbosURL == "" {
+	named := cerbosURL != ""
+	if !named {
 		cerbosURL = "http://localhost:3592"
 	}
 	if !cerbosHealthy(cerbosURL) {
-		t.Skipf("skip: cerbos unavailable at %s", cerbosURL)
+		if named {
+			t.Fatalf("cerbos does not answer at %s", cerbosURL)
+		}
+		t.Skipf("skip: no cerbos at %s, and CERBOS_URL is not set", cerbosURL)
 	}
 	return NewCerbosAuthorizer(cerbosURL, http.DefaultClient, time.Now)
 }
