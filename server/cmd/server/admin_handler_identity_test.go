@@ -784,6 +784,53 @@ func TestHandleAdminOrgsCreateOrganizationWithPlatformAdmin(t *testing.T) {
 	}
 }
 
+func TestHandleAdminOrgsCreateOrganizationRefusesAnOversizedLogo(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+	t.Setenv("ORG_LOGO_MAX_BYTES", "64")
+	server := &Server{
+		authorizer: fakeAuthorizer{},
+		identity: &fakeIdentityStore{
+			createOrganizationFunc: func(context.Context, string, string) (IdentityOrg, error) {
+				t.Error("an Organization was created")
+				return IdentityOrg{}, nil
+			},
+		},
+		tmpl:        parseTestTemplates(t),
+		enforceAuth: true,
+		now:         time.Now,
+	}
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	if err := writer.WriteField("intent", "create_org"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.WriteField("name", "Fresh Org"); err != nil {
+		t.Fatal(err)
+	}
+	part, err := writer.CreateFormFile("logo", "logo.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := part.Write([]byte(strings.Repeat("a", 4096))); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/admin/organizations", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+
+	server.handleAdminOrgs(rec, req)
+
+	if want := testCatalogInHTML(t, paErrorLogoTooLarge); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("response = %d, want %q in:\n%s", rec.Code, want, rec.Body.String())
+	}
+}
+
 func TestHandleAdminOrgsCreateOrganizationWithOptionalOrgAdminInvite(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")

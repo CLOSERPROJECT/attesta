@@ -545,18 +545,21 @@ func TestStageInstanceAddressLeadsToTheApp(t *testing.T) {
 	server := newMyOrgServer(t)
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
 	mux := server.newMux()
-	get := func(instance string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodGet, "/my/streams/pv-recovery/instance/"+instance, nil)
+	send := func(method, instance string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "/my/streams/pv-recovery/instance/"+instance, nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgAdminSession})
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
-	if rec := get(truck); rec.Code != http.StatusFound || rec.Header().Get("Location") != org.AppOrgInstancePath("pv-recovery", truck) {
+	if rec := send(http.MethodGet, truck); rec.Code != http.StatusFound || rec.Header().Get("Location") != org.AppOrgInstancePath("pv-recovery", truck) {
 		t.Fatalf("GET instance = %d %q, want its page in /app", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := get("nothing-here"); rec.Code != http.StatusNotFound {
+	if rec := send(http.MethodGet, "nothing-here"); rec.Code != http.StatusNotFound {
 		t.Fatalf("GET unknown instance = %d, want 404", rec.Code)
+	}
+	if rec := send(http.MethodPost, truck); rec.Code != http.StatusNotFound {
+		t.Fatalf("POST instance = %d, want 404", rec.Code)
 	}
 }
 

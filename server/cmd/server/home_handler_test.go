@@ -426,14 +426,11 @@ func TestListDiscoveryStreams(t *testing.T) {
 }
 
 func TestListDiscoveryStreamsReportsAStoreError(t *testing.T) {
-	server, sessionID := newHomeCatalogServer(t)
+	server, _ := newHomeCatalogServer(t)
 	server.orgConfigs = unlistableStagesStore{server.orgConfigs}
-	req := httptest.NewRequest(http.MethodGet, "/my", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	server.handleHome(rec, req)
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	user := &AccountUser{OrgSlug: "acme", Status: "active"}
+	if items, err := server.listDiscoveryStreams(t.Context(), user); err == nil {
+		t.Fatalf("discovery = %+v, nil; want the store error", items)
 	}
 }
 

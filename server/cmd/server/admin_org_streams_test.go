@@ -460,6 +460,10 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 		}
 	}
 
+	if got, ok := org.ProjectStreamInstanceSummary(orgCfg, domain, org.OperatorIdentity{Org: scope.Org}, org.SeedTruckID); !ok || got.Status != org.StreamInstanceDone {
+		t.Fatalf("instance = %+v, %v; want it done", got, ok)
+	}
+
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
 	view := server.buildAdminOrgInstancePageView(req, &AccountUser{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
 	if len(view.Timeline) == 0 {

@@ -65,6 +65,9 @@ func TestLinksetScopeFilterAndPrefers(t *testing.T) {
 	if _, err := NormalizeGTIN("123456789012345"); err == nil {
 		t.Fatal("gtin too long")
 	}
+	if _, _, _, err := ParsePath("/01/%zz/10/l/21/s"); err == nil {
+		t.Fatal("gtin unescape")
+	}
 	if _, _, _, err := ParsePath("/01/09506000134352/10/%zz/21/s"); err == nil {
 		t.Fatal("lot unescape")
 	}
