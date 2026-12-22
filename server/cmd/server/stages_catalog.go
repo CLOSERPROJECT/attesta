@@ -17,6 +17,38 @@ const (
 	readOnlyCatalogResultsID = "platform-admin-stage-results"
 )
 
+type StageCatalogView struct {
+	ID      string
+	Filter  catalogFilterView
+	Results catalogResultsView
+}
+
+type catalogFilterView struct {
+	FormID              string
+	Action              string
+	CatalogTargetID     string
+	ResultsTargetID     string
+	CategoryOptions     []categoryOptionView
+	SubCategoryOptions  []categoryOptionView
+	ShowUncategorized   bool
+	AllCategoriesActive bool
+	UncategorizedActive bool
+	SubCategoryDisabled bool
+}
+
+type categoryOptionView struct {
+	Value    string
+	Label    string
+	IconURL  string
+	Selected bool
+}
+
+type catalogResultsView struct {
+	ID           string
+	Streams      []managedStageCardView
+	EmptyHintKey string
+}
+
 type stageCandidate struct {
 	Card            managedStageCardView
 	CategorySlug    string
@@ -40,60 +72,6 @@ type catalogSpec struct {
 	// EveryCategory offers the categories without a stage too.
 	EveryCategory bool
 	EmptyHintKey  string
-}
-
-// ReadOnlyCatalog shows the stages of every Organization, filtered as the request asks.
-// Not ok means that it has answered: with the part that the filter swaps, or with an error.
-func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog StageCatalogView, ok bool) {
-	fail := func(err error) (StageCatalogView, bool) {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
-		return StageCatalogView{}, false
-	}
-	categories, err := s.categories.Tree(r.Context(), page.Language(r))
-	if err != nil {
-		return fail(err)
-	}
-	stages, err := s.everyStage(r.Context())
-	if err != nil {
-		return fail(err)
-	}
-	return s.catalog(w, r, catalogSpec{
-		ID:              readOnlyCatalogID,
-		FormID:          "platform-admin-stage-filter",
-		Action:          page.AdminPath("stages"),
-		ResultsID:       readOnlyCatalogResultsID,
-		CatalogTemplate: "platform_admin_stage_catalog",
-		EveryCategory:   true,
-		EmptyHintKey:    "platform_admin_stages_empty_hint",
-	}, categories, orderByTaxonomy(categories, stages))
-}
-
-// orderByTaxonomy orders the stages as the taxonomy does, with the ones it does not
-// know last and without a category.
-func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []stageCandidate) []stageCandidate {
-	ordered := make([]stageCandidate, 0, len(candidates))
-	for _, category := range categories {
-		for _, sub := range category.SubCategories {
-			for _, candidate := range candidates {
-				if candidate.CategorySlug == category.Slug && candidate.SubCategorySlug == sub.Slug {
-					ordered = append(ordered, candidate)
-				}
-			}
-		}
-	}
-	for _, candidate := range candidates {
-		if isUncategorized(candidate, categories) {
-			ordered = append(ordered, stageCandidate{Card: candidate.Card})
-		}
-	}
-	return ordered
-}
-
-func chosenCategory(r *http.Request, catalogID, resultsID string) (string, string) {
-	if !page.Swaps(r, catalogID) && !page.Swaps(r, resultsID) {
-		return "", ""
-	}
-	return strings.TrimSpace(r.URL.Query().Get("category")), strings.TrimSpace(r.URL.Query().Get("subCategory"))
 }
 
 // catalog filters as the request asks. Not ok means that it has answered with the part
@@ -128,37 +106,11 @@ func (s stagePages) writeCatalogPart(w http.ResponseWriter, r *http.Request, cat
 	return false
 }
 
-func findCategory(categories []taxonomy.CategoryNode, slug string) (taxonomy.CategoryNode, bool) {
-	trimmed := strings.TrimSpace(slug)
-	for _, category := range categories {
-		if category.Slug == trimmed {
-			return category, true
-		}
+func chosenCategory(r *http.Request, catalogID, resultsID string) (string, string) {
+	if !page.Swaps(r, catalogID) && !page.Swaps(r, resultsID) {
+		return "", ""
 	}
-	return taxonomy.CategoryNode{}, false
-}
-
-func isUncategorized(candidate stageCandidate, categories []taxonomy.CategoryNode) bool {
-	return !taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug)
-}
-
-func offeredCategories(categories []taxonomy.CategoryNode, candidates []stageCandidate, includeAll bool) []taxonomy.CategoryNode {
-	if includeAll {
-		return categories
-	}
-	used := make(map[string]struct{})
-	for _, candidate := range candidates {
-		if taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug) {
-			used[strings.TrimSpace(candidate.CategorySlug)] = struct{}{}
-		}
-	}
-	filtered := make([]taxonomy.CategoryNode, 0, len(used))
-	for _, category := range categories {
-		if _, ok := used[category.Slug]; ok {
-			filtered = append(filtered, category)
-		}
-	}
-	return filtered
+	return strings.TrimSpace(r.URL.Query().Get("category")), strings.TrimSpace(r.URL.Query().Get("subCategory"))
 }
 
 func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidates []stageCandidate, requestedCategory, requestedSubCategory string) StageCatalogView {
@@ -258,34 +210,35 @@ func buildCatalog(spec catalogSpec, categories []taxonomy.CategoryNode, candidat
 	}
 }
 
-type catalogFilterView struct {
-	FormID              string
-	Action              string
-	CatalogTargetID     string
-	ResultsTargetID     string
-	CategoryOptions     []categoryOptionView
-	SubCategoryOptions  []categoryOptionView
-	ShowUncategorized   bool
-	AllCategoriesActive bool
-	UncategorizedActive bool
-	SubCategoryDisabled bool
+func offeredCategories(categories []taxonomy.CategoryNode, candidates []stageCandidate, includeAll bool) []taxonomy.CategoryNode {
+	if includeAll {
+		return categories
+	}
+	used := make(map[string]struct{})
+	for _, candidate := range candidates {
+		if taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug) {
+			used[strings.TrimSpace(candidate.CategorySlug)] = struct{}{}
+		}
+	}
+	filtered := make([]taxonomy.CategoryNode, 0, len(used))
+	for _, category := range categories {
+		if _, ok := used[category.Slug]; ok {
+			filtered = append(filtered, category)
+		}
+	}
+	return filtered
 }
 
-type catalogResultsView struct {
-	ID           string
-	Streams      []managedStageCardView
-	EmptyHintKey string
+func findCategory(categories []taxonomy.CategoryNode, slug string) (taxonomy.CategoryNode, bool) {
+	trimmed := strings.TrimSpace(slug)
+	for _, category := range categories {
+		if category.Slug == trimmed {
+			return category, true
+		}
+	}
+	return taxonomy.CategoryNode{}, false
 }
 
-type StageCatalogView struct {
-	ID      string
-	Filter  catalogFilterView
-	Results catalogResultsView
-}
-
-type categoryOptionView struct {
-	Value    string
-	Label    string
-	IconURL  string
-	Selected bool
+func isUncategorized(candidate stageCandidate, categories []taxonomy.CategoryNode) bool {
+	return !taxonomy.HasPath(categories, candidate.CategorySlug, candidate.SubCategorySlug)
 }

@@ -7,6 +7,28 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
+// measureView is one measure, formatted for the viewer's locale. Slices split a
+// `by` measure; Noun names what one slice is, set on breakdown headings only.
+type measureView struct {
+	Key    string
+	Label  string
+	Value  string
+	Noun   string
+	Slices []measureSliceView
+}
+
+// measureSliceView is one stacked-bar segment. Width is its percent of the bar;
+// Share is the same figure formatted for the viewer.
+type measureSliceView struct {
+	Label   string
+	Palette string
+	Value   string
+	Share   string
+	Width   float64
+	// Rest is the neutral remainder slice, which has no palette.
+	Rest bool
+}
+
 func mapMeasureValues(values []org.MeasureValue, locale string) []measureView {
 	out := make([]measureView, 0, len(values))
 	for _, m := range values {
@@ -35,26 +57,4 @@ func mapMeasureValues(values []org.MeasureValue, locale string) []measureView {
 
 func formatProgress(p org.MeasureProgress, locale string) string {
 	return org.FormatQuantity(p.Done, "", locale, org.QuantityCompact) + "/" + org.FormatQuantity(p.Total, "", locale, org.QuantityCompact) + " " + p.Label
-}
-
-// measureView is one measure, formatted for the viewer's locale. Slices split a
-// `by` measure; Noun names what one slice is, set on breakdown headings only.
-type measureView struct {
-	Key    string
-	Label  string
-	Value  string
-	Noun   string
-	Slices []measureSliceView
-}
-
-// measureSliceView is one stacked-bar segment. Width is its percent of the bar;
-// Share is the same figure formatted for the viewer.
-type measureSliceView struct {
-	Label   string
-	Palette string
-	Value   string
-	Share   string
-	Width   float64
-	// Rest is the neutral remainder slice, which has no palette.
-	Rest bool
 }

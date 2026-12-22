@@ -2,16 +2,99 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/page"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
+
+// ReadOnlyCatalog shows the stages of every Organization, filtered as the request asks.
+// Not ok means that it has answered: with the part that the filter swaps, or with an error.
+func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (catalog StageCatalogView, ok bool) {
+	fail := func(err error) (StageCatalogView, bool) {
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
+		return StageCatalogView{}, false
+	}
+	categories, err := s.categories.Tree(r.Context(), page.Language(r))
+	if err != nil {
+		return fail(err)
+	}
+	stages, err := s.everyStage(r.Context())
+	if err != nil {
+		return fail(err)
+	}
+	return s.catalog(w, r, catalogSpec{
+		ID:              readOnlyCatalogID,
+		FormID:          "platform-admin-stage-filter",
+		Action:          page.AdminPath("stages"),
+		ResultsID:       readOnlyCatalogResultsID,
+		CatalogTemplate: "platform_admin_stage_catalog",
+		EveryCategory:   true,
+		EmptyHintKey:    "platform_admin_stages_empty_hint",
+	}, categories, orderByTaxonomy(categories, stages))
+}
+
+// everyStage lists the stages of every Organization, in the order of the
+// Organizations. Platform Admin only reads, so no card can start work.
+func (s stagePages) everyStage(ctx context.Context) ([]stageCandidate, error) {
+	organizations, err := s.people.ListOrganizations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var stages []stageCandidate
+	for _, organization := range organizations {
+		slug := strings.TrimSpace(organization.Slug)
+		if slug == "" {
+			continue
+		}
+		keys, err := s.records.Configs.ListStreams(ctx, slug)
+		if err != nil {
+			return nil, err
+		}
+		for _, key := range keys {
+			stage, err := s.load(ctx, org.Scope{Org: slug, Stream: key})
+			if errors.Is(err, org.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			card, err := s.card(ctx, stage, cmp.Or(strings.TrimSpace(organization.Name), slug), nil)
+			if err != nil {
+				return nil, err
+			}
+			card.Href = readOnlyStagePath(stage.scope())
+			stages = append(stages, candidateFor(stage, managedStageCardView{Card: card}))
+		}
+	}
+	return stages, nil
+}
+
+// orderByTaxonomy orders the stages as the taxonomy does, with the ones it does not
+// know last and without a category.
+func orderByTaxonomy(categories []taxonomy.CategoryNode, candidates []stageCandidate) []stageCandidate {
+	ordered := make([]stageCandidate, 0, len(candidates))
+	for _, category := range categories {
+		for _, sub := range category.SubCategories {
+			for _, candidate := range candidates {
+				if candidate.CategorySlug == category.Slug && candidate.SubCategorySlug == sub.Slug {
+					ordered = append(ordered, candidate)
+				}
+			}
+		}
+	}
+	for _, candidate := range candidates {
+		if isUncategorized(candidate, categories) {
+			ordered = append(ordered, stageCandidate{Card: candidate.Card})
+		}
+	}
+	return ordered
+}
 
 func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
 	stage, ok := s.find(w, r, readOnlyScope(r))
@@ -43,6 +126,16 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 
 func readOnlyScope(r *http.Request) org.Scope {
 	return org.Scope{Org: strings.TrimSpace(r.PathValue("org")), Stream: strings.TrimSpace(r.PathValue("stage"))}
+}
+
+type instanceView struct {
+	page.Base
+	Breadcrumbs  []page.Breadcrumb
+	ProcessID    string
+	InstanceName string
+	// Outcome is nil unless the instance was ended early.
+	Outcome  *org.TimelineOutcomeDTO
+	Timeline []timelineStep
 }
 
 func (s stagePages) readOnlyInstanceView(r *http.Request, admin *access.User, stage Stage, domain org.Domain, instanceID string) instanceView {

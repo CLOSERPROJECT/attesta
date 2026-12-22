@@ -232,93 +232,6 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 	log.Printf(message+": %v", append(args, err)...)
 }
 
-func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
-	user := visitor.User
-	if !user.IsPlatformAdmin {
-		if landing := s.guards.Landing(user, ""); landing != page.HomePath {
-			http.Redirect(w, r, page.WithNotice(landing, r.URL.Query().Get("notice")), http.StatusSeeOther)
-			return
-		}
-	}
-	r = r.WithContext(withActNowMemo(r.Context()))
-	var discoveryCatalog *StageCatalogView
-	if !user.IsPlatformAdmin {
-		candidates, err := s.ownStages(r.Context(), user)
-		if err != nil {
-			page.LogError(r, err, "list discovery streams")
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			return
-		}
-		if len(candidates) > 0 {
-			categories, err := s.categories.Tree(r.Context(), page.Language(r))
-			if err != nil {
-				page.LogError(r, err, "load discovery taxonomy")
-				http.Error(w, "internal error", http.StatusInternalServerError)
-				return
-			}
-			catalog, ok := s.catalog(w, r, catalogSpec{
-				ID:              homeCatalogID,
-				FormID:          "home-stream-discovery-filter",
-				Action:          page.HomePath,
-				ResultsID:       homeCatalogResultsID,
-				CatalogTemplate: "home_stream_discovery_catalog",
-				EmptyHintKey:    "my_home_discovery_empty_hint",
-			}, categories, candidates)
-			if !ok {
-				return
-			}
-			discoveryCatalog = &catalog
-		}
-	}
-	pendingJoins, joinErr := s.joinAttentionRows(r.Context(), user)
-	if joinErr != nil {
-		page.LogError(r, joinErr, "load join attention for home")
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	pendingStreams, streamErr := s.listYourTurn(r.Context(), user)
-	if streamErr != nil {
-		page.LogError(r, streamErr, "load stream attention for home")
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	upcomingStreams, upcomingErr := s.listUpcoming(r.Context(), user)
-	if upcomingErr != nil {
-		page.LogError(r, upcomingErr, "load upcoming streams for home")
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	var pendingOrgCreation []page.OrganizationRequestRow
-	if user.IsPlatformAdmin {
-		pendingOrgCreation = s.organizationRequestRows(r.Context())
-	}
-	yourTurnBand := buildYourTurnBand(pendingStreams, 1)
-	upcomingBand := buildUpcomingBand(upcomingStreams, 1)
-	joinRequestsBand := buildJoinRequestsBand(pendingJoins, 1)
-	orgCreationBand := buildOrgCreationBand(pendingOrgCreation, 1)
-	base := s.site.BaseFor(r, user.Person(), "home_picker_body")
-	view := homeView{
-		Base:                       base,
-		DiscoveryCatalog:           discoveryCatalog,
-		PendingJoinRequests:        joinRequestsBand.PendingJoinRequests,
-		PendingStreamActions:       yourTurnBand.PendingStreamActions,
-		UpcomingStreams:            upcomingBand.UpcomingStreams,
-		YourTurnBand:               yourTurnBand,
-		UpcomingBand:               upcomingBand,
-		JoinRequestsBand:           joinRequestsBand,
-		OrgCreationBand:            orgCreationBand,
-		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:                      s.site.FlashCode(r, "home_error"),
-		Confirmation:               s.site.FlashCode(r, "home_confirmation"),
-	}
-	if key := s.site.FlashCode(r, "notice"); key != "" {
-		view.Confirmation = key
-	}
-	if err := s.site.Render(w, r, "home.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
 const swaggerUIPage = `<!doctype html>
 <html lang="en">
 <head>
@@ -1333,32 +1246,6 @@ func pendingOrgAdminInviteRows(invites []OrgAdminInviteRow) []OrgAdminInviteRow 
 	return pending
 }
 
-func (s stagePages) joinAttentionRows(ctx context.Context, user *access.User) ([]page.JoinRequestRow, error) {
-	visitor := access.ForAffiliation(user)
-	pending, err := s.affiliation.JoinRequests(ctx, visitor)
-	if err != nil {
-		return nil, err
-	}
-	if len(pending) == 0 {
-		return nil, nil
-	}
-	var roles []identity.Role
-	if org, orgErr := s.people.GetOrganizationBySlug(ctx, visitor.OrgSlug); orgErr == nil && org != nil {
-		roles = identity.PickableRoles(org.Roles)
-	}
-	return page.JoinRequestRows(pending, roles), nil
-}
-
-// organizationRequestRows leaves the rest of the page standing when they cannot be listed.
-func (s stagePages) organizationRequestRows(ctx context.Context) []page.OrganizationRequestRow {
-	requests, err := s.affiliation.OrganizationCreationRequests(ctx)
-	if err != nil {
-		log.Printf("failed to list pending organization creation requests: %v", err)
-		return nil
-	}
-	return page.OrganizationRequestRows(requests)
-}
-
 func orgAdminPostRedirect(r *http.Request, fallback string) string {
 	next := strings.TrimSpace(r.FormValue("next"))
 	if next == page.HomePath || next == page.HomePath+"/" {
@@ -2039,69 +1926,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 	default:
 		s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersUnsupported})
 	}
-}
-
-func (s stagePages) Stage(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
-	s.renderStage(w, r, s.stageView(r, visitor.User, stage, memberMode(stage.scope()), stageBreadcrumbs(stage)))
-}
-
-// renderStage leaves the frame of the page out for a request that swaps the rest.
-func (s stagePages) renderStage(w http.ResponseWriter, r *http.Request, view stageView) {
-	template := "stream.html"
-	if page.IsHTMX(r) {
-		template = "stream_dashboard_results"
-	}
-	if err := s.site.Render(w, r, template, view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s stagePages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) stageView {
-	shown, err := s.presentTab(r.Context(), stage, user.RoleSlugs, mode, r.URL.Query(), page.Language(r))
-	if err != nil {
-		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.Key)
-	}
-	base := s.site.BaseFor(r, user.Person(), "home_body")
-	base.WorkflowName = stage.name()
-	view := stageView{
-		Base:                base,
-		Breadcrumbs:         breadcrumbs,
-		WorkflowDescription: stage.description(),
-		PreviewIframeSrc:    mode.Paths.Preview,
-		OrgEventsURL:        stageEventsPath(stage.scope()),
-		Org:                 shown,
-	}
-	if !mode.Observer && stage.startableBy(user) {
-		view.Start = &startInstanceView{StartAction: stageStartPath(stage.Key)}
-	}
-	return view
-}
-
-func (s stagePages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
-	if !stage.startableBy(visitor.User) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	http.Redirect(w, r, org.AppOrgPlayPath(stage.Key), http.StatusSeeOther)
-}
-
-func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Verified, stage Stage) {
-	if r.Method != http.MethodGet {
-		http.NotFound(w, r)
-		return
-	}
-	instanceID := r.PathValue("instance")
-	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, stage.scope(), instanceID)
-	if errors.Is(err, org.ErrNotFound) {
-		http.Error(w, "process not found", http.StatusNotFound)
-		return
-	}
-	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.Key)
-		return
-	}
-	// The timeline of an instance has one home, in /app.
-	http.Redirect(w, r, org.AppOrgInstancePath(stage.Key, instanceID), http.StatusFound)
 }
 
 // Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.

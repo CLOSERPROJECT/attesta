@@ -1,50 +1,32 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-// everyStage lists the stages of every Organization, in the order of the
-// Organizations. Platform Admin only reads, so no card can start work.
-func (s stagePages) everyStage(ctx context.Context) ([]stageCandidate, error) {
-	organizations, err := s.people.ListOrganizations(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var stages []stageCandidate
-	for _, organization := range organizations {
-		slug := strings.TrimSpace(organization.Slug)
-		if slug == "" {
-			continue
-		}
-		keys, err := s.records.Configs.ListStreams(ctx, slug)
-		if err != nil {
-			return nil, err
-		}
-		for _, key := range keys {
-			stage, err := s.load(ctx, org.Scope{Org: slug, Stream: key})
-			if errors.Is(err, org.ErrNotFound) {
-				continue
-			}
-			if err != nil {
-				return nil, err
-			}
-			card, err := s.card(ctx, stage, cmp.Or(strings.TrimSpace(organization.Name), slug), nil)
-			if err != nil {
-				return nil, err
-			}
-			card.Href = readOnlyStagePath(stage.scope())
-			stages = append(stages, candidateFor(stage, managedStageCardView{Card: card}))
-		}
-	}
-	return stages, nil
+type stageCardView struct {
+	Name          string
+	Description   string
+	Href          string // empty keeps a non-link article
+	InstanceCount int
+	ActiveCount   int
+	AllCompleted  bool // true when there are instances and none is active
+	// AnyEndedEarly is only set with AllCompleted: the two chips it picks between.
+	AnyEndedEarly     bool
+	StepCount         int
+	RoleCount         int
+	OrganizationCount int
+	Organizations     []page.OrganizationMark
+}
+
+type managedStageCardView struct {
+	Card        stageCardView
+	Startable   bool
+	StartAction string
 }
 
 // card leaves Href to the caller: a member and Platform Admin open a stage at
@@ -84,19 +66,4 @@ func (s stagePages) card(ctx context.Context, stage Stage, organization string, 
 		}
 	}
 	return view, nil
-}
-
-type stageCardView struct {
-	Name          string
-	Description   string
-	Href          string // empty keeps a non-link article
-	InstanceCount int
-	ActiveCount   int
-	AllCompleted  bool // true when there are instances and none is active
-	// AnyEndedEarly is only set with AllCompleted: the two chips it picks between.
-	AnyEndedEarly     bool
-	StepCount         int
-	RoleCount         int
-	OrganizationCount int
-	Organizations     []page.OrganizationMark
 }

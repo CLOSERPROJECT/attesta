@@ -8,6 +8,56 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/palette"
 )
 
+// historyView is the Org present-board History (Storico) section: one view at a
+// time, rows (paged) or totals (over a range).
+type historyView struct {
+	HeadingKey  string
+	EmptyKey    string
+	QueryBase   string // base of the hx-get and link addresses
+	ViewOptions []historyOptionView
+	View        string // rows | totals
+	// Rows view: the table's headers and legend, then its rows, split measures first.
+	IDHeading   string
+	SplitHeads  []string
+	ScalarHeads []string
+	Legend      []measureSliceView
+	Rows        []historyRowView
+	MoreHref    string // empty when no further rows remain
+	// Totals view: every shown measure as a tile, the split ones again as breakdowns.
+	Totals     []measureView
+	Breakdowns []measureView
+	Count      int
+	CountNoun  string
+	Range      string
+	Ranges     []historyRangeView
+	From       string
+	To         string
+}
+
+type historyOptionView struct {
+	Key      string // rows | totals
+	Label    string // Config view label (verbatim; never a message key)
+	Selected bool
+	Href     string
+}
+
+type historyRangeView struct {
+	Key      string
+	LabelKey string
+	Selected bool
+}
+
+// historyRowView is one closed entity. Href is its stream instance's timeline,
+// DPPHref its Digital Link (empty until issued).
+type historyRowView struct {
+	ID      string
+	Href    string
+	Day     string
+	DPPHref string
+	Split   []measureView
+	Scalar  []measureView
+}
+
 // historyQueryFromURL reads the History query from the page URL; org resolves defaults
 // and bad input.
 func historyQueryFromURL(qv url.Values) org.HistoryQuery {
@@ -173,54 +223,4 @@ func mapHistoryTotals(totals []org.MeasureValue, splits map[string]*org.MeasureS
 		tiles = append(tiles, m)
 	}
 	return tiles, breakdowns
-}
-
-// historyView is the Org present-board History (Storico) section: one view at a
-// time, rows (paged) or totals (over a range).
-type historyView struct {
-	HeadingKey  string
-	EmptyKey    string
-	QueryBase   string // base of the hx-get and link addresses
-	ViewOptions []historyOptionView
-	View        string // rows | totals
-	// Rows view: the table's headers and legend, then its rows, split measures first.
-	IDHeading   string
-	SplitHeads  []string
-	ScalarHeads []string
-	Legend      []measureSliceView
-	Rows        []historyRowView
-	MoreHref    string // empty when no further rows remain
-	// Totals view: every shown measure as a tile, the split ones again as breakdowns.
-	Totals     []measureView
-	Breakdowns []measureView
-	Count      int
-	CountNoun  string
-	Range      string
-	Ranges     []historyRangeView
-	From       string
-	To         string
-}
-
-type historyOptionView struct {
-	Key      string // rows | totals
-	Label    string // Config view label (verbatim; never a message key)
-	Selected bool
-	Href     string
-}
-
-type historyRangeView struct {
-	Key      string
-	LabelKey string
-	Selected bool
-}
-
-// historyRowView is one closed entity. Href is its stream instance's timeline,
-// DPPHref its Digital Link (empty until issued).
-type historyRowView struct {
-	ID      string
-	Href    string
-	Day     string
-	DPPHref string
-	Split   []measureView
-	Scalar  []measureView
 }

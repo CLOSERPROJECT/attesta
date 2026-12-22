@@ -5,15 +5,44 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
+
+type timelineStep struct {
+	Summary  stepSummaryView
+	Expanded bool
+	Substeps []timelineSubstep
+	Rows     []timelineRowGroup // set on each-steps, instead of Substeps
+}
+
+type stepSummaryView struct {
+	StepID       string
+	Title        string
+	SubstepCount int
+}
 
 type timelineRowGroup struct {
 	ID       string
 	Label    string
 	Expanded bool
 	Substeps []timelineSubstep
+}
+
+type timelineSubstep struct {
+	SubstepID     string
+	Title         string
+	Status        string // an Org Task status (ADR-0018)
+	BlockedReason string
+	Submissions   []timelineSubmissionView
+	// NotDone marks a Task of an instance ended early that nobody will do any more.
+	NotDone bool
+}
+
+type timelineSubmissionView struct {
+	Timestamp      string
+	TimestampHuman string
+	UserID         string
+	RoleName       string
 }
 
 // timelineStepsFromDTO adapts the DTO to the server-rendered admin timeline.
@@ -102,34 +131,4 @@ func taskStatusMessage(status string) page.Message {
 	default:
 		return page.Literal(s)
 	}
-}
-
-type stepSummaryView struct {
-	StepID       string
-	Title        string
-	SubstepCount int
-}
-
-type timelineSubmissionView struct {
-	Timestamp      string
-	TimestampHuman string
-	UserID         string
-	RoleName       string
-}
-
-type timelineSubstep struct {
-	SubstepID     string
-	Title         string
-	Status        string // an Org Task status (ADR-0018)
-	BlockedReason string
-	Submissions   []timelineSubmissionView
-	// NotDone marks a Task of an instance ended early that nobody will do any more.
-	NotDone bool
-}
-
-type timelineStep struct {
-	Summary  stepSummaryView
-	Expanded bool
-	Substeps []timelineSubstep
-	Rows     []timelineRowGroup // set on each-steps, instead of Substeps
 }

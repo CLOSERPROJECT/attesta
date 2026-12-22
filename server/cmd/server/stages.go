@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -96,4 +97,17 @@ func (s stagePages) find(w http.ResponseWriter, r *http.Request, scope org.Scope
 func (s stagePages) load(ctx context.Context, scope org.Scope) (Stage, error) {
 	config, err := org.LoadActiveConfig(ctx, s.records.Configs, scope)
 	return Stage{Org: scope.Org, Key: scope.Stream, Config: config}, err
+}
+
+func stagePath(key string) string {
+	return "/my/streams/" + strings.TrimSpace(key)
+}
+
+func stageStartPath(key string) string {
+	return stagePath(key) + "/instance/start"
+}
+
+// stageEventsPath names the Organization because Platform Admin has none.
+func stageEventsPath(scope org.Scope) string {
+	return "/api/org/events?stream=" + url.QueryEscape(scope.Stream) + "&org=" + url.QueryEscape(scope.Org)
 }
