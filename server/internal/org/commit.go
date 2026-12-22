@@ -243,6 +243,10 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if err != nil {
 			return Domain{}, err
 		}
+		after := newExprDomain(applied.Domain, cfg.Catalogs, today)
+		if err := commitInstanceError(checkStartedInstance(cfg, after, act, applied.JobInstanceID)); err != nil {
+			return Domain{}, err
+		}
 		if err := checkInputWrites(ctx, cfg, domain, applied.Domain, touchedSince(applied.Domain, domain), inputs); err != nil {
 			return Domain{}, err
 		}
@@ -256,7 +260,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 			} else if !errors.Is(err, ErrNotFound) {
 				return Domain{}, err
 			}
-			passportInputs, err = gatherPassportInputs(ctx, cfg, newExprDomain(applied.Domain, cfg.Catalogs, today), applied.JobInstanceID, inputs, true)
+			passportInputs, err = gatherPassportInputs(ctx, cfg, after, applied.JobInstanceID, inputs, true)
 			if err != nil {
 				return Domain{}, err
 			}

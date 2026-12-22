@@ -221,7 +221,7 @@ var taskRules = []taskRule{
 	},
 	{
 		name: "start a row of another visit", roles: operatorOnly, job: "lot", task: "take", row: "L3", stream: "V1",
-		commit: 200, form: 200, upload: "stored", canStart: true,
+		commit: 409, form: 200, upload: "stored", canStart: true,
 	},
 	{
 		name: "start a row that has started", given: []func(*Domain){alreadyStarted("lot", "take", "L1")}, roles: operatorOnly, job: "lot", task: "take", row: "L1", stream: "V1",

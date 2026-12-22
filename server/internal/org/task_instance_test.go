@@ -108,3 +108,33 @@ func TestInstanceRulesHoldForAllowAllAuthorizer(t *testing.T) {
 	wantCommitErr(t, commit(CommitRequest{TaskPath: "visit/once", Mint: startingNewMint(), StreamInstanceID: "V1", Value: map[string]any{}}),
 		"prep", "first Task")
 }
+
+// The row does not exist before the Commit, so only the Domain after the write says whose it is.
+func TestStartStaysInTheInstanceItWasSentFrom(t *testing.T) {
+	op := OperatorIdentity{UserID: "olga", Org: "acme", Roles: operatorOnly}
+	for _, auth := range []Authorizer{roleAuthorizer{}, AllowAllAuthorizer{}} {
+		h := newRulesHarness(t, rulesConfig(t), auth, op, rulesDomain())
+		start := func(streamInstance, lot, visit string) error {
+			_, err := h.api.TaskCommitter.Commit(t.Context(), rulesScope, op, CommitRequest{
+				TaskPath: "deliver/start", Mint: startingNewMint(), StreamInstanceID: streamInstance,
+				Value: map[string]any{"lotId": lot, "visitId": visit},
+			})
+			return err
+		}
+		before, err := h.domains.Revision(t.Context(), rulesScope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantCommitErr(t, start("V1", "L8", "V2"), "conflict", "not a member")
+		wantCommitErr(t, start("V1", "L8", "nowhere"), "conflict", "not a member")
+		if after, err := h.domains.Revision(t.Context(), rulesScope); err != nil || after != before {
+			t.Errorf("revision %d after the refused starts, want %d (%v)", after, before, err)
+		}
+		if err := start("V1", "L8", "V1"); err != nil {
+			t.Errorf("start in its own visit: %v", err)
+		}
+		if err := start("", "L9", "V2"); err != nil {
+			t.Errorf("start with no page: %v", err)
+		}
+	}
+}

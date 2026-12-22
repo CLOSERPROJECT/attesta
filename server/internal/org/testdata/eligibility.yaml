@@ -15,6 +15,7 @@ stream:
         - {job: some, each: {kind: lot}}
         - {job: all, each: {kind: lot}}
         - {job: single, each: {kind: lot}}
+        - {job: deliver, each: {kind: lot}}
 domain:
     entities:
         visit:
@@ -233,3 +234,21 @@ steps:
               onSubmit:
                   transform:
                       - {op: patch, entity: lot, id: $.lotId, set: {touched: '"yes"'}}
+    deliver:
+        repeatable: true
+        title: Lot that its own start creates
+        startLabel: Start
+        instanceId: $.lotId
+        label: $.lotId
+        substeps:
+            - id: start
+              roles: [operator]
+              schema:
+                  type: object
+                  required: [lotId, visitId]
+                  properties:
+                      lotId: {type: string}
+                      visitId: {type: string}
+              onSubmit:
+                  transform:
+                      - {op: mint, entity: lot, as: lot, id: $.lotId, set: {visitId: $.visitId, touched: '"yes"'}}

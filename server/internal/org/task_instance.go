@@ -67,6 +67,20 @@ func checkStreamInstance(cfg OrgConfig, ev *exprDomain, act taskAct) instanceAns
 	return instanceOK
 }
 
+// checkStartedInstance holds a start to the stream instance it was sent from. It reads the Domain
+// after the write: the id of the new Job instance, and at times its row, exist only then. A Job
+// on no each step belongs to no stream instance, so it has nothing to compare.
+func checkStartedInstance(cfg OrgConfig, after *exprDomain, act taskAct, startedID string) instanceAnswer {
+	if act.JobInstanceID != "" || act.Unscoped || isAnchorJob(cfg, act.Ref.JobID) {
+		return instanceOK
+	}
+	members := resolveStreamMembers(cfg, after, act.StreamInstanceID)
+	if _, onEach := members.each[act.Ref.JobID]; onEach && !members.has(act.Ref.JobID, startedID) {
+		return instanceWrong
+	}
+	return instanceOK
+}
+
 func isAnchorJob(cfg OrgConfig, jobID string) bool {
 	return cfg.Stream != nil && jobID == cfg.Stream.Instance.Job
 }
