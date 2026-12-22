@@ -337,14 +337,23 @@ func TestHandleStreamsEdges(t *testing.T) {
 		t.Fatalf("list boom = %d", rec.Code)
 	}
 
-	// Skip streams whose active version / get fails
-	rec = httptest.NewRecorder()
-	(&API{
-		DomainLoader: &DomainLoader{Configs: activeVersionErrStore{ConfigStore: configs, err: errors.New("skip")}},
-		Gate:         gateOK,
-	}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/streams", nil))
-	if rec.Code != http.StatusOK {
-		t.Fatalf("skip active errors = %d", rec.Code)
+	// A stream with no Active Config is left out; a failing store is an error.
+	for _, tc := range []struct {
+		store      ConfigStore
+		code       int
+		emptyItems bool
+	}{
+		{activeVersionErrStore{ConfigStore: configs, err: ErrNotFound}, http.StatusOK, true},
+		{getConfigErrStore{ConfigStore: configs, err: ErrNotFound}, http.StatusOK, true},
+		{activeVersionErrStore{ConfigStore: configs, err: errors.New("active down")}, http.StatusInternalServerError, false},
+		{getConfigErrStore{ConfigStore: configs, err: errors.New("get down")}, http.StatusInternalServerError, false},
+	} {
+		rec = httptest.NewRecorder()
+		(&API{DomainLoader: &DomainLoader{Configs: tc.store}, Gate: gateOK}).
+			ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/streams", nil))
+		if rec.Code != tc.code || (tc.emptyItems && strings.TrimSpace(rec.Body.String()) != "[]") {
+			t.Fatalf("%#v = %d %q, want %d", tc.store, rec.Code, rec.Body.String(), tc.code)
+		}
 	}
 }
 
@@ -395,7 +404,7 @@ func TestRequireStreamAndMissingStreamQuery(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain?instance=T1", nil)
-	_, _, ok := h.requireStreamAndInstance(rec, req, "feragame", loader.Configs, true)
+	_, _, _, ok := h.requireStreamAndInstance(rec, req, "feragame", loader.Configs, true)
 	if ok || rec.Code != http.StatusBadRequest {
 		t.Fatalf("missing stream = ok=%v code=%d", ok, rec.Code)
 	}
@@ -510,25 +519,17 @@ func TestHandleLoadTimelineQrErrorBranches(t *testing.T) {
 		return adminOp(), true
 	}
 
-	// Load: requireStreamAndInstance OK, then ActiveVersion fails as ErrNotFound / boom
-	for _, tc := range []struct {
-		err  error
-		code int
-	}{
-		{ErrNotFound, http.StatusNotFound},
-		{errors.New("load boom"), http.StatusInternalServerError},
-	} {
-		rec := httptest.NewRecorder()
-		(&API{
-			DomainLoader: &DomainLoader{
-				Domains: loader.Domains,
-				Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: tc.err},
-			},
-			Gate: gateOK,
-		}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truck, nil))
-		if rec.Code != tc.code {
-			t.Fatalf("load second active %v = %d, want %d", tc.err, rec.Code, tc.code)
-		}
+	// Load reads the Active Config once: a store that fails a second read is never asked.
+	once := httptest.NewRecorder()
+	(&API{
+		DomainLoader: &DomainLoader{
+			Domains: loader.Domains,
+			Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: errors.New("load boom")},
+		},
+		Gate: gateOK,
+	}).ServeHTTP(once, httptest.NewRequest(http.MethodGet, "/api/org/domain?stream=pv-recovery&instance="+truck, nil))
+	if once.Code != http.StatusOK {
+		t.Fatalf("load = %d", once.Code)
 	}
 
 	// Timeline: the one instance read fails
@@ -907,26 +908,18 @@ func TestCoverageGateRemainingPaths(t *testing.T) {
 		return adminOp(), true
 	}
 
-	// qr-resolve: scope OK, then Load ActiveVersion ErrNotFound / boom
-	for _, tc := range []struct {
-		err  error
-		code int
-	}{
-		{ErrNotFound, http.StatusNotFound},
-		{errors.New("qr load boom"), http.StatusInternalServerError},
-	} {
-		rec := httptest.NewRecorder()
-		(&API{
-			DomainLoader: &DomainLoader{
-				Domains: loader.Domains,
-				Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: tc.err},
-			},
-			Gate: gateOK,
-		}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",
-			strings.NewReader(`{"raw":"x"}`)))
-		if rec.Code != tc.code {
-			t.Fatalf("qr load %v = %d, want %d", tc.err, rec.Code, tc.code)
-		}
+	// qr-resolve reads the Active Config once.
+	once := httptest.NewRecorder()
+	(&API{
+		DomainLoader: &DomainLoader{
+			Domains: loader.Domains,
+			Configs: &nthActiveVersionStore{ConfigStore: loader.Configs, failAt: 2, err: errors.New("qr load boom")},
+		},
+		Gate: gateOK,
+	}).ServeHTTP(once, httptest.NewRequest(http.MethodPost, "/api/org/qr-resolve?stream=pv-recovery",
+		strings.NewReader(`{"raw":"x"}`)))
+	if once.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("qr = %d", once.Code)
 	}
 
 	// task-recap: ensure OK, LoadTaskRecap Domains.Get boom → 500

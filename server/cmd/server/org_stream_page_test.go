@@ -69,7 +69,7 @@ func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView
 		target += "?" + rawQuery
 	}
 	req := httptest.NewRequest(http.MethodGet, target, nil)
-	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg)
+	return server.buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, nil)
 }
 
 func TestOrgStreamPageDefaultTabSkipsPastInstances(t *testing.T) {

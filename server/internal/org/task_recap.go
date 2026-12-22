@@ -16,6 +16,24 @@ func (l *DomainLoader) LoadTaskRecap(
 	addr SubmissionAddress,
 	page TaskRecapPage,
 ) (TaskRecapTable, error) {
+	if l.Configs == nil {
+		return TaskRecapTable{}, fmt.Errorf("org: stores required")
+	}
+	cfg, err := LoadActiveConfig(ctx, l.Configs, scope)
+	if err != nil {
+		return TaskRecapTable{}, err
+	}
+	return l.taskRecap(ctx, scope, cfg, streamInstanceID, addr, page)
+}
+
+func (l *DomainLoader) taskRecap(
+	ctx context.Context,
+	scope Scope,
+	cfg OrgConfig,
+	streamInstanceID string,
+	addr SubmissionAddress,
+	page TaskRecapPage,
+) (TaskRecapTable, error) {
 	scope, err := scope.Normalize()
 	if err != nil {
 		return TaskRecapTable{}, err
@@ -24,17 +42,8 @@ func (l *DomainLoader) LoadTaskRecap(
 	if !addr.valid() {
 		return TaskRecapTable{}, fmt.Errorf("org: submission address required")
 	}
-	if l.Domains == nil || l.Configs == nil {
+	if l.Domains == nil {
 		return TaskRecapTable{}, fmt.Errorf("org: stores required")
-	}
-
-	version, err := l.Configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return TaskRecapTable{}, err
-	}
-	cfg, err := l.Configs.Get(ctx, scope, version)
-	if err != nil {
-		return TaskRecapTable{}, err
 	}
 
 	domain, err := ReadStreamInstanceDomain(ctx, l.Domains, cfg, scope, streamInstanceID)

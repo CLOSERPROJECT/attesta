@@ -40,35 +40,28 @@ func (s *Server) loadOrgActiveConfig(ctx context.Context, scope org.Scope) (org.
 	if s.orgConfigs == nil {
 		return org.OrgConfig{}, org.ErrNotFound
 	}
-	version, err := s.orgConfigs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return org.OrgConfig{}, err
-	}
-	return s.orgConfigs.Get(ctx, scope, version)
+	return org.LoadActiveConfig(ctx, s.orgConfigs, scope)
 }
 
 // resolveWorkflowForUser finds a stage of the user's own Organization.
-func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, user *AccountUser) (RuntimeConfig, error) {
+func (s *Server) resolveWorkflowForUser(ctx context.Context, streamKey string, user *AccountUser) (RuntimeConfig, org.OrgConfig, error) {
 	streamKey = strings.TrimSpace(streamKey)
-	notFound := fmt.Errorf("workflow %q not found", streamKey)
+	notFound := fmt.Errorf("workflow %q: %w", streamKey, org.ErrNotFound)
 	if user == nil || user.IsPlatformAdmin || streamKey == "" || strings.Contains(streamKey, "/") {
-		return RuntimeConfig{}, notFound
+		return RuntimeConfig{}, org.OrgConfig{}, notFound
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
 	if orgSlug == "" {
-		return RuntimeConfig{}, notFound
+		return RuntimeConfig{}, org.OrgConfig{}, notFound
 	}
 	cfg, err := s.loadOrgActiveConfig(ctx, org.Scope{Org: orgSlug, Stream: streamKey})
-	if errors.Is(err, org.ErrNotFound) {
-		return RuntimeConfig{}, notFound
-	}
 	if err != nil {
-		return RuntimeConfig{}, err
+		return RuntimeConfig{}, org.OrgConfig{}, err
 	}
 	if cfg.Stream == nil || strings.TrimSpace(cfg.Stream.Key) != streamKey {
-		return RuntimeConfig{}, notFound
+		return RuntimeConfig{}, org.OrgConfig{}, notFound
 	}
-	return runtimeConfigFromOrgStream(cfg, orgSlug), nil
+	return runtimeConfigFromOrgStream(cfg, orgSlug), cfg, nil
 }
 
 func orgStreamIsStartable(user *AccountUser, cfg org.OrgConfig) bool {

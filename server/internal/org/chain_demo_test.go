@@ -315,7 +315,7 @@ func TestEmbeddedChainDemoFilesOpen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		cfg, err := activeConfig(ctx, seeded.configs, u.scope())
+		cfg, err := LoadActiveConfig(ctx, seeded.configs, u.scope())
 		if err != nil {
 			t.Fatal(err)
 		}

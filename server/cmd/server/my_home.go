@@ -2,14 +2,20 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUser, items []StreamDiscoveryItem) []ManagedStageCardView {
 	cards := make([]ManagedStageCardView, 0, len(items))
 	for _, item := range items {
-		cfg, err := s.resolveWorkflowForUser(ctx, item.WorkflowKey, user)
+		cfg, _, err := s.resolveWorkflowForUser(ctx, item.WorkflowKey, user)
 		if err != nil {
+			if !errors.Is(err, org.ErrNotFound) {
+				log.Printf("discovery: load stage %s/%s: %v", user.OrgSlug, item.WorkflowKey, err)
+			}
 			continue
 		}
 		card, err := s.buildOrgStageCardView(ctx, user.OrgSlug, user.RoleSlugs, cfg)

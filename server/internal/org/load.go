@@ -67,16 +67,20 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 	if l.Domains == nil || l.Configs == nil {
 		return LoadResult{}, fmt.Errorf("org: stores required")
 	}
-
-	version, err := l.Configs.ActiveVersion(ctx, scope)
+	cfg, err := LoadActiveConfig(ctx, l.Configs, scope)
 	if err != nil {
 		return LoadResult{}, err
 	}
-	cfg, err := l.Configs.Get(ctx, scope, version)
-	if err != nil {
-		return LoadResult{}, err
-	}
+	return l.loadWithConfig(ctx, scope, op, cfg, streamInstanceID)
+}
 
+// loadWithConfig is LoadForStreamInstance for a caller that already has the
+// Active Config of a normalized scope.
+func (l *DomainLoader) loadWithConfig(ctx context.Context, scope Scope, op OperatorIdentity, cfg OrgConfig, streamInstanceID string) (LoadResult, error) {
+	if l.Domains == nil {
+		return LoadResult{}, fmt.Errorf("org: stores required")
+	}
+	var err error
 	streamInstanceID = strings.TrimSpace(streamInstanceID)
 	var domain Domain
 	var revision int64
@@ -110,7 +114,7 @@ func (l *DomainLoader) LoadForStreamInstance(ctx context.Context, scope Scope, o
 	roles := append([]string(nil), op.Roles...)
 	return LoadResult{
 		Org:                 scope.Org,
-		ActiveConfigVersion: version,
+		ActiveConfigVersion: cfg.Version,
 		ConfigID:            cfg.ID,
 		UserID:              strings.TrimSpace(op.UserID),
 		DisplayName:         displayName,
@@ -173,7 +177,29 @@ func (l *DomainLoader) LoadTaskBundleForBootPreview(
 	op OperatorIdentity,
 	jobID, taskID, jobInstanceID, locale string,
 ) (*TaskFormBundle, error) {
-	bundle, cfg, err := l.loadBootPreviewTaskBundle(ctx, scope, jobID, taskID, locale)
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	if l.Domains == nil || l.Configs == nil {
+		return nil, fmt.Errorf("org: stores required")
+	}
+	cfg, err := LoadActiveConfig(ctx, l.Configs, scope)
+	if err != nil {
+		return nil, err
+	}
+	return bootPreviewTaskBundle(cfg, op, jobID, taskID, locale)
+}
+
+func bootPreviewTaskBundle(cfg OrgConfig, op OperatorIdentity, jobID, taskID, locale string) (*TaskFormBundle, error) {
+	jobID = strings.TrimSpace(jobID)
+	taskID = strings.TrimSpace(taskID)
+	if jobID == "" || taskID == "" {
+		return nil, fmt.Errorf("org: org, jobId, and taskId required")
+	}
+	// Blueprint schema: empty subject, no stream membership / act-now gate.
+	ref := ActionableTaskRef{JobID: jobID, TaskID: taskID}
+	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref, locale)
 	if err != nil {
 		return nil, err
 	}
@@ -184,39 +210,6 @@ func (l *DomainLoader) LoadTaskBundleForBootPreview(
 		plantDay(cfg, time.Now()),
 	)
 	return bundle, nil
-}
-
-func (l *DomainLoader) loadBootPreviewTaskBundle(
-	ctx context.Context,
-	scope Scope,
-	jobID, taskID, locale string,
-) (*TaskFormBundle, OrgConfig, error) {
-	scope, err := scope.Normalize()
-	if err != nil {
-		return nil, OrgConfig{}, err
-	}
-	jobID = strings.TrimSpace(jobID)
-	taskID = strings.TrimSpace(taskID)
-	if jobID == "" || taskID == "" {
-		return nil, OrgConfig{}, fmt.Errorf("org: org, jobId, and taskId required")
-	}
-	if l.Domains == nil || l.Configs == nil {
-		return nil, OrgConfig{}, fmt.Errorf("org: stores required")
-	}
-
-	version, err := l.Configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return nil, OrgConfig{}, err
-	}
-	cfg, err := l.Configs.Get(ctx, scope, version)
-	if err != nil {
-		return nil, OrgConfig{}, err
-	}
-
-	// Blueprint schema: empty subject, no stream membership / act-now gate.
-	ref := ActionableTaskRef{JobID: jobID, TaskID: taskID}
-	bundle, err := BuildTaskFormBundle(cfg, EmptyDomain(), ref, locale)
-	return bundle, cfg, err
 }
 
 // taskFormMount is Active Config + open Domain + plant day after ViewerMayMountTask.
@@ -259,11 +252,7 @@ func (l *DomainLoader) prepareTaskFormMount(
 	if l.Domains == nil || l.Configs == nil {
 		return taskFormMount{}, fmt.Errorf("org: stores required")
 	}
-	version, err := l.Configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return taskFormMount{}, err
-	}
-	cfg, err := l.Configs.Get(ctx, scope, version)
+	cfg, err := LoadActiveConfig(ctx, l.Configs, scope)
 	if err != nil {
 		return taskFormMount{}, err
 	}
@@ -328,35 +317,4 @@ func normalizeTaskFormAddress(scope Scope, jobID, taskID, jobInstanceID string) 
 		return Scope{}, "", "", "", fmt.Errorf("org: org, jobId, and taskId required")
 	}
 	return scope, jobID, taskID, jobInstanceID, nil
-}
-
-// PeekTaskFormNumberingForBootPreview peeks `$next.<kind>` over draft for SPA
-// /preview blueprint forms (empty Domain; no ViewerMayMountTask).
-func (l *DomainLoader) PeekTaskFormNumberingForBootPreview(
-	ctx context.Context,
-	scope Scope,
-	jobID, taskID string,
-	draft map[string]any,
-) (map[string]int64, error) {
-	scope, err := scope.Normalize()
-	if err != nil {
-		return nil, err
-	}
-	jobID = strings.TrimSpace(jobID)
-	taskID = strings.TrimSpace(taskID)
-	if jobID == "" || taskID == "" {
-		return nil, fmt.Errorf("org: org, jobId, and taskId required")
-	}
-	if l.Configs == nil {
-		return nil, fmt.Errorf("org: stores required")
-	}
-	version, err := l.Configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := l.Configs.Get(ctx, scope, version)
-	if err != nil {
-		return nil, err
-	}
-	return NumberingForTaskDraft(cfg, EmptyDomain(), jobID, taskID, draft, plantDay(cfg, time.Now()))
 }

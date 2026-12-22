@@ -70,7 +70,7 @@ func (s *Server) handleAdminOrgStreamList(w http.ResponseWriter, r *http.Request
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
-		http.NotFound(w, r)
+		failStageLookup(w, r, err, streamKey)
 		return
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
@@ -99,7 +99,7 @@ func (s *Server) handleAdminOrgStreamInstance(w http.ResponseWriter, r *http.Req
 	scope := org.Scope{Org: orgSlug, Stream: streamKey}
 	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
 	if err != nil {
-		http.NotFound(w, r)
+		failStageLookup(w, r, err, streamKey)
 		return
 	}
 	if s.orgDomains == nil {

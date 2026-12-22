@@ -157,11 +157,12 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	if err != nil || ref.JobID == "" || ref.TaskID == "" || fieldPath == "" {
 		return fail(badUpload("stream, jobId, taskId and field are required."))
 	}
-	cfg, err := activeConfig(ctx, a.Configs, scope)
+	cfg, err := LoadActiveConfig(ctx, a.Configs, scope)
 	if errors.Is(err, ErrNotFound) {
 		return fail(refuseFile(http.StatusNotFound, "stream-not-found", "This stream does not exist."))
 	}
 	if err != nil {
+		log.Printf("org: file upload: active config %s/%s: %v", scope.Org, scope.Stream, err)
 		return fail(uploadFailed())
 	}
 	job, task, err := lookupLeafTask(cfg, ref)
@@ -401,7 +402,7 @@ func (a *FileAccess) shownFile(ctx context.Context, org, stream, instanceID, id 
 	if err != nil || instanceID == "" || !fileIDRE.MatchString(id) {
 		return Upload{}, ErrNotFound
 	}
-	cfg, err := activeConfig(ctx, a.Configs, scope)
+	cfg, err := LoadActiveConfig(ctx, a.Configs, scope)
 	if err != nil {
 		return Upload{}, err
 	}

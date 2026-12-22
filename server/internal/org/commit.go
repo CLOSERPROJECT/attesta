@@ -168,11 +168,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		return CommitResult{}, &CommitError{Kind: "prep", Message: "value required"}
 	}
 
-	version, err := c.Configs.ActiveVersion(ctx, scope)
-	if err != nil {
-		return CommitResult{}, err
-	}
-	cfg, err := c.Configs.Get(ctx, scope, version)
+	cfg, err := LoadActiveConfig(ctx, c.Configs, scope)
 	if err != nil {
 		return CommitResult{}, err
 	}

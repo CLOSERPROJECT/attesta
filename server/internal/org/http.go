@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -267,12 +268,16 @@ func (h *API) handleStreams(w http.ResponseWriter, r *http.Request) {
 	out := make([]StreamListItem, 0, len(keys))
 	for _, key := range keys {
 		scope := Scope{Org: org, Stream: key}
-		version, err := h.DomainLoader.Configs.ActiveVersion(r.Context(), scope)
-		if err != nil {
+		cfg, err := LoadActiveConfig(r.Context(), h.DomainLoader.Configs, scope)
+		if errors.Is(err, ErrNotFound) {
 			continue
 		}
-		cfg, err := h.DomainLoader.Configs.Get(r.Context(), scope, version)
-		if err != nil || cfg.Stream == nil {
+		if err != nil {
+			log.Printf("org: list streams: active config %s/%s: %v", org, key, err)
+			http.Error(w, "failed to list streams", http.StatusInternalServerError)
+			return
+		}
+		if cfg.Stream == nil {
 			continue
 		}
 		title := strings.TrimSpace(cfg.Stream.Title)
@@ -313,12 +318,12 @@ func (h *API) handleLoad(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	scope, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
+	scope, cfg, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
 	if !ok {
 		return
 	}
 
-	result, err := h.DomainLoader.LoadForStreamInstance(r.Context(), scope, op, instanceID)
+	result, err := h.DomainLoader.loadWithConfig(r.Context(), scope, op, cfg, instanceID)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "active config not found", http.StatusNotFound)
@@ -352,9 +357,7 @@ func (h *API) handleTaskForm(w http.ResponseWriter, r *http.Request) {
 	var bundle *TaskFormBundle
 	var err error
 	if focus.IsBootPreview() {
-		bundle, err = h.DomainLoader.LoadTaskBundleForBootPreview(
-			r.Context(), scope, op, jobID, taskID, jobInstanceID, h.locale(r),
-		)
+		bundle, err = bootPreviewTaskBundle(cfg, op, jobID, taskID, h.locale(r))
 	} else {
 		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
 		if !liveOK {
@@ -426,9 +429,7 @@ func (h *API) handleTaskFormNumbering(w http.ResponseWriter, r *http.Request) {
 	var numbering map[string]int64
 	var err error
 	if focus.IsBootPreview() {
-		numbering, err = h.DomainLoader.PeekTaskFormNumberingForBootPreview(
-			r.Context(), scope, jobID, taskID, req.Draft,
-		)
+		numbering, err = NumberingForTaskDraft(cfg, EmptyDomain(), jobID, taskID, req.Draft, plantDay(cfg, time.Now()))
 	} else {
 		instanceID, liveOK := h.resolveTaskFormLiveStream(w, r.Context(), scope, cfg, focus, jobID, taskID, jobInstanceID)
 		if !liveOK {
@@ -555,7 +556,7 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "organization required", http.StatusForbidden)
 		return
 	}
-	scope, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
+	scope, cfg, instanceID, ok := h.requireStreamAndInstance(w, r, org, h.DomainLoader.Configs, true)
 	if !ok {
 		return
 	}
@@ -575,7 +576,7 @@ func (h *API) handleTaskRecap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	list, err := h.DomainLoader.LoadTaskRecap(r.Context(), scope, instanceID, addr, page)
+	list, err := h.DomainLoader.taskRecap(r.Context(), scope, cfg, instanceID, addr, page)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "task recap not found", http.StatusNotFound)
@@ -687,7 +688,7 @@ func (h *API) handleQrResolve(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	loaded, err := h.DomainLoader.Load(r.Context(), scope, op)
+	loaded, err := h.DomainLoader.loadWithConfig(r.Context(), scope, op, cfg, "")
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "active config not found", http.StatusNotFound)
@@ -811,23 +812,23 @@ func (h *API) requireStreamAndInstance(
 	org string,
 	configs ConfigStore,
 	requireInstance bool,
-) (Scope, string, bool) {
+) (Scope, OrgConfig, string, bool) {
 	streamKey := strings.TrimSpace(r.URL.Query().Get("stream"))
 	instanceID := strings.TrimSpace(r.URL.Query().Get("instance"))
 	if streamKey == "" || (requireInstance && instanceID == "") {
 		http.Error(w, "stream and instance required", http.StatusBadRequest)
-		return Scope{}, "", false
+		return Scope{}, OrgConfig{}, "", false
 	}
 	scope, cfg, ok := h.resolveStreamScope(w, r.Context(), org, streamKey, configs)
 	if !ok {
-		return Scope{}, "", false
+		return Scope{}, OrgConfig{}, "", false
 	}
 	if requireInstance {
 		if _, ok := h.ensureStreamInstance(w, r.Context(), scope, cfg, instanceID); !ok {
-			return Scope{}, "", false
+			return Scope{}, OrgConfig{}, "", false
 		}
 	}
-	return scope, instanceID, true
+	return scope, cfg, instanceID, true
 }
 
 func (h *API) resolveStreamScope(
@@ -845,12 +846,13 @@ func (h *API) resolveStreamScope(
 		http.Error(w, "stream required", http.StatusBadRequest)
 		return Scope{}, OrgConfig{}, false
 	}
-	cfg, err := activeConfig(ctx, configs, scope)
+	cfg, err := LoadActiveConfig(ctx, configs, scope)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			http.Error(w, "stream not found", http.StatusNotFound)
 			return Scope{}, OrgConfig{}, false
 		}
+		log.Printf("org: active config %s/%s: %v", scope.Org, scope.Stream, err)
 		http.Error(w, "failed to resolve stream", http.StatusInternalServerError)
 		return Scope{}, OrgConfig{}, false
 	}

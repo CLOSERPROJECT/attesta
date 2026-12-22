@@ -4130,13 +4130,13 @@ func (s *Server) handleStreamRoutes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	workflowKey, rest, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/streams/"), "/")
-	cfg, err := s.resolveWorkflowForUser(r.Context(), workflowKey, user)
+	cfg, orgCfg, err := s.resolveWorkflowForUser(r.Context(), workflowKey, user)
 	if err != nil {
-		http.NotFound(w, r)
+		failStageLookup(w, r, err, workflowKey)
 		return
 	}
 	if rest == "" {
-		s.handleWorkflowHome(w, r, user, workflowKey, cfg)
+		s.handleWorkflowHome(w, r, user, workflowKey, cfg, orgCfg)
 		return
 	}
 	instanceID, isInstance := strings.CutPrefix(rest, "instance/")
@@ -4144,10 +4144,20 @@ func (s *Server) handleStreamRoutes(w http.ResponseWriter, r *http.Request) {
 	case !isInstance || instanceID == "" || strings.Contains(instanceID, "/"):
 		http.NotFound(w, r)
 	case instanceID == "start":
-		s.handleStartProcess(w, r, user, cfg)
+		s.handleStartProcess(w, r, user, cfg, orgCfg)
 	default:
-		s.handleProcessPage(w, r, user, cfg, instanceID)
+		s.handleProcessPage(w, r, user, cfg, orgCfg, instanceID)
 	}
+}
+
+// failStageLookup answers a page whose Active Config could not be loaded.
+func failStageLookup(w http.ResponseWriter, r *http.Request, err error, streamKey string) {
+	if errors.Is(err, org.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	logRequestError(r, err, "failed to load Org Config for stream %s", streamKey)
+	http.Error(w, "failed to load stream", http.StatusInternalServerError)
 }
 
 type orgWorkflowHomeOptions struct {
@@ -4161,7 +4171,7 @@ type orgWorkflowHomeOptions struct {
 	OrgConfig *org.OrgConfig
 }
 
-func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig) HomeView {
+func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, orgCfg *org.OrgConfig) HomeView {
 	path := streamPath(workflowKey)
 	streamKey := strings.TrimSpace(cfg.OrgStreamKey)
 	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, orgWorkflowHomeOptions{
@@ -4171,6 +4181,7 @@ func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, 
 		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
 		OrgEventsStream: streamKey,
 		AllowStart:      true,
+		OrgConfig:       orgCfg,
 	})
 }
 
@@ -4223,8 +4234,8 @@ func (s *Server) renderStreamDashboardResults(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig) {
-	view := s.buildOrgWorkflowHomeView(r.Context(), r, user, workflowKey, cfg)
+func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, orgCfg org.OrgConfig) {
+	view := s.buildOrgWorkflowHomeView(r.Context(), r, user, workflowKey, cfg, &orgCfg)
 	if isHTMXRequest(r) {
 		s.renderStreamDashboardResults(w, r, view)
 		return
@@ -4232,15 +4243,9 @@ func (s *Server) handleWorkflowHome(w http.ResponseWriter, r *http.Request, user
 	s.renderStreamDashboard(w, r, view)
 }
 
-func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig) {
+func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig, orgCfg org.OrgConfig) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
-	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
-	if err != nil {
-		http.NotFound(w, r)
 		return
 	}
 	if !orgStreamIsStartable(user, orgCfg) {
@@ -4250,14 +4255,13 @@ func (s *Server) handleStartProcess(w http.ResponseWriter, r *http.Request, user
 	http.Redirect(w, r, appOrgStreamNewPath(cfg.OrgStreamKey), http.StatusSeeOther)
 }
 
-func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig, instanceID string) {
+func (s *Server) handleProcessPage(w http.ResponseWriter, r *http.Request, user *AccountUser, cfg RuntimeConfig, orgCfg org.OrgConfig, instanceID string) {
 	if r.Method != http.MethodGet {
 		http.NotFound(w, r)
 		return
 	}
 	scope := org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: cfg.OrgStreamKey}
-	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
-	if err != nil || s.orgDomains == nil {
+	if s.orgDomains == nil {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}

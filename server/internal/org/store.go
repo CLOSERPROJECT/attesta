@@ -183,7 +183,9 @@ type ConfigStore interface {
 	DeleteStream(ctx context.Context, scope Scope) error
 }
 
-func activeConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
+// LoadActiveConfig returns the Active Config of one stream. It returns ErrNotFound
+// when the stream has none; any other error is a store failure.
+func LoadActiveConfig(ctx context.Context, configs ConfigStore, scope Scope) (OrgConfig, error) {
 	version, err := configs.ActiveVersion(ctx, scope)
 	if err != nil {
 		return OrgConfig{}, err

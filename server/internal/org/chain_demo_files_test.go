@@ -67,7 +67,7 @@ func TestReplayUploadsTheFilesADemoNames(t *testing.T) {
 
 func submittedFiles(t *testing.T, domains OpenDomainStore, configs ConfigStore, scope Scope, instanceID string) []string {
 	t.Helper()
-	cfg, err := activeConfig(context.Background(), configs, scope)
+	cfg, err := LoadActiveConfig(context.Background(), configs, scope)
 	if err != nil {
 		t.Fatal(err)
 	}
