@@ -112,14 +112,18 @@ describe('a required multi-choice', () => {
 		uniqueItems: true,
 		items: { type: 'string', enum: ['a', 'b'] }
 	};
-	const sent = (property: Schema, required: string[], value: Record<string, unknown>) => {
-		const { schema } = askRequiredChoices(
-			{ type: 'object', required, properties: { checks: property } },
-			{}
-		);
+	const asking = (property: Schema, required: string[]): Schema => ({
+		type: 'object',
+		required,
+		properties: { checks: property }
+	});
+	const sentForm = (form: Schema, value: Record<string, unknown>) => {
+		const { schema } = askRequiredChoices(form, {});
 		const opened = mergeSchemaDefaultsIntoFormData(schema, value, undefined) as FormValue;
 		return createAjvFormValidator().validateFormValue(schema, opened).errors === undefined;
 	};
+	const sent = (property: Schema, required: string[], value: Record<string, unknown>) =>
+		sentForm(asking(property, required), value);
 
 	test('is not sent before one option is chosen, and one is enough', () => {
 		expect(sent(checks, ['checks'], {})).toBe(false);
@@ -129,5 +133,27 @@ describe('a required multi-choice', () => {
 
 	test('an optional one can stay empty', () => {
 		expect(sent(checks, [], {})).toBe(true);
+	});
+
+	test('one in an object is asked for only when the object is', () => {
+		const site = (required: string[]): Schema => ({
+			type: 'object',
+			required,
+			properties: { site: asking(checks, ['checks']) }
+		});
+		expect(sentForm(site([]), {})).toBe(true);
+		expect(sentForm(site(['site']), {})).toBe(false);
+		const deep = { type: 'object', properties: { outer: site(['site']) } } as Schema;
+		expect(sentForm(deep, {})).toBe(true);
+	});
+
+	test('one in a row is asked for, wherever the list is', () => {
+		const rows: Schema = { type: 'array', items: asking(checks, ['checks']) };
+		const form: Schema = {
+			type: 'object',
+			properties: { site: { type: 'object', properties: { rows } } }
+		};
+		expect(sentForm(form, { site: { rows: [{}] } })).toBe(false);
+		expect(sentForm(form, { site: { rows: [{ checks: ['a'] }] } })).toBe(true);
 	});
 });
