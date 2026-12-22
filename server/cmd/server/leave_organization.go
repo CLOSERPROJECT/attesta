@@ -6,15 +6,8 @@ import (
 	"strings"
 )
 
-func (s *Server) handleLeaveOrganization(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	user, session, ok := s.requireVerifiedPost(w, r)
-	if !ok {
-		return
-	}
+func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user, session := visitor.User, visitor.Session
 	sessionSecret := ""
 	if session != nil {
 		sessionSecret = strings.TrimSpace(session.Secret)

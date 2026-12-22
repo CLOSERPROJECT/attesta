@@ -72,118 +72,72 @@ type OnboardingJoinView struct {
 	Pagination       PaginationView
 }
 
-func (s *Server) handleOnboardingRoutes(w http.ResponseWriter, r *http.Request) {
-	rest := strings.Trim(strings.TrimPrefix(r.URL.Path, "/onboarding"), "/")
-	switch {
-	case rest == "":
-		s.handleOnboardingHub(w, r)
-	case rest == "join":
-		s.handleOnboardingJoin(w, r)
-	case rest == "request-organization":
-		s.handleOnboardingRequestOrganization(w, r)
-	default:
-		http.NotFound(w, r)
-	}
+func (s onboardingPages) Start(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	s.renderOnboardingHub(w, r, visitor.User, "")
 }
 
-func (s *Server) requireUnaffiliatedOnboarding(w http.ResponseWriter, r *http.Request) (*AccountUser, bool) {
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return nil, false
-	}
-	if s.affiliationService().IsAffiliated(identityUserForAffiliation(user)) {
-		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
-		return nil, false
-	}
-	return user, true
-}
-
-func (s *Server) redirectOnboardingIfPending(w http.ResponseWriter, r *http.Request, user *AccountUser) bool {
-	hasPending, err := s.affiliationService().HasPendingAffiliationIntent(r.Context(), identityUserForAffiliation(user).ID)
-	if err != nil {
-		logRequestError(r, err, "failed to check pending affiliation for %s", user.Email)
-		http.Error(w, "failed to load onboarding status", http.StatusInternalServerError)
-		return true
-	}
-	if hasPending {
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
-		return true
-	}
-	return false
-}
-
-func (s *Server) handleOnboardingHub(w http.ResponseWriter, r *http.Request) {
-	user, ok := s.requireUnaffiliatedOnboarding(w, r)
-	if !ok {
+func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user := visitor.User
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse onboarding hub form")
 		return
 	}
-	switch r.Method {
-	case http.MethodGet:
-		s.renderOnboardingHub(w, r, user, "")
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse onboarding hub form")
+	intent := strings.TrimSpace(r.FormValue("intent"))
+	identityUser := identityUserForAffiliation(user)
+	aff := s.affiliationService()
+	switch intent {
+	case "accept_invite":
+		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
+		if _, err := aff.AcceptInvitation(r.Context(), InvitationAccept{
+			User:         identityUser,
+			MembershipID: membershipID,
+			RedirectURL:  inviteRedirectURL(r),
+		}); err != nil {
+			s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 			return
 		}
-		intent := strings.TrimSpace(r.FormValue("intent"))
-		identityUser := identityUserForAffiliation(user)
-		aff := s.affiliationService()
-		switch intent {
-		case "accept_invite":
-			membershipID := strings.TrimSpace(r.FormValue("membership_id"))
-			if _, err := aff.AcceptInvitation(r.Context(), InvitationAccept{
-				User:         identityUser,
-				MembershipID: membershipID,
-				RedirectURL:  inviteRedirectURL(r),
-			}); err != nil {
-				s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
-				return
-			}
-			http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+		return
+	case "reject_invite":
+		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
+		if err := aff.RejectPendingInvite(r.Context(), identityUser, membershipID); err != nil {
+			s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 			return
-		case "reject_invite":
-			membershipID := strings.TrimSpace(r.FormValue("membership_id"))
-			if err := aff.RejectPendingInvite(r.Context(), identityUser, membershipID); err != nil {
-				s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
+		}
+		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		return
+	case "withdraw":
+		joinPending, err := aff.PendingJoinRequestForUser(r.Context(), identityUser.ID)
+		if err != nil {
+			logAndHTTPError(w, r, http.StatusInternalServerError, "failed to withdraw", err, "failed to load pending join for withdraw %s", user.Email)
+			return
+		}
+		if joinPending != nil {
+			if err := aff.WithdrawPendingJoinRequest(r.Context(), identityUser); err != nil {
+				s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
 				return
 			}
 			http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 			return
-		case "withdraw":
-			joinPending, err := aff.PendingJoinRequestForUser(r.Context(), identityUser.ID)
-			if err != nil {
-				logAndHTTPError(w, r, http.StatusInternalServerError, "failed to withdraw", err, "failed to load pending join for withdraw %s", user.Email)
-				return
-			}
-			if joinPending != nil {
-				if err := aff.WithdrawPendingJoinRequest(r.Context(), identityUser); err != nil {
-					s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
-					return
-				}
-				http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
-				return
-			}
-			orgPending, err := aff.PendingOrganizationCreationRequestForUser(r.Context(), identityUser.ID)
-			if err != nil {
-				logAndHTTPError(w, r, http.StatusInternalServerError, "failed to withdraw", err, "failed to load pending org creation for withdraw %s", user.Email)
-				return
-			}
-			if orgPending != nil {
-				if err := aff.WithdrawPendingOrganizationCreationRequest(r.Context(), identityUser); err != nil {
-					s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
-					return
-				}
-				http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		}
+		orgPending, err := aff.PendingOrganizationCreationRequestForUser(r.Context(), identityUser.ID)
+		if err != nil {
+			logAndHTTPError(w, r, http.StatusInternalServerError, "failed to withdraw", err, "failed to load pending org creation for withdraw %s", user.Email)
+			return
+		}
+		if orgPending != nil {
+			if err := aff.WithdrawPendingOrganizationCreationRequest(r.Context(), identityUser); err != nil {
+				s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
 				return
 			}
 			http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 			return
-		default:
-			http.Error(w, "unsupported intent", http.StatusBadRequest)
-			return
 		}
+		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		return
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		http.Error(w, "unsupported intent", http.StatusBadRequest)
+		return
 	}
 }
 
@@ -279,69 +233,52 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 	}
 }
 
-func (s *Server) handleOnboardingJoin(w http.ResponseWriter, r *http.Request) {
-	user, ok := s.requireUnaffiliatedOnboarding(w, r)
-	if !ok {
+func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user := visitor.User
+	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
+	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	if isHTMXRequest(r) && htmxTargetID(r) == "join-org-dialog-body" {
+		s.renderOnboardingJoinDialog(w, r, user, "", strings.TrimSpace(r.URL.Query().Get("org")), searchQuery, page)
 		return
 	}
-	if s.redirectOnboardingIfPending(w, r, user) {
-		return
-	}
-	switch r.Method {
-	case http.MethodGet:
-		searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
-		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		if isHTMXRequest(r) && htmxTargetID(r) == "join-org-dialog-body" {
-			s.renderOnboardingJoinDialog(w, r, user, "", strings.TrimSpace(r.URL.Query().Get("org")), searchQuery, page)
-			return
-		}
-		s.renderOnboardingJoin(w, r, user, "", searchQuery, "", page)
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse join request form")
-			return
-		}
-		orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
-		roles := requestedRoleSlugs(r.Form)
-		searchQuery := strings.TrimSpace(r.FormValue("q"))
-		page := parsePositiveInt(r.FormValue("page"), 1)
-		_, err := s.affiliationService().SubmitJoinRequest(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
-		if err != nil {
-			s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, page)
-			return
-		}
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-	}
+	s.renderOnboardingJoin(w, r, user, "", searchQuery, "", page)
 }
 
-func (s *Server) handleOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request) {
-	user, ok := s.requireUnaffiliatedOnboarding(w, r)
-	if !ok {
+func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user := visitor.User
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse join request form")
 		return
 	}
-	if s.redirectOnboardingIfPending(w, r, user) {
+	orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
+	roles := requestedRoleSlugs(r.Form)
+	searchQuery := strings.TrimSpace(r.FormValue("q"))
+	page := parsePositiveInt(r.FormValue("page"), 1)
+	_, err := s.affiliationService().SubmitJoinRequest(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
+	if err != nil {
+		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, page)
 		return
 	}
-	switch r.Method {
-	case http.MethodGet:
-		s.renderOnboardingRequestOrganization(w, r, user, "", "")
-	case http.MethodPost:
-		if err := r.ParseForm(); err != nil {
-			logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse organization creation request form")
-			return
-		}
-		name := strings.TrimSpace(r.FormValue("name"))
-		_, err := s.affiliationService().SubmitOrganizationCreationRequest(r.Context(), identityUserForAffiliation(user), name)
-		if err != nil {
-			s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
-			return
-		}
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
-	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+}
+
+func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	s.renderOnboardingRequestOrganization(w, r, visitor.User, "", "")
+}
+
+func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user := visitor.User
+	if err := r.ParseForm(); err != nil {
+		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse organization creation request form")
+		return
 	}
+	name := strings.TrimSpace(r.FormValue("name"))
+	_, err := s.affiliationService().SubmitOrganizationCreationRequest(r.Context(), identityUserForAffiliation(user), name)
+	if err != nil {
+		s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
+		return
+	}
+	http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 }
 
 func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) {

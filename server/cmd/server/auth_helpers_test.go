@@ -217,72 +217,44 @@ func TestStableOrgHelpers(t *testing.T) {
 	}
 }
 
-func TestRequireOrgAdmin(t *testing.T) {
+func TestOrgAdminGuard(t *testing.T) {
 	now := time.Now().UTC()
-	orgID := stableOrgObjectID("acme")
-	admin := AccountUser{ID: primitive.NewObjectID(), OrgID: &orgID, OrgSlug: "acme", Email: "admin@example.com", RoleSlugs: []string{"org-admin"}, Status: "active"}
-	member := AccountUser{ID: primitive.NewObjectID(), OrgID: &orgID, OrgSlug: "acme", Email: "member@example.com", RoleSlugs: []string{"qa-reviewer"}, Status: "active"}
-	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    testIdentityForSessions(now, map[string]AccountUser{"session-admin": admin, "session-member": member}),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+	people := map[string]AccountUser{
+		"admin":  {OrgSlug: "acme", Email: "admin@example.com", RoleSlugs: []string{"org-admin"}},
+		"member": {OrgSlug: "acme", Email: "member@example.com", RoleSlugs: []string{"qa-reviewer"}},
+		"orphan": {Email: "orphan@example.com", RoleSlugs: []string{"org-admin"}},
 	}
-
-	t.Run("unauthenticated redirects", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
-		rec := httptest.NewRecorder()
-		if _, ok := server.requireOrgAdmin(rec, req); ok {
-			t.Fatal("expected requireOrgAdmin to fail")
-		}
-		if rec.Code != http.StatusSeeOther {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
-		}
-	})
-
-	t.Run("non admin forbidden", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-member"})
-		rec := httptest.NewRecorder()
-		if _, ok := server.requireOrgAdmin(rec, req); ok {
-			t.Fatal("expected requireOrgAdmin to reject non-admin")
-		}
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
-		}
-	})
-
-	t.Run("admin allowed", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-admin"})
-		rec := httptest.NewRecorder()
-		user, ok := server.requireOrgAdmin(rec, req)
-		if !ok {
-			t.Fatal("expected requireOrgAdmin to allow admin")
-		}
-		if user == nil || user.Email != "admin@example.com" {
-			t.Fatalf("user = %#v", user)
-		}
-	})
-
-	t.Run("org admin without organization redirects", func(t *testing.T) {
-		unaffiliated := AccountUser{ID: primitive.NewObjectID(), Email: "orphan@example.com", RoleSlugs: []string{"org-admin"}, Status: "active"}
-		orphanServer := &Server{
-			authorizer:  fakeAuthorizer{},
-			identity:    testIdentityForSessions(now, map[string]AccountUser{"session-orphan": unaffiliated}),
-			enforceAuth: true,
-			now:         func() time.Time { return now },
-		}
-		req := httptest.NewRequest(http.MethodGet, "/my/organization/profile", nil)
-		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-orphan"})
-		rec := httptest.NewRecorder()
-		if _, ok := orphanServer.requireOrgAdmin(rec, req); ok {
-			t.Fatal("expected requireOrgAdmin to reject unaffiliated org admin")
-		}
-		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath() {
-			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
-		}
-	})
+	cerbosDown := fakeAuthorizer{accessDecide: func(*AccountUser, string, string, map[string]interface{}, string) (bool, error) {
+		return true, errors.New("down")
+	}}
+	for name, tc := range map[string]struct {
+		session    string
+		authorizer Authorizer
+		status     int
+		location   string
+	}{
+		"signed out":                    {"", fakeAuthorizer{}, http.StatusSeeOther, "/login?next=%2Fmy%2Forganization%2Fusers"},
+		"member":                        {"member", fakeAuthorizer{}, http.StatusForbidden, ""},
+		"admin":                         {"admin", fakeAuthorizer{}, http.StatusSeeOther, "/my/organization/profile"},
+		"admin of no Organization":      {"orphan", fakeAuthorizer{}, http.StatusSeeOther, "/my/onboarding"},
+		"admin, Cerbos does not answer": {"admin", cerbosDown, http.StatusBadGateway, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := &Server{
+				authorizer: tc.authorizer, identity: testIdentityForSessions(now, people),
+				enforceAuth: true, now: func() time.Time { return now },
+			}
+			req := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
+			if tc.session != "" {
+				req.AddCookie(&http.Cookie{Name: "attesta_session", Value: tc.session})
+			}
+			rec := httptest.NewRecorder()
+			server.newMux().ServeHTTP(rec, req)
+			if rec.Code != tc.status || rec.Header().Get("Location") != tc.location {
+				t.Fatalf("response = %d %q, want %d %q", rec.Code, rec.Header().Get("Location"), tc.status, tc.location)
+			}
+		})
+	}
 }
 
 func TestPlatformAdminGuard(t *testing.T) {

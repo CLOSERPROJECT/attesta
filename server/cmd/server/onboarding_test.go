@@ -566,3 +566,28 @@ func TestAffiliationPendingInviteAcceptReject(t *testing.T) {
 		t.Fatalf("RejectPendingInvite missing = %v", err)
 	}
 }
+
+func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
+	now := time.Date(2026, 4, 1, 12, 0, 0, 0, time.UTC)
+	store := NewMemoryStore()
+	if _, err := store.InsertJoinRequest(t.Context(), JoinRequest{
+		RequesterUserID: "waiting", OrgSlug: "acme", Status: AffiliationStatusPending, CreatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{
+		authorizer: fakeAuthorizer{}, store: store, tmpl: testTemplates(), enforceAuth: true, now: func() time.Time { return now },
+		identity: testIdentityForSessions(now, map[string]AccountUser{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
+	}
+	for _, address := range []string{"/my/onboarding/join", "/my/onboarding/request-organization"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodPut} {
+			req := httptest.NewRequest(method, address, nil)
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "waiting"})
+			rec := httptest.NewRecorder()
+			server.newMux().ServeHTTP(rec, req)
+			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/my/onboarding" {
+				t.Errorf("%s %s: %d %q", method, address, rec.Code, rec.Header().Get("Location"))
+			}
+		}
+	}
+}

@@ -71,10 +71,44 @@ func signingIn(is Guards, on pages) []router.Route {
 }
 
 func myOrganization(is Guards, on pages) []router.Route {
-	return []router.Route{
+	ownStage := With(is, "members of the Stage's Organization", on.stages.Own)
+	rows := router.WithSlash(
 		is.Verified("/my", on.stages.Home),
-		router.Only("signed in, email verified; each address below it asks for more", is.Verified("/my/", on.stages.BelowMy)),
-	}
+		is.Verified("GET /my/home/your-turn", on.stages.YourTurn),
+		is.Verified("GET /my/home/upcoming", on.stages.Upcoming),
+		is.Verified("GET /my/home/join-requests", on.stages.JoinRequests),
+		router.Only("signed in, email verified; only the Platform Admin gets the requests",
+			is.Verified("GET /my/home/org-creation", on.stages.OrgCreationRequests)),
+
+		ownStage("/my/streams/{stage}", on.stages.Stage),
+		router.Only("members of the Stage's Organization with a role that starts this work",
+			ownStage("POST /my/streams/{stage}/instance/start", on.stages.Start)),
+		ownStage("/my/streams/{stage}/instance/{instance}", on.stages.OpenInstance),
+
+		is.Verified("GET /my/organization", on.organization.Landing),
+		router.MethodFirst(is.OrgAdmin("GET /my/organization/profile", on.organization.Console)),
+		router.MethodFirst(is.OrgAdmin("GET /my/organization/members", on.organization.Console)),
+		is.OrgAdmin("GET /my/organization/roles", on.organization.Console),
+		is.OrgAdmin("POST /my/organization/roles", on.organization.ChangeRoles),
+		is.OrgAdmin("GET /my/organization/users", on.organization.ToProfile),
+		is.OrgAdmin("POST /my/organization/users", on.organization.ChangeMembers),
+
+		is.Unaffiliated("GET /my/onboarding", on.onboarding.Start),
+		is.Unaffiliated("POST /my/onboarding", on.onboarding.Decide),
+		is.FreeToAsk("GET /my/onboarding/join", on.onboarding.JoinForm),
+		is.FreeToAsk("POST /my/onboarding/join", on.onboarding.Join),
+		is.FreeToAsk("GET /my/onboarding/request-organization", on.onboarding.RequestForm),
+		is.FreeToAsk("POST /my/onboarding/request-organization", on.onboarding.Request),
+		is.Verified("POST /my/leave-organization", on.onboarding.Leave),
+	)
+	return append(rows,
+		is.OrgAdmin("GET /my/organization/logo/{file...}", on.organization.Logo),
+
+		is.Verified("/my/organization/logo", nothingForYou),
+		is.Verified("/my/organization/logo/{$}", nothingForYou),
+		ownStage("/my/streams/{stage}/", nothingInStage),
+		is.Verified("/my/", nothingForYou), // the sign-in comes before "no such page"
+	)
 }
 
 func platformAdmin(is Guards, on pages) []router.Route {
@@ -115,6 +149,10 @@ func orgApp(is Guards, on pages) []router.Route {
 }
 
 func nothingHere(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }
+
+func nothingForYou(w http.ResponseWriter, r *http.Request, _ Verified) { http.NotFound(w, r) }
+
+func nothingInStage(w http.ResponseWriter, r *http.Request, _ Verified, _ Stage) { http.NotFound(w, r) }
 
 func nothingToRun(w http.ResponseWriter, r *http.Request, _ PlatformAdmin) { http.NotFound(w, r) }
 

@@ -14,6 +14,7 @@ type pages struct {
 	account      accountPages
 	stages       stagePages
 	organization organizationPages
+	onboarding   onboardingPages
 	admin        adminPages
 	app          func(http.ResponseWriter, *http.Request, Verified)
 	orgAPI       http.Handler
@@ -25,6 +26,7 @@ type (
 	accountPages      struct{ *Server }
 	stagePages        struct{ *Server }
 	organizationPages struct{ *Server }
+	onboardingPages   struct{ *Server }
 	adminPages        struct{ *Server }
 )
 
@@ -35,6 +37,6 @@ func (s *Server) newMux() http.Handler {
 func (s *Server) routes() []router.Route {
 	return routeTable(Guards{s}, pages{
 		site: sitePages{s}, public: publicPages{s}, account: accountPages{s}, stages: stagePages{s},
-		organization: organizationPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
+		organization: organizationPages{s}, onboarding: onboardingPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
 	})
 }

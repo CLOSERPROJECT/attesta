@@ -50,15 +50,8 @@ func (s *Server) populateAccountSettings(base *PageBase, user *AccountUser) {
 	}
 }
 
-func (s *Server) handleOrganizationRoot(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
+func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	user := visitor.User
 	if !s.affiliationService().IsAffiliated(identityUserForAffiliation(user)) {
 		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
 		return

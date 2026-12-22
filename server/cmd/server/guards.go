@@ -17,6 +17,7 @@ type Visitor struct {
 type (
 	SignedIn      struct{ Visitor }
 	Verified      struct{ Visitor }
+	OrgAdmin      struct{ Visitor }
 	PlatformAdmin struct{ Visitor }
 )
 
@@ -45,6 +46,23 @@ func (g Guards) Verified(pattern string, h func(http.ResponseWriter, *http.Reque
 	return router.Row("signed in, email verified", pattern, given(h), g.verified)
 }
 
+// Unaffiliated sends members of an Organization home.
+func (g Guards) Unaffiliated(pattern string, h func(http.ResponseWriter, *http.Request, Verified)) router.Route {
+	return router.Row("signed in, email verified, in no Organization", pattern, given(h), g.verified, g.unaffiliated)
+}
+
+// FreeToAsk is Unaffiliated for those who are not waiting for an answer already. The
+// others go back to where they can withdraw what they asked.
+func (g Guards) FreeToAsk(pattern string, h func(http.ResponseWriter, *http.Request, Verified)) router.Route {
+	return router.Row("signed in, email verified, in no Organization and with no request pending", pattern, given(h),
+		g.verified, g.unaffiliated, g.nothingPending)
+}
+
+// OrgAdmin is for the Organization of the session. No address names another one.
+func (g Guards) OrgAdmin(pattern string, h func(http.ResponseWriter, *http.Request, OrgAdmin)) router.Route {
+	return router.Row("Organization admins, for their own Organization", pattern, given(h), g.verified, g.orgAdmin)
+}
+
 func (g Guards) PlatformAdmin(pattern string, h func(http.ResponseWriter, *http.Request, PlatformAdmin)) router.Route {
 	return router.Row("the Platform Admin", pattern, given(h), g.verified, g.platformAdmin)
 }
@@ -53,6 +71,25 @@ func (g Guards) PlatformAdmin(pattern string, h func(http.ResponseWriter, *http.
 // audience does not name.
 func (g Guards) ChecksItself(audience, pattern string, h http.HandlerFunc) router.Route {
 	return router.Row(audience, pattern, h)
+}
+
+// With makes a guard out of the verified sign-in and one more question. ask answers the
+// request itself when it returns false.
+func With[T any](g Guards, audience string,
+	ask func(http.ResponseWriter, *http.Request, Verified) (T, bool),
+) func(pattern string, h func(http.ResponseWriter, *http.Request, Verified, T)) router.Route {
+	asked := func(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
+		found, ok := ask(w, r, remembered[Verified](r))
+		if !ok {
+			return nil, false
+		}
+		return remember(r, found), true
+	}
+	return func(pattern string, h func(http.ResponseWriter, *http.Request, Verified, T)) router.Route {
+		return router.Row(audience, pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h(w, r, remembered[Verified](r), remembered[T](r))
+		}), g.verified, asked)
+	}
 }
 
 func (g Guards) signupIsOpen(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
@@ -86,6 +123,47 @@ func (g Guards) verified(w http.ResponseWriter, r *http.Request) (*http.Request,
 		return nil, false
 	}
 	return remember(r, Verified{Visitor{user, session}}), true
+}
+
+func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
+	user := remembered[Verified](r).User
+	if g.server.affiliationService().IsAffiliated(identityUserForAffiliation(user)) {
+		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+		return nil, false
+	}
+	return r, true
+}
+
+func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
+	user := remembered[Verified](r).User
+	pending, err := g.server.affiliationService().HasPendingAffiliationIntent(r.Context(), identityUserForAffiliation(user).ID)
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
+		return nil, false
+	}
+	if pending {
+		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		return nil, false
+	}
+	return r, true
+}
+
+func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
+	visitor := remembered[Verified](r).Visitor
+	allowed, err := g.server.canAccessOrgAdminConsole(r.Context(), visitor.User)
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for org admin console")
+		return nil, false
+	}
+	if !allowed {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return nil, false
+	}
+	if !userHasOrganizationContext(visitor.User) {
+		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		return nil, false
+	}
+	return remember(r, OrgAdmin{visitor}), true
 }
 
 func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {

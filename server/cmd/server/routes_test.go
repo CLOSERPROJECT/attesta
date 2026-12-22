@@ -361,16 +361,11 @@ GET    | /streams/glass%2Fx                         | everybody: 404            
 rest   | /streams/glass%2Fx                         | everybody: 405                                                                                                                 |
 GET    | /organization/logo/acme%2Fx                | everybody: 404                                                                                                                 |
 rest   | /organization/logo/acme%2Fx                | everybody: 405                                                                                                                 |
-GET    | /my/home%2Fupcoming                        | login      | verify       | 302 /my | 302 /my                      | 302 /my                      | 302 /my   | 302 /my        |
-hx GET | /my/home%2Fupcoming                        | login      | verify       | in      | in                           | in                           | in        | in             | part "Upcoming"
-rest   | /my/home%2Fupcoming                        | login      | verify       | 405     | 405                          | 405                          | 405       | 405            |
+any    | /my/home%2Fupcoming                        | login      | verify       | 404     | 404                          | 404                          | 404       | 404            |
 any    | /my/streams/acme-stage%2Fx                 | login      | verify       | 404     | 404                          | 404                          | 404       | 404            |
 any    | /my/streams/acme-stage/instance/a%2Fb      | login      | verify       | 404     | 404                          | 404                          | 404       | 404            |
-GET    | /my/streams/acme-stage%2Finstance%2Fitem-1 | login      | verify       | 404     | 302 /app/acme-stage/i/item-1 | 302 /app/acme-stage/i/item-1 | 404       | 404            |
-rest   | /my/streams/acme-stage%2Finstance%2Fitem-1 | login      | verify       | 404     | 404                          | 404                          | 404       | 404            |
-GET    | /my/organization%2Fprofile                 | login      | verify       | 403     | 403                          | in                           | in        | 403            | page "org-admin-panel-profile"
-hx GET | /my/organization%2Fprofile                 | login      | verify       | 403     | 403                          | in                           | in        | 403            | part "org-admin-panel-profile"
-rest   | /my/organization%2Fprofile                 | login      | verify       | 405     | 405                          | 405                          | 405       | 405            |
+any    | /my/streams/acme-stage%2Finstance%2Fitem-1 | login      | verify       | 404     | 404                          | 404                          | 404       | 404            |
+any    | /my/organization%2Fprofile                 | login      | verify       | 404     | 404                          | 404                          | 404       | 404            |
 GET    | /my/organization/logo/a%2Fb                | login      | verify       | 403     | 403                          | 404                          | 404       | 403            |
 rest   | /my/organization/logo/a%2Fb                | login      | verify       | 403     | 403                          | 405                          | 405       | 403            |
 any    | /admin/organizations/logo%2Facme-logo      | login      | verify       | 403     | 403                          | 403                          | 403       | 404            |

@@ -32,11 +32,3 @@ func TestOrgAdminSoftNavViaMuxReturnsRequestedPanel(t *testing.T) {
 	}
 	assertOrgAdminActivePanel(t, body, "roles")
 }
-
-func TestResolveOrgAdminActivePanelStrippedMyPrefix(t *testing.T) {
-	// handleMyRoutes clones to /organization/... before handlers run.
-	req := httptest.NewRequest(http.MethodGet, "/organization/roles", nil)
-	if got := resolveOrgAdminActivePanel(req, OrgAdminErrors{}, ""); got != "roles" {
-		t.Fatalf("resolveOrgAdminActivePanel(%q) = %q, want roles", req.URL.Path, got)
-	}
-}

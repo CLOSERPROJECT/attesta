@@ -14,9 +14,19 @@ import (
 type audience struct {
 	// in are the visitors that the checks of the row let through to the handler.
 	in []string
-	// served is for a row whose handler turns some of them away: requests, and who gets
-	// what they ask for.
+	// inStage is instead of in for a row about one Stage: the same, for each Stage.
+	inStage map[string][]string
+	// served is for a row whose handler turns some of them away: requests, GET when they
+	// name no method, and who gets what they ask for.
 	served map[string][]string
+}
+
+func (a audience) letIn(address string) []string {
+	if a.inStage == nil {
+		return a.in
+	}
+	stage, _, _ := strings.Cut(strings.TrimPrefix(address, "/my/streams/"), "/")
+	return a.inStage[stage]
 }
 
 var (
@@ -24,15 +34,20 @@ var (
 	everybody = []string{"signed out", "not verified", "no Org", "member", "Org admin", "other Org", "Platform Admin"}
 	signedIn  = everybody[1:]
 	verified  = everybody[2:]
+	ofStage   = map[string][]string{"acme-stage": {"member", "Org admin"}, "other-stage": {"other Org"}}
 )
 
 var audiences = map[string]audience{
-	"anyone":                            {in: everybody},
-	"anyone, while sign-up is open":     {in: everybody},
-	"anyone signed in":                  {in: signedIn},
-	"signed in, email not verified yet": {in: []string{"not verified"}},
-	"signed in, email verified":         {in: verified},
-	"the Platform Admin":                {in: []string{"Platform Admin"}},
+	"anyone":                                        {in: everybody},
+	"anyone, while sign-up is open":                 {in: everybody},
+	"anyone signed in":                              {in: signedIn},
+	"signed in, email not verified yet":             {in: []string{"not verified"}},
+	"signed in, email verified":                     {in: verified},
+	"signed in, email verified, in no Organization": {in: []string{"no Org", "Platform Admin"}},
+	"signed in, email verified, in no Organization and with no request pending": {in: []string{"no Org", "Platform Admin"}},
+	"members of the Stage's Organization":                                       {inStage: ofStage},
+	"Organization admins, for their own Organization":                           {in: []string{"Org admin", "other Org"}},
+	"the Platform Admin": {in: []string{"Platform Admin"}},
 
 	"anyone; what the product went into: only members of the Organization that issued the Passport, and the Platform Admin": {
 		in: everybody, served: map[string][]string{
@@ -59,13 +74,15 @@ var audiences = map[string]audience{
 			"/invite/accept?{invitation}&{bad link}": nobody,
 		},
 	},
-	"signed in, email verified; each address below it asks for more": {
+	"signed in, email verified; only the Platform Admin gets the requests": {
 		in: verified, served: map[string][]string{
-			"/my/home/upcoming":          verified,
-			"/my/streams/acme-stage":     {"member", "Org admin"},
-			"/my/organization/profile":   {"Org admin", "other Org"},
-			"/my/streams/other-stage":    {"other Org"},
-			"/my/organization/logo/nope": nobody,
+			"hx GET /my/home/org-creation": {"Platform Admin"},
+		},
+	},
+	"members of the Stage's Organization with a role that starts this work": {
+		inStage: ofStage, served: map[string][]string{
+			"POST /my/streams/acme-stage/instance/start":  {"member"},
+			"POST /my/streams/other-stage/instance/start": {"other Org"},
 		},
 	},
 	"verified members, for their own Organization; the Platform Admin reads any; sending work also needs a role the Task asks for": {
@@ -117,7 +134,7 @@ func TestAudiences(t *testing.T) {
 					continue
 				}
 				asked[row] = true
-				if want := audiences[rows[row].Audience].in; !slices.Equal(in, want) {
+				if want := audiences[rows[row].Audience].letIn(address); !slices.Equal(in, want) {
 					t.Errorf("%s %s is for %q, that is %q, but lets in %q", method, address, rows[row].Audience, want, in)
 				}
 			}
@@ -132,15 +149,19 @@ func TestAudiences(t *testing.T) {
 		}
 	}
 	for words, audience := range audiences {
-		for address, want := range audience.served {
+		for request, want := range audience.served {
+			method, address := http.MethodGet, request
+			if named, path, found := strings.Cut(request, " /"); found {
+				method, address = named, "/"+path
+			}
 			var got []string
 			for _, visitor := range everybody {
-				if served(app.ask(t, visitor, http.MethodGet, address)) {
+				if served(app.ask(t, visitor, method, address)) {
 					got = append(got, visitor)
 				}
 			}
 			if !slices.Equal(got, want) {
-				t.Errorf("%q: %s serves %q, not %q", words, address, got, want)
+				t.Errorf("%q: %s serves %q, not %q", words, request, got, want)
 			}
 		}
 	}

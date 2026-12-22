@@ -181,21 +181,13 @@ func buildMyHomeOrgCreationBand(items []PlatformAdminOrgCreationRequestRow, page
 	}
 }
 
-// handleMyHomeBandHTMX gates GET + HTMX + verified session, then runs afterAuth.
-func (s *Server) handleMyHomeBandHTMX(w http.ResponseWriter, r *http.Request, afterAuth func(user *AccountUser)) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
+// onlyForHTMX sends a browser that opens a band by itself to the page it belongs to.
+func onlyForHTMX(w http.ResponseWriter, r *http.Request) bool {
 	if !isHTMXRequest(r) {
 		http.Redirect(w, r, appHomePath, http.StatusFound)
-		return
+		return false
 	}
-	user, _, ok := s.requireVerifiedPage(w, r)
-	if !ok {
-		return
-	}
-	afterAuth(user)
+	return true
 }
 
 func (s *Server) renderMyHomeBand(w http.ResponseWriter, r *http.Request, meta myHomeBandMeta, view any) {
@@ -204,70 +196,57 @@ func (s *Server) renderMyHomeBand(w http.ResponseWriter, r *http.Request, meta m
 	}
 }
 
-func (s *Server) handleMyHomeYourTurn(w http.ResponseWriter, r *http.Request) {
-	s.handleMyHomeBandHTMX(w, r, func(user *AccountUser) {
-		items, err := s.streamAttentionRows(r.Context(), user)
-		if err != nil {
-			logRequestError(r, err, "load stream attention for your-turn band")
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			return
-		}
-		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, page))
-	})
-}
-
-func (s *Server) handleMyHomeUpcoming(w http.ResponseWriter, r *http.Request) {
-	s.handleMyHomeBandHTMX(w, r, func(user *AccountUser) {
-		items, err := s.upcomingStreamRows(r.Context(), user)
-		if err != nil {
-			logRequestError(r, err, "load upcoming streams for upcoming band")
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			return
-		}
-		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, page))
-	})
-}
-
-func (s *Server) handleMyHomeJoinRequests(w http.ResponseWriter, r *http.Request) {
-	s.handleMyHomeBandHTMX(w, r, func(user *AccountUser) {
-		items, err := s.joinAttentionRows(r.Context(), user)
-		if err != nil {
-			logRequestError(r, err, "load join attention for join-requests band")
-			http.Error(w, "internal error", http.StatusInternalServerError)
-			return
-		}
-		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, page))
-	})
-}
-
-func (s *Server) handleMyHomeOrgCreation(w http.ResponseWriter, r *http.Request) {
-	s.handleMyHomeBandHTMX(w, r, func(user *AccountUser) {
-		if user == nil || !user.IsPlatformAdmin {
-			http.NotFound(w, r)
-			return
-		}
-		items := platformAdminOrgCreationRequestRows(r.Context(), s)
-		page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-		s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, page))
-	})
-}
-
-// myHomeBandRest matches home band fragment paths (optional trailing slash).
-func myHomeBandRest(rest string) (band string, ok bool) {
-	rest = strings.Trim(rest, "/")
-	switch rest {
-	case "home/your-turn":
-		return "your-turn", true
-	case "home/upcoming":
-		return "upcoming", true
-	case "home/join-requests":
-		return "join-requests", true
-	case "home/org-creation":
-		return "org-creation", true
-	default:
-		return "", false
+func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	if !onlyForHTMX(w, r) {
+		return
 	}
+	items, err := s.streamAttentionRows(r.Context(), visitor.User)
+	if err != nil {
+		logRequestError(r, err, "load stream attention for your-turn band")
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	s.renderMyHomeBand(w, r, myHomeYourTurnBand, buildMyHomeYourTurnBand(items, page))
+}
+
+func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	if !onlyForHTMX(w, r) {
+		return
+	}
+	items, err := s.upcomingStreamRows(r.Context(), visitor.User)
+	if err != nil {
+		logRequestError(r, err, "load upcoming streams for upcoming band")
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	s.renderMyHomeBand(w, r, myHomeUpcomingBand, buildMyHomeUpcomingBand(items, page))
+}
+
+func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	if !onlyForHTMX(w, r) {
+		return
+	}
+	items, err := s.joinAttentionRows(r.Context(), visitor.User)
+	if err != nil {
+		logRequestError(r, err, "load join attention for join-requests band")
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	s.renderMyHomeBand(w, r, myHomeJoinRequestsBand, buildMyHomeJoinRequestsBand(items, page))
+}
+
+func (s stagePages) OrgCreationRequests(w http.ResponseWriter, r *http.Request, visitor Verified) {
+	if !onlyForHTMX(w, r) {
+		return
+	}
+	if !visitor.User.IsPlatformAdmin {
+		http.NotFound(w, r)
+		return
+	}
+	items := platformAdminOrgCreationRequestRows(r.Context(), s.Server)
+	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	s.renderMyHomeBand(w, r, myHomeOrgCreationBand, buildMyHomeOrgCreationBand(items, page))
 }
