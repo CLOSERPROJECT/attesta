@@ -54,9 +54,9 @@ domain:
                 - acceptanceOutcome
                 - rejectedWeightKg
                 - acceptanceNotes
-                - weighingTicketUrls
-                - transportDocumentUrls
-                - intakePhotoUrls
+                - weighingTickets
+                - transportDocuments
+                - intakePhotos
                 - evidenceNotes
                 - sortingDate
                 - sortingNotes
@@ -337,18 +337,18 @@ steps:
               schema:
                   type: object
                   properties:
-                      weighingTicketUrls:
+                      weighingTickets:
                           type: array
-                          title: Ticket di pesata (link)
-                          items: {title: Ticket di pesata (link), type: string, format: uri}
-                      transportDocumentUrls:
+                          title: Ticket di pesata
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      transportDocuments:
                           type: array
-                          title: Documenti di trasporto e FIR/xFIR (link)
-                          items: {title: Documenti di trasporto e FIR/xFIR (link), type: string, format: uri}
-                      intakePhotoUrls:
+                          title: Documenti di trasporto e FIR/xFIR
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      intakePhotos:
                           type: array
-                          title: Fotografie del carico e dei contenitori (link)
-                          items: {title: Fotografie del carico e dei contenitori (link), type: string, format: uri}
+                          title: Fotografie del carico e dei contenitori
+                          items: {type: string, format: file, accept: [image/*]}
                       evidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
                   evidenceNotes:
@@ -360,9 +360,9 @@ steps:
                         entity: inboundLoad
                         id: $instance.id
                         set:
-                            weighingTicketUrls: $.weighingTicketUrls
-                            transportDocumentUrls: $.transportDocumentUrls
-                            intakePhotoUrls: $.intakePhotoUrls
+                            weighingTickets: $.weighingTickets
+                            transportDocuments: $.transportDocuments
+                            intakePhotos: $.intakePhotos
                             evidenceNotes: $.evidenceNotes
             - id: sorting
               roles: [responsabileaccettazione]

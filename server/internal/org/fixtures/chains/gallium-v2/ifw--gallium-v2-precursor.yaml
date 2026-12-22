@@ -25,7 +25,7 @@ domain:
     entities:
         precursor:
             label: {one: Precursor batch, other: Precursor batches}
-            fields: [synthesisConditions, testingReportUrl, precursorDataSheetUrl, precursorInformation, locked]
+            fields: [synthesisConditions, testingReport, precursorDataSheet, precursorInformation, locked]
             inputs:
                 tmgaBatch:
                     from: dockweiler/gallium-v2-tmga/tmgaBatch
@@ -44,7 +44,7 @@ dpp:
             (
               $p := $lookup($domain.precursor, $subjectId);
               {"precursor": $subjectId, "synthesisConditions": $p.synthesisConditions,
-               "testingReport": $p.testingReportUrl, "dataSheet": $p.precursorDataSheetUrl,
+               "testingReport": $p.testingReport, "dataSheet": $p.precursorDataSheet,
                "precursorInformation": $p.precursorInformation,
                "sourceTmgaBatch": $inputs[field = "tmgaBatch"][0].lot}
             )
@@ -84,22 +84,22 @@ steps:
               schema:
                   type: object
                   properties:
-                      testingReportUrl: {type: string, format: uri, title: Testing report (link)}
+                      testingReport: {type: string, format: file, title: Testing report, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: precursor
                         id: $instance.id
                         set:
-                            testingReportUrl: $.testingReportUrl
+                            testingReport: $.testingReport
             - id: dataSheet
               roles: [projectmanager]
               title: Advanced gallium precursor data sheet
               schema:
                   type: object
-                  required: [precursorDataSheetUrl, precursorInformation]
+                  required: [precursorDataSheet, precursorInformation]
                   properties:
-                      precursorDataSheetUrl: {type: string, format: uri, title: Precursor data sheet (link)}
+                      precursorDataSheet: {type: string, format: file, title: Precursor data sheet, accept: [application/pdf, image/*]}
                       precursorInformation: {type: string, title: Precursor additional information}
               uiSchema:
                   precursorInformation: {ui:components: {textWidget: textareaWidget}}
@@ -109,12 +109,12 @@ steps:
                         entity: precursor
                         id: $instance.id
                         set:
-                            precursorDataSheetUrl: $.precursorDataSheetUrl
+                            precursorDataSheet: $.precursorDataSheet
                             precursorInformation: $.precursorInformation
             - id: lock
               roles: [projectmanager]
               title: Issue precursor passport
-              readyWhen: '$type($lookup($domain.precursor, $instance.id).precursorDataSheetUrl) = "string" and $not($lookup($domain.precursor, $instance.id).locked = true)'
+              readyWhen: '$type($lookup($domain.precursor, $instance.id).precursorDataSheet) = "object" and $not($lookup($domain.precursor, $instance.id).locked = true)'
               schema: {type: object, properties: {}}
               onSubmit:
                   transform:

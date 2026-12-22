@@ -26,7 +26,7 @@ domain:
     entities:
         shipment:
             label: {one: Shipment, other: Shipments}
-            fields: [shipmentKg, inspectionReportUrl, inspector, outcome, comments, approval, locked]
+            fields: [shipmentKg, inspectionReport, inspector, outcome, comments, approval, locked]
             catalogs: {outcome: outcomes, approval: approvals}
 catalogs:
     outcomes:
@@ -51,7 +51,7 @@ dpp:
               {
                 "shipment": $subjectId,
                 "shipmentKg": $s.shipmentKg,
-                "inspectionReport": $s.inspectionReportUrl,
+                "inspectionReport": $s.inspectionReport,
                 "inspector": $s.inspector,
                 "outcome": $s.outcome,
                 "comments": $s.comments,
@@ -88,19 +88,19 @@ steps:
               readyWhen: '$type($lookup($domain.shipment, $instance.id).shipmentKg) = "number"'
               schema:
                   type: object
-                  required: [inspectionReportUrl]
+                  required: [inspectionReport]
                   properties:
-                      inspectionReportUrl: {type: string, format: uri, title: Inspection report (link)}
+                      inspectionReport: {type: string, format: file, title: Inspection report, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: shipment
                         id: $instance.id
-                        set: {inspectionReportUrl: $.inspectionReportUrl}
+                        set: {inspectionReport: $.inspectionReport}
             - id: outcome
               roles: [dep2]
               title: Inspection - record outcome
-              readyWhen: '$type($lookup($domain.shipment, $instance.id).inspectionReportUrl) = "string"'
+              readyWhen: '$type($lookup($domain.shipment, $instance.id).inspectionReport) = "object"'
               enumCatalogs:
                   outcome: outcomes
               schema:

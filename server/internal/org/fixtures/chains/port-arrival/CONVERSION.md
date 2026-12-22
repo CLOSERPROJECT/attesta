@@ -23,7 +23,7 @@ organization-1 | Organization 1
 3. **QR code stays a text field.** `qrCode` is a plain string. Scanning is a top-bar feature through `qr.rules`, not a form field. The field is still required, as in the legacy.
 4. **Multi choice becomes a multi-select enum.** `checks` is an array with `uniqueItems`, values kept as legacy Italian (`Trovato`, `Firmato`, `Intatto`).
 5. **Single job, two tasks.** `verify` (legacy 1.1) and the closing `lock` Task that issues the Passport.
-6. **DPP rebuilt.** Identity uses `lot` = `$subjectId`, `serial` = `$subjectId`, product name "Controllo arrivo da nave". The snapshot names the arrival, checks, window, QR and bolla link.
+6. **DPP rebuilt.** Identity uses `lot` = `$subjectId`, `serial` = `$subjectId`, product name "Controllo arrivo da nave". The snapshot names the arrival, checks, window, QR and bolla file.
 
 ## Reuse
 
@@ -32,7 +32,7 @@ None. This is the only stream in the chain.
 ## Dropped or stubbed fields
 
 - `placeholder` (legacy 1.1): dropped.
-- `File field` (legacy 1.1): stubbed as `bollaUrl`, `{type: string, format: uri}` (Q3).
+- `File field` (legacy 1.1): `bolla`, `{type: string, format: file}`.
 - Legacy DPP block (copied from 4b57): discarded.
 
 ## Demo

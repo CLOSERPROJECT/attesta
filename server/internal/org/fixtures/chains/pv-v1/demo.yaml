@@ -6,13 +6,13 @@ steps:
       task: batch/register
       role: mechanic
       start: true
-      values: {batchId: PV-2026-001, intakeDate: "2026-01-12", moduleCount: 24, operatorName: Giulia Ferri, brandModel: "SunPower SPR-X21-345", serialNumbers: "SP1001\nSP1002\nSP1003", totalWeightKg: 480, transportDocUrl: "https://example.org/docs/pv-2026-001-transport.pdf", conditionPhotoUrls: ["https://example.org/photos/pv-2026-001-a.jpg"]}
+      values: {batchId: PV-2026-001, intakeDate: "2026-01-12", moduleCount: 24, operatorName: Giulia Ferri, brandModel: "SunPower SPR-X21-345", serialNumbers: "SP1001\nSP1002\nSP1003", totalWeightKg: 480, transportDoc: {file: "pv-2026-001-transport.pdf"}, conditionPhotos: [{file: "pv-2026-001-a.jpg"}]}
     - org: organization-1
       stream: pv-v1
       task: batch/test
       role: supervisor
       of: p1
-      values: {testDescription: Flash test and insulation check on a sample of 6 modules., testDate: "2026-01-14", measuredWp: 318.4, degradationPct: 7.7, safetyResult: PASS, testReportUrl: "https://example.org/reports/pv-2026-001-test.pdf", classification: Recycle}
+      values: {testDescription: Flash test and insulation check on a sample of 6 modules., testDate: "2026-01-14", measuredWp: 318.4, degradationPct: 7.7, safetyResult: PASS, testReport: {file: "pv-2026-001-test.pdf"}, classification: Recycle}
     - org: organization-1
       stream: pv-v1
       task: batch/dismantle

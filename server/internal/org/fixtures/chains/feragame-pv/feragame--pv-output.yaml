@@ -57,11 +57,11 @@ domain:
                 - releaseDecision
                 - qualificationReviewer
                 - qualificationNotes
-                - laboratoryReportUrls
-                - conformityDeclarationUrls
-                - productSpecificationUrls
-                - wasteClassificationUrls
-                - authorizationExtractUrls
+                - laboratoryReports
+                - conformityDeclarations
+                - productSpecifications
+                - wasteClassificationDocuments
+                - authorizationExtracts
                 - evidenceNotes
                 - evidenceRecordedOn
                 - productName
@@ -567,7 +567,7 @@ steps:
                             intendedUse: $.intendedUse
                             productSpecificationReference: $.productSpecificationReference
                             conformityDeclarationReference: $.conformityDeclarationReference
-            # Legacy 6.2. Documents are links until Org attachments exist.
+            # Legacy 6.2.
             - id: evidence
               roles: [responsabilequalitaeconformita]
               title: Collegare analisi e documenti di conformita
@@ -579,26 +579,26 @@ steps:
               schema:
                   type: object
                   properties:
-                      laboratoryReportUrls:
+                      laboratoryReports:
                           type: array
-                          title: Rapporti di laboratorio (link)
-                          items: {type: string, format: uri, title: Link}
-                      conformityDeclarationUrls:
+                          title: Rapporti di laboratorio
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      conformityDeclarations:
                           type: array
-                          title: Dichiarazioni di conformita o End of Waste (link)
-                          items: {type: string, format: uri, title: Link}
-                      productSpecificationUrls:
+                          title: Dichiarazioni di conformita o End of Waste
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      productSpecifications:
                           type: array
-                          title: Specifiche tecniche dei prodotti (link)
-                          items: {type: string, format: uri, title: Link}
-                      wasteClassificationUrls:
+                          title: Specifiche tecniche dei prodotti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      wasteClassificationDocuments:
                           type: array
-                          title: Documenti di classificazione dei rifiuti (link)
-                          items: {type: string, format: uri, title: Link}
-                      authorizationExtractUrls:
+                          title: Documenti di classificazione dei rifiuti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      authorizationExtracts:
                           type: array
-                          title: Estratti autorizzativi applicabili (link)
-                          items: {type: string, format: uri, title: Link}
+                          title: Estratti autorizzativi applicabili
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
                       evidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
                   evidenceNotes:
@@ -610,11 +610,11 @@ steps:
                         entity: outputBatch
                         id: $instance.id
                         set:
-                            laboratoryReportUrls: $.laboratoryReportUrls
-                            conformityDeclarationUrls: $.conformityDeclarationUrls
-                            productSpecificationUrls: $.productSpecificationUrls
-                            wasteClassificationUrls: $.wasteClassificationUrls
-                            authorizationExtractUrls: $.authorizationExtractUrls
+                            laboratoryReports: $.laboratoryReports
+                            conformityDeclarations: $.conformityDeclarations
+                            productSpecifications: $.productSpecifications
+                            wasteClassificationDocuments: $.wasteClassificationDocuments
+                            authorizationExtracts: $.authorizationExtracts
                             evidenceNotes: $.evidenceNotes
                             evidenceRecordedOn: $today
             # Legacy 8.1, one candidate per output batch. Publication approval is the lock Commit.

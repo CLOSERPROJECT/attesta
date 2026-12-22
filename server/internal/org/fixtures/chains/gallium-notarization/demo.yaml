@@ -7,8 +7,8 @@ steps:
       task: intake/qa
       role: chemist
       of: b1
-      values: {inspectorName: Elena Rossi, testMethod: icpMs, result: pass, riskBand: low, purityScore: 96.5, confidenceLevel: 4, notes: Clean ICP-MS profile., evidenceUrl: "https://example.org/evidence/ga-2026-014-intake.pdf"}
-    - {org: organization-1, stream: gallium-notarization-intake, task: intake/certification, role: supervisor, of: b1, values: {certificationUrl: "https://example.org/certs/ga-2026-014.pdf"}}
+      values: {inspectorName: Elena Rossi, testMethod: icpMs, result: pass, riskBand: low, purityScore: 96.5, confidenceLevel: 4, notes: Clean ICP-MS profile., evidenceFile: {file: "ga-2026-014-intake.pdf"}}
+    - {org: organization-1, stream: gallium-notarization-intake, task: intake/certification, role: supervisor, of: b1, values: {certification: {file: "ga-2026-014.pdf"}}}
     - {org: organization-1, stream: gallium-notarization-intake, task: intake/lock, role: supervisor, of: b1}
 
     - {id: r1, org: organization-2, stream: gallium-notarization-refinement, task: refinement/receive, role: analyst, start: true, values: {sourceBatch: {passportOf: b1}}}
@@ -22,6 +22,6 @@ steps:
       task: notarization/qa
       role: qainspector
       of: n1
-      values: {inspectorName: Luca Verdi, testMethod: xrf, result: pass, riskBand: low, purityScore: 99.9, confidenceLevel: 5, notes: Final sign-off., evidenceUrl: "https://example.org/evidence/ga-2026-014-qa.pdf"}
+      values: {inspectorName: Luca Verdi, testMethod: xrf, result: pass, riskBand: low, purityScore: 99.9, confidenceLevel: 5, notes: Final sign-off., evidenceFile: {file: "ga-2026-014-qa.pdf"}}
     - {org: organization-3, stream: gallium-notarization-qa, task: notarization/finalize, role: qainspector, of: n1, values: {finalHash: "0x9f2c41ab77e0d3c85a1b6e44f0c2d9a7"}}
     - {org: organization-3, stream: gallium-notarization-qa, task: notarization/lock, role: qainspector, of: n1}

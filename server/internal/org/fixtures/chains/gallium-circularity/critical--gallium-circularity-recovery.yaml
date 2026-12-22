@@ -32,7 +32,7 @@ domain:
                 - recoveryRoute
                 - keyOperations
                 - processNotes
-                - assayCertificateUrl
+                - assayCertificate
                 - assayMethod
                 - recoveredGaG
                 - recoveryYieldPct
@@ -40,8 +40,8 @@ domain:
                 - destinationOrg
                 - intermediateForm
                 - netMassKg
-                - releaseDocumentUrl
-                - safetyDataSheetUrl
+                - releaseDocument
+                - safetyDataSheet
                 - locked
             catalogs:
                 recoveryRoute: recoveryRoutes
@@ -130,9 +130,9 @@ dpp:
                 "intermediateForm": $b.intermediateForm,
                 "netMassKg": $b.netMassKg,
                 "destinationOrg": $b.destinationOrg,
-                "assayCertificateUrl": $b.assayCertificateUrl,
-                "releaseDocumentUrl": $b.releaseDocumentUrl,
-                "safetyDataSheetUrl": $b.safetyDataSheetUrl,
+                "assayCertificate": $b.assayCertificate,
+                "releaseDocument": $b.releaseDocument,
+                "safetyDataSheet": $b.safetyDataSheet,
                 "feeds": $fed,
                 "estimatedGaFedG": $gaFed,
                 "yieldOnEstimatedGaPct": $fedYield,
@@ -228,7 +228,7 @@ steps:
                   assayMethod: assayMethods
               schema:
                   type: object
-                  required: [assayMethod, recoveredGaG, recoveryYieldPct, assayCertificateUrl]
+                  required: [assayMethod, recoveredGaG, recoveryYieldPct, assayCertificate]
                   properties:
                       assayMethod: {type: string, title: Assay method}
                       recoveredGaG: {type: number, minimum: 0, title: Recovered gallium mass (g)}
@@ -242,7 +242,7 @@ steps:
                               properties:
                                   element: {type: string, minLength: 1, title: Element}
                                   ppm: {type: number, minimum: 0, title: ppm}
-                      assayCertificateUrl: {type: string, format: uri, title: Assay certificate (link)}
+                      assayCertificate: {type: string, format: file, title: Assay certificate, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -251,7 +251,7 @@ steps:
                       ui:options: {layoutSpan: true}
                   keyImpurities:
                       ui:options: {layoutSpan: true}
-                  assayCertificateUrl:
+                  assayCertificate:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -263,7 +263,7 @@ steps:
                             recoveredGaG: $.recoveredGaG
                             recoveryYieldPct: $.recoveryYieldPct
                             keyImpurities: $.keyImpurities
-                            assayCertificateUrl: $.assayCertificateUrl
+                            assayCertificate: $.assayCertificate
             - id: release
               roles: [projectmanager]
               title: Secondary gallium intermediate release
@@ -272,13 +272,13 @@ steps:
                   intermediateForm: intermediateForms
               schema:
                   type: object
-                  required: [destinationOrg, intermediateForm, netMassKg, releaseDocumentUrl, safetyDataSheetUrl]
+                  required: [destinationOrg, intermediateForm, netMassKg, releaseDocument, safetyDataSheet]
                   properties:
                       destinationOrg: {type: string, default: dockweiler, title: Destination organization}
                       intermediateForm: {type: string, title: Intermediate form}
                       netMassKg: {type: number, exclusiveMinimum: 0, title: Net mass (kg)}
-                      releaseDocumentUrl: {type: string, format: uri, title: Release document (link)}
-                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+                      releaseDocument: {type: string, format: file, title: Release document, accept: [application/pdf, image/*]}
+                      safetyDataSheet: {type: string, format: file, title: Safety data sheet, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -286,9 +286,9 @@ steps:
                       ui:components: {selectWidget: radioWidget}
                   intermediateForm:
                       ui:components: {selectWidget: radioWidget}
-                  releaseDocumentUrl:
+                  releaseDocument:
                       ui:options: {layoutSpan: true}
-                  safetyDataSheetUrl:
+                  safetyDataSheet:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -299,8 +299,8 @@ steps:
                             destinationOrg: $.destinationOrg
                             intermediateForm: $.intermediateForm
                             netMassKg: $.netMassKg
-                            releaseDocumentUrl: $.releaseDocumentUrl
-                            safetyDataSheetUrl: $.safetyDataSheetUrl
+                            releaseDocument: $.releaseDocument
+                            safetyDataSheet: $.safetyDataSheet
             - id: lock
               roles: [projectmanager]
               title: Issue intermediate passport

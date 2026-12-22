@@ -6,5 +6,5 @@ steps:
       task: arrival/verify
       role: supervisor
       start: true
-      values: {arrivalId: ARR-2026-0042, checks: [Trovato, Firmato, Intatto], arrivalWindowStart: "2026-05-04", arrivalWindowEnd: "2026-05-06", qrCode: "QR-ARR-2026-0042", bollaUrl: "https://example.org/bolle/arr-2026-0042.pdf"}
+      values: {arrivalId: ARR-2026-0042, checks: [Trovato, Firmato, Intatto], arrivalWindowStart: "2026-05-04", arrivalWindowEnd: "2026-05-06", qrCode: "QR-ARR-2026-0042", bolla: {file: "arr-2026-0042.pdf"}}
     - {org: organization-1, stream: port-arrival, task: arrival/lock, role: supervisor, of: a1}

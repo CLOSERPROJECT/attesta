@@ -31,12 +31,12 @@ domain:
                 - substrateLotId
                 - depositionPlatform
                 - targetStructure
-                - runSheetUrl
+                - runSheet
                 - thicknessNm
                 - uniformityPct
                 - electricalCheck
                 - verificationSummary
-                - microscopyUrl
+                - microscopy
                 - locked
             catalogs:
                 depositionPlatform: depositionPlatforms
@@ -91,12 +91,12 @@ dpp:
                 "substrateLotId": $r.substrateLotId,
                 "depositionPlatform": $r.depositionPlatform,
                 "targetStructure": $r.targetStructure,
-                "runSheetUrl": $r.runSheetUrl,
+                "runSheet": $r.runSheet,
                 "thicknessNm": $r.thicknessNm,
                 "uniformityPct": $r.uniformityPct,
                 "electricalCheck": $r.electricalCheck,
                 "verificationSummary": $r.verificationSummary,
-                "microscopyUrl": $r.microscopyUrl,
+                "microscopy": $r.microscopy,
                 "rows": [
                   $row("Deposition run", $subjectId),
                   $row("Wafer lot", $wafers.lot),
@@ -132,14 +132,14 @@ steps:
                   depositionPlatform: depositionPlatforms
               schema:
                   type: object
-                  required: [waferLot, wafersUsed, substrateLotId, depositionPlatform, runSheetUrl]
+                  required: [waferLot, wafersUsed, substrateLotId, depositionPlatform, runSheet]
                   properties:
                       waferLot: {type: string, title: Incoming wafer lot}
                       wafersUsed: {type: integer, minimum: 1, title: Wafers used}
                       substrateLotId: {type: string, minLength: 1, title: Substrate lot ID}
                       depositionPlatform: {type: string, title: Deposition platform}
                       targetStructure: {type: string, title: Target MEMS structure}
-                      runSheetUrl: {type: string, format: uri, title: Run sheet (link)}
+                      runSheet: {type: string, format: file, title: Run sheet, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -148,7 +148,7 @@ steps:
                   depositionPlatform:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}
-                  runSheetUrl:
+                  runSheet:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -161,7 +161,7 @@ steps:
                             substrateLotId: $.substrateLotId
                             depositionPlatform: $.depositionPlatform
                             targetStructure: $.targetStructure
-                            runSheetUrl: $.runSheetUrl
+                            runSheet: $.runSheet
             - id: verification
               roles: [operator]
               title: Deposited layer verification
@@ -169,13 +169,13 @@ steps:
                   electricalCheck: electricalChecks
               schema:
                   type: object
-                  required: [thicknessNm, electricalCheck, microscopyUrl]
+                  required: [thicknessNm, electricalCheck, microscopy]
                   properties:
                       thicknessNm: {type: number, minimum: 0, title: Thickness (nm)}
                       uniformityPct: {type: number, minimum: 0, maximum: 100, title: Uniformity (%)}
                       electricalCheck: {type: string, title: Electrical check}
                       verificationSummary: {type: string, title: Verification summary}
-                      microscopyUrl: {type: string, format: uri, title: Microscopy attachment (link)}
+                      microscopy: {type: string, format: file, title: Microscopy attachment, accept: [image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -185,7 +185,7 @@ steps:
                   verificationSummary:
                       ui:components: {textWidget: textareaWidget}
                       ui:options: {layoutSpan: true}
-                  microscopyUrl:
+                  microscopy:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -197,7 +197,7 @@ steps:
                             uniformityPct: $.uniformityPct
                             electricalCheck: $.electricalCheck
                             verificationSummary: $.verificationSummary
-                            microscopyUrl: $.microscopyUrl
+                            microscopy: $.microscopy
             - id: lock
               roles: [operator]
               title: Issue MEMS deposition passport

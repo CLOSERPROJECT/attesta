@@ -40,7 +40,7 @@ Steps 1-6 reuse chain 003's six streams verbatim (identical legacy content, same
 
 ## Dropped or stubbed fields
 
-- `Photo of the packaging` (file) -> `packagingPhotoUrl` (uri link).
+- `Photo of the packaging` (file) -> `packagingPhoto` (file).
 - `placeholder` string field dropped.
 
 ## UI evaluation

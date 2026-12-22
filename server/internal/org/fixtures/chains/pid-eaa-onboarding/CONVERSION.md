@@ -61,12 +61,12 @@ No reuse. Chain 010 is the only admin/identity chain. None of its segments match
 
 | Legacy field (step) | Became | Note |
 | --- | --- | --- |
-| `entitlementEvidence` (1.1, native file) | `entitlementEvidenceUrl` (`format: uri`) | file stub (ARCHITECTURE §6 [Q3]) |
-| `decisionRecord` (2.2, native file) | `decisionRecordUrl` (`format: uri`) | file stub |
-| `csrFile` (3.1, native file) | `csrFileUrl` (`format: uri`) | file stub |
-| `certificateFile` (4.2, native file) | `certificateFileUrl` (`format: uri`) | file stub |
-| `requestPackage` (5.1, native file) | `requestPackageUrl` (`format: uri`) | file stub |
-| `registrationCertificate` (6.2, native file) | `certificateFileUrl` (`format: uri`) | file stub; renamed so it does not collide with the entity kind name |
+| `entitlementEvidence` (1.1, native file) | `entitlementEvidence` (`format: file`) | File field |
+| `decisionRecord` (2.2, native file) | `decisionRecord` (`format: file`) | File field |
+| `csrFile` (3.1, native file) | `csrFile` (`format: file`) | File field |
+| `certificateFile` (4.2, native file) | `certificateFile` (`format: file`) | File field |
+| `requestPackage` (5.1, native file) | `requestPackage` (`format: file`) | File field |
+| `registrationCertificate` (6.2, native file) | `certificateFile` (`format: file`) | File field; renamed so it does not collide with the entity kind name |
 | `registryUri` (5.1, text) | dropped; replaced by input `registration` | HC5 |
 | `notificationSent` (2.2, yes/no enum) | `providerNotified` (boolean) | HC9 |
 | Legacy `dpp` block (disabled, no GTIN) | discarded | each segment declares its own `dpp` |
@@ -100,7 +100,7 @@ Pass 2 on a local seed (Italian chrome, demo admin of each org). Seed replay cre
 
 ## Demo
 
-`demo.yaml` replays one happy-path onboarding of "Aurora Identity Services B.V." (English), approving outcomes throughout, because a Passport is only issued on a positive outcome (HC2). Seven Passports are issued, one per stream, each through its `lock` Task: application, register entry, access certificate request, access certificate, registration certificate request (binds the register entry and the access certificate, two kinds), registration certificate and Trusted List entry. URL stub fields use `https://example.org/...` links.
+`demo.yaml` replays one happy-path onboarding of "Aurora Identity Services B.V." (English), approving outcomes throughout, because a Passport is only issued on a positive outcome (HC2). Seven Passports are issued, one per stream, each through its `lock` Task: application, register entry, access certificate request, access certificate, registration certificate request (binds the register entry and the access certificate, two kinds), registration certificate and Trusted List entry. File fields take generated sample files; link fields use `https://example.org/...`.
 
 Expected upstream trace from the Trusted List entry (depth 6, DAG: the register entry is reached by two paths and expanded once, at its shallowest occurrence; the second occurrence is a `Seen` node):
 

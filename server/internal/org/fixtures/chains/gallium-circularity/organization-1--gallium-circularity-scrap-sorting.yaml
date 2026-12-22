@@ -40,11 +40,11 @@ domain:
                 - sortingMethod
                 - rejectedMassKg
                 - rejectionReason
-                - sortingPhotoUrls
+                - sortingPhotos
                 - shipmentReference
                 - destinationOrg
                 - dispatchDate
-                - transportDocumentUrl
+                - transportDocument
                 - batchSummary
                 - chainOfCustody
                 - locked
@@ -114,7 +114,7 @@ dpp:
                 "sortingMethod": $b.sortingMethod,
                 "destinationOrg": $b.destinationOrg,
                 "dispatchDate": $b.dispatchDate,
-                "transportDocumentUrl": $b.transportDocumentUrl,
+                "transportDocument": $b.transportDocument,
                 "rows": $append(
                   [
                     $row("Scrap batch", $subjectId),
@@ -197,7 +197,7 @@ steps:
                   sortingMethod: sortingMethods
               schema:
                   type: object
-                  required: [sortingMethod, acceptedFractions, sortingPhotoUrls]
+                  required: [sortingMethod, acceptedFractions, sortingPhotos]
                   properties:
                       sortingMethod: {type: string, title: Sorting method}
                       acceptedFractions:
@@ -213,11 +213,11 @@ steps:
                                   description: {type: string, title: Description}
                       rejectedMassKg: {type: number, minimum: 0, title: Rejected mass (kg)}
                       rejectionReason: {type: string, title: Rejection reason}
-                      sortingPhotoUrls:
+                      sortingPhotos:
                           type: array
                           minItems: 1
-                          title: Sorting photos (links)
-                          items: {title: Sorting photos (links), type: string, format: uri}
+                          title: Sorting photos
+                          items: {type: string, format: file, accept: [image/*]}
               uiSchema:
                   sortingMethod:
                       ui:components: {selectWidget: radioWidget}
@@ -244,7 +244,7 @@ steps:
                             sortingMethod: $.sortingMethod
                             rejectedMassKg: $.rejectedMassKg
                             rejectionReason: $.rejectionReason
-                            sortingPhotoUrls: $.sortingPhotoUrls
+                            sortingPhotos: $.sortingPhotos
                       - op: mintMany
                         entity: fraction
                         count: $count($.acceptedFractions)
@@ -261,7 +261,7 @@ steps:
                   destinationOrg: recipients
               schema:
                   type: object
-                  required: [shipmentReference, destinationOrg, dispatchDate, transportDocumentUrl]
+                  required: [shipmentReference, destinationOrg, dispatchDate, transportDocument]
                   properties:
                       shipmentReference:
                           type: string
@@ -270,7 +270,7 @@ steps:
                           description: Printed on the transport document; becomes the lot of the shipment passport.
                       dispatchDate: {type: string, format: date, default: $today, title: Dispatch date}
                       destinationOrg: {type: string, default: organization-2, title: Destination organization}
-                      transportDocumentUrl: {type: string, format: uri, title: Transport document (link)}
+                      transportDocument: {type: string, format: file, title: Transport document, accept: [application/pdf, image/*]}
                       batchSummary: {type: string, title: Batch summary}
                       chainOfCustody: {type: string, title: Chain of custody}
               uiSchema:
@@ -281,7 +281,7 @@ steps:
                           shadcn4Text: {class: org-text-uppercase}
                   destinationOrg:
                       ui:components: {selectWidget: radioWidget}
-                  transportDocumentUrl:
+                  transportDocument:
                       ui:options: {layoutSpan: true}
                   batchSummary:
                       ui:components: {textWidget: textareaWidget}
@@ -304,7 +304,7 @@ steps:
                             shipmentReference: $uppercase($trim($.shipmentReference))
                             destinationOrg: $.destinationOrg
                             dispatchDate: $.dispatchDate
-                            transportDocumentUrl: $.transportDocumentUrl
+                            transportDocument: $.transportDocument
                             batchSummary: $.batchSummary
                             chainOfCustody: $.chainOfCustody
             - id: lock

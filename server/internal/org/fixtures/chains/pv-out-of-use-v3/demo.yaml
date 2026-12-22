@@ -6,7 +6,7 @@ steps:
       task: batch/register
       role: operator
       start: true
-      values: {batchId: OOU-V3-001, intakeDate: "2026-02-03", moduleCount: 12, operatorName: Paolo Neri, brandModel: "Trina TSM-250PA05", serialNumbers: "TR2201\nTR2202", totalWeightKg: 216, transportDocUrl: "https://example.org/docs/oou-v3-001-transport.pdf"}
+      values: {batchId: OOU-V3-001, intakeDate: "2026-02-03", moduleCount: 12, operatorName: Paolo Neri, brandModel: "Trina TSM-250PA05", serialNumbers: "TR2201\nTR2202", totalWeightKg: 216, transportDoc: {file: "oou-v3-001-transport.pdf"}}
     - org: out-of-use
       stream: pv-out-of-use-v3
       task: batch/test
@@ -16,7 +16,7 @@ steps:
           testDate: "2026-02-05"
           testDescription: Flash test and safety check on two modules.
           panels:
-              - {panelId: TR2201, classification: reuse, measuredWp: 241.2, degradationPct: 3.5, safetyResult: PASS, testReportUrls: ["https://example.org/reports/tr2201.pdf"]}
+              - {panelId: TR2201, classification: reuse, measuredWp: 241.2, degradationPct: 3.5, safetyResult: PASS, testReports: [{file: "tr2201.pdf"}]}
               - {panelId: TR2202, classification: recycle, measuredWp: 188.7, degradationPct: 24.5, safetyResult: FAIL}
     - org: out-of-use
       stream: pv-out-of-use-v3

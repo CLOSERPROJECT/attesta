@@ -35,7 +35,7 @@ Chain tree: collection -> analysis -> recovery -> tmin -> precursor -> device (a
 - **Fractions become a child entity.** Legacy 1.4 was an array of strings titled "Fraction A". Now an array of `{name, weightKg}` rows, minted as `fraction` entities (`refs: {batchId: batch}`, ids `<batch>.<n>`), at least one row required. The Passport carries the rows and `indiumFractionKg` total, and a History measure sums them.
 - **Shipment regime enrichment.** Legacy 1.2 mentioned "Basel (hazardous) or Annex VII (non-hazardous)" only in its description. It is now a required radio `wasteRegime` (`basel` / `annexVii`).
 - **Analysis gets numbers.** Legacy 2.1 was a PDF plus a text. Added optional `indiumContentMgKg` (number) and `otherElements` (text) so the sample Passport has a quantity downstream can show. Optional, never enforced.
-- **Recovery gets mass and steps.** Added optional `recoveredIndiumKg` (History measure, in the Passport). The legacy `" "` (blank-titled) array of "Process A" strings in 3.2 is read as the list of process steps followed (`processSteps`), the files array becomes `supplementaryFileUrls`.
+- **Recovery gets mass and steps.** Added optional `recoveredIndiumKg` (History measure, in the Passport). The legacy `" "` (blank-titled) array of "Process A" strings in 3.2 is read as the list of process steps followed (`processSteps`), the files array becomes `supplementaryFiles`.
 - **Canister is the TMIn unit.** The legacy is silent on the unit of Dockweiler's step; "canister preparation and usage" (4.1) makes the canister the natural anchor, identified by a physical `canisterId` entered at the transfilling Task. Added optional `purityPercent` (0-100) on the certificate of analysis ("verifies TMIn quality/purity").
 - **Many canisters feed one precursor.** `ifw` takes `tminCanisters` as `many: true, min: 1` (one synthesis may consume several canisters). Quantities per canister are not modelled (legacy has none).
 - **Unit ids.** Where the legacy gave no identifier (recovery, precursor, device) ids are platform-numbered per day (`REC-`/`PRE-`/`DEV-` + `yymmdd` + counter). Where operators already hold a physical id (batch, sample, canister) the id comes from the form.
@@ -51,14 +51,14 @@ Chain 002 and chain 004 reuse the six streams of this chain (see their CONVERSIO
 
 ## Dropped or stubbed fields
 
-All file fields are `type: string, format: uri` links (no attachment storage):
+File fields (`type: string, format: file`, arrays for lists):
 
-- 1.1 `Waste information record` (file) -> `wasteRecordUrl`; the duplicate text field `"Waste information record "` (trailing space) -> optional `wasteRecordNotes`.
-- 1.2 `Shipment documents` -> `shipmentDocumentsUrl`; 1.3 `Dismantling report` -> `dismantlingReportUrl`; 1.5 `Waste documentation` -> `wasteDocumentationUrl`.
-- 2.1 `Analysis report (pdf)` -> `analysisReportUrl`; 3.1 `Recovery report` -> `recoveryReportUrl`; 3.2 `Process supplementary files` -> array `supplementaryFileUrls`.
-- 4.1 `Transfiling document` -> `transfillingDocumentUrl`; 4.2 `Safety data sheet` -> `safetyDataSheetUrl`; 4.3 `Certificate of Analysis` -> `certificateOfAnalysisUrl`.
-- 5.2 `Testing report` -> `testReportUrl`; 5.3 `Precursor data sheet` -> `dataSheetUrl`; 5.1 text field with the doubled title "Supplementatry process informationString field" -> `synthesisConditions`.
-- 6.1 `Device design files` (a string in the legacy) -> uri `designFilesUrl`; 6.3 `Final product characterization report` -> `characterizationReportUrl`.
+- 1.1 `Waste information record` (file) -> `wasteRecord`; the duplicate text field `"Waste information record "` (trailing space) -> optional `wasteRecordNotes`.
+- 1.2 `Shipment documents` -> `shipmentDocuments`; 1.3 `Dismantling report` -> `dismantlingReport`; 1.5 `Waste documentation` -> `wasteDocumentation`.
+- 2.1 `Analysis report (pdf)` -> `analysisReport`; 3.1 `Recovery report` -> `recoveryReport`; 3.2 `Process supplementary files` -> array `supplementaryFiles`.
+- 4.1 `Transfiling document` -> `transfillingDocument`; 4.2 `Safety data sheet` -> `safetyDataSheet`; 4.3 `Certificate of Analysis` -> `certificateOfAnalysis`.
+- 5.2 `Testing report` -> `testReport`; 5.3 `Precursor data sheet` -> `dataSheet`; 5.1 text field with the doubled title "Supplementatry process informationString field" -> `synthesisConditions`.
+- 6.1 `Device design files` (a string in the legacy, titled as files) -> File field `designFiles`; 6.3 `Final product characterization report` -> `characterizationReport`.
 - Legacy `inputKey` free-text descriptions are not carried over (they were instructions, not keys).
 
 ## UI evaluation

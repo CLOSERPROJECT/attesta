@@ -25,7 +25,7 @@ organization-1 | Organization 1
 3. **Closed lists as enums.** `safetyResult` is `PASS` or `FAIL`.
 4. **Typed numbers.** Degradation %, measured Wp and the five dismantling weights are `type: number`, replacing legacy strings. `testDate` is `format: date`.
 5. **Final classification kept as text.** The legacy values are unknown, so no enum is invented.
-6. **Files stubbed.** Test report becomes `testReportUrl` (uri). Thermography and before/after photos become uri arrays (Q3).
+6. **Files.** Test report is `testReport`, a single File field. `thermography` and `dismantlingPhotos` are lists of files.
 7. **Lock Task.** Issues the Passport on `batch`, with readyWhen on the dismantling weight.
 8. **Legacy `inputKey` strings dropped.** Including "descriviamo la Raccolta".
 
@@ -38,7 +38,7 @@ None.
 - `placeholder` (legacy): dropped.
 - `Codice rifiuto (EER)`: dropped (covered by `eerGroup`).
 - `inputKey` on all three substeps: dropped.
-- `Test report`, `Thermography images / photos`, `Photos before/after dismantling`: stubbed as URL fields.
+- `Test report`, `Thermography images / photos`, `Photos before/after dismantling`: File fields.
 - Legacy DPP block (disabled, empty): replaced by a Passport on the batch.
 
 ## Demo

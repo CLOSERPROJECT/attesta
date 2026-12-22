@@ -6,11 +6,11 @@ steps:
       task: batch/test
       role: mechanic
       of: r1
-      values: {testDate: "2026-07-01", degradationPct: 12.4, testDescription: Prova flash e controllo isolamento., finalClassification: Riciclo, measuredWp: 231.5, safetyResult: PASS, testReportUrl: "https://example.org/reports/raee-2026-003.pdf", thermographyUrls: ["https://example.org/thermo/raee-2026-003-a.png"]}
+      values: {testDate: "2026-07-01", degradationPct: 12.4, testDescription: Prova flash e controllo isolamento., finalClassification: Riciclo, measuredWp: 231.5, safetyResult: PASS, testReport: {file: "raee-2026-003.pdf"}, thermography: [{file: "raee-2026-003-a.png"}]}
     - org: organization-1
       stream: raee-temp
       task: batch/dismantle
       role: mechanic
       of: r1
-      values: {weightGlassKg: 140, weightAluminiumFrameKg: 31, weightBacksheetKg: 9, weightCellLaminateKg: 17, weightJunctionBoxCablesKg: 4.5, dismantlingPhotoUrls: ["https://example.org/photos/raee-2026-003-dismantling.jpg"], observations: Nessuna contaminazione rilevata.}
+      values: {weightGlassKg: 140, weightAluminiumFrameKg: 31, weightBacksheetKg: 9, weightCellLaminateKg: 17, weightJunctionBoxCablesKg: 4.5, dismantlingPhotos: [{file: "raee-2026-003-dismantling.jpg"}], observations: Nessuna contaminazione rilevata.}
     - {org: organization-1, stream: raee-temp, task: batch/lock, role: supervisor, of: r1}

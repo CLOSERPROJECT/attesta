@@ -29,7 +29,7 @@ Chain: `organization-1` batch -> `due2lab` sample -> `critical` recovery -> `doc
 | --- | --- | --- | --- |
 | 1 | Steps 2 to 6 are not rewritten; chain 015's streams are reused (see Reuse). | Duplicate five Configs | Same fields, roles and orgs as 015 (diff of the legacy exports: only step 1 and the Stream name differ). |
 | 2 | `organization-1` keeps its placeholder slug (committed as-is, per the locked decision) with roles `chemicalanalyst` (violet) and `machineoperator` (yellow) from c195. | Rename to a real org | Locked: real slugs as-is; there is no real org in the export. |
-| 3 | Legacy 1.1 fields kept: Batch IDs, Device model/type, Quantities, Date of collection (date picker), Waste code, Weight (tons, number) and the waste information record; all required. `weightTons` is a number, `collectedOn` `format: date`, the file a URL. Batch ID becomes the batch id (mint). | Auto-numbering | The batch id is an external label. |
+| 3 | Legacy 1.1 fields kept: Batch IDs, Device model/type, Quantities, Date of collection (date picker), Waste code, Weight (tons, number) and the waste information record; all required. `weightTons` is a number, `collectedOn` `format: date`, the record a File field. Batch ID becomes the batch id (mint). | Auto-numbering | The batch id is an external label. |
 | 4 | Lock Task added, roles = both legacy roles; guarded by the record link existing. | Single role | Both roles are listed on 1.1 and there is no later step. |
 | 5 | Same category fallback as chain 015 (`e-waste` is not in `categories.yaml`; `subCategorySlug` dropped). | | See chain 015, hard call 7. |
 | 6 | Fixes of indium copy-paste text live in chain 015's downstream Configs (see its hard call 2). The legacy DPP block is discarded for the same reason as 015 hard call 3. | | |
@@ -44,7 +44,7 @@ Chain: `organization-1` batch -> `due2lab` sample -> `critical` recovery -> `doc
 
 | Field | Legacy | Now |
 | --- | --- | --- |
-| Waste information record (two properties, one untyped file, one `"Waste information record "` string with a trailing space title) | native file + stray string | single `wasteInformationRecordUrl` (uri); the stray string duplicate dropped |
+| Waste information record (two properties, one untyped file, one `"Waste information record "` string with a trailing space title) | native file + stray string | single `wasteInformationRecord` (file); the stray string duplicate dropped |
 | Weight description `(tons)` | description | folded into the title "Weight (tons)" |
 
 ## UI evaluation

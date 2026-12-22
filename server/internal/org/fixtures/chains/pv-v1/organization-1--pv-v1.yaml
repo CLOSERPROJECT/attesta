@@ -27,7 +27,7 @@ domain:
     entities:
         batch:
             label: {one: PV batch, other: PV batches}
-            fields: [intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDocUrl, conditionPhotoUrls, testDescription, testDate, measuredWp, degradationPct, safetyResult, testReportUrl, thermographyUrl, classification, glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotoUrls, observations, locked]
+            fields: [intakeDate, moduleCount, operatorName, brandModel, serialNumbers, totalWeightKg, transportDoc, conditionPhotos, testDescription, testDate, measuredWp, degradationPct, safetyResult, testReport, thermography, classification, glassKg, aluminiumFrameKg, junctionBoxKg, backsheetKg, cellLaminateKg, dismantlingPhotos, observations, locked]
 dpp:
     subject: {entity: batch}
     identity:
@@ -70,11 +70,11 @@ steps:
                       brandModel: {type: string, minLength: 1, title: PV module brand & model (if readable)}
                       serialNumbers: {type: string, title: Serial numbers (only if present and legible)}
                       totalWeightKg: {type: number, exclusiveMinimum: 0, title: Total batch weight in kg}
-                      transportDocUrl: {type: string, format: uri, title: Transport documentation / waste documentation (link)}
-                      conditionPhotoUrls:
+                      transportDoc: {type: string, format: file, title: Transport documentation / waste documentation, accept: [application/pdf, image/*]}
+                      conditionPhotos:
                           type: array
-                          items: {title: 'Visual condition, photos of damage, breakage, delamination (links)', type: string, format: uri}
-                          title: Visual condition, photos of damage, breakage, delamination (links)
+                          items: {type: string, format: file, accept: [image/*]}
+                          title: Visual condition, photos of damage, breakage, delamination
               uiSchema:
                   serialNumbers: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
@@ -90,8 +90,8 @@ steps:
                             brandModel: $.brandModel
                             serialNumbers: $.serialNumbers
                             totalWeightKg: $.totalWeightKg
-                            transportDocUrl: $.transportDocUrl
-                            conditionPhotoUrls: $.conditionPhotoUrls
+                            transportDoc: $.transportDoc
+                            conditionPhotos: $.conditionPhotos
             - id: test
               roles: [supervisor, mechanic]
               title: Assessment of PV module function
@@ -105,8 +105,8 @@ steps:
                       measuredWp: {type: number, minimum: 0, title: Measured Wp (flash test results)}
                       degradationPct: {type: number, minimum: 0, maximum: 100, title: Degradation (%) compared to nameplate}
                       safetyResult: {type: string, enum: [PASS, FAIL], title: Safety test result}
-                      testReportUrl: {type: string, format: uri, title: Test report (link)}
-                      thermographyUrl: {type: string, format: uri, title: Thermography images / photos (link)}
+                      testReport: {type: string, format: file, title: Test report, accept: [application/pdf, image/*]}
+                      thermography: {type: string, format: file, title: Thermography images / photos, accept: [image/*]}
                       classification: {type: string, minLength: 1, title: Final classification of PV module}
               uiSchema:
                   testDescription: {ui:components: {textWidget: textareaWidget}}
@@ -122,8 +122,8 @@ steps:
                             measuredWp: $.measuredWp
                             degradationPct: $.degradationPct
                             safetyResult: $.safetyResult
-                            testReportUrl: $.testReportUrl
-                            thermographyUrl: $.thermographyUrl
+                            testReport: $.testReport
+                            thermography: $.thermography
                             classification: $.classification
             - id: dismantle
               roles: [supervisor, mechanic]
@@ -138,10 +138,10 @@ steps:
                       junctionBoxKg: {type: number, minimum: 0, title: Weight of junction box & cables (kg)}
                       backsheetKg: {type: number, minimum: 0, title: Weight of backsheet (kg)}
                       cellLaminateKg: {type: number, minimum: 0, title: Weight of cell laminate (kg)}
-                      dismantlingPhotoUrls:
+                      dismantlingPhotos:
                           type: array
-                          items: {title: Photos before/after dismantling (links), type: string, format: uri}
-                          title: Photos before/after dismantling (links)
+                          items: {type: string, format: file, accept: [image/*]}
+                          title: Photos before/after dismantling
                       observations: {type: string, minLength: 1, title: 'Observations (e.g., severe breakage, contamination)'}
               uiSchema:
                   observations: {ui:components: {textWidget: textareaWidget}}
@@ -156,7 +156,7 @@ steps:
                             junctionBoxKg: $.junctionBoxKg
                             backsheetKg: $.backsheetKg
                             cellLaminateKg: $.cellLaminateKg
-                            dismantlingPhotoUrls: $.dismantlingPhotoUrls
+                            dismantlingPhotos: $.dismantlingPhotos
                             observations: $.observations
             - id: lock
               roles: [supervisor]

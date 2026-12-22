@@ -19,7 +19,7 @@ domain:
     entities:
         canister:
             label: {one: TMIn canister, other: TMIn canisters}
-            fields: [transfillingInfo, transfillingDocumentUrl, safetyDataSheetUrl, certificateOfAnalysisUrl, purityPercent, coaInfo, locked]
+            fields: [transfillingInfo, transfillingDocument, safetyDataSheet, certificateOfAnalysis, purityPercent, coaInfo, locked]
             inputs:
                 sourceRecovery:
                     from: critical/indium-v2-recovery/recovery
@@ -41,8 +41,8 @@ dpp:
               {
                 "canister": $subjectId,
                 "purityPercent": $c.purityPercent,
-                "certificateOfAnalysis": $c.certificateOfAnalysisUrl,
-                "safetyDataSheet": $c.safetyDataSheetUrl,
+                "certificateOfAnalysis": $c.certificateOfAnalysis,
+                "safetyDataSheet": $c.safetyDataSheet,
                 "sourceRecovery": $in.lot,
                 "sourceSample": $in.snapshot.sourceSample,
                 "sourceBatch": $in.snapshot.sourceBatch
@@ -66,7 +66,7 @@ steps:
                   properties:
                       canisterId: {type: string, minLength: 1, title: Canister ID}
                       sourceRecovery: {type: string, title: Recovered indium run}
-                      transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
+                      transfillingDocument: {type: string, format: file, title: Transfilling document, accept: [application/pdf, image/*]}
                       transfillingInfo: {type: string, title: Canister preparation and usage}
               uiSchema:
                   transfillingInfo: {ui:components: {textWidget: textareaWidget}}
@@ -78,32 +78,32 @@ steps:
                         id: $.canisterId
                         set:
                             sourceRecovery: $.sourceRecovery
-                            transfillingDocumentUrl: $.transfillingDocumentUrl
+                            transfillingDocument: $.transfillingDocument
                             transfillingInfo: $.transfillingInfo
             - id: safetyDataSheet
               roles: [headofshipping]
               title: Safety data sheet
-              readyWhen: '$exists($lookup($domain.canister, $instance.id)) and $not($exists($lookup($domain.canister, $instance.id).safetyDataSheetUrl))'
+              readyWhen: '$exists($lookup($domain.canister, $instance.id)) and $not($exists($lookup($domain.canister, $instance.id).safetyDataSheet))'
               schema:
                   type: object
-                  required: [safetyDataSheetUrl]
+                  required: [safetyDataSheet]
                   properties:
-                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+                      safetyDataSheet: {type: string, format: file, title: Safety data sheet, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: canister
                         id: $instance.id
-                        set: {safetyDataSheetUrl: $.safetyDataSheetUrl}
+                        set: {safetyDataSheet: $.safetyDataSheet}
             - id: certificateOfAnalysis
               roles: [headofquality]
               title: Certificate of analysis
-              readyWhen: '$type($lookup($domain.canister, $instance.id).safetyDataSheetUrl) = "string"'
+              readyWhen: '$type($lookup($domain.canister, $instance.id).safetyDataSheet) = "object"'
               schema:
                   type: object
-                  required: [certificateOfAnalysisUrl, coaInfo]
+                  required: [certificateOfAnalysis, coaInfo]
                   properties:
-                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
+                      certificateOfAnalysis: {type: string, format: file, title: Certificate of analysis, accept: [application/pdf, image/*]}
                       purityPercent: {type: number, minimum: 0, maximum: 100, title: TMIn purity (%)}
                       coaInfo: {type: string, minLength: 1, title: Additional process information}
               uiSchema:
@@ -114,14 +114,14 @@ steps:
                         entity: canister
                         id: $instance.id
                         set:
-                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+                            certificateOfAnalysis: $.certificateOfAnalysis
                             purityPercent: $.purityPercent
                             coaInfo: $.coaInfo
             - id: lock
               roles: [headofquality]
               title: Issue TMIn canister passport
               readyWhen: >-
-                $type($lookup($domain.canister, $instance.id).certificateOfAnalysisUrl) = "string"
+                $type($lookup($domain.canister, $instance.id).certificateOfAnalysis) = "object"
                 and $not($lookup($domain.canister, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

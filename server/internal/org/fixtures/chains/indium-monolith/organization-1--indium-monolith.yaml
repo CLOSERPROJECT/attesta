@@ -32,18 +32,18 @@ domain:
                 - collectedOn
                 - wasteCode
                 - wasteInformationNotes
-                - dismantlingLogUrl
-                - wasteShipmentDocumentsUrl
-                - analysisResultsUrl
-                - recoveryReportUrl
-                - recoveryProcessUrl
-                - certificateOfAnalysisUrl
-                - safetyDataSheetUrl
-                - transfillingDocumentUrl
-                - precursorSynthesisReportUrl
-                - precursorTestingReportUrl
-                - precursorDataSheetUrl
-                - qualityReportUrl
+                - dismantlingLog
+                - wasteShipmentDocuments
+                - analysisResults
+                - recoveryReport
+                - recoveryProcess
+                - certificateOfAnalysis
+                - safetyDataSheet
+                - transfillingDocument
+                - precursorSynthesisReport
+                - precursorTestingReport
+                - precursorDataSheet
+                - qualityReport
                 - locked
 dpp:
     subject: {entity: batch}
@@ -64,11 +64,11 @@ dpp:
                 "weightKg": $b.weightKg,
                 "collectedOn": $b.collectedOn,
                 "wasteCode": $b.wasteCode,
-                "analysisResults": $b.analysisResultsUrl,
-                "recoveryReport": $b.recoveryReportUrl,
-                "certificateOfAnalysis": $b.certificateOfAnalysisUrl,
-                "precursorDataSheet": $b.precursorDataSheetUrl,
-                "qualityReport": $b.qualityReportUrl
+                "analysisResults": $b.analysisResults,
+                "recoveryReport": $b.recoveryReport,
+                "certificateOfAnalysis": $b.certificateOfAnalysis,
+                "precursorDataSheet": $b.precursorDataSheet,
+                "qualityReport": $b.qualityReport
               }
             )
 steps:
@@ -84,7 +84,7 @@ steps:
               title: Waste information recording
               schema:
                   type: object
-                  required: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteInformationNotes, dismantlingLogUrl, wasteShipmentDocumentsUrl]
+                  required: [batchId, deviceType, quantity, weightKg, collectedOn, wasteCode, wasteInformationNotes, dismantlingLog, wasteShipmentDocuments]
                   properties:
                       batchId: {type: string, minLength: 1, title: Batch ID}
                       deviceType: {type: string, minLength: 1, title: Device/model type}
@@ -93,8 +93,8 @@ steps:
                       collectedOn: {type: string, format: date, title: Date of collection}
                       wasteCode: {type: string, pattern: '^[0-9]{2} [0-9]{2} [0-9]{2}\*?$', title: Waste code (EWC, e.g. 16 02 13*)}
                       wasteInformationNotes: {type: string, minLength: 1, title: Waste information record}
-                      dismantlingLogUrl: {type: string, format: uri, title: Dismantling log (link)}
-                      wasteShipmentDocumentsUrl: {type: string, format: uri, title: Waste shipment documents (link)}
+                      dismantlingLog: {type: string, format: file, title: Dismantling log}
+                      wasteShipmentDocuments: {type: string, format: file, title: Waste shipment documents, accept: [application/pdf, image/*]}
               uiSchema:
                   wasteInformationNotes: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
@@ -110,101 +110,101 @@ steps:
                             collectedOn: $.collectedOn
                             wasteCode: $.wasteCode
                             wasteInformationNotes: $.wasteInformationNotes
-                            dismantlingLogUrl: $.dismantlingLogUrl
-                            wasteShipmentDocumentsUrl: $.wasteShipmentDocumentsUrl
+                            dismantlingLog: $.dismantlingLog
+                            wasteShipmentDocuments: $.wasteShipmentDocuments
             - id: analysis
               roles: [mechanic, supervisor]
               title: Analysis of indium waste
-              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteShipmentDocumentsUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).wasteShipmentDocuments) = "object"'
               schema:
                   type: object
-                  required: [analysisResultsUrl]
+                  required: [analysisResults]
                   properties:
-                      analysisResultsUrl: {type: string, format: uri, title: Indium waste analysis results (link)}
+                      analysisResults: {type: string, format: file, title: Indium waste analysis results}
               onSubmit:
                   transform:
                       - op: patch
                         entity: batch
                         id: $instance.id
-                        set: {analysisResultsUrl: $.analysisResultsUrl}
+                        set: {analysisResults: $.analysisResults}
             - id: recovery
               roles: [mechanic, supervisor]
               title: In recovery processes
-              readyWhen: '$type($lookup($domain.batch, $instance.id).analysisResultsUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).analysisResults) = "object"'
               schema:
                   type: object
-                  required: [recoveryReportUrl, recoveryProcessUrl]
+                  required: [recoveryReport, recoveryProcess]
                   properties:
-                      recoveryReportUrl: {type: string, format: uri, title: Indium recovery results report (link)}
-                      recoveryProcessUrl: {type: string, format: uri, title: Process information and images (link)}
+                      recoveryReport: {type: string, format: file, title: Indium recovery results report, accept: [application/pdf, image/*]}
+                      recoveryProcess: {type: string, format: file, title: Process information and images}
               onSubmit:
                   transform:
                       - op: patch
                         entity: batch
                         id: $instance.id
                         set:
-                            recoveryReportUrl: $.recoveryReportUrl
-                            recoveryProcessUrl: $.recoveryProcessUrl
+                            recoveryReport: $.recoveryReport
+                            recoveryProcess: $.recoveryProcess
             - id: tmin
               roles: [mechanic, supervisor]
               title: TMIn production
-              readyWhen: '$type($lookup($domain.batch, $instance.id).recoveryReportUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).recoveryReport) = "object"'
               schema:
                   type: object
-                  required: [certificateOfAnalysisUrl, transfillingDocumentUrl, safetyDataSheetUrl]
+                  required: [certificateOfAnalysis, transfillingDocument, safetyDataSheet]
                   properties:
-                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
-                      transfillingDocumentUrl: {type: string, format: uri, title: Transfilling document (link)}
-                      safetyDataSheetUrl: {type: string, format: uri, title: Safety data sheet (link)}
+                      certificateOfAnalysis: {type: string, format: file, title: Certificate of analysis, accept: [application/pdf, image/*]}
+                      transfillingDocument: {type: string, format: file, title: Transfilling document, accept: [application/pdf, image/*]}
+                      safetyDataSheet: {type: string, format: file, title: Safety data sheet, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: batch
                         id: $instance.id
                         set:
-                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
-                            transfillingDocumentUrl: $.transfillingDocumentUrl
-                            safetyDataSheetUrl: $.safetyDataSheetUrl
+                            certificateOfAnalysis: $.certificateOfAnalysis
+                            transfillingDocument: $.transfillingDocument
+                            safetyDataSheet: $.safetyDataSheet
             - id: precursor
               roles: [mechanic, supervisor]
               title: Advanced In precursor production
-              readyWhen: '$type($lookup($domain.batch, $instance.id).certificateOfAnalysisUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).certificateOfAnalysis) = "object"'
               schema:
                   type: object
-                  required: [precursorSynthesisReportUrl, precursorTestingReportUrl, precursorDataSheetUrl]
+                  required: [precursorSynthesisReport, precursorTestingReport, precursorDataSheet]
                   properties:
-                      precursorSynthesisReportUrl: {type: string, format: uri, title: Precursor synthesis conditions report (link)}
-                      precursorTestingReportUrl: {type: string, format: uri, title: Precursor testing report (link)}
-                      precursorDataSheetUrl: {type: string, format: uri, title: Advanced indium precursor data sheet (link)}
+                      precursorSynthesisReport: {type: string, format: file, title: Precursor synthesis conditions report, accept: [application/pdf, image/*]}
+                      precursorTestingReport: {type: string, format: file, title: Precursor testing report, accept: [application/pdf, image/*]}
+                      precursorDataSheet: {type: string, format: file, title: Advanced indium precursor data sheet, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: batch
                         id: $instance.id
                         set:
-                            precursorSynthesisReportUrl: $.precursorSynthesisReportUrl
-                            precursorTestingReportUrl: $.precursorTestingReportUrl
-                            precursorDataSheetUrl: $.precursorDataSheetUrl
+                            precursorSynthesisReport: $.precursorSynthesisReport
+                            precursorTestingReport: $.precursorTestingReport
+                            precursorDataSheet: $.precursorDataSheet
             - id: deposition
               roles: [mechanic, supervisor]
               title: DALP In deposition
-              readyWhen: '$type($lookup($domain.batch, $instance.id).precursorDataSheetUrl) = "string"'
+              readyWhen: '$type($lookup($domain.batch, $instance.id).precursorDataSheet) = "object"'
               schema:
                   type: object
-                  required: [qualityReportUrl]
+                  required: [qualityReport]
                   properties:
-                      qualityReportUrl: {type: string, format: uri, title: Quality report of product (link)}
+                      qualityReport: {type: string, format: file, title: Quality report of product, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: batch
                         id: $instance.id
-                        set: {qualityReportUrl: $.qualityReportUrl}
+                        set: {qualityReport: $.qualityReport}
             - id: lock
               roles: [supervisor]
               title: Issue indium batch passport
               readyWhen: >-
-                $type($lookup($domain.batch, $instance.id).qualityReportUrl) = "string"
+                $type($lookup($domain.batch, $instance.id).qualityReport) = "object"
                 and $not($lookup($domain.batch, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

@@ -23,7 +23,7 @@ domain:
     entities:
         recovery:
             label: {one: Recovery run, other: Recovery runs}
-            fields: [recoveryReportUrl, recoveryInformation, processFileUrls, locked]
+            fields: [recoveryReport, recoveryInformation, processFiles, locked]
             inputs:
                 samples:
                     from: due2lab/gallium-v2-analysis/sample
@@ -42,8 +42,8 @@ dpp:
         expr: |-
             (
               $r := $lookup($domain.recovery, $subjectId);
-              {"recovery": $subjectId, "recoveryReport": $r.recoveryReportUrl,
-               "recoveryInformation": $r.recoveryInformation, "processFiles": $r.processFileUrls,
+              {"recovery": $subjectId, "recoveryReport": $r.recoveryReport,
+               "recoveryInformation": $r.recoveryInformation, "processFiles": $r.processFiles,
                "sourceSamples": $inputs[field = "samples"].lot}
             )
 steps:
@@ -60,7 +60,7 @@ steps:
               inputFields: {samples: recovery.samples}
               schema:
                   type: object
-                  required: [recoveryId, samples, recoveryReportUrl, recoveryInformation]
+                  required: [recoveryId, samples, recoveryReport, recoveryInformation]
                   properties:
                       recoveryId: {type: string, minLength: 1, title: Recovery run ID}
                       samples:
@@ -68,7 +68,7 @@ steps:
                           minItems: 1
                           items: {title: Analysed samples recovered in this run, type: string}
                           title: Analysed samples recovered in this run
-                      recoveryReportUrl: {type: string, format: uri, title: Recovery report (link)}
+                      recoveryReport: {type: string, format: file, title: Recovery report, accept: [application/pdf, image/*]}
                       recoveryInformation: {type: string, title: Recovery information}
               uiSchema:
                   recoveryInformation: {ui:components: {textWidget: textareaWidget}}
@@ -80,31 +80,31 @@ steps:
                         id: $.recoveryId
                         set:
                             samples: $.samples
-                            recoveryReportUrl: $.recoveryReportUrl
+                            recoveryReport: $.recoveryReport
                             recoveryInformation: $.recoveryInformation
             - id: process
               roles: [projectmanager]
               title: Process information and images
               schema:
                   type: object
-                  required: [processFileUrls]
+                  required: [processFiles]
                   properties:
-                      processFileUrls:
+                      processFiles:
                           type: array
                           minItems: 1
-                          items: {title: Process supplementary files (links), type: string, format: uri}
-                          title: Process supplementary files (links)
+                          items: {type: string, format: file}
+                          title: Process supplementary files
               onSubmit:
                   transform:
                       - op: patch
                         entity: recovery
                         id: $instance.id
                         set:
-                            processFileUrls: $.processFileUrls
+                            processFiles: $.processFiles
             - id: lock
               roles: [projectmanager]
               title: Issue recovery passport
-              readyWhen: '$count($lookup($domain.recovery, $instance.id).processFileUrls) > 0 and $not($lookup($domain.recovery, $instance.id).locked = true)'
+              readyWhen: '$count($lookup($domain.recovery, $instance.id).processFiles) > 0 and $not($lookup($domain.recovery, $instance.id).locked = true)'
               schema: {type: object, properties: {}}
               onSubmit:
                   transform:

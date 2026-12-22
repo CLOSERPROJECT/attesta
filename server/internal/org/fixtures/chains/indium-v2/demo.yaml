@@ -4,49 +4,49 @@
 # issued (the warehouse chain ships both).
 steps:
     # closing-the-loop: waste batch
-    - {id: batch, org: closing-the-loop, stream: indium-v2-collection, task: batch/wasteRecord, start: true, values: {batchId: B-IN-2601, deviceType: 'LCD monitor 22"', quantity: 120, weightKg: 1840.5, collectedOn: '2026-01-12', wasteCode: '16 02 13*', wasteRecordUrl: 'https://example.org/indium/waste-record-B-IN-2601.pdf', wasteRecordNotes: Lot ritirato presso il centro RAEE}}
-    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/shipmentDocuments, of: batch, values: {wasteRegime: basel, shipmentDocumentsUrl: 'https://example.org/indium/shipment-B-IN-2601.pdf', shipmentInfo: Trasporto ADR su bilico, formulario FIR n. 4471}}
-    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/dismantling, of: batch, values: {dismantlingInfo: Smontaggio manuale dei pannelli e separazione del vetro LCD, dismantlingReportUrl: 'https://example.org/indium/dismantling-B-IN-2601.pdf'}}
+    - {id: batch, org: closing-the-loop, stream: indium-v2-collection, task: batch/wasteRecord, start: true, values: {batchId: B-IN-2601, deviceType: 'LCD monitor 22"', quantity: 120, weightKg: 1840.5, collectedOn: '2026-01-12', wasteCode: '16 02 13*', wasteRecord: {file: "waste-record-B-IN-2601.pdf"}, wasteRecordNotes: Lot ritirato presso il centro RAEE}}
+    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/shipmentDocuments, of: batch, values: {wasteRegime: basel, shipmentDocuments: {file: "shipment-B-IN-2601.pdf"}, shipmentInfo: Trasporto ADR su bilico, formulario FIR n. 4471}}
+    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/dismantling, of: batch, values: {dismantlingInfo: Smontaggio manuale dei pannelli e separazione del vetro LCD, dismantlingReport: {file: "dismantling-B-IN-2601.pdf"}}}
     - {org: closing-the-loop, stream: indium-v2-collection, task: batch/fractions, of: batch, values: {fractions: [{name: Fraction A, weightKg: 212.4}, {name: Fraction B, weightKg: 187.9}]}}
-    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/documentation, of: batch, values: {wasteDocumentationUrl: 'https://example.org/indium/waste-docs-B-IN-2601.pdf', documentationInfo: Documentazione completa archiviata}}
+    - {org: closing-the-loop, stream: indium-v2-collection, task: batch/documentation, of: batch, values: {wasteDocumentation: {file: "waste-docs-B-IN-2601.pdf"}, documentationInfo: Documentazione completa archiviata}}
     - {org: closing-the-loop, stream: indium-v2-collection, task: batch/lock, of: batch}
 
     # due2lab: analysis of the batch
     - {id: sample, org: due2lab, stream: indium-v2-analysis, task: sample/receive, start: true, values: {sampleId: S-IN-2601-A, sourceBatch: {passportOf: batch}}}
-    - {org: due2lab, stream: indium-v2-analysis, task: sample/results, of: sample, values: {indiumContentMgKg: 312.5, otherElements: 'Sn, Al, Si', analysisReportUrl: 'https://example.org/indium/analysis-S-IN-2601-A.pdf', analysisInfo: ICP-OES su campione medio}}
+    - {org: due2lab, stream: indium-v2-analysis, task: sample/results, of: sample, values: {indiumContentMgKg: 312.5, otherElements: 'Sn, Al, Si', analysisReport: {file: "analysis-S-IN-2601-A.pdf"}, analysisInfo: ICP-OES su campione medio}}
     - {org: due2lab, stream: indium-v2-analysis, task: sample/lock, of: sample}
 
     # critical: recovery
-    - {id: recovery, org: critical, stream: indium-v2-recovery, task: recovery/report, start: true, values: {sourceAnalysis: {passportOf: sample}, recoveredIndiumKg: 0.52, recoveryReportUrl: 'https://example.org/indium/recovery-report.pdf', recoveryInfo: Lisciviazione acida e cementazione}}
-    - {org: critical, stream: indium-v2-recovery, task: recovery/process, of: recovery, values: {processSteps: [Lisciviazione, Filtrazione, Cementazione], supplementaryFileUrls: ['https://example.org/indium/recovery-process.pdf']}}
+    - {id: recovery, org: critical, stream: indium-v2-recovery, task: recovery/report, start: true, values: {sourceAnalysis: {passportOf: sample}, recoveredIndiumKg: 0.52, recoveryReport: {file: "recovery-report.pdf"}, recoveryInfo: Lisciviazione acida e cementazione}}
+    - {org: critical, stream: indium-v2-recovery, task: recovery/process, of: recovery, values: {processSteps: [Lisciviazione, Filtrazione, Cementazione], supplementaryFiles: [{file: "recovery-process.pdf"}]}}
     - {org: critical, stream: indium-v2-recovery, task: recovery/lock, of: recovery}
 
     # dockweiler: two TMIn canisters from the recovered indium
-    - {id: can1, org: dockweiler, stream: indium-v2-tmin, task: canister/transfilling, start: true, values: {canisterId: TMIN-C-001, sourceRecovery: {passportOf: recovery}, transfillingDocumentUrl: 'https://example.org/indium/transfilling-001.pdf', transfillingInfo: Riempimento sotto azoto}}
-    - {org: dockweiler, stream: indium-v2-tmin, task: canister/safetyDataSheet, of: can1, values: {safetyDataSheetUrl: 'https://example.org/indium/sds-001.pdf'}}
-    - {org: dockweiler, stream: indium-v2-tmin, task: canister/certificateOfAnalysis, of: can1, values: {certificateOfAnalysisUrl: 'https://example.org/indium/coa-001.pdf', purityPercent: 99.9995, coaInfo: Purezza 6N verificata}}
+    - {id: can1, org: dockweiler, stream: indium-v2-tmin, task: canister/transfilling, start: true, values: {canisterId: TMIN-C-001, sourceRecovery: {passportOf: recovery}, transfillingDocument: {file: "transfilling-001.pdf"}, transfillingInfo: Riempimento sotto azoto}}
+    - {org: dockweiler, stream: indium-v2-tmin, task: canister/safetyDataSheet, of: can1, values: {safetyDataSheet: {file: "sds-001.pdf"}}}
+    - {org: dockweiler, stream: indium-v2-tmin, task: canister/certificateOfAnalysis, of: can1, values: {certificateOfAnalysis: {file: "coa-001.pdf"}, purityPercent: 99.9995, coaInfo: Purezza 6N verificata}}
     - {org: dockweiler, stream: indium-v2-tmin, task: canister/lock, of: can1}
-    - {id: can2, org: dockweiler, stream: indium-v2-tmin, task: canister/transfilling, start: true, values: {canisterId: TMIN-C-002, sourceRecovery: {passportOf: recovery}, transfillingDocumentUrl: 'https://example.org/indium/transfilling-002.pdf', transfillingInfo: Secondo riempimento dallo stesso recupero}}
-    - {org: dockweiler, stream: indium-v2-tmin, task: canister/safetyDataSheet, of: can2, values: {safetyDataSheetUrl: 'https://example.org/indium/sds-002.pdf'}}
-    - {org: dockweiler, stream: indium-v2-tmin, task: canister/certificateOfAnalysis, of: can2, values: {certificateOfAnalysisUrl: 'https://example.org/indium/coa-002.pdf', purityPercent: 99.9993, coaInfo: Purezza 6N verificata}}
+    - {id: can2, org: dockweiler, stream: indium-v2-tmin, task: canister/transfilling, start: true, values: {canisterId: TMIN-C-002, sourceRecovery: {passportOf: recovery}, transfillingDocument: {file: "transfilling-002.pdf"}, transfillingInfo: Secondo riempimento dallo stesso recupero}}
+    - {org: dockweiler, stream: indium-v2-tmin, task: canister/safetyDataSheet, of: can2, values: {safetyDataSheet: {file: "sds-002.pdf"}}}
+    - {org: dockweiler, stream: indium-v2-tmin, task: canister/certificateOfAnalysis, of: can2, values: {certificateOfAnalysis: {file: "coa-002.pdf"}, purityPercent: 99.9993, coaInfo: Purezza 6N verificata}}
     - {org: dockweiler, stream: indium-v2-tmin, task: canister/lock, of: can2}
 
     # ifw: first precursor takes both canisters, second takes only the second
     - {id: pre1, org: ifw, stream: indium-v2-precursor, task: precursor/synthesis, start: true, values: {tminCanisters: [{passportOf: can1}, {passportOf: can2}], synthesisConditions: 'Sintesi a 80 C, atmosfera inerte'}}
-    - {org: ifw, stream: indium-v2-precursor, task: precursor/testing, of: pre1, values: {testReportUrl: 'https://example.org/indium/precursor-test-1.pdf'}}
-    - {org: ifw, stream: indium-v2-precursor, task: precursor/dataSheet, of: pre1, values: {dataSheetUrl: 'https://example.org/indium/precursor-ds-1.pdf', dataSheetInfo: Scheda tecnica del precursore}}
+    - {org: ifw, stream: indium-v2-precursor, task: precursor/testing, of: pre1, values: {testReport: {file: "precursor-test-1.pdf"}}}
+    - {org: ifw, stream: indium-v2-precursor, task: precursor/dataSheet, of: pre1, values: {dataSheet: {file: "precursor-ds-1.pdf"}, dataSheetInfo: Scheda tecnica del precursore}}
     - {org: ifw, stream: indium-v2-precursor, task: precursor/lock, of: pre1}
     - {id: pre2, org: ifw, stream: indium-v2-precursor, task: precursor/synthesis, start: true, values: {tminCanisters: [{passportOf: can2}], synthesisConditions: 'Sintesi a 75 C, atmosfera inerte'}}
-    - {org: ifw, stream: indium-v2-precursor, task: precursor/testing, of: pre2, values: {testReportUrl: 'https://example.org/indium/precursor-test-2.pdf'}}
-    - {org: ifw, stream: indium-v2-precursor, task: precursor/dataSheet, of: pre2, values: {dataSheetUrl: 'https://example.org/indium/precursor-ds-2.pdf', dataSheetInfo: Scheda tecnica del precursore}}
+    - {org: ifw, stream: indium-v2-precursor, task: precursor/testing, of: pre2, values: {testReport: {file: "precursor-test-2.pdf"}}}
+    - {org: ifw, stream: indium-v2-precursor, task: precursor/dataSheet, of: pre2, values: {dataSheet: {file: "precursor-ds-2.pdf"}, dataSheetInfo: Scheda tecnica del precursore}}
     - {org: ifw, stream: indium-v2-precursor, task: precursor/lock, of: pre2}
 
     # atlant-3d: two DALP devices
-    - {id: dev1, org: atlant-3d, stream: indium-v2-device, task: device/design, start: true, values: {precursor: {passportOf: pre1}, designFilesUrl: 'https://example.org/indium/design-1.zip', designInfo: Layout ottimizzato per DALP}}
+    - {id: dev1, org: atlant-3d, stream: indium-v2-device, task: device/design, start: true, values: {precursor: {passportOf: pre1}, designFiles: {file: "design-1.zip"}, designInfo: Layout ottimizzato per DALP}}
     - {org: atlant-3d, stream: indium-v2-device, task: device/process, of: dev1, values: {processInfo: Stampa DALP e ricottura}}
-    - {org: atlant-3d, stream: indium-v2-device, task: device/characterization, of: dev1, values: {characterizationReportUrl: 'https://example.org/indium/characterization-1.pdf', productInfo: Caratterizzazione elettrica conforme}}
+    - {org: atlant-3d, stream: indium-v2-device, task: device/characterization, of: dev1, values: {characterizationReport: {file: "characterization-1.pdf"}, productInfo: Caratterizzazione elettrica conforme}}
     - {org: atlant-3d, stream: indium-v2-device, task: device/lock, of: dev1}
-    - {id: dev2, org: atlant-3d, stream: indium-v2-device, task: device/design, start: true, values: {precursor: {passportOf: pre2}, designFilesUrl: 'https://example.org/indium/design-2.zip', designInfo: Variante a bassa potenza}}
+    - {id: dev2, org: atlant-3d, stream: indium-v2-device, task: device/design, start: true, values: {precursor: {passportOf: pre2}, designFiles: {file: "design-2.zip"}, designInfo: Variante a bassa potenza}}
     - {org: atlant-3d, stream: indium-v2-device, task: device/process, of: dev2, values: {processInfo: Stampa DALP e ricottura}}
-    - {org: atlant-3d, stream: indium-v2-device, task: device/characterization, of: dev2, values: {characterizationReportUrl: 'https://example.org/indium/characterization-2.pdf', productInfo: Caratterizzazione elettrica conforme}}
+    - {org: atlant-3d, stream: indium-v2-device, task: device/characterization, of: dev2, values: {characterizationReport: {file: "characterization-2.pdf"}, productInfo: Caratterizzazione elettrica conforme}}
     - {org: atlant-3d, stream: indium-v2-device, task: device/lock, of: dev2}

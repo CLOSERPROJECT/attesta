@@ -103,7 +103,7 @@ domain:
         dataSource:
             label: {one: sorgente dati, other: sorgenti dati}
             refs: {campaignId: campaign}
-            fields: [sourceSystem, machine, acquisitionMode, intervalStart, intervalEnd, exportedAt, sourceRecordReference, ftpRemotePath, csvFileUrls, notes]
+            fields: [sourceSystem, machine, acquisitionMode, intervalStart, intervalEnd, exportedAt, sourceRecordReference, ftpRemotePath, csvFiles, notes]
             catalogs: {sourceSystem: sourceSystems, machine: machines, acquisitionMode: acquisitionModes}
             number:
                 bucket: campaignId
@@ -127,7 +127,7 @@ domain:
         lineEvent:
             label: {one: evento di linea, other: eventi di linea}
             refs: {campaignId: campaign}
-            fields: [eventAt, eventType, machine, durationMinutes, correctiveAction, recoveredKg, unrecoveredLossKg, evidenceUrls, notes]
+            fields: [eventAt, eventType, machine, durationMinutes, correctiveAction, recoveredKg, unrecoveredLossKg, evidenceFiles, notes]
             catalogs: {eventType: lineEventTypes, machine: machines}
             number:
                 bucket: campaignId
@@ -394,15 +394,15 @@ steps:
                           type: string
                           title: Percorso remoto sul server FTP
                           description: Registrato per consentire la futura ingestione automatica.
-                      csvFileUrls:
+                      csvFiles:
                           type: array
-                          title: File CSV caricati (link)
-                          items: {type: string, format: uri, title: Link al file CSV}
+                          title: File CSV caricati
+                          items: {type: string, format: file, accept: [text/csv, text/plain]}
                       notes: {type: string, title: Note sulla sorgente}
               uiSchema:
                   ui:options:
                       layout: cols-2
-                  csvFileUrls:
+                  csvFiles:
                       ui:options:
                           layoutSpan: true
                   notes:
@@ -427,7 +427,7 @@ steps:
                             exportedAt: $.exportedAt
                             sourceRecordReference: $.sourceRecordReference
                             ftpRemotePath: $.ftpRemotePath
-                            csvFileUrls: $.csvFileUrls
+                            csvFiles: $.csvFiles
                             notes: $.notes
             # Legacy 4.1: one Submission per feeding of one or more pallets.
             - id: feeding
@@ -592,10 +592,10 @@ steps:
                       recoveredKg: {type: number, minimum: 0, title: Materiale recuperato dopo pulizia o sversamento (kg)}
                       unrecoveredLossKg: {type: number, minimum: 0, title: Perdita non recuperata documentata (kg)}
                       correctiveAction: {type: string, title: Azione eseguita}
-                      evidenceUrls:
+                      evidenceFiles:
                           type: array
-                          title: Foto e rapporti dell'evento (link)
-                          items: {type: string, format: uri, title: Link al documento}
+                          title: Foto e rapporti dell'evento
+                          items: {type: string, format: file}
                       notes: {type: string, title: Note}
               uiSchema:
                   ui:options:
@@ -605,7 +605,7 @@ steps:
                           textWidget: textareaWidget
                       ui:options:
                           layoutSpan: true
-                  evidenceUrls:
+                  evidenceFiles:
                       ui:options:
                           layoutSpan: true
                   notes:
@@ -626,7 +626,7 @@ steps:
                             recoveredKg: $.recoveredKg
                             unrecoveredLossKg: $.unrecoveredLossKg
                             correctiveAction: $.correctiveAction
-                            evidenceUrls: $.evidenceUrls
+                            evidenceFiles: $.evidenceFiles
                             notes: $.notes
             # Legacy 7.1. Totals, variance and yield are computed on Commit instead of typed; recording it closes the log Tasks.
             - id: massBalance

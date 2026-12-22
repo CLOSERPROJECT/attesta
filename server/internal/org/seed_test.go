@@ -14,7 +14,7 @@ func seedConfigAndMatrix(t *testing.T, domains DomainStore, configs ConfigStore,
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		Target:  SeedTargetFeragameDomain,
 		Staging: MatrixSeedStaging(),
-		DPPs:    passports,
+		DPPs:    passports, Files: NewMemoryFileStore(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestSeedDemoWipeClearsPassports(t *testing.T) {
 
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		WipeDomain: true,
-		DPPs:       passports,
+		DPPs:       passports, Files: NewMemoryFileStore(),
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestSeedDemoFeragameConfigWipesToEmptyWithoutStaging(t *testing.T) {
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		Target: SeedTargetFeragameConfig,
-		DPPs:   passports,
+		DPPs:   passports, Files: NewMemoryFileStore(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -408,8 +408,8 @@ func TestSeedDemoFeragameConfigKeepDomainLeavesDomain(t *testing.T) {
 	}
 
 	if _, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
-		Target:     SeedTargetFeragameConfig,
-		DPPs:       passports,
+		Target: SeedTargetFeragameConfig,
+		DPPs:   passports, Files: NewMemoryFileStore(),
 		KeepDomain: true,
 	}); err != nil {
 		t.Fatal(err)
@@ -448,7 +448,7 @@ func TestSeedDemoFeragameDomainWipesAndStages(t *testing.T) {
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		Target: SeedTargetFeragameDomain,
-		DPPs:   passports,
+		DPPs:   passports, Files: NewMemoryFileStore(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -484,7 +484,7 @@ func TestSeedDemoFeragameFullWipesAndStages(t *testing.T) {
 
 	cfg, err := SeedDemo(t.Context(), domains, configs, SeedOptions{
 		Target: SeedTargetFeragameFull,
-		DPPs:   passports,
+		DPPs:   passports, Files: NewMemoryFileStore(),
 	})
 	if err != nil {
 		t.Fatal(err)

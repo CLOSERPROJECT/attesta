@@ -32,7 +32,7 @@ All five segments reuse the chain 003 streams listed above (same org, same roles
 
 ## Dropped or stubbed fields
 
-The generic fields listed under "Specific v1-only content lost". File fields are links in the v2 streams (see chain 003).
+The generic fields listed under "Specific v1-only content lost". File fields are the ones of the v2 streams (see chain 003).
 
 ## UI evaluation
 

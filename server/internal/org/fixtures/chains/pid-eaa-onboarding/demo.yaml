@@ -18,7 +18,7 @@ steps:
       serviceDescription: Issues the national PID and qualified electronic attestations of attributes to EUDI wallets.
       intendedUse: Wallet-based identification and qualified attestation issuance for Dutch residents.
       websiteUrl: https://example.org/aurora-identity
-      entitlementEvidenceUrl: https://example.org/aurora-identity/entitlement-evidence.pdf
+      entitlementEvidence: {file: "entitlement-evidence.pdf"}
   - {org: pid-eaa-provider, stream: pid-eaa-onboarding-application, task: application/lock, of: app}
 
   - id: reg
@@ -40,7 +40,7 @@ steps:
     values:
       decision: accepted
       providerNotified: true
-      decisionRecordUrl: https://example.org/registry/decisions/aurora-identity.pdf
+      decisionRecord: {file: "aurora-identity.pdf"}
   - org: provider-registration-authority
     stream: pid-eaa-onboarding-registration
     task: registration/publish
@@ -64,7 +64,7 @@ steps:
       certificateProfile: ETSI TS 119 411-8 Access Certificate
       requestedProviderTypes: [PID Provider, QEAA Provider]
       subjectAltNames: DNS:issuer.aurora-identity.example.org
-      csrFileUrl: https://example.org/aurora-identity/csr-2026-0042.pem
+      csrFile: {file: "csr-2026-0042.pem"}
   - {org: pid-eaa-provider, stream: pid-eaa-onboarding-access-cert-request, task: request/lock, of: acr}
 
   - id: ac
@@ -88,7 +88,7 @@ steps:
       issuedAt: "2026-12-01"
       validUntil: "2027-12-01"
       revocationEndpoint: https://example.org/ca/crl/access.crl
-      certificateFileUrl: https://example.org/ca/certs/4F3A9C21D07B.pem
+      certificateFile: {file: "4F3A9C21D07B.pem"}
   - {org: access-certificate-authority, stream: pid-eaa-onboarding-access-cert, task: issuance/lock, of: ac}
 
   - id: rcr
@@ -103,7 +103,7 @@ steps:
       entitlements: [PID_Provider, QEAA_Provider]
       providedAttestations: "PID; Qualified electronic attestation of residence"
       statusEndpoint: https://example.org/aurora-identity/status
-      requestPackageUrl: https://example.org/aurora-identity/rc-request-package.zip
+      requestPackage: {file: "rc-request-package.zip"}
   - {org: pid-eaa-provider, stream: pid-eaa-onboarding-reg-cert-request, task: request/lock, of: rcr}
 
   - id: rc
@@ -124,7 +124,7 @@ steps:
     values:
       certificateId: RC-NL-2026-0042
       statusEndpoint: https://example.org/rc/status/RC-NL-2026-0042
-      certificateFileUrl: https://example.org/rc/certs/RC-NL-2026-0042.jwt
+      certificateFile: {file: "RC-NL-2026-0042.jwt"}
   - {org: provider-registration-certificates, stream: pid-eaa-onboarding-reg-cert, task: issuance/lock, of: rc}
 
   - id: tl

@@ -56,15 +56,15 @@ domain:
                 - publicPassportRequired
                 - reviewer
                 - releaseNotes
-                - laboratoryReportUrls
-                - classificationDocumentUrls
-                - endOfWasteDeclarationUrls
-                - authorizationExtractUrls
+                - laboratoryReports
+                - classificationDocuments
+                - endOfWasteDeclarations
+                - authorizationExtracts
                 - complianceEvidenceNotes
-                - firDocumentUrls
-                - deliveryNoteUrls
-                - outboundWeighingTicketUrls
-                - otherDocumentUrls
+                - firDocuments
+                - deliveryNotes
+                - outboundWeighingTickets
+                - otherDocuments
                 - shipmentsDocumented
                 - locked
             catalogs: {confirmedLegalStatus: {catalog: legalStatuses, label: {one: stato giuridico, other: stati giuridici}}}
@@ -275,22 +275,22 @@ steps:
               schema:
                   type: object
                   properties:
-                      laboratoryReportUrls:
+                      laboratoryReports:
                           type: array
-                          title: Rapporti di laboratorio (link)
-                          items: {title: Rapporti di laboratorio (link), type: string, format: uri}
-                      classificationDocumentUrls:
+                          title: Rapporti di laboratorio
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      classificationDocuments:
                           type: array
-                          title: Documenti di classificazione dei rifiuti (link)
-                          items: {title: Documenti di classificazione dei rifiuti (link), type: string, format: uri}
-                      endOfWasteDeclarationUrls:
+                          title: Documenti di classificazione dei rifiuti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      endOfWasteDeclarations:
                           type: array
-                          title: Dichiarazioni End of Waste o conformità prodotto (link)
-                          items: {title: Dichiarazioni End of Waste o conformità prodotto (link), type: string, format: uri}
-                      authorizationExtractUrls:
+                          title: Dichiarazioni End of Waste o conformità prodotto
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      authorizationExtracts:
                           type: array
-                          title: Estratti autorizzativi applicabili (link)
-                          items: {title: Estratti autorizzativi applicabili (link), type: string, format: uri}
+                          title: Estratti autorizzativi applicabili
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
                       complianceEvidenceNotes: {type: string, title: Note sulle evidenze}
               uiSchema:
                   complianceEvidenceNotes:
@@ -302,10 +302,10 @@ steps:
                         entity: outputBatch
                         id: $instance.id
                         set:
-                            laboratoryReportUrls: $.laboratoryReportUrls
-                            classificationDocumentUrls: $.classificationDocumentUrls
-                            endOfWasteDeclarationUrls: $.endOfWasteDeclarationUrls
-                            authorizationExtractUrls: $.authorizationExtractUrls
+                            laboratoryReports: $.laboratoryReports
+                            classificationDocuments: $.classificationDocuments
+                            endOfWasteDeclarations: $.endOfWasteDeclarations
+                            authorizationExtracts: $.authorizationExtracts
                             complianceEvidenceNotes: $.complianceEvidenceNotes
             - id: shipments
               roles: [operatorelogistica]
@@ -399,32 +399,32 @@ steps:
               schema:
                   type: object
                   properties:
-                      firDocumentUrls:
+                      firDocuments:
                           type: array
-                          title: FIR/xFIR (link)
-                          items: {title: FIR/xFIR (link), type: string, format: uri}
-                      deliveryNoteUrls:
+                          title: FIR/xFIR
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      deliveryNotes:
                           type: array
-                          title: DDT e documenti commerciali (link)
-                          items: {title: DDT e documenti commerciali (link), type: string, format: uri}
-                      outboundWeighingTicketUrls:
+                          title: DDT e documenti commerciali
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      outboundWeighingTickets:
                           type: array
-                          title: Ticket di pesata in uscita (link)
-                          items: {title: Ticket di pesata in uscita (link), type: string, format: uri}
-                      otherDocumentUrls:
+                          title: Ticket di pesata in uscita
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
+                      otherDocuments:
                           type: array
-                          title: Altri documenti (link)
-                          items: {title: Altri documenti (link), type: string, format: uri}
+                          title: Altri documenti
+                          items: {type: string, format: file, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: outputBatch
                         id: $instance.id
                         set:
-                            firDocumentUrls: $.firDocumentUrls
-                            deliveryNoteUrls: $.deliveryNoteUrls
-                            outboundWeighingTicketUrls: $.outboundWeighingTicketUrls
-                            otherDocumentUrls: $.otherDocumentUrls
+                            firDocuments: $.firDocuments
+                            deliveryNotes: $.deliveryNotes
+                            outboundWeighingTickets: $.outboundWeighingTickets
+                            otherDocuments: $.otherDocuments
                             shipmentsDocumented: true
             - id: lock
               roles: [responsabileambientale]

@@ -24,7 +24,7 @@ domain:
                 - entitlements
                 - providedAttestations
                 - statusEndpoint
-                - requestPackageUrl
+                - requestPackage
                 - locked
             number:
                 id: "'RCR-' & $string($n)"
@@ -62,7 +62,7 @@ dpp:
                 "entitlements": $q.entitlements,
                 "providedAttestations": $q.providedAttestations,
                 "statusEndpoint": $q.statusEndpoint,
-                "requestPackageUrl": $q.requestPackageUrl,
+                "requestPackage": $q.requestPackage,
                 "rows": [
                   $row("Request", $subjectId),
                   $row("Legal name", $q.legalName),
@@ -106,7 +106,7 @@ steps:
                               enum: [QEAA_Provider, PUB_EAA_Provider, Non_Q_EAA_Provider, PID_Provider]
                       providedAttestations: {type: string, minLength: 1, title: Provided attestations and formats}
                       statusEndpoint: {type: string, format: uri, title: Status endpoint}
-                      requestPackageUrl: {type: string, format: uri, title: Registration certificate request package (link)}
+                      requestPackage: {type: string, format: file, title: Registration certificate request package}
               uiSchema:
                   providedAttestations: {ui:components: {textWidget: textareaWidget}}
               onSubmit:
@@ -121,7 +121,7 @@ steps:
                             entitlements: $.entitlements
                             providedAttestations: $.providedAttestations
                             statusEndpoint: $.statusEndpoint
-                            requestPackageUrl: $.requestPackageUrl
+                            requestPackage: $.requestPackage
             - id: lock
               roles: [providerapplicant]
               title: Issue registration certificate request Passport

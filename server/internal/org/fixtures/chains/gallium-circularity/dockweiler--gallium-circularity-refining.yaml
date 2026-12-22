@@ -35,12 +35,12 @@ domain:
                 - purityGrade
                 - gaPurityPct
                 - metallicImpuritiesSummary
-                - certificateOfAnalysisUrl
+                - certificateOfAnalysis
                 - lotNumber
                 - netMassKg
                 - packageType
                 - destinationOrg
-                - transferSpecSheetUrl
+                - transferSpecSheet
                 - locked
             catalogs:
                 feedMaterialType: intermediateForms
@@ -108,11 +108,11 @@ dpp:
                 "purityGrade": $b.purityGrade,
                 "gaPurityPct": $b.gaPurityPct,
                 "metallicImpuritiesSummary": $b.metallicImpuritiesSummary,
-                "certificateOfAnalysisUrl": $b.certificateOfAnalysisUrl,
+                "certificateOfAnalysis": $b.certificateOfAnalysis,
                 "netMassKg": $b.netMassKg,
                 "packageType": $b.packageType,
                 "destinationOrg": $b.destinationOrg,
-                "transferSpecSheetUrl": $b.transferSpecSheetUrl,
+                "transferSpecSheet": $b.transferSpecSheet,
                 "feedIntermediate": $feed.lot,
                 "feedIntermediateNetMassKg": $feed.snapshot.netMassKg,
                 "rows": [
@@ -195,12 +195,12 @@ steps:
                   purityGrade: purityGrades
               schema:
                   type: object
-                  required: [purityGrade, gaPurityPct, certificateOfAnalysisUrl]
+                  required: [purityGrade, gaPurityPct, certificateOfAnalysis]
                   properties:
                       purityGrade: {type: string, title: Purity grade}
                       gaPurityPct: {type: number, minimum: 0, maximum: 100, title: Gallium purity (%)}
                       metallicImpuritiesSummary: {type: string, title: Metallic impurities summary}
-                      certificateOfAnalysisUrl: {type: string, format: uri, title: Certificate of analysis (link)}
+                      certificateOfAnalysis: {type: string, format: file, title: Certificate of analysis, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -209,7 +209,7 @@ steps:
                   metallicImpuritiesSummary:
                       ui:components: {textWidget: textareaWidget}
                       ui:options: {layoutSpan: true}
-                  certificateOfAnalysisUrl:
+                  certificateOfAnalysis:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -229,7 +229,7 @@ steps:
                             purityGrade: $.purityGrade
                             gaPurityPct: $.gaPurityPct
                             metallicImpuritiesSummary: $.metallicImpuritiesSummary
-                            certificateOfAnalysisUrl: $.certificateOfAnalysisUrl
+                            certificateOfAnalysis: $.certificateOfAnalysis
             - id: transfer
               roles: [tbsoperator]
               title: Transfer to wafer production
@@ -238,7 +238,7 @@ steps:
                   destinationOrg: recipients
               schema:
                   type: object
-                  required: [lotNumber, netMassKg, packageType, destinationOrg, transferSpecSheetUrl]
+                  required: [lotNumber, netMassKg, packageType, destinationOrg, transferSpecSheet]
                   properties:
                       lotNumber:
                           type: string
@@ -248,7 +248,7 @@ steps:
                       netMassKg: {type: number, exclusiveMinimum: 0, title: Net mass (kg)}
                       packageType: {type: string, title: Package type}
                       destinationOrg: {type: string, default: ifw, title: Destination organization}
-                      transferSpecSheetUrl: {type: string, format: uri, title: Transfer specification sheet (link)}
+                      transferSpecSheet: {type: string, format: file, title: Transfer specification sheet, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
@@ -259,7 +259,7 @@ steps:
                       ui:components: {selectWidget: radioWidget}
                   destinationOrg:
                       ui:components: {selectWidget: radioWidget}
-                  transferSpecSheetUrl:
+                  transferSpecSheet:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -276,7 +276,7 @@ steps:
                             netMassKg: $.netMassKg
                             packageType: $.packageType
                             destinationOrg: $.destinationOrg
-                            transferSpecSheetUrl: $.transferSpecSheetUrl
+                            transferSpecSheet: $.transferSpecSheet
             - id: lock
               roles: [tbsoperator]
               title: Issue refined gallium passport

@@ -143,7 +143,7 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	cfg, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
 		Target:  org.SeedTargetFeragameDomain,
 		Staging: org.MatrixSeedStaging(),
-		DPPs:    server.orgDPPs,
+		DPPs:    server.orgDPPs, Files: server.orgFiles,
 	})
 	if err != nil {
 		t.Fatal(err)

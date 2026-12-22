@@ -18,7 +18,7 @@ domain:
     entities:
         precursor:
             label: {one: Precursor, other: Precursors}
-            fields: [synthesisConditions, testReportUrl, dataSheetUrl, dataSheetInfo, locked]
+            fields: [synthesisConditions, testReport, dataSheet, dataSheetInfo, locked]
             number:
                 id: "'PRE-' & $yymmdd & '-' & $string($n)"
             inputs:
@@ -42,8 +42,8 @@ dpp:
               $cans := $inputs[field = "tminCanisters"];
               {
                 "precursor": $subjectId,
-                "dataSheet": $p.dataSheetUrl,
-                "testReport": $p.testReportUrl,
+                "dataSheet": $p.dataSheet,
+                "testReport": $p.testReport,
                 "tminCanisters": $cans.lot,
                 "tminPurityPercent": $cans.snapshot.purityPercent
               }
@@ -87,22 +87,22 @@ steps:
               schema:
                   type: object
                   properties:
-                      testReportUrl: {type: string, format: uri, title: Testing report (link)}
+                      testReport: {type: string, format: file, title: Testing report, accept: [application/pdf, image/*]}
               onSubmit:
                   transform:
                       - op: patch
                         entity: precursor
                         id: $instance.id
-                        set: {testReportUrl: $.testReportUrl}
+                        set: {testReport: $.testReport}
             - id: dataSheet
               roles: [projectmanager]
               title: Advanced indium precursor data sheet
-              readyWhen: '$type($lookup($domain.precursor, $instance.id).synthesisConditions) = "string" and $not($exists($lookup($domain.precursor, $instance.id).dataSheetUrl))'
+              readyWhen: '$type($lookup($domain.precursor, $instance.id).synthesisConditions) = "string" and $not($exists($lookup($domain.precursor, $instance.id).dataSheet))'
               schema:
                   type: object
-                  required: [dataSheetUrl, dataSheetInfo]
+                  required: [dataSheet, dataSheetInfo]
                   properties:
-                      dataSheetUrl: {type: string, format: uri, title: Precursor data sheet (link)}
+                      dataSheet: {type: string, format: file, title: Precursor data sheet, accept: [application/pdf, image/*]}
                       dataSheetInfo: {type: string, minLength: 1, title: Precursor additional information}
               uiSchema:
                   dataSheetInfo: {ui:components: {textWidget: textareaWidget}}
@@ -112,13 +112,13 @@ steps:
                         entity: precursor
                         id: $instance.id
                         set:
-                            dataSheetUrl: $.dataSheetUrl
+                            dataSheet: $.dataSheet
                             dataSheetInfo: $.dataSheetInfo
             - id: lock
               roles: [projectmanager]
               title: Issue precursor passport
               readyWhen: >-
-                $type($lookup($domain.precursor, $instance.id).dataSheetUrl) = "string"
+                $type($lookup($domain.precursor, $instance.id).dataSheet) = "object"
                 and $not($lookup($domain.precursor, $instance.id).locked = true)
               schema: {type: object, properties: {}}
               onSubmit:

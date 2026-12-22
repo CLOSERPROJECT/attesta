@@ -52,12 +52,12 @@ None. `ecosistem` appears in no other legacy Stream. Chain 018 (`raee-temp`, 7c8
 
 ## Dropped or stubbed fields
 
-File fields become URL fields (`type: string, format: uri`, or arrays of them):
+File fields (`type: string, format: file`, arrays for lists), under their legacy names:
 
-- 1.3 `weighingTickets`, `transportDocuments`, `intakePhotos` → `weighingTicketUrls`, `transportDocumentUrls`, `intakePhotoUrls`.
-- 3.3 `treatmentReport` (single file) → `treatmentReportUrl`; `treatmentPhotos`, `equipmentLogs` → `treatmentPhotoUrls`, `equipmentLogUrls`.
-- 5.2 `laboratoryReports`, `classificationDocuments`, `endOfWasteDeclarations`, `authorizationExtracts` → `…Urls`.
-- 6.2 `firDocuments`, `deliveryNotes`, `outboundWeighingTickets`, `otherDocuments` → `…Urls`.
+- 1.3 `weighingTickets`, `transportDocuments`, `intakePhotos`.
+- 3.3 `treatmentReport` (single file), `treatmentPhotos`, `equipmentLogs`.
+- 5.2 `laboratoryReports`, `classificationDocuments`, `endOfWasteDeclarations`, `authorizationExtracts`.
+- 6.2 `firDocuments`, `deliveryNotes`, `outboundWeighingTickets`, `otherDocuments`.
 
 Re-keyed instance ids are dropped (the Job instance carries them): `inboundLoadId` in 1.2, `treatmentCampaignId` in 3.2, 4.1, 4.2 and 6.3, and `outputBatchId` inside 5.1 `outputDecisions` (5.1 is now one decision per batch instance, not an array).
 

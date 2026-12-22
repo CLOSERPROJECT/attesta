@@ -39,11 +39,11 @@ domain:
                 - averageTtvUm
                 - dislocationDensityCm2
                 - acceptDisposition
-                - metrologyReportUrl
+                - metrologyReport
                 - waferLotId
                 - releasedWaferCount
                 - destinationOrg
-                - releasePackageUrl
+                - releasePackage
                 - locked
             catalogs:
                 crystalGrowthMethod: crystalGrowthMethods
@@ -109,9 +109,9 @@ dpp:
                 "averageTtvUm": $g.averageTtvUm,
                 "dislocationDensityCm2": $g.dislocationDensityCm2,
                 "acceptDisposition": $g.acceptDisposition,
-                "metrologyReportUrl": $g.metrologyReportUrl,
+                "metrologyReport": $g.metrologyReport,
                 "destinationOrg": $g.destinationOrg,
-                "releasePackageUrl": $g.releasePackageUrl,
+                "releasePackage": $g.releasePackage,
                 "secondaryGaLot": $ga.lot,
                 "secondaryGaPurityGrade": $ga.snapshot.purityGrade,
                 "rows": [
@@ -192,21 +192,21 @@ steps:
                   acceptDisposition: dispositions
               schema:
                   type: object
-                  required: [waferCount, acceptDisposition, metrologyReportUrl]
+                  required: [waferCount, acceptDisposition, metrologyReport]
                   properties:
                       waferCount: {type: integer, minimum: 1, title: Wafer count}
                       averageThicknessUm: {type: number, minimum: 0, title: Average thickness (um)}
                       averageTtvUm: {type: number, minimum: 0, title: Average TTV (um)}
                       dislocationDensityCm2: {type: number, minimum: 0, title: Dislocation density (cm^-2)}
                       acceptDisposition: {type: string, title: Disposition}
-                      metrologyReportUrl: {type: string, format: uri, title: Metrology report (link)}
+                      metrologyReport: {type: string, format: file, title: Metrology report, accept: [application/pdf, image/*]}
               uiSchema:
                   ui:options:
                       layout: cols-2
                   acceptDisposition:
                       ui:components: {selectWidget: radioWidget}
                       ui:options: {layoutSpan: true}
-                  metrologyReportUrl:
+                  metrologyReport:
                       ui:options: {layoutSpan: true}
               onSubmit:
                   transform:
@@ -219,7 +219,7 @@ steps:
                             averageTtvUm: $.averageTtvUm
                             dislocationDensityCm2: $.dislocationDensityCm2
                             acceptDisposition: $.acceptDisposition
-                            metrologyReportUrl: $.metrologyReportUrl
+                            metrologyReport: $.metrologyReport
             - id: release
               roles: [projectmanager, chemicalprocesstechnologist, analyticalchemist]
               title: Wafer lot release for deposition
@@ -250,7 +250,7 @@ steps:
                       expr: $string($lookup($domain.growthBatch, $instance.id).waferCount)
               schema:
                   type: object
-                  required: [waferLotId, releasedWaferCount, destinationOrg, releasePackageUrl]
+                  required: [waferLotId, releasedWaferCount, destinationOrg, releasePackage]
                   properties:
                       waferLotId:
                           type: string
@@ -263,7 +263,7 @@ steps:
                           minimum: 1
                           maximum: {$data: '1/producedWaferCount'}
                           title: Released wafer count
-                      releasePackageUrl: {type: string, format: uri, title: Release package (link)}
+                      releasePackage: {type: string, format: file, title: Release package}
                       producedWaferCount: {type: number}
               uiSchema:
                   ui:options:
@@ -273,7 +273,7 @@ steps:
                           shadcn4Text: {class: org-text-uppercase}
                   destinationOrg:
                       ui:components: {selectWidget: radioWidget}
-                  releasePackageUrl:
+                  releasePackage:
                       ui:options: {layoutSpan: true}
                   producedWaferCount:
                       ui:components: {numberField: hiddenField}
@@ -297,7 +297,7 @@ steps:
                             waferLotId: $uppercase($trim($.waferLotId))
                             releasedWaferCount: $.releasedWaferCount
                             destinationOrg: $.destinationOrg
-                            releasePackageUrl: $.releasePackageUrl
+                            releasePackage: $.releasePackage
             - id: lock
               roles: [projectmanager]
               title: Issue wafer lot passport

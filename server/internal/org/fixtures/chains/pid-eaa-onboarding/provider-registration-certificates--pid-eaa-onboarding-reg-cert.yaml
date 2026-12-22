@@ -28,7 +28,7 @@ domain:
                 - jwtType
                 - issuedAt
                 - statusEndpoint
-                - certificateFileUrl
+                - certificateFile
                 - locked
             number:
                 id: "'RC-' & $string($n)"
@@ -66,7 +66,7 @@ dpp:
                 "jwtType": $c.jwtType,
                 "issuedAt": $c.issuedAt,
                 "statusEndpoint": $c.statusEndpoint,
-                "certificateFileUrl": $c.certificateFileUrl,
+                "certificateFile": $c.certificateFile,
                 "rows": [
                   $row("Registration certificate", $subjectId),
                   $row("Request", $req.lot),
@@ -134,7 +134,7 @@ steps:
                       jwtType: {type: string, title: JWT type, enum: [rc-wrp+jwt], default: rc-wrp+jwt}
                       issuedAt: {type: string, format: date, title: Issued at, default: $today}
                       statusEndpoint: {type: string, format: uri, title: Status endpoint}
-                      certificateFileUrl: {type: string, format: uri, title: Issued registration certificate (link)}
+                      certificateFile: {type: string, format: file, title: Issued registration certificate}
               onSubmit:
                   transform:
                       - op: patch
@@ -145,7 +145,7 @@ steps:
                             jwtType: $.jwtType
                             issuedAt: $.issuedAt
                             statusEndpoint: $.statusEndpoint
-                            certificateFileUrl: $.certificateFileUrl
+                            certificateFile: $.certificateFile
             - id: lock
               roles: [registrationcertificateofficer]
               title: Issue registration certificate Passport

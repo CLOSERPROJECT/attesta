@@ -33,8 +33,8 @@ steps:
       task: load/evidence
       of: loadA
       values:
-          weighingTicketUrls: [https://example.org/ecosistem/pesa/PES-2026-1187.pdf]
-          transportDocumentUrls: [https://example.org/ecosistem/fir/FIR-2026-004412.pdf]
+          weighingTickets: [{file: "PES-2026-1187.pdf"}]
+          transportDocuments: [{file: "FIR-2026-004412.pdf"}]
     - org: ecosistem
       stream: ecosistem-raee-intake
       task: load/sorting
@@ -136,8 +136,8 @@ steps:
       task: campaign/evidence
       of: camp
       values:
-          treatmentReportUrl: https://example.org/ecosistem/trattamento/CT-2026-018-verbale.pdf
-          treatmentPhotoUrls: [https://example.org/ecosistem/trattamento/CT-2026-018-foto1.jpg]
+          treatmentReport: {file: "CT-2026-018-verbale.pdf"}
+          treatmentPhotos: [{file: "CT-2026-018-foto1.jpg"}]
     - org: ecosistem
       stream: ecosistem-raee-treatment
       task: campaign/outputs
@@ -200,8 +200,8 @@ steps:
       task: batch/compliance
       of: out1
       values:
-          laboratoryReportUrls: [https://example.org/ecosistem/analisi/RDP-2026-0771.pdf]
-          endOfWasteDeclarationUrls: [https://example.org/ecosistem/eow/DC-2026-018.pdf]
+          laboratoryReports: [{file: "RDP-2026-0771.pdf"}]
+          endOfWasteDeclarations: [{file: "DC-2026-018.pdf"}]
     - org: ecosistem
       stream: ecosistem-raee-output
       task: batch/shipments
@@ -214,8 +214,8 @@ steps:
       task: batch/gateOutDocs
       of: out1
       values:
-          deliveryNoteUrls: [https://example.org/ecosistem/ddt/DDT-2026-0905.pdf]
-          outboundWeighingTicketUrls: [https://example.org/ecosistem/pesa/PES-OUT-2026-0412.pdf]
+          deliveryNotes: [{file: "DDT-2026-0905.pdf"}]
+          outboundWeighingTickets: [{file: "PES-OUT-2026-0412.pdf"}]
     - org: ecosistem
       stream: ecosistem-raee-output
       task: batch/lock
