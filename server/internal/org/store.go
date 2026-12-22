@@ -59,7 +59,9 @@ type OpenDomainStore interface {
 	// append records and stamp closings (zero to {S,·}, {S,0} to {S,t}); anything
 	// else is an error. fn may run more than once and must not have side effects;
 	// its error is returned unchanged. A minted entity or appended Job instance
-	// whose id a closed record holds fails with ErrClosedRecord, not a retry.
+	// whose id a closed record holds fails with ErrClosedRecord, not a retry. An
+	// appended Submission that lists a file which another Submission lists, open or
+	// closed, fails with ErrFileTaken; of two concurrent writes only one can take it.
 	// Returns the written Domain and the revision of this write, or
 	// ErrDomainConflict when retries are exhausted.
 	Update(ctx context.Context, scope Scope, fn func(Domain) (Domain, error)) (Domain, int64, error)
@@ -97,6 +99,13 @@ type ClosedJobInstancePager interface {
 	ListClosedJobInstances(ctx context.Context, scope Scope, jobID string, offset, limit int) (page []JobInstance, total int, err error)
 }
 
+type SubmissionFileReader interface {
+	// FilesInSubmissions returns which of ids the Submissions of scope list, open and
+	// closed. A scope without a Domain lists none. It never answers on partial data: the
+	// clean-up deletes what is not in the result.
+	FilesInSubmissions(ctx context.Context, scope Scope, ids []string) (map[string]bool, error)
+}
+
 // DomainStore persists the stream Domain: every record a Commit wrote, each
 // stamped closed or not (ADR-0020). Only closing writes stamps; the store never
 // evaluates Config.
@@ -104,6 +113,7 @@ type DomainStore interface {
 	OpenDomainStore
 	DomainEntityReader
 	ClosedJobInstancePager
+	SubmissionFileReader
 }
 
 var _ DomainStore = (*MemoryDomainStore)(nil)
@@ -204,6 +214,9 @@ var ErrDomainConflict = fmt.Errorf("org: domain changed concurrently")
 // ErrClosedRecord means a write used an id that a closed record holds.
 var ErrClosedRecord = errors.New("org: id belongs to a closed record")
 
+// ErrFileTaken means a write lists an upload that another Submission already took.
+var ErrFileTaken = errors.New("org: file belongs to another submission")
+
 // MemoryDomainStore is an in-memory DomainStore. It keeps the whole Domain and
 // derives the Open Domain on read.
 type MemoryDomainStore struct {
@@ -302,6 +315,9 @@ func (s *MemoryDomainStore) Update(_ context.Context, scope Scope, fn func(Domai
 	}
 	if write.reusesClosedID(full) {
 		return Domain{}, 0, ErrClosedRecord
+	}
+	if len(filesListed(full.Submissions, write.files())) > 0 {
+		return Domain{}, 0, ErrFileTaken
 	}
 	write.apply(&full)
 	s.byKey[key] = full
@@ -448,6 +464,31 @@ func (s *MemoryDomainStore) ListClosedJobInstances(_ context.Context, scope Scop
 	start := min(max(offset, 0), total)
 	end := min(start+max(limit, 0), total)
 	return newestFirst[start:end], total, nil
+}
+
+func (s *MemoryDomainStore) FilesInSubmissions(_ context.Context, scope Scope, ids []string) (map[string]bool, error) {
+	scope, err := scope.Normalize()
+	if err != nil {
+		return nil, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return filesListed(s.byKey[scopeKey(scope)].Submissions, ids), nil
+}
+
+func filesListed(subs []Submission, ids []string) map[string]bool {
+	out := map[string]bool{}
+	if len(ids) == 0 {
+		return out
+	}
+	for _, sub := range subs {
+		for _, id := range sub.Files {
+			if slices.Contains(ids, id) {
+				out[id] = true
+			}
+		}
+	}
+	return out
 }
 
 // refValueSet is the stored refs a record must hold one of; blank ids match nothing.
@@ -752,6 +793,7 @@ func filterDomain(full Domain, entity func(kind, id string) bool, job func(JobIn
 	for _, sub := range full.Submissions {
 		if submission(sub) {
 			sub.EntitiesTouched = append([]EntityTouch(nil), sub.EntitiesTouched...)
+			sub.Files = slices.Clone(sub.Files)
 			out.Submissions = append(out.Submissions, sub)
 		}
 	}
@@ -798,6 +840,7 @@ func cloneSubmissions(in []Submission) []Submission {
 	for i, s := range in {
 		out[i] = s
 		out[i].EntitiesTouched = append([]EntityTouch(nil), s.EntitiesTouched...)
+		out[i].Files = slices.Clone(s.Files)
 	}
 	return out
 }

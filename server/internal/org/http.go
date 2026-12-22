@@ -93,6 +93,8 @@ func (h *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.handleEvents(w, r)
 	case path == filesPath:
 		h.handleFileUpload(w, r)
+	case strings.HasPrefix(path, filesPath+"/"):
+		h.handleFileOpen(w, r, strings.TrimPrefix(path, filesPath+"/"))
 	case strings.HasPrefix(path, ArtifactProxyPathPrefix):
 		h.handleArtifact(w, r, strings.TrimPrefix(path, ArtifactProxyPathPrefix))
 	default:
@@ -907,11 +909,11 @@ func writeCommitError(w http.ResponseWriter, err error) {
 		switch ce.Kind {
 		case "unauthorized":
 			http.Error(w, "forbidden", http.StatusForbidden)
-		case "unknown-target", "prep", "input":
+		case "unknown-target", "prep", "input", "file":
 			http.Error(w, ce.Message, http.StatusBadRequest)
 		case "forbidden":
 			http.Error(w, ce.Message, http.StatusForbidden)
-		case "mutate", "passport-exists", "conflict":
+		case "mutate", "passport-exists", "conflict", "file-taken":
 			http.Error(w, ce.Message, http.StatusConflict)
 		default:
 			http.Error(w, "commit failed", http.StatusInternalServerError)

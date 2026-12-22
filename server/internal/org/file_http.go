@@ -10,7 +10,10 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
+	"time"
 )
 
 const filesPath = "/api/org/files"
@@ -250,4 +253,114 @@ func (k *readErrorKeeper) Read(p []byte) (int, error) {
 		k.err = err
 	}
 	return n, err
+}
+
+// handleFileOpen answers 404 for every file the viewer may not open, so that an id never
+// tells whether a file exists.
+func (h *API) handleFileOpen(w http.ResponseWriter, r *http.Request, id string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	c := h.TaskCommitter
+	if h.Gate == nil || c == nil || c.Files == nil {
+		http.Error(w, "org files not configured", http.StatusInternalServerError)
+		return
+	}
+	op, ok := h.Gate(w, r)
+	if !ok {
+		return
+	}
+	q := r.URL.Query()
+	upload, err := c.shownFile(r.Context(), op.Org, q.Get("stream"), strings.TrimSpace(q.Get("instance")), id)
+	var content io.ReadCloser
+	if err == nil && r.Method == http.MethodGet {
+		content, err = c.Files.Open(r.Context(), id)
+	}
+	if errors.Is(err, ErrNotFound) {
+		http.Error(w, "file not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		http.Error(w, "failed to open file", http.StatusInternalServerError)
+		return
+	}
+	for key, value := range fileHeaders(upload) {
+		w.Header().Set(key, value)
+	}
+	w.Header().Set("Content-Length", strconv.FormatInt(upload.Size, 10))
+	if content == nil {
+		return
+	}
+	defer content.Close()
+	_, _ = io.Copy(w, content)
+}
+
+// shownFile returns ErrNotFound unless the Org stream instance shows the file.
+func (c *TaskCommitter) shownFile(ctx context.Context, org, stream, instanceID, id string) (Upload, error) {
+	scope, err := Scope{Org: org, Stream: stream}.Normalize()
+	if err != nil || instanceID == "" || !fileIDRE.MatchString(id) {
+		return Upload{}, ErrNotFound
+	}
+	cfg, err := activeConfig(ctx, c.Configs, scope)
+	if err != nil {
+		return Upload{}, err
+	}
+	domain, err := ReadStreamInstanceDomain(ctx, c.Domains, cfg, scope, instanceID)
+	if err != nil {
+		return Upload{}, err
+	}
+	if !instanceShowsFile(cfg, domain, instanceID, id) {
+		return Upload{}, ErrNotFound
+	}
+	upload, err := c.Files.Get(ctx, id)
+	if err != nil {
+		return Upload{}, err
+	}
+	if upload.scope() != scope {
+		return Upload{}, ErrNotFound
+	}
+	return upload, nil
+}
+
+func instanceShowsFile(cfg OrgConfig, domain Domain, instanceID, id string) bool {
+	members := resolveStreamMembers(cfg, configExprDomain(cfg, domain, time.Now()), instanceID)
+	// A Job instance that closed with this instance stays its member, whatever the facts say now.
+	closedWith := map[jobKey]bool{}
+	for _, inst := range domain.JobInstances {
+		if inst.Closing.Instance == instanceID {
+			closedWith[inst.key()] = true
+		}
+	}
+	for _, sub := range domain.Submissions {
+		if !closedWith[jobKey{sub.JobID, sub.JobInstanceID}] && !members.has(sub.JobID, sub.JobInstanceID) {
+			continue
+		}
+		if slices.Contains(sub.Files, id) {
+			return true
+		}
+		for _, touch := range sub.EntitiesTouched {
+			if holdsFile(domain.Entities[touch.Entity][touch.ID], id) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func holdsFile(v any, id string) bool {
+	switch x := v.(type) {
+	case map[string]any:
+		if x[fileIDKey] == id {
+			return true
+		}
+		for _, child := range x {
+			if holdsFile(child, id) {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(x, func(item any) bool { return holdsFile(item, id) })
+	}
+	return false
 }

@@ -210,6 +210,10 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	wantsPassport := taskOnSubmitDPP(task)
 
 	clock := c.clock()
+	value, files, err := c.takeFiles(ctx, scope, op, ref, task, req.Value, clock)
+	if err != nil {
+		return CommitResult{}, err
+	}
 	ts := clock.Format(time.RFC3339Nano)
 	today := plantDay(cfg, clock)
 
@@ -225,7 +229,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		// as $instance.id for readyWhen.
 		readyInstanceID := jobInstanceID
 		if mintKind == MintKindStartingNew && strings.TrimSpace(jobInstanceID) == "" {
-			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, req.Value, stream)
+			readyInstanceID = seedBindingOf(job).startingNewSeed(ev, value, stream)
 		}
 		allowed, err := c.Authorizer.AllowCommit(ctx, AuthorizeCommit{
 			Operator:      op,
@@ -249,7 +253,7 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 		if userName == "" {
 			userName = strings.TrimSpace(op.UserID)
 		}
-		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, req.Value, transform, clock, mintKind)
+		applied, err = applyConfigCommit(domain, cfg, job, task, ref, jobInstanceID, op.UserID, userName, value, files, transform, clock, mintKind)
 		if err != nil {
 			return Domain{}, err
 		}
@@ -275,6 +279,9 @@ func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIden
 	})
 	if errors.Is(err, ErrDomainConflict) {
 		return CommitResult{}, &CommitError{Kind: "conflict", Message: "the data changed while saving; please retry"}
+	}
+	if errors.Is(err, ErrFileTaken) {
+		return CommitResult{}, &CommitError{Kind: "file-taken", Message: "a file in this form is already part of another submission. Remove it and upload it again."}
 	}
 	if errors.Is(err, ErrClosedRecord) {
 		return CommitResult{}, &CommitError{Kind: "mutate", Message: err.Error()}

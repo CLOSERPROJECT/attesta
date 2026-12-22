@@ -140,7 +140,7 @@ Common environment variables (see `.env.example` for local defaults):
   checkout-scoped `.env.appwrite`
 - `PUBLIC_BASE_URL` - public origin for invite/reset/verify links (no trailing slash)
 - `APPWRITE_ORG_ASSETS_BUCKET` - default `org-assets`
-- `ATTACHMENT_MAX_BYTES` - default 25 MiB
+- `ATTACHMENT_MAX_BYTES` - largest attachment, and largest file in an Org Task form; default 25 MiB
 - `ANYONE_CAN_CREATE_ACCOUNT` - default `true`; set `false` as an emergency kill switch
 - `SESSION_TTL_DAYS`, `COOKIE_SECURE`
 

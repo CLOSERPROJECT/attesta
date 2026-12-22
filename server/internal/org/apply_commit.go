@@ -37,6 +37,7 @@ func applyConfigCommit(
 	ref TaskPathRef,
 	jobInstanceID, userID, userName string,
 	value map[string]any,
+	files []string,
 	transform any,
 	now time.Time,
 	mintKind MintKind,
@@ -86,6 +87,7 @@ func applyConfigCommit(
 	req.CreatedAt = now
 	req.UserID = userID
 	req.UserName = userName
+	req.Files = files
 
 	resultInstanceID := jobInstanceID
 	if mintKind == MintKindStartingNew {

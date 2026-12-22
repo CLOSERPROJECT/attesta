@@ -117,11 +117,7 @@ func fileObject(schema map[string]any, at, path string) (*fileShape, error) {
 		if name == fileIDKey {
 			return nil, fmt.Errorf("%s: %s is reserved for file references", nodeAt, fileIDKey)
 		}
-		nodePath := name
-		if path != "" {
-			nodePath = path + "." + name
-		}
-		child, err := fileProperty(node, nodeAt, name, nodePath)
+		child, err := fileProperty(node, nodeAt, name, joinPath(path, name))
 		if err != nil {
 			return nil, err
 		}

@@ -460,6 +460,26 @@ recap:
 
 Rules when authored: `entity` must be a declared `domain.entities` kind that declares `fields` or `refs`; at least one column; each `columns[].field` must be one of the kind's facts (or be reserved `id`); no duplicate fields; unknown column keys are rejected. `labelsFrom` must name an existing list-of-`{key,label}` catalog and is rejected on reserved `id`. `format` accepts only `check`, cannot combine with `labelsFrom`, and is rejected on reserved `id`. Omit `labelsFrom` / `format` or set them to YAML null to leave the column unmapped / default-boolean; empty or non-string values when the key is present are parse errors. At projection: mapped string keys become label strings; unknown catalog keys stay raw; missing facts omit the cell; non-string values (including booleans) and columns without `labelsFrom` are unchanged; `format` is carried on `TaskRecapCol` for the SPA. Submission-mode recap does not use `labelsFrom` or `format`. Omit `recap` (or leave it empty) when the Task has no overview table.
 
+### File fields (Task form)
+
+A **File field** ([ADR-0027](../adr/0027-org-task-form-files.md)) stores what a person uploads. One file, or several:
+
+```yaml
+photo: {type: string, format: file, title: Photo, accept: [image/*, application/pdf]}
+reports:
+    type: array
+    title: Reports
+    items: {type: string, format: file, accept: [application/pdf]}
+    minItems: 1
+    maxItems: 5
+```
+
+- **Where:** a property of the form, of a nested object, or of an object that is a list item. Anywhere else (`additionalProperties`, `if`/`then`/`oneOf`, a Task with `dynamicProperties`) the Config is refused, with the path in the message.
+- **`accept`** is optional; without it every type is taken. Entries are MIME types or `type/*`. The server decides the type from the content, so list what it can tell: the image formats (iPhone photos are `image/heic`), `application/pdf`, `text/csv`, `text/plain`, `application/json`, `application/zip`, and the full MIME types of Office and OpenDocument files. `image/*` also takes SVG, which is stored but only ever downloaded.
+- **Required:** list the property in `required`. `minItems` alone does not make a list required.
+- **In transforms** the value is one object, `{fileId, name, type, size, sha256}`, or a list of them. Copy it whole (`photo: $.photo`): the file opens only where a Submission or an entity still holds its `fileId`.
+- `fileId` is reserved as a property name in every form, and a Commit that sends an object with that key outside a File field is refused.
+
 ### `scope` (Task, optional)
 
 Task-level tab selector over a catalog. Picking a tab (a) filters the Task recap rows (entities, or Submissions without `recap`) whose `scope.field` fact equals the key and (b) fills the form field `scope.field` with that key and hides it.
