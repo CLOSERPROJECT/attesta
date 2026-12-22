@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 )
 
 // LeaveOrganization removes the session user from their organization when allowed.
@@ -87,7 +88,7 @@ func (a *Affiliation) notifyMemberLeft(ctx context.Context, orgSlug string, leav
 	if leaverEmail == "" {
 		leaverEmail = strings.TrimSpace(leaver.ID)
 	}
-	a.notify(ctx, MailMessage{
+	a.notify(ctx, mail.Message{
 		Kind:    MailKindMemberLeft,
 		To:      to,
 		Subject: "Member left: " + orgName,

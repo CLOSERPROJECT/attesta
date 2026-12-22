@@ -12,7 +12,6 @@ import (
 	"go.mongodb.org/mongo-driver/mongo/options"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport/mongotest"
 )
 

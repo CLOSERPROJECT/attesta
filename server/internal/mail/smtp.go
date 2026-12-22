@@ -1,4 +1,4 @@
-package main
+package mail
 
 import (
 	"context"
@@ -12,7 +12,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 )
 
-// smtpSecureMode selects how the SMTP connection is secured.
 type smtpSecureMode int
 
 const (
@@ -21,9 +20,6 @@ const (
 	smtpSecureImplicitTLS
 )
 
-// parseSMTPSecure maps SMTP_SECURE env values to a typed mode.
-// Empty/unknown → plain; "true"|"1"|"yes"|"on"|"starttls" → STARTTLS;
-// "tls"|"ssl" → implicit TLS (typically port 465).
 func parseSMTPSecure(v string) smtpSecureMode {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "tls", "ssl":
@@ -35,33 +31,30 @@ func parseSMTPSecure(v string) smtpSecureMode {
 	}
 }
 
-// smtpMailer sends plaintext MailMessage over SMTP (stdlib net/smtp).
 type smtpMailer struct {
-	host          string
-	port          string
-	username      string
-	password      string
-	from          string
-	secure        smtpSecureMode
-	publicBaseURL string
+	host     string
+	port     string
+	username string
+	password string
+	from     string
+	secure   smtpSecureMode
+	baseURL  string
 }
 
-// newMailerFromEnv returns an SMTP mailer when SMTP_HOST is set; otherwise noopMailer.
+// FromEnv sends over SMTP when SMTP_HOST is set and drops every message when
+// it is not. It reads:
 //
-// Env:
-//
-//	SMTP_HOST        — required to enable (empty → noop)
-//	SMTP_PORT        — default 1025 (Mailpit)
-//	SMTP_USER        — optional (empty OK for Mailpit)
-//	SMTP_PASSWORD    — optional
-//	SMTP_FROM        — default attesta@localhost
-//	SMTP_SECURE      — empty/plain for Mailpit; "true"|"starttls" for STARTTLS; "tls" for implicit TLS (465)
-//	PUBLIC_BASE_URL  — origin for AbsoluteURL (e.g. http://localhost:3000); empty → path-only links
-func newMailerFromEnv() Mailer {
-	publicBaseURL := publicorigin.FromEnv()
+//	SMTP_PORT        default 1025 (Mailpit)
+//	SMTP_USER        optional
+//	SMTP_PASSWORD    optional
+//	SMTP_FROM        default attesta@localhost
+//	SMTP_SECURE      empty for plain; "true" or "starttls" for STARTTLS; "tls" or "ssl" for implicit TLS (465)
+//	PUBLIC_BASE_URL  origin of the links in messages
+func FromEnv() Mailer {
+	baseURL := publicorigin.FromEnv()
 	host := strings.TrimSpace(os.Getenv("SMTP_HOST"))
 	if host == "" {
-		return noopMailer{publicBaseURL: publicBaseURL}
+		return discard{baseURL: baseURL}
 	}
 	port := strings.TrimSpace(os.Getenv("SMTP_PORT"))
 	if port == "" {
@@ -72,21 +65,21 @@ func newMailerFromEnv() Mailer {
 		from = "attesta@localhost"
 	}
 	return &smtpMailer{
-		host:          host,
-		port:          port,
-		username:      strings.TrimSpace(os.Getenv("SMTP_USER")),
-		password:      os.Getenv("SMTP_PASSWORD"),
-		from:          from,
-		secure:        parseSMTPSecure(os.Getenv("SMTP_SECURE")),
-		publicBaseURL: publicBaseURL,
+		host:     host,
+		port:     port,
+		username: strings.TrimSpace(os.Getenv("SMTP_USER")),
+		password: os.Getenv("SMTP_PASSWORD"),
+		from:     from,
+		secure:   parseSMTPSecure(os.Getenv("SMTP_SECURE")),
+		baseURL:  baseURL,
 	}
 }
 
 func (m *smtpMailer) AbsoluteURL(path string) string {
-	return mailAbsoluteURL(m.publicBaseURL, path)
+	return absoluteURL(m.baseURL, path)
 }
 
-func (m *smtpMailer) Send(ctx context.Context, msg MailMessage) error {
+func (m *smtpMailer) Send(ctx context.Context, msg Message) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -107,12 +100,11 @@ func (m *smtpMailer) Send(ctx context.Context, msg MailMessage) error {
 	case smtpSecureStartTLS:
 		return sendSMTPStartTLS(ctx, addr, m.host, auth, m.from, msg.To, raw)
 	default:
-		// Plain SMTP (Mailpit local). Prefer dial+send so ctx cancel is honored.
 		return sendSMTPPlain(ctx, addr, m.host, auth, m.from, msg.To, raw)
 	}
 }
 
-func buildSMTPMessage(from string, msg MailMessage) []byte {
+func buildSMTPMessage(from string, msg Message) []byte {
 	var b strings.Builder
 	b.WriteString("From: ")
 	b.WriteString(from)
@@ -153,7 +145,6 @@ func sendSMTPImplicitTLS(ctx context.Context, addr, serverName string, auth smtp
 	return sendSMTPDialed(ctx, addr, serverName, d.DialContext, nil, auth, from, to, raw)
 }
 
-// sendSMTPDialed dials, builds an SMTP client, optionally upgrades TLS, then sends.
 // dial must honor ctx cancel (e.g. Dialer.DialContext / tls.Dialer.DialContext).
 func sendSMTPDialed(
 	ctx context.Context,

@@ -119,15 +119,6 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	}
 }
 
-func TestSMTPMailerSendCanceledAndAuth(t *testing.T) {
-	mailer := &smtpMailer{host: "127.0.0.1", port: "9", from: "a@b.c", username: "u", password: "p"}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := mailer.Send(ctx, MailMessage{To: []string{"x@y.z"}, Subject: "s", Body: "b"}); !errors.Is(err, context.Canceled) {
-		t.Fatalf("canceled err=%v", err)
-	}
-}
-
 func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
@@ -143,24 +134,6 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
 		t.Fatalf("status=%d", rec.Code)
-	}
-}
-
-func TestSMTPMailerSecureModesDialErrors(t *testing.T) {
-	msg := MailMessage{To: []string{"user@example.com"}, Subject: "s", Body: "b"}
-	for _, secure := range []smtpSecureMode{smtpSecureStartTLS, smtpSecureImplicitTLS, smtpSecurePlain} {
-		mailer := &smtpMailer{
-			host:     "127.0.0.1",
-			port:     "1",
-			from:     "attesta@localhost",
-			username: "user",
-			password: "pass",
-			secure:   secure,
-		}
-		err := mailer.Send(context.Background(), msg)
-		if err == nil {
-			t.Fatalf("secure=%v expected dial error", secure)
-		}
 	}
 }
 

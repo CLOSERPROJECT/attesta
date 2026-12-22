@@ -10,6 +10,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 )
 
 func testTemplates() *template.Template {
@@ -131,5 +132,5 @@ func testMux(server *Server) http.Handler {
 }
 
 func testAffiliation(server *Server, store affiliationStore) *Affiliation {
-	return NewAffiliation(server.identity, store, &recordingMailer{}, server.now, platformAdminEmails())
+	return NewAffiliation(server.identity, store, &mail.Recorder{}, server.now, platformAdminEmails())
 }

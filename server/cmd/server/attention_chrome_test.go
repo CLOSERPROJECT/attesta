@@ -17,6 +17,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 )
 
 func TestPopulateAttentionNilSafe(t *testing.T) {
@@ -35,7 +36,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
-			affiliation: NewAffiliation(&identitytest.Store{}, &failingPendingOrgCreationStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, &recordingMailer{}, nil, nil),
+			affiliation: NewAffiliation(&identitytest.Store{}, &failingPendingOrgCreationStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         time.Now,
@@ -55,7 +56,7 @@ func TestPopulateAttentionSwallowsQueueErrors(t *testing.T) {
 		server := &Server{
 			identity:    &identitytest.Store{},
 			store:       NewMemoryStore(),
-			affiliation: NewAffiliation(&identitytest.Store{}, &failingPendingJoinStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, &recordingMailer{}, nil, nil),
+			affiliation: NewAffiliation(&identitytest.Store{}, &failingPendingJoinStore{affiliationMemoryStore: newAffiliationMemoryStore(), err: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         time.Now,

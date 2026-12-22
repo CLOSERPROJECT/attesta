@@ -12,6 +12,7 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 )
 
 // Domain errors for affiliation submit/approve/reject/leave flows.
@@ -97,14 +98,14 @@ type affiliationStore interface {
 type Affiliation struct {
 	identity                  identity.Store
 	store                     affiliationStore
-	mailer                    Mailer
+	mailer                    mail.Mailer
 	now                       func() time.Time
 	platformAdminNotifyEmails []string
 }
 
-func NewAffiliation(identity identity.Store, store affiliationStore, mailer Mailer, now func() time.Time, platformAdminNotifyEmails []string) *Affiliation {
+func NewAffiliation(identity identity.Store, store affiliationStore, mailer mail.Mailer, now func() time.Time, platformAdminNotifyEmails []string) *Affiliation {
 	if mailer == nil {
-		mailer = noopMailer{}
+		mailer = mail.Discard
 	}
 	if now == nil {
 		now = time.Now
@@ -454,7 +455,7 @@ func (a *Affiliation) ApproveJoinRequest(ctx context.Context, requestID primitiv
 	}
 
 	if email := strings.TrimSpace(updated.RequesterEmail); email != "" {
-		a.notify(ctx, MailMessage{
+		a.notify(ctx, mail.Message{
 			Kind:    MailKindJoinApproved,
 			To:      []string{email},
 			Subject: "Join request approved: " + org.Name,
@@ -496,7 +497,7 @@ func (a *Affiliation) RejectJoinRequest(ctx context.Context, requestID primitive
 			body += " Reason: " + updated.RejectReason
 		}
 		body += "\n\nOpen: " + a.actionURL("/my/onboarding")
-		a.notify(ctx, MailMessage{
+		a.notify(ctx, mail.Message{
 			Kind:    MailKindJoinRejected,
 			To:      []string{email},
 			Subject: "Join request rejected: " + updated.OrgSlug,
@@ -541,7 +542,7 @@ func (a *Affiliation) SubmitOrganizationCreationRequest(ctx context.Context, use
 	}
 
 	if len(a.platformAdminNotifyEmails) > 0 {
-		a.notify(ctx, MailMessage{
+		a.notify(ctx, mail.Message{
 			Kind:    MailKindOrgCreationSubmitted,
 			To:      append([]string(nil), a.platformAdminNotifyEmails...),
 			Subject: "Organization creation request: " + name,
@@ -597,7 +598,7 @@ func (a *Affiliation) ApproveOrganizationCreationRequest(ctx context.Context, re
 	}
 
 	if email := strings.TrimSpace(updated.RequesterEmail); email != "" {
-		a.notify(ctx, MailMessage{
+		a.notify(ctx, mail.Message{
 			Kind:    MailKindOrgCreationApproved,
 			To:      []string{email},
 			Subject: "Organization creation approved: " + updated.ProposedName,
@@ -636,7 +637,7 @@ func (a *Affiliation) RejectOrganizationCreationRequest(ctx context.Context, req
 			body += " Reason: " + updated.RejectReason
 		}
 		body += "\n\nOpen: " + a.actionURL("/my/onboarding")
-		a.notify(ctx, MailMessage{
+		a.notify(ctx, mail.Message{
 			Kind:    MailKindOrgCreationRejected,
 			To:      []string{email},
 			Subject: "Organization creation rejected: " + updated.ProposedName,
@@ -862,7 +863,7 @@ func (a *Affiliation) notifyJoinSubmitted(ctx context.Context, req JoinRequest, 
 		log.Printf("affiliation mail %s: no org admins for %s", MailKindJoinSubmitted, org.Slug)
 		return
 	}
-	a.notify(ctx, MailMessage{
+	a.notify(ctx, mail.Message{
 		Kind:    MailKindJoinSubmitted,
 		To:      to,
 		Subject: "Join request: " + org.Name,
@@ -875,12 +876,12 @@ func (a *Affiliation) notifyJoinSubmitted(ctx context.Context, req JoinRequest, 
 
 func (a *Affiliation) actionURL(path string) string {
 	if a.mailer == nil {
-		return mailAbsoluteURL("", path)
+		return mail.Discard.AbsoluteURL(path)
 	}
 	return a.mailer.AbsoluteURL(path)
 }
 
-func (a *Affiliation) notify(ctx context.Context, msg MailMessage) {
+func (a *Affiliation) notify(ctx context.Context, msg mail.Message) {
 	if a.mailer == nil {
 		return
 	}

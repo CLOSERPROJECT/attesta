@@ -35,6 +35,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 )
 
 type WorkflowDef struct {
@@ -380,7 +381,7 @@ func main() {
 	server := &Server{
 		store:              NewMongoStore(db),
 		identity:           people,
-		affiliation:        NewAffiliation(people, newAffiliationMongoStore(db), newMailerFromEnv(), time.Now, platformAdminEmails()),
+		affiliation:        NewAffiliation(people, newAffiliationMongoStore(db), mail.FromEnv(), time.Now, platformAdminEmails()),
 		tmpl:               tmpl,
 		tmplByLocale:       tmplByLocale,
 		catalogs:           catalogs,

@@ -13,6 +13,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mail"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
@@ -462,7 +463,7 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		authorizer:  fakeAuthorizer{},
 		enforceAuth: true,
 		now:         func() time.Time { return now },
-		affiliation: NewAffiliation(testIdentityForSessions(now, map[string]AccountUser{sessionID: user}), hook, &recordingMailer{}, func() time.Time { return now }, nil),
+		affiliation: NewAffiliation(testIdentityForSessions(now, map[string]AccountUser{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join", nil)
@@ -557,7 +558,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &recordingMailer{}, func() time.Time { return now }, nil),
+			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -583,7 +584,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &recordingMailer{}, func() time.Time { return now }, nil),
+			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -607,7 +608,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &recordingMailer{}, func() time.Time { return now }, nil),
+			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -633,7 +634,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &recordingMailer{}, func() time.Time { return now }, nil),
+			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", strings.NewReader("intent=withdraw"))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -657,7 +658,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &recordingMailer{}, func() time.Time { return now }, nil),
+			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -677,7 +678,7 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			authorizer:  fakeAuthorizer{},
 			enforceAuth: true,
 			now:         func() time.Time { return now },
-			affiliation: NewAffiliation(identity, hook, &recordingMailer{}, func() time.Time { return now }, nil),
+			affiliation: NewAffiliation(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
