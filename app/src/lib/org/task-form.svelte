@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy, untrack, type Snippet } from 'svelte';
-	import type { FailureValidationResult } from '@sjsf/form';
 
 	import * as m from '#lib/paraglide/messages.js';
 
@@ -31,7 +30,7 @@
 	} from './form/live-numbering.js';
 	import { createHttpTaskFormPort } from './http-task-form-port.js';
 	import type { TaskFormPort } from './task-form-port.js';
-	import { formatSubmitValidationError } from './form/submit-validation.js';
+	import { submitErrorLines, type SubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 	import { setPassportInputContext } from './form/passport-input-context.js';
 	import { setFormUploadsContext } from './form/form-uploads-context.js';
@@ -139,7 +138,7 @@
 	);
 	setFormUploadsContext(uploads);
 
-	let submitError = $state.raw<string | null>(null);
+	let submitErrors = $state.raw<readonly string[]>([]);
 	let submittedTooEarly = $state(false);
 	const submitHold = $derived(submittedTooEarly ? uploads.submitHold : null);
 	$effect(() => {
@@ -193,13 +192,12 @@
 		return out;
 	}
 
-	function onFormSubmitError(result: FailureValidationResult) {
-		submitError = formatSubmitValidationError(result);
+	function onSubmitErrors(errors: readonly SubmitValidationError[]) {
+		submitErrors = live ? submitErrorLines(errors, live.plan.schemas) : [];
 	}
 
 	async function submitSealed(value: Record<string, unknown>) {
 		if (orgSession.committing) return;
-		submitError = null;
 		const mint = needsStartingNewMint({ provisionalJob, instance })
 			? ({ kind: 'startingNew' } as const)
 			: ({ kind: 'none' } as const);
@@ -235,7 +233,7 @@
 				onSubmit: (value) => {
 					void submitSealed(value);
 				},
-				onSubmitError: onFormSubmitError
+				onSubmitErrors
 			});
 			return;
 		}
@@ -261,7 +259,6 @@
 				openedDraftGeneration = generation;
 				disposeLive();
 				uploads.discard();
-				submitError = null;
 				liveNumbering = unboundLiveNumbering();
 			}
 			if (live !== null) {
@@ -407,9 +404,13 @@
 		</p>
 	{/if}
 
-	{#if submitError}
-		<p class="text-sm text-red-700" data-testid="task-submit-error" role="alert">
-			{submitError}
-		</p>
+	{#if submitErrors.length > 0}
+		<div class="text-sm text-red-700" data-testid="task-submit-error" role="alert">
+			<ul class="m-0 grid list-none gap-1 p-0">
+				{#each submitErrors as line (line)}
+					<li>{line}</li>
+				{/each}
+			</ul>
+		</div>
 	{/if}
 </section>

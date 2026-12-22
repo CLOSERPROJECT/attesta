@@ -27,7 +27,7 @@ function paint(property: Schema, required: boolean, fieldUi: Record<string, unkn
 		{ seedValue: (next) => (value = next) }
 	);
 	const { body } = render(ConfigForm, { props: { form } });
-	form.disposeLocalDraftSync?.();
+	form.stopFollowing?.();
 	const count = (pattern: RegExp) => body.match(pattern)?.length ?? 0;
 	return {
 		body,
@@ -85,7 +85,7 @@ describe('required yes/no without a default', () => {
 			{ seedValue: (next) => (value = next) }
 		);
 		const { body } = render(ConfigForm, { props: { form } });
-		form.disposeLocalDraftSync?.();
+		form.stopFollowing?.();
 		expect(body.match(/role="radio"/g)).toHaveLength(2);
 	});
 

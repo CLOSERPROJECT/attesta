@@ -86,10 +86,10 @@ describe('the value of a file field', () => {
 		const { opened, errors } = errorsOf({ panels: [{}] });
 		expect(opened).toEqual({ site: {}, panels: [{}] });
 		expect(errors.sort()).toEqual([
-			'panels.0.shot: must have required property Shot',
-			'papers: must have required property Papers',
-			'photo: must have required property Photo',
-			'site.plan: must have required property Plan'
+			'panels.0.shot: This field is required.',
+			'papers: This field is required.',
+			'photo: This field is required.',
+			'site.plan: This field is required.'
 		]);
 	});
 

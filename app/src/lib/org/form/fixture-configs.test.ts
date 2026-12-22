@@ -56,7 +56,7 @@ function paint(schema: Schema, uiSchema: UiSchemaRoot, initial = sample(schema))
 		{ derived: {}, seedValue: (next) => (value = next) }
 	);
 	const { body } = render(ConfigForm, { props: { form } });
-	form.disposeLocalDraftSync?.();
+	form.stopFollowing?.();
 	return body;
 }
 

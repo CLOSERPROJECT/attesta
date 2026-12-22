@@ -1,4 +1,3 @@
-import type { FailureValidationResult } from '@sjsf/form';
 import { untrack } from 'svelte';
 
 import * as m from '#lib/paraglide/messages.js';
@@ -12,6 +11,7 @@ import { formatFactValue } from '../worklist-overview.js';
 import { isChromeTone } from './chrome-tone.js';
 import { evaluateSafe, formatJsonataError } from './jsonata-safe.js';
 import type { OperatorIdentity } from './operator-identity.js';
+import type { SubmitValidationError } from './submit-validation.js';
 import type { ChromeServerDisplay, TaskFormPlan } from './task-form-plan.js';
 
 export type LiveTaskFormPorts = {
@@ -32,7 +32,8 @@ export type LiveTaskFormPorts = {
 	/** Chrome eval `$operator` — not readyWhen. */
 	getOperator?: () => OperatorIdentity | undefined;
 	onSubmit?: (value: Record<string, unknown>) => void | Promise<void>;
-	onSubmitError?: (result: FailureValidationResult) => void;
+	/** See CreateConfigFormOptions.onSubmitErrors. */
+	onSubmitErrors?: (errors: readonly SubmitValidationError[]) => void;
 };
 
 const EMPTY_DISPLAY: ChromeDisplay = { value: null, error: null };

@@ -2,11 +2,14 @@ import { createFormValidator, DEFAULT_AJV_CONFIG } from '@sjsf/ajv8-validator';
 import type {
 	FieldValueValidator,
 	FormValueValidator,
+	ValidationError,
 	Validator,
 	ValidatorFactoryOptions
 } from '@sjsf/form';
+import type { ErrorObject } from 'ajv';
 import localizeEn from 'ajv-i18n/localize/en';
 import localizeIt from 'ajv-i18n/localize/it';
+import * as m from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
 /**
@@ -24,11 +27,55 @@ export function createAjvFormValidator<T>(
 	locale: Locale = getLocale()
 ): Validator & FormValueValidator<T> & FieldValueValidator {
 	const localize = locale === 'en' ? localizeEn : localizeIt;
-	return createFormValidator<T>({
+	const validator = createFormValidator<T>({
 		ajvOptions: { ...DEFAULT_AJV_CONFIG, $data: true, messages: false },
 		localize: (errors) => {
 			localize(errors);
-			return errors;
+			// Left empty here: the library puts the title in place of the property name wherever it
+			// finds that name in the text, and a property can be called "field".
+			for (const error of errors) if (asksForAnAnswer(error)) error.message = '';
+			// `if` only repeats that its branch failed; the errors of the branch say why.
+			return errors.filter(({ keyword }) => keyword !== 'if');
 		}
 	});
+	const required = m.form_required({}, { locale });
+	return {
+		...validator,
+		validateFormValue(schema, value) {
+			const result = validator.validateFormValue(schema, value);
+			if (result.errors === undefined) return result;
+			const errors = result.errors.map(({ path, message }) => ({
+				path: unansweredList(path, value) ?? path,
+				message: message || required
+			}));
+			return { ...result, errors };
+		}
+	};
+}
+
+/** Missing, or a list without the entries it needs: the same thing to the person. */
+function asksForAnAnswer({ keyword, params, data }: ErrorObject): boolean {
+	return (
+		params.missingProperty !== undefined ||
+		data === undefined ||
+		data === null ||
+		(keyword === 'minItems' && Array.isArray(data) && data.length === 0)
+	);
+}
+
+type ErrorPath = ValidationError['path'];
+
+/**
+ * A required list opens with blank entries. While all of them are blank the list itself has no
+ * answer: a field that shows the list as a whole has no place for the errors of an entry.
+ */
+function unansweredList(path: ErrorPath, value: unknown): ErrorPath | undefined {
+	if (typeof path.at(-1) !== 'number') return undefined;
+	const listPath = path.slice(0, -1);
+	const list = listPath.reduce<unknown>(
+		(node, key) => (node as Record<string | number, unknown> | undefined)?.[key],
+		value
+	);
+	const blank = Array.isArray(list) && list.every((entry) => entry === undefined || entry === null);
+	return blank ? listPath : undefined;
 }

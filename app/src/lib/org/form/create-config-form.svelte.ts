@@ -1,7 +1,6 @@
 import {
 	createForm,
 	type Config,
-	type FailureValidationResult,
 	type FormState,
 	type Schema,
 	type UiSchemaRoot,
@@ -20,6 +19,8 @@ import { theme } from './form-theme.js';
 import { createAjvFormValidator } from './ajv-form-validator.js';
 import { askRequiredChoices, isMultiChoice } from './required-choices.js';
 import { getSjsfTranslation } from './sjsf-translation.js';
+import { SubmitErrors } from './submit-errors.svelte.js';
+import type { SubmitValidationError } from './submit-validation.js';
 import {
 	mergeSchemaDefaultsIntoFormData,
 	resolveSchemaDateDefaultSentinels
@@ -39,8 +40,8 @@ export type ConfigFormSchemas = {
 export type CreateConfigFormOptions<T extends Record<string, unknown> = Record<string, unknown>> = {
 	uiSchema?: UiSchemaRoot;
 	onSubmit?: (value: T) => void | Promise<void>;
-	/** Ajv rejected submit — createForm skips onSubmit; surface via banner. */
-	onSubmitError?: (result: FailureValidationResult) => void;
+	/** What a refused submit found wrong, and again as the person puts it right; empty at the end. */
+	onSubmitErrors?: (errors: readonly SubmitValidationError[]) => void;
 	/** When set, wraps sjsf `createForm` with ConfigForm derived + override policy. */
 	derived?: Record<string, ConfigFormDerivedEntry>;
 	/** See ConfigFormOptions.getDomain — `$domain` for derived exprs. */
@@ -70,8 +71,8 @@ export type CreateConfigFormOptions<T extends Record<string, unknown> = Record<s
 export type CreateConfigFormResult<T extends Record<string, unknown>> = FormState<T> & {
 	configForm?: ConfigForm<T>;
 	liveTaskForm?: import('./live-task-form.svelte.js').LiveTaskForm;
-	/** Stops syncDeepLocalToDraft `$effect.root` (call from LiveTaskForm.dispose). */
-	disposeLocalDraftSync?: () => void;
+	/** Stops the effects that follow the value (call from LiveTaskForm.dispose). */
+	stopFollowing?: () => void;
 };
 
 /**
@@ -137,6 +138,7 @@ export function createConfigForm<T extends Record<string, unknown>>(
 	);
 	const validator = (factoryOptions?: ValidatorFactoryOptions) =>
 		createAjvFormValidator<T>(factoryOptions, locale);
+	const submitErrors = new SubmitErrors((errors) => options.onSubmitErrors?.(errors));
 
 	if (options.derived !== undefined) {
 		const engine = new ConfigForm<T>({
@@ -176,14 +178,17 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			fieldsValidationDebounceMs: 0,
 			value: [() => engine.value, (next) => setBound(next)],
 			onSubmit: (value) => {
+				submitErrors.set([]);
 				void options.onSubmit?.(value);
 			},
-			onSubmitError: (result) => {
-				options.onSubmitError?.(result);
-			}
+			onSubmitError: ({ errors }) => submitErrors.set(errors)
 		}) as CreateConfigFormResult<T>;
 		form.configForm = engine;
-		form.disposeLocalDraftSync = disposeLocalDraftSync;
+		const stopSubmitErrors = submitErrors.follow(form, () => engine.value);
+		form.stopFollowing = () => {
+			disposeLocalDraftSync();
+			stopSubmitErrors();
+		};
 		return form;
 	}
 
@@ -215,12 +220,15 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			}
 		],
 		onSubmit: (value) => {
+			submitErrors.set([]);
 			void options.onSubmit?.(value);
 		},
-		onSubmitError: (result) => {
-			options.onSubmitError?.(result);
-		}
+		onSubmitError: ({ errors }) => submitErrors.set(errors)
 	}) as CreateConfigFormResult<T>;
-	form.disposeLocalDraftSync = disposeLocalDraftSync;
+	const stopSubmitErrors = submitErrors.follow(form, () => local);
+	form.stopFollowing = () => {
+		disposeLocalDraftSync();
+		stopSubmitErrors();
+	};
 	return form;
 }

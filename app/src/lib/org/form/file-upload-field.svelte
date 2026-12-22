@@ -31,7 +31,6 @@
 		getFormContext,
 		getId,
 		getPseudoId,
-		updateFieldErrors,
 		type ComponentProps
 	} from '@sjsf/form';
 	import Camera from '@lucide/svelte/icons/camera';
@@ -74,7 +73,6 @@
 				const position = files.length;
 				void keepFocus(position, () => {
 					value = opts.many ? [...files, file] : file;
-					updateFieldErrors(ctx, config.path, []);
 				});
 			}
 		}
