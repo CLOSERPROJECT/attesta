@@ -1,4 +1,4 @@
-package main
+package demo
 
 import (
 	"context"
@@ -83,7 +83,7 @@ Examples:
 Local checkout: mise run seed -- <flags> (same flags after --).
 `, org.DefaultSeedDays, org.DefaultSeedDays)
 
-func runSeedCommand(ctx context.Context, args []string) error {
+func Seed(ctx context.Context, args []string) error {
 	if seedHelpFromArgs(args) {
 		fmt.Print(seedUsage)
 		return nil

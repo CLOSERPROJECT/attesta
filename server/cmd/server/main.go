@@ -43,6 +43,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/account"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/demo"
 )
 
 type WorkflowDef struct {
@@ -104,9 +106,9 @@ func main() {
 func run(ctx context.Context, args []string) error {
 	switch command(args) {
 	case "prepare":
-		return runPrepareCommand(ctx, args[1:])
+		return demo.Prepare(ctx, args[1:])
 	case "seed":
-		return runSeedCommand(ctx, args[1:])
+		return demo.Seed(ctx, args[1:])
 	default:
 		return serve(ctx)
 	}

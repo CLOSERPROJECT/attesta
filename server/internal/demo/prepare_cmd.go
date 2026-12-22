@@ -1,4 +1,4 @@
-package main
+package demo
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 )
 
-func runPrepareCommand(ctx context.Context, args []string) error {
+func Prepare(ctx context.Context, args []string) error {
 	policy, rest, err := parsePrepareArgs(args)
 	if err != nil {
 		return err
