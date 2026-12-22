@@ -149,6 +149,9 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 	}
 	scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
+	if err != nil && !errors.Is(err, org.ErrNotFound) {
+		logRequestError(nil, err, "failed to load Org Config for stream %s of %s", scope.Stream, scope.Org)
+	}
 	if err != nil || orgCfg.Stream == nil {
 		return view, nil
 	}

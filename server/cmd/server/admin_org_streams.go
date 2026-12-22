@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -51,8 +52,12 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 		return
 	}
 	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, orgCfg, scope, instanceID)
-	if err != nil {
+	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, streamKey)
 		return
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)

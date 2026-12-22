@@ -170,8 +170,8 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 		req.AddCookie(adminCookie)
 		rec := httptest.NewRecorder()
 		server.newMux().ServeHTTP(rec, req)
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want 404", rec.Code)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500", rec.Code)
 		}
 	})
 

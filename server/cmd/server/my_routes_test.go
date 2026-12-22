@@ -59,3 +59,26 @@ func TestStageRowsWhileTheConfigStoreIsDown(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenInstanceWhileTheDomainStoreIsDown(t *testing.T) {
+	server := newMyOrgServer(t)
+	open := func() *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/my/streams/pv-recovery/instance/missing", nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: myOrgLineSession})
+		rec := httptest.NewRecorder()
+		server.newMux().ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := open(); rec.Code != http.StatusNotFound || rec.Body.String() != "process not found\n" {
+		t.Fatalf("missing instance: %d %q", rec.Code, rec.Body.String())
+	}
+
+	server.orgDomains = failingStreamDomainStore{DomainStore: server.orgDomains, stream: "pv-recovery"}
+	logs := captureLog(t)
+	if rec := open(); rec.Code != http.StatusInternalServerError || rec.Body.String() != "failed to load stream\n" {
+		t.Fatalf("store down: %d %q", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(logs.String(), "domain store down") {
+		t.Fatalf("the store error is not logged:\n%s", logs)
+	}
+}

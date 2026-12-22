@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -198,5 +200,28 @@ func TestPassportPageShowsAFileAsTextOnly(t *testing.T) {
 	}
 	if strings.Contains(body, "secret-id") || strings.Contains(body, "/api/org/files") {
 		t.Errorf("the public page leads to the file: %s", body)
+	}
+}
+
+type failingDPPStore struct{ org.DPPStore }
+
+func (failingDPPStore) GetByIdentity(context.Context, string, string, string) (org.DPPRecord, error) {
+	return org.DPPRecord{}, errors.New("passport store down")
+}
+
+func TestPassportWhileTheStoreIsDown(t *testing.T) {
+	server, store, rec := orgDPPTestServer(t)
+	server.orgDPPs = failingDPPStore{store}
+	logs := captureLog(t)
+
+	for _, address := range []string{rec.DigitalLink, rec.DigitalLink + "/chain"} {
+		rr := httptest.NewRecorder()
+		server.newMux().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, address, nil))
+		if rr.Code != http.StatusInternalServerError || rr.Body.String() != "failed to load passport\n" {
+			t.Errorf("%s: %d %q", address, rr.Code, rr.Body.String())
+		}
+	}
+	if !strings.Contains(logs.String(), "passport store down") {
+		t.Fatalf("the store error is not logged:\n%s", logs)
 	}
 }

@@ -324,3 +324,22 @@ func TestOrgStreamCardLoadsConfigOnce(t *testing.T) {
 		t.Fatalf("Config loads = %d, want 1", counted.gets)
 	}
 }
+
+func TestOrgStreamCardLogsAConfigThatCannotBeLoaded(t *testing.T) {
+	server := newMyOrgServer(t)
+	logs := captureLog(t)
+	card := func(stream string) {
+		if _, err := server.buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: stream}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	card("never-published")
+	if logs.Len() != 0 {
+		t.Fatalf("a stage without a Config is not an error:\n%s", logs)
+	}
+	server.orgConfigs = failingStreamConfigStore{ConfigStore: server.orgConfigs, stream: "pv-recovery"}
+	card("pv-recovery")
+	if !strings.Contains(logs.String(), "config store down") {
+		t.Fatalf("the store error is not logged:\n%s", logs)
+	}
+}

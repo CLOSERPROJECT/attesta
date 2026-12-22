@@ -535,3 +535,21 @@ func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 		t.Log(body)
 	}
 }
+
+func TestAdminOrgStreamInstanceWhileTheDomainStoreIsDown(t *testing.T) {
+	server := newAdminOrgStreamServer(t)
+	server.orgDomains = failingStreamDomainStore{DomainStore: server.orgDomains, stream: "pv-recovery"}
+	logs := captureLog(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/missing-instance/", nil)
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+	rec := httptest.NewRecorder()
+	server.newMux().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError || rec.Body.String() != "failed to load stream\n" {
+		t.Fatalf("%d %q", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(logs.String(), "domain store down") {
+		t.Fatalf("the store error is not logged:\n%s", logs)
+	}
+}

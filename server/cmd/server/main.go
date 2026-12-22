@@ -3906,8 +3906,13 @@ func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, visitor
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
 	}
-	if _, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, stage.Config, scope, instanceID); err != nil {
+	_, err := org.ReadStreamInstanceDomain(r.Context(), s.orgDomains, stage.Config, scope, instanceID)
+	if errors.Is(err, org.ErrNotFound) {
 		http.Error(w, "process not found", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.Key)
 		return
 	}
 	// The timeline of an instance has one home, in /app.
@@ -3926,9 +3931,13 @@ func (s publicPages) Passport(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	rec, found := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial)
-	if !found {
+	rec, err := s.loadOrgDPPByIdentity(r.Context(), gtin, lot, serial)
+	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load passport", err, "failed to load Passport")
 		return
 	}
 	serve(w, r, rec)

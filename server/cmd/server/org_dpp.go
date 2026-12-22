@@ -30,16 +30,12 @@ type OrgDPPPageView struct {
 	ShowUsedIn bool
 }
 
-func (s *Server) loadOrgDPPByIdentity(ctx context.Context, gtin, lot, serial string) (org.DPPRecord, bool) {
+func (s *Server) loadOrgDPPByIdentity(ctx context.Context, gtin, lot, serial string) (org.DPPRecord, error) {
 	s.ensureOrgStores()
 	if s.orgDPPs == nil {
-		return org.DPPRecord{}, false
+		return org.DPPRecord{}, org.ErrNotFound
 	}
-	rec, err := s.orgDPPs.GetByIdentity(ctx, gtin, lot, serial)
-	if err != nil {
-		return org.DPPRecord{}, false
-	}
-	return rec, true
+	return s.orgDPPs.GetByIdentity(ctx, gtin, lot, serial)
 }
 
 func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPPRecord) {

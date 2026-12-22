@@ -111,3 +111,12 @@ func TestResolveRolePalettePaletteOnlyFixtures(t *testing.T) {
 		})
 	}
 }
+
+func captureLog(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	logs := &bytes.Buffer{}
+	previous := log.Writer()
+	log.SetOutput(logs)
+	t.Cleanup(func() { log.SetOutput(previous) })
+	return logs
+}
