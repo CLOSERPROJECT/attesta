@@ -3,11 +3,14 @@
 	import ConfigForm from './config-form.svelte';
 	import { setTaskFormSubmitContext } from './task-form-submit-context.js';
 
-	let { omitSubmit }: { omitSubmit: boolean } = $props();
+	let { omitSubmit, submitting = false }: { omitSubmit: boolean; submitting?: boolean } = $props();
 
 	setTaskFormSubmitContext({
 		get omitSubmit() {
 			return omitSubmit;
+		},
+		get submitting() {
+			return submitting;
 		}
 	});
 

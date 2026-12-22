@@ -149,7 +149,8 @@ export function createHttpCommitDomainPort(
 				})
 			});
 			if (!res.ok) {
-				const detail = (await res.text().catch(() => '')).trim();
+				const detail =
+					res.status === 413 ? m.commit_too_large() : (await res.text().catch(() => '')).trim();
 				throw new CommitDomainError(
 					detail || m.org_commit_failed({ status: res.status }),
 					res.status

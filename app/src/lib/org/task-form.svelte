@@ -98,9 +98,15 @@
 		fileUploadPort = createHttpFileUploadPort()
 	}: Props = $props();
 
+	/** Not `orgSession.committing`: another form of the page may be the one that was sent. */
+	let submitting = $state(false);
+
 	setTaskFormSubmitContext({
 		get omitSubmit() {
 			return omitSubmit;
+		},
+		get submitting() {
+			return submitting;
 		}
 	});
 
@@ -199,15 +205,18 @@
 		const mint = needsStartingNewMint({ provisionalJob, instance })
 			? ({ kind: 'startingNew' } as const)
 			: ({ kind: 'none' } as const);
-		const outcome = await orgSession.commit({
-			stream,
-			instance: instance || undefined,
-			taskPath: path,
-			jobInstanceId: normalizeJobInstanceId(jobInstanceId),
-			value,
-			mint,
-			draftBagInstanceKey: draftInstanceKey
-		});
+		submitting = true;
+		const outcome = await orgSession
+			.commit({
+				stream,
+				instance: instance || undefined,
+				taskPath: path,
+				jobInstanceId: normalizeJobInstanceId(jobInstanceId),
+				value,
+				mint,
+				draftBagInstanceKey: draftInstanceKey
+			})
+			.finally(() => (submitting = false));
 		if (outcome == null) return;
 		onCommitted?.(outcome);
 	}
@@ -391,6 +400,8 @@
 			{m.form_unavailable()}
 		</p>
 	{/if}
+
+	<p class="sr-only" role="status">{submitting ? m.committing() : ''}</p>
 
 	{#if waitingForUpload}
 		<p class="text-sm" data-testid="task-submit-waits" role="alert">

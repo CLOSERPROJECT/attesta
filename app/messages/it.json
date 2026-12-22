@@ -9,6 +9,7 @@
 	"brand_attesta": "Attesta",
 	"loading": "Caricamento…",
 	"not_loaded_yet": "Non ancora caricato.",
+	"commit_too_large": "questo modulo contiene troppo testo. Accorcia i testi più lunghi, poi invia di nuovo.",
 	"commit_denied": "Commit negato",
 	"committing": "Invio in corso…",
 	"available": "Disponibili",

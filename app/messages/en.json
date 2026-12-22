@@ -9,6 +9,7 @@
 	"brand_attesta": "Attesta",
 	"loading": "Loading…",
 	"not_loaded_yet": "Not loaded yet.",
+	"commit_too_large": "this form holds too much text. Shorten the longest texts, then submit again.",
 	"commit_denied": "Commit denied",
 	"committing": "Committing…",
 	"available": "Available",

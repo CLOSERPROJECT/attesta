@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import * as m from '#lib/paraglide/messages.js';
+
 import { CommitDomainError } from './commit-port.js';
 import {
 	createHttpCommitDomainPort,
@@ -276,5 +278,17 @@ describe('HttpCommitDomainPort', () => {
 				value: {}
 			})
 		).rejects.toMatchObject({ status: 403, message: 'forbidden' });
+	});
+
+	test('a body over the limit is said in the language of the person, whoever refused it', async () => {
+		for (const body of ['the request is too large: …', '<html>proxy</html>']) {
+			const fetchFn = vi.fn(async () => new Response(body, { status: 413 }));
+			const port = createHttpCommitDomainPort({ fetch: fetchFn });
+			const req = { stream: 's', instance: 'i', taskPath: 'j/t', jobInstanceId: 'i', value: {} };
+			await expect(port.commit(req)).rejects.toMatchObject({
+				status: 413,
+				message: m.commit_too_large()
+			});
+		}
 	});
 });
