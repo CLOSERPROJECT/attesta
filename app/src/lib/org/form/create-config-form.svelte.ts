@@ -17,6 +17,7 @@ import { ConfigForm, type ConfigFormDerivedEntry } from './config-form.svelte.js
 import { syncDeepLocalToDraft } from './deep-local-draft-sync.svelte.js';
 import { theme } from './form-theme.js';
 import { createAjvFormValidator } from './ajv-form-validator.js';
+import { offerBooleanChoice } from './required-boolean-choice.js';
 import { getSjsfTranslation } from './sjsf-translation.js';
 import {
 	mergeSchemaDefaultsIntoFormData,
@@ -84,22 +85,26 @@ export function createConfigForm<T extends Record<string, unknown>>(
 	options: CreateConfigFormOptions<T>
 ): CreateConfigFormResult<T> {
 	const getSchemas = typeof schemas === 'function' ? schemas : () => schemas;
-	// Cache resolved schema by raw identity so getters stay stable across reads.
+	// Cache by raw identity so getters stay stable across reads.
 	let cachedRaw: Schema | undefined;
+	let cachedUiRaw: UiSchemaRoot | undefined;
 	let cachedToday: string | undefined;
-	let cachedResolved: Schema | undefined;
-	const readSchema = (): Schema => {
-		const raw = getSchemas().schema;
+	let cached: ConfigFormSchemas | undefined;
+	const readSchemas = (): ConfigFormSchemas => {
+		const raw = getSchemas();
+		const uiRaw = options.uiSchema ?? raw.uiSchema;
 		const today = options.getToday?.();
-		if (raw !== cachedRaw || today !== cachedToday) {
-			cachedRaw = raw;
+		if (raw.schema !== cachedRaw || uiRaw !== cachedUiRaw || today !== cachedToday) {
+			cachedRaw = raw.schema;
+			cachedUiRaw = uiRaw;
 			cachedToday = today;
 			// Resolve `$today` so sjsf re-merge/reset never injects the sentinel.
-			cachedResolved = resolveSchemaDateDefaultSentinels(raw, today);
+			cached = offerBooleanChoice(resolveSchemaDateDefaultSentinels(raw.schema, today), uiRaw);
 		}
-		return cachedResolved!;
+		return cached!;
 	};
-	const readUiSchema = (): UiSchemaRoot => options.uiSchema ?? getSchemas().uiSchema;
+	const readSchema = (): Schema => readSchemas().schema;
+	const readUiSchema = (): UiSchemaRoot => readSchemas().uiSchema;
 	// createForm skips merge when `value` is bound — seed defaults here (NIR +
 	// resolved date). Merger preserves operator / partial drafts in formData.
 	const seededValue = mergeSchemaDefaultsIntoFormData(

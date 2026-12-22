@@ -5,6 +5,7 @@ import { theme as shadcnTheme } from '@sjsf/shadcn4-theme';
 // each include registers the component.
 import '@sjsf/form/fields/extra/enum-include';
 import '@sjsf/form/fields/extra/multi-enum-include';
+import '@sjsf/form/fields/extra/boolean-select-include';
 import '#lib/shadcn/extra-widgets.js';
 import { authoredFieldThemeOverrides } from './authored-field-registry.js';
 import CheckboxOnlyField from './checkbox-only-field.svelte';
