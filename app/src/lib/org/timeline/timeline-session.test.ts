@@ -1,5 +1,6 @@
 import { describe, expect, test, vi, type Mock } from 'vitest';
 
+import { CommitDomainError } from '../commit-port.js';
 import type { DomainEventsPort } from '../domain-events-port.js';
 import type { TaskFormBundle } from '../form/task-form-bundle.js';
 import { OrgSession, type CommitObserver } from '../session.svelte.js';
@@ -215,7 +216,8 @@ function sessionDrafts(orgSession: OrgSession): TimelineDrafts {
 	return {
 		edited: (addr, seed) => orgSession.hasDirtyDraft(...bag(addr, seed)),
 		dropPrefill: (addr, seed) => orgSession.dropSeededDraft(...bag(addr, seed)),
-		discard: (addr, seed) => orgSession.clearDraft(...bag(addr, seed))
+		discard: (addr, seed) => orgSession.clearDraft(...bag(addr, seed)),
+		forgetRefusal: (addr, seed) => orgSession.clearCommitRefusal(...bag(addr, seed))
 	};
 }
 
@@ -256,6 +258,7 @@ function harness(
 		edited: () => false,
 		dropPrefill: () => {},
 		discard: () => {},
+		forgetRefusal: () => {},
 		...extras.drafts
 	};
 	const session = createTimelineSession({
@@ -1195,6 +1198,7 @@ describe('TimelineSession', () => {
 					drafts: opts.drafts ?? {
 						edited: () => opts.edited ?? false,
 						discard,
+						forgetRefusal: () => {},
 						...(opts.dropPrefill ? { dropPrefill: opts.dropPrefill } : {})
 					}
 				}
@@ -1369,6 +1373,130 @@ describe('TimelineSession', () => {
 			expect(h.formCache.get(key)?.stale).toBe(true);
 			await h.session.acceptStale(addr);
 			expect(h.formCache.get(key)?.bundle).toBe(next);
+		});
+
+		describe('the message of a refused Commit', () => {
+			const other = registerAddr({ taskId: 'seal' });
+
+			async function refused(formFetch?: TaskFormPort['fetch']) {
+				const orgSession = new OrgSession({
+					hydrate: false,
+					flushOnHide: false,
+					storage: null,
+					commit: {
+						commit: async () => {
+							throw new CommitDomainError('refused', 409, 'data-changed', {});
+						}
+					}
+				});
+				const both = withCard({});
+				const step = both.steps[0]!;
+				step.substeps!.push({
+					...step.substeps![0]!,
+					substepId: 'intake.seal',
+					href: '/app/pv-recovery/i/261102-1/intake/261102-1/seal'
+				});
+				const h = await openForm(both, {
+					drafts: { ...sessionDrafts(orgSession), edited: () => true },
+					formFetch
+				});
+				h.formCache.putReady(other, formBundle({ taskId: 'seal' }));
+				h.model.setBodyOpen(other, true);
+				await h.session.domainChanged({ origin: 'foreign', revision: 2 });
+				expect(isHeldForm(h.formCache.get(taskAddressKey(other)))).toBe(true);
+				const d = orgSession.draftAddress(addr, {});
+				await orgSession.commit({
+					stream: addr.stream,
+					taskPath: d.taskPath,
+					jobInstanceId: addr.jobInstanceId,
+					draftBagInstanceKey: d.draftBagInstanceKey,
+					value: {}
+				});
+				expect(orgSession.commitRefusal).not.toBeNull();
+				return { ...h, orgSession };
+			}
+
+			const failsOnce = () => {
+				let failing = false;
+				return {
+					fail: (on: boolean) => (failing = on),
+					fetch: async () => {
+						if (failing) throw new Error('offline');
+						return formBundle({ title: 'Fresh' });
+					}
+				};
+			};
+
+			test('leaves when that form takes the newest data, not another one', async () => {
+				const h = await refused();
+				await h.session.acceptStale(other);
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				await h.session.acceptStale(addr);
+				expect(h.orgSession.commitRefusal).toBeNull();
+				expect(h.orgSession.commitError).toBeNull();
+			});
+
+			test('stays when the newest data could not be loaded', async () => {
+				const form = failsOnce();
+				form.fail(true);
+				const h = await refused(form.fetch);
+				expect(h.formCache.get(key)?.refreshFailed).toBe(true);
+				expect(h.formCache.get(taskAddressKey(other))?.refreshFailed).toBe(true);
+				await h.session.acceptStale(addr);
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				form.fail(false);
+				await h.session.acceptStale(addr);
+				expect(h.orgSession.commitRefusal).toBeNull();
+			});
+
+			test('leaves when that form is discarded, not another one', async () => {
+				const h = await refused();
+				h.session.formDiscarded(other);
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				h.session.formDiscarded(addr);
+				expect(h.orgSession.commitRefusal).toBeNull();
+				expect(h.formCache.get(key)?.stale).toBe(false);
+			});
+
+			test('leaves when that form is closed and takes the newest data', async () => {
+				const h = await refused();
+				h.model.setBodyOpen(other, false);
+				h.session.releaseClosedForms();
+				await vi.waitFor(() => expect(h.formCache.get(taskAddressKey(other))?.stale).toBe(false));
+				expect(h.orgSession.commitRefusal).not.toBeNull();
+				h.model.setBodyOpen(addr, false);
+				h.session.releaseClosedForms();
+				await vi.waitFor(() => expect(h.orgSession.commitRefusal).toBeNull());
+			});
+		});
+
+		describe('whose Commit ended the work', () => {
+			const own = { instance: '261102-1', revision: 2 };
+			const ended = (revision: number): TimelineView => ({
+				...instanceView('pv-recovery', '261102-1', revision),
+				outcome: { label: 'Closed', reason: '', by: '', at: '', atHuman: '' }
+			});
+
+			async function afterCommit(...views: TimelineView[]) {
+				const h = harness(
+					route,
+					sequencedTimeline([instanceView('pv-recovery', '261102-1', 1), ...views])
+				);
+				await h.session.load();
+				h.session.ownCommit(own);
+				for (let n = 0; n < views.length; n++) await h.session.reload();
+				return h;
+			}
+
+			test('mine: the reload after it shows the end', async () => {
+				const h = await afterCommit(ended(2));
+				expect(h.session.endedByOwnCommit).toBe(true);
+			});
+
+			test('a colleague: it shows my Commit and no end, and a later one ends it', async () => {
+				const h = await afterCommit(instanceView('pv-recovery', '261102-1', 2), ended(3));
+				expect(h.session.endedByOwnCommit).toBe(false);
+			});
 		});
 
 		describe('own Commit', () => {

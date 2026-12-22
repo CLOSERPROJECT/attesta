@@ -13,7 +13,7 @@
 	import { taskFormOpeningKey } from '../form/task-form-opening.js';
 	import { type TaskAddress, taskAddressKey } from '../task-address.js';
 	import type { TimelineSubmission } from './types.js';
-	import { timelineFormCache, type TimelineFormEntry } from './timeline-form-cache.svelte.js';
+	import type { TimelineFormEntry } from './timeline-form-cache.svelte.js';
 	import { getTimelineRecapCache } from './timeline-recap-cache.svelte.js';
 	import HeldFormNotice from './held-form-notice.svelte';
 	import TimelineOnceRecap from './timeline-once-recap.svelte';
@@ -48,6 +48,8 @@
 		onCommitted?: (outcome: CommitOutcome) => void;
 		onFocus?: () => void;
 		onAcceptStale?: () => Promise<void>;
+		/** The operator cleared the form: it has to reopen. */
+		onDiscard: () => void;
 	};
 
 	let {
@@ -67,7 +69,8 @@
 		onOpenChange,
 		onCommitted,
 		onFocus,
-		onAcceptStale
+		onAcceptStale,
+		onDiscard
 	}: Props = $props();
 
 	/** The operator's form stays up, but the Task takes no Commit any more. */
@@ -179,7 +182,7 @@
 	function discardComposer() {
 		resetComposerDraft(address, draftAddr, {
 			clearDraft: orgSession.clearDraft,
-			beginFreshDraft: (addr) => timelineFormCache.beginFreshDraft(addr, seed)
+			beginFreshDraft: onDiscard
 		});
 	}
 

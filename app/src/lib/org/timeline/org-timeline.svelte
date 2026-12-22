@@ -138,6 +138,10 @@
 			discard: (addr, seed) => {
 				const d = orgSession.draftAddress(addr, seed);
 				orgSession.clearDraft(d.taskPath, d.draftBagInstanceKey);
+			},
+			forgetRefusal: (addr, seed) => {
+				const d = orgSession.draftAddress(addr, seed);
+				orgSession.clearCommitRefusal(d.taskPath, d.draftBagInstanceKey);
 			}
 		}
 	});
@@ -262,22 +266,9 @@
 		model.pinJustCompleted(addr, outcome.submissionId);
 	}
 
-	const acceptStale: TimelineEmbedApi['acceptStale'] = async (addr, seed) => {
-		await session.acceptStale(addr, seed);
-		orgSession.clearCommitRefusal();
-	};
-
-	/** The last Commit made here, until the timeline shows what it did. */
-	let ownCommit = $state.raw<{ instance: string; revision: number } | null>(null);
-	$effect(() => {
-		if (!ownCommit || view?.instance !== ownCommit.instance || view.outcome) return;
-		// Shows this Commit and no end: a later end is someone else's.
-		if ((view.revision ?? 0) >= ownCommit.revision) ownCommit = null;
-	});
-
 	const onCommitted: TimelineEmbedApi['onCommitted'] = (addr, outcome, opts) => {
 		// A Job instance of the anchor Job is the Stream instance, the one that can end.
-		ownCommit = { instance: outcome.jobInstanceId, revision: outcome.revision ?? 0 };
+		session.ownCommit({ instance: outcome.jobInstanceId, revision: outcome.revision ?? 0 });
 		const decision = decideCommitFollowThrough(outcome, addr);
 		pinAfterCommit(addr, outcome);
 		const revision = outcome.revision ?? null;
@@ -378,7 +369,8 @@
 		},
 		confirmRecapFor,
 		onCommitted,
-		acceptStale,
+		acceptStale: (addr, seed) => session.acceptStale(addr, seed),
+		formDiscarded: (addr, seed) => session.formDiscarded(addr, seed),
 		get presentation() {
 			return presentation;
 		}
@@ -670,7 +662,7 @@
 
 	<EndedNotice
 		outcome={view?.outcome}
-		reveal={ownCommit !== null && ownCommit.instance === view?.instance}
+		reveal={session.endedByOwnCommit}
 		class={chrome.toolbarContentInset ? 'mx-4 sm:mx-0' : undefined}
 	/>
 
@@ -708,7 +700,8 @@
 							onOpenChange={(next) => model.setBodyOpen(orphanFocus, next)}
 							onFocus={() => setFocus(orphanFocus)}
 							onCommitted={(outcome) => onCommitted(orphanFocus, outcome)}
-							onAcceptStale={() => acceptStale(orphanFocus)}
+							onAcceptStale={() => session.acceptStale(orphanFocus)}
+							onDiscard={() => session.formDiscarded(orphanFocus)}
 						/>
 					</section>
 				{/if}

@@ -219,6 +219,7 @@
 							onCommitted={(outcome) =>
 								timeline.onCommitted(address, outcome, { submitMany: !!substep.submitMany, seed })}
 							onAcceptStale={() => timeline.acceptStale(address, seed)}
+							onDiscard={() => timeline.formDiscarded(address, seed)}
 							closed={timelineModel.ended}
 						/>
 					{/if}

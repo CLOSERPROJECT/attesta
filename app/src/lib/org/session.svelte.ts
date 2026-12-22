@@ -93,6 +93,7 @@ export class OrgSession {
 	commitError = $state.raw<string | null>(null);
 	/** Set with `commitError` when there is a code to word it by. */
 	commitRefusal = $state.raw<CommitDomainError | null>(null);
+	#commitForm = '';
 	/** Last Commit HttpPort links (FormPlan strip can wait for ticket 14). */
 	lastHttpLinks = $state.raw<HttpLinkItem[]>([]);
 	drafts = $state.raw<Record<string, DraftEntry>>({});
@@ -375,6 +376,7 @@ export class OrgSession {
 		this.committing = true;
 		this.commitError = null;
 		this.commitRefusal = null;
+		this.#commitForm = draftKey(req.taskPath, req.draftBagInstanceKey ?? req.jobInstanceId);
 		let settledRevision: number | null = null;
 		for (const observer of this.#commitObservers) observer.started();
 		try {
@@ -431,8 +433,9 @@ export class OrgSession {
 		}
 	};
 
-	/** The form that was refused has been reopened on the newest data: the refusal is no longer true. */
-	clearCommitRefusal = (): void => {
+	/** A refusal is about one form: it goes only when that form is no longer what was refused. */
+	clearCommitRefusal = (taskPath: string, jobInstanceId: string): void => {
+		if (this.#commitForm !== draftKey(taskPath, jobInstanceId)) return;
 		this.commitError = null;
 		this.commitRefusal = null;
 	};

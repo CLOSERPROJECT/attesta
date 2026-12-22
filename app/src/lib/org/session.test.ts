@@ -304,7 +304,9 @@ describe('OrgSession', () => {
 			expect(outOfDate).toHaveBeenCalledTimes(times);
 			expect(session.commitRefusal?.code).toBe(code);
 
-			session.clearCommitRefusal();
+			session.clearCommitRefusal('intake/seal', 'NIR-1');
+			expect(session.commitRefusal).not.toBeNull();
+			session.clearCommitRefusal('intake/register', 'NIR-1');
 			expect(session.commitRefusal).toBeNull();
 			expect(session.commitError).toBeNull();
 		}
