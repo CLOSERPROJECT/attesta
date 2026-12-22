@@ -9,7 +9,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 )
 
-// AdminStreamsView is the list of calculated Streams for the Platform Admin.
 type AdminStreamsView struct {
 	Groups   []AdminStreamGroupView
 	Unplaced []AdminStageRowView
@@ -46,7 +45,6 @@ type AdminStreamSummaryView struct {
 	Material      string
 }
 
-// AdminStreamView is the page of one Stream.
 type AdminStreamView struct {
 	Summary AdminStreamSummaryView
 	// Changed means that the admin has to act on State.

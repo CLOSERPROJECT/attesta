@@ -19,7 +19,6 @@ type Records interface {
 	// it with its new Revision. It fails with ErrRecordChanged when the stored
 	// Revision is another one, or when another record has the Slug.
 	Save(ctx context.Context, record Record) (Record, error)
-	// Clear removes every record.
 	Clear(ctx context.Context) error
 }
 

@@ -38,7 +38,6 @@ type PublicProductsView struct {
 	OlderHref  string
 }
 
-// PublicProductView is a finished product, by its Passport.
 type PublicProductView struct {
 	// Name is empty when the Passport has none.
 	Name         string
