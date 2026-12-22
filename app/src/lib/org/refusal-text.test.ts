@@ -91,6 +91,16 @@ describe('isPageOutOfDate', () => {
 		expect(said('en', 'schema', { fields: [empty] })).toBe(
 			m.refusal_schema_empty({}, { locale: 'en' })
 		);
+		// The last choice may just have been taken, so the list is only empty for now.
+		for (const [locale, atTheMoment] of [
+			['en', 'at the moment'],
+			['it', 'al momento']
+		] as const) {
+			expect(m.form_nothing_to_choose({}, { locale })).toContain(atTheMoment);
+			const told = m.refusal_schema_empty({}, { locale });
+			expect(told).toContain(atTheMoment);
+			expect(told).toContain(m.embed_stale_reload({}, { locale }));
+		}
 		expect(said('en', 'schema', { fields: [empty, added] })).toBe(
 			m.refusal_schema_changed({}, { locale: 'en' })
 		);
