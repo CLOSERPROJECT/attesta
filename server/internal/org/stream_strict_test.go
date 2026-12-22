@@ -1,11 +1,13 @@
 package org
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
 
 const strictStreamYAML = `id: a
+timezone: Europe/Rome
 steps:
   intake:
     repeatable: true
@@ -37,13 +39,41 @@ func TestParseOrgConfigYAMLRejectsUnknownStreamKeys(t *testing.T) {
 			_, err := ParseOrgConfigYAML([]byte(strictStreamYAML + tc.stream))
 			if name == "retired" {
 				// Retired keys reach validation, which explains them.
-				if err == nil || strings.Contains(err.Error(), "unknown key") {
+				if err == nil || !strings.Contains(err.Error(), "stream.history") || strings.Contains(err.Error(), "unknown key") {
 					t.Fatalf("err=%v, want the validation error", err)
 				}
 				return
 			}
 			if err == nil || !strings.Contains(err.Error(), "unknown key") || !strings.Contains(err.Error(), tc.want+" ") {
 				t.Fatalf("err=%v, want unknown key at %s", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseOrgConfigYAMLStreamMaterials(t *testing.T) {
+	const base = "  key: k\n  title: T\n  instance: {job: intake}\n  steps: [{job: intake}]\n"
+	raw := func(materials string) []byte {
+		return []byte(strings.Replace(strictStreamYAML, "repeatable: true", "repeatable: true\n    title: I", 1) + base + materials)
+	}
+	cfg, err := ParseOrgConfigYAML(raw("  materials: [pet, rare-earth]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Stream.Materials; !slices.Equal(got, []string{"pet", "rare-earth"}) {
+		t.Fatalf("materials = %v", got)
+	}
+	for name, tc := range map[string]struct{ materials, want string }{
+		"scalar":    {"pet", "cannot unmarshal"},
+		"blank":     {`[pet, ""]`, "stream.materials[1] is blank"},
+		"space":     {`[" pet"]`, "stream.materials[0]"},
+		"not slug":  {"[Rare Earth]", `stream.materials[0] "Rare Earth" must be a slug`},
+		"duplicate": {"[pet, pet]", `stream.materials[1] "pet" is listed twice`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := ParseOrgConfigYAML(raw("  materials: " + tc.materials + "\n"))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err=%v, want %q", err, tc.want)
 			}
 		})
 	}
