@@ -53,13 +53,6 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	if got := page.RequestOrigin(hostlessReq); got != "http://localhost:3000" {
 		t.Fatalf("hostless requestBaseURL = %q", got)
 	}
-	noticeReq := httptest.NewRequest(http.MethodGet, "http://attesta.local/my?notice=home_notice_email_verified", nil)
-	if got := requestNotice(noticeReq); got != "home_notice_email_verified" {
-		t.Fatalf("requestNotice = %q", got)
-	}
-	if got := requestNotice(nil); got != "" {
-		t.Fatalf("nil request notice = %q", got)
-	}
 }
 
 func TestIsDuplicateSlugError(t *testing.T) {

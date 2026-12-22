@@ -33,26 +33,23 @@ func (s *countingPastInstancesStore) ListClosedJobInstances(ctx context.Context,
 }
 
 func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
-	app := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
-	admin := adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/streams/org/feragame/pv-recovery").Paths
+	app := memberMode(org.FeragameScope()).Paths
+	admin := readOnlyMode(org.FeragameScope()).Paths
 	for _, tc := range []struct {
 		name  string
-		paths orgStreamPagePaths
+		paths stagePaths
 		base  string
 	}{
 		{"app", app, "/my/streams/pv-recovery/"},
 		{"admin", admin, "/admin/streams/org/feragame/pv-recovery/"},
 	} {
-		if tc.paths.ActNowHref != tc.base {
-			t.Fatalf("%s ActNowHref = %q, want %q", tc.name, tc.paths.ActNowHref, tc.base)
+		if got := tc.paths.Stage + "/"; got != tc.base {
+			t.Fatalf("%s Stage = %q, want %q", tc.name, got, tc.base)
 		}
-		if tc.paths.PastInstancesHref == nil {
-			t.Fatalf("%s mode must wire PastInstancesHref", tc.name)
-		}
-		if got, want := tc.paths.PastInstancesHref(1), tc.base+"?tab=past-instances"; got != want {
+		if got, want := tc.paths.PastInstances(1), tc.base+"?tab=past-instances"; got != want {
 			t.Fatalf("%s page 1 = %q, want %q", tc.name, got, want)
 		}
-		if got, want := tc.paths.PastInstancesHref(3), tc.base+"?page=3&tab=past-instances"; got != want {
+		if got, want := tc.paths.PastInstances(3), tc.base+"?page=3&tab=past-instances"; got != want {
 			t.Fatalf("%s page 3 = %q, want %q", tc.name, got, want)
 		}
 	}
@@ -61,18 +58,17 @@ func TestOrgStreamPageModesWirePastInstancesTab(t *testing.T) {
 func myOrgStreamHomeView(t *testing.T, server *Server, rawQuery string) HomeView {
 	t.Helper()
 	scope := org.FeragameScope()
-	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
+	stage, err := server.stagePages().load(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
 	user := &access.User{Email: "op@example.com", OrgSlug: scope.Org, RoleSlugs: []string{"administration"}}
-	target := streamPath(scope.Stream) + "/"
+	target := stagePath(scope.Stream) + "/"
 	if rawQuery != "" {
 		target += "?" + rawQuery
 	}
 	req := httptest.NewRequest(http.MethodGet, target, nil)
-	return server.stagePages().buildOrgWorkflowHomeView(t.Context(), req, user, scope.Stream, cfg, nil)
+	return server.stagePages().stageView(req, user, stage, memberMode(scope), stageBreadcrumbs(stage))
 }
 
 func TestOrgStreamPageDefaultTabSkipsPastInstances(t *testing.T) {
@@ -165,7 +161,7 @@ func TestAdminOrgStreamPastInstancesPaginatesAndShowsClosed(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`id="stream-past-instances"`,
-		`href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", "T-01") + `"`,
+		`href="` + readOnlyInstancePath(org.FeragameScope(), "T-01") + `"`,
 		"T-02",
 		`class="stream-act-now-card-name">`,
 		`data-stream-status="done">` + testCatalogT(t, "stream_past_instances_closed"),
@@ -214,7 +210,7 @@ func TestMapOrgPastInstancesViewHidesLabelThatRepeatsID(t *testing.T) {
 		{ID: "T-02", Label: "Truck 02"},
 		{ID: "T-03"},
 	}}
-	view := mapOrgPastInstancesView(past, orgStreamPagePaths{PastInstancesHref: func(int) string { return "/" }})
+	view := mapOrgPastInstancesView(past, memberMode(org.FeragameScope()).Paths)
 	if view.Noun != "Camion" {
 		t.Fatalf("Noun = %q", view.Noun)
 	}
@@ -225,30 +221,30 @@ func TestMapOrgPastInstancesViewHidesLabelThatRepeatsID(t *testing.T) {
 }
 
 func TestAppOrgStreamPageModeKeepsDetailAndPreview(t *testing.T) {
-	m := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery")
+	m := memberMode(org.FeragameScope())
 	if m.Observer {
 		t.Fatal("app mode must not force observer projection")
 	}
-	if m.Paths.PreviewHref == nil || m.Paths.DetailHref == nil {
+	if m.Paths.Preview == "" || m.Paths.Instance == nil {
 		t.Fatal("app mode must expose detail and preview hrefs")
 	}
-	if m.Paths.HistoryBase != "/my/streams/pv-recovery" {
+	if m.Paths.Stage != "/my/streams/pv-recovery" {
 		t.Fatalf("app mode must wire history query paths: %#v", m.Paths)
 	}
 }
 
 func TestAdminOrgStreamPageModeCouplesObserverAndReadOnlyPaths(t *testing.T) {
-	m := adminOrgStreamPageMode("feragame", "pv-recovery", "/admin/orgs/feragame/streams/pv-recovery")
+	m := readOnlyMode(org.FeragameScope())
 	if !m.Observer {
 		t.Fatal("admin mode must force observer projection")
 	}
-	if m.Paths.PreviewHref != nil {
+	if m.Paths.Preview != "" {
 		t.Fatal("admin mode must omit the preview href")
 	}
-	if m.Paths.DetailHref == nil {
+	if m.Paths.Instance == nil {
 		t.Fatal("admin mode still needs instance detail hrefs")
 	}
-	if m.Paths.HistoryBase != "/admin/orgs/feragame/streams/pv-recovery" {
+	if m.Paths.Stage != "/admin/streams/org/feragame/pv-recovery" {
 		t.Fatalf("admin mode must wire history query paths: %#v", m.Paths)
 	}
 }
@@ -268,39 +264,27 @@ func TestOrgStreamTabDefaultsToActNow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != orgStreamTabActNow {
+		if got := orgStreamTab(cfg, qv); got != orgStreamTabActNow {
 			t.Fatalf("orgStreamTab(%q) = %q, want Act now", raw, got)
 		}
 	}
-	if got := orgStreamTab(cfg, orgStreamPagePaths{}, url.Values{"tab": {"history"}}); got != orgStreamTabHistory {
+	if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != orgStreamTabHistory {
 		t.Fatalf("tab=history = %q", got)
 	}
 }
 
 func TestOrgStreamTabHistoryRequiresConfiguredHistory(t *testing.T) {
-	for _, cfg := range []org.OrgConfig{streamCfgWithHistory(false), {}} {
-		if got := orgStreamTab(cfg, orgStreamPagePaths{}, url.Values{"tab": {"history"}}); got != orgStreamTabActNow {
+	for _, cfg := range []org.OrgConfig{streamCfgWithHistory(false)} {
+		if got := orgStreamTab(cfg, url.Values{"tab": {"history"}}); got != orgStreamTabActNow {
 			t.Fatalf("tab=history without stream.history = %q, want Act now", got)
 		}
-	}
-}
-
-func TestOrgStreamTabPastInstancesRequiresHrefs(t *testing.T) {
-	cfg := streamCfgWithHistory(true)
-	qv := url.Values{"tab": {orgStreamTabPastInstances}}
-	if got := orgStreamTab(cfg, orgStreamPagePaths{}, qv); got != orgStreamTabActNow {
-		t.Fatalf("tab=past-instances without hrefs = %q, want Act now", got)
-	}
-	paths := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths
-	if got := orgStreamTab(cfg, paths, qv); got != orgStreamTabPastInstances {
-		t.Fatalf("tab=past-instances = %q", got)
 	}
 }
 
 func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 	cfg := streamCfgWithHistory(true)
 	base := "/admin/streams/org/feragame/pv-recovery"
-	paths := adminOrgStreamPageMode("feragame", "pv-recovery", base).Paths
+	paths := readOnlyMode(org.FeragameScope()).Paths
 	labels := []string{"stream_act_now_heading", "stream_history_heading", "stream_board_tab_past_instances"}
 	hrefs := []string{base + "/", base + "/?tab=history", base + "/?tab=past-instances"}
 	for selected, tab := range []string{orgStreamTabActNow, orgStreamTabHistory, orgStreamTabPastInstances} {
@@ -314,14 +298,6 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 			}
 		}
 	}
-	noPast := paths
-	noPast.PastInstancesHref = nil
-	if got := orgStreamPageTabs(cfg, noPast, orgStreamTabActNow); len(got) != 2 {
-		t.Fatalf("without Past instances hrefs want Act now and History, got %#v", got)
-	}
-	if got := orgStreamPageTabs(streamCfgWithHistory(false), noPast, orgStreamTabActNow); got != nil {
-		t.Fatalf("a stream with only Act now has no tabs, got %#v", got)
-	}
 	onlyPast := orgStreamPageTabs(streamCfgWithHistory(false), paths, orgStreamTabPastInstances)
 	if len(onlyPast) != 2 || onlyPast[0].LabelKey != "stream_act_now_heading" || !onlyPast[1].Selected {
 		t.Fatalf("without History tabs are Act now and Past instances, got %#v", onlyPast)
@@ -331,11 +307,11 @@ func TestOrgStreamPageTabsHrefsAndSelected(t *testing.T) {
 func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 	server := newAdminOrgStreamServerAligned(t)
 	scope := org.FeragameScope()
-	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
+	stage, err := server.stagePages().load(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mode := appOrgStreamPageMode(scope.Stream, streamPath(scope.Stream))
+	mode := memberMode(scope)
 	for _, tc := range []struct {
 		raw  string
 		tab  string
@@ -350,7 +326,7 @@ func TestPresentOrgStreamPageSetsOnlySelectedBody(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		page, err := server.stagePages().presentOrgStreamPage(t.Context(), orgCfg, scope, []string{"administration"}, mode, qv, "en")
+		page, err := server.stagePages().presentTab(t.Context(), stage, []string{"administration"}, mode, qv, "en")
 		if err != nil {
 			t.Fatalf("%q: %v", tc.raw, err)
 		}

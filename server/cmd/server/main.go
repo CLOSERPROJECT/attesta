@@ -46,11 +46,6 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/demo"
 )
 
-type WorkflowDef struct {
-	Name        string
-	Description string
-}
-
 type Server struct {
 	db            *mongo.Database // nil keeps the Org records in memory
 	store         taxonomy.Store
@@ -70,17 +65,6 @@ type Server struct {
 	orgAuthorizer org.Authorizer
 	orgHttpPort   org.HttpPort
 	streams       *streams.Catalog
-}
-
-type RuntimeConfig struct {
-	OrgStreamKey  string
-	Workflow      WorkflowDef
-	Organizations []WorkflowOrganization
-}
-
-type WorkflowOrganization struct {
-	Slug string
-	Name string
 }
 
 type organizationLogoUpload struct {
@@ -252,22 +236,20 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 	user := visitor.User
 	if !user.IsPlatformAdmin {
 		if landing := s.guards.Landing(user, ""); landing != page.HomePath {
-			http.Redirect(w, r, page.WithNotice(landing, requestNotice(r)), http.StatusSeeOther)
+			http.Redirect(w, r, page.WithNotice(landing, r.URL.Query().Get("notice")), http.StatusSeeOther)
 			return
 		}
 	}
 	r = r.WithContext(withActNowMemo(r.Context()))
-	var discoveryStreams []ManagedStageCardView
 	var discoveryCatalog *StreamTaxonomyCatalogView
 	if !user.IsPlatformAdmin {
-		items, err := s.listDiscoveryStreams(r.Context(), user)
+		candidates, err := s.ownStages(r.Context(), user)
 		if err != nil {
 			page.LogError(r, err, "list discovery streams")
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
-		discoveryStreams = s.buildDiscoveryManagedCards(r.Context(), user, items)
-		if candidates, found := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); found {
+		if len(candidates) > 0 {
 			categories, err := s.categories.Tree(r.Context(), page.Language(r))
 			if err != nil {
 				page.LogError(r, err, "load discovery taxonomy")
@@ -300,7 +282,7 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor access.
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	upcomingStreams, upcomingErr := s.upcomingStreamRows(r.Context(), user)
+	upcomingStreams, upcomingErr := s.listUpcoming(r.Context(), user)
 	if upcomingErr != nil {
 		page.LogError(r, upcomingErr, "load upcoming streams for home")
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -499,13 +481,6 @@ func serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filename, contentT
 	}
 	w.Header().Set("Content-Type", contentType)
 	_, _ = w.Write(data)
-}
-
-func requestNotice(r *http.Request) string {
-	if r == nil || r.URL == nil {
-		return ""
-	}
-	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }
 
 func isDuplicateSlugError(err error) bool {
@@ -1392,13 +1367,6 @@ func (s stagePages) organizationRequestRows(ctx context.Context) []page.Organiza
 	return page.OrganizationRequestRows(requests)
 }
 
-func (s stagePages) upcomingStreamRows(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
-	if user == nil || user.IsPlatformAdmin {
-		return nil, nil
-	}
-	return s.listUpcomingStreamInstances(ctx, user)
-}
-
 func orgAdminPostRedirect(r *http.Request, fallback string) string {
 	next := strings.TrimSpace(r.FormValue("next"))
 	if next == page.HomePath || next == page.HomePath+"/" {
@@ -2081,123 +2049,57 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// Stage is one Organization's part of a Stream, as its Active Config has it.
-type Stage struct {
-	Key     string
-	Runtime RuntimeConfig
-	Config  org.OrgConfig
+func (s stagePages) Stage(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
+	s.renderStage(w, r, s.stageView(r, visitor.User, stage, memberMode(stage.scope()), stageBreadcrumbs(stage)))
 }
 
-// Own finds the Stage in the address among those of the visitor's own Organization.
-func (s stagePages) Own(w http.ResponseWriter, r *http.Request, visitor access.Verified) (Stage, bool) {
-	key := r.PathValue("stage")
-	runtime, config, err := s.resolveWorkflowForUser(r.Context(), key, visitor.User)
+// renderStage leaves the frame of the page out for a request that swaps the rest.
+func (s stagePages) renderStage(w http.ResponseWriter, r *http.Request, view HomeView) {
+	template := "stream.html"
+	if page.IsHTMX(r) {
+		template = "stream_dashboard_results"
+	}
+	if err := s.site.Render(w, r, template, view); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (s stagePages) stageView(r *http.Request, user *access.User, stage Stage, mode stageMode, breadcrumbs []page.Breadcrumb) HomeView {
+	shown, err := s.presentTab(r.Context(), stage, user.RoleSlugs, mode, r.URL.Query(), page.Language(r))
 	if err != nil {
-		failStageLookup(w, r, err, key)
-		return Stage{}, false
+		page.LogError(r, err, "failed to present Org stream page for stream %s", stage.Key)
 	}
-	return Stage{Key: key, Runtime: runtime, Config: config}, true
-}
-
-// failStageLookup answers a page whose Active Config could not be loaded.
-func failStageLookup(w http.ResponseWriter, r *http.Request, err error, streamKey string) {
-	if errors.Is(err, org.ErrNotFound) {
-		http.NotFound(w, r)
-		return
-	}
-	page.LogError(r, err, "failed to load Org Config for stream %s", streamKey)
-	http.Error(w, "failed to load stream", http.StatusInternalServerError)
-}
-
-func (s stagePages) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *access.User, workflowKey string, cfg RuntimeConfig, orgCfg *org.OrgConfig) HomeView {
-	path := streamPath(workflowKey)
-	streamKey := strings.TrimSpace(cfg.OrgStreamKey)
-	return s.buildOrgWorkflowHomeViewWith(ctx, r, user, workflowKey, cfg, orgWorkflowHomeOptions{
-		Scope:           org.Scope{Org: strings.TrimSpace(user.OrgSlug), Stream: streamKey},
-		PathBase:        path,
-		Present:         appOrgStreamPageMode(streamKey, path),
-		Breadcrumbs:     buildStreamBreadcrumbs(workflowKey, cfg.Workflow.Name),
-		OrgEventsStream: streamKey,
-		AllowStart:      true,
-		OrgConfig:       orgCfg,
-	})
-}
-
-func (s stagePages) buildOrgWorkflowHomeViewWith(ctx context.Context, r *http.Request, user *access.User, workflowKey string, cfg RuntimeConfig, opts orgWorkflowHomeOptions) HomeView {
-	scope := opts.Scope
-	var orgCfg org.OrgConfig
-	if opts.OrgConfig != nil {
-		orgCfg = *opts.OrgConfig
-	} else {
-		loaded, err := s.loadOrgActiveConfig(ctx, scope)
-		if err != nil {
-			page.LogError(r, err, "failed to load Org Config for stream %s", workflowKey)
-		} else {
-			orgCfg = loaded
-		}
-	}
-	path := strings.TrimSuffix(strings.TrimSpace(opts.PathBase), "/")
-	paths := opts.Present.Paths
-	shownPage, pageErr := s.presentOrgStreamPage(ctx, orgCfg, scope, user.RoleSlugs, opts.Present, r.URL.Query(), page.Language(r))
-	if pageErr != nil {
-		page.LogError(r, pageErr, "failed to present Org stream page for stream %s", workflowKey)
-	}
-
 	base := s.site.BaseFor(r, user.Person(), "home_body")
-	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
+	base.WorkflowName = stage.name()
 	view := HomeView{
 		Base:                base,
-		Breadcrumbs:         opts.Breadcrumbs,
-		WorkflowDescription: normalizeOptionalText(cfg.Workflow.Description),
-		OrgEventsURL:        orgEventsURL(opts.OrgEventsStream, scope.Org),
-		Org:                 shownPage,
+		Breadcrumbs:         breadcrumbs,
+		WorkflowDescription: stage.description(),
+		PreviewIframeSrc:    mode.Paths.Preview,
+		OrgEventsURL:        stageEventsPath(stage.scope()),
+		Org:                 shown,
 	}
-	if paths.PreviewHref != nil {
-		view.PreviewIframeSrc = paths.PreviewHref(cfg.OrgStreamKey, scope.Org)
-	}
-	if opts.AllowStart && orgStreamIsStartable(user, orgCfg) {
-		view.Start = &StartStreamInstanceView{StartAction: path + "/instance/start"}
+	if !mode.Observer && stage.startableBy(user) {
+		view.Start = &StartStreamInstanceView{StartAction: stageStartPath(stage.Key)}
 	}
 	return view
 }
 
-func (s stagePages) renderStreamDashboard(w http.ResponseWriter, r *http.Request, view HomeView) {
-	if err := s.site.Render(w, r, "stream.html", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s stagePages) renderStreamDashboardResults(w http.ResponseWriter, r *http.Request, view HomeView) {
-	if err := s.site.Render(w, r, "stream_dashboard_results", view); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
-}
-
-func (s stagePages) Stage(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
-	view := s.buildOrgWorkflowHomeView(r.Context(), r, visitor.User, stage.Key, stage.Runtime, &stage.Config)
-	if page.IsHTMX(r) {
-		s.renderStreamDashboardResults(w, r, view)
-		return
-	}
-	s.renderStreamDashboard(w, r, view)
-}
-
 func (s stagePages) Start(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
-	if !orgStreamIsStartable(visitor.User, stage.Config) {
+	if !stage.startableBy(visitor.User) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	http.Redirect(w, r, appOrgStreamNewPath(stage.Runtime.OrgStreamKey), http.StatusSeeOther)
+	http.Redirect(w, r, org.AppOrgPlayPath(stage.Key), http.StatusSeeOther)
 }
 
-func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, visitor access.Verified, stage Stage) {
+func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, _ access.Verified, stage Stage) {
 	if r.Method != http.MethodGet {
 		http.NotFound(w, r)
 		return
 	}
 	instanceID := r.PathValue("instance")
-	scope := org.Scope{Org: strings.TrimSpace(visitor.User.OrgSlug), Stream: stage.Runtime.OrgStreamKey}
-	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, scope, instanceID)
+	_, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, stage.scope(), instanceID)
 	if errors.Is(err, org.ErrNotFound) {
 		http.Error(w, "process not found", http.StatusNotFound)
 		return
@@ -2207,7 +2109,7 @@ func (s stagePages) OpenInstance(w http.ResponseWriter, r *http.Request, visitor
 		return
 	}
 	// The timeline of an instance has one home, in /app.
-	http.Redirect(w, r, org.AppOrgInstancePath(stage.Runtime.OrgStreamKey, instanceID), http.StatusFound)
+	http.Redirect(w, r, org.AppOrgInstancePath(stage.Key, instanceID), http.StatusFound)
 }
 
 // Passport answers at its GS1 Digital Link, and with what it is made of at /chain below it.
@@ -2263,17 +2165,6 @@ func sanitizeAttachmentFilename(filename string) string {
 	return filename
 }
 
-// normalizeOptionalText clears blank and common sentinel placeholders (e.g. YAML/Python "None").
-func normalizeOptionalText(s string) string {
-	s = strings.TrimSpace(s)
-	switch strings.ToLower(s) {
-	case "", "none", "null", "nil", "undefined":
-		return ""
-	default:
-		return s
-	}
-}
-
 func containsRole(roles []string, role string) bool {
 	target := strings.TrimSpace(role)
 	for _, item := range roles {
@@ -2282,21 +2173,6 @@ func containsRole(roles []string, role string) bool {
 		}
 	}
 	return false
-}
-
-func intersectRoles(allowed []string, owned []string) []string {
-	ownedSet := map[string]struct{}{}
-	for _, role := range owned {
-		ownedSet[strings.TrimSpace(role)] = struct{}{}
-	}
-	var matches []string
-	for _, role := range allowed {
-		trimmed := strings.TrimSpace(role)
-		if _, ok := ownedSet[trimmed]; ok {
-			matches = append(matches, trimmed)
-		}
-	}
-	return matches
 }
 
 func writeJSON(w http.ResponseWriter, value interface{}) {

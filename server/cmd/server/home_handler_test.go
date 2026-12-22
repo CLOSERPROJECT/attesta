@@ -399,61 +399,60 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 	})
 }
 
-func TestListDiscoveryStreams(t *testing.T) {
+func TestOwnStages(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
 	for name, user := range map[string]*access.User{
 		"nobody":         nil,
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
 		"unaffiliated":   {RoleSlugs: []string{"operator"}, Status: "active"},
 	} {
-		if items, err := server.stagePages().listDiscoveryStreams(t.Context(), user); err != nil || len(items) != 0 {
+		if items, err := server.stagePages().ownStages(t.Context(), user); err != nil || len(items) != 0 {
 			t.Fatalf("%s discovers %+v, %v; want nothing", name, items, err)
 		}
 	}
 
 	reviewer := &access.User{OrgSlug: "acme", RoleSlugs: []string{"somebody-else"}, Status: "active"}
-	items, err := server.stagePages().listDiscoveryStreams(t.Context(), reviewer)
+	items, err := server.stagePages().ownStages(t.Context(), reviewer)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("discovery = %+v, %v; want the two stages of acme", items, err)
 	}
 	// alpha sorts first by key, but a stage the viewer can start goes before the rest.
-	if first := items[0]; !first.Startable || first.Href != "/my/streams/beta/" || first.StartAction != "/my/streams/beta/instance/start" {
+	if first := items[0]; !first.Card.Startable || first.Card.Card.Href != "/my/streams/beta/" || first.Card.StartAction != "/my/streams/beta/instance/start" {
 		t.Fatalf("first = %+v, want startable beta", first)
 	}
-	if second := items[1]; second.Startable || second.StartAction != "" || second.Href != "/my/streams/alpha/" {
+	if second := items[1]; second.Card.Startable || second.Card.StartAction != "" || second.Card.Card.Href != "/my/streams/alpha/" {
 		t.Fatalf("second = %+v, want alpha without Start", second)
 	}
 }
 
-func TestListDiscoveryStreamsReportsAStoreError(t *testing.T) {
+func TestOwnStagesReportsAStoreError(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
 	server.orgConfigs = unlistableStagesStore{server.orgConfigs}
 	user := &access.User{OrgSlug: "acme", Status: "active"}
-	if items, err := server.stagePages().listDiscoveryStreams(t.Context(), user); err == nil {
+	if items, err := server.stagePages().ownStages(t.Context(), user); err == nil {
 		t.Fatalf("discovery = %+v, nil; want the store error", items)
 	}
 }
 
-func TestOrgStreamIsStartable(t *testing.T) {
+func TestStageStartableBy(t *testing.T) {
 	server, _ := newHomeCatalogServer(t)
-	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.Scope{Org: "acme", Stream: "alpha"})
+	stage, err := server.stagePages().load(t.Context(), org.Scope{Org: "acme", Stream: "alpha"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	operator := access.User{OrgSlug: "acme", RoleSlugs: []string{"operator"}, Status: "active"}
-	if !orgStreamIsStartable(&operator, cfg) {
+	if !stage.startableBy(&operator) {
 		t.Fatal("the role of the first Task must be able to start")
 	}
-	if orgStreamIsStartable(&operator, org.OrgConfig{}) {
+	if (Stage{Org: "acme"}).startableBy(&operator) {
 		t.Fatal("a Config without a stream must not be startable")
 	}
 	for name, user := range map[string]*access.User{
-		"nobody":         nil,
 		"platform admin": {IsPlatformAdmin: true, OrgSlug: "acme", RoleSlugs: []string{"operator"}},
 		"unaffiliated":   {RoleSlugs: []string{"operator"}, Status: "active"},
 		"later role":     {OrgSlug: "acme", RoleSlugs: []string{"reviewer"}, Status: "active"},
 	} {
-		if orgStreamIsStartable(user, cfg) {
+		if stage.startableBy(user) {
 			t.Fatalf("%s must not be able to start", name)
 		}
 	}

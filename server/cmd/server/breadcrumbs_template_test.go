@@ -18,7 +18,7 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 		},
 		ProcessID:    "abc123",
 		InstanceName: "Batch 1",
-		Breadcrumbs:  buildAdminChromeBreadcrumbs("/admin/streams/org/acme/alpha", "Alpha Stream", "alpha", "/admin/streams/org/acme/alpha/abc123", "Batch 1", "abc123"),
+		Breadcrumbs:  readOnlyInstanceBreadcrumbs(titledStage("alpha", "Alpha Stream"), "abc123", "Batch 1"),
 	}
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "process_body", view); err != nil {
@@ -30,7 +30,7 @@ func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 		">" + testCatalogInHTML(t, "chrome_dashboard") + "<",
 		">" + html.EscapeString(testCatalogT(t, "stream_breadcrumb_stream", "name", "Alpha Stream")) + "<",
 		html.EscapeString(testCatalogT(t, "stream_breadcrumb_instance", "name", "Batch 1")),
-		`href="/admin/streams/org/acme/alpha/abc123"`,
+		`href="/admin/streams/org/acme/alpha/abc123/"`,
 		`aria-current="page"`,
 	} {
 		if !strings.Contains(body, want) {

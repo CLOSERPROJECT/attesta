@@ -23,6 +23,14 @@ type streamTaxonomyCandidate struct {
 	SubCategorySlug string
 }
 
+func candidateFor(stage Stage, card ManagedStageCardView) streamTaxonomyCandidate {
+	return streamTaxonomyCandidate{
+		Card:            card,
+		CategorySlug:    strings.TrimSpace(stage.Config.Stream.CategorySlug),
+		SubCategorySlug: strings.TrimSpace(stage.Config.Stream.SubCategorySlug),
+	}
+}
+
 type streamTaxonomyCatalogSpec struct {
 	ID              string
 	FormID          string
@@ -45,7 +53,7 @@ func (s stagePages) ReadOnlyCatalog(w http.ResponseWriter, r *http.Request) (cat
 	if err != nil {
 		return fail(err)
 	}
-	stages, err := s.adminStages(r.Context())
+	stages, err := s.everyStage(r.Context())
 	if err != nil {
 		return fail(err)
 	}
@@ -259,34 +267,6 @@ func buildStreamTaxonomyCatalogView(spec streamTaxonomyCatalogSpec, categories [
 			EmptyHintKey: spec.EmptyHintKey,
 		},
 	}
-}
-
-func streamTaxonomyCandidatesFromDiscovery(items []StreamDiscoveryItem, cards []ManagedStageCardView) []streamTaxonomyCandidate {
-	taxonomyByKey := make(map[string]StreamDiscoveryItem, len(items))
-	for _, item := range items {
-		taxonomyByKey[item.WorkflowKey] = item
-	}
-	candidates := make([]streamTaxonomyCandidate, 0, len(cards))
-	for _, card := range cards {
-		item, ok := taxonomyByKey[card.Key]
-		if !ok {
-			continue
-		}
-		candidates = append(candidates, streamTaxonomyCandidate{
-			Card:            card,
-			CategorySlug:    item.CategorySlug,
-			SubCategorySlug: item.SubCategorySlug,
-		})
-	}
-	return candidates
-}
-
-// prepareDiscoveryTaxonomyCandidates returns candidates for a non-empty discovery set.
-func prepareDiscoveryTaxonomyCandidates(items []StreamDiscoveryItem, cards []ManagedStageCardView) (candidates []streamTaxonomyCandidate, ok bool) {
-	if len(cards) == 0 {
-		return nil, false
-	}
-	return streamTaxonomyCandidatesFromDiscovery(items, cards), true
 }
 
 // StreamTaxonomyFilterView is the view model for

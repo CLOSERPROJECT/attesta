@@ -154,10 +154,11 @@ func TestMyHomeProjectsActNowOncePerStage(t *testing.T) {
 func TestAttentionDotStopsAtTheFirstStageWithSomethingToDo(t *testing.T) {
 	server := newMyOrgServer(t)
 	arriveIntakeTruck(t, server, myOrgAdminSession)
-	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	stage, err := server.stagePages().load(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg := stage.Config
 	domain, err := server.orgDomains.GetOpen(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
@@ -199,10 +200,11 @@ func TestMyHomeKeepsOtherStagesWhenOneFailsToLoad(t *testing.T) {
 	server := newMyOrgServer(t)
 	truck := arriveIntakeTruck(t, server, myOrgAdminSession)
 	broken := org.Scope{Org: "feragame", Stream: "a-broken"}
-	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	stage, err := server.stagePages().load(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg := stage.Config
 	if err := server.orgConfigs.Put(t.Context(), broken, "1", cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +253,7 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 		if err != nil || len(yourTurn) != 0 {
 			t.Fatalf("%s your turn = %v, %v", name, yourTurn, err)
 		}
-		upcoming, err := server.stagePages().listUpcomingStreamInstances(t.Context(), user)
+		upcoming, err := server.stagePages().listUpcoming(t.Context(), user)
 		if err != nil || len(upcoming) != 0 {
 			t.Fatalf("%s upcoming = %v, %v", name, upcoming, err)
 		}
@@ -261,13 +263,14 @@ func TestMyHomeOrgRowsSkipPlatformAdminAndUnaffiliated(t *testing.T) {
 func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 	server := newMyOrgServer(t)
 	scope := org.FeragameScope()
-	cfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
+	stage, err := server.stagePages().load(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
+	cfg := stage.Config
 	card := func() StageCardView {
 		t.Helper()
-		view, err := server.stagePages().buildOrgStageCardView(t.Context(), scope.Org, nil, runtimeConfigFromOrgStream(cfg, scope.Org))
+		view, err := server.stagePages().card(t.Context(), stage, stage.Org, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -316,33 +319,46 @@ func (s *countingConfigStore) Get(ctx context.Context, scope org.Scope, version 
 	return s.ConfigStore.Get(ctx, scope, version)
 }
 
-func TestOrgStreamCardLoadsConfigOnce(t *testing.T) {
+func TestOwnStagesLoadEachConfigOnce(t *testing.T) {
 	server := newMyOrgServer(t)
 	counted := &countingConfigStore{ConfigStore: server.orgConfigs}
 	server.orgConfigs = counted
 
-	if _, err := server.stagePages().buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: "pv-recovery"}); err != nil {
-		t.Fatal(err)
+	stages, err := server.stagePages().ownStages(t.Context(), &access.User{OrgSlug: "feragame"})
+	if err != nil || len(stages) == 0 {
+		t.Fatalf("stages = %+v, %v", stages, err)
 	}
-	if counted.gets != 1 {
-		t.Fatalf("Config loads = %d, want 1", counted.gets)
+	if counted.gets != len(stages) {
+		t.Fatalf("Config loads = %d, want one for each of %d stages", counted.gets, len(stages))
 	}
 }
 
-func TestOrgStreamCardLogsAConfigThatCannotBeLoaded(t *testing.T) {
+type listsAnUnpublishedStage struct{ org.ConfigStore }
+
+func (s listsAnUnpublishedStage) ListStreams(ctx context.Context, slug string) ([]string, error) {
+	keys, err := s.ConfigStore.ListStreams(ctx, slug)
+	return append(keys, "never-published"), err
+}
+
+func TestOwnStagesLogAConfigThatCannotBeLoaded(t *testing.T) {
 	server := newMyOrgServer(t)
+	server.orgConfigs = listsAnUnpublishedStage{server.orgConfigs}
 	logs := captureLog(t)
-	card := func(stream string) {
-		if _, err := server.stagePages().buildOrgStageCardView(t.Context(), "feragame", nil, RuntimeConfig{OrgStreamKey: stream}); err != nil {
+	count := func() int {
+		stages, err := server.stagePages().ownStages(t.Context(), &access.User{OrgSlug: "feragame"})
+		if err != nil {
 			t.Fatal(err)
 		}
+		return len(stages)
 	}
-	card("never-published")
+	all := count()
 	if logs.Len() != 0 {
 		t.Fatalf("a stage without a Config is not an error:\n%s", logs)
 	}
 	server.orgConfigs = failingStreamConfigStore{ConfigStore: server.orgConfigs, stream: "pv-recovery"}
-	card("pv-recovery")
+	if got := count(); got != all-1 {
+		t.Fatalf("%d stages, want the other %d", got, all-1)
+	}
 	if !strings.Contains(logs.String(), "config store down") {
 		t.Fatalf("the store error is not logged:\n%s", logs)
 	}

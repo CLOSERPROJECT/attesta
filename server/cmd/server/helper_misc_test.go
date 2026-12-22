@@ -6,6 +6,8 @@ import (
 	"log"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
 func TestLogCapabilityCheckError(t *testing.T) {
@@ -43,8 +45,8 @@ func TestNormalizeOptionalText(t *testing.T) {
 		" None yet": "None yet",
 	}
 	for in, want := range cases {
-		if got := normalizeOptionalText(in); got != want {
-			t.Fatalf("normalizeOptionalText(%q) = %q, want %q", in, got, want)
+		if got := (Stage{Config: org.OrgConfig{Stream: &org.StreamConfig{Description: in}}}).description(); got != want {
+			t.Fatalf("description of %q = %q, want %q", in, got, want)
 		}
 	}
 }

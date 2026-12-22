@@ -175,7 +175,7 @@ func TestHandleAdminOrgStreamListRendersInstances(t *testing.T) {
 	if !strings.Contains(lotBody, "/21/"+org.SeedLoadCOID+`"`) {
 		t.Fatalf("lot row must link its Digital Link, got:\n%s", lotBody)
 	}
-	if want := `href="` + adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID) + `"`; !strings.Contains(lotBody, want) {
+	if want := `href="` + readOnlyInstancePath(org.FeragameScope(), org.SeedTruckID) + `"`; !strings.Contains(lotBody, want) {
 		t.Fatalf("admin lot row must link the admin instance page %s, got:\n%s", want, lotBody)
 	}
 	if strings.Contains(lotBody, org.AppOrgInstancePath("pv-recovery", org.SeedTruckID)) {
@@ -216,28 +216,21 @@ func TestHandleAdminOrgStreamListLoadsActiveConfigOnce(t *testing.T) {
 	}
 }
 
-func TestBuildOrgWorkflowHomeViewWithSkipsReloadWhenOrgConfigSet(t *testing.T) {
+func TestStageViewDoesNotLoadTheConfigAgain(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	scope := org.FeragameScope()
-	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
+	stage, err := server.stagePages().load(t.Context(), scope)
 	if err != nil {
-		t.Fatalf("loadOrgActiveConfig: %v", err)
+		t.Fatalf("load: %v", err)
 	}
 	counted := &countingOrgConfigStore{ConfigStore: server.orgConfigs}
 	server.orgConfigs = counted
 
-	cfg := runtimeConfigFromOrgStream(orgCfg, scope.Org)
-	pathBase := strings.TrimSuffix(adminOrgStreamPath(scope.Org, scope.Stream), "/")
 	admin := &access.User{Email: "admin@example.com", RoleSlugs: []string{"platform-admin"}}
-	req := httptest.NewRequest(http.MethodGet, pathBase+"/", nil)
-	_ = server.stagePages().buildOrgWorkflowHomeViewWith(t.Context(), req, admin, scope.Stream, cfg, orgWorkflowHomeOptions{
-		Scope:     scope,
-		PathBase:  pathBase,
-		Present:   adminOrgStreamPageMode(scope.Org, scope.Stream, pathBase),
-		OrgConfig: &orgCfg,
-	})
+	req := httptest.NewRequest(http.MethodGet, readOnlyStagePath(scope), nil)
+	_ = server.stagePages().stageView(req, admin, stage, readOnlyMode(scope), nil)
 	if counted.active != 0 || counted.gets != 0 {
-		t.Fatalf("preloaded OrgConfig still hit store active:%d gets:%d", counted.active, counted.gets)
+		t.Fatalf("a loaded stage still hit store active:%d gets:%d", counted.active, counted.gets)
 	}
 }
 
@@ -337,8 +330,8 @@ func TestAdminOrgStreamMuxDeepLinks(t *testing.T) {
 	// Cold-open UAT: resolve ADR-0017 Org admin URLs via the real mux (no catalog click).
 	server := newAdminOrgStreamServerAligned(t)
 	mux := testMux(server)
-	listPath := adminOrgStreamPath("feragame", "pv-recovery")
-	instancePath := adminOrgStreamInstancePath("feragame", "pv-recovery", org.SeedTruckID)
+	listPath := readOnlyStagePath(org.FeragameScope())
+	instancePath := readOnlyInstancePath(org.FeragameScope(), org.SeedTruckID)
 
 	t.Run("list", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, listPath, nil)
@@ -438,21 +431,21 @@ func TestAdminOrgDoneInstanceOpensEveryNest(t *testing.T) {
 // The admin page opens a done instance's nests through its own wiring, not through the DTO.
 func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
-	scope := org.Scope{Org: "feragame", Stream: "pv-recovery"}
-	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
+	scope := org.FeragameScope()
+	stage, err := server.stagePages().load(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, orgCfg, scope, org.SeedTruckID)
+	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, stage.Config, scope, org.SeedTruckID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Only the anchor step, every Task submitted: the instance is done.
-	stream := *orgCfg.Stream
+	stream := *stage.Config.Stream
 	stream.Steps = stream.Steps[:1]
-	orgCfg.Stream = &stream
+	stage.Config.Stream = &stream
 	for _, inst := range domain.JobInstances {
-		jobVal, _ := orgCfg.Jobs.Get(inst.JobID)
+		jobVal, _ := stage.Config.Jobs.Get(inst.JobID)
 		job, _ := org.AsJob(jobVal)
 		for _, taskID := range org.OrderedTaskIDs(job.Tasks) {
 			domain.Submissions = append(domain.Submissions, org.Submission{
@@ -462,12 +455,12 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 		}
 	}
 
-	if got, ok := org.ProjectStreamInstanceSummary(orgCfg, domain, org.OperatorIdentity{Org: scope.Org}, org.SeedTruckID); !ok || got.Status != org.StreamInstanceDone {
+	if got, ok := org.ProjectStreamInstanceSummary(stage.Config, domain, org.OperatorIdentity{Org: scope.Org}, org.SeedTruckID); !ok || got.Status != org.StreamInstanceDone {
 		t.Fatalf("instance = %+v, %v; want it done", got, ok)
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
-	view := server.stagePages().buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	view := server.stagePages().readOnlyInstanceView(req, &access.User{}, stage, domain, org.SeedTruckID)
 	if len(view.Timeline) == 0 {
 		t.Fatal("want a done board with steps")
 	}
@@ -489,24 +482,24 @@ func TestAdminOrgDoneInstancePageOpensEveryNest(t *testing.T) {
 // An instance somebody ended early is not finished: the page says who ended it and why.
 func TestAdminOrgEndedInstancePageSaysWhoEndedItAndWhy(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
-	scope := org.Scope{Org: "feragame", Stream: "pv-recovery"}
-	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), scope)
+	scope := org.FeragameScope()
+	stage, err := server.stagePages().load(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
-	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, orgCfg, scope, org.SeedTruckID)
+	domain, err := org.ReadStreamInstanceDomain(t.Context(), server.orgDomains, stage.Config, scope, org.SeedTruckID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i, inst := range domain.JobInstances {
-		if inst.JobID == orgCfg.Stream.Instance.Job && inst.ID == org.SeedTruckID {
+		if inst.JobID == stage.Config.Stream.Instance.Job && inst.ID == org.SeedTruckID {
 			domain.JobInstances[i].Closing = org.Closing{Instance: inst.ID, At: time.Date(2026, 11, 2, 18, 0, 0, 0, time.UTC)}
 			domain.JobInstances[i].Outcome = org.Outcome{Key: "rejected", Reason: "wet\ncardboard", UserName: "Olga B."}
 		}
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/"+org.SeedTruckID+"/", nil)
-	view := server.stagePages().buildAdminOrgInstancePageView(req, &access.User{}, "feragame", "pv-recovery", org.SeedTruckID, orgCfg, domain, runtimeConfigFromOrgStream(orgCfg, "feragame"))
+	view := server.stagePages().readOnlyInstanceView(req, &access.User{}, stage, domain, org.SeedTruckID)
 	var out strings.Builder
 	if err := parseTestTemplates(t).ExecuteTemplate(&out, "process_body", view); err != nil {
 		t.Fatal(err)

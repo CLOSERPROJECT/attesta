@@ -178,7 +178,7 @@ func (p adminStreamPages) list() AdminStreamsView {
 	}
 	for _, s := range p.overview.Unplaced {
 		view.Unplaced = append(view.Unplaced, AdminStageRowView{
-			Href:         adminOrgStreamPath(s.Scope.Org, s.Scope.Stream),
+			Href:         readOnlyStagePath(s.Scope),
 			Title:        stageTitle(s),
 			Organization: p.organizations.mark(s.Scope.Org).Name,
 		})
@@ -546,7 +546,7 @@ func (p adminStreamPages) maps(r streams.Review) []AdminStreamMapView {
 				stage := &view.Map.Rows[i].Stages[j]
 				stage.Mark = markOf(r, stage.Scope)
 				if stage.Mark != StreamMapGone {
-					stage.Href = adminOrgStreamPath(stage.Scope.Org, stage.Scope.Stream)
+					stage.Href = readOnlyStagePath(stage.Scope)
 				}
 			}
 		}

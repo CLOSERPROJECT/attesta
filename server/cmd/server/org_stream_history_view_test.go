@@ -39,7 +39,7 @@ func TestMapOrgHistoryViewRowsSplitMeasuresFirstAndLegend(t *testing.T) {
 		Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20},
 		Rows:  []org.HistoryRow{historyViewRow("CO-1", "261102-1")},
 	}
-	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	view := mapOrgHistoryView(cfg, hist, memberMode(org.FeragameScope()).Paths, "en")
 	if view.IDHeading != "lotto" {
 		t.Fatalf("id heading = %q, want the history entity's noun", view.IDHeading)
 	}
@@ -68,7 +68,7 @@ func TestMapOrgHistoryViewSplitMeasureWithNoSlicesStaysInSplitColumn(t *testing.
 		row.Measures[i].Slices = nil
 	}
 	hist := org.History{Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20}, Rows: []org.HistoryRow{row}}
-	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	view := mapOrgHistoryView(cfg, hist, memberMode(org.FeragameScope()).Paths, "en")
 	got := view.Rows[0]
 	if len(got.Split) != 1 || got.Split[0].Key != "recuperato" || len(got.Scalar) != 2 {
 		t.Fatalf("a split measure over an empty window keeps its column: %#v", got)
@@ -82,28 +82,24 @@ func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
 		Rows:  []org.HistoryRow{historyViewRow("L1", "inst-1")},
 	}
 	hist.Rows[0].DigitalLink = "https://example.test/dl/L1"
-	app := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en")
+	app := mapOrgHistoryView(cfg, hist, memberMode(org.FeragameScope()).Paths, "en")
 	if app.Rows[0].DPPHref != "https://example.test/dl/L1" || app.Rows[0].Href != org.AppOrgInstancePath("pv-recovery", "inst-1") {
 		t.Fatalf("app row = %#v", app.Rows[0])
 	}
 	if app.QueryBase != "/my/streams/pv-recovery" {
 		t.Fatalf("app QueryBase = %q", app.QueryBase)
 	}
-	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
-	admin := mapOrgHistoryView(cfg, hist, adminOrgStreamPageMode("feragame", "pv-recovery", adminBase).Paths, "en")
-	if want := adminOrgStreamInstancePath("feragame", "pv-recovery", "inst-1"); admin.Rows[0].Href != want {
+	adminBase := "/admin/streams/org/feragame/pv-recovery"
+	admin := mapOrgHistoryView(cfg, hist, readOnlyMode(org.FeragameScope()).Paths, "en")
+	if want := readOnlyInstancePath(org.FeragameScope(), "inst-1"); admin.Rows[0].Href != want {
 		t.Fatalf("admin row href = %q, want %q", admin.Rows[0].Href, want)
 	}
 	if admin.QueryBase != adminBase {
 		t.Fatalf("admin QueryBase = %q", admin.QueryBase)
 	}
-	none := mapOrgHistoryView(cfg, hist, orgStreamPagePaths{}, "en")
-	if none.Rows[0].Href != "" {
-		t.Fatalf("nil DetailHref must omit the row link, got %q", none.Rows[0].Href)
-	}
 	noInstance := historyViewRow("L2", "")
 	hist.Rows = []org.HistoryRow{noInstance}
-	if got := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "en"); got.Rows[0].Href != "" {
+	if got := mapOrgHistoryView(cfg, hist, memberMode(org.FeragameScope()).Paths, "en"); got.Rows[0].Href != "" {
 		t.Fatalf("a row with no stream instance has no link, got %q", got.Rows[0].Href)
 	}
 }
@@ -111,7 +107,7 @@ func TestMapOrgHistoryViewRowLinksFollowPaths(t *testing.T) {
 func TestMapOrgHistoryViewMoreHrefKeepsTabAndCaps(t *testing.T) {
 	cfg := historyViewCfg(t)
 	base := "/my/streams/pv-recovery"
-	paths := appOrgStreamPageMode("pv-recovery", base).Paths
+	paths := memberMode(org.FeragameScope()).Paths
 	hist := org.History{Query: org.HistoryQuery{View: org.HistoryViewRows, Rows: 20}, Rows: []org.HistoryRow{historyViewRow("L1", "")}, More: true}
 	got := mapOrgHistoryView(cfg, hist, paths, "en")
 	if want := base + "/?rows=40&tab=history&view=rows"; got.MoreHref != want {
@@ -135,7 +131,7 @@ func TestMapOrgHistoryViewTotalsTilesBreakdownsAndRange(t *testing.T) {
 		Totals: row.Measures,
 		Count:  3,
 	}
-	view := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it")
+	view := mapOrgHistoryView(cfg, hist, memberMode(org.FeragameScope()).Paths, "it")
 	if len(view.Totals) != 3 || view.Totals[1].Value != "0,8 t" || len(view.Totals[1].Slices) != 0 {
 		t.Fatalf("tiles = %#v, want every measure with no slices", view.Totals)
 	}
@@ -158,7 +154,7 @@ func TestMapOrgHistoryViewTotalsTilesBreakdownsAndRange(t *testing.T) {
 		t.Fatalf("the totals view has no rows: %#v", view)
 	}
 	hist.Count = 1
-	if got := mapOrgHistoryView(cfg, hist, appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery").Paths, "it"); got.CountNoun != "lotto" {
+	if got := mapOrgHistoryView(cfg, hist, memberMode(org.FeragameScope()).Paths, "it"); got.CountNoun != "lotto" {
 		t.Fatalf("count noun for one = %q", got.CountNoun)
 	}
 }
@@ -170,8 +166,8 @@ func TestMapOrgHistoryViewOptionsFromConfig(t *testing.T) {
 			Totals: &org.HistoryView{Label: "Periodo"},
 		},
 	}}}
-	adminBase := "/admin/orgs/feragame/streams/pv-recovery"
-	paths := adminOrgStreamPageMode("feragame", "pv-recovery", adminBase).Paths
+	adminBase := "/admin/streams/org/feragame/pv-recovery"
+	paths := readOnlyMode(org.FeragameScope()).Paths
 	view := mapOrgHistoryView(cfg, org.History{Query: org.HistoryQuery{View: org.HistoryViewRows}}, paths, "en")
 	if len(view.ViewOptions) != 2 {
 		t.Fatalf("view options = %#v", view.ViewOptions)

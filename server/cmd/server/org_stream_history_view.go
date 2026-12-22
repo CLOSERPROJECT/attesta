@@ -24,7 +24,7 @@ func historyQueryFromURL(qv url.Values) org.HistoryQuery {
 // orgHistoryQueryURL is the page URL for a History query. Only what the query sets is
 // written, so a link names what changes and leaves the rest to org's defaults; it
 // always stays on the History tab.
-func orgHistoryQueryURL(workflowPath string, q org.HistoryQuery) string {
+func orgHistoryQueryURL(stageHref string, q org.HistoryQuery) string {
 	vals := url.Values{orgStreamTabQueryKey: {orgStreamTabHistory}}
 	for key, value := range map[string]string{"view": q.View, "range": q.Range, "from": q.From, "to": q.To} {
 		if value != "" {
@@ -34,23 +34,20 @@ func orgHistoryQueryURL(workflowPath string, q org.HistoryQuery) string {
 	if q.Rows > 0 {
 		vals.Set("rows", strconv.Itoa(q.Rows))
 	}
-	return orgStreamURL(workflowPath, vals)
+	return stageHref + "/?" + vals.Encode()
 }
 
-func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgStreamPagePaths, locale string) *StreamHistoryView {
+func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths stagePaths, locale string) *StreamHistoryView {
 	q := hist.Query
 	out := &StreamHistoryView{
 		HeadingKey: "stream_history_heading",
 		EmptyKey:   "stream_history_empty",
-		QueryBase:  paths.HistoryBase,
+		QueryBase:  paths.Stage,
 		View:       q.View,
 		Count:      hist.Count,
 		Range:      q.Range,
 		From:       q.From,
 		To:         q.To,
-	}
-	if orgCfg.Stream == nil || orgCfg.Stream.History == nil {
-		return out
 	}
 	h := orgCfg.Stream.History
 	out.ViewOptions = orgHistoryViewOptions(h.Views, q.View, paths)
@@ -63,7 +60,7 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgStreamPa
 		out.SplitHeads, out.ScalarHeads, out.Legend = orgHistoryRowColumns(plan)
 		out.Rows = mapOrgHistoryRows(hist.Rows, splits, paths, locale)
 		if hist.More && q.Rows < org.HistoryRowsCap {
-			out.MoreHref = orgHistoryQueryURL(paths.HistoryBase, org.HistoryQuery{View: org.HistoryViewRows, Rows: min(q.Rows+org.HistoryRowsPageSize, org.HistoryRowsCap)})
+			out.MoreHref = orgHistoryQueryURL(paths.Stage, org.HistoryQuery{View: org.HistoryViewRows, Rows: min(q.Rows+org.HistoryRowsPageSize, org.HistoryRowsCap)})
 		}
 	case org.HistoryViewTotals:
 		out.EmptyKey = "stream_history_empty_range"
@@ -76,7 +73,7 @@ func mapOrgHistoryView(orgCfg org.OrgConfig, hist org.History, paths orgStreamPa
 	return out
 }
 
-func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths orgStreamPagePaths) []StreamHistoryViewOptionView {
+func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths stagePaths) []StreamHistoryViewOptionView {
 	if views == nil {
 		return nil
 	}
@@ -92,7 +89,7 @@ func orgHistoryViewOptions(views *org.HistoryViews, selected string, paths orgSt
 			Key:      v.key,
 			Label:    v.view.Label,
 			Selected: v.key == selected,
-			Href:     orgHistoryQueryURL(paths.HistoryBase, org.HistoryQuery{View: v.key}),
+			Href:     orgHistoryQueryURL(paths.Stage, org.HistoryQuery{View: v.key}),
 		})
 	}
 	return out
@@ -140,12 +137,12 @@ func historyMeasureSplits(plan []org.MeasureLayout) map[string]*org.MeasureSplit
 	return splits
 }
 
-func mapOrgHistoryRows(rows []org.HistoryRow, splits map[string]*org.MeasureSplit, paths orgStreamPagePaths, locale string) []StreamHistoryRowView {
+func mapOrgHistoryRows(rows []org.HistoryRow, splits map[string]*org.MeasureSplit, paths stagePaths, locale string) []StreamHistoryRowView {
 	out := make([]StreamHistoryRowView, 0, len(rows))
 	for _, row := range rows {
 		href := ""
-		if row.StreamInstanceID != "" && paths.DetailHref != nil {
-			href = paths.DetailHref(row.StreamInstanceID)
+		if row.StreamInstanceID != "" {
+			href = paths.Instance(row.StreamInstanceID)
 		}
 		view := StreamHistoryRowView{ID: row.EntityID, Href: href, Day: row.Day, DPPHref: row.DigitalLink}
 		for _, m := range mapMeasureValues(row.Measures, locale) {

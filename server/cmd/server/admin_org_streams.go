@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"strings"
@@ -13,117 +14,79 @@ import (
 )
 
 func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
-	orgSlug, streamKey := strings.TrimSpace(r.PathValue("org")), strings.TrimSpace(r.PathValue("stage"))
-	scope := org.Scope{Org: orgSlug, Stream: streamKey}
-	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
-	if err != nil {
-		failStageLookup(w, r, err, streamKey)
+	stage, ok := s.find(w, r, readOnlyScope(r))
+	if !ok {
 		return
 	}
-	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
-	if strings.TrimSpace(cfg.OrgStreamKey) == "" {
-		http.NotFound(w, r)
-		return
-	}
-	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
-	view := s.buildOrgWorkflowHomeViewWith(r.Context(), r, visitor.User, streamKey, cfg, orgWorkflowHomeOptions{
-		Scope:           scope,
-		PathBase:        pathBase,
-		Present:         adminOrgStreamPageMode(orgSlug, streamKey, pathBase),
-		Breadcrumbs:     buildAdminChromeBreadcrumbs(pathBase, cfg.Workflow.Name, streamKey, "", "", ""),
-		OrgEventsStream: strings.TrimSpace(cfg.OrgStreamKey),
-		AllowStart:      false,
-		OrgConfig:       &orgCfg,
-	})
-	if page.IsHTMX(r) {
-		s.renderStreamDashboardResults(w, r, view)
-		return
-	}
-	s.renderStreamDashboard(w, r, view)
+	s.renderStage(w, r, s.stageView(r, visitor.User, stage, readOnlyMode(stage.scope()), readOnlyBreadcrumbs(stage)))
 }
 
 func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, visitor access.PlatformAdmin) {
-	orgSlug, streamKey := strings.TrimSpace(r.PathValue("org")), strings.TrimSpace(r.PathValue("stage"))
-	instanceID := strings.TrimSpace(r.PathValue("instance"))
-	scope := org.Scope{Org: orgSlug, Stream: streamKey}
-	orgCfg, err := s.loadOrgActiveConfig(r.Context(), scope)
-	if err != nil {
-		failStageLookup(w, r, err, streamKey)
+	stage, ok := s.find(w, r, readOnlyScope(r))
+	if !ok {
 		return
 	}
-	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, orgCfg, scope, instanceID)
+	instanceID := strings.TrimSpace(r.PathValue("instance"))
+	domain, err := org.ReadStreamInstanceDomain(r.Context(), s.records.Domains, stage.Config, stage.scope(), instanceID)
 	if errors.Is(err, org.ErrNotFound) {
 		http.NotFound(w, r)
 		return
 	}
 	if err != nil {
-		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, streamKey)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, stage.Key)
 		return
 	}
-	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
-	view := s.buildAdminOrgInstancePageView(r, visitor.User, orgSlug, streamKey, instanceID, orgCfg, domain, cfg)
-	if err := s.site.Render(w, r, "process.html", view); err != nil {
+	if err := s.site.Render(w, r, "process.html", s.readOnlyInstanceView(r, visitor.User, stage, domain, instanceID)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
-func (s stagePages) buildAdminOrgInstancePageView(r *http.Request, admin *access.User, orgSlug, streamKey, instanceID string, orgCfg org.OrgConfig, domain org.Domain, cfg RuntimeConfig) ProcessPageView {
-	op := org.OperatorIdentity{Org: orgSlug}
+func readOnlyScope(r *http.Request) org.Scope {
+	return org.Scope{Org: strings.TrimSpace(r.PathValue("org")), Stream: strings.TrimSpace(r.PathValue("stage"))}
+}
+
+func (s stagePages) readOnlyInstanceView(r *http.Request, admin *access.User, stage Stage, domain org.Domain, instanceID string) ProcessPageView {
 	focus, err := org.TimelineInstance(instanceID)
 	if err != nil {
 		focus = org.TimelineBoot()
 	}
-	view := org.BuildOrgTimelineViewWith(orgCfg, domain, op, streamKey, focus, org.ReadOnlyTimelineHrefPolicy(streamKey, focus))
-	steps := timelineStepsFromDTO(view.Steps, view.Status)
-
-	label := view.Label
-
-	pathBase := strings.TrimSuffix(adminOrgStreamPath(orgSlug, streamKey), "/")
-
+	timeline := org.BuildOrgTimelineViewWith(stage.Config, domain, org.OperatorIdentity{Org: stage.Org}, stage.Key, focus, org.ReadOnlyTimelineHrefPolicy(stage.Key, focus))
 	base := s.site.BaseFor(r, admin.Person(), "process_body")
-	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
+	base.WorkflowName = stage.name()
 	return ProcessPageView{
-		Base: base,
-		Breadcrumbs: buildAdminChromeBreadcrumbs(
-			pathBase,
-			cfg.Workflow.Name,
-			streamKey,
-			adminOrgStreamInstancePath(orgSlug, streamKey, instanceID),
-			label,
-			instanceID,
-		),
+		Base:         base,
+		Breadcrumbs:  readOnlyInstanceBreadcrumbs(stage, instanceID, timeline.Label),
 		ProcessID:    instanceID,
-		InstanceName: label,
-		Outcome:      view.Outcome,
-		Timeline:     steps,
+		InstanceName: timeline.Label,
+		Outcome:      timeline.Outcome,
+		Timeline:     timelineStepsFromDTO(timeline.Steps, timeline.Status),
 	}
 }
 
-func adminOrgStreamInstancePath(org, stream, instance string) string {
-	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
-}
-
-func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) []page.Breadcrumb {
-	streamHref = strings.TrimSuffix(streamHref, "/")
-	items := []page.Breadcrumb{
+func readOnlyBreadcrumbs(stage Stage) []page.Breadcrumb {
+	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
 		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
 		{Label: page.Say("admin_console_nav_stages"), Href: page.AdminPath("stages")},
-		{Label: page.Say("stream_breadcrumb_stream", "name", firstNonEmpty(streamName, streamKey)), Href: streamHref},
+		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.Key)), Href: strings.TrimSuffix(readOnlyStagePath(stage.scope()), "/"), Current: true},
 	}
-	if strings.TrimSpace(instanceHref) == "" {
-		items[len(items)-1].Current = true
-		return items
-	}
-	items = append(items, page.Breadcrumb{
-		Label:   page.Say("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, instanceID)),
-		Href:    instanceHref,
-		Current: true,
-	})
-	return items
 }
 
-// adminOrgStreamPath is the Platform Admin Org stream URL (ADR-0017).
-func adminOrgStreamPath(org, stream string) string {
-	return "/admin/streams/org/" + strings.TrimSpace(org) + "/" + strings.TrimSpace(stream) + "/"
+func readOnlyInstanceBreadcrumbs(stage Stage, instanceID, label string) []page.Breadcrumb {
+	items := readOnlyBreadcrumbs(stage)
+	items[len(items)-1].Current = false
+	return append(items, page.Breadcrumb{
+		Label:   page.Say("stream_breadcrumb_instance", "name", label),
+		Href:    readOnlyInstancePath(stage.scope(), instanceID),
+		Current: true,
+	})
+}
+
+// readOnlyStagePath is where Platform Admin reads a stage of any Organization (ADR-0017).
+func readOnlyStagePath(scope org.Scope) string {
+	return page.AdminPath("streams/org/" + strings.TrimSpace(scope.Org) + "/" + strings.TrimSpace(scope.Stream) + "/")
+}
+
+func readOnlyInstancePath(scope org.Scope, instanceID string) string {
+	return readOnlyStagePath(scope) + strings.TrimSpace(instanceID) + "/"
 }

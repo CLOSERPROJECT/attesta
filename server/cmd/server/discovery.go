@@ -4,63 +4,44 @@ import (
 	"context"
 	"errors"
 	"log"
-	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/access"
 )
 
-type StreamDiscoveryItem struct {
-	WorkflowKey     string
-	CategorySlug    string
-	SubCategorySlug string
-	Href            string
-	Startable       bool
-	StartAction     string
-}
-
-func (s stagePages) listDiscoveryStreams(ctx context.Context, user *access.User) ([]StreamDiscoveryItem, error) {
-	if user == nil || user.IsPlatformAdmin {
+// ownStages lists the stages of the user's Organization, the ones that the user can start
+// first. One broken stage must not blank /my, so it only logs what fails to load.
+func (s stagePages) ownStages(ctx context.Context, user *access.User) ([]streamTaxonomyCandidate, error) {
+	if !s.hasStreamRows(user) {
 		return nil, nil
 	}
-	orgSlug := strings.TrimSpace(user.OrgSlug)
-	if orgSlug == "" {
-		return nil, nil
-	}
-	streams, err := s.records.Configs.ListStreams(ctx, orgSlug)
+	keys, err := s.records.Configs.ListStreams(ctx, user.OrgSlug)
 	if err != nil {
 		return nil, err
 	}
-	var startable, rest []StreamDiscoveryItem
-	for _, streamKey := range streams {
-		scope := org.Scope{Org: orgSlug, Stream: streamKey}
-		cfg, loadErr := s.loadOrgActiveConfig(ctx, scope)
-		if loadErr != nil {
-			if errors.Is(loadErr, org.ErrNotFound) {
-				continue
-			}
-			// One broken stage must not blank /my.
-			log.Printf("discovery: load stage %s/%s: %v", orgSlug, streamKey, loadErr)
+	var startable, rest []streamTaxonomyCandidate
+	for _, key := range keys {
+		stage, err := s.load(ctx, org.Scope{Org: user.OrgSlug, Stream: key})
+		if errors.Is(err, org.ErrNotFound) {
 			continue
 		}
-		if cfg.Stream == nil {
+		if err != nil {
+			log.Printf("discovery: load stage %s/%s: %v", user.OrgSlug, key, err)
 			continue
 		}
-		canStart := orgStreamIsStartable(user, cfg)
-		item := StreamDiscoveryItem{
-			WorkflowKey:     streamKey,
-			CategorySlug:    strings.TrimSpace(cfg.Stream.CategorySlug),
-			SubCategorySlug: strings.TrimSpace(cfg.Stream.SubCategorySlug),
-			Href:            streamPath(streamKey) + "/",
-			Startable:       canStart,
-		}
-		if canStart {
-			item.StartAction = streamPath(streamKey) + "/instance/start"
-			startable = append(startable, item)
+		card, err := s.card(ctx, stage, stage.Org, user.RoleSlugs)
+		if err != nil {
+			log.Printf("discovery: card for stage %s/%s: %v", stage.Org, stage.Key, err)
 			continue
 		}
-		rest = append(rest, item)
+		card.Href = stagePath(stage.Key) + "/"
+		if stage.startableBy(user) {
+			managed := ManagedStageCardView{Card: card, Startable: true, StartAction: stageStartPath(stage.Key)}
+			startable = append(startable, candidateFor(stage, managed))
+			continue
+		}
+		rest = append(rest, candidateFor(stage, ManagedStageCardView{Card: card}))
 	}
 	return append(startable, rest...), nil
 }

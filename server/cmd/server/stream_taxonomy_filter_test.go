@@ -34,7 +34,7 @@ func streamTaxonomyTestCategories() []taxonomy.CategoryNode {
 
 func streamTaxonomyTestCandidates() []streamTaxonomyCandidate {
 	card := func(name string) ManagedStageCardView {
-		return ManagedStageCardView{Key: name, Card: StageCardView{Name: name}}
+		return ManagedStageCardView{Card: StageCardView{Name: name}}
 	}
 	return []streamTaxonomyCandidate{
 		{Card: card("Procurement Stream"), CategorySlug: "supply-chain", SubCategorySlug: "procurement"},
@@ -165,28 +165,6 @@ func TestStreamTaxonomySelectionOnlyUsesRecognizedHTMXTargets(t *testing.T) {
 	filter.Header.Set("HX-Target", "results")
 	if category, subCategory := streamTaxonomySelectionFromRequest(filter, "catalog", "results"); category != "supply-chain" || subCategory != "procurement" {
 		t.Fatalf("filter selection = %q/%q", category, subCategory)
-	}
-}
-
-func TestPrepareDiscoveryTaxonomyCandidatesEmpty(t *testing.T) {
-	items := []StreamDiscoveryItem{{WorkflowKey: "procurement", CategorySlug: "supply-chain", SubCategorySlug: "procurement"}}
-	if _, ok := prepareDiscoveryTaxonomyCandidates(items, nil); ok {
-		t.Fatal("empty cards must return ok=false")
-	}
-	if _, ok := prepareDiscoveryTaxonomyCandidates(items, []ManagedStageCardView{}); ok {
-		t.Fatal("zero-length cards must return ok=false")
-	}
-}
-
-func TestPrepareDiscoveryTaxonomyCandidatesNonEmpty(t *testing.T) {
-	items := []StreamDiscoveryItem{{WorkflowKey: "procurement", CategorySlug: "supply-chain", SubCategorySlug: "procurement"}}
-	cards := []ManagedStageCardView{{Key: "procurement", Card: StageCardView{Name: "Procurement Stream"}}}
-	candidates, ok := prepareDiscoveryTaxonomyCandidates(items, cards)
-	if !ok {
-		t.Fatal("expected ok=true for non-empty cards")
-	}
-	if len(candidates) != 1 || candidates[0].CategorySlug != "supply-chain" {
-		t.Fatalf("candidates = %#v", candidates)
 	}
 }
 

@@ -89,23 +89,23 @@ func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 		},
 	})
 
-	items, err := server.stagePages().listDiscoveryStreams(t.Context(), &access.User{
+	items, err := server.stagePages().ownStages(t.Context(), &access.User{
 		OrgSlug: "feragame", RoleSlugs: []string{"administration"}, Status: "active",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var recovery *StreamDiscoveryItem
+	var recovery *streamTaxonomyCandidate
 	for i := range items {
-		if items[i].WorkflowKey == "pv-recovery" {
+		if strings.Contains(items[i].Card.Card.Href, "pv-recovery") {
 			recovery = &items[i]
 		}
 	}
 	if recovery == nil {
 		t.Fatalf("org-pv-recovery missing from discovery: %#v", items)
 	}
-	if recovery.Href != "/my/streams/pv-recovery/" {
-		t.Fatalf("Org stream shortcut Href = %q", recovery.Href)
+	if recovery.Card.Card.Href != "/my/streams/pv-recovery/" {
+		t.Fatalf("Org stream shortcut Href = %q", recovery.Card.Card.Href)
 	}
 }
 
@@ -320,14 +320,14 @@ func TestOrgStreamTabsComputeOnlyOpenTab(t *testing.T) {
 
 	// The presenter is asked directly: a full page also reads the Open Domain for
 	// the attention dot, whatever the tab.
-	orgCfg, err := server.stagePages().loadOrgActiveConfig(t.Context(), org.FeragameScope())
+	stage, err := server.stagePages().load(t.Context(), org.FeragameScope())
 	if err != nil {
 		t.Fatal(err)
 	}
 	present := func(query url.Values) {
 		t.Helper()
-		mode := appOrgStreamPageMode("pv-recovery", "/my/streams/pv-recovery")
-		if _, err := server.stagePages().presentOrgStreamPage(t.Context(), orgCfg, org.FeragameScope(), []string{"administration"}, mode, query, "en"); err != nil {
+		mode := memberMode(org.FeragameScope())
+		if _, err := server.stagePages().presentTab(t.Context(), stage, []string{"administration"}, mode, query, "en"); err != nil {
 			t.Fatal(err)
 		}
 	}

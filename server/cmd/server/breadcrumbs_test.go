@@ -4,26 +4,31 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
-func TestBuildStreamBreadcrumbs(t *testing.T) {
-	got := buildStreamBreadcrumbs("wf-a", "Alpha Stream")
+func titledStage(key, title string) Stage {
+	return Stage{Org: "acme", Key: key, Config: org.OrgConfig{Stream: &org.StreamConfig{Title: title}}}
+}
+
+func TestStageBreadcrumbs(t *testing.T) {
+	got := stageBreadcrumbs(titledStage("wf-a", "Alpha Stream"))
 	if len(got) != 2 {
 		t.Fatalf("len(Items) = %d, want 2", len(got))
 	}
 	if got[0].Label.Key != "chrome_dashboard" || got[0].Href != page.HomePath {
 		t.Fatalf("root = %+v", got[0])
 	}
-	if got[1].Label.Key != "stream_breadcrumb_stream" || got[1].Label.Args[1] != "Alpha Stream" || got[1].Href != streamPath("wf-a") || !got[1].Current {
+	if got[1].Label.Key != "stream_breadcrumb_stream" || got[1].Label.Args[1] != "Alpha Stream" || got[1].Href != stagePath("wf-a") || !got[1].Current {
 		t.Fatalf("current = %+v", got[1])
 	}
 }
 
-func TestBuildStreamBreadcrumbsFallsBackToKey(t *testing.T) {
-	got := buildStreamBreadcrumbs("wf-a", "  ")
+func TestStageBreadcrumbsFallBackToKey(t *testing.T) {
+	got := stageBreadcrumbs(titledStage("wf-a", "  "))
 	if got[1].Label.Args[1] != "wf-a" {
-		t.Fatalf("label = %q, want workflow key", got[1].Label.Args[1])
+		t.Fatalf("label = %q, want the key", got[1].Label.Args[1])
 	}
 }
 
@@ -93,9 +98,9 @@ func TestBuildPlatformAdminBreadcrumbs(t *testing.T) {
 	}
 }
 
-func TestBuildAdminChromeBreadcrumbsStream(t *testing.T) {
-	streamHref := strings.TrimSuffix(adminOrgStreamPath("acme", "wf-a"), "/")
-	got := buildAdminChromeBreadcrumbs(streamHref, "Alpha Stream", "wf-a", "", "", "")
+func TestReadOnlyBreadcrumbsStage(t *testing.T) {
+	streamHref := strings.TrimSuffix(readOnlyStagePath(org.Scope{Org: "acme", Stream: "wf-a"}), "/")
+	got := readOnlyBreadcrumbs(titledStage("wf-a", "Alpha Stream"))
 	if len(got) != 4 {
 		t.Fatalf("len(Items) = %d, want 4", len(got))
 	}
@@ -113,10 +118,10 @@ func TestBuildAdminChromeBreadcrumbsStream(t *testing.T) {
 	}
 }
 
-func TestBuildAdminChromeBreadcrumbsInstance(t *testing.T) {
-	wantStream := strings.TrimSuffix(adminOrgStreamPath("acme", "wf-a"), "/")
-	wantInst := adminOrgStreamInstancePath("acme", "wf-a", "inst-1")
-	got := buildAdminChromeBreadcrumbs(wantStream, "Alpha Stream", "wf-a", wantInst, "Batch 1", "inst-1")
+func TestReadOnlyBreadcrumbsInstance(t *testing.T) {
+	wantStream := strings.TrimSuffix(readOnlyStagePath(org.Scope{Org: "acme", Stream: "wf-a"}), "/")
+	wantInst := readOnlyInstancePath(org.Scope{Org: "acme", Stream: "wf-a"}, "inst-1")
+	got := readOnlyInstanceBreadcrumbs(titledStage("wf-a", "Alpha Stream"), "inst-1", "Batch 1")
 	if len(got) != 5 {
 		t.Fatalf("len(Items) = %d, want 5", len(got))
 	}

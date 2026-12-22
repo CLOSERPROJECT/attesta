@@ -326,12 +326,12 @@ func TestAdminStageCardCountsInstancesFromTheDomain(t *testing.T) {
 		},
 	}
 
-	stages, err := server.stagePages().adminStages(t.Context())
+	stages, err := server.stagePages().everyStage(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(stages, func(stage streamTaxonomyCandidate) bool {
-		return stage.Card.Card.Href == adminOrgStreamPath("feragame", "pv-recovery")
+		return stage.Card.Card.Href == readOnlyStagePath(org.FeragameScope())
 	})
 	if i < 0 {
 		t.Fatalf("no card links to the admin page in %#v", stages)

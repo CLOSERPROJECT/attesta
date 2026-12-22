@@ -1,11 +1,15 @@
 package main
 
-import "testing"
-import "github.com/CLOSERPROJECT/attesta/server/internal/page"
+import (
+	"testing"
 
-func TestStreamPath(t *testing.T) {
-	if got := streamPath("  wf-a  "); got != "/my/streams/wf-a" {
-		t.Fatalf("streamPath = %q", got)
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+)
+
+func TestStagePath(t *testing.T) {
+	if got := stagePath("  wf-a  "); got != "/my/streams/wf-a" {
+		t.Fatalf("stagePath = %q", got)
 	}
 }
 
@@ -39,7 +43,7 @@ func TestPublicStreamPath(t *testing.T) {
 	}
 }
 
-func TestAdminOrgStreamPath(t *testing.T) {
+func TestReadOnlyStagePath(t *testing.T) {
 	cases := []struct {
 		org, stream, want string
 	}{
@@ -48,13 +52,13 @@ func TestAdminOrgStreamPath(t *testing.T) {
 		{"acme", "intake", "/admin/streams/org/acme/intake/"},
 	}
 	for _, tc := range cases {
-		if got := adminOrgStreamPath(tc.org, tc.stream); got != tc.want {
-			t.Fatalf("adminOrgStreamPath(%q, %q) = %q, want %q", tc.org, tc.stream, got, tc.want)
+		if got := readOnlyStagePath(org.Scope{Org: tc.org, Stream: tc.stream}); got != tc.want {
+			t.Fatalf("readOnlyStagePath(%q, %q) = %q, want %q", tc.org, tc.stream, got, tc.want)
 		}
 	}
 }
 
-func TestAdminOrgStreamInstancePath(t *testing.T) {
+func TestReadOnlyInstancePath(t *testing.T) {
 	cases := []struct {
 		org, stream, instance, want string
 	}{
@@ -63,8 +67,8 @@ func TestAdminOrgStreamInstancePath(t *testing.T) {
 		{"acme", "intake", "inst-9", "/admin/streams/org/acme/intake/inst-9/"},
 	}
 	for _, tc := range cases {
-		if got := adminOrgStreamInstancePath(tc.org, tc.stream, tc.instance); got != tc.want {
-			t.Fatalf("adminOrgStreamInstancePath(%q, %q, %q) = %q, want %q", tc.org, tc.stream, tc.instance, got, tc.want)
+		if got := readOnlyInstancePath(org.Scope{Org: tc.org, Stream: tc.stream}, tc.instance); got != tc.want {
+			t.Fatalf("readOnlyInstancePath(%q, %q, %q) = %q, want %q", tc.org, tc.stream, tc.instance, got, tc.want)
 		}
 	}
 }

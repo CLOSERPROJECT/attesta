@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"strconv"
@@ -21,36 +22,25 @@ const (
 )
 
 // orgStreamTab names the tab a request shows; Act now is the default. History
-// is shown only when Config declares it, Past instances only when the page has hrefs
-// for it.
-func orgStreamTab(cfg org.OrgConfig, paths orgStreamPagePaths, qv url.Values) string {
+// is shown only when Config declares it.
+func orgStreamTab(cfg org.OrgConfig, qv url.Values) string {
 	switch qv.Get(orgStreamTabQueryKey) {
 	case orgStreamTabPastInstances:
-		if paths.PastInstancesHref != nil {
-			return orgStreamTabPastInstances
-		}
+		return orgStreamTabPastInstances
 	case orgStreamTabHistory:
-		if cfg.Stream != nil && cfg.Stream.History != nil {
+		if cfg.Stream.History != nil {
 			return orgStreamTabHistory
 		}
 	}
 	return orgStreamTabActNow
 }
 
-// orgStreamPageTabs lists the tab links in Act now, History, Past instances order, or
-// none when Act now is the only tab.
-func orgStreamPageTabs(cfg org.OrgConfig, paths orgStreamPagePaths, tab string) []StreamPageTabView {
-	tabs := []StreamPageTabView{{Key: orgStreamTabActNow, LabelKey: "stream_act_now_heading", Href: paths.ActNowHref, Selected: tab == orgStreamTabActNow}}
-	if cfg.Stream != nil && cfg.Stream.History != nil {
-		tabs = append(tabs, StreamPageTabView{Key: orgStreamTabHistory, LabelKey: "stream_history_heading", Href: orgHistoryQueryURL(paths.HistoryBase, org.HistoryQuery{}), Selected: tab == orgStreamTabHistory})
+func orgStreamPageTabs(cfg org.OrgConfig, paths stagePaths, tab string) []StreamPageTabView {
+	tabs := []StreamPageTabView{{Key: orgStreamTabActNow, LabelKey: "stream_act_now_heading", Href: paths.Stage + "/", Selected: tab == orgStreamTabActNow}}
+	if cfg.Stream.History != nil {
+		tabs = append(tabs, StreamPageTabView{Key: orgStreamTabHistory, LabelKey: "stream_history_heading", Href: orgHistoryQueryURL(paths.Stage, org.HistoryQuery{}), Selected: tab == orgStreamTabHistory})
 	}
-	if paths.PastInstancesHref != nil {
-		tabs = append(tabs, StreamPageTabView{Key: orgStreamTabPastInstances, LabelKey: "stream_board_tab_past_instances", Href: paths.PastInstancesHref(1), Selected: tab == orgStreamTabPastInstances})
-	}
-	if len(tabs) == 1 {
-		return nil
-	}
-	return tabs
+	return append(tabs, StreamPageTabView{Key: orgStreamTabPastInstances, LabelKey: "stream_board_tab_past_instances", Href: paths.PastInstances(1), Selected: tab == orgStreamTabPastInstances})
 }
 
 // OrgStreamPageView carries exactly the body its Tab selects.
@@ -67,127 +57,95 @@ func orgViewer(orgSlug string, roles []string, observer bool) org.OperatorIdenti
 	return org.OperatorIdentity{Org: orgSlug, Roles: append([]string(nil), roles...), RoleBlind: observer}
 }
 
-// presentOrgStreamPage computes only the tab the request shows: Act now reads the
+// presentTab computes only the tab the request shows: Act now reads the
 // Open Domain, History and Past instances read closed records, never more than one.
-func (s stagePages) presentOrgStreamPage(ctx context.Context, orgCfg org.OrgConfig, scope org.Scope, roles []string, mode orgStreamPageMode, qv url.Values, locale string) (OrgStreamPageView, error) {
+func (s stagePages) presentTab(ctx context.Context, stage Stage, roles []string, mode stageMode, qv url.Values, locale string) (OrgStreamPageView, error) {
 	paths := mode.Paths
-	op := orgViewer(scope.Org, roles, mode.Observer)
-	tab := orgStreamTab(orgCfg, paths, qv)
+	cfg, scope := stage.Config, stage.scope()
+	op := orgViewer(stage.Org, roles, mode.Observer)
+	tab := orgStreamTab(cfg, qv)
 	// History keeps its range form state across Domain revisions, so only the other
 	// tabs refresh; the refresh re-fetches the URL and lands on the same tab.
 	out := OrgStreamPageView{
 		Tab:         tab,
-		Tabs:        orgStreamPageTabs(orgCfg, paths, tab),
+		Tabs:        orgStreamPageTabs(cfg, paths, tab),
 		LiveRefresh: tab != orgStreamTabHistory,
 	}
 	switch tab {
 	case orgStreamTabPastInstances:
-		past, err := org.PresentPastInstances(ctx, s.records.Domains, orgCfg, scope, org.PastInstancesQuery{
+		past, err := org.PresentPastInstances(ctx, s.records.Domains, cfg, scope, org.PastInstancesQuery{
 			Page: parsePositiveInt(qv.Get("page"), 1),
 		})
 		out.PastInstances = mapOrgPastInstancesView(past, paths)
 		return out, err
 	case orgStreamTabHistory:
-		hist, err := org.PresentHistory(ctx, s.records.Domains, s.records.Passports, orgCfg, scope, historyQueryFromURL(qv), s.now())
-		out.History = mapOrgHistoryView(orgCfg, hist, paths, locale)
+		hist, err := org.PresentHistory(ctx, s.records.Domains, s.records.Passports, cfg, scope, historyQueryFromURL(qv), s.now())
+		out.History = mapOrgHistoryView(cfg, hist, paths, locale)
 		return out, err
 	}
-	act, err := org.PresentActNow(ctx, s.records.Domains, orgCfg, scope, op)
+	act, err := org.PresentActNow(ctx, s.records.Domains, cfg, scope, op)
 	out.ActNow = mapOrgActNowView(act, paths, op.RoleBlind, locale)
 	return out, err
 }
 
-func orgStreamURL(base string, vals url.Values) string {
-	href := strings.TrimSuffix(strings.TrimSpace(base), "/") + "/"
-	if enc := vals.Encode(); enc != "" {
-		href += "?" + enc
-	}
-	return href
+// stagePaths are the addresses that a stage page links to.
+type stagePaths struct {
+	Stage    string // the page itself, without a slash at the end
+	Instance func(instanceID string) string
+	Preview  string // empty offers no preview
 }
 
-// orgStreamPagePaths is the stream page's href policy. Nil DetailHref / PreviewHref omit
-// those links (no AppOrgInstancePath escape). HistoryBase is the page History links and
-// forms target; ActNowHref is the Act now tab. A nil PastInstancesHref omits that tab.
-type orgStreamPagePaths struct {
-	DetailHref        func(instanceID string) string
-	PreviewHref       func(streamKey, orgScope string) string
-	HistoryBase       string // no trailing slash
-	ActNowHref        string
-	PastInstancesHref func(page int) string
-}
-
-// orgStreamPageMode is one assembly site's stream page policy: Act-now projection
-// (RoleBlind observer vs role-gated) and hrefs travel together so admin/app cannot desync.
-type orgStreamPageMode struct {
-	Observer bool // maps to org.OperatorIdentity.RoleBlind
-	Paths    orgStreamPagePaths
-}
-
-func appOrgStreamPageMode(streamKey, workflowPath string) orgStreamPageMode {
-	streamKey = strings.TrimSpace(streamKey)
-	historyBase := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/")
-	return orgStreamPageMode{
-		Paths: orgStreamPagePaths{
-			DetailHref:        func(id string) string { return org.AppOrgInstancePath(streamKey, id) },
-			PreviewHref:       org.AppOrgPreviewPath,
-			HistoryBase:       historyBase,
-			ActNowHref:        historyBase + "/",
-			PastInstancesHref: orgPastInstancesPaths(workflowPath),
-		},
-	}
-}
-
-func adminOrgStreamPageMode(orgSlug, streamKey, workflowPath string) orgStreamPageMode {
-	orgSlug = strings.TrimSpace(orgSlug)
-	streamKey = strings.TrimSpace(streamKey)
-	historyBase := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/")
-	return orgStreamPageMode{
-		Observer: true,
-		Paths: orgStreamPagePaths{
-			DetailHref:        func(id string) string { return adminOrgStreamInstancePath(orgSlug, streamKey, id) },
-			HistoryBase:       historyBase,
-			ActNowHref:        historyBase + "/",
-			PastInstancesHref: orgPastInstancesPaths(workflowPath),
-		},
-	}
-}
-
-// orgPastInstancesPaths keeps tab and page in the URL so the domain-revision
+// PastInstances keeps tab and page in the URL so the domain-revision
 // refresh, which re-fetches location, lands on the same tab and page.
-func orgPastInstancesPaths(workflowPath string) func(page int) string {
-	base := strings.TrimSuffix(strings.TrimSpace(workflowPath), "/") + "/"
-	return func(page int) string {
-		vals := url.Values{}
-		vals.Set(orgStreamTabQueryKey, orgStreamTabPastInstances)
-		if page > 1 {
-			vals.Set("page", strconv.Itoa(page))
-		}
-		return base + "?" + vals.Encode()
+func (p stagePaths) PastInstances(page int) string {
+	query := url.Values{orgStreamTabQueryKey: {orgStreamTabPastInstances}}
+	if page > 1 {
+		query.Set("page", strconv.Itoa(page))
 	}
+	return p.Stage + "/?" + query.Encode()
+}
+
+// stageMode keeps what a viewer sees of the work and where the links go together, so
+// that members and Platform Admin cannot get one half of the other.
+type stageMode struct {
+	Observer bool // maps to org.OperatorIdentity.RoleBlind
+	Paths    stagePaths
+}
+
+func memberMode(scope org.Scope) stageMode {
+	return stageMode{Paths: stagePaths{
+		Stage:    stagePath(scope.Stream),
+		Instance: func(id string) string { return org.AppOrgInstancePath(scope.Stream, id) },
+		Preview:  org.AppOrgPreviewPath(scope.Stream, scope.Org),
+	}}
+}
+
+func readOnlyMode(scope org.Scope) stageMode {
+	return stageMode{Observer: true, Paths: stagePaths{
+		Stage:    strings.TrimSuffix(readOnlyStagePath(scope), "/"),
+		Instance: func(id string) string { return readOnlyInstancePath(scope, id) },
+	}}
 }
 
 // mapOrgPastInstancesView maps closed-only Past instances (no open branch).
-func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *StreamPastInstancesView {
+func mapOrgPastInstancesView(past org.PastInstances, paths stagePaths) *StreamPastInstancesView {
 	out := &StreamPastInstancesView{
 		HeadingKey: "stream_past_instances_heading",
 		EmptyKey:   "stream_past_instances_empty",
 		Noun:       past.Noun,
 		Rows:       make([]StreamPastInstanceRowView, 0, len(past.Rows)),
 		TotalPages: past.TotalPages,
-		Pagination: buildOrgPastInstancesPagination(paths.PastInstancesHref, past.Page, past.TotalPages),
+		Pagination: buildOrgPastInstancesPagination(paths.PastInstances, past.Page, past.TotalPages),
 	}
 	for _, row := range past.Rows {
-		view := StreamPastInstanceRowView{
+		out.Rows = append(out.Rows, StreamPastInstanceRowView{
 			InstanceID:  row.ID,
 			Label:       pastInstanceRowLabel(row),
+			DetailHref:  paths.Instance(row.ID),
 			ClosedAt:    page.Timestamp(row.ClosedAt),
 			ClosedAtISO: untp.FormatRFC3339UTC(row.ClosedAt),
 			Outcome:     row.Outcome,
-		}
-		if paths.DetailHref != nil {
-			view.DetailHref = paths.DetailHref(row.ID)
-		}
-		out.Rows = append(out.Rows, view)
+		})
 	}
 	return out
 }
@@ -267,25 +225,22 @@ type ProcessPageView struct {
 	Timeline []TimelineStep
 }
 
-type orgWorkflowHomeOptions struct {
-	Scope           org.Scope
-	PathBase        string // filter hx-get base (no trailing slash)
-	Present         orgStreamPageMode
-	Breadcrumbs     []page.Breadcrumb
-	OrgEventsStream string
-	AllowStart      bool
-	// OrgConfig, when non-nil, is used as Active Config (no second load).
-	OrgConfig *org.OrgConfig
-}
-
-func buildStreamBreadcrumbs(workflowKey, workflowName string) []page.Breadcrumb {
-	key := strings.TrimSpace(workflowKey)
+func stageBreadcrumbs(stage Stage) []page.Breadcrumb {
 	return []page.Breadcrumb{
 		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
-		{Label: page.Say("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
+		{Label: page.Say("stream_breadcrumb_stream", "name", cmp.Or(stage.name(), stage.Key)), Href: stagePath(stage.Key), Current: true},
 	}
 }
 
-func streamPath(key string) string {
+func stagePath(key string) string {
 	return "/my/streams/" + strings.TrimSpace(key)
+}
+
+func stageStartPath(key string) string {
+	return stagePath(key) + "/instance/start"
+}
+
+// stageEventsPath names the Organization because Platform Admin has none.
+func stageEventsPath(scope org.Scope) string {
+	return "/api/org/events?stream=" + url.QueryEscape(scope.Stream) + "&org=" + url.QueryEscape(scope.Org)
 }

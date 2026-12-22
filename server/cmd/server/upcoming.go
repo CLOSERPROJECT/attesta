@@ -20,7 +20,7 @@ type StreamUpcomingItem struct {
 	Href   string
 }
 
-func (s stagePages) listUpcomingStreamInstances(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
+func (s stagePages) listUpcoming(ctx context.Context, user *access.User) ([]StreamUpcomingItem, error) {
 	if !s.hasStreamRows(user) {
 		return nil, nil
 	}

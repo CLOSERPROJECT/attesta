@@ -194,7 +194,7 @@ func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor acc
 	if !onlyForHTMX(w, r) {
 		return
 	}
-	items, err := s.upcomingStreamRows(r.Context(), visitor.User)
+	items, err := s.listUpcoming(r.Context(), visitor.User)
 	if err != nil {
 		page.LogError(r, err, "load upcoming streams for upcoming band")
 		http.Error(w, "internal error", http.StatusInternalServerError)

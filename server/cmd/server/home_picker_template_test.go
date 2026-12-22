@@ -18,13 +18,11 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 			ID: homeDiscoveryCatalogTargetID,
 			Results: StreamTaxonomyResultsView{Streams: []ManagedStageCardView{
 				{
-					Key:         "wf-start",
 					Startable:   true,
 					StartAction: "/my/streams/wf-start/instance/start",
 					Card:        StageCardView{Name: "Startable Stream", Href: "/my/streams/wf-start/"},
 				},
 				{
-					Key:  "wf-watch",
 					Card: StageCardView{Name: "Watch Stream", Href: "/my/streams/wf-watch/"},
 				},
 			}},

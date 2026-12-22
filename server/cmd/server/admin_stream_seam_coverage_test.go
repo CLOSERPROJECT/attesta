@@ -27,25 +27,6 @@ func (s adminSeamErrDomainStore) GetOpen(ctx context.Context, scope org.Scope) (
 	return s.DomainStore.GetOpen(ctx, scope)
 }
 
-// Memory/Mongo Put always stamps Stream.Key from scope; this wrapper forces a blank
-// key on read so handleAdminOrgStreamList's empty OrgStreamKey guard stays reachable.
-type adminSeamBlankKeyConfigStore struct {
-	org.ConfigStore
-}
-
-func (s adminSeamBlankKeyConfigStore) Get(ctx context.Context, scope org.Scope, version string) (org.OrgConfig, error) {
-	cfg, err := s.ConfigStore.Get(ctx, scope, version)
-	if err != nil {
-		return org.OrgConfig{}, err
-	}
-	if cfg.Stream != nil {
-		stream := *cfg.Stream
-		stream.Key = "   "
-		cfg.Stream = &stream
-	}
-	return cfg, nil
-}
-
 func TestHandleAdminStreamRoutesEmptyRestNotFound(t *testing.T) {
 	server := newAdminOrgStreamServer(t)
 	req := httptest.NewRequest(http.MethodGet, "/admin/streams/", nil)
@@ -187,17 +168,4 @@ func TestHandleAdminOrgStreamRoutesEdgeGuards(t *testing.T) {
 			t.Fatalf("status = %d, want 404", rec.Code)
 		}
 	})
-}
-
-func TestHandleAdminOrgStreamListEmptyOrgStreamKey(t *testing.T) {
-	server := newAdminOrgStreamServer(t)
-	server.orgConfigs = adminSeamBlankKeyConfigStore{ConfigStore: server.orgConfigs}
-
-	req := httptest.NewRequest(http.MethodGet, "/admin/streams/org/feragame/pv-recovery/", nil)
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: accesstest.PlatformAdminSession()})
-	rec := httptest.NewRecorder()
-	testMux(server).ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want 404", rec.Code)
-	}
 }

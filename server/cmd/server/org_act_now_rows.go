@@ -13,9 +13,8 @@ import (
 )
 
 type orgStageActNow struct {
-	streamKey string
-	title     string
-	actNow    org.ActNow
+	stage  Stage
+	actNow org.ActNow
 }
 
 type actNowMemoKey struct{}
@@ -39,27 +38,26 @@ func (s stagePages) viewerActNow(ctx context.Context, user *access.User, enough 
 		return memo.stages, nil
 	}
 	orgSlug := strings.TrimSpace(user.OrgSlug)
-	streams, err := s.records.Configs.ListStreams(ctx, orgSlug)
+	keys, err := s.records.Configs.ListStreams(ctx, orgSlug)
 	if err != nil {
 		return nil, err
 	}
 	op := orgViewer(orgSlug, user.RoleSlugs, false)
-	stages := make([]orgStageActNow, 0, len(streams))
-	for _, streamKey := range streams {
-		scope := org.Scope{Org: orgSlug, Stream: streamKey}
-		cfg, err := s.loadOrgActiveConfig(ctx, scope)
-		if errors.Is(err, org.ErrNotFound) || (err == nil && cfg.Stream == nil) {
+	stages := make([]orgStageActNow, 0, len(keys))
+	for _, key := range keys {
+		stage, err := s.load(ctx, org.Scope{Org: orgSlug, Stream: key})
+		if errors.Is(err, org.ErrNotFound) {
 			continue
 		}
 		var actNow org.ActNow
 		if err == nil {
-			actNow, err = org.PresentActNow(ctx, s.records.Domains, cfg, scope, op)
+			actNow, err = org.PresentActNow(ctx, s.records.Domains, stage.Config, stage.scope(), op)
 		}
 		if err != nil {
-			log.Printf("act now for stage %s/%s: %v", orgSlug, streamKey, err)
+			log.Printf("act now for stage %s/%s: %v", orgSlug, key, err)
 			continue
 		}
-		stages = append(stages, orgStageActNow{streamKey: streamKey, title: strings.TrimSpace(cfg.Stream.Title), actNow: actNow})
+		stages = append(stages, orgStageActNow{stage: stage, actNow: actNow})
 		if enough != nil && enough(actNow) {
 			return stages, nil
 		}
@@ -79,7 +77,7 @@ func hasActNowGroup(actNow org.ActNow, kind org.ActNowGroupKind) bool {
 func (s stagePages) hasOrgActNow(ctx context.Context, user *access.User, kind org.ActNowGroupKind) (bool, error) {
 	has := func(actNow org.ActNow) bool { return hasActNowGroup(actNow, kind) }
 	stages, err := s.viewerActNow(ctx, user, has)
-	return slices.ContainsFunc(stages, func(stage orgStageActNow) bool { return has(stage.actNow) }), err
+	return slices.ContainsFunc(stages, func(of orgStageActNow) bool { return has(of.actNow) }), err
 }
 
 type orgActNowRow struct {
@@ -95,8 +93,8 @@ func (s stagePages) orgActNowRows(ctx context.Context, user *access.User, kind o
 		return nil, err
 	}
 	var rows []orgActNowRow
-	for _, stage := range stages {
-		for _, group := range stage.actNow.Groups {
+	for _, of := range stages {
+		for _, group := range of.actNow.Groups {
 			if group.Kind != kind {
 				continue
 			}
@@ -106,10 +104,10 @@ func (s stagePages) orgActNowRows(ctx context.Context, user *access.User, kind o
 					titles = append(titles, task.Title)
 				}
 				rows = append(rows, orgActNowRow{
-					stageTitle: stage.title,
+					stageTitle: of.stage.name(),
 					name:       strings.TrimSpace(upperFirst(card.Noun) + " " + card.InstanceID),
 					tasks:      strings.Join(titles, ", "),
-					href:       org.AppOrgInstancePath(stage.streamKey, card.InstanceID),
+					href:       org.AppOrgInstancePath(of.stage.Key, card.InstanceID),
 				})
 			}
 		}

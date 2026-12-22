@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+)
 
 func TestOperatorOrgSlugPlatformAdminUsesQuery(t *testing.T) {
 	got := operatorOrgSlug(true, "session-org", "feragame")
@@ -23,24 +27,10 @@ func TestOperatorOrgSlugAffiliateKeepsSessionIgnoresQuery(t *testing.T) {
 	}
 }
 
-func TestOrgEventsURLWithOrgScope(t *testing.T) {
-	got := orgEventsURL("pv-recovery", "feragame")
+func TestStageEventsPath(t *testing.T) {
+	got := stageEventsPath(org.FeragameScope())
 	want := "/api/org/events?stream=pv-recovery&org=feragame"
 	if got != want {
-		t.Fatalf("orgEventsURL = %q, want %q", got, want)
-	}
-}
-
-func TestOrgEventsURLWithoutOrgScope(t *testing.T) {
-	got := orgEventsURL("pv-recovery", "")
-	want := "/api/org/events?stream=pv-recovery"
-	if got != want {
-		t.Fatalf("orgEventsURL = %q, want %q", got, want)
-	}
-}
-
-func TestOrgEventsURLEmptyStream(t *testing.T) {
-	if got := orgEventsURL("", "feragame"); got != "" {
-		t.Fatalf("empty stream orgEventsURL = %q, want empty", got)
+		t.Fatalf("stageEventsPath = %q, want %q", got, want)
 	}
 }

@@ -7,7 +7,7 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 )
 
-func mapOrgActNowView(actNow org.ActNow, paths orgStreamPagePaths, observer bool, locale string) *StreamActNowView {
+func mapOrgActNowView(actNow org.ActNow, paths stagePaths, observer bool, locale string) *StreamActNowView {
 	out := &StreamActNowView{EmptyKey: "stream_act_now_empty"}
 	if observer {
 		out.EmptyKey = "stream_act_now_empty_observer"
@@ -37,7 +37,7 @@ func upperFirst(s string) string {
 	return string(unicode.ToUpper(r)) + s[size:]
 }
 
-func mapOrgActNowCard(card org.ActNowCard, later bool, paths orgStreamPagePaths, locale string) StreamActNowCardView {
+func mapOrgActNowCard(card org.ActNowCard, later bool, paths stagePaths, locale string) StreamActNowCardView {
 	view := StreamActNowCardView{
 		InstanceID:  card.InstanceID,
 		Noun:        card.Noun,
@@ -45,9 +45,7 @@ func mapOrgActNowCard(card org.ActNowCard, later bool, paths orgStreamPagePaths,
 		MemberNoun:  upperFirst(card.MemberNoun),
 		Totals:      mapMeasureValues(card.Totals, locale),
 		Later:       later,
-	}
-	if paths.DetailHref != nil {
-		view.Href = paths.DetailHref(card.InstanceID)
+		Href:        paths.Instance(card.InstanceID),
 	}
 	for _, m := range card.Members {
 		member := StreamActNowMemberView{ID: m.ID, Status: string(m.Status)}
@@ -77,7 +75,7 @@ type StreamActNowGroupView struct {
 }
 
 // StreamActNowCardView is one open instance card on Act now; the whole card links to the
-// instance timeline when Href is set.
+// instance timeline.
 type StreamActNowCardView struct {
 	InstanceID  string
 	Noun        string
