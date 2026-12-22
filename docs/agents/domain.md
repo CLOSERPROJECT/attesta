@@ -4,8 +4,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY-MAP.md`** at the repo root: which glossary applies (shared membership, Org `/app`, Stream `/my`, Feragame). Then read that glossary.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. Org ADRs (0005–0013) lock **platform** Decisions only—not plant YAML. When writing or editing an ADR, follow [`../adr/README.md`](../adr/README.md).
+- **`GLOSSARY-MAP.md`** at the repo root: which glossary applies (shared membership, Org, Feragame). Then read that glossary.
+- **`docs/adr/`**: read ADRs that touch the area you're about to work in. Org ADRs lock **platform** Decisions only—not plant YAML. When writing or editing an ADR, follow [`../adr/README.md`](../adr/README.md).
 - When adding or changing a glossary entry, follow [`glossary.md`](glossary.md).
 - Org Config authoring (gates, `onCommit`, transforms): [`org-config-authoring.md`](org-config-authoring.md).
 - Feragame fixture edits: also [`feragame-fixture-authoring.md`](feragame-fixture-authoring.md) and [`docs/feragame/GLOSSARY.md`](../feragame/GLOSSARY.md).
@@ -17,10 +17,9 @@ If the map or a glossary is missing, **proceed silently**. Don't flag their abse
 ```
 /
 ├── GLOSSARY-MAP.md                   ← which glossary
-├── GLOSSARY.md                       ← Org vs Stream + shared membership
+├── GLOSSARY.md                       ← shared membership
 ├── docs/
-│   ├── org/GLOSSARY.md               ← Org (`/app`) product vocabulary
-│   ├── stream/GLOSSARY.md            ← Stream (`/my`)
+│   ├── org/GLOSSARY.md               ← Org (`/my`, `/app`) product vocabulary
 │   ├── feragame/GLOSSARY.md          ← first plant / Org Config payload
 │   └── adr/                          ← platform Decisions; format in README.md
 ├── docs/agents/
