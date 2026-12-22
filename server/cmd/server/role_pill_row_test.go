@@ -4,15 +4,17 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestRolePillRowTemplate(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := RolePillRowView{
+	view := page.RolePillRow{
 		Size: "sm",
-		Pills: []RolePillView{
+		Pills: []page.RolePill{
 			{Label: "QA", Palette: "emerald"},
 			{Label: "Ops", Palette: "orange"},
 		},
@@ -38,7 +40,7 @@ func TestRolePillRowTemplate(t *testing.T) {
 func TestRolePillRowTemplateEmptyPillsRendersNothing(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "role_pill_row", RolePillRowView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "role_pill_row", page.RolePillRow{}); err != nil {
 		t.Fatalf("render role_pill_row: %v", err)
 	}
 	if strings.TrimSpace(out.String()) != "" {

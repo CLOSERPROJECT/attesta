@@ -13,15 +13,17 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestPaginationTemplateRendersPrevPagesNext(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey:    "Demo pagination",
-		Links:           []PaginationLink{{Page: 1, URL: "/p?page=1"}, {Page: 2, URL: "/p?page=2", IsCurrent: true}},
+		Links:           []page.PaginationLink{{Page: 1, URL: "/p?page=1"}, {Page: 2, URL: "/p?page=2", IsCurrent: true}},
 		HasPreviousPage: true,
 		HasNextPage:     false,
 		PreviousURL:     "/p?page=1",
@@ -61,9 +63,9 @@ func TestPaginationTemplateCurrentPageUsesPrimaryButton(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey: "Pages",
-		Links: []PaginationLink{
+		Links: []page.PaginationLink{
 			{Page: 1, URL: "/a"},
 			{Page: 2, URL: "/b", IsCurrent: true},
 		},
@@ -99,9 +101,9 @@ func TestPaginationTemplateOmitsHTMXWhenUnset(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey:    "Plain",
-		Links:           []PaginationLink{{Page: 1, URL: "/plain", IsCurrent: true}},
+		Links:           []page.PaginationLink{{Page: 1, URL: "/plain", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
 		PreviousURL:     "/plain",
@@ -122,9 +124,9 @@ func TestPaginationTemplateIncludesHTMXWhenSet(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey:    "HTMX",
-		Links:           []PaginationLink{{Page: 1, URL: "/p1"}, {Page: 2, URL: "/p2", IsCurrent: true}},
+		Links:           []page.PaginationLink{{Page: 1, URL: "/p1"}, {Page: 2, URL: "/p2", IsCurrent: true}},
 		HasPreviousPage: true,
 		HasNextPage:     false,
 		PreviousURL:     "/p1",
@@ -164,9 +166,9 @@ func TestPaginationTemplateOmitsHxSelectWhenEmpty(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey:    "No select",
-		Links:           []PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
+		Links:           []page.PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
 		PreviousURL:     "/x",
@@ -227,9 +229,9 @@ func TestPaginationTemplateOmitsPushURLWhenFalse(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey:    "No push",
-		Links:           []PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
+		Links:           []page.PaginationLink{{Page: 1, URL: "/x", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
 		PreviousURL:     "/x",
@@ -254,10 +256,10 @@ func TestPaginationTemplateInlineModifier(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := PaginationView{
+	view := page.Pagination{
 		AriaLabelKey:    "Inline",
 		Inline:          true,
-		Links:           []PaginationLink{{Page: 1, URL: "/i", IsCurrent: true}},
+		Links:           []page.PaginationLink{{Page: 1, URL: "/i", IsCurrent: true}},
 		HasPreviousPage: false,
 		HasNextPage:     false,
 		PreviousURL:     "/i",

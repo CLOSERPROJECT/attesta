@@ -5,16 +5,18 @@ import (
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestBreadcrumbsTemplateRendersLinksAndCurrent(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
-		{Label: catalogMessage("stream_breadcrumb_stream", "name", "Alpha"), Href: streamPath("alpha")},
-		{Label: literalMessage("Literal Crumb"), Href: "/my/streams/alpha/instance/abc123", Current: true},
+	view := page.Breadcrumbs{Items: []page.Breadcrumb{
+		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
+		{Label: page.Say("stream_breadcrumb_stream", "name", "Alpha"), Href: streamPath("alpha")},
+		{Label: page.Literal("Literal Crumb"), Href: "/my/streams/alpha/instance/abc123", Current: true},
 	}}
 	if err := tmpl.ExecuteTemplate(&out, "breadcrumbs", view); err != nil {
 		t.Fatalf("render breadcrumbs: %v", err)
@@ -44,7 +46,7 @@ func TestBreadcrumbsTemplateEmptyItemsRendersNothing(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "breadcrumbs", BreadcrumbsView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "breadcrumbs", page.Breadcrumbs{}); err != nil {
 		t.Fatalf("render breadcrumbs: %v", err)
 	}
 	if strings.TrimSpace(out.String()) != "" {
@@ -55,7 +57,7 @@ func TestBreadcrumbsTemplateEmptyItemsRendersNothing(t *testing.T) {
 func TestProcessPageHeaderRendersBreadcrumbs(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	view := ProcessPageView{
-		PageBase: PageBase{
+		Base: page.Base{
 			Body:         "process_body",
 			WorkflowName: "Alpha Stream",
 		},

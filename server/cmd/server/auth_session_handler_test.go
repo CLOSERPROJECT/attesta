@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type loginStatusError struct {
@@ -461,7 +463,7 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
 	body := rec.Body.String()
-	adminLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_admin")
+	adminLabel := loadTestCatalogs(t)[page.DefaultLocale].T("chrome_admin")
 	if !strings.Contains(body, `href="/admin"`) || !strings.Contains(body, adminLabel) {
 		t.Fatalf("expected Admin link to /admin, got:\n%s", body)
 	}
@@ -490,7 +492,7 @@ func TestHandleLoginPageShowsNoticeConfirmation(t *testing.T) {
 	server := &Server{site: testSite(t)}
 
 	req := httptest.NewRequest(http.MethodGet, "/login?notice=login_notice_password_reset_success", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -549,7 +551,7 @@ func TestHandleLoginRejectsInvalidCredentials(t *testing.T) {
 	form.Set("password", "bad-password")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)
@@ -577,7 +579,7 @@ func TestHandleLoginBadRequestIdentityErrorRendersFormError(t *testing.T) {
 	form.Set("password", "short")
 	req := httptest.NewRequest(http.MethodPost, "/login", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 
 	testMux(server).ServeHTTP(rec, req)

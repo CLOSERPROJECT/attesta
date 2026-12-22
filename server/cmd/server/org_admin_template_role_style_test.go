@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
@@ -23,7 +25,7 @@ func TestOrgAdminTemplateRolePillRendersCSSVariables(t *testing.T) {
 				Email:      "user@example.com",
 				Activated:  true,
 				IsOrgAdmin: true,
-				RoleOptions: []RolesPickerOption{
+				RoleOptions: []page.RoleOption{
 					{
 						Slug:     "qa-reviewer",
 						Name:     "QA Reviewer",
@@ -116,7 +118,7 @@ func TestOrgAdminTemplateLocksSoleOrgAdminStanding(t *testing.T) {
 				IsOrgAdmin:             true,
 				IsSelf:                 true,
 				OrgAdminStandingLocked: true,
-				RoleOptions: []RolesPickerOption{
+				RoleOptions: []page.RoleOption{
 					{Slug: "approver", Name: "Approver", Selected: true},
 				},
 			},

@@ -14,19 +14,21 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 const publicProductsPerPage = 12
 
 // PublicStreamPageView is the view model for templates/pages/public_stream.html.
 type PublicStreamPageView struct {
-	PageBase
-	Breadcrumbs   BreadcrumbsView
+	page.Base
+	Breadcrumbs   page.Breadcrumbs
 	Name          string
 	Description   string
 	Facts         PublishedStreamFactsView
 	Map           StreamMapView
-	Organizations []OrganizationMarkView
+	Organizations []page.OrganizationMark
 	// Products is nil when the last stages issue no Passports.
 	Products *PublicProductsView
 }
@@ -62,18 +64,18 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load public stream %q", slug)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load public stream %q", slug)
 		return
 	}
-	tree, err := s.categories().Tree(r.Context(), localeFromRequest(r))
+	tree, err := s.categories().Tree(r.Context(), page.Language(r))
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load categories")
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load categories")
 		return
 	}
-	locale := localeFromRequest(r)
+	locale := page.Language(r)
 	organizations := s.organizationDirectory(r.Context())
 	view := PublicStreamPageView{
-		PageBase:      s.publicPageBase(r, "public_stream_body"),
+		Base:          s.publicPageBase(r, "public_stream_body"),
 		Breadcrumbs:   publicStreamBreadcrumbs(stream, tree, locale),
 		Name:          stream.Names.In(locale),
 		Description:   stream.Descriptions.In(locale),
@@ -88,17 +90,17 @@ func (s publicPages) Stream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) BreadcrumbsView {
-	trail := []BreadcrumbItem{{Label: catalogMessage("public_streams_all"), Href: publicHomeStreamsHref(streams.SubCategory{})}}
+func publicStreamBreadcrumbs(p streams.PublicStream, tree []taxonomy.CategoryNode, locale string) page.Breadcrumbs {
+	trail := []page.Breadcrumb{{Label: page.Say("public_streams_all"), Href: publicHomeStreamsHref(streams.SubCategory{})}}
 	for _, category := range tree {
 		for _, sub := range category.SubCategories {
 			if at := (streams.SubCategory{Category: category.Slug, Slug: sub.Slug}); at == p.SubCategory {
-				trail = append(trail, BreadcrumbItem{Label: literalMessage(sub.Name), Href: publicHomeStreamsHref(at)})
+				trail = append(trail, page.Breadcrumb{Label: page.Literal(sub.Name), Href: publicHomeStreamsHref(at)})
 			}
 		}
 	}
-	trail = append(trail, BreadcrumbItem{Label: literalMessage(p.Names.In(locale)), Href: publicStreamPath(p.Slug), Current: true})
-	return BreadcrumbsView{Items: trail}
+	trail = append(trail, page.Breadcrumb{Label: page.Literal(p.Names.In(locale)), Href: publicStreamPath(p.Slug), Current: true})
+	return page.Breadcrumbs{Items: trail}
 }
 
 // productSources is where the Passports of finished products come from.
@@ -152,7 +154,7 @@ func publicProduct(passport org.DPPRecord, organizations organizationDirectory) 
 		Href:         untp.URL(passport.GTIN, passport.Lot, passport.Serial),
 	}
 	if issued, err := time.Parse(time.RFC3339, passport.IssuedAt); err == nil {
-		view.IssuedAt, view.IssuedAtISO = humanReadableTraceabilityTime(issued), untp.FormatRFC3339UTC(issued)
+		view.IssuedAt, view.IssuedAtISO = page.Timestamp(issued), untp.FormatRFC3339UTC(issued)
 	}
 	return view
 }

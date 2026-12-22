@@ -5,6 +5,8 @@ import (
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
@@ -13,9 +15,9 @@ func TestPlatformAdminTemplateOrganizationInviteAndPagination(t *testing.T) {
 	view := PlatformAdminView{
 		CurrentPage: 1,
 		TotalPages:  3,
-		Pagination: PaginationView{
+		Pagination: page.Pagination{
 			AriaLabelKey:    "platform_admin_pagination_aria",
-			Links:           []PaginationLink{{Page: 1, URL: "/admin/organizations", IsCurrent: true}, {Page: 2, URL: "/admin/organizations?page=2"}, {Page: 3, URL: "/admin/organizations?page=3"}},
+			Links:           []page.PaginationLink{{Page: 1, URL: "/admin/organizations", IsCurrent: true}, {Page: 2, URL: "/admin/organizations?page=2"}, {Page: 3, URL: "/admin/organizations?page=3"}},
 			HasPreviousPage: false,
 			HasNextPage:     true,
 			PreviousURL:     "/admin/organizations",
@@ -111,7 +113,7 @@ func TestPlatformAdminCategoriesPanelMarkup(t *testing.T) {
 		t.Fatalf("render platform_admin_body: %v", err)
 	}
 	body := out.String()
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
@@ -158,7 +160,7 @@ func TestPlatformAdminCategoriesPanelEmptyState(t *testing.T) {
 	if !strings.Contains(body, `class="empty-state"`) {
 		t.Fatalf("expected empty-state markup, got:\n%s", body)
 	}
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 	if !strings.Contains(body, cat.T("platform_admin_taxonomy_meta", "groups", 0, "leaves", 0)) {
 		t.Fatalf("expected empty meta pill counts, got:\n%s", body)
 	}

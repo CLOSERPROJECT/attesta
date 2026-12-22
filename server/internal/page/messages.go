@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"encoding/json"
@@ -14,17 +14,17 @@ import (
 )
 
 const (
-	defaultLocale = "en"
-	localeCookie  = "PARAGLIDE_LOCALE"
+	DefaultLocale = "en"
+	LocaleCookie  = "PARAGLIDE_LOCALE"
 	// Same inlang envelope as app/messages; not a message.
 	catalogSchemaKey = "$schema"
 )
 
-var supportedLocales = []string{"it", "en"}
+var Languages = []string{"it", "en"}
 
-func supportedLocale(lang string) (string, bool) {
+func KnownLanguage(lang string) (string, bool) {
 	lang = strings.TrimSpace(lang)
-	for _, locale := range supportedLocales {
+	for _, locale := range Languages {
 		if lang == locale {
 			return locale, true
 		}
@@ -32,7 +32,7 @@ func supportedLocale(lang string) (string, bool) {
 	return "", false
 }
 
-func chromeLocaleLabelKey(code string) string {
+func ChromeLocaleLabelKey(code string) string {
 	return "chrome_locale_" + code
 }
 
@@ -40,19 +40,19 @@ func chromeLocaleIcon(code string) string {
 	return "icon-flag-" + code
 }
 
-type TemplateLocale struct {
+type LanguageOption struct {
 	Code     string
 	LabelKey string
 	Icon     string
 	Current  bool
 }
 
-func chromeLocales(current string) []TemplateLocale {
-	out := make([]TemplateLocale, 0, len(supportedLocales))
-	for _, code := range supportedLocales {
-		out = append(out, TemplateLocale{
+func LanguageOptions(current string) []LanguageOption {
+	out := make([]LanguageOption, 0, len(Languages))
+	for _, code := range Languages {
+		out = append(out, LanguageOption{
 			Code:     code,
-			LabelKey: chromeLocaleLabelKey(code),
+			LabelKey: ChromeLocaleLabelKey(code),
 			Icon:     chromeLocaleIcon(code),
 			Current:  code == current,
 		})
@@ -85,11 +85,11 @@ type Message struct {
 	Text string
 }
 
-func catalogMessage(key string, args ...any) Message {
+func Say(key string, args ...any) Message {
 	return Message{Key: key, Args: args}
 }
 
-func literalMessage(text string) Message {
+func Literal(text string) Message {
 	return Message{Text: text}
 }
 
@@ -121,8 +121,8 @@ func (c Catalog) Has(key string) bool {
 }
 
 func loadCatalogs(files fs.FS, dir string) (Catalogs, error) {
-	cats := make(Catalogs, len(supportedLocales))
-	for _, locale := range supportedLocales {
+	cats := make(Catalogs, len(Languages))
+	for _, locale := range Languages {
 		name := path.Join(dir, locale+".json")
 		raw, err := fs.ReadFile(files, name)
 		if err != nil {
@@ -142,15 +142,15 @@ func loadCatalogs(files fs.FS, dir string) (Catalogs, error) {
 // order with /app's configuration.
 var localeResolutionOrder = []string{"cookie", "preferredLanguage", "baseLocale"}
 
-func localeFromRequest(r *http.Request) string {
+func Language(r *http.Request) string {
 	if r == nil {
-		return defaultLocale
+		return DefaultLocale
 	}
 	for _, source := range localeResolutionOrder {
 		switch source {
 		case "cookie":
-			if c, err := r.Cookie(localeCookie); err == nil {
-				if locale, ok := supportedLocale(c.Value); ok {
+			if c, err := r.Cookie(LocaleCookie); err == nil {
+				if locale, ok := KnownLanguage(c.Value); ok {
 					return locale
 				}
 			}
@@ -159,10 +159,10 @@ func localeFromRequest(r *http.Request) string {
 				return locale
 			}
 		case "baseLocale":
-			return defaultLocale
+			return DefaultLocale
 		}
 	}
-	return defaultLocale
+	return DefaultLocale
 }
 
 // Mirrors Paraglide's preferredLanguage strategy in /app so both surfaces pick
@@ -194,11 +194,11 @@ func localeFromAcceptLanguage(header string) (string, bool) {
 	}
 	sort.SliceStable(prefs, func(i, j int) bool { return prefs[i].q > prefs[j].q })
 	for _, p := range prefs {
-		if locale, ok := supportedLocale(p.tag); ok {
+		if locale, ok := KnownLanguage(p.tag); ok {
 			return locale, true
 		}
 		base, _, _ := strings.Cut(p.tag, "-")
-		if locale, ok := supportedLocale(base); ok {
+		if locale, ok := KnownLanguage(base); ok {
 			return locale, true
 		}
 	}
@@ -212,8 +212,8 @@ func bindLocale(tmpl *template.Template, cat Catalog, locale string) {
 		"tm":       cat.Message,
 		"shortDay": cat.ShortDay,
 		"lang":     func() string { return locale },
-		"locales": func() []TemplateLocale {
-			return chromeLocales(locale)
+		"locales": func() []LanguageOption {
+			return LanguageOptions(locale)
 		},
 		"localeIcon": func() string {
 			return chromeLocaleIcon(locale)
@@ -225,10 +225,10 @@ func bindLocale(tmpl *template.Template, cat Catalog, locale string) {
 }
 
 func hasLocaleCookie(r *http.Request) bool {
-	c, err := r.Cookie(localeCookie)
+	c, err := r.Cookie(LocaleCookie)
 	if err != nil {
 		return false
 	}
-	_, ok := supportedLocale(c.Value)
+	_, ok := KnownLanguage(c.Value)
 	return ok
 }

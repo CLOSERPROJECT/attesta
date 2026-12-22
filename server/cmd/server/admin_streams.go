@@ -10,16 +10,18 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load platform admin streams")
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load platform admin streams")
 		return
 	}
 	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
-		PageBase:    s.site.BaseFor(r, visitor.User.person(), "platform_admin_body"),
+		Base:        s.site.BaseFor(r, visitor.User.person(), "platform_admin_body"),
 		ActivePanel: "streams",
 		Streams:     pages.list(),
 		Breadcrumbs: buildPlatformAdminBreadcrumbs("streams"),
@@ -27,8 +29,8 @@ func (s adminPages) Streams(w http.ResponseWriter, r *http.Request, visitor Plat
 }
 
 func (s adminPages) Stream(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
-	locale, _ := supportedLocale(r.URL.Query().Get("lang"))
-	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, Message{})
+	locale, _ := page.KnownLanguage(r.URL.Query().Get("lang"))
+	s.renderAdminStream(w, r, visitor.User, r.PathValue("stream"), http.StatusOK, adminStreamForm{locale: locale}, page.Message{})
 }
 
 func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
@@ -37,7 +39,7 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 	if err != nil {
 		return adminStreamPages{}, err
 	}
-	tree, err := s.categories().Tree(r.Context(), localeFromRequest(r))
+	tree, err := s.categories().Tree(r.Context(), page.Language(r))
 	if err != nil {
 		return adminStreamPages{}, err
 	}
@@ -45,15 +47,15 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 		overview:      overview,
 		organizations: s.organizationDirectory(r.Context()),
 		taxonomy:      tree,
-		locale:        localeFromRequest(r),
+		locale:        page.Language(r),
 	}, nil
 }
 
 // renderAdminStream shows the Stream as it is now, with what the admin typed.
-func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *AccountUser, ref string, status int, form adminStreamForm, problem Message) {
+func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin *AccountUser, ref string, status int, form adminStreamForm, problem page.Message) {
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
 		return
 	}
 	review, err := pages.overview.Find(ref)
@@ -64,7 +66,7 @@ func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin
 	view := pages.detail(review, form)
 	view.Error = problem
 	s.renderAdminConsole(w, r, status, PlatformAdminView{
-		PageBase:     s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:         s.site.BaseFor(r, admin.person(), "platform_admin_body"),
 		ActivePanel:  "streams",
 		Stream:       &view,
 		Breadcrumbs:  view.Breadcrumbs,
@@ -75,7 +77,7 @@ func (s *Server) renderAdminStream(w http.ResponseWriter, r *http.Request, admin
 func (s *Server) renderAdminConsole(w http.ResponseWriter, r *http.Request, status int, view PlatformAdminView) {
 	view.Console = platformAdminConsole(view)
 	name, data := "platform_admin.html", any(view)
-	if wantsAdminConsolePartial(r) {
+	if page.WantsConsole(r) {
 		name, data = "admin_console", view.Console
 	}
 	if err := s.site.RenderStatus(w, r, status, name, data); err != nil {
@@ -93,7 +95,7 @@ type adminStreamForm struct {
 
 func parseAdminStreamForm(values url.Values) adminStreamForm {
 	form := adminStreamForm{text: postedAdminText(values)}
-	form.locale, _ = supportedLocale(values.Get("locale"))
+	form.locale, _ = page.KnownLanguage(values.Get("locale"))
 	form.revision, _ = strconv.ParseInt(values.Get("revision"), 10, 64)
 	if values.Has("sub_category") {
 		category, sub, _ := strings.Cut(values.Get("sub_category"), "/")
@@ -119,7 +121,7 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 	}
 	pages, err := s.adminStreamPages(r)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load stream %q", ref)
 		return
 	}
 	intent, switchTo, _ := strings.Cut(r.PostForm.Get("intent"), "-")
@@ -136,8 +138,8 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 
 	switch intent {
 	case "switch":
-		form.locale, _ = supportedLocale(switchTo)
-		s.renderAdminStream(w, r, admin, ref, http.StatusOK, form, Message{})
+		form.locale, _ = page.KnownLanguage(switchTo)
+		s.renderAdminStream(w, r, admin, ref, http.StatusOK, form, page.Message{})
 	case "save":
 		s.saveAdminStreamText(w, r, admin, pages, review, form)
 	case "publish", "confirm", "split", "merge", "unpublish":
@@ -145,13 +147,13 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 		if err != nil {
 			problem, status := adminStreamProblem(err)
 			if status == http.StatusInternalServerError {
-				logAndHTTPError(w, r, status, "failed to change stream", err, "failed to %s stream %q", intent, ref)
+				page.Fail(w, r, status, "failed to change stream", err, "failed to %s stream %q", intent, ref)
 				return
 			}
-			s.renderAdminStream(w, r, admin, ref, status, adminStreamForm{}, catalogMessage(problem))
+			s.renderAdminStream(w, r, admin, ref, status, adminStreamForm{}, page.Say(problem))
 			return
 		}
-		http.Redirect(w, r, pathWithNotice(adminStreamPath(record.ID), done), http.StatusSeeOther)
+		http.Redirect(w, r, page.WithNotice(adminStreamPath(record.ID), done), http.StatusSeeOther)
 	default:
 		http.Error(w, "unknown intent", http.StatusBadRequest)
 	}
@@ -160,22 +162,22 @@ func (s adminPages) ChangeStream(w http.ResponseWriter, r *http.Request, visitor
 func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, admin *AccountUser, pages adminStreamPages, review streams.Review, form adminStreamForm) {
 	text := form.over(review.Record.Text)
 	published := review.Record.Status == streams.Published
-	refuse := func(status int, problem Message) {
+	refuse := func(status int, problem page.Message) {
 		s.renderAdminStream(w, r, admin, review.Ref(), status, form, problem)
 	}
 	switch {
 	case text.SubCategory == (streams.SubCategory{}) && published:
-		refuse(http.StatusUnprocessableEntity, catalogMessage("admin_stream_error_sub_category_required"))
+		refuse(http.StatusUnprocessableEntity, page.Say("admin_stream_error_sub_category_required"))
 		return
 	case text.SubCategory != (streams.SubCategory{}) && !pages.hasSubCategory(text.SubCategory):
-		refuse(http.StatusUnprocessableEntity, catalogMessage("admin_stream_error_sub_category_unknown"))
+		refuse(http.StatusUnprocessableEntity, page.Say("admin_stream_error_sub_category_unknown"))
 		return
 	}
 	record, err := s.streams.SaveText(r.Context(), review.Ref(), form.revision, text)
 	switch {
 	case errors.Is(err, streams.ErrNameMissing):
 		form.locale = localized.Primary
-		refuse(http.StatusUnprocessableEntity, catalogMessage(adminTextErrorNameEnglish))
+		refuse(http.StatusUnprocessableEntity, page.Say(adminTextErrorNameEnglish))
 	case errors.Is(err, streams.ErrRecordChanged):
 		// Read again: the other admin may have saved after this request loaded the Stream.
 		name := review.Record.Names.In(pages.locale)
@@ -184,11 +186,11 @@ func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, adm
 				name = saved.Record.Names.In(pages.locale)
 			}
 		}
-		refuse(http.StatusConflict, catalogMessage("admin_stream_error_text_changed", "name", name))
+		refuse(http.StatusConflict, page.Say("admin_stream_error_text_changed", "name", name))
 	case errors.Is(err, streams.ErrNotFound):
 		s.renderAdminStreamVanished(w, r, admin, form)
 	case err != nil:
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to save stream", err, "failed to save stream %q", review.Ref())
+		page.Fail(w, r, http.StatusInternalServerError, "failed to save stream", err, "failed to save stream %q", review.Ref())
 	default:
 		done := "admin_stream_saved_draft"
 		if published {
@@ -203,14 +205,14 @@ func (s *Server) saveAdminStreamText(w http.ResponseWriter, r *http.Request, adm
 // calculated: a new Stream has no record that could keep it.
 func (s *Server) renderAdminStreamVanished(w http.ResponseWriter, r *http.Request, admin *AccountUser, form adminStreamForm) {
 	view := AdminStreamVanishedView{}
-	for _, locale := range supportedLocales {
-		text := AdminStreamVanishedText{LocaleKey: chromeLocaleLabelKey(locale), Name: form.text.names[locale], Description: form.text.descriptions[locale]}
+	for _, locale := range page.Languages {
+		text := AdminStreamVanishedText{LocaleKey: page.ChromeLocaleLabelKey(locale), Name: form.text.names[locale], Description: form.text.descriptions[locale]}
 		if text.Name != "" || text.Description != "" {
 			view.Texts = append(view.Texts, text)
 		}
 	}
 	s.renderAdminConsole(w, r, http.StatusNotFound, PlatformAdminView{
-		PageBase:       s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:           s.site.BaseFor(r, admin.person(), "platform_admin_body"),
 		ActivePanel:    "streams",
 		StreamVanished: &view,
 		Breadcrumbs:    buildPlatformAdminBreadcrumbs("streams"),

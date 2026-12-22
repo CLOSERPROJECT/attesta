@@ -15,6 +15,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type streamSeedEntry struct {
@@ -78,7 +80,7 @@ func seedStreams(ctx context.Context, deps SeedDeps) error {
 	if err != nil {
 		return err
 	}
-	tree, err := taxonomy.New(deps.Store, supportedLocales, nil).Tree(ctx, localized.Primary)
+	tree, err := taxonomy.New(deps.Store, page.Languages, nil).Tree(ctx, localized.Primary)
 	if err != nil {
 		return err
 	}
@@ -100,7 +102,7 @@ func seedStreams(ctx context.Context, deps SeedDeps) error {
 }
 
 func checkStreamSeedEntry(e streamSeedEntry, overview streams.Overview, tree []taxonomy.CategoryNode) (string, error) {
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		if e.Name.Clean()[locale] == "" || e.Description.Clean()[locale] == "" {
 			return "", fmt.Errorf("%s: name and description are needed in %q", e.Final, locale)
 		}

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func testTimelineSubstep() TimelineSubstep {
@@ -16,7 +18,7 @@ func testTimelineSubstep() TimelineSubstep {
 
 func TestSubstepShellTemplateRendersAccordion(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "substep_shell", testTimelineSubstep()); err != nil {
@@ -71,7 +73,7 @@ func TestSubstepShellSummaryIsFocusable(t *testing.T) {
 
 func TestSubstepShellStatusHasAccessibleLabel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "substep_shell", testTimelineSubstep()); err != nil {
 		t.Fatalf("render: %v", err)

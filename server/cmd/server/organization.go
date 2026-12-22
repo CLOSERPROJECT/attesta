@@ -4,6 +4,8 @@ import (
 	"html/template"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func organizationTemplateFuncs() template.FuncMap {
@@ -11,34 +13,34 @@ func organizationTemplateFuncs() template.FuncMap {
 		"orgAdminConsole":                        orgAdminConsole,
 		"orgPendingRowFromInvite":                orgPendingRowFromInvite,
 		"rolesPickerFromOrgAdminOptions":         rolesPickerFromOrgAdminOptions,
-		"rolePillRowSelectedFromOrgAdminOptions": rolePillRowSelectedFromOrgAdminOptions,
+		"rolePillRowSelectedFromOrgAdminOptions": page.SelectedRolePills,
 	}
 }
 
-func orgAdminConsole(view OrgAdminView) AdminConsoleView {
+func orgAdminConsole(view OrgAdminView) page.Console {
 	active := strings.TrimSpace(view.ActivePanel)
 	if active == "" {
 		active = "profile"
 	}
-	return AdminConsoleView{
+	return page.Console{
 		ID:            "admin-console",
 		NavLabelKey:   "admin_console_nav_aria_org",
 		NavHeadingKey: "admin_console_nav_heading_org",
-		NavItems: []AdminConsoleNavItem{
+		NavItems: []page.ConsoleLink{
 			{
-				Href:     organizationPath("profile"),
+				Href:     page.OrganizationPath("profile"),
 				TitleKey: "admin_console_nav_profile",
 				Icon:     "icon-building-grid",
 				Active:   active == "profile",
 			},
 			{
-				Href:     organizationPath("roles"),
+				Href:     page.OrganizationPath("roles"),
 				TitleKey: "admin_console_nav_roles",
 				Icon:     "icon-settings",
 				Active:   active == "roles",
 			},
 			{
-				Href:         organizationPath("members"),
+				Href:         page.OrganizationPath("members"),
 				TitleKey:     "admin_console_nav_members",
 				Icon:         "icon-users-group",
 				Active:       active == "members",
@@ -51,8 +53,8 @@ func orgAdminConsole(view OrgAdminView) AdminConsoleView {
 }
 
 type OrgAdminView struct {
-	PageBase
-	Breadcrumbs         BreadcrumbsView
+	page.Base
+	Breadcrumbs         page.Breadcrumbs
 	ActivePanel         string
 	Organization        Organization
 	OrganizationLogoURL string
@@ -68,7 +70,7 @@ type OrgAdminView struct {
 	RoleRows            []OrgAdminRoleRow
 	Users               []OrgAdminUserRow
 	Invites             []OrgAdminInviteRow
-	PendingJoinRequests []OrgAdminJoinRequestRow
+	PendingJoinRequests []page.JoinRequestRow
 	InviteLink          string
 	Error               string
 }
@@ -103,20 +105,20 @@ type OrgAdminUserRow struct {
 	OrgAdminStandingLocked bool
 	CanDelete              bool
 	DeleteReason           string
-	RoleOptions            []RolesPickerOption
+	RoleOptions            []page.RoleOption
 }
 
 type OrgAdminInviteRow struct {
 	MembershipID   string
 	Email          string
 	RoleSlugs      []string
-	Roles          []RolesPickerOption
+	Roles          []page.RoleOption
 	CreatedAt      time.Time
 	CreatedAtLabel string
 	Status         string
 }
 
-func (v OrgAdminView) InviteRoleOptions() []RolesPickerOption {
+func (v OrgAdminView) InviteRoleOptions() []page.RoleOption {
 	return catalogRoleOptions(v.Roles)
 }
 
@@ -139,37 +141,37 @@ func (v OrgAdminView) InviteDialogAutoOpen() bool {
 	return strings.TrimSpace(v.InviteError) != "" || strings.TrimSpace(v.InviteLink) != ""
 }
 
-func rolesPickerFromOrgAdminOptions(options []RolesPickerOption, requireSelection bool) RolesPickerView {
-	out := make([]RolesPickerOption, 0, len(options))
+func rolesPickerFromOrgAdminOptions(options []page.RoleOption, requireSelection bool) page.RolesPicker {
+	out := make([]page.RoleOption, 0, len(options))
 	for _, option := range options {
 		if isOrgAdminRoleSlug(option.Slug) {
 			continue
 		}
-		out = append(out, RolesPickerOption{
+		out = append(out, page.RoleOption{
 			Slug:     option.Slug,
 			Name:     option.Name,
 			Palette:  option.Palette,
 			Selected: option.Selected,
 		})
 	}
-	return RolesPickerView{Options: out, RequireSelection: requireSelection}
+	return page.RolesPicker{Options: out, RequireSelection: requireSelection}
 }
 
-func orgPendingRowFromInvite(row OrgAdminInviteRow) OrgPendingRowView {
-	return OrgPendingRowView{
+func orgPendingRowFromInvite(row OrgAdminInviteRow) page.PendingRow {
+	return page.PendingRow{
 		Email:        strings.TrimSpace(row.Email),
-		Roles:        rolePillRowFromOrgAdminOptions(row.Roles, "sm"),
+		Roles:        page.RolePills(row.Roles, "sm"),
 		DateLabelKey: "org_admin_invited_on",
 		Date:         strings.TrimSpace(row.CreatedAtLabel),
 	}
 }
 
-func buildOrgAdminBreadcrumbs(activePanel string) BreadcrumbsView {
+func buildOrgAdminBreadcrumbs(activePanel string) page.Breadcrumbs {
 	section := strings.TrimSpace(activePanel)
-	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
-		{Label: catalogMessage("chrome_breadcrumb_org_admin"), Href: organizationPath("profile")},
-		{Label: catalogMessage(orgAdminSectionLabelKey(section)), Href: orgAdminSectionHref(section), Current: true},
+	return page.Breadcrumbs{Items: []page.Breadcrumb{
+		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
+		{Label: page.Say("chrome_breadcrumb_org_admin"), Href: page.OrganizationPath("profile")},
+		{Label: page.Say(orgAdminSectionLabelKey(section)), Href: orgAdminSectionHref(section), Current: true},
 	}}
 }
 
@@ -196,5 +198,5 @@ func orgAdminSectionRest(activePanel string) string {
 }
 
 func orgAdminSectionHref(activePanel string) string {
-	return organizationPath(orgAdminSectionRest(activePanel))
+	return page.OrganizationPath(orgAdminSectionRest(activePanel))
 }

@@ -5,19 +5,21 @@ import (
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestLayoutRendersFooterContent(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{BuildVersion: "1.abc1234"}
+	view := page.Base{BuildVersion: "1.abc1234"}
 
 	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", view); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
 
 	body := rendered.String()
-	footerChrome := loadTestCatalogs(t)[defaultLocale]
+	footerChrome := loadTestCatalogs(t)[page.DefaultLocale]
 	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
 		t.Fatalf("expected footer content, got %q", body)
 	}

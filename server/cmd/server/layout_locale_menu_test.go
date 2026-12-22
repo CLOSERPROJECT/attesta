@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestLayoutShowsLocaleMenuBeforeThemeToggle(t *testing.T) {
@@ -17,7 +19,7 @@ func TestLayoutShowsLocaleMenuBeforeThemeToggle(t *testing.T) {
 	} {
 		t.Run(tc.locale, func(t *testing.T) {
 			var rendered bytes.Buffer
-			if err := byLocale[tc.locale].ExecuteTemplate(&rendered, "layout.html", PageBase{LocaleNext: "/my"}); err != nil {
+			if err := byLocale[tc.locale].ExecuteTemplate(&rendered, "layout.html", page.Base{LocaleNext: "/my"}); err != nil {
 				t.Fatalf("ExecuteTemplate() error = %v", err)
 			}
 			body := rendered.String()

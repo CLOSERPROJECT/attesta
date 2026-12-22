@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestStageCardTemplateRendersCoreFields(t *testing.T) {
@@ -354,10 +356,10 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 }
 
 func TestOrganizationInitialsAreUppercase(t *testing.T) {
-	if got := organizationInitials("Acme Corp"); got != "AC" {
+	if got := page.Initials("Acme Corp"); got != "AC" {
 		t.Fatalf("organizationInitials(Acme Corp) = %q, want AC", got)
 	}
-	if got := organizationInitials("b"); got != "B" {
+	if got := page.Initials("b"); got != "B" {
 		t.Fatalf("organizationInitials(b) = %q, want B", got)
 	}
 }

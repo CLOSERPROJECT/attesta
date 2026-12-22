@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 const myHomeBandPageSize = 5
@@ -49,7 +51,7 @@ var (
 
 // MyHomeBandPageView holds shared pagination fields for home-band partials.
 type MyHomeBandPageView struct {
-	Pagination PaginationView
+	Pagination page.Pagination
 	TotalPages int
 }
 
@@ -67,13 +69,13 @@ type MyHomeUpcomingBandView struct {
 
 // MyHomeJoinRequestsBandView is the HTMX/page partial for Join-request Attention.
 type MyHomeJoinRequestsBandView struct {
-	PendingJoinRequests []OrgAdminJoinRequestRow
+	PendingJoinRequests []page.JoinRequestRow
 	MyHomeBandPageView
 }
 
 // MyHomeOrgCreationBandView is the HTMX/page partial for org-creation Attention.
 type MyHomeOrgCreationBandView struct {
-	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
+	PendingOrgCreationRequests []page.OrganizationRequestRow
 	MyHomeBandPageView
 }
 
@@ -113,22 +115,22 @@ func paginateMyHomeBand[T any](items []T, page int) (paged []T, currentPage, tot
 	return items[start:end], currentPage, totalPages
 }
 
-func buildMyHomeBandPagination(basePath, sectionID, ariaLabelKey string, currentPage, totalPages int) PaginationView {
+func buildMyHomeBandPagination(basePath, sectionID, ariaLabelKey string, currentPage, totalPages int) page.Pagination {
 	if totalPages < 1 {
 		totalPages = 1
 	}
-	links := make([]PaginationLink, 0, totalPages)
-	for page := 1; page <= totalPages; page++ {
-		links = append(links, PaginationLink{
-			Page:      page,
-			URL:       myHomeBandHref(basePath, page),
-			IsCurrent: page == currentPage,
+	links := make([]page.PaginationLink, 0, totalPages)
+	for shownPage := 1; shownPage <= totalPages; shownPage++ {
+		links = append(links, page.PaginationLink{
+			Page:      shownPage,
+			URL:       myHomeBandHref(basePath, shownPage),
+			IsCurrent: shownPage == currentPage,
 		})
 	}
 	previousPage := max(currentPage-1, 1)
 	nextPage := min(currentPage+1, totalPages)
 	target := "#" + sectionID
-	return PaginationView{
+	return page.Pagination{
 		AriaLabelKey:    ariaLabelKey,
 		Inline:          true,
 		Links:           links,
@@ -165,7 +167,7 @@ func buildMyHomeUpcomingBand(items []StreamUpcomingItem, page int) MyHomeUpcomin
 	}
 }
 
-func buildMyHomeJoinRequestsBand(items []OrgAdminJoinRequestRow, page int) MyHomeJoinRequestsBandView {
+func buildMyHomeJoinRequestsBand(items []page.JoinRequestRow, page int) MyHomeJoinRequestsBandView {
 	paged, currentPage, totalPages := paginateMyHomeBand(items, page)
 	return MyHomeJoinRequestsBandView{
 		PendingJoinRequests: paged,
@@ -173,7 +175,7 @@ func buildMyHomeJoinRequestsBand(items []OrgAdminJoinRequestRow, page int) MyHom
 	}
 }
 
-func buildMyHomeOrgCreationBand(items []PlatformAdminOrgCreationRequestRow, page int) MyHomeOrgCreationBandView {
+func buildMyHomeOrgCreationBand(items []page.OrganizationRequestRow, page int) MyHomeOrgCreationBandView {
 	paged, currentPage, totalPages := paginateMyHomeBand(items, page)
 	return MyHomeOrgCreationBandView{
 		PendingOrgCreationRequests: paged,
@@ -183,8 +185,8 @@ func buildMyHomeOrgCreationBand(items []PlatformAdminOrgCreationRequestRow, page
 
 // onlyForHTMX sends a browser that opens a band by itself to the page it belongs to.
 func onlyForHTMX(w http.ResponseWriter, r *http.Request) bool {
-	if !isHTMXRequest(r) {
-		http.Redirect(w, r, appHomePath, http.StatusFound)
+	if !page.IsHTMX(r) {
+		http.Redirect(w, r, page.HomePath, http.StatusFound)
 		return false
 	}
 	return true
@@ -202,7 +204,7 @@ func (s stagePages) YourTurn(w http.ResponseWriter, r *http.Request, visitor Ver
 	}
 	items, err := s.ListYourTurn(r.Context(), visitor.User)
 	if err != nil {
-		logRequestError(r, err, "load stream attention for your-turn band")
+		page.LogError(r, err, "load stream attention for your-turn band")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -216,7 +218,7 @@ func (s stagePages) Upcoming(w http.ResponseWriter, r *http.Request, visitor Ver
 	}
 	items, err := s.upcomingStreamRows(r.Context(), visitor.User)
 	if err != nil {
-		logRequestError(r, err, "load upcoming streams for upcoming band")
+		page.LogError(r, err, "load upcoming streams for upcoming band")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
@@ -230,7 +232,7 @@ func (s stagePages) JoinRequests(w http.ResponseWriter, r *http.Request, visitor
 	}
 	items, err := s.joinAttentionRows(r.Context(), visitor.User)
 	if err != nil {
-		logRequestError(r, err, "load join attention for join-requests band")
+		page.LogError(r, err, "load join attention for join-requests band")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

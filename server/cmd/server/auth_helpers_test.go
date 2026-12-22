@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestRequestedRoleSlugs(t *testing.T) {
@@ -134,7 +136,7 @@ func TestCurrentUserPropagatesIdentityLookupError(t *testing.T) {
 func TestRequestURLsAndCookieHelpers(t *testing.T) {
 	t.Setenv("PUBLIC_BASE_URL", "")
 	req := httptest.NewRequest(http.MethodGet, "http://attesta.local/", nil)
-	if got := requestBaseURL(req); got != "http://attesta.local" {
+	if got := page.RequestOrigin(req); got != "http://attesta.local" {
 		t.Fatalf("requestBaseURL = %q", got)
 	}
 	if got := (&Server{site: siteOf("")}).resetRedirectURL(req); got != "http://attesta.local/reset/confirm" {
@@ -160,13 +162,13 @@ func TestRequestURLsAndCookieHelpers(t *testing.T) {
 
 	secureReq := httptest.NewRequest(http.MethodGet, "http://attesta.local/", nil)
 	secureReq.Header.Set("X-Forwarded-Proto", "https")
-	if got := requestBaseURL(secureReq); got != "https://attesta.local" {
+	if got := page.RequestOrigin(secureReq); got != "https://attesta.local" {
 		t.Fatalf("secure requestBaseURL = %q", got)
 	}
 
 	hostlessReq := httptest.NewRequest(http.MethodGet, "/", nil)
 	hostlessReq.Host = ""
-	if got := requestBaseURL(hostlessReq); got != "http://localhost:3000" {
+	if got := page.RequestOrigin(hostlessReq); got != "http://localhost:3000" {
 		t.Fatalf("hostless requestBaseURL = %q", got)
 	}
 	noticeReq := httptest.NewRequest(http.MethodGet, "http://attesta.local/my?notice=home_notice_email_verified", nil)
@@ -332,19 +334,19 @@ func TestCookieAndPlatformAdminHelpers(t *testing.T) {
 	t.Run("should secure cookie from env forwarded proto and tls", func(t *testing.T) {
 		t.Setenv("COOKIE_SECURE", "true")
 		req := httptest.NewRequest(http.MethodGet, "http://attesta.local/", nil)
-		if !shouldSecureCookie(req) {
+		if !page.SecureCookie(req) {
 			t.Fatal("expected secure cookie from env")
 		}
 
 		t.Setenv("COOKIE_SECURE", "false")
 		req = httptest.NewRequest(http.MethodGet, "http://attesta.local/", nil)
 		req.Header.Set("X-Forwarded-Proto", "https")
-		if !shouldSecureCookie(req) {
+		if !page.SecureCookie(req) {
 			t.Fatal("expected secure cookie from forwarded proto")
 		}
 
 		req = httptest.NewRequest(http.MethodGet, "https://attesta.local/", nil)
-		if !shouldSecureCookie(req) {
+		if !page.SecureCookie(req) {
 			t.Fatal("expected secure cookie from tls request")
 		}
 	})

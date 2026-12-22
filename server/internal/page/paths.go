@@ -1,15 +1,15 @@
-package main
+package page
 
 import "strings"
 
 const (
-	appHomePath    = "/my"
-	onboardingPath = "/my/onboarding"
+	HomePath       = "/my"
+	OnboardingPath = "/my/onboarding"
 )
 
 // organizationPath joins /my/organization with rest.
 // rest may be "profile", "/roles", or "roles?x=1".
-func organizationPath(rest string) string {
+func OrganizationPath(rest string) string {
 	rest = strings.TrimSpace(rest)
 	if rest == "" {
 		return "/my/organization"
@@ -20,7 +20,7 @@ func organizationPath(rest string) string {
 
 // adminPath joins /admin with rest.
 // rest may be "organizations", "/categories", or "organizations/logo/{id}".
-func adminPath(rest string) string {
+func AdminPath(rest string) string {
 	rest = strings.TrimSpace(rest)
 	if rest == "" {
 		return "/admin"

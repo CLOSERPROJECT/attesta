@@ -20,6 +20,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // adminStreamsBench drives the pages as a browser does: it posts the hidden inputs of
@@ -130,7 +132,7 @@ func (b *adminStreamsBench) do(method, target, session string, form url.Values) 
 	if method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: b.locale})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: b.locale})
 	if session != "" {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: session})
 	}
@@ -271,7 +273,7 @@ func (b *adminStreamsBench) publicStages(name string) string {
 }
 
 func inBothLocales(t *testing.T, run func(t *testing.T, locale string)) {
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		t.Run(locale, func(t *testing.T) { run(t, locale) })
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func appOrgStreamNewPath(streamKey string) string {
@@ -150,7 +152,7 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 	scope := org.Scope{Org: owningOrg, Stream: cfg.OrgStreamKey}
 	orgCfg, err := s.loadOrgActiveConfig(ctx, scope)
 	if err != nil && !errors.Is(err, org.ErrNotFound) {
-		logRequestError(nil, err, "failed to load Org Config for stream %s of %s", scope.Stream, scope.Org)
+		page.LogError(nil, err, "failed to load Org Config for stream %s of %s", scope.Stream, scope.Org)
 	}
 	if err != nil || orgCfg.Stream == nil {
 		return view, nil
@@ -201,7 +203,7 @@ func stageCardOrgViews(orgs []WorkflowOrganization) []StageCardOrgView {
 		}
 		out = append(out, StageCardOrgView{
 			Name:     name,
-			Initials: organizationInitials(name),
+			Initials: page.Initials(name),
 		})
 	}
 	return out

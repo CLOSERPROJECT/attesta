@@ -5,12 +5,14 @@ import (
 	"net/http"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // pages is what the route table calls, by area. An area reaches into Server until it
 // has a package of its own.
 type pages struct {
-	site         *Site
+	site         *page.Site
 	public       publicPages
 	account      accountPages
 	stages       stagePages
@@ -42,7 +44,7 @@ func (s *Server) routes() []router.Route {
 }
 
 // greeting is who the site asks about a visitor.
-func (s *Server) greeting() (Members, Worklist) {
+func (s *Server) greeting() (page.Members, page.Worklist) {
 	return siteMembers{people: s.identity, affiliation: s.affiliation, authorizer: s.authorizer, canSignOut: s.enforceAuth}, stagePages{s}
 }
 

@@ -9,6 +9,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 const (
@@ -184,7 +186,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 		view := StreamPastInstanceRowView{
 			InstanceID:  row.ID,
 			Label:       pastInstanceRowLabel(row),
-			ClosedAt:    humanReadableTraceabilityTime(row.ClosedAt),
+			ClosedAt:    page.Timestamp(row.ClosedAt),
 			ClosedAtISO: untp.FormatRFC3339UTC(row.ClosedAt),
 			Outcome:     row.Outcome,
 		}
@@ -207,15 +209,15 @@ func pastInstanceRowLabel(row org.PastInstance) string {
 
 // buildOrgPastInstancesPagination swaps only the Past instances panel, like the
 // /my home bands, but pushes the URL so live refresh keeps the page.
-func buildOrgPastInstancesPagination(href func(page int) string, currentPage, totalPages int) PaginationView {
+func buildOrgPastInstancesPagination(href func(page int) string, currentPage, totalPages int) page.Pagination {
 	totalPages = max(totalPages, 1)
 	currentPage = min(max(currentPage, 1), totalPages)
-	links := make([]PaginationLink, 0, totalPages)
-	for page := 1; page <= totalPages; page++ {
-		links = append(links, PaginationLink{Page: page, URL: href(page), IsCurrent: page == currentPage})
+	links := make([]page.PaginationLink, 0, totalPages)
+	for shownPage := 1; shownPage <= totalPages; shownPage++ {
+		links = append(links, page.PaginationLink{Page: shownPage, URL: href(shownPage), IsCurrent: shownPage == currentPage})
 	}
 	target := "#" + orgPastInstancesSectionID
-	return PaginationView{
+	return page.Pagination{
 		AriaLabelKey:    "stream_past_instances_pagination",
 		Inline:          true,
 		Links:           links,
@@ -251,7 +253,7 @@ type StreamPastInstancesView struct {
 	Noun       string
 	Rows       []StreamPastInstanceRowView
 	TotalPages int
-	Pagination PaginationView
+	Pagination page.Pagination
 }
 
 // StreamPastInstanceRowView is one closed Past instances row. ClosedAt /
@@ -267,8 +269,8 @@ type StreamPastInstanceRowView struct {
 }
 
 type HomeView struct {
-	PageBase
-	Breadcrumbs         BreadcrumbsView
+	page.Base
+	Breadcrumbs         page.Breadcrumbs
 	WorkflowDescription string
 	Start               *StartStreamInstanceView
 	PreviewIframeSrc    string // empty hides the preview button
@@ -277,8 +279,8 @@ type HomeView struct {
 }
 
 type ProcessPageView struct {
-	PageBase
-	Breadcrumbs  BreadcrumbsView
+	page.Base
+	Breadcrumbs  page.Breadcrumbs
 	ProcessID    string
 	InstanceName string
 	// Outcome is nil unless the instance was ended early.
@@ -290,18 +292,18 @@ type orgWorkflowHomeOptions struct {
 	Scope           org.Scope
 	PathBase        string // filter hx-get base (no trailing slash)
 	Present         orgStreamPageMode
-	Breadcrumbs     BreadcrumbsView
+	Breadcrumbs     page.Breadcrumbs
 	OrgEventsStream string
 	AllowStart      bool
 	// OrgConfig, when non-nil, is used as Active Config (no second load).
 	OrgConfig *org.OrgConfig
 }
 
-func buildStreamBreadcrumbs(workflowKey, workflowName string) BreadcrumbsView {
+func buildStreamBreadcrumbs(workflowKey, workflowName string) page.Breadcrumbs {
 	key := strings.TrimSpace(workflowKey)
-	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
-		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
+	return page.Breadcrumbs{Items: []page.Breadcrumb{
+		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
+		{Label: page.Say("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
 	}}
 }
 

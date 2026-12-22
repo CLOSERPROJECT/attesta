@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"net/http"
@@ -19,8 +19,8 @@ func TestCatalogLookup(t *testing.T) {
 }
 
 func TestLocaleFromRequestNilRequest(t *testing.T) {
-	if got := localeFromRequest(nil); got != defaultLocale {
-		t.Fatalf("nil request locale = %q, want %q", got, defaultLocale)
+	if got := Language(nil); got != DefaultLocale {
+		t.Fatalf("nil request locale = %q, want %q", got, DefaultLocale)
 	}
 }
 
@@ -43,13 +43,13 @@ func TestLoadCatalogsErrors(t *testing.T) {
 }
 
 func TestChromeLocaleKeysByConvention(t *testing.T) {
-	for _, code := range supportedLocales {
-		for _, row := range chromeLocales(code) {
+	for _, code := range Languages {
+		for _, row := range LanguageOptions(code) {
 			if row.Code != code {
 				continue
 			}
-			if row.LabelKey != chromeLocaleLabelKey(code) {
-				t.Fatalf("LabelKey = %q, want %q", row.LabelKey, chromeLocaleLabelKey(code))
+			if row.LabelKey != ChromeLocaleLabelKey(code) {
+				t.Fatalf("LabelKey = %q, want %q", row.LabelKey, ChromeLocaleLabelKey(code))
 			}
 			if row.Icon != chromeLocaleIcon(code) {
 				t.Fatalf("Icon = %q, want %q", row.Icon, chromeLocaleIcon(code))
@@ -59,7 +59,7 @@ func TestChromeLocaleKeysByConvention(t *testing.T) {
 }
 
 func TestChromeLocalesMarksCurrent(t *testing.T) {
-	got := chromeLocales("en")
+	got := LanguageOptions("en")
 	var current int
 	for _, row := range got {
 		if row.Current {
@@ -97,12 +97,12 @@ func TestLocaleFromRequest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 			if tc.cookie != "" {
-				req.AddCookie(&http.Cookie{Name: localeCookie, Value: tc.cookie})
+				req.AddCookie(&http.Cookie{Name: LocaleCookie, Value: tc.cookie})
 			}
 			if tc.acceptLanguage != "" {
 				req.Header.Set("Accept-Language", tc.acceptLanguage)
 			}
-			if got := localeFromRequest(req); got != tc.want {
+			if got := Language(req); got != tc.want {
 				t.Errorf("locale = %q, want %q", got, tc.want)
 			}
 		})

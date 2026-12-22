@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestBuildStreamBreadcrumbs(t *testing.T) {
@@ -10,7 +12,7 @@ func TestBuildStreamBreadcrumbs(t *testing.T) {
 	if len(got.Items) != 2 {
 		t.Fatalf("len(Items) = %d, want 2", len(got.Items))
 	}
-	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != appHomePath {
+	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != page.HomePath {
 		t.Fatalf("root = %+v", got.Items[0])
 	}
 	if got.Items[1].Label.Key != "stream_breadcrumb_stream" || got.Items[1].Label.Args[1] != "Alpha Stream" || got.Items[1].Href != streamPath("wf-a") || !got.Items[1].Current {
@@ -30,13 +32,13 @@ func TestBuildOrgAdminBreadcrumbs(t *testing.T) {
 	if len(got.Items) != 3 {
 		t.Fatalf("len(Items) = %d, want 3", len(got.Items))
 	}
-	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != appHomePath {
+	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != page.HomePath {
 		t.Fatalf("root = %+v", got.Items[0])
 	}
-	if got.Items[1].Label.Key != "chrome_breadcrumb_org_admin" || got.Items[1].Href != organizationPath("profile") {
+	if got.Items[1].Label.Key != "chrome_breadcrumb_org_admin" || got.Items[1].Href != page.OrganizationPath("profile") {
 		t.Fatalf("middle = %+v", got.Items[1])
 	}
-	if got.Items[2].Label.Key != "admin_console_nav_members" || got.Items[2].Href != organizationPath("members") || !got.Items[2].Current {
+	if got.Items[2].Label.Key != "admin_console_nav_members" || got.Items[2].Href != page.OrganizationPath("members") || !got.Items[2].Current {
 		t.Fatalf("section = %+v", got.Items[2])
 	}
 }
@@ -79,10 +81,10 @@ func TestBuildPlatformAdminBreadcrumbs(t *testing.T) {
 		if len(got.Items) != 3 {
 			t.Fatalf("panel %q: len(Items) = %d, want 3", panel, len(got.Items))
 		}
-		if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != appHomePath {
+		if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != page.HomePath {
 			t.Fatalf("panel %q: root = %+v", panel, got.Items[0])
 		}
-		if got.Items[1].Label.Key != "chrome_breadcrumb_platform_admin" || got.Items[1].Href != adminPath("") || got.Items[1].Current {
+		if got.Items[1].Label.Key != "chrome_breadcrumb_platform_admin" || got.Items[1].Href != page.AdminPath("") || got.Items[1].Current {
 			t.Fatalf("panel %q: middle = %+v", panel, got.Items[1])
 		}
 		if got.Items[2].Label.Key != want.labelKey || got.Items[2].Href != want.href || !got.Items[2].Current {
@@ -97,13 +99,13 @@ func TestBuildAdminChromeBreadcrumbsStream(t *testing.T) {
 	if len(got.Items) != 4 {
 		t.Fatalf("len(Items) = %d, want 4", len(got.Items))
 	}
-	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != appHomePath {
+	if got.Items[0].Label.Key != "chrome_dashboard" || got.Items[0].Href != page.HomePath {
 		t.Fatalf("root = %+v", got.Items[0])
 	}
-	if got.Items[1].Label.Key != "chrome_breadcrumb_platform_admin" || got.Items[1].Href != adminPath("") {
+	if got.Items[1].Label.Key != "chrome_breadcrumb_platform_admin" || got.Items[1].Href != page.AdminPath("") {
 		t.Fatalf("platform = %+v", got.Items[1])
 	}
-	if got.Items[2].Label.Key != "admin_console_nav_stages" || got.Items[2].Href != adminPath("stages") {
+	if got.Items[2].Label.Key != "admin_console_nav_stages" || got.Items[2].Href != page.AdminPath("stages") {
 		t.Fatalf("stages = %+v", got.Items[2])
 	}
 	if got.Items[3].Label.Key != "stream_breadcrumb_stream" || got.Items[3].Label.Args[1] != "Alpha Stream" || got.Items[3].Href != streamHref || !got.Items[3].Current {

@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // TimelineRowGroup is one each-step row (collapsible lot) under a TimelineStep.
@@ -93,13 +95,13 @@ func stageTemplateFuncs() template.FuncMap {
 }
 
 // taskStatusMessage leaves a status that is not in ADR-0018 as it is.
-func taskStatusMessage(status string) Message {
+func taskStatusMessage(status string) page.Message {
 	s := strings.TrimSpace(status)
 	switch org.TaskStatus(s) {
 	case org.TaskStatusTodo, org.TaskStatusActive, org.TaskStatusUpcoming, org.TaskStatusIdle, org.TaskStatusDone:
-		return catalogMessage("stream_status_" + s)
+		return page.Say("stream_status_" + s)
 	default:
-		return literalMessage(s)
+		return page.Literal(s)
 	}
 }
 

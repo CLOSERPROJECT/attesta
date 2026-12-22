@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
@@ -17,7 +19,7 @@ func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
 
 	req := httptest.NewRequest("GET", "/?"+"home_confirmation"+"=pa_error_invite_failed", nil)
 	got := server.site.FlashText(req, server.site.FlashCode(req, "home_confirmation"))
-	want := loadTestCatalogs(t)[defaultLocale].T("pa_error_invite_failed")
+	want := loadTestCatalogs(t)[page.DefaultLocale].T("pa_error_invite_failed")
 	if got != want {
 		t.Fatalf("FlashText() = %q, want %q", got, want)
 	}

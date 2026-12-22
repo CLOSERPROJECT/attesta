@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // PublicHomeStreamsView is the part of the home that a choice in the sidebar replaces:
@@ -39,7 +41,7 @@ type PublishedStreamCardView struct {
 	Name          string
 	Description   string
 	Facts         PublishedStreamFactsView
-	Organizations []OrganizationMarkView
+	Organizations []page.OrganizationMark
 	// MoreOrganizations is how many logos do not fit; OrganizationNames has every name.
 	MoreOrganizations int
 	OrganizationNames string
@@ -47,19 +49,19 @@ type PublishedStreamCardView struct {
 
 // PublishedStreamFactsView is what the card and the page of a Stream both say about it.
 type PublishedStreamFactsView struct {
-	Stages          Message
-	Organizations   Message
+	Stages          page.Message
+	Organizations   page.Message
 	IssuesPassports bool
 }
 
 func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 	view := struct {
-		PageBase
+		page.Base
 		Streams PublicHomeStreamsView
-	}{PageBase: s.publicPageBase(r, "public_home_body")}
+	}{Base: s.publicPageBase(r, "public_home_body")}
 	var err error
 	if view.Streams, err = s.publicHomeStreams(r); err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public home")
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public home")
 		return
 	}
 	if err := s.site.Render(w, r, "public_home.html", view); err != nil {
@@ -70,7 +72,7 @@ func (s publicPages) Home(w http.ResponseWriter, r *http.Request) {
 func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 	view, err := s.publicHomeStreams(r)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public streams")
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load streams", err, "failed to load the public streams")
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -79,7 +81,7 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) publicPageBase(r *http.Request, body string) PageBase {
+func (s *Server) publicPageBase(r *http.Request, body string) page.Base {
 	user, _, err := s.currentUser(r)
 	if err != nil {
 		return s.site.Base(r, body)
@@ -93,7 +95,7 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}
-	locale := localeFromRequest(r)
+	locale := page.Language(r)
 	tree, err := s.categories().Tree(r.Context(), locale)
 	if err != nil {
 		return PublicHomeStreamsView{}, err
@@ -170,7 +172,7 @@ func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.Categor
 	for _, p := range published {
 		count[p.SubCategory]++
 	}
-	leaf := func(at streams.SubCategory, name Message, iconURL string, n int) CategorySidebarLeafView {
+	leaf := func(at streams.SubCategory, name page.Message, iconURL string, n int) CategorySidebarLeafView {
 		home := publicHomePath(at.Category, at.Slug)
 		return CategorySidebarLeafView{
 			ID:         "streams-in-" + at.Category + "--" + at.Slug,
@@ -184,7 +186,7 @@ func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.Categor
 			Count:      streamCount(n),
 		}
 	}
-	all := leaf(streams.SubCategory{}, catalogMessage("public_streams_all"), "", len(published))
+	all := leaf(streams.SubCategory{}, page.Say("public_streams_all"), "", len(published))
 	view := CategorySidebarView{
 		TitleKey:      "my_home_categories_title",
 		CloseTargetID: "public-home-categories",
@@ -193,7 +195,7 @@ func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.Categor
 	for _, category := range tree {
 		node := CategorySidebarCategoryView{
 			Slug:     category.Slug,
-			Name:     literalMessage(category.Name),
+			Name:     page.Literal(category.Name),
 			IconURL:  category.IconURL,
 			Expanded: category.Slug == selected.Category,
 		}
@@ -201,7 +203,7 @@ func publicHomeSidebar(published []streams.PublicStream, tree []taxonomy.Categor
 		for _, sub := range category.SubCategories {
 			at := streams.SubCategory{Category: category.Slug, Slug: sub.Slug}
 			total += count[at]
-			node.SubCategories = append(node.SubCategories, leaf(at, literalMessage(sub.Name), sub.IconURL, count[at]))
+			node.SubCategories = append(node.SubCategories, leaf(at, page.Literal(sub.Name), sub.IconURL, count[at]))
 		}
 		node.Count = streamCount(total)
 		view.Categories = append(view.Categories, node)
@@ -237,8 +239,8 @@ func publishedStreamCard(p streams.PublicStream, organizations organizationDirec
 	return card
 }
 
-func organizationMarks(p streams.PublicStream, organizations organizationDirectory) []OrganizationMarkView {
-	var marks []OrganizationMarkView
+func organizationMarks(p streams.PublicStream, organizations organizationDirectory) []page.OrganizationMark {
+	var marks []page.OrganizationMark
 	for _, slug := range organizationsOf(p.Stages) {
 		marks = append(marks, organizations.mark(slug))
 	}
@@ -297,7 +299,7 @@ type CategorySidebarLeafView struct {
 	// ID brings the keyboard focus back to the link after a swap.
 	ID         string
 	Slug       string
-	Name       Message
+	Name       page.Message
 	IconURL    string
 	Active     bool
 	Href       string
@@ -309,13 +311,13 @@ type CategorySidebarLeafView struct {
 // CategorySidebarCountView shows no number for zero, which only a screen reader hears.
 type CategorySidebarCountView struct {
 	Number int
-	Spoken Message
+	Spoken page.Message
 }
 
 // CategorySidebarCategoryView is one accordion category in category_sidebar.
 type CategorySidebarCategoryView struct {
 	Slug          string
-	Name          Message
+	Name          page.Message
 	IconURL       string
 	Expanded      bool
 	Count         *CategorySidebarCountView

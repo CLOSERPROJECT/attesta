@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleLocaleMethodNotAllowed(t *testing.T) {
@@ -32,7 +34,7 @@ func TestHandleLocaleSetsCookieAndRedirects(t *testing.T) {
 	set := rec.Result().Cookies()
 	var locale *http.Cookie
 	for _, c := range set {
-		if c.Name == localeCookie {
+		if c.Name == page.LocaleCookie {
 			locale = c
 			break
 		}
@@ -46,8 +48,8 @@ func TestHandleLocaleSetsCookieAndRedirects(t *testing.T) {
 	if locale.Path != "/" {
 		t.Fatalf("cookie Path = %q, want /", locale.Path)
 	}
-	if locale.MaxAge != localeCookieMaxAge {
-		t.Fatalf("cookie MaxAge = %d, want %d", locale.MaxAge, localeCookieMaxAge)
+	if locale.MaxAge != page.LocaleCookieMaxAge {
+		t.Fatalf("cookie MaxAge = %d, want %d", locale.MaxAge, page.LocaleCookieMaxAge)
 	}
 	if locale.HttpOnly {
 		t.Fatal("locale cookie must not be HttpOnly")
@@ -71,7 +73,7 @@ func TestHandleLocaleRejectsBadLang(t *testing.T) {
 		t.Fatalf("Location = %q, want /login", loc)
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == localeCookie {
+		if c.Name == page.LocaleCookie {
 			t.Fatalf("unexpected locale cookie for bad lang: %+v", c)
 		}
 	}

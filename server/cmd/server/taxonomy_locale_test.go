@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 var categoryNameInput = regexp.MustCompile(`<input id="categories-editor-name" name="(name_[a-z]+)" type="text" lang="[a-z]+" value="([^"]*)"`)
@@ -158,7 +160,7 @@ func TestPagesShowCategoriesInTheReadersLanguage(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/my?category=supply-chain", nil)
 		req.Header.Set("HX-Request", "true")
 		req.Header.Set("HX-Target", homeDiscoveryCatalogTargetID)
-		req.AddCookie(&http.Cookie{Name: localeCookie, Value: locale})
+		req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: locale})
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "member-session"})
 		member := httptest.NewRecorder()
 		b.mux.ServeHTTP(member, req)

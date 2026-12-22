@@ -5,13 +5,15 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func wantsCategoriesPanelPartial(r *http.Request) bool {
-	if !isHTMXRequest(r) {
+	if !page.IsHTMX(r) {
 		return false
 	}
-	return htmxTargetID(r) == "platform-admin-categories"
+	return page.HTMXTarget(r) == "platform-admin-categories"
 }
 
 func (s adminPages) Categories(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
@@ -34,9 +36,9 @@ func categoriesEditorFormFromPost(r *http.Request, level, parentSlug string) (in
 	if form.Slug != "" {
 		form.Mode = "edit"
 	}
-	form.locale, _ = supportedLocale(r.Form.Get("locale"))
+	form.locale, _ = page.KnownLanguage(r.Form.Get("locale"))
 	if intent == "switch" {
-		form.locale, _ = supportedLocale(switchTo)
+		form.locale, _ = page.KnownLanguage(switchTo)
 	}
 	return intent, form
 }
@@ -140,13 +142,13 @@ func (s adminPages) ChangeSubcategories(w http.ResponseWriter, r *http.Request, 
 }
 
 func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, admin *AccountUser, confirmation, formErr string, formState *CategoriesEditorForm) {
-	editor, err := s.buildCategoriesEditorView(r.Context(), r.URL.Query(), localeFromRequest(r), formErr, confirmation, formState)
+	editor, err := s.buildCategoriesEditorView(r.Context(), r.URL.Query(), page.Language(r), formErr, confirmation, formState)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load categories editor", err, "failed to load platform admin categories")
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load categories editor", err, "failed to load platform admin categories")
 		return
 	}
 	view := PlatformAdminView{
-		PageBase:         s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:             s.site.BaseFor(r, admin.person(), "platform_admin_body"),
 		ActivePanel:      "categories",
 		CategoriesEditor: editor,
 		Breadcrumbs:      buildPlatformAdminBreadcrumbs("categories"),
@@ -160,7 +162,7 @@ func (s *Server) renderCategoriesEditor(w http.ResponseWriter, r *http.Request, 
 		}
 		return
 	}
-	if wantsAdminConsolePartial(r) {
+	if page.WantsConsole(r) {
 		if err := s.site.Render(w, r, "admin_console", view.Console); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}

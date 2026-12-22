@@ -1,8 +1,8 @@
-package main
+package page
 
 import "time"
 
-func humanReadableTraceabilityTime(value time.Time) string {
+func Timestamp(value time.Time) string {
 	if value.IsZero() {
 		return ""
 	}

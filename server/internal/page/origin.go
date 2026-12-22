@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"net/http"
@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-func shouldSecureCookie(r *http.Request) bool {
+func SecureCookie(r *http.Request) bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE"))) {
 	case "1", "true", "yes", "on":
 		return true
@@ -17,9 +17,9 @@ func shouldSecureCookie(r *http.Request) bool {
 	return r.TLS != nil
 }
 
-func requestBaseURL(r *http.Request) string {
+func RequestOrigin(r *http.Request) string {
 	scheme := "http"
-	if shouldSecureCookie(r) {
+	if SecureCookie(r) {
 		scheme = "https"
 	}
 	host := strings.TrimSpace(r.Host)
@@ -31,10 +31,10 @@ func requestBaseURL(r *http.Request) string {
 
 // Origin is how the outside reaches this server, for links that go into emails.
 func (s *Site) Origin(r *http.Request) string {
-	if s.settings.publicOrigin != "" {
-		return s.settings.publicOrigin
+	if s.settings.PublicOrigin != "" {
+		return s.settings.PublicOrigin
 	}
-	return requestBaseURL(r)
+	return RequestOrigin(r)
 }
 
 // InviteURL is where the link of an invitation email leads.

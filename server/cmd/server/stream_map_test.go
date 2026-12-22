@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func mapScope(name string) org.Scope { return org.Scope{Org: name, Stream: "s"} }
@@ -23,7 +25,7 @@ func testStreamMap(names string, links ...string) StreamMapView {
 	directory := organizationDirectory{}
 	for _, name := range strings.Fields(names) {
 		stages = append(stages, streams.Stage{Scope: mapScope(name), Title: strings.ToUpper(name)})
-		directory[name] = OrganizationMarkView{Name: "Org " + name}
+		directory[name] = page.OrganizationMark{Name: "Org " + name}
 	}
 	var passports []org.PassportLink
 	for _, l := range links {
@@ -132,7 +134,7 @@ func TestOrganizationDirectoryFallsBackToTheSlug(t *testing.T) {
 	}}
 	server := &Server{identity: idp}
 	directory := server.organizationDirectory(t.Context())
-	for slug, want := range map[string]OrganizationMarkView{
+	for slug, want := range map[string]page.OrganizationMark{
 		"acme":    {Name: "Acme Glass", LogoURL: "/organization/logo/acme", Initials: "AC"},
 		"bare":    {Name: "bare", Initials: "BA"},
 		"unknown": {Name: "unknown", Initials: "UN"},

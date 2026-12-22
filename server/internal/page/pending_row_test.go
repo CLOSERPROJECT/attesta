@@ -1,12 +1,12 @@
-package main
+package page
 
 import "testing"
 
 func TestOrgPendingRowFromJoinRequest(t *testing.T) {
-	got := orgPendingRowFromJoinRequest(OrgAdminJoinRequestRow{
+	got := orgPendingRowFromJoinRequest(JoinRequestRow{
 		RequesterEmail: " join@example.com ",
 		CreatedAt:      " 2026-03-20 10:00 UTC ",
-		Roles: []RolesPickerOption{
+		Roles: []RoleOption{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 		},
 	})
@@ -19,7 +19,7 @@ func TestOrgPendingRowFromJoinRequest(t *testing.T) {
 }
 
 func TestRolePillRowFromOrgAdminOptions(t *testing.T) {
-	got := rolePillRowFromOrgAdminOptions([]RolesPickerOption{
+	got := RolePills([]RoleOption{
 		{Slug: "qa", Name: "QA Reviewer", Palette: "emerald"},
 		{Slug: " ", Name: "", Palette: "red"},
 	}, "lg")
@@ -29,7 +29,7 @@ func TestRolePillRowFromOrgAdminOptions(t *testing.T) {
 }
 
 func TestRolePillRowSelectedFromOrgAdminOptions(t *testing.T) {
-	got := rolePillRowSelectedFromOrgAdminOptions([]RolesPickerOption{
+	got := SelectedRolePills([]RoleOption{
 		{Slug: "qa", Name: "QA", Palette: "emerald", Selected: true},
 		{Slug: "ops", Name: "Ops", Palette: "orange", Selected: false},
 	}, "sm")

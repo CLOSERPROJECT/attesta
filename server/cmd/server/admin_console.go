@@ -3,40 +3,42 @@ package main
 import (
 	"html/template"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func adminTemplateFuncs() template.FuncMap {
 	return template.FuncMap{"platformAdminConsole": platformAdminConsole}
 }
 
-func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
+func platformAdminConsole(view PlatformAdminView) page.Console {
 	active := strings.TrimSpace(view.ActivePanel)
-	return AdminConsoleView{
+	return page.Console{
 		ID:            "admin-console",
 		NavLabelKey:   "admin_console_nav_aria_platform",
 		NavHeadingKey: "admin_console_nav_heading_platform",
-		NavItems: []AdminConsoleNavItem{
+		NavItems: []page.ConsoleLink{
 			{
-				Href:         adminPath("organizations"),
+				Href:         page.AdminPath("organizations"),
 				TitleKey:     "admin_console_nav_organizations",
 				Icon:         "icon-building-grid",
 				Active:       active == "organizations" || active == "",
 				HasAttention: view.HasOrgCreationAttention,
 			},
 			{
-				Href:     adminPath("streams"),
+				Href:     page.AdminPath("streams"),
 				TitleKey: "admin_console_nav_streams",
 				Icon:     "icon-layers-2",
 				Active:   active == "streams",
 			},
 			{
-				Href:     adminPath("stages"),
+				Href:     page.AdminPath("stages"),
 				TitleKey: "admin_console_nav_stages",
 				Icon:     "icon-list",
 				Active:   active == "stages",
 			},
 			{
-				Href:     adminPath("categories"),
+				Href:     page.AdminPath("categories"),
 				TitleKey: "admin_console_nav_categories",
 				Icon:     "icon-layout-grid",
 				Active:   active == "categories",
@@ -69,21 +71,21 @@ func (v PlatformAdminView) OrganizationDialogAutoOpen(action, slug string) bool 
 }
 
 type PlatformAdminView struct {
-	PageBase
+	page.Base
 	ActivePanel                string
 	CategoriesEditor           CategoriesEditorView
 	StreamCatalog              StreamTaxonomyCatalogView
 	Streams                    AdminStreamsView
 	Stream                     *AdminStreamView
 	StreamVanished             *AdminStreamVanishedView
-	Breadcrumbs                BreadcrumbsView
-	Console                    AdminConsoleView
+	Breadcrumbs                page.Breadcrumbs
+	Console                    page.Console
 	SearchQuery                string
 	CurrentPage                int
 	TotalPages                 int
-	Pagination                 PaginationView
+	Pagination                 page.Pagination
 	Organizations              []PlatformAdminOrganizationRow
-	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
+	PendingOrgCreationRequests []page.OrganizationRequestRow
 	Confirmation               string
 	OrganizationError          string
 	OrganizationDialogAction   string
@@ -115,19 +117,19 @@ type PlatformAdminErrors struct {
 	Page         int
 }
 
-func buildPlatformAdminBreadcrumbs(activePanel string) BreadcrumbsView {
+func buildPlatformAdminBreadcrumbs(activePanel string) page.Breadcrumbs {
 	section := strings.TrimSpace(activePanel)
-	return BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
-		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
-		{Label: catalogMessage(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
+	return page.Breadcrumbs{Items: []page.Breadcrumb{
+		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
+		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
+		{Label: page.Say(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
 	}}
 }
 
-func buildAdminStreamBreadcrumbs(ref, name string) BreadcrumbsView {
+func buildAdminStreamBreadcrumbs(ref, name string) page.Breadcrumbs {
 	trail := buildPlatformAdminBreadcrumbs("streams")
 	trail.Items[len(trail.Items)-1].Current = false
-	trail.Items = append(trail.Items, BreadcrumbItem{Label: literalMessage(name), Href: adminStreamPath(ref), Current: true})
+	trail.Items = append(trail.Items, page.Breadcrumb{Label: page.Literal(name), Href: adminStreamPath(ref), Current: true})
 	return trail
 }
 
@@ -147,12 +149,12 @@ func platformAdminSectionLabelKey(activePanel string) string {
 func platformAdminSectionHref(activePanel string) string {
 	switch strings.TrimSpace(activePanel) {
 	case "streams":
-		return adminPath("streams")
+		return page.AdminPath("streams")
 	case "stages":
-		return adminPath("stages")
+		return page.AdminPath("stages")
 	case "categories":
-		return adminPath("categories")
+		return page.AdminPath("categories")
 	default:
-		return adminPath("organizations")
+		return page.AdminPath("organizations")
 	}
 }

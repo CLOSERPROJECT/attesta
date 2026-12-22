@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestOrgAdminListRowMarkup(t *testing.T) {
@@ -21,7 +23,7 @@ func TestOrgAdminListRowMarkup(t *testing.T) {
 				Email:     "member@example.com",
 				Activated: true,
 				CanDelete: true,
-				RoleOptions: []RolesPickerOption{
+				RoleOptions: []page.RoleOption{
 					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald", Selected: true},
 				},
 			},
@@ -101,7 +103,7 @@ func TestPlatformAdminListRowMarkup(t *testing.T) {
 				OrgAdminStatusClassName: "accepted",
 			},
 		},
-		PendingOrgCreationRequests: []PlatformAdminOrgCreationRequestRow{
+		PendingOrgCreationRequests: []page.OrganizationRequestRow{
 			{
 				ID:             "req-1",
 				ProposedName:   "Fresh Org",

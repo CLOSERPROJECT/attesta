@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
@@ -21,7 +23,7 @@ func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 		t.Fatal("found no Go catalog keys; scanner may be broken")
 	}
 	for key := range keys {
-		for _, locale := range supportedLocales {
+		for _, locale := range page.Languages {
 			if _, ok := cats[locale][key]; !ok {
 				t.Errorf("Go uses catalog key %q but %s catalog lacks it", key, locale)
 			}
@@ -30,7 +32,7 @@ func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
 }
 
 // collectGoCatalogKeys walks non-test Go sources for catalog key literals in Text(),
-// ErrorKey / Confirmation struct fields, and pathWithNotice(..., key).
+// ErrorKey / Confirmation struct fields, and WithNotice(..., key).
 func collectGoCatalogKeys(t *testing.T) map[string]struct{} {
 	t.Helper()
 	keys := make(map[string]struct{})
@@ -90,7 +92,7 @@ func recordCallExprKeys(call *ast.CallExpr, keys map[string]struct{}) {
 		if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
 			keys[unquoteGoString(lit.Value)] = struct{}{}
 		}
-	case "pathWithNotice":
+	case "WithNotice":
 		if len(call.Args) < 2 {
 			return
 		}
@@ -159,7 +161,7 @@ func TestEveryCatalogKeyIsUsed(t *testing.T) {
 		quoted[m[1]] = true
 	}
 	plural := regexp.MustCompile(`_(one|other|two|many)$`)
-	for key := range messageFiles(t)[defaultLocale] {
+	for key := range messageFiles(t)[page.DefaultLocale] {
 		runtime := slices.ContainsFunc(runtimeKeyPrefixes, func(p string) bool { return strings.HasPrefix(key, p) })
 		if !runtime && !quoted[key] && !quoted[plural.ReplaceAllString(key, "")] {
 			t.Errorf("catalog key %q is used nowhere", key)

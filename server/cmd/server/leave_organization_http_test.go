@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
@@ -74,8 +76,8 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); loc != onboardingPath {
-		t.Fatalf("location = %q, want %q", loc, onboardingPath)
+	if loc := rec.Header().Get("Location"); loc != page.OnboardingPath {
+		t.Fatalf("location = %q, want %q", loc, page.OnboardingPath)
 	}
 	if deletedMembershipID != "mem-member" {
 		t.Fatalf("deleted membership = %q", deletedMembershipID)
@@ -132,7 +134,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 	}
 	loc := rec.Header().Get("Location")
-	if !strings.HasPrefix(loc, appHomePath+"?") {
+	if !strings.HasPrefix(loc, page.HomePath+"?") {
 		t.Fatalf("location = %q, want /my?error=…", loc)
 	}
 	parsed, err := url.Parse(loc)
@@ -181,7 +183,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(postRec, postReq)
-	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != onboardingPath {
+	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != page.OnboardingPath {
 		t.Fatalf("unaffiliated leave status=%d loc=%q", postRec.Code, postRec.Header().Get("Location"))
 	}
 }

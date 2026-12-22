@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestAffiliationJoinDecideFormError(t *testing.T) {
@@ -133,7 +135,7 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
+	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {
@@ -156,7 +158,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	// empty AccountUser is unaffiliated → redirect onboarding
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.OnboardingPath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
 }
@@ -186,7 +188,7 @@ func TestHandleOrganizationRootUnauth(t *testing.T) {
 		enforceAuth: true,
 		now:         time.Now,
 	}
-	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
+	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusUnauthorized && rec.Code != http.StatusFound {

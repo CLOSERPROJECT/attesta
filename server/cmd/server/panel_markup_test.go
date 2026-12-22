@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestPlatformAdminPanelMarkup(t *testing.T) {
@@ -178,7 +180,7 @@ func TestOrgAdminRolesPanelMarkup(t *testing.T) {
 
 func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 	membersHeading := "<h2>" + cat.T("org_admin_members_heading") + "</h2>"
 	pendingJoin := cat.T("org_admin_pending_join_heading")
 	pendingInvites := cat.T("org_admin_pending_invites_heading")
@@ -196,7 +198,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 		Roles: []Role{
 			{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 		},
-		PendingJoinRequests: []OrgAdminJoinRequestRow{
+		PendingJoinRequests: []page.JoinRequestRow{
 			{ID: "join-1", RequesterEmail: "join@example.com"},
 		},
 		Invites: []OrgAdminInviteRow{
@@ -204,7 +206,7 @@ func TestOrgAdminMembersPanelAddUserDialogMarkup(t *testing.T) {
 				MembershipID: "membership-pending",
 				Email:        "pending@example.com",
 				Status:       "pending",
-				Roles: []RolesPickerOption{
+				Roles: []page.RoleOption{
 					{Slug: "qa-reviewer", Name: "QA Reviewer", Palette: "emerald"},
 				},
 				CreatedAtLabel: "2026-03-20 10:00 UTC",
@@ -378,8 +380,8 @@ func TestLayoutRendersVerifyEmailBody(t *testing.T) {
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "layout.html", VerifyEmailView{
-		PageBase: PageBase{Body: "verify_email_body"},
-		Email:    "waiting@example.com",
+		Base:  page.Base{Body: "verify_email_body"},
+		Email: "waiting@example.com",
 	}); err != nil {
 		t.Fatalf("render layout verify_email_body: %v", err)
 	}

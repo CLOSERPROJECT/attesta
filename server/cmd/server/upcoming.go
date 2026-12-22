@@ -4,6 +4,8 @@ import (
 	"context"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // StreamUpcomingItem is an active stream instance the user cannot act on yet, from the
@@ -12,7 +14,7 @@ type StreamUpcomingItem struct {
 	WorkflowName string
 	InstanceName string
 	// The viewer's own next Tasks: Act now does not know who they wait on.
-	Detail Message
+	Detail page.Message
 	Href   string
 }
 
@@ -29,7 +31,7 @@ func (s *Server) listUpcomingStreamInstances(ctx context.Context, user *AccountU
 		items = append(items, StreamUpcomingItem{
 			WorkflowName: row.stageTitle,
 			InstanceName: row.name,
-			Detail:       catalogMessage("my_home_upcoming_next", "tasks", row.tasks),
+			Detail:       page.Say("my_home_upcoming_next", "tasks", row.tasks),
 			Href:         row.href,
 		})
 	}

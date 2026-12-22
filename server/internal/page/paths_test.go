@@ -1,4 +1,4 @@
-package main
+package page
 
 import "testing"
 
@@ -13,15 +13,15 @@ func TestOrganizationPath(t *testing.T) {
 		{"roles?x=1", "/my/organization/roles?x=1"},
 	}
 	for _, tc := range cases {
-		if got := organizationPath(tc.rest); got != tc.want {
+		if got := OrganizationPath(tc.rest); got != tc.want {
 			t.Fatalf("organizationPath(%q) = %q, want %q", tc.rest, got, tc.want)
 		}
 	}
 }
 
 func TestAppHomePath(t *testing.T) {
-	if appHomePath != "/my" {
-		t.Fatalf("appHomePath = %q", appHomePath)
+	if HomePath != "/my" {
+		t.Fatalf("appHomePath = %q", HomePath)
 	}
 }
 
@@ -37,7 +37,7 @@ func TestAdminPath(t *testing.T) {
 		{"  organizations  ", "/admin/organizations"},
 	}
 	for _, tc := range cases {
-		if got := adminPath(tc.rest); got != tc.want {
+		if got := AdminPath(tc.rest); got != tc.want {
 			t.Fatalf("adminPath(%q) = %q, want %q", tc.rest, got, tc.want)
 		}
 	}

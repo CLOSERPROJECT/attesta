@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
@@ -43,7 +45,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, onboardingPath, nil)
+	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)

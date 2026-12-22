@@ -12,18 +12,20 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type fakeMembers struct {
-	marks Attention
+	marks page.Attention
 	err   error
 }
 
-func (f fakeMembers) AccountMenu(visitor identity.User) AccountMenu {
-	return AccountMenu{AccountOrgName: visitor.OrgSlug}
+func (f fakeMembers) AccountMenu(visitor identity.User) page.AccountMenu {
+	return page.AccountMenu{AccountOrgName: visitor.OrgSlug}
 }
 
-func (f fakeMembers) Attention(context.Context, identity.User) (Attention, error) {
+func (f fakeMembers) Attention(context.Context, identity.User) (page.Attention, error) {
 	return f.marks, f.err
 }
 
@@ -40,19 +42,19 @@ func (f *fakeWorklist) HasWork(context.Context, identity.User) (bool, error) {
 
 func TestSiteGreetsTheVisitor(t *testing.T) {
 	down := errors.New("down")
-	joins := Attention{HasAttention: true, HasJoinRequestAttention: true}
+	joins := page.Attention{HasAttention: true, HasJoinRequestAttention: true}
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	visitor := identity.User{Email: "a@acme.test", OrgSlug: "acme"}
 	for _, tc := range []struct {
 		name     string
 		members  fakeMembers
 		worklist fakeWorklist
-		want     Attention
+		want     page.Attention
 		asked    int
 	}{
 		{name: "nothing waits", asked: 1},
 		{name: "a request waits", members: fakeMembers{marks: joins}, want: joins, asked: 1},
-		{name: "work waits", worklist: fakeWorklist{hasWork: true}, want: Attention{HasAttention: true}, asked: 1},
+		{name: "work waits", worklist: fakeWorklist{hasWork: true}, want: page.Attention{HasAttention: true}, asked: 1},
 		{name: "requests fail", members: fakeMembers{marks: joins, err: down}, worklist: fakeWorklist{hasWork: true}},
 		{name: "work fails", members: fakeMembers{marks: joins}, worklist: fakeWorklist{err: down}, want: joins, asked: 1},
 	} {
@@ -69,9 +71,9 @@ func TestSiteGreetsTheVisitor(t *testing.T) {
 		})
 	}
 
-	page := siteOf("").BaseFor(r, visitor, "home_body")
-	if page.UserEmail != "a@acme.test" || page.AccountMenu != (AccountMenu{}) || page.Attention != (Attention{}) {
-		t.Fatalf("a site that nobody told about visitors shows %+v", page)
+	shownPage := siteOf("").BaseFor(r, visitor, "home_body")
+	if shownPage.UserEmail != "a@acme.test" || shownPage.AccountMenu != (page.AccountMenu{}) || shownPage.Attention != (page.Attention{}) {
+		t.Fatalf("a site that nobody told about visitors shows %+v", shownPage)
 	}
 }
 

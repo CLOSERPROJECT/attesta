@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"net/http"
@@ -7,7 +7,7 @@ import (
 	"unicode"
 )
 
-const localeCookieMaxAge = 34560000 // seconds; matches Paraglide /app runtime
+const LocaleCookieMaxAge = 34560000 // seconds; matches Paraglide /app runtime
 
 // Browsers read "\" as "/" and strip tabs and newlines from URLs, so "/\evil"
 // and "/\t/evil" would leave the site as "//evil" if only "//" were refused.
@@ -51,16 +51,16 @@ func samePagePathFromHeader(r *http.Request, header string) string {
 
 func writeLocaleCookie(w http.ResponseWriter, r *http.Request, lang string) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     localeCookie,
+		Name:     LocaleCookie,
 		Value:    lang,
 		Path:     "/",
-		MaxAge:   localeCookieMaxAge,
+		MaxAge:   LocaleCookieMaxAge,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   shouldSecureCookie(r),
+		Secure:   SecureCookie(r),
 	})
 }
 
-func safeNextPath(r *http.Request, fallback string) string {
+func NextPath(r *http.Request, fallback string) string {
 	next := strings.TrimSpace(r.URL.Query().Get("next"))
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()

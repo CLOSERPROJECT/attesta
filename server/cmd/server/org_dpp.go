@@ -9,11 +9,13 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // OrgDPPPageView is the public Digital Link HTML page for a locked org DPP.
 type OrgDPPPageView struct {
-	PageBase
+	page.Base
 	DigitalLink  string
 	GTIN         string
 	Lot          string
@@ -57,7 +59,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		return
 	}
 	if prefersJSONResponse(r) {
-		writeJSON(w, org.BuildDPPCredential(requestBaseURL(r), rec))
+		writeJSON(w, org.BuildDPPCredential(page.RequestOrigin(r), rec))
 		return
 	}
 
@@ -72,7 +74,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 		}
 	}
 	view := OrgDPPPageView{
-		PageBase:     s.site.Base(r, "org_dpp_body"),
+		Base:         s.site.Base(r, "org_dpp_body"),
 		DigitalLink:  link,
 		GTIN:         rec.GTIN,
 		Lot:          rec.Lot,
@@ -91,7 +93,7 @@ func (s *Server) serveOrgDPP(w http.ResponseWriter, r *http.Request, rec org.DPP
 }
 
 func serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string) {
-	linkset := untp.BuildLinkset(requestBaseURL(r), link)
+	linkset := untp.BuildLinkset(page.RequestOrigin(r), link)
 	if scope != "all" {
 		filtered, ok := untp.FilterLinkset(linkset, scope)
 		if !ok {
@@ -178,7 +180,7 @@ func (s *Server) serveOrgDPPChain(w http.ResponseWriter, r *http.Request, rec or
 		http.Error(w, "failed to trace passport chain", http.StatusInternalServerError)
 		return
 	}
-	base := requestBaseURL(r)
+	base := page.RequestOrigin(r)
 	absolutizePassportLinks(&root, base)
 	writeJSON(w, orgDPPChainResponse{Direction: dir, Root: root})
 }

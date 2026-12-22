@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
@@ -50,7 +52,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `d="M15 12H3"`) {
 		t.Fatalf("expected login icon in topbar on public home, got %q", body)
 	}
-	loginLabel := loadTestCatalogs(t)[defaultLocale].T("chrome_login_nav")
+	loginLabel := loadTestCatalogs(t)[page.DefaultLocale].T("chrome_login_nav")
 	if !strings.Contains(body, loginLabel) {
 		t.Fatalf("expected %q label on public home, got %q", loginLabel, body)
 	}
@@ -78,7 +80,7 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if !strings.Contains(body, `class="site-footer-legal"`) {
 		t.Fatalf("expected legal prose slot in site footer, got %q", body)
 	}
-	footerChrome := loadTestCatalogs(t)[defaultLocale]
+	footerChrome := loadTestCatalogs(t)[page.DefaultLocale]
 	if !strings.Contains(body, footerChrome.T("site_footer_copyright")) {
 		t.Fatalf("expected AGPL legal copy in site footer, got %q", body)
 	}
@@ -212,7 +214,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		testCatalogT(t, "stream_taxonomy_all_categories"),
 		testCatalogT(t, "stream_taxonomy_all_subcategories"),
 		testCatalogT(t, "stream_taxonomy_uncategorized"),
-		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[page.DefaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Startable stage",
 		"What alpha is for",
@@ -333,7 +335,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", paRec.Code, http.StatusOK)
 		}
 		paBody := paRec.Body.String()
-		chrome := loadTestCatalogs(t)[defaultLocale]
+		chrome := loadTestCatalogs(t)[page.DefaultLocale]
 		for _, want := range []string{
 			`aria-label="` + html.EscapeString(chrome.T("my_home_quick_actions_aria")) + `"`,
 			`class="my-home-quick-actions-list"`,
@@ -382,7 +384,7 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 			t.Fatalf("status = %d, want %d", emptyRec.Code, http.StatusOK)
 		}
 		emptyBody := emptyRec.Body.String()
-		emptyChrome := loadTestCatalogs(t)[defaultLocale]
+		emptyChrome := loadTestCatalogs(t)[page.DefaultLocale]
 		for _, want := range []string{
 			`class="empty-state-title">` + html.EscapeString(emptyChrome.T("my_home_empty_title")) + `<`,
 			emptyChrome.T("my_home_empty_affiliated_hint"),

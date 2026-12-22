@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 const onboardingJoinSearchLimit = 12
@@ -21,7 +23,7 @@ const (
 )
 
 type OnboardingHubView struct {
-	PageBase
+	page.Base
 	JoinHref           string
 	RequestOrgHref     string
 	Pending            bool
@@ -48,7 +50,7 @@ type OnboardingInviteView struct {
 }
 
 type OnboardingRequestOrganizationView struct {
-	PageBase
+	page.Base
 	BackLink  BackLinkView
 	ErrorKey  string
 	NameValue string
@@ -62,7 +64,7 @@ type OnboardingJoinOrgResult struct {
 }
 
 type OnboardingJoinView struct {
-	PageBase
+	page.Base
 	BackLink         BackLinkView
 	ErrorKey         string
 	SearchQuery      string
@@ -70,10 +72,10 @@ type OnboardingJoinView struct {
 	HasSearched      bool
 	SelectedOrgSlug  string
 	SelectedOrgName  string
-	SelectedOrgRoles []RolesPickerOption
+	SelectedOrgRoles []page.RoleOption
 	CurrentPage      int
 	TotalPages       int
-	Pagination       PaginationView
+	Pagination       page.Pagination
 }
 
 func (s onboardingPages) Start(w http.ResponseWriter, r *http.Request, visitor Verified) {
@@ -83,7 +85,7 @@ func (s onboardingPages) Start(w http.ResponseWriter, r *http.Request, visitor V
 func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
 	if err := r.ParseForm(); err != nil {
-		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse onboarding hub form")
+		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse onboarding hub form")
 		return
 	}
 	intent := strings.TrimSpace(r.FormValue("intent"))
@@ -96,7 +98,7 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 			s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 			return
 		}
-		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
 		return
 	case "reject_invite":
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
@@ -104,17 +106,17 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 			s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 			return
 		}
-		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
+		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		return
 	case "withdraw":
 		err := aff.Withdraw(r.Context(), identityUser)
 		switch {
 		case err == nil:
-			http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
+			http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		case errors.Is(err, affiliation.ErrNotFound), errors.Is(err, affiliation.ErrWithdrawFailed):
 			s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
 		default:
-			logAndHTTPError(w, r, http.StatusInternalServerError, "failed to withdraw", err, "failed to load the pending request to withdraw for %s", user.Email)
+			page.Fail(w, r, http.StatusInternalServerError, "failed to withdraw", err, "failed to load the pending request to withdraw for %s", user.Email)
 		}
 		return
 	default:
@@ -125,11 +127,11 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 
 func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey string) {
 	view := OnboardingHubView{
-		PageBase:           s.site.BaseFor(r, user.person(), "onboarding_body"),
+		Base:               s.site.BaseFor(r, user.person(), "onboarding_body"),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
-		WithdrawActionHref: onboardingPath,
-		InviteActionHref:   onboardingPath,
+		WithdrawActionHref: page.OnboardingPath,
+		InviteActionHref:   page.OnboardingPath,
 		ErrorKey:           strings.TrimSpace(errorKey),
 		Confirmation:       s.site.FlashCode(r, "notice"),
 	}
@@ -137,7 +139,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 	aff := s.affiliation
 
 	if invites, err := aff.Invitations(r.Context(), identityUser); err != nil {
-		logRequestError(r, err, "failed to load pending invites for %s", user.Email)
+		page.LogError(r, err, "failed to load pending invites for %s", user.Email)
 		http.Error(w, "failed to load onboarding status", http.StatusInternalServerError)
 		return
 	} else if len(invites) > 0 {
@@ -162,7 +164,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 				MembershipID: invite.MembershipID,
 				OrgName:      invite.OrgName,
 				Roles:        roles,
-				InvitedAt:    humanReadableTraceabilityTime(invite.InvitedAt),
+				InvitedAt:    page.Timestamp(invite.InvitedAt),
 				InvitedAtISO: untp.FormatRFC3339UTC(invite.InvitedAt),
 				DialogAccept: fmt.Sprintf("accept-invite-dialog-%d", i),
 				DialogReject: fmt.Sprintf("reject-invite-dialog-%d", i),
@@ -172,14 +174,14 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 
 	waiting, err := aff.Waiting(r.Context(), identityUser)
 	if err != nil {
-		logRequestError(r, err, "failed to load the pending request of %s", user.Email)
+		page.LogError(r, err, "failed to load the pending request of %s", user.Email)
 		http.Error(w, "failed to load onboarding status", http.StatusInternalServerError)
 		return
 	}
 	if joinPending := waiting.Join; joinPending != nil {
 		view.Pending = true
 		view.PendingKind = onboardingPendingKindJoin
-		view.PendingCreated = humanReadableTraceabilityTime(joinPending.CreatedAt)
+		view.PendingCreated = page.Timestamp(joinPending.CreatedAt)
 		var orgRoles []identity.Role
 		if s.identity != nil {
 			if org, orgErr := s.identity.GetOrganizationBySlug(r.Context(), joinPending.OrgSlug); orgErr == nil && org != nil {
@@ -201,7 +203,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		view.Pending = true
 		view.PendingKind = onboardingPendingKindOrgCreation
 		view.PendingName = orgPending.ProposedName
-		view.PendingCreated = humanReadableTraceabilityTime(orgPending.CreatedAt)
+		view.PendingCreated = page.Timestamp(orgPending.CreatedAt)
 	}
 
 	if err := s.site.Render(w, r, "onboarding.html", view); err != nil {
@@ -212,30 +214,30 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 func (s onboardingPages) JoinForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
 	searchQuery := strings.TrimSpace(r.URL.Query().Get("q"))
-	page := parsePositiveInt(r.URL.Query().Get("page"), 1)
-	if isHTMXRequest(r) && htmxTargetID(r) == "join-org-dialog-body" {
-		s.renderOnboardingJoinDialog(w, r, user, "", strings.TrimSpace(r.URL.Query().Get("org")), searchQuery, page)
+	shownPage := parsePositiveInt(r.URL.Query().Get("page"), 1)
+	if page.IsHTMX(r) && page.HTMXTarget(r) == "join-org-dialog-body" {
+		s.renderOnboardingJoinDialog(w, r, user, "", strings.TrimSpace(r.URL.Query().Get("org")), searchQuery, shownPage)
 		return
 	}
-	s.renderOnboardingJoin(w, r, user, "", searchQuery, "", page)
+	s.renderOnboardingJoin(w, r, user, "", searchQuery, "", shownPage)
 }
 
 func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
 	if err := r.ParseForm(); err != nil {
-		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse join request form")
+		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse join request form")
 		return
 	}
 	orgSlug := strings.TrimSpace(r.FormValue("org_slug"))
 	roles := requestedRoleSlugs(r.Form)
 	searchQuery := strings.TrimSpace(r.FormValue("q"))
-	page := parsePositiveInt(r.FormValue("page"), 1)
+	shownPage := parsePositiveInt(r.FormValue("page"), 1)
 	err := s.affiliation.RequestToJoin(r.Context(), identityUserForAffiliation(user), orgSlug, roles)
 	if err != nil {
-		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, page)
+		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, shownPage)
 		return
 	}
-	http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
+	http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 }
 
 func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
@@ -245,7 +247,7 @@ func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, vis
 func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
 	if err := r.ParseForm(); err != nil {
-		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse organization creation request form")
+		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse organization creation request form")
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
@@ -254,7 +256,7 @@ func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor
 		s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
 		return
 	}
-	http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
+	http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 }
 
 func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) {
@@ -263,7 +265,7 @@ func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, us
 		return
 	}
 	templateName := "onboarding_join.html"
-	if isHTMXRequest(r) && htmxTargetID(r) == "onboarding-join-results" {
+	if page.IsHTMX(r) && page.HTMXTarget(r) == "onboarding-join-results" {
 		templateName = "onboarding_join_results"
 	}
 	if err := s.site.Render(w, r, templateName, view); err != nil {
@@ -281,12 +283,12 @@ func (s *Server) renderOnboardingJoinDialog(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, selectedOrgSlug, searchQuery string, page int) (OnboardingJoinView, bool) {
+func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, selectedOrgSlug, searchQuery string, shownPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
 		SelectedOrgSlug: strings.TrimSpace(selectedOrgSlug),
-		CurrentPage:     page,
+		CurrentPage:     shownPage,
 	}
 	if view.CurrentPage < 1 {
 		view.CurrentPage = 1
@@ -310,7 +312,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 		}
 		view.SelectedOrgSlug = ""
 	default:
-		logRequestError(r, err, "failed to load organization %s for join onboarding dialog", view.SelectedOrgSlug)
+		page.LogError(r, err, "failed to load organization %s for join onboarding dialog", view.SelectedOrgSlug)
 		http.Error(w, "failed to load organization", http.StatusInternalServerError)
 		return OnboardingJoinView{}, false
 	}
@@ -319,8 +321,8 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 
 func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
-		PageBase:        s.site.BaseFor(r, user.person(), "onboarding_join_body"),
-		BackLink:        BackLinkView{Href: onboardingPath, LabelKey: "onboarding_title"},
+		Base:            s.site.BaseFor(r, user.person(), "onboarding_join_body"),
+		BackLink:        BackLinkView{Href: page.OnboardingPath, LabelKey: "onboarding_title"},
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
 		SelectedOrgSlug: strings.TrimSpace(selectedOrgSlug),
@@ -341,7 +343,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 			Offset: offset,
 		})
 		if err != nil {
-			logRequestError(r, err, "failed to search organizations for join onboarding")
+			page.LogError(r, err, "failed to search organizations for join onboarding")
 			http.Error(w, "failed to search organizations", http.StatusInternalServerError)
 			return OnboardingJoinView{}, false
 		}
@@ -355,7 +357,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 				Offset: offset,
 			})
 			if err != nil {
-				logRequestError(r, err, "failed to search organizations for join onboarding")
+				page.LogError(r, err, "failed to search organizations for join onboarding")
 				http.Error(w, "failed to search organizations", http.StatusInternalServerError)
 				return OnboardingJoinView{}, false
 			}
@@ -365,12 +367,12 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 		if orgPage.Total > 0 {
 			totalPages = (orgPage.Total + onboardingJoinSearchLimit - 1) / onboardingJoinSearchLimit
 		}
-		pageLinks := make([]PaginationLink, 0, totalPages)
-		for page := 1; page <= totalPages; page++ {
-			pageLinks = append(pageLinks, PaginationLink{
-				Page:      page,
-				URL:       onboardingJoinHref(view.SearchQuery, page),
-				IsCurrent: page == currentPage,
+		pageLinks := make([]page.PaginationLink, 0, totalPages)
+		for shownPage := 1; shownPage <= totalPages; shownPage++ {
+			pageLinks = append(pageLinks, page.PaginationLink{
+				Page:      shownPage,
+				URL:       onboardingJoinHref(view.SearchQuery, shownPage),
+				IsCurrent: shownPage == currentPage,
 			})
 		}
 
@@ -383,7 +385,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 
 		view.CurrentPage = currentPage
 		view.TotalPages = totalPages
-		view.Pagination = PaginationView{
+		view.Pagination = page.Pagination{
 			AriaLabelKey:    "onboarding_join_pagination_aria",
 			Links:           pageLinks,
 			HasPreviousPage: hasPreviousPage,
@@ -422,7 +424,7 @@ func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request,
 			}
 			view.SelectedOrgSlug = ""
 		default:
-			logRequestError(r, err, "failed to load organization %s for join onboarding", view.SelectedOrgSlug)
+			page.LogError(r, err, "failed to load organization %s for join onboarding", view.SelectedOrgSlug)
 			http.Error(w, "failed to load organization", http.StatusInternalServerError)
 			return OnboardingJoinView{}, false
 		}
@@ -447,8 +449,8 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 
 func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, nameValue string) {
 	view := OnboardingRequestOrganizationView{
-		PageBase:  s.site.BaseFor(r, user.person(), "onboarding_request_organization_body"),
-		BackLink:  BackLinkView{Href: onboardingPath, LabelKey: "onboarding_title"},
+		Base:      s.site.BaseFor(r, user.person(), "onboarding_request_organization_body"),
+		BackLink:  BackLinkView{Href: page.OnboardingPath, LabelKey: "onboarding_title"},
 		ErrorKey:  strings.TrimSpace(errorKey),
 		NameValue: strings.TrimSpace(nameValue),
 	}

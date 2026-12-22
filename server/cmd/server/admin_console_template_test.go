@@ -4,19 +4,21 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestAdminConsoleTemplateSoftNavContract(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	mainCrumbs := BreadcrumbsView{Items: []BreadcrumbItem{
-		{Label: literalMessage("MainSlot"), Href: "/main-slot", Current: true},
+	mainCrumbs := page.Breadcrumbs{Items: []page.Breadcrumb{
+		{Label: page.Literal("MainSlot"), Href: "/main-slot", Current: true},
 	}}
-	view := AdminConsoleView{
+	view := page.Console{
 		ID:            "admin-console",
 		NavLabelKey:   "Test sections",
 		NavHeadingKey: "Platform settings",
-		NavItems: []AdminConsoleNavItem{
+		NavItems: []page.ConsoleLink{
 			{Href: "/test/a", TitleKey: "Alpha", Icon: "icon-building-grid", Active: true},
 			{Href: "/test/b", TitleKey: "Beta", Icon: "icon-layers-2", Active: false},
 		},

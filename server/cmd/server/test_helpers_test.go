@@ -16,6 +16,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func testTemplates() string {
@@ -141,7 +143,7 @@ func testMux(server *Server) http.Handler {
 
 // pageFor is what every page says to user. The server gets a site when the test did not
 // bring its own.
-func pageFor(server *Server, user *AccountUser) PageBase {
+func pageFor(server *Server, user *AccountUser) page.Base {
 	if server.site == nil {
 		server.site = siteOf("")
 	}

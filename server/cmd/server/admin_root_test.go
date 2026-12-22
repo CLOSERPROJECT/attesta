@@ -10,6 +10,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
@@ -33,8 +35,8 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if loc := rec.Header().Get("Location"); loc != adminPath("organizations") {
-		t.Fatalf("Location = %q, want %q", loc, adminPath("organizations"))
+	if loc := rec.Header().Get("Location"); loc != page.AdminPath("organizations") {
+		t.Fatalf("Location = %q, want %q", loc, page.AdminPath("organizations"))
 	}
 }
 
@@ -54,7 +56,7 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
-	if loc := rec.Header().Get("Location"); loc == adminPath("organizations") {
+	if loc := rec.Header().Get("Location"); loc == page.AdminPath("organizations") {
 		t.Fatalf("must not redirect unauthenticated user to organizations, status=%d location=%q", rec.Code, loc)
 	}
 }

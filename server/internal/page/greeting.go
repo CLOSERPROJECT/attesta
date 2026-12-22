@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"context"
@@ -47,7 +47,7 @@ func (s *Site) Greet(members Members, worklist Worklist) {
 
 // BaseFor is the frame of a page for somebody who is signed in. The visitor's ID stays
 // empty when there is none, as for the Platform Admin.
-func (s *Site) BaseFor(r *http.Request, visitor identity.User, body string) PageBase {
+func (s *Site) BaseFor(r *http.Request, visitor identity.User, body string) Base {
 	base := s.Base(r, body)
 	base.UserEmail = strings.TrimSpace(visitor.Email)
 	base.IsPlatformAdmin = visitor.IsPlatformAdmin

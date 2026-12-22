@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
@@ -17,7 +19,7 @@ func (s accountPages) WaitForEmail(w http.ResponseWriter, r *http.Request, visit
 func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, visitor SignedIn) {
 	user, session := visitor.User, visitor.Session
 	if err := r.ParseForm(); err != nil {
-		logAndHTTPError(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
+		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse email verification resend form")
 		return
 	}
 	if session == nil || strings.TrimSpace(session.Secret) == "" {
@@ -29,7 +31,7 @@ func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, vis
 		return
 	}
 	if err := s.emailVerificationService().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
-		logRequestError(r, err, "failed to resend email verification for %s", user.Email)
+		page.LogError(r, err, "failed to resend email verification for %s", user.Email)
 		s.renderEmailVerificationWaiting(w, r, user, "", "verify_notice_send_failed")
 		return
 	}
@@ -48,7 +50,7 @@ func (s accountPages) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.emailVerificationService().Complete(r.Context(), userID, secret); err != nil {
-		logRequestError(r, err, "failed to complete email verification for %s", userID)
+		page.LogError(r, err, "failed to complete email verification for %s", userID)
 		s.redirectEmailVerificationFailure(w, r)
 		return
 	}
@@ -78,7 +80,7 @@ type mailboxProofEstablish struct {
 func (s *Server) establishMailboxProof(w http.ResponseWriter, r *http.Request, userID string, kind mailboxProofKind, inviteNeedsPassword bool) mailboxProofEstablish {
 	action := mailboxProofAction(kind)
 	if err := s.emailVerificationService().EstablishFromMailboxProof(r.Context(), userID); err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to verify email", err,
+		page.Fail(w, r, http.StatusInternalServerError, "failed to verify email", err,
 			"failed to establish email verification after %s for %s", action, userID)
 		return mailboxProofEstablish{}
 	}
@@ -104,16 +106,16 @@ func mailboxProofAction(kind mailboxProofKind) string {
 func (s *Server) mailboxProofSuccessPath(r *http.Request, kind mailboxProofKind, userID string, inviteNeedsPassword bool) string {
 	switch kind {
 	case mailboxProofConfirm:
-		return pathWithNotice(s.postVerificationAppPathForUserID(r, userID), "home_notice_email_verified")
+		return page.WithNotice(s.postVerificationAppPathForUserID(r, userID), "home_notice_email_verified")
 	case mailboxProofInviteAccept:
 		if inviteNeedsPassword {
 			return "/invite/password"
 		}
-		return appHomePath
+		return page.HomePath
 	case mailboxProofPasswordRecovery:
-		return pathWithNotice("/login", "login_notice_password_reset_success")
+		return page.WithNotice("/login", "login_notice_password_reset_success")
 	default:
-		return appHomePath
+		return page.HomePath
 	}
 }
 
@@ -136,7 +138,7 @@ func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http
 func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.Request, user *AccountUser, confirmation, errorKey string) {
 	resend := s.emailVerificationResendState(r)
 	view := VerifyEmailView{
-		PageBase:               s.site.BaseFor(r, user.person(), "verify_email_body"),
+		Base:                   s.site.BaseFor(r, user.person(), "verify_email_body"),
 		Email:                  strings.TrimSpace(user.Email),
 		Confirmation:           confirmation,
 		ErrorKey:               errorKey,
@@ -166,15 +168,15 @@ func (s *Server) appLandingPath(user *AccountUser, optionalNext string) string {
 	next := strings.TrimSpace(optionalNext)
 	affiliated := user != nil && affiliation.IsAffiliated(identityUserForAffiliation(user))
 	if !affiliated && (next == "" || isAppHomePath(next)) {
-		return onboardingPath
+		return page.OnboardingPath
 	}
 	if next != "" && strings.HasPrefix(next, "/") {
 		return next
 	}
 	if affiliated {
-		return appHomePath
+		return page.HomePath
 	}
-	return onboardingPath
+	return page.OnboardingPath
 }
 
 func (s *Server) postVerificationAppPath(r *http.Request, user *AccountUser) string {
@@ -184,11 +186,11 @@ func (s *Server) postVerificationAppPath(r *http.Request, user *AccountUser) str
 
 func (s *Server) postVerificationAppPathForUserID(r *http.Request, userID string) string {
 	if s.identity == nil {
-		return appHomePath
+		return page.HomePath
 	}
 	user, err := s.identity.GetUserByID(r.Context(), userID)
 	if err != nil {
-		return appHomePath
+		return page.HomePath
 	}
 	return s.appLandingPath(accountUserFromIdentity(user), "")
 }
@@ -236,7 +238,7 @@ func (s *Server) setEmailVerificationResendCookie(w http.ResponseWriter, r *http
 		MaxAge:   int(emailVerificationResendCooldown.Seconds()),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   shouldSecureCookie(r),
+		Secure:   page.SecureCookie(r),
 	})
 }
 
@@ -245,7 +247,7 @@ func emailVerificationConfirmPath() string {
 }
 
 type VerifyEmailView struct {
-	PageBase
+	page.Base
 	Email                  string
 	ErrorKey               string
 	Confirmation           string
@@ -260,5 +262,5 @@ func emailVerificationPath() string {
 
 func isAppHomePath(path string) bool {
 	path = strings.TrimSpace(path)
-	return path == appHomePath || path == appHomePath+"/"
+	return path == page.HomePath || path == page.HomePath+"/"
 }

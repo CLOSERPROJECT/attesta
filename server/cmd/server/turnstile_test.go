@@ -11,6 +11,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestVerifyTurnstilePostsTokenAndClientIP(t *testing.T) {
@@ -201,8 +203,8 @@ func TestTurnstileSiteKeyRequiresBothKeys(t *testing.T) {
 func TestAuthTemplatesRenderTurnstileWhenConfigured(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	for name, view := range map[string]any{
-		"login_body":  LoginView{PageBase: PageBase{TurnstileSiteKey: "site-key"}},
-		"signup_body": SignupView{PageBase: PageBase{TurnstileSiteKey: "site-key"}},
+		"login_body":  LoginView{Base: page.Base{TurnstileSiteKey: "site-key"}},
+		"signup_body": SignupView{Base: page.Base{TurnstileSiteKey: "site-key"}},
 	} {
 		var out bytes.Buffer
 		if err := tmpl.ExecuteTemplate(&out, name, view); err != nil {

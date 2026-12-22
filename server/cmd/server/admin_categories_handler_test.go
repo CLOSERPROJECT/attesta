@@ -17,6 +17,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type failingListCategoriesStore struct {
@@ -595,7 +597,7 @@ func TestHandleAdminCategoriesRendersEditorPanel(t *testing.T) {
 		t.Fatalf("status = %d, want %d; body = %s", rec.Code, http.StatusOK, rec.Body.String())
 	}
 	body := rec.Body.String()
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 	for _, want := range []string{
 		`id="platform-admin-categories"`,
 		testCatalogT(t, "platform_admin_categories_lead"),
@@ -787,7 +789,7 @@ func (s *failingTaxonomyMutationsStore) SetSubCategoryOrder(ctx context.Context,
 }
 
 func readTaxonomy(store taxonomy.Store) *taxonomy.Taxonomy {
-	return taxonomy.New(store, supportedLocales, nil)
+	return taxonomy.New(store, page.Languages, nil)
 }
 
 func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {

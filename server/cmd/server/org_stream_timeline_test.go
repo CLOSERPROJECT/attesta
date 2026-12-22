@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestStreamTimelineTemplateRendersEachRows(t *testing.T) {
@@ -92,7 +94,7 @@ func TestSubstepShellOmitsEmptySubmissionsShell(t *testing.T) {
 
 func TestSubstepShellOrgTaskStatusHookAndLabel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	cat := loadTestCatalogs(t)[defaultLocale]
+	cat := loadTestCatalogs(t)[page.DefaultLocale]
 	for status, want := range map[string]string{
 		"todo":     "To do",
 		"active":   "Active",

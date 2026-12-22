@@ -13,6 +13,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
@@ -52,8 +54,8 @@ func TestHandleInviteAcceptCreatesSessionCookie(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if rec.Header().Get("Location") != appHomePath {
-		t.Fatalf("location = %q, want %s", rec.Header().Get("Location"), appHomePath)
+	if rec.Header().Get("Location") != page.HomePath {
+		t.Fatalf("location = %q, want %s", rec.Header().Get("Location"), page.HomePath)
 	}
 	cookies := rec.Result().Cookies()
 	if len(cookies) == 0 || cookies[0].Name != "attesta_session" || cookies[0].Value != "invite-session" {
@@ -128,7 +130,7 @@ func TestHandleInviteAcceptEstablishFailureDoesNotRedirectHome(t *testing.T) {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 	if loc := rec.Header().Get("Location"); loc != "" {
-		t.Fatalf("location = %q, want no redirect to %s on establish failure", loc, appHomePath)
+		t.Fatalf("location = %q, want no redirect to %s on establish failure", loc, page.HomePath)
 	}
 	cookies := rec.Result().Cookies()
 	for _, c := range cookies {

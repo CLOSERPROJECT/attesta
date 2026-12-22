@@ -22,6 +22,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestAttentionSwallowsQueueErrors(t *testing.T) {
@@ -189,9 +191,9 @@ func TestPageHasAttentionWaitingDoesNotLight(t *testing.T) {
 
 func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
+	dashboardAttention := loadTestCatalogs(t)[page.DefaultLocale].T("chrome_dashboard_aria_attention")
 	var withDot bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", PageBase{AccountMenu: AccountMenu{ShowLogout: true}, Attention: Attention{HasAttention: true}}); err != nil {
+	if err := tmpl.ExecuteTemplate(&withDot, "layout.html", page.Base{AccountMenu: page.AccountMenu{ShowLogout: true}, Attention: page.Attention{HasAttention: true}}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
 	body := withDot.String()
@@ -209,7 +211,7 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 	}
 
 	var withoutDot bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&withoutDot, "layout.html", PageBase{AccountMenu: AccountMenu{ShowLogout: true}}); err != nil {
+	if err := tmpl.ExecuteTemplate(&withoutDot, "layout.html", page.Base{AccountMenu: page.AccountMenu{ShowLogout: true}}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
 	if strings.Contains(withoutDot.String(), `attention-dot`) {
@@ -219,11 +221,11 @@ func TestLayoutAccountMenuShowsAttentionDot(t *testing.T) {
 
 func TestLayoutAccountMenuSectionDotsOnlyOnDashboard(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	dashboardAttention := loadTestCatalogs(t)[defaultLocale].T("chrome_dashboard_aria_attention")
+	dashboardAttention := loadTestCatalogs(t)[page.DefaultLocale].T("chrome_dashboard_aria_attention")
 	var buf bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&buf, "layout.html", PageBase{
-		AccountMenu: AccountMenu{ShowLogout: true, ShowAdminLink: true, ShowMyOrgLink: true},
-		Attention:   Attention{HasAttention: true, HasJoinRequestAttention: true, HasOrgCreationAttention: true},
+	if err := tmpl.ExecuteTemplate(&buf, "layout.html", page.Base{
+		AccountMenu: page.AccountMenu{ShowLogout: true, ShowAdminLink: true, ShowMyOrgLink: true},
+		Attention:   page.Attention{HasAttention: true, HasJoinRequestAttention: true, HasOrgCreationAttention: true},
 	}); err != nil {
 		t.Fatalf("ExecuteTemplate: %v", err)
 	}
@@ -423,7 +425,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	homeChrome := loadTestCatalogs(t)[page.DefaultLocale]
 	joinHeading := homeChrome.T("my_home_join_requests_heading")
 	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
 	attentionAria := `aria-label="` + html.EscapeString(homeChrome.T("my_home_aria_attention")) + `"`
@@ -457,7 +459,7 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	if membersRec.Code != http.StatusOK {
 		t.Fatalf("members status=%d", membersRec.Code)
 	}
-	membersChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_members") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	membersChrome := loadTestCatalogs(t)[page.DefaultLocale].T("admin_console_nav_members") + " " + loadTestCatalogs(t)[page.DefaultLocale].T("chrome_needs_attention_suffix")
 	if !strings.Contains(membersRec.Body.String(), membersChrome) {
 		t.Fatalf("expected Members soft-nav Attention chrome, got:\n%s", membersRec.Body.String())
 	}
@@ -572,7 +574,7 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	homeChrome := loadTestCatalogs(t)[page.DefaultLocale]
 	joinHeading := homeChrome.T("my_home_join_requests_heading")
 	yourTurnHeading := homeChrome.T("my_home_your_turn_heading")
 	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
@@ -684,7 +686,7 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	homeChrome := loadTestCatalogs(t)[page.DefaultLocale]
 	if strings.Contains(body, homeChrome.T("my_home_join_requests_heading")) || strings.Contains(body, "joiner@example.com") || strings.Contains(body, `attention-dot`) {
 		t.Fatalf("Member must not see Join-request Attention, got:\n%s", body)
 	}
@@ -750,7 +752,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 		t.Fatalf("home status=%d body=%q", homeRec.Code, homeRec.Body.String())
 	}
 	homeBody := homeRec.Body.String()
-	homeChrome := loadTestCatalogs(t)[defaultLocale]
+	homeChrome := loadTestCatalogs(t)[page.DefaultLocale]
 	orgRequestsHeading := homeChrome.T("my_home_org_requests_heading")
 	manageStreams := homeChrome.T("my_home_manage_stages")
 	chooseHeading := homeChrome.T("my_home_choose_stream_heading")
@@ -790,7 +792,7 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 	if adminRec.Code != http.StatusOK {
 		t.Fatalf("admin orgs status=%d", adminRec.Code)
 	}
-	orgsChrome := loadTestCatalogs(t)[defaultLocale].T("admin_console_nav_organizations") + " " + loadTestCatalogs(t)[defaultLocale].T("chrome_needs_attention_suffix")
+	orgsChrome := loadTestCatalogs(t)[page.DefaultLocale].T("admin_console_nav_organizations") + " " + loadTestCatalogs(t)[page.DefaultLocale].T("chrome_needs_attention_suffix")
 	if !strings.Contains(adminRec.Body.String(), orgsChrome) {
 		t.Fatalf("expected Organizations soft-nav Attention chrome, got:\n%s", adminRec.Body.String())
 	}

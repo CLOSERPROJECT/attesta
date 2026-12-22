@@ -6,6 +6,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // StreamMapView shows a Stream from its sources, at the top, to its products.
@@ -23,11 +25,11 @@ type StreamMapRowView struct {
 
 type StreamMapStageView struct {
 	Scope        org.Scope
-	Organization OrganizationMarkView
+	Organization page.OrganizationMark
 	Title        string
 	Description  string
 	// TakesFrom is set only where the order of the rows does not tell the sources.
-	TakesFrom Message
+	TakesFrom page.Message
 	Mark      StreamMapMark
 	Href      string
 }
@@ -86,7 +88,7 @@ func buildStreamMap(stages []streams.Stage, links []org.PassportLink, organizati
 				for _, source := range from {
 					names = append(names, organizations.stageName(byScope[source]))
 				}
-				stageView.TakesFrom = catalogMessage("stream_map_takes_from", "sources", strings.Join(names, ", "))
+				stageView.TakesFrom = page.Say("stream_map_takes_from", "sources", strings.Join(names, ", "))
 			}
 			rowView.Stages = append(rowView.Stages, stageView)
 		}

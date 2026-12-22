@@ -13,16 +13,18 @@ import (
 	"text/template/parse"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestCatalogsHaveSameKeysAndNoEmptyValues(t *testing.T) {
 	cats := messageFiles(t)
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		for key, val := range cats[locale] {
 			if strings.TrimSpace(val) == "" {
 				t.Errorf("%s: key %q is empty", locale, key)
 			}
-			for _, other := range supportedLocales {
+			for _, other := range page.Languages {
 				if _, ok := cats[other][key]; !ok {
 					t.Errorf("key %q in %s but missing in %s", key, locale, other)
 				}
@@ -33,9 +35,9 @@ func TestCatalogsHaveSameKeysAndNoEmptyValues(t *testing.T) {
 
 func TestSiteDrawsInTheLanguageOfTheRequest(t *testing.T) {
 	cats, site := loadTestCatalogs(t), testSite(t)
-	for cookie, want := range map[string]string{"it": "it", "en": "en", "xx": defaultLocale} {
+	for cookie, want := range map[string]string{"it": "it", "en": "en", "xx": page.DefaultLocale} {
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req.AddCookie(&http.Cookie{Name: localeCookie, Value: cookie})
+		req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: cookie})
 		if got := site.Text(req, "chrome_locale_en"); got != cats[want].T("chrome_locale_en") {
 			t.Errorf("cookie %s: Text = %q", cookie, got)
 		}
@@ -87,7 +89,7 @@ func TestRenderPersistsDetectedLocale(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/account", nil)
 			if tc.cookie != "" {
-				req.AddCookie(&http.Cookie{Name: localeCookie, Value: tc.cookie})
+				req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: tc.cookie})
 			}
 			if tc.acceptLanguage != "" {
 				req.Header.Set("Accept-Language", tc.acceptLanguage)
@@ -98,12 +100,12 @@ func TestRenderPersistsDetectedLocale(t *testing.T) {
 			}
 			var got string
 			for _, c := range rec.Result().Cookies() {
-				if c.Name == localeCookie {
+				if c.Name == page.LocaleCookie {
 					got = c.Value
 				}
 			}
 			if got != tc.want {
-				t.Errorf("Set-Cookie %s = %q, want %q", localeCookie, got, tc.want)
+				t.Errorf("Set-Cookie %s = %q, want %q", page.LocaleCookie, got, tc.want)
 			}
 		})
 	}
@@ -122,7 +124,7 @@ func TestTemplateTranslationKeysExistInEveryCatalog(t *testing.T) {
 		t.Fatal("found no t calls; the walker is probably broken")
 	}
 	for key := range seen {
-		for _, locale := range supportedLocales {
+		for _, locale := range page.Languages {
 			if _, ok := cats[locale][key]; !ok {
 				t.Errorf("template uses t %q but %s catalog lacks it", key, locale)
 			}
@@ -217,7 +219,7 @@ func TestHandlePublicHomeLocalizesByCookie(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -274,15 +276,15 @@ func TestPageBaseSetsLocaleNextForLayout(t *testing.T) {
 func TestFlashMessageResolvesOnlyCatalogKeys(t *testing.T) {
 	cats := loadTestCatalogs(t)
 	server := &Server{site: testSite(t)}
-	it := cats[defaultLocale]
+	it := cats[page.DefaultLocale]
 	for _, tc := range []struct {
 		name, query, want string
 	}{
 		{"known code", "home_confirmation" + "=" + paConfirmationOrganizationCreated, it.T(paConfirmationOrganizationCreated)},
-		{"known code with known detail", "home_confirmation" + "=" + paConfirmationOrganizationCreatedNamed + "&" + flashDetailQueryKey + "=" + paConfirmationInviteSent,
+		{"known code with known detail", "home_confirmation" + "=" + paConfirmationOrganizationCreatedNamed + "&" + page.FlashDetailQueryKey + "=" + paConfirmationInviteSent,
 			it.T(paConfirmationOrganizationCreatedNamed, "detail", it.T(paConfirmationInviteSent))},
 		{"free text code", "home_confirmation" + "=Your+account+is+suspended", ""},
-		{"free text detail is dropped", "home_confirmation" + "=" + paConfirmationOrganizationCreatedNamed + "&" + flashDetailQueryKey + "=call+555",
+		{"free text detail is dropped", "home_confirmation" + "=" + paConfirmationOrganizationCreatedNamed + "&" + page.FlashDetailQueryKey + "=call+555",
 			it.T(paConfirmationOrganizationCreatedNamed)},
 		{"missing", "", ""},
 	} {
@@ -294,7 +296,7 @@ func TestFlashMessageResolvesOnlyCatalogKeys(t *testing.T) {
 		})
 	}
 	req := httptest.NewRequest(http.MethodGet, "/?"+"home_confirmation"+"=anything", nil)
-	if got := (&Site{}).FlashText(req, (&Site{}).FlashCode(req, "home_confirmation")); got != "" {
+	if got := (&page.Site{}).FlashText(req, (&page.Site{}).FlashCode(req, "home_confirmation")); got != "" {
 		t.Fatalf("FlashText without catalogs = %q, want empty", got)
 	}
 }
@@ -313,7 +315,7 @@ func TestHandleLoginLocalizesByCookie(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/login", nil)
 			if tc.cookie != "" {
-				req.AddCookie(&http.Cookie{Name: localeCookie, Value: tc.cookie})
+				req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: tc.cookie})
 			}
 			rec := httptest.NewRecorder()
 			testMux(server).ServeHTTP(rec, req)

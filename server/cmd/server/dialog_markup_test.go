@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestPlatformAdminCreateOrgDialogMarkup(t *testing.T) {
@@ -54,7 +56,7 @@ func TestStreamPreviewDialogMarkup(t *testing.T) {
 
 	var out bytes.Buffer
 	view := HomeView{
-		PageBase: PageBase{
+		Base: page.Base{
 			WorkflowName: "Org stream",
 		},
 		PreviewIframeSrc: "/app/pv-recovery/preview",

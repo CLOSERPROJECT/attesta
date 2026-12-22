@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestLoginTemplateShowsForgotPasswordLink(t *testing.T) {
@@ -26,7 +28,7 @@ func TestLoginTemplateShowsForgotPasswordLink(t *testing.T) {
 
 func TestLoginTemplateShowsConfirmation(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	want := loadTestCatalogs(t)[defaultLocale].T("login_notice_password_reset_success")
+	want := loadTestCatalogs(t)[page.DefaultLocale].T("login_notice_password_reset_success")
 
 	var out bytes.Buffer
 	if err := tmpl.ExecuteTemplate(&out, "login_body", LoginView{Confirmation: "login_notice_password_reset_success"}); err != nil {

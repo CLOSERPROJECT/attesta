@@ -21,6 +21,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestRenderPlatformAdmin(t *testing.T) {
@@ -3188,7 +3190,7 @@ func TestHandleOrgAdminRolesIdentityAdditionalBranches(t *testing.T) {
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
-		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath {
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.OnboardingPath {
 			t.Fatalf("response = %d %q", rec.Code, rec.Header().Get("Location"))
 		}
 	})
@@ -3556,7 +3558,7 @@ func TestHandleOrgAdminUsersIdentityAdditionalBranches(t *testing.T) {
 		reqInvite.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 		recInvite := httptest.NewRecorder()
 		testMux(server).ServeHTTP(recInvite, reqInvite)
-		if recInvite.Code != http.StatusSeeOther || recInvite.Header().Get("Location") != onboardingPath {
+		if recInvite.Code != http.StatusSeeOther || recInvite.Header().Get("Location") != page.OnboardingPath {
 			t.Fatalf("invite response = %d %q", recInvite.Code, recInvite.Header().Get("Location"))
 		}
 	})

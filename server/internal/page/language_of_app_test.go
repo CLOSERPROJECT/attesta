@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"encoding/json"
@@ -62,12 +62,12 @@ func sortedLocaleKeys(set map[string]struct{}) []string {
 func TestLocalePolicyMatchesAppInlangSettings(t *testing.T) {
 	settings := loadInlangProjectSettings(t)
 
-	if settings.BaseLocale != defaultLocale {
-		t.Errorf("inlang baseLocale = %q, Go defaultLocale = %q", settings.BaseLocale, defaultLocale)
+	if settings.BaseLocale != DefaultLocale {
+		t.Errorf("inlang baseLocale = %q, Go defaultLocale = %q", settings.BaseLocale, DefaultLocale)
 	}
 
 	inlang := localeSet(settings.Locales)
-	goLocales := localeSet(supportedLocales)
+	goLocales := localeSet(Languages)
 
 	var onlyInlang, onlyGo []string
 	for code := range inlang {
@@ -89,7 +89,7 @@ func TestLocalePolicyMatchesAppInlangSettings(t *testing.T) {
 		b.WriteString("  inlang settings.json locales: ")
 		b.WriteString(strings.Join(sortedLocaleKeys(inlang), ", "))
 		b.WriteString("\n  Go supportedLocales: ")
-		b.WriteString(strings.Join(supportedLocales, ", "))
+		b.WriteString(strings.Join(Languages, ", "))
 		if len(onlyInlang) > 0 {
 			b.WriteString("\n  only in inlang: ")
 			b.WriteString(strings.Join(onlyInlang, ", "))
@@ -111,8 +111,8 @@ func TestLocaleCookieMatchesAppParaglideConfig(t *testing.T) {
 	if m := regexp.MustCompile(`cookieName:\s*['"]([^'"]+)['"]`).FindSubmatch(raw); m != nil {
 		wantName = string(m[1])
 	}
-	if localeCookie != wantName {
-		t.Errorf("localeCookie = %q, /app Paraglide cookie = %q", localeCookie, wantName)
+	if LocaleCookie != wantName {
+		t.Errorf("localeCookie = %q, /app Paraglide cookie = %q", LocaleCookie, wantName)
 	}
 	wantMaxAge := paraglideDefaultCookieMaxAge
 	if m := regexp.MustCompile(`cookieMaxAge:\s*([0-9_]+)`).FindSubmatch(raw); m != nil {
@@ -122,8 +122,8 @@ func TestLocaleCookieMatchesAppParaglideConfig(t *testing.T) {
 		}
 		wantMaxAge = n
 	}
-	if localeCookieMaxAge != wantMaxAge {
-		t.Errorf("localeCookieMaxAge = %d, /app Paraglide cookieMaxAge = %d", localeCookieMaxAge, wantMaxAge)
+	if LocaleCookieMaxAge != wantMaxAge {
+		t.Errorf("localeCookieMaxAge = %d, /app Paraglide cookieMaxAge = %d", LocaleCookieMaxAge, wantMaxAge)
 	}
 }
 
@@ -167,7 +167,7 @@ func TestSharedKeysMatchAppCatalog(t *testing.T) {
 		t.Fatalf("load %s: %v", appDir, err)
 	}
 	shared := 0
-	for _, locale := range supportedLocales {
+	for _, locale := range Languages {
 		for key, serverText := range server[locale] {
 			appText, ok := app[locale][key]
 			if !ok {

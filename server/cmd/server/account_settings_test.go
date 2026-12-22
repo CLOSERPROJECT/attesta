@@ -19,6 +19,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleOrganizationRootRedirects(t *testing.T) {
@@ -45,15 +47,15 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
+		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
-		if loc := rec.Header().Get("Location"); loc != appHomePath {
-			t.Fatalf("location = %q, want %q", loc, appHomePath)
+		if loc := rec.Header().Get("Location"); loc != page.HomePath {
+			t.Fatalf("location = %q, want %q", loc, page.HomePath)
 		}
 	})
 
@@ -85,15 +87,15 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
+		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
-		if loc := rec.Header().Get("Location"); loc != organizationPath("profile") {
-			t.Fatalf("location = %q, want %q", loc, organizationPath("profile"))
+		if loc := rec.Header().Get("Location"); loc != page.OrganizationPath("profile") {
+			t.Fatalf("location = %q, want %q", loc, page.OrganizationPath("profile"))
 		}
 	})
 
@@ -116,15 +118,15 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
+		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
-		if loc := rec.Header().Get("Location"); loc != onboardingPath {
-			t.Fatalf("location = %q, want %q", loc, onboardingPath)
+		if loc := rec.Header().Get("Location"); loc != page.OnboardingPath {
+			t.Fatalf("location = %q, want %q", loc, page.OnboardingPath)
 		}
 	})
 
@@ -147,7 +149,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 			enforceAuth: true,
 			now:         func() time.Time { return now },
 		}
-		req := httptest.NewRequest(http.MethodPost, organizationPath(""), nil)
+		req := httptest.NewRequest(http.MethodPost, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
@@ -312,20 +314,20 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, organizationPath(""), nil)
+	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != appHomePath {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.HomePath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
 func TestLayoutAccountSettingsMarkup(t *testing.T) {
 	tmpl := parseTestTemplates(t)
-	chrome := loadTestCatalogs(t)[defaultLocale]
+	chrome := loadTestCatalogs(t)[page.DefaultLocale]
 	var rendered bytes.Buffer
-	view := PageBase{AccountMenu: AccountMenu{
+	view := page.Base{AccountMenu: page.AccountMenu{
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",
@@ -360,7 +362,7 @@ func TestLayoutAccountSettingsMarkup(t *testing.T) {
 func TestLayoutAccountSettingsLeaveBlocked(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{AccountMenu: AccountMenu{
+	view := page.Base{AccountMenu: page.AccountMenu{
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",
@@ -382,7 +384,7 @@ func TestLayoutAccountSettingsLeaveBlocked(t *testing.T) {
 func TestLayoutMyOrgLinkPointsToProfile(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{AccountMenu: AccountMenu{
+	view := page.Base{AccountMenu: page.AccountMenu{
 		ShowLogout:    true,
 		ShowMyOrgLink: true,
 	}}
@@ -393,7 +395,7 @@ func TestLayoutMyOrgLinkPointsToProfile(t *testing.T) {
 	if !strings.Contains(body, `href="/my/organization/profile"`) {
 		t.Fatalf("expected My organization link to profile, got:\n%s", body)
 	}
-	if strings.Contains(body, loadTestCatalogs(t)[defaultLocale].T("chrome_account_settings")) {
+	if strings.Contains(body, loadTestCatalogs(t)[page.DefaultLocale].T("chrome_account_settings")) {
 		t.Fatalf("ShowMyOrgLink alone must not imply Account settings, got:\n%s", body)
 	}
 }

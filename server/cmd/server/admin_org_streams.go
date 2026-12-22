@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visitor PlatformAdmin) {
@@ -31,7 +33,7 @@ func (s stagePages) ReadOnlyStage(w http.ResponseWriter, r *http.Request, visito
 		AllowStart:      false,
 		OrgConfig:       &orgCfg,
 	})
-	if isHTMXRequest(r) {
+	if page.IsHTMX(r) {
 		s.renderStreamDashboardResults(w, r, view)
 		return
 	}
@@ -57,7 +59,7 @@ func (s stagePages) ReadOnlyInstance(w http.ResponseWriter, r *http.Request, vis
 		return
 	}
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, streamKey)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load instance %s of stream %s", instanceID, streamKey)
 		return
 	}
 	cfg := runtimeConfigFromOrgStream(orgCfg, orgSlug)
@@ -83,7 +85,7 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 	base := s.site.BaseFor(r, admin.person(), "process_body")
 	base.WorkflowName = strings.TrimSpace(cfg.Workflow.Name)
 	return ProcessPageView{
-		PageBase: base,
+		Base: base,
 		Breadcrumbs: buildAdminChromeBreadcrumbs(
 			pathBase,
 			cfg.Workflow.Name,
@@ -103,24 +105,24 @@ func adminOrgStreamInstancePath(org, stream, instance string) string {
 	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
 }
 
-func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) BreadcrumbsView {
+func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) page.Breadcrumbs {
 	streamHref = strings.TrimSuffix(streamHref, "/")
-	items := []BreadcrumbItem{
-		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
-		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
-		{Label: catalogMessage("admin_console_nav_stages"), Href: adminPath("stages")},
-		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(streamName, streamKey)), Href: streamHref},
+	items := []page.Breadcrumb{
+		{Label: page.Say("chrome_dashboard"), Href: page.HomePath},
+		{Label: page.Say("chrome_breadcrumb_platform_admin"), Href: page.AdminPath("")},
+		{Label: page.Say("admin_console_nav_stages"), Href: page.AdminPath("stages")},
+		{Label: page.Say("stream_breadcrumb_stream", "name", firstNonEmpty(streamName, streamKey)), Href: streamHref},
 	}
 	if strings.TrimSpace(instanceHref) == "" {
 		items[len(items)-1].Current = true
-		return BreadcrumbsView{Items: items}
+		return page.Breadcrumbs{Items: items}
 	}
-	items = append(items, BreadcrumbItem{
-		Label:   catalogMessage("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, instanceID)),
+	items = append(items, page.Breadcrumb{
+		Label:   page.Say("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, instanceID)),
 		Href:    instanceHref,
 		Current: true,
 	})
-	return BreadcrumbsView{Items: items}
+	return page.Breadcrumbs{Items: items}
 }
 
 // adminOrgStreamPath is the Platform Admin Org stream URL (ADR-0017).

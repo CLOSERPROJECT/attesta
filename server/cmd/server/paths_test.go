@@ -1,6 +1,7 @@
 package main
 
 import "testing"
+import "github.com/CLOSERPROJECT/attesta/server/internal/page"
 
 func TestStreamPath(t *testing.T) {
 	if got := streamPath("  wf-a  "); got != "/my/streams/wf-a" {
@@ -9,7 +10,7 @@ func TestStreamPath(t *testing.T) {
 }
 
 func TestOnboardingPaths(t *testing.T) {
-	if got := onboardingPath; got != "/my/onboarding" {
+	if got := page.OnboardingPath; got != "/my/onboarding" {
 		t.Fatalf("onboardingPath = %q", got)
 	}
 	if got := onboardingJoinPath(); got != "/my/onboarding/join" {

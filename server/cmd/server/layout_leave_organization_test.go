@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestLayoutLeaveOnlyInsideAccountSettings(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	view := PageBase{AccountMenu: AccountMenu{
+	view := page.Base{AccountMenu: page.AccountMenu{
 		ShowLogout:          true,
 		ShowAccountSettings: true,
 		AccountOrgName:      "Acme Org",

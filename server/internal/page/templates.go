@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"bytes"
@@ -11,7 +11,7 @@ func sharedTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"orgPendingRowFromJoinRequest": orgPendingRowFromJoinRequest,
 		"rolesPicker":                  rolesPicker,
-		"dataAutoOpen":                 dataAutoOpen,
+		"dataAutoOpen":                 DataAutoOpen,
 		"paginationLinkAttrs":          paginationLinkAttrs,
 		"dict": func(values ...any) (map[string]any, error) {
 			if len(values)%2 != 0 {
@@ -34,7 +34,7 @@ func sharedTemplateFuncs() template.FuncMap {
 	}
 }
 
-func dataAutoOpen(open bool) template.HTMLAttr {
+func DataAutoOpen(open bool) template.HTMLAttr {
 	if !open {
 		return ""
 	}

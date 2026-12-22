@@ -5,13 +5,15 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestRolesPickerTemplateRendersRolePills(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
-	view := RolesPickerView{
-		Options: []RolesPickerOption{
+	view := page.RolesPicker{
+		Options: []page.RoleOption{
 			{Slug: "viewer", Name: "Viewer", Palette: "blue"},
 			{Slug: "editor", Name: "Editor", Palette: "emerald", Selected: true},
 		},
@@ -63,7 +65,7 @@ func TestRolesPickerTemplateEmptyOptions(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&out, "roles_picker", RolesPickerView{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&out, "roles_picker", page.RolesPicker{}); err != nil {
 		t.Fatalf("render roles_picker: %v", err)
 	}
 	body := out.String()
@@ -84,7 +86,7 @@ func TestRolesPickerFromRolesOmitsOrgAdminStanding(t *testing.T) {
 		t.Fatalf("roles picker options = %#v, want viewer only", options)
 	}
 
-	selected := rolesPickerFromOrgAdminOptions([]RolesPickerOption{
+	selected := rolesPickerFromOrgAdminOptions([]page.RoleOption{
 		{Slug: "org-admin", Name: "Org Admin", Selected: true},
 		{Slug: "viewer", Name: "Viewer", Palette: "sky", Selected: true},
 	}, false)
@@ -112,7 +114,7 @@ func TestOnboardingJoinDialogDisablesSubmitUntilRoles(t *testing.T) {
 	view := OnboardingJoinView{
 		SelectedOrgSlug:  "acme",
 		SelectedOrgName:  "Acme Org",
-		SelectedOrgRoles: []RolesPickerOption{{Slug: "viewer", Name: "Viewer", Palette: "sky"}},
+		SelectedOrgRoles: []page.RoleOption{{Slug: "viewer", Name: "Viewer", Palette: "sky"}},
 	}
 
 	var out bytes.Buffer

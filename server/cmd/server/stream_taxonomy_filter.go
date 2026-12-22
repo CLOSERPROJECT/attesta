@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 const (
@@ -31,7 +33,7 @@ type streamTaxonomyCatalogSpec struct {
 }
 
 func streamTaxonomyTarget(r *http.Request, catalogTargetID, resultsTargetID string) string {
-	if r == nil || !isHTMXRequest(r) {
+	if r == nil || !page.IsHTMX(r) {
 		return ""
 	}
 	target := strings.TrimSpace(r.Header.Get("HX-Target"))

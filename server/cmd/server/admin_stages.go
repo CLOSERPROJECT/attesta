@@ -5,6 +5,8 @@ import (
 	"net/http"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 const (
@@ -17,9 +19,9 @@ func (s adminPages) Stages(w http.ResponseWriter, r *http.Request, visitor Platf
 }
 
 func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, admin *AccountUser) {
-	categories, stages, err := s.adminStageCatalog(r.Context(), localeFromRequest(r))
+	categories, stages, err := s.adminStageCatalog(r.Context(), page.Language(r))
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
 		return
 	}
 	streamCatalog, wrotePartial := s.buildAndWriteStreamTaxonomyCatalog(w, r, streamTaxonomyCatalogSpec{
@@ -36,7 +38,7 @@ func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, adm
 		return
 	}
 	s.renderAdminConsole(w, r, http.StatusOK, PlatformAdminView{
-		PageBase:      s.site.BaseFor(r, admin.person(), "platform_admin_body"),
+		Base:          s.site.BaseFor(r, admin.person(), "platform_admin_body"),
 		ActivePanel:   "stages",
 		StreamCatalog: streamCatalog,
 		Breadcrumbs:   buildPlatformAdminBreadcrumbs("stages"),

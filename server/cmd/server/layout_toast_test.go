@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestLayoutIncludesToastHost(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", PageBase{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", page.Base{}); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
 	body := rendered.String()

@@ -4,19 +4,21 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestOrgPendingRowTemplate(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := OrgPendingRowView{
+	view := page.PendingRow{
 		Email:        "member@example.com",
 		DateLabelKey: "org_admin_requested_on",
 		Date:         "2026-03-20 10:00 UTC",
-		Roles: RolePillRowView{
+		Roles: page.RolePillRow{
 			Size: "sm",
-			Pills: []RolePillView{
+			Pills: []page.RolePill{
 				{Label: "QA Reviewer", Palette: "emerald"},
 			},
 		},
@@ -42,7 +44,7 @@ func TestOrgPendingRowTemplate(t *testing.T) {
 func TestOrgPendingRowTemplateOmitsEmptyDate(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
-	view := OrgPendingRowView{
+	view := page.PendingRow{
 		Email:        "member@example.com",
 		DateLabelKey: "org_admin_invited_on",
 	}
@@ -59,7 +61,7 @@ func TestOrgPendingRowFromInvite(t *testing.T) {
 	got := orgPendingRowFromInvite(OrgAdminInviteRow{
 		Email:          " pending@example.com ",
 		CreatedAtLabel: " 2026-03-21 11:00 UTC ",
-		Roles: []RolesPickerOption{
+		Roles: []page.RoleOption{
 			{Slug: "approver", Name: "Approver", Palette: "orange"},
 		},
 	})

@@ -6,6 +6,8 @@ import (
 	"log"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUser, items []StreamDiscoveryItem) []ManagedStageCardView {
@@ -43,16 +45,16 @@ type ManagedStageCardView struct {
 }
 
 type HomeWorkflowPickerView struct {
-	PageBase
+	page.Base
 	DiscoveryCatalog           *StreamTaxonomyCatalogView
-	PendingJoinRequests        []OrgAdminJoinRequestRow
+	PendingJoinRequests        []page.JoinRequestRow
 	PendingStreamActions       []StreamAttentionItem
 	UpcomingStreams            []StreamUpcomingItem
 	YourTurnBand               MyHomeYourTurnBandView
 	UpcomingBand               MyHomeUpcomingBandView
 	JoinRequestsBand           MyHomeJoinRequestsBandView
 	OrgCreationBand            MyHomeOrgCreationBandView
-	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
+	PendingOrgCreationRequests []page.OrganizationRequestRow
 	Error                      string
 	Confirmation               string
 }

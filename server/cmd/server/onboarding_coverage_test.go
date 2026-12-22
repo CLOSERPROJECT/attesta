@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
@@ -857,7 +859,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, onboardingPath, nil)
+	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
@@ -870,7 +872,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 	}
 	server.site = testSite(t)
 
-	acceptReq := httptest.NewRequest(http.MethodPost, onboardingPath, strings.NewReader("intent=accept_invite&membership_id=missing"))
+	acceptReq := httptest.NewRequest(http.MethodPost, page.OnboardingPath, strings.NewReader("intent=accept_invite&membership_id=missing"))
 	acceptReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	acceptReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	acceptRec := httptest.NewRecorder()
@@ -879,7 +881,7 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		t.Fatalf("accept error status=%d body=%q", acceptRec.Code, acceptRec.Body.String())
 	}
 
-	rejectReq := httptest.NewRequest(http.MethodPost, onboardingPath, strings.NewReader("intent=reject_invite&membership_id=missing"))
+	rejectReq := httptest.NewRequest(http.MethodPost, page.OnboardingPath, strings.NewReader("intent=reject_invite&membership_id=missing"))
 	rejectReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rejectReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rejectRec := httptest.NewRecorder()

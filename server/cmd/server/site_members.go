@@ -7,6 +7,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // siteMembers answers what the pages ask about a visitor's Organization and account.
@@ -17,10 +19,10 @@ type siteMembers struct {
 	canSignOut  bool
 }
 
-func (m siteMembers) AccountMenu(visitor identity.User) AccountMenu {
+func (m siteMembers) AccountMenu(visitor identity.User) page.AccountMenu {
 	ctx := context.Background()
 	user := accountUserOf(visitor)
-	menu := AccountMenu{ShowLogout: m.canSignOut}
+	menu := page.AccountMenu{ShowLogout: m.canSignOut}
 	var err error
 	if menu.ShowAdminLink, err = canAccessPlatformAdminConsole(ctx, m.authorizer, user); err != nil {
 		logCapabilityCheckError(err, "cerbos check failed for platform admin navigation")
@@ -53,30 +55,30 @@ func (m siteMembers) organizationName(ctx context.Context, orgSlug string) strin
 	return firstNonEmpty(strings.TrimSpace(org.Name), orgSlug)
 }
 
-func (m siteMembers) Attention(ctx context.Context, visitor identity.User) (Attention, error) {
+func (m siteMembers) Attention(ctx context.Context, visitor identity.User) (page.Attention, error) {
 	switch {
 	case visitor.IsPlatformAdmin:
 		requests, err := m.affiliation.OrganizationCreationRequests(ctx)
 		if err != nil {
-			return Attention{}, fmt.Errorf("org-creation attention check failed for %s: %w", visitor.Email, err)
+			return page.Attention{}, fmt.Errorf("org-creation attention check failed for %s: %w", visitor.Email, err)
 		}
 		found := len(requests) > 0
-		return Attention{HasAttention: found, HasOrgCreationAttention: found}, nil
+		return page.Attention{HasAttention: found, HasOrgCreationAttention: found}, nil
 	case visitor.ID == "": // an email is no key to memberships
-		return Attention{}, nil
+		return page.Attention{}, nil
 	case affiliation.IsAffiliated(visitor):
 		requests, err := m.affiliation.JoinRequests(ctx, visitor)
 		if err != nil {
-			return Attention{}, fmt.Errorf("join attention check failed for %s: %w", visitor.Email, err)
+			return page.Attention{}, fmt.Errorf("join attention check failed for %s: %w", visitor.Email, err)
 		}
 		found := len(requests) > 0
-		return Attention{HasAttention: found, HasJoinRequestAttention: found}, nil
+		return page.Attention{HasAttention: found, HasJoinRequestAttention: found}, nil
 	default:
 		invitations, err := m.affiliation.Invitations(ctx, visitor)
 		if err != nil {
-			return Attention{}, fmt.Errorf("attention check failed for %s: %w", visitor.Email, err)
+			return page.Attention{}, fmt.Errorf("attention check failed for %s: %w", visitor.Email, err)
 		}
-		return Attention{HasAttention: len(invitations) > 0}, nil
+		return page.Attention{HasAttention: len(invitations) > 0}, nil
 	}
 }
 

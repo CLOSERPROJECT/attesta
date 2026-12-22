@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // AdminTextView shows a name and a description in one language, with a switch to the
@@ -14,7 +16,7 @@ type AdminTextView struct {
 	// ID starts the ids of the fields.
 	ID             string
 	Locale         string
-	Locales        []TemplateLocale
+	Locales        []page.LanguageOption
 	HintKey        string
 	Name           string
 	NameRequired   bool
@@ -45,7 +47,7 @@ func adminTextView(id, chosen, reader string, saved, typed adminText) AdminTextV
 	view := AdminTextView{
 		ID:             id,
 		Locale:         locale,
-		Locales:        chromeLocales(locale),
+		Locales:        page.LanguageOptions(locale),
 		Name:           text.names[locale],
 		NameRequired:   locale == localized.Primary,
 		Description:    text.descriptions[locale],
@@ -70,7 +72,7 @@ func postedAdminText(values url.Values) adminText {
 // missing, so that saving does not undo what somebody else wrote in it.
 func postedText(values url.Values, field string) localized.Text {
 	text := localized.Text{}
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		if name := field + "_" + locale; values.Has(name) {
 			text[locale] = strings.TrimSpace(values.Get(name))
 		}
@@ -94,7 +96,7 @@ func typedOver(saved, typed localized.Text) localized.Text {
 
 func unsavedText(field, shown string, typed, saved localized.Text) []AdminTypedText {
 	var out []AdminTypedText
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		if v, ok := typed[locale]; ok && locale != shown && v != saved[locale] {
 			out = append(out, AdminTypedText{field + "_" + locale, v})
 		}

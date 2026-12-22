@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"html/template"
@@ -23,12 +23,12 @@ func TestLoadSiteErrors(t *testing.T) {
 		{"template", "templates/a.html", "{{"},
 		{"function of an area that brought none", "templates/a.html", "{{ ofAnArea }}"},
 	} {
-		if _, err := loadSite(siteSettings{files: broken(tc.file, tc.content)}); err == nil {
+		if _, err := Load(Settings{Files: broken(tc.file, tc.content)}); err == nil {
 			t.Errorf("%s: no error", tc.why)
 		}
 	}
 	ofAnArea := template.FuncMap{"ofAnArea": func() string { return "" }}
-	if _, err := loadSite(siteSettings{files: broken("templates/a.html", "{{ ofAnArea }}")}, ofAnArea); err != nil {
+	if _, err := Load(Settings{Files: broken("templates/a.html", "{{ ofAnArea }}")}, ofAnArea); err != nil {
 		t.Errorf("with the function of the area: %v", err)
 	}
 }

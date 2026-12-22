@@ -9,6 +9,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type Visitor struct {
@@ -132,7 +134,7 @@ func (g Guards) verified(w http.ResponseWriter, r *http.Request) (*http.Request,
 func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
 	if affiliation.IsAffiliated(identityUserForAffiliation(user)) {
-		http.Redirect(w, r, appHomePath, http.StatusSeeOther)
+		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
 		return nil, false
 	}
 	return r, true
@@ -142,11 +144,11 @@ func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Re
 	user := remembered[Verified](r).User
 	waiting, err := g.server.affiliation.Waiting(r.Context(), identityUserForAffiliation(user))
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
+		page.Fail(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
 		return nil, false
 	}
 	if waiting.Any() {
-		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
+		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		return nil, false
 	}
 	return r, true
@@ -156,7 +158,7 @@ func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request,
 	visitor := remembered[Verified](r).Visitor
 	allowed, err := canAccessOrgAdminConsole(r.Context(), g.server.authorizer, visitor.User)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for org admin console")
+		page.Fail(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for org admin console")
 		return nil, false
 	}
 	if !allowed {
@@ -164,7 +166,7 @@ func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request,
 		return nil, false
 	}
 	if !userHasOrganizationContext(visitor.User) {
-		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
+		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		return nil, false
 	}
 	return remember(r, OrgAdmin{visitor}), true
@@ -174,7 +176,7 @@ func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Req
 	visitor := remembered[Verified](r).Visitor
 	allowed, err := canAccessPlatformAdminConsole(r.Context(), g.server.authorizer, visitor.User)
 	if err != nil {
-		logAndHTTPError(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for platform admin console")
+		page.Fail(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for platform admin console")
 		return nil, false
 	}
 	if !allowed {

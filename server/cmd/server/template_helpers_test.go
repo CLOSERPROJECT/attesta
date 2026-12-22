@@ -16,6 +16,8 @@ import (
 	"testing/fstest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 // Formatter-tolerant HTML match: collapse runs of whitespace and trim space
@@ -42,30 +44,30 @@ func assertContainsHTML(t testing.TB, body, want string) {
 var readTestSites sync.Map // by public origin: reading all templates takes too long to do in every test
 
 // testSite draws the real pages. Every call gives another one, so a test may greet with it.
-func testSite(t testing.TB) *Site {
+func testSite(t testing.TB) *page.Site {
 	t.Helper()
 	origin := publicorigin.FromEnv()
 	read, ok := readTestSites.Load(origin)
 	if !ok {
 		_, here, _, _ := runtime.Caller(0) // some tests change the working directory
-		site, err := loadSite(siteSettings{
-			files: os.DirFS(filepath.Join(filepath.Dir(here), "..", "..")), assets: "../web/dist", publicOrigin: origin,
+		site, err := page.Load(page.Settings{
+			Files: os.DirFS(filepath.Join(filepath.Dir(here), "..", "..")), Assets: "../web/dist", PublicOrigin: origin,
 		}, areaTemplateFuncs()...)
 		if err != nil {
 			t.Fatal(err)
 		}
 		read, _ = readTestSites.LoadOrStore(origin, site)
 	}
-	site := *read.(*Site)
+	site := *read.(*page.Site)
 	return &site
 }
 
 // siteOf draws templates made up by a test, with keys for messages.
-func siteOf(templates string) *Site {
-	return siteWith(siteSettings{publicOrigin: publicorigin.FromEnv()}, templates)
+func siteOf(templates string) *page.Site {
+	return siteWith(page.Settings{PublicOrigin: publicorigin.FromEnv()}, templates)
 }
 
-func siteWith(settings siteSettings, templates string) *Site {
+func siteWith(settings page.Settings, templates string) *page.Site {
 	files := fstest.MapFS{}
 	for name, content := range map[string]string{
 		"messages/en.json": "{}", "messages/it.json": "{}",
@@ -73,8 +75,8 @@ func siteWith(settings siteSettings, templates string) *Site {
 	} {
 		files[name] = &fstest.MapFile{Data: []byte(content)}
 	}
-	settings.files = files
-	site, err := loadSite(settings)
+	settings.Files = files
+	site, err := page.Load(settings)
 	if err != nil {
 		panic(err)
 	}
@@ -84,13 +86,13 @@ func siteWith(settings siteSettings, templates string) *Site {
 // inLanguage is the request of a visitor who chose locale.
 func inLanguage(locale string) *http.Request {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.AddCookie(&http.Cookie{Name: localeCookie, Value: locale})
+	r.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: locale})
 	return r
 }
 
 // siteMessages are the messages of a site in one language.
 type siteMessages struct {
-	site   *Site
+	site   *page.Site
 	locale string
 }
 
@@ -98,7 +100,7 @@ func (m siteMessages) T(key string, args ...any) string {
 	return m.site.Text(inLanguage(m.locale), key, args...)
 }
 
-func (m siteMessages) Message(message Message) string {
+func (m siteMessages) Message(message page.Message) string {
 	if message.Key == "" {
 		return message.Text
 	}
@@ -107,7 +109,7 @@ func (m siteMessages) Message(message Message) string {
 
 // siteTemplates draws one template by itself, in one language.
 type siteTemplates struct {
-	site   *Site
+	site   *page.Site
 	locale string
 }
 
@@ -128,19 +130,19 @@ func loadTestCatalogs(t testing.TB) map[string]siteMessages {
 
 func testCatalogT(t testing.TB, key string, args ...any) string {
 	t.Helper()
-	return loadTestCatalogs(t)[defaultLocale].T(key, args...)
+	return loadTestCatalogs(t)[page.DefaultLocale].T(key, args...)
 }
 
 func parseTestTemplates(t testing.TB) siteTemplates {
 	t.Helper()
-	return siteTemplates{testSite(t), defaultLocale}
+	return siteTemplates{testSite(t), page.DefaultLocale}
 }
 
 func parseTestLocaleTemplates(t testing.TB) (map[string]siteTemplates, map[string]siteMessages) {
 	t.Helper()
 	site := testSite(t)
 	templates, messages := map[string]siteTemplates{}, map[string]siteMessages{}
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		templates[locale], messages[locale] = siteTemplates{site, locale}, siteMessages{site, locale}
 	}
 	return templates, messages
@@ -155,7 +157,7 @@ func testCatalogInHTML(t testing.TB, key string) string {
 func messageFiles(t testing.TB) map[string]map[string]string {
 	t.Helper()
 	files := map[string]map[string]string{}
-	for _, locale := range supportedLocales {
+	for _, locale := range page.Languages {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "messages", locale+".json"))
 		if err != nil {
 			t.Fatal(err)

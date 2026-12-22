@@ -15,6 +15,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
@@ -86,9 +88,9 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 		now:         func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, onboardingPath+"?notice=home_notice_email_verified", nil)
+	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath+"?notice=home_notice_email_verified", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -311,7 +313,7 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 	if noticedRec.Code != http.StatusSeeOther {
 		t.Fatalf("noticed status = %d, want %d", noticedRec.Code, http.StatusSeeOther)
 	}
-	wantNoticed := pathWithNotice(onboardingPath, "home_notice_email_verified")
+	wantNoticed := page.WithNotice(page.OnboardingPath, "home_notice_email_verified")
 	if loc := noticedRec.Header().Get("Location"); loc != wantNoticed {
 		t.Fatalf("noticed location = %q, want %s", loc, wantNoticed)
 	}

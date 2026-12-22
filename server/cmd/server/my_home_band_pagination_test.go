@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
@@ -31,8 +33,8 @@ func TestMyHomeYourTurnBareGETRedirectsToMy(t *testing.T) {
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); loc != appHomePath {
-		t.Fatalf("Location=%q, want %q", loc, appHomePath)
+	if loc := rec.Header().Get("Location"); loc != page.HomePath {
+		t.Fatalf("Location=%q, want %q", loc, page.HomePath)
 	}
 }
 
@@ -47,8 +49,8 @@ func TestMyHomeUpcomingBareGETRedirectsToMy(t *testing.T) {
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); loc != appHomePath {
-		t.Fatalf("Location=%q, want %q", loc, appHomePath)
+	if loc := rec.Header().Get("Location"); loc != page.HomePath {
+		t.Fatalf("Location=%q, want %q", loc, page.HomePath)
 	}
 }
 
@@ -133,7 +135,7 @@ func TestOperatorHomeYourTurnAndUpcomingShowAtMostPageSize(t *testing.T) {
 	body := rec.Body.String()
 	yourTurnStart := strings.Index(body, `id="my-home-your-turn"`)
 	upcomingStart := strings.Index(body, `id="my-home-upcoming"`)
-	chooseStart := strings.Index(body, loadTestCatalogs(t)[defaultLocale].T("my_home_choose_stream_heading"))
+	chooseStart := strings.Index(body, loadTestCatalogs(t)[page.DefaultLocale].T("my_home_choose_stream_heading"))
 	if yourTurnStart < 0 || yourTurnStart >= upcomingStart || upcomingStart >= chooseStart {
 		t.Fatalf("expected your turn, upcoming, then the stages; got %d, %d, %d", yourTurnStart, upcomingStart, chooseStart)
 	}
@@ -223,8 +225,8 @@ func TestMyHomeJoinRequestsBareGETRedirectsToMy(t *testing.T) {
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); loc != appHomePath {
-		t.Fatalf("Location=%q, want %q", loc, appHomePath)
+	if loc := rec.Header().Get("Location"); loc != page.HomePath {
+		t.Fatalf("Location=%q, want %q", loc, page.HomePath)
 	}
 }
 
@@ -298,8 +300,8 @@ func TestMyHomeOrgCreationBareGETRedirectsToMy(t *testing.T) {
 	if rec.Code != http.StatusFound {
 		t.Fatalf("status=%d, want %d; body=%q", rec.Code, http.StatusFound, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); loc != appHomePath {
-		t.Fatalf("Location=%q, want %q", loc, appHomePath)
+	if loc := rec.Header().Get("Location"); loc != page.HomePath {
+		t.Fatalf("Location=%q, want %q", loc, page.HomePath)
 	}
 }
 

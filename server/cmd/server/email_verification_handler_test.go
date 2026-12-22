@@ -18,6 +18,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func emailVerificationTemplates() string {
@@ -171,8 +173,8 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if loc := rec.Header().Get("Location"); loc != pathWithNotice(onboardingPath, "home_notice_email_verified") {
-		t.Fatalf("location = %q, want %s", loc, pathWithNotice(onboardingPath, "home_notice_email_verified"))
+	if loc := rec.Header().Get("Location"); loc != page.WithNotice(page.OnboardingPath, "home_notice_email_verified") {
+		t.Fatalf("location = %q, want %s", loc, page.WithNotice(page.OnboardingPath, "home_notice_email_verified"))
 	}
 	if !completeCalled {
 		t.Fatal("expected CompleteEmailVerification to be called")
@@ -202,7 +204,7 @@ func TestEmailVerificationConfirmSuccessAffiliatedGoesHome(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	want := pathWithNotice(appHomePath, "home_notice_email_verified")
+	want := page.WithNotice(page.HomePath, "home_notice_email_verified")
 	if loc := rec.Header().Get("Location"); loc != want {
 		t.Fatalf("location = %q, want %s", loc, want)
 	}
@@ -235,7 +237,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 				Status:         "active",
 				EmailVerified:  true,
 			},
-			wantLoc: onboardingPath,
+			wantLoc: page.OnboardingPath,
 		},
 		{
 			name: "affiliated goes home",
@@ -246,7 +248,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 				Status:         "active",
 				EmailVerified:  true,
 			},
-			wantLoc: appHomePath,
+			wantLoc: page.HomePath,
 		},
 	}
 	for _, tc := range cases {
@@ -360,7 +362,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Add(-30*time.Second).Unix(), 10),
@@ -405,7 +407,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -463,7 +465,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
 		Value: strconv.FormatInt(now.Unix(), 10),
@@ -714,25 +716,25 @@ func TestVerifiedLandingPath(t *testing.T) {
 		{
 			name: "unverified goes verify",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: false},
-			next: appHomePath,
+			next: page.HomePath,
 			want: emailVerificationPath(),
 		},
 		{
 			name: "unaffiliated empty next goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			want: onboardingPath,
+			want: page.OnboardingPath,
 		},
 		{
 			name: "unaffiliated app home goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			next: appHomePath,
-			want: onboardingPath,
+			next: page.HomePath,
+			want: page.OnboardingPath,
 		},
 		{
 			name: "unaffiliated app home slash goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			next: appHomePath + "/",
-			want: onboardingPath,
+			next: page.HomePath + "/",
+			want: page.OnboardingPath,
 		},
 		{
 			name: "unaffiliated explicit next wins",
@@ -743,13 +745,13 @@ func TestVerifiedLandingPath(t *testing.T) {
 		{
 			name: "affiliated empty next goes home",
 			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
-			want: appHomePath,
+			want: page.HomePath,
 		},
 		{
 			name: "affiliated app home stays home",
 			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
-			next: appHomePath,
-			want: appHomePath,
+			next: page.HomePath,
+			want: page.HomePath,
 		},
 		{
 			name: "affiliated explicit next wins",
@@ -761,18 +763,18 @@ func TestVerifiedLandingPath(t *testing.T) {
 			name: "unsafe next unaffiliated goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
 			next: "https://evil.example/",
-			want: onboardingPath,
+			want: page.OnboardingPath,
 		},
 		{
 			name: "unsafe next affiliated goes home",
 			user: &AccountUser{Email: "m@example.com", OrgSlug: "acme", EmailVerified: true},
 			next: "https://evil.example/",
-			want: appHomePath,
+			want: page.HomePath,
 		},
 		{
 			name: "platform admin unverified unaffiliated goes onboarding",
 			user: &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true, EmailVerified: false},
-			want: onboardingPath,
+			want: page.OnboardingPath,
 		},
 	}
 	for _, tc := range cases {
@@ -794,13 +796,13 @@ func TestPostVerificationAppPathForUserIDFallback(t *testing.T) {
 		store: taxonomy.NewMemoryStore(),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	if got := server.postVerificationAppPathForUserID(req, "missing"); got != appHomePath {
-		t.Fatalf("got %q, want %s", got, appHomePath)
+	if got := server.postVerificationAppPathForUserID(req, "missing"); got != page.HomePath {
+		t.Fatalf("got %q, want %s", got, page.HomePath)
 	}
 
 	nilIdentity := &Server{store: taxonomy.NewMemoryStore()}
-	if got := nilIdentity.postVerificationAppPathForUserID(req, "any"); got != appHomePath {
-		t.Fatalf("nil identity got %q, want %s", got, appHomePath)
+	if got := nilIdentity.postVerificationAppPathForUserID(req, "any"); got != page.HomePath {
+		t.Fatalf("nil identity got %q, want %s", got, page.HomePath)
 	}
 }
 
@@ -815,16 +817,16 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 
-	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != pathWithNotice(onboardingPath, "home_notice_email_verified") {
+	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != page.WithNotice(page.OnboardingPath, "home_notice_email_verified") {
 		t.Fatalf("confirm = %q", got)
 	}
-	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", false); got != appHomePath {
+	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", false); got != page.HomePath {
 		t.Fatalf("invite home = %q", got)
 	}
 	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", true); got != "/invite/password" {
 		t.Fatalf("invite password = %q", got)
 	}
-	if got := server.mailboxProofSuccessPath(req, mailboxProofPasswordRecovery, "user-1", false); got != pathWithNotice("/login", "login_notice_password_reset_success") {
+	if got := server.mailboxProofSuccessPath(req, mailboxProofPasswordRecovery, "user-1", false); got != page.WithNotice("/login", "login_notice_password_reset_success") {
 		t.Fatalf("recovery = %q", got)
 	}
 }

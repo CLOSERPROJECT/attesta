@@ -1,4 +1,4 @@
-package main
+package page
 
 import (
 	"net/http"
@@ -85,7 +85,7 @@ func TestSafeNextPath(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, "/locale?"+tc.rawQuery, nil)
-			if got := safeNextPath(req, fallback); got != tc.want {
+			if got := NextPath(req, fallback); got != tc.want {
 				t.Fatalf("safeNextPath() = %q, want %q", got, tc.want)
 			}
 		})
@@ -95,18 +95,18 @@ func TestSafeNextPath(t *testing.T) {
 func TestIsHTMXRequest(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("HX-Request", "TrUe")
-	if !isHTMXRequest(req) {
+	if !IsHTMX(req) {
 		t.Fatal("expected HX-Request header to be case-insensitive true")
 	}
 
 	notHTMX := httptest.NewRequest(http.MethodGet, "/", nil)
 	notHTMX.Header.Set("HX-Request", "false")
-	if isHTMXRequest(notHTMX) {
+	if IsHTMX(notHTMX) {
 		t.Fatal("expected HX-Request false to return false")
 	}
 
 	missing := httptest.NewRequest(http.MethodGet, "/", nil)
-	if isHTMXRequest(missing) {
+	if IsHTMX(missing) {
 		t.Fatal("expected missing HX-Request header to return false")
 	}
 }

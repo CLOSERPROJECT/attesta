@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestLayoutLoadsGoogleFontsWithSwap(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", PageBase{}); err != nil {
+	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", page.Base{}); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
 	body := rendered.String()
@@ -36,7 +38,7 @@ func TestLayoutLoadsGoogleFontsWithSwap(t *testing.T) {
 func TestLayoutShowsAccountMenuWhenLoggedIn(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var rendered bytes.Buffer
-	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", PageBase{AccountMenu: AccountMenu{ShowLogout: true}}); err != nil {
+	if err := tmpl.ExecuteTemplate(&rendered, "layout.html", page.Base{AccountMenu: page.AccountMenu{ShowLogout: true}}); err != nil {
 		t.Fatalf("ExecuteTemplate() error = %v", err)
 	}
 	body := rendered.String()

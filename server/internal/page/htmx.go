@@ -1,26 +1,26 @@
-package main
+package page
 
 import (
 	"net/http"
 	"strings"
 )
 
-func htmxTargetID(r *http.Request) string {
+func HTMXTarget(r *http.Request) string {
 	if r == nil {
 		return ""
 	}
 	return strings.TrimSpace(r.Header.Get("HX-Target"))
 }
 
-func wantsAdminConsolePartial(r *http.Request) bool {
-	if !isHTMXRequest(r) {
+func WantsConsole(r *http.Request) bool {
+	if !IsHTMX(r) {
 		return false
 	}
-	target := htmxTargetID(r)
+	target := HTMXTarget(r)
 	return target == "" || target == "admin-console"
 }
 
-func isHTMXRequest(r *http.Request) bool {
+func IsHTMX(r *http.Request) bool {
 	if r == nil {
 		return false
 	}

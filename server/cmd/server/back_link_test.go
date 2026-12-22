@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestBackLinkTemplateRendersHrefAndLabel(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
 	var out bytes.Buffer
-	view := BackLinkView{Href: onboardingPath, LabelKey: "onboarding_title"}
+	view := BackLinkView{Href: page.OnboardingPath, LabelKey: "onboarding_title"}
 	if err := tmpl.ExecuteTemplate(&out, "back_link", view); err != nil {
 		t.Fatalf("render back_link: %v", err)
 	}

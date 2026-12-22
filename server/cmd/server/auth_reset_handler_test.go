@@ -14,6 +14,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func resetTemplates() string {
@@ -76,7 +78,7 @@ func TestHandleResetRequestGetShowsConfirmation(t *testing.T) {
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/reset?notice=reset_notice_request_sent", nil)
-	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
+	req.AddCookie(&http.Cookie{Name: page.LocaleCookie, Value: "en"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 
@@ -121,8 +123,8 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if rec.Header().Get("Location") != appHomePath {
-		t.Fatalf("location = %q, want %s", rec.Header().Get("Location"), appHomePath)
+	if rec.Header().Get("Location") != page.HomePath {
+		t.Fatalf("location = %q, want %s", rec.Header().Get("Location"), page.HomePath)
 	}
 	if updatedSecret != "invite-session" || updatedPassword != "this-is-strong-enough" {
 		t.Fatalf("updated = %q/%q", updatedSecret, updatedPassword)
@@ -360,7 +362,7 @@ func TestHandleResetSetBranches(t *testing.T) {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rec := httptest.NewRecorder()
 		testMux(server).ServeHTTP(rec, req)
-		want := cats[defaultLocale].T("reset_set_error_password_mismatch")
+		want := cats[page.DefaultLocale].T("reset_set_error_password_mismatch")
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
 		}

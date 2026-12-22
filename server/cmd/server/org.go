@@ -12,6 +12,8 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/publicorigin"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func (s *Server) ensureOrgStores() {
@@ -142,7 +144,7 @@ func (s *Server) orgProductArtifacts() *org.SidecarHttpPort {
 func (s *Server) orgAPI() http.Handler {
 	s.ensureOrgStores()
 	return &org.API{
-		Locale: localeFromRequest,
+		Locale: page.Language,
 		DomainLoader: &org.DomainLoader{
 			Domains:      s.orgDomains,
 			Configs:      s.orgConfigs,

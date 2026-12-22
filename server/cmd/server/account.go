@@ -3,10 +3,12 @@ package main
 import (
 	"net/http"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 type LoginView struct {
-	PageBase
+	page.Base
 	Next         string
 	Email        string
 	ErrorKey     string
@@ -15,14 +17,14 @@ type LoginView struct {
 }
 
 type SignupView struct {
-	PageBase
+	page.Base
 	Email    string
 	Name     string
 	ErrorKey string
 }
 
 type InviteView struct {
-	PageBase
+	page.Base
 	Token    string
 	Email    string
 	Org      string
@@ -31,14 +33,14 @@ type InviteView struct {
 }
 
 type ResetRequestView struct {
-	PageBase
+	page.Base
 	Email        string
 	Confirmation string
 	ErrorKey     string
 }
 
 type ResetSetView struct {
-	PageBase
+	page.Base
 	Token    string
 	ErrorKey string
 }

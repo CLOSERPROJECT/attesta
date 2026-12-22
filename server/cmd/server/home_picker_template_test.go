@@ -5,13 +5,15 @@ import (
 	"html"
 	"strings"
 	"testing"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
 func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 	var out bytes.Buffer
 	view := HomeWorkflowPickerView{
-		PageBase: PageBase{Body: "home_picker_body"},
+		Base: page.Base{Body: "home_picker_body"},
 		DiscoveryCatalog: &StreamTaxonomyCatalogView{
 			ID: homeDiscoveryCatalogTargetID,
 			Results: StreamTaxonomyResultsView{Streams: []ManagedStageCardView{
@@ -34,7 +36,7 @@ func TestHomePickerBodyRendersDiscoveryStreams(t *testing.T) {
 	body := out.String()
 	for _, want := range []string{
 		`class="my-home-discovery stream-taxonomy-catalog"`,
-		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[defaultLocale].T("my_home_streams_aria")) + `"`,
+		`aria-label="` + html.EscapeString(loadTestCatalogs(t)[page.DefaultLocale].T("my_home_streams_aria")) + `"`,
 		`class="public-home-stream-grid"`,
 		"Startable Stream",
 		"Watch Stream",
@@ -68,14 +70,14 @@ func TestHomePickerBodyTemplateRendersEmptyState(t *testing.T) {
 
 	var out bytes.Buffer
 	view := HomeWorkflowPickerView{
-		PageBase: PageBase{Body: "home_picker_body"},
+		Base: page.Base{Body: "home_picker_body"},
 	}
 	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
 		t.Fatalf("render home_picker_body template: %v", err)
 	}
 	body := out.String()
 
-	chrome := loadTestCatalogs(t)[defaultLocale]
+	chrome := loadTestCatalogs(t)[page.DefaultLocale]
 	for _, want := range []string{
 		`my-home"`,
 		chrome.T("my_home_choose_stream_heading"),
@@ -108,8 +110,8 @@ func TestHomePickerBodyResolvesErrorCatalogKey(t *testing.T) {
 
 	var out bytes.Buffer
 	view := HomeWorkflowPickerView{
-		PageBase: PageBase{Body: "home_picker_body"},
-		Error:    key,
+		Base:  page.Base{Body: "home_picker_body"},
+		Error: key,
 	}
 	if err := tmpl.ExecuteTemplate(&out, "home_picker_body", view); err != nil {
 		t.Fatalf("render home_picker_body template: %v", err)
