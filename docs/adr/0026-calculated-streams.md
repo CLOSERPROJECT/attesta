@@ -28,9 +28,11 @@ A Stage whose Config is gone leaves the public page in every case.
 
 **Considered options:** (1) An authored document that lists the Stages of a Stream — rejected: it repeats what the Configs already declare and drifts from them. (2) A Stream name inside each Config — rejected: no Organization owns the whole, and two could disagree. (3) Publishing calculated Streams without a person — rejected: Organizations would appear in public without having agreed. (4) Storing the calculated Streams — rejected: a stored copy goes stale, and Configs also change from outside the server, for example when seeding.
 
-## Known limit
+## Known limits
 
-A product that is both sold as it is and used by a later Stage gets no Stream of its own.
+- A product that is both sold as it is and used by a later Stage gets no Stream of its own.
+- A Stage that lists materials and is taken only by Stages that list other materials ends in no Stream. A published Stream that ended there is hidden, and the admin is told.
+- Streams that differ only by material and share their last Stage show the same finished products, because a Passport does not say which material it is about.
 
 ## Locked
 
@@ -42,4 +44,4 @@ A product that is both sold as it is and used by a later Stage gets no Stream of
 
 The grouping rule (it lives in one function), the material names, how a record is matched to its Stream, the page layouts and what a card shows.
 
-**Amends** [ADR-0025](0025-org-passport-chains.md), which left the public label of the whole chain open.
+**Amends** [ADR-0025](0025-org-passport-chains.md), which left the public label of the whole chain open, and [ADR-0017](0017-platform-admin-org-stream-seam.md): `/admin/streams` lists the calculated Streams, and the catalog of Stages is at `/admin/stages`.
