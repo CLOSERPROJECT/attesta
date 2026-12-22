@@ -12,13 +12,13 @@
 		value
 	}: { schema: Schema; uiSchema: UiSchemaRoot; value: Record<string, unknown> } = $props();
 
-	setFormUploadsContext(
-		new FormUploads({
-			port: () => ({ upload: () => Promise.reject() }),
-			target: () => ({ stream: '', instance: '', jobId: '', taskId: '', jobInstanceId: '' }),
-			onStart: () => {}
-		})
-	);
+	const uploads = new FormUploads();
+	uploads.join({
+		port: () => ({ upload: () => Promise.reject() }),
+		target: () => ({ stream: '', instance: '', jobId: '', taskId: '', jobInstanceId: '' }),
+		onStart: () => {}
+	});
+	setFormUploadsContext(uploads);
 
 	// svelte-ignore state_referenced_locally
 	const form = createConfigForm(

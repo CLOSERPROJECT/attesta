@@ -34,7 +34,6 @@
 	import { formatSubmitValidationError } from './form/submit-validation.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 	import { setPassportInputContext } from './form/passport-input-context.js';
-	import { FormUploads } from './form/form-uploads.svelte.js';
 	import { setFormUploadsContext } from './form/form-uploads-context.js';
 	import { createHttpFileUploadPort } from './http-file-upload-port.js';
 	import type { FileUploadPort } from './file-upload-port.js';
@@ -124,25 +123,21 @@
 	const draftInstanceKey = $derived(draftAddr.draftBagInstanceKey);
 	const drafts = $derived(orgSession.drafts);
 
-	const uploads = untrack(
-		() =>
-			new FormUploads({
-				port: () => fileUploadPort,
-				target: () => ({
-					stream,
-					instance,
-					jobId,
-					taskId,
-					jobInstanceId: normalizeJobInstanceId(jobInstanceId)
-				}),
-				// A form with an upload on its way is one the person has filled in: hold it.
-				onStart: () => writeDraft(readDraft()),
-				parked: orgSession.takeParkedUploads(path, draftInstanceKey)
-			})
+	const { uploads, close: closeUploads } = untrack(() =>
+		orgSession.openUploads(path, draftInstanceKey, {
+			port: () => fileUploadPort,
+			target: () => ({
+				stream,
+				instance,
+				jobId,
+				taskId,
+				jobInstanceId: normalizeJobInstanceId(jobInstanceId)
+			}),
+			// A form with an upload on its way is one the person has filled in: hold it.
+			onStart: () => writeDraft(readDraft())
+		})
 	);
 	setFormUploadsContext(uploads);
-	// Where the uploads wait must not move with a prop that changes as the form closes.
-	const parkedAt = untrack(() => ({ path, key: draftInstanceKey }));
 
 	let submitError = $state.raw<string | null>(null);
 	let submittedTooEarly = $state(false);
@@ -356,7 +351,7 @@
 	}
 
 	onDestroy(() => {
-		orgSession.parkUploads(parkedAt.path, parkedAt.key, uploads.close());
+		closeUploads();
 		disposeLive();
 	});
 </script>

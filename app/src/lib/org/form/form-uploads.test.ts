@@ -10,7 +10,7 @@ import {
 } from '../file-upload-port.js';
 import type { FileValue } from '../file-value.js';
 import type { FileUploadOptions } from './file-upload-model.js';
-import { FormUploads, type ParkedUpload } from './form-uploads.svelte.js';
+import { FormUploads } from './form-uploads.svelte.js';
 
 const stored = (fileId: string): FileValue => ({
 	fileId,
@@ -30,7 +30,8 @@ type Sent = {
 	fail: (error: Error) => void;
 };
 
-function form(options: Partial<FileUploadOptions> = {}, parked: ParkedUpload[] = []) {
+/** `uploads` of another form: this one shows the same Draft. */
+function form(options: Partial<FileUploadOptions> = {}, uploads = new FormUploads()) {
 	const sent: Sent[] = [];
 	const port: FileUploadPort = {
 		upload: (target, file, sendOptions) =>
@@ -38,14 +39,14 @@ function form(options: Partial<FileUploadOptions> = {}, parked: ParkedUpload[] =
 	};
 	const value: FileValue[] = [];
 	const onStart = vi.fn();
-	const uploads = new FormUploads({
+	const onClosed = vi.fn();
+	uploads.join({
 		port: () => port,
 		target: () => ({ stream: 's', instance: 'i', jobId: 'j', taskId: 't', jobInstanceId: 'i' }),
-		onStart,
-		parked
+		onStart
 	});
 	const open = (path = '["reports"]') =>
-		uploads.open(path, {
+		uploads.openField(path, {
 			options: () => ({
 				field: 'reports',
 				many: true,
@@ -56,7 +57,12 @@ function form(options: Partial<FileUploadOptions> = {}, parked: ParkedUpload[] =
 			held: () => value.length,
 			onUploaded: (file) => value.push(file)
 		});
-	return { uploads, open, field: open(), sent, value, onStart };
+	const field = open();
+	const close = () => {
+		field.leave();
+		uploads.leave(onClosed);
+	};
+	return { uploads, open, field, close, sent, value, onStart, onClosed };
 }
 
 beforeEach(() => overwriteGetLocale(() => 'en'));
@@ -91,7 +97,7 @@ describe('uploads of a form', () => {
 		expect(field.rows[0].failure?.canRetry).toBe(true);
 		expect(field.said).toBe(field.rows[0].failure?.message);
 
-		field.retry(field.rows[0].id);
+		field.retry(field.rows[0]);
 		expect(uploads.running).toBe(true);
 		sent[1].done(stored('a'));
 		await settled();
@@ -109,7 +115,7 @@ describe('uploads of a form', () => {
 	test('an answer after a cancel changes nothing', async () => {
 		const { field, sent, value } = form();
 		field.choose([picked('a.jpg')]);
-		field.drop(field.rows[0].id);
+		field.drop(field.rows[0]);
 		expect(sent[0].options.signal.aborted).toBe(true);
 		expect(field.said).toBe('Upload of a.jpg cancelled');
 		sent[0].done(stored('a'));
@@ -132,7 +138,7 @@ describe('uploads of a form', () => {
 		sent[0].fail(new FileUploadError('failed'));
 		await settled();
 		value.push(stored('other'));
-		field.retry(field.rows[0].id);
+		field.retry(field.rows[0]);
 		expect(sent).toHaveLength(1);
 		expect(field.leftOut).toContain('a.jpg');
 	});
@@ -156,8 +162,9 @@ describe('uploads of a form', () => {
 		other.leave();
 		await settled();
 		expect(sent.map((s) => s.options.signal.aborted)).toEqual([false, true]);
-		expect(uploads.running).toBe(true);
-		expect(uploads.close().map((p) => p.file.name)).toEqual(['a.jpg']);
+		expect(field.rows.map((row) => row.file.name)).toEqual(['a.jpg']);
+		field.drop(field.rows[0]);
+		expect(uploads.empty).toBe(true);
 	});
 });
 
@@ -166,31 +173,79 @@ describe('closing a form', () => {
 		const first = form();
 		first.field.choose([picked('a.jpg'), picked('big.jpg', '123456')]);
 		first.field.path = '["panels",0,"photo"]';
-		first.field.leave();
-		const parked = first.uploads.close();
+		first.close();
+		await settled();
 		expect(first.sent[0].options.signal.aborted).toBe(true);
+		expect(first.onClosed).toHaveBeenCalledOnce();
+		expect(first.uploads.running).toBe(false);
 		first.sent[0].done(stored('late'));
 		await settled();
 		expect(first.value).toEqual([]);
 
-		const again = form({}, parked);
+		const again = form({}, first.uploads);
 		expect(again.field.rows).toEqual([]);
 		const field = again.open('["panels",0,"photo"]');
 		expect(field.rows.map((row) => row.failure)).toEqual([
 			{ message: 'The form was closed before a.jpg was uploaded. Try again.', canRetry: true },
 			{ message: 'big.jpg is 1 KB. The limit is 1 KB.', canRetry: false }
 		]);
-		field.retry(field.rows[0].id);
+		field.retry(field.rows[0]);
 		expect(again.sent[0].file.name).toBe('a.jpg');
 	});
 
 	test('starting over forgets everything', () => {
-		const { uploads, field, sent } = form({}, [
-			{ path: '["x"]', file: picked('p.jpg'), failure: { message: '', canRetry: true } }
-		]);
-		field.choose([picked('a.jpg')]);
+		const { uploads, field, sent } = form();
+		field.choose([picked('a.jpg'), picked('big.jpg', '123456')]);
 		uploads.discard();
 		expect(sent[0].options.signal.aborted).toBe(true);
-		expect([field.rows, uploads.close()]).toEqual([[], []]);
+		expect([field.rows, uploads.empty]).toEqual([[], true]);
+	});
+});
+
+describe('another form over the same Draft', () => {
+	const replace = {
+		'opens before the old one closes': (old: ReturnType<typeof form>) => {
+			const next = form({}, old.uploads);
+			old.close();
+			return next;
+		},
+		'opens after the old one closed': (old: ReturnType<typeof form>) => {
+			old.close();
+			return form({}, old.uploads);
+		}
+	};
+
+	test.each(Object.entries(replace))('keeps the uploads when it %s', async (_, swap) => {
+		const old = form();
+		old.field.choose([picked('a.jpg'), picked('big.jpg', '123456')]);
+		const next = swap(old);
+		await settled();
+		expect(old.sent[0].options.signal.aborted).toBe(false);
+		expect(old.onClosed).not.toHaveBeenCalled();
+		expect(next.field.rows.map((row) => row.file.name)).toEqual(['a.jpg', 'big.jpg']);
+		old.sent[0].options.onProgress(0.5);
+		expect(next.field.rows[0].progress).toBe(0.5);
+
+		old.sent[0].done(stored('a'));
+		await settled();
+		expect([old.value, next.value]).toEqual([[], [stored('a')]]);
+		expect(next.field.said).toBe('a.jpg uploaded');
+
+		next.close();
+		await settled();
+		expect(next.onClosed).toHaveBeenCalledOnce();
+	});
+
+	test('a file that arrives while its field is not shown can be sent again', async () => {
+		const old = form();
+		const hidden = old.open('["plan"]');
+		hidden.choose([picked('a.jpg')]);
+		const next = form({}, old.uploads);
+		hidden.leave();
+		old.close();
+		old.sent[0].done(stored('a'));
+		await settled();
+		expect(next.uploads.running).toBe(false);
+		expect(next.open('["plan"]').rows[0].failure?.canRetry).toBe(true);
 	});
 });

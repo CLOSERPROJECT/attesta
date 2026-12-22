@@ -15,29 +15,11 @@ import {
 	type UploadFailure
 } from './file-upload-model.js';
 
-export type UploadRow = {
-	id: number;
-	file: File;
-	/** Null while it runs. */
-	failure: UploadFailure | null;
-	/** Share sent, 0 to 1. */
-	progress: number;
-};
-
-/** An upload that did not make it before its form closed. */
-export type ParkedUpload = {
-	/** Where its field is in the form value, list positions included. */
-	path: string;
-	file: File;
-	failure: UploadFailure;
-};
-
 export type FormUploadsDeps = {
 	port: () => FileUploadPort;
 	target: () => Omit<FileUploadTarget, 'field'>;
 	/** Before each upload starts. */
 	onStart: () => void;
-	parked?: readonly ParkedUpload[];
 };
 
 export type FieldUploadsDeps = {
@@ -47,89 +29,198 @@ export type FieldUploadsDeps = {
 	onUploaded: (file: FileValue) => void;
 };
 
-/** Every upload of one open Task form. */
-export class FormUploads {
-	readonly #deps: FormUploadsDeps;
-	readonly #fields = new SvelteSet<FieldUploads>();
-	#parked: readonly ParkedUpload[];
-	#leaving: ParkedUpload[] = [];
+/** A chosen file that is not part of the form value yet. */
+export class UploadRow {
+	readonly id: number;
+	readonly file: File;
+	/** Null while it runs. */
+	failure = $state.raw<UploadFailure | null>(null);
+	/** Share sent, 0 to 1. */
+	progress = $state(0);
 
-	constructor(deps: FormUploadsDeps) {
+	constructor(id: number, file: File) {
+		this.id = id;
+		this.file = file;
+	}
+}
+
+/** A row whose field is not on screen, and where that field is in the form value. */
+type AwayRow = { path: string; row: UploadRow };
+
+/**
+ * Every upload of one Draft. It outlives the forms that show the Draft: changing the scope tab
+ * puts a new form in place of the old one, in an order that is up to Svelte.
+ */
+export class FormUploads {
+	#deps!: FormUploadsDeps;
+	readonly #fields = new SvelteSet<FieldUploads>();
+	#away = $state.raw<readonly AwayRow[]>([]);
+	/** Forms open now, and how many ever were. */
+	#open = 0;
+	#joined = 0;
+	// Only decides whether an answer still counts; the rows are what renders.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	readonly #sending = new Map<UploadRow, AbortController>();
+	#nextId = 1;
+
+	/** A form opens. It takes over the uploads of the one before it, even if that is still there. */
+	join(deps: FormUploadsDeps): void {
 		this.#deps = deps;
-		this.#parked = deps.parked ?? [];
+		this.#open++;
+		this.#joined++;
+		for (const field of this.#fields) this.#setAside(field);
+	}
+
+	/**
+	 * A form closes. Unless another one takes over, what runs stops, and waits to be shown and
+	 * retried when the form is opened again; `onClosed` comes after that.
+	 */
+	leave(onClosed: () => void): void {
+		this.#open--;
+		queueMicrotask(() => {
+			if (this.#open > 0) return;
+			const cut = this.#away.map(({ row }) => row).filter((row) => row.failure === null);
+			this.stop(cut);
+			for (const row of cut) row.failure = formClosed(row.file);
+			onClosed();
+		});
 	}
 
 	get running(): boolean {
-		return [...this.#fields].some((field) => field.running);
+		return this.#rows.some((row) => row.failure === null);
 	}
 
-	open(path: string, deps: FieldUploadsDeps): FieldUploads {
-		const mine = this.#parked.filter((upload) => upload.path === path);
-		this.#parked = this.#parked.filter((upload) => upload.path !== path);
-		const field = new FieldUploads({ ...this.#deps, ...deps }, path, mine, () => {
-			// A form and its fields go in one stroke, fields first, while a removed list row
-			// goes alone: only what is still here right after was left by a closing form.
-			this.#leaving.push(...field.park());
-			this.#fields.delete(field);
-			queueMicrotask(() => (this.#leaving = []));
-		});
+	get empty(): boolean {
+		return this.#rows.length === 0;
+	}
+
+	get #rows(): UploadRow[] {
+		return [
+			...[...this.#fields].flatMap((field) => field.rows),
+			...this.#away.map(({ row }) => row)
+		];
+	}
+
+	openField(path: string, deps: FieldUploadsDeps): FieldUploads {
+		const rows = this.#away.filter((away) => away.path === path).map(({ row }) => row);
+		this.#away = this.#away.filter((away) => away.path !== path);
+		const field = new FieldUploads(this, path, deps, rows);
 		this.#fields.add(field);
 		return field;
 	}
 
-	/** The form goes away: stops what runs and returns everything that did not arrive. */
-	close(): ParkedUpload[] {
-		return [
-			...this.#parked,
-			...this.#leaving,
-			...[...this.#fields].flatMap((field) => field.park())
-		];
+	closeField(field: FieldUploads): void {
+		this.#fields.delete(field);
+		const left = this.#setAside(field);
+		const joined = this.#joined;
+		// A removed list row takes its uploads along. A form that closes, or gives way to
+		// another, lets go of its fields in the same stroke, and then the uploads stay.
+		queueMicrotask(() => {
+			if (this.#open === 0 || this.#joined !== joined) return;
+			const gone = left.filter((away) => this.#away.includes(away));
+			this.#away = this.#away.filter((away) => !gone.includes(away));
+			this.stop(gone.map(({ row }) => row));
+		});
 	}
 
 	/** The person starts over: stops and forgets everything. */
 	discard(): void {
-		this.#parked = [];
-		for (const field of this.#fields) field.stopAll();
+		this.stop(this.#rows);
+		this.#away = [];
+		for (const field of this.#fields) field.rows = [];
 	}
+
+	newRow(file: File): UploadRow {
+		return new UploadRow(this.#nextId++, file);
+	}
+
+	send(row: UploadRow, options: FileUploadOptions): void {
+		const { file } = row;
+		const sending = new AbortController();
+		this.#sending.set(row, sending);
+		row.failure = null;
+		row.progress = 0;
+		this.#deps.onStart();
+		this.#say(row, m.file_uploading({ name: file.name }));
+		// False when it was cancelled in the meantime, or sent anew.
+		const settle = () => this.#sending.get(row) === sending && this.#sending.delete(row);
+		this.#deps
+			.port()
+			.upload({ ...this.#deps.target(), field: options.field }, file, {
+				signal: sending.signal,
+				onProgress: (progress) => {
+					if (this.#sending.get(row) === sending) row.progress = progress;
+				}
+			})
+			.then(
+				(value) => {
+					if (!settle()) return;
+					const field = this.#fieldOf(row);
+					// Without its field the file has nowhere to go: say so once the field is back.
+					if (field) field.take(row, value);
+					else row.failure = formClosed(file);
+				},
+				(err: unknown) => {
+					if (!settle()) return;
+					const error = err instanceof FileUploadError ? err : new FileUploadError('failed');
+					row.failure = uploadFailure(error, options, file);
+					this.#say(row, row.failure.message);
+				}
+			);
+	}
+
+	stop(rows: readonly UploadRow[]): void {
+		for (const row of rows) {
+			const sending = this.#sending.get(row);
+			this.#sending.delete(row);
+			sending?.abort();
+		}
+	}
+
+	#setAside(field: FieldUploads): AwayRow[] {
+		const rows = field.rows.map((row) => ({ path: field.path, row }));
+		field.rows = [];
+		this.#away = [...this.#away, ...rows];
+		return rows;
+	}
+
+	#fieldOf(row: UploadRow): FieldUploads | undefined {
+		return [...this.#fields].find((field) => field.rows.includes(row));
+	}
+
+	#say(row: UploadRow, text: string): void {
+		const field = this.#fieldOf(row);
+		if (field) field.said = text;
+	}
+}
+
+function formClosed({ name }: File): UploadFailure {
+	return { message: m.file_error_form_closed({ name }), canRetry: true };
 }
 
 /** The uploads of one File field that have not become part of the form value. */
 export class FieldUploads {
 	/** Kept current by the field: a row above it can go away. */
 	path: string;
-	/** Closes the field, as when its list row is removed. */
-	readonly leave: () => void;
-	rows = $state.raw<UploadRow[]>([]);
+	rows = $state.raw<readonly UploadRow[]>([]);
 	/** Last thing that happened, for screen readers. */
 	said = $state('');
 	/** Names the files that found no room, until the next choice. */
 	leftOut = $state('');
 
-	readonly #deps: FormUploadsDeps & FieldUploadsDeps;
-	// Only decides whether an answer still counts; the rows are what renders.
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	readonly #sending = new Map<number, AbortController>();
-	#nextId = 1;
+	readonly #form: FormUploads;
+	readonly #deps: FieldUploadsDeps;
 
-	constructor(
-		deps: FormUploadsDeps & FieldUploadsDeps,
-		path: string,
-		parked: readonly ParkedUpload[],
-		leave: () => void
-	) {
-		this.#deps = deps;
+	constructor(form: FormUploads, path: string, deps: FieldUploadsDeps, rows: readonly UploadRow[]) {
+		this.#form = form;
 		this.path = path;
-		this.leave = leave;
-		this.rows = parked.map(({ file, failure }) => ({
-			id: this.#nextId++,
-			file,
-			failure,
-			progress: 0
-		}));
+		this.#deps = deps;
+		this.rows = rows;
 	}
 
-	get running(): boolean {
-		return this.rows.some((row) => row.failure === null);
+	/** The field goes away, with its list row or with the whole form. */
+	leave(): void {
+		this.#form.closeField(this);
 	}
 
 	/** A list that takes no more files, counting the ones on their way. */
@@ -144,7 +235,8 @@ export class FieldUploads {
 		if (files.length === 0) return;
 		this.leftOut = '';
 		if (!this.#deps.options().many) {
-			this.stopAll();
+			this.#form.stop(this.rows);
+			this.rows = [];
 			this.#add(files[0]);
 			return;
 		}
@@ -156,105 +248,46 @@ export class FieldUploads {
 		if (leftOut.length > 0) this.#noRoomFor(leftOut);
 	}
 
-	retry(id: number): void {
-		const row = this.rows.find((r) => r.id === id);
-		if (!row?.failure?.canRetry) return;
+	retry(row: UploadRow): void {
+		if (!row.failure?.canRetry) return;
 		this.leftOut = '';
 		if (this.full) {
 			this.#noRoomFor([row.file]);
 			return;
 		}
-		this.#patch(id, { failure: null, progress: 0 });
-		this.#send(id, row.file);
+		this.#form.send(row, this.#deps.options());
 	}
 
-	/** Cancels a running upload, or takes away a failed one. */
-	drop(id: number): void {
-		const row = this.rows.find((r) => r.id === id);
-		if (!row) return;
-		const name = row.file.name;
+	/** Cancels an upload, or takes away a failed one. */
+	drop(row: UploadRow): void {
+		const { name } = row.file;
 		this.said = row.failure ? m.file_removed({ name }) : m.file_cancelled({ name });
-		this.#stop(id);
-		this.rows = this.rows.filter((r) => r.id !== id);
+		this.rows = this.rows.filter((r) => r !== row);
+		this.#form.stop([row]);
 	}
 
-	stopAll(): void {
-		for (const id of [...this.#sending.keys()]) this.#stop(id);
-		this.rows = [];
-	}
-
-	park(): ParkedUpload[] {
-		const parked = this.rows.map(({ file, failure }) => ({
-			path: this.path,
-			file,
-			failure: failure ?? {
-				message: m.file_error_form_closed({ name: file.name }),
-				canRetry: true
-			}
-		}));
-		this.stopAll();
-		return parked;
+	/** The file arrived. */
+	take(row: UploadRow, file: FileValue): void {
+		this.#deps.onUploaded(file);
+		this.rows = this.rows.filter((r) => r !== row);
+		this.said = m.file_uploaded({ name: row.file.name });
 	}
 
 	#add(file: File): void {
-		const id = this.#nextId++;
+		const row = this.#form.newRow(file);
 		const refused = refuseBeforeSending(this.#deps.options(), file);
+		this.rows = [...this.rows, row];
 		if (refused) {
-			const failure = { message: refused, canRetry: false };
-			this.rows = [...this.rows, { id, file, failure, progress: 0 }];
+			row.failure = { message: refused, canRetry: false };
 			this.said = refused;
 			return;
 		}
-		this.rows = [...this.rows, { id, file, failure: null, progress: 0 }];
-		this.#send(id, file);
+		this.#form.send(row, this.#deps.options());
 	}
 
 	#noRoomFor(files: readonly File[]): void {
 		const names = files.map((file) => file.name).join(', ');
 		this.leftOut = m.file_error_too_many({ max: this.#deps.options().max ?? 0, names });
 		this.said = this.leftOut;
-	}
-
-	#send(id: number, file: File): void {
-		const sending = new AbortController();
-		this.#sending.set(id, sending);
-		this.said = m.file_uploading({ name: file.name });
-		this.#deps.onStart();
-		// False when it was cancelled in the meantime, or sent anew.
-		const settle = () => this.#sending.get(id) === sending && this.#sending.delete(id);
-		const target = { ...this.#deps.target(), field: this.#deps.options().field };
-		this.#deps
-			.port()
-			.upload(target, file, {
-				signal: sending.signal,
-				onProgress: (progress) => {
-					if (this.#sending.get(id) === sending) this.#patch(id, { progress });
-				}
-			})
-			.then(
-				(value) => {
-					if (!settle()) return;
-					this.#deps.onUploaded(value);
-					this.rows = this.rows.filter((r) => r.id !== id);
-					this.said = m.file_uploaded({ name: file.name });
-				},
-				(err: unknown) => {
-					if (!settle()) return;
-					const error = err instanceof FileUploadError ? err : new FileUploadError('failed');
-					const failure = uploadFailure(error, this.#deps.options(), file);
-					this.#patch(id, { failure });
-					this.said = failure.message;
-				}
-			);
-	}
-
-	#stop(id: number): void {
-		const sending = this.#sending.get(id);
-		this.#sending.delete(id);
-		sending?.abort();
-	}
-
-	#patch(id: number, change: Partial<UploadRow>): void {
-		this.rows = this.rows.map((row) => (row.id === id ? { ...row, ...change } : row));
 	}
 }

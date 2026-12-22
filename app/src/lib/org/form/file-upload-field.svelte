@@ -59,7 +59,7 @@
 	const opts = $derived(parseFileUploadOptions(uiOption('fileUpload')) ?? NO_OPTIONS);
 	const files = $derived(filesIn(value));
 
-	const uploads = tryGetFormUploadsContext()?.open(
+	const uploads = tryGetFormUploadsContext()?.openField(
 		untrack(() => JSON.stringify(config.path)),
 		{
 			options: () => opts,
@@ -208,7 +208,7 @@
 								aria-label={m.file_retry_name({ name })}
 								onclick={() =>
 									keepFocus(files.length + i, () => {
-										uploads?.retry(row.id);
+										uploads?.retry(row);
 									})}
 							>
 								<RotateCw class="size-4" aria-hidden="true" />
@@ -217,7 +217,7 @@
 						{/if}
 						{@render removeButton(
 							row.failure ? m.file_remove({ name }) : m.file_cancel({ name }),
-							() => keepFocus(files.length + i, () => uploads?.drop(row.id))
+							() => keepFocus(files.length + i, () => uploads?.drop(row))
 						)}
 					</li>
 				{/each}

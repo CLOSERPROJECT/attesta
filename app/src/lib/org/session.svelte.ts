@@ -25,7 +25,7 @@ import {
 import { createHttpLoadDomainPort } from './http-load-port.js';
 import type { LoadDomainPort } from './load-port.js';
 import { operatorFromLoad, type OperatorIdentity } from './form/operator-identity.js';
-import type { ParkedUpload } from './form/form-uploads.svelte.js';
+import { FormUploads, type FormUploadsDeps } from './form/form-uploads.svelte.js';
 import type { TaskAddress } from './task-address.js';
 import { orderedJobIdsFromWorklist, taskPath, type LoadResult, type WorklistJob } from './types.js';
 
@@ -76,7 +76,7 @@ export class OrgSession {
 	readonly #commitObservers = new Set<CommitObserver>();
 	// Plain Map: read once when a form opens, never rendered.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	readonly #parkedUploads = new Map<string, readonly ParkedUpload[]>();
+	readonly #uploads = new Map<string, FormUploads>();
 	#identity: DraftIdentity | null = null;
 	#hideCleanup: (() => void) | null = null;
 
@@ -239,28 +239,29 @@ export class OrgSession {
 	};
 
 	/**
-	 * Uploads cut short by closing a form wait with its Draft, so that reopening it shows
-	 * them. Without a dirty Draft the person has discarded or sent the form.
+	 * The uploads of a Draft, for a form that opens on it. Those that closing the form cuts short
+	 * wait with the Draft; without a dirty Draft the person has discarded or sent the form.
 	 */
-	parkUploads = (
+	openUploads = (
 		taskPath: string,
 		draftBagInstanceKey: string,
-		uploads: readonly ParkedUpload[]
-	): void => {
-		if (uploads.length === 0 || !this.hasDirtyDraft(taskPath, draftBagInstanceKey)) return;
-		this.#parkedUploads.set(draftKey(taskPath, draftBagInstanceKey), uploads);
-	};
-
-	takeParkedUploads = (taskPath: string, draftBagInstanceKey: string): readonly ParkedUpload[] => {
+		deps: FormUploadsDeps
+	): { uploads: FormUploads; close: () => void } => {
 		const key = draftKey(taskPath, draftBagInstanceKey);
-		const uploads = this.#parkedUploads.get(key) ?? [];
-		this.#parkedUploads.delete(key);
-		return uploads;
+		const uploads = this.#uploads.get(key) ?? new FormUploads();
+		this.#uploads.set(key, uploads);
+		uploads.join(deps);
+		const close = () =>
+			uploads.leave(() => {
+				if (!uploads.empty && this.hasDirtyDraft(taskPath, draftBagInstanceKey)) return;
+				if (this.#uploads.get(key) === uploads) this.#uploads.delete(key);
+			});
+		return { uploads, close };
 	};
 
 	clearDraft = (taskPath: string, jobInstanceId: string): void => {
 		const key = draftKey(taskPath, jobInstanceId);
-		this.#parkedUploads.delete(key);
+		this.#uploads.get(key)?.discard();
 		this.#cancelPersist(key);
 		if (key in this.drafts) {
 			const next = { ...this.drafts };
@@ -445,7 +446,8 @@ export class OrgSession {
 		if (prev) {
 			this.flushPendingDrafts();
 			this.drafts = {};
-			this.#parkedUploads.clear();
+			for (const uploads of this.#uploads.values()) uploads.discard();
+			this.#uploads.clear();
 			this.#cancelAllPending();
 		}
 		this.#identity = next;

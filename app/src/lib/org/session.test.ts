@@ -871,26 +871,48 @@ describe('OrgSession', () => {
 		expect(session.hasDirtyDraft(provisional.taskPath, provisional.draftBagInstanceKey)).toBe(true);
 	});
 
-	test('uploads cut short wait with the Draft and go with it', () => {
+	test('uploads cut short wait with the Draft and go with it', async () => {
 		const session = new OrgSession({ load: { load: vi.fn() }, hydrate: false, storage: null });
-		const cut = [
-			{
-				path: '["photo"]',
-				file: new File(['x'], 'a.jpg'),
-				failure: { message: '', canRetry: true }
-			}
-		];
-		session.parkUploads('job/inspect', 'J-1', cut);
-		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual([]);
+		const file = new File(['x'], 'a.jpg');
+		const open = (instance: string) => {
+			const { uploads, close } = session.openUploads('job/inspect', instance, {
+				port: () => ({ upload: () => new Promise(() => {}) }),
+				target: () => ({ stream: '', instance: '', jobId: '', taskId: '', jobInstanceId: '' }),
+				onStart: () => {}
+			});
+			const field = uploads.openField('["photo"]', {
+				options: () => ({ field: 'photo', many: false, accept: [] }),
+				held: () => 0,
+				onUploaded: () => {}
+			});
+			const shut = async () => {
+				field.leave();
+				close();
+				await Promise.resolve();
+			};
+			return { field, shut };
+		};
+		const shown = async (instance: string) => {
+			const form = open(instance);
+			const names = form.field.rows.map((row) => row.file.name);
+			await form.shut();
+			return names;
+		};
+
+		const clean = open('J-1');
+		clean.field.choose([file]);
+		await clean.shut();
+		expect(await shown('J-1')).toEqual([]);
 
 		session.setDraft('job/inspect', 'J-1', {});
-		session.parkUploads('job/inspect', 'J-1', cut);
-		expect(session.takeParkedUploads('job/inspect', 'J-2')).toEqual([]);
-		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual(cut);
-		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual([]);
+		const dirty = open('J-1');
+		dirty.field.choose([file]);
+		await dirty.shut();
+		expect(await shown('J-2')).toEqual([]);
+		expect(await shown('J-1')).toEqual(['a.jpg']);
 
-		session.parkUploads('job/inspect', 'J-1', cut);
 		session.clearDraft('job/inspect', 'J-1');
-		expect(session.takeParkedUploads('job/inspect', 'J-1')).toEqual([]);
+		session.setDraft('job/inspect', 'J-1', {});
+		expect(await shown('J-1')).toEqual([]);
 	});
 });
