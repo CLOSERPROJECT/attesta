@@ -37,37 +37,37 @@ type Store interface {
 }
 
 type Organization struct {
-	ID               primitive.ObjectID `bson:"_id,omitempty"`
-	Slug             string             `bson:"slug"`
-	Name             string             `bson:"name"`
-	LogoAttachmentID string             `bson:"logoAttachmentId,omitempty"`
-	CreatedAt        time.Time          `bson:"createdAt"`
+	ID               primitive.ObjectID
+	Slug             string
+	Name             string
+	LogoAttachmentID string
+	CreatedAt        time.Time
 }
 
 type Role struct {
-	ID        primitive.ObjectID `bson:"_id,omitempty"`
-	OrgID     primitive.ObjectID `bson:"orgId"`
-	OrgSlug   string             `bson:"orgSlug"`
-	Slug      string             `bson:"slug"`
-	Name      string             `bson:"name"`
-	Palette   string             `bson:"palette,omitempty"`
-	CreatedAt time.Time          `bson:"createdAt"`
+	ID        primitive.ObjectID
+	OrgID     primitive.ObjectID
+	OrgSlug   string
+	Slug      string
+	Name      string
+	Palette   string
+	CreatedAt time.Time
 }
 
 type AccountUser struct {
-	ID              primitive.ObjectID  `bson:"_id,omitempty"`
-	IdentityUserID  string              `bson:"identityUserId,omitempty"`
-	OrgID           *primitive.ObjectID `bson:"orgId,omitempty"`
-	OrgSlug         string              `bson:"orgSlug,omitempty"`
-	Email           string              `bson:"email"`
-	PasswordHash    string              `bson:"passwordHash"`
-	RoleSlugs       []string            `bson:"roleSlugs"`
-	Status          string              `bson:"status"`
-	IsPlatformAdmin bool                `bson:"isPlatformAdmin,omitempty"`
-	CreatedAt       time.Time           `bson:"createdAt"`
-	LastLoginAt     *time.Time          `bson:"lastLoginAt,omitempty"`
-	// Non-persisted Appwrite verification gate; set by accountUserFromIdentity.
-	EmailVerified bool `bson:"-"`
+	ID              primitive.ObjectID
+	IdentityUserID  string
+	OrgID           *primitive.ObjectID
+	OrgSlug         string
+	Email           string
+	PasswordHash    string
+	RoleSlugs       []string
+	Status          string
+	IsPlatformAdmin bool
+	CreatedAt       time.Time
+	LastLoginAt     *time.Time
+	// Appwrite verification gate, set by accountUserFromIdentity.
+	EmailVerified bool
 }
 
 type MongoStore struct {

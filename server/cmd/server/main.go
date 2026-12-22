@@ -36,8 +36,8 @@ import (
 )
 
 type WorkflowDef struct {
-	Name        string `bson:"name" yaml:"name"`
-	Description string `bson:"description,omitempty" yaml:"description,omitempty"`
+	Name        string
+	Description string
 }
 
 type Server struct {
@@ -71,14 +71,14 @@ type Server struct {
 }
 
 type RuntimeConfig struct {
-	OrgStreamKey  string                 `yaml:"-"`
-	Workflow      WorkflowDef            `yaml:"workflow"`
-	Organizations []WorkflowOrganization `yaml:"organizations"`
+	OrgStreamKey  string
+	Workflow      WorkflowDef
+	Organizations []WorkflowOrganization
 }
 
 type WorkflowOrganization struct {
-	Slug string `yaml:"slug"`
-	Name string `yaml:"name"`
+	Slug string
+	Name string
 }
 
 type PageBase struct {
