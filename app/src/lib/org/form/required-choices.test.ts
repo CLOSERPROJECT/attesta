@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'vitest';
 import { render } from 'svelte/server';
-import { getValueSnapshot, type Schema, type UiSchemaRoot } from '@sjsf/form';
+import { getValueSnapshot, type FormValue, type Schema, type UiSchemaRoot } from '@sjsf/form';
 
 import * as m from '#lib/paraglide/messages.js';
 import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 
+import { createAjvFormValidator } from './ajv-form-validator.js';
 import ConfigForm from './config-form.svelte';
 import { createConfigForm } from './create-config-form.svelte.js';
+import { askRequiredChoices } from './required-choices.js';
+import { mergeSchemaDefaultsIntoFormData } from './schema-defaults.js';
 
 function paint(property: Schema, required: boolean, fieldUi: Record<string, unknown> = {}) {
 	let value: Record<string, unknown> = {};
@@ -94,10 +97,37 @@ describe('required yes/no without a default', () => {
 
 	test.each([
 		{ 'ui:components': { checkboxWidget: 'switchWidget' } },
+		{ 'ui:components': { checkboxWidget: 'checkboxWidget' } },
 		{ 'ui:components': { booleanField: 'checkboxOnlyField' } }
 	])('an authored two-state control starts as "no": %o', (fieldUi) => {
 		const got = paint(boolean, true, fieldUi);
 		expect(got.radios).toBe(0);
 		expect((got.value() as { done?: boolean }).done).toBe(false);
+	});
+});
+
+describe('a required multi-choice', () => {
+	const checks: Schema = {
+		type: 'array',
+		uniqueItems: true,
+		items: { type: 'string', enum: ['a', 'b'] }
+	};
+	const sent = (property: Schema, required: string[], value: Record<string, unknown>) => {
+		const { schema } = askRequiredChoices(
+			{ type: 'object', required, properties: { checks: property } },
+			{}
+		);
+		const opened = mergeSchemaDefaultsIntoFormData(schema, value, undefined) as FormValue;
+		return createAjvFormValidator().validateFormValue(schema, opened).errors === undefined;
+	};
+
+	test('is not sent before one option is chosen, and one is enough', () => {
+		expect(sent(checks, ['checks'], {})).toBe(false);
+		expect(sent(checks, ['checks'], { checks: ['b'] })).toBe(true);
+		expect(sent({ ...checks, minItems: 2 }, ['checks'], { checks: ['b'] })).toBe(false);
+	});
+
+	test('an optional one can stay empty', () => {
+		expect(sent(checks, [], {})).toBe(true);
 	});
 });

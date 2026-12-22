@@ -106,6 +106,7 @@
 	"form_move_array_item_down": "Down",
 	"form_add_object_property": "Add property",
 	"form_remove_object_property": "Remove",
+	"form_group_required": "{title} (required)",
 	"form_yes": "Yes",
 	"form_no": "No",
 	"form_expand": "Expand",

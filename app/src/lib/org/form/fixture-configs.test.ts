@@ -60,6 +60,9 @@ function paint(schema: Schema, uiSchema: UiSchemaRoot, initial = sample(schema))
 	return body;
 }
 
+const boxesOnlyTheBrowserRequires = (html: string) =>
+	(html.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? []).filter((box) => / required/.test(box));
+
 const notFound = m.form_component_not_found({ type: '\u0000' }).split('\u0000')[1]!;
 
 describe('every fixture Task form', () => {
@@ -73,6 +76,16 @@ describe('every fixture Task form', () => {
 				: [`${task.file} ${task.id}: ${html.slice(at - 30, at + notFound.length)}`];
 		});
 		expect(missing).toEqual([]);
+	});
+
+	// The browser refuses to submit while such a box is empty, whatever the Config says.
+	test('never makes one box of its own required', () => {
+		const forced = tasks.flatMap((task) =>
+			boxesOnlyTheBrowserRequires(paint(task.schema, task.uiSchema)).map(
+				(box) => `${task.file} ${task.id}: ${box}`
+			)
+		);
+		expect(forced).toEqual([]);
 	});
 
 	test('a multi-choice field offers each option and shows the chosen ones', () => {
@@ -92,5 +105,45 @@ describe('every fixture Task form', () => {
 		);
 		expect(html.match(/role="checkbox"/g)).toHaveLength(2);
 		expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+	});
+
+	test.each([
+		['a multi-choice', { type: 'array', items: { type: 'string', enum: ['a', 'b'] } }, {}, 2],
+		['a switch', { type: 'boolean' }, { checkboxWidget: 'switchWidget' }, 0],
+		['a check box', { type: 'boolean' }, { checkboxWidget: 'checkboxWidget' }, 1]
+	])('%s that is required leaves each box free', (_, property, components, boxes) => {
+		const html = paint(
+			{
+				type: 'object',
+				required: ['checks'],
+				properties: { checks: { uniqueItems: true, ...property } as Schema }
+			},
+			{ checks: { 'ui:components': components } } as UiSchemaRoot,
+			{}
+		);
+		expect(html.match(/role="checkbox"/g) ?? []).toHaveLength(boxes);
+		expect(boxesOnlyTheBrowserRequires(html)).toEqual([]);
+	});
+
+	test('a multi-choice is announced as a group with its title, as required', () => {
+		const group = (required: string[]) =>
+			paint(
+				{
+					type: 'object',
+					required,
+					properties: {
+						checks: {
+							type: 'array',
+							title: 'Checks',
+							uniqueItems: true,
+							items: { type: 'string', enum: ['a', 'b'] }
+						}
+					}
+				},
+				{},
+				{}
+			).match(/<div role="group" data-slot="field"(?:"[^"]*"|[^>"])*>/)?.[0];
+		expect(group(['checks'])).toContain('aria-label="Checks (required)"');
+		expect(group([])).toContain('aria-label="Checks"');
 	});
 });

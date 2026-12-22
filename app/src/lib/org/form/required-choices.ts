@@ -4,6 +4,9 @@ import type { Schema, UiSchemaRoot } from '@sjsf/form';
  * A checkbox nobody touched holds no value, so a required one could never say
  * "no". Without an authored control it becomes a Yes / No choice with nothing
  * chosen; an authored on/off control keeps its look and starts off.
+ *
+ * A required list starts empty, not missing, so a multi-choice nobody touched
+ * would pass as answered: it needs at least one of its options.
  */
 
 type Node = Record<string, unknown>;
@@ -12,11 +15,21 @@ function isNode(value: unknown): value is Node {
 	return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+export function isMultiChoice(schema: Schema | Node): boolean {
+	const { type, uniqueItems, items } = schema;
+	return type === 'array' && uniqueItems === true && isNode(items) && Array.isArray(items.enum);
+}
+
 function control(ui: Node): 'none' | 'onOff' | 'other' {
 	const components = isNode(ui['ui:components']) ? ui['ui:components'] : {};
 	const field = ui['ui:field'] ?? components.booleanField;
 	const widget = components.checkboxWidget;
-	if (field === 'checkbox-only' || field === 'checkboxOnlyField' || widget === 'switchWidget') {
+	if (
+		field === 'checkbox-only' ||
+		field === 'checkboxOnlyField' ||
+		widget === 'switchWidget' ||
+		widget === 'checkboxWidget'
+	) {
 		return 'onOff';
 	}
 	return field === undefined && widget === undefined ? 'none' : 'other';
@@ -49,6 +62,11 @@ function rewrite(
 		};
 	}
 
+	if (isMultiChoice(schema)) {
+		if (!required || schema.minItems !== undefined) return { schema, ui };
+		return { schema: { ...schema, minItems: 1 }, ui };
+	}
+
 	let nextSchema = schema;
 	let nextUi = uiNode;
 	if (isNode(schema.properties)) {
@@ -72,7 +90,7 @@ function rewrite(
 	return { schema: nextSchema, ui: nextUi === uiNode ? ui : nextUi };
 }
 
-export function offerBooleanChoice(
+export function askRequiredChoices(
 	schema: Schema,
 	uiSchema: UiSchemaRoot
 ): { schema: Schema; uiSchema: UiSchemaRoot } {

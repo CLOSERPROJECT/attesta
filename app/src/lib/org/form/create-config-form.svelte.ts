@@ -18,7 +18,7 @@ import { ConfigForm, type ConfigFormDerivedEntry } from './config-form.svelte.js
 import { syncDeepLocalToDraft } from './deep-local-draft-sync.svelte.js';
 import { theme } from './form-theme.js';
 import { createAjvFormValidator } from './ajv-form-validator.js';
-import { offerBooleanChoice } from './required-boolean-choice.js';
+import { askRequiredChoices, isMultiChoice } from './required-choices.js';
 import { getSjsfTranslation } from './sjsf-translation.js';
 import {
 	mergeSchemaDefaultsIntoFormData,
@@ -100,7 +100,7 @@ export function createConfigForm<T extends Record<string, unknown>>(
 			cachedUiRaw = uiRaw;
 			cachedToday = today;
 			// Resolve `$today` so sjsf re-merge/reset never injects the sentinel.
-			cached = offerBooleanChoice(resolveSchemaDateDefaultSentinels(raw.schema, today), uiRaw);
+			cached = askRequiredChoices(resolveSchemaDateDefaultSentinels(raw.schema, today), uiRaw);
 		}
 		return cached!;
 	};
@@ -119,7 +119,16 @@ export function createConfigForm<T extends Record<string, unknown>>(
 		// The label on screen points at a single control, and a group is none; the group also
 		// overwrites aria-required with its own `required`.
 		fromFactories({
-			shadcn4RadioGroup: ({ title, required }: Config) => ({ 'aria-label': title, required })
+			shadcn4RadioGroup: ({ title, required }: Config) => ({ 'aria-label': title, required }),
+			shadcn4Field: ({ title, required, schema }: Config) =>
+				isMultiChoice(schema)
+					? { 'aria-label': required ? m.form_group_required({ title }, { locale }) : title }
+					: {},
+			// The browser holds the form until a required box is ticked, but "required" asks for an
+			// answer: any one of several boxes, or an off. The validator checks that.
+			shadcn4Checkboxes: () => ({ required: false }),
+			shadcn4Checkbox: () => ({ required: false }),
+			shadcn4Switch: () => ({ required: false })
 		}),
 		fromRecord({
 			shadcn4ComboboxEmptyText: m.form_combobox_empty({}, { locale }),
