@@ -142,6 +142,15 @@ func (t taskCommit) on(domain Domain) *exprDomain {
 	return newExprDomain(domain, t.cfg.Catalogs, t.today())
 }
 
+// Commit refuses with nothing stored, or stores and succeeds; an effect that fails afterwards is
+// named in FailedEffects. The one doubt left is a write whose confirmation is lost: it is reported
+// as failed and may be stored.
+//
+//   - Before the write: the request, the files and, inside Domains.Update, every rule on the Domain
+//     it writes to. A lost race runs those rules again and nothing else, so they have no effects.
+//   - The write: Domain and Passport in one transaction (ADR-0019).
+//   - After it, once and in this order: next form, HTTP calls, links, change notification. None is
+//     tried again.
 func (c *TaskCommitter) Commit(ctx context.Context, scope Scope, op OperatorIdentity, req CommitRequest) (CommitResult, error) {
 	asked, err := c.resolve(ctx, scope, op, req)
 	if err != nil {

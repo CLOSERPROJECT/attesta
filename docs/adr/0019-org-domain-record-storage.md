@@ -10,11 +10,14 @@ Each Org stream's Domain is one Mongo document holding every entity, Submission 
 
 The store derives what a write changed from what `Update`'s callback produced: the one appended Submission, its `entitiesTouched`, any new Job instance, the counters it advanced, and the records it closed. `Put` replaces a stream's records inside one transaction.
 
+A record that must exist if and only if the Domain write does is stored in the same transaction. Today that is the Passport a Commit issues ([ADR-0007](0007-org-dpp-production.md)). Links and HTTP calls ([ADR-0010](0010-org-http-side-effects.md)) follow the write and may fail without undoing it.
+
 **Locked:**
 
 - Records per entity, Submission and Job instance, written in transactions.
 - One revision per Org stream, kept in the head, +1 per write ([ADR-0015](0015-org-domain-change-feed.md)).
 - A write persists only what it changed.
+- A Passport is stored in the transaction of the Commit that issues it.
 - The logical Domain stays one per Org stream ([ADR-0014](0014-org-config-as-stream.md)).
 - Records hold no projected state (Task statuses, membership). A Commit's recorded outcomes (facts, Submissions, closing stamps, counters) are written once and never recomputed by the store.
 - Mongo runs as a replica set.
