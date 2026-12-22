@@ -45,23 +45,3 @@ func TestRolePillRowTemplateEmptyPillsRendersNothing(t *testing.T) {
 		t.Fatalf("expected empty output, got: %q", out.String())
 	}
 }
-
-func TestRolePillRowFromOrgAdminOptions(t *testing.T) {
-	got := rolePillRowFromOrgAdminOptions([]RolesPickerOption{
-		{Slug: "qa", Name: "QA Reviewer", Palette: "emerald"},
-		{Slug: " ", Name: "", Palette: "red"},
-	}, "lg")
-	if got.Size != "lg" || len(got.Pills) != 1 || got.Pills[0].Label != "QA Reviewer" {
-		t.Fatalf("unexpected row: %#v", got)
-	}
-}
-
-func TestRolePillRowSelectedFromOrgAdminOptions(t *testing.T) {
-	got := rolePillRowSelectedFromOrgAdminOptions([]RolesPickerOption{
-		{Slug: "qa", Name: "QA", Palette: "emerald", Selected: true},
-		{Slug: "ops", Name: "Ops", Palette: "orange", Selected: false},
-	}, "sm")
-	if got.Size != "sm" || len(got.Pills) != 1 || got.Pills[0].Label != "QA" {
-		t.Fatalf("unexpected selected row: %#v", got)
-	}
-}

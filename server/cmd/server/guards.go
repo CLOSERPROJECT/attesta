@@ -146,7 +146,7 @@ func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Re
 		return nil, false
 	}
 	if waiting.Any() {
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 		return nil, false
 	}
 	return r, true
@@ -164,7 +164,7 @@ func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request,
 		return nil, false
 	}
 	if !userHasOrganizationContext(visitor.User) {
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 		return nil, false
 	}
 	return remember(r, OrgAdmin{visitor}), true

@@ -19,7 +19,7 @@ import (
 
 var categoryNameInput = regexp.MustCompile(`<input id="categories-editor-name" name="(name_[a-z]+)" type="text" lang="[a-z]+" value="([^"]*)"`)
 
-func nameField(t *testing.T, p page) string {
+func nameField(t *testing.T, p shownPage) string {
 	t.Helper()
 	m := categoryNameInput.FindStringSubmatch(p.raw)
 	if m == nil {
@@ -28,7 +28,7 @@ func nameField(t *testing.T, p page) string {
 	return m[1] + "=" + m[2]
 }
 
-func (b *adminStreamsBench) submit(target string, form url.Values) page {
+func (b *adminStreamsBench) submit(target string, form url.Values) shownPage {
 	b.Helper()
 	rec := b.do(http.MethodPost, target, platformAdminSessionValue(), form)
 	if rec.Code != http.StatusOK {
@@ -166,7 +166,7 @@ func TestPagesShowCategoriesInTheReadersLanguage(t *testing.T) {
 			t.Fatalf("GET /my = %d: %s", member.Code, member.Body)
 		}
 		for target, tc := range map[string]struct {
-			page  page
+			page  shownPage
 			wants []string
 		}{
 			"/":                        {b.visit("/?category=supply-chain&subCategory=procurement"), []string{category, sub}},

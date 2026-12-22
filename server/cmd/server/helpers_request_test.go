@@ -10,25 +10,6 @@ import (
 	"time"
 )
 
-func TestIsHTMXRequest(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("HX-Request", "TrUe")
-	if !isHTMXRequest(req) {
-		t.Fatal("expected HX-Request header to be case-insensitive true")
-	}
-
-	notHTMX := httptest.NewRequest(http.MethodGet, "/", nil)
-	notHTMX.Header.Set("HX-Request", "false")
-	if isHTMXRequest(notHTMX) {
-		t.Fatal("expected HX-Request false to return false")
-	}
-
-	missing := httptest.NewRequest(http.MethodGet, "/", nil)
-	if isHTMXRequest(missing) {
-		t.Fatal("expected missing HX-Request header to return false")
-	}
-}
-
 func TestEnvOr(t *testing.T) {
 	if got := envOr("ATTESTA_TEST_ENV_OR_UNSET", "fallback"); got != "fallback" {
 		t.Fatalf("envOr for unset value = %q, want fallback", got)

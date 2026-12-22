@@ -9,7 +9,7 @@ import (
 func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
 	if !affiliation.IsAffiliated(identityUserForAffiliation(user)) {
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 		return
 	}
 	if allowed, authErr := canAccessOrgAdminConsole(r.Context(), s.authorizer, user); authErr != nil {

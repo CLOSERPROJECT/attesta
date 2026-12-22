@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"html"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -93,8 +94,8 @@ func TestHandlePublicHomeIsBlankAndPublic(t *testing.T) {
 	if strings.Contains(body, `>Platform</p>`) {
 		t.Fatalf("expected Platform footer heading not rendered, got %q", body)
 	}
-	if server.site.templates["en"].Lookup("public_home_footer_nav") == nil {
-		t.Fatal("expected parked template define public_home_footer_nav")
+	if err := parseTestTemplates(t).ExecuteTemplate(io.Discard, "public_home_footer_nav", nil); err != nil {
+		t.Fatalf("expected parked template define public_home_footer_nav: %v", err)
 	}
 }
 

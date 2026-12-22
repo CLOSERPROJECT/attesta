@@ -29,7 +29,7 @@ type adminStreamsBench struct {
 	server   *Server
 	mux      http.Handler
 	store    taxonomy.Store
-	cats     Catalogs
+	cats     map[string]siteMessages
 	locale   string
 	versions int
 }
@@ -140,14 +140,14 @@ func (b *adminStreamsBench) do(method, target, session string, form url.Values) 
 }
 
 // page is the readable form of a response: no entities, and single spaces.
-type page struct{ raw, text string }
+type shownPage struct{ raw, text string }
 
-func readPage(rec *httptest.ResponseRecorder) page {
+func readPage(rec *httptest.ResponseRecorder) shownPage {
 	raw := strings.Join(strings.Fields(html.UnescapeString(rec.Body.String())), " ")
-	return page{raw: raw, text: strings.Join(strings.Fields(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(raw, " ")), " ")}
+	return shownPage{raw: raw, text: strings.Join(strings.Fields(regexp.MustCompile(`<[^>]*>`).ReplaceAllString(raw, " ")), " ")}
 }
 
-func (b *adminStreamsBench) get(target string) page {
+func (b *adminStreamsBench) get(target string) shownPage {
 	b.Helper()
 	rec := b.do(http.MethodGet, target, platformAdminSessionValue(), nil)
 	if rec.Code != http.StatusOK {
@@ -156,20 +156,20 @@ func (b *adminStreamsBench) get(target string) page {
 	return readPage(rec)
 }
 
-func (b *adminStreamsBench) post(ref string, form url.Values) (*httptest.ResponseRecorder, page) {
+func (b *adminStreamsBench) post(ref string, form url.Values) (*httptest.ResponseRecorder, shownPage) {
 	b.Helper()
 	rec := b.do(http.MethodPost, adminStreamPath(ref), platformAdminSessionValue(), form)
 	return rec, readPage(rec)
 }
 
-func (b *adminStreamsBench) says(p page, key string, args ...any) {
+func (b *adminStreamsBench) says(p shownPage, key string, args ...any) {
 	b.Helper()
 	if want := b.cats[b.locale].T(key, args...); !strings.Contains(p.text, want) {
 		b.Errorf("%s: page does not say %q:\n%s", b.locale, want, p.text)
 	}
 }
 
-func (b *adminStreamsBench) saysNot(p page, key string, args ...any) {
+func (b *adminStreamsBench) saysNot(p shownPage, key string, args ...any) {
 	b.Helper()
 	if no := b.cats[b.locale].T(key, args...); strings.Contains(p.text, no) {
 		b.Errorf("%s: page says %q", b.locale, no)
@@ -182,7 +182,7 @@ var (
 )
 
 // form finds the form whose hidden inputs include all of the given pairs.
-func (b *adminStreamsBench) form(p page, pairs ...string) (ref string, form url.Values, ok bool) {
+func (b *adminStreamsBench) form(p shownPage, pairs ...string) (ref string, form url.Values, ok bool) {
 	for _, f := range formTag.FindAllStringSubmatch(p.raw, -1) {
 		form = url.Values{}
 		for _, input := range inputTag.FindAllStringSubmatch(f[0], -1) {
@@ -201,7 +201,7 @@ func (b *adminStreamsBench) form(p page, pairs ...string) (ref string, form url.
 }
 
 // act submits an action with the tick set and expects the redirect.
-func (b *adminStreamsBench) act(target, intent string, pairs ...string) page {
+func (b *adminStreamsBench) act(target, intent string, pairs ...string) shownPage {
 	b.Helper()
 	ref, form, ok := b.form(b.get(target), append([]string{"intent", intent}, pairs...)...)
 	if !ok {
@@ -211,7 +211,7 @@ func (b *adminStreamsBench) act(target, intent string, pairs ...string) page {
 	return b.redirected(b.post(ref, form))
 }
 
-func (b *adminStreamsBench) redirected(rec *httptest.ResponseRecorder, p page) page {
+func (b *adminStreamsBench) redirected(rec *httptest.ResponseRecorder, p shownPage) shownPage {
 	b.Helper()
 	if rec.Code != http.StatusSeeOther {
 		b.Fatalf("status = %d, want a redirect: %s", rec.Code, p.text)

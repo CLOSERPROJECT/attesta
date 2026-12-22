@@ -43,7 +43,7 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		enforceAuth: true,
 		now:         func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, onboardingPath(), nil)
+	req := httptest.NewRequest(http.MethodGet, onboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)

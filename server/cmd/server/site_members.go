@@ -79,3 +79,7 @@ func (m siteMembers) Attention(ctx context.Context, visitor identity.User) (Atte
 		return Attention{HasAttention: len(invitations) > 0}, nil
 	}
 }
+
+func leaveOrganizationPath() string {
+	return "/my/leave-organization"
+}

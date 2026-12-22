@@ -7,38 +7,16 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
-
-func TestHumanReadableTraceabilityTime(t *testing.T) {
-	if got := humanReadableTraceabilityTime(time.Time{}); got != "" {
-		t.Fatalf("humanReadableTraceabilityTime(zero) = %q, want empty", got)
-	}
-
-	value := time.Date(2026, 3, 5, 14, 30, 0, 0, time.FixedZone("CET", 3600))
-	if got := humanReadableTraceabilityTime(value); got != "2026-03-05 13:30 UTC" {
-		t.Fatalf("humanReadableTraceabilityTime() = %q", got)
-	}
-}
-
-func TestRFC3339UTC(t *testing.T) {
-	if got := rfc3339UTC(time.Time{}); got != "" {
-		t.Fatalf("rfc3339UTC(zero) = %q, want empty", got)
-	}
-	value := time.Date(2026, 3, 5, 14, 30, 0, 0, time.FixedZone("CET", 3600))
-	if got := rfc3339UTC(value); got != "2026-03-05T13:30:00Z" {
-		t.Fatalf("rfc3339UTC() = %q", got)
-	}
-}
 
 func TestFlashMessageFromURLResolvesCatalog(t *testing.T) {
 	server := &Server{site: testSite(t)}
-	if got := server.site.FlashText(nil, server.site.FlashCode(nil, homeConfirmationQueryKey)); got != "" {
+	if got := server.site.FlashText(nil, server.site.FlashCode(nil, "home_confirmation")); got != "" {
 		t.Fatalf("FlashText(nil) = %q, want empty", got)
 	}
 
-	req := httptest.NewRequest("GET", "/?"+homeConfirmationQueryKey+"=pa_error_invite_failed", nil)
-	got := server.site.FlashText(req, server.site.FlashCode(req, homeConfirmationQueryKey))
+	req := httptest.NewRequest("GET", "/?"+"home_confirmation"+"=pa_error_invite_failed", nil)
+	got := server.site.FlashText(req, server.site.FlashCode(req, "home_confirmation"))
 	want := loadTestCatalogs(t)[defaultLocale].T("pa_error_invite_failed")
 	if got != want {
 		t.Fatalf("FlashText() = %q, want %q", got, want)

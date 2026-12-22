@@ -13,7 +13,7 @@ func TestApplicationVersionUsesBuildCommit(t *testing.T) {
 }
 
 func TestPageBaseIncludesBuildVersion(t *testing.T) {
-	site := &Site{settings: siteSettings{buildVersion: "1.abc1234"}}
+	site := siteWith(siteSettings{buildVersion: "1.abc1234"}, "")
 
 	if got, want := site.Base(nil, "home_body").BuildVersion, "1.abc1234"; got != want {
 		t.Fatalf("Base().BuildVersion = %q, want %q", got, want)

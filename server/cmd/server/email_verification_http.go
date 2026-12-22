@@ -166,7 +166,7 @@ func (s *Server) appLandingPath(user *AccountUser, optionalNext string) string {
 	next := strings.TrimSpace(optionalNext)
 	affiliated := user != nil && affiliation.IsAffiliated(identityUserForAffiliation(user))
 	if !affiliated && (next == "" || isAppHomePath(next)) {
-		return onboardingPath()
+		return onboardingPath
 	}
 	if next != "" && strings.HasPrefix(next, "/") {
 		return next
@@ -174,7 +174,7 @@ func (s *Server) appLandingPath(user *AccountUser, optionalNext string) string {
 	if affiliated {
 		return appHomePath
 	}
-	return onboardingPath()
+	return onboardingPath
 }
 
 func (s *Server) postVerificationAppPath(r *http.Request, user *AccountUser) string {
@@ -252,4 +252,13 @@ type VerifyEmailView struct {
 	ResendDisabled         bool
 	ResendAvailableAt      int64
 	ResendRemainingSeconds int
+}
+
+func emailVerificationPath() string {
+	return "/verify"
+}
+
+func isAppHomePath(path string) bool {
+	path = strings.TrimSpace(path)
+	return path == appHomePath || path == appHomePath+"/"
 }

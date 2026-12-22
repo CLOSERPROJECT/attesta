@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 const (
@@ -184,7 +185,7 @@ func mapOrgPastInstancesView(past org.PastInstances, paths orgStreamPagePaths) *
 			InstanceID:  row.ID,
 			Label:       pastInstanceRowLabel(row),
 			ClosedAt:    humanReadableTraceabilityTime(row.ClosedAt),
-			ClosedAtISO: rfc3339UTC(row.ClosedAt),
+			ClosedAtISO: untp.FormatRFC3339UTC(row.ClosedAt),
 			Outcome:     row.Outcome,
 		}
 		if paths.DetailHref != nil {
@@ -302,4 +303,8 @@ func buildStreamBreadcrumbs(workflowKey, workflowName string) BreadcrumbsView {
 		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
 		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
 	}}
+}
+
+func streamPath(key string) string {
+	return "/my/streams/" + strings.TrimSpace(key)
 }

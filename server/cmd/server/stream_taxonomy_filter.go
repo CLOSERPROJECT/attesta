@@ -266,3 +266,11 @@ type StreamTaxonomyCatalogView struct {
 	Filter  StreamTaxonomyFilterView
 	Results StreamTaxonomyResultsView
 }
+
+// StreamTaxonomyOptionView is one option in a taxonomy filter select.
+type StreamTaxonomyOptionView struct {
+	Value    string
+	Label    string
+	IconURL  string
+	Selected bool
+}

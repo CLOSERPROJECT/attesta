@@ -115,9 +115,9 @@ func TestStreamMapTitlesSitOneLevelBelowTheirSection(t *testing.T) {
 }
 
 func TestStreamMapMarksHaveWords(t *testing.T) {
-	for locale, catalog := range loadTestCatalogs(t) {
+	for locale, messages := range messageFiles(t) {
 		for _, mark := range []StreamMapMark{StreamMapHidden, StreamMapAdded, StreamMapUnconfirmed, StreamMapGone} {
-			if !catalog.Has(mark.LabelKey()) {
+			if messages[mark.LabelKey()] == "" {
 				t.Errorf("%s has no message for mark %q", locale, mark)
 			}
 		}

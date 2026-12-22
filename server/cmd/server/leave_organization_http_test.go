@@ -74,8 +74,8 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 	}
-	if loc := rec.Header().Get("Location"); loc != onboardingPath() {
-		t.Fatalf("location = %q, want %q", loc, onboardingPath())
+	if loc := rec.Header().Get("Location"); loc != onboardingPath {
+		t.Fatalf("location = %q, want %q", loc, onboardingPath)
 	}
 	if deletedMembershipID != "mem-member" {
 		t.Fatalf("deleted membership = %q", deletedMembershipID)
@@ -139,7 +139,7 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse location: %v", err)
 	}
-	if got := parsed.Query().Get(homeErrorQueryKey); got != "home_leave_sole_admin" {
+	if got := parsed.Query().Get("home_error"); got != "home_leave_sole_admin" {
 		t.Fatalf("home_error query = %q", got)
 	}
 	if deleteCalled {
@@ -181,7 +181,7 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	postReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	postRec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(postRec, postReq)
-	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != onboardingPath() {
+	if postRec.Code != http.StatusSeeOther || postRec.Header().Get("Location") != onboardingPath {
 		t.Fatalf("unaffiliated leave status=%d loc=%q", postRec.Code, postRec.Header().Get("Location"))
 	}
 }
@@ -234,7 +234,7 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if got := parsed.Query().Get(homeErrorQueryKey); got != "home_leave_failed" {
+	if got := parsed.Query().Get("home_error"); got != "home_leave_failed" {
 		t.Fatalf("home_error=%q loc=%q", got, loc)
 	}
 }

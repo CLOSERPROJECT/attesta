@@ -171,8 +171,8 @@ func TestEmailVerificationConfirmSuccess(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if loc := rec.Header().Get("Location"); loc != pathWithNotice(onboardingPath(), "home_notice_email_verified") {
-		t.Fatalf("location = %q, want %s", loc, pathWithNotice(onboardingPath(), "home_notice_email_verified"))
+	if loc := rec.Header().Get("Location"); loc != pathWithNotice(onboardingPath, "home_notice_email_verified") {
+		t.Fatalf("location = %q, want %s", loc, pathWithNotice(onboardingPath, "home_notice_email_verified"))
 	}
 	if !completeCalled {
 		t.Fatal("expected CompleteEmailVerification to be called")
@@ -235,7 +235,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 				Status:         "active",
 				EmailVerified:  true,
 			},
-			wantLoc: onboardingPath(),
+			wantLoc: onboardingPath,
 		},
 		{
 			name: "affiliated goes home",
@@ -720,19 +720,19 @@ func TestVerifiedLandingPath(t *testing.T) {
 		{
 			name: "unaffiliated empty next goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
-			want: onboardingPath(),
+			want: onboardingPath,
 		},
 		{
 			name: "unaffiliated app home goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
 			next: appHomePath,
-			want: onboardingPath(),
+			want: onboardingPath,
 		},
 		{
 			name: "unaffiliated app home slash goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
 			next: appHomePath + "/",
-			want: onboardingPath(),
+			want: onboardingPath,
 		},
 		{
 			name: "unaffiliated explicit next wins",
@@ -761,7 +761,7 @@ func TestVerifiedLandingPath(t *testing.T) {
 			name: "unsafe next unaffiliated goes onboarding",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: true},
 			next: "https://evil.example/",
-			want: onboardingPath(),
+			want: onboardingPath,
 		},
 		{
 			name: "unsafe next affiliated goes home",
@@ -772,7 +772,7 @@ func TestVerifiedLandingPath(t *testing.T) {
 		{
 			name: "platform admin unverified unaffiliated goes onboarding",
 			user: &AccountUser{Email: "admin@example.com", IsPlatformAdmin: true, EmailVerified: false},
-			want: onboardingPath(),
+			want: onboardingPath,
 		},
 	}
 	for _, tc := range cases {
@@ -815,7 +815,7 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 
-	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != pathWithNotice(onboardingPath(), "home_notice_email_verified") {
+	if got := server.mailboxProofSuccessPath(req, mailboxProofConfirm, "user-1", false); got != pathWithNotice(onboardingPath, "home_notice_email_verified") {
 		t.Fatalf("confirm = %q", got)
 	}
 	if got := server.mailboxProofSuccessPath(req, mailboxProofInviteAccept, "user-1", false); got != appHomePath {

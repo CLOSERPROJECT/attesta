@@ -123,8 +123,8 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d body=%q", rec.Code, http.StatusSeeOther, rec.Body.String())
 		}
-		if loc := rec.Header().Get("Location"); loc != onboardingPath() {
-			t.Fatalf("location = %q, want %q", loc, onboardingPath())
+		if loc := rec.Header().Get("Location"); loc != onboardingPath {
+			t.Fatalf("location = %q, want %q", loc, onboardingPath)
 		}
 	})
 

@@ -2,11 +2,13 @@ package main
 
 import (
 	"net/http"
+	"os"
 	"strings"
 )
 
 func shouldSecureCookie(r *http.Request) bool {
-	if boolEnvOr("COOKIE_SECURE", false) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SECURE"))) {
+	case "1", "true", "yes", "on":
 		return true
 	}
 	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") {

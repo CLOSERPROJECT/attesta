@@ -1,5 +1,10 @@
 package main
 
+import (
+	"net/http"
+	"strings"
+)
+
 type LoginView struct {
 	PageBase
 	Next         string
@@ -36,4 +41,11 @@ type ResetSetView struct {
 	PageBase
 	Token    string
 	ErrorKey string
+}
+
+func requestNotice(r *http.Request) string {
+	if r == nil || r.URL == nil {
+		return ""
+	}
+	return strings.TrimSpace(r.URL.Query().Get("notice"))
 }

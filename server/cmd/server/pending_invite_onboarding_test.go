@@ -43,7 +43,7 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 		t.Fatalf("status=%d body=%q OrgSlug=%q Status=%q IsOrgAdmin=%v (pending invite must not look affiliated)",
 			rec.Code, rec.Body.String(), pendingIdentity.OrgSlug, pendingIdentity.Status, pendingIdentity.IsOrgAdmin)
 	}
-	if loc := rec.Header().Get("Location"); loc != onboardingPath() {
-		t.Fatalf("location=%q, want %q (OrgSlug=%q Status=%q)", loc, onboardingPath(), pendingIdentity.OrgSlug, pendingIdentity.Status)
+	if loc := rec.Header().Get("Location"); loc != onboardingPath {
+		t.Fatalf("location=%q, want %q (OrgSlug=%q Status=%q)", loc, onboardingPath, pendingIdentity.OrgSlug, pendingIdentity.Status)
 	}
 }

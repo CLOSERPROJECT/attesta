@@ -27,7 +27,7 @@ var (
 )
 
 // visit is what somebody without an account gets.
-func (b *adminStreamsBench) visit(target string) page {
+func (b *adminStreamsBench) visit(target string) shownPage {
 	b.Helper()
 	rec := b.do(http.MethodGet, target, "", nil)
 	if rec.Code != http.StatusOK {
@@ -70,7 +70,7 @@ func english(name string) localized.Text { return localized.Text{"en": name} }
 
 var cardTitle = regexp.MustCompile(`<h3 class="published-stream-card-title"> <a href="([^"]*)">([^<]*)</a>`)
 
-func cards(p page) string {
+func cards(p shownPage) string {
 	var names []string
 	for _, m := range cardTitle.FindAllStringSubmatch(p.raw, -1) {
 		names = append(names, m[2])
@@ -81,7 +81,7 @@ func cards(p page) string {
 var sidebarLink = regexp.MustCompile(`(?s)<a class="category-sidebar-subcategory([^"]*)".*?</a>`)
 
 // sidebar tells the links as "name number", with * for the selected and - for a muted one.
-func sidebar(p page) string {
+func sidebar(p shownPage) string {
 	var out []string
 	for _, m := range sidebarLink.FindAllStringSubmatch(p.raw, -1) {
 		visible := regexp.MustCompile(`<span class="u-visually-hidden">.*?</span>`).ReplaceAllString(m[0], "")

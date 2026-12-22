@@ -12,9 +12,8 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
-	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 const publicProductsPerPage = 12
@@ -153,7 +152,11 @@ func publicProduct(passport org.DPPRecord, organizations organizationDirectory) 
 		Href:         untp.URL(passport.GTIN, passport.Lot, passport.Serial),
 	}
 	if issued, err := time.Parse(time.RFC3339, passport.IssuedAt); err == nil {
-		view.IssuedAt, view.IssuedAtISO = humanReadableTraceabilityTime(issued), rfc3339UTC(issued)
+		view.IssuedAt, view.IssuedAtISO = humanReadableTraceabilityTime(issued), untp.FormatRFC3339UTC(issued)
 	}
 	return view
+}
+
+func publicStreamPath(key string) string {
+	return "/streams/" + strings.TrimSpace(key)
 }

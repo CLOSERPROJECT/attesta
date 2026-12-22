@@ -157,7 +157,10 @@ func TestLocaleStrategyMatchesAppParaglideConfig(t *testing.T) {
 // same label on both surfaces (today the stream_status_* tags), so the text
 // must not drift.
 func TestSharedKeysMatchAppCatalog(t *testing.T) {
-	server := loadTestCatalogs(t)
+	server, err := loadCatalogs(os.DirFS(filepath.Join("..", "..")), "messages")
+	if err != nil {
+		t.Fatal(err)
+	}
 	appDir := filepath.Join("..", "..", "..", "app", "messages")
 	app, err := loadCatalogs(os.DirFS(appDir), ".")
 	if err != nil {

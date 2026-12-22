@@ -15,7 +15,7 @@ import (
 )
 
 func TestGoTranslationKeysExistInEveryCatalog(t *testing.T) {
-	cats := loadTestCatalogs(t)
+	cats := messageFiles(t)
 	keys := collectGoCatalogKeys(t)
 	if len(keys) == 0 {
 		t.Fatal("found no Go catalog keys; scanner may be broken")
@@ -159,7 +159,7 @@ func TestEveryCatalogKeyIsUsed(t *testing.T) {
 		quoted[m[1]] = true
 	}
 	plural := regexp.MustCompile(`_(one|other|two|many)$`)
-	for key := range loadTestCatalogs(t)[defaultLocale] {
+	for key := range messageFiles(t)[defaultLocale] {
 		runtime := slices.ContainsFunc(runtimeKeyPrefixes, func(p string) bool { return strings.HasPrefix(key, p) })
 		if !runtime && !quoted[key] && !quoted[plural.ReplaceAllString(key, "")] {
 			t.Errorf("catalog key %q is used nowhere", key)

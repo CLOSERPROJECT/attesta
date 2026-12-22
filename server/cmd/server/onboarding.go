@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
-
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
+	"github.com/CLOSERPROJECT/attesta/server/internal/untp"
 )
 
 const onboardingJoinSearchLimit = 12
@@ -104,13 +104,13 @@ func (s onboardingPages) Decide(w http.ResponseWriter, r *http.Request, visitor 
 			s.renderOnboardingHub(w, r, user, affiliationInviteErrorKey(err))
 			return
 		}
-		http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+		http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 		return
 	case "withdraw":
 		err := aff.Withdraw(r.Context(), identityUser)
 		switch {
 		case err == nil:
-			http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+			http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 		case errors.Is(err, affiliation.ErrNotFound), errors.Is(err, affiliation.ErrWithdrawFailed):
 			s.renderOnboardingHub(w, r, user, affiliationWithdrawErrorKey(err))
 		default:
@@ -128,8 +128,8 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 		PageBase:           s.site.BaseFor(r, user.person(), "onboarding_body"),
 		JoinHref:           onboardingJoinPath(),
 		RequestOrgHref:     onboardingRequestOrganizationPath(),
-		WithdrawActionHref: onboardingPath(),
-		InviteActionHref:   onboardingPath(),
+		WithdrawActionHref: onboardingPath,
+		InviteActionHref:   onboardingPath,
 		ErrorKey:           strings.TrimSpace(errorKey),
 		Confirmation:       s.site.FlashCode(r, "notice"),
 	}
@@ -163,7 +163,7 @@ func (s *Server) renderOnboardingHub(w http.ResponseWriter, r *http.Request, use
 				OrgName:      invite.OrgName,
 				Roles:        roles,
 				InvitedAt:    humanReadableTraceabilityTime(invite.InvitedAt),
-				InvitedAtISO: rfc3339UTC(invite.InvitedAt),
+				InvitedAtISO: untp.FormatRFC3339UTC(invite.InvitedAt),
 				DialogAccept: fmt.Sprintf("accept-invite-dialog-%d", i),
 				DialogReject: fmt.Sprintf("reject-invite-dialog-%d", i),
 			})
@@ -235,7 +235,7 @@ func (s onboardingPages) Join(w http.ResponseWriter, r *http.Request, visitor Ve
 		s.renderOnboardingJoin(w, r, user, affiliationJoinRequestErrorKey(err), searchQuery, orgSlug, page)
 		return
 	}
-	http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+	http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 }
 
 func (s onboardingPages) RequestForm(w http.ResponseWriter, r *http.Request, visitor Verified) {
@@ -254,7 +254,7 @@ func (s onboardingPages) Request(w http.ResponseWriter, r *http.Request, visitor
 		s.renderOnboardingRequestOrganization(w, r, user, affiliationOrganizationCreationErrorKey(err), name)
 		return
 	}
-	http.Redirect(w, r, onboardingPath(), http.StatusSeeOther)
+	http.Redirect(w, r, onboardingPath, http.StatusSeeOther)
 }
 
 func (s *Server) renderOnboardingJoin(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) {
@@ -320,7 +320,7 @@ func (s *Server) buildOnboardingJoinDialogView(w http.ResponseWriter, r *http.Re
 func (s *Server) buildOnboardingJoinView(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, searchQuery, selectedOrgSlug string, requestedPage int) (OnboardingJoinView, bool) {
 	view := OnboardingJoinView{
 		PageBase:        s.site.BaseFor(r, user.person(), "onboarding_join_body"),
-		BackLink:        BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
+		BackLink:        BackLinkView{Href: onboardingPath, LabelKey: "onboarding_title"},
 		ErrorKey:        strings.TrimSpace(errorKey),
 		SearchQuery:     strings.TrimSpace(searchQuery),
 		SelectedOrgSlug: strings.TrimSpace(selectedOrgSlug),
@@ -448,7 +448,7 @@ func normalizeOnboardingJoinPage(raw int, totalItems int) int {
 func (s *Server) renderOnboardingRequestOrganization(w http.ResponseWriter, r *http.Request, user *AccountUser, errorKey, nameValue string) {
 	view := OnboardingRequestOrganizationView{
 		PageBase:  s.site.BaseFor(r, user.person(), "onboarding_request_organization_body"),
-		BackLink:  BackLinkView{Href: onboardingPath(), LabelKey: "onboarding_title"},
+		BackLink:  BackLinkView{Href: onboardingPath, LabelKey: "onboarding_title"},
 		ErrorKey:  strings.TrimSpace(errorKey),
 		NameValue: strings.TrimSpace(nameValue),
 	}
@@ -597,4 +597,10 @@ func onboardingJoinPath() string {
 
 func onboardingRequestOrganizationPath() string {
 	return "/my/onboarding/request-organization"
+}
+
+// BackLinkView is the view model for templates/components/back_link.html.
+type BackLinkView struct {
+	Href     string
+	LabelKey string
 }

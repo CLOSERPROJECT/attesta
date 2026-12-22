@@ -4,20 +4,6 @@ import (
 	"strings"
 )
 
-// StreamTaxonomyOptionView is one option in a taxonomy filter select.
-type StreamTaxonomyOptionView struct {
-	Value    string
-	Label    string
-	IconURL  string
-	Selected bool
-}
-
-// BackLinkView is the view model for templates/components/back_link.html.
-type BackLinkView struct {
-	Href     string
-	LabelKey string
-}
-
 // BreadcrumbItem is one crumb in templates/components/breadcrumbs.html.
 type BreadcrumbItem struct {
 	Label   Message

@@ -35,7 +35,7 @@ func (b *adminStreamsBench) issue(name string, n int) {
 
 var productName = regexp.MustCompile(`<a class="public-stream-product-name" href="([^"]*)"> ([^<]*) </a>`)
 
-func products(p page) string {
+func products(p shownPage) string {
 	var names []string
 	for _, m := range productName.FindAllStringSubmatch(p.raw, -1) {
 		names = append(names, m[2])

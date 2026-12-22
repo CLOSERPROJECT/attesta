@@ -677,8 +677,8 @@ func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verifie
 		JoinRequestsBand:           joinRequestsBand,
 		OrgCreationBand:            orgCreationBand,
 		PendingOrgCreationRequests: orgCreationBand.PendingOrgCreationRequests,
-		Error:                      s.site.FlashCode(r, homeErrorQueryKey),
-		Confirmation:               s.site.FlashCode(r, homeConfirmationQueryKey),
+		Error:                      s.site.FlashCode(r, "home_error"),
+		Confirmation:               s.site.FlashCode(r, "home_confirmation"),
 	}
 	if key := s.site.FlashCode(r, "notice"); key != "" {
 		view.Confirmation = key

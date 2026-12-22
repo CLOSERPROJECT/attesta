@@ -156,7 +156,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	// empty AccountUser is unaffiliated → redirect onboarding
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath() {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != onboardingPath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
 }
