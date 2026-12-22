@@ -13,10 +13,10 @@ import (
 func seedProcurementTaxonomy(t *testing.T, store Store) {
 	t.Helper()
 	if err := store.ReplaceTaxonomy(t.Context(), []Category{
-		{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
+		{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
 	}, []SubCategory{
-		{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1},
-		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Name: "Order Fulfillment", Icon: "order-fulfillment", SortOrder: 2},
+		{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
+		{CategorySlug: "supply-chain", Slug: "order-fulfillment", Names: english("Order Fulfillment"), Icon: "order-fulfillment", SortOrder: 2},
 	}); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}

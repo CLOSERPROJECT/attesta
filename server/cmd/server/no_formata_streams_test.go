@@ -17,10 +17,10 @@ func newNoFormataServer(t *testing.T) *Server {
 		return []IdentityOrg{{Slug: "feragame", Name: "Feragame"}}, nil
 	}
 	server.identity = identity
-	if _, err := server.store.CreateCategory(t.Context(), Category{Name: "Energy", Slug: "energy", Icon: "batch-traceability"}); err != nil {
+	if _, err := server.store.CreateCategory(t.Context(), Category{Names: english("Energy"), Slug: "energy", Icon: "batch-traceability"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := server.store.CreateSubCategory(t.Context(), SubCategory{Name: "Solar", Slug: "solar", Icon: "procurement-workflow", CategorySlug: "energy"}); err != nil {
+	if _, err := server.store.CreateSubCategory(t.Context(), SubCategory{Names: english("Solar"), Slug: "solar", Icon: "procurement-workflow", CategorySlug: "energy"}); err != nil {
 		t.Fatal(err)
 	}
 	return server

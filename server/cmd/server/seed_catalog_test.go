@@ -91,11 +91,11 @@ func TestTaxonomyLeavesFromTree(t *testing.T) {
 func TestSeedCatalogStreamsFillsEveryLeafAndReplaces(t *testing.T) {
 	store := NewMemoryStore()
 	if err := store.ReplaceTaxonomy(t.Context(),
-		[]Category{{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1},
-			{Slug: "compliance-and-quality", Name: "Compliance", Icon: "quality-control", SortOrder: 2}},
+		[]Category{{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1},
+			{Slug: "compliance-and-quality", Names: english("Compliance"), Icon: "quality-control", SortOrder: 2}},
 		[]SubCategory{
-			{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1},
-			{CategorySlug: "compliance-and-quality", Slug: "inspection", Name: "Inspection", Icon: "inspection-workflow", SortOrder: 1},
+			{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1},
+			{CategorySlug: "compliance-and-quality", Slug: "inspection", Names: english("Inspection"), Icon: "inspection-workflow", SortOrder: 1},
 		},
 	); err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
@@ -203,8 +203,8 @@ func TestSeedCatalogStreamsFillsEveryLeafAndReplaces(t *testing.T) {
 func TestSeedCatalogStreamsUsesPackTemplatesNotLiveFormata(t *testing.T) {
 	store := NewMemoryStore()
 	_ = store.ReplaceTaxonomy(t.Context(),
-		[]Category{{Slug: "supply-chain", Name: "Supply Chain", Icon: "batch-traceability", SortOrder: 1}},
-		[]SubCategory{{CategorySlug: "supply-chain", Slug: "procurement", Name: "Procurement", Icon: "procurement-workflow", SortOrder: 1}},
+		[]Category{{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 1}},
+		[]SubCategory{{CategorySlug: "supply-chain", Slug: "procurement", Names: english("Procurement"), Icon: "procurement-workflow", SortOrder: 1}},
 	)
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "demo.yaml"), []byte(minimalCategorizedWorkflowYAML("")), 0o644); err != nil {

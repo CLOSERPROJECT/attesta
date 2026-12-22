@@ -2,10 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // TaxonomyCategoryNode is a nested category in the platform taxonomy tree.
@@ -38,15 +42,69 @@ type TaxonomySubCategoryNode struct {
 
 // CategoriesEditorForm is inline create/edit state for the categories admin panel.
 type CategoriesEditorForm struct {
-	Open        bool
-	Level       string // "group" | "leaf"
-	Mode        string // "create" | "edit"
-	ParentSlug  string
-	Slug        string // edit only
+	Open       bool
+	Level      string // "group" | "leaf"
+	Mode       string // "create" | "edit"
+	ParentSlug string
+	Slug       string // edit only
+	Icon       string
+	Error      string
+	// Name and Description are the ones of Locale.
+	Locale      string
+	Locales     []TemplateLocale
 	Name        string
-	Icon        string
 	Description string
-	Error       string
+	Required    bool // the name, because Locale is the primary one
+	HintKey     string
+	// Typed is text in other languages that is not saved yet.
+	Typed []AdminTypedText
+	// typedNames and typedDescriptions are what the admin posted.
+	typedNames        localized.Text
+	typedDescriptions localized.Text
+}
+
+// show fills the fields with what is saved, under what the admin typed.
+func (f *CategoriesEditorForm) show(names, descriptions localized.Text, reader string) {
+	if f.Locale == "" {
+		f.Locale = reader
+		if f.Mode == "create" {
+			f.Locale = localized.Primary
+		}
+	}
+	f.Locales = chromeLocales(f.Locale)
+	f.Required = f.Locale == localized.Primary
+	switch {
+	case !f.Required:
+		f.HintKey = "admin_text_hint_translation"
+	case f.Mode == "create":
+		f.HintKey = "admin_text_hint_english"
+	}
+	f.Name = typedOver(names, f.typedNames)[f.Locale]
+	f.Description = typedOver(descriptions, f.typedDescriptions)[f.Locale]
+	f.Typed = append(unsavedText("name", f.Locale, f.typedNames, names),
+		unsavedText("description", f.Locale, f.typedDescriptions, descriptions)...)
+}
+
+// savedTaxonomyText is what the edited record holds; nothing when the form
+// creates one, or when the record is gone.
+func (s *Server) savedTaxonomyText(ctx context.Context, form CategoriesEditorForm) (names, descriptions localized.Text, icon string, err error) {
+	switch {
+	case form.Mode != "edit":
+	case form.Level == "group":
+		var category *Category
+		if category, err = s.store.GetCategoryBySlug(ctx, form.Slug); err == nil {
+			names, icon = category.Names, category.Icon
+		}
+	case form.Level == "leaf":
+		var sub *SubCategory
+		if sub, err = s.store.GetSubCategoryBySlug(ctx, form.ParentSlug, form.Slug); err == nil {
+			names, descriptions, icon = sub.Names, sub.Descriptions, sub.Icon
+		}
+	}
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		err = nil
+	}
+	return names, descriptions, icon, err
 }
 
 // CategoriesEditorView is the server-rendered categories CRUD editor panel.
@@ -145,41 +203,8 @@ func parseCategoriesEditorQuery(q url.Values) CategoriesEditorForm {
 	return form
 }
 
-func populateCategoriesEditorFormFromTree(form *CategoriesEditorForm, categories []TaxonomyCategoryNode) {
-	if form == nil || !form.Open || form.Mode != "edit" {
-		return
-	}
-
-	switch form.Level {
-	case "group":
-		for _, category := range categories {
-			if category.Slug != form.Slug {
-				continue
-			}
-			form.Name = category.Name
-			form.Icon = category.Icon
-			return
-		}
-	case "leaf":
-		for _, category := range categories {
-			if category.Slug != form.ParentSlug {
-				continue
-			}
-			for _, sub := range category.SubCategories {
-				if sub.Slug != form.Slug {
-					continue
-				}
-				form.Name = sub.Name
-				form.Icon = sub.Icon
-				form.Description = sub.Description
-				return
-			}
-		}
-	}
-}
-
-func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
-	nodes, err := loadTaxonomyTree(ctx, s.store)
+func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, locale, formErr, confirmation string, formState *CategoriesEditorForm) (CategoriesEditorView, error) {
+	nodes, err := loadTaxonomyTree(ctx, s.store, locale)
 	if err != nil {
 		return CategoriesEditorView{}, err
 	}
@@ -198,7 +223,16 @@ func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, fo
 		form = *formState
 	} else {
 		form = parseCategoriesEditorQuery(q)
-		populateCategoriesEditorFormFromTree(&form, categories)
+	}
+	if form.Open {
+		names, descriptions, icon, err := s.savedTaxonomyText(ctx, form)
+		if err != nil {
+			return CategoriesEditorView{}, err
+		}
+		if formState == nil {
+			form.Icon = icon
+		}
+		form.show(names, descriptions, locale)
 	}
 	form.Error = strings.TrimSpace(formErr)
 
@@ -218,7 +252,8 @@ func (s *Server) buildCategoriesEditorView(ctx context.Context, q url.Values, fo
 	}, nil
 }
 
-func loadTaxonomyTree(ctx context.Context, store Store) ([]TaxonomyCategoryNode, error) {
+// loadTaxonomyTree gives the names and descriptions in the language of the reader.
+func loadTaxonomyTree(ctx context.Context, store Store, locale string) ([]TaxonomyCategoryNode, error) {
 	categories, err := store.ListCategories(ctx)
 	if err != nil {
 		return nil, err
@@ -234,17 +269,17 @@ func loadTaxonomyTree(ctx context.Context, store Store) ([]TaxonomyCategoryNode,
 		subNodes := make([]TaxonomySubCategoryNode, 0, len(subs))
 		for _, sub := range subs {
 			subNodes = append(subNodes, TaxonomySubCategoryNode{
-				Name:        sub.Name,
+				Name:        sub.Names.In(locale),
 				Slug:        sub.Slug,
 				Icon:        sub.Icon,
 				IconURL:     taxonomyIconURL(sub.Icon),
 				SortOrder:   sub.SortOrder,
-				Description: sub.Description,
+				Description: sub.Descriptions.In(locale),
 			})
 		}
 
 		nodes = append(nodes, TaxonomyCategoryNode{
-			Name:          category.Name,
+			Name:          category.Names.In(locale),
 			Slug:          category.Slug,
 			Icon:          category.Icon,
 			IconURL:       taxonomyIconURL(category.Icon),

@@ -56,7 +56,7 @@ func (s *Server) adminStreamPages(r *http.Request) (adminStreamPages, error) {
 	if err != nil {
 		return adminStreamPages{}, err
 	}
-	taxonomy, err := loadTaxonomyTree(r.Context(), s.store)
+	taxonomy, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 	if err != nil {
 		return adminStreamPages{}, err
 	}

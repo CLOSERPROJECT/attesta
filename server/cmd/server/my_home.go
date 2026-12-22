@@ -160,14 +160,14 @@ func (s *Server) streamManagementFlags(ctx context.Context, user *AccountUser, k
 	return canClone, canEdit, editRequiresPurge, canDelete, deleteReasonKey
 }
 
-func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
+func (s *Server) buildMyHomeCatalogData(ctx context.Context, user *AccountUser, locale string) ([]TaxonomyCategoryNode, []MyHomeStreamGroupView, error) {
 	catalog, err := s.listableFormataStreams()
 	if err != nil {
 		return nil, nil, err
 	}
 	var categories []TaxonomyCategoryNode
 	if s.store != nil {
-		categories, err = loadTaxonomyTree(ctx, s.store)
+		categories, err = loadTaxonomyTree(ctx, s.store, locale)
 		if err != nil {
 			return nil, nil, err
 		}

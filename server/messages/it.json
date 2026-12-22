@@ -586,6 +586,8 @@
 	"admin_taxonomy_error_subcategory_referenced": "Sottocategoria referenziata da uno stream",
 	"admin_taxonomy_error_subcategory_not_found": "Sottocategoria non trovata",
 	"admin_taxonomy_error_save_failed": "Impossibile salvare la modifica. Riprova.",
+	"admin_taxonomy_error_name_english": "Scrivi prima un nome in inglese. Viene mostrato quando manca una traduzione.",
+	"admin_taxonomy_error_description_english": "Scrivi la descrizione anche in inglese. Viene mostrata quando manca una traduzione.",
 	"admin_taxonomy_reason_has_subcategories": "Ha sottocategorie",
 	"admin_taxonomy_reason_referenced_by_stream": "Referenziata da uno stream",
 	"org_admin_org_admin_capabilities_hint": "Può gestire profilo organizzazione, ruoli e membri.",

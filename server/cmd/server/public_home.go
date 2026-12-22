@@ -99,7 +99,8 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}
-	taxonomy, err := loadTaxonomyTree(r.Context(), s.store)
+	locale := localeFromRequest(r)
+	taxonomy, err := loadTaxonomyTree(r.Context(), s.store, locale)
 	if err != nil {
 		return PublicHomeStreamsView{}, err
 	}
@@ -111,7 +112,6 @@ func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, erro
 	if !taxonomyHasPath(taxonomy, selected.Category, selected.Slug) {
 		selected = streams.SubCategory{}
 	}
-	locale := localeFromRequest(r)
 	sortForReader(published, taxonomy, locale)
 	return buildPublicHomeStreams(published, taxonomy, s.organizationDirectory(r.Context()), locale, selected), nil
 }

@@ -109,6 +109,8 @@ const (
 	adminTaxonomyErrorSubcategoryReferenced  = "admin_taxonomy_error_subcategory_referenced"
 	adminTaxonomyErrorSubcategoryNotFound    = "admin_taxonomy_error_subcategory_not_found"
 	adminTaxonomyErrorSaveFailed             = "admin_taxonomy_error_save_failed"
+	adminTaxonomyErrorNameEnglish            = "admin_taxonomy_error_name_english"
+	adminTaxonomyErrorDescriptionEnglish     = "admin_taxonomy_error_description_english"
 	adminTaxonomyReasonHasSubcategories      = "admin_taxonomy_reason_has_subcategories"
 	adminTaxonomyReasonReferencedByStream    = "admin_taxonomy_reason_referenced_by_stream"
 )
@@ -148,6 +150,10 @@ func taxonomyMutationErrorKey(err, blockedErr error, blockedKey, notFoundKey str
 	switch {
 	case err == nil:
 		return ""
+	case errors.Is(err, ErrTaxonomyNameMissing):
+		return adminTaxonomyErrorNameEnglish
+	case errors.Is(err, ErrTaxonomyDescriptionMissing):
+		return adminTaxonomyErrorDescriptionEnglish
 	case errors.Is(err, ErrTaxonomySlugExists):
 		return adminTaxonomyErrorSlugExists
 	case errors.Is(err, ErrInvalidTaxonomyIcon):

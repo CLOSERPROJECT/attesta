@@ -76,7 +76,7 @@ func seedStreams(ctx context.Context, deps SeedDeps) error {
 	if err != nil {
 		return err
 	}
-	taxonomy, err := loadTaxonomyTree(ctx, deps.Store)
+	taxonomy, err := loadTaxonomyTree(ctx, deps.Store, localized.Primary)
 	if err != nil {
 		return err
 	}

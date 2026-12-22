@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
 )
 
 var catalogStreamNameVariants = []string{"Pilot", "Standard", "Extended"}
@@ -106,7 +108,7 @@ func seedCatalogStreams(ctx context.Context, store Store, configDir string, now 
 		return zero, fmt.Errorf("catalog stream seed: rng is required")
 	}
 
-	tree, err := loadTaxonomyTree(ctx, store)
+	tree, err := loadTaxonomyTree(ctx, store, localized.Primary)
 	if err != nil {
 		return zero, err
 	}

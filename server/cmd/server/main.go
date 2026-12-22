@@ -2163,7 +2163,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		if candidates, ok := prepareDiscoveryTaxonomyCandidates(items, discoveryStreams); ok {
 			var categories []TaxonomyCategoryNode
 			if s.store != nil {
-				categories, err = loadTaxonomyTree(r.Context(), s.store)
+				categories, err = loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 				if err != nil {
 					logRequestError(r, err, "load discovery taxonomy")
 					http.Error(w, "internal error", http.StatusInternalServerError)
@@ -2407,7 +2407,7 @@ func (s *Server) handlePublicCatalog(w http.ResponseWriter, r *http.Request) {
 		return response.Roles[i].Slug < response.Roles[j].Slug
 	})
 
-	categories, err := loadTaxonomyTree(r.Context(), s.store)
+	categories, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 	if err != nil {
 		http.Error(w, "failed to load taxonomy", http.StatusInternalServerError)
 		return

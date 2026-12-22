@@ -68,7 +68,7 @@ func (s *Server) handlePublicStream(w http.ResponseWriter, r *http.Request) {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load public stream %q", slug)
 		return
 	}
-	taxonomy, err := loadTaxonomyTree(r.Context(), s.store)
+	taxonomy, err := loadTaxonomyTree(r.Context(), s.store, localeFromRequest(r))
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load stream", err, "failed to load categories")
 		return

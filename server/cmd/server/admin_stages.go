@@ -20,7 +20,7 @@ func (s *Server) handleAdminStages(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderStagesCatalog(w http.ResponseWriter, r *http.Request, admin *AccountUser) {
-	categories, groups, err := s.buildMyHomeCatalogData(r.Context(), admin)
+	categories, groups, err := s.buildMyHomeCatalogData(r.Context(), admin, localeFromRequest(r))
 	if err != nil {
 		logAndHTTPError(w, r, http.StatusInternalServerError, "failed to load platform stage catalog", err, "failed to load platform admin stages")
 		return

@@ -191,7 +191,7 @@ func TestPlatformAdminCategoriesPanelNewGroupForm(t *testing.T) {
 	if !strings.Contains(body, `name="intent"`) || !strings.Contains(body, `value="create"`) {
 		t.Fatalf("expected create intent in group form, got:\n%s", body)
 	}
-	if strings.Contains(body, `name="description"`) || strings.Contains(body, "categories-editor-description") {
+	if strings.Contains(body, `name="description_`) || strings.Contains(body, "categories-editor-description") {
 		t.Fatalf("group form must not include description field, got:\n%s", body)
 	}
 }
@@ -334,7 +334,7 @@ func TestPlatformAdminCategoriesPanelFormIconGridAndCancel(t *testing.T) {
 		`data-taxonomy-icon-picker`,
 		`/static/taxonomy/weee.svg`,
 		`/static/taxonomy/batch-traceability.svg`,
-		`name="description"`,
+		`name="description_`,
 		`hx-get="/admin/categories"`,
 		`hx-target="#platform-admin-categories"`,
 		`id="categories-editor-form"`,
