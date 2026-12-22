@@ -82,11 +82,11 @@ func (s publicPages) StreamList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) publicPageBase(r *http.Request, body string) page.Base {
-	user, _, err := s.currentUser(r)
+	visitor, err := s.guards().Visitor(r)
 	if err != nil {
 		return s.site.Base(r, body)
 	}
-	return s.site.BaseFor(r, user.person(), body)
+	return s.site.BaseFor(r, visitor.User.person(), body)
 }
 
 func (s *Server) publicHomeStreams(r *http.Request) (PublicHomeStreamsView, error) {

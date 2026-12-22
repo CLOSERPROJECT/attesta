@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,11 +64,15 @@ func TestAccountUserFromIdentity(t *testing.T) {
 	}
 }
 
-func TestReadSessionAndCurrentUserIdentityOnly(t *testing.T) {
+func TestVisitorFromIdentity(t *testing.T) {
 	now := time.Now().UTC()
-	server := &Server{
-		authorizer: fakeAuthorizer{},
-		identity: &identitytest.Store{
+	var forgotten []string
+	guards := NewGuards(
+		&identitytest.Store{
+			DeleteSessionFunc: func(_ context.Context, secret string) error {
+				forgotten = append(forgotten, secret)
+				return nil
+			},
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				if sessionSecret == "expired" {
 					return identitytest.Session(sessionSecret, "user-1", now.Add(-time.Hour)), nil
@@ -78,40 +83,42 @@ func TestReadSessionAndCurrentUserIdentityOnly(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "user@example.com", OrgSlug: "acme", RoleSlugs: []string{"qa-reviewer"}, Status: "active"}, nil
 			},
 		},
-		now: func() time.Time { return now },
-	}
+		nil, nil, func() time.Time { return now },
+	)
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "ok"})
-	user, session, err := server.currentUser(req)
+	visitor, err := guards.Visitor(req)
 	if err != nil {
-		t.Fatalf("currentUser error: %v", err)
+		t.Fatalf("Visitor error: %v", err)
 	}
+	user, session := visitor.User, visitor.Session
 	if session.Secret != "ok" || user.Email != "user@example.com" || user.OrgSlug != "acme" {
 		t.Fatalf("user/session = %#v %#v", user, session)
 	}
 
 	expiredReq := httptest.NewRequest(http.MethodGet, "/", nil)
 	expiredReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: "expired"})
-	if _, err := server.readSession(expiredReq); !errors.Is(err, identity.ErrUnauthorized) {
-		t.Fatalf("expired readSession error = %v", err)
+	if _, err := guards.Visitor(expiredReq); !errors.Is(err, identity.ErrUnauthorized) {
+		t.Fatalf("expired session error = %v", err)
+	}
+	if !slices.Equal(forgotten, []string{"expired"}) {
+		t.Fatalf("identity was told to forget %q, want only the expired session", forgotten)
 	}
 }
 
-func TestReadSessionRequiresIdentity(t *testing.T) {
-	server := &Server{
-		authorizer: fakeAuthorizer{}}
+func TestVisitorNeedsIdentity(t *testing.T) {
+	guards := NewGuards(nil, nil, nil, time.Now)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
-	if _, err := server.readSession(req); !errors.Is(err, identity.ErrUnauthorized) {
-		t.Fatalf("readSession error = %v", err)
+	if _, err := guards.Visitor(req); !errors.Is(err, identity.ErrUnauthorized) {
+		t.Fatalf("Visitor error = %v", err)
 	}
 }
 
-func TestCurrentUserPropagatesIdentityLookupError(t *testing.T) {
-	server := &Server{
-		authorizer: fakeAuthorizer{},
-		identity: &identitytest.Store{
+func TestVisitorPropagatesIdentityLookupError(t *testing.T) {
+	guards := NewGuards(
+		&identitytest.Store{
 			GetSessionFunc: func(ctx context.Context, sessionSecret string) (identity.Session, error) {
 				return identitytest.Session(sessionSecret, "user-1", time.Now().Add(time.Hour)), nil
 			},
@@ -119,15 +126,15 @@ func TestCurrentUserPropagatesIdentityLookupError(t *testing.T) {
 				return identity.User{}, errors.New("boom")
 			},
 		},
-		now: time.Now,
-	}
+		nil, nil, time.Now,
+	)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 
-	_, _, err := server.currentUser(req)
+	_, err := guards.Visitor(req)
 
 	if err == nil || !strings.Contains(err.Error(), "boom") {
-		t.Fatalf("currentUser error = %v, want boom", err)
+		t.Fatalf("Visitor error = %v, want boom", err)
 	}
 }
 
@@ -189,26 +196,30 @@ func TestSessionSecretFromRequest(t *testing.T) {
 	}
 }
 
-func TestCurrentUserReturnsPlatformAdminFromSession(t *testing.T) {
+func TestVisitorIsPlatformAdminFromSession(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	now := time.Now().UTC()
-	server := &Server{
-		authorizer: fakeAuthorizer{}, now: func() time.Time { return now }}
+	guards := NewGuards(nil, nil, nil, func() time.Time { return now })
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
 
-	user, session, err := server.currentUser(req)
-
+	visitor, err := guards.Visitor(req)
 	if err != nil {
-		t.Fatalf("currentUser error: %v", err)
+		t.Fatalf("Visitor error: %v", err)
 	}
+	user, session := visitor.User, visitor.Session
 	if session.Secret != platformAdminSessionValue() {
 		t.Fatalf("session secret = %q", session.Secret)
 	}
 	if !user.IsPlatformAdmin || user.Email != "admin@example.com" {
 		t.Fatalf("user = %#v", user)
+	}
+
+	t.Setenv("ADMIN_PASSWORD", "changed")
+	if visitor, err := guards.Visitor(req); err == nil {
+		t.Fatalf("the cookie of the old password still signs in %#v", visitor.User)
 	}
 }
 
@@ -354,28 +365,35 @@ func TestCookieAndPlatformAdminHelpers(t *testing.T) {
 		if user := platformAdminAccountUser(); user != nil {
 			t.Fatalf("platformAdminAccountUser = %#v, want nil", user)
 		}
-		server := &Server{
-			authorizer: fakeAuthorizer{}, now: time.Now}
-		if session, user, ok := server.platformAdminSession(); ok || session != nil || user != nil {
-			t.Fatalf("platformAdminSession = %#v %#v %t", session, user, ok)
+		guards := NewGuards(nil, nil, nil, time.Now)
+		if visitor, err := guards.platformAdminVisitor(); err == nil || visitor.Session != nil || visitor.User != nil {
+			t.Fatalf("platformAdminVisitor = %#v %v", visitor, err)
+		}
+		rec := httptest.NewRecorder()
+		if err := guards.StartPlatformAdminSession(rec, httptest.NewRequest(http.MethodPost, "/login", nil)); err == nil || len(rec.Result().Cookies()) > 0 {
+			t.Fatalf("StartPlatformAdminSession = %v, cookies %v", err, rec.Result().Cookies())
 		}
 	})
 
 	t.Run("platform admin helpers derive session and user", func(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "ADMIN@EXAMPLE.COM")
 		t.Setenv("ADMIN_PASSWORD", "change-me")
-		server := &Server{
-			authorizer: fakeAuthorizer{}, now: func() time.Time { return time.Date(2026, time.March, 24, 9, 0, 0, 0, time.UTC) }}
+		now := time.Date(2026, time.March, 24, 9, 0, 0, 0, time.UTC)
+		guards := NewGuards(nil, nil, nil, func() time.Time { return now })
 		user := platformAdminAccountUser()
 		if user == nil || user.Email != "admin@example.com" || !user.IsPlatformAdmin {
 			t.Fatalf("platformAdminAccountUser = %#v", user)
 		}
-		session, sessionUser, ok := server.platformAdminSession()
-		if !ok || session == nil || sessionUser == nil {
-			t.Fatalf("platformAdminSession = %#v %#v %t", session, sessionUser, ok)
+		visitor, err := guards.platformAdminVisitor()
+		if err != nil {
+			t.Fatalf("platformAdminVisitor: %v", err)
 		}
-		if session.Secret != platformAdminSessionValue() || session.UserID != platformAdminUserID() || sessionUser.Email != user.Email {
-			t.Fatalf("platformAdminSession = %#v %#v", session, sessionUser)
+		session := visitor.Session
+		if session.Secret != platformAdminSessionValue() || session.UserID != platformAdminUserID() || visitor.User.Email != user.Email {
+			t.Fatalf("platformAdminVisitor = %#v %#v", session, visitor.User)
+		}
+		if want := now.AddDate(0, 0, 30); !session.ExpiresAt.Equal(want) {
+			t.Fatalf("session ends %v, want %v", session.ExpiresAt, want)
 		}
 	})
 }

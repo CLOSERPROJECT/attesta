@@ -12,6 +12,7 @@ import (
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
+	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page/pagetest"
 	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
@@ -221,8 +222,8 @@ func TestHandleLoginRedirectsByAffiliation(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 		}
-		if loc := rec.Header().Get("Location"); loc != emailVerificationPath() {
-			t.Fatalf("location = %q, want %s", loc, emailVerificationPath())
+		if loc := rec.Header().Get("Location"); loc != page.VerifyEmailPath {
+			t.Fatalf("location = %q, want %s", loc, page.VerifyEmailPath)
 		}
 	})
 }
@@ -319,20 +320,20 @@ func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) 
 
 	samePortReq := httptest.NewRequest(http.MethodGet, "http://localhost:3000/admin", nil)
 	samePortReq.AddCookie(sessionCookie)
-	if _, _, err := server.currentUser(samePortReq); err != nil {
-		t.Fatalf("same-port currentUser: %v", err)
+	if _, err := server.guards().Visitor(samePortReq); err != nil {
+		t.Fatalf("same-port visitor: %v", err)
 	}
 
 	otherPortReq := httptest.NewRequest(http.MethodGet, "http://localhost:15383/admin", nil)
 	otherPortReq.AddCookie(sessionCookie)
-	if _, _, err := server.currentUser(otherPortReq); err == nil {
+	if _, err := server.guards().Visitor(otherPortReq); err == nil {
 		t.Fatal("expected platform admin cookie from :3000 to be ignored on :15383")
 	}
 
 	// Browser-shared legacy name must not authenticate once ports are in use.
 	legacyReq := httptest.NewRequest(http.MethodGet, "http://localhost:15383/admin", nil)
 	legacyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
-	if _, _, err := server.currentUser(legacyReq); err == nil {
+	if _, err := server.guards().Visitor(legacyReq); err == nil {
 		t.Fatal("expected legacy attesta_session cookie to be ignored on a port-scoped host")
 	}
 }

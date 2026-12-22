@@ -57,8 +57,8 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	if loc := rec.Header().Get("Location"); loc != emailVerificationPath() {
-		t.Fatalf("location = %q, want %s", loc, emailVerificationPath())
+	if loc := rec.Header().Get("Location"); loc != page.VerifyEmailPath {
+		t.Fatalf("location = %q, want %s", loc, page.VerifyEmailPath)
 	}
 }
 
@@ -80,7 +80,7 @@ func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 		now:      func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
+	req := httptest.NewRequest(http.MethodGet, page.VerifyEmailPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
@@ -115,7 +115,7 @@ func TestEmailVerificationWaitingPathRendersResendCooldown(t *testing.T) {
 		now:      func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
+	req := httptest.NewRequest(http.MethodGet, page.VerifyEmailPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{
 		Name:  emailVerificationResendCookie,
@@ -255,7 +255,7 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 				site:     pagetest.SiteOf(emailVerificationTemplates()),
 				now:      func() time.Time { return now },
 			}
-			req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
+			req := httptest.NewRequest(http.MethodGet, page.VerifyEmailPath, nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 			rec := httptest.NewRecorder()
 			testMux(server).ServeHTTP(rec, req)
@@ -298,7 +298,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 		now:      func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
+	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
@@ -307,7 +307,7 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusSeeOther)
 	}
-	want := emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_sent")
+	want := page.VerifyEmailPath + "?notice=" + url.QueryEscape("verify_notice_sent")
 	if loc := rec.Header().Get("Location"); loc != want {
 		t.Fatalf("location = %q, want %s", loc, want)
 	}
@@ -351,7 +351,7 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		now:      func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
+	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
@@ -395,7 +395,7 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		now:      func() time.Time { return now },
 	}
 
-	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
+	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
@@ -427,7 +427,7 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 		site:  pagetest.SiteOf(emailVerificationTemplates()),
 		now:   func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodPut, emailVerificationPath(), nil)
+	req := httptest.NewRequest(http.MethodPut, page.VerifyEmailPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
@@ -452,7 +452,7 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 		store: taxonomy.NewMemoryStore(),
 		now:   func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
+	req := httptest.NewRequest(http.MethodGet, page.VerifyEmailPath+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	req.AddCookie(&http.Cookie{Name: localeCookie, Value: "en"})
 	req.AddCookie(&http.Cookie{
@@ -517,7 +517,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status = %d", rec.Code)
 		}
-		want := emailVerificationPath() + "?notice=" + failedNotice
+		want := page.VerifyEmailPath + "?notice=" + failedNotice
 		if loc := rec.Header().Get("Location"); loc != want {
 			t.Fatalf("location = %q, want %s", loc, want)
 		}
@@ -569,47 +569,37 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 	})
 }
 
-func TestDenyIfUnverifiedPost(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}}
-	unverified := AccountUser{Email: "u@example.com", EmailVerified: false}
-	rec := httptest.NewRecorder()
-	if !server.denyIfUnverifiedPost(rec, unverified) {
-		t.Fatal("expected deny for unverified user")
-	}
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
-	}
-
-	verified := AccountUser{Email: "v@example.com", EmailVerified: true}
-	recOK := httptest.NewRecorder()
-	if server.denyIfUnverifiedPost(recOK, verified) {
-		t.Fatal("did not expect deny for verified user")
-	}
-}
-
-func TestRequireVerifiedPostDeniesUnverified(t *testing.T) {
+func TestAPICaller(t *testing.T) {
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
-	sessionID := "session-post-deny"
-	server := &Server{
-		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
-			sessionID: {
-				IdentityUserID: "user-1",
-				Email:          "waiting@example.com",
-				Status:         "active",
-				EmailVerified:  false,
-			},
-		}),
-		store: taxonomy.NewMemoryStore(),
-		now:   func() time.Time { return now },
-	}
-	req := httptest.NewRequest(http.MethodPost, "/anything", strings.NewReader(""))
-	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
-	rec := httptest.NewRecorder()
-	if _, _, ok := server.requireVerifiedPost(rec, req); ok {
-		t.Fatal("expected requireVerifiedPost to deny unverified user")
-	}
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+	guards := NewGuards(testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{
+		"waiting":  {Email: "waiting@example.com"},
+		"verified": {Email: "verified@example.com", EmailVerified: true},
+	}), nil, nil, func() time.Time { return now })
+	for _, tc := range []struct {
+		session, email string
+		status         int
+		body           string
+	}{
+		{"", "", http.StatusUnauthorized, "unauthorized\n"},
+		{"nobody", "", http.StatusUnauthorized, "unauthorized\n"},
+		{"waiting", "", http.StatusForbidden, "email verification required\n"},
+		{"verified", "verified@example.com", http.StatusOK, ""},
+		{platformAdminSessionValue(), "admin@example.com", http.StatusOK, ""},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/anything", nil)
+		if tc.session != "" {
+			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: tc.session})
+		}
+		rec := httptest.NewRecorder()
+		caller, ok := guards.APICaller(rec, req)
+		if ok != (tc.email != "") || rec.Code != tc.status || rec.Body.String() != tc.body {
+			t.Errorf("%q: %v %d %q, want %d %q", tc.session, ok, rec.Code, rec.Body.String(), tc.status, tc.body)
+		}
+		if ok && caller.User.Email != tc.email {
+			t.Errorf("%q is %q, want %q", tc.session, caller.User.Email, tc.email)
+		}
 	}
 }
 
@@ -636,8 +626,8 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 	if pageRec.Code != http.StatusSeeOther {
 		t.Fatalf("stream page status = %d, want %d", pageRec.Code, http.StatusSeeOther)
 	}
-	if loc := pageRec.Header().Get("Location"); loc != emailVerificationPath() {
-		t.Fatalf("stream page location = %q, want %s", loc, emailVerificationPath())
+	if loc := pageRec.Header().Get("Location"); loc != page.VerifyEmailPath {
+		t.Fatalf("stream page location = %q, want %s", loc, page.VerifyEmailPath)
 	}
 
 	postReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
@@ -647,8 +637,8 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 	if postRec.Code != http.StatusSeeOther {
 		t.Fatalf("leave org status = %d, want %d", postRec.Code, http.StatusSeeOther)
 	}
-	if loc := postRec.Header().Get("Location"); loc != emailVerificationPath() {
-		t.Fatalf("leave org location = %q, want %s", loc, emailVerificationPath())
+	if loc := postRec.Header().Get("Location"); loc != page.VerifyEmailPath {
+		t.Fatalf("leave org location = %q, want %s", loc, page.VerifyEmailPath)
 	}
 }
 
@@ -687,21 +677,19 @@ func TestEmailVerificationResendTooSoonEdges(t *testing.T) {
 	}
 }
 
-func TestVerifiedLandingPath(t *testing.T) {
-	server := &Server{store: taxonomy.NewMemoryStore()}
-
+func TestLanding(t *testing.T) {
 	cases := []struct {
 		name string
 		user *AccountUser
 		next string
 		want string
 	}{
-		{name: "nil user", user: nil, want: emailVerificationPath()},
+		{name: "nil user", user: nil, want: page.VerifyEmailPath},
 		{
 			name: "unverified goes verify",
 			user: &AccountUser{Email: "u@example.com", EmailVerified: false},
 			next: page.HomePath,
-			want: emailVerificationPath(),
+			want: page.VerifyEmailPath,
 		},
 		{
 			name: "unaffiliated empty next goes onboarding",
@@ -763,8 +751,8 @@ func TestVerifiedLandingPath(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := server.verifiedLandingPath(tc.user, tc.next); got != tc.want {
-				t.Fatalf("verifiedLandingPath = %q, want %q", got, tc.want)
+			if got := (Guards{}).Landing(tc.user, tc.next); got != tc.want {
+				t.Fatalf("Landing = %q, want %q", got, tc.want)
 			}
 		})
 	}
@@ -822,7 +810,7 @@ func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 		site:     pagetest.SiteOf(emailVerificationTemplates()),
 		now:      time.Now,
 	}
-	req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
+	req := httptest.NewRequest(http.MethodGet, page.VerifyEmailPath, nil)
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
@@ -840,7 +828,7 @@ func TestEmailVerificationWaitingResendUnauthorizedWithoutSession(t *testing.T) 
 		site:     pagetest.SiteOf(emailVerificationTemplates()),
 		now:      time.Now,
 	}
-	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
+	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
@@ -866,7 +854,7 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 		site:  pagetest.SiteOf(emailVerificationTemplates()),
 		now:   func() time.Time { return now },
 	}
-	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), errReadCloser{})
+	req := httptest.NewRequest(http.MethodPost, page.VerifyEmailPath, errReadCloser{})
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
 	rec := httptest.NewRecorder()

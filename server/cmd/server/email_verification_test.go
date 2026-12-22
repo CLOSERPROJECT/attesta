@@ -9,9 +9,10 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/identity/identitytest"
 )
 
-func TestEmailVerificationAllowsAppAccess(t *testing.T) {
-	ev := NewEmailVerification(&identitytest.Store{})
-
+func TestMayUseApp(t *testing.T) {
+	if (Visitor{}).MayUseApp() {
+		t.Fatal("nobody may use the app")
+	}
 	cases := []struct {
 		name string
 		user AccountUser
@@ -24,8 +25,8 @@ func TestEmailVerificationAllowsAppAccess(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := ev.AllowsAppAccess(tc.user); got != tc.want {
-				t.Fatalf("AllowsAppAccess = %v, want %v", got, tc.want)
+			if got := (Visitor{User: &tc.user}).MayUseApp(); got != tc.want {
+				t.Fatalf("MayUseApp = %v, want %v", got, tc.want)
 			}
 		})
 	}

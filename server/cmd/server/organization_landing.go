@@ -14,7 +14,7 @@ func (s organizationPages) Landing(w http.ResponseWriter, r *http.Request, visit
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)
 		return
 	}
-	if allowed, authErr := canAccessOrgAdminConsole(r.Context(), s.authorizer, user); authErr != nil {
+	if allowed, authErr := s.guards().MayOpenOrgConsole(r.Context(), user); authErr != nil {
 		logCapabilityCheckError(authErr, "cerbos check failed for organization root redirect")
 	} else if allowed {
 		http.Redirect(w, r, page.OrganizationPath("profile"), http.StatusSeeOther)

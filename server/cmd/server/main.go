@@ -212,87 +212,10 @@ func boolEnvOr(key string, fallback bool) bool {
 	}
 }
 
-func intEnvOr(key string, fallback int) int {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	value, err := strconv.Atoi(raw)
-	if err != nil {
-		return fallback
-	}
-	return value
-}
-
 const (
 	emailVerificationResendCookie   = "attesta_verify_resend"
 	emailVerificationResendCooldown = 60 * time.Second
 )
-
-func anyoneCanCreateAccount() bool {
-	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
-}
-
-func (s *Server) requireAuthenticatedPage(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
-	user, session, err := s.currentUser(r)
-	if err == nil {
-		return user, session, true
-	}
-	target := "/login?next=" + url.QueryEscape(r.URL.RequestURI())
-	http.Redirect(w, r, target, http.StatusSeeOther)
-	return nil, nil, false
-}
-
-// redirectIfUnverifiedPage redirects authenticated users who may not leave the
-// verification waiting path. Returns true if a response was written.
-func (s *Server) redirectIfUnverifiedPage(w http.ResponseWriter, r *http.Request, user AccountUser) bool {
-	if s.emailVerificationService().AllowsAppAccess(user) {
-		return false
-	}
-	http.Redirect(w, r, emailVerificationPath(), http.StatusSeeOther)
-	return true
-}
-
-func (s *Server) requireVerifiedPage(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
-	user, session, ok := s.requireAuthenticatedPage(w, r)
-	if !ok {
-		return nil, nil, false
-	}
-	if s.redirectIfUnverifiedPage(w, r, *user) {
-		return nil, nil, false
-	}
-	return user, session, true
-}
-
-func (s *Server) requireAuthenticatedPost(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
-	user, session, err := s.currentUser(r)
-	if err == nil {
-		return user, session, true
-	}
-	http.Error(w, "unauthorized", http.StatusUnauthorized)
-	return nil, nil, false
-}
-
-// denyIfUnverifiedPost rejects authenticated users who may not leave the
-// verification waiting path. Returns true if a response was written.
-func (s *Server) denyIfUnverifiedPost(w http.ResponseWriter, user AccountUser) bool {
-	if s.emailVerificationService().AllowsAppAccess(user) {
-		return false
-	}
-	http.Error(w, "email verification required", http.StatusForbidden)
-	return true
-}
-
-func (s *Server) requireVerifiedPost(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
-	user, session, ok := s.requireAuthenticatedPost(w, r)
-	if !ok {
-		return nil, nil, false
-	}
-	if s.denyIfUnverifiedPost(w, *user) {
-		return nil, nil, false
-	}
-	return user, session, true
-}
 
 func organizationLogoMaxBytes() int64 {
 	const defaultMaxBytes = int64(5 * 1024 * 1024)
@@ -325,33 +248,6 @@ func (s *Server) logAndRenderOrgAdminError(w http.ResponseWriter, r *http.Reques
 	s.renderOrgAdminWithErrors(w, r, user, orgSlug, inviteLink, errs)
 }
 
-const (
-	cerbosResourceOrgAdminConsole      = "org_admin_console"
-	cerbosResourcePlatformAdminConsole = "platform_admin_console"
-
-	cerbosActionAccess = "access"
-)
-
-func authorizeUserAction(ctx context.Context, authorizer Authorizer, user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error) {
-	if user == nil {
-		return false, nil
-	}
-	if authorizer == nil {
-		return false, errors.New("authorizer unavailable")
-	}
-	return authorizer.CanAccess(ctx, user, resourceKind, resourceID, resourceAttr, action)
-}
-
-func canAccessPlatformAdminConsole(ctx context.Context, authorizer Authorizer, user *AccountUser) (bool, error) {
-	return authorizeUserAction(ctx, authorizer, user, cerbosResourcePlatformAdminConsole, "platform-admin-console", nil, cerbosActionAccess)
-}
-
-func canAccessOrgAdminConsole(ctx context.Context, authorizer Authorizer, user *AccountUser) (bool, error) {
-	return authorizeUserAction(ctx, authorizer, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
-		"orgSlug": strings.TrimSpace(user.OrgSlug),
-	}, cerbosActionAccess)
-}
-
 func logCapabilityCheckError(err error, message string, args ...interface{}) {
 	if err == nil {
 		return
@@ -362,7 +258,7 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
 	if !user.IsPlatformAdmin {
-		if landing := s.verifiedLandingPath(user, ""); landing != page.HomePath {
+		if landing := s.guards().Landing(user, ""); landing != page.HomePath {
 			http.Redirect(w, r, page.WithNotice(landing, requestNotice(r)), http.StatusSeeOther)
 			return
 		}
@@ -615,12 +511,22 @@ func serveOpenAPIFile(w http.ResponseWriter, r *http.Request, filename, contentT
 	_, _ = w.Write(data)
 }
 
-func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
-	if user, _, err := s.currentUser(r); err == nil {
-		if s.redirectIfUnverifiedPage(w, r, *user) {
-			return
-		}
+// sentInside answers the request of somebody who is signed in already.
+func (s accountPages) sentInside(w http.ResponseWriter, r *http.Request) bool {
+	visitor, err := s.guards().Visitor(r)
+	if err != nil {
+		return false
+	}
+	if visitor.MayUseApp() {
 		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
+	} else {
+		http.Redirect(w, r, page.VerifyEmailPath, http.StatusSeeOther)
+	}
+	return true
+}
+
+func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
+	if s.sentInside(w, r) {
 		return
 	}
 	view := LoginView{
@@ -667,12 +573,7 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 			_ = s.site.RenderStatus(w, r, http.StatusUnauthorized, "login.html", view)
 			return
 		}
-		session, _, ok := s.platformAdminSession()
-		if !ok {
-			http.Error(w, "login failed", http.StatusInternalServerError)
-			return
-		}
-		if err := s.writeSessionCookie(w, r, *session); err != nil {
+		if err := s.guards().StartPlatformAdminSession(w, r); err != nil {
 			page.Fail(w, r, http.StatusInternalServerError, "login failed", err, "failed to write platform admin session cookie")
 			return
 		}
@@ -700,23 +601,19 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 		page.Fail(w, r, http.StatusInternalServerError, "login failed", err, "failed to create email/password session for %s", email)
 		return
 	}
-	if err := s.writeSessionCookie(w, r, session); err != nil {
+	if err := s.guards().StartSession(w, r, session); err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "login failed", err, "failed to write session cookie for %s", email)
 		return
 	}
 	redirectTarget := next
 	if identityUser, userErr := s.identity.GetCurrentUser(r.Context(), session.Secret); userErr == nil {
-		redirectTarget = s.verifiedLandingPath(accountUserFromIdentity(identityUser), next)
+		redirectTarget = s.guards().Landing(accountUserFromIdentity(identityUser), next)
 	}
 	http.Redirect(w, r, redirectTarget, http.StatusSeeOther)
 }
 
 func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
-	if user, _, err := s.currentUser(r); err == nil {
-		if s.redirectIfUnverifiedPage(w, r, *user) {
-			return
-		}
-		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
+	if s.sentInside(w, r) {
 		return
 	}
 	view := SignupView{Base: s.site.Base(r, "signup_body")}
@@ -793,7 +690,7 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to create session after signup for %s", email)
 		return
 	}
-	if err := s.writeSessionCookie(w, r, session); err != nil {
+	if err := s.guards().StartSession(w, r, session); err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to write signup session cookie for %s", email)
 		return
 	}
@@ -801,10 +698,10 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 		page.Fail(w, r, http.StatusInternalServerError, "signup failed", err, "failed to load signed up user %s", email)
 		return
 	}
-	redirectTarget := emailVerificationPath()
+	redirectTarget := page.VerifyEmailPath
 	if err := s.emailVerificationService().Start(r.Context(), session.Secret, s.verifyRedirectURL(r)); err != nil {
 		page.LogError(r, err, "failed to start email verification after signup for %s", email)
-		redirectTarget = emailVerificationPath() + "?notice=" + url.QueryEscape("verify_notice_send_failed")
+		redirectTarget = page.VerifyEmailPath + "?notice=" + url.QueryEscape("verify_notice_send_failed")
 	} else {
 		s.setEmailVerificationResendCookie(w, r)
 	}
@@ -812,14 +709,7 @@ func (s accountPages) Signup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s accountPages) Logout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(sessionCookieName(r)); err == nil && strings.TrimSpace(cookie.Value) != "" {
-		if s.identity != nil && !isPlatformAdminSessionValue(cookie.Value) {
-			if deleteErr := s.identity.DeleteSession(r.Context(), strings.TrimSpace(cookie.Value)); deleteErr != nil {
-				page.LogError(r, deleteErr, "failed to delete session during logout")
-			}
-		}
-	}
-	clearSessionCookies(w, r)
+	s.guards().EndSession(w, r)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
@@ -884,7 +774,7 @@ func (s accountPages) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 	if !established.OK {
 		return
 	}
-	if err := s.writeSessionCookie(w, r, session); err != nil {
+	if err := s.guards().StartSession(w, r, session); err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to login", err, "failed to write invite session cookie for user %s", userID)
 		return
 	}

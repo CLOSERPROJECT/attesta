@@ -3,8 +3,9 @@ package page
 import "strings"
 
 const (
-	HomePath       = "/my"
-	OnboardingPath = "/my/onboarding"
+	HomePath        = "/my"
+	OnboardingPath  = "/my/onboarding"
+	VerifyEmailPath = "/verify"
 )
 
 // OrganizationPath joins /my/organization with rest.

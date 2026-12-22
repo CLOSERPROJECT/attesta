@@ -34,7 +34,7 @@ func (s accountPages) SendEmailAgain(w http.ResponseWriter, r *http.Request, vis
 		return
 	}
 	s.setEmailVerificationResendCookie(w, r)
-	http.Redirect(w, r, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), http.StatusSeeOther)
+	http.Redirect(w, r, page.VerifyEmailPath+"?notice="+url.QueryEscape("verify_notice_sent"), http.StatusSeeOther)
 }
 
 func (s accountPages) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
@@ -124,8 +124,8 @@ func emailVerificationConfirmParams(r *http.Request) (string, string) {
 
 func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http.Request) {
 	notice := url.QueryEscape("verify_notice_failed")
-	if _, _, err := s.currentUser(r); err == nil {
-		http.Redirect(w, r, emailVerificationPath()+"?notice="+notice, http.StatusSeeOther)
+	if _, err := s.guards().Visitor(r); err == nil {
+		http.Redirect(w, r, page.VerifyEmailPath+"?notice="+notice, http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, "/login?notice="+notice, http.StatusSeeOther)
@@ -147,11 +147,6 @@ func (s *Server) renderEmailVerificationWaiting(w http.ResponseWriter, r *http.R
 	}
 }
 
-func (s *Server) postVerificationAppPath(r *http.Request, user *AccountUser) string {
-	_ = r
-	return s.verifiedLandingPath(user, "")
-}
-
 func (s *Server) postVerificationAppPathForUserID(r *http.Request, userID string) string {
 	if s.identity == nil {
 		return page.HomePath
@@ -160,7 +155,8 @@ func (s *Server) postVerificationAppPathForUserID(r *http.Request, userID string
 	if err != nil {
 		return page.HomePath
 	}
-	return s.appLandingPath(accountUserFromIdentity(user), "")
+	user.EmailVerified = true // the link has just proven it
+	return s.guards().Landing(accountUserFromIdentity(user), "")
 }
 
 type emailVerificationResendState struct {
@@ -222,8 +218,4 @@ type VerifyEmailView struct {
 	ResendDisabled         bool
 	ResendAvailableAt      int64
 	ResendRemainingSeconds int
-}
-
-func emailVerificationPath() string {
-	return "/verify"
 }

@@ -16,15 +16,6 @@ func NewEmailVerification(identity identity.Store) *EmailVerification {
 	return &EmailVerification{identity: identity}
 }
 
-// AllowsAppAccess reports whether the account may leave the verification waiting path.
-// Platform admins bypass Appwrite EmailVerified; otherwise EmailVerified must be true.
-func (e *EmailVerification) AllowsAppAccess(user AccountUser) bool {
-	if user.IsPlatformAdmin {
-		return true
-	}
-	return user.EmailVerified
-}
-
 // Start sends an Appwrite verification email for the current session.
 func (e *EmailVerification) Start(ctx context.Context, sessionSecret, redirectURL string) error {
 	return e.identity.CreateEmailVerification(ctx, sessionSecret, redirectURL)

@@ -113,17 +113,17 @@ func serveUNTPLinkset(w http.ResponseWriter, r *http.Request, link, scope string
 // is a predicate rather than a check on the root so a trace cannot expand into
 // other Organizations' consumers. The upstream tree is public and needs no check.
 func (s *Server) usedInVisibility(r *http.Request) func(org.DPPRecord) bool {
-	user, _, err := s.currentUser(r)
-	if err != nil || user == nil {
+	visitor, err := s.guards().Visitor(r)
+	if err != nil {
 		return func(org.DPPRecord) bool { return false }
 	}
-	if user.IsPlatformAdmin {
+	if visitor.User.IsPlatformAdmin {
 		return func(org.DPPRecord) bool { return true }
 	}
-	if !s.emailVerificationService().AllowsAppAccess(*user) {
+	if !visitor.MayUseApp() {
 		return func(org.DPPRecord) bool { return false }
 	}
-	slug := strings.TrimSpace(user.OrgSlug)
+	slug := strings.TrimSpace(visitor.User.OrgSlug)
 	return func(rec org.DPPRecord) bool { return slug != "" && slug == rec.Org }
 }
 

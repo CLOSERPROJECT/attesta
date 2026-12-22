@@ -2,17 +2,30 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/router"
+	"net/url"
+	"strings"
+	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
-
+	"github.com/CLOSERPROJECT/attesta/server/internal/identity"
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
+	"github.com/CLOSERPROJECT/attesta/server/internal/router"
 )
 
-// Guards makes the rows of the route table. Each method is one kind of audience.
-type Guards struct{ server *Server }
+// Guards knows who a visitor is and who may come in. The methods that take a pattern make
+// the rows of the route table, one method for each kind of audience.
+type Guards struct {
+	people      identity.Store
+	affiliation *affiliation.Affiliation
+	authorizer  Authorizer
+	now         func() time.Time
+}
+
+func NewGuards(people identity.Store, members *affiliation.Affiliation, authorizer Authorizer, now func() time.Time) Guards {
+	return Guards{people: people, affiliation: members, authorizer: authorizer, now: now}
+}
 
 func (g Guards) Anyone(pattern string, h http.HandlerFunc) router.Route {
 	return router.Row("anyone", pattern, h)
@@ -91,28 +104,56 @@ func (g Guards) signupIsOpen(w http.ResponseWriter, r *http.Request) (*http.Requ
 }
 
 func (g Guards) signedIn(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	user, session, ok := g.server.requireAuthenticatedPage(w, r)
+	visitor, ok := g.visitorOrLogin(w, r)
 	if !ok {
 		return nil, false
 	}
-	return remember(r, SignedIn{Visitor{user, session}}), true
+	return remember(r, SignedIn{visitor}), true
+}
+
+func (g Guards) visitorOrLogin(w http.ResponseWriter, r *http.Request) (Visitor, bool) {
+	visitor, err := g.Visitor(r)
+	if err != nil {
+		http.Redirect(w, r, "/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusSeeOther)
+		return Visitor{}, false
+	}
+	return visitor, true
 }
 
 func (g Guards) unverified(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	user := remembered[SignedIn](r).User
-	if g.server.emailVerificationService().AllowsAppAccess(*user) {
-		http.Redirect(w, r, g.server.verifiedLandingPath(user, ""), http.StatusSeeOther)
+	visitor := remembered[SignedIn](r)
+	if visitor.MayUseApp() {
+		http.Redirect(w, r, g.Landing(visitor.User, ""), http.StatusSeeOther)
 		return nil, false
 	}
 	return r, true
 }
 
 func (g Guards) verified(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	user, session, ok := g.server.requireVerifiedPage(w, r)
+	visitor, ok := g.visitorOrLogin(w, r)
 	if !ok {
 		return nil, false
 	}
-	return remember(r, Verified{Visitor{user, session}}), true
+	if !visitor.MayUseApp() {
+		http.Redirect(w, r, page.VerifyEmailPath, http.StatusSeeOther)
+		return nil, false
+	}
+	return remember(r, Verified{visitor}), true
+}
+
+// APICaller is the check of Verified for a program: it answers 401 or 403 where a page
+// would send the visitor elsewhere. When it returns false, the answer is written.
+func (g Guards) APICaller(w http.ResponseWriter, r *http.Request) (Verified, bool) {
+	visitor, err := g.Visitor(r)
+	if err != nil {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return Verified{}, false
+	}
+	if !visitor.MayUseApp() {
+		http.Error(w, "email verification required", http.StatusForbidden)
+		return Verified{}, false
+	}
+	return Verified{visitor}, true
 }
 
 func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
@@ -126,7 +167,7 @@ func (g Guards) unaffiliated(w http.ResponseWriter, r *http.Request) (*http.Requ
 
 func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	user := remembered[Verified](r).User
-	waiting, err := g.server.affiliation.Waiting(r.Context(), identityUserForAffiliation(user))
+	waiting, err := g.affiliation.Waiting(r.Context(), identityUserForAffiliation(user))
 	if err != nil {
 		page.Fail(w, r, http.StatusInternalServerError, "failed to load onboarding status", err, "failed to check pending affiliation for %s", user.Email)
 		return nil, false
@@ -140,7 +181,7 @@ func (g Guards) nothingPending(w http.ResponseWriter, r *http.Request) (*http.Re
 
 func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	visitor := remembered[Verified](r).Visitor
-	allowed, err := canAccessOrgAdminConsole(r.Context(), g.server.authorizer, visitor.User)
+	allowed, err := g.MayOpenOrgConsole(r.Context(), visitor.User)
 	if err != nil {
 		page.Fail(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for org admin console")
 		return nil, false
@@ -158,7 +199,7 @@ func (g Guards) orgAdmin(w http.ResponseWriter, r *http.Request) (*http.Request,
 
 func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	visitor := remembered[Verified](r).Visitor
-	allowed, err := canAccessPlatformAdminConsole(r.Context(), g.server.authorizer, visitor.User)
+	allowed, err := g.MayOpenPlatformConsole(r.Context(), visitor.User)
 	if err != nil {
 		page.Fail(w, r, http.StatusBadGateway, "cerbos check failed", err, "cerbos check failed for platform admin console")
 		return nil, false
@@ -168,6 +209,30 @@ func (g Guards) platformAdmin(w http.ResponseWriter, r *http.Request) (*http.Req
 		return nil, false
 	}
 	return remember(r, PlatformAdmin{visitor}), true
+}
+
+const (
+	cerbosResourceOrgAdminConsole      = "org_admin_console"
+	cerbosResourcePlatformAdminConsole = "platform_admin_console"
+
+	cerbosActionAccess = "access"
+)
+
+func (g Guards) MayOpenPlatformConsole(ctx context.Context, user *AccountUser) (bool, error) {
+	return g.mayOpen(ctx, user, cerbosResourcePlatformAdminConsole, "platform-admin-console", nil)
+}
+
+func (g Guards) MayOpenOrgConsole(ctx context.Context, user *AccountUser) (bool, error) {
+	return g.mayOpen(ctx, user, cerbosResourceOrgAdminConsole, "org-admin-console", map[string]interface{}{
+		"orgSlug": strings.TrimSpace(user.OrgSlug),
+	})
+}
+
+func (g Guards) mayOpen(ctx context.Context, user *AccountUser, kind, id string, about map[string]interface{}) (bool, error) {
+	if g.authorizer == nil {
+		return false, errors.New("authorizer unavailable")
+	}
+	return g.authorizer.CanAccess(ctx, user, kind, id, about, cerbosActionAccess)
 }
 
 type memory[T any] struct{}
@@ -183,4 +248,8 @@ func remembered[T any](r *http.Request) T {
 
 func given[T any](h func(http.ResponseWriter, *http.Request, T)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) { h(w, r, remembered[T](r)) }
+}
+
+func anyoneCanCreateAccount() bool {
+	return boolEnvOr("ANYONE_CAN_CREATE_ACCOUNT", true)
 }

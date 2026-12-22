@@ -15,7 +15,7 @@ import (
 type siteMembers struct {
 	people      identity.Store
 	affiliation *affiliation.Affiliation
-	authorizer  Authorizer
+	guards      Guards
 }
 
 func (m siteMembers) AccountMenu(visitor identity.User) page.AccountMenu {
@@ -23,10 +23,10 @@ func (m siteMembers) AccountMenu(visitor identity.User) page.AccountMenu {
 	user := accountUserOf(visitor)
 	menu := page.AccountMenu{ShowLogout: true}
 	var err error
-	if menu.ShowAdminLink, err = canAccessPlatformAdminConsole(ctx, m.authorizer, user); err != nil {
+	if menu.ShowAdminLink, err = m.guards.MayOpenPlatformConsole(ctx, user); err != nil {
 		logCapabilityCheckError(err, "cerbos check failed for platform admin navigation")
 	}
-	if menu.ShowMyOrgLink, err = canAccessOrgAdminConsole(ctx, m.authorizer, user); err != nil {
+	if menu.ShowMyOrgLink, err = m.guards.MayOpenOrgConsole(ctx, user); err != nil {
 		logCapabilityCheckError(err, "cerbos check failed for organization navigation")
 	}
 	if !affiliation.IsAffiliated(visitor) {

@@ -196,25 +196,16 @@ func (s *Server) orgDomainHandler() http.Handler {
 }
 
 func (s *Server) orgVerifiedGate(w http.ResponseWriter, r *http.Request) (org.OperatorIdentity, bool) {
-	user, _, ok := s.requireVerifiedPost(w, r)
+	caller, ok := s.guards().APICaller(w, r)
 	if !ok {
 		return org.OperatorIdentity{}, false
 	}
-	orgSlug := ""
-	roles := []string(nil)
-	userID := ""
-	displayName := ""
-	if user != nil {
-		orgSlug = operatorOrgSlug(user.IsPlatformAdmin, user.OrgSlug, r.URL.Query().Get("org"))
-		roles = append([]string(nil), user.RoleSlugs...)
-		userID = strings.TrimSpace(user.IdentityUserID)
-		displayName = strings.TrimSpace(user.Email)
-		if userID == "" {
-			userID = displayName
-		}
-		if displayName == "" {
-			displayName = userID
-		}
-	}
-	return org.OperatorIdentity{UserID: userID, DisplayName: displayName, Org: orgSlug, Roles: roles}, true
+	user := caller.User
+	userID, displayName := strings.TrimSpace(user.IdentityUserID), strings.TrimSpace(user.Email)
+	return org.OperatorIdentity{
+		UserID:      firstNonEmpty(userID, displayName),
+		DisplayName: firstNonEmpty(displayName, userID),
+		Org:         operatorOrgSlug(user.IsPlatformAdmin, user.OrgSlug, r.URL.Query().Get("org")),
+		Roles:       append([]string(nil), user.RoleSlugs...),
+	}, true
 }

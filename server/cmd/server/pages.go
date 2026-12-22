@@ -37,15 +37,19 @@ func (s *Server) newMux() http.Handler {
 }
 
 func (s *Server) routes() []router.Route {
-	return routeTable(Guards{s}, pages{
+	return routeTable(s.guards(), pages{
 		site: s.site, public: publicPages{s}, account: accountPages{s}, stages: stagePages{s},
 		organization: organizationPages{s}, onboarding: onboardingPages{s}, admin: adminPages{s}, app: s.appSPA, orgAPI: s.orgAPI(),
 	})
 }
 
+func (s *Server) guards() Guards {
+	return NewGuards(s.identity, s.affiliation, s.authorizer, s.nowUTC)
+}
+
 // greeting is who the site asks about a visitor.
 func (s *Server) greeting() (page.Members, page.Worklist) {
-	return siteMembers{people: s.identity, affiliation: s.affiliation, authorizer: s.authorizer}, stagePages{s}
+	return siteMembers{people: s.identity, affiliation: s.affiliation, guards: s.guards()}, stagePages{s}
 }
 
 func areaTemplateFuncs() []template.FuncMap {

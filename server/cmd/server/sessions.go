@@ -7,6 +7,8 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,9 +16,78 @@ import (
 	"github.com/CLOSERPROJECT/attesta/server/internal/page"
 )
 
+// Visitor fails for somebody who is signed out.
+func (g Guards) Visitor(r *http.Request) (Visitor, error) {
+	secret, err := sessionSecretFromRequest(r)
+	if err != nil {
+		return Visitor{}, err
+	}
+	if isPlatformAdminSessionValue(secret) {
+		return g.platformAdminVisitor()
+	}
+	if g.people == nil {
+		return Visitor{}, identity.ErrUnauthorized
+	}
+	session, err := g.people.GetSession(r.Context(), secret)
+	if err != nil {
+		return Visitor{}, err
+	}
+	if session.ExpiresAt.Before(g.now()) {
+		_ = g.people.DeleteSession(r.Context(), secret)
+		return Visitor{}, identity.ErrUnauthorized
+	}
+	person, err := g.people.GetCurrentUser(r.Context(), session.Secret)
+	if err != nil {
+		return Visitor{}, err
+	}
+	return Visitor{User: accountUserFromIdentity(person), Session: &session}, nil
+}
+
+// StartSession signs the visitor in with a session that identity made for them.
+func (g Guards) StartSession(w http.ResponseWriter, r *http.Request, session identity.Session) error {
+	if strings.TrimSpace(session.Secret) == "" {
+		return errors.New("session secret required")
+	}
+	name := sessionCookieName(r)
+	if name != sessionCookieBaseName {
+		clearCookie(w, r, sessionCookieBaseName)
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     name,
+		Value:    session.Secret,
+		Path:     "/",
+		Expires:  session.ExpiresAt,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   page.SecureCookie(r),
+	})
+	return nil
+}
+
+// StartPlatformAdminSession asks for no proof: the caller has checked the password.
+// identity knows nothing of this session.
+func (g Guards) StartPlatformAdminSession(w http.ResponseWriter, r *http.Request) error {
+	visitor, err := g.platformAdminVisitor()
+	if err != nil {
+		return err
+	}
+	return g.StartSession(w, r, *visitor.Session)
+}
+
+// EndSession signs the visitor out here even when identity cannot forget the session.
+func (g Guards) EndSession(w http.ResponseWriter, r *http.Request) {
+	secret, err := sessionSecretFromRequest(r)
+	if err == nil && g.people != nil && !isPlatformAdminSessionValue(secret) {
+		if err := g.people.DeleteSession(r.Context(), secret); err != nil {
+			page.LogError(r, err, "failed to delete session during logout")
+		}
+	}
+	clearSessionCookies(w, r)
+}
+
 func sessionTTLDays() int {
-	days := intEnvOr("SESSION_TTL_DAYS", 30)
-	if days <= 0 {
+	days, err := strconv.Atoi(strings.TrimSpace(os.Getenv("SESSION_TTL_DAYS")))
+	if err != nil || days <= 0 {
 		return 30
 	}
 	return days
@@ -118,47 +189,17 @@ func platformAdminUserID() string {
 	return "platform-admin"
 }
 
-func (s *Server) platformAdminSession() (*identity.Session, *AccountUser, bool) {
+// platformAdminVisitor fails while the server has no Platform Admin.
+func (g Guards) platformAdminVisitor() (Visitor, error) {
 	user := platformAdminAccountUser()
 	if user == nil {
-		return nil, nil, false
+		return Visitor{}, identity.ErrUnauthorized
 	}
-	session := &identity.Session{
+	return Visitor{User: user, Session: &identity.Session{
 		Secret:    platformAdminSessionValue(),
 		UserID:    platformAdminUserID(),
-		ExpiresAt: s.nowUTC().Add(time.Duration(sessionTTLDays()) * 24 * time.Hour),
-	}
-	return session, user, true
-}
-
-func (s *Server) readSession(r *http.Request) (*identity.Session, error) {
-	cookie, err := r.Cookie(sessionCookieName(r))
-	if err != nil {
-		return nil, err
-	}
-	sessionID := strings.TrimSpace(cookie.Value)
-	if sessionID == "" {
-		return nil, identity.ErrUnauthorized
-	}
-	if isPlatformAdminSessionValue(sessionID) {
-		session, _, ok := s.platformAdminSession()
-		if ok {
-			return session, nil
-		}
-		return nil, identity.ErrUnauthorized
-	}
-	if s.identity == nil {
-		return nil, identity.ErrUnauthorized
-	}
-	session, err := s.identity.GetSession(r.Context(), sessionID)
-	if err != nil {
-		return nil, err
-	}
-	if session.ExpiresAt.Before(s.nowUTC()) {
-		_ = s.identity.DeleteSession(r.Context(), sessionID)
-		return nil, identity.ErrUnauthorized
-	}
-	return &session, nil
+		ExpiresAt: g.now().Add(time.Duration(sessionTTLDays()) * 24 * time.Hour),
+	}}, nil
 }
 
 func sessionSecretFromRequest(r *http.Request) (string, error) {
@@ -171,45 +212,4 @@ func sessionSecretFromRequest(r *http.Request) (string, error) {
 		return "", identity.ErrUnauthorized
 	}
 	return secret, nil
-}
-
-func (s *Server) currentUser(r *http.Request) (*AccountUser, *identity.Session, error) {
-	session, err := s.readSession(r)
-	if err != nil {
-		return nil, nil, err
-	}
-	if isPlatformAdminSessionValue(session.Secret) {
-		if _, user, ok := s.platformAdminSession(); ok {
-			return user, session, nil
-		}
-		return nil, nil, identity.ErrUnauthorized
-	}
-	if s.identity == nil {
-		return nil, nil, identity.ErrUnauthorized
-	}
-	identityUser, err := s.identity.GetCurrentUser(r.Context(), session.Secret)
-	if err != nil {
-		return nil, nil, err
-	}
-	return accountUserFromIdentity(identityUser), session, nil
-}
-
-func (s *Server) writeSessionCookie(w http.ResponseWriter, r *http.Request, session identity.Session) error {
-	if strings.TrimSpace(session.Secret) == "" {
-		return errors.New("session secret required")
-	}
-	name := sessionCookieName(r)
-	if name != sessionCookieBaseName {
-		clearCookie(w, r, sessionCookieBaseName)
-	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     name,
-		Value:    session.Secret,
-		Path:     "/",
-		Expires:  session.ExpiresAt,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-		Secure:   page.SecureCookie(r),
-	})
-	return nil
 }
