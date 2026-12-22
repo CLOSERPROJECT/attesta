@@ -754,5 +754,10 @@
 	"stream_override_error_reason_required": "Il motivo è obbligatorio.",
 	"stream_override_error_schema_object": "Lo schema deve essere un oggetto JSON.",
 	"stream_override_error_ui_schema_object": "L'uiSchema deve essere un oggetto JSON.",
-	"stream_override_error_save_failed": "Impossibile salvare l'adattamento locale."
+	"stream_override_error_save_failed": "Impossibile salvare l'adattamento locale.",
+	"stream_map_takes_from": "Riceve da {sources}",
+	"stream_map_mark_hidden": "Nuova organizzazione, nascosta",
+	"stream_map_mark_added": "Nuova, già pubblica",
+	"stream_map_mark_unconfirmed": "Nuova, non confermata",
+	"stream_map_mark_gone": "Non c'è più"
 }

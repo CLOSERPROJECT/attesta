@@ -754,5 +754,10 @@
 	"stream_override_error_reason_required": "Reason is required.",
 	"stream_override_error_schema_object": "Schema must be a JSON object.",
 	"stream_override_error_ui_schema_object": "uiSchema must be a JSON object.",
-	"stream_override_error_save_failed": "Failed to save local adaptation."
+	"stream_override_error_save_failed": "Failed to save local adaptation.",
+	"stream_map_takes_from": "Takes from {sources}",
+	"stream_map_mark_hidden": "New organization, hidden",
+	"stream_map_mark_added": "New, already public",
+	"stream_map_mark_unconfirmed": "New, not confirmed",
+	"stream_map_mark_gone": "No longer there"
 }
