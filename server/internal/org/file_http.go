@@ -66,7 +66,8 @@ func (h *API) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		upload, refusal = c.receiveFile(r, upload, field)
 	}
 	if refusal != nil {
-		drainBody(r, c.MaxFileBytes+multipartOverhead)
+		// Up to about twice the limit the client gets its answer; past that, a closed connection.
+		drainBody(r, 2*c.MaxFileBytes+multipartOverhead)
 		writeFileJSON(w, refusal.status, refusal)
 		return
 	}
