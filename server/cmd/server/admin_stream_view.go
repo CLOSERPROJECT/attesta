@@ -270,6 +270,9 @@ func (p adminStreamPages) changes(r streams.Review) []Message {
 		names := 1 + len(r.MergedWith)
 		out = append(out, catalogMany("admin_stream_merge", names), catalogMessage("admin_stream_merge_choose"), catalogMany("admin_stream_merge_others", names))
 	default:
+		if r.Replaced {
+			out = append(out, catalogMessage("admin_stream_change_replaced", "stage", finalTitle(r.Streams[0])))
+		}
 		if hidden := organizationsOf(r.Hidden); len(hidden) > 0 {
 			var names []string
 			for _, slug := range hidden {
@@ -285,7 +288,11 @@ func (p adminStreamPages) changes(r streams.Review) []Message {
 			out = append(out, catalogCount("admin_stream_change_lost", len(lost), "stages", p.stageNames(lost)))
 		}
 		if len(r.Added) > 0 {
-			out = append(out, catalogCount("admin_stream_change_added", len(r.Added), "stages", p.stageNames(r.Added)))
+			key := "admin_stream_change_added"
+			if r.Replaced {
+				key = "admin_stream_change_waiting"
+			}
+			out = append(out, catalogCount(key, len(r.Added), "stages", p.stageNames(r.Added)))
 		}
 		return out
 	}
@@ -439,8 +446,12 @@ func (p adminStreamPages) resolve(view *AdminStreamView, r streams.Review) {
 		confirm := p.consentAction(r, r.Streams[0], "confirm")
 		confirm.DialogID, confirm.Primary = "confirm-stream", true
 		confirm.LabelKey = "admin_stream_accept"
-		if len(confirm.Organizations) > 0 {
+		if len(confirm.Organizations) > 0 || r.Replaced {
 			confirm.LabelKey, confirm.Title = "admin_stream_confirm", catalogMessage("admin_stream_confirm_title")
+		}
+		if r.Replaced {
+			confirm.Body = []Message{catalogMessage("admin_stream_split_keep_body",
+				"name", r.Record.Names.In(p.locale), "stage", finalTitle(r.Streams[0]))}
 		}
 		view.Actions = []AdminStreamActionView{confirm}
 	}
@@ -471,12 +482,11 @@ func (p adminStreamPages) mergeChoice(kept streams.Review) AdminStreamChoiceView
 // consentAction asks whether the Organizations that would appear in public agreed.
 func (p adminStreamPages) consentAction(r streams.Review, s streams.Stream, intent string) AdminStreamActionView {
 	action := AdminStreamActionView{Href: adminStreamPath(r.Ref()), Intent: intent, Seen: r.Seen()}
-	asked := organizationsToAsk(r, s, intent)
-	if len(asked) == 0 {
-		return action
-	}
-	for _, slug := range asked {
+	for _, slug := range organizationsToAsk(r, s, intent) {
 		action.Organizations = append(action.Organizations, p.organizations.mark(slug))
+	}
+	if intent != "publish" && r.Record.Status != streams.Published {
+		return action
 	}
 	action.ShowsProducts = slices.ContainsFunc(s.Stages, func(stage streams.Stage) bool {
 		return stage.IssuesPassports && slices.Contains(s.Finals, stage.Scope) &&
@@ -537,12 +547,12 @@ func markOf(r streams.Review, scope org.Scope) StreamMapMark {
 	switch {
 	case !r.NeedsReview():
 		return ""
-	case r.State != streams.Matched && (added || hidden):
-		return StreamMapUnconfirmed
-	case hidden:
+	case r.State == streams.Matched && hidden:
 		return StreamMapHidden
-	case added:
+	case r.State == streams.Matched && added && !r.Replaced:
 		return StreamMapAdded
+	case added || hidden:
+		return StreamMapUnconfirmed
 	case r.State == streams.Matched && slices.Contains(r.Lost, scope):
 		return StreamMapGone
 	}

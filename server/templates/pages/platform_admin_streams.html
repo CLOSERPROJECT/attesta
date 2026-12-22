@@ -215,11 +215,13 @@
                 {{ end }}
               </ul>
             </div>
-            {{ if .ShowsProducts }}
-              <div class="admin-stream-dialog-text">
-                <p>{{ t `admin_stream_consent_products` }}</p>
-              </div>
-            {{ end }}
+          {{ end }}
+          {{ if .ShowsProducts }}
+            <div class="admin-stream-dialog-text">
+              <p>{{ t `admin_stream_consent_products` }}</p>
+            </div>
+          {{ end }}
+          {{ if .Organizations }}
             <div>
               <label class="form-check">
                 <input type="checkbox" name="agreed" value="1" required />

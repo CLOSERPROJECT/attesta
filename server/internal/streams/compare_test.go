@@ -27,7 +27,7 @@ func publishedRecord(t *testing.T, configs []org.OrgConfig, name string) Record 
 }
 
 // describeReview writes a review as
-// "record: state [stream keys] +added ?hidden -lost | public stages > products | public links".
+// "record: state [stream keys] replaced +added ?hidden -lost | public stages > products | public links".
 func describeReview(r Review) string {
 	id := r.Record.ID
 	if id == "" {
@@ -38,6 +38,9 @@ func describeReview(r Review) string {
 		keys = append(keys, s.Key())
 	}
 	out := fmt.Sprintf("%s: %s [%s]", id, r.State, strings.Join(keys, " "))
+	if r.Replaced {
+		out += " replaced"
+	}
 	for _, s := range r.Added {
 		out += " +" + scopeName(s.Scope)
 	}
@@ -48,7 +51,11 @@ func describeReview(r Review) string {
 		out += " -" + scopeName(s)
 	}
 	if p, ok := r.Public(); ok {
-		out += " | " + stageNames(p.Stages) + " > " + names(p.Products) + " |"
+		out += " | " + stageNames(p.Stages) + " >"
+		if len(p.Products) > 0 {
+			out += " " + names(p.Products)
+		}
+		out += " |"
 		for _, l := range p.Links {
 			out += " " + scopeName(l.From) + "-" + scopeName(l.To)
 		}
@@ -62,6 +69,7 @@ func TestCompare(t *testing.T) {
 	three := configs{stage("a", nil), stage("m", nil, "a"), stage("x", nil, "m")}
 	shared := configs{stage("up", nil), stage("x", nil, "up"), stage("y", nil, "up")}
 	apart := configs{stage("a", nil), stage("x", nil, "a"), stage("b", nil), stage("y", nil, "b")}
+	siblings := configs{stage("a", nil), stage("p", nil, "a"), stage("p:2", nil, "a")}
 	twoMaterials := configs{stage("f", []string{"tin", "zinc"}, "t", "z"), stage("t", []string{"tin"}), stage("z", []string{"zinc"})}
 
 	cases := []struct {
@@ -155,7 +163,32 @@ func TestCompare(t *testing.T) {
 		{
 			name: "the final stage is replaced", before: chain, records: []string{"b"},
 			after: configs{stage("a", nil), stage("new", nil, "a")},
-			want:  []string{"b: matched [new--s] ?new -b | a > a |"},
+			want:  []string{"b: matched [new--s] replaced ?new -b | a > |"},
+		},
+		{
+			name: "the final stage is replaced by the same Organization", before: configs{stage("a", nil), stage("p", nil, "a")}, records: []string{"p"},
+			after: configs{stage("a", nil), stage("p:2", nil, "a")},
+			want:  []string{"p: matched [p--2] replaced +p:2 -p | a > |"},
+		},
+		{
+			name: "a stream that nobody named stays out of sight when its neighbour ends", before: siblings, records: []string{"p"},
+			after: configs{stage("a", nil), stage("p:2", nil, "a")},
+			want:  []string{"p: matched [p--2] replaced +p:2 -p | a > |"},
+		},
+		{
+			name: "the final stage is replaced and a known Organization adds a source", before: chain, records: []string{"b"},
+			after: configs{stage("a", nil), stage("a:2", nil), stage("a:3", nil, "a", "a:2")},
+			want:  []string{"b: matched [a--3] replaced +a:2 +a:3 -b | a > |"},
+		},
+		{
+			name: "loses its final stage while a known Organization adds a source", before: three, records: []string{"x"},
+			after: configs{stage("a", nil), stage("a:2", nil), stage("m", nil, "a", "a:2")},
+			want:  []string{"x: matched [m--s] +a:2 -x | a:2 a m > m | a:2-m a-m"},
+		},
+		{
+			name: "the final stage is gone and its supplier ends in a loop with a new stage", before: chain, records: []string{"b"},
+			after: configs{stage("a", nil, "a:2"), stage("a:2", nil, "a")},
+			want:  []string{"b: matched [a--2] replaced +a:2 -b | a > a |"},
 		},
 		{
 			name: "loses a middle stage that is bypassed", before: three, records: []string{"x"},
@@ -184,6 +217,17 @@ func TestCompare(t *testing.T) {
 			name: "splits when two final products take the old one", before: chain, records: []string{"b"},
 			after: append(slices.Clone(chain), stage("p", nil, "b"), stage("q", nil, "b")),
 			want:  []string{"b: split [p--s q--s] ?p ?q | a b > b | a-b"},
+		},
+		{
+			name: "splits after the final product was replaced by two", before: chain, records: []string{"b"},
+			after: configs{stage("a", nil), stage("p", nil, "a"), stage("q", nil, "a")},
+			want:  []string{"b: split [p--s q--s] ?p ?q -b | a > |"},
+		},
+		{
+			name: "splits after the final product is gone, and one part ends at a confirmed stage", records: []string{"x"},
+			before: configs{stage("a", nil), stage("b", nil), stage("x", nil, "a", "b")},
+			after:  configs{stage("a", nil), stage("b", nil), stage("p", nil, "b")},
+			want:   []string{"x: split [a--s p--s] ?p -x | a b > a |"},
 		},
 		{
 			name: "splits by materials", before: chain, records: []string{"b"},
@@ -217,8 +261,8 @@ func TestCompare(t *testing.T) {
 			name: "merges when both final stages are replaced by one", before: apart, records: []string{"x", "y"},
 			after: configs{stage("a", nil), stage("b", nil), stage("z", nil, "a", "b")},
 			want: []string{
-				"x: merged [z--s] ?b ?z -x | a > a |",
-				"y: merged [z--s] ?a ?z -y | b > b |",
+				"x: merged [z--s] ?b ?z -x | a > |",
+				"y: merged [z--s] ?a ?z -y | b > |",
 			},
 		},
 		{
@@ -441,8 +485,16 @@ func TestCompareRandomChanges(t *testing.T) {
 					t.Fatalf("%s shows %s", describeReview(r), scopeName(s.Scope))
 				}
 			}
-			if len(p.Stages) == 0 || len(p.Products) == 0 {
-				t.Fatalf("public page without stages or products: %s", describeReview(r))
+			if len(p.Stages) == 0 {
+				t.Fatalf("public page without stages: %s", describeReview(r))
+			}
+			confirmed := records[i].Confirmed
+			if slices.ContainsFunc(confirmed.ends(anyStage), func(s org.Scope) bool { _, exists := live[s]; return exists }) {
+				if len(p.Products) == 0 {
+					t.Fatalf("public page without the confirmed product: %s", describeReview(r))
+				}
+			} else if !containsAll(confirmed.Stages, p.Products) {
+				t.Fatalf("another product took the place of the confirmed one: %s", describeReview(r))
 			}
 		}
 	}

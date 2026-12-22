@@ -623,6 +623,45 @@ func TestAdminStreamKnownOrganizationsNeedNoConsent(t *testing.T) {
 	})
 }
 
+func TestAdminStreamReplacedProductWaitsForTheAdmin(t *testing.T) {
+	inBothLocales(t, func(t *testing.T, locale string) {
+		b := newAdminStreamsBench(t, "a", "b<a")
+		b.locale = locale
+		sibling := org.OrgConfig{Org: "b", Stream: &org.StreamConfig{Key: "other", Title: "Other"},
+			DPP: &org.DPPConfig{Subject: org.DPPSubjectConfig{Entity: "item"}},
+			Domain: org.DomainConfig{Entities: map[string]org.EntityKindSpec{"item": {Inputs: map[string]org.PassportInputSpec{
+				"a": {From: org.PassportSources{{Org: "a", Stream: "s"}}}}}}}}
+		b.putConfig(sibling)
+		record := b.published("b--s", "Glass")
+		b.issue("a", 1)
+		b.remove("b")
+
+		page := b.get(adminStreamPath(record.ID))
+		b.says(page, "admin_stream_change_replaced", "stage", "Other")
+		b.says(page, "admin_stream_change_waiting_one", "stages", "Other (Org b)")
+		b.says(page, "admin_stream_change_lost_one", "stages", "s (Org b)")
+		b.says(page, "stream_map_mark_unconfirmed")
+		b.says(page, "admin_stream_confirm_title")
+		b.says(page, "admin_stream_split_keep_body", "name", "Glass", "stage", "Other")
+		b.says(page, "admin_stream_consent_products")
+		for _, key := range []string{"stream_map_mark_added", "admin_stream_consent_tick", "admin_stream_accept"} {
+			b.saysNot(page, key)
+		}
+		b.says(b.get("/admin/streams"), "admin_stream_change_replaced", "stage", "Other")
+
+		public := b.visit("/streams/glass")
+		if got := b.publicStages("Glass"); got != "a" || products(public) != "" || strings.Contains(public.text, "Other") {
+			t.Errorf("public stages = %q, products = %q before confirming", got, products(public))
+		}
+		b.saysNot(public, "public_stream_passports")
+
+		b.act(adminStreamPath(record.ID), "confirm")
+		if got := b.publicStages("Glass"); got != "a b" {
+			t.Errorf("public stages = %q after confirming", got)
+		}
+	})
+}
+
 func TestAdminStreamSplit(t *testing.T) {
 	inBothLocales(t, func(t *testing.T, locale string) {
 		// b and d both end up final once a, which joined them, is gone.

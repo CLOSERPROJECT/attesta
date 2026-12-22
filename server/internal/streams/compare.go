@@ -37,8 +37,13 @@ type Review struct {
 	// before this merge.
 	SplitFirst bool
 
+	// Replaced means that the confirmed final product is gone and the Stream now ends
+	// at a stage that nobody confirmed. It could be another product, so until the admin
+	// confirms the public sees only confirmed stages. Set only when State is Matched.
+	Replaced bool
+
 	// Added stages belong to Organizations that already agreed: they are public at
-	// once, except in a split or a merge. Hidden stages belong to other ones. Lost
+	// once, except in a split, in a merge and when Replaced. Hidden stages belong to other ones. Lost
 	// stages are confirmed but in none of Streams. All are empty for a new Stream.
 	Added  []Stage
 	Hidden []Stage
@@ -53,7 +58,8 @@ type PublicStream struct {
 	Text
 	Stages []Stage
 	Links  []org.PassportLink
-	// Products are the stages whose Passports are the finished products.
+	// Products are the stages whose Passports are the finished products. There are none
+	// while the admin has not confirmed what took the place of a lost final product.
 	Products []org.Scope
 }
 
@@ -140,7 +146,7 @@ func Compare(calculated Result, records []Record) []Review {
 		r.compareStages()
 		switch r.State {
 		case Matched:
-			r.showStream(r.Streams[0], own[0].through)
+			r.showStream(r.Streams[0], own[0])
 		case Split, Merged:
 			r.showConfirmed(live)
 		}
@@ -216,8 +222,16 @@ func (r *Review) compareStages() {
 	r.Lost = keep(confirmed.Stages, func(s org.Scope) bool { return !seen[s] })
 }
 
-func (r *Review) showStream(stream Stream, through []org.Scope) {
-	stages := keep(stream.Stages, r.Record.Confirmed.agreed)
+func (r *Review) showStream(stream Stream, tie claim) {
+	confirmed := r.Record.Confirmed
+	r.Replaced = !tie.byProduct && !containsAll(confirmed.Stages, stream.Finals)
+	if r.Replaced {
+		isConfirmed := func(s org.Scope) bool { return slices.Contains(confirmed.Stages, s) }
+		stages := keep(stream.Stages, func(s Stage) bool { return isConfirmed(s.Scope) })
+		r.show(stages, stream.Links, keep(stream.Finals, isConfirmed))
+		return
+	}
+	stages := keep(stream.Stages, confirmed.agreed)
 	visible := scopesOf(stages)
 	products := keep(visible, func(s org.Scope) bool { return slices.Contains(stream.Finals, s) })
 	if len(products) == 0 {
@@ -225,7 +239,7 @@ func (r *Review) showStream(stream Stream, through []org.Scope) {
 		// not a stage that only supplies a hidden one. Links of hidden stages count here.
 		up := upstream(stream.Links, visible)
 		products = keep(slices.Concat(ends(stream.Links, visible)...), func(s org.Scope) bool {
-			return slices.ContainsFunc(through, func(t org.Scope) bool { return up[s][t] })
+			return slices.ContainsFunc(tie.through, func(t org.Scope) bool { return up[s][t] })
 		})
 	}
 	r.show(stages, stream.Links, products)
@@ -238,7 +252,14 @@ func (r *Review) showConfirmed(live map[org.Scope]Stage) {
 	for _, s := range keep(confirmed.Stages, exists) {
 		stages = append(stages, live[s])
 	}
-	r.show(stages, confirmed.Links, confirmed.ends(exists))
+	products := confirmed.ends(exists)
+	if !slices.ContainsFunc(confirmed.ends(anyStage), exists) {
+		// A stage that supplied the lost product is one itself only where a Stream ends.
+		products = keep(products, func(s org.Scope) bool {
+			return slices.ContainsFunc(r.Streams, func(stream Stream) bool { return slices.Contains(stream.Finals, s) })
+		})
+	}
+	r.show(stages, confirmed.Links, products)
 }
 
 func (r *Review) show(stages []Stage, links []org.PassportLink, products []org.Scope) {
