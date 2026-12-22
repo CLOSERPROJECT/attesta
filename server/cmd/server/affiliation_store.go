@@ -11,6 +11,8 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport"
 )
 
 const (
@@ -32,11 +34,11 @@ func newAffiliationMemoryStore() *affiliationMemoryStore {
 }
 
 type affiliationMongoStore struct {
-	db mongoDatabasePort
+	db mongoport.Database
 }
 
 func newAffiliationMongoStore(db *mongo.Database) *affiliationMongoStore {
-	return &affiliationMongoStore{db: mongoDriverDatabase{db: db}}
+	return &affiliationMongoStore{db: mongoport.New(db)}
 }
 
 func cloneJoinRequest(req JoinRequest) JoinRequest {

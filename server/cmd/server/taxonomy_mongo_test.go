@@ -11,12 +11,16 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport/mongotest"
 )
 
 func TestMongoStoreEnsureTaxonomyIndexes(t *testing.T) {
-	categories := &fakeMongoCollection{}
-	subs := &fakeMongoCollection{}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	categories := &mongotest.Collection{}
+	subs := &mongotest.Collection{}
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}
@@ -25,20 +29,20 @@ func TestMongoStoreEnsureTaxonomyIndexes(t *testing.T) {
 	if err := store.EnsureTaxonomyIndexes(t.Context()); err != nil {
 		t.Fatalf("EnsureTaxonomyIndexes: %v", err)
 	}
-	if len(categories.createIndexesModels) != 1 || len(categories.createIndexesModels[0]) != 1 {
-		t.Fatalf("categories indexes = %#v", categories.createIndexesModels)
+	if len(categories.CreateIndexesModels) != 1 || len(categories.CreateIndexesModels[0]) != 1 {
+		t.Fatalf("categories indexes = %#v", categories.CreateIndexesModels)
 	}
-	catKeys := categories.createIndexesModels[0][0].Keys
+	catKeys := categories.CreateIndexesModels[0][0].Keys
 	if !reflect.DeepEqual(catKeys, bson.D{{Key: "slug", Value: 1}}) {
 		t.Fatalf("category index keys = %#v", catKeys)
 	}
-	if categories.createIndexesModels[0][0].Options == nil || !*categories.createIndexesModels[0][0].Options.Unique {
+	if categories.CreateIndexesModels[0][0].Options == nil || !*categories.CreateIndexesModels[0][0].Options.Unique {
 		t.Fatal("expected unique category slug index")
 	}
-	if len(subs.createIndexesModels) != 1 || len(subs.createIndexesModels[0]) != 1 {
-		t.Fatalf("sub indexes = %#v", subs.createIndexesModels)
+	if len(subs.CreateIndexesModels) != 1 || len(subs.CreateIndexesModels[0]) != 1 {
+		t.Fatalf("sub indexes = %#v", subs.CreateIndexesModels)
 	}
-	subKeys := subs.createIndexesModels[0][0].Keys
+	subKeys := subs.CreateIndexesModels[0][0].Keys
 	wantSubKeys := bson.D{{Key: "categorySlug", Value: 1}, {Key: "slug", Value: 1}}
 	if !reflect.DeepEqual(subKeys, wantSubKeys) {
 		t.Fatalf("sub index keys = %#v", subKeys)
@@ -46,11 +50,11 @@ func TestMongoStoreEnsureTaxonomyIndexes(t *testing.T) {
 }
 
 func TestMongoStoreReplaceTaxonomyStagesThenRenames(t *testing.T) {
-	liveCats := &fakeMongoCollection{}
-	liveSubs := &fakeMongoCollection{}
-	stagingCats := &fakeMongoCollection{}
-	stagingSubs := &fakeMongoCollection{}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	liveCats := &mongotest.Collection{}
+	liveSubs := &mongotest.Collection{}
+	stagingCats := &mongotest.Collection{}
+	stagingSubs := &mongotest.Collection{}
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:           liveCats,
 		collectionSubCategories:        liveSubs,
 		collectionCategoriesStaging:    stagingCats,
@@ -66,44 +70,44 @@ func TestMongoStoreReplaceTaxonomyStagesThenRenames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReplaceTaxonomy: %v", err)
 	}
-	if len(liveCats.deleteManyFilters) != 0 || len(liveCats.insertDocuments) != 0 {
+	if len(liveCats.DeleteManyFilters) != 0 || len(liveCats.InsertDocuments) != 0 {
 		t.Fatal("live categories must not be written directly")
 	}
-	if len(liveSubs.deleteManyFilters) != 0 || len(liveSubs.insertDocuments) != 0 {
+	if len(liveSubs.DeleteManyFilters) != 0 || len(liveSubs.InsertDocuments) != 0 {
 		t.Fatal("live sub_categories must not be written directly")
 	}
-	if len(stagingCats.deleteManyFilters) != 1 || len(stagingCats.insertDocuments) != 1 {
-		t.Fatalf("staging categories delete=%d insert=%d", len(stagingCats.deleteManyFilters), len(stagingCats.insertDocuments))
+	if len(stagingCats.DeleteManyFilters) != 1 || len(stagingCats.InsertDocuments) != 1 {
+		t.Fatalf("staging categories delete=%d insert=%d", len(stagingCats.DeleteManyFilters), len(stagingCats.InsertDocuments))
 	}
-	if len(stagingSubs.deleteManyFilters) != 1 || len(stagingSubs.insertDocuments) != 1 {
-		t.Fatalf("staging subs delete=%d insert=%d", len(stagingSubs.deleteManyFilters), len(stagingSubs.insertDocuments))
+	if len(stagingSubs.DeleteManyFilters) != 1 || len(stagingSubs.InsertDocuments) != 1 {
+		t.Fatalf("staging subs delete=%d insert=%d", len(stagingSubs.DeleteManyFilters), len(stagingSubs.InsertDocuments))
 	}
-	cat := stagingCats.insertDocuments[0].(Category)
+	cat := stagingCats.InsertDocuments[0].(Category)
 	if cat.ID.IsZero() || cat.Slug != "supply-chain" {
 		t.Fatalf("inserted category = %#v", cat)
 	}
-	if len(db.renameCalls) != 2 {
-		t.Fatalf("renameCalls = %#v, want 2", db.renameCalls)
+	if len(db.Renames) != 2 {
+		t.Fatalf("renameCalls = %#v, want 2", db.Renames)
 	}
-	if db.renameCalls[0].from != collectionCategoriesStaging || db.renameCalls[0].to != collectionCategories || !db.renameCalls[0].dropTarget {
-		t.Fatalf("categories rename = %#v", db.renameCalls[0])
+	if db.Renames[0].From != collectionCategoriesStaging || db.Renames[0].To != collectionCategories || !db.Renames[0].DropTarget {
+		t.Fatalf("categories rename = %#v", db.Renames[0])
 	}
-	if db.renameCalls[1].from != collectionSubCategoriesStaging || db.renameCalls[1].to != collectionSubCategories || !db.renameCalls[1].dropTarget {
-		t.Fatalf("sub_categories rename = %#v", db.renameCalls[1])
+	if db.Renames[1].From != collectionSubCategoriesStaging || db.Renames[1].To != collectionSubCategories || !db.Renames[1].DropTarget {
+		t.Fatalf("sub_categories rename = %#v", db.Renames[1])
 	}
 }
 
 func TestMongoStoreReplaceTaxonomyLeavesLiveIntactWhenStagingInsertFails(t *testing.T) {
 	insertErr := errors.New("staging insert failed")
-	liveCats := &fakeMongoCollection{}
-	liveSubs := &fakeMongoCollection{}
-	stagingCats := &fakeMongoCollection{
-		insertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+	liveCats := &mongotest.Collection{}
+	liveSubs := &mongotest.Collection{}
+	stagingCats := &mongotest.Collection{
+		InsertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return nil, insertErr
 		},
 	}
-	stagingSubs := &fakeMongoCollection{}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	stagingSubs := &mongotest.Collection{}
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:           liveCats,
 		collectionSubCategories:        liveSubs,
 		collectionCategoriesStaging:    stagingCats,
@@ -117,29 +121,29 @@ func TestMongoStoreReplaceTaxonomyLeavesLiveIntactWhenStagingInsertFails(t *test
 	if !errors.Is(err, insertErr) {
 		t.Fatalf("err = %v, want %v", err, insertErr)
 	}
-	if len(liveCats.deleteManyFilters) != 0 || len(liveSubs.deleteManyFilters) != 0 {
+	if len(liveCats.DeleteManyFilters) != 0 || len(liveSubs.DeleteManyFilters) != 0 {
 		t.Fatalf("live collections must not be cleared on staging failure; cats=%d subs=%d",
-			len(liveCats.deleteManyFilters), len(liveSubs.deleteManyFilters))
+			len(liveCats.DeleteManyFilters), len(liveSubs.DeleteManyFilters))
 	}
-	if len(liveCats.insertDocuments) != 0 || len(liveSubs.insertDocuments) != 0 {
+	if len(liveCats.InsertDocuments) != 0 || len(liveSubs.InsertDocuments) != 0 {
 		t.Fatal("live collections must not receive inserts on staging failure")
 	}
-	if len(db.renameCalls) != 0 {
-		t.Fatalf("rename must not run on staging failure, got %#v", db.renameCalls)
+	if len(db.Renames) != 0 {
+		t.Fatalf("rename must not run on staging failure, got %#v", db.Renames)
 	}
 }
 
 func TestMongoStoreDeleteCategoryRefusesChildren(t *testing.T) {
-	categories := &fakeMongoCollection{}
-	subs := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+	categories := &mongotest.Collection{}
+	subs := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				*(v.(*SubCategory)) = SubCategory{Slug: "procurement", CategorySlug: "supply-chain"}
 				return nil
 			}}
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}
@@ -148,23 +152,23 @@ func TestMongoStoreDeleteCategoryRefusesChildren(t *testing.T) {
 	if err := store.DeleteCategory(t.Context(), "supply-chain"); !errors.Is(err, ErrCategoryHasSubCategories) {
 		t.Fatalf("err = %v, want ErrCategoryHasSubCategories", err)
 	}
-	if len(categories.deleteOneFilters) != 0 {
+	if len(categories.DeleteOneFilters) != 0 {
 		t.Fatal("DeleteOne should not run when children exist")
 	}
 }
 
 func TestMongoStoreDeleteCategoryWhenEmpty(t *testing.T) {
-	categories := &fakeMongoCollection{
-		deleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+	categories := &mongotest.Collection{
+		DeleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 			return &mongo.DeleteResult{DeletedCount: 1}, nil
 		},
 	}
-	subs := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: mongo.ErrNoDocuments}
+	subs := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}
@@ -173,22 +177,22 @@ func TestMongoStoreDeleteCategoryWhenEmpty(t *testing.T) {
 	if err := store.DeleteCategory(t.Context(), "supply-chain"); err != nil {
 		t.Fatalf("DeleteCategory: %v", err)
 	}
-	if len(categories.deleteOneFilters) != 1 {
-		t.Fatalf("expected DeleteOne, got %d", len(categories.deleteOneFilters))
+	if len(categories.DeleteOneFilters) != 1 {
+		t.Fatalf("expected DeleteOne, got %d", len(categories.DeleteOneFilters))
 	}
 }
 
 func TestMongoStoreGetCategoryBySlug(t *testing.T) {
 	want := Category{ID: primitive.NewObjectID(), Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability"}
-	categories := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+	categories := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				*(v.(*Category)) = want
 				return nil
 			}}
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories: categories,
 	}}
 	store := &MongoStore{dbPort: db}
@@ -211,21 +215,21 @@ func TestMongoStoreListAndGetAndDeleteSubCategory(t *testing.T) {
 		Icon:         "procurement-workflow",
 		SortOrder:    1,
 	}
-	subs := &fakeMongoCollection{
-		findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{want}}, nil
+	subs := &mongotest.Collection{
+		FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{want}}, nil
 		},
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				*(v.(*SubCategory)) = want
 				return nil
 			}}
 		},
-		deleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		DeleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 			return &mongo.DeleteResult{DeletedCount: 1}, nil
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionSubCategories: subs,
 	}}
 	store := &MongoStore{dbPort: db}
@@ -250,7 +254,7 @@ func TestMongoStoreListAndGetAndDeleteSubCategory(t *testing.T) {
 		t.Fatalf("DeleteSubCategory: %v", err)
 	}
 
-	subs.deleteOneFn = func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+	subs.DeleteOneFn = func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 		return &mongo.DeleteResult{DeletedCount: 0}, nil
 	}
 	if err := store.DeleteSubCategory(t.Context(), "supply-chain", "missing"); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -263,12 +267,12 @@ func TestMongoStoreListCategoriesUsesSort(t *testing.T) {
 		{Slug: "recycling-and-recovery", SortOrder: 1},
 		{Slug: "supply-chain", SortOrder: 2},
 	}
-	categories := &fakeMongoCollection{
-		findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{want[0], want[1]}}, nil
+	categories := &mongotest.Collection{
+		FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{want[0], want[1]}}, nil
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories: categories,
 	}}
 	store := &MongoStore{dbPort: db}
@@ -280,8 +284,8 @@ func TestMongoStoreListCategoriesUsesSort(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v", got)
 	}
-	if len(categories.findOptionsCalls) != 1 || len(categories.findOptionsCalls[0]) != 1 {
-		t.Fatalf("find options = %#v", categories.findOptionsCalls)
+	if len(categories.FindOptionsCalls) != 1 || len(categories.FindOptionsCalls[0]) != 1 {
+		t.Fatalf("find options = %#v", categories.FindOptionsCalls)
 	}
 }
 
@@ -292,12 +296,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	insertErr := errors.New("insert failed")
 
 	t.Run("EnsureTaxonomyIndexes category error", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			createIndexesFn: func(ctx context.Context, models []mongo.IndexModel) error { return indexErr },
+		categories := &mongotest.Collection{
+			CreateIndexesFn: func(ctx context.Context, models []mongo.IndexModel) error { return indexErr },
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories:    categories,
-			collectionSubCategories: &fakeMongoCollection{},
+			collectionSubCategories: &mongotest.Collection{},
 		}}}
 		if err := store.EnsureTaxonomyIndexes(t.Context()); !errors.Is(err, indexErr) {
 			t.Fatalf("err = %v", err)
@@ -305,12 +309,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("ListCategories find error", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
+		categories := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
 				return nil, findErr
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.ListCategories(t.Context()); !errors.Is(err, findErr) {
@@ -320,15 +324,15 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 
 	t.Run("ListCategories cursor error", func(t *testing.T) {
 		cursorErr := errors.New("cursor iteration failed")
-		categories := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-				return &fakeAnyCursor{
-					items: []interface{}{Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "weee"}},
-					err:   cursorErr,
+		categories := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+				return &mongotest.Cursor{
+					Items:   []interface{}{Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "weee"}},
+					IterErr: cursorErr,
 				}, nil
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.ListCategories(t.Context()); !errors.Is(err, cursorErr) {
@@ -337,12 +341,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("ListCategories decode error", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-				return &fakeAnyCursor{items: []interface{}{"bad"}}, nil
+		categories := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+				return &mongotest.Cursor{Items: []interface{}{"bad"}}, nil
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.ListCategories(t.Context()); err == nil {
@@ -351,12 +355,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("GetCategoryBySlug error", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: findErr}
+		categories := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: findErr}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.GetCategoryBySlug(t.Context(), "x"); !errors.Is(err, findErr) {
@@ -365,13 +369,13 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("DeleteCategory child lookup error", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: findErr}
+		subs := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: findErr}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
-			collectionCategories:    &fakeMongoCollection{},
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
+			collectionCategories:    &mongotest.Collection{},
 			collectionSubCategories: subs,
 		}}}
 		if err := store.DeleteCategory(t.Context(), "x"); !errors.Is(err, findErr) {
@@ -380,17 +384,17 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("DeleteCategory missing", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		subs := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		categories := &fakeMongoCollection{
-			deleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		categories := &mongotest.Collection{
+			DeleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return &mongo.DeleteResult{DeletedCount: 0}, nil
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories:    categories,
 			collectionSubCategories: subs,
 		}}}
@@ -400,17 +404,17 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("DeleteCategory delete error", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		subs := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		categories := &fakeMongoCollection{
-			deleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		categories := &mongotest.Collection{
+			DeleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return nil, deleteErr
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories:    categories,
 			collectionSubCategories: subs,
 		}}}
@@ -420,12 +424,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("ListSubCategories find error", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
+		subs := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
 				return nil, findErr
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if _, err := store.ListSubCategories(t.Context(), "x"); !errors.Is(err, findErr) {
@@ -435,15 +439,15 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 
 	t.Run("ListSubCategories cursor error", func(t *testing.T) {
 		cursorErr := errors.New("sub cursor iteration failed")
-		subs := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-				return &fakeAnyCursor{
-					items: []interface{}{SubCategory{CategorySlug: "x", Slug: "y", Names: english("Y"), Icon: "weee"}},
-					err:   cursorErr,
+		subs := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+				return &mongotest.Cursor{
+					Items:   []interface{}{SubCategory{CategorySlug: "x", Slug: "y", Names: english("Y"), Icon: "weee"}},
+					IterErr: cursorErr,
 				}, nil
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if _, err := store.ListSubCategories(t.Context(), "x"); !errors.Is(err, cursorErr) {
@@ -452,12 +456,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("ListSubCategories decode error", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-				return &fakeAnyCursor{items: []interface{}{"bad"}}, nil
+		subs := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+				return &mongotest.Cursor{Items: []interface{}{"bad"}}, nil
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if _, err := store.ListSubCategories(t.Context(), "x"); err == nil {
@@ -466,12 +470,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("GetSubCategoryBySlug error", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: findErr}
+		subs := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: findErr}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if _, err := store.GetSubCategoryBySlug(t.Context(), "x", "y"); !errors.Is(err, findErr) {
@@ -480,12 +484,12 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("DeleteSubCategory error", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			deleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		subs := &mongotest.Collection{
+			DeleteOneFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return nil, deleteErr
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if err := store.DeleteSubCategory(t.Context(), "x", "y"); !errors.Is(err, deleteErr) {
@@ -494,9 +498,9 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 	})
 
 	t.Run("ReplaceTaxonomy validation and write errors", func(t *testing.T) {
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
-			collectionCategoriesStaging:    &fakeMongoCollection{},
-			collectionSubCategoriesStaging: &fakeMongoCollection{},
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
+			collectionCategoriesStaging:    &mongotest.Collection{},
+			collectionSubCategoriesStaging: &mongotest.Collection{},
 		}}}
 		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Names: english("x"), Icon: "weee"}}, nil); err == nil {
 			t.Fatal("expected missing slug")
@@ -511,26 +515,26 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 			t.Fatal("expected bad sub icon")
 		}
 
-		stagingCats := &fakeMongoCollection{
-			deleteManyFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		stagingCats := &mongotest.Collection{
+			DeleteManyFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return nil, deleteErr
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategoriesStaging:    stagingCats,
-			collectionSubCategoriesStaging: &fakeMongoCollection{},
+			collectionSubCategoriesStaging: &mongotest.Collection{},
 		}}}
 		if err := store.ReplaceTaxonomy(t.Context(), nil, nil); !errors.Is(err, deleteErr) {
 			t.Fatalf("err = %v", err)
 		}
 
-		stagingCats = &fakeMongoCollection{}
-		stagingSubs := &fakeMongoCollection{
-			deleteManyFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		stagingCats = &mongotest.Collection{}
+		stagingSubs := &mongotest.Collection{
+			DeleteManyFn: func(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return nil, deleteErr
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategoriesStaging:    stagingCats,
 			collectionSubCategoriesStaging: stagingSubs,
 		}}}
@@ -538,26 +542,26 @@ func TestMongoStoreTaxonomyErrorPaths(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 
-		stagingCats = &fakeMongoCollection{
-			insertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		stagingCats = &mongotest.Collection{
+			InsertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 				return nil, insertErr
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategoriesStaging:    stagingCats,
-			collectionSubCategoriesStaging: &fakeMongoCollection{},
+			collectionSubCategoriesStaging: &mongotest.Collection{},
 		}}}
 		if err := store.ReplaceTaxonomy(t.Context(), []Category{{Slug: "x", Names: english("X"), Icon: "weee"}}, nil); !errors.Is(err, insertErr) {
 			t.Fatalf("err = %v", err)
 		}
 
-		stagingCats = &fakeMongoCollection{}
-		stagingSubs = &fakeMongoCollection{
-			insertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		stagingCats = &mongotest.Collection{}
+		stagingSubs = &mongotest.Collection{
+			InsertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 				return nil, insertErr
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategoriesStaging:    stagingCats,
 			collectionSubCategoriesStaging: stagingSubs,
 		}}}
@@ -595,12 +599,12 @@ func TestMemoryStoreReplaceTaxonomyValidation(t *testing.T) {
 }
 
 func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
-	categories := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: mongo.ErrNoDocuments}
+	categories := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories: categories,
 	}}
 	store := &MongoStore{dbPort: db}
@@ -619,12 +623,12 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 	if created.ID.IsZero() || created.SortOrder != 1 || created.Slug != "supply-chain" {
 		t.Fatalf("created = %#v", created)
 	}
-	if len(categories.insertDocuments) != 1 {
-		t.Fatalf("inserts = %d", len(categories.insertDocuments))
+	if len(categories.InsertDocuments) != 1 {
+		t.Fatalf("inserts = %d", len(categories.InsertDocuments))
 	}
 
-	categories.findOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-		return fakeSingleResult{decodeFn: func(v interface{}) error {
+	categories.FindOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+		return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 			*(v.(*Category)) = Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability", SortOrder: 3}
 			return nil
 		}}
@@ -637,8 +641,8 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 		t.Fatalf("sortOrder = %d, want 4", created2.SortOrder)
 	}
 
-	categories.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-		return fakeSingleResult{decodeFn: func(v interface{}) error {
+	categories.FindOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoport.SingleResult {
+		return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 			*(v.(*Category)) = Category{Slug: "supply-chain", Names: english("Updated"), Icon: "batch-traceability", SortOrder: 1}
 			return nil
 		}}
@@ -654,8 +658,8 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 		t.Fatal("expected empty name")
 	}
 
-	categories.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-		return &fakeAnyCursor{items: []interface{}{
+	categories.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+		return &mongotest.Cursor{Items: []interface{}{
 			Category{Slug: "a", SortOrder: 1},
 			Category{Slug: "b", SortOrder: 2},
 		}}, nil
@@ -663,8 +667,8 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 	if err := store.ReorderCategory(t.Context(), "a", "down"); err != nil {
 		t.Fatalf("ReorderCategory: %v", err)
 	}
-	if len(categories.updateOneFilters) != 2 {
-		t.Fatalf("updateOne calls = %d, want 2", len(categories.updateOneFilters))
+	if len(categories.UpdateOneFilters) != 2 {
+		t.Fatalf("updateOne calls = %d, want 2", len(categories.UpdateOneFilters))
 	}
 	if err := store.ReorderCategory(t.Context(), "missing", "down"); !errors.Is(err, mongo.ErrNoDocuments) {
 		t.Fatalf("missing reorder err = %v", err)
@@ -673,20 +677,20 @@ func TestMongoStoreCreateUpdateReorderCategory(t *testing.T) {
 
 func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 	parent := Category{Slug: "supply-chain", Names: english("Supply Chain"), Icon: "batch-traceability"}
-	categories := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+	categories := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				*(v.(*Category)) = parent
 				return nil
 			}}
 		},
 	}
-	subs := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: mongo.ErrNoDocuments}
+	subs := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 		},
 	}
-	db := &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	db := &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}
@@ -706,8 +710,8 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 		t.Fatalf("created = %#v", created)
 	}
 
-	subs.findOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-		return fakeSingleResult{decodeFn: func(v interface{}) error {
+	subs.FindOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+		return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 			*(v.(*SubCategory)) = SubCategory{CategorySlug: "supply-chain", Slug: "procurement", SortOrder: 2}
 			return nil
 		}}
@@ -722,8 +726,8 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 		t.Fatalf("sortOrder = %d, want 3", created2.SortOrder)
 	}
 
-	subs.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-		return fakeSingleResult{decodeFn: func(v interface{}) error {
+	subs.FindOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoport.SingleResult {
+		return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 			*(v.(*SubCategory)) = SubCategory{
 				CategorySlug: "supply-chain", Slug: "procurement", Names: english("Updated"), Icon: "procurement-workflow", Descriptions: english("d"),
 			}
@@ -741,8 +745,8 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 		t.Fatal("expected empty name")
 	}
 
-	subs.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-		return &fakeAnyCursor{items: []interface{}{
+	subs.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+		return &mongotest.Cursor{Items: []interface{}{
 			SubCategory{CategorySlug: "supply-chain", Slug: "a", SortOrder: 1},
 			SubCategory{CategorySlug: "supply-chain", Slug: "b", SortOrder: 2},
 		}}, nil
@@ -750,8 +754,8 @@ func TestMongoStoreCreateUpdateReorderSubCategory(t *testing.T) {
 	if err := store.ReorderSubCategory(t.Context(), "supply-chain", "a", "down"); err != nil {
 		t.Fatalf("ReorderSubCategory: %v", err)
 	}
-	if len(subs.updateOneFilters) != 2 {
-		t.Fatalf("updateOne calls = %d, want 2", len(subs.updateOneFilters))
+	if len(subs.UpdateOneFilters) != 2 {
+		t.Fatalf("updateOne calls = %d, want 2", len(subs.UpdateOneFilters))
 	}
 	if err := store.ReorderSubCategory(t.Context(), "supply-chain", "missing", "up"); !errors.Is(err, mongo.ErrNoDocuments) {
 		t.Fatalf("missing reorder err = %v", err)
@@ -764,12 +768,12 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 	updateErr := errors.New("update failed")
 
 	t.Run("CreateCategory find max order error", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: findErr}
+		categories := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: findErr}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, findErr) {
@@ -778,15 +782,15 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 	})
 
 	t.Run("CreateCategory insert error", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		categories := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
-			insertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+			InsertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 				return nil, insertErr
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, insertErr) {
@@ -795,12 +799,12 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 	})
 
 	t.Run("UpdateCategory not found and errors", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findOneAndUpdateFn: func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		categories := &mongotest.Collection{
+			FindOneAndUpdateFn: func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if _, err := store.UpdateCategory(t.Context(), "missing", english("N"), "batch-traceability"); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -809,8 +813,8 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		if _, err := store.UpdateCategory(t.Context(), "x", english("N"), "bad-icon"); err == nil {
 			t.Fatal("expected invalid icon")
 		}
-		categories.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: updateErr}
+		categories.FindOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: updateErr}
 		}
 		if _, err := store.UpdateCategory(t.Context(), "x", english("N"), "batch-traceability"); !errors.Is(err, updateErr) {
 			t.Fatalf("err = %v", err)
@@ -818,14 +822,14 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 	})
 
 	t.Run("CreateSubCategory parent and insert errors", func(t *testing.T) {
-		categories := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		categories := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories:    categories,
-			collectionSubCategories: &fakeMongoCollection{},
+			collectionSubCategories: &mongotest.Collection{},
 		}}}
 		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "missing", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
@@ -834,18 +838,18 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 			t.Fatal("expected invalid icon")
 		}
 
-		categories.findOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+		categories.FindOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				*(v.(*Category)) = Category{Slug: "g"}
 				return nil
 			}}
 		}
-		subs := &fakeMongoCollection{
-			findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: findErr}
+		subs := &mongotest.Collection{
+			FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: findErr}
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories:    categories,
 			collectionSubCategories: subs,
 		}}}
@@ -853,10 +857,10 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 			t.Fatalf("err = %v", err)
 		}
 
-		subs.findOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: mongo.ErrNoDocuments}
+		subs.FindOneFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 		}
-		subs.insertOneFn = func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		subs.InsertOneFn = func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return nil, insertErr
 		}
 		if _, err := store.CreateSubCategory(t.Context(), SubCategory{CategorySlug: "g", Slug: "s", Names: english("S"), Icon: "procurement-workflow"}); !errors.Is(err, insertErr) {
@@ -865,12 +869,12 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 	})
 
 	t.Run("UpdateSubCategory and reorder errors", func(t *testing.T) {
-		subs := &fakeMongoCollection{
-			findOneAndUpdateFn: func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		subs := &mongotest.Collection{
+			FindOneAndUpdateFn: func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("N"), "procurement-workflow", english("")); !errors.Is(err, mongo.ErrNoDocuments) {
@@ -879,67 +883,67 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("N"), "bad", english("")); err == nil {
 			t.Fatal("expected invalid icon")
 		}
-		subs.findOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: updateErr}
+		subs.FindOneAndUpdateFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: updateErr}
 		}
 		if _, err := store.UpdateSubCategory(t.Context(), "g", "s", english("N"), "procurement-workflow", english("")); !errors.Is(err, updateErr) {
 			t.Fatalf("err = %v", err)
 		}
 
-		categories := &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
+		categories := &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
 				return nil, findErr
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionCategories: categories,
 		}}}
 		if err := store.ReorderCategory(t.Context(), "a", "down"); !errors.Is(err, findErr) {
 			t.Fatalf("err = %v", err)
 		}
-		categories.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{Category{Slug: "a", SortOrder: 1}}}, nil
+		categories.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{Category{Slug: "a", SortOrder: 1}}}, nil
 		}
 		if err := store.ReorderCategory(t.Context(), "a", "up"); !errors.Is(err, ErrTaxonomyReorderBoundary) {
 			t.Fatalf("err = %v", err)
 		}
-		categories.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{
+		categories.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{
 				Category{Slug: "a", SortOrder: 1},
 				Category{Slug: "b", SortOrder: 2},
 			}}, nil
 		}
-		categories.updateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		categories.UpdateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 			return nil, updateErr
 		}
 		if err := store.ReorderCategory(t.Context(), "a", "down"); !errors.Is(err, updateErr) {
 			t.Fatalf("err = %v", err)
 		}
 
-		subs = &fakeMongoCollection{
-			findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
+		subs = &mongotest.Collection{
+			FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
 				return nil, findErr
 			},
 		}
-		store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+		store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 			collectionSubCategories: subs,
 		}}}
 		if err := store.ReorderSubCategory(t.Context(), "g", "a", "down"); !errors.Is(err, findErr) {
 			t.Fatalf("err = %v", err)
 		}
-		subs.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{SubCategory{Slug: "a", SortOrder: 1}}}, nil
+		subs.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{SubCategory{Slug: "a", SortOrder: 1}}}, nil
 		}
 		if err := store.ReorderSubCategory(t.Context(), "g", "a", "down"); !errors.Is(err, ErrTaxonomyReorderBoundary) {
 			t.Fatalf("err = %v", err)
 		}
-		subs.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{
+		subs.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{
 				SubCategory{Slug: "a", SortOrder: 1},
 				SubCategory{Slug: "b", SortOrder: 2},
 			}}, nil
 		}
-		subs.updateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		subs.UpdateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 			return nil, updateErr
 		}
 		if err := store.ReorderSubCategory(t.Context(), "g", "a", "down"); !errors.Is(err, updateErr) {
@@ -950,57 +954,57 @@ func TestMongoStoreTaxonomyMutationErrorPaths(t *testing.T) {
 
 func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 	dup := mongo.WriteException{WriteErrors: []mongo.WriteError{{Code: 11000, Message: "E11000"}}}
-	categories := &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: mongo.ErrNoDocuments}
+	categories := &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 		},
-		insertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		InsertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return nil, dup
 		},
 	}
-	store := &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	store := &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories: categories,
 	}}}
 	if _, err := store.CreateCategory(t.Context(), Category{Slug: "x", Names: english("X"), Icon: "batch-traceability"}); !errors.Is(err, ErrTaxonomySlugExists) {
 		t.Fatalf("err = %v", err)
 	}
 
-	categories.findFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-		return &fakeAnyCursor{items: []interface{}{
+	categories.FindFn = func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+		return &mongotest.Cursor{Items: []interface{}{
 			Category{Slug: "a", SortOrder: 1},
 			Category{Slug: "b", SortOrder: 2},
 		}}, nil
 	}
 	calls := 0
-	categories.updateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+	categories.UpdateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 		calls++
 		if calls == 1 {
 			return &mongo.UpdateResult{}, nil
 		}
 		return nil, errors.New("second update failed")
 	}
-	categories.insertOneFn = nil
+	categories.InsertOneFn = nil
 	if err := store.ReorderCategory(t.Context(), "a", "down"); err == nil || !strings.Contains(err.Error(), "second update failed") {
 		t.Fatalf("err = %v", err)
 	}
 
-	subs := &fakeMongoCollection{
-		findFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{
+	subs := &mongotest.Collection{
+		FindFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{
 				SubCategory{Slug: "a", SortOrder: 1},
 				SubCategory{Slug: "b", SortOrder: 2},
 			}}, nil
 		},
 	}
 	calls = 0
-	subs.updateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+	subs.UpdateOneFn = func(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 		calls++
 		if calls == 1 {
 			return &mongo.UpdateResult{}, nil
 		}
 		return nil, errors.New("second sub update failed")
 	}
-	store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionSubCategories: subs,
 	}}}
 	if err := store.ReorderSubCategory(t.Context(), "g", "a", "down"); err == nil || !strings.Contains(err.Error(), "second sub update failed") {
@@ -1008,23 +1012,23 @@ func TestMongoStoreCreateDuplicateAndSecondReorderUpdate(t *testing.T) {
 	}
 
 	// CreateSubCategory duplicate
-	categories = &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+	categories = &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				*(v.(*Category)) = Category{Slug: "g"}
 				return nil
 			}}
 		},
 	}
-	subs = &fakeMongoCollection{
-		findOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{err: mongo.ErrNoDocuments}
+	subs = &mongotest.Collection{
+		FindOneFn: func(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 		},
-		insertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		InsertOneFn: func(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return nil, dup
 		},
 	}
-	store = &MongoStore{dbPort: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	store = &MongoStore{dbPort: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionCategories:    categories,
 		collectionSubCategories: subs,
 	}}}

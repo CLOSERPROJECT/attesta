@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"mime"
 	"path/filepath"
 	"regexp"
@@ -12,11 +10,10 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport"
 	"github.com/CLOSERPROJECT/attesta/server/internal/slug"
-	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 type Store interface {
@@ -72,147 +69,24 @@ type AccountUser struct {
 
 type MongoStore struct {
 	db     *mongo.Database
-	dbPort mongoDatabasePort
-}
-
-type mongoDatabasePort interface {
-	Collection(name string) mongoCollectionPort
-	RenameCollection(ctx context.Context, from, to string, dropTarget bool) error
-}
-
-type mongoCollectionPort interface {
-	InsertOne(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error)
-	FindOne(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort
-	Find(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error)
-	UpdateOne(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error)
-	DeleteOne(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error)
-	DeleteMany(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error)
-	FindOneAndUpdate(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort
-	CreateIndexes(ctx context.Context, models []mongo.IndexModel) error
-}
-
-type mongoSingleResultPort interface {
-	Decode(v interface{}) error
-}
-
-type mongoCursorPort interface {
-	Next(ctx context.Context) bool
-	Decode(val interface{}) error
-	Err() error
-	Close(ctx context.Context) error
-}
-
-type mongoDriverDatabase struct {
-	db *mongo.Database
-}
-
-func (d mongoDriverDatabase) Collection(name string) mongoCollectionPort {
-	return mongoDriverCollection{collection: d.db.Collection(name)}
-}
-
-func (d mongoDriverDatabase) RenameCollection(ctx context.Context, from, to string, dropTarget bool) error {
-	if d.db == nil {
-		return errors.New("database is required")
-	}
-	from = strings.TrimSpace(from)
-	to = strings.TrimSpace(to)
-	if from == "" || to == "" {
-		return fmt.Errorf("rename collection requires from and to names")
-	}
-	cmd := bson.D{
-		{Key: "renameCollection", Value: d.db.Name() + "." + from},
-		{Key: "to", Value: d.db.Name() + "." + to},
-	}
-	if dropTarget {
-		cmd = append(cmd, bson.E{Key: "dropTarget", Value: true})
-	}
-	return d.db.Client().Database("admin").RunCommand(ctx, cmd).Err()
-}
-
-type mongoDriverCollection struct {
-	collection *mongo.Collection
-}
-
-func (c mongoDriverCollection) InsertOne(ctx context.Context, document interface{}, opts ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
-	return c.collection.InsertOne(ctx, document, opts...)
-}
-
-func (c mongoDriverCollection) FindOne(ctx context.Context, filter interface{}, opts ...*options.FindOneOptions) mongoSingleResultPort {
-	return mongoDriverSingleResult{result: c.collection.FindOne(ctx, filter, opts...)}
-}
-
-func (c mongoDriverCollection) Find(ctx context.Context, filter interface{}, opts ...*options.FindOptions) (mongoCursorPort, error) {
-	cursor, err := c.collection.Find(ctx, filter, opts...)
-	if err != nil {
-		return nil, err
-	}
-	return mongoDriverCursor{cursor: cursor}, nil
-}
-
-func (c mongoDriverCollection) UpdateOne(ctx context.Context, filter interface{}, update interface{}, opts ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
-	return c.collection.UpdateOne(ctx, filter, update, opts...)
-}
-
-func (c mongoDriverCollection) DeleteOne(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
-	return c.collection.DeleteOne(ctx, filter, opts...)
-}
-
-func (c mongoDriverCollection) DeleteMany(ctx context.Context, filter interface{}, opts ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
-	return c.collection.DeleteMany(ctx, filter, opts...)
-}
-
-func (c mongoDriverCollection) FindOneAndUpdate(ctx context.Context, filter interface{}, update interface{}, opts ...*options.FindOneAndUpdateOptions) mongoSingleResultPort {
-	return mongoDriverSingleResult{result: c.collection.FindOneAndUpdate(ctx, filter, update, opts...)}
-}
-
-func (c mongoDriverCollection) CreateIndexes(ctx context.Context, models []mongo.IndexModel) error {
-	_, err := c.collection.Indexes().CreateMany(ctx, models)
-	return err
-}
-
-type mongoDriverSingleResult struct {
-	result *mongo.SingleResult
-}
-
-func (r mongoDriverSingleResult) Decode(v interface{}) error {
-	return r.result.Decode(v)
-}
-
-type mongoDriverCursor struct {
-	cursor *mongo.Cursor
-}
-
-func (c mongoDriverCursor) Next(ctx context.Context) bool {
-	return c.cursor.Next(ctx)
-}
-
-func (c mongoDriverCursor) Decode(val interface{}) error {
-	return c.cursor.Decode(val)
-}
-
-func (c mongoDriverCursor) Err() error {
-	return c.cursor.Err()
-}
-
-func (c mongoDriverCursor) Close(ctx context.Context) error {
-	return c.cursor.Close(ctx)
+	dbPort mongoport.Database
 }
 
 func NewMongoStore(db *mongo.Database) *MongoStore {
 	return &MongoStore{
 		db:     db,
-		dbPort: mongoDriverDatabase{db: db},
+		dbPort: mongoport.New(db),
 	}
 }
 
-func (s *MongoStore) database() mongoDatabasePort {
+func (s *MongoStore) database() mongoport.Database {
 	if s.dbPort != nil {
 		return s.dbPort
 	}
 	if s.db == nil {
 		return nil
 	}
-	s.dbPort = mongoDriverDatabase{db: s.db}
+	s.dbPort = mongoport.New(s.db)
 	return s.dbPort
 }
 

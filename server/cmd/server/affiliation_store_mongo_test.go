@@ -10,6 +10,10 @@ import (
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport/mongotest"
 )
 
 func TestMongoStoreJoinRequestCRUD(t *testing.T) {
@@ -18,12 +22,12 @@ func TestMongoStoreJoinRequestCRUD(t *testing.T) {
 	id := primitive.NewObjectID()
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
 
-	collection := &fakeMongoCollection{
-		insertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+	collection := &mongotest.Collection{
+		InsertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return &mongo.InsertOneResult{InsertedID: id}, nil
 		},
-		findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+		FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				req := v.(*JoinRequest)
 				*req = JoinRequest{
 					ID:              id,
@@ -37,19 +41,19 @@ func TestMongoStoreJoinRequestCRUD(t *testing.T) {
 				return nil
 			}}
 		},
-		updateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		UpdateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 			return &mongo.UpdateResult{MatchedCount: 1}, nil
 		},
-		deleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		DeleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 			return &mongo.DeleteResult{DeletedCount: 1}, nil
 		},
-		findFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{
+		FindFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{
 				JoinRequest{ID: id, OrgSlug: "acme", Status: AffiliationStatusPending, RequesterUserID: "user-1"},
 			}}, nil
 		},
 	}
-	store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionJoinRequests: collection,
 	}}}
 
@@ -108,12 +112,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("insert error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			insertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		coll := &mongotest.Collection{
+			InsertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if _, err := store.InsertJoinRequest(ctx, JoinRequest{OrgSlug: "acme"}); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -121,12 +125,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("load error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: boom}
+		coll := &mongotest.Collection{
+			FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: boom}
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if _, err := store.LoadJoinRequestByID(ctx, primitive.NewObjectID()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -134,7 +138,7 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("update zero id", func(t *testing.T) {
 		t.Parallel()
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{}}
+		store := &affiliationMongoStore{db: &mongotest.Database{}}
 		if _, err := store.UpdateJoinRequest(ctx, JoinRequest{}); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -142,12 +146,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("update error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			updateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		coll := &mongotest.Collection{
+			UpdateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if _, err := store.UpdateJoinRequest(ctx, JoinRequest{ID: primitive.NewObjectID()}); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -155,12 +159,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("update unmatched", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			updateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		coll := &mongotest.Collection{
+			UpdateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 				return &mongo.UpdateResult{MatchedCount: 0}, nil
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if _, err := store.UpdateJoinRequest(ctx, JoinRequest{ID: primitive.NewObjectID()}); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -168,7 +172,7 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("delete zero id", func(t *testing.T) {
 		t.Parallel()
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{}}
+		store := &affiliationMongoStore{db: &mongotest.Database{}}
 		if err := store.DeleteJoinRequest(ctx, primitive.NilObjectID); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -176,12 +180,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("delete error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			deleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		coll := &mongotest.Collection{
+			DeleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if err := store.DeleteJoinRequest(ctx, primitive.NewObjectID()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -189,12 +193,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("delete unmatched", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			deleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		coll := &mongotest.Collection{
+			DeleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return &mongo.DeleteResult{DeletedCount: 0}, nil
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if err := store.DeleteJoinRequest(ctx, primitive.NewObjectID()); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -202,12 +206,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("list find error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoCursorPort, error) {
+		coll := &mongotest.Collection{
+			FindFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoport.Cursor, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if _, err := store.ListPendingJoinRequestsByOrg(ctx, "acme"); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -216,15 +220,15 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 	t.Run("list skips decode errors", func(t *testing.T) {
 		t.Parallel()
 		id := primitive.NewObjectID()
-		coll := &fakeMongoCollection{
-			findFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoCursorPort, error) {
-				return &fakeAnyCursor{
-					items:       []interface{}{JoinRequest{ID: id}, JoinRequest{ID: primitive.NewObjectID()}},
-					decodeErrAt: map[int]error{0: errors.New("bad doc")},
+		coll := &mongotest.Collection{
+			FindFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoport.Cursor, error) {
+				return &mongotest.Cursor{
+					Items:       []interface{}{JoinRequest{ID: id}, JoinRequest{ID: primitive.NewObjectID()}},
+					DecodeErrAt: map[int]error{0: errors.New("bad doc")},
 				}, nil
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		list, err := store.ListPendingJoinRequestsByOrg(ctx, "")
 		if err != nil || len(list) != 1 {
 			t.Fatalf("list=%v err=%v", list, err)
@@ -233,7 +237,7 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("find by user empty", func(t *testing.T) {
 		t.Parallel()
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{}}
+		store := &affiliationMongoStore{db: &mongotest.Database{}}
 		got, err := store.FindPendingJoinRequestByUser(ctx, "  ")
 		if err != nil || got != nil {
 			t.Fatalf("got=%v err=%v", got, err)
@@ -242,12 +246,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("find by user not found", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		coll := &mongotest.Collection{
+			FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		got, err := store.FindPendingJoinRequestByUser(ctx, "user-1")
 		if err != nil || got != nil {
 			t.Fatalf("got=%v err=%v", got, err)
@@ -256,12 +260,12 @@ func TestMongoStoreJoinRequestErrorPaths(t *testing.T) {
 
 	t.Run("find by user error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: boom}
+		coll := &mongotest.Collection{
+			FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: boom}
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 		if _, err := store.FindPendingJoinRequestByUser(ctx, "user-1"); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -274,12 +278,12 @@ func TestMongoStoreOrganizationCreationRequestCRUD(t *testing.T) {
 	id := primitive.NewObjectID()
 	now := time.Date(2026, 5, 2, 12, 0, 0, 0, time.UTC)
 
-	collection := &fakeMongoCollection{
-		insertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+	collection := &mongotest.Collection{
+		InsertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 			return &mongo.InsertOneResult{InsertedID: id}, nil
 		},
-		findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-			return fakeSingleResult{decodeFn: func(v interface{}) error {
+		FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+			return mongotest.SingleResult{DecodeFn: func(v interface{}) error {
 				req := v.(*OrganizationCreationRequest)
 				*req = OrganizationCreationRequest{
 					ID:              id,
@@ -294,19 +298,19 @@ func TestMongoStoreOrganizationCreationRequestCRUD(t *testing.T) {
 				return nil
 			}}
 		},
-		updateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		UpdateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 			return &mongo.UpdateResult{MatchedCount: 1}, nil
 		},
-		deleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		DeleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 			return &mongo.DeleteResult{DeletedCount: 1}, nil
 		},
-		findFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoCursorPort, error) {
-			return &fakeAnyCursor{items: []interface{}{
+		FindFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoport.Cursor, error) {
+			return &mongotest.Cursor{Items: []interface{}{
 				OrganizationCreationRequest{ID: id, ProposedSlug: "new-org", Status: AffiliationStatusPending},
 			}}, nil
 		},
 	}
-	store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{
+	store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{
 		collectionOrganizationCreationRequests: collection,
 	}}}
 
@@ -365,12 +369,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("insert error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			insertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
+		coll := &mongotest.Collection{
+			InsertOneFn: func(context.Context, interface{}, ...*options.InsertOneOptions) (*mongo.InsertOneResult, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if _, err := store.InsertOrganizationCreationRequest(ctx, OrganizationCreationRequest{}); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -378,12 +382,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("load error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: boom}
+		coll := &mongotest.Collection{
+			FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: boom}
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if _, err := store.LoadOrganizationCreationRequestByID(ctx, primitive.NewObjectID()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -391,7 +395,7 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("update zero id", func(t *testing.T) {
 		t.Parallel()
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{}}
+		store := &affiliationMongoStore{db: &mongotest.Database{}}
 		if _, err := store.UpdateOrganizationCreationRequest(ctx, OrganizationCreationRequest{}); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -399,12 +403,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("update error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			updateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		coll := &mongotest.Collection{
+			UpdateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if _, err := store.UpdateOrganizationCreationRequest(ctx, OrganizationCreationRequest{ID: primitive.NewObjectID()}); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -412,12 +416,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("update unmatched", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			updateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
+		coll := &mongotest.Collection{
+			UpdateOneFn: func(context.Context, interface{}, interface{}, ...*options.UpdateOptions) (*mongo.UpdateResult, error) {
 				return &mongo.UpdateResult{MatchedCount: 0}, nil
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if _, err := store.UpdateOrganizationCreationRequest(ctx, OrganizationCreationRequest{ID: primitive.NewObjectID()}); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -425,7 +429,7 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("delete zero id", func(t *testing.T) {
 		t.Parallel()
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{}}
+		store := &affiliationMongoStore{db: &mongotest.Database{}}
 		if err := store.DeleteOrganizationCreationRequest(ctx, primitive.NilObjectID); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -433,12 +437,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("delete error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			deleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		coll := &mongotest.Collection{
+			DeleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if err := store.DeleteOrganizationCreationRequest(ctx, primitive.NewObjectID()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -446,12 +450,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("delete unmatched", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			deleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
+		coll := &mongotest.Collection{
+			DeleteOneFn: func(context.Context, interface{}, ...*options.DeleteOptions) (*mongo.DeleteResult, error) {
 				return &mongo.DeleteResult{DeletedCount: 0}, nil
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if err := store.DeleteOrganizationCreationRequest(ctx, primitive.NewObjectID()); !errors.Is(err, mongo.ErrNoDocuments) {
 			t.Fatalf("err = %v", err)
 		}
@@ -459,12 +463,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("list find error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoCursorPort, error) {
+		coll := &mongotest.Collection{
+			FindFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoport.Cursor, error) {
 				return nil, boom
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if _, err := store.ListPendingOrganizationCreationRequests(ctx); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -473,18 +477,18 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 	t.Run("list skips decode errors", func(t *testing.T) {
 		t.Parallel()
 		id := primitive.NewObjectID()
-		coll := &fakeMongoCollection{
-			findFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoCursorPort, error) {
-				return &fakeAnyCursor{
-					items: []interface{}{
+		coll := &mongotest.Collection{
+			FindFn: func(context.Context, interface{}, ...*options.FindOptions) (mongoport.Cursor, error) {
+				return &mongotest.Cursor{
+					Items: []interface{}{
 						OrganizationCreationRequest{ID: id},
 						OrganizationCreationRequest{ID: primitive.NewObjectID()},
 					},
-					decodeErrAt: map[int]error{0: errors.New("bad doc")},
+					DecodeErrAt: map[int]error{0: errors.New("bad doc")},
 				}, nil
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		list, err := store.ListPendingOrganizationCreationRequests(ctx)
 		if err != nil || len(list) != 1 {
 			t.Fatalf("list=%v err=%v", list, err)
@@ -493,7 +497,7 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("find by user empty", func(t *testing.T) {
 		t.Parallel()
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{}}
+		store := &affiliationMongoStore{db: &mongotest.Database{}}
 		got, err := store.FindPendingOrganizationCreationRequestByUser(ctx, "")
 		if err != nil || got != nil {
 			t.Fatalf("got=%v err=%v", got, err)
@@ -502,12 +506,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("find by user not found", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: mongo.ErrNoDocuments}
+		coll := &mongotest.Collection{
+			FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: mongo.ErrNoDocuments}
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		got, err := store.FindPendingOrganizationCreationRequestByUser(ctx, "user-2")
 		if err != nil || got != nil {
 			t.Fatalf("got=%v err=%v", got, err)
@@ -516,12 +520,12 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 
 	t.Run("find by user error", func(t *testing.T) {
 		t.Parallel()
-		coll := &fakeMongoCollection{
-			findOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoSingleResultPort {
-				return fakeSingleResult{err: boom}
+		coll := &mongotest.Collection{
+			FindOneFn: func(context.Context, interface{}, ...*options.FindOneOptions) mongoport.SingleResult {
+				return mongotest.SingleResult{Err: boom}
 			},
 		}
-		store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionOrganizationCreationRequests: coll}}}
+		store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionOrganizationCreationRequests: coll}}}
 		if _, err := store.FindPendingOrganizationCreationRequestByUser(ctx, "user-2"); !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -531,13 +535,13 @@ func TestMongoStoreOrganizationCreationRequestErrorPaths(t *testing.T) {
 func TestMongoStoreListPendingJoinRequestsFilterIncludesOrg(t *testing.T) {
 	t.Parallel()
 	var gotFilter interface{}
-	coll := &fakeMongoCollection{
-		findFn: func(_ context.Context, filter interface{}, _ ...*options.FindOptions) (mongoCursorPort, error) {
+	coll := &mongotest.Collection{
+		FindFn: func(_ context.Context, filter interface{}, _ ...*options.FindOptions) (mongoport.Cursor, error) {
 			gotFilter = filter
-			return &fakeAnyCursor{}, nil
+			return &mongotest.Cursor{}, nil
 		},
 	}
-	store := &affiliationMongoStore{db: &fakeMongoDatabase{collections: map[string]*fakeMongoCollection{collectionJoinRequests: coll}}}
+	store := &affiliationMongoStore{db: &mongotest.Database{Collections: map[string]*mongotest.Collection{collectionJoinRequests: coll}}}
 	if _, err := store.ListPendingJoinRequestsByOrg(t.Context(), " acme "); err != nil {
 		t.Fatalf("list: %v", err)
 	}

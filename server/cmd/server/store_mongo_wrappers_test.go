@@ -1,15 +1,15 @@
 package main
 
 import (
-	"context"
 	"testing"
 
-	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+
+	"github.com/CLOSERPROJECT/attesta/server/internal/mongoport/mongotest"
 )
 
 func TestMongoStoreDatabaseHelperBranches(t *testing.T) {
-	storeWithPort := &MongoStore{dbPort: &fakeMongoDatabase{}}
+	storeWithPort := &MongoStore{dbPort: &mongotest.Database{}}
 	if storeWithPort.database() == nil {
 		t.Fatal("expected existing dbPort to be returned")
 	}
@@ -34,64 +34,4 @@ func TestMongoStoreDatabaseHelperBranches(t *testing.T) {
 	if lazyStore.dbPort == nil {
 		t.Fatal("expected lazy store dbPort to be set after database() call")
 	}
-}
-
-func TestMongoDriverAdaptersExecuteWrapperMethods(t *testing.T) {
-	runAndRecover := func(fn func()) {
-		t.Helper()
-		defer func() {
-			_ = recover()
-		}()
-		fn()
-	}
-
-	runAndRecover(func() {
-		_ = mongoDriverDatabase{}.Collection("categories")
-	})
-	runAndRecover(func() {
-		_ = mongoDriverDatabase{}.RenameCollection(context.Background(), "from", "to", true)
-	})
-
-	runAndRecover(func() {
-		_, _ = (mongoDriverCollection{}).InsertOne(context.Background(), bson.M{})
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverCollection{}).FindOne(context.Background(), bson.M{})
-	})
-	runAndRecover(func() {
-		_, _ = (mongoDriverCollection{}).Find(context.Background(), bson.M{})
-	})
-	runAndRecover(func() {
-		_, _ = (mongoDriverCollection{}).UpdateOne(context.Background(), bson.M{}, bson.M{})
-	})
-	runAndRecover(func() {
-		_, _ = (mongoDriverCollection{}).DeleteOne(context.Background(), bson.M{})
-	})
-	runAndRecover(func() {
-		_, _ = (mongoDriverCollection{}).DeleteMany(context.Background(), bson.M{})
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverCollection{}).FindOneAndUpdate(context.Background(), bson.M{}, bson.M{})
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverCollection{}).CreateIndexes(context.Background(), []mongo.IndexModel{})
-	})
-
-	runAndRecover(func() {
-		_ = (mongoDriverSingleResult{}).Decode(&Category{})
-	})
-
-	runAndRecover(func() {
-		_ = (mongoDriverCursor{}).Next(context.Background())
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverCursor{}).Decode(&Category{})
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverCursor{}).Err()
-	})
-	runAndRecover(func() {
-		_ = (mongoDriverCursor{}).Close(context.Background())
-	})
-
 }
