@@ -131,8 +131,8 @@ func TestVisitorIsNobodyWithATamperedCookie(t *testing.T) {
 	if _, err := guards.Visitor(requestWith("/", session("   "))); !errors.Is(err, identity.ErrUnauthorized) {
 		t.Errorf("an empty cookie: %v", err)
 	}
-	if _, err := access.SessionSecret(requestWith("/")); err == nil {
-		t.Error("no cookie, but a secret")
+	if visitor, err := guards.Visitor(requestWith("/")); err == nil {
+		t.Errorf("no cookie signs in %+v", visitor.User)
 	}
 }
 

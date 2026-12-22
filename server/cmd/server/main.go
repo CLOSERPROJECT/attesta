@@ -1748,7 +1748,7 @@ func (s organizationPages) Console(w http.ResponseWriter, r *http.Request, admin
 }
 
 func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, admin access.OrgAdmin) {
-	user := admin.User
+	user, sessionSecret := admin.User, admin.Session.Secret
 	if err := r.ParseForm(); err != nil {
 		page.Fail(w, r, http.StatusBadRequest, "invalid form", err, "failed to parse org-admin roles form")
 		return
@@ -1788,12 +1788,6 @@ func (s organizationPages) ChangeRoles(w http.ResponseWriter, r *http.Request, a
 			}
 		}
 		return nil
-	}
-
-	sessionSecret, err := access.SessionSecret(r)
-	if err != nil {
-		page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for org-admin role action")
-		return
 	}
 
 	switch intent {
@@ -1934,7 +1928,7 @@ func (s organizationPages) ToProfile(w http.ResponseWriter, r *http.Request, _ a
 }
 
 func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request, visitor access.OrgAdmin) {
-	admin := visitor.User
+	admin, sessionSecret := visitor.User, visitor.Session.Secret
 	if s.identity == nil {
 		http.Error(w, "identity unavailable", http.StatusServiceUnavailable)
 		return
@@ -2016,11 +2010,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				http.Redirect(w, r, page.OrganizationPath("members"), http.StatusSeeOther)
 				return
 			}
-			sessionSecret, err := access.SessionSecret(r)
-			if err != nil {
-				page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for membership update in %s", admin.OrgSlug)
-				return
-			}
 			if _, err := s.identity.UpdateOrganizationMembership(r.Context(), sessionSecret, admin.OrgSlug, membership.ID, businessRoles, isOrgAdmin); err != nil {
 				s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteFailed}, err, "failed to update membership %s in organization %s", membership.ID, admin.OrgSlug)
 				return
@@ -2045,11 +2034,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			}
 		case err != nil && !errors.Is(err, identity.ErrNotFound):
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Invite: oaErrorInviteLoadUserFailed}, err, "failed to look up existing user %s during invite", email)
-			return
-		}
-		sessionSecret, err := access.SessionSecret(r)
-		if err != nil {
-			page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite creation in %s", admin.OrgSlug)
 			return
 		}
 		invitation := affiliation.Invitation{OrgSlug: admin.OrgSlug, Email: email, RoleSlugs: businessRoles, IsOrgAdmin: isOrgAdmin}
@@ -2101,11 +2085,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 				return
 			}
 			logoFileID = logoFile.ID
-		}
-		sessionSecret, err := access.SessionSecret(r)
-		if err != nil {
-			page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for organization update in %s", admin.OrgSlug)
-			return
 		}
 		updatedOrg, err := s.identity.UpdateOrganization(r.Context(), sessionSecret, admin.OrgSlug, name, logoFileID, append([]identity.Role(nil), org.Roles...))
 		if err != nil {
@@ -2214,11 +2193,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: decision.Reason})
 			return
 		}
-		sessionSecret, err := access.SessionSecret(r)
-		if err != nil {
-			page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for membership delete in %s", admin.OrgSlug)
-			return
-		}
 		if err := s.affiliation.RemoveMember(r.Context(), sessionSecret, admin.OrgSlug, target.ID, target.UserID); err != nil {
 			s.logAndRenderOrgAdminError(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorUsersDeleteFailed}, err, "failed to delete membership %s in organization %s", target.ID, admin.OrgSlug)
 			return
@@ -2228,11 +2202,6 @@ func (s organizationPages) ChangeMembers(w http.ResponseWriter, r *http.Request,
 		membershipID := strings.TrimSpace(r.FormValue("membership_id"))
 		if membershipID == "" {
 			s.renderOrgAdminWithErrors(w, r, admin, admin.OrgSlug, "", OrgAdminErrors{Users: oaErrorInviteRequired})
-			return
-		}
-		sessionSecret, err := access.SessionSecret(r)
-		if err != nil {
-			page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for invite delete in %s", admin.OrgSlug)
 			return
 		}
 		if err := s.affiliation.CancelInvitation(r.Context(), sessionSecret, admin.OrgSlug, membershipID); err != nil {

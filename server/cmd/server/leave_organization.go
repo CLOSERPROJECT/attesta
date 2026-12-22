@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/affiliation"
 
@@ -13,21 +12,8 @@ import (
 )
 
 func (s onboardingPages) Leave(w http.ResponseWriter, r *http.Request, visitor access.Verified) {
-	user, session := visitor.User, visitor.Session
-	sessionSecret := ""
-	if session != nil {
-		sessionSecret = strings.TrimSpace(session.Secret)
-	}
-	if sessionSecret == "" {
-		var err error
-		sessionSecret, err = access.SessionSecret(r)
-		if err != nil {
-			page.Fail(w, r, http.StatusUnauthorized, "unauthorized", err, "failed to read session secret for leave organization")
-			return
-		}
-	}
-
-	err := s.affiliation.Leave(r.Context(), sessionSecret, access.ForAffiliation(user))
+	user := visitor.User
+	err := s.affiliation.Leave(r.Context(), visitor.Session.Secret, access.ForAffiliation(user))
 	switch {
 	case err == nil:
 		http.Redirect(w, r, page.OnboardingPath, http.StatusSeeOther)

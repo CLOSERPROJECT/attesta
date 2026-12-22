@@ -89,7 +89,7 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 	}
 }
 
-func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
+func TestHandleLeaveOrganizationUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
 		identity:   accesstest.People(now, map[string]access.User{}),
@@ -103,13 +103,6 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(rec.Header().Get("Location"), "/login?next=") {
 		t.Fatalf("unauth status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
-	}
-
-	// The guard always brings a session, so only a direct call gets here without one.
-	bare := httptest.NewRecorder()
-	onboardingPages{server}.Leave(bare, req, access.Verified{Visitor: access.Visitor{User: &access.User{}}})
-	if bare.Code != http.StatusUnauthorized {
-		t.Fatalf("empty session status=%d body=%q", bare.Code, bare.Body.String())
 	}
 }
 
