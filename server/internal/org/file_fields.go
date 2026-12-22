@@ -63,6 +63,25 @@ func (s *fileShape) find(path string) (fileField, bool) {
 	return fileField{}, false
 }
 
+// pathInRow returns the path of a File field inside list items, or "".
+func (s *fileShape) pathInRow() string {
+	if s.field != nil {
+		if strings.Contains(s.field.Path, "[]") {
+			return s.field.Path
+		}
+		return ""
+	}
+	if s.items != nil {
+		return s.items.pathInRow()
+	}
+	for _, name := range sortedKeys(s.props) {
+		if path := s.props[name].pathInRow(); path != "" {
+			return path
+		}
+	}
+	return ""
+}
+
 // taskFileShape fails when the schema declares a file where an upload could not be tied to
 // one field, or where the Commit would drop it from the facts.
 func taskFileShape(task map[string]any) (*fileShape, error) {
@@ -76,6 +95,13 @@ func taskFileShape(task map[string]any) (*fileShape, error) {
 	}
 	if needsRowProjection(task) {
 		return nil, fmt.Errorf("schema: a Task with dynamicProperties cannot have file fields")
+	}
+	if derived, _ := task["derived"].(map[string]any); len(derived) > 0 {
+		// Each new derived value replaces the value of the whole form. That builds the rows of a
+		// list again, and an upload still running in one of them is lost.
+		if path := shape.pathInRow(); path != "" {
+			return nil, fmt.Errorf("schema: a Task with derived cannot have a file field inside list items (%s)", path)
+		}
 	}
 	for _, name := range sortedKeys(shape.props) {
 		if kept := stripNonFactFields(task, map[string]any{name: true}); len(kept) == 0 {

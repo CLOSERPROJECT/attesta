@@ -474,7 +474,7 @@ reports:
     maxItems: 5
 ```
 
-- **Where:** a property of the form, of a nested object, or of an object that is a list item. Anywhere else (`additionalProperties`, `if`/`then`/`oneOf`, a Task with `dynamicProperties`) the Config is refused, with the path in the message.
+- **Where:** a property of the form, of a nested object, or of an object that is a list item. Anywhere else (`additionalProperties`, `if`/`then`/`oneOf`, a Task with `dynamicProperties`) the Config is refused, with the path in the message. A Task with `derived` cannot have a File field inside list items either: each recalculation rebuilds the rows, and a file still uploading in one would be lost. Outside list items the two work together.
 - **`accept`** is optional; without it every type is taken. Entries are MIME types or `type/*`. The server decides the type from the content, so list what it can tell: the image formats (iPhone photos are `image/heic`), `application/pdf`, `text/csv`, `text/plain`, `application/json`, `application/zip`, and the full MIME types of Office and OpenDocument files. `image/*` also takes SVG, which is stored but only ever downloaded.
 - **Required:** list the property in `required`. `minItems` alone does not make a list required.
 - **In transforms** the value is one object, `{fileId, name, type, size, sha256}`, or a list of them. Copy it whole (`photo: $.photo`): the file opens only where a Submission or an entity still holds its `fileId`.

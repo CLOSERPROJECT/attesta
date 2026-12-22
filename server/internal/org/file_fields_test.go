@@ -118,6 +118,8 @@ func TestValidateRefusesMisplacedFileFields(t *testing.T) {
 		{"not submitted", "schema: {properties: {a: " + file + "}}\nuiSchema: {a: {ui:options: {submit: false}}}", "schema.properties.a: a file field must be submitted"},
 		{"beside a dynamic map", "dynamicProperties: {rows: {read: r}}\nschema: {properties: {a: " + file + ", rows: {type: object}}}",
 			"schema: a Task with dynamicProperties cannot have file fields"},
+		{"in rows beside derived", "derived: {sum: {expr: '1'}}\nschema: {properties: {sum: {type: number}, site: {type: object, properties: {rows: {type: array, items: {type: object, properties: {photo: " + file + "}}}}}}}",
+			"schema: a Task with derived cannot have a file field inside list items (site.rows[].photo)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var task map[string]any
@@ -134,6 +136,24 @@ func TestValidateRefusesMisplacedFileFields(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+func TestFilesOutsideRowsMayStandBesideDerived(t *testing.T) {
+	var task map[string]any
+	if err := yaml.Unmarshal([]byte(`
+derived: {sum: {expr: '1'}}
+schema:
+  properties:
+    sum: {type: number}
+    site: {type: object, properties: {photo: {type: string, format: file}}}
+    photos: {type: array, items: {type: string, format: file}}
+    rows: {type: array, items: {type: object, properties: {kg: {type: number}}}}
+`), &task); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskFileShape(task); err != nil {
+		t.Fatal(err)
 	}
 }
 
