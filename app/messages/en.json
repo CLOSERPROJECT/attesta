@@ -141,6 +141,7 @@
 	"file_choose_many": "Choose files",
 	"file_choose_other": "Choose another file",
 	"file_take_photo": "Take a photo",
+	"file_control_required": "{title} (required): {action}",
 	"file_type_any": "any type of file",
 	"file_type_images": "images",
 	"file_type_video": "videos",

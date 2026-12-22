@@ -107,7 +107,8 @@ describe('the value of a file field', () => {
 describe('the control', () => {
 	test('is a native file input with a name, its types and its help', () => {
 		const html = paint({});
-		const input = html.match(/<input[^>]*aria-label="Photo: Choose a file"[^>]*>/)?.[0] ?? '';
+		const input =
+			html.match(/<input[^>]*aria-label="Photo \(required\): Choose a file"[^>]*>/)?.[0] ?? '';
 		expect(input).toContain('type="file"');
 		expect(input).toContain('accept="image/*,application/pdf"');
 		expect(input).not.toContain('disabled');
@@ -118,6 +119,22 @@ describe('the control', () => {
 		expect(help).toBe('Images and PDF, up to 5 MB.');
 		expect(input).toContain(`${id}-upload-help`);
 		expect(html).toContain('capture="environment"');
+		expect(html).toContain('aria-label="Photo (required): Take a photo"');
+		expect(html).toContain('aria-label="Reports: Choose files"');
+	});
+
+	test('cannot be used without its options from the server', () => {
+		const bare = { photo: { 'ui:components': { anyOfField: 'fileUploadField' } } };
+		const html = render(FileUploadFixture, {
+			props: {
+				schema: { type: 'object', properties: { photo: one('Photo') } } as unknown as Schema,
+				uiSchema: bare as unknown as UiSchemaRoot,
+				value: {}
+			}
+		}).body;
+		const inputs = html.match(/<input[^>]*type="file"[^>]*>/g) ?? [];
+		expect(inputs).toHaveLength(2);
+		for (const input of inputs) expect(input).toContain('disabled');
 	});
 
 	test('sits in nested objects and list rows', () => {
@@ -132,8 +149,9 @@ describe('the control', () => {
 		expect(html).toContain('p.pdf');
 		expect(html).toContain('2 KB');
 		expect(html).toContain('aria-label="Remove a.pdf"');
-		expect(html).toContain('aria-label="Photo: Choose another file"');
-		const papers = html.match(/<input[^>]*aria-label="Papers: Choose files"[^>]*>/)?.[0] ?? '';
+		expect(html).toContain('aria-label="Photo (required): Choose another file"');
+		const papers =
+			html.match(/<input[^>]*aria-label="Papers \(required\): Choose files"[^>]*>/)?.[0] ?? '';
 		expect(papers).toContain('multiple');
 		expect(papers).toContain('disabled');
 	});

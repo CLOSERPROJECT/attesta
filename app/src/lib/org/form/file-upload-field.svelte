@@ -56,7 +56,8 @@
 	const NO_OPTIONS: FileUploadOptions = { field: '', many: false, accept: [] };
 
 	const ctx = getFormContext();
-	const opts = $derived(parseFileUploadOptions(uiOption('fileUpload')) ?? NO_OPTIONS);
+	const projected = $derived(parseFileUploadOptions(uiOption('fileUpload')));
+	const opts = $derived(projected ?? NO_OPTIONS);
 	const files = $derived(filesIn(value));
 
 	const uploads = tryGetFormUploadsContext()?.openField(
@@ -79,6 +80,7 @@
 	onDestroy(() => uploads?.leave());
 
 	const rows = $derived(uploads?.rows ?? []);
+	const disabled = $derived(!projected || !uploads || uploads.full);
 	const imageTypes = $derived(opts.accept.filter((type) => type.startsWith('image/')));
 
 	const Template = $derived(getComponent(ctx, 'fieldTemplate', config));
@@ -103,8 +105,11 @@
 	let root = $state<HTMLElement | null>(null);
 	let input = $state<HTMLInputElement | null>(null);
 
-	function named(text: string): string {
-		return config.title ? `${config.title}: ${text}` : text;
+	/** Not every screen reader reads aria-required on a file input, so the name says it. */
+	function named(action: string): string {
+		const { title, required } = config;
+		if (!title) return action;
+		return required ? m.file_control_required({ title, action }) : `${title}: ${action}`;
 	}
 
 	/** The focused button can go away with its row: move on to the row that took its place. */
@@ -235,7 +240,7 @@
 					class="file-upload__input"
 					accept={opts.accept.join(',') || undefined}
 					multiple={opts.many}
-					disabled={!uploads || uploads.full}
+					{disabled}
 					aria-label={named(chooseText)}
 					aria-describedby={describedBy}
 					aria-invalid={errors.length > 0 || undefined}
@@ -255,7 +260,7 @@
 						class="file-upload__input"
 						accept={imageTypes.join(',') || 'image/*'}
 						capture="environment"
-						disabled={!uploads || uploads.full}
+						{disabled}
 						aria-label={named(m.file_take_photo())}
 						aria-describedby={describedBy}
 						onchange={choose}
