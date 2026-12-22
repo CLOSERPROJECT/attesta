@@ -29,7 +29,7 @@ Load order from `web/src/styles.css`:
 
 Primary CSS for a template is the same **stem** under `components/` or `pages/` (underscore → kebab):
 
-- `components/stream_card.html` → `components/stream-card.css` (classes `.stream-card-*`)
+- `components/public_stream_card.html` → `components/public-stream-card.css` (classes `.public-stream-card-*`)
 - `pages/process.html` → `pages/process.css` (classes `.process-*`)
 
 If there is no matching CSS file, the markup is **CSS-only** (inline in the page; contract in the CSS file header) or a **cluster** (`shared.css`, `forms.css`, `org-admin.css`, `stream.css`).
@@ -48,9 +48,6 @@ Import new component/page modules from the matching barrel (`components.css` / `
 - `pages/org-admin-page.css` ↔ `pages/org_admin.html` (page shell); widgets/pickers stay in `components/org-admin.css`
 - `components/stream.css` is a cluster (sort toolbar, `.status-tag*` via `status_tag`) — not paired 1:1 with a `stream_*.html` component
 - `components/org_stream_page.html` (view tabs and History range form) has no same-named CSS file; its classes live in `pages/stream.css`
-- `components/dpp_history_step.html` styles live under `pages/dpp.css` (`.dpp-history-*`)
-- `attachment_carousel.html` (templates root) → `components/substep-body.css`
-- `substep_override_editor.html` (templates root) → `components/substep-override.css`
 - Auth pages (`login`, `signup`, `invite`, `reset_*`, `verify_email`) → `components/forms.css` (no per-page CSS module); login/signup cross-link footer → `components/auth-footer.css` (`auth_footer`)
 
 Root templates still pending migration (`error_banner.html`, `icons.html`, `role_palette_options.html`, …) live under `server/templates/`. Migrate one at a time when a task needs them.
@@ -146,10 +143,9 @@ Writes persist `palette` only; legacy `color` CSS-var strings fall back via `rol
 | `data-role-palette` | `role-palette.css` |
 | `data-stream-status` | `role-palette.css` → `--stream-color` |
 | `data-category` | `category-palette.css` → `--category-color` |
-| `style="--progress: …%"` | `.stream-instance-card-progress-fill` only |
 | `style="--share: …%"` | `.stream-measure-segment` only |
 
-Page-local hooks (`data-org-admin-*`, `data-home-*`, `data-process-id`, `data-formata-*`, carousel/copy/share, …) stay next to their template / `main.js` — do not catalog them here.
+Page-local hooks (`data-org-admin-*`, `data-home-*`, `data-process-id`, copy/share, …) stay next to their template / `main.js` — do not catalog them here.
 
 Behavior hooks may use a `js-*` class alongside `data-*`; **never style `js-*` in CSS**.
 
@@ -167,7 +163,6 @@ No inline styles for static layout, spacing, or typography.
 
 | Pattern | Example | Consumer |
 |---------|---------|----------|
-| Progress width | `style="--progress: {{ .Percent }}%;"` | `.stream-instance-card-progress-fill` |
 | Measure slice width | `style="--share: {{ .Width }}%"` | `.stream-measure-segment` |
 | View transition name | `style="view-transition-name: taxonomy-group-{{ .Slug }}"` | Platform admin taxonomy morphs |
 

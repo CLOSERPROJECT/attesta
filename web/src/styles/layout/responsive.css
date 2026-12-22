@@ -6,9 +6,4 @@
   .topbar {
     padding: var(--space-3) var(--space-4);
   }
-
-  .layout-stack-separator {
-    border-top: 1px solid var(--border);
-    padding-top: var(--space-12);
-  }
 }

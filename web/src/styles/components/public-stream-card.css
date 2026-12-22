@@ -2,8 +2,6 @@
  * Public stream card — stage tile on /my and /admin/stages (full component).
  *
  * .public-stream-card-shell
- *   details.public-stream-card-menu > summary.public-stream-card-menu-trigger
- *     + .public-stream-card-dropdown > .public-stream-card-menu-item[+modifiers]
  *   button.public-stream-card-start (optional Startable control)
  *   a.public-stream-card | article.public-stream-card
  *   .public-stream-card-header
@@ -16,7 +14,7 @@
  *     hr.public-stream-card-rule
  *     .public-stream-card-orgs
  *       .public-stream-card-orgs-head > strong + span.public-stream-card-orgs-count
- *       .public-stream-card-avatars > img | span.public-stream-card-avatar | span.public-stream-card-avatar-more
+ *       .public-stream-card-avatars > img | span.public-stream-card-avatar
  *   start_stream_instance (optional Startable card trigger + dialog)
  *
  * Shared chips: stream-dpp-badge.css, stream-metric.css.
@@ -51,101 +49,6 @@
     opacity: 1;
     pointer-events: auto;
   }
-}
-
-.public-stream-card-menu {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
-  z-index: 10;
-}
-
-.public-stream-card-menu-trigger {
-  list-style: none;
-  background: var(--card);
-  color: var(--foreground);
-}
-
-.public-stream-card-menu-trigger::marker {
-  content: "";
-}
-
-.public-stream-card-menu-trigger::-webkit-details-marker {
-  display: none;
-}
-
-.public-stream-card-menu-trigger:hover,
-.public-stream-card-menu[open] .public-stream-card-menu-trigger {
-  background: color-mix(in srgb, var(--primary) 12%, var(--card));
-}
-
-.public-stream-card-menu-trigger:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.public-stream-card-dropdown {
-  position: absolute;
-  top: calc(100%);
-  right: 0;
-  min-width: 160px;
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--card);
-  box-shadow: 0 10px 26px var(--shadow);
-  z-index: 40;
-  display: grid;
-  gap: var(--space-1);
-}
-
-.public-stream-card-menu-item {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 7px 9px;
-  gap: var(--space-2);
-  margin: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--foreground);
-  text-decoration: none;
-  text-align: left;
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.public-stream-card-menu-item:hover {
-  background: var(--muted);
-  text-decoration: none;
-}
-
-.public-stream-card-menu-item-disabled,
-.public-stream-card-menu-item:disabled {
-  color: var(--muted-foreground);
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.public-stream-card-menu-item-disabled:hover,
-.public-stream-card-menu-item:disabled:hover {
-  background: transparent;
-}
-
-.public-stream-card-menu-item-danger {
-  color: var(--destructive);
-}
-
-.public-stream-card-menu-item-danger:hover {
-  background: color-mix(in srgb, var(--destructive) 10%, var(--card));
-}
-
-.public-stream-card-menu-item-danger.public-stream-card-menu-item-disabled,
-.public-stream-card-menu-item-danger:disabled {
-  color: var(--muted-foreground);
 }
 
 .public-stream-card {
@@ -186,11 +89,6 @@ a.public-stream-card:hover {
   font-size: var(--text-lg);
   line-height: 1.5rem;
   color: var(--foreground);
-}
-
-/* Keep title clear of the absolute menu (menu inset space-3; card pad space-5). */
-.public-stream-card-shell:has(.public-stream-card-menu) .public-stream-card-title {
-  padding-inline-end: calc(var(--btn-height) + var(--space-1));
 }
 
 .public-stream-card-description {
@@ -262,8 +160,7 @@ a.public-stream-card:hover {
 }
 
 .public-stream-card-avatars img,
-.public-stream-card-avatar,
-.public-stream-card-avatar-more {
+.public-stream-card-avatar {
   width: 32px;
   height: 32px;
   border: 1.5px solid var(--border);
@@ -271,8 +168,7 @@ a.public-stream-card:hover {
   object-fit: cover;
 }
 
-.public-stream-card-avatar,
-.public-stream-card-avatar-more {
+.public-stream-card-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -282,8 +178,4 @@ a.public-stream-card:hover {
   font-size: var(--text-xs);
   line-height: 1rem;
   font-weight: var(--font-semibold);
-}
-
-.public-stream-card-avatar-more {
-  border-width: 2px;
 }

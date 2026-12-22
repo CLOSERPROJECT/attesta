@@ -199,69 +199,6 @@
   font-size: var(--text-sm);
 }
 
-/* The group headers and the grid below are also used on /my and by the stream filter. */
-.public-home-results-category-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.public-home-results-category-icon {
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-}
-
-h2.public-home-results-category-name {
-  margin: 0;
-  font-family: var(--font-sans);
-
-  /* Match .category-sidebar-title. */
-  font-size: var(--text-lg);
-  font-weight: var(--font-medium);
-  line-height: 1.75rem;
-  color: var(--foreground);
-}
-
-.public-home-results-subcategory-header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-bottom: var(--space-2);
-}
-
-.public-home-results-subcategory-title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.public-home-results-subcategory-icon {
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-}
-
-.public-home-results-subcategory-name {
-  margin: 0;
-
-  /* One step under category / sidebar title (text-lg). */
-  font-size: var(--text-base);
-  font-weight: var(--font-semibold);
-  line-height: 1.5rem;
-  color: var(--foreground);
-}
-
-.public-home-results-subcategory-description {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: var(--font-normal);
-  line-height: 1.25rem;
-  color: var(--secondary-foreground);
-}
-
 .public-home-stream-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));

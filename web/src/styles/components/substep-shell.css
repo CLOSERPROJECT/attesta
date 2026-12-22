@@ -78,42 +78,20 @@
   }
 }
 
-/* Org Task statuses (ADR-0018) ride data-task-status so Org "active" (another
-   role's turn) never picks up Formata .substep-active. */
-.substep-available,
 [data-task-status="todo"] {
   border-color: var(--substep-available);
   background: var(--substep-available-muted);
 }
 
-.substep-active {
-  border-color: var(--border);
-  background: var(--substep-available-muted);
-  opacity: 0.7;
-}
-
-.substep-done,
 [data-task-status="done"] {
   border-color: var(--substep-done);
   background: var(--substep-done-muted);
 }
 
-.substep-locked,
 [data-task-status="upcoming"] {
   opacity: 0.3;
   border-color: var(--substep-done);
   background: var(--substep-done-muted);
-}
-
-.substep-terminated {
-  border-color: var(--substep-terminated);
-  background: color-mix(in srgb, var(--substep-terminated) 5%, transparent);
-}
-
-.substep-skipped {
-  opacity: 0.55;
-  border-color: var(--substep-done);
-  background: var(--substep-skipped-muted);
 }
 
 .substep-title {
@@ -145,79 +123,22 @@
   padding: 2px var(--space-2);
 }
 
-.substep-available .status,
 [data-task-status="todo"] .status {
   border-color: var(--stream-available);
   color: var(--stream-available);
   background-color: color-mix(in srgb, var(--stream-available) 5%, transparent);
 }
 
-.substep-active .status {
-  border-color: var(--stream-active);
-  color: var(--stream-active);
-  background-color: color-mix(in srgb, var(--stream-active) 5%, transparent);
-}
-
-.substep-done .status,
 [data-task-status="done"] .status {
   border-color: var(--stream-done);
   color: var(--stream-done);
   background-color: color-mix(in srgb, var(--stream-done) 5%, transparent);
 }
 
-.substep-locked .status,
 [data-task-status="upcoming"] .status {
   border-color: var(--stream-done);
   color: var(--stream-done);
   background-color: color-mix(in srgb, var(--stream-done) 5%, transparent);
-}
-
-.substep-terminated .status {
-  border-color: var(--stream-terminated);
-  color: var(--stream-terminated);
-  background-color: color-mix(
-    in srgb,
-    var(--stream-terminated) 5%,
-    transparent
-  );
-}
-
-.substep-skipped .status {
-  border-color: var(--substep-done);
-  background: var(--substep-skipped-muted);
-}
-
-.substep-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--text-xs);
-  line-height: var(--leading-tight);
-  color: var(--secondary-foreground);
-  min-width: 0;
-}
-
-.substep-meta-time,
-.substep-meta-actor {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.substep-meta-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--secondary-foreground);
-}
-
-.substep-meta-icon .icon-svg {
-  width: 14px;
-  height: 14px;
-  opacity: 0.6;
 }
 
 .substep-details {
@@ -286,50 +207,28 @@
 }
 
 @media (--md-down) {
-  .substep-meta {
-    flex-direction: column;
-    gap: 2px;
-  }
-
   .substep-title {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .substep.substep-done .substep-accordion[open] > .substep-accordion-summary,
   .substep[data-task-status="done"]
     .substep-accordion[open]
     > .substep-accordion-summary {
     background: var(--substep-done-muted);
   }
 
-  .substep.substep-available .substep-accordion[open] > .substep-accordion-summary,
   .substep[data-task-status="todo"]
     .substep-accordion[open]
     > .substep-accordion-summary {
     background: var(--substep-available-muted);
   }
 
-  .substep.substep-active .substep-accordion[open] > .substep-accordion-summary {
-    background: var(--substep-available-muted);
-  }
-
-  .substep.substep-locked .substep-accordion[open] > .substep-accordion-summary,
   .substep[data-task-status="upcoming"]
     .substep-accordion[open]
     > .substep-accordion-summary {
     border-color: var(--substep-done);
     background: var(--substep-done-muted);
-  }
-
-  .substep.substep-terminated .substep-accordion[open] > .substep-accordion-summary {
-    border-color: var(--substep-terminated);
-    background: var(--substep-terminated);
-  }
-
-  .substep.substep-skipped .substep-accordion[open] > .substep-accordion-summary {
-    border-color: var(--substep-done);
-    background: var(--substep-skipped-muted);
   }
 
   .substep-accordion[open] > summary {

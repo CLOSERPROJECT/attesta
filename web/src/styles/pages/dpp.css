@@ -55,127 +55,10 @@
   border-radius: 4px;
 }
 
-.dpp-history .panel-heading:has(+ .stream-termination-details) {
-  margin-bottom: var(--space-3);
-}
-
-.dpp-history .stream-termination-details {
-  margin-bottom: var(--space-6);
-}
-
-.dpp-integrity-root {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-}
-
-.dpp-integrity-root strong {
-  font-family: var(--font-mono);
-}
-
-.dpp-integrity-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.dpp-integrity-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.dpp-integrity-hash {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  word-break: break-all;
-  font-family: var(--font-mono);
-}
-
 /* A `pre` keeps its line breaks but does not make new ones: a long file line widened the page. */
 .dpp-integrity-hash-full {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.dpp-integrity-hash-button {
-  display: none;
-  width: fit-content;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--primary);
-  font: inherit;
-  font-family: var(--font-mono);
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.12em;
-}
-
-.dpp-history-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--space-4);
-}
-
-.dpp-history-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: var(--space-5);
-  align-items: start;
-  padding-bottom: var(--space-2);
-}
-
-.dpp-history-item:last-child {
-  padding-bottom: 0;
-}
-
-.dpp-history-item::before {
-  content: "";
-  position: absolute;
-  left: 13px;
-  top: 16px;
-  bottom: -22px;
-  width: 2px;
-  background: color-mix(in srgb, var(--border) 84%, var(--primary));
-  transition:
-    bottom 240ms ease,
-    background 240ms ease;
-}
-
-.dpp-history-item:last-child::before {
-  display: none;
-}
-
-.dpp-history-rail {
-  grid-column: 1;
-  position: relative;
-  display: flex;
-  justify-content: center;
-  padding-top: 2px;
-}
-
-.dpp-history-dot {
-  position: relative;
-  z-index: 1;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  margin-top: var(--space-2);
-  background: var(--primary);
-  border: 3px solid var(--card);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 50%, var(--border));
-}
-
-.dpp-history-item > .stream-timeline-step {
-  grid-column: 2;
-  min-width: 0;
 }
 
 /* UNTP machine endpoints: resolver linkset, DPP credential, traceability
@@ -256,37 +139,7 @@
     padding-top: var(--space-8);
   }
 
-  .dpp-history-item::before {
-    left: 9px;
-  }
-
-  .dpp-history-item {
-    grid-template-columns: 20px minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  .dpp-integrity-item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2);
-  }
-
   .dpp-integrity-hash-full {
     display: none;
-  }
-
-  .dpp-integrity-hash-button {
-    display: inline;
-  }
-}
-
-@media (--md-down) {
-  .dpp-history-item::before,
-  .dpp-history-rail {
-    display: none;
-  }
-
-  .dpp-history-item {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
   }
 }
