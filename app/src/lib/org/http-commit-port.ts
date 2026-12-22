@@ -204,7 +204,11 @@ export function createHttpCommitDomainPort(
 				throw refused(0, 'connection');
 			});
 			if (!res.ok) throw await refusal(res);
-			return parseCommitResult(await res.json());
+			// Cut off here, the work is stored: only the person can find that out, by looking.
+			const body: unknown = await res.json().catch(() => {
+				throw refused(res.status, 'connection');
+			});
+			return parseCommitResult(body);
 		}
 	};
 }

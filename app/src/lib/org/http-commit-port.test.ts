@@ -322,6 +322,23 @@ describe('HttpCommitDomainPort', () => {
 		});
 	});
 
+	test('a success answer cut off mid-body is a lost connection, not a JSON error', async () => {
+		const cut = new ReadableStream({
+			start: (c) => {
+				c.enqueue(new TextEncoder().encode('{"org":"fer'));
+				c.error(new TypeError('network error'));
+			}
+		});
+		const port = createHttpCommitDomainPort({ fetch: async () => new Response(cut) });
+		await expect(
+			port.commit({ stream: 's', taskPath: 'a.b', jobInstanceId: 'x', value: {} })
+		).rejects.toMatchObject({
+			status: 200,
+			code: 'connection',
+			message: m.refusal_connection()
+		});
+	});
+
 	test.each([
 		[
 			'{"code":"not-ready","message":"This Task is not ready yet.","detail":"Seal the visit"}',
