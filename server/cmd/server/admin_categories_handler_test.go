@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/localized"
+	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
 	"go.mongodb.org/mongo-driver/mongo"
 )
 
@@ -309,8 +311,8 @@ func TestHandleAdminSubcategoriesDeleteBlockedWhenCatalogReferences(t *testing.T
 	if procurement.CanDelete {
 		t.Fatal("procurement leaf should not be deletable when referenced by catalog stream")
 	}
-	if procurement.DeleteReason != adminTaxonomyReasonReferencedByStream {
-		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, testCatalogT(t, "admin_taxonomy_reason_referenced_by_stream"))
+	if procurement.DeleteReason != adminTaxonomyInUseByStage {
+		t.Fatalf("DeleteReason = %q, want %q", procurement.DeleteReason, testCatalogT(t, adminTaxonomyInUseByStage))
 	}
 
 	form := url.Values{}
@@ -728,7 +730,10 @@ func TestTaxonomyMutationErrorHelpers(t *testing.T) {
 		{nil, ""},
 		{ErrTaxonomySlugExists, adminTaxonomyErrorSlugExists},
 		{ErrInvalidTaxonomyIcon, adminTaxonomyErrorInvalidIcon},
-		{ErrSubCategoryReferencedByStream, adminTaxonomyErrorSubcategoryReferenced},
+		{subCategoryInUseError{use: streams.Use{Stage: true}}, adminTaxonomyInUseByStage},
+		{subCategoryInUseError{use: streams.Use{Record: true}}, adminTaxonomyInUseByStream},
+		{subCategoryInUseError{use: streams.Use{Stage: true, Record: true}}, adminTaxonomyInUseByBoth},
+		{fmt.Errorf("%w: down", errSubCategoryUseUnknown), adminTaxonomyUseUnknown},
 		{ErrTaxonomyReorderBoundary, adminTaxonomyErrorReorderBoundary},
 		{mongo.ErrNoDocuments, adminTaxonomyErrorSubcategoryNotFound},
 		{errors.New("leaf boom"), adminTaxonomyErrorSaveFailed},
@@ -841,7 +846,7 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 		updateCategoryErr:     ErrInvalidTaxonomyIcon,
 		deleteCategoryErr:     ErrCategoryHasSubCategories,
 		reorderCategoryErr:    ErrTaxonomyReorderBoundary,
-		updateSubCategoryErr:  ErrSubCategoryReferencedByStream,
+		updateSubCategoryErr:  subCategoryInUseError{use: streams.Use{Stage: true}},
 		reorderSubCategoryErr: mongo.ErrNoDocuments,
 	}
 	server := newCategoriesAdminServer(t, store)
@@ -866,7 +871,7 @@ func TestHandleAdminCategoriesMutationErrorRenders(t *testing.T) {
 	rec = postAdminSubcategories(t, server, "supply-chain", url.Values{
 		"intent": {"update"}, "slug": {"procurement"}, "name_en": {"X"}, "icon": {"procurement-workflow"},
 	})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyErrorSubcategoryReferenced)) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), testCatalogT(t, adminTaxonomyInUseByStage)) {
 		t.Fatalf("leaf update err render: %d %s", rec.Code, rec.Body.String())
 	}
 

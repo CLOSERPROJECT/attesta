@@ -69,15 +69,10 @@ func TestFormataLoadFailureStillSurfaces(t *testing.T) {
 	server := newNoFormataServer(t)
 	server.store = unlistableFormataStore{Store: server.store}
 
-	for target, handler := range map[string]http.HandlerFunc{
-		"/admin/stages":     server.handleAdminStages,
-		"/admin/categories": server.handleAdminCategories,
-	} {
-		if rec := getAsPlatformAdmin(handler, target); rec.Code != http.StatusInternalServerError {
-			t.Fatalf("%s status = %d, want 500", target, rec.Code)
-		}
+	if rec := getAsPlatformAdmin(server.handleAdminStages, "/admin/stages"); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("/admin/stages status = %d, want 500", rec.Code)
 	}
-	if err := server.DeleteSubCategory(t.Context(), "energy", "solar"); err == nil {
-		t.Fatal("delete must be refused while streams cannot be listed")
+	if err := server.DeleteSubCategory(t.Context(), "energy", "solar"); !errors.Is(err, errSubCategoryUseUnknown) {
+		t.Fatalf("err = %v, want the delete refused while streams cannot be listed", err)
 	}
 }

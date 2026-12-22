@@ -123,19 +123,36 @@ func (c *Catalog) PublishedBySlug(ctx context.Context, slug string) (PublicStrea
 	return PublicStream{}, fmt.Errorf("%w: %q", ErrNotFound, slug)
 }
 
-// UsedSubCategories covers records of every status and state, once per record.
-func (c *Catalog) UsedSubCategories(ctx context.Context) ([]SubCategory, error) {
+// Use says what names a sub-category.
+type Use struct{ Stage, Record bool }
+
+// UsedSubCategories covers every stage of every active Config, and the records of
+// every status and state. A sub-category that nothing names is not in the map.
+func (c *Catalog) UsedSubCategories(ctx context.Context) (map[SubCategory]Use, error) {
+	result, err := c.calculate(ctx)
+	if err != nil {
+		return nil, err
+	}
 	records, err := c.records.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []SubCategory
-	for _, r := range records {
-		if r.SubCategory != (SubCategory{}) {
-			out = append(out, r.SubCategory)
+	used := map[SubCategory]Use{}
+	for _, stage := range result.stages() {
+		if at := (SubCategory{Category: stage.CategorySlug, Slug: stage.SubCategorySlug}); at.Category != "" && at.Slug != "" {
+			use := used[at]
+			use.Stage = true
+			used[at] = use
 		}
 	}
-	return out, nil
+	for _, r := range records {
+		if at := r.SubCategory; at != (SubCategory{}) {
+			use := used[at]
+			use.Record = true
+			used[at] = use
+		}
+	}
+	return used, nil
 }
 
 // Clear forgets every name and publication, for a demo that starts over.

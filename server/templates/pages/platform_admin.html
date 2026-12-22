@@ -419,6 +419,9 @@
               {{ if .Description }}
                 <p class="platform-admin-taxonomy-description">{{ .Description }}</p>
               {{ end }}
+              {{ if .DeleteReason }}
+                <p class="admin-hint" id="why-sub-{{ $category.Slug }}-{{ .Slug }}">{{ t .DeleteReason }}</p>
+              {{ end }}
               <div class="platform-admin-taxonomy-sub-footer">
                 <div class="platform-admin-taxonomy-reorder">
                   <form class="platform-admin-taxonomy-reorder-form"
@@ -499,7 +502,8 @@
                             type="button"
                             aria-label="{{ t `platform_admin_delete_subcategory_aria` }}"
                             disabled
-                            title="{{ t .DeleteReason }}">{{ template "icon-trash" $ }}</button>
+                            title="{{ t .DeleteReason }}"
+                            aria-describedby="why-sub-{{ $category.Slug }}-{{ .Slug }}">{{ template "icon-trash" $ }}</button>
                   {{ end }}
                 </div>
               </div>

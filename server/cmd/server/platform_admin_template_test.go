@@ -283,7 +283,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 							Icon:         "weee",
 							IconURL:      "/static/taxonomy/weee.svg",
 							CanDelete:    false,
-							DeleteReason: adminTaxonomyReasonReferencedByStream,
+							DeleteReason: adminTaxonomyInUseByStream,
 						},
 					},
 				},
@@ -303,7 +303,7 @@ func TestPlatformAdminCategoriesPanelDeleteDialog(t *testing.T) {
 	if strings.Contains(body, `<dialog id="delete-sub-empty-group-leaf" class="dialog">`) {
 		t.Fatalf("expected no delete dialog for blocked leaf, got:\n%s", body)
 	}
-	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyReasonReferencedByStream)+`"`) {
+	if !strings.Contains(body, `title="`+testCatalogT(t, adminTaxonomyInUseByStream)+`"`) {
 		t.Fatalf("expected disabled delete title for blocked leaf, got:\n%s", body)
 	}
 }

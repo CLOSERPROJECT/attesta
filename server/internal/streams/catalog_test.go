@@ -3,6 +3,7 @@ package streams
 import (
 	"context"
 	"errors"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -332,9 +333,29 @@ func TestCatalogSettlesAMerge(t *testing.T) {
 		t.Errorf("the other record came back: %s", describeReview(r))
 	}
 	used, err := b.UsedSubCategories(ctx)
-	if err != nil || len(used) != 2 || used[1] != (SubCategory{Category: "metals", Slug: "tin"}) {
-		t.Errorf("sub-categories = %+v, %v, want those of both records", used, err)
+	tin := SubCategory{Category: "metals", Slug: "tin"}
+	if err != nil || len(used) != 1 || used[tin] != (Use{Record: true}) {
+		t.Errorf("sub-categories = %+v, %v, want that of the records", used, err)
 	}
+}
+
+func TestCatalogNamesWhatUsesASubCategory(t *testing.T) {
+	tin := stage("a", nil)
+	tin.Stream.CategorySlug, tin.Stream.SubCategorySlug = "metals", "tin"
+	half := stage("b", nil)
+	half.Stream.CategorySlug = "metals"
+	b := newBench(t, tin, half)
+	b.publish("b--s", "Glass")
+	b.records = &brokenRecords{Records: b.records}
+
+	used, err := b.UsedSubCategories(t.Context())
+	if want := (map[SubCategory]Use{{Category: "metals", Slug: "tin"}: {Stage: true, Record: true}}); err != nil || !maps.Equal(used, want) {
+		t.Errorf("sub-categories = %+v, %v, want %+v", used, err, want)
+	}
+
+	b.configs.listErr = errDown
+	_, err = b.UsedSubCategories(t.Context())
+	wantErr(t, err, errDown)
 }
 
 func TestCatalogSettlesASplitBeforeAMerge(t *testing.T) {
