@@ -31,6 +31,7 @@
 	import { createHttpTaskFormPort } from './http-task-form-port.js';
 	import type { TaskFormPort } from './task-form-port.js';
 	import { submitErrorLines, type SubmitValidationError } from './form/submit-validation.js';
+	import { scrollFormIntoView } from './timeline/scroll-form-into-view.js';
 	import { setTaskFormSubmitContext } from './form/task-form-submit-context.js';
 	import { setPassportInputContext } from './form/passport-input-context.js';
 	import { setFormUploadsContext } from './form/form-uploads-context.js';
@@ -139,6 +140,7 @@
 	setFormUploadsContext(uploads);
 
 	let submitErrors = $state.raw<readonly string[]>([]);
+	let submitPresses = $state(0);
 	let submittedTooEarly = $state(false);
 	const submitHold = $derived(submittedTooEarly ? uploads.submitHold : null);
 	$effect(() => {
@@ -340,6 +342,7 @@
 
 	/** Runs before the form library sees the event, so Enter in a field waits too. */
 	function holdSubmitForUploads(event: SubmitEvent) {
+		submitPresses += 1;
 		submittedTooEarly = uploads.submitHold !== null;
 		if (!submittedTooEarly) return;
 		event.preventDefault();
@@ -398,19 +401,32 @@
 
 	<p class="sr-only" role="status">{submitting ? m.committing() : ''}</p>
 
-	{#if submitHold}
-		<p class="text-sm" data-testid="task-submit-waits" role="alert">
-			{submitHold}
-		</p>
-	{/if}
+	<!-- Built anew on each press: a message that did not change is shown and announced again. -->
+	{#key submitPresses}
+		{#if submitHold}
+			<p
+				class="text-sm"
+				data-testid="task-submit-waits"
+				role="alert"
+				{@attach (el) => scrollFormIntoView(el)}
+			>
+				{submitHold}
+			</p>
+		{/if}
 
-	{#if submitErrors.length > 0}
-		<div class="text-sm text-destructive" data-testid="task-submit-error" role="alert">
-			<ul class="m-0 grid list-none gap-1 p-0">
-				{#each submitErrors as line (line)}
-					<li>{line}</li>
-				{/each}
-			</ul>
-		</div>
-	{/if}
+		{#if submitErrors.length > 0}
+			<div
+				class="text-sm text-destructive"
+				data-testid="task-submit-error"
+				role="alert"
+				{@attach (el) => scrollFormIntoView(el)}
+			>
+				<ul class="m-0 grid list-none gap-1 p-0">
+					{#each submitErrors as line (line)}
+						<li>{line}</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
+	{/key}
 </section>

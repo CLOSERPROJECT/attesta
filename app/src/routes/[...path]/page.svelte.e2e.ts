@@ -616,3 +616,55 @@ test('a refused form says what is missing, and each error goes once its field is
 		.poll(() => sent)
 		.toMatchObject({ value: { checks: ['Firmato'], done: false, photo: { fileId: 'f1' } } });
 });
+
+test('a held submit shows its message on a phone, on every press', async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 667 });
+	await stubOrgApis(page);
+	const rows = Object.fromEntries(
+		Array.from({ length: 12 }, (_, i) => [`f${i}`, { type: 'string', title: `Campo ${i}` }])
+	);
+	await page.unroute('**/api/org/task-form**');
+	await page.route('**/api/org/task-form**', (route) =>
+		route.fulfill({
+			json: {
+				...registerBundle,
+				jobInstanceId: instance,
+				schema: {
+					type: 'object',
+					properties: {
+						photo: {
+							type: 'object',
+							title: 'Foto',
+							properties: { fileId: { type: 'string' } },
+							anyOf: [true]
+						},
+						...rows
+					}
+				},
+				uiSchema: {
+					photo: {
+						'ui:components': { anyOfField: 'fileUploadField' },
+						'ui:options': { fileUpload: { field: 'photo', many: false } }
+					}
+				}
+			}
+		})
+	);
+	await page.route('**/api/org/files**', () => {});
+	await page.goto(homePath);
+	await page
+		.locator('input[type=file]')
+		.first()
+		.setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('abc') });
+	const lastField = page.getByRole('textbox', { name: 'Campo 11' });
+	const waits = page.getByTestId('task-submit-waits');
+	for (let press = 0; press < 2; press++) {
+		await page.getByRole('textbox', { name: 'Campo 0', exact: true }).scrollIntoViewIfNeeded();
+		await lastField.evaluate((el) => {
+			const { bottom } = el.getBoundingClientRect();
+			window.scrollBy({ top: bottom - innerHeight + 4, behavior: 'instant' });
+		});
+		await lastField.press('Enter');
+		await expect(waits).toBeInViewport({ ratio: 1 });
+	}
+});
