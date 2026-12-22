@@ -57,6 +57,7 @@ func TestTaskRulesIntegrationCerbosPolicy(t *testing.T) {
 	auth := integrationCerbos(t)
 	testTaskRules(t, auth)
 	testTaskRulesOtherOrganization(t, auth)
+	testUploadRule(t, auth)
 }
 
 func integrationCerbos(t *testing.T) *CerbosAuthorizer {

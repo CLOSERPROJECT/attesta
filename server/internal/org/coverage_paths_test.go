@@ -1575,6 +1575,9 @@ func TestCerbosAuthorizerErrorBranches(t *testing.T) {
 	if _, err := nilAuth.AllowCommit(t.Context(), AuthorizeCommit{}); err == nil {
 		t.Fatal("nil authorizer")
 	}
+	if _, err := nilAuth.AllowUpload(t.Context(), AuthorizeUpload{}); err == nil {
+		t.Fatal("nil authorizer, upload")
+	}
 	pdp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`not-json`))
@@ -1606,6 +1609,10 @@ func TestCerbosAuthorizerErrorBranches(t *testing.T) {
 type errAuthorizer struct{}
 
 func (errAuthorizer) AllowCommit(context.Context, AuthorizeCommit) (bool, error) {
+	return false, errors.New("auth boom")
+}
+
+func (errAuthorizer) AllowUpload(context.Context, AuthorizeUpload) (bool, error) {
 	return false, errors.New("auth boom")
 }
 

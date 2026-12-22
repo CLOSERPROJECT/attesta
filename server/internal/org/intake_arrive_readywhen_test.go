@@ -7,7 +7,7 @@ import (
 )
 
 // readyWhenOnlyAuthorizer proves Domain readyWhen alone (SequenceOk ignored).
-type readyWhenOnlyAuthorizer struct{}
+type readyWhenOnlyAuthorizer struct{ DenyAllAuthorizer }
 
 func (readyWhenOnlyAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit) (bool, error) {
 	if !q.ReadyWhenOk {

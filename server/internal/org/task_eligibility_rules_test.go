@@ -453,6 +453,41 @@ func testTaskRulesOtherOrganization(t *testing.T, auth Authorizer) {
 	}
 }
 
+func TestUploadRule(t *testing.T) { testUploadRule(t, roleAuthorizer{}) }
+
+// testUploadRule asks auth directly: the endpoint takes the Organization from the person, so it
+// can never send two different ones.
+func testUploadRule(t *testing.T, auth Authorizer) {
+	may := func(edit func(*AuthorizeUpload)) bool {
+		q := AuthorizeUpload{
+			Operator: OperatorIdentity{UserID: "olga", Org: "acme", Roles: []string{"driver", "operator"}},
+			Org:      "acme", Stream: "eligibility",
+			Task:         TaskPathRef{JobID: "visit", TaskID: "once"},
+			RolesAllowed: []string{"inspector", "operator"},
+		}
+		edit(&q)
+		allowed, err := auth.AllowUpload(t.Context(), q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return allowed
+	}
+	if !may(func(*AuthorizeUpload) {}) {
+		t.Error("one shared role is refused")
+	}
+	for name, edit := range map[string]func(*AuthorizeUpload){
+		"another Organization": func(q *AuthorizeUpload) { q.Org = "globex" },
+		"no shared role":       func(q *AuthorizeUpload) { q.Operator.Roles = []string{"driver"} },
+		"no role":              func(q *AuthorizeUpload) { q.Operator.Roles = nil },
+		"no role on the Task":  func(q *AuthorizeUpload) { q.RolesAllowed = nil },
+		"no stream":            func(q *AuthorizeUpload) { q.Stream = "" },
+	} {
+		if may(edit) {
+			t.Errorf("%s is allowed", name)
+		}
+	}
+}
+
 // Seeds and demos write history, so they complete Tasks no gate would let through.
 func TestAllowAllAuthorizerSkipsEveryGate(t *testing.T) {
 	h := newRulesHarness(t, rulesConfig(t), AllowAllAuthorizer{}, OperatorIdentity{UserID: "seed", Org: "acme"}, rulesDomain())

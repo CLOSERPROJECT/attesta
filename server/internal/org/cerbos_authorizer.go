@@ -2,6 +2,7 @@ package org
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 const (
 	taskResourceKind = "task"
 	taskCommitAction = "commit"
+	taskUploadAction = "upload"
 )
 
 // CerbosAuthorizer: product allow/deny only through Cerbos.
@@ -33,49 +35,43 @@ func NewCerbosAuthorizer(url string, client *http.Client, now func() time.Time) 
 }
 
 func (a *CerbosAuthorizer) AllowCommit(ctx context.Context, q AuthorizeCommit) (bool, error) {
+	attr := taskAttr(q.Org, q.Stream, q.TaskPath, q.JobID, q.TaskID, q.RolesAllowed)
+	attr["sequenceOk"] = q.SequenceOk
+	attr["readyWhenOk"] = q.ReadyWhenOk
+	return a.checkTask(ctx, q.Operator, cmp.Or(strings.TrimSpace(q.TaskPath), q.JobID+"/"+q.TaskID), attr, taskCommitAction)
+}
+
+func (a *CerbosAuthorizer) AllowUpload(ctx context.Context, q AuthorizeUpload) (bool, error) {
+	path := q.Task.String()
+	attr := taskAttr(q.Org, q.Stream, path, q.Task.JobID, q.Task.TaskID, q.RolesAllowed)
+	return a.checkTask(ctx, q.Operator, path, attr, taskUploadAction)
+}
+
+func taskAttr(org, stream, taskPath, jobID, taskID string, rolesAllowed []string) map[string]any {
+	return map[string]any{
+		"orgSlug":      strings.TrimSpace(org),
+		"stream":       strings.TrimSpace(stream),
+		"taskPath":     strings.TrimSpace(taskPath),
+		"jobId":        strings.TrimSpace(jobID),
+		"taskId":       strings.TrimSpace(taskID),
+		"rolesAllowed": append([]string{}, rolesAllowed...),
+	}
+}
+
+func (a *CerbosAuthorizer) checkTask(ctx context.Context, op OperatorIdentity, resourceID string, attr map[string]any, action string) (bool, error) {
 	if a == nil {
 		return false, fmt.Errorf("org: cerbos authorizer required")
 	}
-	principalID := strings.TrimSpace(q.Operator.UserID)
-	if principalID == "" {
-		principalID = "anonymous"
-	}
-	resourceID := strings.TrimSpace(q.TaskPath)
-	if resourceID == "" {
-		resourceID = q.JobID + "/" + q.TaskID
-	}
-
-	rolesAllowed := append([]string(nil), q.RolesAllowed...)
-	if rolesAllowed == nil {
-		rolesAllowed = []string{}
-	}
-	roleSlugs := append([]string(nil), q.Operator.Roles...)
-	if roleSlugs == nil {
-		roleSlugs = []string{}
-	}
-
 	return a.check(ctx,
 		map[string]any{
-			"id":    principalID,
+			"id":    cmp.Or(strings.TrimSpace(op.UserID), "anonymous"),
 			"roles": []string{"authenticated"},
 			"attr": map[string]any{
-				"orgSlug":   strings.TrimSpace(q.Operator.Org),
-				"roleSlugs": roleSlugs,
+				"orgSlug":   strings.TrimSpace(op.Org),
+				"roleSlugs": append([]string{}, op.Roles...),
 			},
 		},
-		taskResourceKind,
-		resourceID,
-		map[string]any{
-			"orgSlug":      strings.TrimSpace(q.Org),
-			"stream":       strings.TrimSpace(q.Stream),
-			"taskPath":     strings.TrimSpace(q.TaskPath),
-			"jobId":        strings.TrimSpace(q.JobID),
-			"taskId":       strings.TrimSpace(q.TaskID),
-			"rolesAllowed": rolesAllowed,
-			"sequenceOk":   q.SequenceOk,
-			"readyWhenOk":  q.ReadyWhenOk,
-		},
-		taskCommitAction,
+		taskResourceKind, resourceID, attr, action,
 	)
 }
 

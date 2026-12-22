@@ -7,7 +7,7 @@ import (
 
 // readyWhenGateAuthorizer mirrors Cerbos living-commit gates without an HTTP PDP:
 // deny when sequenceOk or Task readyWhen is false.
-type readyWhenGateAuthorizer struct{}
+type readyWhenGateAuthorizer struct{ DenyAllAuthorizer }
 
 func (readyWhenGateAuthorizer) AllowCommit(_ context.Context, q AuthorizeCommit) (bool, error) {
 	if !q.SequenceOk || !q.ReadyWhenOk {

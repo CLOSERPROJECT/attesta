@@ -181,18 +181,12 @@ func (a *FileAccess) uploadTarget(ctx context.Context, op OperatorIdentity, q ur
 	if refusal := a.uploadInstance(ctx, scope, cfg, job, ref, jobInstanceID, q.Get("instance")); refusal != nil {
 		return fail(refusal)
 	}
-	allowed, err := a.Authorizer.AllowCommit(ctx, AuthorizeCommit{
+	allowed, err := a.Authorizer.AllowUpload(ctx, AuthorizeUpload{
 		Operator:     op,
 		Org:          scope.Org,
 		Stream:       scope.Stream,
-		TaskPath:     ref.String(),
-		JobID:        ref.JobID,
-		TaskID:       ref.TaskID,
+		Task:         ref,
 		RolesAllowed: rolesAllowedForPath(cfg, ref),
-		// Only the role counts here. Whether the Task may be completed now is decided at
-		// Commit: it can become ready while the person is still filling in the form.
-		SequenceOk:  true,
-		ReadyWhenOk: true,
 	})
 	if err != nil {
 		return fail(uploadFailed())
