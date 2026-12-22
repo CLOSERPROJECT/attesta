@@ -61,10 +61,10 @@ Mongo    ──one DB, split collections────► Formata: processes, form
                                                  org_domain_job_instances,
                                                  org_configs, org_active_config,
                                                  org_dpps, org_submission_links
-                                         Streams: stream_records
                                                  (keys include stream; Active
                                                   Config and Domain are per
                                                   (org, stream))
+                                         Streams: stream_records
 ```
 
 Progress / entity keys with `.` are stored as `_` and normalized on read (same rule on Stream Process and Org Domain — see [`AGENTS.md`](../AGENTS.md)).
