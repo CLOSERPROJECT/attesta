@@ -1,6 +1,10 @@
 package org
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // ValidateOrgConfig runs whole-config validators used at Config load and Commit prep.
 func ValidateOrgConfig(cfg OrgConfig) error {
@@ -14,6 +18,9 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 		return err
 	}
 	if err := ValidateStreamConfig(cfg); err != nil {
+		return err
+	}
+	if err := validateTaskRoles(cfg); err != nil {
 		return err
 	}
 	if err := validateTaskChrome(cfg); err != nil {
@@ -38,6 +45,43 @@ func ValidateOrgConfig(cfg OrgConfig) error {
 		return err
 	}
 	return validateNoSubmissionsBinding(cfg)
+}
+
+// Without a roles list the Tasks themselves define the roles, so there is
+// nothing to check them against.
+func validateTaskRoles(cfg OrgConfig) error {
+	if len(cfg.RoleDefs) == 0 {
+		return nil
+	}
+	known := make([]string, len(cfg.RoleDefs))
+	for i, def := range cfg.RoleDefs {
+		known[i] = def.Slug
+	}
+	for _, jobID := range cfg.Jobs.Keys {
+		job, ok := AsJob(cfg.Jobs.Values[jobID])
+		if !ok {
+			continue
+		}
+		for _, t := range job.Tasks {
+			raw, ok := t["roles"]
+			if !ok {
+				continue
+			}
+			// rolesFromTask drops what it cannot read, so a shorter result
+			// means a malformed value.
+			list, isList := raw.([]any)
+			roles := rolesFromTask(t)
+			if !isList || len(roles) != len(list) {
+				return fmt.Errorf("jobs.%s Task %q: roles must be a list of non-empty strings", jobID, t.ID())
+			}
+			for _, role := range roles {
+				if !slices.Contains(known, role) {
+					return fmt.Errorf("jobs.%s Task %q: unknown role %q (known: %s)", jobID, t.ID(), role, strings.Join(known, ", "))
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // Reserved recap column field: entity map key (TaskRecapRow.key), not a Domain field.

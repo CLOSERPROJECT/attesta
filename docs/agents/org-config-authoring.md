@@ -242,7 +242,7 @@ reads:
 
 ## Roles catalog (`roles`)
 
-Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists and must align with this catalog when it is present. Gate slug list `OrgConfig.Roles` is derived from the authored block (order preserved) plus any task-only slugs.
+Optional top-level authored catalog for Identity seed and timeline role badges. Membership remains Identity/Appwrite at runtime (ADR-0002/0003)—this block is catalog shape only (`slug`, `name`, palette key such as `blue` / `cyan` / `emerald`, not CSS vars). Task `roles: [slug]` gates stay slug lists. When the block is present, a Config is refused if a Task names a role that is not in it, or if `roles` is not a list of non-empty strings. `OrgConfig.Roles` is the block's slugs in order; without a block it is derived from the Tasks.
 
 ```yaml
 roles:
