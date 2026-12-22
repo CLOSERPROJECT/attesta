@@ -221,7 +221,8 @@ func (c *Catalog) Confirm(ctx context.Context, id string, seen Seen) (Record, er
 	})
 }
 
-// SettleSplit continues the record as one of its Streams. The others become new.
+// SettleSplit continues the record as one of its Streams. Each other one becomes new,
+// unless another record continues it.
 func (c *Catalog) SettleSplit(ctx context.Context, id, streamKey string, seen Seen) (Record, error) {
 	return c.confirm(ctx, id, seen, Split, func(r Review) (Record, error) {
 		for _, s := range r.Streams {
