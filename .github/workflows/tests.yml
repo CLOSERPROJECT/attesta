@@ -29,6 +29,9 @@ jobs:
       - name: 🎨 Web lint
         run: mise run web:lint
         shell: bash
+      - name: 🎭 Install the browser of the component tests
+        run: cd app && bun install && bunx playwright install --with-deps chromium
+        shell: bash
       - name: 🧩 App unit tests
         run: mise run app:test
         shell: bash

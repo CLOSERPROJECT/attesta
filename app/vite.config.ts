@@ -6,21 +6,36 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 
 const orgFixturesDir = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
 	'../server/internal/org/fixtures'
 );
 
+// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+const runes = ({ filename }: { filename: string }) =>
+	filename.split(/[/\\]/).includes('node_modules') ? undefined : true;
+
+const paraglide = () =>
+	paraglideVitePlugin({
+		project: './project.inlang',
+		outdir: './src/lib/paraglide',
+		emitTsDeclarations: true,
+		// Same order as the Go server's localeFromRequest (ADR-0017).
+		strategy: ['cookie', 'globalVariable', 'preferredLanguage', 'baseLocale']
+	});
+
+const alias = {
+	// Single Feragame plant fixture (Go //go:embed); SPA tests import via ?raw.
+	'$org-fixtures': orgFixturesDir
+};
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
 		sveltekit({
-			compilerOptions: {
-				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
-				runes: ({ filename }) =>
-					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
-			},
+			compilerOptions: { runes },
 			adapter: adapter({
 				pages: 'build',
 				assets: 'build',
@@ -32,20 +47,9 @@ export default defineConfig({
 			}
 		}),
 
-		paraglideVitePlugin({
-			project: './project.inlang',
-			outdir: './src/lib/paraglide',
-			emitTsDeclarations: true,
-			// Same order as the Go server's localeFromRequest (ADR-0017).
-			strategy: ['cookie', 'globalVariable', 'preferredLanguage', 'baseLocale']
-		})
+		paraglide()
 	],
-	resolve: {
-		alias: {
-			// Single Feragame plant fixture (Go //go:embed); SPA tests import via ?raw.
-			'$org-fixtures': orgFixturesDir
-		}
-	},
+	resolve: { alias },
 	server: {
 		host: true,
 		port: Number(process.env.APP_PORT) || 5180,
@@ -66,7 +70,9 @@ export default defineConfig({
 		expect: { requireAssertions: true },
 		projects: [
 			{
-				extends: './vite.config.ts',
+				// Not `extends`: SvelteKit's own plugin cannot serve Vitest's browser tester page.
+				plugins: [tailwindcss(), svelte({ compilerOptions: { runes } }), paraglide()],
+				resolve: { alias },
 				test: {
 					name: 'client',
 					browser: {
@@ -74,8 +80,7 @@ export default defineConfig({
 						provider: playwright(),
 						instances: [{ browser: 'chromium', headless: true }]
 					},
-					include: ['src/**/*.svelte.{test,spec}.{js,ts}'],
-					exclude: ['src/lib/server/**']
+					include: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}
 			},
 
