@@ -285,6 +285,17 @@ func TestOrgStreamCardCountsClosedInstancesAndRoles(t *testing.T) {
 		t.Fatalf("closed-only card = %+v", got)
 	}
 
+	if card().AnyEndedEarly {
+		t.Fatal("work closed without an outcome did not end early")
+	}
+	domain.JobInstances[0].Outcome = org.Outcome{Key: "rejected"}
+	if err := server.orgDomains.Put(t.Context(), scope, domain); err != nil {
+		t.Fatal(err)
+	}
+	if got := card(); !got.AnyEndedEarly {
+		t.Fatalf("ended card = %+v", got)
+	}
+
 	arriveIntakeTruck(t, server, myOrgAdminSession)
 	if got := card(); got.InstanceCount != 2 || got.ActiveCount != 1 || got.AllCompleted {
 		t.Fatalf("one open, one closed card = %+v", got)

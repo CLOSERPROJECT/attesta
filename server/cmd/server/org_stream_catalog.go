@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/org"
@@ -178,6 +179,13 @@ func (s *Server) buildOrgStageCardView(ctx context.Context, owningOrg string, ro
 	}
 	view.InstanceCount += closed
 	view.AllCompleted = view.InstanceCount > 0 && view.ActiveCount == 0
+	if view.AllCompleted && closed > 0 {
+		ended, _, err := s.orgDomains.ListClosedJobInstances(ctx, scope, orgCfg.Stream.Instance.Job, 0, closed)
+		if err != nil {
+			return StageCardView{}, err
+		}
+		view.AnyEndedEarly = slices.ContainsFunc(ended, func(i org.JobInstance) bool { return i.Outcome.Key != "" })
+	}
 	return view, nil
 }
 

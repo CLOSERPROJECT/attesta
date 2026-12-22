@@ -162,6 +162,19 @@ func TestStageCardTemplateRendersEmptyMetricsAsSingleLayersChip(t *testing.T) {
 	}
 }
 
+func TestStageCardTemplateSaysAllClosedWhenOneEndedEarly(t *testing.T) {
+	var out bytes.Buffer
+	card := StageCardView{Name: "Settled Stream", InstanceCount: 2, AllCompleted: true, AnyEndedEarly: true}
+	if err := parseTestTemplates(t).ExecuteTemplate(&out, "stage_card", card); err != nil {
+		t.Fatalf("render stage_card template: %v", err)
+	}
+	body := out.String()
+	if !strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_closed")) ||
+		strings.Contains(body, testCatalogT(t, "public_marketing_metric_all_completed")) {
+		t.Fatalf("one ended early must read as all closed, got: %s", body)
+	}
+}
+
 func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	tmpl := parseTestTemplates(t)
 
@@ -180,7 +193,7 @@ func TestStageCardTemplateRendersOneInstanceAllCompletedMetrics(t *testing.T) {
 	for _, want := range []string{
 		`class="stream-metric"`,
 		testCatalogT(t, "public_marketing_metric_run_one"),
-		testCatalogT(t, "public_marketing_metric_all_closed"),
+		testCatalogT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -217,7 +230,7 @@ func TestStageCardTemplateRendersPluralInstancesAllCompletedMetrics(t *testing.T
 
 	for _, want := range []string{
 		testCatalogT(t, "public_marketing_metric_runs_other", "count", 2),
-		testCatalogT(t, "public_marketing_metric_all_closed"),
+		testCatalogT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 	} {
@@ -324,7 +337,7 @@ func TestStageCardTemplateRendersOrganizationsFooterAndMetrics(t *testing.T) {
 	for _, want := range []string{
 		`class="stage-card-metrics"`,
 		testCatalogT(t, "public_marketing_metric_runs_other", "count", 28),
-		testCatalogT(t, "public_marketing_metric_all_closed"),
+		testCatalogT(t, "public_marketing_metric_all_completed"),
 		`M13 13.74a2 2 0 0 1-2 0L2.5 8.87`,
 		`d="m9 12 2 2 4-4"`,
 		"<strong>" + testCatalogT(t, "public_marketing_orgs_heading") + "</strong>",

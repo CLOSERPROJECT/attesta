@@ -58,12 +58,14 @@ type StreamTaxonomyCatalogView struct {
 }
 
 type StageCardView struct {
-	Name              string
-	Description       string
-	Href              string // empty keeps a non-link article
-	InstanceCount     int
-	ActiveCount       int
-	AllCompleted      bool // true when there are instances and none is active
+	Name          string
+	Description   string
+	Href          string // empty keeps a non-link article
+	InstanceCount int
+	ActiveCount   int
+	AllCompleted  bool // true when there are instances and none is active
+	// AnyEndedEarly is only set with AllCompleted: the two chips it picks between.
+	AnyEndedEarly     bool
 	StepCount         int
 	RoleCount         int
 	OrganizationCount int

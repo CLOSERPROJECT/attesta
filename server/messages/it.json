@@ -526,6 +526,7 @@
 	"public_marketing_cta_view_github": "Vedi le specifiche su GitHub",
 	"public_marketing_orgs_heading": "Organizzazioni",
 	"public_marketing_metric_no_runs_yet": "nessuna esecuzione",
+	"public_marketing_metric_all_completed": "tutte completate",
 	"public_marketing_metric_all_closed": "tutte chiuse",
 	"public_marketing_metric_run_one": "1 esecuzione",
 	"public_marketing_metric_runs_other": "{count} esecuzioni",
