@@ -58,7 +58,6 @@ type Server struct {
 	authorizer        Authorizer
 	now               func() time.Time
 	appDevServer      string
-	enforceAuth       bool
 	turnstile         Turnstile
 	orgDomains        org.DomainStore
 	orgConfigs        org.ConfigStore
@@ -147,7 +146,6 @@ func main() {
 		authorizer:   NewCerbosAuthorizer(envOr("CERBOS_URL", "http://localhost:3592"), http.DefaultClient, time.Now),
 		now:          time.Now,
 		appDevServer: strings.TrimRight(strings.TrimSpace(os.Getenv("APP_DEV_SERVER")), "/"),
-		enforceAuth:  true,
 		turnstile:    turnstile,
 	}
 	if err := server.categories().Bootstrap(ctx, workflowConfigDir()); err != nil {
@@ -418,9 +416,6 @@ func (s *Server) currentUser(r *http.Request) (*AccountUser, *identity.Session, 
 }
 
 func (s *Server) requireAuthenticatedPage(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
-	if !s.enforceAuth {
-		return &AccountUser{}, nil, true
-	}
 	user, session, err := s.currentUser(r)
 	if err == nil {
 		return user, session, true
@@ -445,9 +440,6 @@ func (s *Server) requireVerifiedPage(w http.ResponseWriter, r *http.Request) (*A
 	if !ok {
 		return nil, nil, false
 	}
-	if !s.enforceAuth {
-		return user, session, true
-	}
 	if s.redirectIfUnverifiedPage(w, r, *user) {
 		return nil, nil, false
 	}
@@ -455,9 +447,6 @@ func (s *Server) requireVerifiedPage(w http.ResponseWriter, r *http.Request) (*A
 }
 
 func (s *Server) requireAuthenticatedPost(w http.ResponseWriter, r *http.Request) (*AccountUser, *identity.Session, bool) {
-	if !s.enforceAuth {
-		return &AccountUser{}, nil, true
-	}
 	user, session, err := s.currentUser(r)
 	if err == nil {
 		return user, session, true
@@ -480,9 +469,6 @@ func (s *Server) requireVerifiedPost(w http.ResponseWriter, r *http.Request) (*A
 	user, session, ok := s.requireAuthenticatedPost(w, r)
 	if !ok {
 		return nil, nil, false
-	}
-	if !s.enforceAuth {
-		return user, session, true
 	}
 	if s.denyIfUnverifiedPost(w, *user) {
 		return nil, nil, false
@@ -600,7 +586,7 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 
 func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verified) {
 	user := visitor.User
-	if s.enforceAuth && !user.IsPlatformAdmin {
+	if !user.IsPlatformAdmin {
 		if landing := s.verifiedLandingPath(user, ""); landing != page.HomePath {
 			http.Redirect(w, r, page.WithNotice(landing, requestNotice(r)), http.StatusSeeOther)
 			return
@@ -875,14 +861,12 @@ func (s *Server) writeSessionCookie(w http.ResponseWriter, r *http.Request, sess
 }
 
 func (s accountPages) LoginForm(w http.ResponseWriter, r *http.Request) {
-	if s.enforceAuth {
-		if user, _, err := s.currentUser(r); err == nil {
-			if s.redirectIfUnverifiedPage(w, r, *user) {
-				return
-			}
-			http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
+	if user, _, err := s.currentUser(r); err == nil {
+		if s.redirectIfUnverifiedPage(w, r, *user) {
 			return
 		}
+		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
+		return
 	}
 	view := LoginView{
 		Base:         s.site.Base(r, "login_body"),
@@ -973,14 +957,12 @@ func (s accountPages) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s accountPages) SignupForm(w http.ResponseWriter, r *http.Request) {
-	if s.enforceAuth {
-		if user, _, err := s.currentUser(r); err == nil {
-			if s.redirectIfUnverifiedPage(w, r, *user) {
-				return
-			}
-			http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
+	if user, _, err := s.currentUser(r); err == nil {
+		if s.redirectIfUnverifiedPage(w, r, *user) {
 			return
 		}
+		http.Redirect(w, r, page.HomePath, http.StatusSeeOther)
+		return
 	}
 	view := SignupView{Base: s.site.Base(r, "signup_body")}
 	if err := s.site.Render(w, r, "signup.html", view); err != nil {

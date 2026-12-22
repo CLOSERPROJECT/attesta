@@ -19,7 +19,6 @@ func TestOrgInstanceTimelineRedirectsToSPAHome(t *testing.T) {
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
 		site:          testSite(t),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
@@ -54,7 +53,6 @@ func TestOrgInstanceTimelineMutationsAndEventsNotFound(t *testing.T) {
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		store:         taxonomy.NewMemoryStore(),
 		site:          testSite(t),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)

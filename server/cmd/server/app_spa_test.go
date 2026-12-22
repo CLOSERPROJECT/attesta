@@ -32,30 +32,35 @@ func TestHandleAppSPAMethodAuthStaticAndDevProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("ATTESTA_APP_DIR", root)
-
-	open := &Server{enforceAuth: false}
+	t.Setenv("ADMIN_EMAIL", "admin@example.com")
+	t.Setenv("ADMIN_PASSWORD", "change-me")
+	server := &Server{}
+	signedIn := func(method, address string) *http.Request {
+		req := httptest.NewRequest(method, address, nil)
+		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
+		return req
+	}
 
 	rec := httptest.NewRecorder()
-	testMux(open).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/app", nil))
+	testMux(server).ServeHTTP(rec, signedIn(http.MethodPost, "/app"))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("post status = %d", rec.Code)
 	}
 
 	rec = httptest.NewRecorder()
-	testMux(open).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
+	testMux(server).ServeHTTP(rec, signedIn(http.MethodGet, "/app"))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "app-shell") {
 		t.Fatalf("static get = %d %q", rec.Code, rec.Body.String())
 	}
 
 	rec = httptest.NewRecorder()
-	testMux(open).ServeHTTP(rec, httptest.NewRequest(http.MethodHead, "/app", nil))
+	testMux(server).ServeHTTP(rec, signedIn(http.MethodHead, "/app"))
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("static head = %d body=%q", rec.Code, rec.Body.String())
 	}
 
-	gated := &Server{enforceAuth: true}
 	rec = httptest.NewRecorder()
-	testMux(gated).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
+	testMux(server).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("unauth redirect = %d", rec.Code)
 	}
@@ -69,23 +74,23 @@ func TestHandleAppSPAMethodAuthStaticAndDevProxy(t *testing.T) {
 	}))
 	t.Cleanup(backend.Close)
 
-	dev := &Server{enforceAuth: false, appDevServer: backend.URL}
+	dev := &Server{appDevServer: backend.URL}
 	rec = httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/app/dev", nil)
+	req := signedIn(http.MethodGet, "/app/dev")
 	req.Header.Set("Origin", "http://localhost:5173")
 	testMux(dev).ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || rec.Body.String() != "from-dev" || rec.Header().Get("X-Dev") != "1" {
 		t.Fatalf("dev proxy = %d %q hdr=%v", rec.Code, rec.Body.String(), rec.Header())
 	}
 
-	bad := &Server{enforceAuth: false, appDevServer: "://bad"}
+	bad := &Server{appDevServer: "://bad"}
 	rec = httptest.NewRecorder()
 	bad.proxyAppDev(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
 	if rec.Code != http.StatusBadGateway {
 		t.Fatalf("bad dev url = %d", rec.Code)
 	}
 
-	down := &Server{enforceAuth: false, appDevServer: "http://127.0.0.1:1"}
+	down := &Server{appDevServer: "http://127.0.0.1:1"}
 	rec = httptest.NewRecorder()
 	down.proxyAppDev(rec, httptest.NewRequest(http.MethodGet, "/app", nil))
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "unavailable") {

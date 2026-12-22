@@ -41,12 +41,11 @@ func TestResubmitOrganizationCreationAfterApproveAndDeleteVisibleToAdmin(t *test
 	idp := newLifecycleIdentityStore(founder)
 
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		identity:    idp,
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      store,
+		identity:   idp,
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -176,12 +175,11 @@ func TestDeleteOrganizationGhostMembershipStillAllowsResubmit(t *testing.T) {
 	}
 
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		identity:    idp,
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      store,
+		identity:   idp,
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 

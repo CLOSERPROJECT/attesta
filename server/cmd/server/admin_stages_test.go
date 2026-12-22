@@ -32,9 +32,8 @@ func newStagesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 				return []identity.Org{{Slug: "acme", Name: "Acme"}}, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	putStage(t, server, org.Scope{Org: "acme", Stream: "categorized"}, testStage{
 		Title: "Categorized stage", Category: "supply-chain", SubCategory: "procurement",
@@ -58,9 +57,8 @@ func TestHandleAdminStagesRequiresPlatformAdmin(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/stages", nil)

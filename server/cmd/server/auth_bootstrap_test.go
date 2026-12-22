@@ -13,9 +13,8 @@ func TestServerMuxMountsPlatformAdminRoutes(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
+		store: taxonomy.NewMemoryStore(),
+		site:  pagetest.SiteOf(testTemplates()),
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)

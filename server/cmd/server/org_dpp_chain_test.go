@@ -56,12 +56,11 @@ func chainTestServer(t *testing.T) (*Server, map[string]org.DPPRecord) {
 		}
 	}
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		orgDPPs:     store,
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		orgDPPs:    store,
+		now:        func() time.Time { return now },
 	}
 	server.identity = testIdentityForSessions(now, map[string]AccountUser{
 		memberSession: {ID: primitive.NewObjectID(), Email: "m@lab-a.test", OrgSlug: "lab-a", Status: "active", CreatedAt: now},

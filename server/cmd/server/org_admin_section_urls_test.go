@@ -52,9 +52,8 @@ func orgAdminSectionURLTestServer(t *testing.T, now time.Time) *Server {
 				return nil, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 }
 

@@ -25,11 +25,10 @@ func newMyOrgServer(t *testing.T) *Server {
 	t.Helper()
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}

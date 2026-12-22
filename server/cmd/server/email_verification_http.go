@@ -126,11 +126,9 @@ func emailVerificationConfirmParams(r *http.Request) (string, string) {
 
 func (s *Server) redirectEmailVerificationFailure(w http.ResponseWriter, r *http.Request) {
 	notice := url.QueryEscape("verify_notice_failed")
-	if s.enforceAuth {
-		if _, _, err := s.currentUser(r); err == nil {
-			http.Redirect(w, r, emailVerificationPath()+"?notice="+notice, http.StatusSeeOther)
-			return
-		}
+	if _, _, err := s.currentUser(r); err == nil {
+		http.Redirect(w, r, emailVerificationPath()+"?notice="+notice, http.StatusSeeOther)
+		return
 	}
 	http.Redirect(w, r, "/login?notice="+notice, http.StatusSeeOther)
 }

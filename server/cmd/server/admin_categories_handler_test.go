@@ -57,12 +57,11 @@ func newCategoriesAdminServer(t *testing.T, store taxonomy.Store) *Server {
 
 	now := time.Now().UTC()
 	return &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		identity:    &identitytest.Store{},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      store,
+		identity:   &identitytest.Store{},
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 }
 
@@ -230,9 +229,8 @@ func TestHandleAdminSubcategoriesPostNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	form := url.Values{}
@@ -446,9 +444,8 @@ func TestHandleAdminCategoriesPostNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	form := url.Values{}
@@ -513,9 +510,8 @@ func TestHandleAdminCategoriesNonAdminForbidden(t *testing.T) {
 		identity: testIdentityForSessions(now, map[string]AccountUser{
 			"member-session": user,
 		}),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)
@@ -540,10 +536,9 @@ func TestHandleAdminCategoriesStoreError(t *testing.T) {
 			Store: taxonomy.NewMemoryStore(),
 			err:   errors.New("list categories failed"),
 		},
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: &identitytest.Store{},
+		site:     pagetest.SiteOf(testTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/categories", nil)

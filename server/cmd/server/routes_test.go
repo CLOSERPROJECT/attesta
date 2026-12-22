@@ -647,7 +647,7 @@ func appUnderTest(t *testing.T) routesApp {
 	server := &Server{
 		authorizer: fakeAuthorizer{}, orgAuthorizer: org.AllowAllAuthorizer{},
 		store: store, site: testSite(t),
-		enforceAuth: true, now: func() time.Time { return now },
+		now: func() time.Time { return now },
 	}
 	seedPlatformAdminTaxonomy(t, store)
 	_, joinErr := requests.InsertJoinRequest(t.Context(), affiliation.JoinRequest{

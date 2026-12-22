@@ -72,12 +72,11 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 		return identity.OrgPage{Organizations: []identity.Org{{Slug: "acme", Name: "Acme"}}, Total: 1}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=0", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -94,12 +93,11 @@ func TestHandleOnboardingJoinPageZeroClamps(t *testing.T) {
 func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	rec := httptest.NewRecorder()
@@ -108,32 +106,22 @@ func TestHandleLeaveOrganizationUnauthAndEmptySession(t *testing.T) {
 		t.Fatalf("unauth status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
 
-	// enforceAuth off + no cookie → sessionSecretFromRequest fails
-	open := &Server{
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: false,
-		now:         func() time.Time { return now },
-	}
-	openReq := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
-	openRec := httptest.NewRecorder()
-	testMux(open).ServeHTTP(openRec, openReq)
-	if openRec.Code != http.StatusUnauthorized {
-		t.Fatalf("empty session status=%d body=%q", openRec.Code, openRec.Body.String())
+	// The guard always brings a session, so only a direct call gets here without one.
+	bare := httptest.NewRecorder()
+	onboardingPages{server}.Leave(bare, req, Verified{Visitor{User: &AccountUser{}}})
+	if bare.Code != http.StatusUnauthorized {
+		t.Fatalf("empty session status=%d body=%q", bare.Code, bare.Body.String())
 	}
 }
 
 func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	rec := httptest.NewRecorder()
@@ -146,18 +134,16 @@ func TestHandleOrganizationRootUnauthenticated(t *testing.T) {
 func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: false,
-		now:         func() time.Time { return now },
+		identity:   identityWithoutSecrets(now, identity.User{ID: "user-1", Email: "new@example.com", EmailVerified: true}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "cookie-secret"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
-	// empty AccountUser is unaffiliated → redirect onboarding
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != page.OnboardingPath {
 		t.Fatalf("status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
 	}
@@ -166,7 +152,7 @@ func TestLeaveOrganizationEmptySessionUsesCookie(t *testing.T) {
 func TestAdminCategoriesParseFormErrors(t *testing.T) {
 	t.Setenv("ADMIN_EMAIL", "admin@example.com")
 	t.Setenv("ADMIN_PASSWORD", "change-me")
-	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t), authorizer: fakeAuthorizer{}, enforceAuth: true}
+	server := &Server{store: taxonomy.NewMemoryStore(), site: testSite(t), authorizer: fakeAuthorizer{}}
 	for _, address := range []string{"/admin/categories", "/admin/categories/acme/subcategories"} {
 		req := httptest.NewRequest(http.MethodPost, address, errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -181,12 +167,11 @@ func TestAdminCategoriesParseFormErrors(t *testing.T) {
 
 func TestHandleOrganizationRootUnauth(t *testing.T) {
 	server := &Server{
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         time.Now,
+		identity:   &identitytest.Store{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        time.Now,
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	rec := httptest.NewRecorder()

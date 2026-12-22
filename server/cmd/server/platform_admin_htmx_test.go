@@ -54,12 +54,11 @@ func TestHandleAdminOrgsHTMXSearchStillReturnsResults(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		identity:   &identitytest.Store{},
+		site:       pagetest.SiteOf(testTemplates()),
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations?q=acme", nil)

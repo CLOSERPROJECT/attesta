@@ -35,12 +35,11 @@ func TestHandleOnboardingHubPendingOrgCreationAndWithdraw(t *testing.T) {
 	store := taxonomy.NewMemoryStore()
 	requests := affiliation.NewMemoryStore()
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -107,12 +106,11 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 		CreatedAt:      now,
 	}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	t.Run("unknown route", func(t *testing.T) {
@@ -165,12 +163,11 @@ func TestHandleOnboardingHubEdgePaths(t *testing.T) {
 			return nil, identity.ErrNotFound
 		}
 		srv := &Server{
-			identity:    idp,
-			store:       store,
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   idp,
+			store:      store,
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		srv.affiliation = testAffiliation(srv, requests)
 		if _, err := requests.InsertJoinRequest(context.Background(), affiliation.JoinRequest{
@@ -228,12 +225,11 @@ func TestHandleOnboardingJoinPOSTValidationErrors(t *testing.T) {
 		}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	t.Run("invalid roles render form error", func(t *testing.T) {
@@ -307,12 +303,11 @@ func TestHandleOnboardingJoinPaginationClamp(t *testing.T) {
 		return identity.OrgPage{Organizations: orgs, Total: onboardingJoinSearchLimit + 3}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=99", nil)
@@ -355,12 +350,11 @@ func TestHandleOnboardingJoinSelectedOrgNotFound(t *testing.T) {
 		return nil, identity.ErrNotFound
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?org=missing", nil)
@@ -388,12 +382,11 @@ func TestHandleOnboardingRequestOrganizationPOSTValidation(t *testing.T) {
 		CreatedAt:      now,
 	}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	t.Run("empty name form error", func(t *testing.T) {
@@ -462,7 +455,6 @@ func TestRedirectOnboardingIfPendingStoreError(t *testing.T) {
 		store:       taxonomy.NewMemoryStore(),
 		site:        testSite(t),
 		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
 		now:         func() time.Time { return now },
 		affiliation: affiliation.New(testIdentityForSessions(now, map[string]AccountUser{sessionID: user}), hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 	}
@@ -495,12 +487,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 
 	t.Run("hub parse form error", func(t *testing.T) {
 		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   identity,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding", errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -514,12 +505,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 
 	t.Run("join parse form error", func(t *testing.T) {
 		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   identity,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -533,12 +523,11 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 
 	t.Run("request org parse form error", func(t *testing.T) {
 		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   identity,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", errReadCloser{})
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -557,7 +546,6 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -582,7 +570,6 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -606,7 +593,6 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -631,7 +617,6 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -655,7 +640,6 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -675,7 +659,6 @@ func TestHandleOnboardingParseFormAndWithdrawErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			site:        testSite(t),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         func() time.Time { return now },
 			affiliation: affiliation.New(identity, hook, &mail.Recorder{}, func() time.Time { return now }, nil),
 		}
@@ -706,12 +689,11 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			return identity.OrgPage{}, errors.New("search failed")
 		}
 		server := &Server{
-			identity:    idp,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   idp,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -728,12 +710,11 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			return nil, errors.New("org lookup failed")
 		}
 		server := &Server{
-			identity:    idp,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   idp,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?org=acme", nil)
 		req.Header.Set("HX-Request", "true")
@@ -757,12 +738,11 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 			return identity.OrgPage{}, errors.New("refetch failed")
 		}
 		server := &Server{
-			identity:    idp,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   idp,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme&page=99", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -775,12 +755,11 @@ func TestHandleOnboardingJoinSearchAndOrgLoadErrors(t *testing.T) {
 
 	t.Run("unauthenticated onboarding", func(t *testing.T) {
 		server := &Server{
-			identity:    testIdentityForSessions(now, map[string]AccountUser{}),
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   testIdentityForSessions(now, map[string]AccountUser{}),
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
 		rec := httptest.NewRecorder()
@@ -852,12 +831,11 @@ func TestOnboardingHubInviteErrorsAndPendingLoadFailure(t *testing.T) {
 		return nil, errors.New("invite list failed")
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})

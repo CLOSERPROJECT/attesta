@@ -244,7 +244,7 @@ func TestOrgAdminGuard(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			server := &Server{
 				authorizer: tc.authorizer, identity: testIdentityForSessions(now, people),
-				enforceAuth: true, now: func() time.Time { return now },
+				now: func() time.Time { return now },
 			}
 			req := httptest.NewRequest(http.MethodGet, "/my/organization/users", nil)
 			if tc.session != "" {
@@ -266,10 +266,9 @@ func TestPlatformAdminGuard(t *testing.T) {
 	now := time.Now().UTC()
 	member := AccountUser{ID: primitive.NewObjectID(), Email: "member@example.com", Status: "active"}
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    testIdentityForSessions(now, map[string]AccountUser{"session-member": member}),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		identity:   testIdentityForSessions(now, map[string]AccountUser{"session-member": member}),
+		now:        func() time.Time { return now },
 	}
 
 	t.Run("unauthenticated redirects", func(t *testing.T) {

@@ -21,11 +21,10 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       store,
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      store,
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
 
@@ -74,11 +73,10 @@ func TestOrgDiscoveryVisibleOnlyToOwningOrg(t *testing.T) {
 func TestOrgDiscoveryLinksOrgStreamToDashboard(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
 	sessionID := "org-single-stream"
@@ -119,11 +117,10 @@ func newOrgDashboardServer(t *testing.T) *Server {
 	// Seed plant day is 2026-11-02; align server clock so default History window includes it.
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	server.ensureOrgStores()
 	cfg, err := org.SeedDemo(t.Context(), server.orgDomains, server.orgConfigs, org.SeedOptions{
@@ -378,11 +375,10 @@ func (s *spyOrgDomainStore) ListEntitiesByRef(ctx context.Context, scope org.Sco
 func TestOrgPlayRedirectsAndRoleGates(t *testing.T) {
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
 

@@ -18,9 +18,8 @@ func TestOrgAPIPlatformAdminRequiresOrgQuery(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
 	}
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
@@ -44,9 +43,8 @@ func TestOrgAPIPlatformAdminOrgQueryLoadsOrg(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC) },
 	}
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
@@ -81,9 +79,8 @@ func TestOrgAPIAffiliateKeepsSessionOrgIgnoresMismatch(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}

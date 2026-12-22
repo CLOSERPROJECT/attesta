@@ -102,6 +102,17 @@ func testIdentityForSessionsRespectingEmailVerified(now time.Time, sessions map[
 	return identity
 }
 
+// identityWithoutSecrets signs user in with any cookie, and leaves the secret out of the session.
+func identityWithoutSecrets(now time.Time, user identity.User) *identitytest.Store {
+	return &identitytest.Store{
+		RespectEmailVerified: true,
+		GetSessionFunc: func(context.Context, string) (identity.Session, error) {
+			return identitytest.Session("", user.ID, now.Add(time.Hour)), nil
+		},
+		GetCurrentUserFunc: func(context.Context, string) (identity.User, error) { return user, nil },
+	}
+}
+
 type fakeAuthorizer struct {
 	accessDecide func(user *AccountUser, resourceKind, resourceID string, resourceAttr map[string]interface{}, action string) (bool, error)
 }

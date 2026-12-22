@@ -11,9 +11,8 @@ import (
 
 func TestOrgEventsRouteRequiresAuthentication(t *testing.T) {
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
+		store: taxonomy.NewMemoryStore(),
+		site:  pagetest.SiteOf(testTemplates()),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/org/events?stream=pv-recovery", nil)
 	rec := httptest.NewRecorder()

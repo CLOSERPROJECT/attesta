@@ -16,13 +16,12 @@ type siteMembers struct {
 	people      identity.Store
 	affiliation *affiliation.Affiliation
 	authorizer  Authorizer
-	canSignOut  bool
 }
 
 func (m siteMembers) AccountMenu(visitor identity.User) page.AccountMenu {
 	ctx := context.Background()
 	user := accountUserOf(visitor)
-	menu := page.AccountMenu{ShowLogout: m.canSignOut}
+	menu := page.AccountMenu{ShowLogout: true}
 	var err error
 	if menu.ShowAdminLink, err = canAccessPlatformAdminConsole(ctx, m.authorizer, user); err != nil {
 		logCapabilityCheckError(err, "cerbos check failed for platform admin navigation")

@@ -27,12 +27,11 @@ func TestHandleOnboardingUnaffiliatedRendersHub(t *testing.T) {
 		CreatedAt:      now,
 	}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
@@ -77,12 +76,11 @@ func TestHandleOnboardingShowsEmailVerifiedNotice(t *testing.T) {
 	}
 	cats := loadTestCatalogs(t)
 	server := &Server{
-		site:        testSite(t),
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       taxonomy.NewMemoryStore(),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site:       testSite(t),
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath+"?notice=home_notice_email_verified", nil)
@@ -125,12 +123,11 @@ func TestHandleOnboardingAffiliatedRedirectsHome(t *testing.T) {
 		CreatedAt:      now,
 	}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
@@ -173,12 +170,11 @@ func TestHandleOnboardingHubPendingAndWithdraw(t *testing.T) {
 		}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -283,12 +279,11 @@ func TestHandleHomeRedirectsUnaffiliatedToOnboarding(t *testing.T) {
 		CreatedAt:      now,
 	}
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -331,12 +326,11 @@ func TestHandleOnboardingJoinAndRequestPages(t *testing.T) {
 		return identity.OrgPage{}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	t.Run("join form", func(t *testing.T) {
@@ -456,12 +450,11 @@ func TestHandleOnboardingHubPendingInviteAcceptAndReject(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	getReq := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
@@ -537,7 +530,7 @@ func TestWhoWaitsForAnAnswerCannotAskAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &Server{
-		authorizer: fakeAuthorizer{}, store: store, site: pagetest.SiteOf(testTemplates()), enforceAuth: true, now: func() time.Time { return now },
+		authorizer: fakeAuthorizer{}, store: store, site: pagetest.SiteOf(testTemplates()), now: func() time.Time { return now },
 		identity: testIdentityForSessions(now, map[string]AccountUser{"waiting": {IdentityUserID: "waiting", Email: "waiting@example.test"}}),
 	}
 	server.affiliation = testAffiliation(server, requests)

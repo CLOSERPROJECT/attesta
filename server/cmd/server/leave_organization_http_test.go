@@ -60,12 +60,11 @@ func TestHandleLeaveOrganizationSuccessRedirectsOnboarding(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
@@ -117,12 +116,11 @@ func TestHandleLeaveOrganizationSoleAdminRedirectsHomeWithError(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)
@@ -163,12 +161,11 @@ func TestHandleLeaveOrganizationMethodAndNotAffiliated(t *testing.T) {
 	identity := testIdentityForSessions(now, sessions)
 
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   identity,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	getReq := httptest.NewRequest(http.MethodGet, leaveOrganizationPath(), nil)
@@ -216,12 +213,11 @@ func TestHandleLeaveOrganizationGenericError(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, leaveOrganizationPath(), nil)

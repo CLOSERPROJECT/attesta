@@ -21,11 +21,10 @@ func newAdminOrgStreamServer(t *testing.T) *Server {
 
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	server.ensureOrgStores()
 	seedAdminOrgMatrix(t, server)
@@ -40,11 +39,10 @@ func newAdminOrgStreamServerAligned(t *testing.T) *Server {
 
 	now := time.Date(2026, 11, 2, 12, 0, 0, 0, time.UTC)
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		now:        func() time.Time { return now },
 	}
 	server.ensureOrgStores()
 	seedAdminOrgMatrix(t, server)

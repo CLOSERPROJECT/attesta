@@ -30,9 +30,8 @@ func (e loginStatusError) GetStatusCode() int {
 
 func TestHandleHomeRedirectsToLoginWhenUnauthenticated(t *testing.T) {
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
+		store: taxonomy.NewMemoryStore(),
+		site:  pagetest.SiteOf(testTemplates()),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	rec := httptest.NewRecorder()
@@ -288,9 +287,8 @@ func TestPlatformAdminSessionCookieDoesNotAuthenticateAcrossPorts(t *testing.T) 
 
 	now := time.Date(2026, 2, 26, 15, 0, 0, 0, time.UTC)
 	server := &Server{
-		site:        pagetest.SiteOf(testTemplates()),
-		now:         func() time.Time { return now },
-		enforceAuth: true,
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	form := url.Values{}
@@ -445,10 +443,9 @@ func TestHandleHomeShowsAdminTopbarLinkForPlatformAdmin(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -515,9 +512,8 @@ func TestHandleLoginRedirectsAuthenticatedUserToHome(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "u-auth-login@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/login", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-auth-login"})
@@ -739,9 +735,8 @@ func TestHandleSignupRedirectsAuthenticatedUser(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "u1@example.com", Status: "active", EmailVerified: true}, nil
 			},
 		},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/signup", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-auth-signup"})

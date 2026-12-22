@@ -113,9 +113,8 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return now },
 	}
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
@@ -178,10 +177,9 @@ func TestLivingDomainLoadVerifiedSession(t *testing.T) {
 
 func TestLivingDomainLoadUnauthenticated(t *testing.T) {
 	server := &Server{
-		identity:    testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         time.Now,
+		identity: testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
+		store:    taxonomy.NewMemoryStore(),
+		now:      time.Now,
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)
 	rec := httptest.NewRecorder()
@@ -204,9 +202,8 @@ func TestLivingDomainLoadUnverified(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -231,10 +228,9 @@ func TestLivingDomainMuxRegistration(t *testing.T) {
 				EmailVerified:  true,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-		site:        pagetest.SiteOf(testTemplates()),
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return now },
+		site:  pagetest.SiteOf(testTemplates()),
 	}
 	seedOrgDemo(t, server)
 	server.orgAuthorizer = org.AllowAllAuthorizer{}
@@ -265,7 +261,6 @@ func TestLivingCommitRegisterVerifiedSession(t *testing.T) {
 			},
 		}),
 		store:         taxonomy.NewMemoryStore(),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		orgAuthorizer: org.AllowAllAuthorizer{},
 		// Test double: product no longer plants FakeHttpPort; exercise Commit+links seam.
@@ -377,7 +372,6 @@ func TestLivingCommitUnauthenticated(t *testing.T) {
 	server := &Server{
 		identity:      testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
 		store:         taxonomy.NewMemoryStore(),
-		enforceAuth:   true,
 		now:           time.Now,
 		orgAuthorizer: org.AllowAllAuthorizer{},
 	}
@@ -465,7 +459,6 @@ func TestLivingCommitAuthorizerDeny(t *testing.T) {
 			},
 		}),
 		store:         taxonomy.NewMemoryStore(),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		orgAuthorizer: org.DenyAllAuthorizer{},
 	}
@@ -503,7 +496,6 @@ func TestLivingCommitMuxRegistration(t *testing.T) {
 			},
 		}),
 		store:         taxonomy.NewMemoryStore(),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		site:          pagetest.SiteOf(testTemplates()),
 		orgAuthorizer: org.AllowAllAuthorizer{},
@@ -535,7 +527,6 @@ func TestLivingQRResolveMuxRegistration(t *testing.T) {
 			},
 		}),
 		store:         taxonomy.NewMemoryStore(),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		site:          pagetest.SiteOf(testTemplates()),
 		orgAuthorizer: org.AllowAllAuthorizer{},
@@ -568,7 +559,6 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 			},
 		}),
 		store:         taxonomy.NewMemoryStore(),
-		enforceAuth:   true,
 		now:           func() time.Time { return now },
 		site:          pagetest.SiteOf(testTemplates()),
 		orgAuthorizer: org.AllowAllAuthorizer{},
@@ -590,11 +580,10 @@ func TestLivingTaskFormNumberingMuxRegistration(t *testing.T) {
 // Cheap leaf under the prefix: unauthenticated must hit org.API (401), not default mux 404.
 func TestOrgAPIPrefixMountNotDefaultMux404(t *testing.T) {
 	server := &Server{
-		identity:    testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         time.Now,
-		site:        pagetest.SiteOf(testTemplates()),
+		identity: testIdentityForSessions(time.Now().UTC(), map[string]AccountUser{}),
+		store:    taxonomy.NewMemoryStore(),
+		now:      time.Now,
+		site:     pagetest.SiteOf(testTemplates()),
 	}
 	mux := testMux(server)
 	req := httptest.NewRequest(http.MethodGet, "/api/org/domain", nil)

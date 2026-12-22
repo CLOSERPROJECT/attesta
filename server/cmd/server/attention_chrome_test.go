@@ -33,7 +33,6 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         time.Now,
 		}
 		pa := platformAdminAccountUser()
@@ -52,7 +51,6 @@ func TestAttentionSwallowsQueueErrors(t *testing.T) {
 			store:       taxonomy.NewMemoryStore(),
 			affiliation: affiliation.New(&identitytest.Store{}, failingAffiliationStore{Store: affiliation.NewMemoryStore(), listErr: wantErr}, &mail.Recorder{}, nil, nil),
 			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
 			now:         time.Now,
 		}
 		base := pageFor(server, &AccountUser{
@@ -117,12 +115,11 @@ func TestPageHasAttentionOpenInvitation(t *testing.T) {
 		},
 	}
 	server := &Server{
-		site:        pagetest.SiteOf(""),
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site:       pagetest.SiteOf(""),
+		identity:   identity,
+		store:      taxonomy.NewMemoryStore(),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	base := pageFor(server, &AccountUser{
@@ -169,10 +166,9 @@ func TestPageHasAttentionWaitingDoesNotLight(t *testing.T) {
 				return nil, nil
 			},
 		},
-		store:       store,
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store:      store,
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 	base := pageFor(server, &AccountUser{
@@ -259,10 +255,9 @@ func TestPageHasJoinRequestAttention(t *testing.T) {
 				return nil, nil
 			},
 		},
-		store:       store,
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store:      store,
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 	adminBase := pageFor(server, &AccountUser{
@@ -307,12 +302,11 @@ func TestPageHasOrgCreationAttention(t *testing.T) {
 		t.Fatalf("InsertOrganizationCreationRequest: %v", err)
 	}
 	server := &Server{
-		site:        pagetest.SiteOf(""),
-		identity:    &identitytest.Store{},
-		store:       store,
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site:       pagetest.SiteOf(""),
+		identity:   &identitytest.Store{},
+		store:      store,
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -333,12 +327,11 @@ func TestPageHasOrgCreationAttention(t *testing.T) {
 	}
 
 	emptyStore := &Server{
-		site:        pagetest.SiteOf(""),
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site:       pagetest.SiteOf(""),
+		identity:   &identitytest.Store{},
+		store:      taxonomy.NewMemoryStore(),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	emptyStore.affiliation = testAffiliation(emptyStore, affiliation.NewMemoryStore())
 	cleared := pageFor(emptyStore, pa)
@@ -404,12 +397,11 @@ func TestOperatorHomeJoinRequestAttentionBandAndResolve(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    identity,
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   identity,
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -548,12 +540,11 @@ func TestOperatorHomeYourTurnStreamAttentionBandAndResolve(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -669,9 +660,8 @@ func TestOperatorHomeMemberNeverSeesJoinAttention(t *testing.T) {
 				return &identity.Org{ID: "team-1", Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 			},
 		},
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -734,9 +724,8 @@ func TestPlatformAdminHomeOrgCreationAttentionBandAndResolve(t *testing.T) {
 				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -854,12 +843,11 @@ func TestOnboardingHubAttentionDotFollowsInvitation(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	getWithInvite := httptest.NewRequest(http.MethodGet, "/my/onboarding", nil)
@@ -926,12 +914,11 @@ func TestOnboardingHubWaitingDoesNotShowAttentionDot(t *testing.T) {
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 

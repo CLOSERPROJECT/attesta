@@ -33,7 +33,6 @@ func TestHandleHomePendingInviteRedirectsToOnboarding(t *testing.T) {
 				return pendingIdentity, nil
 			},
 		},
-		enforceAuth: true,
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)

@@ -38,12 +38,11 @@ func TestOnboardingHubOrgAdminInviteRoleLabels(t *testing.T) {
 		return &identity.Org{Slug: "acme", Name: "Acme", Roles: []identity.Role{{Slug: "viewer", Name: "Viewer"}}}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OnboardingPath, nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})

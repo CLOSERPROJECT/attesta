@@ -69,12 +69,11 @@ func TestHandleOnboardingJoinSubmitAndPending(t *testing.T) {
 		}}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	postReq := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader("org_slug=acme&roles=viewer&roles=editor"))
@@ -136,12 +135,11 @@ func TestHandleOnboardingJoinAffiliatedBlocked(t *testing.T) {
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/my/onboarding/join", strings.NewReader("org_slug=other&roles=viewer"))
@@ -197,12 +195,11 @@ func TestHandleOnboardingJoinSearchOmitsOrgAdminRole(t *testing.T) {
 		}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	listReq := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
@@ -296,12 +293,11 @@ func TestHandleOnboardingJoinSearchPagination(t *testing.T) {
 		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=org&page=2", nil)
@@ -373,12 +369,11 @@ func TestHandleOnboardingJoinBrowseAllPagination(t *testing.T) {
 		return identity.OrgPage{Organizations: orgs, Total: 25}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?page=2", nil)
@@ -441,12 +436,11 @@ func TestHandleOnboardingJoinHTMXResultsPartial(t *testing.T) {
 		}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=acme", nil)
@@ -490,12 +484,11 @@ func TestHandleOnboardingJoinSearchEmptyState(t *testing.T) {
 		return identity.OrgPage{Organizations: nil, Total: 0}, nil
 	}
 	server := &Server{
-		identity:    idp,
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my/onboarding/join?q=zzz", nil)
@@ -571,9 +564,8 @@ func TestHandleOrgAdminMembersPendingJoinRequests(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -688,9 +680,8 @@ func TestHandleOrgAdminUsersApproveAndRejectJoin(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 

@@ -107,9 +107,8 @@ func TestHandleInvitePasswordUpdatesCurrentPassword(t *testing.T) {
 				return nil
 			},
 		},
-		site:        pagetest.SiteOf(invitePasswordTemplates()),
-		now:         func() time.Time { return now },
-		enforceAuth: true,
+		site: pagetest.SiteOf(invitePasswordTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/invite/password", strings.NewReader("password=this-is-strong-enough&confirm_password=this-is-strong-enough"))
@@ -133,10 +132,9 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	now := time.Date(2026, 2, 27, 10, 0, 0, 0, time.UTC)
 	baseServer := func(identity *identitytest.Store) *Server {
 		return &Server{
-			identity:    identity,
-			site:        pagetest.SiteOf(invitePasswordTemplates()),
-			now:         func() time.Time { return now },
-			enforceAuth: true,
+			identity: identity,
+			site:     pagetest.SiteOf(invitePasswordTemplates()),
+			now:      func() time.Time { return now },
 		}
 	}
 
@@ -226,7 +224,7 @@ func TestHandleInvitePasswordBranches(t *testing.T) {
 	})
 
 	t.Run("identity missing", func(t *testing.T) {
-		server := &Server{site: pagetest.SiteOf(invitePasswordTemplates()), now: func() time.Time { return now }, enforceAuth: true}
+		server := &Server{site: pagetest.SiteOf(invitePasswordTemplates()), now: func() time.Time { return now }}
 		req := httptest.NewRequest(http.MethodGet, "/invite/password", nil)
 		rec := httptest.NewRecorder()
 

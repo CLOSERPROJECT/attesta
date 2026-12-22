@@ -31,12 +31,11 @@ func TestHandleOnboardingRequestOrganizationSubmitAndPending(t *testing.T) {
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	postReq := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", strings.NewReader("name=Fresh+Org"))
@@ -97,12 +96,11 @@ func TestHandleOnboardingRequestOrganizationAffiliatedBlocked(t *testing.T) {
 	}
 	store := taxonomy.NewMemoryStore()
 	server := &Server{
-		identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   testIdentityForSessions(now, map[string]AccountUser{sessionID: user}),
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/my/onboarding/request-organization", strings.NewReader("name=Fresh+Org"))
@@ -153,9 +151,8 @@ func TestHandleAdminOrgsPendingOrganizationCreationRequests(t *testing.T) {
 				return identity.OrgPage{}, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 
@@ -245,9 +242,8 @@ func TestHandleAdminOrgsApproveAndRejectOrganizationCreation(t *testing.T) {
 				return identity.User{ID: userID, RoleSlugs: roleSlugs, IsOrgAdmin: true}, nil
 			},
 		},
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 

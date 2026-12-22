@@ -36,12 +36,11 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		sessions := map[string]AccountUser{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
 		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   identity,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -80,8 +79,7 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 					return fakeCanAccessDecision(user, resourceKind, nil, action), nil
 				},
 			},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			now: func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -107,12 +105,11 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		sessions := map[string]AccountUser{sessionID: account}
 		identity := testIdentityForSessions(now, sessions)
 		server := &Server{
-			identity:    identity,
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   identity,
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -138,12 +135,11 @@ func TestHandleOrganizationRootRedirects(t *testing.T) {
 		}
 		sessions := map[string]AccountUser{sessionID: account}
 		server := &Server{
-			identity:    testIdentityForSessions(now, sessions),
-			store:       taxonomy.NewMemoryStore(),
-			site:        testSite(t),
-			authorizer:  fakeAuthorizer{},
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity:   testIdentityForSessions(now, sessions),
+			store:      taxonomy.NewMemoryStore(),
+			site:       testSite(t),
+			authorizer: fakeAuthorizer{},
+			now:        func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodPost, page.OrganizationPath(""), nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -200,12 +196,11 @@ func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 		},
 	}
 	server := &Server{
-		site:        pagetest.SiteOf(""),
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site:       pagetest.SiteOf(""),
+		identity:   identity,
+		store:      taxonomy.NewMemoryStore(),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	user := &AccountUser{
 		IdentityUserID: "member-1",
@@ -234,12 +229,11 @@ func TestPageAccountSettingsAffiliatedMember(t *testing.T) {
 
 func TestPageHidesAccountSettingsWhenUnaffiliated(t *testing.T) {
 	server := &Server{
-		site:        pagetest.SiteOf(""),
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
+		site:       pagetest.SiteOf(""),
+		identity:   &identitytest.Store{},
+		store:      taxonomy.NewMemoryStore(),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC) },
 	}
 	server.affiliation = testAffiliation(server, affiliation.NewMemoryStore())
 	base := pageFor(server, &AccountUser{
@@ -307,8 +301,7 @@ func TestHandleOrganizationRootCerbosErrorFallsThroughToHome(t *testing.T) {
 				return fakeCanAccessDecision(user, resourceKind, nil, action), nil
 			},
 		},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		now: func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, page.OrganizationPath(""), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})

@@ -113,8 +113,7 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 				return identity.User{ID: "user-1", Email: "user@example.com", Status: "active"}, nil
 			},
 		},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		now: func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-public-home"})
@@ -146,9 +145,8 @@ func TestHandlePublicHomeShowsDashboardWhenLoggedIn(t *testing.T) {
 
 func TestHandleHomeRequiresAuthAtMy(t *testing.T) {
 	server := &Server{
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
+		store: taxonomy.NewMemoryStore(),
+		site:  pagetest.SiteOf(testTemplates()),
 	}
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
 	rec := httptest.NewRecorder()
@@ -174,9 +172,8 @@ func newHomeCatalogServer(t *testing.T) (server *Server, sessionID string) {
 			ID: primitive.NewObjectID(), Email: "member@example.com", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active", CreatedAt: now,
 		}}),
-		site:        testSite(t),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: testSite(t),
+		now:  func() time.Time { return now },
 	}
 	seedPlatformAdminTaxonomy(t, server.store)
 	putStage(t, server, org.Scope{Org: "acme", Stream: "alpha"}, testStage{
@@ -315,13 +312,12 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		t.Setenv("ADMIN_EMAIL", "admin@example.com")
 		t.Setenv("ADMIN_PASSWORD", "change-me")
 		paServer := &Server{
-			authorizer:  fakeAuthorizer{},
-			store:       server.store,
-			identity:    &identitytest.Store{},
-			site:        testSite(t),
-			enforceAuth: true,
-			orgConfigs:  server.orgConfigs,
-			now:         server.now,
+			authorizer: fakeAuthorizer{},
+			store:      server.store,
+			identity:   &identitytest.Store{},
+			site:       testSite(t),
+			orgConfigs: server.orgConfigs,
+			now:        server.now,
 		}
 		paReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 		paReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: platformAdminSessionValue()})
@@ -365,12 +361,11 @@ func TestHandleHomeCatalogWiring(t *testing.T) {
 		emptyStore := taxonomy.NewMemoryStore()
 		seedPlatformAdminTaxonomy(t, emptyStore)
 		emptyServer := &Server{
-			authorizer:  fakeAuthorizer{},
-			store:       emptyStore,
-			identity:    server.identity,
-			site:        testSite(t),
-			enforceAuth: true,
-			now:         server.now,
+			authorizer: fakeAuthorizer{},
+			store:      emptyStore,
+			identity:   server.identity,
+			site:       testSite(t),
+			now:        server.now,
 		}
 		emptyReq := httptest.NewRequest(http.MethodGet, "/my", nil)
 		emptyReq.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})

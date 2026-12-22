@@ -19,11 +19,10 @@ func TestHandleAdminRootRedirectsToOrganizations(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		identity:   &identitytest.Store{},
+		site:       pagetest.SiteOf(testTemplates()),
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
@@ -44,11 +43,10 @@ func TestHandleAdminRootRejectsUnauthenticated(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "change-me")
 
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return time.Now().UTC() },
+		authorizer: fakeAuthorizer{},
+		identity:   &identitytest.Store{},
+		site:       pagetest.SiteOf(testTemplates()),
+		now:        func() time.Time { return time.Now().UTC() },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
@@ -66,11 +64,10 @@ func TestMuxAdminRootRedirects(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		identity:   &identitytest.Store{},
+		site:       pagetest.SiteOf(testTemplates()),
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin", nil)
@@ -92,11 +89,10 @@ func TestMuxAdminRootTrailingSlashRedirects(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		identity:   &identitytest.Store{},
+		site:       pagetest.SiteOf(testTemplates()),
+		now:        func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/", nil)
@@ -118,11 +114,10 @@ func TestLegacyAdminOrgsPathGone(t *testing.T) {
 
 	now := time.Now().UTC()
 	server := &Server{
-		authorizer:  fakeAuthorizer{},
-		identity:    &identitytest.Store{},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
+		identity:   &identitytest.Store{},
+		site:       pagetest.SiteOf(testTemplates()),
+		now:        func() time.Time { return now },
 	}
 
 	for _, path := range []string{"/admin/orgs", "/admin/orgs/", "/admin/orgs/logo/x"} {
@@ -148,9 +143,8 @@ func TestMuxAdminOrganizationsPathOK(t *testing.T) {
 				return nil, nil
 			},
 		},
-		site:        pagetest.SiteOf(testTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		site: pagetest.SiteOf(testTemplates()),
+		now:  func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/admin/organizations", nil)

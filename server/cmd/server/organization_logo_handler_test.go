@@ -52,7 +52,6 @@ func TestHandleOrganizationLogo(t *testing.T) {
 
 	t.Run("public without session when auth enforced", func(t *testing.T) {
 		server := &Server{
-			enforceAuth: true,
 			identity: &identitytest.Store{
 				GetOrganizationBySlugFunc: func(ctx context.Context, slug string) (*identity.Org, error) {
 					return &identity.Org{Slug: slug, LogoFileID: "logo-1"}, nil

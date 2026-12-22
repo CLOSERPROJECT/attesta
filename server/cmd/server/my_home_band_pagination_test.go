@@ -188,11 +188,10 @@ func newMyHomeBandPaginationServer(t *testing.T, yourTurnCount, upcomingCount in
 			IdentityUserID: "member-1", Email: "member@acme.example", OrgSlug: "acme",
 			RoleSlugs: []string{"operator"}, Status: "active",
 		}}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store:      taxonomy.NewMemoryStore(),
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	items := func(prefix string, count int) []string {
 		ids := make([]string, count)
@@ -366,12 +365,11 @@ func newMyHomeJoinRequestsPaginationServer(t *testing.T, joinCount int) (*Server
 	}
 
 	server := &Server{
-		identity:    idp,
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity:   idp,
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 	return server, sessionID
@@ -404,11 +402,10 @@ func newMyHomeOrgCreationPaginationServer(t *testing.T, orgCount int) *Server {
 				return identity.OrgPage{}, nil
 			},
 		},
-		store:       store,
-		site:        testSite(t),
-		authorizer:  fakeAuthorizer{},
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store:      store,
+		site:       testSite(t),
+		authorizer: fakeAuthorizer{},
+		now:        func() time.Time { return now },
 	}
 	server.affiliation = testAffiliation(server, requests)
 	return server

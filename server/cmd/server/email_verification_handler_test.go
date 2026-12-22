@@ -42,12 +42,11 @@ func TestEmailVerificationUnverifiedMyRedirectsToWaiting(t *testing.T) {
 		},
 	})
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
-		authorizer:  fakeAuthorizer{},
+		identity:   identity,
+		store:      taxonomy.NewMemoryStore(),
+		site:       pagetest.SiteOf(emailVerificationTemplates()),
+		now:        func() time.Time { return now },
+		authorizer: fakeAuthorizer{},
 	}
 
 	req := httptest.NewRequest(http.MethodGet, "/my", nil)
@@ -75,11 +74,10 @@ func TestEmailVerificationWaitingPathRenders(t *testing.T) {
 		},
 	})
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: identity,
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
@@ -111,11 +109,10 @@ func TestEmailVerificationWaitingPathRendersResendCooldown(t *testing.T) {
 		},
 	})
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: identity,
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
@@ -253,11 +250,10 @@ func TestEmailVerificationWaitingAlreadyVerifiedRedirects(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			sessionID := "session-" + tc.name
 			server := &Server{
-				identity:    testIdentityForSessions(now, map[string]AccountUser{sessionID: tc.user}),
-				store:       taxonomy.NewMemoryStore(),
-				site:        pagetest.SiteOf(emailVerificationTemplates()),
-				enforceAuth: true,
-				now:         func() time.Time { return now },
+				identity: testIdentityForSessions(now, map[string]AccountUser{sessionID: tc.user}),
+				store:    taxonomy.NewMemoryStore(),
+				site:     pagetest.SiteOf(emailVerificationTemplates()),
+				now:      func() time.Time { return now },
 			}
 			req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
 			req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -296,11 +292,10 @@ func TestEmailVerificationWaitingResendSuccess(t *testing.T) {
 		return nil
 	}
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: identity,
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
@@ -350,11 +345,10 @@ func TestEmailVerificationWaitingResendCooldown(t *testing.T) {
 		return nil
 	}
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: identity,
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
@@ -395,11 +389,10 @@ func TestEmailVerificationWaitingResendFailure(t *testing.T) {
 		return errors.New("send failed")
 	}
 	server := &Server{
-		identity:    identity,
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: identity,
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
@@ -430,10 +423,9 @@ func TestEmailVerificationWaitingMethodNotAllowed(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		site:  pagetest.SiteOf(emailVerificationTemplates()),
+		now:   func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPut, emailVerificationPath(), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -457,9 +449,8 @@ func TestEmailVerificationWaitingGETShowsNoticeAndCooldown(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath()+"?notice="+url.QueryEscape("verify_notice_sent"), nil)
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -489,10 +480,9 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 
 	t.Run("missing params redirects to login", func(t *testing.T) {
 		server := &Server{
-			identity:    &identitytest.Store{},
-			store:       taxonomy.NewMemoryStore(),
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			identity: &identitytest.Store{},
+			store:    taxonomy.NewMemoryStore(),
+			now:      func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, emailVerificationConfirmPath(), nil)
 		rec := httptest.NewRecorder()
@@ -517,9 +507,8 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 					EmailVerified:  false,
 				},
 			}),
-			store:       taxonomy.NewMemoryStore(),
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			store: taxonomy.NewMemoryStore(),
+			now:   func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, emailVerificationConfirmPath()+"?userId=user-1", nil)
 		req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -544,9 +533,8 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 					return errors.New("bad secret")
 				},
 			},
-			store:       taxonomy.NewMemoryStore(),
-			enforceAuth: true,
-			now:         func() time.Time { return now },
+			store: taxonomy.NewMemoryStore(),
+			now:   func() time.Time { return now },
 		}
 		req := httptest.NewRequest(http.MethodGet, emailVerificationConfirmPath()+"?userId=user-1&secret=bad", nil)
 		rec := httptest.NewRecorder()
@@ -582,7 +570,7 @@ func TestEmailVerificationConfirmFailurePaths(t *testing.T) {
 }
 
 func TestDenyIfUnverifiedPost(t *testing.T) {
-	server := &Server{identity: &identitytest.Store{}, enforceAuth: true}
+	server := &Server{identity: &identitytest.Store{}}
 	unverified := AccountUser{Email: "u@example.com", EmailVerified: false}
 	rec := httptest.NewRecorder()
 	if !server.denyIfUnverifiedPost(rec, unverified) {
@@ -611,9 +599,8 @@ func TestRequireVerifiedPostDeniesUnverified(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		now:   func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, "/anything", strings.NewReader(""))
 	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: sessionID})
@@ -636,11 +623,10 @@ func TestNestedMyAddressesSendUnverifiedToVerify(t *testing.T) {
 		EmailVerified:  false,
 	}
 	server := &Server{
-		identity:    testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{sessionID: unverified}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		identity: testIdentityForSessionsRespectingEmailVerified(now, map[string]AccountUser{sessionID: unverified}),
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      func() time.Time { return now },
 	}
 
 	pageReq := httptest.NewRequest(http.MethodGet, "/my/streams/demo/", nil)
@@ -831,11 +817,10 @@ func TestMailboxProofSuccessPath(t *testing.T) {
 
 func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 	server := &Server{
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         time.Now,
+		identity: &identitytest.Store{},
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      time.Now,
 	}
 	req := httptest.NewRequest(http.MethodGet, emailVerificationPath(), nil)
 	rec := httptest.NewRecorder()
@@ -849,16 +834,15 @@ func TestEmailVerificationWaitingUnauthenticatedRedirects(t *testing.T) {
 }
 
 func TestEmailVerificationWaitingResendUnauthorizedWithoutSession(t *testing.T) {
-	// enforceAuth off returns a nil session from requireAuthenticatedPage.
 	server := &Server{
-		identity:    &identitytest.Store{},
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: false,
-		now:         time.Now,
+		identity: identityWithoutSecrets(time.Now(), identity.User{ID: "user-1", Email: "waiting@example.com"}),
+		store:    taxonomy.NewMemoryStore(),
+		site:     pagetest.SiteOf(emailVerificationTemplates()),
+		now:      time.Now,
 	}
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(&http.Cookie{Name: "attesta_session", Value: "session-1"})
 	rec := httptest.NewRecorder()
 	testMux(server).ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
@@ -878,10 +862,9 @@ func TestEmailVerificationWaitingResendParseFormError(t *testing.T) {
 				EmailVerified:  false,
 			},
 		}),
-		store:       taxonomy.NewMemoryStore(),
-		site:        pagetest.SiteOf(emailVerificationTemplates()),
-		enforceAuth: true,
-		now:         func() time.Time { return now },
+		store: taxonomy.NewMemoryStore(),
+		site:  pagetest.SiteOf(emailVerificationTemplates()),
+		now:   func() time.Time { return now },
 	}
 	req := httptest.NewRequest(http.MethodPost, emailVerificationPath(), errReadCloser{})
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
