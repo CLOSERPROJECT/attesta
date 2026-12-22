@@ -102,3 +102,23 @@ func (s *Server) buildAdminOrgInstancePageView(r *http.Request, admin *AccountUs
 func adminOrgStreamInstancePath(org, stream, instance string) string {
 	return adminOrgStreamPath(org, stream) + strings.TrimSpace(instance) + "/"
 }
+
+func buildAdminChromeBreadcrumbs(streamHref, streamName, streamKey, instanceHref, instanceName, instanceID string) BreadcrumbsView {
+	streamHref = strings.TrimSuffix(streamHref, "/")
+	items := []BreadcrumbItem{
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
+		{Label: catalogMessage("admin_console_nav_stages"), Href: adminPath("stages")},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(streamName, streamKey)), Href: streamHref},
+	}
+	if strings.TrimSpace(instanceHref) == "" {
+		items[len(items)-1].Current = true
+		return BreadcrumbsView{Items: items}
+	}
+	items = append(items, BreadcrumbItem{
+		Label:   catalogMessage("stream_breadcrumb_instance", "name", firstNonEmpty(instanceName, instanceID)),
+		Href:    instanceHref,
+		Current: true,
+	})
+	return BreadcrumbsView{Items: items}
+}

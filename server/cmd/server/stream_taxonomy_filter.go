@@ -237,3 +237,32 @@ func prepareDiscoveryTaxonomyCandidates(items []StreamDiscoveryItem, cards []Man
 	}
 	return streamTaxonomyCandidatesFromDiscovery(items, cards), true
 }
+
+// StreamTaxonomyFilterView is the view model for
+// templates/components/stream_taxonomy_filter.html.
+type StreamTaxonomyFilterView struct {
+	FormID              string
+	Action              string
+	CatalogTargetID     string
+	ResultsTargetID     string
+	CategoryOptions     []StreamTaxonomyOptionView
+	SubCategoryOptions  []StreamTaxonomyOptionView
+	ShowUncategorized   bool
+	AllCategoriesActive bool
+	UncategorizedActive bool
+	SubCategoryDisabled bool
+}
+
+// StreamTaxonomyResultsView is the independently swappable card-grid region.
+type StreamTaxonomyResultsView struct {
+	ID           string
+	Streams      []ManagedStageCardView
+	EmptyHintKey string
+}
+
+// StreamTaxonomyCatalogView contains the filter and its results region.
+type StreamTaxonomyCatalogView struct {
+	ID      string
+	Filter  StreamTaxonomyFilterView
+	Results StreamTaxonomyResultsView
+}

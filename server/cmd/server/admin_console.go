@@ -9,15 +9,6 @@ func adminTemplateFuncs() template.FuncMap {
 	return template.FuncMap{"platformAdminConsole": platformAdminConsole}
 }
 
-func organizationTemplateFuncs() template.FuncMap {
-	return template.FuncMap{
-		"orgAdminConsole":                        orgAdminConsole,
-		"orgPendingRowFromInvite":                orgPendingRowFromInvite,
-		"rolesPickerFromOrgAdminOptions":         rolesPickerFromOrgAdminOptions,
-		"rolePillRowSelectedFromOrgAdminOptions": rolePillRowSelectedFromOrgAdminOptions,
-	}
-}
-
 func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
 	active := strings.TrimSpace(view.ActivePanel)
 	return AdminConsoleView{
@@ -56,64 +47,6 @@ func platformAdminConsole(view PlatformAdminView) AdminConsoleView {
 	}
 }
 
-func orgAdminConsole(view OrgAdminView) AdminConsoleView {
-	active := strings.TrimSpace(view.ActivePanel)
-	if active == "" {
-		active = "profile"
-	}
-	return AdminConsoleView{
-		ID:            "admin-console",
-		NavLabelKey:   "admin_console_nav_aria_org",
-		NavHeadingKey: "admin_console_nav_heading_org",
-		NavItems: []AdminConsoleNavItem{
-			{
-				Href:     organizationPath("profile"),
-				TitleKey: "admin_console_nav_profile",
-				Icon:     "icon-building-grid",
-				Active:   active == "profile",
-			},
-			{
-				Href:     organizationPath("roles"),
-				TitleKey: "admin_console_nav_roles",
-				Icon:     "icon-settings",
-				Active:   active == "roles",
-			},
-			{
-				Href:         organizationPath("members"),
-				TitleKey:     "admin_console_nav_members",
-				Icon:         "icon-users-group",
-				Active:       active == "members",
-				HasAttention: view.HasJoinRequestAttention,
-			},
-		},
-		MainTemplate: "org_admin_main",
-		MainData:     view,
-	}
-}
-
-func (v OrgAdminView) InviteRoleOptions() []RolesPickerOption {
-	return catalogRoleOptions(v.Roles)
-}
-
-// RoleDialogAutoOpen reports whether a role dialog should reopen after a failed POST.
-func (v OrgAdminView) RoleDialogAutoOpen(action, slug string) bool {
-	if strings.TrimSpace(v.RoleError) == "" {
-		return false
-	}
-	if strings.TrimSpace(v.RoleDialogAction) != action {
-		return false
-	}
-	if action == "create" {
-		return true
-	}
-	return slug != "" && strings.TrimSpace(v.RoleDialogSlug) == slug
-}
-
-// InviteDialogAutoOpen reports whether the add-user dialog should reopen.
-func (v OrgAdminView) InviteDialogAutoOpen() bool {
-	return strings.TrimSpace(v.InviteError) != "" || strings.TrimSpace(v.InviteLink) != ""
-}
-
 // OrganizationDialogAutoOpen reports whether an org dialog should reopen after a failed POST.
 func (v PlatformAdminView) OrganizationDialogAutoOpen(action, slug string) bool {
 	if strings.TrimSpace(v.OrganizationDialogAction) != action {
@@ -132,5 +65,94 @@ func (v PlatformAdminView) OrganizationDialogAutoOpen(action, slug string) bool 
 			strings.TrimSpace(v.OrganizationDialogSlug) == slug
 	default:
 		return false
+	}
+}
+
+type PlatformAdminView struct {
+	PageBase
+	ActivePanel                string
+	CategoriesEditor           CategoriesEditorView
+	StreamCatalog              StreamTaxonomyCatalogView
+	Streams                    AdminStreamsView
+	Stream                     *AdminStreamView
+	StreamVanished             *AdminStreamVanishedView
+	Breadcrumbs                BreadcrumbsView
+	Console                    AdminConsoleView
+	SearchQuery                string
+	CurrentPage                int
+	TotalPages                 int
+	Pagination                 PaginationView
+	Organizations              []PlatformAdminOrganizationRow
+	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
+	Confirmation               string
+	OrganizationError          string
+	OrganizationDialogAction   string
+	OrganizationDialogSlug     string
+	OrganizationDialogName     string
+	InviteError                string
+	InviteDialogEmail          string
+	Error                      string
+}
+
+type PlatformAdminOrganizationRow struct {
+	Name                    string
+	Slug                    string
+	LogoAttachmentID        string
+	OrgAdminEmails          []string
+	PendingOrgAdminEmails   []string
+	OrgAdminStatus          string
+	OrgAdminStatusClassName string
+}
+
+type PlatformAdminErrors struct {
+	Organization string
+	Invite       string
+	DialogAction string
+	OrgSlug      string
+	OrgName      string
+	InviteEmail  string
+	SearchQuery  string
+	Page         int
+}
+
+func buildPlatformAdminBreadcrumbs(activePanel string) BreadcrumbsView {
+	section := strings.TrimSpace(activePanel)
+	return BreadcrumbsView{Items: []BreadcrumbItem{
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("chrome_breadcrumb_platform_admin"), Href: adminPath("")},
+		{Label: catalogMessage(platformAdminSectionLabelKey(section)), Href: platformAdminSectionHref(section), Current: true},
+	}}
+}
+
+func buildAdminStreamBreadcrumbs(ref, name string) BreadcrumbsView {
+	trail := buildPlatformAdminBreadcrumbs("streams")
+	trail.Items[len(trail.Items)-1].Current = false
+	trail.Items = append(trail.Items, BreadcrumbItem{Label: literalMessage(name), Href: adminStreamPath(ref), Current: true})
+	return trail
+}
+
+func platformAdminSectionLabelKey(activePanel string) string {
+	switch strings.TrimSpace(activePanel) {
+	case "streams":
+		return "admin_console_nav_streams"
+	case "stages":
+		return "admin_console_nav_stages"
+	case "categories":
+		return "admin_console_nav_categories"
+	default:
+		return "admin_console_nav_organizations"
+	}
+}
+
+func platformAdminSectionHref(activePanel string) string {
+	switch strings.TrimSpace(activePanel) {
+	case "streams":
+		return adminPath("streams")
+	case "stages":
+		return adminPath("stages")
+	case "categories":
+		return adminPath("categories")
+	default:
+		return adminPath("organizations")
 	}
 }

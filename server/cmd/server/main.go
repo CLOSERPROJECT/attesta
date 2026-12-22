@@ -80,208 +80,6 @@ type WorkflowOrganization struct {
 	Name string
 }
 
-type HomeWorkflowPickerView struct {
-	PageBase
-	DiscoveryCatalog           *StreamTaxonomyCatalogView
-	PendingJoinRequests        []OrgAdminJoinRequestRow
-	PendingStreamActions       []StreamAttentionItem
-	UpcomingStreams            []StreamUpcomingItem
-	YourTurnBand               MyHomeYourTurnBandView
-	UpcomingBand               MyHomeUpcomingBandView
-	JoinRequestsBand           MyHomeJoinRequestsBandView
-	OrgCreationBand            MyHomeOrgCreationBandView
-	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
-	Error                      string
-	Confirmation               string
-}
-
-type HomeView struct {
-	PageBase
-	Breadcrumbs         BreadcrumbsView
-	WorkflowDescription string
-	Start               *StartStreamInstanceView
-	PreviewIframeSrc    string // empty hides the preview button
-	OrgEventsURL        string // /api/org/events?…; the page re-reads itself when it fires
-	Org                 OrgStreamPageView
-}
-
-type LoginView struct {
-	PageBase
-	Next         string
-	Email        string
-	ErrorKey     string
-	Confirmation string
-	ShowSignup   bool
-}
-
-type SignupView struct {
-	PageBase
-	Email    string
-	Name     string
-	ErrorKey string
-}
-
-type InviteView struct {
-	PageBase
-	Token    string
-	Email    string
-	Org      string
-	Roles    []string
-	ErrorKey string
-}
-
-type ResetRequestView struct {
-	PageBase
-	Email        string
-	Confirmation string
-	ErrorKey     string
-}
-
-type ResetSetView struct {
-	PageBase
-	Token    string
-	ErrorKey string
-}
-
-type VerifyEmailView struct {
-	PageBase
-	Email                  string
-	ErrorKey               string
-	Confirmation           string
-	ResendDisabled         bool
-	ResendAvailableAt      int64
-	ResendRemainingSeconds int
-}
-
-type PlatformAdminView struct {
-	PageBase
-	ActivePanel                string
-	CategoriesEditor           CategoriesEditorView
-	StreamCatalog              StreamTaxonomyCatalogView
-	Streams                    AdminStreamsView
-	Stream                     *AdminStreamView
-	StreamVanished             *AdminStreamVanishedView
-	Breadcrumbs                BreadcrumbsView
-	Console                    AdminConsoleView
-	SearchQuery                string
-	CurrentPage                int
-	TotalPages                 int
-	Pagination                 PaginationView
-	Organizations              []PlatformAdminOrganizationRow
-	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
-	Confirmation               string
-	OrganizationError          string
-	OrganizationDialogAction   string
-	OrganizationDialogSlug     string
-	OrganizationDialogName     string
-	InviteError                string
-	InviteDialogEmail          string
-	Error                      string
-}
-
-type PlatformAdminOrgCreationRequestRow struct {
-	ID             string
-	RequesterEmail string
-	ProposedName   string
-	ProposedSlug   string
-	CreatedAt      string
-	CreatedAtISO   string
-}
-
-type PlatformAdminOrganizationRow struct {
-	Name                    string
-	Slug                    string
-	LogoAttachmentID        string
-	OrgAdminEmails          []string
-	PendingOrgAdminEmails   []string
-	OrgAdminStatus          string
-	OrgAdminStatusClassName string
-}
-
-type PlatformAdminErrors struct {
-	Organization string
-	Invite       string
-	DialogAction string
-	OrgSlug      string
-	OrgName      string
-	InviteEmail  string
-	SearchQuery  string
-	Page         int
-}
-
-type OrgAdminView struct {
-	PageBase
-	Breadcrumbs         BreadcrumbsView
-	ActivePanel         string
-	Organization        Organization
-	OrganizationLogoURL string
-	OrganizationError   string
-	RoleError           string
-	RoleDialogAction    string
-	RoleDialogSlug      string
-	RoleDialogName      string
-	RoleDialogPalette   string
-	InviteError         string
-	UsersError          string
-	Roles               []Role
-	RoleRows            []OrgAdminRoleRow
-	Users               []OrgAdminUserRow
-	Invites             []OrgAdminInviteRow
-	PendingJoinRequests []OrgAdminJoinRequestRow
-	InviteLink          string
-	Error               string
-}
-
-type OrgAdminJoinRequestRow struct {
-	ID             string
-	RequesterEmail string
-	Roles          []RolesPickerOption
-	CreatedAt      string
-}
-
-type OrgAdminErrors struct {
-	Organization string
-	Role         string
-	RoleAction   string
-	RoleSlug     string
-	RoleName     string
-	RolePalette  string
-	Invite       string
-	Users        string
-}
-
-type OrgAdminRoleRow struct {
-	Slug         string
-	Name         string
-	Palette      string
-	InUse        bool
-	CanDelete    bool
-	DeleteReason string
-}
-
-type OrgAdminUserRow struct {
-	UserID                 string
-	Email                  string
-	Status                 string
-	Activated              bool
-	IsOrgAdmin             bool
-	IsSelf                 bool
-	OrgAdminStandingLocked bool
-	CanDelete              bool
-	DeleteReason           string
-	RoleOptions            []RolesPickerOption
-}
-
-type OrgAdminInviteRow struct {
-	MembershipID   string
-	Email          string
-	RoleSlugs      []string
-	Roles          []RolesPickerOption
-	CreatedAt      time.Time
-	CreatedAtLabel string
-	Status         string
-}
-
 type organizationLogoUpload struct {
 	Filename    string
 	ContentType string
@@ -293,16 +91,6 @@ func roleSlugsKey(roleSlugs []string) string {
 	sorted := append([]string(nil), canon...)
 	sort.Strings(sorted)
 	return strings.Join(sorted, ",")
-}
-
-type ProcessPageView struct {
-	PageBase
-	Breadcrumbs  BreadcrumbsView
-	ProcessID    string
-	InstanceName string
-	// Outcome is nil unless the instance was ended early.
-	Outcome  *org.TimelineOutcomeDTO
-	Timeline []TimelineStep
 }
 
 func main() {
@@ -806,17 +594,6 @@ func logCapabilityCheckError(err error, message string, args ...interface{}) {
 		return
 	}
 	log.Printf(message+": %v", append(args, err)...)
-}
-
-func organizationInitials(name string) string {
-	runes := []rune(strings.TrimSpace(name))
-	if len(runes) == 0 {
-		return ""
-	}
-	if len(runes) == 1 {
-		return strings.ToUpper(string(runes))
-	}
-	return strings.ToUpper(string(runes[:2]))
 }
 
 func (s stagePages) Home(w http.ResponseWriter, r *http.Request, visitor Verified) {
@@ -3355,17 +3132,6 @@ func failStageLookup(w http.ResponseWriter, r *http.Request, err error, streamKe
 	}
 	logRequestError(r, err, "failed to load Org Config for stream %s", streamKey)
 	http.Error(w, "failed to load stream", http.StatusInternalServerError)
-}
-
-type orgWorkflowHomeOptions struct {
-	Scope           org.Scope
-	PathBase        string // filter hx-get base (no trailing slash)
-	Present         orgStreamPageMode
-	Breadcrumbs     BreadcrumbsView
-	OrgEventsStream string
-	AllowStart      bool
-	// OrgConfig, when non-nil, is used as Active Config (no second load).
-	OrgConfig *org.OrgConfig
 }
 
 func (s *Server) buildOrgWorkflowHomeView(ctx context.Context, r *http.Request, user *AccountUser, workflowKey string, cfg RuntimeConfig, orgCfg *org.OrgConfig) HomeView {

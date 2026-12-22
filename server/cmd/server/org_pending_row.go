@@ -10,12 +10,3 @@ func orgPendingRowFromJoinRequest(row OrgAdminJoinRequestRow) OrgPendingRowView 
 		Date:         strings.TrimSpace(row.CreatedAt),
 	}
 }
-
-func orgPendingRowFromInvite(row OrgAdminInviteRow) OrgPendingRowView {
-	return OrgPendingRowView{
-		Email:        strings.TrimSpace(row.Email),
-		Roles:        rolePillRowFromOrgAdminOptions(row.Roles, "sm"),
-		DateLabelKey: "org_admin_invited_on",
-		Date:         strings.TrimSpace(row.CreatedAtLabel),
-	}
-}

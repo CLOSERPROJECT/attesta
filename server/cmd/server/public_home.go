@@ -8,10 +8,9 @@ import (
 	"strings"
 
 	"github.com/CLOSERPROJECT/attesta/server/internal/streams"
+	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
-
-	"github.com/CLOSERPROJECT/attesta/server/internal/taxonomy"
 )
 
 // PublicHomeStreamsView is the part of the home that a choice in the sidebar replaces:
@@ -290,4 +289,43 @@ func publicHomePath(categorySlug, subCategorySlug string) string {
 		"category":    {cat},
 		"subCategory": {sub},
 	}.Encode()
+}
+
+// CategorySidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps
+// the streams of the home in place; without JavaScript the link still works.
+type CategorySidebarLeafView struct {
+	// ID brings the keyboard focus back to the link after a swap.
+	ID         string
+	Slug       string
+	Name       Message
+	IconURL    string
+	Active     bool
+	Href       string
+	PartialURL string
+	PushURL    string
+	Count      *CategorySidebarCountView
+}
+
+// CategorySidebarCountView shows no number for zero, which only a screen reader hears.
+type CategorySidebarCountView struct {
+	Number int
+	Spoken Message
+}
+
+// CategorySidebarCategoryView is one accordion category in category_sidebar.
+type CategorySidebarCategoryView struct {
+	Slug          string
+	Name          Message
+	IconURL       string
+	Expanded      bool
+	Count         *CategorySidebarCountView
+	SubCategories []CategorySidebarLeafView
+}
+
+// CategorySidebarView is the root for templates/components/category_sidebar.html.
+type CategorySidebarView struct {
+	TitleKey      string
+	CloseTargetID string // popover id for mobile drawer close; empty = no close control
+	All           *CategorySidebarLeafView
+	Categories    []CategorySidebarCategoryView
 }

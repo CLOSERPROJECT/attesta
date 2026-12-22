@@ -34,3 +34,25 @@ func (s *Server) buildDiscoveryManagedCards(ctx context.Context, user *AccountUs
 	}
 	return cards
 }
+
+type ManagedStageCardView struct {
+	Card        StageCardView
+	Key         string
+	Startable   bool
+	StartAction string
+}
+
+type HomeWorkflowPickerView struct {
+	PageBase
+	DiscoveryCatalog           *StreamTaxonomyCatalogView
+	PendingJoinRequests        []OrgAdminJoinRequestRow
+	PendingStreamActions       []StreamAttentionItem
+	UpcomingStreams            []StreamUpcomingItem
+	YourTurnBand               MyHomeYourTurnBandView
+	UpcomingBand               MyHomeUpcomingBandView
+	JoinRequestsBand           MyHomeJoinRequestsBandView
+	OrgCreationBand            MyHomeOrgCreationBandView
+	PendingOrgCreationRequests []PlatformAdminOrgCreationRequestRow
+	Error                      string
+	Confirmation               string
+}

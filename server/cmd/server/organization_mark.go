@@ -7,13 +7,6 @@ import (
 	"strings"
 )
 
-// OrganizationMarkView is a logo, or initials, next to the name.
-type OrganizationMarkView struct {
-	Name     string
-	LogoURL  string
-	Initials string
-}
-
 type organizationDirectory map[string]OrganizationMarkView
 
 // organizationDirectory asks the identity store once, so a page should call it once.

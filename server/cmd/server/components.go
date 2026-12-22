@@ -1,24 +1,8 @@
 package main
 
-import "github.com/CLOSERPROJECT/attesta/server/internal/org"
-
-type StageCardOrgView struct {
-	Name     string
-	Initials string
-}
-
-// StartStreamInstanceView is the view model for templates/components/start_stream_instance.html.
-type StartStreamInstanceView struct {
-	StartAction string
-	CardTrigger bool
-}
-
-type ManagedStageCardView struct {
-	Card        StageCardView
-	Key         string
-	Startable   bool
-	StartAction string
-}
+import (
+	"strings"
+)
 
 // StreamTaxonomyOptionView is one option in a taxonomy filter select.
 type StreamTaxonomyOptionView struct {
@@ -26,269 +10,6 @@ type StreamTaxonomyOptionView struct {
 	Label    string
 	IconURL  string
 	Selected bool
-}
-
-// StreamTaxonomyFilterView is the view model for
-// templates/components/stream_taxonomy_filter.html.
-type StreamTaxonomyFilterView struct {
-	FormID              string
-	Action              string
-	CatalogTargetID     string
-	ResultsTargetID     string
-	CategoryOptions     []StreamTaxonomyOptionView
-	SubCategoryOptions  []StreamTaxonomyOptionView
-	ShowUncategorized   bool
-	AllCategoriesActive bool
-	UncategorizedActive bool
-	SubCategoryDisabled bool
-}
-
-// StreamTaxonomyResultsView is the independently swappable card-grid region.
-type StreamTaxonomyResultsView struct {
-	ID           string
-	Streams      []ManagedStageCardView
-	EmptyHintKey string
-}
-
-// StreamTaxonomyCatalogView contains the filter and its results region.
-type StreamTaxonomyCatalogView struct {
-	ID      string
-	Filter  StreamTaxonomyFilterView
-	Results StreamTaxonomyResultsView
-}
-
-type StageCardView struct {
-	Name          string
-	Description   string
-	Href          string // empty keeps a non-link article
-	InstanceCount int
-	ActiveCount   int
-	AllCompleted  bool // true when there are instances and none is active
-	// AnyEndedEarly is only set with AllCompleted: the two chips it picks between.
-	AnyEndedEarly     bool
-	StepCount         int
-	RoleCount         int
-	OrganizationCount int
-	Organizations     []StageCardOrgView
-}
-
-// CategorySidebarLeafView is one link of category_sidebar. With PartialURL, HTMX swaps
-// the streams of the home in place; without JavaScript the link still works.
-type CategorySidebarLeafView struct {
-	// ID brings the keyboard focus back to the link after a swap.
-	ID         string
-	Slug       string
-	Name       Message
-	IconURL    string
-	Active     bool
-	Href       string
-	PartialURL string
-	PushURL    string
-	Count      *CategorySidebarCountView
-}
-
-// CategorySidebarCountView shows no number for zero, which only a screen reader hears.
-type CategorySidebarCountView struct {
-	Number int
-	Spoken Message
-}
-
-// CategorySidebarCategoryView is one accordion category in category_sidebar.
-type CategorySidebarCategoryView struct {
-	Slug          string
-	Name          Message
-	IconURL       string
-	Expanded      bool
-	Count         *CategorySidebarCountView
-	SubCategories []CategorySidebarLeafView
-}
-
-// CategorySidebarView is the root for templates/components/category_sidebar.html.
-type CategorySidebarView struct {
-	TitleKey      string
-	CloseTargetID string // popover id for mobile drawer close; empty = no close control
-	All           *CategorySidebarLeafView
-	Categories    []CategorySidebarCategoryView
-}
-
-// StreamPageTabView is one tab link on the Org stream page.
-type StreamPageTabView struct {
-	Key      string
-	LabelKey string
-	Href     string
-	Selected bool
-}
-
-// StreamActNowView is the Org present-board Act now section on the stream home page.
-type StreamActNowView struct {
-	Groups   []StreamActNowGroupView
-	EmptyKey string
-}
-
-// StreamActNowGroupView is the instances that share a standing for the viewer. HeadingKey
-// is empty for the one list a viewer with no roles sees.
-type StreamActNowGroupView struct {
-	HeadingKey string
-	Later      bool
-	Cards      []StreamActNowCardView
-}
-
-// StreamActNowCardView is one open instance card on Act now; the whole card links to the
-// instance timeline when Href is set.
-type StreamActNowCardView struct {
-	InstanceID  string
-	Noun        string
-	MemberCount int
-	MemberNoun  string
-	Totals      []StreamMeasureView
-	Members     []StreamActNowMemberView
-	ForYou      []StreamActNowTaskView
-	Later       bool
-	Href        string
-}
-
-// StreamActNowMemberView is one chip: Status is done | todo | upcoming | active, Progress is
-// formatted for the viewer and empty when the member has none.
-type StreamActNowMemberView struct {
-	ID       string
-	Status   string
-	Progress string
-}
-
-// StreamActNowTaskView is one For you pill; Count shows only above 1.
-type StreamActNowTaskView struct {
-	Title string
-	Count int
-}
-
-// StreamHistoryView is the Org present-board History (Storico) section: one view at a
-// time, rows (paged) or totals (over a range).
-type StreamHistoryView struct {
-	HeadingKey  string
-	EmptyKey    string
-	QueryBase   string // base of the hx-get and link addresses
-	ViewOptions []StreamHistoryViewOptionView
-	View        string // rows | totals
-	// Rows view: the table's headers and legend, then its rows, split measures first.
-	IDHeading   string
-	SplitHeads  []string
-	ScalarHeads []string
-	Legend      []StreamMeasureSliceView
-	Rows        []StreamHistoryRowView
-	MoreHref    string // empty when no further rows remain
-	// Totals view: every shown measure as a tile, the split ones again as breakdowns.
-	Totals     []StreamMeasureView
-	Breakdowns []StreamMeasureView
-	Count      int
-	CountNoun  string
-	Range      string
-	Ranges     []StreamHistoryRangeView
-	From       string
-	To         string
-}
-
-// StreamHistoryViewOptionView is one History view control (rows|totals).
-type StreamHistoryViewOptionView struct {
-	Key      string // rows | totals
-	Label    string // Config view label (verbatim; never a message key)
-	Selected bool
-	Href     string
-}
-
-// StreamHistoryRangeView is one range preset of the totals view.
-type StreamHistoryRangeView struct {
-	Key      string
-	LabelKey string
-	Selected bool
-}
-
-// StreamHistoryRowView is one closed entity. Href is its stream instance's timeline,
-// DPPHref its Digital Link (empty until issued).
-type StreamHistoryRowView struct {
-	ID      string
-	Href    string
-	Day     string
-	DPPHref string
-	Split   []StreamMeasureView
-	Scalar  []StreamMeasureView
-}
-
-// StreamMeasureView is one measure, formatted for the viewer's locale. Slices split a
-// `by` measure; Noun names what one slice is, set on breakdown headings only.
-type StreamMeasureView struct {
-	Key    string
-	Label  string
-	Value  string
-	Noun   string
-	Slices []StreamMeasureSliceView
-}
-
-// StreamMeasureSliceView is one stacked-bar segment. Width is its percent of the bar;
-// Share is the same figure formatted for the viewer.
-type StreamMeasureSliceView struct {
-	Label   string
-	Palette string
-	Value   string
-	Share   string
-	Width   float64
-	// Rest is the neutral remainder slice, which has no palette.
-	Rest bool
-}
-
-// StreamPastInstancesView is the Org stream page Past instances tab: one page
-// of the stream's closed anchor instances.
-type StreamPastInstancesView struct {
-	HeadingKey string
-	EmptyKey   string
-	Noun       string
-	Rows       []StreamPastInstanceRowView
-	TotalPages int
-	Pagination PaginationView
-}
-
-// StreamPastInstanceRowView is one closed Past instances row. ClosedAt /
-// ClosedAtISO carry the Closing stamp (ADR-0020).
-type StreamPastInstanceRowView struct {
-	InstanceID  string
-	Label       string
-	DetailHref  string
-	ClosedAt    string
-	ClosedAtISO string
-	// Outcome is nil unless the instance was ended early.
-	Outcome *org.TimelineOutcomeDTO
-}
-
-// StepSummaryView is the view model for templates/components/stream_step_summary.html.
-type StepSummaryView struct {
-	StepID       string
-	Title        string
-	SubstepCount int
-}
-
-// TimelineSubmissionView is one Domain Submission summary under an Org timeline accordion.
-type TimelineSubmissionView struct {
-	Timestamp      string
-	TimestampHuman string
-	UserID         string
-	RoleName       string
-}
-
-// TimelineSubstep is one row in the stream timeline accordion.
-type TimelineSubstep struct {
-	SubstepID     string
-	Title         string
-	Status        string // an Org Task status (ADR-0018)
-	BlockedReason string
-	Submissions   []TimelineSubmissionView
-	// NotDone marks a Task of an instance ended early that nobody will do any more.
-	NotDone bool
-}
-
-type TimelineStep struct {
-	Summary  StepSummaryView
-	Expanded bool
-	Substeps []TimelineSubstep
-	Rows     []TimelineRowGroup // set on each-steps, instead of Substeps
 }
 
 // BackLinkView is the view model for templates/components/back_link.html.
@@ -400,18 +121,36 @@ func rolesPicker(options []RolesPickerOption, requireSelection bool) RolesPicker
 	return RolesPickerView{Options: options, RequireSelection: requireSelection}
 }
 
-func rolesPickerFromOrgAdminOptions(options []RolesPickerOption, requireSelection bool) RolesPickerView {
-	out := make([]RolesPickerOption, 0, len(options))
-	for _, option := range options {
-		if isOrgAdminRoleSlug(option.Slug) {
-			continue
-		}
-		out = append(out, RolesPickerOption{
-			Slug:     option.Slug,
-			Name:     option.Name,
-			Palette:  option.Palette,
-			Selected: option.Selected,
-		})
+type PlatformAdminOrgCreationRequestRow struct {
+	ID             string
+	RequesterEmail string
+	ProposedName   string
+	ProposedSlug   string
+	CreatedAt      string
+	CreatedAtISO   string
+}
+
+type OrgAdminJoinRequestRow struct {
+	ID             string
+	RequesterEmail string
+	Roles          []RolesPickerOption
+	CreatedAt      string
+}
+
+func organizationInitials(name string) string {
+	runes := []rune(strings.TrimSpace(name))
+	if len(runes) == 0 {
+		return ""
 	}
-	return RolesPickerView{Options: out, RequireSelection: requireSelection}
+	if len(runes) == 1 {
+		return strings.ToUpper(string(runes))
+	}
+	return strings.ToUpper(string(runes[:2]))
+}
+
+// OrganizationMarkView is a logo, or initials, next to the name.
+type OrganizationMarkView struct {
+	Name     string
+	LogoURL  string
+	Initials string
 }

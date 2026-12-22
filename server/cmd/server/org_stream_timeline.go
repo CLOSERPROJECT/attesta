@@ -102,3 +102,36 @@ func taskStatusMessage(status string) Message {
 		return literalMessage(s)
 	}
 }
+
+// StepSummaryView is the view model for templates/components/stream_step_summary.html.
+type StepSummaryView struct {
+	StepID       string
+	Title        string
+	SubstepCount int
+}
+
+// TimelineSubmissionView is one Domain Submission summary under an Org timeline accordion.
+type TimelineSubmissionView struct {
+	Timestamp      string
+	TimestampHuman string
+	UserID         string
+	RoleName       string
+}
+
+// TimelineSubstep is one row in the stream timeline accordion.
+type TimelineSubstep struct {
+	SubstepID     string
+	Title         string
+	Status        string // an Org Task status (ADR-0018)
+	BlockedReason string
+	Submissions   []TimelineSubmissionView
+	// NotDone marks a Task of an instance ended early that nobody will do any more.
+	NotDone bool
+}
+
+type TimelineStep struct {
+	Summary  StepSummaryView
+	Expanded bool
+	Substeps []TimelineSubstep
+	Rows     []TimelineRowGroup // set on each-steps, instead of Substeps
+}

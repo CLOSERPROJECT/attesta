@@ -177,3 +177,55 @@ func mapOrgHistoryTotals(totals []org.MeasureValue, splits map[string]*org.Measu
 	}
 	return tiles, breakdowns
 }
+
+// StreamHistoryView is the Org present-board History (Storico) section: one view at a
+// time, rows (paged) or totals (over a range).
+type StreamHistoryView struct {
+	HeadingKey  string
+	EmptyKey    string
+	QueryBase   string // base of the hx-get and link addresses
+	ViewOptions []StreamHistoryViewOptionView
+	View        string // rows | totals
+	// Rows view: the table's headers and legend, then its rows, split measures first.
+	IDHeading   string
+	SplitHeads  []string
+	ScalarHeads []string
+	Legend      []StreamMeasureSliceView
+	Rows        []StreamHistoryRowView
+	MoreHref    string // empty when no further rows remain
+	// Totals view: every shown measure as a tile, the split ones again as breakdowns.
+	Totals     []StreamMeasureView
+	Breakdowns []StreamMeasureView
+	Count      int
+	CountNoun  string
+	Range      string
+	Ranges     []StreamHistoryRangeView
+	From       string
+	To         string
+}
+
+// StreamHistoryViewOptionView is one History view control (rows|totals).
+type StreamHistoryViewOptionView struct {
+	Key      string // rows | totals
+	Label    string // Config view label (verbatim; never a message key)
+	Selected bool
+	Href     string
+}
+
+// StreamHistoryRangeView is one range preset of the totals view.
+type StreamHistoryRangeView struct {
+	Key      string
+	LabelKey string
+	Selected bool
+}
+
+// StreamHistoryRowView is one closed entity. Href is its stream instance's timeline,
+// DPPHref its Digital Link (empty until issued).
+type StreamHistoryRowView struct {
+	ID      string
+	Href    string
+	Day     string
+	DPPHref string
+	Split   []StreamMeasureView
+	Scalar  []StreamMeasureView
+}

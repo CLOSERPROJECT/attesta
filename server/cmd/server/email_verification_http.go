@@ -243,3 +243,13 @@ func (s *Server) setEmailVerificationResendCookie(w http.ResponseWriter, r *http
 func emailVerificationConfirmPath() string {
 	return "/verify/confirm"
 }
+
+type VerifyEmailView struct {
+	PageBase
+	Email                  string
+	ErrorKey               string
+	Confirmation           string
+	ResendDisabled         bool
+	ResendAvailableAt      int64
+	ResendRemainingSeconds int
+}

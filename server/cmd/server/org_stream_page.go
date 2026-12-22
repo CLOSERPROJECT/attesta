@@ -227,3 +227,79 @@ func buildOrgPastInstancesPagination(href func(page int) string, currentPage, to
 		PushURL:         true,
 	}
 }
+
+// StartStreamInstanceView is the view model for templates/components/start_stream_instance.html.
+type StartStreamInstanceView struct {
+	StartAction string
+	CardTrigger bool
+}
+
+// StreamPageTabView is one tab link on the Org stream page.
+type StreamPageTabView struct {
+	Key      string
+	LabelKey string
+	Href     string
+	Selected bool
+}
+
+// StreamPastInstancesView is the Org stream page Past instances tab: one page
+// of the stream's closed anchor instances.
+type StreamPastInstancesView struct {
+	HeadingKey string
+	EmptyKey   string
+	Noun       string
+	Rows       []StreamPastInstanceRowView
+	TotalPages int
+	Pagination PaginationView
+}
+
+// StreamPastInstanceRowView is one closed Past instances row. ClosedAt /
+// ClosedAtISO carry the Closing stamp (ADR-0020).
+type StreamPastInstanceRowView struct {
+	InstanceID  string
+	Label       string
+	DetailHref  string
+	ClosedAt    string
+	ClosedAtISO string
+	// Outcome is nil unless the instance was ended early.
+	Outcome *org.TimelineOutcomeDTO
+}
+
+type HomeView struct {
+	PageBase
+	Breadcrumbs         BreadcrumbsView
+	WorkflowDescription string
+	Start               *StartStreamInstanceView
+	PreviewIframeSrc    string // empty hides the preview button
+	OrgEventsURL        string // /api/org/events?…; the page re-reads itself when it fires
+	Org                 OrgStreamPageView
+}
+
+type ProcessPageView struct {
+	PageBase
+	Breadcrumbs  BreadcrumbsView
+	ProcessID    string
+	InstanceName string
+	// Outcome is nil unless the instance was ended early.
+	Outcome  *org.TimelineOutcomeDTO
+	Timeline []TimelineStep
+}
+
+type orgWorkflowHomeOptions struct {
+	Scope           org.Scope
+	PathBase        string // filter hx-get base (no trailing slash)
+	Present         orgStreamPageMode
+	Breadcrumbs     BreadcrumbsView
+	OrgEventsStream string
+	AllowStart      bool
+	// OrgConfig, when non-nil, is used as Active Config (no second load).
+	OrgConfig *org.OrgConfig
+}
+
+func buildStreamBreadcrumbs(workflowKey, workflowName string) BreadcrumbsView {
+	key := strings.TrimSpace(workflowKey)
+	return BreadcrumbsView{Items: []BreadcrumbItem{
+		{Label: catalogMessage("chrome_dashboard"), Href: appHomePath},
+		{Label: catalogMessage("stream_breadcrumb_stream", "name", firstNonEmpty(workflowName, key)), Href: streamPath(key), Current: true},
+	}}
+}

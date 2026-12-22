@@ -61,3 +61,45 @@ func mapOrgActNowCard(card org.ActNowCard, later bool, paths orgStreamPagePaths,
 	}
 	return view
 }
+
+// StreamActNowView is the Org present-board Act now section on the stream home page.
+type StreamActNowView struct {
+	Groups   []StreamActNowGroupView
+	EmptyKey string
+}
+
+// StreamActNowGroupView is the instances that share a standing for the viewer. HeadingKey
+// is empty for the one list a viewer with no roles sees.
+type StreamActNowGroupView struct {
+	HeadingKey string
+	Later      bool
+	Cards      []StreamActNowCardView
+}
+
+// StreamActNowCardView is one open instance card on Act now; the whole card links to the
+// instance timeline when Href is set.
+type StreamActNowCardView struct {
+	InstanceID  string
+	Noun        string
+	MemberCount int
+	MemberNoun  string
+	Totals      []StreamMeasureView
+	Members     []StreamActNowMemberView
+	ForYou      []StreamActNowTaskView
+	Later       bool
+	Href        string
+}
+
+// StreamActNowMemberView is one chip: Status is done | todo | upcoming | active, Progress is
+// formatted for the viewer and empty when the member has none.
+type StreamActNowMemberView struct {
+	ID       string
+	Status   string
+	Progress string
+}
+
+// StreamActNowTaskView is one For you pill; Count shows only above 1.
+type StreamActNowTaskView struct {
+	Title string
+	Count int
+}

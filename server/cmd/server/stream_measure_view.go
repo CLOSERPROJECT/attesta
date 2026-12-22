@@ -36,3 +36,25 @@ func mapMeasureValues(values []org.MeasureValue, locale string) []StreamMeasureV
 func formatProgress(p org.MeasureProgress, locale string) string {
 	return org.FormatQuantity(p.Done, "", locale, org.QuantityCompact) + "/" + org.FormatQuantity(p.Total, "", locale, org.QuantityCompact) + " " + p.Label
 }
+
+// StreamMeasureView is one measure, formatted for the viewer's locale. Slices split a
+// `by` measure; Noun names what one slice is, set on breakdown headings only.
+type StreamMeasureView struct {
+	Key    string
+	Label  string
+	Value  string
+	Noun   string
+	Slices []StreamMeasureSliceView
+}
+
+// StreamMeasureSliceView is one stacked-bar segment. Width is its percent of the bar;
+// Share is the same figure formatted for the viewer.
+type StreamMeasureSliceView struct {
+	Label   string
+	Palette string
+	Value   string
+	Share   string
+	Width   float64
+	// Rest is the neutral remainder slice, which has no palette.
+	Rest bool
+}
